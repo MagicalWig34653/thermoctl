@@ -162,9 +162,9 @@ Siehe auch: [Fensterkontakt](#fensterkontakt), [Außentemperatur](#aussentempera
 <a id="fenster-erkennung-temperatursturz"></a>
 ### Fenster-Erkennung aus Temperatursturz
 
-*Regelung* — Vermutet ein offenes Fenster, wenn ein Fühler plötzlich deutlich kälter ist als kurz zuvor, auch ohne Fensterkontakt.
+*Regelung* — Vermutet ein offenes Fenster, wenn die Raumtemperatur schnell fällt, auch ohne Fensterkontakt.
 
-Gedacht für Zonen ohne zugeordneten Fensterkontakt; sie wird je Zone in den Regelparametern aktiviert (ab Werk aus). Verglichen wird der Stand jetzt mit dem Stand zu Beginn des Zeitfensters (Vorgabe: 0,8 K in 15 Minuten); langsames Auskühlen zählt nicht. Sturzschwelle und Zeitfenster stehen unter Fenster & Alarm. Eine geöffnete Tür oder ein Luftzug kann dasselbe auslösen, mildes Wetter oder ein nur gekipptes Fenster bleiben oft unbemerkt. Ein Fühler, dessen Werte stark springen, braucht eine höhere Schwelle.
+Gedacht für Zonen ohne zugeordneten Fensterkontakt; sie wird je Zone in den Regelparametern aktiviert (ab Werk aus). Sturzschwelle und Zeitfenster stehen in den Regelvorgaben. Eine geöffnete Tür oder ein Luftzug kann dasselbe auslösen; die Schwellen sind begründete Schätzwerte.
 
 Auch: Temperatursturz, Sturzschwelle, Fenster vermutlich offen
 

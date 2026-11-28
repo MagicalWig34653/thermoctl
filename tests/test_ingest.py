@@ -721,16 +721,20 @@ def test_the_end_of_a_heating_phase_does_not_open_the_window(session: Session) -
 def test_too_few_readings_in_the_history_does_not_open_the_window(session: Session) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "zu-wenig-messwerte-zone")
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    # Only reaches back a couple of minutes, far short of the configured window.
+    # Only reaches back a few minutes, short of what the comparison needs.
     _add_reading(
         session,
         device_id,
         temperature.id,
         Decimal("22.0"),
-        EMPFANGEN_AM - timedelta(minutes=2),
+        EMPFANGEN_AM - timedelta(minutes=8),
     )
     _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, EMPFANGEN_AM
+        session,
+        device_id,
+        temperature.id,
+        Decimal("22.0") - _DROP_THRESHOLD_K,
+        EMPFANGEN_AM - timedelta(minutes=2),
     )
 
     advance_zone_state(session, EMPFANGEN_AM)

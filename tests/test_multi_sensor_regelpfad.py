@@ -298,10 +298,10 @@ def test_the_mean_dropping_without_a_sensor_dropping_is_no_window(session: Sessi
     zone = _drop_zone(session, "mittel-faellt")
     a = _sensor(session, zone, "fuehler-a", 0)
     b = _sensor(session, zone, "fuehler-b", 1)
-    for minute in (WINDOW_MIN, 5, 0):
+    for minute in (2 * WINDOW_MIN + 5, WINDOW_MIN, 5, 0):
         _reading(session, a.id, "22.0", T0 - timedelta(minutes=minute + 30))  # old, stale-ish
         _reading(session, b.id, "18.0", T0 - timedelta(minutes=minute))
-    # A's last reading is far outside the window and only B changes nothing.
+    # A's last reading is far outside the window; B has a full, level history.
     advance_zone_state(session, T0)
 
     state = _state(session, zone)
@@ -319,7 +319,7 @@ def test_a_sensor_without_enough_history_does_not_count_even_if_it_looks_dropped
     # B just (re)appeared: two readings inside the window, falling, but nothing
     # reaching back to the start of the window.
     _reading(session, b.id, "23.0", T0 - timedelta(minutes=WINDOW_MIN - 3))
-    _reading(session, b.id, "21.0", T0)
+    _reading(session, b.id, "21.0", T0 - timedelta(minutes=2))
 
     advance_zone_state(session, T0)
 

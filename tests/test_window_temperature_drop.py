@@ -149,6 +149,15 @@ def test_the_plausibility_cap_boundary_belongs_to_the_implausible_side() -> None
     assert _suspected(exactly_at) is False
 
 
+def test_the_comparison_further_back_cannot_shrink_an_implausible_fall() -> None:
+    """Cross-review finding: 30 -> 20.5 is a 9.5 K fall and not believable, even
+    though the level two windows ago (21) would limit the computed drop to 1 K."""
+    samples = _minutely({60: "21.0", 25: "30.0", 5: "20.5"})
+
+    assert temperature_drop_k(samples, now=NOW, window_minutes=15) is None
+    assert _suspected(samples) is False
+
+
 def test_a_custom_plausibility_cap_is_honoured() -> None:
     samples = _minutely({60: "25.0", 5: "21.0"})
 

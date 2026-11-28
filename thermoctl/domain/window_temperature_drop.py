@@ -292,14 +292,18 @@ def temperature_drop_k(
     *,
     now: datetime,
     window_minutes: int,
+    max_plausible_drop_k: Decimal = WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K,
 ) -> Decimal | None:
     """How much colder one sensor is now than when the trailing window began.
 
     `samples` are `(measured_at, value)` pairs **ordered by time, oldest first**,
     reaching back to `temperature_drop_history_cutoff`. See the module docstring
     for the three levels compared here. `None` means the history cannot answer --
-    too short, or interrupted for longer than a report may be carried forward --
-    and is not a verdict.
+    too short, or interrupted for longer than a report may be carried forward,
+    or a fall since the window began that is too large to be believed -- and is
+    not a verdict. That last check looks at the fall itself, before the
+    comparison further back limits it: otherwise a level jumping 21 -> 30 -> 20.5
+    would be reported as an unremarkable 1 K.
     """
     times = [measured_at for measured_at, _ in samples]
 
@@ -325,7 +329,10 @@ def temperature_drop_k(
     ):
         return None
     level = max(current)
-    return min(median_low(before) - level, 2 * (median_low(earlier) - level))
+    fall = median_low(before) - level
+    if fall >= max_plausible_drop_k:
+        return None
+    return min(fall, 2 * (median_low(earlier) - level))
 
 
 def window_open_suspected(
@@ -342,8 +349,13 @@ def window_open_suspected(
     anything above it are never believed. `False` also whenever the history
     cannot answer (see `temperature_drop_k`).
     """
-    drop = temperature_drop_k(samples, now=now, window_minutes=window_minutes)
-    return drop is not None and drop_threshold_k <= drop < max_plausible_drop_k
+    drop = temperature_drop_k(
+        samples,
+        now=now,
+        window_minutes=window_minutes,
+        max_plausible_drop_k=max_plausible_drop_k,
+    )
+    return drop is not None and drop >= drop_threshold_k
 
 
 def temperature_detection_still_holding(

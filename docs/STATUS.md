@@ -277,7 +277,8 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
   oder gekipptes Fenster bleiben unter 0,8 K oft unbemerkt; ein springender Fühler (Testfall: 1,0 K für 5 min)
   löst fälschlich aus und braucht ≥ 1,1 K oder keine Erkennung; Zugluft/offene Tür sind nicht unterscheidbar; ab
   Neuzuordnung eines Fühlers braucht es gut 35 min Vorgeschichte. **Nicht an der echten Anlage abgenommen**; ob die
-  Erkennung dort je Zone eingeschaltet ist, ist offen (Frage auf Karte B19ECD32).
+  Zonen-Option dort gesetzt ist, ist offen (Frage auf Karte B19ECD32). Der Glossartext ist bewusst unverändert,
+  weil ein Push von `glossar.json` die öffentliche Projektseite neu veröffentlicht.
   Auswirkung wie ein echter Kontakt, aber unterscheidbar
   (`window_open_by_temperature`, Zusatzsatz in der Begründung). Nicht in REST, MCP, Homebridge (Vorgabe des Eigners);
   in Home Assistant als Diagnose-Entität.
