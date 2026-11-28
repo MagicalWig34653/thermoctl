@@ -60,7 +60,7 @@ export const OPS_TERMS: Record<string, Term> = {
   },
   temp_drop: {
     title: 'Erkennung per Temperatursturz',
-    text: 'Erkennt ein geöffnetes Fenster auch ohne Fensterkontakt an einem steilen Temperaturabfall. Die Schwellen sind Richtwerte, keine Messung Ihrer Anlage.',
+    text: 'Erkennt ein geöffnetes Fenster auch ohne Fensterkontakt: Ein Fühler ist jetzt um die Sturzschwelle kälter als zu Beginn des Zeitfensters. Springen die Werte eines Fühlers stark, braucht es eine höhere Schwelle.',
   },
   emergency_curve: {
     title: 'Außentemperaturkurve',

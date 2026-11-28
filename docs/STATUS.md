@@ -265,10 +265,20 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
   ob der Modulator bei sehr großen Sollwertsprüngen neu starten soll (bewusst nicht, wegen der Haltezeit-Invariante). Nach langem
   Ausfall wirkt der erhaltene I beim Wiederanlauf sofort als Tastgrad (Entscheidung des Eigners, 2026-11-09). PI kann je nach Einstellung mehr Schaltspiele erzeugen.
 - **Fenster:** Ein zugeordneter Kontakt entscheidet allein. Ohne Kontakt kann je Zone (Vorgabe aus) ein Temperatursturz
-  als Fenster gelten: Referenzwert (Maximum der Vorwerte, ab drei Vorwerten der zweithöchste) minus aktueller Wert ≥
-  Schwelle (Vorgabe 1,5 K in 15 min), Plausibilitätsgrenze 6 K, Haltedauer 30 min, kumulative Strähnenzählung mit
-  Zwangspause (60 min nach 90 min). Der Schwellwert ist ein begründeter Schätzwert, keine Messung der Anlage;
-  Fehlauslöser (offene Tür, Zugluft) sind unvermeidbar. Auswirkung wie ein echter Kontakt, aber unterscheidbar
+  als Fenster gelten (neu ausgelegt am 2026-11-28, weil die erste Fassung an der Anlage nie ausgelöst hat): Jeder
+  Fühler wird als Stufenfunktion gelesen (eine Meldung gilt höchstens 60 min weiter). „Vorher“ ist der Median der
+  fünf Minuten, die ein Zeitfenster zurückliegen, „jetzt“ der höchste Wert der letzten 2 min. Sturz = vorher − jetzt,
+  höchstens das Doppelte des Abstands zum Stand zwei Fenster zurück (ein bloßer Rückgang nach einem Anstieg zählt
+  nicht). Auslösung ab Vorgabe **0,8 K in 15 min** (Migration `a4d9c7e2b815` stellt einen Wert 1,5 auf 0,8 um),
+  Plausibilitätsgrenze 6 K, Haltedauer 30 min, kumulative Strähnenzählung mit Zwangspause (60 min nach 90 min).
+  Ursachen des Nie-Auslösens: nur Meldungen *innerhalb* des Fensters (der Ausgangswert selten meldender Fühler
+  fehlte), „zweithöchster Vorwert“, Schwelle 1,5 K geschätzt. Testverläufe aus echten Daten:
+  `tests/window_traces.py` (kein Lüften durch Kontakt bestätigt, nur an der Form erkannt). **Grenzen:** mildes Wetter
+  oder gekipptes Fenster bleiben unter 0,8 K oft unbemerkt; ein springender Fühler (Testfall: 1,0 K für 5 min)
+  löst fälschlich aus und braucht ≥ 1,1 K oder keine Erkennung; Zugluft/offene Tür sind nicht unterscheidbar; ab
+  Neuzuordnung eines Fühlers braucht es gut 35 min Vorgeschichte. **Nicht an der echten Anlage abgenommen**; ob die
+  Erkennung dort je Zone eingeschaltet ist, ist offen (Frage auf Karte B19ECD32).
+  Auswirkung wie ein echter Kontakt, aber unterscheidbar
   (`window_open_by_temperature`, Zusatzsatz in der Begründung). Nicht in REST, MCP, Homebridge (Vorgabe des Eigners);
   in Home Assistant als Diagnose-Entität.
 - **Frostschutz schlägt das offene Fenster** (Regel 3, Code `frostschutz_trotz_fenster_offen`). **Reine

@@ -39,6 +39,7 @@ from thermoctl.domain.window_temperature_drop import (
     temperature_detection_still_holding,
     temperature_detection_still_silenced,
     temperature_drop_history_cutoff,
+    temperature_drop_k,
     window_open_suspected,
 )
 from thermoctl.domain.zone_settings import control_parameters
@@ -794,22 +795,10 @@ def _window_open_from_temperature(
         # Each sensor needs its own sufficient history (`history_covers_duration`).
         detected = False
         for device_id in sensor_ids:
-            history_covers_duration = (
-                session.scalar(
-                    select(Measurement.id)
-                    .where(
-                        Measurement.device_id == device_id,
-                        Measurement.capability_id == temperature.id,
-                        Measurement.measured_at <= cutoff,
-                    )
-                    .limit(1)
-                )
-                is not None
-            )
-            values = [
-                value
-                for value in session.scalars(
-                    select(Measurement.value_numeric)
+            samples = [
+                (measured_at, value)
+                for measured_at, value in session.execute(
+                    select(Measurement.measured_at, Measurement.value_numeric)
                     .where(
                         Measurement.device_id == device_id,
                         Measurement.capability_id == temperature.id,
@@ -822,11 +811,28 @@ def _window_open_from_temperature(
                 if value is not None
             ]
             if window_open_suspected(
-                values,
-                history_covers_duration=history_covers_duration,
+                samples,
+                now=now,
+                window_minutes=setting_row.window_temp_drop_window_minutes,
                 drop_threshold_k=setting_row.window_temp_drop_threshold_k,
             ):
                 detected = True
+                log.info(
+                    "Fenster aus Temperatursturz vermutet",
+                    extra={
+                        "zone_id": zone.id,
+                        "device_id": device_id,
+                        "sturz_k": str(
+                            temperature_drop_k(
+                                samples,
+                                now=now,
+                                window_minutes=setting_row.window_temp_drop_window_minutes,
+                            )
+                        ),
+                        "schwelle_k": str(setting_row.window_temp_drop_threshold_k),
+                        "zeitfenster_minuten": setting_row.window_temp_drop_window_minutes,
+                    },
+                )
                 break
 
         if not detected:

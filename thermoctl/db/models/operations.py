@@ -243,7 +243,7 @@ class Setting(Base):
         Integer, default=15, server_default=text("15"), nullable=False
     )
     window_temp_drop_threshold_k: Mapped[Decimal] = mapped_column(
-        Numeric(3, 1), default=Decimal("1.5"), server_default=text("1.5"), nullable=False
+        Numeric(3, 1), default=Decimal("0.8"), server_default=text("0.8"), nullable=False
     )
     window_temp_drop_hold_minutes: Mapped[int] = mapped_column(
         Integer, default=30, server_default=text("30"), nullable=False

@@ -623,13 +623,27 @@ def _add_reading(
     )
 
 
+def _add_drop(
+    session: Session, device_id: int, capability_id: int, at: datetime, low: Decimal
+) -> None:
+    """A history that reads as a fall to `low` when judged at `at`: level for two
+    windows and more, then `low`, held for the confirmation minutes."""
+    for minutes_before in (2 * _DROP_WINDOW_MINUTES + 5, _DROP_WINDOW_MINUTES + 4):
+        _add_reading(
+            session,
+            device_id,
+            capability_id,
+            Decimal("22.0"),
+            at - timedelta(minutes=minutes_before),
+        )
+    _add_reading(session, device_id, capability_id, low, at - timedelta(minutes=2))
+
+
 def test_a_drop_at_exactly_the_threshold_opens_the_window(session: Session) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "sturz-an-schwelle-zone")
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, EMPFANGEN_AM
+    _add_drop(
+        session, device_id, temperature.id, EMPFANGEN_AM, Decimal("22.0") - _DROP_THRESHOLD_K
     )
 
     advance_zone_state(session, EMPFANGEN_AM)
@@ -644,14 +658,12 @@ def test_a_drop_at_exactly_the_threshold_opens_the_window(session: Session) -> N
 def test_a_drop_just_under_the_threshold_does_not_open_the_window(session: Session) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "sturz-knapp-darunter-zone")
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
-    _add_reading(
+    _add_drop(
         session,
         device_id,
         temperature.id,
-        Decimal("22.0") - _DROP_THRESHOLD_K + Decimal("0.01"),
         EMPFANGEN_AM,
+        Decimal("22.0") - _DROP_THRESHOLD_K + Decimal("0.01"),
     )
 
     advance_zone_state(session, EMPFANGEN_AM)
@@ -668,14 +680,14 @@ def test_a_slow_cooldown_does_not_open_the_window(session: Session) -> None:
     never be mistaken for an opened window."""
     zone, _settings, temperature = _temp_drop_zone(session, "langsames-auskuehlen-zone")
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
+    start = EMPFANGEN_AM - timedelta(minutes=3 * _DROP_WINDOW_MINUTES)
     for step, value in enumerate(("21.00", "20.95", "20.90", "20.85")):
         _add_reading(
             session,
             device_id,
             temperature.id,
             Decimal(value),
-            start + timedelta(minutes=step * (_DROP_WINDOW_MINUTES // 3)),
+            start + timedelta(minutes=step * _DROP_WINDOW_MINUTES),
         )
 
     advance_zone_state(session, EMPFANGEN_AM)
@@ -690,14 +702,14 @@ def test_the_end_of_a_heating_phase_does_not_open_the_window(session: Session) -
     so this must not read as a dropped, opened-window temperature."""
     zone, _settings, temperature = _temp_drop_zone(session, "heizphasenende-zone")
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
+    start = EMPFANGEN_AM - timedelta(minutes=3 * _DROP_WINDOW_MINUTES)
     for step, value in enumerate(("20.50", "20.90", "21.00", "21.00")):
         _add_reading(
             session,
             device_id,
             temperature.id,
             Decimal(value),
-            start + timedelta(minutes=step * (_DROP_WINDOW_MINUTES // 3)),
+            start + timedelta(minutes=step * _DROP_WINDOW_MINUTES),
         )
 
     advance_zone_state(session, EMPFANGEN_AM)
@@ -748,7 +760,7 @@ def test_the_switch_on_without_a_temperature_source_never_opens_the_window(
 
 def test_a_reporting_gap_mid_window_still_yields_a_correct_result(session: Session) -> None:
     """Distinct from the short-history case above: there is plenty of history
-    here (readings well before the gap, and `history_covers_duration` is true),
+    here (readings well before the gap),
     just none *during* a stretch of the window -- a real Zigbee reporting
     outage, not a sensor only just assigned. Only a handful of readings end up
     inside the window either side of the gap; the query must work with exactly
@@ -756,15 +768,19 @@ def test_a_reporting_gap_mid_window_still_yields_a_correct_result(session: Sessi
     the correct verdict."""
     zone, _settings, temperature = _temp_drop_zone(session, "meldeluecke-zone")
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
+    start = EMPFANGEN_AM - timedelta(minutes=3 * _DROP_WINDOW_MINUTES)
     _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
     _add_reading(
         session, device_id, temperature.id, Decimal("22.05"), start + timedelta(minutes=1)
     )
-    # A reporting gap follows -- nothing stored for several minutes -- before a
-    # single reading right at "now" shows the drop.
+    # A reporting gap follows -- nothing stored for most of half an hour -- before
+    # a single reading shortly before "now" shows the drop.
     _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, EMPFANGEN_AM
+        session,
+        device_id,
+        temperature.id,
+        Decimal("22.0") - _DROP_THRESHOLD_K,
+        EMPFANGEN_AM - timedelta(minutes=2),
     )
 
     advance_zone_state(session, EMPFANGEN_AM)
@@ -780,10 +796,8 @@ def test_a_triggered_suspicion_holds_without_a_fresh_drop_and_then_lapses(
 ) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "vermutung-haelt-zone")
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, EMPFANGEN_AM
+    _add_drop(
+        session, device_id, temperature.id, EMPFANGEN_AM, Decimal("22.0") - _DROP_THRESHOLD_K
     )
 
     advance_zone_state(session, EMPFANGEN_AM)
@@ -833,10 +847,8 @@ def test_a_single_flicker_at_the_hold_boundary_does_not_reset_the_streak(
     after (within `window_temp_drop_gap_tolerance_minutes`)."""
     zone, _settings, temperature = _temp_drop_zone(session, "einzelner-ausreisser-zone")
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, EMPFANGEN_AM
+    _add_drop(
+        session, device_id, temperature.id, EMPFANGEN_AM, Decimal("22.0") - _DROP_THRESHOLD_K
     )
     advance_zone_state(session, EMPFANGEN_AM)
     opened_at = EMPFANGEN_AM
@@ -850,14 +862,7 @@ def test_a_single_flicker_at_the_hold_boundary_does_not_reset_the_streak(
     # time, the room's own noise makes it miss: the current reading matches
     # its own recent history instead of showing a further drop.
     flicker_at = opened_at + timedelta(minutes=_DROP_HOLD_MINUTES)
-    _add_reading(
-        session,
-        device_id,
-        temperature.id,
-        Decimal("22.0"),
-        flicker_at - timedelta(minutes=_DROP_WINDOW_MINUTES),
-    )
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), flicker_at)
+    _add_drop(session, device_id, temperature.id, flicker_at, Decimal("22.0"))
     advance_zone_state(session, flicker_at)
     state = session.get(ZoneState, zone.id)
     assert state is not None
@@ -871,16 +876,7 @@ def test_a_single_flicker_at_the_hold_boundary_does_not_reset_the_streak(
     # Five minutes later -- well within the default ten-minute tolerance -- a
     # genuine drop is detected again.
     resumed_at = flicker_at + timedelta(minutes=5)
-    _add_reading(
-        session,
-        device_id,
-        temperature.id,
-        Decimal("22.0"),
-        resumed_at - timedelta(minutes=_DROP_WINDOW_MINUTES),
-    )
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, resumed_at
-    )
+    _add_drop(session, device_id, temperature.id, resumed_at, Decimal("22.0") - _DROP_THRESHOLD_K)
     advance_zone_state(session, resumed_at)
     state = session.get(ZoneState, zone.id)
     assert state is not None
@@ -912,10 +908,8 @@ def test_the_cap_forces_a_silence_once_a_streak_runs_too_long(session: Session) 
     settings.window_temp_drop_max_suspected_minutes = cap_minutes
     settings.window_temp_drop_silence_minutes = silence_minutes
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, EMPFANGEN_AM
+    _add_drop(
+        session, device_id, temperature.id, EMPFANGEN_AM, Decimal("22.0") - _DROP_THRESHOLD_K
     )
     advance_zone_state(session, EMPFANGEN_AM)
     state = session.get(ZoneState, zone.id)
@@ -932,16 +926,7 @@ def test_the_cap_forces_a_silence_once_a_streak_runs_too_long(session: Session) 
     # feedback loop the cap exists to break -- yet detection must now stand
     # down instead of trusting it.
     at_cap = opened_at + timedelta(minutes=cap_minutes)
-    _add_reading(
-        session,
-        device_id,
-        temperature.id,
-        Decimal("22.0"),
-        at_cap - timedelta(minutes=_DROP_WINDOW_MINUTES),
-    )
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, at_cap
-    )
+    _add_drop(session, device_id, temperature.id, at_cap, Decimal("22.0") - _DROP_THRESHOLD_K)
     advance_zone_state(session, at_cap)
     state = session.get(ZoneState, zone.id)
     assert state is not None
@@ -962,10 +947,8 @@ def test_silence_blocks_a_fresh_drop_then_lapses_and_trusts_one_again(
     settings.window_temp_drop_max_suspected_minutes = cap_minutes
     settings.window_temp_drop_silence_minutes = silence_minutes
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, EMPFANGEN_AM
+    _add_drop(
+        session, device_id, temperature.id, EMPFANGEN_AM, Decimal("22.0") - _DROP_THRESHOLD_K
     )
     advance_zone_state(session, EMPFANGEN_AM)
 
@@ -976,16 +959,7 @@ def test_silence_blocks_a_fresh_drop_then_lapses_and_trusts_one_again(
     advance_zone_state(session, EMPFANGEN_AM + timedelta(minutes=15))
 
     at_cap = EMPFANGEN_AM + timedelta(minutes=cap_minutes)
-    _add_reading(
-        session,
-        device_id,
-        temperature.id,
-        Decimal("22.0"),
-        at_cap - timedelta(minutes=_DROP_WINDOW_MINUTES),
-    )
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, at_cap
-    )
+    _add_drop(session, device_id, temperature.id, at_cap, Decimal("22.0") - _DROP_THRESHOLD_K)
     advance_zone_state(session, at_cap)
     state = session.get(ZoneState, zone.id)
     assert state is not None
@@ -995,19 +969,12 @@ def test_silence_blocks_a_fresh_drop_then_lapses_and_trusts_one_again(
     # Still inside the silence: an even steeper fresh drop must not reopen it,
     # and the deadline itself must not move.
     mid_silence = at_cap + timedelta(minutes=5)
-    _add_reading(
+    _add_drop(
         session,
         device_id,
         temperature.id,
-        Decimal("22.0"),
-        mid_silence - timedelta(minutes=_DROP_WINDOW_MINUTES),
-    )
-    _add_reading(
-        session,
-        device_id,
-        temperature.id,
-        Decimal("22.0") - _DROP_THRESHOLD_K - Decimal("2"),
         mid_silence,
+        Decimal("22.0") - _DROP_THRESHOLD_K - Decimal("2"),
     )
     advance_zone_state(session, mid_silence)
     state = session.get(ZoneState, zone.id)
@@ -1016,17 +983,13 @@ def test_silence_blocks_a_fresh_drop_then_lapses_and_trusts_one_again(
     assert state.window_open_by_temperature is False
     assert state.window_temp_drop_silence_until == silence_until
 
+    # The room recovers, so that the next fall is a fresh one.
+    _add_reading(session, device_id, temperature.id, Decimal("22.0"), mid_silence)
+
     # Once the silence has lapsed, a fresh drop is trusted again.
     after_silence = silence_until + timedelta(minutes=1)
-    _add_reading(
-        session,
-        device_id,
-        temperature.id,
-        Decimal("22.0"),
-        after_silence - timedelta(minutes=_DROP_WINDOW_MINUTES),
-    )
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, after_silence
+    _add_drop(
+        session, device_id, temperature.id, after_silence, Decimal("22.0") - _DROP_THRESHOLD_K
     )
     advance_zone_state(session, after_silence)
     state = session.get(ZoneState, zone.id)
@@ -1046,14 +1009,12 @@ def test_a_real_window_contact_governs_exclusively_even_when_it_reads_unknown(
     zone's own recent temperature drop looks."""
     zone, _settings, temperature = _temp_drop_zone(session, "kontakt-und-temperatur-zone")
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
-    _add_reading(
+    _add_drop(
         session,
         device_id,
         temperature.id,
-        Decimal("22.0") - _DROP_THRESHOLD_K - Decimal("2"),
         EMPFANGEN_AM,
+        Decimal("22.0") - _DROP_THRESHOLD_K - Decimal("2"),
     )
     # A window contact assigned to the same zone, but stale -- old enough to read
     # as unknown under the (very short) sensor timeout below.
@@ -1091,14 +1052,12 @@ def test_the_switch_off_never_opens_the_window_from_temperature_alone(
     zone, _settings, temperature = _temp_drop_zone(session, "schalter-aus-zone")
     zone.window_temp_drop_detection_enabled = False
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
-    _add_reading(
+    _add_drop(
         session,
         device_id,
         temperature.id,
-        Decimal("22.0") - _DROP_THRESHOLD_K - Decimal("2"),
         EMPFANGEN_AM,
+        Decimal("22.0") - _DROP_THRESHOLD_K - Decimal("2"),
     )
 
     advance_zone_state(session, EMPFANGEN_AM)
@@ -1132,10 +1091,8 @@ def test_the_cold_window_alarm_applies_to_a_temperature_inferred_window_too(
         )
     )
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    start = EMPFANGEN_AM - timedelta(minutes=_DROP_WINDOW_MINUTES)
-    _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
-    _add_reading(
-        session, device_id, temperature.id, Decimal("22.0") - _DROP_THRESHOLD_K, EMPFANGEN_AM
+    _add_drop(
+        session, device_id, temperature.id, EMPFANGEN_AM, Decimal("22.0") - _DROP_THRESHOLD_K
     )
 
     # Just triggered -- not yet long enough for the alarm.

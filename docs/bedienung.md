@@ -299,7 +299,8 @@ beobachten.
 **Regelvorgaben** fasst die anlagenweiten Werte zusammen, die ein Raum erbt, solange er
 nichts Eigenes einträgt: Regelzyklus, Hysterese, Mindest-Schaltdauern, Sensor-Timeouts und
 die PI-Regelung. Eigene Seiten gibt es für **Temperaturmodi**, **Fenster & Alarm**
-(Fenster-Erkennung per Temperatursturz, Alarm bei vergessen offenem Fenster),
+(Fenster-Erkennung per Temperatursturz, Alarm bei vergessen offenem Fenster; die Erkennung
+vergleicht jeden Fühler mit seinem Stand zu Beginn des Zeitfensters, Vorgabe 0,8 K in 15 Minuten),
 **Notbetrieb & Sensorfehler** (siehe unten), **Sonnenabsenkung** (Standort und Vorausschau;
 die Absenkung bleibt nie unter dem Frostschutz des Raums) und **Außenfühler** (Quelle der
 Außentemperatur). Ein leeres Feld in einem Raum bedeutet überall: Wert erben.

@@ -14,249 +14,157 @@ from thermoctl.domain.window_temperature_drop import (
     temperature_detection_still_holding,
     temperature_detection_still_silenced,
     temperature_drop_history_cutoff,
+    temperature_drop_k,
     window_open_suspected,
 )
 
 NOW = datetime(2026, 9, 6, 18, 0)
 
 
-# --- window_open_suspected ----------------------------------------------------
+# --- temperature_drop_k / window_open_suspected -------------------------------
 
 
-def test_a_steep_drop_at_exactly_the_threshold_is_suspected() -> None:
-    """The boundary belongs to the suspicious side, the same convention
-    `stuck_reading`'s own boundary test in `tests/test_fault.py` uses."""
-    values = [Decimal("21.0"), Decimal("21.0") - WINDOW_TEMP_DROP_THRESHOLD_K]
+def _samples(*points: tuple[float, str]) -> list[tuple[datetime, Decimal]]:
+    """`(minutes before NOW, value)` pairs, oldest first."""
+    return [(NOW - timedelta(minutes=ago), Decimal(value)) for ago, value in points]
 
-    assert window_open_suspected(values, history_covers_duration=True) is True
+
+def _minutely(levels: dict[int, str]) -> list[tuple[datetime, Decimal]]:
+    """One reading a minute from 60 minutes ago: `levels[ago]` applies from that
+    many minutes ago until the next entry."""
+    samples = []
+    value = levels[max(levels)]
+    for ago in range(max(levels), -1, -1):
+        value = levels.get(ago, value)
+        samples.append((NOW - timedelta(minutes=ago), Decimal(value)))
+    return samples
+
+
+def _suspected(samples: list[tuple[datetime, Decimal]], **extra: Decimal) -> bool:
+    return window_open_suspected(samples, now=NOW, window_minutes=15, **extra)
+
+
+def test_a_drop_at_exactly_the_threshold_is_suspected() -> None:
+    samples = _minutely({60: "21.0", 5: str(Decimal("21.0") - WINDOW_TEMP_DROP_THRESHOLD_K)})
+
+    assert _suspected(samples) is True
 
 
 def test_a_drop_just_under_the_threshold_is_not_suspected() -> None:
-    values = [
-        Decimal("21.0"),
-        Decimal("21.0") - WINDOW_TEMP_DROP_THRESHOLD_K + Decimal("0.01"),
+    low = Decimal("21.0") - WINDOW_TEMP_DROP_THRESHOLD_K + Decimal("0.01")
+
+    assert _suspected(_minutely({60: "21.0", 5: str(low)})) is False
+
+
+def test_the_level_held_when_the_window_began_counts_although_reported_before_it() -> None:
+    """The defect that kept the first version silent: a report-on-change sensor's
+    last report before the fall is older than the window."""
+    samples = _samples((50, "23.32"), (40, "23.25"), (30, "23.19"), (3, "22.56"), (0, "22.34"))
+
+    assert temperature_drop_k(samples, now=NOW, window_minutes=15) == Decimal("0.63")
+    # Two minutes later the second, lower report has held long enough.
+    later = NOW + timedelta(minutes=2)
+    assert temperature_drop_k(samples, now=later, window_minutes=15) == Decimal("0.85")
+    assert window_open_suspected(samples, now=later, window_minutes=15) is True
+
+
+def test_a_steady_fall_is_measured_from_where_the_window_began() -> None:
+    """0.1 K every two minutes: 0.9 K between the level fifteen to nineteen minutes
+    ago and the last two minutes."""
+    samples = [
+        (NOW - timedelta(minutes=ago), Decimal("20.0") + Decimal("0.1") * (ago // 2))
+        for ago in range(60, -1, -1)
     ]
 
-    assert window_open_suspected(values, history_covers_duration=True) is False
+    assert temperature_drop_k(samples, now=NOW, window_minutes=15) == Decimal("0.7")
 
 
-def test_a_slow_ordinary_cooldown_never_triggers() -> None:
-    """The motivating negative case: heating stops, the room drifts down a few
-    tenths of a Kelvin across the window -- nowhere near a window being opened."""
-    values = [Decimal("21.00"), Decimal("20.95"), Decimal("20.90"), Decimal("20.85")]
+def test_a_one_minute_dip_does_not_count() -> None:
+    samples = _minutely({60: "21.0", 1: "19.0", 0: "21.0"})
+    samples_ending_in_the_dip = _minutely({60: "21.0", 0: "19.0"})
 
-    assert window_open_suspected(values, history_covers_duration=True) is False
-
-
-def test_the_end_of_a_heating_phase_is_not_a_drop() -> None:
-    """Temperature rising while heat was on, then levelling off right at the
-    setpoint as the heater switches off -- the room never actually falls."""
-    values = [Decimal("20.50"), Decimal("20.90"), Decimal("21.00"), Decimal("21.00")]
-
-    assert window_open_suspected(values, history_covers_duration=True) is False
+    assert _suspected(samples) is False
+    assert _suspected(samples_ending_in_the_dip) is False
 
 
-def test_a_steep_drop_starting_mid_window_is_still_caught() -> None:
-    """The room holds at a plateau for a while, then falls steeply -- the
-    reference (the second-highest of the readings before the current one, once
-    there are at least three of them) must reflect the recent plateau, not get
-    pulled down by an unrelated, much older, lower reading earlier in the same
-    window."""
-    values = [
-        Decimal("19.00"),  # an old, unrelated low reading early in the window
-        Decimal("20.10"),
-        Decimal("20.10"),
-        Decimal("20.10"),
-        Decimal("20.10") - WINDOW_TEMP_DROP_THRESHOLD_K,
-    ]
+def test_a_fall_that_only_undoes_a_recent_rise_is_not_a_window() -> None:
+    """After a shower, or a few minutes of one stale high report: steep from the
+    peak, but the room is no colder than two windows ago."""
+    samples = _minutely({60: "20.0", 25: "21.6", 5: "20.0"})
 
-    assert window_open_suspected(values, history_covers_duration=True) is True
+    assert _suspected(samples) is False
 
 
-def test_a_single_noisy_high_outlier_does_not_fake_a_drop() -> None:
-    """Cross-review finding: a plain `max()` reference lets one spurious high
-    reading -- a Zigbee reporting glitch, a brief radio dropout -- fake a steep
-    drop on its own. The room here never really moves outside +/-0.1 K except
-    for that single outlier; with (as here) at least three readings before the
-    current one, the second-highest of them must not be fooled by it the way a
-    bare maximum would be."""
-    values = [
-        Decimal("20.90"),
-        Decimal("21.00"),
-        Decimal("20.90") + WINDOW_TEMP_DROP_THRESHOLD_K + Decimal("1"),  # the outlier
-        Decimal("20.95"),
-        Decimal("21.00"),  # current reading, unremarkable
-    ]
+def test_the_room_must_also_be_half_a_threshold_colder_than_two_windows_ago() -> None:
+    """A rise of 0.5 K before the window opened still leaves a real airing."""
+    samples = _minutely({60: "20.5", 25: "21.0", 5: "20.0"})
 
-    assert window_open_suspected(values, history_covers_duration=True) is False
+    assert temperature_drop_k(samples, now=NOW, window_minutes=15) == Decimal("1.0")
+    assert _suspected(samples) is True
 
 
-def test_the_reviewers_own_two_historical_readings_are_still_detected() -> None:
-    """Second cross-review round, Befund 2: a median over the two historical
-    readings here -- one old, one at the actual pre-drop peak -- comes out to
-    1.45 K against the 1.5 K default threshold and misses the drop entirely,
-    right when fast detection matters most (just after a window opens, when
-    only a couple of readings could possibly show it yet). With fewer than
-    three historical readings there is nothing to safely discard, so the
-    reference stays their plain maximum (20.10), exactly reproducing the
-    original, pre-median behaviour this reviewer's own numbers checked
-    against: a 1.50 K drop, at the default threshold, detected."""
-    values = [Decimal("20.00"), Decimal("20.10"), Decimal("18.60")]
+def test_a_rare_sensor_keeping_one_spurious_low_value_is_the_accepted_gap() -> None:
+    samples = _samples((50, "21.0"), (40, "21.0"), (30, "21.0"), (20, "21.0"), (8, "19.5"))
 
-    assert window_open_suspected(values, history_covers_duration=True) is True
+    assert _suspected(samples) is True
 
 
-def test_the_reviewers_own_numbers_are_not_detected_by_a_plain_median() -> None:
-    """Pins the regression itself down, not just its fix: this is the exact
-    computation a reviewer found by hand against the (now removed) median
-    implementation -- 1.45 K, short of the 1.5 K threshold -- so this failing
-    directly proves the historical maximum, not the median, is genuinely what
-    fires here, rather than merely asserting the right outcome for the wrong
-    reason."""
-    import statistics
+def test_a_report_is_not_carried_forward_for_more_than_an_hour() -> None:
+    """After a longer silence a lower value says nothing about how fast it fell."""
+    samples = _samples((100, "21.0"), (3, "19.0"))
 
-    historical = [Decimal("20.00"), Decimal("20.10")]
-    current = Decimal("18.60")
-
-    drop_via_median = statistics.median(historical) - current
-
-    assert drop_via_median < WINDOW_TEMP_DROP_THRESHOLD_K
+    assert temperature_drop_k(samples, now=NOW, window_minutes=15) is None
+    assert _suspected(samples) is False
 
 
-def test_a_single_outlier_can_still_fool_a_short_history() -> None:
-    """The accepted residual gap, held down by a test rather than left only in
-    the docstring: with just two readings before the current one, there is
-    nothing to out-vote a single spurious high value with, so it can still
-    fake a drop here exactly as an unfixed `max()`-only version always could
-    -- up to the plausibility cap below, which this outlier deliberately
-    stays under. This is the deliberate trade-off documented in the module
-    docstring's "residual gap" section, not an oversight -- protecting the
-    two- and one-reading case too would mean discarding data these short
-    windows do not have to spare, and would cost exactly the sensitivity the
-    previous test above depends on."""
-    values = [
-        Decimal("20.90"),
-        Decimal("20.90") + WINDOW_TEMP_DROP_THRESHOLD_K + Decimal("1"),  # the sole outlier
-        Decimal("21.00"),  # current reading, unremarkable
-    ]
-
-    assert window_open_suspected(values, history_covers_duration=True) is True
+@pytest.mark.parametrize(
+    "samples",
+    [
+        [],
+        _samples((0, "19.0")),
+        # Long enough for the window itself, too short for the comparison before it.
+        _samples((25, "21.0"), (3, "19.0")),
+    ],
+)
+def test_too_short_a_history_is_never_suspected(
+    samples: list[tuple[datetime, Decimal]],
+) -> None:
+    assert temperature_drop_k(samples, now=NOW, window_minutes=15) is None
+    assert _suspected(samples) is False
 
 
-def test_two_simultaneous_outliers_defeat_the_second_highest_defense() -> None:
-    """Third cross-review round, not previously named: with two spurious high
-    readings instead of one, the second-highest value *is* the second
-    outlier, and the out-vote the previous fix relies on never happens.
-    Reviewer's own numbers, computed by hand against the running code: a
-    reference of 29.0 against a current reading of 21.0 is an 8.0 K drop --
-    a false alarm, even though the room never actually moved. The
-    plausibility cap (below the module's threshold-derived ceiling) is what
-    catches this, not the reference statistic."""
-    values = [Decimal("21.0"), Decimal("30.0"), Decimal("29.0"), Decimal("21.0")]
+def test_a_custom_threshold_is_honoured() -> None:
+    samples = _minutely({60: "21.0", 5: "20.5"})
 
-    assert window_open_suspected(values, history_covers_duration=True) is False
-
-
-def test_two_simultaneous_outliers_would_have_triggered_without_the_cap() -> None:
-    """Pins the regression down, not just its fix -- the same discipline
-    `test_the_reviewers_own_numbers_are_not_detected_by_a_plain_median` above
-    already applies to the median regression: recomputes the reviewer's own
-    8.0 K by hand, against the exact reference logic `window_open_suspected`
-    uses (the second-highest of the historical readings), to prove the
-    plausibility cap is genuinely what rejects the case above, not some
-    unrelated effect of the numbers chosen."""
-    historical = [Decimal("21.0"), Decimal("30.0"), Decimal("29.0")]
-    current = Decimal("21.0")
-
-    reference = sorted(historical, reverse=True)[1]
-    drop_without_the_cap = reference - current
-
-    assert drop_without_the_cap == Decimal("8.0")
-    assert drop_without_the_cap >= WINDOW_TEMP_DROP_THRESHOLD_K
-    assert drop_without_the_cap >= WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K
-
-
-def test_two_simultaneous_outliers_with_four_historical_readings_too() -> None:
-    """The reviewer's own second example: the same failure with a fourth,
-    unremarkable historical reading added, confirming the plausibility cap
-    catches it regardless of how many historical readings there happen to
-    be, not only in the exact three-reading case above."""
-    values = [
-        Decimal("21.0"),
-        Decimal("21.1"),
-        Decimal("30.0"),
-        Decimal("29.0"),
-        Decimal("21.0"),
-    ]
-
-    assert window_open_suspected(values, history_covers_duration=True) is False
+    assert _suspected(samples, drop_threshold_k=Decimal("0.4")) is True
+    assert _suspected(samples, drop_threshold_k=Decimal("0.6")) is False
 
 
 def test_the_plausibility_cap_boundary_belongs_to_the_implausible_side() -> None:
-    """The same boundary convention every other threshold in this module
-    uses. Two historical readings, so the reference is their plain maximum --
-    isolates the cap itself from the second-highest logic exercised above."""
-    just_under = [
-        Decimal("21.0"),
-        Decimal("21.0") + WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K - Decimal("0.01"),
-        Decimal("21.0"),
-    ]
-    exactly_at = [
-        Decimal("21.0"),
-        Decimal("21.0") + WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K,
-        Decimal("21.0"),
-    ]
+    cap = WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K
+    just_under = _minutely({60: str(Decimal("15.0") + cap - Decimal("0.01")), 5: "15.0"})
+    exactly_at = _minutely({60: str(Decimal("15.0") + cap), 5: "15.0"})
 
-    assert window_open_suspected(just_under, history_covers_duration=True) is True
-    assert window_open_suspected(exactly_at, history_covers_duration=True) is False
+    assert _suspected(just_under) is True
+    assert _suspected(exactly_at) is False
 
 
 def test_a_custom_plausibility_cap_is_honoured() -> None:
-    values = [Decimal("21.0"), Decimal("25.0"), Decimal("21.0")]
+    samples = _minutely({60: "25.0", 5: "21.0"})
 
-    assert window_open_suspected(
-        values, history_covers_duration=True, max_plausible_drop_k=Decimal("3.0")
-    ) is False
-    assert window_open_suspected(
-        values, history_covers_duration=True, max_plausible_drop_k=Decimal("5.0")
-    ) is True
+    assert _suspected(samples, max_plausible_drop_k=Decimal("3.0")) is False
+    assert _suspected(samples, max_plausible_drop_k=Decimal("5.0")) is True
 
 
 def test_the_plausibility_cap_never_masks_the_highest_configurable_threshold() -> None:
-    """The invariant the module docstring's derivation depends on: the cap
-    must sit strictly above the highest `window_temp_drop_threshold_k` an
-    operator could ever configure (`domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`),
-    or a legitimately configured, maximally-conservative threshold could be
-    silently defeated by the very cap meant to protect detection, not gut
-    it. Imported locally to keep this module's own tests free of a dependency
-    on `domain.plant_settings` everywhere else."""
+    """The cap must sit strictly above the highest `window_temp_drop_threshold_k`
+    an operator could ever configure, or a legitimately configured threshold
+    could be silently defeated by it."""
     from thermoctl.domain.plant_settings import WINDOW_TEMP_DROP_LIMITS
 
     _minimum, maximum_threshold_k = WINDOW_TEMP_DROP_LIMITS["window_temp_drop_threshold_k"]
 
     assert WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K > maximum_threshold_k
-
-
-def test_insufficient_history_is_never_suspected_even_with_a_steep_drop() -> None:
-    values = [Decimal("21.0"), Decimal("21.0") - WINDOW_TEMP_DROP_THRESHOLD_K - Decimal("2")]
-
-    assert window_open_suspected(values, history_covers_duration=False) is False
-
-
-@pytest.mark.parametrize("values", [[], [Decimal("21.0")]])
-def test_fewer_than_two_samples_is_never_suspected(values: list[Decimal]) -> None:
-    assert window_open_suspected(values, history_covers_duration=True) is False
-
-
-def test_a_custom_threshold_is_honoured() -> None:
-    values = [Decimal("21.0"), Decimal("20.5")]
-
-    assert window_open_suspected(
-        values, history_covers_duration=True, drop_threshold_k=Decimal("0.4")
-    ) is True
-    assert window_open_suspected(
-        values, history_covers_duration=True, drop_threshold_k=Decimal("0.6")
-    ) is False
 
 
 # --- temperature_detection_still_holding --------------------------------------
@@ -333,8 +241,9 @@ def test_no_deadline_is_never_silenced() -> None:
 # --- temperature_drop_history_cutoff -------------------------------------------
 
 
-def test_history_cutoff_subtracts_the_window() -> None:
-    assert temperature_drop_history_cutoff(NOW, 15) == NOW - timedelta(minutes=15)
+def test_history_cutoff_reaches_back_far_enough_for_every_level() -> None:
+    """Two windows, five baseline minutes and one hour of carried-forward report."""
+    assert temperature_drop_history_cutoff(NOW, 15) == NOW - timedelta(minutes=95)
 
 
 # --- temperature_detection_gap_within_tolerance --------------------------------

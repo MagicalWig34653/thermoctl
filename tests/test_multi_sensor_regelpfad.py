@@ -274,8 +274,8 @@ def _drop_zone(session: Session, name: str) -> Zone:
 
 
 def _history(session: Session, device_id: int, start: str, end: str) -> None:
-    _reading(session, device_id, start, T0 - timedelta(minutes=WINDOW_MIN))
-    _reading(session, device_id, end, T0)
+    _reading(session, device_id, start, T0 - timedelta(minutes=2 * WINDOW_MIN + 5))
+    _reading(session, device_id, end, T0 - timedelta(minutes=2))
 
 
 def test_a_drop_at_any_one_sensor_opens_the_window(session: Session) -> None:

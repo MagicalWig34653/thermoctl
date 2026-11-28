@@ -7,6 +7,7 @@ returns what it was written to return.
 """
 
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from sqlalchemy.orm import Session
@@ -18,7 +19,7 @@ from tests.helpers import (
     sensor_status_of,
 )
 from tests.test_ingest import _capability as capability
-from tests.window_traces import AIRINGS, NOT_AIRINGS, Trace
+from tests.window_traces import AIRINGS, JITTERY_SENSOR, NOT_AIRINGS, Trace
 from thermoctl.db.models.device import ZoneTemperatureSource
 from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.state import ZoneState
@@ -28,10 +29,12 @@ BASE = datetime(2026, 1, 10, 6, 0)
 CYCLE = timedelta(seconds=60)
 
 
-def _replay(session: Session, trace: Trace) -> list[int]:
+def _replay(session: Session, trace: Trace, threshold_k: str | None = None) -> list[int]:
     """The offsets (seconds) of every cycle at which the zone counted as open."""
     settings = create_settings(session)
     settings.default_sensor_timeout_seconds = 86400
+    if threshold_k is not None:
+        settings.window_temp_drop_threshold_k = Decimal(threshold_k)
     for code in ("ok", "veraltet", "keine_quelle"):
         sensor_status_of(session, code)
     temperature = capability(session, "temperature")
@@ -79,3 +82,12 @@ def test_a_real_airing_is_noticed_in_time(session: Session, name: str) -> None:
 @pytest.mark.parametrize("name", sorted(NOT_AIRINGS))
 def test_ordinary_cooling_and_noise_are_not_a_window(session: Session, name: str) -> None:
     assert _replay(session, NOT_AIRINGS[name]) == []
+
+
+@pytest.mark.parametrize(("threshold_k", "triggers"), [(None, True), ("1.1", False)])
+def test_a_sensor_jittering_by_the_threshold_is_the_known_limit(
+    session: Session, threshold_k: str | None, triggers: bool
+) -> None:
+    """Held down rather than left to prose: temperature alone cannot tell this
+    from an airing. A higher threshold for such a sensor silences it."""
+    assert bool(_replay(session, JITTERY_SENSOR, threshold_k)) is triggers

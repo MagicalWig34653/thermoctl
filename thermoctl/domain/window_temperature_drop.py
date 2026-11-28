@@ -6,104 +6,63 @@ contact, once assigned, decides exclusively, even while it currently reads
 unknown. This module exists for the remaining case, a zone with no contact and the
 per-zone switch (`Zone.window_temp_drop_detection_enabled`, default off) turned on.
 
-**The trigger.** `window_open_suspected()` below is the same shape as
-`domain.fault.stuck_reading`, deliberately: a pure function over a short trailing
-window of measurements, with a threshold that is a documented, adjustable guess
-rather than an invented constant. A fast *drop* -- Kelvin lost within a short,
-configurable number of minutes -- is what separates a window being opened from a
-room merely cooling once heating stops or a sensor slowly drifting: opening a
-window to a cold outside pulls noticeably more heat out of the air right at the
-sensor, within minutes, than either of those ever does. `services/ingest.py`
-builds the trailing window and decides whether the stored history reaches back far
-enough to trust it (`history_covers_duration`, exactly the same contract
-`stuck_reading` already established) -- this module never touches the database or
-the clock.
+**The trigger.** `window_open_suspected()` below asks one question: *is the room
+clearly colder than it was when the trailing window began?* It is a pure function
+over one sensor's timestamped readings; `services/ingest.py` fetches them, this
+module never touches the database or the clock.
 
-**The reference point: not the plain maximum, and not its median either.**
-Second cross-review round, two findings against the first fix (a bare maximum,
-then a median over every reading before the current one):
+**How the readings are compared.** Each sensor is read as a step function: a
+report counts as the current value until the next one arrives, for at most
+`WINDOW_TEMP_DROP_MAX_HOLD_MINUTES`. Three levels are taken from it, all on a
+one-minute grid:
 
-* A single noisy sample -- a Zigbee reporting glitch, a brief radio dropout that
-  reports a stale-but-plausible high value -- can inflate a plain `max()` enough
-  to fake a drop against an otherwise unremarkable room (first finding).
-* The median over-corrected: it needs the readings *after* a drop begins to
-  already be the **majority** of the historical readings before it reflects them
-  at all, which is backwards for a short window -- right after a window opens is
-  exactly when only one or two readings could possibly show it yet, and a plain
-  median of, say, two historical readings (one old, one at the actual pre-drop
-  peak) can already sit far enough below the peak to miss a real drop entirely.
-  Measured on the reviewer's own example: `[20.00, 20.10, 18.60]` (threshold
-  1.5 K) reads as a 1.50 K drop against the plain maximum (correctly detected)
-  but only 1.45 K against the median of its two historical readings (missed) --
-  precisely the moment fast detection matters most, right after a window opens
-  and the trailing window still holds mostly old readings.
+* *before* -- the (low) median of the five minutes ending one window ago;
+* *earlier* -- the same, two windows ago;
+* *now* -- the **highest** of the last two minutes, so the lower level has to
+  have lasted that long.
 
-The reference used now: **the historical maximum, unless there are at least
-three historical readings to draw a second-highest from.** With fewer than
-three readings before the current one there is nothing to safely discard
-without also losing the only readings that could show an early drop at all --
-the reference is just their maximum, identical to the very first version of
-this function. With three or more, the reference is the **second-highest**
-of them: a single spurious high reading is simply out-voted by whatever the
-next-highest historical reading was, while two or more readings at the real
-pre-drop level still carry the comparison, unlike the median's need for an
-outright majority. Concretely, over the reviewer's own numbers again: two
-historical readings `[20.00, 20.10]` are too few to filter, so the reference
-stays their maximum (20.10), the drop against 18.60 is 1.50 K, and it is
-detected exactly as the very first version of this function did.
+The drop is `before - now`, but never more than twice `earlier - now`: the room
+must also be at least half a threshold colder than it was two windows ago.
 
-**Third cross-review round: two simultaneous outliers defeat the second-
-highest defense too.** Not previously named. The second-highest reference is
-only an out-vote against a *single* spurious reading -- with two of them
-(`[21.0, 30.0, 29.0]`, current `21.0`, reviewer's own numbers, and equally with
-four historical readings), the second-highest value **is itself** one of the
-two outliers: reference 29.0, drop 8.0 K, a fault that looks like a severe
-window opening even though the room never actually moved. Two consecutive
-noisy Zigbee reports are not exotic; the second-highest fix alone cannot
-out-vote a pair.
+**Why this replaced the first version** (diagnosed 2026-11-28 against real
+histories, because the first version had never triggered on the installation):
 
-Rather than keep making the reference statistic robust against ever more
-simultaneous outliers -- each fix only ever handles one more than the last,
-and is never the last word -- this closes the class of failure instead of the
-specific instance: `WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K` below caps how
-large a *computed* drop is ever trusted as real, independent of which
-reference method produced it. A drop bigger than any real single-window event
-in this timeframe could plausibly produce says more about the sensor than
-about the window -- exactly the reviewer's own framing. The line is derived
-from a value this codebase already committed to, not invented fresh: `domain.
-control.WINDOW_TEMP_DROP_LIMITS` already bounds the operator's own configurable
-`window_temp_drop_threshold_k` at 5.0 K, documented there as already "a swing
-an ordinary window opening could only produce over a much longer span than
-this feature ever measures" -- i.e. this codebase already asserts nothing
-past 5.0 K is a plausible same-window event, before this fix ever existed.
-6.0 K sits one Kelvin above that entire configurable range: high enough that
-it can never mask any threshold an operator is actually permitted to set (the
-highest of which, 5.0 K, already sits a full Kelvin below it), low enough to
-reject the reviewer's 8.0 K fault with room to spare. A genuine, extreme,
-wide-open window in frost that an operator deliberately configured
-`window_temp_drop_threshold_k` at its maximum to catch is therefore never at
-risk: nothing this feature is built to detect ever asks for more than 5.0 K,
-so a real event this severe was never going to need to cross 6.0 K to be
-caught -- only a reading claiming to be *more* severe than the feature's own
-most sensitive setting can ever exceed the cap, and that claim is exactly the
-one this fix distrusts.
+* It only looked at reports *inside* the trailing window. Zigbee sensors report
+  on change or every few minutes; the reading that held when the window began --
+  the very level the room fell from -- was usually just outside it and thrown
+  away. A real 0.85 K airing measured by a sensor reporting every ten minutes
+  was seen as 0.22 K at most, and for half of all cycles that sensor had fewer
+  than two readings in the window at all.
+* Its reference, the second-highest earlier reading, discarded exactly the
+  pre-drop level during a steady fall.
+* Its threshold, 1.5 K in 15 minutes, was a guess. In 108 days of one heating
+  season (four rooms, one value a minute) it was reached 1, 3, 1 and 0 times,
+  and never in a later late-summer recording of the current sensors.
 
-**The residual gap, stated plainly rather than hidden.** With only one or two
-readings before the current one -- the shortest supported window, or a sparse
-one after a reporting gap -- there are not enough historical readings to
-out-vote anything, and a single spurious high reading in that short history,
-**up to the plausibility cap above**, can still fake a drop exactly as the
-unfixed `max()`-only version always could. This is an accepted trade-off, not
-an oversight: demanding at least three historical readings before discarding
-one is what keeps a drop beginning right at the window's edge detectable at
-all (see the paragraph above); protecting the two- and one-reading case as
-well would need discarding data these short windows do not have to spare. A
-window with only sparse history is already the less certain case
-(`history_covers_duration`), and the operator who turns this feature on at all
-has already accepted that a temperature-only guess can be wrong in ways a real
-contact never is (see below). The plausibility cap narrows this gap -- an
-outlier can no longer fake an arbitrarily large drop, only one up to 6.0 K --
-without closing it outright.
+**What each part protects against.** The step function makes repeated reports of
+one value (Zigbee2MQTT republishes the temperature whenever any other property
+changes) count once, however many there are. The five-minute median stops a
+short spike from becoming the "before" level, and the two-minute confirmation
+stops a one-minute dip from counting as "now". The comparison two windows back
+rejects a fall that merely undoes a recent rise -- a bathroom after a shower, or
+a sensor reporting one stale high value for a few minutes -- because the room
+never got colder than it already was.
+
+**The residual gaps, stated plainly.** A sensor that reports rarely and sends one
+spurious *low* value keeps it as its level until its next report, and a drop of
+that size up to the plausibility cap is believed. A sensor whose own readings
+jitter by about the threshold will trigger on that jitter. The first drop is only
+recognised two minutes after it was reported, and detection needs two windows and
+a few minutes of history. An airing that cools the room by less than the
+threshold -- mild weather, a tilted window, a sensor far from it -- is not
+noticed: in the recordings above such airings were no faster than ordinary
+cooling, and temperature alone cannot tell them apart.
+
+**The plausibility cap.** `WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K` limits how
+large a computed drop is ever believed: a fall of that size within one window
+says more about the sensor than about a window. It sits one Kelvin above the
+largest threshold an operator may configure (`domain.plant_settings.
+WINDOW_TEMP_DROP_LIMITS`), so it can never mask a permitted setting.
 
 **What this deliberately cannot rule out** (the project owner asked this be
 written down, not glossed over): a door opened near the sensor, a draught from
@@ -238,9 +197,11 @@ the exact shape of this trade-off down as a passing test, the same way the
 short-history gap already is, rather than leaving it only in this paragraph.
 """
 
+from bisect import bisect_right
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from decimal import Decimal
+from statistics import median_low
 
 # How far back the drop is measured. Long enough that a handful of Zigbee reporting
 # gaps do not starve the window of samples; short enough that "steep" still means
@@ -248,24 +209,27 @@ from decimal import Decimal
 # Bounds in `domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`.
 WINDOW_TEMP_DROP_WINDOW_MINUTES = 15
 
-# The Kelvin drop across that window that counts as "steep enough to be a window,
-# not a cooldown". **This number is a reasoned guess, not a measurement of this or
-# any real installation** -- the project owner asked that this be said plainly
-# rather than dressed up as more certain than it is (task instructions, explicitly).
-# The reasoning behind the guess: ordinary post-heating cooldown in a reasonably
-# insulated room loses on the order of a few tenths of a Kelvin over fifteen
-# minutes (well below this line) -- **but only under ordinary operation**, where
-# the room is unheated for no longer than a normal control cycle allows; it does
-# not describe a room this very detection has already kept unheated for a
-# sustained stretch (see the module docstring's "feedback loop" section, and
-# `WINDOW_TEMP_DROP_MAX_SUSPECTED_MINUTES` below for the limit that follows from
-# that). A sensor anywhere near an opened window in cold weather typically loses
-# upwards of a full Kelvin in that time, often much faster right next to the
-# draught. 1.5 K sits with a clear margin above the former and comfortably inside
-# the latter -- but "typically" is not "always", which is exactly why the feature
-# defaults to **off** and the switch lives with the operator, not with this
-# default. Bounds in `domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`.
-WINDOW_TEMP_DROP_THRESHOLD_K = Decimal("1.5")
+# The Kelvin drop across that window that counts as a window rather than a
+# cooldown. Chosen against real histories (2026-11-28), not guessed: with the
+# comparison below, ordinary cooling and sensor noise of the installation's
+# current sensors stayed at or below 0.65 K, while the one airing in their
+# recording measured 0.85 K and the airings picked from a winter log 1.1-2.7 K.
+# No airing in either was confirmed by a window contact, so this remains an
+# estimate until it has been watched on the installation; a coarse or jittery
+# sensor needs a higher value (or the detection left off). Bounds in
+# `domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`.
+WINDOW_TEMP_DROP_THRESHOLD_K = Decimal("0.8")
+
+# The "before" and "earlier" levels are medians over this many one-minute steps.
+WINDOW_TEMP_DROP_BASELINE_MINUTES = 5
+
+# The lower level has to have held for this long before it counts.
+WINDOW_TEMP_DROP_CONFIRM_MINUTES = 2
+
+# For how long one report counts as the sensor's current value. Report-on-change
+# sensors stay silent while nothing moves, so this has to be generous; beyond it
+# a lower value says nothing about how fast the room got there.
+WINDOW_TEMP_DROP_MAX_HOLD_MINUTES = 60
 
 # Third cross-review round: a hard ceiling on how large a *computed* drop is
 # ever trusted, regardless of which reference method (`window_open_suspected`
@@ -323,54 +287,63 @@ WINDOW_TEMP_DROP_MAX_SUSPECTED_MINUTES = 90
 WINDOW_TEMP_DROP_SILENCE_MINUTES = 60
 
 
-def window_open_suspected(
-    values: Sequence[Decimal],
+def temperature_drop_k(
+    samples: Sequence[tuple[datetime, Decimal]],
     *,
-    history_covers_duration: bool,
+    now: datetime,
+    window_minutes: int,
+) -> Decimal | None:
+    """How much colder one sensor is now than when the trailing window began.
+
+    `samples` are `(measured_at, value)` pairs **ordered by time, oldest first**,
+    reaching back to `temperature_drop_history_cutoff`. See the module docstring
+    for the three levels compared here. `None` means the history cannot answer --
+    too short, or interrupted for longer than a report may be carried forward --
+    and is not a verdict.
+    """
+    times = [measured_at for measured_at, _ in samples]
+
+    def value_at(moment: datetime) -> Decimal | None:
+        index = bisect_right(times, moment) - 1
+        if index < 0:
+            return None
+        if moment - times[index] > timedelta(minutes=WINDOW_TEMP_DROP_MAX_HOLD_MINUTES):
+            return None
+        return samples[index][1]
+
+    def values(minutes_ago: int, count: int) -> list[Decimal]:
+        found = (value_at(now - timedelta(minutes=minutes_ago + k)) for k in range(count))
+        return [value for value in found if value is not None]
+
+    before = values(window_minutes, WINDOW_TEMP_DROP_BASELINE_MINUTES)
+    earlier = values(2 * window_minutes, WINDOW_TEMP_DROP_BASELINE_MINUTES)
+    current = values(0, WINDOW_TEMP_DROP_CONFIRM_MINUTES + 1)
+    if (
+        len(before) < WINDOW_TEMP_DROP_BASELINE_MINUTES
+        or len(earlier) < WINDOW_TEMP_DROP_BASELINE_MINUTES
+        or len(current) < WINDOW_TEMP_DROP_CONFIRM_MINUTES + 1
+    ):
+        return None
+    level = max(current)
+    return min(median_low(before) - level, 2 * (median_low(earlier) - level))
+
+
+def window_open_suspected(
+    samples: Sequence[tuple[datetime, Decimal]],
+    *,
+    now: datetime,
+    window_minutes: int = WINDOW_TEMP_DROP_WINDOW_MINUTES,
     drop_threshold_k: Decimal = WINDOW_TEMP_DROP_THRESHOLD_K,
     max_plausible_drop_k: Decimal = WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K,
 ) -> bool:
-    """Whether the trailing temperature history looks like a just-opened window.
+    """Whether one sensor's recent history looks like a just-opened window.
 
-    `values` is every measurement within the trailing window, **ordered by time,
-    oldest first** -- the caller (`services/ingest.py`) builds exactly this window
-    the same way `domain.fault.stuck_reading`'s caller builds its own. The
-    reference point compared against the current (most recent) reading is the
-    historical **maximum** -- unless there are at least three readings before
-    the current one, in which case it is their **second-highest** value
-    instead. See the module docstring's "reference point" and "residual gap"
-    sections for the reasoning and the trade-off this accepts: with fewer than
-    three historical readings there is nothing to safely discard without also
-    losing the only readings that could show an early drop at all, so a single
-    outlier can still fool it there exactly as a plain maximum always could.
-
-    A computed drop of more than `max_plausible_drop_k` is never trusted,
-    however it was reached -- see the module docstring's "two simultaneous
-    outliers" section for why the second-highest reference alone is not
-    enough once more than one reading is spurious, and for the derivation of
-    the default. This check applies regardless of how many historical
-    readings there were, closing part of the residual gap above too: even a
-    single outlier can no longer fake an arbitrarily large drop.
-
-    Returns `False` -- nothing suspected, not a verdict -- whenever the window
-    itself cannot be trusted: fewer than two samples, or `history_covers_duration`
-    is `False` (the caller's own answer to "does the stored history reach back far
-    enough", exactly `stuck_reading`'s contract). A zone whose sensor was only just
-    assigned has not "just seen a steep drop", it has simply never been asked.
+    The threshold belongs to the suspicious side; the plausibility cap and
+    anything above it are never believed. `False` also whenever the history
+    cannot answer (see `temperature_drop_k`).
     """
-    if not history_covers_duration or len(values) < 2:
-        return False
-    historical = values[:-1]
-    current = values[-1]
-    reference = (
-        max(historical)
-        if len(historical) < 3
-        else sorted(historical, reverse=True)[1]
-    )
-    drop = reference - current
-    if drop >= max_plausible_drop_k:
-        return False
-    return drop >= drop_threshold_k
+    drop = temperature_drop_k(samples, now=now, window_minutes=window_minutes)
+    return drop is not None and drop_threshold_k <= drop < max_plausible_drop_k
 
 
 def temperature_detection_still_holding(
@@ -457,10 +430,13 @@ def temperature_detection_still_silenced(
 
 
 def temperature_drop_history_cutoff(now: datetime, window_minutes: int) -> datetime:
-    """The start of the trailing window `window_open_suspected` reasons over.
+    """The oldest report that can still matter to `temperature_drop_k`.
 
-    Its own tiny function only so `services/ingest.py`'s two queries (the
-    coverage check and the value fetch) and any test both compute the identical
-    boundary instead of two slightly different subtractions drifting apart.
+    Two windows back, plus the baseline minutes, plus the longest time a report
+    from before that may still be carried forward into them.
     """
-    return now - timedelta(minutes=window_minutes)
+    return now - timedelta(
+        minutes=2 * window_minutes
+        + WINDOW_TEMP_DROP_BASELINE_MINUTES
+        + WINDOW_TEMP_DROP_MAX_HOLD_MINUTES
+    )

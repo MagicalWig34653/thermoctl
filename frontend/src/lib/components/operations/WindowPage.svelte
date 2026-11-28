@@ -29,7 +29,7 @@
       <ThresholdCard
         id="window-temp-drop"
         title="Erkennung per Temperatursturz"
-        description="Erkennt ein geöffnetes Fenster am steilen Temperaturabfall, auch ohne Fensterkontakt. Eingeschaltet wird die Erkennung je Raum in der Raumtechnik."
+        description="Erkennt ein geöffnetes Fenster daran, dass ein Fühler plötzlich kälter ist als kurz zuvor, auch ohne Fensterkontakt. Eingeschaltet wird die Erkennung je Raum in der Raumtechnik."
         help="temp_drop"
         fields={store.data.window_temp_drop}
         pick={(s) => s.window_temp_drop}
