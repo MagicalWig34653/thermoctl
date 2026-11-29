@@ -197,8 +197,12 @@ unprivilegierten Benutzer wie thermoctl. Einschalten:
   `MATTER_BRIDGE_MQTT_URL` und `MATTER_BRIDGE_ZONES`. Das Beispiel steht auskommentiert in
   `docker/compose.beispiel.yml`.
 - Der Bridge-Prozess sieht **nur** die `MATTER_BRIDGE_*`-Variablen (plus `PATH`, `HOME` usw.), keine
-  `THERMOCTL_*`-Variable und kein Supervisor-Token: Schlüssel und Datenbank-URL von thermoctl bleiben im
-  thermoctl-Prozess. Das MQTT-Passwort der Bridge steht in keinem Log.
+  `THERMOCTL_*`-Variable und kein Supervisor-Token; thermoctl gibt ihm Schlüssel und Datenbank-URL nicht mit.
+  Das MQTT-Passwort der Bridge steht in keinem Log.
+- **Keine Abschottung:** Die Bridge läuft unter demselben Benutzer wie thermoctl. Wer den Bridge-Prozess (er ist
+  im Netz erreichbar) übernimmt, kann in der Regel auch `/data` samt SQLite-Datenbank und die Umgebung des
+  thermoctl-Prozesses lesen. Das Entfernen der Variablen verhindert nur die versehentliche Weitergabe. Wer das
+  nicht will, lässt `THERMOCTL_MATTER_BRIDGE` aus.
 
 **Eine Störung der Bridge stoppt thermoctl nicht.** Endet die Bridge (falsche Konfiguration, Absturz, Speicher nicht
 beschreibbar), steht im Log `thermoctl: Matter-Bridge beendet (Code N); thermoctl läuft weiter ...` samt der

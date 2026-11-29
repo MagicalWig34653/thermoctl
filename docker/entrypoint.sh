@@ -68,7 +68,8 @@ alembic upgrade head
 
 # Matter-Bridge (optional, experimentell): läuft als zusätzlicher Prozess neben thermoctl,
 # im selben Abbild und unter demselben unprivilegierten Benutzer. Sie spricht nur per MQTT
-# mit thermoctl und hat keinen Zugriff auf dessen Datenbank.
+# mit thermoctl und benutzt dessen Datenbank nicht. Eine Trennung erzwingt das nicht:
+# gleicher Benutzer heißt, dass ein übernommener Bridge-Prozess /data lesen könnte.
 #
 # Sicherheitsabwägung (Heizungssteuerung): Ein Absturz oder eine Fehlkonfiguration der
 # Bridge darf thermoctl NICHT stoppen -- anders als beim MCP-Dienst unten, dessen Ende den
@@ -79,11 +80,21 @@ alembic upgrade head
 # Ursache. Der Healthcheck des Abbilds prüft weiter nur thermoctl.
 matter_pid=""
 
-matter_bridge_stoppen() {
+matter_bridge_signal() {
     if [ -n "$matter_pid" ]; then
         kill "$matter_pid" 2>/dev/null || :
+    fi
+}
+
+matter_bridge_abwarten() {
+    if [ -n "$matter_pid" ]; then
         wait "$matter_pid" 2>/dev/null || :
     fi
+}
+
+matter_bridge_stoppen() {
+    matter_bridge_signal
+    matter_bridge_abwarten
 }
 
 matter_bridge_starten() {
@@ -100,9 +111,18 @@ matter_bridge_starten() {
         fi
     fi
     (
-        # Die Subshell beendet sich im Signalfall selbst; node bekommt Zeit, sauber zu
-        # schließen (Matter-Speicher), bevor sie endet.
-        trap 'kill "$kind_pid" 2>/dev/null || :; wait "$kind_pid" 2>/dev/null || :; exit 143' HUP INT TERM
+        # Die Subshell beendet sich im Signalfall selbst; node bekommt 5 s, sauber zu
+        # schließen (Matter-Speicher). Danach SIGKILL: eine hängende Bridge darf weder den
+        # Container offen halten noch die Restart-Policy blockieren. 5 s liegen unter
+        # Dockers Stopp-Frist von 10 s.
+        bridge_beenden() {
+            kill "$kind_pid" 2>/dev/null || :
+            (sleep 5; kill -9 "$kind_pid") >/dev/null 2>&1 &
+            waechter_pid=$!
+            wait "$kind_pid" 2>/dev/null || :
+            kill "$waechter_pid" 2>/dev/null || :
+        }
+        trap 'bridge_beenden; exit 143' HUP INT TERM
         # Die Bridge braucht nur ihre MATTER_BRIDGE_*-Einstellungen. Alles, was thermoctl
         # gehört (Schlüssel, Datenbank-URL, Zugangsdaten, Supervisor-Token), bleibt dort.
         for name in $(env | sed -n 's/^\(THERMOCTL_[A-Za-z0-9_]*\)=.*/\1/p'); do
@@ -183,7 +203,9 @@ if [ -n "$matter_pid" ]; then
     # Mit Bridge bleibt dieses Skript Elternprozess (kein `exec`), damit SIGTERM beide
     # erreicht und die Bridge mit thermoctl endet. Ohne Bridge bleibt es beim `exec` unten.
     web_pid=""
-    trap 'kill "$web_pid" 2>/dev/null || :; wait "$web_pid" 2>/dev/null || :; matter_bridge_stoppen; exit 143' HUP INT TERM
+    # Erst beide signalisieren, dann warten: fährt thermoctl langsam herunter, hat die
+    # Bridge ihre Zeit zum Schließen trotzdem.
+    trap 'kill "$web_pid" 2>/dev/null || :; matter_bridge_signal; wait "$web_pid" 2>/dev/null || :; matter_bridge_abwarten; exit 143' HUP INT TERM
     thermoctl & web_pid=$!
     rc=0
     wait "$web_pid" || rc=$?

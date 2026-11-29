@@ -87,6 +87,12 @@ bridge_gemeldet() {
 warte "thermoctl antwortet auf /healthz" gesund
 warte "Meldung zum Ende der Bridge im Log" bridge_gemeldet
 docker logs "$kennung" 2>&1 | grep "Matter-Bridge" || :
+# Code 1 samt Konfigurationsmeldung: die Bridge ist wirklich gestartet und an ihrer leeren
+# Konfiguration gescheitert, nicht schon am Aufruf von node (Code 127).
+docker logs "$kennung" 2>&1 | grep -q "Matter-Bridge beendet (Code 1)" \
+    || { echo "FEHLER: die Bridge endete nicht mit Code 1" >&2; docker logs "$kennung" >&2; exit 1; }
+docker logs "$kennung" 2>&1 | grep -q "MATTER_BRIDGE_MQTT_URL" \
+    || { echo "FEHLER: Konfigurationsmeldung der Bridge fehlt" >&2; docker logs "$kennung" >&2; exit 1; }
 docker logs "$kennung" 2>&1 | grep -q "thermoctl läuft weiter" \
     || { echo "FEHLER: Hinweis 'thermoctl läuft weiter' fehlt" >&2; exit 1; }
 [ "$(docker inspect -f '{{.State.Running}}' "$kennung")" = "true" ] \
