@@ -9,7 +9,7 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
-## 0.27.0 — vorbereitet
+## 0.27.0 — 2026-11-30
 
 - **Matter-Bridge im Home-Assistant-Add-on:** `matter_bridge` schaltet die experimentelle Bridge ein
   (Vorgabe aus). Sie übernimmt die MQTT-Konfiguration und alle Zonen beim Start. Mit `matter_port`
