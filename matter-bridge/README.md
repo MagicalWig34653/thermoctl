@@ -261,7 +261,10 @@ Produktivanlage) prüfen und festhalten (App-Version, UI-Modus, angebotene Grenz
 4. Moduswechsel und Sollwert: Ob Apple Home oder Google Home beim Wechsel Aus → Heizen zusätzlich den Sollwert
    mitschreiben, ist an echten Geräten nicht beobachtet. Die Bridge ist dagegen abgesichert: In den 2 s nach dem
    Einschalten verwirft sie einen Sollwert, der dem beim Einschalten angezeigten oder dem inzwischen gemeldeten
-   entspricht; ein anderer Wert geht als befristete Übersteuerung durch. Am Gerät prüfen: Nach Aus → Heizen zeigt
+   entspricht; ein anderer Wert und jeder relative Schritt (`SetpointRaiseLower`) gehen als befristete Übersteuerung durch.
+   Grenze: Wer in diesen 2 s bewusst genau den alten Wert wählt, muss ihn danach erneut wählen. Ebenfalls offen:
+   Schreibt ein Controller Modus und Sollwert in **einem** Write, wird der Sollwert abgelehnt (Zone steht noch auf Aus),
+   und eine verspätete MQTT-Meldung `off` kann einen gerade gesendeten Heizwunsch in der Anzeige überholen. Am Gerät prüfen: Nach Aus → Heizen zeigt
    thermoctl **keine** Übersteuerung. Der Moduswechsel selbst wird weiterhin auch bei schon angezeigtem Heizen gesendet.
 5. Zusammenspiel mit der echten thermoctl-Domäne (`command/temporary_setpoint`, Dauer der Übersteuerung) und den
    echten Broker-ACLs.

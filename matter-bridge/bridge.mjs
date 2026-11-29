@@ -51,12 +51,12 @@ export function parseState(key, payload, { minSetpoint, maxSetpoint }) {
     }
 }
 
-function afterCommit(transaction, backend, attribute, value) {
+function afterCommit(transaction, backend, attribute, value, relative = false) {
     // Matter.js can accept an assignment without changing the stored value.
     // An explicit Heat in manual or a repeat of the current target still carries intent.
     transaction.addParticipants({
         toString: () => `MQTT zone ${backend.id} attribute ${attribute}`,
-        postCommit: () => backend.command(attribute, value),
+        postCommit: () => backend.command(attribute, value, relative),
     });
 }
 
@@ -69,7 +69,7 @@ class Heating extends ThermostatServer.with('Heating') {
         const target = this.state.occupiedHeatingSetpoint + amount * 10;
         backend.validate(targetAttribute, target);
         this.state.occupiedHeatingSetpoint = target;
-        afterCommit(this.context.transaction, backend, targetAttribute, target);
+        afterCommit(this.context.transaction, backend, targetAttribute, target, true);
     }
 }
 
@@ -174,7 +174,6 @@ class ZoneBackend {
     reset() {
         this.#cache.clear();
         this.#modeRequested = undefined;
-        this.#switchedOn = undefined;
         clearTimeout(this.#debounce);
         clearTimeout(this.#fallback);
         clearTimeout(this.#modeTimer);
@@ -182,13 +181,14 @@ class ZoneBackend {
         this.#sync();
     }
 
-    command(attribute, value) {
+    command(attribute, value, relative) {
         if (this.#closed) return;
         if (attribute === modeAttribute) {
             this.#sendMode(value);
             return;
         }
-        if (this.#debounce === undefined && this.#isEcho(value)) {
+        // Ein relativer Schritt (SetpointRaiseLower) ist immer ein ausdruecklicher Wunsch.
+        if (!relative && this.#isEcho(value)) {
             this.#sync();
             return;
         }
@@ -203,10 +203,13 @@ class ZoneBackend {
         }, debounceMs);
     }
 
-    // Mitgeschrieben ist der Sollwert, der beim Einschalten angezeigt wurde, oder der inzwischen gemeldete.
+    // Mitgeschrieben ist der Sollwert, der beim Einschalten angezeigt wurde -- auch hinter einem gerade
+    // gewaehlten Wert -- oder der inzwischen gemeldete, solange kein anderer Wert wartet (sonst ist das
+    // Zurueckdrehen eine Bedienung). Die Frist gilt auch ueber eine Wiederverbindung hinweg.
     #isEcho(value) {
-        return this.#switchedOn !== undefined && performance.now() < this.#switchedOn.until
-            && (value === this.#switchedOn.setpoint || value === this.#value('setpoint'));
+        if (this.#switchedOn === undefined || performance.now() >= this.#switchedOn.until) return false;
+        return value === this.#switchedOn.setpoint
+            || (this.#debounce === undefined && value === this.#value('setpoint'));
     }
 
     #sendMode(value) {

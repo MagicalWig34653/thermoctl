@@ -2,6 +2,8 @@
   "version": 1,
   "occurrences": {
     "CHANGELOG.md": [
+      "- **Vor dem Update prüfen, wo die Fenster-Erkennung per Temperatursturz eingeschaltet ist** (je Raum, Vorgabe: aus). Wo sie an ist, **kann sie jetzt die Heizung dieses Raums abschalten**; die frühere Fassung hat an der Anlage nie ausgelöst. Wer nur beobachten will, lässt sie aus: Eine Erkennung ohne Wirkung auf die Heizung gibt es noch nicht.",
+      "- **Matter-Bridge (`matter-bridge/`, experimentell):** Eigener Node-Dienst, der Zonen über MQTT als Matter-Thermostate bereitstellt (nur Aus und Heizen). Das Sollwertrad ist eine befristete Übersteuerung und ändert nie die Modus-Temperatur. Beim Wechsel Aus → Heizen verwirft die Bridge 2 s lang einen mitgeschriebenen unveränderten Sollwert, damit daraus keine Übersteuerung wird. **Es gibt kein fertiges Abbild:** Wer sie nutzen will, baut den Container selbst; Anleitung und offene Geräteprüfung in `matter-bridge/README.md`. Noch kein Fensterkontakt über Matter.",
       "(Steckdosen) bekommt die Fähigkeit `switch`; Hubs, Lampen, Thermostatventile und",
       "(`domain/thermostat_mode.py`): `controlled` (thermoctl schaltet, wie bisher),",
       "**Der Preis steht in der Oberfläche, am Schalter und nicht in einer Fußnote:** PI schaltet",
@@ -168,7 +170,7 @@
       "`thermostat_mode`. **Nicht an der echten Anlage ausprobiert:** Karte auf Handy/Touch, Datenfluss bei vielen Aktoren,",
       "bei SQLite, Wartezeit `THERMOCTL_MIGRATION_LOCK_TIMEOUT_SECONDS`, Vorgabe 60 s); Anleitungen für Swarm und",
       "nimmt keinen zweiten Heizbefehl; mehrere Aktoren je Zone gehen, eine ODER-Regel gibt es nicht. Gilt nur für **neue**",
-      "und optional Google Home, je Zone ein Heating-only-Thermostat (nur Aus/Heizen). Sollwertrad → `command/temporary_setpoint` (befristete Übersteuerung, nie"
+      "und optional Google Home, je Zone ein Heating-only-Thermostat (nur Aus/Heizen). Beim Wechsel Aus → Heizen verwirft sie 2 s lang einen unveränderten Sollwert (Geräteprüfung Punkt 4). **Kein Matter-Fensterkontakt:** Der Projektinhaber will einen virtuellen Fensterkontakt (MQTT und Matter), der die Heizung erst nach 1 h offen abschaltet (Dauer einstellbar) und „zu“ meldet, wenn die Raumtemperatur wieder steigt, spätestens nach einstellbarer Höchstdauer ab 1 h (Karte B19ECD32, Fragen 2959EED5, AFFC81AF, A9FB0C77); nicht gebaut. Sollwertrad → `command/temporary_setpoint` (befristete Übersteuerung, nie"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
