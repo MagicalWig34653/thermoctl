@@ -679,3 +679,29 @@ def test_matter_warns_without_mqtt_and_does_not_log_values(
     assert out == ""
     assert "Matter-Bridge" in err and "MQTT" in err and "Host" in err
     assert "private.example" not in err and "test value" not in err
+
+
+def test_matter_leaves_mqtt_settings_to_an_operator_config_file(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Umgebungsvariablen schlagen in der Bridge die Datei. Abgeleitete Werte würden die
+    Datei des Betreibers also still aushebeln -- nur die eigene Port-Option gilt zusätzlich."""
+    options = {
+        "matter_bridge": True,
+        "matter_port": 5541,
+        "mqtt_enabled": True,
+        "mqtt_host": "broker.example",
+        "mqtt_prefix": "wohnung",
+        "mqtt_username": "thermoctl",
+        "mqtt_password": "test value",
+        "env": "MATTER_BRIDGE_CONFIG=/data/bridge.json",
+    }
+    assert _matter_exports(options, {}) == {
+        "THERMOCTL_MATTER_BRIDGE": "on",
+        "MATTER_BRIDGE_CONFIG": "/data/bridge.json",
+        "MATTER_BRIDGE_MATTER_PORT": "5541",
+    }
+
+    options["mqtt_enabled"] = False
+    _matter_exports(options, {})
+    assert capsys.readouterr().err == "", "mit eigener Datei ist thermoctls MQTT unerheblich"

@@ -989,6 +989,7 @@ def test_addon_zone_lookup_runs_alongside_web_and_stops(
             **_bridge_env(tmp_path, bin_dir, {"THERMOCTL_MATTER_BRIDGE": "on"}),
             "THERMOCTL_ADDON_OPTIONS_FILE": str(options),
             "THERMOCTL_ADDON_OPTIONS_SCRIPT": str(ENTRYPOINT.with_name("thermoctl_optionen.py")),
+            "THERMOCTL_MATTER_ZONE_TIMEOUT": "2",
         },
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
@@ -1008,3 +1009,31 @@ def test_addon_zone_lookup_runs_alongside_web_and_stops(
         assert not (pid_dir / "node-gestartet").exists()
     finally:
         _reap(proc, pid_dir)
+
+
+def test_addon_bridge_waits_for_a_slow_zone_lookup(tmp_path: Path) -> None:
+    """Auf einem kleinen Rechner braucht der Python-Start neben dem anlaufenden Dienst
+    mehrere Sekunden. Das darf die Bridge nicht still ausfallen lassen."""
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    _thermoctl_wartet_auf_node(bin_dir, pid_dir)
+    path = bin_dir / "thermoctl"
+    _make_executable(
+        path,
+        '#!/bin/sh\nif [ "${1:-}" = matter-zones ]; then\n'
+        "  sleep 8\n"
+        """  printf '%s\\n' '[{"id":1,"name":"Bad"}]'\n"""
+        "  exit 0\nfi\n" + path.read_text(),
+    )
+    options = tmp_path / "options.json"
+    options.write_text("{}")
+    result = _run_bridge_entrypoint(
+        tmp_path, bin_dir,
+        {
+            "THERMOCTL_ADDON_OPTIONS_FILE": str(options),
+            "THERMOCTL_ADDON_OPTIONS_SCRIPT": str(ENTRYPOINT.with_name("thermoctl_optionen.py")),
+            "THERMOCTL_MATTER_BRIDGE": "on",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    assert 'MATTER_BRIDGE_ZONES=[{"id":1,"name":"Bad"}]' in (pid_dir / "node-env").read_text()
