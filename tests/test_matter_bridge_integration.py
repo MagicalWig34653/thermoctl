@@ -886,6 +886,32 @@ async def test_matter_aus_setzt_betriebsart_off_und_sperrt_das_rad_heizen_setzt_
     assert anlage.uebersteuerungen(zone) == []
 
 
+async def test_heizen_nach_aus_mit_mitgeschriebenem_sollwert_erzeugt_keine_uebersteuerung(
+    anlage: Anlage,
+) -> None:
+    """Geräteprüfung Punkt 4: Schreibt ein Controller beim Wechsel Aus -> Heizen den bei Aus
+    angezeigten Sollwert (Frostschutz) mit, darf daraus keine befristete Übersteuerung werden."""
+    zone = anlage.zonen["A"]
+    assert (await anlage.schreiben(zone, "systemMode", MATTER_AUS))["accepted"]
+    await anlage.matter_zeigt(
+        zone, was="Aus erscheint nicht", systemMode=MATTER_AUS, occupiedHeatingSetpoint=1600
+    )
+
+    assert (await anlage.schreiben(zone, "systemMode", MATTER_HEIZEN))["accepted"]
+    assert (await anlage.schreiben(zone, "occupiedHeatingSetpoint", 1600))["accepted"]
+
+    await anlage.warten(lambda: anlage.modus(zone) == "auto", "Heizen setzt nicht auf auto")
+    await anlage.matter_zeigt(
+        zone, was="Planwert fehlt", systemMode=MATTER_HEIZEN, occupiedHeatingSetpoint=2100
+    )
+    await anlage.matter_bleibt(zone, systemMode=MATTER_HEIZEN, occupiedHeatingSetpoint=2100)
+    assert await anlage.bruecken_befehle(zone) == [
+        ("operating_mode", "off"),
+        ("operating_mode", "auto"),
+    ]
+    assert anlage.uebersteuerungen(zone) == []
+
+
 async def test_thermoctl_lehnt_den_sollwert_bei_off_ab_auch_wenn_die_bruecke_ihn_schickt(
     anlage: Anlage,
 ) -> None:

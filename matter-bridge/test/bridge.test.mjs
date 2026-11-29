@@ -113,6 +113,43 @@ test('virtuelle Matter-Fabric mit zwei simulierten MQTT-Zonen', { timeout: 120_0
         await until(() => b.stateOf(thermostat).systemMode === Heat, 'auto wird nicht als Heat gelesen');
     });
 
+    await t.test('Aus → Heizen: ein mitgeschriebener alter Sollwert erzeugt keine Übersteuerung, ein neuer schon', async () => {
+        await simulator.set(11, 'setpoint', '16.0');
+        await simulator.set(11, 'operating_mode', 'off');
+        await until(() => a.stateOf(thermostat).systemMode === Off && a.stateOf(thermostat).occupiedHeatingSetpoint === 1600,
+            'Ausgangslage Aus/16 Grad fehlt');
+        const first = commands.length;
+        await write(a, { systemMode: Heat });
+        // Der Controller schreibt den Wert mit, den er bei Aus angezeigt hat.
+        await write(a, { occupiedHeatingSetpoint: 1600 });
+        await pause(400);
+        assert.deepEqual(commands.slice(first), [command(11, 'operating_mode', 'auto')]);
+        // thermoctl meldet den Planwert; auch der und der alte Wert bleiben jetzt ohne Befehl.
+        await simulator.set(11, 'operating_mode', 'auto');
+        await simulator.set(11, 'setpoint', '21.0');
+        await until(() => a.stateOf(thermostat).occupiedHeatingSetpoint === 2100, 'Planwert fehlt');
+        await write(a, { occupiedHeatingSetpoint: 1600 });
+        await until(() => a.stateOf(thermostat).occupiedHeatingSetpoint === 2100, 'Anzeige springt nicht zurück');
+        await write(a, { occupiedHeatingSetpoint: 2100 });
+        await pause(400);
+        assert.deepEqual(commands.slice(first), [command(11, 'operating_mode', 'auto')]);
+        // Ein anderer Wert ist ein echter Wunsch, auch direkt nach dem Einschalten.
+        await write(a, { occupiedHeatingSetpoint: 2200 });
+        await until(() => simulator.state(11).setpoint === '22.0', 'Neuer Sollwert direkt nach Heizen fehlt');
+        // Nach der Frist gilt wieder: auch ein unveränderter Wert wird gesendet.
+        await pause(2200);
+        await write(a, { occupiedHeatingSetpoint: 2200 });
+        await pause(400);
+        assert.deepEqual(commands.slice(first), [
+            command(11, 'operating_mode', 'auto'),
+            command(11, 'temporary_setpoint', '22'),
+            command(11, 'temporary_setpoint', '22'),
+        ]);
+        await write(a, { occupiedHeatingSetpoint: 2250 });
+        await until(() => simulator.state(11).setpoint === '22.5' && a.stateOf(thermostat).occupiedHeatingSetpoint === 2250,
+            'Zurück auf 22,5 fehlt');
+    });
+
     await t.test('Matter weist Grenzverletzungen, Hundertstel, Kühlmodus, Auto und fremde Attribute ab', async () => {
         const first = commands.length;
         await assert.rejects(write(a, { occupiedHeatingSetpoint: 510 }), { code: Status.ConstraintError });
