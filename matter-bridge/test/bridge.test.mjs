@@ -150,6 +150,51 @@ test('virtuelle Matter-Fabric mit zwei simulierten MQTT-Zonen', { timeout: 120_0
             'Zurück auf 22,5 fehlt');
     });
 
+    await t.test('Aus → Heizen: Echo während der Entprellung, relativer Schritt und Wiederverbindung', async () => {
+        const raise = amount => a.commandsOf('thermostat').setpointRaiseLower({ mode: Thermostat.SetpointRaiseLowerMode.Heat, amount });
+        const switchOn = async () => {
+            await simulator.set(11, 'setpoint', '16.0');
+            await simulator.set(11, 'operating_mode', 'off');
+            await until(() => a.stateOf(thermostat).systemMode === Off && a.stateOf(thermostat).occupiedHeatingSetpoint === 1600,
+                'Ausgangslage Aus/16 Grad fehlt');
+            const first = commands.length;
+            await write(a, { systemMode: Heat });
+            await simulator.set(11, 'operating_mode', 'auto');
+            await simulator.set(11, 'setpoint', '21.0');
+            await until(() => a.stateOf(thermostat).occupiedHeatingSetpoint === 2100, 'Planwert fehlt');
+            return first;
+        };
+        const sent = first => commands.slice(first).map(({ topic, payload }) => `${topic.split('/').pop()}=${payload}`);
+
+        // Der nachlaufende alte Wert überschreibt einen gerade gewählten nicht.
+        let first = await switchOn();
+        await write(a, { occupiedHeatingSetpoint: 2200 });
+        await write(a, { occupiedHeatingSetpoint: 1600 });
+        await pause(400);
+        assert.deepEqual(sent(first), ['operating_mode=auto', 'temporary_setpoint=22']);
+
+        // Ein relativer Schritt ist ein ausdrücklicher Befehl, auch wenn er auf dem alten Wert landet.
+        first = await switchOn();
+        await raise(-50);
+        await pause(400);
+        assert.deepEqual(sent(first), ['operating_mode=auto', 'temporary_setpoint=16']);
+
+        // Eine Wiederverbindung innerhalb der Frist hebt den Schutz nicht auf.
+        first = await switchOn();
+        const before = infos.filter(m => m === 'MQTT verbunden').length;
+        dropConnection();
+        await until(() => infos.filter(m => m === 'MQTT verbunden').length > before, 'Bridge verbindet sich nicht erneut');
+        await simulator.refresh();
+        await until(bridge.allZonesReachable, 'Frische Daten nach Reconnect fehlen');
+        await write(a, { occupiedHeatingSetpoint: 1600 });
+        await pause(400);
+        assert.deepEqual(sent(first), ['operating_mode=auto']);
+
+        await write(a, { occupiedHeatingSetpoint: 2250 });
+        await until(() => simulator.state(11).setpoint === '22.5' && a.stateOf(thermostat).occupiedHeatingSetpoint === 2250,
+            'Zurück auf 22,5 fehlt');
+    });
+
     await t.test('Matter weist Grenzverletzungen, Hundertstel, Kühlmodus, Auto und fremde Attribute ab', async () => {
         const first = commands.length;
         await assert.rejects(write(a, { occupiedHeatingSetpoint: 510 }), { code: Status.ConstraintError });
