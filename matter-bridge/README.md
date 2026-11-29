@@ -226,8 +226,8 @@ Bridge-Version und Node-Version sind mit dem Abbild festgelegt: Node kommt aus `
 Digest gepinnt: ein Neubau übernimmt das aktuelle 22er-Abbild samt Sicherheitsupdates), die Matter.js-Version aus
 `matter-bridge/package-lock.json` (`npm ci`). Das Abbild ist für `linux/amd64` und `linux/arm64` gebaut; ein Smoke
 beider Architekturen (`docker/abbild-smoke.sh`: `node --version`, Abhängigkeiten laden, Konfigurationsfehler ohne
-Konfiguration, ganzer Container mit Bridge an und leerer Konfiguration) ist in der CI und vor der Veröffentlichung
-eingerichtet, dort aber noch nie gelaufen (noch nicht gepusht); lokal lief er für beide Architekturen.
+Konfiguration, ganzer Container mit Bridge an und leerer Konfiguration) läuft in der CI und vor der
+Veröffentlichung.
 Wird `/data` als **Bind-Mount** statt als Volume eingebunden, muss das Host-Verzeichnis dem Benutzer `thermoctl`
 (UID 10001) gehören.
 
