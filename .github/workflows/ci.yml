@@ -83,3 +83,38 @@ jobs:
       # Testdatei daran. Der Wert liegt knapp unter dem erreichten Stand: hoch genug,
       # dass ungetesteter Code auffällt, niedrig genug, dass er nicht grundlos blockt.
       - run: pytest -v --cov-fail-under=100
+
+  # Optionale Matter-Brücke (eigener Node-Dienst). Das Abbild wird für beide Architekturen
+  # nur gebaut, nicht veröffentlicht.
+  matter-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: matter-bridge/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: matter-bridge
+      - run: npm test
+        working-directory: matter-bridge
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      # Die Brücke gegen die echte Befehlsverarbeitung. Ein Skip gilt hier als Fehler:
+      # Ohne node oder node_modules wäre der Lauf grün und bewiese nichts.
+      - name: Integrationstest Brücke und thermoctl
+        run: |
+          set -o pipefail
+          pytest tests/test_matter_bridge_integration.py --no-cov -rs | tee integration.log
+          ! grep -E "[0-9]+ skipped" integration.log
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: matter-bridge
+          platforms: linux/amd64,linux/arm64
+          push: false
