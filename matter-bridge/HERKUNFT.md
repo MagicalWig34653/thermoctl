@@ -3,8 +3,8 @@
 Quelle: `matter-bridge/package-lock.json` (Felder `version`, `license` je Paket). Die Lizenzangabe stammt aus dem
 Lockfile, nicht aus einer eigenen Prüfung der Lizenztexte; fehlt sie dort, steht „unbekannt“ -- nichts geraten.
 Alle direkten Abhängigkeiten sind exakt gepinnt (keine Bereiche); `npm ci` installiert genau das Lockfile.
-Die Bridge ist ein eigener, optionaler Dienst (eigenes Abbild, siehe `README.md`); das thermoctl-Abbild enthält
-davon nichts. `npm audit` (Stand 2026-11-21, 63 Pakete): 0 Schwachstellen, auch mit `--omit=dev`.
+Die Bridge ist ein optionaler Dienst im thermoctl-Abbild (Node 22 und `npm ci --omit=dev` unter
+`/opt/matter-bridge`, gestartet nur mit `THERMOCTL_MATTER_BRIDGE=on`, siehe `README.md`); es gibt kein eigenes Abbild. `npm audit` (Stand 2026-11-21, 63 Pakete): 0 Schwachstellen, auch mit `--omit=dev`.
 
 Die Bridge ist **nicht zertifiziert** und trägt die Matter-Test-Hersteller-ID 0xFFF1. Matter.js ist die
 Open-Source-Implementierung des Matter-Standards (Apache-2.0) und kein Zertifizierungsnachweis.

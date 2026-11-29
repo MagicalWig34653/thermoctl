@@ -14,6 +14,11 @@
 # Repository gehören. Der Verbund setzt MariaDB voraus -- eine eigene, geteilte SQLite-Datei
 # für zwei Nachbildungen gibt es nicht, siehe docs/self-hosting.md und docs/docker-swarm.md.
 
+# Die Matter-Bridge (THERMOCTL_MATTER_BRIDGE=on, siehe docker/compose.beispiel.yml und
+# matter-bridge/README.md) gehört nicht in diesen Verbund: Sie braucht Host-Netz (mDNS) und
+# einen einzigen, festen Speicher; zwei Nachbildungen wären zwei Matter-Bridges mit
+# derselben Identität. In `.env` also nicht einschalten.
+
 services:
   thermoctl:
     image: ghcr.io/magicalwig34653/thermoctl:latest

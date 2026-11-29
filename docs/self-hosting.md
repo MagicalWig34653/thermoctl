@@ -260,8 +260,8 @@ möglicherweise eine andere ist, weist der zugehörige Hinweis auf der Fehleraus
 ## 6c. Gleichzeitig über Ingress und direkt erreichbar
 
 *Svelte-Oberfläche:* Sie wird als statische Dateien aus dem Container ausgeliefert (gebaut in
-einer Node-Stufe von `docker/Dockerfile`; zum Betrieb ist kein Node nötig, auch nicht beim
-Bauen aus `docker build`). Ihre Asset-Pfade sind beim Bauen relativ (`base: './'`), weil der
+einer Node-Stufe von `docker/Dockerfile`; für die Oberfläche ist zum Betrieb kein Node nötig, auch nicht beim
+Bauen aus `docker build`; das Abbild enthält Node nur für die optionale Matter-Bridge). Ihre Asset-Pfade sind beim Bauen relativ (`base: './'`), weil der
 Ingress-Präfix erst zur Laufzeit feststeht: Der Server setzt den Präfix pro Anfrage in die
 ausgelieferte Hülle ein (`<meta name="thermoctl-prefix">` und die Asset-Adressen), die
 Oberfläche hängt ihn an alle Pfade. Der Präfix folgt derselben Regel wie unten beschrieben.

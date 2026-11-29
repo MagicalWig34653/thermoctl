@@ -12,3 +12,6 @@ __pycache__
 !.env.example
 frontend/node_modules
 thermoctl/web/static/app
+matter-bridge/node_modules
+matter-bridge/test
+matter-bridge/integration

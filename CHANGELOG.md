@@ -11,10 +11,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## 0.26.0 — 2026-11-29
 
-**Neu: optionale Matter-Bridge für Apple Home und Google Home (experimentell).** Sie ist nur in einem virtuellen Matter-Netz getestet, **nicht an einem echten Apple Home oder Google Home**, und nicht zertifiziert. Wer sie nicht startet, merkt von ihr nichts.
+**Neu: optionale Matter-Bridge für Apple Home und Google Home (experimentell).** Sie ist nur in einem virtuellen Matter-Netz getestet, **nicht an einem echten Apple Home oder Google Home**, und nicht zertifiziert. Sie steckt im bestehenden thermoctl-Abbild (kein eigener Container) und ist standardmäßig aus; wer sie nicht aktiviert, merkt außer einem größeren Abbild nichts von ihr.
 
 ### Beim Upgrade zu wissen
 
+- **Das Abbild wird größer:** Es enthält jetzt Node 22 und die Matter-Bridge (Laufzeit nur für die Bridge; ohne `THERMOCTL_MATTER_BRIDGE=on` startet davon nichts). Neu: Port 5540 (nur für die Bridge) ist im Abbild als `EXPOSE` eingetragen; ohne eingeschaltete Bridge lauscht dort nichts.
 - **Vor dem Update prüfen, wo die Fenster-Erkennung per Temperatursturz eingeschaltet ist** (je Raum, Vorgabe: aus). Wo sie an ist, **kann sie jetzt die Heizung dieses Raums abschalten**; die frühere Fassung hat an der Anlage nie ausgelöst. Wer nur beobachten will, lässt sie aus: Eine Erkennung ohne Wirkung auf die Heizung gibt es noch nicht.
 - Vier Migrationen (`b5d1f8a3c264`, `c7e2a9f4d813`, `e3b7c1d9a452`, `a4d9c7e2b815`), Einzelheiten unten.
 - **Migration** `b5d1f8a3c264`: zwei neue Einstellungen für die Dauer der Übersteuerung vom Sollwertrad (Vorgabe: bis zur nächsten Schaltung, Ersatzfrist 120 Minuten). Beim Zurückstufen entfallen sie.
@@ -25,7 +26,7 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Neu
 
-- **Matter-Bridge (`matter-bridge/`, experimentell):** Eigener Node-Dienst, der Zonen über MQTT als Matter-Thermostate bereitstellt (nur Aus und Heizen). Das Sollwertrad ist eine befristete Übersteuerung und ändert nie die Modus-Temperatur. Beim Wechsel Aus → Heizen verwirft die Bridge 2 s lang einen mitgeschriebenen unveränderten Sollwert, damit daraus keine Übersteuerung wird. **Es gibt kein fertiges Abbild:** Wer sie nutzen will, baut den Container selbst; Anleitung und offene Geräteprüfung in `matter-bridge/README.md`. Noch kein Fensterkontakt über Matter.
+- **Matter-Bridge (`matter-bridge/`, experimentell):** Node-Dienst im thermoctl-Abbild, der Zonen über MQTT als Matter-Thermostate bereitstellt (nur Aus und Heizen). Das Sollwertrad ist eine befristete Übersteuerung und ändert nie die Modus-Temperatur. Beim Wechsel Aus → Heizen verwirft die Bridge 2 s lang einen mitgeschriebenen unveränderten Sollwert, damit daraus keine Übersteuerung wird. **Sie steckt im thermoctl-Abbild, es gibt keinen eigenen Container:** Einschalten mit `THERMOCTL_MATTER_BRIDGE=on` und den `MATTER_BRIDGE_*`-Einstellungen (Beispiel auskommentiert in `docker/compose.beispiel.yml`, Anleitung und offene Geräteprüfung in `matter-bridge/README.md`). Eine Störung der Bridge stoppt thermoctl nicht; sie steht im Log und wird nicht automatisch neu gestartet. Noch kein Fensterkontakt über Matter.
 - **Befristete Übersteuerung über MQTT** (`command/temporary_setpoint`, für Brücken): endet an der nächsten Schaltung oder nach fester Dauer (Regelvorgaben), ersetzt laufende Übersteuerungen des Raums, die der Abwesenheit bleiben. Nach einem abgelehnten Befehl meldet thermoctl den unveränderten Zustand zurück.
 - **Verlauf:** zeigt als Standard einen Raum, „Alle Räume“ ist wählbar. **Schaltprotokoll am Handy:** Karten statt Tabelle.
 - **I-Anteil zurücksetzen und setzen (Karte A391AABC, Teil 2):** Auf der Raumseite („I zurücksetzen“, „I setzen“ in Prozent, je mit Bestätigung), über REST (`GET /zones/{id}/pi-state`, `POST …/pi-state/reset`, `PUT …/pi-state/integral`) und MCP (`read_pi_state`, `reset_pi_integral`, `set_pi_integral`). Nur Anlagensicht mit `zone.manage`; Wert 0–1 wird auf dem Server geprüft; Audit-Eintrag mit altem und neuem Wert. Wirkung erst im nächsten Regelzyklus: Schaltprotokoll-Grund `manuell_reset` / `manuell_gesetzt`; Tore und sicherer Anlauf unverändert. CSV-Auswertung: neue letzte Spalte `pi_integral` (Anlagensicht). Der Kiosk zeigt den I-Anteil weiterhin nicht.

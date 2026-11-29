@@ -44,7 +44,7 @@ nachgezogen, die sie beschreibt — nicht hinterher, sonst verfällt sie.
 | Backend | Python, FastAPI |
 | Persistenz | SQLAlchemy + Alembic |
 | Datenbank | Nutzerwahl beim Setup: SQLite (Standard) oder MariaDB |
-| Frontend | Svelte 5 + TypeScript, shadcn-svelte/Bits UI, Tailwind; gebaut mit Vite (Node/npm nur zur Build-Zeit), Quelle `frontend/`, Ausgabe als statische Dateien nach `thermoctl/web/static/app/`, ausgeliefert vom Python-Container (siehe Änderung 2026-10-15 unten) |
+| Frontend | Svelte 5 + TypeScript, shadcn-svelte/Bits UI, Tailwind; gebaut mit Vite (Node/npm zur Build-Zeit; das Endabbild enthält seit 2026-11-29 zusätzlich Node als Laufzeit der optionalen Matter-Bridge, siehe unten), Quelle `frontend/`, Ausgabe als statische Dateien nach `thermoctl/web/static/app/`, ausgeliefert vom Python-Container (siehe Änderung 2026-10-15 unten) |
 | Schnittstellen | Drei dünne Adapter über gemeinsamer Domänenlogik: Weboberfläche (Svelte-SPA unter `/app` gegen den Session-JSON-Vertrag `/ui-api`, dazu `/kiosk-api` für das Wandtablett mit eigenem Cookie), REST-API, MCP-Server |
 | Betrieb | Eigener Docker-Container |
 | Home Assistant | Optionale Integration per MQTT, **keine** Voraussetzung |
@@ -57,6 +57,14 @@ gebaut. Es bleibt bei einem Container: Node läuft nur in einer Build-Stufe von
 Endabbild enthält kein Node. Folgen: Das „kein npm" gilt nicht mehr; die
 Abhängigkeiten stehen mit Version und Lizenz in `frontend/HERKUNFT.md`. Alles andere in der
 Tabelle bleibt unverändert.
+
+**Geändert am 2026-11-29 (Entscheidung des Projektinhabers):** „Das Endabbild enthält kein Node"
+gilt nicht mehr. Die optionale Matter-Bridge (`matter-bridge/`, Node-Dienst, spricht nur per
+MQTT mit thermoctl) ist ein Feature von thermoctl und kein gesonderter Container: Das bestehende
+Abbild enthält Node 22 als Laufzeit und die Bridge unter `/opt/matter-bridge`. Sie startet nur
+mit `THERMOCTL_MATTER_BRIDGE=on` (Standard aus); ein Absturz der Bridge stoppt thermoctl nicht.
+Das Abbild wird dadurch größer; es gibt kein eigenes Abbild und kein eigenes Paket. Die
+Node-Abhängigkeiten der Bridge stehen in `matter-bridge/HERKUNFT.md`.
 
 **Umgesetzt am 2026-10-17:** Die Jinja/HTMX/Bootstrap-Oberfläche ist entfernt. Es gibt nur noch die
 Svelte-SPA (`/app`, Daten über `/ui-api`, Kiosk über `/kiosk-api`). Serverseitig gerendert bleiben

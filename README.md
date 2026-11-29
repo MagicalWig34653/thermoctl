@@ -144,7 +144,8 @@ Container tritt das nicht auf, dort ist das Paket regulär installiert.
 
 Die Weboberfläche (Svelte 5, TypeScript, shadcn-svelte/Bits UI, Tailwind, gebaut mit Vite)
 liegt in `frontend/`. Node (Version 26) wird nur zum Bauen gebraucht; das Docker-Abbild baut
-die Oberfläche in einer eigenen Stufe und enthält am Ende kein Node.
+die Oberfläche in einer eigenen Stufe. Das Abbild enthält seit 0.26.0 dennoch Node 22, aber nur als Laufzeit
+der optionalen Matter-Bridge (`THERMOCTL_MATTER_BRIDGE=on`, standardmäßig aus; siehe `matter-bridge/README.md`).
 
 ```bash
 cd frontend

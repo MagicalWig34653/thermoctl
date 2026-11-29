@@ -36,6 +36,25 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 20s
+    # Optionale Matter-Bridge (Apple Home, Google Home; experimentell, nicht an einem echten
+    # Apple Home geprüft). Sie steckt im selben Abbild und startet nur mit dem Schalter in
+    # `.env`:
+    #   THERMOCTL_MATTER_BRIDGE=on
+    #   MATTER_BRIDGE_MQTT_URL=mqtt://<broker>:1883
+    #   MATTER_BRIDGE_MQTT_USERNAME=<eigenes konto der bridge>
+    #   MATTER_BRIDGE_MQTT_PASSWORD=<passwort>          # nur in .env, nie ins Repository
+    #   MATTER_BRIDGE_ZONES=[{"id": 1, "name": "<anzeigename>"}]   # id = thermoctl-Zonen-ID
+    # Eine Störung der Bridge stoppt thermoctl nicht (Meldung im Log, kein Neustart). Ihr
+    # Speicher liegt in /data/matter-bridge, also im Volume oben; er enthält die Schlüssel der
+    # gekoppelten Controller. Den Kopplungscode schreibt sie einmal ins Log (`docker compose
+    # logs`).
+    # mDNS braucht Multicast (UDP 5353) im selben Netz wie Home-Hub und App; ein Docker-
+    # Bridge-Netz leitet ihn nicht weiter. Unter Linux deshalb statt `ports:` oben:
+    #   network_mode: host
+    # Im Host-Netz hängt auch thermoctl direkt am Host-Netz (Port 8000): THERMOCTL_BIND_HOST=127.0.0.1
+    # setzen und einen Reverse-Proxy davorstellen, wenn die Oberfläche nicht im Heimnetz
+    # erreichbar sein soll. Der Matter-Port ist 5540 (TCP und UDP). Einzelheiten, Broker-Rechte
+    # und offene Geräteprüfung: matter-bridge/README.md.
     # Für die MariaDB-Variante zusätzlich einkommentieren:
     # depends_on:
     #   datenbank:
