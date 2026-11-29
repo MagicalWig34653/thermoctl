@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2026-11-28. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-11-29. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Mobile Schublade und Anmelde-Hinweis (Karten 26A0A69F, 8528885E):** Fokusfalle (Inhalt `inert`, Fokus hinein und zurück auf den Auslöser) und der Hinweis nach 1 s bei der Passwortanmeldung sind seit 0.24.0 veröffentlicht. Unveröffentlicht: Nach Verweis oder Suchtreffer aus der Schublade, auch auf die aktuelle Seite, ist die Schublade zu und der Fokus im Inhalt (`Shell.svelte` fokussiert erst nach `tick()`, vorher war der Inhalt noch `inert`). Serververzögerung und Anmeldelogik unverändert. E2E: `browser_tests/test_mobile_drawer.py`, `browser_tests/test_login_logout.py` (nur lokal, nicht in der CI; `test_schedule_form_jump.py` läuft auf einem eigenen Server, weil die Raumauswahl über dem Plan mit jedem Raum anderer Tests wächst und der Link sonst unter die Grenze rutschte -- Karte 9838BEE1).
 - **Regelmodule (L6, unveröffentlicht):** `domain/plant_settings.py` enthält Freigabe und globale Vorgaben, `domain/control_decision.py` die Regelentscheidung. `domain/wall_controller.py` und `domain/wall_controller_channels.py` behandeln Wandtaster und ihre Kanäle. Die [Modulübersicht](regelmodule.md) nennt Zuständigkeiten, Aufrufer und die früheren Namen.
@@ -277,8 +277,9 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
   oder gekipptes Fenster bleiben unter 0,8 K oft unbemerkt; ein springender Fühler (Testfall: 1,0 K für 5 min)
   löst fälschlich aus und braucht ≥ 1,1 K oder keine Erkennung; Zugluft/offene Tür sind nicht unterscheidbar; ab
   Neuzuordnung eines Fühlers braucht es gut 35 min Vorgeschichte. **Nicht an der echten Anlage abgenommen**; ob die
-  Zonen-Option dort gesetzt ist, ist offen (Frage auf Karte B19ECD32). Der Glossartext ist bewusst unverändert,
-  weil ein Push von `glossar.json` die öffentliche Projektseite neu veröffentlicht.
+  Zonen-Option dort gesetzt ist, ist offen (Frage auf Karte B19ECD32). Der Glossarbegriff
+  `fenster-erkennung-temperatursturz` beschreibt die neue Rechnung samt Grenzen und steht seit 2026-11-29 auf der
+  öffentlichen Projektseite (Freigabe des Projektinhabers), obwohl die Rechnung noch in keiner Freigabe steckt.
   Auswirkung wie ein echter Kontakt, aber unterscheidbar
   (`window_open_by_temperature`, Zusatzsatz in der Begründung). Nicht in REST, MCP, Homebridge (Vorgabe des Eigners);
   in Home Assistant als Diagnose-Entität.
