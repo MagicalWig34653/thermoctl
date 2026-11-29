@@ -5,8 +5,9 @@ Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **0.27.0 vorbereitet, unveröffentlicht** (Karte 6BD3AB8F). Letzte Freigabe ist 0.26.0 vom 2026-11-29. An der Anlage wurde nichts aktualisiert.
 - **Matter im Add-on ab 0.27.0:** `matter_bridge` (Vorgabe aus), optional `matter_port`. Bei aktivem MQTT
   werden URL, Präfix und Zugang vom wirksamen thermoctl-MQTT übernommen, soweit der Betreiber keine
-  Bridge-Einstellungen vorgibt. Die Zonen liest `thermoctl matter-zones` beim Start der Bridge aus der DB.
-  Die Abfrage ist zeitbegrenzt und läuft parallel zum Web-Start. Nach Zonenänderungen das Add-on neu starten.
+  Bridge-Einstellungen vorgibt; mit eigener `MATTER_BRIDGE_CONFIG` wird nichts davon abgeleitet.
+  Die Zonen liest `thermoctl matter-zones` beim Start der Bridge aus der DB.
+  Die Abfrage ist auf 60 s begrenzt und läuft parallel zum Web-Start. Nach Zonenänderungen das Add-on neu starten.
   Das Add-on nutzt dauerhaft das Host-Netz für mDNS und IPv6. Ingress bleibt, die Web- und optionalen
   MCP-Ports liegen direkt am Host. Der Add-on-Smoke lief lokal auf Linux/ARM64 mit Mosquitto und Passwort,
   Zonenübernahme, abweichendem Port und genau einer Code-Ausgabe über den Neustart hinweg. Ausstehend

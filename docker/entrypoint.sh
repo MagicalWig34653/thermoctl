@@ -136,9 +136,12 @@ matter_bridge_starten() {
             [ -z "${MATTER_BRIDGE_ZONES+x}" ] && [ -z "${MATTER_BRIDGE_CONFIG+x}" ]; then
             # Nur dieser Nebenprozess wartet auf die DB. stdout enthält die Zonen,
             # stderr könnte Konfigurationswerte enthalten und bleibt deshalb unterdrückt.
+            # Großzügige Frist: Auf kleinen Rechnern braucht der Python-Start neben dem
+            # anlaufenden Dienst deutlich mehr als ein paar Sekunden.
             zonen=""
             if zonendatei="$(mktemp 2>/dev/null)"; then
-                timeout -k 1 5 thermoctl matter-zones > "$zonendatei" 2>/dev/null &
+                timeout -k 1 "${THERMOCTL_MATTER_ZONE_TIMEOUT:-60}" \
+                    thermoctl matter-zones > "$zonendatei" 2>/dev/null &
                 kind_pid=$!
                 if wait "$kind_pid"; then
                     zonen="$(cat "$zonendatei" 2>/dev/null)" || zonen=""

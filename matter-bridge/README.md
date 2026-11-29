@@ -100,8 +100,11 @@ Ebenen verarbeitet thermoctls Befehlsparser ohnehin nicht, siehe `commands.py`: 
 MQTT einschalten, Broker-Daten eintragen und mindestens eine Zone in thermoctl anlegen.
 Im Add-on `matter_bridge` aktivieren (Vorgabe aus) und neu starten. Die Bridge übernimmt
 alle Zonen mit ihren Anzeigenamen. Nach Zonenänderungen das Add-on neu starten.
-`MATTER_BRIDGE_ZONES` oder `MATTER_BRIDGE_CONFIG` im freien Feld `env` schaltet die
-automatische Zonenliste ab. Eigene `MATTER_BRIDGE_*`-Umgebungsvariablen haben Vorrang.
+`MATTER_BRIDGE_ZONES` im freien Feld `env` schaltet die automatische Zonenliste ab.
+Mit `MATTER_BRIDGE_CONFIG` leitet das Add-on weder Zonen noch MQTT-Einstellungen ab:
+Die Datei muss beides selbst nennen, `matter_port` gilt weiterhin. Eigene
+`MATTER_BRIDGE_*`-Umgebungsvariablen haben Vorrang. Antwortet die Zonenabfrage nicht
+innerhalb von 60 Sekunden, bleibt die Bridge aus und meldet das im Protokoll.
 
 Der Kopplungscode steht beim ersten Start mit neuem Matter-Speicher im Add-on-Protokoll.
 Gekoppelte Controller können den Sollwert befristet übersteuern und zwischen Aus und

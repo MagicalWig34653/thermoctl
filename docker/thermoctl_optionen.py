@@ -108,14 +108,20 @@ def _matter_defaults(options: dict[str, Any], effective: dict[str, str]) -> dict
     tls = _mqtt_flag(mqtt.get("TLS"))
     if port := options.get("matter_port"):
         defaults["MATTER_BRIDGE_MATTER_PORT"] = str(port)
-    if prefix := mqtt.get("PREFIX"):
-        defaults["MATTER_BRIDGE_TOPIC_PREFIX"] = prefix
     if tls and (ca_file := mqtt.get("CA_CERT")):
         # Der Python-Adapter nutzt den Wert als cafile, also als Dateipfad.
         defaults["NODE_EXTRA_CA_CERTS"] = ca_file
 
+    # In der Bridge schlagen Umgebungsvariablen die Konfigurationsdatei. Wer eine eigene
+    # Datei vorgibt, bekommt deshalb keine abgeleiteten MQTT-Werte darübergelegt.
+    from_file = "MATTER_BRIDGE_CONFIG" in effective
+    if not from_file and (prefix := mqtt.get("PREFIX")):
+        defaults["MATTER_BRIDGE_TOPIC_PREFIX"] = prefix
+
     host = mqtt.get("HOST")
-    if not _mqtt_flag(mqtt.get("ENABLED")) or not host:
+    if from_file:
+        pass
+    elif not _mqtt_flag(mqtt.get("ENABLED")) or not host:
         print("thermoctl: Matter-Bridge eingeschaltet. Für die automatische MQTT-Konfiguration "
               "MQTT einschalten und einen MQTT-Host angeben.", file=sys.stderr)
     elif "MATTER_BRIDGE_MQTT_URL" not in effective:
