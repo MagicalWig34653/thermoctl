@@ -566,3 +566,116 @@ def test_every_settings_field_is_translated_or_deliberately_excluded() -> None:
         "ABGEBILDETE_FELDER/BEWUSST_AUSGELASSEN verweisen auf Settings-Felder, die es "
         f"nicht mehr gibt: {sorted(stale)}"
     )
+
+
+def _matter_exports(options: dict, environ: dict[str, str]) -> dict[str, str]:
+    return {
+        key: value
+        for line in optionen.exports_for(options, environ)
+        for key, _, value in [shlex.split(line)[1].partition("=")]
+        if key.startswith(("MATTER_BRIDGE_", "NODE_EXTRA_CA_CERTS", "THERMOCTL_MATTER_BRIDGE"))
+    }
+
+
+def test_matter_uses_effective_mqtt_settings_with_the_application_port_default() -> None:
+    from thermoctl.config import Settings
+
+    options = {
+        "matter_bridge": True,
+        "matter_port": 5541,
+        "mqtt_enabled": False,
+        "mqtt_host": "option.example",
+        "mqtt_ca_cert": "/data/broker-ca.pem",
+        "env": (
+            "THERMOCTL_MQTT_ENABLED=yes\nTHERMOCTL_MQTT_TLS=on\n"
+            "THERMOCTL_MQTT_HOST=env.example\nTHERMOCTL_MQTT_PREFIX=wohnung\n"
+            "THERMOCTL_MQTT_USERNAME=bridge"
+        ),
+    }
+    environ = {"THERMOCTL_MQTT_HOST": "2001:db8::1", "THERMOCTL_MQTT_PASSWORD": "test value"}
+    assert _matter_exports(options, environ) == {
+        "THERMOCTL_MATTER_BRIDGE": "on",
+        "MATTER_BRIDGE_MQTT_URL": f"mqtts://[2001:db8::1]:{Settings.model_fields['mqtt_port'].default}",
+        "MATTER_BRIDGE_TOPIC_PREFIX": "wohnung",
+        "MATTER_BRIDGE_MQTT_USERNAME": "bridge",
+        "MATTER_BRIDGE_MQTT_PASSWORD": "test value",
+        "MATTER_BRIDGE_MATTER_PORT": "5541",
+        "NODE_EXTRA_CA_CERTS": "/data/broker-ca.pem",
+    }
+
+
+def test_matter_switch_uses_the_same_precedence_as_mqtt() -> None:
+    options = {"matter_bridge": False, "mqtt_enabled": True, "mqtt_host": "broker.example"}
+    assert _matter_exports(options, {}) == {"THERMOCTL_MATTER_BRIDGE": "off"}
+
+    options["env"] = "THERMOCTL_MATTER_BRIDGE=on"
+    assert "MATTER_BRIDGE_MQTT_URL" in _matter_exports(options, {})
+    assert _matter_exports(options, {"THERMOCTL_MATTER_BRIDGE": "off"}) == {}
+
+
+@pytest.mark.parametrize("override", ["MATTER_BRIDGE_MQTT_URL", "MATTER_BRIDGE_MQTT_USERNAME"])
+def test_matter_does_not_copy_mqtt_password_for_a_custom_broker_or_user(override: str) -> None:
+    exports = _matter_exports(
+        {
+            "matter_bridge": True,
+            "matter_port": 5541,
+            "mqtt_enabled": True,
+            "mqtt_host": "broker.example",
+            "mqtt_port": 1884,
+            "mqtt_ca_cert": "/data/broker-ca.pem",
+            "mqtt_prefix": "thermoctl",
+            "mqtt_username": "thermoctl",
+            "mqtt_password": "test value",
+            "env": "MATTER_BRIDGE_TOPIC_PREFIX=custom\nMATTER_BRIDGE_MATTER_PORT=5542",
+        },
+        {override: "operator value", "MATTER_BRIDGE_MATTER_PORT": "5543"},
+    )
+    assert exports == {
+        "THERMOCTL_MATTER_BRIDGE": "on",
+        "MATTER_BRIDGE_TOPIC_PREFIX": "custom",
+        **({"MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example:1884"}
+           if override == "MATTER_BRIDGE_MQTT_USERNAME" else {}),
+    }
+
+
+def test_matter_keeps_operator_url_and_credentials_from_env() -> None:
+    exports = _matter_exports(
+        {
+            "matter_bridge": True,
+            "mqtt_enabled": True,
+            "mqtt_host": "broker.example",
+            "mqtt_username": "thermoctl",
+            "mqtt_password": "test value",
+            "env": "MATTER_BRIDGE_MQTT_URL=mqtt://other.example\nMATTER_BRIDGE_MQTT_USERNAME=other"
+                   "\nMATTER_BRIDGE_MQTT_PASSWORD=other value",
+        },
+        {},
+    )
+    assert exports["MATTER_BRIDGE_MQTT_URL"] == "mqtt://other.example"
+    assert exports["MATTER_BRIDGE_MQTT_USERNAME"] == "other"
+    assert exports["MATTER_BRIDGE_MQTT_PASSWORD"] == "other value"
+
+
+def test_matter_does_not_export_password_without_username() -> None:
+    exports = _matter_exports(
+        {"matter_bridge": True, "mqtt_enabled": True, "mqtt_host": "broker.example",
+         "mqtt_password": "test value"},
+        {},
+    )
+    assert exports["MATTER_BRIDGE_MQTT_URL"] == "mqtt://broker.example:1883"
+    assert "MATTER_BRIDGE_MQTT_PASSWORD" not in exports
+
+
+@pytest.mark.parametrize("options", [{"mqtt_host": "private.example"}, {"mqtt_enabled": True}])
+def test_matter_warns_without_mqtt_and_does_not_log_values(
+    options: dict, capsys: pytest.CaptureFixture[str],
+) -> None:
+    exports = _matter_exports(
+        {"matter_bridge": True, "mqtt_password": "test value", **options}, {},
+    )
+    assert "MATTER_BRIDGE_MQTT_URL" not in exports
+    assert "MATTER_BRIDGE_MQTT_PASSWORD" not in exports
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert "Matter-Bridge" in err and "MQTT" in err and "Host" in err
+    assert "private.example" not in err and "test value" not in err

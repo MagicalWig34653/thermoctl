@@ -893,3 +893,71 @@ def test_the_image_carries_the_matter_bridge_instead_of_a_separate_container() -
     assert "npm ci --omit=dev" in dockerfile
     assert "COPY --from=" in dockerfile and "/usr/local/bin/node" in dockerfile
     assert not (ROOT / "matter-bridge" / "Dockerfile").exists()
+
+
+@pytest.mark.parametrize("override", [None, "MATTER_BRIDGE_ZONES", "MATTER_BRIDGE_CONFIG"])
+def test_addon_bridge_discovers_zones_only_without_an_operator_override(
+    tmp_path: Path, override: str | None,
+) -> None:
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    _thermoctl_wartet_auf_node(bin_dir, pid_dir)
+    zones = '[{"id":7,"name":"Küche"}]'
+    path = bin_dir / "thermoctl"
+    _make_executable(
+        path,
+        '#!/bin/sh\nif [ "${1:-}" = matter-zones ]; then\n'
+        f'  : > "{pid_dir}/zones-called"\n'
+        '  [ -n "$THERMOCTL_DATABASE_URL" ] || exit 2\n'
+        f"  printf '%s\\n' '{zones}'\n"
+        '  exit 0\nfi\n' + path.read_text(),
+    )
+    options = tmp_path / "options.json"
+    options.write_text("{}")
+    result = _run_bridge_entrypoint(
+        tmp_path, bin_dir,
+        {
+            "THERMOCTL_ADDON_OPTIONS_FILE": str(options),
+            "THERMOCTL_ADDON_OPTIONS_SCRIPT": str(ENTRYPOINT.with_name("thermoctl_optionen.py")),
+            "THERMOCTL_MATTER_BRIDGE": "on",
+            **({override: "operator"} if override else {}),
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    node_env = (pid_dir / "node-env").read_text()
+    if override:
+        assert f"{override}=operator" in node_env
+        assert not (pid_dir / "zones-called").exists()
+    else:
+        assert f"MATTER_BRIDGE_ZONES={zones}" in node_env
+        assert "THERMOCTL_DATABASE_URL" not in node_env
+
+
+@pytest.mark.parametrize("zone_command", ["echo '[]'", "echo 'private details' >&2; exit 2"])
+def test_addon_bridge_reports_missing_zones_and_leaves_thermoctl_running(
+    tmp_path: Path, zone_command: str,
+) -> None:
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    _make_executable(
+        bin_dir / "thermoctl",
+        '#!/bin/sh\nif [ "${1:-}" = matter-zones ]; then\n'
+        f'  {zone_command}\n'
+        '  exit 0\nfi\n'
+        'sleep 0.8\necho thermoctl-healthy\n',
+    )
+    options = tmp_path / "options.json"
+    options.write_text("{}")
+    result = _run_bridge_entrypoint(
+        tmp_path, bin_dir,
+        {
+            "THERMOCTL_ADDON_OPTIONS_FILE": str(options),
+            "THERMOCTL_ADDON_OPTIONS_SCRIPT": str(ENTRYPOINT.with_name("thermoctl_optionen.py")),
+            "THERMOCTL_MATTER_BRIDGE": "on",
+        },
+    )
+    assert result.returncode == 0
+    assert "thermoctl-healthy" in result.stdout
+    assert "Zone anlegen" in result.stderr and "Add-on neu starten" in result.stderr
+    assert "private details" not in result.stderr
+    assert not (pid_dir / "node-gestartet").exists()
