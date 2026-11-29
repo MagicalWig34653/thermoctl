@@ -9,10 +9,15 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
-## Unveröffentlicht
+## 0.26.0 — 2026-11-29
+
+**Neu: optionale Matter-Bridge für Apple Home und Google Home (experimentell).** Sie ist nur in einem virtuellen Matter-Netz getestet, **nicht an einem echten Apple Home oder Google Home**, und nicht zertifiziert. Wer sie nicht startet, merkt von ihr nichts.
 
 ### Beim Upgrade zu wissen
 
+- **Vor dem Update prüfen, wo die Fenster-Erkennung per Temperatursturz eingeschaltet ist** (je Raum, Vorgabe: aus). Wo sie an ist, **kann sie jetzt die Heizung dieses Raums abschalten**; die frühere Fassung hat an der Anlage nie ausgelöst. Wer nur beobachten will, lässt sie aus: Eine Erkennung ohne Wirkung auf die Heizung gibt es noch nicht.
+- Vier Migrationen (`b5d1f8a3c264`, `c7e2a9f4d813`, `e3b7c1d9a452`, `a4d9c7e2b815`), Einzelheiten unten.
+- **Migration** `b5d1f8a3c264`: zwei neue Einstellungen für die Dauer der Übersteuerung vom Sollwertrad (Vorgabe: bis zur nächsten Schaltung, Ersatzfrist 120 Minuten). Beim Zurückstufen entfallen sie.
 - Die Fenster-Erkennung per Temperatursturz rechnet neu: Verglichen wird jeder Fühler mit seinem Stand zu Beginn des Zeitfensters. Die Vorgabe der Sturzschwelle ist 0,8 K statt 1,5 K; ein Wert, der noch auf 1,5 steht, wird beim Update auf 0,8 umgestellt, jeder andere bleibt. Betroffen sind nur Räume ohne Fensterkontakt, in denen die Erkennung aktiviert ist (Vorgabe: aus). Die erste Fassung hat an der Anlage nie ausgelöst; mit der neuen kann die Regelung dort ein offenes Fenster annehmen.
 - Wohnungskonten bekommen die PI-Zahlen einer Regelentscheidung auch in der Betriebsübersicht und über MCP (`shadow_decisions`) nicht mehr; die Felder sind dort `null`, und der Tastgrad fehlt auch im Begründungstext (Entscheidung und Schaltprotokoll, auch über REST). Bisher genügte das Leserecht.
 - **Migration** `e3b7c1d9a452`: neue Tabelle `pi_manual_request` für vorgemerkte Eingriffe in den I-Anteil (beim Zurückstufen entfällt sie). Keine bestehende Tabelle ändert sich.
@@ -20,6 +25,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Neu
 
+- **Matter-Bridge (`matter-bridge/`, experimentell):** Eigener Node-Dienst, der Zonen über MQTT als Matter-Thermostate bereitstellt (nur Aus und Heizen). Das Sollwertrad ist eine befristete Übersteuerung und ändert nie die Modus-Temperatur. Beim Wechsel Aus → Heizen verwirft die Bridge einen mitgeschriebenen unveränderten Sollwert (2 s), damit daraus keine Übersteuerung wird. **Es gibt kein fertiges Abbild:** Wer sie nutzen will, baut den Container selbst; Anleitung und offene Geräteprüfung in `matter-bridge/README.md`. Noch kein Fensterkontakt über Matter.
+- **Befristete Übersteuerung über MQTT** (`command/temporary_setpoint`, für Brücken): endet an der nächsten Schaltung oder nach fester Dauer (Regelvorgaben), ersetzt laufende Übersteuerungen des Raums, die der Abwesenheit bleiben. Nach einem abgelehnten Befehl meldet thermoctl den unveränderten Zustand zurück.
+- **Verlauf:** zeigt als Standard einen Raum, „Alle Räume“ ist wählbar. **Schaltprotokoll am Handy:** Karten statt Tabelle.
 - **I-Anteil zurücksetzen und setzen (Karte A391AABC, Teil 2):** Auf der Raumseite („I zurücksetzen“, „I setzen“ in Prozent, je mit Bestätigung), über REST (`GET /zones/{id}/pi-state`, `POST …/pi-state/reset`, `PUT …/pi-state/integral`) und MCP (`read_pi_state`, `reset_pi_integral`, `set_pi_integral`). Nur Anlagensicht mit `zone.manage`; Wert 0–1 wird auf dem Server geprüft; Audit-Eintrag mit altem und neuem Wert. Wirkung erst im nächsten Regelzyklus: Schaltprotokoll-Grund `manuell_reset` / `manuell_gesetzt`; Tore und sicherer Anlauf unverändert. CSV-Auswertung: neue letzte Spalte `pi_integral` (Anlagensicht). Der Kiosk zeigt den I-Anteil weiterhin nicht.
 - **I-Anteil des PI-Reglers anzeigen (nur Anlagenprofil):** Karte auf der Raumseite mit letztem Reset (Zeit und Grund), eigene Reihe im Verlauf mit Achse 0–100 % und Reset-Markern, Einstellung „I-Anteil zeigen“ der Verlaufskachel und neue Kachel „Regler“. 
 - Entscheidungen ohne PI-Rechnung (Fenster, Frostschutz, Sensorausfall, Ventilschutz, Haltephase, sicherer Anlauf) protokollieren jetzt den gehaltenen bzw. zurückgesetzten Integralanteil (`pi_integral_before`/`after`). Die Regelung selbst ist unverändert.
@@ -28,6 +36,10 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 - **Mobile Navigation:** Wer aus der offenen Schublade eine Seite oder einen Suchtreffer wählt, landet mit dem Tastatur- und Screenreader-Fokus jetzt im neuen Inhalt. Bisher sprang er auf den Menüknopf zurück, weil der Inhalt in diesem Moment noch gesperrt (`inert`) war. Auch wer die Seite wählt, auf der er schon ist, landet im Inhalt (vorher blieb die Schublade beim Verweis offen).
 - **Viele gleichzeitige Anmeldungen:** Passwort- und Passkey-Anmeldung geben ihre Datenbankverbindung sofort zurück. Bisher konnten mehr gleichzeitige Anmeldungen als Pool-Verbindungen (auch mit erfundenen Namen) den ganzen Dienst samt Regelschleife bis zur Zeitgrenze des Pools anhalten; Anfragen endeten mit 500.
+- **Parallele Anmeldeversuche** umgehen die Wartezeit nicht mehr (je Name höchstens fünf Prüfungen gleichzeitig), und die Wartezeiten verraten nicht, ob es ein Konto gibt.
+- **Gleichzeitige Verwaltung:** Zwei Verwaltende können sich nicht mehr gegenseitig alle Verwaltungsrechte nehmen; Kollisionen an Konten, Gruppen, Sitzungen, Tokens und Passkeys antworten mit 409 statt 500.
+- **Zeitumstellung:** In der doppelten Stunde im Herbst springt der Plan-Sollwert nicht mehr zurück, und „nächste Schaltung“ meint immer einen Zeitpunkt, der noch kommt.
+- **Übersteuerungen:** Ein Ende mit Zeitzonenangabe (MCP) wird richtig umgerechnet; „Übersteuerung beenden“ trifft nur die gerade laufende.
 - **Anmeldedrosselung unter MariaDB:** Der Zähler folgt jetzt der Kollation der Datenbank. Schreibweisen, die dasselbe Konto treffen (z. B. mit eingestreutem U+034F oder Tatweel), bekamen bisher je einen eigenen Zähler und umgingen so die Wartezeiten.
 
 ---
