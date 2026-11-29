@@ -1,5 +1,5 @@
-import argparse
 import json
+import sys
 
 import uvicorn
 from sqlalchemy.orm import Session
@@ -10,11 +10,9 @@ from thermoctl.domain.zones import matter_zones
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="thermoctl")
-    parser.add_argument("command", nargs="?", choices=["matter-zones"])
-    args = parser.parse_args()
     settings = get_settings()
-    if args.command == "matter-zones":
+    # Einziger Unterbefehl. Alles andere wird wie bisher ignoriert und startet den Dienst.
+    if sys.argv[1:] == ["matter-zones"]:
         engine = create_engine_from_settings(settings)
         try:
             with Session(engine) as session:
