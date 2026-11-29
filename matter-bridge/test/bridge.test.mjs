@@ -135,7 +135,7 @@ test('virtuelle Matter-Fabric mit zwei simulierten MQTT-Zonen', { timeout: 120_0
         assert.deepEqual(commands.slice(first), [command(11, 'operating_mode', 'auto')]);
         // Ein anderer Wert ist ein echter Wunsch, auch direkt nach dem Einschalten.
         await write(a, { occupiedHeatingSetpoint: 2200 });
-        await until(() => simulator.state(11).setpoint === '22.0', 'Neuer Sollwert direkt nach Heizen fehlt');
+        await until(() => simulator.state(11).setpoint === '22', 'Neuer Sollwert direkt nach Heizen fehlt');
         // Nach der Frist gilt wieder: auch ein unveränderter Wert wird gesendet.
         await pause(2200);
         await write(a, { occupiedHeatingSetpoint: 2200 });

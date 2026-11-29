@@ -258,8 +258,10 @@ Produktivanlage) prüfen und festhalten (App-Version, UI-Modus, angebotene Grenz
 2. Google Home: Test-VID/Entwicklerkonto, zweites Kopplungsfenster, Darstellung eines Heat-only-Thermostats unter
    einem Aggregator.
 3. mDNS im echten Netz (Host-Netz/macvlan, VLAN, Firewall), Wiederfinden nach Neustart und IP-Wechsel.
-4. Moduswechsel und Sollwert: offen, ob Apple Home oder Google Home beim Wechsel Aus → Heizen zusätzlich den Sollwert
-   mitschreiben. Die Bridge sendet bewusst auch bei unverändertem Wert einen Befehl (sonst ginge „Heizen“ bei schon
-   angezeigtem Heizen verloren); ein solcher Mitschreib-Write erzeugte in thermoctl eine **befristete Übersteuerung**.
+4. Moduswechsel und Sollwert: Ob Apple Home oder Google Home beim Wechsel Aus → Heizen zusätzlich den Sollwert
+   mitschreiben, ist an echten Geräten nicht beobachtet. Die Bridge ist dagegen abgesichert: In den 2 s nach dem
+   Einschalten verwirft sie einen Sollwert, der dem beim Einschalten angezeigten oder dem inzwischen gemeldeten
+   entspricht; ein anderer Wert geht als befristete Übersteuerung durch. Am Gerät prüfen: Nach Aus → Heizen zeigt
+   thermoctl **keine** Übersteuerung. Der Moduswechsel selbst wird weiterhin auch bei schon angezeigtem Heizen gesendet.
 5. Zusammenspiel mit der echten thermoctl-Domäne (`command/temporary_setpoint`, Dauer der Übersteuerung) und den
    echten Broker-ACLs.

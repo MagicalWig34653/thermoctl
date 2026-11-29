@@ -21,6 +21,9 @@ const requiredStates = ['setpoint', 'operating_mode'];
 const states = ['current_temperature', ...requiredStates, 'would_heat', 'override_active'];
 const debounceMs = 200;
 const reconcileMs = 500;
+// Frist nach dem Wechsel Aus -> Heizen, in der ein unveraenderter Sollwert als Mitschreiben des
+// Controllers gilt und nicht als Wunsch (sonst entstuende eine befristete Uebersteuerung).
+const modeEchoMs = 2000;
 
 const backends = new WeakMap();
 
@@ -105,6 +108,7 @@ class ZoneBackend {
     #dirty = false;
     #closed = false;
     #modeRequested;
+    #switchedOn;
     #announced;
 
     constructor(endpoint, id, config, publish, log) {
@@ -170,6 +174,7 @@ class ZoneBackend {
     reset() {
         this.#cache.clear();
         this.#modeRequested = undefined;
+        this.#switchedOn = undefined;
         clearTimeout(this.#debounce);
         clearTimeout(this.#fallback);
         clearTimeout(this.#modeTimer);
@@ -183,6 +188,10 @@ class ZoneBackend {
             this.#sendMode(value);
             return;
         }
+        if (this.#debounce === undefined && this.#isEcho(value)) {
+            this.#sync();
+            return;
+        }
         // Apple Home schreibt je Rad-Schritt einen Wert. Ohne Entprellung wuerde jeder Zwischenwert
         // eine eigene befristete Uebersteuerung in thermoctl erzeugen (Audit, Schaltlogik).
         // Letzter Wert gewinnt; 200 ms sind laenger als ein Radschritt, kuerzer als eine Rueckmeldung.
@@ -194,14 +203,24 @@ class ZoneBackend {
         }, debounceMs);
     }
 
+    // Mitgeschrieben ist der Sollwert, der beim Einschalten angezeigt wurde, oder der inzwischen gemeldete.
+    #isEcho(value) {
+        return this.#switchedOn !== undefined && performance.now() < this.#switchedOn.until
+            && (value === this.#switchedOn.setpoint || value === this.#value('setpoint'));
+    }
+
     #sendMode(value) {
         if (value === Off) {
             clearTimeout(this.#debounce);
             this.#debounce = undefined;
+            this.#switchedOn = undefined;
         }
         if (!this.reachable) {
             this.#sync();
             return;
+        }
+        if (value === Heat && (this.#modeRequested ?? this.#value('operating_mode')) === Off) {
+            this.#switchedOn = { setpoint: this.#value('setpoint'), until: performance.now() + modeEchoMs };
         }
         this.#modeRequested = value;
         this.#send('operating_mode', value === Off ? 'off' : 'auto');
