@@ -534,3 +534,294 @@ def test_port_mode_stops_cleanly_on_sigterm_without_busy_loop(tmp_path: Path, sh
     # (b) Die Kinder sind danach beendet.
     for pid in kinder:
         assert _process_gone(pid), f"Kind {pid} läuft noch"
+
+
+# --- Matter-Bridge im selben Abbild (THERMOCTL_MATTER_BRIDGE=on) ----------------------------
+#
+# Die Bridge ist experimentell. Ein Absturz oder eine Fehlkonfiguration darf thermoctl nicht
+# stoppen -- anders als beim MCP-Dienst, dessen Ende den Container beendet. Die Attrappe
+# `node` trägt ihre Pfade fest im Skript, weil der Entrypoint der Bridge die
+# THERMOCTL_*-Variablen bewusst vorenthält (ein Test könnte sie sonst nicht lesen).
+
+_BRIDGE_SKRIPT = "/opt/matter-bridge/main.mjs"
+
+
+def _node_attrappe(bin_dir: Path, pid_dir: Path, *, exit_code: int | None = None) -> None:
+    """`node` schreibt PID, Argumente und die für ihn sichtbare Umgebung nach `pid_dir`,
+    meldet sich zuletzt mit `node-gestartet` und läuft dann, bis der Entrypoint ihn beendet
+    (oder endet sofort mit `exit_code`)."""
+    ende = f"exit {exit_code}\n" if exit_code is not None else "exec sleep 3600\n"
+    _make_executable(
+        bin_dir / "node",
+        "#!/bin/sh\n"
+        f'echo $$ > "{pid_dir}/node.pid"\n'
+        f'printf "%s\\n" "$@" > "{pid_dir}/node-args"\n'
+        f"env | grep -E '^(THERMOCTL_|SUPERVISOR_TOKEN|MATTER_BRIDGE_|NODE_OPTIONS)' | sort"
+        f' > "{pid_dir}/node-env"\n'
+        f': > "{pid_dir}/node-gestartet"\n' + ende,
+    )
+
+
+def _thermoctl_wartet_auf_node(bin_dir: Path, pid_dir: Path, exit_code: int = 0) -> None:
+    """`thermoctl` endet erst, wenn die Attrappe `node` gestartet ist -- sonst beendet der
+    Entrypoint die Bridge, bevor sie etwas aufgezeichnet hat."""
+    _make_executable(
+        bin_dir / "thermoctl",
+        "#!/bin/sh\n"
+        f'while [ ! -e "{pid_dir}/node-gestartet" ]; do sleep 0.05; done\n'
+        "env | grep '^THERMOCTL_' | sort\n"
+        f"exit {exit_code}\n",
+    )
+
+
+def _bridge_env(tmp_path: Path, bin_dir: Path, extra: dict[str, str]) -> dict[str, str]:
+    return {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "THERMOCTL_INGRESS_SCRIPT": str(INGRESS_SKRIPT),
+        "THERMOCTL_DATA_DIR": str(tmp_path / "data"),
+        **extra,
+    }
+
+
+def _run_bridge_entrypoint(
+    tmp_path: Path, bin_dir: Path, extra: dict[str, str]
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603
+        ["/bin/sh", str(ENTRYPOINT)],
+        env=_bridge_env(tmp_path, bin_dir, extra),
+        capture_output=True,
+        text=True,
+        timeout=FRIST,
+    )
+
+
+def _bridge_dirs(tmp_path: Path) -> tuple[Path, Path]:
+    bin_dir = _fake_bin(tmp_path)
+    pid_dir = tmp_path / "pids"
+    pid_dir.mkdir()
+    return bin_dir, pid_dir
+
+
+def test_the_matter_bridge_stays_off_by_default(tmp_path: Path) -> None:
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    for extra in ({}, {"THERMOCTL_MATTER_BRIDGE": "off"}):
+        result = _run_bridge_entrypoint(tmp_path, bin_dir, extra)
+        assert result.returncode == 0, result.stderr
+        assert not (pid_dir / "node-gestartet").exists()
+        assert not (tmp_path / "data" / "matter-bridge").exists()
+
+
+def test_an_invalid_matter_bridge_switch_warns_and_stays_off(tmp_path: Path) -> None:
+    """Ein Tippfehler darf thermoctl nicht am Start hindern, aber auch nicht stumm bleiben."""
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    result = _run_bridge_entrypoint(tmp_path, bin_dir, {"THERMOCTL_MATTER_BRIDGE": "ja"})
+    assert result.returncode == 0, result.stderr
+    assert "THERMOCTL_MATTER_BRIDGE" in result.stderr
+    assert "'ja'" in result.stderr
+    assert not (pid_dir / "node-gestartet").exists()
+
+
+def test_the_matter_bridge_starts_with_private_storage_below_the_data_directory(
+    tmp_path: Path,
+) -> None:
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    _thermoctl_wartet_auf_node(bin_dir, pid_dir)
+    result = _run_bridge_entrypoint(
+        tmp_path,
+        bin_dir,
+        {"THERMOCTL_MATTER_BRIDGE": "on", "THERMOCTL_MATTER_BRIDGE_SCRIPT": _BRIDGE_SKRIPT},
+    )
+    assert result.returncode == 0, result.stderr
+    assert (pid_dir / "node-args").read_text().splitlines() == [_BRIDGE_SKRIPT]
+    speicher = tmp_path / "data" / "matter-bridge"
+    node_env = (pid_dir / "node-env").read_text()
+    assert f"MATTER_BRIDGE_STORAGE_DIR={speicher}" in node_env
+    assert stat.S_IMODE(speicher.stat().st_mode) == 0o700
+    # Matter.js-Speicher nutzt node:sqlite; die Warnung stünde sonst bei jedem Start im Log.
+    assert "NODE_OPTIONS=--disable-warning=ExperimentalWarning" in node_env
+    # thermoctl selbst bekommt davon nichts in die Umgebung.
+    assert "NODE_OPTIONS" not in result.stdout
+
+
+def test_an_operator_set_storage_directory_wins(tmp_path: Path) -> None:
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    _thermoctl_wartet_auf_node(bin_dir, pid_dir)
+    eigenes = tmp_path / "eigener-speicher"
+    result = _run_bridge_entrypoint(
+        tmp_path,
+        bin_dir,
+        {"THERMOCTL_MATTER_BRIDGE": "on", "MATTER_BRIDGE_STORAGE_DIR": str(eigenes)},
+    )
+    assert result.returncode == 0, result.stderr
+    assert f"MATTER_BRIDGE_STORAGE_DIR={eigenes}" in (pid_dir / "node-env").read_text()
+    assert not (tmp_path / "data" / "matter-bridge").exists()
+
+
+def test_the_matter_bridge_gets_no_thermoctl_secrets(tmp_path: Path) -> None:
+    """Die Bridge braucht nur ihre MATTER_BRIDGE_*-Einstellungen. Geheimnisse von thermoctl
+    (Schlüssel, Datenbank, Supervisor-Token) bleiben im thermoctl-Prozess; ihr eigenes
+    Passwort erscheint nirgends im Log (Grundsatz 2)."""
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    _thermoctl_wartet_auf_node(bin_dir, pid_dir)
+    result = _run_bridge_entrypoint(
+        tmp_path,
+        bin_dir,
+        {
+            "THERMOCTL_MATTER_BRIDGE": "on",
+            "THERMOCTL_SECRET_KEY": "k" * 32,
+            "THERMOCTL_DATABASE_URL": "mysql+pymysql://u:db-passwort@db/x",
+            "SUPERVISOR_TOKEN": "supervisor-geheimnis",
+            "THERMOCTL_INGRESS_SUPERVISOR_URL": "http://127.0.0.1:1/",
+            "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example.lan:1883",
+            "MATTER_BRIDGE_MQTT_PASSWORD": "bridge-passwort-geheim",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    node_env = (pid_dir / "node-env").read_text()
+    assert "MATTER_BRIDGE_MQTT_URL=mqtt://broker.example.lan:1883" in node_env
+    assert "MATTER_BRIDGE_MQTT_PASSWORD=bridge-passwort-geheim" in node_env
+    assert "THERMOCTL_" not in node_env
+    assert "SUPERVISOR_TOKEN" not in node_env
+    # thermoctl selbst behält seine Umgebung.
+    assert "THERMOCTL_SECRET_KEY=" + "k" * 32 in result.stdout
+    for text in (result.stdout, result.stderr):
+        assert "bridge-passwort-geheim" not in text
+
+
+def _start_bridge_stack(
+    tmp_path: Path,
+    shell: str,
+    modus: str,
+    *,
+    node_exit: int | None = None,
+    extra_env: dict[str, str] | None = None,
+    stderr_datei: Path | None = None,
+) -> tuple[subprocess.Popen[bytes], dict[str, str], Path]:
+    """Startet den Entrypoint mit Bridge; `thermoctl` (und im Portmodus `thermoctl-mcp`)
+    laufen, bis die Stoppdatei angelegt wird."""
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir, exit_code=node_exit)
+    _make_executable(bin_dir / "thermoctl", _WARTEN_BIS_STOPPDATEI % "WEB")
+    _make_executable(bin_dir / "thermoctl-mcp", _WARTEN_BIS_STOPPDATEI % "MCP")
+    extra = {"THERMOCTL_MATTER_BRIDGE": "on", **(extra_env or {})}
+    if modus == "port":
+        extra["THERMOCTL_MCP_MODE"] = "port"
+    env = {
+        **_bridge_env(tmp_path, bin_dir, extra),
+        "THERMOCTL_TEST_PID_DIR": str(pid_dir),
+        "THERMOCTL_TEST_STOPP": str(tmp_path / "stopp"),
+    }
+    stderr = stderr_datei.open("wb") if stderr_datei is not None else subprocess.DEVNULL
+    proc = subprocess.Popen(  # noqa: S603
+        [shell, str(ENTRYPOINT)],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=stderr,
+    )
+    return proc, env, pid_dir
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+@pytest.mark.parametrize("modus", ["web", "port"])
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_crashing_matter_bridge_does_not_stop_thermoctl(
+    tmp_path: Path, shell: str, modus: str
+) -> None:
+    """Die Bridge endet mit Code 7: das steht laut im Log, thermoctl (und im Portmodus
+    auch der MCP-Dienst) läuft weiter und endet erst aus eigenem Anlass."""
+    stderr_datei = tmp_path / "stderr.log"
+    proc, env, pid_dir = _start_bridge_stack(
+        tmp_path, shell, modus, node_exit=7, stderr_datei=stderr_datei
+    )
+    try:
+        _wait_for(pid_dir / "thermoctl.pid")
+        ende = time.monotonic() + FRIST
+        while "Matter-Bridge beendet" not in stderr_datei.read_text():
+            assert time.monotonic() < ende, "keine Meldung zum Ende der Bridge"
+            time.sleep(0.05)
+        meldung = stderr_datei.read_text()
+        assert "Code 7" in meldung
+        assert "thermoctl läuft weiter" in meldung
+        assert proc.poll() is None, "der Entrypoint endete mit der Bridge"
+        assert _alive(int((pid_dir / "thermoctl.pid").read_text()))
+        if modus == "port":
+            assert _alive(int((pid_dir / "thermoctl-mcp.pid").read_text()))
+        Path(env["THERMOCTL_TEST_STOPP"]).write_text("")
+        code = proc.wait(timeout=FRIST)
+    finally:
+        _reap(proc, pid_dir)
+    # web: thermoctl endete mit 0 und wird so durchgereicht; port: ein Ende ist dort immer 1.
+    assert code == (0 if modus == "web" else 1)
+
+
+@pytest.mark.parametrize("modus", ["web", "port"])
+@pytest.mark.parametrize("shell", SHELLS)
+def test_sigterm_stops_thermoctl_and_the_matter_bridge(
+    tmp_path: Path, shell: str, modus: str
+) -> None:
+    proc, _env, pid_dir = _start_bridge_stack(tmp_path, shell, modus)
+    try:
+        _wait_for(pid_dir / "thermoctl.pid")
+        _wait_for(pid_dir / "node-gestartet")
+        kinder = [
+            int((pid_dir / "thermoctl.pid").read_text()),
+            int((pid_dir / "node.pid").read_text()),
+        ]
+        if modus == "port":
+            _wait_for(pid_dir / "thermoctl-mcp.pid")
+            kinder.append(int((pid_dir / "thermoctl-mcp.pid").read_text()))
+        start = time.monotonic()
+        proc.send_signal(signal.SIGTERM)
+        code = proc.wait(timeout=FRIST)
+        dauer = time.monotonic() - start
+        gone = [_process_gone(pid) for pid in kinder]
+    finally:
+        _reap(proc, pid_dir)
+    assert code == 143
+    assert dauer < 10
+    assert all(gone), f"Kinder laufen noch: {list(zip(kinder, gone, strict=True))}"
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_the_matter_bridge_stops_when_thermoctl_ends(tmp_path: Path, shell: str) -> None:
+    """Endet thermoctl, endet der Container mit dessen Code -- die Bridge läuft nicht allein
+    weiter."""
+    proc, env, pid_dir = _start_bridge_stack(
+        tmp_path, shell, "web", extra_env={"THERMOCTL_TEST_EXIT_CODE_WEB": "4"}
+    )
+    try:
+        _wait_for(pid_dir / "node-gestartet")
+        node_pid = int((pid_dir / "node.pid").read_text())
+        Path(env["THERMOCTL_TEST_STOPP"]).write_text("")
+        code = proc.wait(timeout=FRIST)
+        node_weg = _process_gone(node_pid)
+    finally:
+        _reap(proc, pid_dir)
+    assert node_weg, "die Bridge läuft nach dem Ende von thermoctl noch"
+    assert code == 4
+
+
+def test_the_image_carries_the_matter_bridge_instead_of_a_separate_container() -> None:
+    """Bindeglied zum Dockerfile: Pfad der Bridge im Abbild, Node-Laufzeit, Abhängigkeiten
+    ohne Entwicklungspakete -- und kein eigenes Dockerfile mehr (Entscheidung des
+    Projektinhabers 2026-11-29: Feature von thermoctl, kein gesonderter Container)."""
+    dockerfile = (ROOT / "docker" / "Dockerfile").read_text()
+    entrypoint = ENTRYPOINT.read_text()
+    assert "/opt/matter-bridge" in dockerfile
+    assert "/opt/matter-bridge/main.mjs" in entrypoint
+    assert "npm ci --omit=dev" in dockerfile
+    assert "COPY --from=" in dockerfile and "/usr/local/bin/node" in dockerfile
+    assert not (ROOT / "matter-bridge" / "Dockerfile").exists()
