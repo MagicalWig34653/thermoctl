@@ -624,7 +624,8 @@ def test_an_invalid_matter_bridge_switch_warns_and_stays_off(tmp_path: Path) -> 
     result = _run_bridge_entrypoint(tmp_path, bin_dir, {"THERMOCTL_MATTER_BRIDGE": "ja"})
     assert result.returncode == 0, result.stderr
     assert "THERMOCTL_MATTER_BRIDGE" in result.stderr
-    assert "'ja'" in result.stderr
+    assert "ungültig" in result.stderr
+    assert "'ja'" not in result.stderr
     assert not (pid_dir / "node-gestartet").exists()
 
 
@@ -961,3 +962,49 @@ def test_addon_bridge_reports_missing_zones_and_leaves_thermoctl_running(
     assert "Zone anlegen" in result.stderr and "Add-on neu starten" in result.stderr
     assert "private details" not in result.stderr
     assert not (pid_dir / "node-gestartet").exists()
+
+
+@pytest.mark.parametrize("stop_during_lookup", [False, True])
+def test_addon_zone_lookup_runs_alongside_web_and_stops(
+    tmp_path: Path, stop_during_lookup: bool,
+) -> None:
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    _make_executable(
+        bin_dir / "thermoctl",
+        '#!/bin/sh\nif [ "${1:-}" = matter-zones ]; then\n'
+        f'  echo $$ > "{pid_dir}/lookup.pid"\n'
+        f'  touch "{pid_dir}/lookup-started"\n'
+        '  exec sleep 3600\n'
+        'fi\n'
+        f'echo $$ > "{pid_dir}/thermoctl.pid"\n'
+        f'touch "{pid_dir}/web-ready"\n'
+        'exec sleep 3600\n',
+    )
+    options = tmp_path / "options.json"
+    options.write_text("{}")
+    proc = subprocess.Popen(  # noqa: S603
+        ["/bin/sh", str(ENTRYPOINT)],
+        env={
+            **_bridge_env(tmp_path, bin_dir, {"THERMOCTL_MATTER_BRIDGE": "on"}),
+            "THERMOCTL_ADDON_OPTIONS_FILE": str(options),
+            "THERMOCTL_ADDON_OPTIONS_SCRIPT": str(ENTRYPOINT.with_name("thermoctl_optionen.py")),
+        },
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        _wait_for(pid_dir / "lookup-started")
+        _wait_for(pid_dir / "web-ready")
+        lookup_pid = int((pid_dir / "lookup.pid").read_text())
+        assert _alive(lookup_pid), "thermoctl muss starten, solange die Zonenabfrage noch läuft"
+        if not stop_during_lookup:
+            assert _process_gone(lookup_pid), "timeout muss die hängende Zonenabfrage beenden"
+            assert proc.poll() is None
+        proc.terminate()
+        proc.wait(timeout=FRIST)
+        assert proc.returncode == 143
+        assert _process_gone(lookup_pid)
+        assert not (pid_dir / "node-gestartet").exists()
+    finally:
+        _reap(proc, pid_dir)

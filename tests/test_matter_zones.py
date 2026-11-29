@@ -1,5 +1,4 @@
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -34,7 +33,9 @@ def test_matter_zone_names_are_sorted_sanitised_and_limited_by_utf8_bytes(sessio
     ]
 
 
-def test_matter_zones_cli_reads_the_configured_database_and_prints_only_json(tmp_path: Path) -> None:
+def test_matter_zones_cli_reads_the_configured_database_and_prints_only_json(
+    tmp_path: Path,
+) -> None:
     url = f"sqlite:///{tmp_path / 'matter.db'}"
     engine = create_engine(url)
     OperatingMode.__table__.create(engine)
@@ -46,7 +47,14 @@ def test_matter_zones_cli_reads_the_configured_database_and_prints_only_json(tmp
 
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", "from thermoctl.cli import main; main()", "matter-zones"],
-        env={**os.environ, "THERMOCTL_DATABASE_URL": url, "THERMOCTL_ENV_FILE": ""},
+        env={
+            "THERMOCTL_DATABASE_URL": url,
+            "THERMOCTL_SECRET_KEY": "t" * 32,
+            "THERMOCTL_ENV_FILE": "",
+            # Ein Rückfall auf den Web-Start darf nur einen lokalen Test-Port öffnen.
+            "THERMOCTL_BIND_HOST": "127.0.0.1",
+            "THERMOCTL_BIND_PORT": "0",
+        },
         capture_output=True,
         text=True,
         timeout=10,

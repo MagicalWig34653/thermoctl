@@ -5,7 +5,7 @@ Ein **optionaler** Node-Dienst, der thermoctl-Zonen über MQTT als Matter-Thermo
 thermoctl-Abbild (`ghcr.io/magicalwig34653/thermoctl`): Node 22 und die Bridge liegen unter `/opt/matter-bridge`
 und starten nur, wenn `THERMOCTL_MATTER_BRIDGE=on` gesetzt ist (Standard: aus). Es gibt kein eigenes Abbild und
 keinen eigenen Container. Die Bridge spricht mit thermoctl nur per MQTT, nie über dessen Datenbank; wer sie nicht
-einschaltet, merkt außer einem größeren Abbild (Node-Laufzeit) nichts von ihr.
+einschaltet, lädt trotzdem die Node-Laufzeit mit dem Abbild.
 
 **Nicht zertifiziert.** Die Bridge verwendet die Matter-Test-Hersteller-ID `0xFFF1` und behauptet keine
 Matter-Zertifizierung. Apple Home fragt beim Hinzufügen deshalb nach („Trotzdem hinzufügen“ / *Add Anyway*);
@@ -75,7 +75,7 @@ steht in keiner Meldung.
 | Variable (JSON-Feld) | Standard | Bedeutung |
 |---|---|---|
 | `MATTER_BRIDGE_MQTT_URL` (`mqttUrl`) | **Pflicht** | `mqtt://host:1883` oder `mqtts://host:8883`, ohne Zugangsdaten in der URL |
-| `MATTER_BRIDGE_MQTT_USERNAME` (`mqttUsername`) | -- | Benutzer; die Bridge braucht ein eigenes Konto |
+| `MATTER_BRIDGE_MQTT_USERNAME` (`mqttUsername`) | -- | Benutzer; ein eigenes Konto mit eingeschränkten Rechten ist empfohlen |
 | `MATTER_BRIDGE_MQTT_PASSWORD` (`mqttPassword`) | -- | Passwort (nie in Logs); setzt einen Benutzer voraus |
 | `MATTER_BRIDGE_TOPIC_PREFIX` (`topicPrefix`) | `thermoctl` | wie `THERMOCTL_MQTT_PREFIX` in thermoctl |
 | `MATTER_BRIDGE_ZONES` (`zones`) | **Pflicht** | JSON-Liste `[{"id": 1, "name": "Wohnzimmer"}]`; `id` ist die thermoctl-Zonen-ID (positive Ganzzahl, eindeutig), `name` die Anzeige in Home (1 bis 32 UTF-8-Bytes) |
@@ -94,6 +94,30 @@ Meldungen der Bridge **und** die Logausgabe von Matter.js gehen nach stderr (bei
 stdout steht ausschließlich der Kopplungscode, und der genau einmal. Das Präfix darf keine leeren Ebenen (`a//b`) und
 kein führendes `$` haben (strenger als thermoctl, das nur Wildcards und leere Präfixe ablehnt; ein Präfix mit mehreren
 Ebenen verarbeitet thermoctls Befehlsparser ohnehin nicht, siehe `commands.py`: eine Ebene).
+
+### Home-Assistant-Add-on ab 0.27.0
+
+MQTT einschalten, Broker-Daten eintragen und mindestens eine Zone in thermoctl anlegen.
+Im Add-on `matter_bridge` aktivieren (Vorgabe aus) und neu starten. Die Bridge übernimmt
+alle Zonen mit ihren Anzeigenamen. Nach Zonenänderungen das Add-on neu starten.
+`MATTER_BRIDGE_ZONES` oder `MATTER_BRIDGE_CONFIG` im freien Feld `env` schaltet die
+automatische Zonenliste ab. Eigene `MATTER_BRIDGE_*`-Umgebungsvariablen haben Vorrang.
+
+Der Kopplungscode steht beim ersten Start mit neuem Matter-Speicher im Add-on-Protokoll.
+Gekoppelte Controller können den Sollwert befristet übersteuern und zwischen Aus und
+Heizen wechseln (Heizen setzt die Betriebsart auf Automatik). Die Bridge verwendet
+standardmäßig den MQTT-Zugang von thermoctl. Für einen eigenen Zugang
+`MATTER_BRIDGE_MQTT_USERNAME` und `MATTER_BRIDGE_MQTT_PASSWORD` im Feld `env` setzen.
+Bei einer eigenen `MATTER_BRIDGE_MQTT_URL` übernimmt sie keine thermoctl-Zugangsdaten.
+Für MQTT mit TLS ist `mqtt_ca_cert` der Pfad zur CA-Datei im Container.
+
+Das Add-on nutzt das Host-Netz auch bei ausgeschalteter Bridge. Web (8000) und im
+MCP-Portmodus `mcp_port` lauschen direkt am Host. Ingress bleibt verfügbar. Details
+zur Umstellung und zur Sicherheitsbewertung stehen in der Add-on-Dokumentation.
+Ist der Matter-Port 5540 bereits belegt, im Add-on `matter_port` setzen.
+`/data/matter-bridge` enthält die Kopplungsschlüssel, gehört zu Add-on-Backups und
+wird bei der Deinstallation gelöscht. Ein kompromittierter Bridge-Prozess könnte
+`/data` lesen, weil beide Prozesse denselben Container und Benutzer teilen.
 
 ## Kopplung
 
@@ -145,14 +169,14 @@ TCP und UDP). Daraus folgt:
   will, setzt `THERMOCTL_BIND_HOST=127.0.0.1` und stellt einen Reverse-Proxy davor.
 - **Docker Desktop auf dem Mac ist nicht geeignet** (läuft in einer VM ohne Multicast ins LAN). Auf dem Mac nur
   zum Entwickeln der Tests.
-- Bridge und die Home-Hubs/Apps müssen im selben Layer-2-Netz (VLAN) liegen oder mDNS wird dorthin gespiegelt.
+- Matter braucht IPv6. Bridge und die Home-Hubs/Apps müssen im selben Layer-2-Netz (VLAN) liegen oder mDNS wird dorthin gespiegelt.
 - Firewall: UDP 5353 und der Matter-Port (UDP und TCP) eingehend vom Heimnetz.
 - Kein Thread und kein Thread-Border-Router nötig (IP-Bridge über Ethernet/WLAN).
 
 ## Broker: Rechte
 
-Die Bridge braucht ein **eigenes** MQTT-Konto, das nur lesen darf, was sie anzeigt, und nur die zwei Befehle
-schreiben darf, die sie sendet. Alles andere, besonders `command/setpoint`, bleibt ihr verwehrt. Beispiel für die
+Ein **eigenes** MQTT-Konto für die Bridge sollte nur lesen dürfen, was sie anzeigt, und nur die zwei Befehle
+schreiben, die sie sendet. Alles andere, besonders `command/setpoint`, bleibt ihr verwehrt. Beispiel für die
 dateibasierte EMQX-Autorisierung (Präfix `thermoctl`, Zugangsdaten gehören nicht in die Datei; zur Einordnung
 siehe `docs/mqtt.md`, Abschnitt „Den Broker absichern“):
 
@@ -215,19 +239,23 @@ Der **Docker-Healthcheck** des Abbilds prüft nur thermoctl (`/healthz`); der Zu
 Den Healthcheck der Bridge (Matter-Knoten online und MQTT verbunden) ruft man von Hand auf:
 
 ```
-docker exec -u thermoctl -e MATTER_BRIDGE_STORAGE_DIR=/data/matter-bridge <container> \
-  node /opt/matter-bridge/healthcheck.mjs; echo $?
+docker exec -u thermoctl -e MATTER_BRIDGE_STORAGE_DIR=/data/matter-bridge \
+  -e MATTER_BRIDGE_MQTT_URL=mqtt://localhost -e 'MATTER_BRIDGE_ZONES=[{"id":1,"name":"Zone"}]' \
+  <container> node /opt/matter-bridge/healthcheck.mjs
 ```
 
-`0` heißt gesund. Nicht erreichbare Zonen (thermoctl schweigt) zählen nicht: ein Neustart der Bridge würde daran
+Der Client prüft den Socket im Speicherverzeichnis. URL und Zone im Beispiel erfüllen
+die Konfigurationsprüfung des Clients; er verwendet sie nicht für eine MQTT-Verbindung.
+Exit-Code `0` heißt gesund. Nicht erreichbare Zonen (thermoctl schweigt) zählen nicht: ein Neustart der Bridge würde daran
 nichts ändern. Beenden mit SIGTERM schließt MQTT, Matter-Knoten und Speicher sauber.
 
 Bridge-Version und Node-Version sind mit dem Abbild festgelegt: Node kommt aus `node:22-trixie-slim` (nicht per
 Digest gepinnt: ein Neubau übernimmt das aktuelle 22er-Abbild samt Sicherheitsupdates), die Matter.js-Version aus
 `matter-bridge/package-lock.json` (`npm ci`). Das Abbild ist für `linux/amd64` und `linux/arm64` gebaut; ein Smoke
 beider Architekturen (`docker/abbild-smoke.sh`: `node --version`, Abhängigkeiten laden, Konfigurationsfehler ohne
-Konfiguration, ganzer Container mit Bridge an und leerer Konfiguration) läuft in der CI und vor der
-Veröffentlichung.
+Konfiguration, Fehlerisolation im ganzen Container und Add-on-Start mit und ohne Bridge) läuft in der CI
+und vor der Veröffentlichung. Der Add-on-Test verwendet einen Mosquitto-Broker mit Passwort und prüft
+Zonenübernahme, Matter-Port, Bridge-Healthcheck und einmalige Code-Ausgabe über einen Neustart hinweg.
 Wird `/data` als **Bind-Mount** statt als Volume eingebunden, muss das Host-Verzeichnis dem Benutzer `thermoctl`
 (UID 10001) gehören.
 

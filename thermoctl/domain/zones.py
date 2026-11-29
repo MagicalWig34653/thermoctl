@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import TypedDict
+from unicodedata import category
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -21,6 +23,24 @@ class UnknownOperatingMode(Exception):
 
 class ZoneNameTaken(Exception):
     """The technical zone name is already taken."""
+
+
+class MatterZone(TypedDict):
+    id: int
+    name: str
+
+
+def matter_zones(session: Session) -> list[MatterZone]:
+    """Die Matter-Thermostate in stabiler Reihenfolge, mit gültigen Anzeigenamen."""
+    zones: list[MatterZone] = []
+    rows = session.execute(select(Zone.id, Zone.display_name).order_by(Zone.id))
+    for zone_id, display_name in rows:
+        # Auch U+FEFF gilt für JavaScript als Leerraum. Erst säubern, dann in Bytes kürzen.
+        name = "".join(char for char in display_name if category(char) != "Cc")
+        name = name.replace("\ufeff", "").strip()
+        name = name.encode("utf-8")[:32].decode("utf-8", errors="ignore").rstrip()
+        zones.append({"id": zone_id, "name": name or f"Zone {zone_id}"})
+    return zones
 
 
 @dataclass(frozen=True)

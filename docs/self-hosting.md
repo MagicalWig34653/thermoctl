@@ -266,9 +266,13 @@ Ingress-Präfix erst zur Laufzeit feststeht: Der Server setzt den Präfix pro An
 ausgelieferte Hülle ein (`<meta name="thermoctl-prefix">` und die Asset-Adressen), die
 Oberfläche hängt ihn an alle Pfade. Der Präfix folgt derselben Regel wie unten beschrieben.
 
-Das Add-on gibt Port 8000 des Containers frei (`ports: 8000/tcp`) — wer zusätzlich zu
-Ingress einen eigenen Reverse-Proxy direkt auf diesen Port zeigen lässt, muss dafür
-nichts umstellen. Der Präfix wird pro Anfrage bestimmt: Eine Anfrage über Ingress trägt
+Ab 0.27.0 verwendet das Add-on das Host-Netz für Matter, auch wenn die Bridge aus ist.
+Port 8000 lauscht direkt auf den IPv4-Adressen des Home-Assistant-Hosts. Die bisherige
+Portzuordnung unter *Konfiguration → Netzwerk* entfällt. Ist Port 8000 belegt, scheitert
+der Start und thermoctl regelt nicht. Ein eigener Reverse Proxy verwendet als Ziel
+die Host-Adresse und den Port 8000 über HTTP. Ingress bleibt verfügbar.
+
+Der Präfix wird pro Anfrage bestimmt. Eine Anfrage über Ingress trägt
 die Kopfzeile `X-Ingress-Path`, die Home Assistant selbst setzt (zuverlässig, auf jeder
 über Ingress weitergereichten Anfrage) — stimmt sie mit dem Pfad überein, den der
 Supervisor beim Start dieser Instanz genannt hat (`THERMOCTL_ROOT_PATH`), gilt der
@@ -598,11 +602,10 @@ uvicorn).
 
 **Im Home-Assistant-Add-on** gibt es dafür seit 0.14.1 eigene Felder: `mcp_mode`, `mcp_path`,
 `mcp_port`, `public_url` und `mcp_public_url` (Zuordnung zu den `THERMOCTL_*`-Variablen
-wie oben benannt). Im Modus `port` den Port 8001 (Vorgabe von `mcp_port`) unter
-„Netzwerk“ freigeben; ein anderer Wert in `mcp_port` braucht auch eine andere
-Port-Zuordnung dort. Ingress taugt
-für externe MCP-Clients nicht, weil es eine Home-Assistant-Anmeldung verlangt; der Zugang
-geht über die veröffentlichten Ports mit eigenem TLS-Proxy. Einzelheiten in der `DOCS.md`
+wie oben benannt). Ab 0.27.0 lauscht der MCP-Prozess im Modus `port` direkt am
+Home-Assistant-Host auf `mcp_port` (Vorgabe 8001). Externe MCP-Clients verwenden
+den Zugang über einen eigenen TLS-Proxy, da Ingress eine Home-Assistant-Anmeldung
+verlangt. Einzelheiten in der `DOCS.md`
 des Add-ons.
 
 ## 8b. Urlaubsbetrieb

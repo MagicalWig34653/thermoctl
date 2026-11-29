@@ -27,6 +27,7 @@ A flat schema has no groups to omit.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -72,6 +73,64 @@ def _bool(value: Any) -> str | None:
     if value is None:
         return None
     return "true" if value else "false"
+
+
+def _mqtt_flag(value: str | None) -> bool:
+    # Die von Pydantic für bool akzeptierten Wahr-Werte.
+    return value is not None and value.lower() in {"1", "on", "t", "true", "y", "yes"}
+
+
+def _mqtt_url(host: str, port: str, tls: bool) -> str | None:
+    if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
+        return None
+    if ":" in host:
+        literal = host.removeprefix("[").removesuffix("]")
+        try:
+            host = f"[{ipaddress.IPv6Address(literal)}]"
+        except ValueError:
+            return None
+        if "%" in host:
+            return None  # Zonen-IDs sind in URLs der Bridge nicht zulässig.
+    elif not re.fullmatch(r"[^\s\x00-\x1f\x7f/@?#%\\\[\]]+", host):
+        return None
+    scheme = "mqtts" if tls else "mqtt"
+    return f"{scheme}://{host}:{int(port)}"
+
+
+def _matter_defaults(options: dict[str, Any], effective: dict[str, str]) -> dict[str, str]:
+    if effective.get("THERMOCTL_MATTER_BRIDGE") != "on":
+        return {}
+
+    defaults: dict[str, str] = {}
+    # Settings liest seine Umgebungsvariablen unabhängig von Groß-/Kleinschreibung.
+    mqtt = {key.upper().removeprefix("THERMOCTL_MQTT_"): value
+            for key, value in effective.items() if key.upper().startswith("THERMOCTL_MQTT_")}
+    tls = _mqtt_flag(mqtt.get("TLS"))
+    if port := options.get("matter_port"):
+        defaults["MATTER_BRIDGE_MATTER_PORT"] = str(port)
+    if prefix := mqtt.get("PREFIX"):
+        defaults["MATTER_BRIDGE_TOPIC_PREFIX"] = prefix
+    if tls and (ca_file := mqtt.get("CA_CERT")):
+        # Der Python-Adapter nutzt den Wert als cafile, also als Dateipfad.
+        defaults["NODE_EXTRA_CA_CERTS"] = ca_file
+
+    host = mqtt.get("HOST")
+    if not _mqtt_flag(mqtt.get("ENABLED")) or not host:
+        print("thermoctl: Matter-Bridge eingeschaltet. Für die automatische MQTT-Konfiguration "
+              "MQTT einschalten und einen MQTT-Host angeben.", file=sys.stderr)
+    elif "MATTER_BRIDGE_MQTT_URL" not in effective:
+        # Auch bei TLS nutzt Settings standardmäßig Port 1883.
+        url = _mqtt_url(host, mqtt.get("PORT", "1883"), tls)
+        if url is None:
+            print("thermoctl: MQTT-Host oder MQTT-Port für die Matter-Bridge ungültig.",
+                  file=sys.stderr)
+        else:
+            defaults["MATTER_BRIDGE_MQTT_URL"] = url
+            if "MATTER_BRIDGE_MQTT_USERNAME" not in effective and (user := mqtt.get("USERNAME")):
+                defaults["MATTER_BRIDGE_MQTT_USERNAME"] = user
+                if password := mqtt.get("PASSWORD"):
+                    defaults["MATTER_BRIDGE_MQTT_PASSWORD"] = password
+    return {name: value for name, value in defaults.items() if name not in effective}
 
 
 #: Maps every ``thermoctl.config.Settings`` field this script actually translates to
@@ -150,6 +209,7 @@ def translate(options: dict[str, Any]) -> dict[str, str]:
     or absent must not overwrite the application's own default. The free-form
     ``env`` option is deliberately not handled here: see ``_parse_env_field``.
     """
+    matter_bridge = options.get("matter_bridge")
     values: dict[str, Any] = {
         "THERMOCTL_DATABASE_URL": _database_url(options),
         "THERMOCTL_SECRET_KEY": options.get("secret_key"),
@@ -165,6 +225,8 @@ def translate(options: dict[str, Any]) -> dict[str, str]:
         "THERMOCTL_MQTT_BASE_TOPIC": options.get("mqtt_base_topic"),
         "THERMOCTL_MQTT_PREFIX": options.get("mqtt_prefix"),
         "THERMOCTL_MQTT_CA_CERT": options.get("mqtt_ca_cert"),
+        "THERMOCTL_MATTER_BRIDGE": ("on" if matter_bridge else "off")
+        if isinstance(matter_bridge, bool) else None,
         "THERMOCTL_MEROSS_EMAIL": options.get("meross_email"),
         "THERMOCTL_MEROSS_PASSWORD": options.get("meross_password"),
         "THERMOCTL_NOTIFY_WEBHOOK": options.get("notify_webhook"),
@@ -240,6 +302,7 @@ def exports_for(options: dict[str, Any], environ: dict[str, str]) -> list[str]:
     env_field = options.get("env")
     if isinstance(env_field, str):
         values.update(_parse_env_field(env_field))
+    values.update(_matter_defaults(options, values | environ))
     return [
         f"export {name}={shlex.quote(value)}"
         for name, value in sorted(values.items())

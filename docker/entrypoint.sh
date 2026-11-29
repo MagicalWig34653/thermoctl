@@ -23,6 +23,9 @@ if [ -z "${THERMOCTL_ENTRYPOINT_UNPRIVILEGED:-}" ]; then
         # ins Log geraten (Grundsatz 2).
         exporte="$(THERMOCTL_ADDON_OPTIONS_FILE="$optionsdatei" python3 "$optionsskript")"
         eval "$exporte"
+        export THERMOCTL_ENTRYPOINT_ADDON=1
+    else
+        unset THERMOCTL_ENTRYPOINT_ADDON
     fi
 
     # Unter Ingress vergibt der Supervisor den Pfadpräfix selbst und teilt ihn nur über
@@ -111,11 +114,17 @@ matter_bridge_starten() {
         fi
     fi
     (
+        kind_pid=""
+        zonendatei=""
         # Die Subshell beendet sich im Signalfall selbst; node bekommt 5 s, sauber zu
         # schließen (Matter-Speicher). Danach SIGKILL: eine hängende Bridge darf weder den
         # Container offen halten noch die Restart-Policy blockieren. 5 s liegen unter
         # Dockers Stopp-Frist von 10 s.
         bridge_beenden() {
+            if [ -n "$zonendatei" ]; then
+                rm -f "$zonendatei" 2>/dev/null || :
+            fi
+            [ -n "$kind_pid" ] || return 0
             kill "$kind_pid" 2>/dev/null || :
             (sleep 5; kill -9 "$kind_pid") >/dev/null 2>&1 &
             waechter_pid=$!
@@ -123,6 +132,27 @@ matter_bridge_starten() {
             kill "$waechter_pid" 2>/dev/null || :
         }
         trap 'bridge_beenden; exit 143' HUP INT TERM
+        if [ "${THERMOCTL_ENTRYPOINT_ADDON:-}" = 1 ] &&
+            [ -z "${MATTER_BRIDGE_ZONES+x}" ] && [ -z "${MATTER_BRIDGE_CONFIG+x}" ]; then
+            # Nur dieser Nebenprozess wartet auf die DB. stdout enthält die Zonen,
+            # stderr könnte Konfigurationswerte enthalten und bleibt deshalb unterdrückt.
+            zonen=""
+            if zonendatei="$(mktemp 2>/dev/null)"; then
+                timeout -k 1 5 thermoctl matter-zones > "$zonendatei" 2>/dev/null &
+                kind_pid=$!
+                if wait "$kind_pid"; then
+                    zonen="$(cat "$zonendatei" 2>/dev/null)" || zonen=""
+                fi
+                kind_pid=""
+                rm -f "$zonendatei" 2>/dev/null || :
+                zonendatei=""
+            fi
+            if [ -z "$zonen" ] || [ "$zonen" = "[]" ]; then
+                echo "thermoctl: Matter-Bridge nicht gestartet: keine Zonen ermittelt. Mindestens eine Zone anlegen, bei Bedarf die Datenbank prüfen und das Add-on neu starten." >&2
+                exit 0
+            fi
+            export MATTER_BRIDGE_ZONES="$zonen"
+        fi
         # Die Bridge braucht nur ihre MATTER_BRIDGE_*-Einstellungen. Alles, was thermoctl
         # gehört (Schlüssel, Datenbank-URL, Zugangsdaten, Supervisor-Token), bleibt dort.
         for name in $(env | sed -n 's/^\(THERMOCTL_[A-Za-z0-9_]*\)=.*/\1/p'); do
@@ -147,7 +177,7 @@ case "${THERMOCTL_MATTER_BRIDGE:-off}" in
     on) matter_bridge_starten ;;
     off) ;;
     *)
-        echo "thermoctl: THERMOCTL_MATTER_BRIDGE='$THERMOCTL_MATTER_BRIDGE' ist ungültig (erlaubt: on, off); die Matter-Bridge bleibt aus." >&2
+        echo "thermoctl: THERMOCTL_MATTER_BRIDGE ist ungültig (erlaubt: on, off); die Matter-Bridge bleibt aus." >&2
         ;;
 esac
 

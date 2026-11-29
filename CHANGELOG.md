@@ -9,6 +9,19 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
+## 0.27.0 — vorbereitet
+
+- **Matter-Bridge im Home-Assistant-Add-on:** `matter_bridge` schaltet die experimentelle Bridge ein
+  (Vorgabe aus). Sie übernimmt die MQTT-Konfiguration und alle Zonen beim Start. Mit `matter_port`
+  lässt sich bei Bedarf ein anderer Matter-Port als 5540 wählen. Nach Zonenänderungen das Add-on neu
+  starten. Die [Matter-Anleitung](matter-bridge/README.md) beschreibt Kopplung und MQTT-Zugänge.
+- **Beim Add-on-Upgrade gilt das Host-Netz auch ohne Bridge.** Web-Port 8000 und im MCP-Portmodus
+  `mcp_port` lauschen direkt am Host. Port 8000 muss frei sein, damit das Add-on startet und regelt.
+  Die bisherige Portzuordnung entfällt. Reverse Proxys verwenden die Host-Adresse. Ingress bleibt
+  verfügbar.
+
+---
+
 ## 0.26.0 — 2026-11-29
 
 **Neu: optionale Matter-Bridge für Apple Home und Google Home (experimentell).** Sie ist nur in einem virtuellen Matter-Netz getestet, **nicht an einem echten Apple Home oder Google Home**, und nicht zertifiziert. Sie steckt im bestehenden thermoctl-Abbild (kein eigener Container) und ist standardmäßig aus; wer sie nicht aktiviert, merkt außer einem größeren Abbild nichts von ihr.
