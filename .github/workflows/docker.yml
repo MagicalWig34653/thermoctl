@@ -37,6 +37,28 @@ jobs:
           # Schaltet nur die automatische latest-Vergabe ab; die Zeile darüber setzt sie
           # gezielt.
           flavor: latest=false
+      # Smoke beider Architekturen VOR der Veröffentlichung: das Abbild enthält die
+      # Node-Laufzeit und die Matter-Bridge, und die kopierte node-Binärdatei muss auf
+      # amd64 und arm64 laufen. Nur gebaut und geladen, nicht veröffentlicht; der Bau
+      # unten übernimmt die Schichten aus dem Cache desselben Builders.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: thermoctl-smoke:amd64
+      - run: sh docker/abbild-smoke.sh thermoctl-smoke:amd64 linux/amd64
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/arm64
+          load: true
+          push: false
+          tags: thermoctl-smoke:arm64
+      - run: sh docker/abbild-smoke.sh thermoctl-smoke:arm64 linux/arm64
       - uses: docker/build-push-action@v6
         with:
           context: .
