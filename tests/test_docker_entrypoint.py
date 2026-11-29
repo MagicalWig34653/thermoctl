@@ -546,7 +546,9 @@ def test_port_mode_stops_cleanly_on_sigterm_without_busy_loop(tmp_path: Path, sh
 _BRIDGE_SKRIPT = "/opt/matter-bridge/main.mjs"
 
 
-def _node_attrappe(bin_dir: Path, pid_dir: Path, *, exit_code: int | None = None) -> None:
+def _node_attrappe(
+    bin_dir: Path, pid_dir: Path, *, exit_code: int | None = None, ignoriert_term: bool = False
+) -> None:
     """`node` schreibt PID, Argumente und die für ihn sichtbare Umgebung nach `pid_dir`,
     meldet sich zuletzt mit `node-gestartet` und läuft dann, bis der Entrypoint ihn beendet
     (oder endet sofort mit `exit_code`)."""
@@ -558,7 +560,10 @@ def _node_attrappe(bin_dir: Path, pid_dir: Path, *, exit_code: int | None = None
         f'printf "%s\\n" "$@" > "{pid_dir}/node-args"\n'
         f"env | grep -E '^(THERMOCTL_|SUPERVISOR_TOKEN|MATTER_BRIDGE_|NODE_OPTIONS)' | sort"
         f' > "{pid_dir}/node-env"\n'
-        f': > "{pid_dir}/node-gestartet"\n' + ende,
+        # Das Signalverhalten muss stehen, bevor der Test sein Signal schickt.
+        + ("trap '' TERM\n" if ignoriert_term else "")
+        + f': > "{pid_dir}/node-gestartet"\n'
+        + ende,
     )
 
 
@@ -812,6 +817,69 @@ def test_the_matter_bridge_stops_when_thermoctl_ends(tmp_path: Path, shell: str)
         _reap(proc, pid_dir)
     assert node_weg, "die Bridge läuft nach dem Ende von thermoctl noch"
     assert code == 4
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_sigterm_reaches_the_bridge_while_thermoctl_still_shuts_down(
+    tmp_path: Path, shell: str
+) -> None:
+    """Braucht thermoctl zum Herunterfahren lange, darf die Bridge ihr SIGTERM nicht erst
+    danach bekommen -- sonst trifft sie Dockers SIGKILL, bevor sie ihren Speicher schließt."""
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    _make_executable(
+        bin_dir / "thermoctl",
+        "#!/bin/sh\n"
+        "trap '' TERM\n"
+        f'echo $$ > "{pid_dir}/thermoctl.pid"\n'
+        f'while [ ! -e "{tmp_path}/stopp" ]; do sleep 0.05; done\n',
+    )
+    proc = subprocess.Popen(  # noqa: S603
+        [shell, str(ENTRYPOINT)],
+        env=_bridge_env(tmp_path, bin_dir, {"THERMOCTL_MATTER_BRIDGE": "on"}),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        _wait_for(pid_dir / "thermoctl.pid")
+        _wait_for(pid_dir / "node-gestartet")
+        node_pid = int((pid_dir / "node.pid").read_text())
+        proc.send_signal(signal.SIGTERM)
+        node_weg = _process_gone(node_pid)
+        thermoctl_laeuft = _alive(int((pid_dir / "thermoctl.pid").read_text()))
+        (tmp_path / "stopp").write_text("")
+        code = proc.wait(timeout=FRIST)
+    finally:
+        (tmp_path / "stopp").write_text("")
+        _reap(proc, pid_dir)
+    assert node_weg, "die Bridge bekam kein SIGTERM, solange thermoctl noch herunterfuhr"
+    assert thermoctl_laeuft
+    assert code == 143
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_a_hanging_bridge_does_not_keep_the_container_open(tmp_path: Path, shell: str) -> None:
+    """Reagiert die Bridge nicht auf SIGTERM, wird sie nach kurzer Frist hart beendet:
+    sonst bliebe der Container nach dem Ende von thermoctl offen und die Restart-Policy
+    griffe nie."""
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir, ignoriert_term=True)
+    _thermoctl_wartet_auf_node(bin_dir, pid_dir, exit_code=4)
+    proc = subprocess.Popen(  # noqa: S603
+        [shell, str(ENTRYPOINT)],
+        env=_bridge_env(tmp_path, bin_dir, {"THERMOCTL_MATTER_BRIDGE": "on"}),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        code = proc.wait(timeout=FRIST / 2)
+        node_weg = _process_gone(int((pid_dir / "node.pid").read_text()))
+    finally:
+        _reap(proc, pid_dir)
+    assert code == 4
+    assert node_weg, "die hängende Bridge läuft weiter"
 
 
 def test_the_image_carries_the_matter_bridge_instead_of_a_separate_container() -> None:
