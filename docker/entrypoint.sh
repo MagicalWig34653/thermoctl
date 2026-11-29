@@ -65,6 +65,72 @@ if [ "$(id -u)" = "0" ] && [ -z "${THERMOCTL_ENTRYPOINT_UNPRIVILEGED:-}" ]; then
 fi
 
 alembic upgrade head
+
+# Matter-Bridge (optional, experimentell): läuft als zusätzlicher Prozess neben thermoctl,
+# im selben Abbild und unter demselben unprivilegierten Benutzer. Sie spricht nur per MQTT
+# mit thermoctl und hat keinen Zugriff auf dessen Datenbank.
+#
+# Sicherheitsabwägung (Heizungssteuerung): Ein Absturz oder eine Fehlkonfiguration der
+# Bridge darf thermoctl NICHT stoppen -- anders als beim MCP-Dienst unten, dessen Ende den
+# Container beendet. Endet die Bridge, steht das mit Exit-Code im Log, thermoctl läuft
+# weiter. Es gibt bewusst keinen automatischen Neustart: ein Neustart-Schleifenlärm wegen
+# einer falschen MQTT-Adresse wäre schlimmer als eine Bridge, die erst mit dem nächsten
+# Container-Start wieder da ist; der Betreiber sieht die Meldung im Log und behebt die
+# Ursache. Der Healthcheck des Abbilds prüft weiter nur thermoctl.
+matter_pid=""
+
+matter_bridge_stoppen() {
+    if [ -n "$matter_pid" ]; then
+        kill "$matter_pid" 2>/dev/null || :
+        wait "$matter_pid" 2>/dev/null || :
+    fi
+}
+
+matter_bridge_starten() {
+    # THERMOCTL_MATTER_BRIDGE_SCRIPT ist nur für Tests da.
+    bridge_skript="${THERMOCTL_MATTER_BRIDGE_SCRIPT:-/opt/matter-bridge/main.mjs}"
+    # Der Speicher enthält die Schlüssel der gekoppelten Controller: Modus 700. Ein vom
+    # Betreiber gesetztes MATTER_BRIDGE_STORAGE_DIR bleibt unangetastet.
+    bridge_speicher="${MATTER_BRIDGE_STORAGE_DIR:-}"
+    if [ -z "$bridge_speicher" ]; then
+        bridge_speicher="$datenverzeichnis/matter-bridge"
+        if ! { mkdir -p "$bridge_speicher" && chmod 700 "$bridge_speicher"; }; then
+            echo "thermoctl: Matter-Bridge nicht gestartet: Speicherverzeichnis '$bridge_speicher' ist nicht anlegbar. thermoctl läuft weiter." >&2
+            return 0
+        fi
+    fi
+    (
+        # Die Subshell beendet sich im Signalfall selbst; node bekommt Zeit, sauber zu
+        # schließen (Matter-Speicher), bevor sie endet.
+        trap 'kill "$kind_pid" 2>/dev/null || :; wait "$kind_pid" 2>/dev/null || :; exit 143' HUP INT TERM
+        # Die Bridge braucht nur ihre MATTER_BRIDGE_*-Einstellungen. Alles, was thermoctl
+        # gehört (Schlüssel, Datenbank-URL, Zugangsdaten, Supervisor-Token), bleibt dort.
+        for name in $(env | sed -n 's/^\(THERMOCTL_[A-Za-z0-9_]*\)=.*/\1/p'); do
+            unset "$name"
+        done
+        unset SUPERVISOR_TOKEN
+        # node:sqlite (Matter.js-Speicher) ist in Node 22 noch experimentell; die Warnung
+        # stünde sonst bei jedem Start im Log. Nur für diesen Prozess gesetzt.
+        NODE_OPTIONS="${NODE_OPTIONS:---disable-warning=ExperimentalWarning}"
+        export NODE_OPTIONS
+        MATTER_BRIDGE_STORAGE_DIR="$bridge_speicher"
+        export MATTER_BRIDGE_STORAGE_DIR
+        node "$bridge_skript" & kind_pid=$!
+        rc=0
+        wait "$kind_pid" || rc=$?
+        echo "thermoctl: Matter-Bridge beendet (Code $rc); thermoctl läuft weiter, die Bridge wird nicht neu gestartet. Ursache in den Zeilen davor." >&2
+    ) &
+    matter_pid=$!
+}
+
+case "${THERMOCTL_MATTER_BRIDGE:-off}" in
+    on) matter_bridge_starten ;;
+    off) ;;
+    *)
+        echo "thermoctl: THERMOCTL_MATTER_BRIDGE='$THERMOCTL_MATTER_BRIDGE' ist ungültig (erlaubt: on, off); die Matter-Bridge bleibt aus." >&2
+        ;;
+esac
+
 if [ "${THERMOCTL_MCP_MODE:-off}" = "port" ]; then
     # POSIX-sh kennt kein portables `wait -n`: beide Kinder melden ihr Ende samt
     # Exit-Code ("web 3") über eine FIFO. Sobald eines endet, werden beide beendet und
@@ -78,7 +144,7 @@ if [ "${THERMOCTL_MCP_MODE:-off}" = "port" ]; then
     # Leseschleife unten drehte dann mit gelöschter FIFO ohne Pause und der Container
     # stoppte nie sauber (Docker schickt nach 10 s SIGKILL). 143 = 128 + SIGTERM.
     trap 'rm -rf "$laufzeitverzeichnis"' EXIT
-    trap 'kill "$web_pid" "$mcp_pid" 2>/dev/null || :; exit 143' HUP INT TERM
+    trap 'kill "$web_pid" "$mcp_pid" 2>/dev/null || :; matter_bridge_stoppen; exit 143' HUP INT TERM
     # Die Subshell beendet sich im Signalfall selbst (`exit 143`), sonst würde sie nach
     # dem Handler weiterlaufen und auf die FIFO schreiben wollen.
     (
@@ -103,6 +169,7 @@ if [ "${THERMOCTL_MCP_MODE:-off}" = "port" ]; then
     kill "$web_pid" "$mcp_pid" 2>/dev/null || :
     wait "$web_pid" 2>/dev/null || :
     wait "$mcp_pid" 2>/dev/null || :
+    matter_bridge_stoppen
     echo "thermoctl: Dienst '$beendet' hat sich mit Code $code beendet; der Container stoppt." >&2
     # Ein Dienst, der sich beendet hat, ist im Container immer ein Fehlerfall, auch bei
     # Code 0 -- sonst hielte `restart: on-failure` bzw. der Add-on-Watchdog den Container
@@ -111,5 +178,16 @@ if [ "${THERMOCTL_MCP_MODE:-off}" = "port" ]; then
         exit "$code"
     fi
     exit 1
+fi
+if [ -n "$matter_pid" ]; then
+    # Mit Bridge bleibt dieses Skript Elternprozess (kein `exec`), damit SIGTERM beide
+    # erreicht und die Bridge mit thermoctl endet. Ohne Bridge bleibt es beim `exec` unten.
+    web_pid=""
+    trap 'kill "$web_pid" 2>/dev/null || :; wait "$web_pid" 2>/dev/null || :; matter_bridge_stoppen; exit 143' HUP INT TERM
+    thermoctl & web_pid=$!
+    rc=0
+    wait "$web_pid" || rc=$?
+    matter_bridge_stoppen
+    exit "$rc"
 fi
 exec thermoctl
