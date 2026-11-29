@@ -83,11 +83,13 @@ def test_a_protected_page_for_an_inactive_user_is_401(
     assert client.get("/ui-api/bootstrap").status_code == 401
 
 
+@pytest.mark.parametrize("argumente", [[], ["serve", "--irgendwas"]])
 def test_cli_passes_the_settings_through_to_uvicorn(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, argumente: list[str],
 ) -> None:
     """Without a test, the start command would go unchecked -- and a mistyped
-    parameter name would only surface in production."""
+    parameter name would only surface in production. Other arguments were always
+    ignored; the matter-zones subcommand must not start rejecting them."""
     from thermoctl.cli import main
     from thermoctl.config import get_settings
 
@@ -97,6 +99,7 @@ def test_cli_passes_the_settings_through_to_uvicorn(
     get_settings.cache_clear()
     monkeypatch.setattr(get_settings, "cache_clear", get_settings.cache_clear)
 
+    monkeypatch.setattr("sys.argv", ["thermoctl", *argumente])
     with patch("uvicorn.run") as started:
         main()
     get_settings.cache_clear()

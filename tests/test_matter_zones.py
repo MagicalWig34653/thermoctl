@@ -2,7 +2,9 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -66,3 +68,32 @@ def test_matter_zones_cli_reads_the_configured_database_and_prints_only_json(
         {"id": 7, "name": "Küche"},
     ]
     assert result.stderr == ""
+
+
+def test_matter_zones_subcommand_prints_json_and_starts_no_web_server(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from thermoctl.cli import main
+    from thermoctl.config import get_settings
+
+    url = f"sqlite:///{tmp_path / 'matter.db'}"
+    engine = create_engine(url)
+    OperatingMode.__table__.create(engine)
+    Zone.__table__.create(engine)
+    with Session(engine) as session:
+        _seed_zones(session)
+        session.commit()
+    engine.dispose()
+    monkeypatch.setenv("THERMOCTL_DATABASE_URL", url)
+    monkeypatch.setenv("THERMOCTL_SECRET_KEY", "t" * 32)
+    monkeypatch.setattr("sys.argv", ["thermoctl", "matter-zones"])
+
+    get_settings.cache_clear()
+    try:
+        with patch("uvicorn.run") as started:
+            main()
+    finally:
+        get_settings.cache_clear()
+
+    started.assert_not_called()
+    assert [zone["id"] for zone in json.loads(capsys.readouterr().out)] == [3, 5, 7]
