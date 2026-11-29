@@ -64,9 +64,10 @@ RUN chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /data && chown thermoctl /
 WORKDIR /app
 VOLUME ["/data"]
 # Der Web-Port bleibt dokumentiert; der MCP-Port ist konfigurierbar und wird in Compose veröffentlicht.
+EXPOSE 8000
 # 5540 ist der Matter-Port der optionalen Bridge (TCP und UDP; mDNS braucht außerdem UDP 5353
 # im selben Netz, siehe matter-bridge/README.md).
-EXPOSE 8000 5540/udp 5540/tcp
+EXPOSE 5540/udp 5540/tcp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
 ENTRYPOINT ["entrypoint.sh"]

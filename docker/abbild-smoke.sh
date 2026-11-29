@@ -67,13 +67,13 @@ gesund() {
         "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')" \
         >/dev/null 2>&1
 }
-warte() {  # warte <beschreibung> <befehl ...>; bis zu 5 Minuten (QEMU ist langsam)
+warte() {  # warte <beschreibung> <befehl ...>; bis zu 8 Minuten (QEMU ist langsam)
     beschreibung="$1"
     shift
     versuche=0
     until "$@"; do
         versuche=$((versuche + 1))
-        if [ "$versuche" -gt 150 ]; then
+        if [ "$versuche" -gt 240 ]; then
             echo "FEHLER: $beschreibung nicht erreicht. Log des Containers:" >&2
             docker logs "$kennung" >&2 || :
             exit 1
