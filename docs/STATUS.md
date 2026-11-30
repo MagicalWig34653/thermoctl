@@ -5,6 +5,9 @@ Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Unveröffentlicht auf `main` (Karten 1A130808, 3BDEF2BD, BE34F167):** Matter gleichwertig zu MQTT, soweit
   Matter das hergibt, virtueller Fensterkontakt und Matter-Herkunftsangaben. Keine Versionsnummer, kein Tag:
   eine Veröffentlichung braucht die Freigabe des Projektinhabers.
+- **Abbild-Bau:** Die Oberfläche wird im Docker-Bau auf der Plattform des Bauhosts gebaut (statische Dateien,
+  für amd64 und arm64 gleich); unter Emulation blieb `vite build` im Docker-Lauf zu 934ebd74 zweimal stehen.
+  Das Abbild entsteht weiter je Architektur. Der Docker-Lauf bricht nach 30 Minuten ab.
 - **Matter-Funktionen (unveröffentlicht):** Unter Verbindungen → „Matter (Apple Home)“ ist je Funktion für alle
   Räume und je Raum wählbar, was die Bridge anbietet (Raum > alle Räume > Vorgabe; Vorgabe an: Thermostat,
   Fensterkontakt, Außentemperatur; aus: Raumtemperatur als Sensor, Boost, Sensorstörung, Fensteralarm,
