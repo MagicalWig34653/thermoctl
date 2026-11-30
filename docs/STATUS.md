@@ -2,7 +2,8 @@
 
 Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Matter in der PWA (Karte 9B82F340, für 0.28.0 vorgesehen, Release vom Projektinhaber am 2026-11-30 freigegeben):**
+- **0.28.0 freigegeben am 2026-11-30** (Projektinhaber über das Brain, Karte 9B82F340: Release Matter-Einrichtung per PWA). Davor 0.27.0 vom selben Tag. An der Anlage wurde nichts aktualisiert.
+- **Matter in der PWA (Karte 9B82F340, seit 0.28.0):**
   System & Betrieb → Verbindungen hat einen Eintrag „Matter (Apple Home)“ (Status ohne Codes) und einen eigenen
   Abschnitt: Status (an/aus, läuft/startet/gestoppt/Fehler aus `last-error.json`, Port, MQTT, Zonen, Hinweis bei
   geänderten Zonen), Liste „In Apple Home verfügbar“ (heute je Zone ein Thermostat; nimmt später ein Feld
@@ -29,7 +30,6 @@ Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Browsertest `browser_tests/test_matter_connections.py` (nachgebildete Bridge, hell/dunkel, 1100/390 px).
   **Nicht geprüft:** Kopplung mit echtem Apple Home, Home Assistant und Google Home, auch nicht über das
   Zusatzfenster.
-- **0.27.0 freigegeben am 2026-11-30** (Projektinhaber, Frage EE07A66A auf Karte 6BD3AB8F: „Ja, nach grünen Tests als 0.27.0 veröffentlichen“). Davor 0.26.0 vom 2026-11-29. An der Anlage wurde nichts aktualisiert.
 - **Matter im Add-on ab 0.27.0:** `matter_bridge` (Vorgabe aus), optional `matter_port`. Bei aktivem MQTT
   werden URL, Präfix und Zugang vom wirksamen thermoctl-MQTT übernommen, soweit der Betreiber keine
   Bridge-Einstellungen vorgibt; mit eigener `MATTER_BRIDGE_CONFIG` wird nichts davon abgeleitet.
