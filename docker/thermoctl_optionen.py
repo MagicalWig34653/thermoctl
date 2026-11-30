@@ -166,6 +166,7 @@ ABGEBILDETE_FELDER: dict[str, str] = {
     "mqtt_base_topic": "mqtt_base_topic",
     "mqtt_prefix": "mqtt_prefix",
     "mqtt_ca_cert": "mqtt_ca_cert",
+    "matter_bridge": "matter_bridge",
     "meross_email": "meross_email",
     "meross_password": "meross_password",
     "notify_webhook": "notify_webhook",
@@ -198,6 +199,8 @@ BEWUSST_AUSGELASSEN: dict[str, str] = {
     "bind_port": "Container-intern; die Supervisor-Ingress-Anbindung legt das fest.",
     "secure_cookies": "Container-intern; das Add-on terminiert TLS nicht selbst, das "
     "übernimmt Ingress.",
+    "matter_bridge_storage_dir": "Der Socket liegt im Bridge-Speicherverzeichnis. "
+    "Einen abweichenden Python-Pfad über das freie `env`-Feld setzen.",
     "meross_api_base": "Regionswahl (iotx-eu/us/ap), die so gut wie nie vom "
     "Standardwert abweicht -- wer sie braucht, setzt sie über das freie `env`-Feld.",
     "root_path": "Keine vom Betreiber auszufüllende Option: unter Ingress vergibt der "

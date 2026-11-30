@@ -2,6 +2,12 @@
 
 Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Matter in der PWA (Karte 9B82F340, Python-Teil):** `/ui-api/interfaces` zeigt den Matter-Status ohne
+  Kopplungsdaten. `/ui-api/matter` zeigt Zonenabgleich, Fabrics und Kopplungsdaten bei offenem Fenster.
+  Die Matter-Endpunkte verlangen `setting.manage` und Anlagensicht. Fenster öffnen und schließen,
+  einzelne Fabrics entfernen und alle Kopplungen zurücksetzen laufen über den lokalen
+  `control.sock` der Bridge und werden ohne Codes auditiert. Die Python-Tests betreiben einen
+  echten Unix-Socket mit dem Vertragsprotokoll.
 - **0.27.0 freigegeben am 2026-11-30** (Projektinhaber, Frage EE07A66A auf Karte 6BD3AB8F: „Ja, nach grünen Tests als 0.27.0 veröffentlichen“). Davor 0.26.0 vom 2026-11-29. An der Anlage wurde nichts aktualisiert.
 - **Matter im Add-on ab 0.27.0:** `matter_bridge` (Vorgabe aus), optional `matter_port`. Bei aktivem MQTT
   werden URL, Präfix und Zugang vom wirksamen thermoctl-MQTT übernommen, soweit der Betreiber keine

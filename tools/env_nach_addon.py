@@ -86,6 +86,7 @@ _SCHEMA_REIHENFOLGE = [
     "mqtt_client_id",
     "mqtt_base_topic",
     "mqtt_prefix",
+    "matter_bridge",
     "meross_email",
     "meross_password",
     "notify_webhook",
@@ -373,7 +374,9 @@ def addon_optionen(
             continue
         if name in _VARIABLE_ZU_FELD:
             feld = _VARIABLE_ZU_FELD[name]
-            if feld in _BOOL_FELDER:
+            if feld == "matter_bridge":
+                optionswerte[feld] = wert == "on"
+            elif feld in _BOOL_FELDER:
                 optionswerte[feld] = _zu_bool(wert, name)
             elif feld in _INT_FELDER:
                 optionswerte[feld] = _zu_int(wert, name)
