@@ -39,6 +39,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -656,14 +657,17 @@ async def anlage(tmp_path: Path) -> AsyncIterator[Anlage]:
     grund = _node_voraussetzungen()
     if grund is not None:
         pytest.skip(f"Matter-Brücken-Integrationstest übersprungen: {grund}")
-    anlage = Anlage(tmp_path)
-    try:
-        await anlage.hochfahren()
-        yield anlage
-        # Für jeden Test: auf der Leitung ging nur Erlaubtes hinaus.
-        await anlage.leitung_pruefen()
-    finally:
-        await anlage.herunterfahren()
+    # Die Brücke legt ihre Sockets (health.sock, control.sock) im Speicherverzeichnis an;
+    # sun_path fasst auf macOS nur 104 Bytes, pytests tmp_path ist dort oft länger.
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="tc-mi-") as kurz:
+        anlage = Anlage(tmp_path if len(os.fsencode(tmp_path)) <= 60 else Path(kurz))
+        try:
+            await anlage.hochfahren()
+            yield anlage
+            # Für jeden Test: auf der Leitung ging nur Erlaubtes hinaus.
+            await anlage.leitung_pruefen()
+        finally:
+            await anlage.herunterfahren()
 
 
 def _lokal(stunde: int, minute: int = 0) -> datetime:

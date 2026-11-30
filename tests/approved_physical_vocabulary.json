@@ -2,6 +2,7 @@
   "version": 1,
   "occurrences": {
     "CHANGELOG.md": [
+      "- **Beim Upgrade zu wissen:** Ein- und ausgeschaltet wird die Bridge weiter über die Add-on-Option",
       "- **Matter-Bridge im Home-Assistant-Add-on:** `matter_bridge` schaltet die experimentelle Bridge ein",
       "- **Vor dem Update prüfen, wo die Fenster-Erkennung per Temperatursturz eingeschaltet ist** (je Raum, Vorgabe: aus). Wo sie an ist, **kann sie jetzt die Heizung dieses Raums abschalten**; die frühere Fassung hat an der Anlage nie ausgelöst. Wer nur beobachten will, lässt sie aus: Eine Erkennung ohne Wirkung auf die Heizung gibt es noch nicht.",
       "- **Matter-Bridge (`matter-bridge/`, experimentell):** Node-Dienst im thermoctl-Abbild, der Zonen über MQTT als Matter-Thermostate bereitstellt (nur Aus und Heizen). Das Sollwertrad ist eine befristete Übersteuerung und ändert nie die Modus-Temperatur. Beim Wechsel Aus → Heizen verwirft die Bridge 2 s lang einen mitgeschriebenen unveränderten Sollwert, damit daraus keine Übersteuerung wird. **Sie steckt im thermoctl-Abbild, es gibt keinen eigenen Container:** Einschalten mit `THERMOCTL_MATTER_BRIDGE=on` und den `MATTER_BRIDGE_*`-Einstellungen (Beispiel auskommentiert in `docker/compose.beispiel.yml`, Anleitung und offene Geräteprüfung in `matter-bridge/README.md`). Eine Störung der Bridge stoppt thermoctl nicht; sie steht im Log und wird nicht automatisch neu gestartet. Sie läuft unter demselben Benutzer wie thermoctl (keine Abschottung). Noch kein Fensterkontakt über Matter.",
@@ -563,6 +564,8 @@
       "Die Temperaturquelle liefert wieder aktuelle Werte. Die Zone regelt die Heizung wieder normal."
     ],
     "thermoctl/domain/interfaces.py": [
+      "Die Matter-Bridge ist ausgeschaltet.",
+      "Eingeschaltet",
       "Eingeschaltet",
       "Eingeschaltet, aber ohne Broker-Adresse — so kommt keine Verbindung zustande.",
       "Empfängt Messwerte. Erst scharf und danach neu gestartet gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",

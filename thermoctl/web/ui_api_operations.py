@@ -14,38 +14,43 @@ Rechte wie in der früheren HTML-Oberfläche, in jedem Endpunkt neu geprüft:
   `control.arm`. Einstellungen schreiben, Schnittstellen, Benachrichtigungen:
   `setting.manage`.
 - Allein das Recht entscheidet; das Gruppenprofil sperrt keine dieser Seiten.
+  **Ausnahme Matter** (`/matter…`): `setting.manage` **und** Anlagensicht. Ein
+  Kopplungscode bringt die ganze Anlage in ein fremdes Smart-Home-System, nicht nur
+  die eigene Wohnung; Wohnungskonten sind deshalb auch mit dem Recht abgewiesen
+  (dieselbe Abwägung wie bei `domain/pi_view`).
 
 **Die drei Sperren bleiben getrennt**, wie auf der Betriebsseite: gespeicherte Freigabe
 (`control_armed`), MQTT-Sendefreigabe (`sending_allowed`, beim Prozessstart gebaut) und die
 Rolle im Verbund (`cluster_standby`). `PUT /operation/armed` ruft nur `domain.plant_settings.arm`
 und fasst `app.state.sending_allowed` nie an -- die Freigabe wirkt erst nach einem Neustart.
 
-Geheimnisse verlassen diesen Adapter nie im Klartext: Passwörter und Tokens der
+Die Schnittstellenübersicht maskiert Geheimnisse: Passwörter und Tokens der
 Schnittstellen kommen aus der Domäne bereits als "hinterlegt"/"nicht hinterlegt"; die
 Webhook-Adresse (kann ein Geheimnis im Pfad tragen) wird auf Schema und Rechner gekürzt.
-Schreibwege für solche Werte gibt es nicht -- sie stehen in der Umgebung.
+Matter-Kopplungsdaten sind nur über die eigenen, geschützten Matter-Endpunkte abrufbar.
 """
 
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Literal, cast
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
-from thermoctl.config import get_settings
+from thermoctl.config import Settings, get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import Device
 from thermoctl.db.models.lookup import SensorStatus
 from thermoctl.db.models.sensor_failure import SensorFailureProfile
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain import pi_view
+from thermoctl.domain import matter_bridge, pi_view
 from thermoctl.domain.authz import has_permission, visible_zones
 from thermoctl.domain.device_assignment import CapabilityMissing
 from thermoctl.domain.interfaces import homebridge_zone_configs, overview
@@ -84,6 +89,7 @@ from thermoctl.domain.sensor_failure_policy import (
 )
 from thermoctl.domain.sensor_failure_policy import read_defaults as read_sensor_failure_defaults
 from thermoctl.domain.statistics import pi_switching_model
+from thermoctl.domain.ui_profile import WebUiProfile
 from thermoctl.domain.zone_settings import (
     BY_NAME,
     ControlParameters,
@@ -1456,6 +1462,115 @@ async def send_test_notification(principal: Prin, session: Sess) -> Notification
 
 
 # -- Schnittstellen -----------------------------------------------------------------------
+
+
+class MatterConfirmationIn(BaseModel):
+    confirm: StrictBool
+
+
+class MatterWindowIn(BaseModel):
+    open: StrictBool
+
+
+def _need_matter(principal: Principal) -> None:
+    _need(principal, "setting.manage")
+    # Fail-closed: nur die Anlagensicht, auch wenn später ein drittes Profil dazukommt.
+    if principal.ui_profile is not WebUiProfile.ADMIN:
+        raise _forbidden()
+
+
+def _need_matter_confirmation(body: MatterConfirmationIn) -> None:
+    if not body.confirm:
+        raise RoomApiError(422, "Bitte die Änderung bestätigen.", "validation", "confirm")
+
+
+def _change_matter(
+    principal: Principal,
+    session: Session,
+    command: Callable[[Settings], tuple[matter_bridge.BridgeStatus, str | None]],
+    *,
+    action: str,
+    summary: str,
+    fabric_index: int | None = None,
+) -> matter_bridge.MatterStatus:
+    env_settings = get_settings()
+    try:
+        snapshot, vendor = command(env_settings)
+    except matter_bridge.BridgeTimeout:
+        # Abgeschickt, aber ohne Antwort: Die Bridge kann es ausgeführt haben. Im Audit
+        # festhalten, dass jemand es versucht hat, und das Ergebnis offen lassen.
+        audit.record(
+            session, source="web", action=f"{action}_unknown", object_type="matter",
+            object_id=str(fabric_index) if fabric_index is not None else None,
+            summary=f"{summary} (Ergebnis unbekannt, keine Antwort der Bridge)",
+            user_id=principal.user_id, token_id=principal.token_id,
+        )
+        session.commit()
+        raise RoomApiError(
+            504, "Die Matter-Bridge hat nicht rechtzeitig geantwortet. Das Ergebnis ist "
+            "unbekannt; bitte den Status neu laden.", "bridge_timeout",
+        ) from None
+    except matter_bridge.BridgeUnreachable:
+        raise RoomApiError(
+            409, "Die Matter-Bridge antwortet nicht.", "bridge_unreachable",
+        ) from None
+    except matter_bridge.BridgeCommandError as exc:
+        if exc.code == "unknown_fabric":
+            raise RoomApiError(404, "Diese Matter-Kopplung ist unbekannt.", exc.code) from None
+        raise RoomApiError(502, "Die Matter-Bridge meldet einen Fehler.", exc.code) from None
+    audit.record(
+        session, source="web", action=action, object_type="matter",
+        object_id=str(fabric_index) if fabric_index is not None else None,
+        summary=summary, user_id=principal.user_id, token_id=principal.token_id,
+        detail=vendor,
+    )
+    return matter_bridge.status(env_settings, session, snapshot=snapshot)
+
+
+@router.get("/matter")
+def show_matter(principal: Prin, session: Sess) -> matter_bridge.MatterStatus:
+    _need_matter(principal)
+    return matter_bridge.status(get_settings(), session)
+
+
+@router.post("/matter/window")
+def set_matter_window(
+    body: MatterWindowIn, principal: Prin, session: Sess,
+) -> matter_bridge.MatterStatus:
+    _need_matter(principal)
+    return _change_matter(
+        principal, session,
+        lambda settings: (matter_bridge.set_window(settings, body.open), None),
+        action="matter.window_opened" if body.open else "matter.window_closed",
+        summary=(
+            "Matter-Kopplungsfenster geöffnet"
+            if body.open else "Matter-Kopplungsfenster geschlossen"
+        ),
+    )
+
+
+@router.post("/matter/fabrics/{index}/remove")
+def remove_matter_fabric(
+    index: int, body: MatterConfirmationIn, principal: Prin, session: Sess,
+) -> matter_bridge.MatterStatus:
+    _need_matter(principal)
+    _need_matter_confirmation(body)
+    return _change_matter(
+        principal, session, lambda settings: matter_bridge.remove_fabric(settings, index),
+        action="matter.fabric_removed", summary="Matter-Kopplung entfernt", fabric_index=index,
+    )
+
+
+@router.post("/matter/reset-pairing")
+def reset_matter_pairing(
+    body: MatterConfirmationIn, principal: Prin, session: Sess,
+) -> matter_bridge.MatterStatus:
+    _need_matter(principal)
+    _need_matter_confirmation(body)
+    return _change_matter(
+        principal, session, lambda settings: (matter_bridge.reset_pairing(settings), None),
+        action="matter.pairing_reset", summary="Alle Matter-Kopplungen zurückgesetzt",
+    )
 
 
 class InterfaceDetailOut(BaseModel):

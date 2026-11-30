@@ -3,7 +3,7 @@
 // unklarem Ausgang könnte eine Freigabe oder einen Regelparameter doppelt setzen.
 import type { Api } from '../api';
 import type {
-  ArmedResult, Interfaces, NotificationKey, NotificationTest, Operation, ParametersPatch,
+  ArmedResult, Interfaces, MatterStatus, NotificationKey, NotificationTest, Operation, ParametersPatch,
   RoomParameters, Settings,
 } from './types';
 
@@ -43,6 +43,12 @@ export function createOperationsClient(api: Api) {
       api.put<Settings>('/ui-api/settings/notifications', body),
     testNotification: () => api.post<NotificationTest>('/ui-api/settings/notifications/test'),
     interfaces: () => api.get<Interfaces>('/ui-api/interfaces'),
+    matter: () => api.get<MatterStatus>('/ui-api/matter'),
+    /** Kopplungsfenster für ein weiteres System öffnen (`true`) oder vorzeitig schließen (`false`). */
+    matterWindow: (open: boolean) => api.post<MatterStatus>('/ui-api/matter/window', { open }),
+    removeMatterFabric: (index: number) =>
+      api.post<MatterStatus>(`/ui-api/matter/fabrics/${index}/remove`, { confirm: true }),
+    resetMatterPairing: () => api.post<MatterStatus>('/ui-api/matter/reset-pairing', { confirm: true }),
   };
 }
 

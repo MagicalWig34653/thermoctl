@@ -9,6 +9,7 @@
   import { displayDetailValue, opsFailure, type OpsFailure } from '$lib/operations/logic';
   import type { Interfaces } from '$lib/operations/types';
   import LoadGate from './LoadGate.svelte';
+  import MatterSection from './MatterSection.svelte';
   import OpsPage from './OpsPage.svelte';
 
   // Schnittstellen und ihr Zustand, nur lesend. Zugangsdaten stehen in der Umgebung des Servers
@@ -104,4 +105,6 @@
       {/if}
     {/if}
   </LoadGate>
+  <!-- Eigener Ladezustand: ein Fehler der Bridge-Abfrage verdeckt die übrigen Verbindungen nicht. -->
+  <MatterSection {client} />
 </OpsPage>

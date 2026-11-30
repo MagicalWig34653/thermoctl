@@ -9,6 +9,22 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
+## 0.28.0 — 2026-11-30
+
+- **Matter in der Weboberfläche:** Unter System & Betrieb → Verbindungen steht jetzt „Matter (Apple Home)“
+  mit Status, QR-Code und Zahlencode zum Koppeln und einer Anleitung. Der Code ist dort abrufbar, solange
+  ein Kopplungsfenster offen ist, und nur für Konten mit dem Recht „Einstellungen verwalten“ in der
+  Anlagensicht. Er steht nicht im Protokoll.
+- **Mehrere Smart-Home-Systeme:** Die Seite listet die gekoppelten Systeme, entfernt einzelne davon und
+  öffnet mit „Weiteres System koppeln“ ein 15-Minuten-Fenster mit eigenem, frischem Code (etwa für
+  Home Assistant oder Google Home). „Kopplung zurücksetzen“ entfernt alle Systeme.
+- **Beim Upgrade zu wissen:** Ein- und ausgeschaltet wird die Bridge weiter über die Add-on-Option
+  `matter_bridge` bzw. `THERMOCTL_MATTER_BRIDGE=on`. Wer den Code aus dem Protokoll von 0.27.0 schon
+  genutzt hat, muss nichts tun. Die Kopplung mit echtem Apple Home, Home Assistant und Google Home ist
+  weiterhin nicht geprüft.
+
+---
+
 ## 0.27.0 — 2026-11-30
 
 - **Matter-Bridge im Home-Assistant-Add-on:** `matter_bridge` schaltet die experimentelle Bridge ein

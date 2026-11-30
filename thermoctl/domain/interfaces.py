@@ -1,6 +1,6 @@
 """What is connected to this plant from the outside -- and whether it is really running.
 
-The service talks to six external endpoints, and up to now you had to check `.env` to
+The service talks to external endpoints, and up to now you had to check `.env` to
 know which of them are configured. No `.env` answers two questions: whether a
 configuration actually *works*, and where a value actually comes from.
 
@@ -27,6 +27,7 @@ from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.device import Device
 from thermoctl.db.models.lookup import Integration
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain import matter_bridge
 from thermoctl.integrations.meross import credentials_configured
 from thermoctl.integrations.mqtt.publication import command_topics, states_topics
 
@@ -46,7 +47,7 @@ class Interface:
     key: str
     name: str
     purpose: str
-    state: str  # "running", "configured", "off", "missing"
+    state: str  # "running", "configured", "off", "missing", "starting", "stopped", "error"
     finding: str
     details: list[Detail] = field(default_factory=list)
     hint: str | None = None
@@ -455,4 +456,35 @@ def overview(
         )
     )
 
+    matter = matter_bridge.status(settings, session)
+    matter_findings = {
+        "off": "Die Matter-Bridge ist ausgeschaltet.",
+        "starting": "Die Matter-Bridge startet.",
+        "running": "Die Matter-Bridge läuft.",
+        "stopped": "Die Matter-Bridge antwortet nicht.",
+        "error": "Die Matter-Bridge konnte nicht starten.",
+    }
+    items.append(
+        Interface(
+            "matter",
+            "Matter (Apple Home)",
+            "Stellt Heizungsthermostate für Matter-Systeme bereit.",
+            matter.state,
+            matter.error or matter_findings[matter.state],
+            [
+                Detail("Eingeschaltet", "ja" if matter.enabled else "nein",
+                       source("matter_bridge", settings.matter_bridge), "THERMOCTL_MATTER_BRIDGE"),
+                Detail("Port", str(matter.port),
+                       "Bridge" if matter.window is not None else matter_bridge.port_source(),
+                       "MATTER_BRIDGE_MATTER_PORT"),
+                Detail("Zonen", str(len(matter.zones)) if matter.window is not None else "—",
+                       "Bridge"),
+                Detail("Gekoppelt", "—" if matter.commissioned is None else (
+                    "ja" if matter.commissioned else "nein"
+                ), "Bridge"),
+            ],
+            hint="Zonen geändert. Bitte Add-on oder Container neu starten."
+            if matter.zones_outdated else None,
+        )
+    )
     return items
