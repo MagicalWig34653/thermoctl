@@ -93,3 +93,22 @@ def test_first_matter_override_race_is_retried_once(
             cleanup.execute(delete(AuditEvent).where(AuditEvent.actor_user_id == user_id))
             cleanup.execute(delete(User).where(User.id == user_id))
             cleanup.commit()
+
+
+def test_database_error_that_is_no_collision_is_not_retried_or_reported_as_conflict(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempts = 0
+
+    def broken(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        error = sqlite3.OperationalError("disk I/O error")
+        error.sqlite_errorcode = sqlite3.SQLITE_IOERR
+        raise OperationalError(None, None, error)
+
+    monkeypatch.setattr(functions, "set_function", broken)
+    principal = Principal(user_id=1, token_id=None, grants=frozenset())
+    with Session(engine) as session, pytest.raises(OperationalError, match="disk I/O error"):
+        functions.save_function(session, principal, "matter", "boost", None, True)
+    assert attempts == 1
