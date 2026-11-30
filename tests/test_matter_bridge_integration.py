@@ -63,6 +63,7 @@ from tests.helpers import (
     create_user,
     create_zone,
     create_zone_state,
+    zone_mit_fuehler,
 )
 from thermoctl.app import _process_mqtt_message
 from thermoctl.config import Settings
@@ -1268,6 +1269,7 @@ async def test_matter_sensoren_zeigen_die_echten_thermoctl_publikationen(anlage:
         )
         raum = session.get(Zone, zone)
         assert raum is not None
+        zone_mit_fuehler(session, raum, create_device(session, "Test-Raumfühler"))
         raum.window_temp_drop_detection_enabled = True
     await anlage.matter_konfigurieren(
         {zone: ["window_contact", "temperature", "sensor_fault", "window_alarm"]},

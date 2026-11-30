@@ -15,9 +15,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
-from thermoctl.db.models.device import ZoneDevice
+from thermoctl.db.models.device import ZoneDevice, ZoneTemperatureSource
 from thermoctl.db.models.integration_function import IntegrationFunction, IntegrationFunctionZone
-from thermoctl.db.models.lookup import DeviceRole
+from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.principal import Principal
@@ -153,12 +153,19 @@ class PublishedConfig(TypedDict):
 def _unavailable(session: Session, code: str, zones: list[Zone]) -> dict[int | None, str]:
     """Wo `code` gerade nicht geht: Zone (bzw. None für die Anlage) → Grund."""
     if code == "window_contact":
-        # Dieselbe Bedingung wie `services.ingest._window_open`: Ein echter Kontakt geht vor,
-        # und ohne eingeschaltete Erkennung gibt es keinen abgeleiteten Zustand.
+        # Dieselben Voraussetzungen wie in `services.ingest._window_open` und
+        # `_window_open_from_temperature`: kein echter Kontakt, aktive Erkennung und
+        # mindestens eine zugeordnete Raumtemperaturquelle.
         with_contact = set(session.scalars(
             select(ZoneDevice.zone_id)
             .join(DeviceRole, DeviceRole.id == ZoneDevice.device_role_id)
             .where(DeviceRole.code == "window_contact")
+        ))
+        temperature_capability = select(DeviceCapability.id).where(
+            DeviceCapability.code == "temperature"
+        ).exists()
+        with_temperature_source = set(session.scalars(
+            select(ZoneTemperatureSource.zone_id).where(temperature_capability).distinct()
         ))
         reasons: dict[int | None, str] = {}
         for zone in zones:
@@ -166,6 +173,11 @@ def _unavailable(session: Session, code: str, zones: list[Zone]) -> dict[int | N
                 reasons[zone.id] = "Der Raum hat einen echten Fensterkontakt."
             elif not zone.window_temp_drop_detection_enabled:
                 reasons[zone.id] = "Die Temperatursturz-Erkennung ist in diesem Raum ausgeschaltet."
+            elif zone.id not in with_temperature_source:
+                reasons[zone.id] = (
+                    "Für den virtuellen Fensterkontakt braucht der Raum einen "
+                    "zugeordneten Temperaturfühler."
+                )
         return reasons
     if code == "outdoor_temperature":
         row = session.get(Setting, 1)

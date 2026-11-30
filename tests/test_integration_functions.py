@@ -6,12 +6,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tests.helpers import (
+    capability,
     create_device,
     create_settings,
     create_user,
     create_zone,
     role,
     source,
+    zone_mit_fuehler,
 )
 from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.integration_function import IntegrationFunction, IntegrationFunctionZone
@@ -118,6 +120,8 @@ def test_window_contact_needs_detection_and_no_real_contact(session: Session) ->
     without = create_zone(session, "ohne")
     inferred = create_zone(session, "sturz")
     contact = create_zone(session, "kontakt")
+    capability(session, "temperature")
+    zone_mit_fuehler(session, inferred, create_device(session, "fuehler"))
     inferred.window_temp_drop_detection_enabled = True
     contact.window_temp_drop_detection_enabled = True
     device = create_device(session, "fenster")
@@ -240,3 +244,17 @@ def test_a_row_for_a_removed_code_is_ignored(session: Session) -> None:
     session.add(IntegrationFunction(integration="matter", function="zukunft", enabled=True))
     session.flush()
     assert functions.published_config(session, "matter")["plant"] == []
+
+
+def test_virtual_window_contact_requires_a_room_temperature_source(session: Session) -> None:
+    capability(session, "temperature")
+    zone = create_zone(session, "bad")
+    zone.window_temp_drop_detection_enabled = True
+    state = _state(session, "window_contact").zones[0]
+    assert not state.available and "Temperaturfühler" in (state.reason or "")
+    assert functions.published_config(session, "matter")["zones"][str(zone.id)] == ["thermostat"]
+
+    # Eine Zuordnung genügt, auch wenn der neue Fühler noch keine Messung gespeichert hat.
+    zone_mit_fuehler(session, zone, create_device(session, "raumfuehler"))
+    assert _state(session, "window_contact").zones[0].available
+    assert functions.published_config(session, "matter")["zones"][str(zone.id)] == ROOM_DEFAULTS

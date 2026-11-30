@@ -30,6 +30,7 @@ from sqlalchemy import delete, select
 
 from browser_tests.live_server import LiveServer, _live_server
 from browser_tests.seed import create_schedule_zone
+from tests.helpers import create_device, zone_mit_fuehler
 from thermoctl.db.models.integration_function import IntegrationFunction, IntegrationFunctionZone
 from thermoctl.db.models.zone import Zone
 
@@ -243,6 +244,7 @@ def matter_server(storage_dir: Path, bridge: FakeBridge) -> Iterator[LiveServer]
     server = next(generator)
     with server.session() as session:
         zones = [create_schedule_zone(session, name) for name in ("Bad", "Wohnzimmer")]
+        zone_mit_fuehler(session, zones[0], create_device(session, "bad-fuehler"))
         session.commit()
         bridge.zones = [{"id": zone.id, "name": zone.display_name} for zone in zones]
     try:
@@ -375,6 +377,7 @@ def test_functions_per_house_and_room_with_unavailable_ones_greyed_out(
         session.execute(delete(IntegrationFunctionZone))
         zones = {zone.display_name: zone for zone in session.scalars(select(Zone))}
         zones["Bad"].window_temp_drop_detection_enabled = True
+        zones["Wohnzimmer"].window_temp_drop_detection_enabled = True
         session.commit()
         bad, living = zones["Bad"].id, zones["Wohnzimmer"].id
     bridge.entities = [
@@ -439,7 +442,7 @@ def test_functions_per_house_and_room_with_unavailable_ones_greyed_out(
         window.get_by_text("Je Raum anpassen").click()
         expect(window.get_by_test_id(f"matter-switch-window_contact-{bad}")).to_be_enabled()
         expect(window.get_by_test_id(f"matter-switch-window_contact-{living}")).to_be_disabled()
-        expect(window).to_contain_text("Temperatursturz-Erkennung ist in diesem Raum")
+        expect(window).to_contain_text("einen zugeordneten Temperaturfühler")
         expect(functions.get_by_test_id("matter-switch-outdoor_temperature")).to_be_disabled()
         expect(functions.get_by_test_id("matter-function-outdoor_temperature")).to_contain_text(
             "Keine Außentemperatur-Quelle"

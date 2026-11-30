@@ -2,6 +2,8 @@
 
 Die Matter-Bridge stellt die in der PWA freigegebenen Funktionen als einzelne Geräte unter einer gemeinsamen Bridge bereit. In **System & Betrieb → Verbindungen → Matter (Apple Home)** sind je Raum Thermostat und Fensterkontakt und für die Anlage die Außentemperatur voreingestellt. Raumtemperatur als eigener Sensor, Boost, Sensorstörung, Fensteralarm und „Regelung unscharf“ sind zunächst aus. Bis zur ersten gültigen Konfiguration von thermoctl bietet die Bridge für die beim Start eingelesenen Räume nur Thermostate an. Danach gilt die zuletzt übernommene Freigabe auch nach einem Neustart. Fehlt ein Raum darin, etwa nach seiner Löschung in thermoctl, entfernt die Bridge seine Geräte.
 
+Für einen virtuellen Fensterkontakt braucht der Raum einen zugeordneten Temperaturfühler und die aktive Temperatursturz-Erkennung. Ein zugeordneter echter Fensterkontakt hat Vorrang.
+
 Die Freigaben wirken zur Laufzeit. Die Kopplungen, die Matter-Endpunktnummern und die Identitäten bleiben beim Aus- und Wiedereinschalten erhalten. Je Raum wird jede Funktion als eigenes Gerät angeboten. Der Thermostat trägt den Raumnamen, weitere Geräte tragen ihn als Präfix, etwa „Bad Fenster“ und „Bad Boost“. Die Bridge kürzt bei Bedarf das Präfix auf insgesamt 32 UTF-8-Bytes einschließlich Suffix. „Außentemperatur“ und „Regelung unscharf“ gehören zur Anlage. Räume und Zubehör ordnet der Nutzer in Apple Home zu. Ob die App die Namen und Zuordnungen nach erneutem Einblenden automatisch übernimmt, ist nicht an echtem Gerät geprüft.
 
 ## Abgleich mit MQTT und Home Assistant
