@@ -51,8 +51,8 @@ class ZoneState(Base):
     sensor_stuck: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
-    # Effective window state for control and alarms. A virtual contact becomes
-    # effective only after its heating-off delay.
+    # Effective window state for control and alarms. A virtual contact needs
+    # a usable room temperature and an elapsed heating-off delay.
     window_open: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # The alarm counts from when the window becomes effective. An unknown real
     # contact preserves its existing clock until closure is confirmed.
@@ -62,9 +62,8 @@ class ZoneState(Base):
     # Tri-state, not `bool`: `None` is "unknown" (the outdoor reading is currently
     # not trustworthy -- no source configured, or stale) and must never be read as
     # either "alarm" or "all clear". See `domain.window_alarm.window_alarm_state`
-    # and `domain.fault_notice.window_alarm_notice`. Independent of
-    # `sensor_status_id` and `decide()` in `domain/control_decision.py`, the same
-    # "melden, aber nicht regeln" shape `sensor_stuck` above already has.
+    # and `domain.fault_notice.window_alarm_notice`. The alarm itself is for
+    # notification. `decide()` in `domain/control_decision.py` uses window_open.
     window_alarm: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # Virtual contact for MQTT and the UI. Its opening may precede window_open.
     window_open_by_temperature: Mapped[bool] = mapped_column(

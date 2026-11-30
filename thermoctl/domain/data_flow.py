@@ -286,8 +286,9 @@ def build_data_flow(session: Session, zone: Zone, now: datetime) -> DataFlowGrap
     # zugeordneter Kontakt hat Vorrang. Ohne Kontakt kann der virtuelle Fensterzustand
     # aus der Temperaturfolge eines einzelnen Fühlers entstehen. Nach einer Erholung
     # verlangt die Erkennung zusätzlich einen neuen Sturz, solange frühere Vergleichswerte
-    # noch beteiligt sind. `valve_commands` liest den erst nach der Abschaltverzögerung
-    # wirksamen virtuellen Zustand aus `ZoneState.window_open`.
+    # noch beteiligt sind. `valve_commands` liest den virtuellen Zustand aus
+    # `ZoneState.window_open`. Er wird nach der Abschaltverzögerung wirksam,
+    # solange eine verwertbare Raumtemperatur vorliegt.
     frost_source: str | None = None
     if windows:
         frost_source = "Fensterkontakt"
