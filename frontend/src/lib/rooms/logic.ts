@@ -94,6 +94,8 @@ export function windowStatusLabel(sensor: Room['sensor']): string {
 
 export function virtualWindowHeating(room: Room): string | null {
   if (!room.sensor.window_open_by_temperature) return null;
+  if (room.virtual_window_heating_exempt) return 'Ein offenes Fenster schaltet die Heizung hier nicht ab.';
+  if (room.sensor.status_code !== 'ok') return 'Ohne aktuelle Raumtemperatur wirkt der Kontakt nicht auf die Heizung.';
   if (!room.sensor.window_open) return 'Die Heizung regelt vorerst unverändert.';
   if (room.decision?.outcome_code === 'fenster_offen') return 'Heizung wegen des Fensters aus.';
   if (room.decision?.outcome_code === 'frostschutz_trotz_fenster_offen') {

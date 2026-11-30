@@ -198,6 +198,7 @@
       "Betriebsart des Ventils: Schaltbefehle bei einem Schaltaktor, Sollwert und Istwert bei einem",
       "Die **Gerätekarte** stellt Raumfühler links, Räume in der Mitte und Heizkreise rechts dar,",
       "Frostschutz, Sensorausfall, Ventilschutz und Neustart bleibt der Wert stehen; zurückgesetzt",
+      "In Räumen mit ausschließlich Ein/Aus-Aktoren schaltet ein offenes Fenster die Heizung nicht ab.",
       "Kostenmesser und keine Bestätigung einer körperlichen Heizwirkung: Wie warm ein Raum",
       "Mindestschaltdauern und Ventilschutz gelten dabei unverändert weiter, und eine Zone in",
       "Notbetrieb für diesen Raum **ausschalten**, ein anderes vorhandenes Profil wählen oder",
@@ -690,6 +691,7 @@
       "Ventilschutz-Dauer darf nicht länger als der Abstand sein.",
       "Ventilschutz-Dauer muss mindestens 1 Minute betragen.",
       "actuator",
+      "actuator",
       "ausgeschaltet",
       "eingeschaltet",
       "switch"
@@ -745,7 +747,6 @@
     ],
     "thermoctl/services/shadow_run.py": [
       "Heizen",
-      "actuator",
       "actuator",
       "actuator",
       "switch",
