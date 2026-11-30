@@ -1,5 +1,5 @@
 import './no-udp.mjs';
-import { Boot, Environment, Filesystem, Logger, Network, NetworkSimulator, ServerNode, StorageService } from '@matter/main';
+import { Boot, ControllerBehavior, Environment, Filesystem, Logger, Network, NetworkSimulator, ServerNode, StorageService } from '@matter/main';
 import { NodeJsFilesystem, SqliteStorageDriver } from '@matter/nodejs';
 import { readConfig } from '../config.mjs';
 import { prefix, zoneFixtures } from './fixtures.mjs';
@@ -33,7 +33,7 @@ export async function createController(t, dir, id, port) {
     const driver = new StorageService(env);
     driver.registerDriver(SqliteStorageDriver);
     driver.defaultDriver = 'sqlite';
-    const controller = await ServerNode.create(ServerNode.RootEndpointWithoutGroupcast, {
+    const controller = await ServerNode.create(ServerNode.RootEndpointWithoutGroupcast.with(ControllerBehavior), {
         id: `controller-${id}`,
         environment: env,
         network: { port },

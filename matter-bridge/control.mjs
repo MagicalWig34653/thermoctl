@@ -4,7 +4,6 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 
 const unknownCommand = { ok: false, error: 'unknown_command' };
-const timedOut = { ok: false, error: 'request_timeout' };
 const controlFailed = { ok: false, error: 'control_failed' };
 const requestTimeout = 2000;
 const maxRequestBytes = 64;
@@ -27,7 +26,7 @@ export async function serveControl(storageDir, handle, warning) {
         let request = Buffer.alloc(0);
         let received = false;
         let answered = false;
-        const timer = setTimeout(() => reply(received ? timedOut : unknownCommand), requestTimeout);
+        const timer = setTimeout(() => reply(unknownCommand), requestTimeout);
         function reply(response) {
             if (answered || socket.destroyed) return;
             answered = true;
@@ -43,16 +42,17 @@ export async function serveControl(storageDir, handle, warning) {
             if (!received) reply(unknownCommand);
         });
         socket.on('data', chunk => {
-            if (answered) return;
+            if (answered || received) return;
             const newline = chunk.indexOf(0x0a);
-            if (received || request.length + chunk.length > maxRequestBytes
-                || (newline !== -1 && newline !== chunk.length - 1)) {
+            const lineBytes = newline === -1 ? chunk.length : newline + 1;
+            if (request.length + lineBytes > maxRequestBytes) {
                 reply(unknownCommand);
                 return;
             }
-            request = Buffer.concat([request, chunk]);
+            request = Buffer.concat([request, chunk.subarray(0, lineBytes)]);
             if (newline === -1) return;
             received = true;
+            clearTimeout(timer);
             const command = request.toString('utf8', 0, request.length - 1);
             // Serializing commands keeps simultaneous clients from interleaving fabric and window changes.
             pending = pending.then(async () => {

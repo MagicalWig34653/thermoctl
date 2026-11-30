@@ -5,11 +5,15 @@ import { lstat, readFile, unlink, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as pause } from 'node:timers/promises';
+import { serveControl } from '../control.mjs';
+import { redactPairing } from '../log.mjs';
 import { loopbackBroker, temp, until, zoneFixtures } from './fixtures.mjs';
 import { config, createController, virtualHost } from './matter.mjs';
 
 const { startBridge } = await import('../service.mjs');
-const { QrPairingCodeCodec } = await import('@matter/types');
+const { PaseClient } = await import('@matter/protocol');
+const { QrPairingCodeCodec, SecureChannelStatusCode } = await import('@matter/types');
 
 async function request(dir, ...chunks) {
     const socket = createConnection(join(dir, 'control.sock'));
@@ -19,7 +23,10 @@ async function request(dir, ...chunks) {
     socket.on('data', chunk => { response += chunk; });
     const closed = once(socket, 'close');
     await once(socket, 'connect');
-    for (const chunk of chunks) socket.write(chunk);
+    for (const chunk of chunks) {
+        if (typeof chunk === 'function') await chunk(socket);
+        else socket.write(chunk);
+    }
     if (!chunks.length) socket.end();
     await closed;
     const lines = response.split('\n');
@@ -72,7 +79,6 @@ test('control.sock: Multi-Admin, Ablauf, Entfernen, Reset und Neustart auf gleic
     const unknown = { ok: false, error: 'unknown_command' };
     assert.deepEqual(await ask('unknown\n'), unknown);
     assert.deepEqual(await ask('ä'.repeat(32) + '\n'), unknown);
-    assert.deepEqual(await ask('status\nstatus\n'), unknown);
     assert.deepEqual(await ask('status'), unknown);
     assert.deepEqual(await ask('remove-fabric 200\n'), { ok: false, error: 'unknown_fabric' });
 
@@ -81,7 +87,7 @@ test('control.sock: Multi-Admin, Ablauf, Entfernen, Reset und Neustart auf gleic
     const before = await manifest();
     const numbers = endpoints();
 
-    await commission(first, initial);
+    const firstPeer = await commission(first, initial);
     const paired = await ask('status\n');
     assert.equal(paired.commissioned, true);
     assert.equal(paired.pairing, null);
@@ -97,6 +103,29 @@ test('control.sock: Multi-Admin, Ablauf, Entfernen, Reset und Neustart auf gleic
     assert.ok(opened.pairing.manualPairingCode !== initial.pairing.manualPairingCode);
     assert.ok((await ask('status\n')).pairing.qrPairingCode === opened.pairing.qrPairingCode);
     const closed = await ask('close-window\n');
+    // Use the known IP so failed discovery cannot masquerade as a revoked PASE window.
+    const address = { type: 'udp', ip: '10.10.10.11', port: 5540 };
+    const candidate = await second.peers.forDescriptor({ addresses: [address], deviceIdentifier: 'closed-window' });
+    const [{ passcode: revokedPasscode }] = QrPairingCodeCodec.decode(opened.pairing.qrPairingCode);
+    // The controller wraps the status from the secure channel in a generic connection error.
+    let paseStatus;
+    const pair = PaseClient.prototype.pair;
+    const attempt = t.mock.method(PaseClient.prototype, 'pair', async function (...args) {
+        try {
+            return await pair.apply(this, args);
+        } catch (error) {
+            paseStatus = error.protocolStatusCode;
+            throw error;
+        }
+    });
+    try {
+        await assert.rejects(() => candidate.commission({
+            passcode: revokedPasscode, timeout: 1500, continueCommissioningAfterPase: () => false,
+        }));
+        assert.equal(paseStatus, SecureChannelStatusCode.InvalidParam, 'Geschlossenes Fenster muss PASE abweisen');
+    } finally {
+        attempt.mock.restore();
+    }
     assert.deepEqual(closed.window, closedWindow);
     assert.equal(closed.pairing, null);
 
@@ -109,12 +138,19 @@ test('control.sock: Multi-Admin, Ablauf, Entfernen, Reset und Neustart auf gleic
     assert.equal(expired.pairing, null);
 
     const additional = await ask('open-window\n');
-    await commission(second, additional);
+    const secondPeer = await commission(second, additional);
     const two = await ask('status\n');
     assert.deepEqual(two.window, closedWindow);
     assert.equal(two.pairing, null);
     assert.equal(two.fabrics.length, 2);
+    const readLabel = peer => peer.getStateOf('basicInformation', ['nodeLabel'], {
+        includeKnownVersions: true, abort: AbortSignal.timeout(2500),
+    });
+    assert.equal((await readLabel(firstPeer)).nodeLabel, 'thermoctl');
+    assert.equal((await readLabel(secondPeer)).nodeLabel, 'thermoctl');
     const removed = await ask(`remove-fabric ${firstFabric.index}\n`);
+    await assert.rejects(() => readLabel(firstPeer), 'Entfernte Fabric darf nicht mehr lesen');
+    assert.equal((await readLabel(secondPeer)).nodeLabel, 'thermoctl');
     assert.deepEqual(removed.fabrics, two.fabrics.filter(fabric => fabric.index !== firstFabric.index));
 
     const replacement = await ask('open-window\n');
@@ -148,9 +184,13 @@ test('control.sock: Multi-Admin, Ablauf, Entfernen, Reset und Neustart auf gleic
     }
 });
 
-function runMain(env, virtual = false) {
+function runMain(env, { virtual = false, passcode } = {}) {
+    const forcePasscode = passcode === undefined ? '' : `
+        const { PaseClient } = await import('@matter/protocol');
+        PaseClient.generateRandomPasscode = () => ${passcode};`;
     const args = virtual
-        ? ['--input-type=module', '-e', "await (await import('./test/matter.mjs')).virtualHost(); await import('./main.mjs')"]
+        ? ['--input-type=module', '-e',
+            `await (await import('./test/matter.mjs')).virtualHost(); ${forcePasscode} await import('./main.mjs');`]
         : ['main.mjs'];
     const child = spawn(process.execPath, args, {
         cwd: new URL('../', import.meta.url),
@@ -168,6 +208,82 @@ function runMain(env, virtual = false) {
     };
 }
 
+test('control.sock: ein angenommenes Kommando darf länger als zwei Sekunden dauern', async t => {
+    const dir = await temp(t);
+    const close = await serveControl(dir, async command => {
+        await pause(2200);
+        return { ok: true, command };
+    }, assert.fail);
+    t.after(close);
+    assert.deepEqual(await request(dir, 'status\n'), { ok: true, command: 'status' });
+});
+
+test('control.sock: ignoriert Bytes hinter der ersten vollständigen Zeile', async t => {
+    const dir = await temp(t);
+    const { promise: entered, resolve: enter } = Promise.withResolvers();
+    const dispatched = [];
+    const close = await serveControl(dir, async command => {
+        dispatched.push(command);
+        if (dispatched.length === 2) enter();
+        await pause(100);
+        return { ok: true, command };
+    }, assert.fail);
+    t.after(close);
+    const response = { ok: true, command: 'status' };
+    assert.deepEqual(await request(dir, 'status\n' + 'x'.repeat(128)), response);
+    assert.deepEqual(await request(dir, 'status\n', async socket => {
+        await entered;
+        socket.write('ignored\n');
+    }), response);
+    assert.deepEqual(dispatched, ['status', 'status']);
+});
+
+test('Logmaskierung: siebenstellige Passcodes und Kopplungscodes, lesbare Diagnosewerte', () => {
+    const diagnosis = '2026-11-30T09:45:00.123Z Zone 65533 Port 5540 Matter.js 0.18.0 Ablauf 900000 ms';
+    assert.equal(redactPairing(diagnosis), diagnosis);
+    assert.equal(redactPairing('PIN=3472581 Code=3497-011-2332 QR=MT:Y.K9042'), 'PIN=*** Code=*** QR=***');
+});
+
+test('Codes des Zusatzfensters fehlen in stdout und in Matter.js-Debugausgaben', { timeout: 20_000 }, async t => {
+    const storage = await temp(t);
+    const broker = await loopbackBroker(t, []);
+    await virtualHost();
+    const controller = await createController(t, await temp(t), 'control-logs', 5541);
+    const bridge = await startBridge(config(storage, broker.url));
+    t.after(() => bridge.close());
+    const initial = await request(storage, 'status\n');
+    const [{ passcode: initialPasscode }] = QrPairingCodeCodec.decode(initial.pairing.qrPairingCode);
+    await commission(controller, initial);
+    await bridge.close();
+
+    const shortPasscode = initialPasscode === 3472581 ? 3472582 : 3472581;
+    const running = runMain({
+        MATTER_BRIDGE_STORAGE_DIR: storage,
+        MATTER_BRIDGE_ZONES: JSON.stringify(zoneFixtures),
+        MATTER_BRIDGE_MQTT_URL: broker.url,
+        MATTER_BRIDGE_LOG_LEVEL: 'debug',
+    }, { virtual: true, passcode: shortPasscode });
+    t.after(async () => {
+        running.child.kill('SIGTERM');
+        await running.result;
+    });
+    await until(running.started, 'Gekoppelte Bridge startet nicht');
+    const opened = await request(storage, 'open-window\n');
+    assert.equal(opened.window?.kind, 'additional');
+    const { qrPairingCode, manualPairingCode } = opened.pairing;
+    const [{ passcode }] = QrPairingCodeCodec.decode(qrPairingCode);
+    assert.ok(passcode === shortPasscode, 'siebenstelliger Passcode erwartet');
+    running.child.kill('SIGTERM');
+    const { code, stdout, stderr } = await running.result;
+    assert.equal(code, 0);
+    assert.ok(stderr.includes('DeviceCommissioner'), 'Matter.js-Debugausgaben erwartet');
+    for (const [stream, log] of [['stdout', stdout], ['stderr', stderr]]) {
+        assert.ok(!log.includes(String(passcode)), `Passcode in ${stream}`);
+        assert.ok(!log.includes(manualPairingCode), `Manueller Kopplungscode in ${stream}`);
+        assert.ok(!log.includes('MT:'), `QR-Kopplungscode in ${stream}`);
+    }
+});
+
 test('last-error.json: Konfigurations- und Startfehler werden privat gespeichert, erfolgreicher Start räumt auf', { timeout: 20_000 }, async t => {
     const dir = await temp(t);
     const storage = join(dir, 'bridge');
@@ -184,7 +300,7 @@ test('last-error.json: Konfigurations- und Startfehler werden privat gespeichert
 
     const broker = await loopbackBroker(t, []);
     const validEnv = { ...env, MATTER_BRIDGE_MQTT_URL: broker.url, MATTER_BRIDGE_LOG_LEVEL: 'debug' };
-    const valid = runMain(validEnv, true);
+    const valid = runMain(validEnv, { virtual: true });
     t.after(async () => {
         valid.child.kill('SIGTERM');
         await valid.result;
@@ -201,7 +317,7 @@ test('last-error.json: Konfigurations- und Startfehler werden privat gespeichert
 
     const socket = join(storage, 'control.sock');
     await writeFile(socket, 'Nutzerdaten', { flag: 'wx' });
-    const blocked = await runMain(validEnv, true).result;
+    const blocked = await runMain(validEnv, { virtual: true }).result;
     assert.equal(blocked.code, 1);
     assert.equal(blocked.stdout, '');
     assert.equal(await readFile(socket, 'utf8'), 'Nutzerdaten');
@@ -211,7 +327,7 @@ test('last-error.json: Konfigurations- und Startfehler werden privat gespeichert
     assert.equal((await lstat(file)).mode & 0o777, 0o600);
     await unlink(socket);
 
-    const recovered = runMain(validEnv, true);
+    const recovered = runMain(validEnv, { virtual: true });
     t.after(async () => {
         recovered.child.kill('SIGTERM');
         await recovered.result;
