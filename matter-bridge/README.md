@@ -86,7 +86,8 @@ Controller lesen aus Matter, woher die Geräte stammen (`identity.mjs`):
   leiten auch die UniqueID der Bridge daraus ab; bestehende behalten ihre bisherige. Die UniqueIDs und
   Endpunktnummern der Geräte ändern sich nicht.
 - Die Version stammt allein aus `pyproject.toml` (im Abbild `/opt/pyproject.toml`), nicht aus der `package.json` der
-  Bridge. Die Zahl ist `Major × 1000000 + Minor × 1000 + Patch`.
+  Bridge. Aus `Major.Minor.Patch` wird die Zahl `Major × 1000000 + Minor × 1000 + Patch`. Minor und Patch
+  dürfen je höchstens 999 sein, und das Ergebnis muss in eine vorzeichenlose 32-Bit-Zahl passen.
 - Die Betriebsart meldet `docker/entrypoint.sh` über `MATTER_BRIDGE_RUNTIME` (keine Betreiber-Einstellung, wird
   überschrieben). `Docker` heißt: das thermoctl-Abbild ohne Add-on-Optionsdatei, gleich mit welcher
   Container-Laufzeit. `Node.js` heißt: ohne den Entrypoint gestartet.

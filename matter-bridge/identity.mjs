@@ -7,7 +7,7 @@ const productName = 'Matter Bridge';
 // Matter kennt nur eine Produktseite (ProductURL), keine Hersteller-URL.
 const productUrl = 'https://github.com/MagicalWig34653/thermoctl';
 // Gesetzt von docker/entrypoint.sh. Ohne den Entrypoint ist nur sicher, dass Node laeuft.
-const runtimes = { addon: 'Home-Assistant-Add-on', docker: 'Docker' };
+const runtimes = new Map([['addon', 'Home-Assistant-Add-on'], ['docker', 'Docker']]);
 const products = {
     thermostat: 'Heizzone',
     window_contact: 'Fensterkontakt',
@@ -35,7 +35,7 @@ export function readVersion() {
 
 // Matter verlangt zusaetzlich eine Zahl, die mit jeder Version steigt: 1.2.3 wird 1002003.
 export function versionNumber(version) {
-    const parts = /^(\d+)\.(\d+)\.(\d+)/.exec(version)?.slice(1).map(Number);
+    const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(version)?.slice(1).map(Number);
     const number = parts && parts[0] * 1_000_000 + parts[1] * 1000 + parts[2];
     if (!parts || parts[1] > 999 || parts[2] > 999 || number > 0xffffffff) {
         throw new Error('thermoctl-Versionsnummer hat nicht die Form X.Y.Z');
@@ -60,7 +60,7 @@ export function createIdentity(storage, version, runtime) {
             // Gilt nur fuer neue Installationen: Eine gespeicherte uniqueId hat in Matter.js Vorrang.
             uniqueId: storage.uniqueId(),
             hardwareVersion: 1,
-            hardwareVersionString: runtimes[runtime] ?? 'Node.js',
+            hardwareVersionString: runtimes.get(runtime) ?? 'Node.js',
             ...software,
         },
         bridged: (code, zoneId) => ({
