@@ -20,7 +20,10 @@ RECOVERED_AT = "window_temp_drop_recovered_at"
 
 
 @pytest.mark.migration
-@pytest.mark.parametrize(("stored", "up", "down"), [(45, 60, 60), (90, 120, 90), (180, 180, 180)])
+@pytest.mark.parametrize(
+    ("stored", "up", "down"),
+    [(45, 120, 90), (60, 120, 90), (61, 61, 61), (90, 120, 90), (180, 180, 180)],
+)
 def test_virtual_window_migration(
     migrations_database_url: str, stored: int, up: int, down: int
 ) -> None:
