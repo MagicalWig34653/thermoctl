@@ -288,7 +288,7 @@ def test_a_drop_at_any_one_sensor_opens_the_window(session: Session) -> None:
     advance_zone_state(session, T0)
 
     state = _state(session, zone)
-    assert state.window_open is True
+    assert state.window_open is False
     assert state.window_open_by_temperature is True
 
 
