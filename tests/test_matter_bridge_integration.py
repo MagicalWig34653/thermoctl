@@ -60,6 +60,7 @@ from tests.helpers import (
     create_device,
     create_mode,
     create_settings,
+    create_user,
     create_zone,
     create_zone_state,
 )
@@ -67,6 +68,7 @@ from thermoctl.app import _process_mqtt_message
 from thermoctl.config import Settings
 from thermoctl.db.base import Base
 from thermoctl.db.engine import create_engine_from_settings, session_factory, session_scope
+from thermoctl.db.models.identity import User
 from thermoctl.db.models.lookup import (
     ACTOR_SOURCES,
     OPERATING_MODES,
@@ -81,9 +83,11 @@ from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
+from thermoctl.domain import integration_functions
 from thermoctl.domain.absence import start_absence
 from thermoctl.domain.fault_notice import sensor_notice, window_alarm_notice
 from thermoctl.domain.modes import update_setpoints
+from thermoctl.domain.principal import Principal
 from thermoctl.domain.schedule import cancel_override, resolved_setpoint, running_override
 from thermoctl.domain.zones import set_operating_mode
 from thermoctl.integrations.mqtt.client import MqttClient
@@ -556,13 +560,34 @@ class Anlage:
     async def matter_konfigurieren(
         self, zonen: dict[int, list[str]], anlage: list[str]
     ) -> None:
-        assert self._ha is not None
-        await self._ha.publish(
-            f"{PREFIX}/matter/config",
-            json.dumps({"version": 1, "zones": zonen, "plant": anlage}),
-            qos=1,
-            retain=True,
-        )
+        """Wie die PWA: Freigaben über die Domänenfunktion speichern, danach veröffentlicht
+        thermoctl selbst `matter/config`. Nicht genannte Zonen behalten ihre Werte."""
+        assert self.client is not None
+        katalog = integration_functions.CATALOGS[integration_functions.MATTER].functions
+        with session_scope(self.factory) as session:
+            benutzer = session.scalars(
+                select(User.id).where(User.username == "matter-pwa")
+            ).first() or create_user(session, "matter-pwa").id
+            akteur = Principal(user_id=benutzer, token_id=None, grants=frozenset())
+
+            def setzen(code: str, zone: int | None, an: bool) -> None:
+                try:
+                    integration_functions.set_function(
+                        session, akteur, integration_functions.MATTER, code, zone, an
+                    )
+                except integration_functions.FunctionUnavailable:
+                    # Nicht Verfügbares veröffentlicht thermoctl ohnehin nie.
+                    if an:
+                        raise
+
+            for funktion in katalog:
+                if funktion.level == "plant":
+                    setzen(funktion.code, None, funktion.code in anlage)
+                    continue
+                for zone, codes in zonen.items():
+                    setzen(funktion.code, zone, funktion.code in codes)
+        with session_scope(self.factory) as session:
+            assert await publishing.send_matter_config(session, self.client, PREFIX)
 
     async def entitaet_zeigt(
         self, name: str, cluster: str, attribut: str, wert: bool | int | None
@@ -1224,10 +1249,6 @@ async def test_abgelehnter_boost_ohne_zeitplan_springt_auf_aus_zurueck(anlage: A
 async def test_matter_sensoren_zeigen_die_echten_thermoctl_publikationen(anlage: Anlage) -> None:
     assert anlage.client is not None
     zone = anlage.zonen["A"]
-    await anlage.matter_konfigurieren(
-        {zone: ["window_contact", "temperature", "sensor_fault", "window_alarm"]},
-        ["outdoor_temperature", "armed"],
-    )
     with session_scope(anlage.factory) as session:
         state = session.get(ZoneState, zone)
         setting = session.get(Setting, 1)
@@ -1245,6 +1266,13 @@ async def test_matter_sensoren_zeigen_die_echten_thermoctl_publikationen(anlage:
                 received_at=anlage.uhr(),
             )
         )
+        raum = session.get(Zone, zone)
+        assert raum is not None
+        raum.window_temp_drop_detection_enabled = True
+    await anlage.matter_konfigurieren(
+        {zone: ["window_contact", "temperature", "sensor_fault", "window_alarm"]},
+        ["outdoor_temperature", "armed"],
+    )
 
     stoerung = sensor_notice(f"sensor:{zone}", "Wohnzimmer", "ok", "veraltet", Decimal(FROST_C))
     alarm = window_alarm_notice(f"fenster:{zone}", "Wohnzimmer", False, True)
