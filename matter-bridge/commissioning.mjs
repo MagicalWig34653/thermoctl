@@ -46,7 +46,7 @@ const vendorNames = new Map([
 const windowNotOpen = AdministratorCommissioning.CommissioningWindowStatus.WindowNotOpen;
 const failure = error => ({ ok: false, error });
 
-export function commissioningCommands(node, config, mqttConnected, windowDurationMs) {
+export function commissioningCommands(node, config, mqttConnected, windowDurationMs, entities) {
     const manager = node.env.get(FabricManager);
     const commissioner = node.env.get(DeviceCommissioner);
     let additional;
@@ -65,7 +65,7 @@ export function commissioningCommands(node, config, mqttConnected, windowDuratio
         }
         return {
             ok: true, version: 1, online: node.lifecycle.isOnline, mqttConnected: mqttConnected(),
-            port: config.matterPort, zones: config.zones, commissioned, fabrics,
+            port: config.matterPort, zones: config.zones, entities: entities(), commissioned, fabrics,
             window: { open, kind, expiresAt: kind === 'additional' ? additional?.expiresAt ?? null : null },
             pairing,
         };
