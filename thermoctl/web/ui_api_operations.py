@@ -30,7 +30,6 @@ Webhook-Adresse (kann ein Geheimnis im Pfad tragen) wird auf Schema und Rechner 
 Matter-Kopplungsdaten sind nur über die eigenen, geschützten Matter-Endpunkte abrufbar.
 """
 
-import logging
 from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -129,7 +128,6 @@ from thermoctl.web.ui_api_rooms import (
     _visible_zone,
 )
 
-log = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/ui-api",
@@ -1578,16 +1576,8 @@ async def set_matter_function(
         raise RoomApiError(status_code, str(exc), code, field) from None
     session.commit()
     publisher = getattr(request.app.state, "publisher", None)
-    # Wie bei Befehlsantworten (`app._handle_command`): im Verbund veröffentlicht nur die
-    # führende Instanz.
-    if publisher is not None and cluster.is_leader(session, holder=cluster.instance_id()):
-        try:
-            await publishing.send_matter_config(session, publisher, get_settings().mqtt_prefix)
-        except Exception:
-            log.exception(
-                "Matter-Konfiguration konnte nicht vorbereitet werden",
-                extra={"topic": f"{get_settings().mqtt_prefix.strip('/')}/matter/config"},
-            )
+    if publisher is not None:
+        await publishing.send_matter_config(session, publisher, get_settings().mqtt_prefix)
     return integration_functions.overview(session, integration_functions.MATTER)
 
 
