@@ -64,8 +64,8 @@ def upgrade() -> None:
         )
         batch.drop_column(HOLD)
         batch.drop_column(GAP)
-    op.execute(setting.update().where(maximum == 90).values({MAXIMUM: 120}))
-    op.execute(setting.update().where(maximum < 60).values({MAXIMUM: 60}))
+    # At or below the new 60-minute delay, the contact would never take effect.
+    op.execute(setting.update().where((maximum <= 60) | (maximum == 90)).values({MAXIMUM: 120}))
 
     _reset_temperature_episodes()
     with op.batch_alter_table("zone_state") as batch:

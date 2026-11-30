@@ -61,7 +61,7 @@ from thermoctl.domain import emergency_actuator_plan, emergency_cycle, emergency
 from thermoctl.domain.control_decision import Decision, Situation, decide
 from thermoctl.domain.pi_control import RESET_REASON_SENSOR_FAILURE
 from thermoctl.domain.schedule import resolved_setpoint
-from thermoctl.domain.zone_settings import control_parameters
+from thermoctl.domain.zone_settings import control_parameters, on_off_actuators_only
 from thermoctl.services import shadow_run
 
 NOW = datetime(2026, 9, 29, 12, 0, 0)
@@ -278,7 +278,7 @@ def _expected_ordinary_decision(session: Session, zone: Zone, now: datetime) -> 
     frost_c = shadow_run._frost_setpoint(session, zone, settings)
     parameter = control_parameters(session, zone)
     heating_now, held_for_s, _, _ = shadow_run._previous_state(session, zone.id, now)
-    on_off_actuators_only = shadow_run._on_off_actuators_only(session, zone)
+    only_on_off_actuators = on_off_actuators_only(session, zone)
     situation = Situation(
         measured_c=state.temperature_c,
         setpoint_c=setpoint.temperature_c,
@@ -292,7 +292,7 @@ def _expected_ordinary_decision(session: Session, zone: Zone, now: datetime) -> 
         window_open_by_temperature=window_open_by_temperature,
         sensor_status=sensor_status_row.code,
         parameter=parameter,
-        on_off_actuators_only=on_off_actuators_only,
+        on_off_actuators_only=only_on_off_actuators,
     )
     return decide(situation)
 

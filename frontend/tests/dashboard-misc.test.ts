@@ -108,6 +108,7 @@ function room(over: Partial<Room> & { id: number; name: string }): Room {
     decision: { would_heat: false, outcome_code: 'x', reason: '', decided_at: '2026-01-01T00:00:00Z', planned_setpoint_c: '21.0' },
     emergency: null,
     plan_applies: true,
+    virtual_window_heating_exempt: false,
     day_track: [],
     actions: { override: false, cancel_override: false, edit_setpoint_step: false, edit_mode_setpoints: false, jump_next: false, set_operating_mode: false, set_pi_integral: false },
     ...over,

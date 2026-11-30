@@ -78,8 +78,9 @@ außerdem `sensor_fault` und `window_alarm` je samt eigenem `attributes`,
 bewusst getrennte Entitäten -- ein Fenster-Alarm kann gelten, während der Sensor
 der Zone einwandfrei meldet, und die beiden dürfen sich deshalb nie gegenseitig
 überschreiben. `window_open_by_temperature` meldet den virtuellen Fensterkontakt
-ab dem erkannten Temperatursturz. Die Heizung reagiert nach einer separat
-einstellbaren Verzögerung. Die Zonenoption ist ab Werk ausgeschaltet.
+ab dem erkannten Temperatursturz. Für die Regelung zählen die einstellbare
+Abschaltverzögerung und eine verwertbare Raumtemperatur.
+Die Zonenoption ist ab Werk ausgeschaltet.
 `<präfix>/state/outdoor_temperature` liegt außerhalb des
 Zonenbaums: es gibt genau eine Außentemperatur für die ganze Anlage, keine je
 Zone. Der Befehlsbaum nimmt genau
@@ -306,8 +307,11 @@ des Schließens und vergleicht die bestätigte aktuelle Temperatur mit dem
 höchsten geglätteten Niveau dieses Fühlers seit dem Schließen. Sobald alle
 Vergleichsminuten des normalen Auslösers nach dem Schließen liegen, genügt
 wieder dieser Auslöser. Die von der Regelung
-ausgewertete Fensterlage wird frühestens nach der einstellbaren Abschaltverzögerung
-wirksam (Vorgabe 60 Minuten). Ab diesem Zeitpunkt zählt auch der Fenster-Alarm.
+ausgewertete Fensterlage wird nach der einstellbaren Abschaltverzögerung
+(Vorgabe 60 Minuten) nur bei verwertbarer Raumtemperatur wirksam. Fällt die
+Raumtemperatur aus, kann der Kontakt weiterhin offen melden. Die Fensterwirkung
+endet und die Alarmdauer beginnt mit der nächsten wirksamen Offenphase neu.
+Die Abschaltverzögerung zählt weiterhin ab der ursprünglichen Erkennung.
 
 Je Zone entsteht in Home Assistant ein eigenes Gerät (`via_device` auf den Dienst) mit
 Thermostat, Boost-Knopf, dem Knopf „Übersteuerung aufheben", den Diagnosewerten

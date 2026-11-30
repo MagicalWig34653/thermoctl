@@ -17,6 +17,7 @@ from tests.helpers import (
     create_shadow_decision,
     create_zone,
     create_zone_state,
+    role,
     sensor_status_of,
     source,
     zone_with_schedule,
@@ -26,6 +27,7 @@ from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.change_log import ChangeLog
+from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.lookup import OperatingMode
 from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.operations import AuditEvent, Setting
@@ -152,6 +154,28 @@ def test_list_zone_without_state_or_decision(client_als: Als, session: Session) 
     assert room["decision"] is None
     assert room["emergency"] is None
     assert set(room["actions"].values()) == {False}
+
+
+@pytest.mark.parametrize("thermostat_mode", ["controlled", "self_regulating"])
+def test_room_detail_includes_virtual_window_heating_exemption(
+    client_als: Als, session: Session, thermostat_mode: str
+) -> None:
+    zone = _raum(session)
+    state = create_zone_state(session, zone)
+    state.window_open_by_temperature = True
+    actuator = create_device(session, "fenster-aktor")
+    session.add(ZoneDevice(
+        zone_id=zone.id,
+        device_id=actuator.id,
+        device_role_id=role(session, "actuator").id,
+        thermostat_mode=thermostat_mode,
+    ))
+    response = client_als([("zone.read", None)]).get(f"/ui-api/rooms/{zone.id}")
+
+    assert response.status_code == 200
+    assert response.json()["virtual_window_heating_exempt"] is (
+        thermostat_mode == "controlled"
+    )
 
 
 def test_list_actuation_states(

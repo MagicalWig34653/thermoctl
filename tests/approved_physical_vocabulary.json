@@ -198,6 +198,7 @@
       "Betriebsart des Ventils: Schaltbefehle bei einem Schaltaktor, Sollwert und Istwert bei einem",
       "Die **Gerätekarte** stellt Raumfühler links, Räume in der Mitte und Heizkreise rechts dar,",
       "Frostschutz, Sensorausfall, Ventilschutz und Neustart bleibt der Wert stehen; zurückgesetzt",
+      "In Räumen mit ausschließlich Ein/Aus-Aktoren schaltet ein offenes Fenster die Heizung nicht ab.",
       "Kostenmesser und keine Bestätigung einer körperlichen Heizwirkung: Wie warm ein Raum",
       "Mindestschaltdauern und Ventilschutz gelten dabei unverändert weiter, und eine Zone in",
       "Notbetrieb für diesen Raum **ausschalten**, ein anderes vorhandenes Profil wählen oder",
@@ -295,6 +296,7 @@
     "docs/mqtt.md": [
       "- **Lesen** — Sensordaten aus Zigbee2MQTT aufnehmen. Läuft, sobald MQTT eingeschaltet ist.",
       "Betrieb scharf schaltet, hat bis dahin einen Zustand, in dem scharf entschieden und",
+      "Die Zonenoption ist ab Werk ausgeschaltet.",
       "Die zweite Zeile hat ihr Gegenstück für Thermostatventile: Die kennen kein `state`, sie",
       "Ein/Aus-Befehle an Zigbee2MQTT- und Meross-Aktoren hinaus.",
       "Gerät namens `thermoctl` mit je einem Thermostat darunter. Die einzelnen Ventile, Sensoren",
@@ -304,10 +306,8 @@
       "Ventilmotor, und deshalb trägt er `switches=True` und geht durch beide Riegel. Wäre er als",
       "Wärmer und kälter verstellen dabei den Sollwert des Modus, der gerade gilt — dasselbe wie",
       "`system_mode` — ein Bosch BTH-RA etwa — wird ausgeschaltet, indem sein Sollwert auf den",
-      "ab dem erkannten Temperatursturz. Die Heizung reagiert nach einer separat",
       "anmelden. Läuft ebenfalls, sobald MQTT eingeschaltet ist — **auch im Trockenlauf.**",
       "beiden vorbei — sie bewegen nichts. Der Sollwert an ein **selbstregelndes** Ventil dagegen",
-      "einstellbaren Verzögerung. Die Zonenoption ist ab Werk ausgeschaltet.",
       "fiele erst auf, wenn es im Raum zu warm ist. Verglichen wird der Messzeitpunkt gegen den",
       "nicht: Er bewegt einen Ventilmotor und liegt deshalb hinter denselben zwei Riegeln wie ein",
       "raten, wie warm und wie lange.",
@@ -691,6 +691,7 @@
       "Ventilschutz-Dauer darf nicht länger als der Abstand sein.",
       "Ventilschutz-Dauer muss mindestens 1 Minute betragen.",
       "actuator",
+      "actuator",
       "ausgeschaltet",
       "eingeschaltet",
       "switch"
@@ -746,7 +747,6 @@
     ],
     "thermoctl/services/shadow_run.py": [
       "Heizen",
-      "actuator",
       "actuator",
       "actuator",
       "switch",

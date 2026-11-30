@@ -45,6 +45,7 @@ from thermoctl.db.models.operations import AuditEvent, ClusterClaim, Setting
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import Zone, ZoneSetpoint
+from thermoctl.domain.zone_settings import on_off_actuators_only
 from thermoctl.integrations.mqtt import client as client_modul
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.services import cluster, shadow_run
@@ -758,7 +759,7 @@ def test_on_off_actuators_only_is_false_for_a_zone_without_any_actuator(
     least one* actuator to count as EIN/AUS-only."""
     zone = create_zone(session, "ohne-aktor")
 
-    assert shadow_run._on_off_actuators_only(session, zone) is False
+    assert on_off_actuators_only(session, zone) is False
 
 
 def test_on_off_actuators_only_is_false_for_a_mixed_zone(session: Session) -> None:
@@ -770,7 +771,7 @@ def test_on_off_actuators_only_is_false_for_a_mixed_zone(session: Session) -> No
     _actuator(session, zone, thermostat_mode="self_regulating", suffix="-heizkoerper")
     _actuator(session, zone, thermostat_mode="controlled", suffix="-schalter")
 
-    assert shadow_run._on_off_actuators_only(session, zone) is False
+    assert on_off_actuators_only(session, zone) is False
 
 
 def test_on_off_actuators_only_is_true_for_several_plain_switch_actuators(
@@ -782,7 +783,7 @@ def test_on_off_actuators_only_is_true_for_several_plain_switch_actuators(
     _actuator(session, zone, thermostat_mode="controlled", suffix="-1")
     _actuator(session, zone, thermostat_mode="controlled", suffix="-2")
 
-    assert shadow_run._on_off_actuators_only(session, zone) is True
+    assert on_off_actuators_only(session, zone) is True
 
 
 def test_closing_a_window_starts_a_growing_restart_delay(

@@ -856,6 +856,45 @@ def test_virtual_window_delays_the_heating_effect_and_keeps_exemptions(
         assert shadow_run.cycle(session, now)[0].would_heat is True  # no contact restart delay
 
 
+@pytest.mark.parametrize("fails_after_effect", [False, True], ids=["before-delay", "during-effect"])
+def test_virtual_window_requires_a_usable_room_temperature(
+    session: Session, fails_after_effect: bool
+) -> None:
+    zone, settings, temperature = _temp_drop_zone(session, "fenster-fuehlerausfall")
+    settings.default_sensor_timeout_seconds = 5 * 60
+    settings.window_alarm_open_minutes = 5
+    outdoor = create_device(session, "aussenfuehler-fenster-fuehlerausfall")
+    settings.outdoor_temperature_source_device_id = outdoor.id
+    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    low = Decimal("20")
+    _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, low)
+
+    steps = [(0, False, False, False)]
+    if fails_after_effect:
+        steps += [(60, True, True, False), (66, True, True, True)]
+        steps += [(72, False, False, False)]
+    else:
+        steps += [(59, False, False, False), (65, False, False, False)]
+    steps += [(80, True, True, False), (86, True, True, True)]
+    # Even without fresh values the suspicion ends at the original maximum duration.
+    steps += [(119, False, False, False), (120, False, False, False)]
+    for minute, fresh_reading, effective, alarm in steps:
+        now = EMPFANGEN_AM + timedelta(minutes=minute)
+        if fresh_reading:
+            _add_reading(session, device_id, temperature.id, low, now)
+        _add_reading(session, outdoor.id, temperature.id, Decimal("-2"), now)
+        advance_zone_state(session, now)
+        state = session.get(ZoneState, zone.id)
+        assert state is not None
+        expected_status = "ok" if minute == 0 or fresh_reading else "veraltet"
+        assert state.sensor_status_id == sensor_status_of(session, expected_status).id
+        assert state.window_open_by_temperature is (minute < 120)
+        assert state.window_virtual_since == (EMPFANGEN_AM if minute < 120 else None)
+        assert state.window_open is effective, f"minute {minute}"
+        assert (state.window_open_since is not None) is effective
+        assert state.window_alarm is alarm
+
+
 def test_only_a_participating_sensor_with_confirmed_recovery_can_close_the_window(
     session: Session,
 ) -> None:

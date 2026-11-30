@@ -389,15 +389,12 @@ def test_rule3_a_temperature_inferred_window_says_so_in_its_own_reason() -> None
         measured_c=Decimal("18.0"),
         setpoint_c=Decimal("21.0"),
     ))
-    assert "vermutet" in guessed.reason
+    assert guessed.reason == real.reason + " Fenster wegen eines Temperatursturzes vermutet."
     assert "vermutet" not in real.reason
 
 
 def test_the_temperature_note_only_appears_while_the_window_is_actually_open() -> None:
-    """`window_open_by_temperature` alone, without `window_open`, must never leak
-    the note into an unrelated decision -- it cannot happen in practice (`services/
-    ingest.py` never sets one without the other), but the function must not rely
-    on that invariant holding elsewhere to stay honest on its own."""
+    """A reported virtual window without a heating effect adds no reason text."""
     e = decide(_lage(window_open=False, window_open_by_temperature=True))
     assert "vermutet" not in e.reason
 

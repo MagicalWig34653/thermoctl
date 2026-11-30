@@ -540,6 +540,7 @@ def advance_zone_state(session: Session, now: datetime) -> None:
             timeout_s,
             state,
             setting_row,
+            room_temperature_usable=code == OK,
         )
         # Only set a *new* clock when there isn't one already -- checking
         # `state.window_open_since is None` rather than "was the previous
@@ -597,6 +598,8 @@ def _window_open(
     timeout_s: int,
     state: ZoneState,
     setting_row: Setting,
+    *,
+    room_temperature_usable: bool,
 ) -> _WindowJudgement:
     """A real contact governs exclusively, even if its reading is unknown."""
     if contact is not None and window_role is not None:
@@ -617,7 +620,8 @@ def _window_open(
         return _WindowJudgement(None)
 
     return _window_open_from_temperature(
-        session, zone, temperature, sensor_ids, now, state, setting_row
+        session, zone, temperature, sensor_ids, now, state, setting_row,
+        room_temperature_usable=room_temperature_usable,
     )
 
 
@@ -691,6 +695,8 @@ def _window_open_from_temperature(
     now: datetime,
     state: ZoneState,
     setting: Setting,
+    *,
+    room_temperature_usable: bool,
 ) -> _WindowJudgement:
     """Track recovery, new falls since recovery and the independent timeouts."""
     window_minutes = setting.window_temp_drop_window_minutes
@@ -746,7 +752,11 @@ def _window_open_from_temperature(
             return _WindowJudgement(False, virtual_since=now)
 
     heating_delay = timedelta(minutes=setting.window_temp_drop_heating_off_minutes)
-    effective = opened_at is not None and heating_delay <= now - opened_at < max_duration
+    effective = (
+        room_temperature_usable
+        and opened_at is not None
+        and heating_delay <= now - opened_at < max_duration
+    )
     if effective and state.window_open is not True:
         log.info(
             "Virtueller Fensterkontakt wird für die Regelung wirksam",

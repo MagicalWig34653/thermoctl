@@ -41,6 +41,7 @@ function room(patch: Partial<Room> = {}): Room {
       window_alarm: false,
     },
     setpoint: { temperature_c: '21.0', reason: 'Plan', mode_id: 3, mode_name: 'Tag' },
+    virtual_window_heating_exempt: false,
     override: null,
     decision: { would_heat: true, outcome_code: 'heat', reason: 'zu kalt', decided_at: '2026-10-16T08:00:00+00:00', planned_setpoint_c: '21.0' },
     emergency: null,
@@ -80,6 +81,23 @@ test('Virtueller Kontakt meldet offen vor der Heizungsabschaltung', () => {
   assert.equal(virtualWindowHeating(effective), 'Heizung wegen des Fensters aus.');
   effective.decision = { ...room().decision!, outcome_code: 'frostschutz_trotz_fenster_offen' };
   assert.equal(virtualWindowHeating(effective), 'Der Frostschutz fordert weiter Wärme an.');
+});
+
+test('Virtueller Kontakt schaltet in EIN/AUS-Räumen nie ab', () => {
+  const onOff = room({ virtual_window_heating_exempt: true });
+  assert.equal(virtualWindowHeating(onOff), null);
+  for (const window_open of [false, true]) {
+    onOff.sensor = { ...onOff.sensor, window_open_by_temperature: true, window_open };
+    assert.equal(virtualWindowHeating(onOff), 'Ein offenes Fenster schaltet die Heizung hier nicht ab.');
+  }
+});
+
+test('Virtueller Kontakt bleibt ohne aktuelle Raumtemperatur ohne Heizungswirkung', () => {
+  const stale = room({
+    measurement_stale: true,
+    sensor: { ...room().sensor, status_code: 'veraltet', window_open_by_temperature: true },
+  });
+  assert.equal(virtualWindowHeating(stale), 'Ohne aktuelle Raumtemperatur wirkt der Kontakt nicht auf die Heizung.');
 });
 
 test('veralteter Messwert: Anlagensicht nennt den Gerätezustand, Wohnungssicht den neutralen Effekt', () => {
