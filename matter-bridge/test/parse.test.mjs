@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseState } from '../bridge.mjs';
+import { parseFunctions, zoneFunctions } from '../function-config.mjs';
 import { Thermostat } from '@matter/main/clusters/thermostat';
 
 const limits = { minSetpoint: 520, maxSetpoint: 3010 };
@@ -63,4 +64,21 @@ test('Rundreise Matter-Hundertstel -> MQTT-Zeichenkette -> Parser ergibt für al
     }
     // Der Fall, an dem Math.trunc scheitert: -19.9 * 100 ist -1989.9999999999998.
     assert.equal(parseState('setpoint', Buffer.from('-19.9'), { minSetpoint: -2000, maxSetpoint: 3500 }), -1990);
+});
+
+test('Matter-Konfiguration akzeptiert 1100 volle Räume bis zu einer Nutzlast von 1 MiB', () => {
+    const zones = Array.from({ length: 1100 }, (_, index) => ({ id: index + 1 }));
+    const config = {
+        version: 1,
+        zones: Object.fromEntries(zones.map(({ id }) => [id, zoneFunctions])),
+        plant: ['outdoor_temperature', 'armed'],
+    };
+    const json = JSON.stringify(config);
+    assert.ok(Buffer.byteLength(json) > 64 * 1024);
+    const parsed = parseFunctions(Buffer.from(json), zones);
+    assert.ok(parsed, 'Vollständige Konfiguration mit 1100 Räumen verworfen');
+    assert.deepEqual(parsed, config);
+    const boundary = json.padEnd(1024 * 1024);
+    assert.deepEqual(parseFunctions(Buffer.from(boundary), zones), config);
+    assert.equal(parseFunctions(Buffer.from(boundary + ' '), zones), null);
 });

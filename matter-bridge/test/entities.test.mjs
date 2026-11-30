@@ -113,7 +113,7 @@ test('Matter-Konfiguration schaltet Endpunkte ohne neue Fabric und mit Identitä
         '{"version":1,"zones":{"11":[],"\\u0031\\u0031":[]},"plant":[]}',
         '{"version":1,"zones":{"11":["boost","boost"]},"plant":[]}',
         '{"version":1,"zones":{},"plant":[false]}',
-        'x'.repeat(65537),
+        'x'.repeat(1024 * 1024 + 1),
         'privater MQTT-Inhalt',
     ]) {
         const count = warnings.length;
