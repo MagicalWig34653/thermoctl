@@ -317,11 +317,11 @@ export class ZoneBackend {
     }
 }
 
-export async function attachThermostat(node, aggregator, config, { key, number }, name, backend) {
+export async function attachThermostat(node, aggregator, config, { key, number }, name, backend, information) {
     const endpoint = await aggregator.add(new Endpoint(thermostat, {
         id: key,
         number,
-        bridgedDeviceBasicInformation: { nodeLabel: name, uniqueId: key, reachable: false },
+        bridgedDeviceBasicInformation: { ...information, nodeLabel: name, uniqueId: key, reachable: false },
         thermostat: {
             controlSequenceOfOperation: Thermostat.ControlSequenceOfOperation.HeatingOnly,
             absMinHeatSetpointLimit: config.minSetpoint,
