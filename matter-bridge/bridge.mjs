@@ -1,5 +1,4 @@
 import { Endpoint } from '@matter/main';
-import { AggregatorEndpoint } from '@matter/main/endpoints/aggregator';
 import { ThermostatDevice } from '@matter/main/devices/thermostat';
 import { ThermostatServer } from '@matter/main/behaviors/thermostat';
 import { BridgedDeviceBasicInformationServer } from '@matter/main/behaviors/bridged-device-basic-information';
@@ -16,9 +15,7 @@ const targetAttribute = String(Thermostat.Cluster.attributes.occupiedHeatingSetp
 // (Fuehlerausfall: thermoctl veroeffentlicht dann keinen Istwert) -- die Kachel zeigt
 // dann "keine Temperatur" statt "keine Antwort", und Aus/Heizen bleibt bedienbar.
 const requiredStates = ['setpoint', 'operating_mode'];
-// override_active wird gelesen und geprueft, hat aber kein Matter-Gegenstueck
-// (nur Diagnose, siehe README).
-const states = ['current_temperature', ...requiredStates, 'would_heat', 'override_active'];
+export const thermostatStates = ['current_temperature', ...requiredStates, 'would_heat', 'override_active'];
 const debounceMs = 200;
 const reconcileMs = 500;
 // Frist nach dem Wechsel Aus -> Heizen, in der ein unveraenderter Sollwert als Mitschreiben des
@@ -38,6 +35,13 @@ export function parseState(key, payload, { minSetpoint, maxSetpoint }) {
         case 'would_heat':
         case 'override_active':
             return value === 'true' ? true : value === 'false' ? false : null;
+        case 'outdoor_temperature': {
+            // Messung wird von thermoctl mit drei Nachkommastellen veröffentlicht.
+            if (!/^-?\d{1,3}(?:\.\d{1,3})?$/.test(value)) return null;
+            const millis = Math.round(Number(value) * 1000);
+            if (millis < -273150 || millis > 327670) return null;
+            return Math.sign(millis) * Math.round(Math.abs(millis) / 10);
+        }
         case 'current_temperature': {
             if (!/^-?\d{1,3}(?:\.\d{1,2})?$/.test(value)) return null;
             const measured = Math.round(Number(value) * 100);
@@ -51,12 +55,12 @@ export function parseState(key, payload, { minSetpoint, maxSetpoint }) {
     }
 }
 
-function afterCommit(transaction, backend, attribute, value, relative = false) {
+function afterCommit(transaction, backend, endpoint, attribute, value, relative = false) {
     // Matter.js can accept an assignment without changing the stored value.
     // An explicit Heat in manual or a repeat of the current target still carries intent.
     transaction.addParticipants({
         toString: () => `MQTT zone ${backend.id} attribute ${attribute}`,
-        postCommit: () => backend.command(attribute, value, relative),
+        postCommit: () => backend.command(endpoint, attribute, value, relative),
     });
 }
 
@@ -69,7 +73,7 @@ class Heating extends ThermostatServer.with('Heating') {
         const target = this.state.occupiedHeatingSetpoint + amount * 10;
         backend.validate(targetAttribute, target);
         this.state.occupiedHeatingSetpoint = target;
-        afterCommit(this.context.transaction, backend, targetAttribute, target, true);
+        afterCommit(this.context.transaction, backend, this.endpoint, targetAttribute, target, true);
     }
 }
 
@@ -87,14 +91,14 @@ function guardWrites(node, endpoint, backend) {
             set(target, attribute, value) {
                 backend.validate(attribute, value);
                 const written = Reflect.set(target, attribute, value);
-                if (written) afterCommit(session.transaction, backend, attribute, value);
+                if (written) afterCommit(session.transaction, backend, endpoint, attribute, value);
                 return written;
             },
         });
     };
 }
 
-class ZoneBackend {
+export class ZoneBackend {
     #endpoint;
     #config;
     #publish;
@@ -106,32 +110,49 @@ class ZoneBackend {
     #modeTimer;
     #syncing;
     #dirty = false;
-    #closed = false;
     #modeRequested;
     #switchedOn;
     #announced;
 
-    constructor(endpoint, id, config, publish, log) {
-        this.#endpoint = endpoint;
+    constructor(id, config, publish, log) {
         this.id = id;
         this.#config = config;
         this.#publish = publish;
         this.#log = log;
     }
 
-    #value(key, now = performance.now()) {
+    value(key, now = performance.now()) {
         const entry = this.#cache.get(key);
         return entry && now - entry.at < this.#config.maxAgeMs ? entry.value : null;
     }
 
+    reachableAt(now) {
+        return requiredStates.every(key => this.value(key, now) !== null);
+    }
+
     get reachable() {
-        return requiredStates.every(key => this.#value(key) !== null);
+        return this.reachableAt();
+    }
+
+    expiresAt(keys, now) {
+        return Math.min(...keys.map(key => this.#cache.get(key))
+            .filter(entry => entry && entry.value !== null)
+            .map(entry => entry.at + this.#config.maxAgeMs).filter(at => at > now));
+    }
+
+    get reachabilityStates() {
+        return requiredStates;
+    }
+
+    attach(endpoint) {
+        this.#endpoint = endpoint;
+        this.#sync();
     }
 
     #canSetpoint() {
         // Ein noch unbestaetigter Matter-Moduswunsch geht vor dem zuletzt gemeldeten Modus,
         // damit "Heizen" und gleich danach ein Sollwert funktioniert und "Aus" sofort sperrt.
-        const mode = this.#modeRequested ?? this.#value('operating_mode');
+        const mode = this.#modeRequested ?? this.value('operating_mode');
         return this.reachable && mode === Heat;
     }
 
@@ -139,7 +160,7 @@ class ZoneBackend {
         if (attribute !== modeAttribute && attribute !== targetAttribute) {
             throw new StatusResponse.UnsupportedWriteError('Dieses Thermostat-Attribut ist fest vorgegeben');
         }
-        if (!this.reachable) throw new StatusResponse.InvalidInStateError('Aktueller MQTT-Zustand fehlt');
+        if (!this.#endpoint || !this.reachable) throw new StatusResponse.InvalidInStateError('Aktueller MQTT-Zustand fehlt');
         if (attribute === modeAttribute && value !== Off && value !== Heat) {
             throw StatusResponseError.create(Status.ConstraintError, 'Nur Aus und Heizen sind zulässig');
         }
@@ -173,16 +194,12 @@ class ZoneBackend {
 
     reset() {
         this.#cache.clear();
-        this.#modeRequested = undefined;
-        clearTimeout(this.#debounce);
-        clearTimeout(this.#fallback);
-        clearTimeout(this.#modeTimer);
-        this.#debounce = undefined;
+        this.#cancelCommands();
         this.#sync();
     }
 
-    command(attribute, value, relative) {
-        if (this.#closed) return;
+    command(endpoint, attribute, value, relative) {
+        if (this.#endpoint !== endpoint) return;
         if (attribute === modeAttribute) {
             this.#sendMode(value);
             return;
@@ -209,7 +226,7 @@ class ZoneBackend {
     #isEcho(value) {
         if (this.#switchedOn === undefined || performance.now() >= this.#switchedOn.until) return false;
         return value === this.#switchedOn.setpoint
-            || (this.#debounce === undefined && value === this.#value('setpoint'));
+            || (this.#debounce === undefined && value === this.value('setpoint'));
     }
 
     #sendMode(value) {
@@ -222,8 +239,8 @@ class ZoneBackend {
             this.#sync();
             return;
         }
-        if (value === Heat && (this.#modeRequested ?? this.#value('operating_mode')) === Off) {
-            this.#switchedOn = { setpoint: this.#value('setpoint'), until: performance.now() + modeEchoMs };
+        if (value === Heat && (this.#modeRequested ?? this.value('operating_mode')) === Off) {
+            this.#switchedOn = { setpoint: this.value('setpoint'), until: performance.now() + modeEchoMs };
         }
         this.#modeRequested = value;
         this.#send('operating_mode', value === Off ? 'off' : 'auto');
@@ -248,19 +265,17 @@ class ZoneBackend {
     }
 
     #sync() {
-        if (this.#closed) return;
+        if (!this.#endpoint) return;
         this.#dirty = true;
         if (this.#syncing) return;
         this.#syncing = Promise.resolve().then(async () => {
-            while (this.#dirty && !this.#closed) {
+            while (this.#dirty && this.#endpoint) {
                 this.#dirty = false;
                 const now = performance.now();
                 clearTimeout(this.#expiry);
-                const next = Math.min(...states.map(key => this.#cache.get(key))
-                    .filter(entry => entry && entry.value !== null)
-                    .map(entry => entry.at + this.#config.maxAgeMs).filter(at => at > now));
+                const next = this.expiresAt(thermostatStates, now);
                 if (Number.isFinite(next)) this.#expiry = setTimeout(() => this.#sync(), Math.max(1, Math.ceil(next - now)));
-                const reachable = requiredStates.every(key => this.#value(key, now) !== null);
+                const reachable = this.reachableAt(now);
                 if (reachable !== this.#announced) {
                     this.#announced = reachable;
                     this.#log.info(`Zone ${this.id}: ${reachable ? 'erreichbar' : 'nicht erreichbar'}`);
@@ -268,12 +283,12 @@ class ZoneBackend {
                 await this.#endpoint.set({
                     bridgedDeviceBasicInformation: { reachable },
                     thermostat: {
-                        localTemperature: reachable ? this.#value('current_temperature', now) : null,
-                        thermostatRunningState: { heat: reachable && this.#value('would_heat', now) === true },
+                        localTemperature: reachable ? this.value('current_temperature', now) : null,
+                        thermostatRunningState: { heat: reachable && this.value('would_heat', now) === true },
                         ...(reachable ? {
                             // Waehrend ein Rad gedreht wird, gehoert der Wert dem Nutzer.
-                            ...(this.#debounce ? {} : { occupiedHeatingSetpoint: this.#value('setpoint', now) }),
-                            systemMode: this.#value('operating_mode', now),
+                            ...(this.#debounce ? {} : { occupiedHeatingSetpoint: this.value('setpoint', now) }),
+                            systemMode: this.value('operating_mode', now),
                         } : {}),
                     },
                 });
@@ -286,48 +301,42 @@ class ZoneBackend {
         });
     }
 
-    async close() {
-        this.#closed = true;
+    #cancelCommands() {
+        this.#modeRequested = undefined;
         clearTimeout(this.#debounce);
-        clearTimeout(this.#expiry);
         clearTimeout(this.#fallback);
         clearTimeout(this.#modeTimer);
+        this.#debounce = undefined;
+    }
+
+    async detach() {
+        this.#endpoint = undefined;
+        this.#cancelCommands();
+        clearTimeout(this.#expiry);
         await this.#syncing;
     }
 }
 
-export async function attachZones(node, config, entries, publish, log) {
-    const aggregator = await node.add(new Endpoint(AggregatorEndpoint, { id: 'zones', number: 1 }));
-    const zones = new Map();
-    const routes = new Map();
-    for (const { id, name } of config.zones) {
-        const { key, number } = entries.get(id);
-        const base = `${config.topicPrefix}/zones/${id}`;
-        const endpoint = await aggregator.add(new Endpoint(thermostat, {
-            id: key,
-            number,
-            bridgedDeviceBasicInformation: { nodeLabel: name, uniqueId: key, reachable: false },
-            thermostat: {
-                controlSequenceOfOperation: Thermostat.ControlSequenceOfOperation.HeatingOnly,
-                absMinHeatSetpointLimit: config.minSetpoint,
-                absMaxHeatSetpointLimit: config.maxSetpoint,
-                minHeatSetpointLimit: config.minSetpoint,
-                maxHeatSetpointLimit: config.maxSetpoint,
-                localTemperature: null,
-                systemMode: Off,
-                occupiedHeatingSetpoint: Math.max(config.minSetpoint, Math.min(2100, config.maxSetpoint)),
-                thermostatRunningState: { heat: false },
-            },
-        }));
-        await endpoint.set({ bridgedDeviceBasicInformation: { nodeLabel: name, reachable: false } });
-        const backend = new ZoneBackend(endpoint, id, config,
-            (command, payload) => publish(`${base}/command/${command}`, payload), log);
-        backends.set(endpoint, backend);
-        zones.set(id, { endpoint, backend });
-        guardWrites(node, endpoint, backend);
-        for (const key of states) {
-            routes.set(`${base}/state/${key}`, payload => backend.receive(key, payload));
-        }
-    }
-    return { aggregator, zones, routes };
+export async function attachThermostat(node, aggregator, config, { key, number }, name, backend) {
+    const endpoint = await aggregator.add(new Endpoint(thermostat, {
+        id: key,
+        number,
+        bridgedDeviceBasicInformation: { nodeLabel: name, uniqueId: key, reachable: false },
+        thermostat: {
+            controlSequenceOfOperation: Thermostat.ControlSequenceOfOperation.HeatingOnly,
+            absMinHeatSetpointLimit: config.minSetpoint,
+            absMaxHeatSetpointLimit: config.maxSetpoint,
+            minHeatSetpointLimit: config.minSetpoint,
+            maxHeatSetpointLimit: config.maxSetpoint,
+            localTemperature: null,
+            systemMode: Off,
+            occupiedHeatingSetpoint: Math.max(config.minSetpoint, Math.min(2100, config.maxSetpoint)),
+            thermostatRunningState: { heat: false },
+        },
+    }));
+    backends.set(endpoint, backend);
+    guardWrites(node, endpoint, backend);
+    await endpoint.set({ bridgedDeviceBasicInformation: { nodeLabel: name, reachable: false } });
+    backend.attach(endpoint);
+    return endpoint;
 }

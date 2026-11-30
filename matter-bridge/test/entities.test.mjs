@@ -13,6 +13,14 @@ const { Status } = await import('@matter/types');
 const longName = 'Ä'.repeat(16);
 const zones = [{ id: 11, name: longName }, { id: 22, name: 'Bad' }];
 const basic = 'bridgedDeviceBasicInformation';
+const identity = ep => ep.getStateOf(basic, ['uniqueId', 'nodeLabel']);
+async function identify(endpoints) {
+    return Promise.all(endpoints.toSorted((a, b) => a.number - b.number).map(async ep => {
+        const { uniqueId, nodeLabel } = await identity(ep);
+        assert.match(uniqueId, /^[a-f0-9]{32}$/);
+        return [ep.number, uniqueId, nodeLabel];
+    }));
+}
 const configTopic = `${prefix}/matter/config`;
 const manifestName = 'instance.json';
 
@@ -69,14 +77,15 @@ test('Matter-Konfiguration schaltet Endpunkte ohne neue Fabric und mit Identitä
     const fixture = await setup(t);
     const { dir, broker, enable, parts, warnings } = fixture;
     const original = (await parts(2)).find(ep => ep.number === 2);
-    const before = await original.getStateOf(basic);
+    const before = await identity(original);
+    assert.match(before.uniqueId, /^[a-f0-9]{32}$/);
     const path = join(dir, manifestName);
     const { version, key, allocations, codeIssued, pairingFingerprint } = JSON.parse(await readFile(path, 'utf8'));
     await fixture.bridge.close();
     await writeFile(path, JSON.stringify({ version, key, allocations, codeIssued, pairingFingerprint }));
     await fixture.restart();
     await until(broker.connected, 'MQTT nach Upgrade fehlt');
-    assert.equal((await original.getStateOf(basic)).uniqueId, before.uniqueId);
+    assert.equal((await identity(original)).uniqueId, before.uniqueId);
 
     await enable({ 11: ['window_contact', 'future_code'], 999: ['temperature'] }, ['outdoor_temperature']);
     await until(async () => (await fixture.status()).entities?.length === 3,
@@ -89,15 +98,11 @@ test('Matter-Konfiguration schaltet Endpunkte ohne neue Fabric und mit Identitä
     const enabled = await parts(3);
     assert.ok(!enabled.some(ep => ep.number === 2));
     assert.equal((await fixture.status()).fabrics.length, 1);
-    const identify = async endpoints => Promise.all(endpoints.map(async ep => {
-        const state = await ep.getStateOf(basic);
-        return [ep.number, state.uniqueId, state.nodeLabel];
-    }));
     const identities = await identify(enabled);
 
     await enable({ 11: ['thermostat'] });
     const restored = (await parts(2)).find(ep => ep.number === original.number);
-    assert.equal((await restored.getStateOf(basic)).uniqueId, before.uniqueId);
+    assert.equal((await identity(restored)).uniqueId, before.uniqueId);
     await enable({ 11: ['window_contact'] }, ['outdoor_temperature']);
     assert.deepEqual(await identify(await parts(3)), identities);
 
@@ -120,6 +125,11 @@ test('Matter-Konfiguration schaltet Endpunkte ohne neue Fabric und mit Identitä
     await fixture.restart();
     assert.deepEqual(await identify(await parts(3)), identities);
     assert.equal((await fixture.status()).fabrics.length, 1);
+    await enable({ 11: [], 22: [] });
+    await parts(0);
+    assert.deepEqual((await fixture.status()).entities, []);
+    await enable({ 11: ['window_contact'] }, ['outdoor_temperature']);
+    assert.deepEqual(await identify(await parts(3)), identities);
     broker.assertWireDiscipline();
 });
 
@@ -152,7 +162,17 @@ test('Matter-Controller liest Kontakte und Temperaturen mit korrekter Polarität
     await enable({ 11: ['window_contact', 'temperature', 'sensor_fault', 'window_alarm'] },
         ['outdoor_temperature', 'armed']);
     const endpoints = new Map();
-    for (const ep of await parts(7)) endpoints.set((await ep.getStateOf(basic)).nodeLabel, ep);
+    for (const ep of await parts(7)) endpoints.set((await identity(ep)).nodeLabel, ep);
+    const identities = await identify([...endpoints.values()]);
+    await enable({ 11: [] });
+    assert.deepEqual((await parts(1)).map(ep => ep.number), [3]);
+    await enable({ 11: ['window_contact', 'temperature', 'sensor_fault', 'window_alarm'] },
+        ['outdoor_temperature', 'armed']);
+    assert.deepEqual(await identify(await parts(7)), identities);
+    for (const ep of await parts(7)) endpoints.set((await identity(ep)).nodeLabel, ep);
+    for (const [name, ep] of endpoints) {
+        if (name !== 'Bad') assert.equal((await ep.getStateOf(basic, ['reachable'])).reachable, false);
+    }
 
     const entries = [
         ['Fenster', 'window_open_by_temperature', 'true', 'false', 'booleanState', 'stateValue', false, true],
@@ -206,8 +226,8 @@ test('Boost-Befehle werden entdoppelt und mit MQTT abgeglichen', async t => {
     const { broker, enable, parts, restart, status } = await setup(t);
     await enable({ 11: ['boost'] });
     await until(async () => (await status()).entities?.some(entry => entry.function === 'boost'), 'Boost-Endpunkt fehlt');
-    const boost = (await parts(2, 2)).find(ep => ep.number !== 3);
-    const controls = boost.commandsOf('onOff');
+    let boost = (await parts(2, 2)).find(ep => ep.number !== 3);
+    let controls = boost.commandsOf('onOff');
     const read = () => boost.getStateOf('onOff').then(state => state.onOff);
     const reachable = () => boost.getStateOf(basic).then(state => state.reachable);
     await assert.rejects(controls.on(), { code: Status.InvalidInState });
@@ -221,8 +241,16 @@ test('Boost-Befehle werden entdoppelt und mit MQTT abgeglichen', async t => {
     await controls.toggle();
     await controls.onWithTimedOff({ onOffControl: { acceptOnlyWhenOn: false }, onTime: 1, offWaitTime: 0 });
     await until(() => broker.commands.length > 0, 'Boost fehlt auf MQTT');
+    const before = await identity(boost);
+    await enable({ 11: [] });
+    await parts(1);
+    await enable({ 11: ['boost'] });
+    boost = (await parts(2, 2)).find(ep => ep.number !== 3);
+    controls = boost.commandsOf('onOff');
+    assert.deepEqual(await identity(boost), before);
     await pause(650);
     assert.equal(await read(), false);
+    await controls.on();
     assert.deepEqual(broker.commands, [command(11, 'boost', 'boost')]);
     await broker.simulator.set(11, 'override_active', 'true');
     await until(read, 'Extern gesetzte Übersteuerung fehlt');

@@ -71,6 +71,7 @@ test('control.sock: Multi-Admin, Ablauf, Entfernen, Reset und Neustart auf gleic
     const initial = await ask('sta', 'tus\n');
     assert.deepEqual(statusWithoutCodes(initial), {
         ok: true, version: 1, online: true, mqttConnected: true, port: 5540, zones: zoneFixtures,
+        entities: zoneFixtures.map(({ id, name }) => ({ function: 'thermostat', zoneId: id, name })),
         commissioned: false, fabrics: [], window: initialWindow, pairing: true,
     });
     assert.match(initial.pairing.manualPairingCode, /^\d{11}$/);

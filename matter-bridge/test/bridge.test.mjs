@@ -435,7 +435,7 @@ test('virtuelle Matter-Fabric mit zwei simulierten MQTT-Zonen', { timeout: 120_0
         assert.equal(codeLines.length, 1);
     });
 
-    // Nichts ausser den zwei erlaubten Befehlen ging ueber die Leitung, abonniert wurde nur state/*.
+    // Die Bridge benutzt ausschließlich die vorgesehenen Befehls- und Abonnement-Topics.
     broker.assertWireDiscipline();
     assert.equal(warnings.some(message => /passcode|\d{11}/i.test(message)), false);
 });

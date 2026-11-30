@@ -14,7 +14,7 @@ export const zoneFixtures = [
     { id: 22, name: 'Testzone B' },
 ];
 export const prefix = 'test/bridge';
-export const statesPerZone = 5;
+const statesPerZone = 8;
 
 // Kurzer Pfad unter dem Systemtemp: Der Healthcheck-Socket braucht < 100 Bytes.
 export async function temp(t) {
@@ -36,7 +36,7 @@ export async function until(predicate, message, timeout = 4500) {
 export const command = (id, key, payload) =>
     ({ topic: `${prefix}/zones/${id}/command/${key}`, payload, qos: 1, retain: false });
 
-const allowedPublishes = /^test\/bridge\/zones\/\d+\/command\/(temporary_setpoint|operating_mode)$/;
+const allowedPublishes = /^test\/bridge\/zones\/\d+\/command\/(temporary_setpoint|operating_mode|boost|cancel_override)$/;
 
 // Echter MQTT-Broker (Aedes) auf 127.0.0.1 mit zufaelligem Port. Er zeichnet alles auf, was ein
 // Bridge-Client sendet und abonniert -- die Tests pruefen die Leitung, nicht den Bridge-Code.
@@ -75,7 +75,7 @@ export async function loopbackBroker(t, fixtures, { zoneCount = 2 } = {}) {
     const simulator = await simulate(mqtt, prefix, fixtures);
     const subscribed = () => [...subscriptions.values()].flatMap(set => [...set]);
     return {
-        // Alles, was ein Bridge-Client veroeffentlicht hat. Ausser den zwei erlaubten Befehlen darf nichts darin stehen.
+        // Alles, was ein Bridge-Client veröffentlicht hat.
         commands: publishes,
         publishes,
         subscribed,
@@ -83,17 +83,17 @@ export async function loopbackBroker(t, fixtures, { zoneCount = 2 } = {}) {
         simulator,
         publish: (topic, payload, retain = true) => mqtt.publishAsync(topic, payload, { qos: 1, retain }),
         url,
-        connected: () => subscribed().length >= zoneCount * statesPerZone,
+        connected: () => subscribed().length >= zoneCount * statesPerZone + 3,
         dropConnection: () => {
             assert.equal(subscriptions.size, 1);
             [...subscriptions.keys()][0].conn.destroy();
         },
         holdAcks: value => { holdCommandAcks = value; },
-        // Die Bridge darf ausschliesslich diese zwei Befehlsarten senden -- nie command/setpoint.
+        // Die Bridge abonniert ausschließlich Einzel-Topics und sendet nie command/setpoint.
         assertWireDiscipline() {
             for (const { topic } of publishes) assert.match(topic, allowedPublishes, `Unerlaubtes Topic ${topic}`);
             for (const topic of subscribed()) {
-                assert.match(topic, /^test\/bridge\/zones\/\d+\/state\/(current_temperature|setpoint|operating_mode|would_heat|override_active)$/,
+                assert.match(topic, /^test\/bridge\/(zones\/\d+\/state\/(current_temperature|setpoint|operating_mode|would_heat|override_active|window_open_by_temperature|sensor_fault|window_alarm)|state\/(outdoor_temperature|armed)|matter\/config)$/,
                     `Unerlaubtes Abonnement ${topic}`);
             }
         },

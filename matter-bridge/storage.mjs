@@ -5,12 +5,16 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fromJson } from '@matter/main';
 import { NodeJsFilesystem } from '@matter/nodejs';
+import { defaultFunctions, normalizeFunctions, plantFunctions, zoneFunctions } from './function-config.mjs';
 import { replaceJson, startupErrorName } from './storage-files.mjs';
 
 export const nodeId = 'thermoctl-bridge';
 export class StorageError extends Error {}
 
 const manifestName = 'instance.json';
+const firstAdditionalEndpoint = 65534;
+const lowestAdditionalEndpoint = 32768;
+export const entityKey = (code, zoneId) => `${code}:${zoneId ?? 'plant'}`;
 
 function identity(instanceKey, id) {
     return createHmac('sha256', instanceKey).update(`zone:${id}`).digest('hex').slice(0, 32);
@@ -32,6 +36,25 @@ function validateManifest(value) {
             throw new Error('Ungültige Endpoint-Zuordnung');
         }
         ids.add(id);
+    }
+    if ('functionConfig' in value && !normalizeFunctions(value.functionConfig)) {
+        throw new Error('Ungültige gespeicherte Funktionskonfiguration');
+    }
+    if (!('entityAllocations' in value)) return;
+
+    if (!Array.isArray(value.entityAllocations)) throw new Error('Ungültiges Funktionsregister');
+    const keys = new Set();
+    for (const [index, entry] of value.entityAllocations.entries()) {
+        if (!Array.isArray(entry) || entry.length !== 2) throw new Error('Ungültige Funktionszuordnung');
+        const [code, id] = entry;
+        const key = entityKey(code, id);
+        const number = firstAdditionalEndpoint - index;
+        const valid = id === null ? plantFunctions.includes(code)
+            : ids.has(id) && code !== 'thermostat' && zoneFunctions.includes(code);
+        if (!valid || keys.has(key) || number <= value.allocations.length + 1 || number < lowestAdditionalEndpoint) {
+            throw new Error('Ungültige Funktionszuordnung');
+        }
+        keys.add(key);
     }
 }
 
@@ -109,33 +132,70 @@ export async function openStorage(config) {
             manifest = { version: 1, key: randomBytes(32).toString('hex'), allocations: [], codeIssued: false };
         }
 
+        const entityAllocations = manifest.entityAllocations ?? [];
+        const numberLimit = firstAdditionalEndpoint - entityAllocations.length;
+        const entities = new Map(entityAllocations.map(([code, id], index) => [
+            entityKey(code, id), firstAdditionalEndpoint - index,
+        ]));
         const allocations = new Map(manifest.allocations.map((id, index) => [id, index + 2]));
         const entries = new Map();
         for (const { id } of config.zones) {
             if (!allocations.has(id)) {
                 const number = manifest.allocations.length + 2;
-                if (number > 65534) throw new StorageError('Matter-Speicher hat keine freien Endpoint-Nummern');
+                if (number > numberLimit) throw new StorageError('Matter-Speicher hat keine freien Endpoint-Nummern');
                 allocations.set(id, number);
                 manifest.allocations.push(id);
             }
             entries.set(id, { key: identity(manifest.key, id), number: allocations.get(id) });
         }
+        async function persist(next) {
+            await replaceJson(dir, manifestName, next).catch(error => { throw classify(error, dir); });
+            manifest = next;
+        }
+
         return {
             filesystem,
             entries,
+            get functions() {
+                return normalizeFunctions(manifest.functionConfig) ?? defaultFunctions;
+            },
+            async reserveEntities(requested) {
+                const newAllocations = [...(manifest.entityAllocations ?? [])];
+                for (const { function: code, zoneId } of requested) {
+                    if (code !== 'thermostat' && !entities.has(entityKey(code, zoneId))) {
+                        newAllocations.push([code, zoneId]);
+                    }
+                }
+                if (newAllocations.length === entities.size) return;
+                const lowest = firstAdditionalEndpoint - newAllocations.length + 1;
+                if (lowest <= manifest.allocations.length + 1 || lowest < lowestAdditionalEndpoint) {
+                    throw new StorageError('Matter-Speicher hat keine freien Endpoint-Nummern für zusätzliche Funktionen');
+                }
+                await persist({ ...manifest, entityAllocations: newAllocations });
+                for (let index = entities.size; index < newAllocations.length; index++) {
+                    const [code, id] = newAllocations[index];
+                    entities.set(entityKey(code, id), firstAdditionalEndpoint - index);
+                }
+            },
+            entity(code, id) {
+                const input = entityKey(code, id);
+                const key = createHmac('sha256', manifest.key).update(`entity:${input}`).digest('hex').slice(0, 32);
+                return { key, number: entities.get(input) };
+            },
+            async saveFunctions(functionConfig) {
+                await persist({ ...manifest, functionConfig });
+            },
             async save(node) {
                 const fingerprint = pairingFingerprint(node.state.commissioning);
                 if (manifest.pairingFingerprint !== undefined && fingerprint !== manifest.pairingFingerprint) {
                     throw new StorageError('Matter-Speicher enthält eine andere Kopplungsidentität');
                 }
-                manifest.pairingFingerprint = fingerprint;
-                await replaceJson(dir, manifestName, manifest).catch(error => { throw classify(error, dir); });
+                await persist({ ...manifest, pairingFingerprint: fingerprint });
             },
             async issueCode(node, output) {
                 if (manifest.codeIssued || node.lifecycle.isCommissioned) return;
                 const code = node.state.commissioning.pairingCodes.manualPairingCode;
-                manifest.codeIssued = true;
-                await replaceJson(dir, manifestName, manifest).catch(error => { throw classify(error, dir); });
+                await persist({ ...manifest, codeIssued: true });
                 await output(code);
             },
             release,

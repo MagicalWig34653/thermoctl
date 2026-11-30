@@ -57,6 +57,7 @@ cleanups.push(async () => {
 
 let bridge;
 let remote;
+let aggregator;
 
 async function startAll({ zones, prefix, minSetpoint, maxSetpoint, maxAgeSeconds = 300 }) {
     await mkdir(join(workdir, 'controller'), { recursive: true });
@@ -76,7 +77,9 @@ async function startAll({ zones, prefix, minSetpoint, maxSetpoint, maxAgeSeconds
     cleanups.push(() => bridge.close());
     const { passcode, discriminator } = bridge.node.state.commissioning;
     const peer = await controller.peers.commission({ passcode, discriminator, timeout: 8000 });
-    const endpoints = () => [...peer.parts].flatMap(part => [...part.parts]);
+    await until(() => [...peer.parts].length === 1, 'Aggregator fehlt');
+    aggregator = [...peer.parts][0];
+    const endpoints = () => [...aggregator.parts];
     await until(() => endpoints().length === zones.length, 'Thermostate fehlen im Aggregator');
     remote = new Map(zones.map(({ id }) => [id, endpoints().find(ep => ep.number === bridge.zones.get(id).endpoint.number)]));
     return { zones: zones.length };
@@ -87,6 +90,16 @@ const endpointOf = id => {
     if (!endpoint) throw new Error(`Unbekannte Zone ${id}`);
     return endpoint;
 };
+
+async function entityNamed(name) {
+    const { partsList } = await aggregator.getStateOf('descriptor');
+    for (const endpoint of aggregator.parts) {
+        if (!partsList.includes(endpoint.number)) continue;
+        const { nodeLabel, reachable } = await endpoint.getStateOf('bridgedDeviceBasicInformation', ['nodeLabel', 'reachable']);
+        if (nodeLabel === name) return { endpoint, reachable };
+    }
+    return null;
+}
 
 const operations = {
     async start(args) {
@@ -112,6 +125,21 @@ const operations = {
             minHeat: thermostat.minHeatSetpointLimit,
             maxHeat: thermostat.maxHeatSetpointLimit,
         };
+    },
+    async readEntity({ name, cluster, attribute }) {
+        const found = await entityNamed(name);
+        if (!found) return null;
+        const value = (await found.endpoint.getStateOf(cluster))[attribute];
+        return { reachable: found.reachable, value };
+    },
+    async invokeBoost({ name, command }) {
+        const found = await entityNamed(name);
+        if (!found) throw new Error('Boost-Endpunkt fehlt');
+        const onOff = found.endpoint.commandsOf('onOff');
+        if (command === 'on') await onOff.on();
+        else if (command === 'off') await onOff.off();
+        else throw new Error('Unbekannter OnOff-Befehl');
+        return null;
     },
     async write({ zone, attribute, value }) {
         try {
