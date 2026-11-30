@@ -1048,6 +1048,7 @@ class SettingsOut(BaseModel):
     timezone: str
     solar: SolarOut
     window_alarm: list[NumberFieldOut]
+    #: Einstellungen des virtuellen Fensterkontakts samt Abschaltverzögerung.
     window_temp_drop: list[NumberFieldOut]
     sensor_failure: SensorFailureDefaultsOut
     outdoor: OutdoorOut

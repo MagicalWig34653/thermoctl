@@ -34,12 +34,9 @@ from thermoctl.domain.wall_controller import execute_action
 from thermoctl.domain.wall_controller_channels import apply_read_channels
 from thermoctl.domain.window_alarm import window_alarm_state
 from thermoctl.domain.window_temperature_drop import (
-    temperature_detection_cap_exceeded,
-    temperature_detection_gap_within_tolerance,
-    temperature_detection_still_holding,
-    temperature_detection_still_silenced,
     temperature_drop_history_cutoff,
     temperature_drop_k,
+    temperature_recovered,
     window_open_suspected,
 )
 from thermoctl.domain.zone_settings import control_parameters
@@ -530,13 +527,7 @@ def advance_zone_state(session: Session, now: datetime) -> None:
             _stuck(session, device_id, temperature, now, setting_row.stuck_reading_hours)
             for device_id in usable_ids
         )
-        (
-            new_window_open,
-            detected_by_temperature,
-            new_silence_until,
-            new_streak_started_at,
-            new_last_detected_at,
-        ) = _window_open(
+        window = _window_open(
             session,
             zone,
             contact,
@@ -561,32 +552,19 @@ def advance_zone_state(session: Session, now: datetime) -> None:
         # cycle can tell, may still hold. See the cross-review finding this
         # fixed: a contact failing mid-alarm used to flip the alarm straight
         # to `False`.
-        if new_window_open is True and state.window_open_since is None:
-            state.window_open_since = now
-        elif new_window_open is False:
+        if state.window_virtual_since is not None and window.virtual_since is None:
+            # A virtual episode must not lend its alarm clock to a new real contact.
             state.window_open_since = None
-        state.window_open = new_window_open
-        # Always in step with `new_window_open` above -- see the column's own
-        # docstring in `db/models/state.py`. Never `True` while `new_window_open`
-        # is not, since `_window_open` below only ever returns `True` for the
-        # temperature flag together with `True` for the window state itself.
-        state.window_open_by_temperature = detected_by_temperature
-        # The cap-driven silence's own deadline -- see `domain.
-        # window_temperature_drop`'s "feedback loop" section and `_window_open`
-        # below. Carried over unchanged while still silenced, set fresh the
-        # cycle the cap fires, and cleared (`None`) in every other case --
-        # `_window_open` decides all three, this only stores its answer.
-        state.window_temp_drop_silence_until = new_silence_until
-        # The cumulative streak's own bookkeeping -- see `domain.
-        # window_temperature_drop`'s "why the first version of the cap never
-        # actually fired" section. Deliberately independent of
-        # `window_open_since` above, which the hold reads and which this same
-        # loop clears on any cycle the zone is not currently judged open;
-        # these two persist across exactly that kind of brief interruption.
-        state.window_temp_drop_streak_started_at = new_streak_started_at
-        state.window_temp_drop_last_detected_at = new_last_detected_at
+        if window.effective is True and state.window_open_since is None:
+            state.window_open_since = now
+        elif window.effective is False:
+            state.window_open_since = None
+        state.window_open = window.effective
+        state.window_open_by_temperature = window.virtual_since is not None
+        state.window_virtual_since = window.virtual_since
+        state.window_temp_drop_silence_until = window.silence_until
         state.window_alarm = window_alarm_state(
-            window_open=new_window_open,
+            window_open=window.effective,
             window_open_since=state.window_open_since,
             now=now,
             open_after_minutes=setting_row.window_alarm_open_minutes,
@@ -598,19 +576,10 @@ def advance_zone_state(session: Session, now: datetime) -> None:
 
 
 @dataclass(frozen=True)
-class _TemperatureWindowJudgement:
-    """Everything `_window_open_from_temperature` decides in one cycle.
-
-    `streak_started_at`/`last_detected_at` are the cumulative streak's own
-    bookkeeping (`zone_state.window_temp_drop_streak_started_at`/`_last_
-    detected_at`) -- see `domain.window_temperature_drop`'s module docstring
-    for why these are deliberately independent of `window_open_since`.
-    """
-
-    open: bool
-    silence_until: datetime | None
-    streak_started_at: datetime | None
-    last_detected_at: datetime | None
+class _WindowJudgement:
+    effective: bool | None
+    virtual_since: datetime | None = None
+    silence_until: datetime | None = None
 
 
 def _window_open(
@@ -622,30 +591,10 @@ def _window_open(
     sensor_ids: list[int],
     now: datetime,
     timeout_s: int,
-    previous_state: ZoneState | None,
+    state: ZoneState,
     setting_row: Setting,
-) -> tuple[bool | None, bool, datetime | None, datetime | None, datetime | None]:
-    """The zone's window state, whether it came from the temperature guess, the
-    cap-driven silence deadline to persist (`zone_state.
-    window_temp_drop_silence_until`, `None` unless currently silenced), and the
-    cumulative streak's own bookkeeping (`zone_state.
-    window_temp_drop_streak_started_at`/`_last_detected_at`, `None` outside the
-    temperature path).
-
-    A real window contact, once assigned to the zone, decides **exclusively** --
-    task instruction, restated here because it is easy to get backwards: even a
-    currently-unknown contact reading (stale, unreachable) must not fall through
-    to the temperature guess, or a zone with a merely offline contact would
-    silently start being judged by a completely different method mid-outage.
-    Only a zone with *no* contact assigned at all reaches
-    `_window_open_from_temperature` below, and only if the zone's own switch
-    (`Zone.window_temp_drop_detection_enabled`) is on -- the project owner's
-    explicit default is off. Silence and the streak bookkeeping are purely
-    temperature-side concerns and are always cleared (`None`) outside that
-    path -- a zone that later loses its temperature source, its switch, or
-    gains a contact must not carry a stale deadline or streak forward that
-    nothing will ever read again.
-    """
+) -> _WindowJudgement:
+    """A real contact governs exclusively, even if its reading is unknown."""
     if contact is not None and window_role is not None:
         device_ids = list(
             session.scalars(
@@ -656,26 +605,19 @@ def _window_open(
             )
         )
         if device_ids:
-            contact_open = _contact_window_open(session, device_ids, contact, now, timeout_s)
-            return contact_open, False, None, None, None
+            _log_virtual_window_closed(zone, state, "Fensterkontakt zugeordnet")
+            return _WindowJudgement(_contact_window_open(session, device_ids, contact, now, timeout_s))
 
     if not zone.window_temp_drop_detection_enabled:
-        # No contact, and the temperature-based approximation is off -- unknown,
-        # exactly like every zone without any window detection before this
-        # feature existed. Treated by the control logic like closed, same as the
-        # contact-less case below always was: otherwise a plant with no window
-        # contacts and the switch off could fundamentally never heat.
-        return None, False, None, None, None
+        _log_virtual_window_closed(zone, state, "Temperaturerkennung ausgeschaltet")
+        return _WindowJudgement(None)
 
-    judgement = _window_open_from_temperature(
-        session, zone, temperature, sensor_ids, now, previous_state, setting_row
-    )
-    return (
-        judgement.open,
-        judgement.open,
-        judgement.silence_until,
-        judgement.streak_started_at,
-        judgement.last_detected_at,
+    if temperature is None or not sensor_ids:
+        _log_virtual_window_closed(zone, state, "Keine Temperaturquelle")
+        return _WindowJudgement(False)
+
+    return _window_open_from_temperature(
+        session, zone, temperature, sensor_ids, now, state, setting_row
     )
 
 
@@ -713,164 +655,89 @@ def _contact_window_open(
     return None if unknown else False
 
 
+def _log_virtual_window_closed(zone: Zone, state: ZoneState, reason: str) -> None:
+    if state.window_virtual_since is not None:
+        log.info(
+            "Virtueller Fensterkontakt geschlossen",
+            extra={"zone_id": zone.id, "grund": reason},
+        )
+
+
+def _window_temperature_samples(
+    session: Session, device_id: int, capability_id: int, cutoff: datetime, now: datetime
+) -> list[tuple[datetime, Decimal]]:
+    return [
+        (measured_at, value)
+        for measured_at, value in session.execute(
+            select(Measurement.measured_at, Measurement.value_numeric)
+            .where(
+                Measurement.device_id == device_id,
+                Measurement.capability_id == capability_id,
+                Measurement.measured_at >= cutoff,
+                Measurement.measured_at <= now,
+                Measurement.value_numeric.is_not(None),
+            )
+            .order_by(Measurement.measured_at, Measurement.id)
+        )
+        if value is not None
+    ]
+
+
 def _window_open_from_temperature(
     session: Session,
     zone: Zone,
-    temperature: DeviceCapability | None,
+    temperature: DeviceCapability,
     sensor_ids: list[int],
     now: datetime,
-    previous_state: ZoneState | None,
-    setting_row: Setting,
-) -> _TemperatureWindowJudgement:
-    """Whether a contact-less zone's own temperature currently suggests an open
-    window, and the bookkeeping to carry forward (see `_window_open` above and
-    `_TemperatureWindowJudgement`). The window state itself is always a
-    definite `True`/`False`, never unknown: unlike a contact that can go
-    stale, there is no separate "cannot currently tell" state here, only "not
-    enough history to say" (`window_open_suspected`'s own `False`).
+    state: ZoneState,
+    setting: Setting,
+) -> _WindowJudgement:
+    """Open on a drop, then track recovery and the two independent deadlines."""
+    opened_at = state.window_virtual_since
+    max_duration = timedelta(minutes=setting.window_temp_drop_max_suspected_minutes)
+    if opened_at is not None and now - opened_at >= max_duration:
+        _log_virtual_window_closed(zone, state, "Höchstdauer erreicht")
+        deadline = now + timedelta(minutes=setting.window_temp_drop_silence_minutes)
+        return _WindowJudgement(False, silence_until=deadline)
 
-    See `domain.window_temperature_drop`'s module docstring for the full
-    reasoning behind every part below: the drop trigger, the bounded hold that
-    ends a triggered suspicion without relying on a recovery signal that a
-    withheld heat demand would make circular, and the cap-plus-silence
-    (measured off its own cumulative streak, not off the hold's clock) that
-    closes the feedback loop the hold alone leaves open.
-    """
-    if temperature is None or not sensor_ids:
-        return _TemperatureWindowJudgement(False, None, None, None)
+    silence_until = state.window_temp_drop_silence_until
+    if silence_until is not None and now < silence_until:
+        return _WindowJudgement(False, silence_until=silence_until)
 
-    previous_silence_until = (
-        previous_state.window_temp_drop_silence_until if previous_state is not None else None
-    )
-    if temperature_detection_still_silenced(previous_silence_until, now):
-        # Standing down regardless of the current temperature -- the whole
-        # point of the cap. Carries the silence deadline and the streak
-        # bookkeeping forward unchanged: by the time the silence lapses,
-        # `last_detected_at` will be far older than the gap tolerance, so
-        # whatever triggers next is correctly treated as a new streak without
-        # any special-casing here.
-        previous_streak_started_at = (
-            previous_state.window_temp_drop_streak_started_at
-            if previous_state is not None
-            else None
-        )
-        previous_last_detected_at = (
-            previous_state.window_temp_drop_last_detected_at
-            if previous_state is not None
-            else None
-        )
-        return _TemperatureWindowJudgement(
-            False, previous_silence_until, previous_streak_started_at, previous_last_detected_at
-        )
-
-    already_open = previous_state is not None and previous_state.window_open_by_temperature
-    still_holding = already_open and temperature_detection_still_holding(
-        previous_state.window_open_since,  # type: ignore[union-attr]
-        now,
-        hold_minutes=setting_row.window_temp_drop_hold_minutes,
-    )
-
-    previous_streak_started_at = (
-        previous_state.window_temp_drop_streak_started_at if previous_state is not None else None
-    )
-    previous_last_detected_at = (
-        previous_state.window_temp_drop_last_detected_at if previous_state is not None else None
-    )
-
-    streak_started_at: datetime
-    last_detected_at: datetime
-    if still_holding:
-        # Still within the hold -- this is unambiguously the same streak
-        # continuing, confirmed by the hold itself, not merely inferred from a
-        # gap: no tolerance check needed or wanted here, only the fresh
-        # re-check right after a hold lapses (below) can ever actually flicker.
-        streak_started_at = previous_streak_started_at if previous_streak_started_at else now
-        last_detected_at = now
-    else:
-        cutoff = temperature_drop_history_cutoff(
-            now, setting_row.window_temp_drop_window_minutes
-        )
-        # Judged per sensor, any one is enough: there is deliberately no history of
-        # the mean, so a sensor dropping out or returning can never fake a drop.
-        # Each sensor needs its own sufficient history (`history_covers_duration`).
-        detected = False
-        for device_id in sensor_ids:
-            samples = [
-                (measured_at, value)
-                for measured_at, value in session.execute(
-                    select(Measurement.measured_at, Measurement.value_numeric)
-                    .where(
-                        Measurement.device_id == device_id,
-                        Measurement.capability_id == temperature.id,
-                        Measurement.measured_at >= cutoff,
-                        Measurement.measured_at <= now,
-                        Measurement.value_numeric.is_not(None),
-                    )
-                    .order_by(Measurement.measured_at.asc(), Measurement.id.asc())
-                )
-                if value is not None
-            ]
-            if window_open_suspected(
-                samples,
-                now=now,
-                window_minutes=setting_row.window_temp_drop_window_minutes,
-                drop_threshold_k=setting_row.window_temp_drop_threshold_k,
+    window_minutes = setting.window_temp_drop_window_minutes
+    threshold = setting.window_temp_drop_threshold_k
+    cutoff = temperature_drop_history_cutoff(opened_at if opened_at is not None else now, window_minutes)
+    # Judge each sensor separately: a dropping or returning member of the
+    # room's sensor mean can never mimic a drop or rebound.
+    for device_id in sensor_ids:
+        samples = _window_temperature_samples(session, device_id, temperature.id, cutoff, now)
+        if opened_at is not None:
+            if temperature_recovered(
+                samples, opened_at=opened_at, now=now, window_minutes=window_minutes,
+                drop_threshold_k=threshold,
             ):
-                detected = True
-                log.info(
-                    "Fenster aus Temperatursturz vermutet",
-                    extra={
-                        "zone_id": zone.id,
-                        "device_id": device_id,
-                        "sturz_k": str(
-                            temperature_drop_k(
-                                samples,
-                                now=now,
-                                window_minutes=setting_row.window_temp_drop_window_minutes,
-                            )
-                        ),
-                        "schwelle_k": str(setting_row.window_temp_drop_threshold_k),
-                        "zeitfenster_minuten": setting_row.window_temp_drop_window_minutes,
-                    },
-                )
-                break
-
-        if not detected:
-            # Not detected this cycle -- but the cumulative streak is not
-            # necessarily over: a brief, tolerated interruption (see `domain.
-            # window_temperature_drop.temperature_detection_gap_within_
-            # tolerance`) must not reset it, only a genuinely long gap should.
-            # Carry the bookkeeping forward unchanged; the next actual
-            # detection, if any, decides whether the gap since
-            # `last_detected_at` was too long.
-            return _TemperatureWindowJudgement(
-                False, None, previous_streak_started_at, previous_last_detected_at
-            )
-
-        # Detected via a fresh check right after the hold lapsed -- exactly
-        # the moment a single noisy miss could have reset everything under the
-        # old design. Decide whether this continues the existing cumulative
-        # streak (the gap since it was last detected is still within
-        # tolerance) or starts a brand new one.
-        if previous_streak_started_at is not None and temperature_detection_gap_within_tolerance(
-            previous_last_detected_at,
-            now,
-            gap_tolerance_minutes=setting_row.window_temp_drop_gap_tolerance_minutes,
+                _log_virtual_window_closed(zone, state, "Temperatur erholt")
+                return _WindowJudgement(False)
+        elif window_open_suspected(
+            samples, now=now, window_minutes=window_minutes, drop_threshold_k=threshold
         ):
-            streak_started_at = previous_streak_started_at
-        else:
-            streak_started_at = now
-        last_detected_at = now
+            log.info(
+                "Virtueller Fensterkontakt durch Temperatursturz geöffnet",
+                extra={
+                    "zone_id": zone.id,
+                    "device_id": device_id,
+                    "sturz_k": str(temperature_drop_k(samples, now=now, window_minutes=window_minutes)),
+                    "schwelle_k": str(threshold),
+                    "zeitfenster_minuten": window_minutes,
+                },
+            )
+            return _WindowJudgement(False, virtual_since=now)
 
-    if temperature_detection_cap_exceeded(
-        streak_started_at,
-        now,
-        max_suspected_minutes=setting_row.window_temp_drop_max_suspected_minutes,
-    ):
-        silence_until = now + timedelta(minutes=setting_row.window_temp_drop_silence_minutes)
-        # The cap fired and a silence begins -- reset the streak bookkeeping to
-        # a clean slate, so whatever triggers next after the silence starts
-        # counting from zero (see the module docstring).
-        return _TemperatureWindowJudgement(False, silence_until, None, None)
-
-    return _TemperatureWindowJudgement(True, None, streak_started_at, last_detected_at)
+    heating_delay = timedelta(minutes=setting.window_temp_drop_heating_off_minutes)
+    effective = opened_at is not None and heating_delay <= now - opened_at < max_duration
+    if effective and state.window_open is not True:
+        log.info(
+            "Virtueller Fensterkontakt wird für die Regelung wirksam",
+            extra={"zone_id": zone.id, "abschaltverzoegerung_minuten": setting.window_temp_drop_heating_off_minutes},
+        )
+    return _WindowJudgement(effective, virtual_since=opened_at)

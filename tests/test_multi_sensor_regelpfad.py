@@ -288,7 +288,7 @@ def test_a_drop_at_any_one_sensor_opens_the_window(session: Session) -> None:
     advance_zone_state(session, T0)
 
     state = _state(session, zone)
-    assert state.window_open is True
+    assert state.window_open is False
     assert state.window_open_by_temperature is True
 
 
@@ -326,14 +326,16 @@ def test_a_sensor_without_enough_history_does_not_count_even_if_it_looks_dropped
     assert _state(session, zone).window_open is False
 
 
-def test_a_single_sensor_drop_behaves_as_before(session: Session) -> None:
+def test_a_single_sensor_drop_opens_the_virtual_contact(session: Session) -> None:
     zone = _drop_zone(session, "ein-fuehler-sturz")
     a = _sensor(session, zone, "fuehler-a", 0)
     _history(session, a.id, "22.0", "21.0")  # exactly the threshold
 
     advance_zone_state(session, T0)
 
-    assert _state(session, zone).window_open is True
+    state = _state(session, zone)
+    assert state.window_open_by_temperature is True
+    assert state.window_open is False
 
 
 # --- Notbetrieb: 3 -> 2 -> 1 -> 0 Fuehler --------------------------------------------

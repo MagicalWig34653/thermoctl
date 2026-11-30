@@ -305,7 +305,7 @@ def _seed_recovery_phase_marker(session: Session, zone: Zone, now: datetime) -> 
 def _window_situation(
     session: Session, zone: Zone, state: ZoneState | None, now: datetime
 ) -> tuple[bool, int | None]:
-    """Window state and duration since the last closing, from history."""
+    """Effective window state and time since the last real contact closure."""
     if state is None or state.window_open is not False:
         return bool(state and state.window_open), None
 
@@ -2077,11 +2077,8 @@ def _process_zone(
         assert sensor_status_row is not None, "sensor_status-Zeile fehlt zur Referenz"
         sensor_status = sensor_status_row.code
     window_open, window_closed_for_s = _window_situation(session, zone, state, now)
-    # Read straight off the already-persisted state, not recomputed: `state`
-    # itself is `advance_zone_state`'s own result for this exact cycle, which set
-    # `window_open` and `window_open_by_temperature` together
-    # (`services/ingest.py`). `bool(state and ...)` matches `_window_situation`'s
-    # own `bool(state and state.window_open)` immediately above for a missing row.
+    # This flag also covers the observation-only part of a virtual episode.
+    # The effective window state above is the only one that gates heating.
     window_open_by_temperature = bool(state and state.window_open_by_temperature)
 
     setpoint = resolved_setpoint(session, zone, now)

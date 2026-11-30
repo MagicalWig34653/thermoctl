@@ -1,5 +1,6 @@
 <script lang="ts">
   import FormCard from './FormCard.svelte';
+  import Notice from '$lib/components/rooms/Notice.svelte';
   import NumField from './NumField.svelte';
   import SaveRow from './SaveRow.svelte';
   import { createSaver } from '$lib/operations/saver.svelte';
@@ -16,6 +17,7 @@
     title,
     description,
     help,
+    warning,
     fields,
     pick,
     canEdit,
@@ -26,6 +28,7 @@
     title: string;
     description: string;
     help?: string;
+    warning?: (draft: Record<string, string>) => string | null;
     fields: NumberField[];
     /** Welche Felder die Antwort des Servers für diese Gruppe trägt. */
     pick: (settings: Settings) => NumberField[];
@@ -38,6 +41,7 @@
   // Erstbefüllung beim Anlegen; spätere Änderungen am Prop überschreiben keine Eingaben.
   // svelte-ignore state_referenced_locally
   let draft = $state<Record<string, string>>(draftFromFields(fields));
+  const warningText = $derived(warning?.(draft));
   const dirty = $derived(dirtyFields(fields, draft).length > 0);
   const names = $derived(new Set(fields.map((f) => f.name)));
 
@@ -67,6 +71,7 @@
       error={errorAt(saver.failure, field.name)}
     />
   {/each}
+  {#if warningText}<Notice tone="warn">{warningText}</Notice>{/if}
   {#if canEdit}
     <SaveRow
       {saver}

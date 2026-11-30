@@ -56,11 +56,11 @@ export const OPS_TERMS: Record<string, Term> = {
   },
   window_alarm: {
     title: 'Fenster-Alarm',
-    text: 'Meldet ein Fenster, das länger als eingestellt offen steht, solange es draußen kalt genug ist, dass das teuer oder riskant wird.',
+    text: 'Meldet ein Fenster, das länger als eingestellt offen steht, wenn es draußen kalt genug ist. Beim virtuellen Kontakt zählt die Alarmdauer ab dem Ende der Abschaltverzögerung.',
   },
   temp_drop: {
-    title: 'Erkennung per Temperatursturz',
-    text: 'Erkennt ein geöffnetes Fenster auch ohne Fensterkontakt: Ein Fühler ist jetzt um die Sturzschwelle kälter als zu Beginn des Zeitfensters. Springen die Werte eines Fühlers stark, braucht es eine höhere Schwelle.',
+    title: 'Virtueller Fensterkontakt',
+    text: 'Meldet ein vermutlich offenes Fenster, sobald bei einem Fühler ein Temperatursturz bestätigt ist. Die Regelung berücksichtigt den Kontakt erst nach der Abschaltverzögerung. Eine anhaltende Erholung um 0,3 K an einem abgekühlten Fühler oder die Höchstdauer schließt ihn.',
   },
   emergency_curve: {
     title: 'Außentemperaturkurve',

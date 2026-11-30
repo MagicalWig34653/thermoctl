@@ -149,24 +149,9 @@ WINDOW_TEMP_DROP_LIMITS: dict[str, tuple[Decimal, Decimal]] = {
     # sensor noise; 5.0 K is a swing an ordinary window opening could only produce
     # over a much longer span than this feature ever measures.
     "window_temp_drop_threshold_k": (Decimal("0.3"), Decimal("5.0")),
-    # Same order of magnitude as `window_alarm_open_minutes` above, for the same
-    # "Stoßlüften" reasoning -- see
-    # `domain.window_temperature_drop.WINDOW_TEMP_DROP_HOLD_MINUTES`.
-    "window_temp_drop_hold_minutes": (Decimal(5), Decimal(240)),
-    # Second cross-review addition: the gap tolerance the cumulative streak
-    # measurement bridges -- see `domain.window_temperature_drop.
-    # WINDOW_TEMP_DROP_GAP_TOLERANCE_MINUTES`. Zero would mean "no tolerance at
-    # all" (the exact defect that let a single noisy cycle reset the cap
-    # forever); 60 would make the tolerance as long as the hold itself, no
-    # longer a short bridge but a second hold.
-    "window_temp_drop_gap_tolerance_minutes": (Decimal(0), Decimal(60)),
-    # Cross-review addition, against the feedback loop the hold alone does not
-    # bound -- see `domain.window_temperature_drop.
-    # WINDOW_TEMP_DROP_MAX_SUSPECTED_MINUTES`. 30 minutes is one hold; 720 (12
-    # hours) is long enough that anything past it is no longer a bound at all.
-    "window_temp_drop_max_suspected_minutes": (Decimal(30), Decimal(720)),
-    # See `domain.window_temperature_drop.WINDOW_TEMP_DROP_SILENCE_MINUTES`. 15
-    # minutes is close to the shortest stretch of undisturbed control that could
+    "window_temp_drop_heating_off_minutes": (Decimal(15), Decimal(720)),
+    "window_temp_drop_max_suspected_minutes": (Decimal(60), Decimal(720)),
+    # 15 minutes is close to the shortest stretch of undisturbed control that could
     # plausibly show anything about the room's real behaviour; 480 (8 hours)
     # would silence detection for most of a working day over one cap breach.
     "window_temp_drop_silence_minutes": (Decimal(15), Decimal(480)),
@@ -175,21 +160,15 @@ WINDOW_TEMP_DROP_LIMITS: dict[str, tuple[Decimal, Decimal]] = {
 WINDOW_TEMP_DROP_LABELS: dict[str, str] = {
     "window_temp_drop_window_minutes": "Fenster-Erkennung, Zeitfenster (Minuten)",
     "window_temp_drop_threshold_k": "Fenster-Erkennung, Sturzschwelle (K)",
-    "window_temp_drop_hold_minutes": "Fenster-Erkennung, Vermutung hält (Minuten)",
-    "window_temp_drop_gap_tolerance_minutes": (
-        "Fenster-Erkennung, tolerierte Unterbrechung (Minuten)"
-    ),
-    "window_temp_drop_max_suspected_minutes": (
-        "Fenster-Erkennung, Vermutung insgesamt höchstens (Minuten)"
-    ),
-    "window_temp_drop_silence_minutes": "Fenster-Erkennung, Zwangspause (Minuten)",
+    "window_temp_drop_heating_off_minutes": "Heizung aus nach (Minuten)",
+    "window_temp_drop_max_suspected_minutes": "Virtueller Kontakt höchstens offen (Minuten)",
+    "window_temp_drop_silence_minutes": "Erkennungspause nach Höchstdauer (Minuten)",
 }
 
 WINDOW_TEMP_DROP_GANZZAHLIG = frozenset(
     {
         "window_temp_drop_window_minutes",
-        "window_temp_drop_hold_minutes",
-        "window_temp_drop_gap_tolerance_minutes",
+        "window_temp_drop_heating_off_minutes",
         "window_temp_drop_max_suspected_minutes",
         "window_temp_drop_silence_minutes",
     }

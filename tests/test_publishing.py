@@ -609,9 +609,7 @@ async def test_override_active_reflects_whether_one_is_actually_running(
 
 @pytest.mark.anyio
 async def test_window_open_by_temperature_reflects_zone_state(session: Session) -> None:
-    """The Home Assistant counterpart of the interface's own status chip
-    (`start.html`) -- Grundsatz 5, the same reasoning `zone_state.
-    window_open_by_temperature`'s own docstring gives."""
+    """Publish the virtual contact before it takes effect in the controller."""
     from tests.helpers import sensor_status_of
     from thermoctl.db.models.state import ZoneState
 
@@ -626,8 +624,9 @@ async def test_window_open_by_temperature_reflects_zone_state(session: Session) 
         ZoneState(
             zone_id=zone.id,
             sensor_status_id=sensor_status_of(session, "keine_quelle").id,
-            window_open=True,
+            window_open=False,
             window_open_by_temperature=True,
+            window_virtual_since=NOW,
             updated_at=NOW,
         )
     )

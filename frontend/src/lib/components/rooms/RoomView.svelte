@@ -16,6 +16,8 @@
     roomStatus,
     shouldReload,
     toFailure,
+    virtualWindowHeating,
+    windowStatusLabel,
     type Failure,
   } from '$lib/rooms/logic';
   import { createResource } from '$lib/rooms/resource.svelte';
@@ -57,6 +59,7 @@
   const ui = $derived(room ? roomActionsUi(room, room.next_switch !== null) : null);
   const tenantView = $derived(session.bootstrap?.ui_profile === 'tenant');
   const status = $derived(room ? roomStatus(room, tenantView) : null);
+  const windowHeating = $derived(room ? virtualWindowHeating(room) : null);
   const line = $derived(room ? measurementLine(room, tenantView) : null);
 
   // -- Schreibende Aufrufe: einer nach dem anderen, nie automatisch wiederholt ------------------
@@ -238,6 +241,14 @@
   </header>
 
   <RoomJumps roomId={id} />
+
+  {#if windowHeating}
+    <div class="mb-4">
+      <Notice tone="info">
+        {#if status?.kind !== 'window'}Fenster {windowStatusLabel(room.sensor)}. {/if}{windowHeating}
+      </Notice>
+    </div>
+  {/if}
 
   {#if roomNotice}<div class="mb-4"><Notice tone="success">{roomNotice}</Notice></div>{/if}
 
@@ -449,7 +460,7 @@
         <dl class="mt-3 mb-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt class="text-muted-foreground">Status</dt><dd class="m-0">{tenantView && room.measurement_stale ? 'Möglicherweise nicht aktuell' : room.sensor.status_label}</dd>
           <dt class="text-muted-foreground">Gemessen</dt><dd class="m-0">{formatInstant(room.measured_at, tz)} ({formatAge(room.measured_age_seconds)})</dd>
-          <dt class="text-muted-foreground">Fenster</dt><dd class="m-0">{room.sensor.window_alarm ? 'Alarm' : room.sensor.window_open ? 'offen' : room.sensor.window_open === false ? 'geschlossen' : 'unbekannt'}{room.sensor.window_open_by_temperature ? ' (aus Temperaturverlauf erkannt)' : ''}</dd>
+          <dt class="text-muted-foreground">Fenster</dt><dd class="m-0">{windowStatusLabel(room.sensor)}</dd>
           <dt class="text-muted-foreground">Messwert hängt</dt><dd class="m-0">{room.sensor.stuck ? 'ja' : 'nein'}</dd>
         </dl>
       </details>

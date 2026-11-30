@@ -81,6 +81,28 @@ export interface RoomStatus {
 /** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */
 export const STALE_MEASUREMENT_NOTICE = 'Messwert möglicherweise nicht aktuell – die Heizung regelt weiter.';
 
+const VIRTUAL_WINDOW_LABEL = 'vermutlich offen (Temperaturverlauf)';
+
+export function windowStatusLabel(sensor: Room['sensor']): string {
+  if (sensor.window_open_by_temperature) {
+    return sensor.window_alarm ? `${VIRTUAL_WINDOW_LABEL} · Alarm` : VIRTUAL_WINDOW_LABEL;
+  }
+  if (sensor.window_alarm) return 'Alarm';
+  if (sensor.window_open === null) return 'unbekannt';
+  return sensor.window_open ? 'offen' : 'geschlossen';
+}
+
+export function virtualWindowHeating(room: Room): string | null {
+  if (!room.sensor.window_open_by_temperature) return null;
+  if (!room.sensor.window_open) return 'Die Heizung regelt vorerst unverändert.';
+  if (room.decision?.outcome_code === 'fenster_offen') return 'Heizung wegen des Fensters aus.';
+  if (room.decision?.outcome_code === 'frostschutz_trotz_fenster_offen') {
+    return 'Der Frostschutz fordert weiter Wärme an.';
+  }
+  if (room.decision === null) return 'Regelentscheidung steht aus.';
+  return room.decision.would_heat ? 'Die Heizung fordert weiter Wärme an.' : 'Derzeit keine Heizanforderung.';
+}
+
 /** Ein Wort für die Karte. Reihenfolge: Sensorstörung vor Fenster vor Aus vor Heizanforderung.
  *  „Heizanforderung“ ist eine Entscheidung (`decision.would_heat`), kein gemeldeter Schaltzustand.
  *  In der Wohnungssicht (`tenant`) ist ein veralteter Messwert keine Störung der Karte: Er steht
@@ -89,6 +111,9 @@ export function roomStatus(room: Room, tenant = false): RoomStatus {
   const neutralStale = tenant && room.measurement_stale && room.temperature_c !== null;
   if (!neutralStale && (room.temperature_c === null || room.sensor.status_code !== 'ok')) {
     return { kind: 'sensor', label: room.sensor.status_code === 'ok' ? 'Kein Messwert' : room.sensor.status_label, attention: true };
+  }
+  if (room.sensor.window_open_by_temperature) {
+    return { kind: 'window', label: `Fenster ${windowStatusLabel(room.sensor)}`, attention: true };
   }
   if (room.sensor.window_alarm) {
     return { kind: 'window', label: 'Fenster vergessen', attention: true };

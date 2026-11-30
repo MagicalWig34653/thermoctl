@@ -288,8 +288,10 @@
       "Ventilmotor, und deshalb trägt er `switches=True` und geht durch beide Riegel. Wäre er als",
       "Wärmer und kälter verstellen dabei den Sollwert des Modus, der gerade gilt — dasselbe wie",
       "`system_mode` — ein Bosch BTH-RA etwa — wird ausgeschaltet, indem sein Sollwert auf den",
+      "ab dem erkannten Temperatursturz. Die Heizung reagiert nach einer separat",
       "anmelden. Läuft ebenfalls, sobald MQTT eingeschaltet ist — **auch im Trockenlauf.**",
       "beiden vorbei — sie bewegen nichts. Der Sollwert an ein **selbstregelndes** Ventil dagegen",
+      "einstellbaren Verzögerung. Die Zonenoption ist ab Werk ausgeschaltet.",
       "fiele erst auf, wenn es im Raum zu warm ist. Verglichen wird der Messzeitpunkt gegen den",
       "nicht: Er bewegt einen Ventilmotor und liegt deshalb hinter denselben zwei Riegeln wie ein",
       "raten, wie warm und wie lange.",
@@ -502,6 +504,7 @@
       "gehören nicht zu dieser Zone oder sind kein Thermostat-Aktor."
     ],
     "thermoctl/domain/plant_settings.py": [
+      "Heizung aus nach (Minuten)",
       "Regelung scharf geschaltet — Sollwertausgabe erst nach Neustart freigegeben"
     ],
     "thermoctl/domain/control_decision.py": [
@@ -693,6 +696,9 @@
     "thermoctl/services/emergency_state.py": [
       "- noch kein Aktor zugeordnet.",
       "Kein Temperaturwert verfügbar. Die Heizung läuft im Notbetrieb:"
+    ],
+    "thermoctl/services/ingest.py": [
+      "Temperaturerkennung ausgeschaltet"
     ],
     "thermoctl/services/meross_discovery.py": [
       "switch"
