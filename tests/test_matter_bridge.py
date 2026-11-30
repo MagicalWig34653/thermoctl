@@ -200,3 +200,44 @@ def test_start_error_is_shortened(
     })
     result = status(config, session)
     assert result.error is not None and len(result.error) <= 500
+
+
+@pytest.mark.parametrize(
+    "entity",
+    [
+        {"zoneId": 1, "name": "Bad"},
+        {"function": "thermostat", "name": "Bad"},
+        {"function": "thermostat", "zoneId": "1", "name": "Bad"},
+        {"function": "thermostat", "zoneId": True, "name": "Bad"},
+        {"function": "Thermostat!", "zoneId": 1, "name": "Bad"},
+        {"function": "thermostat", "zoneId": 1, "name": 5},
+        "thermostat",
+    ],
+)
+def test_malformed_entities_reject_the_whole_reply(
+    settings: Settings, session: Session, tmp_path: Path, entity: object,
+) -> None:
+    with socket_directory(tmp_path) as directory:
+        config = settings.model_copy(update={
+            "matter_bridge": "on", "matter_bridge_storage_dir": directory,
+        })
+        with matter_server(directory, {"status": bridge_status(entities=[entity])}):
+            assert status(config, session).state == "stopped"
+
+
+def test_entities_of_a_new_bridge_and_none_for_an_old_one(
+    settings: Settings, session: Session, tmp_path: Path,
+) -> None:
+    with socket_directory(tmp_path) as directory:
+        config = settings.model_copy(update={
+            "matter_bridge": "on", "matter_bridge_storage_dir": directory,
+        })
+        with matter_server(directory, {"status": bridge_status()}):
+            assert status(config, session).entities is None
+        entity = {"function": "armed", "zoneId": None, "name": "Unscharf"}
+        with matter_server(directory, {"status": bridge_status(entities=[entity])}):
+            result = status(config, session)
+    assert result.entities is not None
+    assert [e.model_dump() for e in result.entities] == [
+        {"function": "armed", "zone_id": None, "name": "Unscharf"},
+    ]

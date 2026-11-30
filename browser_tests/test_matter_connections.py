@@ -26,9 +26,12 @@ from typing import Any, Literal
 
 import pytest
 from playwright.sync_api import Browser, Page, expect
+from sqlalchemy import delete, select
 
 from browser_tests.live_server import LiveServer, _live_server
 from browser_tests.seed import create_schedule_zone
+from thermoctl.db.models.integration_function import IntegrationFunction, IntegrationFunctionZone
+from thermoctl.db.models.zone import Zone
 
 pytestmark = pytest.mark.browser
 Scheme = Literal["light", "dark"]
@@ -90,6 +93,8 @@ class FakeBridge:
         self.socket_path = socket_path
         self.lock = threading.Lock()
         self.zones: list[dict[str, Any]] = []
+        # None wie eine ältere Bridge ohne `entities` im Status.
+        self.entities: list[dict[str, Any]] | None = None
         self.fabrics: list[dict[str, Any]] = []
         self.window: dict[str, Any] = {"open": True, "kind": "initial", "expiresAt": None}
         # Ein von Apple Home geöffnetes Fenster: offen, aber den Code kennt nur Apple.
@@ -140,8 +145,9 @@ class FakeBridge:
                 "qrPairingCode": INITIAL_QR if initial else WINDOW_QR,
                 "manualPairingCode": INITIAL_CODE if initial else WINDOW_CODE,
             }
+        entities = {} if self.entities is None else {"entities": list(self.entities)}
         return {
-            "ok": True, "version": 1, "online": True, "mqttConnected": True, "port": 5540,
+            **entities, "ok": True, "version": 1, "online": True, "mqttConnected": True, "port": 5540,
             "zones": list(self.zones), "commissioned": bool(self.fabrics),
             "fabrics": list(self.fabrics), "window": dict(self.window), "pairing": pairing,
         }
@@ -351,6 +357,100 @@ def test_pair_open_window_and_remove_need_the_right_steps(
         removals = [c for c in bridge.commands[before:] if c.startswith("remove-fabric")]
         assert removals == ["remove-fabric 1"]
     finally:
+        page.context.close()
+    assert not errors, errors
+
+
+@pytest.mark.parametrize(
+    ("scheme", "width"), [("light", 1100), ("dark", 1100), ("light", 390), ("dark", 390)]
+)
+def test_functions_per_house_and_room_with_unavailable_ones_greyed_out(
+    browser: Browser, matter_server: LiveServer, bridge: FakeBridge, scheme: Scheme, width: int
+) -> None:
+    tag = f"{scheme}-{width}"
+    bridge.set_commissioned_with_apple()
+    with matter_server.session() as session:
+        session.execute(delete(IntegrationFunction))
+        session.execute(delete(IntegrationFunctionZone))
+        zones = {zone.display_name: zone for zone in session.scalars(select(Zone))}
+        zones["Bad"].window_temp_drop_detection_enabled = True
+        session.commit()
+        bad, living = zones["Bad"].id, zones["Wohnzimmer"].id
+    bridge.entities = [
+        {"function": "outdoor_temperature", "zoneId": None, "name": "Außentemperatur"},
+        {"function": "thermostat", "zoneId": bad, "name": "Bad"},
+        {"function": "window_contact", "zoneId": bad, "name": "Bad Fenster"},
+        {"function": "thermostat", "zoneId": living, "name": "Wohnzimmer"},
+    ]
+
+    def stored() -> list[tuple[str, int | None, bool]]:
+        with matter_server.session() as session:
+            plant = session.scalars(select(IntegrationFunction))
+            rows = [(r.function, None, r.enabled) for r in plant]
+            return rows + [
+                (r.function, r.zone_id, r.enabled)
+                for r in session.scalars(select(IntegrationFunctionZone))
+            ]
+
+    page, errors = _open(browser, matter_server, scheme, width)
+    try:
+        section = page.get_by_test_id("matter")
+        entities = section.get_by_test_id("matter-entities")
+        expect(entities.get_by_test_id(f"matter-entity-group-zone-{bad}")).to_contain_text(
+            "Fensterkontakt"
+        )
+        expect(entities.get_by_test_id("matter-entity-group-plant")).to_contain_text(
+            "Außentemperatur"
+        )
+        functions = section.get_by_test_id("matter-functions")
+        expect(functions).to_contain_text("ohne neues Koppeln")
+        expect(functions).to_contain_text("verschwinden aus Apple Home")
+
+        # Für alle Räume einschalten; der Wert übersteht das Neuladen.
+        boost = functions.get_by_test_id("matter-switch-boost")
+        expect(boost).to_have_attribute("aria-checked", "false")
+        boost.click()
+        expect(boost).to_have_attribute("aria-checked", "true")
+        assert stored() == [("boost", None, True)]
+        page.reload()
+        expect(boost).to_have_attribute("aria-checked", "true")
+
+        # Je Raum abweichen und zurücksetzen.
+        row = functions.get_by_test_id("matter-function-boost")
+        row.get_by_text("Je Raum anpassen").click()
+        room = row.get_by_test_id(f"matter-switch-boost-{living}")
+        expect(room).to_have_attribute("aria-checked", "true")
+        room.click()
+        expect(room).to_have_attribute("aria-checked", "false")
+        expect(row).to_contain_text("1 Raum angepasst")
+        assert ("boost", living, False) in stored()
+        _shot(page, f"{tag}-5-funktion-je-raum")
+        row.get_by_test_id(f"matter-default-boost-{living}").click()
+        expect(room).to_have_attribute("aria-checked", "true")
+        expect(row).not_to_contain_text("Raum angepasst")
+        assert stored() == [("boost", None, True)]
+        row.get_by_test_id("matter-default-boost").click()
+        expect(boost).to_have_attribute("aria-checked", "false")
+        assert stored() == []
+
+        # Nicht Verfügbares ist ausgegraut und nennt den Grund.
+        window = functions.get_by_test_id("matter-function-window_contact")
+        window.get_by_text("Je Raum anpassen").click()
+        expect(window.get_by_test_id(f"matter-switch-window_contact-{bad}")).to_be_enabled()
+        expect(window.get_by_test_id(f"matter-switch-window_contact-{living}")).to_be_disabled()
+        expect(window).to_contain_text("Temperatursturz-Erkennung ist in diesem Raum")
+        expect(functions.get_by_test_id("matter-switch-outdoor_temperature")).to_be_disabled()
+        expect(functions.get_by_test_id("matter-function-outdoor_temperature")).to_contain_text(
+            "Keine Außentemperatur-Quelle"
+        )
+        vacation = functions.get_by_test_id("matter-fixed-vacation")
+        expect(vacation.get_by_role("switch")).to_be_disabled()
+        expect(vacation).to_contain_text("Zeitraum")
+        _no_horizontal_scroll(page)
+        _shot(page, f"{tag}-6-funktionen")
+        functions.screenshot(path=str(SHOTS / f"matter-{tag}-7-funktionen-ausschnitt.png"))
+    finally:
+        bridge.entities = None
         page.context.close()
     assert not errors, errors
 
