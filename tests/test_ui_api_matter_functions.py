@@ -192,7 +192,7 @@ def test_a_broken_broker_does_not_fail_the_change(
     assert _call(client, "PUT", URL, CHANGE).status_code == 200
 
     assert session.scalars(select(IntegrationFunction)).one().enabled is True
-    assert "Matter-Konfiguration" in caplog.text
+    assert any(getattr(record, "topic", None) == TOPIC for record in caplog.records)
 
 
 @pytest.mark.parametrize("entities", [True, False])

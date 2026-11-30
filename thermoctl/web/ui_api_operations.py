@@ -1584,7 +1584,10 @@ async def set_matter_function(
         try:
             await publishing.send_matter_config(session, publisher, get_settings().mqtt_prefix)
         except Exception:
-            log.exception("Matter-Konfiguration konnte nicht sofort veröffentlicht werden")
+            log.exception(
+                "Matter-Konfiguration konnte nicht vorbereitet werden",
+                extra={"topic": f"{get_settings().mqtt_prefix.strip('/')}/matter/config"},
+            )
     return integration_functions.overview(session, integration_functions.MATTER)
 
 

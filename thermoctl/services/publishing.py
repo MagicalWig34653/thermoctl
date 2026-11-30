@@ -355,9 +355,12 @@ async def send_matter_config(session: Session, client: MqttPublisher, prefix: st
         separators=(",", ":"),
     )
     _finish_database_work(session)
-    return await client.publishing(
-        f"{prefix.strip('/')}/matter/config", payload, switches=False, retained=True
-    )
+    topic = f"{prefix.strip('/')}/matter/config"
+    try:
+        return await client.publishing(topic, payload, switches=False, retained=True)
+    except Exception:
+        log.exception("Matter-Konfiguration konnte nicht veröffentlicht werden", extra={"topic": topic})
+        return False
 
 
 async def cycle(
@@ -439,8 +442,6 @@ async def cycle(
     if await client.publishing(
         armed_topic(prefix), _as_text(armed), switches=False, retained=True
     ):
-        sent_count += 1
-    if await send_matter_config(session, client, prefix):
         sent_count += 1
     if setting_row is not None:
         outdoor_value = _as_text(outdoor_reading(session, setting_row, now).temperature_c)
@@ -536,6 +537,8 @@ async def cycle(
             notice_sink,
             setting_row,
         )
+    if await send_matter_config(session, client, prefix):
+        sent_count += 1
     return sent_count
 
 
