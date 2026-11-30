@@ -5,7 +5,8 @@ import { createApi } from '../src/lib/api.ts';
 import { createOperationsClient } from '../src/lib/operations/client.ts';
 import {
   countdownText, enableInstructions, fabricLabel, fabricTitle, formatPairingCode, matterActionError,
-  matterEntities, matterEntityKind, matterStateLabel, qrModules, remainingSeconds,
+  canOpenAnotherWindow, createResponseOrder, expiryReloadDue, matterEntities, matterEntityKind, matterStateLabel,
+  qrModules, remainingSeconds, windowView,
 } from '../src/lib/operations/matter.ts';
 import { opsFailure } from '../src/lib/operations/logic.ts';
 
@@ -92,6 +93,84 @@ test('Countdown-Text mm:ss, danach „abgelaufen“', () => {
   assert.equal(countdownText(EXPIRES, at('2026-11-30T10:10:55.000Z')), 'noch 4:05 min');
   assert.equal(countdownText(EXPIRES, at('2026-11-30T10:15:00.000Z')), 'abgelaufen');
   assert.equal(countdownText(null, 0), null);
+});
+
+// -- Kopplungsfenster ----------------------------------------------------------------------
+
+const PAIRING = { qr_payload: 'MT:Y.K9042C00KA0648G00', manual_code: '3497-011-2332' };
+const NOW = at('2026-11-30T10:00:00.000Z');
+
+test('Fenster: ungekoppelt zeigt QR und Code ohne Ablauf', () => {
+  const view = windowView({ window: { open: true, kind: 'initial', expires_at: null }, pairing: PAIRING }, NOW);
+  assert.deepEqual(view, { kind: 'pairing', additional: false, qrPayload: PAIRING.qr_payload, manualCode: PAIRING.manual_code, expiresAt: null });
+});
+
+test('Fenster: zusätzliches Fenster mit Code und Ablauf', () => {
+  const view = windowView({ window: { open: true, kind: 'additional', expires_at: EXPIRES }, pairing: PAIRING }, NOW);
+  assert.equal(view.kind, 'pairing');
+  assert.equal(view.kind === 'pairing' && view.additional, true);
+  assert.equal(view.kind === 'pairing' && view.expiresAt, EXPIRES);
+});
+
+test('Fenster abgelaufen: QR und Code verschwinden sofort, egal was die Abfrage liefert', () => {
+  const status = { window: { open: true, kind: 'additional' as const, expires_at: EXPIRES }, pairing: PAIRING };
+  assert.deepEqual(windowView(status, at('2026-11-30T10:15:00.000Z')), { kind: 'expired' });
+  assert.deepEqual(windowView(status, at('2026-11-30T11:00:00.000Z')), { kind: 'expired' });
+});
+
+test('Fenster offen ohne Code: von einem anderen System geöffnet, mit Ablauf falls bekannt', () => {
+  assert.deepEqual(
+    windowView({ window: { open: true, kind: 'additional', expires_at: EXPIRES }, pairing: null }, NOW),
+    { kind: 'foreign', expiresAt: EXPIRES },
+  );
+  assert.deepEqual(
+    windowView({ window: { open: true, kind: 'additional', expires_at: null }, pairing: null }, NOW),
+    { kind: 'foreign', expiresAt: null },
+  );
+  assert.deepEqual(
+    windowView({ window: { open: true, kind: 'additional', expires_at: EXPIRES }, pairing: null }, at('2026-11-30T10:20:00.000Z')),
+    { kind: 'expired' },
+  );
+});
+
+test('Fenster geschlossen oder Bridge stumm: nichts anzeigen', () => {
+  assert.deepEqual(windowView({ window: { open: false, kind: null, expires_at: null }, pairing: null }, NOW), { kind: 'none' });
+  assert.deepEqual(windowView({ window: null, pairing: null }, NOW), { kind: 'none' });
+});
+
+test('„Weiteres System koppeln“ nur gekoppelt, Bridge antwortet und kein Fenster offen', () => {
+  const apple = [{ index: 1, label: '', vendor_id: 4937, vendor_name: 'Apple' }];
+  assert.equal(canOpenAnotherWindow({ state: 'running', fabrics: apple }, { kind: 'none' }), true);
+  assert.equal(canOpenAnotherWindow({ state: 'running', fabrics: apple }, { kind: 'foreign', expiresAt: null }), false);
+  assert.equal(canOpenAnotherWindow({ state: 'running', fabrics: apple }, { kind: 'expired' }), false);
+  assert.equal(canOpenAnotherWindow({ state: 'running', fabrics: [] }, { kind: 'none' }), false);
+  assert.equal(canOpenAnotherWindow({ state: 'stopped', fabrics: apple }, { kind: 'none' }), false);
+});
+
+test('Nach dem Ablauf sofort neu lesen, bei Fehlschlag alle fünf Sekunden erneut', () => {
+  const expired = { kind: 'expired' } as const;
+  assert.equal(expiryReloadDue(expired, null, NOW), true);
+  assert.equal(expiryReloadDue(expired, NOW, NOW + 4999), false);
+  assert.equal(expiryReloadDue(expired, NOW, NOW + 5000), true);
+  assert.equal(expiryReloadDue({ kind: 'none' }, null, NOW), false);
+});
+
+// -- Reihenfolge der Antworten --------------------------------------------------------------
+
+test('Nur die jüngste Leseantwort gilt', () => {
+  const order = createResponseOrder();
+  const first = order.startRead();
+  const second = order.startRead();
+  assert.equal(order.acceptRead(first), false);
+  assert.equal(order.acceptRead(second), true);
+});
+
+test('Eine Aktionsantwort ersetzt alle älteren, auch eine verspätete Leseantwort', () => {
+  const order = createResponseOrder();
+  const read = order.startRead(); // „Status neu laden“
+  order.acceptAction(); // „Fenster schließen“ kommt zuerst zurück
+  assert.equal(order.acceptRead(read), false);
+  assert.equal(order.acceptRead(order.startRead()), true);
 });
 
 // -- QR -------------------------------------------------------------------------------------

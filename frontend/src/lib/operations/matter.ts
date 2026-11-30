@@ -58,6 +58,61 @@ export function countdownText(expiresAt: string | null, nowMs: number): string |
   return `noch ${minutes}:${seconds} min`;
 }
 
+// -- Kopplungsfenster ---------------------------------------------------------------------------
+
+export type WindowView =
+  | { kind: 'none' }
+  /** Code dieses Fensters ist bekannt (Erstkopplung oder hier geöffnet). */
+  | { kind: 'pairing'; additional: boolean; qrPayload: string; manualCode: string; expiresAt: string | null }
+  /** Offen, aber ohne Code: ein anderes System (etwa Apple Home) hat es geöffnet und zeigt den Code. */
+  | { kind: 'foreign'; expiresAt: string | null }
+  /** Laut Ablaufzeit vorbei, die Bestätigung der Bridge steht noch aus. Kein Code mehr zeigen. */
+  | { kind: 'expired' };
+
+/** Was zum Kopplungsfenster sichtbar ist. Abgelaufen wird lokal entschieden, ohne auf die nächste
+ *  Antwort zu warten: ein Code, der nicht mehr gilt, darf nicht stehen bleiben. */
+export function windowView(status: Pick<MatterStatus, 'window' | 'pairing'>, nowMs: number): WindowView {
+  const window = status.window;
+  if (!window?.open) return { kind: 'none' };
+  if (remainingSeconds(window.expires_at, nowMs) === 0) return { kind: 'expired' };
+  if (status.pairing) {
+    return {
+      kind: 'pairing',
+      additional: window.kind === 'additional',
+      qrPayload: status.pairing.qr_payload,
+      manualCode: status.pairing.manual_code,
+      expiresAt: window.expires_at,
+    };
+  }
+  return window.kind === 'initial' ? { kind: 'none' } : { kind: 'foreign', expiresAt: window.expires_at };
+}
+
+/** „Weiteres System koppeln“: nur gekoppelt, bei antwortender Bridge und ohne offenes Fenster. */
+export function canOpenAnotherWindow(status: Pick<MatterStatus, 'state' | 'fabrics'>, view: WindowView): boolean {
+  const answering = status.state === 'running' || status.state === 'starting';
+  return answering && (status.fabrics?.length ?? 0) > 0 && view.kind === 'none';
+}
+
+export const EXPIRY_RETRY_MS = 5000;
+
+/** Nach dem Ablauf sofort neu lesen; scheitert das, im Abstand von `retryMs` erneut. */
+export function expiryReloadDue(view: WindowView, lastAttemptMs: number | null, nowMs: number, retryMs = EXPIRY_RETRY_MS): boolean {
+  return view.kind === 'expired' && (lastAttemptMs === null || nowMs - lastAttemptMs >= retryMs);
+}
+
+/** Reihenfolge der Antworten: nur die jüngste Leseantwort gilt, und eine Aktionsantwort ersetzt
+ *  alle älteren -- sonst zeigt eine verspätete Abfrage ein gerade geschlossenes Fenster wieder an. */
+export function createResponseOrder() {
+  let generation = 0;
+  return {
+    startRead: (): number => ++generation,
+    acceptRead: (ticket: number): boolean => ticket === generation,
+    acceptAction: (): void => {
+      generation += 1;
+    },
+  };
+}
+
 /** Ruhezone in Modulen; der Standard verlangt vier. */
 export const QR_QUIET_ZONE = 4;
 

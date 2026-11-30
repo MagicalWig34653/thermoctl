@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import ConfirmDialog from '$lib/components/access/ConfirmDialog.svelte';
@@ -8,8 +8,9 @@
   import type { OperationsClient } from '$lib/operations/client';
   import { opsFailure } from '$lib/operations/logic';
   import {
-    countdownText, enableInstructions, fabricLabel, fabricTitle, formatPairingCode, matterActionError,
-    matterEntities, matterEntityKind, matterStateLabel, qrModules, remainingSeconds,
+    canOpenAnotherWindow, countdownText, createResponseOrder, enableInstructions, expiryReloadDue, fabricLabel,
+    fabricTitle, formatPairingCode, matterActionError, matterEntities, matterEntityKind, matterStateLabel, qrModules,
+    windowView, type WindowView,
   } from '$lib/operations/matter';
   import type { MatterFabric, MatterStatus } from '$lib/operations/types';
 
@@ -19,51 +20,66 @@
 
   let status = $state<MatterStatus | null>(null);
   let loadError = $state<string | null>(null);
-  let loading = $state(true);
+  let pendingReads = $state(0);
+  const loading = $derived(pendingReads > 0);
   let busy = $state(false);
   let actionError = $state<string | null>(null);
   let restartHint = $state(false);
 
+  // Nur die jüngste Antwort gilt: eine verspätete Abfrage darf ein gerade geschlossenes Fenster
+  // nicht wieder anzeigen, und eine Aktionsantwort ersetzt alle älteren.
+  const order = createResponseOrder();
+
   async function load() {
-    loading = true;
+    const ticket = order.startRead();
+    pendingReads += 1;
     try {
-      status = await client.matter();
-      loadError = null;
+      const next = await client.matter();
+      if (order.acceptRead(ticket)) {
+        status = next;
+        loadError = null;
+      }
     } catch (error) {
-      loadError = opsFailure(error).message;
+      if (order.acceptRead(ticket)) loadError = opsFailure(error).message;
     } finally {
-      loading = false;
+      pendingReads -= 1;
     }
   }
   onMount(() => void load());
 
-  async function act(run: () => Promise<MatterStatus>) {
+  async function act(run: () => Promise<MatterStatus>): Promise<boolean> {
     busy = true;
     actionError = null;
     try {
       const next = await run();
+      order.acceptAction();
       status = next;
+      loadError = null;
       restartHint = next.restart_required === true;
+      return true;
     } catch (error) {
       const failure = opsFailure(error);
       actionError = matterActionError(failure);
       if (failure.code === 'unknown_fabric' || failure.code === 'bridge_unreachable') await load();
+      return false;
     } finally {
       busy = false;
     }
   }
 
-  // Countdown des zusätzlichen Kopplungsfensters; nach dem Ablauf einmal neu lesen.
+  // Uhr für Countdown und Ablauf. Ist das Fenster laut Ablaufzeit vorbei, verschwindet der Code
+  // sofort (windowView); dann wird neu gelesen und bei Fehlschlag im Abstand erneut versucht.
   let now = $state(Date.now());
-  const expiresAt = $derived(status?.window?.open && status.window.kind === 'additional' ? status.window.expires_at : null);
+  const expiresAt = $derived(status?.window?.open ? status.window.expires_at : null);
+  const view = $derived<WindowView>(status ? windowView(status, now) : { kind: 'none' });
   $effect(() => {
     if (expiresAt === null) return;
     now = Date.now();
-    let reloaded = false;
+    let lastAttempt: number | null = null;
     const timer = setInterval(() => {
       now = Date.now();
-      if (!reloaded && remainingSeconds(expiresAt, now) === 0) {
-        reloaded = true;
+      if (pendingReads === 0 && expiryReloadDue(view, lastAttempt, now)) {
+        lastAttempt = now;
         void load();
       }
     }, 1000);
@@ -73,9 +89,19 @@
   const answering = $derived(status !== null && (status.state === 'running' || status.state === 'starting'));
   const fabrics = $derived(status?.fabrics ?? []);
   const entities = $derived(status ? matterEntities(status) : []);
-  const qr = $derived(status?.pairing ? qrModules(status.pairing.qr_payload) : null);
-  const code = $derived(status?.pairing ? formatPairingCode(status.pairing.manual_code) : '');
-  const additional = $derived(status?.window?.open === true && status.window.kind === 'additional');
+  const qr = $derived(view.kind === 'pairing' ? qrModules(view.qrPayload) : null);
+  const code = $derived(view.kind === 'pairing' ? formatPairingCode(view.manualCode) : '');
+  const additional = $derived(view.kind === 'pairing' && view.additional);
+  const canOpen = $derived(status !== null && canOpenAnotherWindow(status, view));
+
+  // Nach „Weiteres System koppeln“ springt der Fokus in den Fensterbereich.
+  let windowTitle = $state<HTMLElement | null>(null);
+  async function openWindow() {
+    if (await act(() => client.matterWindow(true))) {
+      await tick();
+      windowTitle?.focus();
+    }
+  }
   const stateLabel = $derived(status ? matterStateLabel(status.state) : null);
   const badgeClass = {
     ok: 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300',
@@ -202,9 +228,11 @@
         </div>
       {/if}
 
-      {#if status.pairing && qr}
+      {#if view.kind === 'pairing' && qr}
         <div class="rounded-lg border p-4" data-testid="matter-pairing">
-          <h3 class="mb-1 text-base">{additional ? 'Weiteres System koppeln' : 'Koppeln'}</h3>
+          <h3 class="mb-1 text-base outline-none" tabindex="-1" bind:this={windowTitle} data-testid="matter-window-title">
+            {additional ? 'Weiteres System koppeln' : 'Koppeln'}
+          </h3>
           <p class="mb-3 text-sm text-muted-foreground">
             {additional
               ? 'Das Kopplungsfenster ist offen. Im anderen System diesen QR-Code scannen oder den Code eingeben; danach schließt sich das Fenster von selbst.'
@@ -233,7 +261,7 @@
               </div>
               {#if additional}
                 <p class="mb-0 text-sm font-medium" data-testid="matter-countdown" aria-live="off">
-                  Fenster offen, {countdownText(expiresAt, now) ?? 'ohne Ablauf'}
+                  Fenster offen, {countdownText(view.expiresAt, now) ?? 'ohne Ablauf'}
                 </p>
                 <Button variant="outline" class="min-h-10" disabled={busy} data-testid="matter-close-window" onclick={() => act(() => client.matterWindow(false))}>
                   Fenster schließen
@@ -242,9 +270,27 @@
             </div>
           </div>
         </div>
-      {:else if answering && fabrics.length}
+      {:else if view.kind === 'foreign'}
+        <div class="rounded-lg border p-4" data-testid="matter-foreign-window">
+          <h3 class="mb-1 text-base outline-none" tabindex="-1" bind:this={windowTitle} data-testid="matter-window-title">Kopplungsfenster offen</h3>
+          <p class="mb-2 text-sm">
+            Ein Kopplungsfenster ist offen (von einem anderen System geöffnet, Code dort) – etwa über „Kopplungsmodus aktivieren“ in
+            Apple Home. Den Code zeigt das System, das das Fenster geöffnet hat.
+          </p>
+          {#if view.expiresAt}
+            <p class="mb-2 text-sm font-medium" data-testid="matter-countdown" aria-live="off">Fenster offen, {countdownText(view.expiresAt, now)}</p>
+          {/if}
+          <Button variant="outline" class="min-h-10" disabled={busy} data-testid="matter-close-window" onclick={() => act(() => client.matterWindow(false))}>
+            Fenster schließen
+          </Button>
+        </div>
+      {:else if view.kind === 'expired'}
+        <div data-testid="matter-expired">
+          <Notice tone="info">Das Kopplungsfenster ist abgelaufen, der Code gilt nicht mehr. {loading ? 'Der Status wird neu geladen …' : 'Der Status wird gleich erneut abgefragt.'}</Notice>
+        </div>
+      {:else if canOpen}
         <div>
-          <Button class="min-h-10" disabled={busy} data-testid="matter-open-window" onclick={() => act(() => client.matterWindow(true))}>
+          <Button class="min-h-10" disabled={busy} data-testid="matter-open-window" onclick={openWindow}>
             Weiteres System koppeln
           </Button>
           <p class="mt-1 mb-0 text-sm text-muted-foreground">Öffnet für 15 Minuten ein Kopplungsfenster mit eigenem Code, etwa für Google Home oder Home Assistant.</p>
@@ -275,6 +321,10 @@
               <li>Home-App öffnen → <strong>+</strong> → <strong>Gerät hinzufügen</strong>.</li>
               <li>Den QR-Code oben scannen oder den Code eingeben.</li>
               <li>Der Hinweis „nicht zertifiziertes Gerät“ ist erwartet: <strong>Trotzdem hinzufügen</strong>.</li>
+              <li>
+                Ist die Bridge schon mit einer anderen App gekoppelt (etwa Google Home), in der Home-App bei <strong>Gerät hinzufügen</strong>
+                <strong>Weitere Optionen</strong> wählen und den Code eines hier geöffneten Kopplungsfensters eingeben.
+              </li>
               <li>Jeder Raum erscheint als eigenes Thermostat und lässt sich einem Raum in Apple Home zuordnen.</li>
             </ol>
           </div>
@@ -285,13 +335,17 @@
               wählen und den neuen Code im anderen System eingeben, oder in Apple Home das Gerät öffnen → Einstellungen →
               <strong>Kopplungsmodus aktivieren</strong>; dann gilt der Code, den Apple Home anzeigt.
             </p>
+            <p class="mt-2 mb-0">
+              Google Home nimmt die Bridge nur mit einem eigenen Entwicklerprojekt in der Google Home Developer Console an, weil sie
+              eine Test-Hersteller-ID trägt.
+            </p>
           </div>
           <div>
             <h4 class="mb-1 text-sm font-semibold">Gut zu wissen</h4>
             <ul class="m-0 list-disc space-y-1 pl-5">
               <li>Nach dem Anlegen, Umbenennen oder Löschen von Räumen {status.addon ? 'das Add-on' : 'den Container'} neu starten, damit die Bridge die Räume übernimmt.</li>
               <li>Der Container braucht das Host-Netz (mDNS und IPv6 für die Erkennung im Heimnetz).</li>
-              <li>Ports: 8000 (TCP, Weboberfläche) und {status.port ?? 5540} (UDP, Matter).</li>
+              <li>Ports: 8000 (TCP, Weboberfläche), {status.port ?? 5540} (UDP, Matter) und 5353 (UDP, mDNS) in der Firewall freigeben.</li>
               <li>„Kopplung zurücksetzen“ entfernt alle Systeme; danach gilt wieder der Code der Erstkopplung.</li>
             </ul>
           </div>
@@ -307,9 +361,9 @@
   description="Dieses System verliert sofort alle Thermostate von thermoctl. Andere gekoppelte Systeme bleiben. Um es wieder zu verbinden, muss es neu gekoppelt werden."
   confirmLabel="Entfernen"
   {busy}
-  onconfirm={() => {
+  onconfirm={async () => {
     const target = removeTarget;
-    if (target) return act(() => client.removeMatterFabric(target.index));
+    if (target) await act(() => client.removeMatterFabric(target.index));
   }}
 />
 
@@ -319,5 +373,7 @@
   description="Alle Systeme (Apple Home, Google Home, Home Assistant …) verlieren sofort die Thermostate von thermoctl, samt Raumzuordnung und Automationen dort. Danach ist die Bridge ungekoppelt und muss mit dem angezeigten Code neu gekoppelt werden."
   confirmLabel="Alle Kopplungen entfernen"
   {busy}
-  onconfirm={() => act(() => client.resetMatterPairing())}
+  onconfirm={async () => {
+    await act(() => client.resetMatterPairing());
+  }}
 />

@@ -40,11 +40,47 @@ SHOTS = Path(
         "3cb3b450-7ecd-4a22-9dad-b1b248764197/scratchpad/shots",
     )
 )
-# Beispielwerte aus der Matter-Spezifikation (Testgerät), keine echten Kopplungsdaten.
+# Erstkopplung: Beispielwerte aus der Matter-Spezifikation (Testgerät), keine echten Kopplungsdaten.
 INITIAL_QR = "MT:Y.K9042C00KA0648G00"
 INITIAL_CODE = "34970112332"
+# Zusätzliches Fenster: PLATZHALTER. Der QR-Inhalt ist keine gültige Matter-Kodierung, nur ein
+# anderer Text als oben (die Seite rendert ihn bloß). Der Zahlencode trägt eine gültige
+# Verhoeff-Prüfziffer, damit er wie ein echter aussieht
+# (`test_fake_codes_carry_a_valid_check_digit`).
 WINDOW_QR = "MT:-24J0AFN00KA0648G00"
-WINDOW_CODE = "07494112336"
+WINDOW_CODE = "07494112333"
+
+_VERHOEFF_D = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
+    [2, 3, 4, 0, 1, 7, 8, 9, 5, 6], [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
+    [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+    [6, 5, 9, 8, 7, 1, 0, 4, 3, 2], [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
+    [8, 7, 6, 5, 9, 3, 2, 1, 0, 4], [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+]
+_VERHOEFF_P = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
+    [5, 8, 0, 3, 7, 9, 6, 1, 4, 2], [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
+    [9, 4, 5, 3, 1, 2, 6, 8, 7, 0], [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+    [2, 7, 9, 3, 8, 0, 6, 4, 1, 5], [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
+]
+
+
+def _verhoeff_valid(number: str) -> bool:
+    check = 0
+    for position, digit in enumerate(reversed(number)):
+        check = _VERHOEFF_D[check][_VERHOEFF_P[position % 8][int(digit)]]
+    return check == 0
+
+
+def test_fake_codes_carry_a_valid_check_digit() -> None:
+    assert _verhoeff_valid(INITIAL_CODE)
+    assert _verhoeff_valid(WINDOW_CODE)
+    assert not _verhoeff_valid("07494112336")
+
+
+def _in(seconds: float) -> str:
+    moment = datetime.now(UTC) + timedelta(seconds=seconds)
+    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 class FakeBridge:
@@ -56,6 +92,9 @@ class FakeBridge:
         self.zones: list[dict[str, Any]] = []
         self.fabrics: list[dict[str, Any]] = []
         self.window: dict[str, Any] = {"open": True, "kind": "initial", "expiresAt": None}
+        # Ein von Apple Home geöffnetes Fenster: offen, aber den Code kennt nur Apple.
+        self.foreign = False
+        self.window_seconds = 900
         self.commands: list[str] = []
         self._server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._server.bind(str(socket_path))
@@ -70,17 +109,32 @@ class FakeBridge:
         with self.lock:
             self.fabrics = []
             self.window = {"open": True, "kind": "initial", "expiresAt": None}
+            self.foreign = False
+            self.window_seconds = 900
 
     def set_commissioned_with_apple(self) -> None:
         with self.lock:
             self.fabrics = [{"index": 1, "label": "", "vendorId": 4937, "vendorName": "Apple"}]
             self.window = {"open": False, "kind": None, "expiresAt": None}
+            self.foreign = False
+            self.window_seconds = 900
+
+    def set_window_opened_by_apple(self) -> None:
+        self.set_commissioned_with_apple()
+        with self.lock:
+            self.window = {"open": True, "kind": "additional", "expiresAt": _in(600)}
+            self.foreign = True
 
     # -- Protokoll ------------------------------------------------------------------------------
 
     def _status(self) -> dict[str, Any]:
+        expires = self.window["expiresAt"]
+        if expires is not None and datetime.fromisoformat(expires) <= datetime.now(UTC):
+            # Wie die echte Bridge: ein abgelaufenes Fenster ist zu.
+            self.window = {"open": False, "kind": None, "expiresAt": None}
+            self.foreign = False
         pairing = None
-        if self.window["open"]:
+        if self.window["open"] and not self.foreign:
             initial = self.window["kind"] == "initial"
             pairing = {
                 "qrPairingCode": INITIAL_QR if initial else WINDOW_QR,
@@ -99,10 +153,8 @@ class FakeBridge:
             if line == "status":
                 return self._status()
             if line == "open-window" and self.fabrics:
-                expires = datetime.now(UTC) + timedelta(seconds=900)
                 self.window = {
-                    "open": True, "kind": "additional",
-                    "expiresAt": expires.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                    "open": True, "kind": "additional", "expiresAt": _in(self.window_seconds),
                 }
                 return self._status()
             if line == "open-window":
@@ -110,6 +162,7 @@ class FakeBridge:
             if line == "close-window":
                 if self.window["kind"] == "additional":
                     self.window = {"open": False, "kind": None, "expiresAt": None}
+                    self.foreign = False
                 return self._status()
             if len(parts) == 2 and parts[0] == "remove-fabric" and parts[1].isdigit():
                 index = int(parts[1])
@@ -269,7 +322,9 @@ def test_pair_open_window_and_remove_need_the_right_steps(
             re.compile(r"noch 1[45]:\d\d min")
         )
         expect(section.get_by_test_id("matter-qr")).to_be_visible()
-        expect(section.get_by_test_id("matter-code")).to_have_text("0749-411-2336")
+        expect(section.get_by_test_id("matter-code")).to_have_text("0749-411-2333")
+        # Der Fokus springt in den Fensterbereich, nicht zurück an den Seitenanfang.
+        expect(section.get_by_test_id("matter-window-title")).to_be_focused()
         expect(section.get_by_test_id("matter-close-window")).to_be_visible()
         _no_horizontal_scroll(page)
         _shot(page, f"{tag}-3-fenster-offen")
@@ -314,6 +369,63 @@ def test_reset_pairing_warns_before_it_removes_every_system(
         expect(section.get_by_test_id("matter-qr")).to_be_visible()
         expect(section.get_by_test_id("matter-code")).to_have_text("3497-011-2332")
         assert "reset-pairing" in bridge.commands
+    finally:
+        page.context.close()
+    assert not errors, errors
+
+
+def test_expired_window_hides_qr_and_code_at_once(
+    browser: Browser, matter_server: LiveServer, bridge: FakeBridge
+) -> None:
+    bridge.set_commissioned_with_apple()
+    bridge.window_seconds = 3
+    page, errors = _open(browser, matter_server, "light", 1100)
+    try:
+        section = page.get_by_test_id("matter")
+        section.get_by_test_id("matter-open-window").click()
+        expect(section.get_by_test_id("matter-qr")).to_be_visible()
+        expect(section.get_by_test_id("matter-countdown")).to_contain_text("noch 0:0")
+        # Die Abfrage nach dem Ablauf scheitert (503). QR, Code und Kopierknopf müssen trotzdem
+        # sofort weg sein, und der Fehler steht da.
+        page.route(
+            re.compile(r".*/ui-api/matter$"),
+            lambda route: route.fulfill(
+                status=503, content_type="application/json", body='{"detail":"Gerade nicht"}'
+            ),
+        )
+        expect(section.get_by_test_id("matter-qr")).to_have_count(0, timeout=8000)
+        expect(section.get_by_test_id("matter-code")).to_have_count(0)
+        expect(section.get_by_role("button", name="Code kopieren")).to_have_count(0)
+        expect(section.get_by_test_id("matter-expired")).to_be_visible()
+        expect(section).to_contain_text("Gerade nicht")
+        # Antwortet der Server wieder, holt der nächste Versuch den echten Stand.
+        page.unroute(re.compile(r".*/ui-api/matter$"))
+        expect(section.get_by_test_id("matter-open-window")).to_be_visible(timeout=10000)
+        expect(section.get_by_test_id("matter-expired")).to_have_count(0)
+    finally:
+        page.context.close()
+    assert not errors, errors
+
+
+def test_window_opened_by_another_system_shows_no_code_but_can_be_closed(
+    browser: Browser, matter_server: LiveServer, bridge: FakeBridge
+) -> None:
+    bridge.set_window_opened_by_apple()
+    page, errors = _open(browser, matter_server, "light", 1100)
+    try:
+        section = page.get_by_test_id("matter")
+        foreign = section.get_by_test_id("matter-foreign-window")
+        expect(foreign).to_contain_text("von einem anderen System geöffnet")
+        expect(section.get_by_test_id("matter-countdown")).to_contain_text(
+            re.compile(r"noch \d+:\d\d min")
+        )
+        expect(section.get_by_test_id("matter-qr")).to_have_count(0)
+        expect(section.get_by_test_id("matter-open-window")).to_have_count(0)
+        _shot(page, "fremdes-fenster")
+        section.get_by_test_id("matter-close-window").click()
+        expect(foreign).to_have_count(0)
+        expect(section.get_by_test_id("matter-open-window")).to_be_visible()
+        assert bridge.commands[-1] == "close-window"
     finally:
         page.context.close()
     assert not errors, errors
