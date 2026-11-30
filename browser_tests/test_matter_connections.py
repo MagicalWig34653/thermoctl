@@ -533,3 +533,39 @@ def test_window_opened_by_another_system_shows_no_code_but_can_be_closed(
     finally:
         page.context.close()
     assert not errors, errors
+
+
+def test_device_list_refreshes_when_bridge_applies_a_change_after_the_first_read(
+    browser: Browser, matter_server: LiveServer, bridge: FakeBridge,
+) -> None:
+    bridge.set_commissioned_with_apple()
+    bad = next(zone["id"] for zone in bridge.zones if zone["name"] == "Bad")
+    thermostat = {"function": "thermostat", "zoneId": bad, "name": "Bad"}
+    with bridge.lock:
+        bridge.entities = [thermostat]
+    with matter_server.session() as session:
+        session.execute(delete(IntegrationFunction).where(IntegrationFunction.function == "boost"))
+        session.commit()
+
+    page, errors = _open(browser, matter_server, "light", 1100)
+    try:
+        section = page.get_by_test_id("matter")
+        devices = section.get_by_test_id(f"matter-entity-group-zone-{bad}")
+        expect(devices).to_contain_text("Thermostat")
+        switch = section.get_by_test_id("matter-switch-boost")
+        expect(switch).to_have_attribute("aria-checked", "false")
+        # Erst die erste Statusantwort abwarten. Die Bridge meldet die neue Liste
+        # absichtlich erst nach dieser Abfrage.
+        with page.expect_response(re.compile(r".*/ui-api/matter$"), timeout=8000):
+            switch.click()
+        expect(devices).not_to_contain_text("Boost")
+        with bridge.lock:
+            bridge.entities = [
+                thermostat, {"function": "boost", "zoneId": bad, "name": "Bad Boost"},
+            ]
+        expect(devices).to_contain_text("Boost", timeout=8000)
+    finally:
+        with bridge.lock:
+            bridge.entities = None
+        page.context.close()
+    assert not errors, errors

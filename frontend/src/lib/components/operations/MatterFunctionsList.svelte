@@ -57,8 +57,9 @@
 <div data-testid="matter-functions">
   <h3 class="mb-1 text-base">Funktionen über Matter</h3>
   <p class="mb-2 text-sm text-muted-foreground">
-    Änderungen wirken ohne neues Koppeln innerhalb weniger Sekunden. Abgeschaltete Geräte verschwinden aus Apple Home; beim
-    Wiedereinschalten muss die Raumzuordnung dort gegebenenfalls neu gesetzt werden.
+    Änderungen wirken ohne neues Koppeln, sobald die Bridge die neuen Freigaben übernimmt.
+    Abgeschaltete Geräte verschwinden aus Apple Home. Beim Wiedereinschalten muss die Raumzuordnung
+    dort gegebenenfalls neu gesetzt werden.
   </p>
   {#if error}
     <div class="mb-2 space-y-2">
