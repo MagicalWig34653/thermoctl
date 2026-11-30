@@ -284,7 +284,8 @@ def build_data_flow(session: Session, zone: Zone, now: datetime) -> DataFlowGrap
 
     # Woher "Fenster offen" kommt, entscheidet `services/ingest.py::_window_open`: ein
     # zugeordneter Kontakt allein; nur ohne Kontakt und bei eingeschalteter Zonen-Option die
-    # Temperaturabfall-Erkennung. `valve_commands` liest in beiden Fällen `ZoneState.window_open`.
+    # virtuelle Kontakt nach Ablauf der Abschaltverzögerung. `valve_commands` liest in
+    # beiden Fällen den wirksamen Zustand `ZoneState.window_open`.
     frost_source: str | None = None
     if windows:
         frost_source = "Fensterkontakt"

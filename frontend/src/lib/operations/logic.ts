@@ -353,6 +353,15 @@ export function thresholdsPayload(fields: readonly NumberField[], edits: Record<
   return { values: Object.fromEntries(fields.map((f) => [f.name, fromInput(edits[f.name] ?? f.value)])) };
 }
 
+export function windowHeatingDelayWarning(draft: Record<string, string>): string | null {
+  const delay = fromInput(draft.window_temp_drop_heating_off_minutes ?? '');
+  const maximum = fromInput(draft.window_temp_drop_max_suspected_minutes ?? '');
+  const order = delay && maximum ? compareDecimal(delay, maximum) : null;
+  return order === 0 || order === 1
+    ? 'Der virtuelle Kontakt hat keine Wirkung auf die Heizung, weil die Abschaltverzögerung mindestens so lang wie die Höchstdauer ist.'
+    : null;
+}
+
 export function draftFromFields(fields: readonly NumberField[]): Record<string, string> {
   return Object.fromEntries(fields.map((f) => [f.name, toInput(f.value)]));
 }

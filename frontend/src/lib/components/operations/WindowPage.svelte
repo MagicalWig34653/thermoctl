@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
+  import { windowHeatingDelayWarning } from '$lib/operations/logic';
   import { createSettingsStore } from '$lib/operations/settings.svelte';
   import LoadGate from './LoadGate.svelte';
   import OpsPage from './OpsPage.svelte';
   import ThresholdCard from './ThresholdCard.svelte';
-  import Notice from '$lib/components/rooms/Notice.svelte';
 
   const { api } = useApp();
   const store = createSettingsStore(api);
@@ -28,8 +28,9 @@
       />
       <ThresholdCard
         id="window-temp-drop"
-        title="Erkennung per Temperatursturz"
-        description="Erkennt ein geöffnetes Fenster daran, dass ein Fühler plötzlich kälter ist als kurz zuvor, auch ohne Fensterkontakt. Eingeschaltet wird die Erkennung je Raum in der Raumtechnik."
+        title="Virtueller Fensterkontakt"
+        description="Ein Temperatursturz meldet das Fenster als vermutlich offen. Der Kontakt schließt bei bestätigtem Temperaturanstieg oder nach der Höchstdauer. Bei Ablauf folgt eine Erkennungspause. Die Einstellungen gelten anlagenweit, die Erkennung wird je Raum in der Raumtechnik eingeschaltet."
+        warning={windowHeatingDelayWarning}
         help="temp_drop"
         fields={store.data.window_temp_drop}
         pick={(s) => s.window_temp_drop}
@@ -37,9 +38,6 @@
         save={(body) => store.client.saveWindowTempDrop(body)}
         onsaved={(next) => store.adopt(next)}
       />
-      <div class="max-w-[820px]">
-        <Notice tone="info">Die Schwellen gelten für die ganze Anlage. Jeder Raum kann die Erkennung per Temperatursturz für sich ein- oder ausschalten.</Notice>
-      </div>
     {/if}
   </LoadGate>
 </OpsPage>

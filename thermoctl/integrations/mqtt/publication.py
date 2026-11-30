@@ -37,12 +37,8 @@ class StateTopics:
     # "Übersteuerung aufheben" button in Home Assistant has no way to tell whether
     # there is anything for it to do before pressing it.
     override_active: str
-    # Whether the zone's current `window_open` came from the temperature-based
-    # guess (`domain.window_temperature_drop`) rather than a real window contact
-    # -- Grundsatz 5, the Home Assistant counterpart of the interface's own status
-    # chip (`start.html`). A plain state topic like `override_active` above, not
-    # a `FaultNoticeTopics` pair like `window_alarm` below: this is not a "notice"
-    # with its own audit/webhook path, just a live status sent out every cycle.
+    # Virtual contact, reported immediately on detection and independent
+    # of the effective window state used by the controller.
     window_open_by_temperature: str
 
 
@@ -359,18 +355,7 @@ def override_active_discovery(
 def window_temperature_detected_discovery(
     zone_id: int, zone_name: str, prefix: str = "thermoctl"
 ) -> DiscoveryMessage:
-    """Whether the zone's current window state is a temperature-based guess.
-
-    Same shape as `override_active_discovery` above (a plain, always-sent
-    state, `entity_category: diagnostic`) -- not `fault_notice_discovery`'s or
-    `window_alarm_discovery`'s shape, since this has no separate attributes
-    payload and no notice/audit path of its own: it is a live status alongside
-    `state/window_open_by_temperature`, exactly like the interface's own status
-    chip on the start page (Grundsatz 5). `window_open` itself has never had its
-    own Home Assistant entity (`docs/mqtt.md`: contacts are Home Assistant's own
-    business); this one exists only because a temperature-inferred window is not
-    something a contact device already tells Home Assistant about.
-    """
+    """Expose the virtual contact as a window binary sensor in Home Assistant."""
     object_id = f"{_object_id(zone_id, prefix)}_fenster_temperatur_vermutet"
     data: dict[str, Any] = {
         **_skeleton(zone_id, zone_name, prefix),
@@ -380,6 +365,7 @@ def window_temperature_detected_discovery(
         "state_topic": states_topics(zone_id, prefix).window_open_by_temperature,
         "payload_on": "true",
         "payload_off": "false",
+        "device_class": "window",
         "entity_category": "diagnostic",
     }
     return DiscoveryMessage(_config_topic("binary_sensor", object_id), _as_json(data))

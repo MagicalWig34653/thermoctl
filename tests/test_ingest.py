@@ -802,7 +802,7 @@ def test_a_reporting_gap_mid_window_still_yields_a_correct_result(session: Sessi
     [
         ("20", None, False, "fenster_offen"),
         ("2", None, True, "frostschutz_trotz_fenster_offen"),
-        ("20", "on_off", True, "heizen"),
+        ("20", "controlled", True, "unveraendert"),
     ],
 )
 def test_virtual_window_delays_the_heating_effect_and_keeps_exemptions(
@@ -828,8 +828,7 @@ def test_virtual_window_delays_the_heating_effect_and_keeps_exemptions(
             thermostat_mode=thermostat_mode,
         ))
     device_id = zone_sensor_device_ids(session, zone.id)[0]
-    first_low = min(Decimal(low) + 1, Decimal("21"))
-    _add_drop(session, device_id, temperature.id, opened_at, first_low)
+    _add_drop(session, device_id, temperature.id, opened_at, Decimal("20"))
 
     for minute in (0, 59, 60):
         now = opened_at + timedelta(minutes=minute)
@@ -844,7 +843,7 @@ def test_virtual_window_delays_the_heating_effect_and_keeps_exemptions(
         assert state.window_open_since == (now if minute == 60 else None)
         decision = shadow_run.cycle(session, now)[0]
         assert decision.would_heat is (True if minute < 60 else after_delay)
-        assert decision.outcome_code == ("heizen" if minute < 60 else outcome)
+        assert decision.outcome_code == {0: "heizen", 59: "unveraendert"}.get(minute, outcome)
 
     if thermostat_mode is None and not after_delay:
         for minute in (61, 63):
@@ -890,13 +889,32 @@ def test_only_a_participating_sensor_with_confirmed_recovery_can_close_the_windo
     assert state.window_virtual_since is None
 
 
+def test_single_low_outlier_cannot_fake_recovery_of_an_uninvolved_sensor(
+    session: Session,
+) -> None:
+    zone, _settings, temperature = _temp_drop_zone(session, "fenster-ausreisser")
+    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    other = create_device(session, "fuehler-mit-ausreisser")
+    _attach(session, zone, other, order=1)
+    _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("20"))
+    _add_drop(session, other.id, temperature.id, EMPFANGEN_AM, Decimal("22"))
+    advance_zone_state(session, EMPFANGEN_AM)
+
+    for minute, value in ((1, "20"), (2, "22"), (4, "22")):
+        now = EMPFANGEN_AM + timedelta(minutes=minute)
+        _add_reading(session, other.id, temperature.id, Decimal(value), now)
+        advance_zone_state(session, now)
+        state = session.get(ZoneState, zone.id)
+        assert state is not None and state.window_open_by_temperature is True
+
+
 @pytest.mark.parametrize("resumed_after", [60, 240])
 def test_maximum_duration_closes_even_after_a_restart_and_starts_silence(
     session: Session, resumed_after: int
 ) -> None:
     zone, settings, temperature = _temp_drop_zone(session, "fenster-hoechstdauer")
     settings.window_temp_drop_max_suspected_minutes = 60
-    settings.window_temp_drop_silence_minutes = 10
+    settings.window_temp_drop_silence_minutes = 15
     device_id = zone_sensor_device_ids(session, zone.id)[0]
     opened_at = EMPFANGEN_AM
     _add_drop(session, device_id, temperature.id, opened_at, Decimal("20"))
@@ -912,7 +930,7 @@ def test_maximum_duration_closes_even_after_a_restart_and_starts_silence(
     assert state.window_open_by_temperature is False
     assert state.window_virtual_since is None
     assert state.window_open is False  # shutoff delay equals maximum duration
-    silence_until = resumed_at + timedelta(minutes=10)
+    silence_until = resumed_at + timedelta(minutes=15)
     assert state.window_temp_drop_silence_until == silence_until
 
     _add_drop(session, device_id, temperature.id, silence_until, Decimal("19"))
@@ -1020,7 +1038,7 @@ def test_the_cold_window_alarm_counts_from_the_heating_effect(session: Session) 
     _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("20"))
 
     for minute, effective, alarm in ((0, False, False), (59, False, False),
-                                     (60, True, False), (90, True, True)):
+                                     (60, True, False), (90, True, False), (91, True, True)):
         now = EMPFANGEN_AM + timedelta(minutes=minute)
         _add_reading(session, outdoor_device.id, temperature.id, Decimal("-2.0"), now)
         advance_zone_state(session, now)

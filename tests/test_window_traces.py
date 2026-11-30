@@ -97,6 +97,6 @@ def test_real_airing_closes_after_sustained_recovery(session: Session) -> None:
     open_at = _replay(session, AIRING_A)
 
     assert 3360 in open_at  # lowest reported temperature
-    assert 3600 in open_at  # first rise, too early to confirm
+    assert 3660 in open_at  # first rise, too early to confirm
     assert 3900 not in open_at  # confirmed rise
     assert max(open_at) < 3900

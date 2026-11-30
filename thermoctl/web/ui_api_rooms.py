@@ -128,7 +128,9 @@ class SensorOut(BaseModel):
     status_code: str
     status_label: str
     stuck: bool
+    #: Für die Regelung wirksame Fensterlage.
     window_open: bool | None
+    #: Virtueller Fensterkontakt ab Erkennung, auch vor der Heizungsabschaltung.
     window_open_by_temperature: bool
     window_alarm: bool
 

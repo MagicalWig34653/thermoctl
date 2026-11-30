@@ -5,7 +5,7 @@ import {
   armOutcome, buildParametersPatch, buildSensorFailureBody, decisionEffect, defaultsPayload, displayDetailValue,
   draftFromParameters, errorAt, fromInput, generalError, inheritanceNote, localParameterErrors, opsFailure,
   operationHeadline, outsideLimit, patchedFields, piGainWarning, shareAsPercent, sameNumber, sensorFailureDirty, sensorFailureDraft, solarExample, stateCards,
-  SENDING_LATCH_NOTE, controllerLabel, outcomeLabel, switchingSummary, subtractDecimal, switchingTable, wearRatioSentence, formatCount, testOutcomeFromFailure, testOutcomeFromResult, thresholdsPayload, toInput,
+  SENDING_LATCH_NOTE, controllerLabel, outcomeLabel, switchingSummary, subtractDecimal, switchingTable, wearRatioSentence, formatCount, testOutcomeFromFailure, testOutcomeFromResult, thresholdsPayload, toInput, windowHeatingDelayWarning,
 } from '../src/lib/operations/logic.ts';
 import { actuation, ARMED_NO_RESTART, LIVE, parameters, settings } from './operations-fixture.ts';
 
@@ -15,6 +15,17 @@ test('Komma und Punkt: Anzeige mit Komma, Versand mit Punkt, nie gerundet', () =
   assert.equal(toInput('0.50'), '0,50');
   assert.equal(fromInput(' 0,125 '), '0.125');
   assert.equal(fromInput('21.123456789012345678'), '21.123456789012345678');
+});
+
+test('Virtueller Kontakt warnt bei Abschaltverzögerung ab Höchstdauer', () => {
+  const maximum = { window_temp_drop_max_suspected_minutes: '120' };
+  const warning = (delay: string) => windowHeatingDelayWarning({
+    ...maximum, window_temp_drop_heating_off_minutes: delay,
+  });
+  assert.equal(warning('60'), null);
+  assert.equal(warning(''), null);
+  assert.match(warning('120') ?? '', /keine Wirkung auf die Heizung/);
+  assert.match(warning('180') ?? '', /keine Wirkung auf die Heizung/);
 });
 
 test('sameNumber vergleicht exakt über die Ziffern, nicht über Gleitkomma', () => {

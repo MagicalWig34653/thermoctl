@@ -52,9 +52,10 @@ never got colder than it already was.
 spurious *low* value keeps it as its level until its next report, and a drop of
 that size up to the plausibility cap is believed. A sensor whose own readings
 jitter by about the threshold will trigger on that jitter. The first drop is only
-recognised two minutes after it was reported, and detection needs two windows and
-a few minutes of history. An airing that cools the room by less than the
-threshold -- mild weather, a tilted window, a sensor far from it -- is not
+recognised once the two-minute confirmation interval has elapsed, and detection
+needs two windows and a few minutes of history. An airing that cools the room
+by less than the threshold -- mild weather, a tilted window, a sensor far from
+it -- is not
 noticed: in the recordings above such airings were no faster than ordinary
 cooling, and temperature alone cannot tell them apart.
 
@@ -75,126 +76,18 @@ protection exception in `domain.control_decision.decide()` applies to a temperat
 inferred window exactly as it does to a real one: a false trigger costs comfort
 (heat withheld while the guess holds), never a frozen pipe.
 
-**Ending the suspicion.** A pure drop trigger has no way to say "the window is
-closed again" on its own -- the room may simply have reached a new, colder,
-temporarily stable point while still genuinely open, and `decide()` withholding
-heat means there is no active source left that could make the temperature *rise*
-and signal a close (a real recovery-based reset would be circular: no heat, so no
-recovery, so the suspicion would in practice never lift on its own). The only
-sound release left is a **bounded hold**: once triggered, the zone counts as open
-for at most `window_temp_drop_hold_minutes` (independent of the trigger window),
-then automatically reverts to "not currently suspected" and control resumes
-normally -- `temperature_detection_still_holding()` below. This is a deliberate
-trade-off, spelled out rather than hidden: a window left open for longer than the
-hold quietly stops being flagged and heating may resume against it, exactly the
-"Stoßlüften" assumption already used elsewhere in this codebase
-(`domain.window_alarm`'s forgotten-window minutes). A *fresh* drop within the hold
-window re-extends the state as an ordinary consequence of it still measuring
-"currently suspected" every cycle; a fresh drop **after** the hold has lapsed can
-retrigger it independently, but only if the room is still cooling steeply enough
-to cross the threshold again from wherever it currently sits.
+**Closing the virtual contact.** A sensor that cooled by at least half the
+trigger threshold relative to its pre-drop level can confirm recovery. Its
+temperature has to rise at least 0.3 K above its low since opening and remain
+there for the confirmation interval, with two reports spanning that interval.
+The low is also corroborated by consecutive reports, or by the same
+confirmed drop that can open the contact.
 
-**The feedback loop, and why the hold alone does not close it.** Cross-review
-finding: "wherever it currently sits" above is not a neutral starting point once
-the hold has already lapsed once. The paragraph on the trigger above reasons
-about ordinary cooldown -- a room heating on its normal schedule, briefly
-unheated between cycles -- and that reasoning does **not** carry over to a room
-this detection has itself kept unheated for the length of one or more holds
-already: withheld heat over thirty real minutes, in cold weather with middling
-insulation, can plausibly cool a room faster than the "a few tenths of a Kelvin"
-ordinary-cooldown estimate the threshold is sized against, especially right after
-the hold's own window re-primes with a fresh set of falling readings. Nothing
-here stops that fresh reading from crossing the threshold again the moment the
-hold lapses -- and again after the next one -- for as long as the room keeps
-losing heat, which is not bounded by anything discussed so far: the detection can
-keep re-triggering itself, indefinitely, off the very cooling it is causing.
-Nothing freezes (the frost exception in `domain.control_decision.decide()` still
-applies to a temperature-inferred window exactly as to a real one), but the zone
-can stay switched off the entire winter with nobody able to see why from the
-temperature curve alone, since every individual hold still looks like a
-legitimate, bounded response to a fresh drop.
-
-The fix is a second, independent limit on top of the hold: a **cap** on how long
-one cumulative streak of suspicion may continue before detection is forced to
-stand down regardless of what the temperature is currently doing.
-
-**Second cross-review round, why the first version of the cap never actually
-fired.** The first cap measured the streak's age off `zone_state.
-window_open_since` -- the same clock the hold reads -- reasoning that this clock
-"is never reset while a streak keeps re-triggering itself". That reasoning
-missed exactly the noisy case its own threshold docstring already calls out:
-`services/ingest.py::advance_zone_state` clears `window_open_since` on **every**
-cycle the zone is not currently judged open, and a fresh re-check right at the
-hold's boundary can flicker to "not detected" for a single noisy cycle even
-while the room is, in fact, still cooling -- exactly the kind of single-sample
-noise the reference-point fix above exists to tolerate on the *trigger* side,
-but the hold's own re-check is a fresh evaluation each time and is not immune to
-it. One such flicker used to reset `window_open_since`, and with it the entire
-streak measurement, back to zero -- silently, every time, which is why a
-reviewer replaying 20 runs of 420 simulated minutes of realistically noisy
-cooling never saw the cap fire even once: every run hit at least one such
-flicker long before 90 minutes accumulated.
-
-The cap now measures its own, separate notion of "streak", tracked in
-`zone_state.window_temp_drop_streak_started_at` and `zone_state.
-window_temp_drop_last_detected_at`, deliberately decoupled from
-`window_open_since` and from whether the zone is reported open this exact
-cycle: a fresh detection extends the existing streak, rather than starting a
-new one, as long as the **gap since the streak was last detected** is within
-`window_temp_drop_gap_tolerance_minutes` (`temperature_detection_gap_within_
-tolerance()` below) -- short enough to bridge exactly the single- or few-cycle
-flicker described above, deliberately much shorter than the hold itself so it
-never turns into a second hold of its own. `temperature_detection_cap_exceeded()`
-then measures the streak's age off `window_temp_drop_streak_started_at` alone.
-Once the cap (`window_temp_drop_max_suspected_minutes`, default 90 -- three
-holds' worth, long enough that one drawn-out but genuine airing episode does
-not trip it, short enough that a feedback loop cannot silently own the zone for
-hours) is reached, `services/ingest.py` enters a **silence**: for
-`window_temp_drop_silence_minutes` (default 60) afterwards,
-`temperature_detection_still_silenced()` below forces the zone closed regardless
-of any fresh drop, tracked in its own persisted deadline
-(`zone_state.window_temp_drop_silence_until`) rather than reusing either clock
-above -- silence has to keep blocking detection even though the zone itself is
-not counted as open during it, and the streak bookkeeping is reset to a clean
-slate the moment the cap fires, so whatever triggers next after the silence
-starts counting from zero. An hour of actual, undisturbed control is long
-enough for real heating to show whether the room still cools the way the
-trigger threshold assumes, once it is no longer being switched off by the very
-mechanism under test; if the zone is still genuinely losing heat through an
-actually open window, ordinary hysteresis and (once the room falls far enough)
-the frost exception keep answering that on their own during the silence,
-exactly as they would for a zone with detection turned off altogether.
-
-**The residual gap in the cap, stated plainly.** Tolerating a *short*
-interruption is not the same as tolerating an unbounded one: if the gap between
-two detected cycles genuinely exceeds `window_temp_drop_gap_tolerance_minutes`
--- a real recovery, or a run of noisy misses longer than the tolerance bridges
--- the streak is treated as over and a later re-trigger starts counting from
-zero again. A room whose false triggers happen to be spaced further apart than
-the tolerance, each briefly withholding heat and then genuinely recovering
-enough to reset the gap, could in principle keep doing that indefinitely
-without ever reaching the cap. This is accepted rather than solved: closing it
-completely would mean either a much longer tolerance (which starts merging
-genuinely separate episodes together) or tracking total suspected time across
-unrelated episodes forever (which no longer describes "one streak" at all).
-Sixty minutes of silence and ninety of cap, like the threshold and the hold
-above, are reasoned choices rather than measured ones, and every figure here is
-adjustable with bounds in `domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`.
-
-**Third cross-review round: this gap was prose, not a test.** A reviewer
-replayed it with realistic five-minute polling: trigger, a full hold, a
-15-minute genuine recovery -- just over the ten-minute default tolerance --
-trigger again, repeated across many hours. The cap never fired, and the zone
-still read open for the majority of that time, since every recovery restarts
-the streak at zero. The reviewer judged the trade-off itself acceptable
-(closing it fully would cost exactly what the paragraph above says it would),
-but pointed out the difference from the short-history gap above: that one is
-anchored by its own test; this one was not, and an unrelated future change
-could quietly make it worse without anything noticing.
-`tests/test_window_temperature_drop.py::
-test_a_recovery_just_over_the_tolerance_lets_every_streak_restart` now pins
-the exact shape of this trade-off down as a passing test, the same way the
-short-history gap already is, rather than leaving it only in this paragraph.
+The virtual contact is published as soon as a drop is detected. Heating and
+the cold-window alarm use the effective window state, which starts only after
+the configured heating-off delay. At the maximum open duration, the contact
+closes and detection pauses for the configured silence period. The timeout
+also releases the heating if recovery never comes after the heat is withheld.
 """
 
 from bisect import bisect_right
@@ -233,9 +126,7 @@ WINDOW_TEMP_DROP_MAX_HOLD_MINUTES = 60
 
 # Third cross-review round: a hard ceiling on how large a *computed* drop is
 # ever trusted, regardless of which reference method (`window_open_suspected`
-# below) produced it -- closes the class of "N simultaneous outliers" rather
-# than chasing it one outlier at a time. See the module docstring's "two
-# simultaneous outliers" section for the full derivation. Anchored to a value
+# below) produced it. Anchored to a value
 # this codebase already committed to: `domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`
 # bounds the operator's own configurable threshold at 5.0 K, already
 # documented there as beyond what an ordinary same-window event could
@@ -245,46 +136,29 @@ WINDOW_TEMP_DROP_MAX_HOLD_MINUTES = 60
 # most sensitive setting.
 WINDOW_TEMP_DROP_MAX_PLAUSIBLE_DROP_K = Decimal("6.0")
 
-# How long a temperature-triggered suspicion is trusted without a fresh drop before
-# it automatically lapses -- see the module docstring's "Ending the suspicion"
-# section for why a bounded hold is the only sound release available here. Chosen
-# to match the same order of magnitude as `setting.window_alarm_open_minutes`'s
-# "Stoßlüften" assumption (30 minutes) elsewhere in this codebase, for the same
-# reason: long enough that an ordinary, deliberate airing does not lapse and
-# silently resume heating against an actually open window mid-airing; short enough
-# that a false trigger does not withhold heat for the rest of the day. Bounds in
-# `domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`.
-WINDOW_TEMP_DROP_HOLD_MINUTES = 30
+# A 0.3 K rebound clears ordinary one-step fluctuations on sensors reporting
+# in tenths of a degree. It still detects partial recovery well before the
+# room reaches its original temperature.
+WINDOW_TEMP_DROP_RECOVERY_K = Decimal("0.3")
 
-# How long a gap between two detected cycles is still tolerated as "the same
-# streak continuing" rather than "a new one starting" -- see the module
-# docstring's "why the first version of the cap never actually fired" section.
-# Deliberately much shorter than the hold above: this only needs to bridge a
-# single noisy re-check flickering false at the hold's own boundary, not to
-# grant a second, independent grace period of its own. Ten minutes comfortably
-# covers a handful of consecutive missed cycles at any realistic control-cycle
-# length while still being unmistakably shorter than the hold. Bounds in
-# `domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`.
-WINDOW_TEMP_DROP_GAP_TOLERANCE_MINUTES = 10
 
-# The hard cap on one cumulative streak of suspicion -- see the module
-# docstring's "feedback loop" section for why the hold alone does not already
-# bound this. Three holds' worth: long enough that a single genuine, drawn-out
-# airing (open well past the usual few minutes of "Stoßlüften", but still one
-# continuous episode) is not cut short by it; short enough that a feedback loop
-# of the detection re-triggering off its own withheld heat cannot own the zone
-# for hours unnoticed. Bounds in `domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`.
-WINDOW_TEMP_DROP_MAX_SUSPECTED_MINUTES = 90
+def _value_at(
+    samples: Sequence[tuple[datetime, Decimal]], times: list[datetime], moment: datetime
+) -> Decimal | None:
+    index = bisect_right(times, moment) - 1
+    if index < 0 or moment - times[index] > timedelta(minutes=WINDOW_TEMP_DROP_MAX_HOLD_MINUTES):
+        return None
+    return samples[index][1]
 
-# How long detection stands down once the cap above is reached, before it may
-# trigger again at all -- see the module docstring's "feedback loop" section.
-# An hour is long enough for ordinary control, running undisturbed, to show
-# whether the room actually keeps cooling the way the threshold above assumes
-# once it is no longer being switched off by detection itself; short enough that
-# a zone genuinely affected by a lingering false trigger is re-evaluated well
-# within the same day rather than needing a manual restart. Bounds in
-# `domain.plant_settings.WINDOW_TEMP_DROP_LIMITS`.
-WINDOW_TEMP_DROP_SILENCE_MINUTES = 60
+
+def _levels(
+    samples: Sequence[tuple[datetime, Decimal]],
+    times: list[datetime],
+    end: datetime,
+    count: int,
+) -> list[Decimal]:
+    found = (_value_at(samples, times, end - timedelta(minutes=k)) for k in range(count))
+    return [value for value in found if value is not None]
 
 
 def temperature_drop_k(
@@ -307,21 +181,10 @@ def temperature_drop_k(
     """
     times = [measured_at for measured_at, _ in samples]
 
-    def value_at(moment: datetime) -> Decimal | None:
-        index = bisect_right(times, moment) - 1
-        if index < 0:
-            return None
-        if moment - times[index] > timedelta(minutes=WINDOW_TEMP_DROP_MAX_HOLD_MINUTES):
-            return None
-        return samples[index][1]
-
-    def values(minutes_ago: int, count: int) -> list[Decimal]:
-        found = (value_at(now - timedelta(minutes=minutes_ago + k)) for k in range(count))
-        return [value for value in found if value is not None]
-
-    before = values(window_minutes, WINDOW_TEMP_DROP_BASELINE_MINUTES)
-    earlier = values(2 * window_minutes, WINDOW_TEMP_DROP_BASELINE_MINUTES)
-    current = values(0, WINDOW_TEMP_DROP_CONFIRM_MINUTES + 1)
+    window = timedelta(minutes=window_minutes)
+    before = _levels(samples, times, now - window, WINDOW_TEMP_DROP_BASELINE_MINUTES)
+    earlier = _levels(samples, times, now - 2 * window, WINDOW_TEMP_DROP_BASELINE_MINUTES)
+    current = _levels(samples, times, now, WINDOW_TEMP_DROP_CONFIRM_MINUTES + 1)
     if (
         len(before) < WINDOW_TEMP_DROP_BASELINE_MINUTES
         or len(earlier) < WINDOW_TEMP_DROP_BASELINE_MINUTES
@@ -358,87 +221,69 @@ def window_open_suspected(
     return drop is not None and drop >= drop_threshold_k
 
 
-def temperature_detection_still_holding(
-    window_open_since: datetime | None,
-    now: datetime,
+def temperature_recovered(
+    samples: Sequence[tuple[datetime, Decimal]],
     *,
-    hold_minutes: int = WINDOW_TEMP_DROP_HOLD_MINUTES,
-) -> bool:
-    """Whether a previously triggered temperature-based suspicion is still held.
-
-    See the module docstring's "Ending the suspicion" section for why this bounded
-    hold, rather than a recovery signal, is the release this module uses.
-    `window_open_since` is the zone's own `window_open_since` clock
-    (`zone_state.window_open_since`) -- shared with a real contact's episode
-    tracking, since both mean exactly the same thing: since when the zone has
-    counted as open. `None` (never opened, or the clock was just cleared) never
-    holds.
-    """
-    if window_open_since is None:
-        return False
-    age_s = (now - window_open_since).total_seconds()
-    return age_s < hold_minutes * 60
-
-
-def temperature_detection_gap_within_tolerance(
-    last_detected_at: datetime | None,
+    opened_at: datetime,
     now: datetime,
-    *,
-    gap_tolerance_minutes: int = WINDOW_TEMP_DROP_GAP_TOLERANCE_MINUTES,
+    window_minutes: int,
+    drop_threshold_k: Decimal,
 ) -> bool:
-    """Whether a fresh detection continues the existing cumulative streak.
+    """Whether one sensor took part in the drop and has sustained a rebound.
 
-    See the module docstring's "why the first version of the cap never
-    actually fired" section: a streak's cumulative age is tracked off its own
-    clock (`zone_state.window_temp_drop_streak_started_at`), extended rather
-    than restarted as long as the gap since it was last actually detected
-    (`last_detected_at`, `zone_state.window_temp_drop_last_detected_at`) is
-    within this tolerance. `None` (never detected yet) is never within
-    tolerance -- there is no streak yet to continue.
+    The last report at each timestamp wins, as in the trigger. Require actual
+    post-opening reports spanning the confirmation interval so that a lone
+    outlier cannot close the contact merely by being carried forward.
     """
-    if last_detected_at is None:
+    samples = list(dict(samples).items())
+    times = [measured_at for measured_at, _ in samples]
+    baseline = _levels(
+        samples, times, opened_at - timedelta(minutes=window_minutes),
+        WINDOW_TEMP_DROP_BASELINE_MINUTES,
+    )
+    max_gap = timedelta(minutes=WINDOW_TEMP_DROP_MAX_HOLD_MINUTES)
+    if (
+        _value_at(samples, times, opened_at) is None
+        or len(baseline) < WINDOW_TEMP_DROP_BASELINE_MINUTES
+        or now - times[-1] > max_gap
+    ):
         return False
-    gap_s = (now - last_detected_at).total_seconds()
-    return gap_s <= gap_tolerance_minutes * 60
 
+    before = median_low(baseline)
+    participation_limit = before - drop_threshold_k / 2
+    opening_index = bisect_right(times, opened_at)
+    last_report, last_value = samples[opening_index - 1]
+    low = before
+    # Keep the confirmed trigger level even for a sparse sensor that had only
+    # one actual report of the drop at opening. Otherwise require corroboration
+    # for the low too: a single downward spike could fake a later rebound.
+    opening_samples = samples[:opening_index]
+    if window_open_suspected(
+        opening_samples, now=opened_at, window_minutes=window_minutes,
+        drop_threshold_k=drop_threshold_k,
+    ):
+        low = max(_levels(
+            opening_samples, times[:opening_index], opened_at, WINDOW_TEMP_DROP_CONFIRM_MINUTES + 1,
+        ))
+    if opening_index >= 2 and last_report - times[opening_index - 2] <= max_gap:
+        low = min(low, max(last_value, samples[opening_index - 2][1]))
 
-def temperature_detection_cap_exceeded(
-    streak_started_at: datetime | None,
-    now: datetime,
-    *,
-    max_suspected_minutes: int = WINDOW_TEMP_DROP_MAX_SUSPECTED_MINUTES,
-) -> bool:
-    """Whether one cumulative streak of suspicion has run for too long.
-
-    See the module docstring's "feedback loop" section for why the hold above
-    is not, on its own, a bound on this. `streak_started_at` is the streak's
-    own clock (`zone_state.window_temp_drop_streak_started_at`) -- deliberately
-    not `window_open_since`, which the reported window state and the hold both
-    read and which gets cleared on every cycle the zone is not currently judged
-    open (see `temperature_detection_gap_within_tolerance` for why that clock
-    cannot also serve the cap). `None` never exceeds the cap: nothing has been
-    running yet for it to measure.
-    """
-    if streak_started_at is None:
-        return False
-    age_s = (now - streak_started_at).total_seconds()
-    return age_s >= max_suspected_minutes * 60
-
-
-def temperature_detection_still_silenced(
-    silence_until: datetime | None,
-    now: datetime,
-) -> bool:
-    """Whether detection is still standing down after the cap was last reached.
-
-    `silence_until` is `zone_state.window_temp_drop_silence_until`, set the
-    moment the cap fires and read back every cycle afterwards until it lapses --
-    its own clock, deliberately not `window_open_since`: silence must keep
-    blocking detection even though the zone itself no longer counts as open
-    during it, which `window_open_since` alone could not express. `None` (never
-    silenced, or the silence already lapsed and was cleared) is never silenced.
-    """
-    return silence_until is not None and now < silence_until
+    rise_since: datetime | None = None
+    for at, value in samples[opening_index:]:
+        if at - last_report > max_gap:
+            rise_since = None
+        else:
+            low = min(low, max(last_value, value))
+        if value < low + WINDOW_TEMP_DROP_RECOVERY_K:
+            rise_since = None
+        elif rise_since is None:
+            rise_since = at
+        last_report, last_value = at, value
+    return (
+        low <= participation_limit
+        and rise_since is not None
+        and last_report - rise_since >= timedelta(minutes=WINDOW_TEMP_DROP_CONFIRM_MINUTES)
+    )
 
 
 def temperature_drop_history_cutoff(now: datetime, window_minutes: int) -> datetime:

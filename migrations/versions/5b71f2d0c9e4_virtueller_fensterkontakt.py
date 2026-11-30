@@ -1,0 +1,90 @@
+"""Virtueller Fensterkontakt mit eigener Uhr und verzögerter Heizungswirkung.
+
+Beim Wechsel zwischen den Modellen werden laufende Temperatur-Episoden
+zurückgesetzt. Ihre Uhren haben verschiedene Bedeutungen. Zustände echter
+Kontakte und bestehende Erkennungspausen bleiben erhalten.
+"""
+
+from collections.abc import Sequence
+
+import sqlalchemy as sa
+from alembic import op
+from sqlalchemy.dialects import mysql
+
+revision: str = "5b71f2d0c9e4"
+down_revision: str | Sequence[str] | None = "a4d9c7e2b815"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+MAXIMUM = "window_temp_drop_max_suspected_minutes"
+HEATING_OFF = "window_temp_drop_heating_off_minutes"
+HOLD = "window_temp_drop_hold_minutes"
+GAP = "window_temp_drop_gap_tolerance_minutes"
+VIRTUAL_SINCE = "window_virtual_since"
+STREAK_START = "window_temp_drop_streak_started_at"
+LAST_DETECTED = "window_temp_drop_last_detected_at"
+
+maximum = sa.column(MAXIMUM, sa.Integer())
+setting = sa.table("setting", maximum)
+
+
+def _clock(name: str) -> sa.Column:
+    return sa.Column(
+        name, sa.DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"),
+        nullable=True,
+    )
+
+
+def _reset_temperature_episodes() -> None:
+    state = sa.table(
+        "zone_state",
+        sa.column("window_open_by_temperature", sa.Boolean()),
+        sa.column("window_open", sa.Boolean()),
+        sa.column("window_open_since", sa.DateTime()),
+        sa.column("window_alarm", sa.Boolean()),
+    )
+    op.execute(
+        state.update()
+        .where(state.c.window_open_by_temperature == sa.true())
+        .values(
+            window_open_by_temperature=False,
+            window_open=False,
+            window_open_since=None,
+            window_alarm=sa.case((state.c.window_alarm.is_(None), None), else_=sa.false()),
+        )
+    )
+
+
+def upgrade() -> None:
+    with op.batch_alter_table("setting") as batch:
+        batch.add_column(sa.Column(HEATING_OFF, sa.Integer(), nullable=False, server_default="60"))
+        batch.alter_column(
+            MAXIMUM, existing_type=sa.Integer(), existing_nullable=False, server_default="120",
+        )
+        batch.drop_column(HOLD)
+        batch.drop_column(GAP)
+    op.execute(setting.update().where(maximum == 90).values({MAXIMUM: 120}))
+    op.execute(setting.update().where(maximum < 60).values({MAXIMUM: 60}))
+
+    _reset_temperature_episodes()
+    with op.batch_alter_table("zone_state") as batch:
+        batch.add_column(_clock(VIRTUAL_SINCE))
+        batch.drop_column(STREAK_START)
+        batch.drop_column(LAST_DETECTED)
+
+
+def downgrade() -> None:
+    with op.batch_alter_table("setting") as batch:
+        batch.add_column(sa.Column(HOLD, sa.Integer(), nullable=False, server_default="30"))
+        batch.add_column(sa.Column(GAP, sa.Integer(), nullable=False, server_default="10"))
+        batch.alter_column(
+            MAXIMUM, existing_type=sa.Integer(), existing_nullable=False, server_default="90",
+        )
+        batch.drop_column(HEATING_OFF)
+    op.execute(setting.update().where(maximum == 120).values({MAXIMUM: 90}))
+
+    _reset_temperature_episodes()
+    with op.batch_alter_table("zone_state") as batch:
+        batch.add_column(_clock(STREAK_START))
+        batch.add_column(_clock(LAST_DETECTED))
+        batch.drop_column(VIRTUAL_SINCE)

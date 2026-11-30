@@ -242,6 +242,7 @@ def test_window_temperature_detected_sensor_mirrors_its_own_state_topic() -> Non
     assert payload["state_topic"] == states_topics(17, "haus_nord").window_open_by_temperature
     assert payload["payload_on"] == "true"
     assert payload["payload_off"] == "false"
+    assert payload["device_class"] == "window"
     assert payload["entity_category"] == "diagnostic"
 
 
