@@ -167,8 +167,7 @@ def decide(situation: Situation) -> Decision:
     # window_open_by_temperature`'s own docstring for why this can never change
     # the *decision* -- only this note.
     window_temp_note = (
-        " Fenster nicht gemessen, sondern aus einem Temperatursturz vermutet: "
-        "Ein Fühler war plötzlich deutlich kälter als kurz zuvor."
+        " Fenster wegen eines Temperatursturzes vermutet."
         if situation.window_open and situation.window_open_by_temperature
         else ""
     )
