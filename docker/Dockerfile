@@ -8,7 +8,11 @@
 # Node -- ausschließlich als Laufzeit der optionalen Matter-Bridge (Stufe 2 und unten).
 # Sie läuft nur mit THERMOCTL_MATTER_BRIDGE=on; ohne den Schalter ist die Node-Laufzeit
 # ungenutzt, macht das Abbild aber größer.
-FROM node:26-slim AS frontend
+#
+# Gebaut wird auf der Plattform des Bauhosts, nicht je Zielarchitektur: Das Ergebnis sind
+# statische Dateien, die für alle Architekturen gleich sind. Unter QEMU (arm64 auf einem
+# amd64-Läufer) blieb `vite build` zweimal ohne Fehlermeldung stehen.
+FROM --platform=$BUILDPLATFORM node:26-slim AS frontend
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund

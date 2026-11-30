@@ -102,3 +102,20 @@ def test_every_non_python_file_of_the_package_is_actually_shipped() -> None:
         "Diese Dateien fehlen im gebauten Wheel und damit im Container-Abbild:\n  "
         + "\n  ".join(missing)
     )
+
+
+def test_the_frontend_stage_is_never_built_under_emulation() -> None:
+    """`vite build` hung twice on the emulated arm64 build (Docker run 46436482048).
+
+    The stage only produces static files, which are the same for every target, so it
+    runs on the build host's own platform. The final image is still built per target.
+    """
+    stages = [
+        line.split()
+        for line in (ROOT / "docker" / "Dockerfile").read_text(encoding="utf-8").splitlines()
+        if line.startswith("FROM ")
+    ]
+    frontend = next(stage for stage in stages if stage[-2:] == ["AS", "frontend"])
+    assert frontend[1] == "--platform=$BUILDPLATFORM"
+    # Everything else is copied into the image as binaries and must match the target.
+    assert not [s for s in stages if s != frontend and s[1].startswith("--platform")]
