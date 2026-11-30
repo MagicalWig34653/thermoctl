@@ -51,63 +51,34 @@ class ZoneState(Base):
     sensor_stuck: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
+    # Effective window state for control and alarms. A virtual contact needs
+    # a usable room temperature and an elapsed heating-off delay.
     window_open: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    # When the window most recently changed to open, tracked independently of
-    # `pi_window_started_at` (the PI controller's own, unrelated notion of a
-    # window). `services/ingest.py::advance_zone_state` sets it the moment
-    # `window_open` first becomes `True` and clears it the moment `window_open`
-    # stops being `True`. This is the clock `domain.window_alarm` reads; nothing
-    # in `domain/control_decision.py` reads it.
+    # The alarm counts from when the window becomes effective. An unknown real
+    # contact preserves its existing clock until closure is confirmed.
     window_open_since: Mapped[datetime | None] = mapped_column(
         DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"), nullable=True
     )
     # Tri-state, not `bool`: `None` is "unknown" (the outdoor reading is currently
     # not trustworthy -- no source configured, or stale) and must never be read as
     # either "alarm" or "all clear". See `domain.window_alarm.window_alarm_state`
-    # and `domain.fault_notice.window_alarm_notice`. Independent of
-    # `sensor_status_id` and `decide()` in `domain/control_decision.py`, the same
-    # "melden, aber nicht regeln" shape `sensor_stuck` above already has.
+    # and `domain.fault_notice.window_alarm_notice`. The alarm itself is for
+    # notification. `decide()` in `domain/control_decision.py` uses window_open.
     window_alarm: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    # Whether the current `window_open` (when `True`) came from the temperature-
-    # based guess (`domain.window_temperature_drop`) rather than a real window
-    # contact -- Grundsatz 5: a zone that shut off on an inference, not a
-    # measurement, has to stay distinguishable in the interface and in
-    # `shadow_decision.reason`, not just internally. Always `False` for a
-    # contact-governed zone and for any cycle where `window_open` is not `True`
-    # (`services/ingest.py::_window_open`/`advance_zone_state` set both
-    # together, so this never lags `window_open` by a cycle).
+    # Virtual contact for MQTT and the UI. Its opening may precede window_open.
     window_open_by_temperature: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
-    # Cross-review addition: once `domain.window_temperature_drop.
-    # temperature_detection_cap_exceeded` fires, detection stands down until this
-    # deadline, regardless of any fresh drop -- its own clock, deliberately not
-    # `window_open_since`: silence must keep blocking detection even though the
-    # zone no longer counts as open during it, which `window_open_since` alone
-    # (cleared the moment `window_open` becomes `False`) could not express.
-    # `NULL` means "not currently silenced". Never read or written for a
-    # contact-governed zone.
+    # Opening timestamp of the virtual contact, independent of window_open_since.
+    window_virtual_since: Mapped[datetime | None] = mapped_column(
+        DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"), nullable=True
+    )
+    # Recovery closed the virtual contact. Still-relevant history needs a fresh drop since here.
+    window_temp_drop_recovered_at: Mapped[datetime | None] = mapped_column(
+        DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"), nullable=True
+    )
+    # A timeout closes the virtual contact and blocks new detection until here.
     window_temp_drop_silence_until: Mapped[datetime | None] = mapped_column(
-        DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"), nullable=True
-    )
-    # Second cross-review addition: the cumulative streak's own clock, tracked
-    # deliberately apart from `window_open_since` -- that clock is cleared on
-    # every cycle the zone is not currently judged open (see
-    # `domain.window_temperature_drop.temperature_detection_gap_within_
-    # tolerance`'s docstring for why that made the cap in `window_temp_drop_
-    # silence_until` above unreachable under realistic noise). `NULL` means
-    # "no streak currently running". Never read or written for a
-    # contact-governed zone.
-    window_temp_drop_streak_started_at: Mapped[datetime | None] = mapped_column(
-        DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"), nullable=True
-    )
-    # The streak's own clock needs a second timestamp alongside it: not just
-    # "when did the streak start" but "when was it last actually detected",
-    # since a fresh detection only continues the streak (rather than starting
-    # a new one) when the gap since this moment is still within
-    # `setting.window_temp_drop_gap_tolerance_minutes`. `NULL` alongside a
-    # `NULL` streak start; the two are always set and cleared together.
-    window_temp_drop_last_detected_at: Mapped[datetime | None] = mapped_column(
         DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"), nullable=True
     )
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

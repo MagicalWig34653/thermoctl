@@ -1252,11 +1252,13 @@ def test_sensor_failure_upgrade_preserves_installation(
     # Nachkommastellen), then `a3e8c5d17b94` (PI-Erweiterungen), then `b5d1f8a3c264`
     # (Einstellungen für die befristete Übersteuerung am Sollwertrad), then `c7e2a9f4d813`
     # (I-Anteil-Anzeige), then `e3b7c1d9a452` (manueller Eingriff), then
-    # `a4d9c7e2b815` (Vorgabe der Temperatursturz-Schwelle, nur `setting`) -- every time the
+    # `a4d9c7e2b815` (Vorgabe der Temperatursturz-Schwelle, nur `setting`), then
+    # `b7e2d94a16c3` (Funktionen je Integration, zwei neue Tabellen), dann
+    # `5b71f2d0c9e4` (virtueller Fensterkontakt, `setting` und `zone_state`). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["a4d9c7e2b815"]
+    assert scripts.get_heads() == ["5b71f2d0c9e4"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr
@@ -1387,6 +1389,14 @@ def test_sensor_failure_upgrade_preserves_installation(
                         {"thermostat_mode"} if name == "zone_device" else set()
                     )
                     wanted.discard("temperature_source_device_id")
+                    if name == "setting":
+                        # Der virtuelle Kontakt ersetzt Haltedauer und Lückentoleranz.
+                        removed = {
+                            "window_temp_drop_hold_minutes",
+                            "window_temp_drop_gap_tolerance_minutes",
+                        }
+                        wanted.difference_update(removed)
+                        rows = [{k: v for k, v in row.items() if k not in removed} for row in rows]
                     columns = [c for c in new_table.c if c.name in wanted]
                     assert [
                         dict(row)

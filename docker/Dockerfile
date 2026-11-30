@@ -43,6 +43,9 @@ COPY --from=build /install /usr/local
 # Die Bridge hat keinen eigenen HEALTHCHECK mehr: der Healthcheck unten gilt thermoctl.
 COPY --from=matter-bridge /usr/local/bin/node /usr/local/bin/node
 COPY --from=matter-bridge /opt/matter-bridge /opt/matter-bridge
+# Die Bridge meldet die Versionsnummer von thermoctl über Matter und liest sie aus
+# `../pyproject.toml` -- dieselbe Datei wie im Repository, keine zweite Quelle.
+COPY pyproject.toml /opt/pyproject.toml
 COPY migrations /app/migrations
 COPY alembic.ini /app/alembic.ini
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh

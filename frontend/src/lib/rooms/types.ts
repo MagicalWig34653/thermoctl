@@ -93,6 +93,7 @@ export interface Room {
   /** Der Server hält den Messwert nicht mehr für frisch (dieselbe Schwelle wie die Regelung). */
   measurement_stale: boolean;
   sensor: Sensor;
+  virtual_window_heating_exempt: boolean;
   setpoint: Setpoint;
   override: Override | null;
   decision: Decision | null;

@@ -1,6 +1,6 @@
 import { connect } from 'mqtt';
 
-export function connectMqtt(config, routes, reset, log) {
+export function connectMqtt(config, routes, reset, log, retained = new Set()) {
     let client;
     let retry;
     let stopped = false;
@@ -27,7 +27,7 @@ export function connectMqtt(config, routes, reset, log) {
             outageReported = true;
         });
         current.on('message', (topic, payload, packet) => {
-            if (client === current && !packet.retain) routes.get(topic)?.(payload);
+            if (client === current && (!packet.retain || retained.has(topic))) routes.get(topic)?.(payload);
         });
         current.once('connect', () => {
             outageReported = false;
@@ -35,7 +35,7 @@ export function connectMqtt(config, routes, reset, log) {
             log.info('MQTT verbunden');
             reset();
             current.subscribe([...routes.keys()], { qos: 1 }, (error, grants) => {
-                if (error || grants.some(grant => grant.qos >= 128)) {
+                if (error || grants?.some(grant => grant.qos >= 128)) {
                     log.warning('MQTT-Abonnement fehlgeschlagen. Broker-ACLs prüfen');
                 }
             });
@@ -60,10 +60,11 @@ export function connectMqtt(config, routes, reset, log) {
             return client?.connected === true;
         },
         publish(topic, payload) {
-            if (!client?.connected) return;
+            if (!client?.connected) return false;
             client.publish(topic, payload, { qos: 1, retain: false }, error => {
                 if (error && client?.connected) log.warning('MQTT-Befehl konnte nicht bestätigt werden');
             });
+            return true;
         },
         async close() {
             stopped = true;

@@ -1,7 +1,7 @@
 # thermoctl Matter-Bridge (optional)
 
-Ein **optionaler** Node-Dienst, der thermoctl-Zonen über MQTT als Matter-Thermostate in Apple Home
-(und, mit Einschränkungen, Google Home) sichtbar macht. Er ist ein Feature von thermoctl und steckt im
+Ein **optionaler** Node-Dienst, der thermoctl-Funktionen über MQTT als Matter-Geräte in Apple Home,
+Home Assistant und Google Home bereitstellt. Er ist ein Feature von thermoctl und steckt im
 thermoctl-Abbild (`ghcr.io/magicalwig34653/thermoctl`): Node 22 und die Bridge liegen unter `/opt/matter-bridge`
 und starten nur, wenn `THERMOCTL_MATTER_BRIDGE=on` gesetzt ist (Standard: aus). Es gibt kein eigenes Abbild und
 keinen eigenen Container. Die Bridge spricht mit thermoctl nur per MQTT, nie über dessen Datenbank; wer sie nicht
@@ -11,12 +11,13 @@ einschaltet, lädt trotzdem die Node-Laufzeit mit dem Abbild.
 Matter-Zertifizierung. Apple Home fragt beim Hinzufügen deshalb nach („Trotzdem hinzufügen“ / *Add Anyway*);
 Google Home verlangt für Test-Hersteller-IDs ein Entwicklerkonto und Googles Testverfahren
 ([Pairing und Test-VID](https://developers.home.google.com/matter/integration/pair)).
-**Nicht an einer echten Apple-Home- oder Google-Home-Installation geprüft** -- siehe „Geräteprüfung“ unten.
+**Nicht an einer echten Apple-Home-, Home-Assistant- oder Google-Home-Installation geprüft.**
+Der [Matter-Abgleich](../docs/matter.md) beschreibt die Plattformgrenzen und die Geräteprüfung.
 
 ## Was die Bridge tut
 
-Je konfigurierter Zone entsteht unter einem Matter-Aggregator ein Thermostat, das nur **Aus** und **Heizen**
-kennt. Es gibt kein Kühlen und kein Matter-„Auto“ (das bräuchte Kühl-Sollwert und Totband).
+Ohne Funktionskonfiguration entsteht je konfigurierter Zone ein Thermostat unter einem Matter-Aggregator.
+Der Thermostat bietet **Aus** und **Heizen**. Matter-„Auto“ benötigt zusätzlich einen Kühl-Sollwert und ein Totband.
 
 | Matter | MQTT (Präfix `thermoctl`, Standard) |
 |---|---|
@@ -27,7 +28,6 @@ kennt. Es gibt kein Kühlen und kein Matter-„Auto“ (das bräuchte Kühl-Soll
 | Anzeige Soll | `state/setpoint` |
 | Anzeige Betriebsart | `state/operating_mode`: `off` wird Aus, `manual` und `auto` werden Heizen |
 | Anzeige „heizt“ | `state/would_heat` |
-| (nur gelesen, ohne Matter-Gegenstück) | `state/override_active` |
 
 - **Das Sollwertrad ist eine befristete Übersteuerung.** Es ändert nie die dauerhafte Modus-Temperatur; danach
   gilt wieder der Zeitplan. Wie lange sie dauert (Standard: bis zur nächsten Schaltung), stellt man in thermoctl
@@ -49,10 +49,10 @@ kennt. Es gibt kein Kühlen und kein Matter-„Auto“ (das bräuchte Kühl-Soll
   Wechsel werden nicht entprellt.
 - **Erreichbarkeit.** Verliert die Bridge die MQTT-Verbindung, wird der Cache geleert, alle Zonen melden
   *nicht erreichbar* (Matter `Reachable=false`, Temperatur leer), Writes werden abgelehnt, und nach der
-  Wiederverbindung gleicht die Bridge neu ab. **Retained-Nachrichten gelten nicht als frisch:** Sie tragen keinen
+  Wiederverbindung gleicht die Bridge neu ab. **Periodische Zustände aus retained Nachrichten gelten nicht als frisch.** Sie tragen keinen
   Zeitstempel und könnten aus der Zeit vor einem Ausfall von thermoctl stammen. Die Bridge wartet auf den
   nächsten live veröffentlichten Zustand.
-- **Maximalalter (`MATTER_BRIDGE_MAX_AGE_SECONDS`, Standard 300).** thermoctl veröffentlicht alle Zustände **in
+- **Maximalalter (`MATTER_BRIDGE_MAX_AGE_SECONDS`, Standard 300).** thermoctl veröffentlicht die aktuellen Mess- und Betriebswerte **in
   jedem Regelzyklus** (Standard 60 s, Einstellung `shadow_interval_seconds`), auch unveränderte, nicht nur bei
   Änderung (`thermoctl/services/publishing.py`). Ein Wert, der länger als das Maximalalter nicht erneuert wurde,
   gilt deshalb als veraltet: Sollwert oder Betriebsart veraltet → Zone nicht erreichbar; Istwert oder Heizbedarf
@@ -65,6 +65,75 @@ kennt. Es gibt kein Kühlen und kein Matter-„Auto“ (das bräuchte Kühl-Soll
   Binärdaten, 10 MB) werden verworfen, nie umgerechnet. Ein ungültiger Sollwert oder eine ungültige Betriebsart
   macht die Zone nicht erreichbar, ein ungültiger Istwert zeigt „keine Temperatur“, ein ungültiger Heizbedarf
   „heizt nicht“. Je Übergang steht eine Warnung im Log, ohne den Inhalt zu nennen.
+
+## Herkunftsangaben
+
+Controller lesen aus Matter, woher die Geräte stammen (`identity.mjs`):
+
+| Attribut | Bridge | Jedes gebrückte Gerät |
+|---|---|---|
+| VendorName | `thermoctl` | `thermoctl` |
+| VendorID / ProductID | `0xFFF1` / `0x8000` (Test-Kennungen) | -- |
+| ProductName | `Matter Bridge` (auch ProductLabel) | `Heizzone`, `Fensterkontakt`, `Temperatursensor`, `Boost-Schalter`, `Störungsmelder`, `Fensteralarm`, `Außentemperatursensor`, `Regelungsstatus` |
+| ProductURL | `https://github.com/MagicalWig34653/thermoctl` | -- |
+| SerialNumber | 32 Zeichen je Installation | 32 Zeichen je Gerät |
+| HardwareVersionString | `Home-Assistant-Add-on`, `Docker` oder `Node.js` | -- |
+| SoftwareVersionString / SoftwareVersion | thermoctl-Version, z. B. `0.28.0` / `28000` | ebenso |
+
+- Matter kennt eine Produktseite (ProductURL), aber **keine Hersteller-URL**.
+- Seriennummern sind aus dem Instanzschlüssel abgeleitet (HMAC; der Schlüssel ist daraus nicht zu gewinnen). Sie
+  bleiben über Neustarts und Updates gleich, solange der Matter-Speicher erhalten bleibt. Neue Installationen
+  leiten auch die UniqueID der Bridge daraus ab; bestehende behalten ihre bisherige. Die UniqueIDs und
+  Endpunktnummern der Geräte ändern sich nicht.
+- Die Version stammt allein aus `pyproject.toml` (im Abbild `/opt/pyproject.toml`), nicht aus der `package.json` der
+  Bridge. Aus `Major.Minor.Patch` wird die Zahl `Major × 1000000 + Minor × 1000 + Patch`. Minor und Patch
+  dürfen je höchstens 999 sein, und das Ergebnis muss in eine vorzeichenlose 32-Bit-Zahl passen.
+- Die Betriebsart meldet `docker/entrypoint.sh` über `MATTER_BRIDGE_RUNTIME` (keine Betreiber-Einstellung, wird
+  überschrieben). `Docker` heißt: das thermoctl-Abbild ohne Add-on-Optionsdatei, gleich mit welcher
+  Container-Laufzeit. `Node.js` heißt: ohne den Entrypoint gestartet.
+- Bereits gekoppelte Installationen bekommen die Angaben nach dem Update ohne neues Koppeln. Ob und wann eine
+  Home-App ihre Anzeige erneuert, ist nicht an echten Geräten geprüft.
+
+## Funktionen zur Laufzeit
+
+In der PWA unter **System & Betrieb → Verbindungen → Matter (Apple Home)** lassen sich die Funktionen freigeben.
+Die Bridge empfängt den vollständigen Satz über `<prefix>/matter/config` (MQTT retained, QoS 1), zum Beispiel:
+
+```json
+{"version":1,"zones":{"1":["thermostat","window_contact"],"2":[]},"plant":["outdoor_temperature"]}
+```
+
+Eine hier fehlende konfigurierte Zone bietet ihren Thermostat an. Eine leere Liste schaltet alle Funktionen
+dieser Zone aus. Gültige unbekannte Zonen-IDs und Funktionscodes werden ignoriert. Die Bridge prüft das Format,
+UTF-8, die Größe (maximal 64 KiB), positive sichere Ganzzahl-IDs und Duplikate. Ungültige Nachrichten
+lassen die bisherige Auswahl bestehen. Die Warnung enthält keine Nutzlast.
+
+| Code | Matter-Gerät | MQTT-State relativ zu `<prefix>/zones/<id>/state/` bzw. `<prefix>/state/` für die Anlage |
+| --- | --- | --- |
+| `thermostat` | Thermostat | Istwert, Sollwert, Modus und Heizbedarf wie oben |
+| `window_contact` | `<Raum> Fenster`, Kontakt | `window_open_by_temperature`, `true` = offen |
+| `temperature` | `<Raum> Temperatur`, Temperatursensor | `current_temperature`, °C |
+| `boost` | `<Raum> Boost`, On/Off Plug-in Unit | `override_active`, `true` = Übersteuerung läuft |
+| `sensor_fault` | `<Raum> Störung`, Kontakt | `sensor_fault`, `ON` = offen |
+| `window_alarm` | `<Raum> Fensteralarm`, Kontakt | `window_alarm`, `ON` = offen |
+| `outdoor_temperature` | „Außentemperatur“, Temperatursensor | `outdoor_temperature`, °C |
+| `armed` | „Regelung unscharf“, Kontakt | `armed`, `false` = offen |
+
+Ein geschlossener Kontakt hat in Matter `BooleanState.stateValue = true`. Fehlen frische Werte, ist das
+jeweilige Gerät nicht erreichbar. Fehlende Temperaturen erscheinen als `null`. Sensorstörung und Fensteralarm
+übernehmen retained Übergänge ohne Altersgrenze. Ohne bisherige Meldung sind sie geschlossen. Ihre Erreichbarkeit
+folgt den frischen Daten für Sollwert und Betriebsart der Zone.
+
+Boost sendet für Aus → Ein `command/boost` mit `boost` und für Ein → Aus `command/cancel_override` mit
+`cancel_override`. Die Laufzeit bis zur nächsten Schaltung bestimmt thermoctl. Ein Matter-`OnWithTimedOff`
+kann Boost einschalten und startet keinen separaten Timer. Abgleich oder Reconnect lösen selbst keine
+Befehle aus. Bei Ablehnung springt die Anzeige zum zuletzt gemeldeten Zustand zurück. Solange der Zustand
+fehlt oder veraltet ist, werden Befehle abgewiesen.
+
+Die letzte angewendete Konfiguration steht in `instance.json` und gilt bereits beim Start vor dem
+Brokerkontakt. Funktionen lassen sich ohne Neustart und ohne neue Kopplung aus- und wieder einblenden.
+Die Bridge gibt für ein erneut eingeblendetes Gerät dieselbe Endpunktnummer und UniqueID aus. Wie schnell
+eine Home-App ihre Geräteliste aktualisiert, ist an den echten Apps noch zu prüfen.
 
 ## Konfiguration
 
@@ -86,9 +155,9 @@ steht in keiner Meldung.
 | `MATTER_BRIDGE_LOG_LEVEL` (`logLevel`) | `info` | `error`, `warn`, `info`, `debug`; Matter.js-Meldungen kommen bei `info` ab `warn` |
 
 Namen sind keine Identität: Zonen werden über die ID erkannt. Eine Zone **umzubenennen** ändert nur den
-angezeigten Namen (beim nächsten Start). Eine Zone aus der Liste zu **entfernen** macht ihren Thermostaten in
-Home unerreichbar; ihre Endpoint-Nummer wird nie an eine andere Zone vergeben. Eine **neue** Zone bekommt eine neue
-Nummer. Eine später wieder eingetragene Zone bekommt ihre alte Nummer und Identität zurück.
+angezeigten Namen (beim nächsten Start). Eine aus der Startkonfiguration entfernte Zone und ihre Funktionen fehlen nach dem nächsten Start
+im Matter-Gerätebaum. Eine neue Zone erhält eine neue Nummer. Wird eine Zone später wieder eingetragen,
+erhalten ihre Geräte ihre ursprünglichen Nummern und Identitäten zurück.
 
 Meldungen der Bridge **und** die Logausgabe von Matter.js gehen nach stderr (bei jedem `LOG_LEVEL`, auch `debug`); auf
 stdout steht ausschließlich der Kopplungscode, und der genau einmal. Das Präfix darf keine leeren Ebenen (`a//b`) und
@@ -158,13 +227,15 @@ schließt die Verbindung. Unbekannte oder zu lange Anfragen erhalten
 
 | Kommando | Wirkung |
 | --- | --- |
-| `status` | Liefert Betriebsstatus, MQTT-Verbindung, Port, Zonen, Fabric-Liste und den Zustand des Kopplungsfensters. |
+| `status` | Liefert Betriebsstatus, MQTT-Verbindung, Port, Zonen, angebotene Geräte, Fabrics und Kopplungsfenster. |
 | `open-window` | Öffnet bei gekoppelter Bridge für 900 s ein zusätzliches Kopplungsfenster. Bei ungekoppelter Bridge gilt das initiale Fenster mit dem Standardcode. |
 | `close-window` | Schließt ein zusätzliches Kopplungsfenster vorzeitig. |
 | `remove-fabric <index>` | Entfernt die angegebene Fabric. Für einen unbekannten Index lautet der Fehler `unknown_fabric`. |
 | `reset-pairing` | Entfernt alle Fabrics und öffnet das initiale Fenster mit dem bisherigen Standardcode. |
 
-Alle erfolgreichen Kommandos liefern den aktuellen Status. `fabrics` enthält je Fabric Index,
+Alle erfolgreichen Kommandos liefern den aktuellen Status. `entities` enthält die tatsächlich angebotenen
+Geräte als Objekte, z. B. `{"function":"thermostat","zoneId":1,"name":"Bad"}` und
+`{"function":"outdoor_temperature","zoneId":null,"name":"Außentemperatur"}`. `fabrics` enthält je Fabric Index,
 Label und Hersteller-ID samt bekanntem Herstellernamen. `window` enthält `open`, `kind`
 (`initial`, `additional` oder `null`) und `expiresAt`. `pairing` enthält QR-Payload und
 manuellen Code, wenn die Bridge die Codes des offenen Fensters kennt. Bei einem Fenster, das eine
@@ -187,7 +258,10 @@ bereinigter Meldung (Modus `0600`). Ein erfolgreicher Start entfernt die Datei.
 ## Persistenz und Backup
 
 Das Speicherverzeichnis (im Abbild `/data/matter-bridge`, im selben Volume wie die SQLite-Datenbank von thermoctl) enthält Passcode, Discriminator, Fabrics (die Schlüssel der gekoppelten
-Controller) und das Identitätsregister `instance.json` (Instanzschlüssel, Endpoint-Nummern). **Wie einen
+Controller) und das Identitätsregister `instance.json` (Instanzschlüssel, Thermostatnummern, getrenntes Register für
+zusätzliche Geräte, zuletzt angewendete Funktionskonfiguration). Die Thermostatnummern bleiben `Index + 2`.
+Zusätzliche Geräte erhalten Nummern im Bereich 32768–65534, absteigend und kollisionsfrei zu den
+bestehenden Thermostatnummern. Der Speicherstand von 0.28.0 bleibt verwendbar. **Wie einen
 privaten Schlüssel behandeln:** nur für den Benutzer lesbar (der Entrypoint legt es mit Modus 700 an), nicht in ein
 öffentliches Repository, nicht ungeschützt sichern. Wer `/data` sichert, sichert damit auch diese Schlüssel. Gesichert wird das **ganze** Verzeichnis im Ruhezustand (Container
 anhalten); ein Teilstand aus `storage.db` ohne `instance.json` wird nicht übernommen.
@@ -215,8 +289,9 @@ TCP und UDP). Daraus folgt:
 
 ## Broker: Rechte
 
-Ein **eigenes** MQTT-Konto für die Bridge sollte nur lesen dürfen, was sie anzeigt, und nur die zwei Befehle
-schreiben, die sie sendet. Alles andere, besonders `command/setpoint`, bleibt ihr verwehrt. Beispiel für die
+Ein **eigenes** MQTT-Konto für die Bridge sollte nur die vorgesehenen Zustands- und Konfigurationstopics
+lesen und die vier zugelassenen Befehle schreiben dürfen. `command/setpoint` bleibt gesperrt.
+Das Schreiben von `thermoctl/matter/config` gehört zum Zugang von thermoctl. Beispiel für die
 dateibasierte EMQX-Autorisierung (Präfix `thermoctl`, Zugangsdaten gehören nicht in die Datei; zur Einordnung
 siehe `docs/mqtt.md`, Abschnitt „Den Broker absichern“):
 
@@ -226,11 +301,19 @@ siehe `docs/mqtt.md`, Abschnitt „Den Broker absichern“):
   "thermoctl/zones/+/state/setpoint",
   "thermoctl/zones/+/state/operating_mode",
   "thermoctl/zones/+/state/would_heat",
-  "thermoctl/zones/+/state/override_active"
+  "thermoctl/zones/+/state/override_active",
+  "thermoctl/zones/+/state/window_open_by_temperature",
+  "thermoctl/zones/+/state/sensor_fault",
+  "thermoctl/zones/+/state/window_alarm",
+  "thermoctl/state/outdoor_temperature",
+  "thermoctl/state/armed",
+  "thermoctl/matter/config"
 ]}.
 {allow, {username, "matter-bridge"}, publish, [
   "thermoctl/zones/+/command/operating_mode",
-  "thermoctl/zones/+/command/temporary_setpoint"
+  "thermoctl/zones/+/command/temporary_setpoint",
+  "thermoctl/zones/+/command/boost",
+  "thermoctl/zones/+/command/cancel_override"
 ]}.
 {deny, {username, "matter-bridge"}, all, ["#"]}.
 ```
@@ -244,12 +327,21 @@ topic read thermoctl/zones/+/state/setpoint
 topic read thermoctl/zones/+/state/operating_mode
 topic read thermoctl/zones/+/state/would_heat
 topic read thermoctl/zones/+/state/override_active
+topic read thermoctl/zones/+/state/window_open_by_temperature
+topic read thermoctl/zones/+/state/sensor_fault
+topic read thermoctl/zones/+/state/window_alarm
+topic read thermoctl/state/outdoor_temperature
+topic read thermoctl/state/armed
+topic read thermoctl/matter/config
 topic write thermoctl/zones/+/command/operating_mode
 topic write thermoctl/zones/+/command/temporary_setpoint
+topic write thermoctl/zones/+/command/boost
+topic write thermoctl/zones/+/command/cancel_override
 ```
 
 Fehlt ein Leserecht, steht im Log „MQTT-Abonnement fehlgeschlagen. Broker-ACLs prüfen“. Die Bridge abonniert
-nur diese Topics, nie Wildcards. Über das Netz gelten die Hinweise in `docs/mqtt.md` (TLS, getrennte Konten).
+diese Topics einzeln, ohne Wildcard-Abonnements. Sie liest auch die Zustände deaktivierter Funktionen,
+damit diese beim Einschalten unmittelbar den zuletzt empfangenen Zustand übernehmen können. Über das Netz gelten die Hinweise in `docs/mqtt.md` (TLS, getrennte Konten).
 
 ## Betrieb (im thermoctl-Abbild)
 
@@ -311,8 +403,10 @@ npm run test:network   # Stufe 2, nur macOS, nur Loopback unter sandbox-exec
 **`npm test`** nutzt das virtuelle Matter-Netz von Matter.js (In-Memory-Transport; PASE, CASE, Subscriptions
 laufen vollständig), eine **UDP-Sperre** (`dgram.createSocket` wirft, damit kein mDNS-Paket das Netz erreichen
 kann) und einen echten MQTT-Broker (Aedes) auf `127.0.0.1` mit zufälligem Port. Der Broker zeichnet jede
-Veröffentlichung und jedes Abonnement der Bridge auf; die Tests prüfen, dass nur die zwei erlaubten Befehle
-(nie `command/setpoint`) gesendet und nur `state/*` abonniert wird.
+Veröffentlichung und jedes Abonnement der Bridge auf; die Tests prüfen, die erlaubten Befehle und Abonnements
+sowie Lesen und Schalten der Endpunkte, stabile Identitäten, persistierte Konfiguration und dynamische Topologie.
+`tests/test_matter_bridge_integration.py` prüft zusätzlich den echten MQTT-Befehlsweg in thermoctl mit
+SQLite und Aedes, einschließlich Boost und dessen Abbruch sowie der von thermoctl gesendeten Sensorzustände.
 
 **`npm run test:network`** startet `main.mjs` als echten Prozess mit echtem UDP-Stack, aber nur in einer
 `sandbox-exec`-Hülle, die alles außer localhost verbietet (auch mDNS-Multicast); ohne Hülle (und auf anderen
@@ -335,6 +429,8 @@ gesperrt;** die Kopplung scheitert dort erwartungsgemäß. mDNS im Heimnetz wurd
   deshalb exakt auf 0.18.0 gepinnt; bei einem Versionssprung brechen die Tests laut, nicht still.
 
 ## Geräteprüfung (offen)
+
+Die [Apple-Home-Prüfliste](../docs/matter.md#geräteprüfung-in-apple-home) deckt auch die dynamischen Geräte ab.
 
 Vor dem produktiven Einsatz mit einer **getrennten Testinstallation** (Test-Broker, Test-Home, keine
 Produktivanlage) prüfen und festhalten (App-Version, UI-Modus, angebotene Grenzen, Meldungen zur Zertifizierung):

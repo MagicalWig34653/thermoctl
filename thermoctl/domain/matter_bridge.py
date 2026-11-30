@@ -18,7 +18,8 @@ _TIMEOUT = 2.0
 # than a status read. A change that times out on our side may still have happened.
 _CHANGE_TIMEOUT = 20.0
 _MAX_ERROR_TEXT = 500
-_MAX_REPLY = 64 * 1024
+_MAX_REPLY = 1024 * 1024
+_MAX_START_ERROR = 64 * 1024
 _PAIRING_DATA = re.compile(r"(?i:MT:)\S+|\d{4}[- ]\d{3}[- ]\d{4}|\d{8,}")
 
 MatterState = Literal["off", "running", "starting", "stopped", "error"]
@@ -43,6 +44,15 @@ class MatterPairing(BaseModel):
     manual_code: str = Field(repr=False)
 
 
+class MatterEntity(BaseModel):
+    """Ein Gerät, das die Bridge gerade anbietet. Unbekannte Funktionscodes einer neueren
+    Bridge bleiben erhalten; die Oberfläche zeigt sie dann roh."""
+
+    function: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z_]{0,63}$")]
+    zone_id: int | None = Field(validation_alias="zoneId")
+    name: str
+
+
 class MatterStatus(BaseModel):
     enabled: bool
     addon: bool
@@ -51,6 +61,8 @@ class MatterStatus(BaseModel):
     mqtt_connected: bool | None = None
     zones: list[MatterZone] = Field(default_factory=list)
     zones_outdated: bool = False
+    #: None bei ausgeschalteter, nicht antwortender oder älterer Bridge.
+    entities: list[MatterEntity] | None = None
     commissioned: bool | None = None
     fabrics: list[MatterFabric] | None = None
     window: MatterWindow | None = None
@@ -80,6 +92,7 @@ class BridgeStatus(BaseModel):
     fabrics: list[MatterFabric]
     window: MatterWindow
     pairing: _BridgePairing | None = Field(repr=False)
+    entities: list[MatterEntity] | None = None
 
 
 class _BridgeFailure(BaseModel):
@@ -191,8 +204,8 @@ def _command(
 def _start_error(directory: Path) -> str | None:
     try:
         with (directory / "last-error.json").open("rb") as error_file:
-            data = error_file.read(_MAX_REPLY + 1)
-        if len(data) <= _MAX_REPLY:
+            data = error_file.read(_MAX_START_ERROR + 1)
+        if len(data) <= _MAX_START_ERROR:
             message = _StartError.model_validate_json(data, strict=True).message
             return _redact_pairing(message)[:_MAX_ERROR_TEXT]
     except (OSError, ValidationError):
@@ -242,7 +255,7 @@ def status(
         and sorted(snapshot.zones, key=lambda zone: (zone["id"], zone["name"]))
         != matter_zones(session),
         commissioned=snapshot.commissioned, fabrics=snapshot.fabrics, window=snapshot.window,
-        pairing=pairing,
+        pairing=pairing, entities=snapshot.entities,
     )
 
 

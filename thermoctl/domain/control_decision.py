@@ -63,15 +63,9 @@ class Situation:
     # assigned, or with at least one self-regulating (thermostatic) valve, keeps the
     # existing, more cautious behaviour -- default `False` is exactly that.
     on_off_actuators_only: bool = False
-    # Added 2026-09-06 (task: temperature-based window detection): true exactly
-    # when `window_open` above is `True` **and** that came from a temperature-
-    # drop guess (`domain.window_temperature_drop`) rather than a real window
-    # contact (`zone_state.window_open_by_temperature`, set in
-    # `services/ingest.py::advance_zone_state`). Never changes what `decide()`
-    # does -- a temperature-inferred window shuts a zone off exactly like a real
-    # one, task instruction -- only what it *says* about why (`window_temp_note`
-    # below), Grundsatz 5. Default `False` matches every zone unaffected by this:
-    # one with a real contact, or with the per-zone switch off.
+    # Observed virtual contact. It may already be open while the delay keeps
+    # window_open false. Only window_open gates heating; this flag explains the
+    # source when the virtual contact becomes effective.
     window_open_by_temperature: bool = False
 
 
@@ -173,8 +167,7 @@ def decide(situation: Situation) -> Decision:
     # window_open_by_temperature`'s own docstring for why this can never change
     # the *decision* -- only this note.
     window_temp_note = (
-        " Fenster nicht gemessen, sondern aus einem Temperatursturz vermutet: "
-        "Ein Fühler war plötzlich deutlich kälter als kurz zuvor."
+        " Fenster wegen eines Temperatursturzes vermutet."
         if situation.window_open and situation.window_open_by_temperature
         else ""
     )

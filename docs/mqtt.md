@@ -58,11 +58,17 @@ Die folgende Aufstellung ist aus den Topic-Erzeugern in
 |---|---|---|
 | thermoctl | abonnieren | `<basis>/bridge/devices`, `<basis>/bridge/state`, `<basis>/+`, `<basis>/+/availability` |
 | thermoctl | abonnieren | `<präfix>/zones/+/command/+`, `<präfix>/zones/+/command/+/+` |
-| thermoctl | veröffentlichen | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#` |
+| thermoctl | veröffentlichen | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#`, `<präfix>/matter/config` (welche Funktionen die Matter-Bridge anbietet, retained; die Bridge muss es abonnieren dürfen) |
 | thermoctl | veröffentlichen | `<basis>/+/set` für Anzeige-, Sollwert- und Schaltbefehle an Zigbee2MQTT-Geräte |
 | thermoctl | veröffentlichen | `homeassistant/climate/+/config`, `homeassistant/button/+/config`, `homeassistant/binary_sensor/+/config`, `homeassistant/sensor/+/config`, `homeassistant/number/+/config` |
 | Home Assistant | abonnieren | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#` und für Discovery `homeassistant/#` |
 | Home Assistant | veröffentlichen | nur `<präfix>/zones/+/command/+` und `<präfix>/zones/+/command/+/+` |
+
+`<präfix>/matter/config` enthält das vollständige JSON-Objekt mit `version: 1`, `zones`
+und `plant`. `zones` ordnet jeder aktuell existierenden Raum-ID ihre freigegebenen
+Funktionscodes zu, auch wenn die Liste leer ist. Sobald die Bridge eine gültige Konfiguration
+übernommen hat, bietet sie für fehlende IDs keine Geräte an. Die Bridge akzeptiert
+MQTT-Nutzlasten bis 1 MiB.
 
 Der Zustandsbaum umfasst die acht einfachen Zonenwerte
 `current_temperature`, `setpoint`, `operating_mode`, `sensor_state`, `would_heat`,
@@ -71,12 +77,10 @@ außerdem `sensor_fault` und `window_alarm` je samt eigenem `attributes`,
 `mode/<mode_id>` und `parameter/<name>`. `sensor_fault` und `window_alarm` sind
 bewusst getrennte Entitäten -- ein Fenster-Alarm kann gelten, während der Sensor
 der Zone einwandfrei meldet, und die beiden dürfen sich deshalb nie gegenseitig
-überschreiben. `window_open_by_temperature` ist wie `override_active` ein
-schlichter, laufend gesendeter Zustand, keine eigene Meldungsart mit
-Zustellprotokoll: ob das aktuelle `window_open` der Zone aus einem
-Temperatursturz vermutet wurde statt aus einem echten Fensterkontakt zu stammen
-(`domain.window_temperature_drop`, je Zone einschaltbar, Vorgabe aus) -- die
-Home-Assistant-Entsprechung des Hinweischips auf der Startseite.
+überschreiben. `window_open_by_temperature` meldet den virtuellen Fensterkontakt
+ab dem erkannten Temperatursturz. Für die Regelung zählen die einstellbare
+Abschaltverzögerung und eine verwertbare Raumtemperatur.
+Die Zonenoption ist ab Werk ausgeschaltet.
 `<präfix>/state/outdoor_temperature` liegt außerhalb des
 Zonenbaums: es gibt genau eine Außentemperatur für die ganze Anlage, keine je
 Zone. Der Befehlsbaum nimmt genau
@@ -101,7 +105,7 @@ alles nicht ausdrücklich Erlaubte:
 {allow, {username, "thermoctl"}, publish, [
   "thermoctl/availability", "thermoctl/state/armed",
   "thermoctl/state/outdoor_temperature",
-  "thermoctl/zones/+/state/#", "zigbee2mqtt/+/set",
+  "thermoctl/zones/+/state/#", "thermoctl/matter/config", "zigbee2mqtt/+/set",
   "homeassistant/climate/+/config", "homeassistant/button/+/config",
   "homeassistant/binary_sensor/+/config", "homeassistant/sensor/+/config",
   "homeassistant/number/+/config"
@@ -212,7 +216,7 @@ thermoctl/zones/<id>/state/would_heat
 thermoctl/zones/<id>/state/last_switch              ISO-8601 mit Zeitzone
 thermoctl/zones/<id>/state/next_switch              ISO-8601 mit Zeitzone
 thermoctl/zones/<id>/state/override_active           true | false
-thermoctl/zones/<id>/state/window_open_by_temperature true | false, kein echter Kontakt -- aus Temperatursturz vermutet
+thermoctl/zones/<id>/state/window_open_by_temperature true | false, virtueller Fensterkontakt
 thermoctl/zones/<id>/state/sensor_fault             ON | OFF, samt .../attributes
 thermoctl/zones/<id>/state/window_alarm             ON | OFF, samt .../attributes -- eigene Entität, teilt sich nichts mit sensor_fault
 thermoctl/zones/<id>/state/mode/<mode_id>           Solltemperatur dieses Modus
@@ -293,13 +297,21 @@ die Oberfläche benutzt, mit denselben Grenzen:
 Ohne diesen Wert hätte, wer in Home Assistant den Knopf „Übersteuerung aufheben" sieht,
 keine Möglichkeit zu erkennen, ob es dort gerade etwas aufzuheben gibt.
 
-`state/window_open_by_temperature` zeigt, ob das aktuelle `window_open` der Zone aus
-einem steilen Temperatursturz vermutet wurde statt von einem echten Fensterkontakt zu
-stammen (`domain.window_temperature_drop`) -- nur wirksam für eine Zone ohne
-zugeordneten Fensterkontakt und mit eingeschaltetem Schalter. Ein schlichter,
-laufend gesendeter Diagnosewert wie `override_active` oben, keine eigene fünfte
-Meldungsart mit Zustellprotokoll: die Vermutung wirkt zwar wie ein echter Kontakt auf
-die Regelung, bekommt aber keinen eigenen Webhook-Alarm.
+`state/window_open_by_temperature` meldet `true` ab der Temperatursturz-Erkennung
+einer Zone ohne zugeordneten Fensterkontakt. Der virtuelle Kontakt meldet `false`,
+sobald ein beteiligter Fühler eine anhaltende Erholung zeigt oder die Höchstdauer
+abläuft (Vorgabe 120 Minuten, danach Erkennungspause). Nach einer Erholung
+muss ein Fühler sowohl den normalen Auslöser als auch einen neuen Sturz seit
+dem Schließen zeigen. Dazu speichert `zone_state` den Zeitpunkt
+des Schließens und vergleicht die bestätigte aktuelle Temperatur mit dem
+höchsten geglätteten Niveau dieses Fühlers seit dem Schließen. Sobald alle
+Vergleichsminuten des normalen Auslösers nach dem Schließen liegen, genügt
+wieder dieser Auslöser. Die von der Regelung
+ausgewertete Fensterlage wird nach der einstellbaren Abschaltverzögerung
+(Vorgabe 60 Minuten) nur bei verwertbarer Raumtemperatur wirksam. Fällt die
+Raumtemperatur aus, kann der Kontakt weiterhin offen melden. Die Fensterwirkung
+endet und die Alarmdauer beginnt mit der nächsten wirksamen Offenphase neu.
+Die Abschaltverzögerung zählt weiterhin ab der ursprünglichen Erkennung.
 
 Je Zone entsteht in Home Assistant ein eigenes Gerät (`via_device` auf den Dienst) mit
 Thermostat, Boost-Knopf, dem Knopf „Übersteuerung aufheben", den Diagnosewerten
@@ -337,7 +349,7 @@ Je Zone kommen außerdem drei `binary_sensor`-Entitäten hinzu: `sensor_fault`
 („Sensorstörung", bereits vorhanden), `window_alarm` („Fenster vergessen offen",
 eigenes Topic, eigene Entität, teilt sich nichts mit `sensor_fault`, weil
 beide Zustände gleichzeitig gelten können) und `window_open_by_temperature`
-(„Fenster vermutlich offen (Temperatur)", `entity_category: diagnostic` wie
+(„Fenster vermutlich offen (Temperatur)", `device_class: window`, `entity_category: diagnostic` wie
 „Übersteuerung aktiv" — ein laufend gesendeter Zustand, keine eigene Meldungsart mit
 Zustellprotokoll wie die beiden anderen). Anlagenweit, nicht je Zone, kommt eine
 `sensor`-Entität „Außentemperatur" hinzu, registriert einmalig zusammen mit der

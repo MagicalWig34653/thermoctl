@@ -1037,3 +1037,35 @@ def test_addon_bridge_waits_for_a_slow_zone_lookup(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     assert 'MATTER_BRIDGE_ZONES=[{"id":1,"name":"Bad"}]' in (pid_dir / "node-env").read_text()
+
+
+@pytest.mark.parametrize("addon", [False, True])
+def test_the_bridge_learns_how_it_is_run(tmp_path: Path, addon: bool) -> None:
+    """Die Betriebsart steht in der Hardware-Version der Bridge. Der Entrypoint nimmt der
+    Bridge alle THERMOCTL_*-Variablen, also bekommt sie die Angabe als eigene Variable."""
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    _thermoctl_wartet_auf_node(bin_dir, pid_dir)
+    extra = {"THERMOCTL_MATTER_BRIDGE": "on", "MATTER_BRIDGE_RUNTIME": "vom-betreiber"}
+    if addon:
+        options = tmp_path / "options.json"
+        options.write_text("{}")
+        extra |= {
+            "THERMOCTL_ADDON_OPTIONS_FILE": str(options),
+            "THERMOCTL_ADDON_OPTIONS_SCRIPT": str(ENTRYPOINT.with_name("thermoctl_optionen.py")),
+            "MATTER_BRIDGE_ZONES": "[]",
+        }
+    else:
+        # Eine von außen gesetzte Markierung ohne Optionsdatei zählt nicht.
+        extra["THERMOCTL_ENTRYPOINT_ADDON"] = "1"
+    result = _run_bridge_entrypoint(tmp_path, bin_dir, extra)
+    assert result.returncode == 0, result.stderr
+    expected = "addon" if addon else "docker"
+    assert f"MATTER_BRIDGE_RUNTIME={expected}\n" in (pid_dir / "node-env").read_text()
+
+
+def test_the_image_gives_the_bridge_the_version_from_pyproject() -> None:
+    """Die Bridge liest `../pyproject.toml` (im Abbild `/opt/pyproject.toml`): dieselbe Datei
+    wie im Repository, damit es für die Versionsnummer nur eine Quelle gibt."""
+    dockerfile = (ROOT / "docker" / "Dockerfile").read_text()
+    assert "COPY pyproject.toml /opt/pyproject.toml" in dockerfile

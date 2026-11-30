@@ -52,14 +52,24 @@ from zoneinfo import ZoneInfo
 
 import aiomqtt
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 import thermoctl.app as thermoctl_app
-from tests.helpers import create_mode, create_settings, create_zone, create_zone_state
+from tests.helpers import (
+    capability,
+    create_device,
+    create_mode,
+    create_settings,
+    create_user,
+    create_zone,
+    create_zone_state,
+    zone_mit_fuehler,
+)
 from thermoctl.app import _process_mqtt_message
 from thermoctl.config import Settings
 from thermoctl.db.base import Base
 from thermoctl.db.engine import create_engine_from_settings, session_factory, session_scope
+from thermoctl.db.models.identity import User
 from thermoctl.db.models.lookup import (
     ACTOR_SOURCES,
     OPERATING_MODES,
@@ -68,17 +78,22 @@ from thermoctl.db.models.lookup import (
     OperatingMode,
     SensorStatus,
 )
+from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
+from thermoctl.domain import integration_functions
 from thermoctl.domain.absence import start_absence
+from thermoctl.domain.fault_notice import sensor_notice, window_alarm_notice
 from thermoctl.domain.modes import update_setpoints
+from thermoctl.domain.principal import Principal
 from thermoctl.domain.schedule import cancel_override, resolved_setpoint, running_override
 from thermoctl.domain.zones import set_operating_mode
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.mqtt.commands import command_subscriptions
+from thermoctl.services import publishing
 from thermoctl.services.publishing import _send_zone_state
 
 pytestmark = pytest.mark.anyio
@@ -100,10 +115,17 @@ BRUECKE_MIN, BRUECKE_MAX = "5.0", "30.0"
 MATTER_AUS, MATTER_HEIZEN = 0, 4
 STATUS_CONSTRAINT_ERROR, STATUS_INVALID_IN_STATE = 0x87, 0xCB
 
-BEFEHL = re.compile(rf"^{PREFIX}/zones/(\d+)/command/(temporary_setpoint|operating_mode)$")
-ZUSTAND = re.compile(
-    rf"^{PREFIX}/zones/(\d+)/state/(current_temperature|setpoint|operating_mode|would_heat|override_active)$"
+BEFEHL = re.compile(
+    rf"^{PREFIX}/zones/(\d+)/command/(temporary_setpoint|operating_mode|boost|cancel_override)$"
 )
+ZONENZUSTAENDE = (
+    "current_temperature", "setpoint", "operating_mode", "would_heat", "override_active",
+    "window_open_by_temperature", "sensor_fault", "window_alarm",
+)
+ANLAGENTHEMEN = {
+    f"{PREFIX}/matter/config", f"{PREFIX}/state/outdoor_temperature", f"{PREFIX}/state/armed",
+}
+ZUSTAND = re.compile(rf"^{PREFIX}/zones/\d+/state/({'|'.join(ZONENZUSTAENDE)})$")
 
 
 @pytest.fixture
@@ -418,7 +440,7 @@ class Anlage:
     async def _bruecke_abonniert(self) -> bool:
         clients = (await self._status())["clients"]
         bruecke = [t for id_, ts in clients.items() if not id_.endswith("-py") for t in ts]
-        return len(bruecke) >= 5 * len(self.zonen)
+        return len(bruecke) == len(ZONENZUSTAENDE) * len(self.zonen) + len(ANLAGENTHEMEN)
 
     async def herunterfahren(self) -> None:
         for task in self._tasks:
@@ -508,8 +530,7 @@ class Anlage:
         return ergebnis
 
     async def leitung_pruefen(self) -> None:
-        """Die Brücke sendet nur die zwei erlaubten Befehle (nie setpoint), QoS 1, ohne retain,
-        und abonniert nur die fünf Zustände je Zone."""
+        """Die Brücke hält sich an die erlaubten Einzel-Topics und sendet ohne Retain."""
         for eintrag in await self.bruecken_publikationen():
             assert BEFEHL.match(eintrag["topic"]), f"Unerlaubtes Topic: {eintrag['topic']}"
             assert not eintrag["topic"].endswith("/command/setpoint")
@@ -519,7 +540,9 @@ class Anlage:
             if id_.endswith("-py"):
                 continue
             for thema in themen:
-                assert ZUSTAND.match(thema), f"Unerlaubtes Abonnement: {thema}"
+                assert thema in ANLAGENTHEMEN or ZUSTAND.match(thema), (
+                    f"Unerlaubtes Abonnement: {thema}"
+                )
 
     # -- thermoctl: Zustand veröffentlichen, Direktbefehle --------------------------------
 
@@ -534,6 +557,49 @@ class Anlage:
         """Wie Home Assistant: veröffentlicht einen Befehl am Broker (nicht über die Brücke)."""
         assert self._ha is not None
         await self._ha.publish(f"{PREFIX}/zones/{zone}/command/{befehl}", nutzlast, qos=1)
+
+    async def matter_konfigurieren(
+        self, zonen: dict[int, list[str]], anlage: list[str]
+    ) -> None:
+        """Wie die PWA: Freigaben über die Domänenfunktion speichern, danach veröffentlicht
+        thermoctl selbst `matter/config`. Nicht genannte Zonen behalten ihre Werte."""
+        assert self.client is not None
+        katalog = integration_functions.CATALOGS[integration_functions.MATTER].functions
+        with session_scope(self.factory) as session:
+            benutzer = session.scalars(
+                select(User.id).where(User.username == "matter-pwa")
+            ).first() or create_user(session, "matter-pwa").id
+            akteur = Principal(user_id=benutzer, token_id=None, grants=frozenset())
+
+            def setzen(code: str, zone: int | None, an: bool) -> None:
+                try:
+                    integration_functions.set_function(
+                        session, akteur, integration_functions.MATTER, code, zone, an
+                    )
+                except integration_functions.FunctionUnavailable:
+                    # Nicht Verfügbares veröffentlicht thermoctl ohnehin nie.
+                    if an:
+                        raise
+
+            for funktion in katalog:
+                if funktion.level == "plant":
+                    setzen(funktion.code, None, funktion.code in anlage)
+                    continue
+                for zone, codes in zonen.items():
+                    setzen(funktion.code, zone, funktion.code in codes)
+        with session_scope(self.factory) as session:
+            assert await publishing.send_matter_config(session, self.client, PREFIX)
+
+    async def entitaet_zeigt(
+        self, name: str, cluster: str, attribut: str, wert: bool | int | None
+    ) -> None:
+        async def stimmt() -> bool:
+            gelesen = await self.knoten.aufruf(
+                "readEntity", name=name, cluster=cluster, attribute=attribut
+            )
+            return gelesen == {"reachable": True, "value": wert}
+
+        await self.warten(stimmt, f"Matter-Endpunkt {name} meldet {attribut}={wert!r} nicht")
 
     def zustaende(self, zone: int, schluessel: str, ab: int = 0) -> list[str]:
         """Nutzlasten, die thermoctl für `state/<schluessel>` gesendet hat (ab Index `ab`)."""
@@ -1085,20 +1151,12 @@ async def test_die_bruecke_sendet_nie_command_setpoint_und_nichts_ausser_den_zwe
     assert not any(p["topic"].endswith("/command/setpoint") for p in publikationen)
     assert all((p["qos"], p["retain"]) == (1, False) for p in publikationen)
     await anlage.leitung_pruefen()
-    # Abonniert sind genau die fünf Zustände je Zone.
+    # Abonniert sind genau die vorgesehenen Einzel-Topics.
     clients = (await anlage._status())["clients"]
     bruecke = [t for id_, ts in clients.items() if not id_.endswith("-py") for t in ts]
-    assert sorted(bruecke) == sorted(
-        f"{PREFIX}/zones/{z}/state/{k}"
-        for z in anlage.zonen.values()
-        for k in (
-            "current_temperature",
-            "setpoint",
-            "operating_mode",
-            "would_heat",
-            "override_active",
-        )
-    )
+    assert set(bruecke) == ANLAGENTHEMEN | {
+        f"{PREFIX}/zones/{z}/state/{k}" for z in anlage.zonen.values() for k in ZONENZUSTAENDE
+    }
 
 
 # -- (k) Zwei Zonen -----------------------------------------------------------------------
@@ -1133,3 +1191,125 @@ async def test_zwei_zonen_sind_unabhaengig(anlage: Anlage) -> None:
     await anlage.matter_zeigt(b, was="B zeigt nicht Aus", systemMode=MATTER_AUS)
     await anlage.matter_bleibt(a, systemMode=MATTER_HEIZEN, occupiedHeatingSetpoint=2100)
     assert anlage.modus(a) == "auto"
+
+
+async def test_matter_boost_erzeugt_eine_uebersteuerung_bis_zur_schaltung_und_beendet_sie(
+    anlage: Anlage,
+) -> None:
+    zone = anlage.zonen["A"]
+    name = "Wohnzimmer Boost"
+    await anlage.matter_konfigurieren({zone: ["thermostat", "boost"]}, [])
+    await anlage.entitaet_zeigt(name, "onOff", "onOff", False)
+    await anlage.knoten.aufruf("invokeBoost", name=name, command="on")
+    await anlage.knoten.aufruf("invokeBoost", name=name, command="on")
+    await anlage.warten(
+        lambda: bool(anlage.uebersteuerungen(zone, laufend=True)),
+        "thermoctl hat keine Boost-Übersteuerung angelegt",
+    )
+    (boost,) = anlage.uebersteuerungen(zone)
+    assert boost.ends_at == _lokal(22)
+    assert boost.temperature_c == Decimal(NACHT_C)
+    await anlage.matter_zeigt(zone, was="Boost-Sollwert fehlt", occupiedHeatingSetpoint=1800)
+    await anlage.entitaet_zeigt(name, "onOff", "onOff", True)
+
+    # Der reguläre MQTT-Abbruch nutzt die Domain-Uhr, der Start die Uhr im App-Modul.
+    with mock.patch("thermoctl.domain.schedule.utcnow", anlage.uhr):
+        await anlage.knoten.aufruf("invokeBoost", name=name, command="off")
+        await anlage.warten(
+            lambda: anlage.laufende_uebersteuerung(zone) is None, "Boost endet nicht"
+        )
+    await anlage.matter_zeigt(zone, was="Planwert fehlt", occupiedHeatingSetpoint=2100)
+    await anlage.entitaet_zeigt(name, "onOff", "onOff", False)
+    (abgebrochen,) = anlage.uebersteuerungen(zone)
+    assert abgebrochen.cancelled_at is not None
+    assert await anlage.bruecken_befehle(zone) == [
+        ("boost", "boost"), ("cancel_override", "cancel_override"),
+    ]
+    await anlage.leitung_pruefen()
+
+
+async def test_abgelehnter_boost_ohne_zeitplan_springt_auf_aus_zurueck(anlage: Anlage) -> None:
+    zone = anlage.zonen["A"]
+    name = "Wohnzimmer Boost"
+    with session_scope(anlage.factory) as session:
+        session.execute(delete(SchedulePoint).where(SchedulePoint.zone_id == zone))
+    await anlage.matter_konfigurieren({zone: ["boost"]}, [])
+    await anlage.entitaet_zeigt(name, "onOff", "onOff", False)
+    ab = len(anlage.beobachtet)
+    await anlage.knoten.aufruf("invokeBoost", name=name, command="on")
+    await anlage.warten(
+        lambda: anlage.zustaende(zone, "override_active", ab) == ["false"],
+        "thermoctl hat den abgelehnten Boost nicht mit dem alten Zustand beantwortet",
+    )
+    await asyncio.sleep(0.6)
+    await anlage.entitaet_zeigt(name, "onOff", "onOff", False)
+    assert anlage.uebersteuerungen(zone) == []
+    assert await anlage.bruecken_befehle(zone) == [("boost", "boost")]
+
+
+async def test_matter_sensoren_zeigen_die_echten_thermoctl_publikationen(anlage: Anlage) -> None:
+    assert anlage.client is not None
+    zone = anlage.zonen["A"]
+    with session_scope(anlage.factory) as session:
+        state = session.get(ZoneState, zone)
+        setting = session.get(Setting, 1)
+        assert state is not None and setting is not None
+        state.temperature_c = Decimal("21.13")
+        state.window_open_by_temperature = True
+        device = create_device(session, "Test-Außenfühler")
+        setting.outdoor_temperature_source_device_id = device.id
+        session.add(
+            Measurement(
+                device_id=device.id,
+                capability_id=capability(session, "temperature").id,
+                value_numeric=Decimal("-3.215"),
+                measured_at=anlage.uhr(),
+                received_at=anlage.uhr(),
+            )
+        )
+        raum = session.get(Zone, zone)
+        assert raum is not None
+        zone_mit_fuehler(session, raum, create_device(session, "Test-Raumfühler"))
+        raum.window_temp_drop_detection_enabled = True
+    await anlage.matter_konfigurieren(
+        {zone: ["window_contact", "temperature", "sensor_fault", "window_alarm"]},
+        ["outdoor_temperature", "armed"],
+    )
+
+    stoerung = sensor_notice(f"sensor:{zone}", "Wohnzimmer", "ok", "veraltet", Decimal(FROST_C))
+    alarm = window_alarm_notice(f"fenster:{zone}", "Wohnzimmer", False, True)
+    assert stoerung is not None and alarm is not None
+    await publishing.send_fault_notice(anlage.client, stoerung, PREFIX)
+    await publishing.send_window_alarm_notice(anlage.client, alarm, PREFIX)
+    publication_state = publishing.PublicationState()
+    with session_scope(anlage.factory) as session:
+        await publishing.cycle(session, anlage.client, publication_state, PREFIX, anlage.uhr())
+
+    await anlage.entitaet_zeigt("Wohnzimmer Fenster", "booleanState", "stateValue", False)
+    await anlage.entitaet_zeigt("Wohnzimmer Störung", "booleanState", "stateValue", False)
+    await anlage.entitaet_zeigt("Wohnzimmer Fensteralarm", "booleanState", "stateValue", False)
+    await anlage.entitaet_zeigt(
+        "Wohnzimmer Temperatur", "temperatureMeasurement", "measuredValue", 2113
+    )
+    await anlage.entitaet_zeigt("Außentemperatur", "temperatureMeasurement", "measuredValue", -322)
+    await anlage.entitaet_zeigt("Regelung unscharf", "booleanState", "stateValue", False)
+
+    with session_scope(anlage.factory) as session:
+        state = session.get(ZoneState, zone)
+        setting = session.get(Setting, 1)
+        assert state is not None and setting is not None
+        state.window_open_by_temperature = False
+        setting.control_armed = True
+    stoerung = sensor_notice(f"sensor:{zone}", "Wohnzimmer", "veraltet", "ok", Decimal(FROST_C))
+    alarm = window_alarm_notice(f"fenster:{zone}", "Wohnzimmer", True, False)
+    assert stoerung is not None and alarm is not None
+    await publishing.send_fault_notice(anlage.client, stoerung, PREFIX)
+    await publishing.send_window_alarm_notice(anlage.client, alarm, PREFIX)
+    with session_scope(anlage.factory) as session:
+        await publishing.cycle(session, anlage.client, publication_state, PREFIX, anlage.uhr())
+
+    await anlage.entitaet_zeigt("Wohnzimmer Fenster", "booleanState", "stateValue", True)
+    await anlage.entitaet_zeigt("Wohnzimmer Störung", "booleanState", "stateValue", True)
+    await anlage.entitaet_zeigt("Wohnzimmer Fensteralarm", "booleanState", "stateValue", True)
+    await anlage.entitaet_zeigt("Regelung unscharf", "booleanState", "stateValue", True)
+    assert await anlage.bruecken_befehle() == []

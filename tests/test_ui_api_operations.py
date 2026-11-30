@@ -1061,7 +1061,16 @@ def test_settings_show_every_group_with_limits(client_als: Als, session: Session
         "window_alarm_open_minutes",
         "window_alarm_outdoor_threshold_c",
     ]
-    assert len(body["window_temp_drop"]) == 6
+    assert {
+        f["name"]: (f["value"], f["minimum"], f["maximum"])
+        for f in body["window_temp_drop"]
+    } == {
+        "window_temp_drop_window_minutes": ("15", "5", "60"),
+        "window_temp_drop_threshold_k": ("0.8", "0.3", "5.0"),
+        "window_temp_drop_heating_off_minutes": ("60", "15", "720"),
+        "window_temp_drop_max_suspected_minutes": ("120", "60", "720"),
+        "window_temp_drop_silence_minutes": ("60", "15", "480"),
+    }
     failure = body["sensor_failure"]
     assert failure["profile_name"] == "Notbetrieb Vorgabe"
     assert (failure["fixed_on_seconds"], failure["fixed_off_seconds"]) == (600, 1200)
@@ -1392,11 +1401,13 @@ def test_window_alarm_and_temp_drop_thresholds_are_saved(
 
     current = {f["name"]: f["value"] for f in body["window_temp_drop"]}
     current["window_temp_drop_window_minutes"] = "20"
+    current["window_temp_drop_heating_off_minutes"] = "120"
     body = _call(client, "PUT", "/ui-api/settings/window-temp-drop", {"values": current}).json()
     assert next(f for f in body["window_temp_drop"]
                 if f["name"] == "window_temp_drop_window_minutes")["value"] == "20"
     session.refresh(row)
     assert row.window_temp_drop_window_minutes == 20
+    assert row.window_temp_drop_heating_off_minutes == 120
     assert len(_ereignisse(session, "setting")) == 2
 
 

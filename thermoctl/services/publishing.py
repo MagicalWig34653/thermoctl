@@ -59,7 +59,12 @@ from thermoctl.db.models.sensor_failure import (
 )
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
-from thermoctl.domain import emergency_actuator_plan, emergency_cycle, sensor_failure_policy
+from thermoctl.domain import (
+    emergency_actuator_plan,
+    emergency_cycle,
+    integration_functions,
+    sensor_failure_policy,
+)
 from thermoctl.domain.emergency_operation import STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG
 from thermoctl.domain.fault import OK
 from thermoctl.domain.fault_notice import (
@@ -117,6 +122,7 @@ from thermoctl.integrations.mqtt.publication import (
     window_temperature_detected_discovery,
     zone_discovery,
 )
+from thermoctl.services import cluster
 from thermoctl.services.device_commands import (
     EXECUTED,
     FAILED,
@@ -339,6 +345,27 @@ async def send_window_alarm_notice(
         )
 
 
+async def send_matter_config(session: Session, client: MqttPublisher, prefix: str) -> bool:
+    """Sendet die aktuelle Matter-Freigabe retained, solange diese Instanz führt."""
+    _finish_database_work(session)
+    topic = f"{prefix.strip('/')}/matter/config"
+    try:
+        # Eigene Lesesitzung: keine alten ORM-Objekte aus dem Regelzyklus.
+        with Session(bind=session.get_bind(), join_transaction_mode="create_savepoint") as reader:
+            with reader.begin():
+                config = integration_functions.published_config(reader, integration_functions.MATTER)
+            payload = json.dumps(config, separators=(",", ":"))
+            # Frische Transaktion: Eine Übernahme während des Konfigurationslesens
+            # muss auch unter Snapshot-Isolation sichtbar sein.
+            with reader.begin():
+                if not cluster.is_leader(reader, holder=cluster.instance_id()):
+                    return False
+        return await client.publishing(topic, payload, switches=False, retained=True)
+    except Exception:
+        log.exception("Matter-Konfiguration konnte nicht veröffentlicht werden", extra={"topic": topic})
+        return False
+
+
 async def cycle(
     session: Session,
     client: MqttPublisher,
@@ -513,6 +540,8 @@ async def cycle(
             notice_sink,
             setting_row,
         )
+    if await send_matter_config(session, client, prefix):
+        sent_count += 1
     return sent_count
 
 

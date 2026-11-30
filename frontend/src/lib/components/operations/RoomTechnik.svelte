@@ -200,7 +200,7 @@
         <details class="rounded-lg border" bind:open={openGroups.window}>
           <summary class="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold">{@render groupHead('Fenster', 'window')}</summary>
           <div class="space-y-4 px-3 pt-1 pb-4">
-            <ToggleRow id={idOf('window_temp_drop_detection_enabled')} label="Fenster per Temperatursturz erkennen" description="Erkennt ein offenes Fenster auch ohne Kontakt." help="temp_drop" bind:checked={draft.window_temp_drop} error={err('window_temp_drop_detection_enabled')} />
+            <ToggleRow id={idOf('window_temp_drop_detection_enabled')} label="Virtueller Fensterkontakt" description="Meldet einen Temperatursturz als vermutlich offenes Fenster. Für die Regelung zählt der Kontakt nach der anlagenweiten Abschaltverzögerung und nur bei verwertbarer Raumtemperatur. In Räumen mit ausschließlich Ein/Aus-Aktoren schaltet ein offenes Fenster die Heizung nicht ab. Ein zugeordneter Fensterkontakt hat Vorrang." help="temp_drop" bind:checked={draft.window_temp_drop} error={err('window_temp_drop_detection_enabled')} />
           </div>
         </details>
 

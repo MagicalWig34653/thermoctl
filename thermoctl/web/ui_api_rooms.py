@@ -51,6 +51,7 @@ from thermoctl.domain.schedule import (
     resolved_setpoint,
 )
 from thermoctl.domain.ui_profile import WebUiProfile
+from thermoctl.domain.zone_settings import on_off_actuators_only
 from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
 from thermoctl.services import cluster
 from thermoctl.web.shared.control import PI_FALLBACK_LABELS
@@ -128,7 +129,9 @@ class SensorOut(BaseModel):
     status_code: str
     status_label: str
     stuck: bool
+    #: Für die Regelung wirksame Fensterlage.
     window_open: bool | None
+    #: Virtueller Fensterkontakt ab Erkennung, auch vor der Heizungsabschaltung.
     window_open_by_temperature: bool
     window_alarm: bool
 
@@ -262,6 +265,8 @@ class RoomOut(BaseModel):
     #: Schwelle wie die Regelung). Für die Wohnungssicht: ein Effekt, keine Ursache.
     measurement_stale: bool
     sensor: SensorOut
+    #: Ein gemeldeter virtueller Kontakt kann in EIN/AUS-Räumen nicht abschalten.
+    virtual_window_heating_exempt: bool
     setpoint: SetpointOut
     override: OverrideOut | None
     decision: DecisionOut | None
@@ -509,6 +514,10 @@ def _rooms(
                     window_open=state.window_open if state is not None else None,
                     window_open_by_temperature=bool(state and state.window_open_by_temperature),
                     window_alarm=bool(state and state.window_alarm),
+                ),
+                virtual_window_heating_exempt=(
+                    bool(state and state.window_open_by_temperature)
+                    and on_off_actuators_only(session, zone)
                 ),
                 setpoint=SetpointOut(
                     temperature_c=format(setpoint.temperature_c, "f"),

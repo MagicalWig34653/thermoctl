@@ -17,6 +17,7 @@ from thermoctl.domain.sensor_failure_policy import (
     save_zone_policy,
     validate_zone_timing,
 )
+from thermoctl.domain.thermostat_mode import switches
 
 MAXIMUM_VALVE_PROTECTION_INTERVAL_DAYS = 3650
 MAXIMUM_VALVE_PROTECTION_DURATION_MINUTES = 5_256_000
@@ -47,6 +48,30 @@ class ControlParameters:
     pi_feedforward_enabled: bool = False
     pi_feedforward_gain: Decimal = Decimal("0.020")
     pi_feedforward_smoothing_hours: int = 3
+
+
+def on_off_actuators_only(session: Session, zone: Zone) -> bool:
+    """True exactly when `Situation.on_off_actuators_only` should be — the zone has at
+    least one actuator and all of them are switched by thermoctl
+    (`switches(ZoneDevice.thermostat_mode)`).
+
+    Deliberately its own tiny query rather than reusing `pi_eligibility()`:
+    that one also resolves each device's capabilities for PI's own, unrelated
+    eligibility question, and calling it here would run that extra work on every
+    cycle for every zone, PI enabled or not, just to read the one flag this needs.
+    """
+    actuator_role = session.scalar(select(DeviceRole).where(DeviceRole.code == "actuator"))
+    if actuator_role is None:
+        return False
+    flags = list(
+        session.scalars(
+            select(ZoneDevice.thermostat_mode).where(
+                ZoneDevice.zone_id == zone.id,
+                ZoneDevice.device_role_id == actuator_role.id,
+            )
+        )
+    )
+    return bool(flags) and all(switches(mode) for mode in flags)
 
 
 def _or_standard[T](zone_value: T | None, default: T) -> T:

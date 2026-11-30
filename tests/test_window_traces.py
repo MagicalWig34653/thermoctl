@@ -19,7 +19,7 @@ from tests.helpers import (
     sensor_status_of,
 )
 from tests.test_ingest import _capability as capability
-from tests.window_traces import AIRINGS, JITTERY_SENSOR, NOT_AIRINGS, Trace
+from tests.window_traces import AIRING_A, AIRINGS, JITTERY_SENSOR, NOT_AIRINGS, Trace
 from thermoctl.db.models.device import ZoneTemperatureSource
 from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.state import ZoneState
@@ -75,7 +75,7 @@ def test_a_real_airing_is_noticed_in_time(session: Session, name: str) -> None:
 
     assert open_at, "the airing was never noticed"
     # Not before the fall starts (that would be a false trigger on the quiet lead-in),
-    # and soon enough that withholding heat still saves something.
+    # and soon enough for the virtual contact to report the airing.
     assert trace.onset_s <= open_at[0] <= trace.onset_s + 30 * 60
 
 
@@ -91,3 +91,12 @@ def test_a_sensor_jittering_by_the_threshold_is_the_known_limit(
     """Held down rather than left to prose: temperature alone cannot tell this
     from an airing. A higher threshold for such a sensor silences it."""
     assert bool(_replay(session, JITTERY_SENSOR, threshold_k)) is triggers
+
+
+def test_real_airing_closes_after_sustained_recovery(session: Session) -> None:
+    open_at = _replay(session, AIRING_A)
+
+    assert 3360 in open_at  # lowest reported temperature
+    assert 3660 in open_at  # first rise, too early to confirm
+    assert 3900 not in open_at  # confirmed rise
+    assert max(open_at) < 3900

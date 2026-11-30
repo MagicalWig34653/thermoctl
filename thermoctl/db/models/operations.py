@@ -245,23 +245,14 @@ class Setting(Base):
     window_temp_drop_threshold_k: Mapped[Decimal] = mapped_column(
         Numeric(3, 1), default=Decimal("0.8"), server_default=text("0.8"), nullable=False
     )
-    window_temp_drop_hold_minutes: Mapped[int] = mapped_column(
-        Integer, default=30, server_default=text("30"), nullable=False
+    window_temp_drop_heating_off_minutes: Mapped[int] = mapped_column(
+        Integer, default=60, server_default=text("60"), nullable=False
     )
-    # Second cross-review addition: how long a gap between two detected cycles
-    # is still tolerated as the same cumulative streak continuing --
-    # `domain.window_temperature_drop.WINDOW_TEMP_DROP_GAP_TOLERANCE_MINUTES`.
-    window_temp_drop_gap_tolerance_minutes: Mapped[int] = mapped_column(
-        Integer, default=10, server_default=text("10"), nullable=False
-    )
-    # Cross-review addition: a hard cap on one cumulative streak of
-    # suspicion, closing the feedback loop the hold alone does not bound --
-    # `domain.window_temperature_drop.WINDOW_TEMP_DROP_MAX_SUSPECTED_MINUTES`.
+    # Maximum duration of an open virtual contact, measured from detection.
     window_temp_drop_max_suspected_minutes: Mapped[int] = mapped_column(
-        Integer, default=90, server_default=text("90"), nullable=False
+        Integer, default=120, server_default=text("120"), nullable=False
     )
-    # How long detection stands down once the cap above fires --
-    # `domain.window_temperature_drop.WINDOW_TEMP_DROP_SILENCE_MINUTES`.
+    # How long detection pauses after the maximum duration is reached.
     window_temp_drop_silence_minutes: Mapped[int] = mapped_column(
         Integer, default=60, server_default=text("60"), nullable=False
     )

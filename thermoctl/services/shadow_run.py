@@ -86,8 +86,12 @@ from thermoctl.domain.temperature_source_health import (
     WallProbeReading,
     evaluate_source_health,
 )
-from thermoctl.domain.thermostat_mode import MODE_READING_ONLY, switches
-from thermoctl.domain.zone_settings import ControlParameters, control_parameters
+from thermoctl.domain.thermostat_mode import MODE_READING_ONLY
+from thermoctl.domain.zone_settings import (
+    ControlParameters,
+    control_parameters,
+    on_off_actuators_only,
+)
 from thermoctl.services.emergency_prior import entry_prior_hint
 from thermoctl.services.ingest import zone_room_temperature, zone_sensor_device_ids
 from thermoctl.services.temperature_source_health import zone_candidates
@@ -305,7 +309,7 @@ def _seed_recovery_phase_marker(session: Session, zone: Zone, now: datetime) -> 
 def _window_situation(
     session: Session, zone: Zone, state: ZoneState | None, now: datetime
 ) -> tuple[bool, int | None]:
-    """Window state and duration since the last closing, from history."""
+    """Effective window state and time since the last real contact closure."""
     if state is None or state.window_open is not False:
         return bool(state and state.window_open), None
 
@@ -343,30 +347,6 @@ def _window_situation(
     if last_closed is None:
         return False, None
     return False, max(0, int((now - last_closed).total_seconds()))
-
-
-def _on_off_actuators_only(session: Session, zone: Zone) -> bool:
-    """True exactly when `Situation.on_off_actuators_only` should be — the zone has at
-    least one actuator and all of them are switched by thermoctl
-    (`switches(ZoneDevice.thermostat_mode)`).
-
-    Deliberately its own tiny query rather than reusing `_pi_actuator_profiles()`:
-    that one also resolves each device's capabilities for PI's own, unrelated
-    eligibility question, and calling it here would run that extra work on every
-    cycle for every zone, PI enabled or not, just to read the one flag this needs.
-    """
-    actuator_role = session.scalar(select(DeviceRole).where(DeviceRole.code == "actuator"))
-    if actuator_role is None:
-        return False
-    flags = list(
-        session.scalars(
-            select(ZoneDevice.thermostat_mode).where(
-                ZoneDevice.zone_id == zone.id,
-                ZoneDevice.device_role_id == actuator_role.id,
-            )
-        )
-    )
-    return bool(flags) and all(switches(mode) for mode in flags)
 
 
 def _with_solar_setback(
@@ -2077,11 +2057,8 @@ def _process_zone(
         assert sensor_status_row is not None, "sensor_status-Zeile fehlt zur Referenz"
         sensor_status = sensor_status_row.code
     window_open, window_closed_for_s = _window_situation(session, zone, state, now)
-    # Read straight off the already-persisted state, not recomputed: `state`
-    # itself is `advance_zone_state`'s own result for this exact cycle, which set
-    # `window_open` and `window_open_by_temperature` together
-    # (`services/ingest.py`). `bool(state and ...)` matches `_window_situation`'s
-    # own `bool(state and state.window_open)` immediately above for a missing row.
+    # This flag also covers the observation-only part of a virtual episode.
+    # The effective window state above is the only one that gates heating.
     window_open_by_temperature = bool(state and state.window_open_by_temperature)
 
     setpoint = resolved_setpoint(session, zone, now)
@@ -2145,7 +2122,7 @@ def _process_zone(
     # `decide()` never sees.
     vacation = running_vacation(session, now)
     protection_due, protection_was_active = _advance_valve_protection(session, zone, state, now)
-    on_off_actuators_only = _on_off_actuators_only(session, zone)
+    only_on_off_actuators = on_off_actuators_only(session, zone)
 
     situation = Situation(
         measured_c=measured_c,
@@ -2165,7 +2142,7 @@ def _process_zone(
         # Also true in the first cycle at/after the deadline: the previous on-state
         # still came from protection and must not turn into an endless hysteresis hold.
         valve_protection_active=protection_was_active,
-        on_off_actuators_only=on_off_actuators_only,
+        on_off_actuators_only=only_on_off_actuators,
     )
     decision = decide(situation)
     if sensor_failure_outcome is not None and sf_stage == emergency_operation.STAGE_ERSATZQUELLE:

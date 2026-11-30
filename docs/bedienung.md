@@ -305,6 +305,19 @@ vergleicht jeden Fühler mit seinem Stand zu Beginn des Zeitfensters, Vorgabe 0,
 die Absenkung bleibt nie unter dem Frostschutz des Raums) und **Außenfühler** (Quelle der
 Außentemperatur). Ein leeres Feld in einem Raum bedeutet überall: Wert erben.
 
+Der **virtuelle Fensterkontakt** meldet das Fenster ab dem bestätigten Temperatursturz
+als vermutlich offen. Für die Regelung zählt der Kontakt nach der Abschaltverzögerung
+(Vorgabe 60 Minuten), solange der Raum eine verwertbare Temperatur hat. Fällt der
+Raumwert aus, endet die Wirkung. Bei frischen Werten zählt die Verzögerung weiter
+ab der ursprünglichen Erkennung. Der Fensteralarm zählt ab Beginn der wirksamen
+Offenphase und startet nach einem Ausfall neu.
+
+Der Kontakt schließt, sobald sich ein abgekühlter Fühler anhaltend um mindestens
+0,3 K erholt, oder sobald die Höchstdauer ab Erkennung erreicht ist
+(Vorgabe 120 Minuten, danach Erkennungspause).
+In Räumen mit ausschließlich Ein/Aus-Aktoren schaltet ein offenes Fenster die Heizung nicht ab.
+Die Meldung und der Fensteralarm bleiben dort verfügbar.
+
 ![Regelvorgaben mit Hysterese, Mindest-Ein- und -Ausschaltdauer und Sensor- und Fensterwerten](bilder/anlage-einstellungen.png)
 
 ## System & Betrieb
