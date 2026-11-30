@@ -2,12 +2,32 @@
 
 Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Unveröffentlicht auf `main` (Karten 1A130808, 3BDEF2BD, BE34F167):** Matter gleichwertig zu MQTT, soweit
+  Matter das hergibt, virtueller Fensterkontakt und Matter-Herkunftsangaben. Keine Versionsnummer, kein Tag:
+  eine Veröffentlichung braucht die Freigabe des Projektinhabers.
+- **Matter-Funktionen (unveröffentlicht):** Unter Verbindungen → „Matter (Apple Home)“ ist je Funktion für alle
+  Räume und je Raum wählbar, was die Bridge anbietet (Raum > alle Räume > Vorgabe; Vorgabe an: Thermostat,
+  Fensterkontakt, Außentemperatur; aus: Raumtemperatur als Sensor, Boost, Sensorstörung, Fensteralarm,
+  „Regelung unscharf“). Ein Fensterkontakt wird nur Räumen mit Temperatursturz-Erkennung, Temperaturfühler und
+  ohne echten Kontakt angeboten; echte Kontakte erscheinen nicht über Matter. thermoctl veröffentlicht die Wahl
+  retained auf `<präfix>/matter/config` (jeder Zyklus nach den Aktorbefehlen und sofort nach einer Änderung, nur
+  die führende Instanz; ein Sendefehler berührt die Regelung nicht). Die Bridge übernimmt sie zur Laufzeit,
+  Kopplungen und Endpunktnummern bleiben; ein in gültiger Konfiguration fehlender Raum bietet nichts an. Neue
+  Räume brauchen weiter einen Neustart der Bridge. Zuordnungstabelle MQTT ↔ Matter und die Prüfschritte für
+  Apple Home: [matter.md](matter.md). Broker mit ACL: thermoctl muss `<präfix>/matter/config` schreiben, die
+  Bridge es lesen dürfen. Geprüft mit virtuellem Matter-Controller und der echten thermoctl-Befehlsverarbeitung;
+  **nicht an Apple Home, Home Assistant oder Google Home geprüft.**
+- **Matter-Herkunftsangaben (unveröffentlicht):** Bridge und gebrückte Geräte melden Hersteller, Modell,
+  Seriennummer und thermoctl-Version (aus `pyproject.toml`), die Bridge zusätzlich Projektseite und Betriebsart
+  (Home-Assistant-Add-on, Docker, Node.js). Hersteller-ID bleibt die Test-ID 0xFFF1. Mit virtuellem Controller
+  geprüft, auch der Wechsel von einem 0.28.0-Speicher ohne neues Koppeln; Ansicht in Apple Home offen
+  (`matter.md`, Punkt 8).
 - **0.28.0 freigegeben am 2026-11-30** (Projektinhaber über das Brain, Karte 9B82F340: Release Matter-Einrichtung per PWA). Davor 0.27.0 vom selben Tag. An der Anlage wurde nichts aktualisiert.
 - **Matter in der PWA (Karte 9B82F340, seit 0.28.0):**
   System & Betrieb → Verbindungen hat einen Eintrag „Matter (Apple Home)“ (Status ohne Codes) und einen eigenen
   Abschnitt: Status (an/aus, läuft/startet/gestoppt/Fehler aus `last-error.json`, Port, MQTT, Zonen, Hinweis bei
-  geänderten Zonen), Liste „In Apple Home verfügbar“ (heute je Zone ein Thermostat; nimmt später ein Feld
-  `entities` an, Karte 1A130808), gekoppelte Systeme (Fabrics mit Hersteller aus der VID) je mit „Entfernen“,
+  geänderten Zonen), Liste „In Apple Home verfügbar“ (aus dem Feld
+  `entities` des Bridge-Status), gekoppelte Systeme (Fabrics mit Hersteller aus der VID) je mit „Entfernen“,
   QR-Code (`uqr`, im Browser) und Zahlencode **solange ein Kopplungsfenster offen ist**: ungekoppelt das
   Erstfenster mit dem festen Code, gekoppelt über „Weiteres System koppeln“ ein 15-Minuten-Fenster mit
   **Enhanced Commissioning** (frischer Passcode und Discriminator je Fenster, vorzeitig schließbar, widerrufener
@@ -45,7 +65,7 @@ Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **I-Anteil anzeigen (Karte 5481A15A, Teil 1, seit 0.26.0):** Nur lesend und nur für das Anlagenprofil (Wohnungskonten bekommen serverseitig keine Werte): Karte auf der Raumseite (`rooms[].pi`: Wert und letzter Reset), Reihe im Verlauf (`/ui-api/history`: `buckets[].pi_integral`, `pi_resets`), Kachel „Temperaturverlauf“ mit „I-Anteil zeigen“, Kachel „Regler“ (`controller`). Der Reset-Zeitpunkt wird aus `shadow_decision` gelesen (`pi_integrator_action = zurueckgesetzt`, Index aus Migration `c7e2a9f4d813`), reicht also nur so weit wie die Aufbewahrung. Gate-, Halte- und Anlaufzyklen protokollieren seither den gehaltenen Wert; ältere Zeilen haben dort Lücken. Alle fünf PI-Zahlen der Regelentscheidung (`pi_integral_before`/`after`, `pi_raw_duty`, `pi_frozen_duty`, `pi_feedforward_duty`) sind auch in der Betriebsübersicht und im MCP-Werkzeug `shadow_decisions` für Wohnungskonten `null` (`domain.pi_view.visible_to`; Ausnahme zur Regel „allein das Recht entscheidet“, siehe `domain/ui_profile.py`). Ebenso fehlt ihnen der Tastgrad im Begründungstext von Regelentscheidung und Schaltprotokoll (`pi_view.reason_for`: ui-api, REST, MCP). Die PI-Regelparameter (z. B. Verstärkung) bleiben mit `zone.read` über REST/MCP lesbar wie zuvor. Die Linie reißt, wo Zeilen ohne Wert liegen (`buckets[].pi_break`). **I zurücksetzen / I setzen (Karte A391AABC, Teil 2, seit 0.26.0):** `domain/pi_intervention` (eine Domäne für Weboberfläche, REST, MCP): Recht `zone.manage` des Raums **und** Anlagensicht (Wohnungskonten auch mit `zone.manage` abgewiesen); Wert 0–1 (`check_value`, sechs Stellen, NaN/Wahrheitswerte/Text abgewiesen); Raum ohne PI oder ohne `zone_state` → 409 `pi_not_active`. Der Eingriff **fügt nur eine Anforderung ein** (Tabelle `pi_manual_request`, Migration `e3b7c1d9a452`, CHECK 0–1) plus Audit (`pi.integral_reset`/`pi.integral_set`, Quelle `web`/`api`/`mcp`, Detail mit altem und neuem Wert); ein späterer Eingriff ersetzt einen vorgemerkten (die jüngste Zeile gilt, der Zyklus löscht alle gesehenen). **Eigene Tabelle statt Spalten in `zone_state`, weil sonst ein Klick den Zyklus abbricht:** Der Zyklus ist eine Transaktion über alle Räume; MariaDB mit Snapshot-Isolation (ab 11.6 Standard) bricht sie mit 1020 ab, wenn sie eine seit dem Snapshot von anderen geänderte Zeile schreibt (nachgestellt und abgesichert in `tests/test_pi_manual_race.py`, nur MariaDB; in der CI gegen `mariadb:11`). Web/REST/MCP dürfen `zone_state` deshalb nie schreiben, und der Zyklus löscht die gesehenen Anforderungen **einzeln über den Primärschlüssel** (ein Sammel-`DELETE … IN` wurde ab etwa 13 Zeilen zum vollen Scan mit denselben Folgen). Dieselbe Falle für andere Schreiber derselben Zeilen (z. B. MQTT-Empfang) ist hier nicht geprüft. **SQLite:** Der Eingriff schreibt als erste Anweisung einer frischen Transaktion (vorher wird die lesende festgeschrieben); „erst lesen, dann schreiben“ gab bei gleichzeitigem Schreiber sofort `database is locked` und damit 500 (im Browsertest gesehen, `tests/test_pi_manual_sqlite_lock.py`). Bleibt die Datenbank länger belegt, kommt 409 `busy`. **Andere schreibende Endpunkte** haben unter SQLite dasselbe Muster und wurden nicht geändert. **Offener, älterer Befund (nicht geändert):** `shadow_run.cycle()` fängt je Raum jede Ausnahme und macht weiter, auch wenn die Datenbank die **ganze** Transaktion zurückgerollt hat (1020, danach 1305 „SAVEPOINT does not exist“): Der Zyklus meldet dann scheinbar Erfolg, gespeichert ist nur, was nach dem Rollback kam (Nachprüfung zu Karte A391AABC, MariaDB 12.3). Vorschlag: bei verlorener Transaktion den ganzen Zyklus abbrechen und im nächsten Intervall neu rechnen. Übernommen wird sie **im nächsten Regelzyklus** (`shadow_run._pi_outcome`, Hülle um `_pi_outcome_core`): der Wert wird zum gehaltenen I-Anteil, **bevor** Tore, Hysterese-Haltephase und sicherer Anlauf ihn wie jeden gespeicherten Wert behandeln -- sie ändern sich nicht. Schaltprotokoll: `pi_reset_reason` = `manuell_reset`/`manuell_gesetzt`, `pi_integrator_action` = `zurueckgesetzt`/`gesetzt` (neu: `INTEGRATOR_SET`), `pi_integral_before` = der verworfene Wert. Ein Zurücksetzen zählt damit als „letzter Reset“ auf der Raumkarte und als Marke im Verlauf, ein Setzen nicht. **Bewusst:** Die 24-Stunden-Regel verwirft einen manuell gesetzten Wert in genau seinem Übernahmezyklus nicht (sonst wäre „Setzen“ in einer lange kalten Anlage wirkungslos), danach gilt sie wie gewohnt -- ein gesetzter Wert über 0 in einem Raum ohne Wärmeanforderung seit 24 h fällt also im Folgezyklus wieder auf 0. Ein Raum, dessen PI inzwischen aus oder ungeeignet ist, verwirft die Anforderung mit Audit-Eintrag `pi.integral_dropped` (Quelle `system`) und Warnung im Log. Oberfläche: Raumkarte „I-Anteil“ (`PiCard`, nur mit `actions.set_pi_integral`): „I zurücksetzen“ und „I setzen“ (Prozent) je mit Bestätigung, Hinweis auf den vorgemerkten Eingriff (`rooms[].pi.pending`). REST `GET /zones/{id}/pi-state`, `POST …/pi-state/reset`, `PUT …/pi-state/integral`; MCP `read_pi_state`, `reset_pi_integral`, `set_pi_integral`. CSV `/ui-api/history.csv`: letzte Spalte `pi_integral` nur in der Anlagensicht. Der Kiosk zeigt den I-Anteil nicht und erreicht die Eingriffe nicht (`tests/test_kiosk_api.py`). Nicht an der echten Anlage geprüft; der Browsertest läuft ohne Regelschleife (Eingriff bleibt dort vorgemerkt), die Übernahme belegen `tests/test_pi_manual_intervention.py` (beide Datenbanken laufen über die CI). Der Glossarbegriff `i-anteil` ist seit 2026-11-26 auf der Projektseite veröffentlicht (Freigabe des Projektinhabers).
 - **Verlauf (Temperatur & Heizzeit), seit 0.26.0:** Standard ist ein Raum (der erste sichtbare), „Alle Räume“ wählbar; die Wahl steht in der Adresse (`?zone=<id>`/`?zone=alle`) und überlebt Neuladen. Nur Frontend, nichts am Backend.
 - **Matter-Bridge (optional, experimentell, `matter-bridge/`, Teil des thermoctl-Abbilds, seit 0.26.0, iPhone-Prüfung durch den Projektinhaber steht aus; CI-Job `matter-bridge`: `npm test` und Integrationstest; Abbild-Bau samt Smoke je Architektur im Job `docker-build` und vor der Veröffentlichung in `docker.yml`):** Node-Dienst (Matter.js 0.18.0) für Apple Home
-  und optional Google Home, je Zone ein Heating-only-Thermostat (nur Aus/Heizen). Beim Wechsel Aus → Heizen verwirft sie 2 s lang einen unveränderten Sollwert (Geräteprüfung Punkt 4). **Kein Matter-Fensterkontakt:** Der Projektinhaber will einen virtuellen Fensterkontakt (MQTT und Matter), der die Heizung erst nach 1 h offen abschaltet (Dauer einstellbar) und „zu“ meldet, wenn die Raumtemperatur wieder steigt, spätestens nach einstellbarer Höchstdauer ab 1 h (Karte B19ECD32, Fragen 2959EED5, AFFC81AF, A9FB0C77); nicht gebaut. Sollwertrad → `command/temporary_setpoint` (befristete Übersteuerung, nie
+  und optional Google Home, je Zone ein Heating-only-Thermostat (nur Aus/Heizen), weitere Geräte nach der Funktionswahl oben. Beim Wechsel Aus → Heizen verwirft sie 2 s lang einen unveränderten Sollwert (Geräteprüfung Punkt 4). Sollwertrad → `command/temporary_setpoint` (befristete Übersteuerung, nie
   `command/setpoint`), Aus → `operating_mode off`, Heizen → `auto`. Die thermoctl-Seite (`command/temporary_setpoint`) ist im Zweig des Sollwertrads gebaut und mit diesem Stand zusammengeführt.
   Tests: `npm test` im Verzeichnis (virtuelles Matter-Netz, Simulator statt thermoctl), `npm run test:network` (Loopback, nur macOS). Nicht an Apple Home, Google Home und
   mDNS im echten Netz geprüft; nicht zertifiziert (Test-VID). Einzelheiten und offene Geräteprüfungen: `matter-bridge/README.md`.
@@ -130,7 +150,8 @@ Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Vorsteuerung liest die Außentemperatur aus `measurement` (Quelle der Einstellung „Außenfühler“) mit dem Plan-Sollwert vor der Sonnenabsenkung;
   Entscheidungsdetails (UI-API, MCP) zeigen I vor/nach, Tastgrad roh/eingefroren und `pi_feedforward_duty`. REST hat keinen Entscheidungs-Endpunkt.
   Die Kp-Schrittprüfung der Datenbank ist neu gefasst (die alte `% 5` lehnte unter SQLite Werte wie 1,15 ab). Nicht an der Anlage gemessen.
-- **Migrationskopf:** `a4d9c7e2b815` (Schwelle Temperatursturz; davor `e3b7c1d9a452`, `c7e2a9f4d813`, `b5d1f8a3c264`).
+- **Migrationskopf:** `5b71f2d0c9e4` (virtueller Fensterkontakt; davor `b7e2d94a16c3` Matter-Funktionen,
+  `a4d9c7e2b815`, `e3b7c1d9a452`, `c7e2a9f4d813`, `b5d1f8a3c264`).
 - **Inhalt von 0.24.0 gegenüber 0.23.0:** Hysterese bis 0,0001 K (Migration `f7c2a91d4e08`; Raumwert strikt ab 0,0001 K geprüft); PI behält den Integralanteil bei Gates und Neustart; Verbindungsanzeige mit Schreibsperre; Fehler- und Leerzustände; Touch-Ziele am Handy; lesbare deaktivierte Primärknöpfe; Raumseite (Ausfallschalter, Erben erklärt, Raumtechnik eingeklappt). Einzelheiten: `CHANGELOG.md`, Abschnitt 0.24.0.
 - **Schaltprotokoll am Handy:** Unter `lg` steht jede Zeile (Befehl, Entscheidung, Absenkung) als Karte statt Tabelle, die Erläuterung ist dort eingeklappt; ab `lg` bleibt alles wie zuvor. Zeilenschlüssel ist Art plus Nummer (die Arten zählen je Tabelle, gleiche Nummern brachen die Liste ab). Test: `browser_tests/test_events_mobile.py`.
 - **Browsertests (`browser_tests/`):** 72 Tests (2026-11-22, lokal; im Gesamtlauf 71 grün, 1 unter Last ausgefallen und einzeln grün; laufen nicht in der CI); im Gesamtlauf unter Last fallen einzelne, wechselnde Tests aus, einzeln laufen sie grün. Die Ingress-Tests öffnen die Navigationsgruppe „Geräte“ vor dem Klick.
@@ -308,25 +329,26 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
   die Lücke integriert, der Modulator beginnt neu; ohne vorherige Auswertung I = 0). Es bleibt die Begrenzung (Anti-Windup). Offen:
   ob der Modulator bei sehr großen Sollwertsprüngen neu starten soll (bewusst nicht, wegen der Haltezeit-Invariante). Nach langem
   Ausfall wirkt der erhaltene I beim Wiederanlauf sofort als Tastgrad (Entscheidung des Eigners, 2026-11-09). PI kann je nach Einstellung mehr Schaltspiele erzeugen.
-- **Fenster:** Ein zugeordneter Kontakt entscheidet allein. Ohne Kontakt kann je Zone (Vorgabe aus) ein Temperatursturz
-  als Fenster gelten (neu ausgelegt am 2026-11-28, weil die erste Fassung an der Anlage nie ausgelöst hat): Jeder
-  Fühler wird als Stufenfunktion gelesen (eine Meldung gilt höchstens 60 min weiter). „Vorher“ ist der Median der
-  fünf Minuten, die ein Zeitfenster zurückliegen, „jetzt“ der höchste Wert der letzten 2 min. Sturz = vorher − jetzt,
-  höchstens das Doppelte des Abstands zum Stand zwei Fenster zurück (ein bloßer Rückgang nach einem Anstieg zählt
-  nicht). Auslösung ab Vorgabe **0,8 K in 15 min** (Migration `a4d9c7e2b815` stellt einen Wert 1,5 auf 0,8 um),
-  Plausibilitätsgrenze 6 K, Haltedauer 30 min, kumulative Strähnenzählung mit Zwangspause (60 min nach 90 min).
-  Ursachen des Nie-Auslösens: nur Meldungen *innerhalb* des Fensters (der Ausgangswert selten meldender Fühler
-  fehlte), „zweithöchster Vorwert“, Schwelle 1,5 K geschätzt. Testverläufe aus echten Daten:
-  `tests/window_traces.py` (kein Lüften durch Kontakt bestätigt, nur an der Form erkannt). **Grenzen:** mildes Wetter
-  oder gekipptes Fenster bleiben unter 0,8 K oft unbemerkt; ein springender Fühler (Testfall: 1,0 K für 5 min)
-  löst fälschlich aus und braucht ≥ 1,1 K oder keine Erkennung; Zugluft/offene Tür sind nicht unterscheidbar; ab
-  Neuzuordnung eines Fühlers braucht es gut 35 min Vorgeschichte. **Nicht an der echten Anlage abgenommen**; ob die
-  Zonen-Option dort gesetzt ist, ist offen (Frage auf Karte B19ECD32). Der Glossarbegriff
-  `fenster-erkennung-temperatursturz` beschreibt die neue Rechnung samt Grenzen und steht seit 2026-11-29 auf der
-  öffentlichen Projektseite (Freigabe des Projektinhabers), obwohl die Rechnung noch in keiner Freigabe steckt.
-  Auswirkung wie ein echter Kontakt, aber unterscheidbar
-  (`window_open_by_temperature`, Zusatzsatz in der Begründung). Nicht in REST, MCP, Homebridge (Vorgabe des Eigners);
-  in Home Assistant als Diagnose-Entität.
+- **Fenster:** Ein zugeordneter Kontakt entscheidet allein. In Räumen ohne Kontakt kann die ab Werk
+  ausgeschaltete Temperatursturz-Erkennung (je Zone) einen **virtuellen Fensterkontakt** melden: Jeder Fühler wird
+  als Stufenfunktion gelesen (eine Meldung gilt höchstens 60 min weiter). „Vorher“ ist der Median der fünf Minuten,
+  die ein Zeitfenster zurückliegen, „jetzt“ der höchste Wert der letzten 2 min; Sturz = vorher − jetzt, höchstens
+  das Doppelte des Abstands zum Stand zwei Fenster zurück. Auslösung ab Vorgabe **0,8 K in 15 min**,
+  Plausibilitätsgrenze 6 K, ein Fühler genügt. PWA, MQTT (`window_open_by_temperature`) und Matter zeigen ihn
+  **sofort**; für Regelung und Fensteralarm zählt er erst ab der einstellbaren **Abschaltverzögerung (ab Werk
+  60 min)**. Er schließt, sobald ein beteiligter Fühler eine anhaltende Erholung um mindestens 0,3 K bestätigt,
+  spätestens nach der einstellbaren **Höchstdauer (ab Werk 120 min, 60–720)**, danach pausiert die Erkennung. Nach
+  einer Erholung öffnet er, solange der alte Sturz noch in den Vergleichswerten liegt, nur bei einem neuen Sturz
+  seit dem Schließen. Ist die Verzögerung mindestens so lang wie die Höchstdauer, hat er keine Heizungswirkung
+  (die PWA warnt). Die Wiederanlaufwartezeit nach dem Schließen gilt für echte Kontakte. **Grenzen:** mildes Wetter
+  oder gekipptes Fenster bleiben unter 0,8 K oft unbemerkt; ein springender Fühler (Testfall: 1,0 K für 5 min) löst
+  fälschlich aus und braucht ≥ 1,1 K oder keine Erkennung; Zugluft/offene Tür sind nicht unterscheidbar; ab
+  Neuzuordnung eines Fühlers braucht es gut 35 min Vorgeschichte. Testverläufe aus echten Daten:
+  `tests/window_traces.py` (kein Lüften durch Kontakt bestätigt, nur an der Form erkannt). **Nicht an der echten
+  Anlage abgenommen**; ob die Zonen-Option dort gesetzt ist, ist offen (Karte B19ECD32). Nicht in REST, MCP,
+  Homebridge (Vorgabe des Eigners); in Home Assistant als Diagnose-Entität. **Offen:** Die Glossarbegriffe
+  `fenster-erkennung-temperatursturz`, `fenster-alarm`, `fensterkontakt` und `i-anteil` beschreiben den virtuellen
+  Kontakt noch nicht; eine Änderung veröffentlicht die Projektseite und braucht Freigabe.
 - **Frostschutz schlägt das offene Fenster** (Regel 3, Code `frostschutz_trotz_fenster_offen`). **Reine
   EIN/AUS-Zonen** (Fußboden, kein selbstregelndes Ventil) schalten wegen eines offenen Fensters nicht ab; gemischte
   Zonen behalten das vorsichtigere Verhalten.
