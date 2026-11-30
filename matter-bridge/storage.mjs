@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fromJson } from '@matter/main';
 import { NodeJsFilesystem } from '@matter/nodejs';
-import { defaultFunctions, normalizeFunctions, plantFunctions, zoneFunctions } from './function-config.mjs';
+import { normalizeFunctions, plantFunctions, zoneFunctions } from './function-config.mjs';
 import { replaceJson, startupErrorName } from './storage-files.mjs';
 
 export const nodeId = 'thermoctl-bridge';
@@ -157,7 +157,7 @@ export async function openStorage(config) {
             filesystem,
             entries,
             get functions() {
-                return normalizeFunctions(manifest.functionConfig) ?? defaultFunctions;
+                return normalizeFunctions(manifest.functionConfig);
             },
             // Abgeleitet vom Instanzschluessel: je Installation stabil, der Schluessel selbst bleibt geheim.
             serialNumber(input) {

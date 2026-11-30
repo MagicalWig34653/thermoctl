@@ -67,11 +67,13 @@ function label(name, suffix) {
 }
 
 function requestedEntities(config, functions) {
+    // Fehlt ein Raum in der vollständigen Freigabe, ist er etwa inzwischen gelöscht.
+    const codesForZone = id => functions === null ? ['thermostat'] : (functions.zones[id] ?? []);
     return [
-        ...config.zones.flatMap(({ id, name }) => (functions.zones[id] ?? ['thermostat']).map(code => ({
+        ...config.zones.flatMap(({ id, name }) => codesForZone(id).map(code => ({
             function: code, zoneId: id, name: code === 'thermostat' ? name : label(name, specifications[code].suffix),
         }))),
-        ...functions.plant.map(code => ({ function: code, zoneId: null, name: specifications[code].name })),
+        ...(functions?.plant ?? []).map(code => ({ function: code, zoneId: null, name: specifications[code].name })),
     ];
 }
 

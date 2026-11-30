@@ -120,13 +120,22 @@
   }
   onMount(() => () => clearTimeout(copyTimer));
 
-  // Nach einer Funktionsänderung braucht die Bridge ein paar Sekunden; dann die Geräteliste neu lesen.
-  let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  // Die Bridge kann die Freigabe verzögert übernehmen. Bis zu 21 Sekunden nachlesen.
+  let reloadTimer: ReturnType<typeof setInterval> | undefined;
+  let destroyed = false;
   function reloadSoon() {
-    clearTimeout(reloadTimer);
-    reloadTimer = setTimeout(() => void load(), 3000);
+    if (destroyed) return;
+    clearInterval(reloadTimer);
+    const deadline = performance.now() + 21_000;
+    reloadTimer = setInterval(() => {
+      if (!loading && !busy) void load();
+      if (performance.now() >= deadline) clearInterval(reloadTimer);
+    }, 3000);
   }
-  onMount(() => () => clearTimeout(reloadTimer));
+  onMount(() => () => {
+    destroyed = true;
+    clearInterval(reloadTimer);
+  });
 
   let removeOpen = $state(false);
   let removeTarget = $state<MatterFabric | null>(null);

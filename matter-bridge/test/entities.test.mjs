@@ -55,8 +55,9 @@ async function setup(t, maxAge = '3') {
         },
             `Controller erwartet ${size} Endpunkte`);
         const numbers = (await aggregator.getStateOf('descriptor')).partsList;
-        await until(() => numbers.every(number => [...aggregator.parts].some(ep => ep.number === number)),
-            'Controller hat neue Endpunkte nicht eingelesen');
+        await until(() => numbers.every(number => [...aggregator.parts].some(
+            ep => ep.number === number && ep.behaviors.has(basic),
+        )), 'Controller hat neue Endpunkte nicht eingelesen');
         return [...aggregator.parts].filter(ep => numbers.includes(ep.number));
     }
     async function enable(zoneFunctions, plant = []) {
@@ -87,7 +88,7 @@ test('Matter-Konfiguration schaltet Endpunkte ohne neue Fabric und mit Identitä
     await until(broker.connected, 'MQTT nach Upgrade fehlt');
     assert.equal((await identity(original)).uniqueId, before.uniqueId);
 
-    await enable({ 11: ['window_contact', 'future_code'], 999: ['temperature'] }, ['outdoor_temperature']);
+    await enable({ 11: ['window_contact', 'future_code'], 22: ['thermostat'], 999: ['temperature'] }, ['outdoor_temperature']);
     await until(async () => (await fixture.status()).entities?.length === 3,
         'Steuer-Socket muss die tatsächlich angebotenen Endpunkte melden');
     assert.deepEqual((await fixture.status()).entities, [
@@ -100,10 +101,10 @@ test('Matter-Konfiguration schaltet Endpunkte ohne neue Fabric und mit Identitä
     assert.equal((await fixture.status()).fabrics.length, 1);
     const identities = await identify(enabled);
 
-    await enable({ 11: ['thermostat'] });
+    await enable({ 11: ['thermostat'], 22: ['thermostat'] });
     const restored = (await parts(2)).find(ep => ep.number === original.number);
     assert.equal((await identity(restored)).uniqueId, before.uniqueId);
-    await enable({ 11: ['window_contact'] }, ['outdoor_temperature']);
+    await enable({ 11: ['window_contact'], 22: ['thermostat'] }, ['outdoor_temperature']);
     assert.deepEqual(await identify(await parts(3)), identities);
 
     // Ungültige retained Nachricht bleibt absichtlich beim Broker liegen.
@@ -113,7 +114,7 @@ test('Matter-Konfiguration schaltet Endpunkte ohne neue Fabric und mit Identitä
         '{"version":1,"zones":{"11":[],"\\u0031\\u0031":[]},"plant":[]}',
         '{"version":1,"zones":{"11":["boost","boost"]},"plant":[]}',
         '{"version":1,"zones":{},"plant":[false]}',
-        'x'.repeat(65537),
+        'x'.repeat(1024 * 1024 + 1),
         'privater MQTT-Inhalt',
     ]) {
         const count = warnings.length;
@@ -127,8 +128,18 @@ test('Matter-Konfiguration schaltet Endpunkte ohne neue Fabric und mit Identitä
     assert.equal((await fixture.status()).fabrics.length, 1);
     await enable({ 11: [], 22: [] });
     await parts(0);
+    // Raum 22 ist bereits abgeschaltet und fehlt nun nach seiner Löschung in thermoctl.
+    await enable({ 11: [] });
+    await until(async () => {
+        const manifest = JSON.parse(await readFile(path, 'utf8'));
+        return !Object.hasOwn(manifest.functionConfig.zones, '22');
+    }, 'Konfiguration nach der Raumlöschung wurde nicht übernommen');
+    await parts(0);
     assert.deepEqual((await fixture.status()).entities, []);
-    await enable({ 11: ['window_contact'] }, ['outdoor_temperature']);
+    await fixture.restart();
+    await parts(0);
+    assert.deepEqual((await fixture.status()).entities, []);
+    await enable({ 11: ['window_contact'], 22: ['thermostat'] }, ['outdoor_temperature']);
     assert.deepEqual(await identify(await parts(3)), identities);
     broker.assertWireDiscipline();
 });
@@ -159,14 +170,14 @@ test('retained Konfiguration und Alarmzustände werden beim ersten Start überno
 
 test('Matter-Controller liest Kontakte und Temperaturen mit korrekter Polarität und Ablaufzeit', async t => {
     const { broker, enable, parts } = await setup(t, '2');
-    await enable({ 11: ['window_contact', 'temperature', 'sensor_fault', 'window_alarm'] },
+    await enable({ 11: ['window_contact', 'temperature', 'sensor_fault', 'window_alarm'], 22: ['thermostat'] },
         ['outdoor_temperature', 'armed']);
     const endpoints = new Map();
     for (const ep of await parts(7)) endpoints.set((await identity(ep)).nodeLabel, ep);
     const identities = await identify([...endpoints.values()]);
-    await enable({ 11: [] });
+    await enable({ 11: [], 22: ['thermostat'] });
     assert.deepEqual((await parts(1)).map(ep => ep.number), [3]);
-    await enable({ 11: ['window_contact', 'temperature', 'sensor_fault', 'window_alarm'] },
+    await enable({ 11: ['window_contact', 'temperature', 'sensor_fault', 'window_alarm'], 22: ['thermostat'] },
         ['outdoor_temperature', 'armed']);
     assert.deepEqual(await identify(await parts(7)), identities);
     for (const ep of await parts(7)) endpoints.set((await identity(ep)).nodeLabel, ep);
@@ -224,7 +235,7 @@ test('Matter-Controller liest Kontakte und Temperaturen mit korrekter Polarität
 
 test('Boost-Befehle werden entdoppelt und mit MQTT abgeglichen', async t => {
     const { broker, enable, parts, restart, status } = await setup(t);
-    await enable({ 11: ['boost'] });
+    await enable({ 11: ['boost'], 22: ['thermostat'] });
     await until(async () => (await status()).entities?.some(entry => entry.function === 'boost'), 'Boost-Endpunkt fehlt');
     let boost = (await parts(2, 2)).find(ep => ep.number !== 3);
     let controls = boost.commandsOf('onOff');
@@ -242,9 +253,9 @@ test('Boost-Befehle werden entdoppelt und mit MQTT abgeglichen', async t => {
     await controls.onWithTimedOff({ onOffControl: { acceptOnlyWhenOn: false }, onTime: 1, offWaitTime: 0 });
     await until(() => broker.commands.length > 0, 'Boost fehlt auf MQTT');
     const before = await identity(boost);
-    await enable({ 11: [] });
+    await enable({ 11: [], 22: ['thermostat'] });
     await parts(1);
-    await enable({ 11: ['boost'] });
+    await enable({ 11: ['boost'], 22: ['thermostat'] });
     boost = (await parts(2, 2)).find(ep => ep.number !== 3);
     controls = boost.commandsOf('onOff');
     assert.deepEqual(await identity(boost), before);

@@ -18,7 +18,8 @@ _TIMEOUT = 2.0
 # than a status read. A change that times out on our side may still have happened.
 _CHANGE_TIMEOUT = 20.0
 _MAX_ERROR_TEXT = 500
-_MAX_REPLY = 64 * 1024
+_MAX_REPLY = 1024 * 1024
+_MAX_START_ERROR = 64 * 1024
 _PAIRING_DATA = re.compile(r"(?i:MT:)\S+|\d{4}[- ]\d{3}[- ]\d{4}|\d{8,}")
 
 MatterState = Literal["off", "running", "starting", "stopped", "error"]
@@ -203,8 +204,8 @@ def _command(
 def _start_error(directory: Path) -> str | None:
     try:
         with (directory / "last-error.json").open("rb") as error_file:
-            data = error_file.read(_MAX_REPLY + 1)
-        if len(data) <= _MAX_REPLY:
+            data = error_file.read(_MAX_START_ERROR + 1)
+        if len(data) <= _MAX_START_ERROR:
             message = _StartError.model_validate_json(data, strict=True).message
             return _redact_pairing(message)[:_MAX_ERROR_TEXT]
     except (OSError, ValidationError):

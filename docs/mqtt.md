@@ -64,6 +64,12 @@ Die folgende Aufstellung ist aus den Topic-Erzeugern in
 | Home Assistant | abonnieren | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#` und für Discovery `homeassistant/#` |
 | Home Assistant | veröffentlichen | nur `<präfix>/zones/+/command/+` und `<präfix>/zones/+/command/+/+` |
 
+`<präfix>/matter/config` enthält das vollständige JSON-Objekt mit `version: 1`, `zones`
+und `plant`. `zones` ordnet jeder aktuell existierenden Raum-ID ihre freigegebenen
+Funktionscodes zu, auch wenn die Liste leer ist. Sobald die Bridge eine gültige Konfiguration
+übernommen hat, bietet sie für fehlende IDs keine Geräte an. Die Bridge akzeptiert
+MQTT-Nutzlasten bis 1 MiB.
+
 Der Zustandsbaum umfasst die acht einfachen Zonenwerte
 `current_temperature`, `setpoint`, `operating_mode`, `sensor_state`, `would_heat`,
 `last_switch`, `next_switch`, `override_active` und `window_open_by_temperature`,

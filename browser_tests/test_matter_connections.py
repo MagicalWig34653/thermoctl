@@ -30,6 +30,7 @@ from sqlalchemy import delete, select
 
 from browser_tests.live_server import LiveServer, _live_server
 from browser_tests.seed import create_schedule_zone
+from tests.helpers import create_device, zone_mit_fuehler
 from thermoctl.db.models.integration_function import IntegrationFunction, IntegrationFunctionZone
 from thermoctl.db.models.zone import Zone
 
@@ -243,6 +244,7 @@ def matter_server(storage_dir: Path, bridge: FakeBridge) -> Iterator[LiveServer]
     server = next(generator)
     with server.session() as session:
         zones = [create_schedule_zone(session, name) for name in ("Bad", "Wohnzimmer")]
+        zone_mit_fuehler(session, zones[0], create_device(session, "bad-fuehler"))
         session.commit()
         bridge.zones = [{"id": zone.id, "name": zone.display_name} for zone in zones]
     try:
@@ -375,6 +377,7 @@ def test_functions_per_house_and_room_with_unavailable_ones_greyed_out(
         session.execute(delete(IntegrationFunctionZone))
         zones = {zone.display_name: zone for zone in session.scalars(select(Zone))}
         zones["Bad"].window_temp_drop_detection_enabled = True
+        zones["Wohnzimmer"].window_temp_drop_detection_enabled = True
         session.commit()
         bad, living = zones["Bad"].id, zones["Wohnzimmer"].id
     bridge.entities = [
@@ -439,7 +442,7 @@ def test_functions_per_house_and_room_with_unavailable_ones_greyed_out(
         window.get_by_text("Je Raum anpassen").click()
         expect(window.get_by_test_id(f"matter-switch-window_contact-{bad}")).to_be_enabled()
         expect(window.get_by_test_id(f"matter-switch-window_contact-{living}")).to_be_disabled()
-        expect(window).to_contain_text("Temperatursturz-Erkennung ist in diesem Raum")
+        expect(window).to_contain_text("einen zugeordneten Temperaturfühler")
         expect(functions.get_by_test_id("matter-switch-outdoor_temperature")).to_be_disabled()
         expect(functions.get_by_test_id("matter-function-outdoor_temperature")).to_contain_text(
             "Keine Außentemperatur-Quelle"
@@ -528,5 +531,41 @@ def test_window_opened_by_another_system_shows_no_code_but_can_be_closed(
         expect(section.get_by_test_id("matter-open-window")).to_be_visible()
         assert bridge.commands[-1] == "close-window"
     finally:
+        page.context.close()
+    assert not errors, errors
+
+
+def test_device_list_refreshes_when_bridge_applies_a_change_after_the_first_read(
+    browser: Browser, matter_server: LiveServer, bridge: FakeBridge,
+) -> None:
+    bridge.set_commissioned_with_apple()
+    bad = next(zone["id"] for zone in bridge.zones if zone["name"] == "Bad")
+    thermostat = {"function": "thermostat", "zoneId": bad, "name": "Bad"}
+    with bridge.lock:
+        bridge.entities = [thermostat]
+    with matter_server.session() as session:
+        session.execute(delete(IntegrationFunction).where(IntegrationFunction.function == "boost"))
+        session.commit()
+
+    page, errors = _open(browser, matter_server, "light", 1100)
+    try:
+        section = page.get_by_test_id("matter")
+        devices = section.get_by_test_id(f"matter-entity-group-zone-{bad}")
+        expect(devices).to_contain_text("Thermostat")
+        switch = section.get_by_test_id("matter-switch-boost")
+        expect(switch).to_have_attribute("aria-checked", "false")
+        # Erst die erste Statusantwort abwarten. Die Bridge meldet die neue Liste
+        # absichtlich erst nach dieser Abfrage.
+        with page.expect_response(re.compile(r".*/ui-api/matter$"), timeout=8000):
+            switch.click()
+        expect(devices).not_to_contain_text("Boost")
+        with bridge.lock:
+            bridge.entities = [
+                thermostat, {"function": "boost", "zoneId": bad, "name": "Bad Boost"},
+            ]
+        expect(devices).to_contain_text("Boost", timeout=8000)
+    finally:
+        with bridge.lock:
+            bridge.entities = None
         page.context.close()
     assert not errors, errors

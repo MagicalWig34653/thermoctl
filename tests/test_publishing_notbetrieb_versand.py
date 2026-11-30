@@ -2056,3 +2056,34 @@ async def test_a_reading_only_valve_gets_nothing_in_emergency_operation_or_on_re
         session.get(ActuatorEmergencyState, _zone_device_id(session, zone.id, reading_only.id))
         is None
     )
+
+
+@pytest.mark.anyio
+async def test_matter_failure_follows_room_state_and_both_actuator_paths(
+    session: Session, caplog: pytest.LogCaptureFixture,
+) -> None:
+    from tests.test_publishing import Mitschrift, _zone_with_self_regulating_valve
+
+    emergency, _trv, relay = _setup_zone_no_sensor(session)
+    ordinary = _zone_with_self_regulating_valve(session, "weiterheizen")
+    shadow_run.cycle(session, NOW)
+    topic = "thermoctl/matter/config"
+
+    class BrokenMatter(Mitschrift):
+        async def publishing(
+            self, topic: str, payload: str, *, switches: bool, retained: bool = False,
+        ) -> bool:
+            await super().publishing(topic, payload, switches=switches, retained=retained)
+            if topic == "thermoctl/matter/config":
+                raise OSError("Matter-Versand fehlgeschlagen")
+            return True
+
+    client = BrokenMatter()
+    await publishing.cycle(session, client, PublicationState(), "thermoctl", NOW)
+
+    assert client.topics()[-1] == topic
+    assert f"thermoctl/zones/{emergency.id}/state/setpoint" in client.topics()
+    assert f"thermoctl/zones/{ordinary.id}/state/setpoint" in client.topics()
+    assert _relais_topic(relay) in client.switched
+    assert any(t.endswith("/weiterheizen-ventil/set") for t in client.switched)
+    assert any(getattr(record, "topic", None) == topic for record in caplog.records)

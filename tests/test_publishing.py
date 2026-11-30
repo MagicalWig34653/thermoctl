@@ -9,6 +9,7 @@ deregistered.
 import json
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -1247,3 +1248,61 @@ async def test_every_cycle_publishes_the_matter_configuration_retained(session: 
         ]
         assert "thermoctl/matter/config" not in client.flüchtig
         assert client.switched == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("handover_during_read", [False, True])
+async def test_matter_publisher_checks_the_latest_config_and_leadership(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, handover_during_read: bool,
+) -> None:
+    from thermoctl.config import get_settings
+    from thermoctl.db.base import Base
+    from thermoctl.db.engine import create_engine_from_settings
+    from thermoctl.db.models.integration_function import IntegrationFunction
+    from thermoctl.db.models.operations import ClusterClaim
+    from thermoctl.domain import integration_functions
+    from thermoctl.services import cluster, publishing
+
+    engine = create_engine_from_settings(get_settings().model_copy(
+        update={"database_url": f"sqlite:///{tmp_path / 'matter-leader.db'}"},
+    ))
+    try:
+        Base.metadata.create_all(engine)
+        holder = cluster.instance_id()
+        with Session(engine) as old, Session(engine) as new:
+            zone_id = create_zone(old, "matter-leader").id
+            old.add(ClusterClaim(id=1, holder_id="", expires_at=datetime(2000, 1, 1)))
+            old.commit()
+            assert cluster.try_become_leader(old, holder=holder, timeout_seconds=60)
+            old.commit()
+
+            def disable_thermostat() -> None:
+                new.add(IntegrationFunction(
+                    integration="matter", function="thermostat", enabled=False,
+                ))
+
+            client = Mitschrift()
+            if handover_during_read:
+                read_config = integration_functions.published_config
+
+                def read_then_handover(
+                    session: Session, integration: str,
+                ) -> integration_functions.PublishedConfig:
+                    config = read_config(session, integration)
+                    cluster.release(new, holder=holder)
+                    assert cluster.try_become_leader(new, holder="successor", timeout_seconds=60)
+                    disable_thermostat()
+                    new.commit()
+                    return config
+
+                monkeypatch.setattr(integration_functions, "published_config", read_then_handover)
+                assert not await publishing.send_matter_config(old, client, "thermoctl")
+                assert client.messages == []
+            else:
+                assert old.get(IntegrationFunction, ("matter", "thermostat")) is None
+                disable_thermostat()
+                new.commit()
+                assert await publishing.send_matter_config(old, client, "thermoctl")
+                assert json.loads(client.messages[0][1])["zones"] == {str(zone_id): []}
+    finally:
+        engine.dispose()

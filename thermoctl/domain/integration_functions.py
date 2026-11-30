@@ -8,18 +8,21 @@ Einstellung überlebt so, dass eine Voraussetzung vorübergehend fehlt.
 Nichts davon wirkt auf die Regelung: Es bestimmt nur, was die Matter-Bridge anbietet.
 """
 
+import sqlite3
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
-from thermoctl.db.models.device import ZoneDevice
+from thermoctl.db.models.device import ZoneDevice, ZoneTemperatureSource
 from thermoctl.db.models.integration_function import IntegrationFunction, IntegrationFunctionZone
-from thermoctl.db.models.lookup import DeviceRole
+from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.administration import is_collision
 from thermoctl.domain.principal import Principal
 
 MATTER = "matter"
@@ -109,6 +112,10 @@ class FunctionUnavailable(ValueError):
     pass
 
 
+class ConcurrentFunctionChange(ValueError):
+    pass
+
+
 @dataclass(frozen=True)
 class ZoneState:
     zone_id: int
@@ -153,12 +160,19 @@ class PublishedConfig(TypedDict):
 def _unavailable(session: Session, code: str, zones: list[Zone]) -> dict[int | None, str]:
     """Wo `code` gerade nicht geht: Zone (bzw. None für die Anlage) → Grund."""
     if code == "window_contact":
-        # Dieselbe Bedingung wie `services.ingest._window_open`: Ein echter Kontakt geht vor,
-        # und ohne eingeschaltete Erkennung gibt es keinen abgeleiteten Zustand.
+        # Dieselben Voraussetzungen wie in `services.ingest._window_open` und
+        # `_window_open_from_temperature`: kein echter Kontakt, aktive Erkennung und
+        # mindestens eine zugeordnete Raumtemperaturquelle.
         with_contact = set(session.scalars(
             select(ZoneDevice.zone_id)
             .join(DeviceRole, DeviceRole.id == ZoneDevice.device_role_id)
             .where(DeviceRole.code == "window_contact")
+        ))
+        temperature_capability = select(DeviceCapability.id).where(
+            DeviceCapability.code == "temperature"
+        ).exists()
+        with_temperature_source = set(session.scalars(
+            select(ZoneTemperatureSource.zone_id).where(temperature_capability).distinct()
         ))
         reasons: dict[int | None, str] = {}
         for zone in zones:
@@ -166,6 +180,11 @@ def _unavailable(session: Session, code: str, zones: list[Zone]) -> dict[int | N
                 reasons[zone.id] = "Der Raum hat einen echten Fensterkontakt."
             elif not zone.window_temp_drop_detection_enabled:
                 reasons[zone.id] = "Die Temperatursturz-Erkennung ist in diesem Raum ausgeschaltet."
+            elif zone.id not in with_temperature_source:
+                reasons[zone.id] = (
+                    "Für den virtuellen Fensterkontakt braucht der Raum einen "
+                    "zugeordneten Temperaturfühler."
+                )
         return reasons
     if code == "outdoor_temperature":
         row = session.get(Setting, 1)
@@ -282,9 +301,12 @@ def set_function(
     else:
         row = session.get(IntegrationFunctionZone, (integration, code, zone_id))
     if enabled is None:
-        if row is not None:
-            session.delete(row)
+        if row is None:
+            return
+        session.delete(row)
     elif row is not None:
+        if row.enabled == enabled:
+            return
         row.enabled = enabled
     elif zone_id is None:
         session.add(IntegrationFunction(integration=integration, function=code, enabled=enabled))
@@ -309,3 +331,36 @@ def set_function(
         user_id=principal.user_id,
         token_id=principal.token_id,
     )
+
+
+def save_function(
+    session: Session,
+    principal: Principal,
+    integration: str,
+    code: str,
+    zone_id: int | None,
+    enabled: bool | None,
+) -> None:
+    """Schreibt Freigabe und Audit gemeinsam fest, bei einer Kollision mit einem neuen Versuch."""
+    for attempt in range(2):
+        try:
+            set_function(session, principal, integration, code, zone_id, enabled)
+            session.commit()
+        except (IntegrityError, OperationalError) as exc:
+            sqlite_code = getattr(exc.orig, "sqlite_errorcode", None)
+            sqlite_collision = sqlite_code is not None and (
+                (sqlite_code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                or sqlite_code in (
+                    sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY, sqlite3.SQLITE_CONSTRAINT_UNIQUE,
+                )
+            )
+            if not (sqlite_collision or is_collision(exc)):
+                raise
+            session.rollback()
+            if attempt == 1:
+                raise ConcurrentFunctionChange(
+                    "Die Matter-Freigabe konnte wegen einer gleichzeitigen Änderung nicht "
+                    "gespeichert werden. Bitte erneut versuchen."
+                ) from exc
+        else:
+            return

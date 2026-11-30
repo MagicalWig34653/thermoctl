@@ -94,12 +94,11 @@ def test_storage_directory_lookup(
 
 
 @pytest.mark.parametrize("reply", [
-    b"x" * (64 * 1024) + b"\n",
     f'{{"secret":"{QR} {MANUAL}"\n'.encode(),
     b'{"ok":true,"version":1,"online":"true"}\n',
     b'{"ok":true}\n{"ok":true}\n',
     b'{}',
-], ids=["oversized", "broken-json", "invalid-fields", "multiple-lines", "unterminated"])
+], ids=["broken-json", "invalid-fields", "multiple-lines", "unterminated"])
 def test_bad_reply_is_stopped_or_reports_start_error(
     settings: Settings, session: Session, tmp_path: Path, reply: bytes,
     caplog: pytest.LogCaptureFixture,
@@ -241,3 +240,31 @@ def test_entities_of_a_new_bridge_and_none_for_an_old_one(
     assert [e.model_dump() for e in result.entities] == [
         {"function": "armed", "zone_id": None, "name": "Unscharf"},
     ]
+
+
+@pytest.mark.parametrize(("size", "expected"), [
+    (None, "running"), (1024 * 1024, "running"), (1024 * 1024 + 1, "stopped"),
+])
+def test_socket_status_accepts_900_entities_within_the_reply_limit(
+    settings: Settings, session: Session, tmp_path: Path, size: int | None, expected: str,
+) -> None:
+    functions = [
+        "thermostat", "window_contact", "temperature", "sensor_fault", "boost", "window_alarm",
+    ]
+    zones = [{"id": zone_id, "name": f"Raum {zone_id}"} for zone_id in range(1, 151)]
+    entities = [
+        {"function": function, "zoneId": zone["id"], "name": f"{zone['name']} {function}"}
+        for zone in zones for function in functions
+    ]
+    payload = json.dumps(bridge_status(zones=zones, entities=entities)).encode()
+    assert len(payload) > 64 * 1024
+    reply = (payload if size is None else payload.ljust(size - 1)) + b"\n"
+    with socket_directory(tmp_path) as directory:
+        config = settings.model_copy(update={
+            "matter_bridge": "on", "matter_bridge_storage_dir": directory,
+        })
+        with matter_server(directory, {"status": reply}):
+            result = status(config, session)
+    assert result.state == expected
+    if expected == "running":
+        assert result.entities is not None and len(result.entities) == 900
