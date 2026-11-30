@@ -87,11 +87,13 @@ After recovery, while any baseline minute still precedes closure, the normal
 trigger also needs a new fall on the same sensor. Its current confirmed level
 must be at least one threshold below the highest median level since closure.
 
-The virtual contact is published as soon as a drop is detected. Heating and
-the cold-window alarm use the effective window state, which starts only after
-the configured heating-off delay. At the maximum open duration, the contact
-closes and detection pauses for the configured silence period. The timeout
-also releases the heating if recovery never comes after the heat is withheld.
+The virtual contact is published as soon as a drop is detected. The effective
+window state requires a usable room temperature and the configured heating-off
+delay since detection to have elapsed. If readings go stale, the contact can
+still be reported, but loses its effect and the cold-window alarm clock resets.
+When readings return, the delay is still measured from the original detection.
+At the maximum open duration the contact closes and detection pauses for the
+configured silence period.
 """
 
 from bisect import bisect_right

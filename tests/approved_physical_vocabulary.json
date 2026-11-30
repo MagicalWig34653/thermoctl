@@ -295,6 +295,7 @@
     "docs/mqtt.md": [
       "- **Lesen** — Sensordaten aus Zigbee2MQTT aufnehmen. Läuft, sobald MQTT eingeschaltet ist.",
       "Betrieb scharf schaltet, hat bis dahin einen Zustand, in dem scharf entschieden und",
+      "Die Zonenoption ist ab Werk ausgeschaltet.",
       "Die zweite Zeile hat ihr Gegenstück für Thermostatventile: Die kennen kein `state`, sie",
       "Ein/Aus-Befehle an Zigbee2MQTT- und Meross-Aktoren hinaus.",
       "Gerät namens `thermoctl` mit je einem Thermostat darunter. Die einzelnen Ventile, Sensoren",
@@ -304,10 +305,8 @@
       "Ventilmotor, und deshalb trägt er `switches=True` und geht durch beide Riegel. Wäre er als",
       "Wärmer und kälter verstellen dabei den Sollwert des Modus, der gerade gilt — dasselbe wie",
       "`system_mode` — ein Bosch BTH-RA etwa — wird ausgeschaltet, indem sein Sollwert auf den",
-      "ab dem erkannten Temperatursturz. Die Heizung reagiert nach einer separat",
       "anmelden. Läuft ebenfalls, sobald MQTT eingeschaltet ist — **auch im Trockenlauf.**",
       "beiden vorbei — sie bewegen nichts. Der Sollwert an ein **selbstregelndes** Ventil dagegen",
-      "einstellbaren Verzögerung. Die Zonenoption ist ab Werk ausgeschaltet.",
       "fiele erst auf, wenn es im Raum zu warm ist. Verglichen wird der Messzeitpunkt gegen den",
       "nicht: Er bewegt einen Ventilmotor und liegt deshalb hinter denselben zwei Riegeln wie ein",
       "raten, wie warm und wie lange.",

@@ -30,6 +30,11 @@ Die Tabelle umfasst die MQTT-Discovery aus [`_discovery_messages`](../thermoctl/
 
 Es gibt in dieser Discovery keine eigenständigen `switch`-, `select`- oder `text`-Entitäten und keinen Feuchtesensor. Der MQTT-Textwert `state/sensor_state` ist ein zusätzliches State-Topic ohne eigene Discovery-Entität. Den Sensorstatus zeigt auch die PWA, und REST liefert ihn unter `/api/v1/zones/{id}/state`.
 
+Der virtuelle Fensterkontakt zeigt den Verdacht ab dem erkannten
+Temperatursturz. Er kann bei einem Fühlerausfall bis zur Erholung oder Höchstdauer
+offen bleiben. Für die Regelung braucht der Kontakt eine verwertbare
+Raumtemperatur und die abgelaufene Abschaltverzögerung.
+
 ### Regelparameter (`number`)
 
 Für die folgenden Reglerparameter hat die Bridge in allen drei Plattformen **keinen** passenden Matter-Gerätetyp oder Cluster. Level Control ist z. B. für Gerätestufen wie Dimmen gedacht und bildet die fachlichen Einheiten, Wertebereiche und Konfigurationssemantik von thermoctl nicht ab. Auch die als `0` oder `1` veröffentlichten Vorgaben gehören zu dieser Reglerkonfiguration. Alle Zeilen bleiben über die Raum-/Reglereinstellungen der PWA, MQTT `state/parameter/<name>` und `command/parameter/<name>` sowie REST `/api/v1/zones/{id}/parameters` verfügbar.
