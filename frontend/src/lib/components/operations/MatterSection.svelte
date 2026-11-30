@@ -179,7 +179,7 @@
           <span class="block text-xs text-muted-foreground">{status.addon ? 'Add-on-Option matter_bridge' : 'THERMOCTL_MATTER_BRIDGE'}</span>
         </dd>
         <dt class="text-muted-foreground">Port</dt>
-        <dd class="m-0">{status.port ?? '—'}{status.port ? ' (UDP)' : ''}</dd>
+        <dd class="m-0">{status.port ?? '—'}{status.port ? ' (UDP und TCP)' : ''}</dd>
         {#if answering}
           <dt class="text-muted-foreground">MQTT</dt>
           <dd class="m-0">{status.mqtt_connected === null ? '—' : status.mqtt_connected ? 'Verbunden' : 'Nicht verbunden'}</dd>
@@ -345,7 +345,7 @@
             <ul class="m-0 list-disc space-y-1 pl-5">
               <li>Nach dem Anlegen, Umbenennen oder Löschen von Räumen {status.addon ? 'das Add-on' : 'den Container'} neu starten, damit die Bridge die Räume übernimmt.</li>
               <li>Der Container braucht das Host-Netz (mDNS und IPv6 für die Erkennung im Heimnetz).</li>
-              <li>Ports: 8000 (TCP, Weboberfläche), {status.port ?? 5540} (UDP, Matter) und 5353 (UDP, mDNS) in der Firewall freigeben.</li>
+              <li>Ports: 8000 (TCP, Weboberfläche), {status.port ?? 5540} (UDP und TCP, Matter) und 5353 (UDP, mDNS) in der Firewall freigeben.</li>
               <li>„Kopplung zurücksetzen“ entfernt alle Systeme; danach gilt wieder der Code der Erstkopplung.</li>
             </ul>
           </div>

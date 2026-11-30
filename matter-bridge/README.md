@@ -106,7 +106,8 @@ Die Datei muss beides selbst nennen, `matter_port` gilt weiterhin. Eigene
 `MATTER_BRIDGE_*`-Umgebungsvariablen haben Vorrang. Antwortet die Zonenabfrage nicht
 innerhalb von 60 Sekunden, bleibt die Bridge aus und meldet das im Protokoll.
 
-Der Kopplungscode steht beim ersten Start mit neuem Matter-Speicher im Add-on-Protokoll.
+Der Kopplungscode steht beim ersten Start mit neuem Matter-Speicher im Add-on-Protokoll;
+ab 0.28.0 zeigt ihn die Weboberfläche unter System & Betrieb → Verbindungen samt QR-Code.
 Gekoppelte Controller können den Sollwert befristet übersteuern und zwischen Aus und
 Heizen wechseln (Heizen setzt die Betriebsart auf Automatik). Die Bridge verwendet
 standardmäßig den MQTT-Zugang von thermoctl. Für einen eigenen Zugang

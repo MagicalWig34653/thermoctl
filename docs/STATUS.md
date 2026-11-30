@@ -2,12 +2,33 @@
 
 Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Matter in der PWA (Karte 9B82F340, Python-Teil):** `/ui-api/interfaces` zeigt den Matter-Status ohne
-  Kopplungsdaten. `/ui-api/matter` zeigt Zonenabgleich, Fabrics und Kopplungsdaten bei offenem Fenster.
-  Die Matter-Endpunkte verlangen `setting.manage` und Anlagensicht. Fenster öffnen und schließen,
-  einzelne Fabrics entfernen und alle Kopplungen zurücksetzen laufen über den lokalen
-  `control.sock` der Bridge und werden ohne Codes auditiert. Die Python-Tests betreiben einen
-  echten Unix-Socket mit dem Vertragsprotokoll.
+- **Matter in der PWA (Karte 9B82F340, für 0.28.0 vorgesehen, Release vom Projektinhaber am 2026-11-30 freigegeben):**
+  System & Betrieb → Verbindungen hat einen Eintrag „Matter (Apple Home)“ (Status ohne Codes) und einen eigenen
+  Abschnitt: Status (an/aus, läuft/startet/gestoppt/Fehler aus `last-error.json`, Port, MQTT, Zonen, Hinweis bei
+  geänderten Zonen), Liste „In Apple Home verfügbar“ (heute je Zone ein Thermostat; nimmt später ein Feld
+  `entities` an, Karte 1A130808), gekoppelte Systeme (Fabrics mit Hersteller aus der VID) je mit „Entfernen“,
+  QR-Code (`uqr`, im Browser) und Zahlencode **solange ein Kopplungsfenster offen ist**: ungekoppelt das
+  Erstfenster mit dem festen Code, gekoppelt über „Weiteres System koppeln“ ein 15-Minuten-Fenster mit
+  **Enhanced Commissioning** (frischer Passcode und Discriminator je Fenster, vorzeitig schließbar, widerrufener
+  Code wird bei PASE abgewiesen). Ein von Apple Home geöffnetes Fenster wird angezeigt und lässt sich schließen,
+  den Code kennt dann nur Apple. „Kopplung zurücksetzen“ entfernt alle Fabrics, danach gilt der feste Code wieder
+  (Zonen-Identitäten bleiben). Ein/Aus bleibt Startoption (Add-on `matter_bridge`, sonst
+  `THERMOCTL_MATTER_BRIDGE=on`); die Seite verweist darauf. Anleitung auf der Seite (iPhone im selben Netz,
+  „Trotzdem hinzufügen“, weitere Systeme, Google-Entwicklerprojekt für die Test-VID, Neustart nach
+  Zonenänderungen, Host-Netz, Ports 8000/TCP, 5540/UDP+TCP, 5353/UDP).
+  **Technik:** Die Bridge hat neben `health.sock` einen Steuer-Socket `control.sock` im Speicherverzeichnis
+  (Modus 700; Kommandos `status`, `open-window`, `close-window`, `remove-fabric <n>`, `reset-pairing`;
+  Protokoll in `matter-bridge/README.md`). thermoctl spricht ihn über `domain/matter_bridge.py` an (Pfad wie im
+  Entrypoint: `THERMOCTL_MATTER_BRIDGE_STORAGE_DIR`, sonst `MATTER_BRIDGE_STORAGE_DIR`, sonst
+  `<THERMOCTL_DATA_DIR>/matter-bridge`; Frist 2 s Status, 20 s Änderungen). `/ui-api/matter` (+ `/window`,
+  `/fabrics/{n}/remove`, `/reset-pairing`) verlangt `setting.manage` **und** Anlagensicht (Wohnungskonten
+  abgewiesen), antwortet `no-store`, Änderungen mit Bestätigung und Audit (`matter.*`, ohne Code). Kopplungscodes
+  stehen nie in Log, Audit oder Fehlermeldungen; der Erstcode steht wie bisher genau einmal im Bridge-Log.
+  **Geprüft:** Bridge `npm test` 56/56 (virtuelles Matter-Netz: zweite Fabric über das Zusatzfenster, Widerruf,
+  Entfernen, Reset, Neustart, Debuglog ohne Codes), Python-Tests gegen einen echten Unix-Socket,
+  Browsertest `browser_tests/test_matter_connections.py` (nachgebildete Bridge, hell/dunkel, 1100/390 px).
+  **Nicht geprüft:** Kopplung mit echtem Apple Home, Home Assistant und Google Home, auch nicht über das
+  Zusatzfenster.
 - **0.27.0 freigegeben am 2026-11-30** (Projektinhaber, Frage EE07A66A auf Karte 6BD3AB8F: „Ja, nach grünen Tests als 0.27.0 veröffentlichen“). Davor 0.26.0 vom 2026-11-29. An der Anlage wurde nichts aktualisiert.
 - **Matter im Add-on ab 0.27.0:** `matter_bridge` (Vorgabe aus), optional `matter_port`. Bei aktivem MQTT
   werden URL, Präfix und Zugang vom wirksamen thermoctl-MQTT übernommen, soweit der Betreiber keine
