@@ -83,6 +83,10 @@ there for the confirmation interval, with two reports spanning that interval.
 The low is also corroborated by consecutive reports, or by the same
 confirmed drop that can open the contact.
 
+After recovery, while any baseline minute still precedes closure, the normal
+trigger also needs a new fall on the same sensor. Its current confirmed level
+must be at least one threshold below the highest median level since closure.
+
 The virtual contact is published as soon as a drop is detected. Heating and
 the cold-window alarm use the effective window state, which starts only after
 the configured heating-off delay. At the maximum open duration, the contact
@@ -219,6 +223,54 @@ def window_open_suspected(
         max_plausible_drop_k=max_plausible_drop_k,
     )
     return drop is not None and drop >= drop_threshold_k
+
+
+def recovery_comparison_expired(closed_at: datetime, now: datetime, window_minutes: int) -> bool:
+    """Whether even the oldest minute of the normal baselines follows closure."""
+    baseline_span = 2 * window_minutes + WINDOW_TEMP_DROP_BASELINE_MINUTES - 1
+    return now - closed_at >= timedelta(minutes=baseline_span)
+
+
+def temperature_dropped_since(
+    samples: Sequence[tuple[datetime, Decimal]],
+    *,
+    closed_at: datetime,
+    now: datetime,
+    drop_threshold_k: Decimal,
+) -> bool:
+    """Confirm a fresh fall from the highest median level since recovery.
+
+    Sample only grid minutes at or after closure. The temperature in effect
+    at closure can count if corroborated by the preceding report. Require both
+    the median and two consecutive reports to support the threshold so a lone
+    high cannot establish a peak just by being held.
+    """
+    age_minutes = (now - closed_at) // timedelta(minutes=1)
+    if age_minutes <= WINDOW_TEMP_DROP_CONFIRM_MINUTES:
+        return False
+
+    samples = list(dict(samples).items())
+    times = [at for at, _ in samples]
+    current = _levels(samples, times, now, WINDOW_TEMP_DROP_CONFIRM_MINUTES + 1)
+    if len(current) < WINDOW_TEMP_DROP_CONFIRM_MINUTES + 1:
+        return False
+
+    threshold_level = max(current) + drop_threshold_k
+    max_gap = timedelta(minutes=WINDOW_TEMP_DROP_MAX_HOLD_MINUTES)
+    for minute in range(WINDOW_TEMP_DROP_CONFIRM_MINUTES, age_minutes + 1):
+        end = now - timedelta(minutes=minute)
+        index = bisect_right(times, end)
+        if index < 2:
+            break
+        last_at, last_value = samples[index - 1]
+        previous_at, previous_value = samples[index - 2]
+        if min(last_value, previous_value) < threshold_level or last_at - previous_at > max_gap:
+            continue
+        count = min(WINDOW_TEMP_DROP_BASELINE_MINUTES, age_minutes - minute + 1)
+        baseline = _levels(samples, times, end, count)
+        if baseline and median_low(baseline) >= threshold_level:
+            return True
+    return False
 
 
 def temperature_recovered(

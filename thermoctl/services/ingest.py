@@ -34,8 +34,10 @@ from thermoctl.domain.wall_controller import execute_action
 from thermoctl.domain.wall_controller_channels import apply_read_channels
 from thermoctl.domain.window_alarm import window_alarm_state
 from thermoctl.domain.window_temperature_drop import (
+    recovery_comparison_expired,
     temperature_drop_history_cutoff,
     temperature_drop_k,
+    temperature_dropped_since,
     temperature_recovered,
     window_open_suspected,
 )
@@ -563,6 +565,7 @@ def advance_zone_state(session: Session, now: datetime) -> None:
         state.window_open_by_temperature = window.virtual_since is not None
         state.window_virtual_since = window.virtual_since
         state.window_temp_drop_silence_until = window.silence_until
+        state.window_temp_drop_recovered_at = window.recovered_at
         state.window_alarm = window_alarm_state(
             window_open=window.effective,
             window_open_since=state.window_open_since,
@@ -580,6 +583,7 @@ class _WindowJudgement:
     effective: bool | None
     virtual_since: datetime | None = None
     silence_until: datetime | None = None
+    recovered_at: datetime | None = None
 
 
 def _window_open(
@@ -611,10 +615,6 @@ def _window_open(
     if not zone.window_temp_drop_detection_enabled:
         _log_virtual_window_closed(zone, state, "Temperaturerkennung ausgeschaltet")
         return _WindowJudgement(None)
-
-    if temperature is None or not sensor_ids:
-        _log_virtual_window_closed(zone, state, "Keine Temperaturquelle")
-        return _WindowJudgement(False)
 
     return _window_open_from_temperature(
         session, zone, temperature, sensor_ids, now, state, setting_row
@@ -686,13 +686,22 @@ def _window_temperature_samples(
 def _window_open_from_temperature(
     session: Session,
     zone: Zone,
-    temperature: DeviceCapability,
+    temperature: DeviceCapability | None,
     sensor_ids: list[int],
     now: datetime,
     state: ZoneState,
     setting: Setting,
 ) -> _WindowJudgement:
-    """Open on a drop, then track recovery and the two independent deadlines."""
+    """Track recovery, new falls since recovery and the independent timeouts."""
+    window_minutes = setting.window_temp_drop_window_minutes
+    recovered_at = state.window_temp_drop_recovered_at
+    if recovered_at is not None and recovery_comparison_expired(recovered_at, now, window_minutes):
+        recovered_at = None
+
+    if temperature is None or not sensor_ids:
+        _log_virtual_window_closed(zone, state, "Keine Temperaturquelle")
+        return _WindowJudgement(False, recovered_at=recovered_at)
+
     opened_at = state.window_virtual_since
     max_duration = timedelta(minutes=setting.window_temp_drop_max_suspected_minutes)
     if opened_at is not None and now - opened_at >= max_duration:
@@ -704,7 +713,6 @@ def _window_open_from_temperature(
     if silence_until is not None and now < silence_until:
         return _WindowJudgement(False, silence_until=silence_until)
 
-    window_minutes = setting.window_temp_drop_window_minutes
     threshold = setting.window_temp_drop_threshold_k
     cutoff = temperature_drop_history_cutoff(opened_at if opened_at is not None else now, window_minutes)
     # Judge each sensor separately: a dropping or returning member of the
@@ -717,10 +725,14 @@ def _window_open_from_temperature(
                 drop_threshold_k=threshold,
             ):
                 _log_virtual_window_closed(zone, state, "Temperatur erholt")
-                return _WindowJudgement(False)
+                return _WindowJudgement(False, recovered_at=now)
         elif window_open_suspected(
             samples, now=now, window_minutes=window_minutes, drop_threshold_k=threshold
         ):
+            if recovered_at is not None and not temperature_dropped_since(
+                samples, closed_at=recovered_at, now=now, drop_threshold_k=threshold,
+            ):
+                continue
             log.info(
                 "Virtueller Fensterkontakt durch Temperatursturz geöffnet",
                 extra={
@@ -740,4 +752,4 @@ def _window_open_from_temperature(
             "Virtueller Fensterkontakt wird für die Regelung wirksam",
             extra={"zone_id": zone.id, "abschaltverzoegerung_minuten": setting.window_temp_drop_heating_off_minutes},
         )
-    return _WindowJudgement(effective, virtual_since=opened_at)
+    return _WindowJudgement(effective, virtual_since=opened_at, recovered_at=recovered_at)

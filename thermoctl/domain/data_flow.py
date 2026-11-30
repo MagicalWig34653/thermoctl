@@ -283,9 +283,11 @@ def build_data_flow(session: Session, zone: Zone, now: datetime) -> DataFlowGrap
         edges.append(FlowEdge(node_id, "zone", EDGE_WINDOW, "Fenster offen/zu"))
 
     # Woher "Fenster offen" kommt, entscheidet `services/ingest.py::_window_open`: ein
-    # zugeordneter Kontakt allein; nur ohne Kontakt und bei eingeschalteter Zonen-Option die
-    # virtuelle Kontakt nach Ablauf der Abschaltverzögerung. `valve_commands` liest in
-    # beiden Fällen den wirksamen Zustand `ZoneState.window_open`.
+    # zugeordneter Kontakt hat Vorrang. Ohne Kontakt kann der virtuelle Fensterzustand
+    # aus der Temperaturfolge eines einzelnen Fühlers entstehen. Nach einer Erholung
+    # verlangt die Erkennung zusätzlich einen neuen Sturz, solange frühere Vergleichswerte
+    # noch beteiligt sind. `valve_commands` liest den erst nach der Abschaltverzögerung
+    # wirksamen virtuellen Zustand aus `ZoneState.window_open`.
     frost_source: str | None = None
     if windows:
         frost_source = "Fensterkontakt"

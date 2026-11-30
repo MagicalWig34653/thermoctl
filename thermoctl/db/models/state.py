@@ -74,6 +74,10 @@ class ZoneState(Base):
     window_virtual_since: Mapped[datetime | None] = mapped_column(
         DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"), nullable=True
     )
+    # Recovery closed the virtual contact. Still-relevant history needs a fresh drop since here.
+    window_temp_drop_recovered_at: Mapped[datetime | None] = mapped_column(
+        DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"), nullable=True
+    )
     # A timeout closes the virtual contact and blocks new detection until here.
     window_temp_drop_silence_until: Mapped[datetime | None] = mapped_column(
         DateTime().with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb"), nullable=True

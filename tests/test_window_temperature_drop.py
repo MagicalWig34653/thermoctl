@@ -8,6 +8,7 @@ from thermoctl.domain.window_temperature_drop import (
     WINDOW_TEMP_DROP_THRESHOLD_K,
     temperature_drop_history_cutoff,
     temperature_drop_k,
+    temperature_dropped_since,
     window_open_suspected,
 )
 
@@ -78,6 +79,19 @@ def test_a_one_minute_dip_does_not_count() -> None:
 
     assert _suspected(samples) is False
     assert _suspected(samples_ending_in_the_dip) is False
+
+
+@pytest.mark.parametrize(
+    "samples", [_samples((63, "21"), (0, "19")), _samples((4, "21"), (2, "19"))],
+    ids=["luecke-vor-tief", "unbestaetigtes-hoch"],
+)
+def test_a_new_drop_after_recovery_requires_confirmed_levels(
+    samples: list[tuple[datetime, Decimal]],
+) -> None:
+    assert temperature_dropped_since(
+        samples, closed_at=NOW - timedelta(minutes=6), now=NOW,
+        drop_threshold_k=WINDOW_TEMP_DROP_THRESHOLD_K,
+    ) is False
 
 
 def test_a_fall_that_only_undoes_a_recent_rise_is_not_a_window() -> None:

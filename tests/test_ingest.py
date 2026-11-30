@@ -901,15 +901,17 @@ def test_recovered_virtual_contact_ignores_the_old_drop_over_the_full_history(
     _add_drop(session, other.id, temperature.id, EMPFANGEN_AM, Decimal("22"))
     advance_zone_state(session, EMPFANGEN_AM)
 
-    for minute in range(1, 2 * _DROP_WINDOW_MINUTES + 6):
+    for minute in range(1, 3 + 2 * _DROP_WINDOW_MINUTES + 6):
         now = EMPFANGEN_AM + timedelta(minutes=minute)
         value = Decimal("18.3")
         if minute > 3:
             noise = Decimal("0.1") if minute % 2 else Decimal("-0.1")
             value += Decimal(minute - 3) * Decimal("0.02") + noise
-        if high_outlier and minute == 5:
+        if high_outlier and minute == 4:
             value += Decimal("2")
-        _add_reading(session, device_id, temperature.id, value, now)
+        # A report-on-change sensor holds even a bad report until the next one.
+        if not high_outlier or minute not in (5, 6):
+            _add_reading(session, device_id, temperature.id, value, now)
         _add_reading(session, other.id, temperature.id, Decimal("22"), now)
         advance_zone_state(session, now)
         state = session.get(ZoneState, zone.id)
@@ -918,6 +920,10 @@ def test_recovered_virtual_contact_ignores_the_old_drop_over_the_full_history(
         assert state.window_open is False
         assert state.window_open_since is None
         assert state.window_temp_drop_silence_until is None
+        recovered = 3 <= minute < 3 + 2 * _DROP_WINDOW_MINUTES + 4
+        assert state.window_temp_drop_recovered_at == (
+            EMPFANGEN_AM + timedelta(minutes=3) if recovered else None
+        )
         if minute == 3:
             session.flush()
             session.expunge_all()
@@ -936,25 +942,64 @@ def test_new_drop_can_reopen_a_virtual_contact_shortly_after_recovery(
     _add_drop(session, other.id, temperature.id, EMPFANGEN_AM, Decimal("22"))
     advance_zone_state(session, EMPFANGEN_AM)
 
-    for minute in range(1, 8):
+    for minute in range(1, 7):
         now = EMPFANGEN_AM + timedelta(minutes=minute)
-        value = Decimal("17.5" if same_sensor and minute >= 5 else "18.3")
-        other_value = Decimal("21.2" if not same_sensor and minute >= 5 else "22")
-        _add_reading(session, device_id, temperature.id, value, now)
-        _add_reading(session, other.id, temperature.id, other_value, now)
+        value = Decimal("17.3" if same_sensor and minute >= 4 else "18.3")
+        other_value = Decimal("21" if not same_sensor and minute >= 4 else "22")
+        # A cycle normally sees a reading reported just before it. The last
+        # reading still holds at closure even if the sensor skips one report.
+        if minute != 5:
+            measured_at = now - timedelta(seconds=1) if minute <= 3 else now
+            _add_reading(session, device_id, temperature.id, value, measured_at)
+            _add_reading(session, other.id, temperature.id, other_value, measured_at)
         advance_zone_state(session, now)
         state = session.get(ZoneState, zone.id)
         assert state is not None
-        assert state.window_open_by_temperature is (minute < 3 or minute == 7), minute
+        assert state.window_open_by_temperature is (minute < 3 or minute == 6), minute
         assert state.window_open is False
         assert state.window_open_since is None
     assert state.window_virtual_since == now
+    assert state.window_temp_drop_recovered_at is None
 
     advance_zone_state(session, now + timedelta(minutes=14))
     assert state.window_open is False
     advance_zone_state(session, now + timedelta(minutes=15))
     assert state.window_open is True
     assert state.window_open_since == now + timedelta(minutes=15)
+
+
+@pytest.mark.parametrize("change", ["disable", "contact", "remove_source"])
+def test_virtual_contact_recovery_clock_follows_the_detection_configuration(
+    session: Session, change: str,
+) -> None:
+    zone, _settings, temperature = _temp_drop_zone(session, "fenster-erholung-konfiguration")
+    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("18"))
+    advance_zone_state(session, EMPFANGEN_AM)
+    closed_at = EMPFANGEN_AM + timedelta(minutes=3)
+    for now in (EMPFANGEN_AM + timedelta(minutes=1), closed_at):
+        _add_reading(session, device_id, temperature.id, Decimal("18.3"), now)
+        advance_zone_state(session, now)
+    state = session.get(ZoneState, zone.id)
+    assert state is not None and state.window_temp_drop_recovered_at == closed_at
+
+    if change == "disable":
+        zone.window_temp_drop_detection_enabled = False
+    elif change == "contact":
+        _capability(session, "contact")
+        contact = create_device(session, "fensterkontakt-neu")
+        session.add(ZoneDevice(
+            zone_id=zone.id, device_id=contact.id,
+            device_role_id=role(session, "window_contact").id,
+        ))
+    else:
+        session.execute(
+            delete(ZoneTemperatureSource).where(ZoneTemperatureSource.zone_id == zone.id)
+        )
+
+    advance_zone_state(session, closed_at + timedelta(minutes=1))
+    assert state.window_open_by_temperature is False
+    assert state.window_temp_drop_recovered_at == (closed_at if change == "remove_source" else None)
 
 
 def test_single_low_outlier_cannot_fake_recovery_of_an_uninvolved_sensor(

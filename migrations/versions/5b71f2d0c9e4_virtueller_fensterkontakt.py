@@ -21,6 +21,7 @@ HEATING_OFF = "window_temp_drop_heating_off_minutes"
 HOLD = "window_temp_drop_hold_minutes"
 GAP = "window_temp_drop_gap_tolerance_minutes"
 VIRTUAL_SINCE = "window_virtual_since"
+RECOVERED_AT = "window_temp_drop_recovered_at"
 STREAK_START = "window_temp_drop_streak_started_at"
 LAST_DETECTED = "window_temp_drop_last_detected_at"
 
@@ -69,6 +70,7 @@ def upgrade() -> None:
     _reset_temperature_episodes()
     with op.batch_alter_table("zone_state") as batch:
         batch.add_column(_clock(VIRTUAL_SINCE))
+        batch.add_column(_clock(RECOVERED_AT))
         batch.drop_column(STREAK_START)
         batch.drop_column(LAST_DETECTED)
 
@@ -88,3 +90,4 @@ def downgrade() -> None:
         batch.add_column(_clock(STREAK_START))
         batch.add_column(_clock(LAST_DETECTED))
         batch.drop_column(VIRTUAL_SINCE)
+        batch.drop_column(RECOVERED_AT)

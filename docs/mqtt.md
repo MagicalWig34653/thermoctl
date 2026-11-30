@@ -293,7 +293,13 @@ keine Möglichkeit zu erkennen, ob es dort gerade etwas aufzuheben gibt.
 `state/window_open_by_temperature` meldet `true` ab der Temperatursturz-Erkennung
 einer Zone ohne zugeordneten Fensterkontakt. Der virtuelle Kontakt meldet `false`,
 sobald ein beteiligter Fühler eine anhaltende Erholung zeigt oder die Höchstdauer
-abläuft (Vorgabe 120 Minuten, danach Erkennungspause). Die von der Regelung
+abläuft (Vorgabe 120 Minuten, danach Erkennungspause). Nach einer Erholung
+muss ein Fühler sowohl den normalen Auslöser als auch einen neuen Sturz seit
+dem Schließen zeigen. Dazu speichert `zone_state` den Zeitpunkt
+des Schließens und vergleicht die bestätigte aktuelle Temperatur mit dem
+höchsten geglätteten Niveau dieses Fühlers seit dem Schließen. Sobald alle
+Vergleichsminuten des normalen Auslösers nach dem Schließen liegen, genügt
+wieder dieser Auslöser. Die von der Regelung
 ausgewertete Fensterlage wird frühestens nach der einstellbaren Abschaltverzögerung
 wirksam (Vorgabe 60 Minuten). Ab diesem Zeitpunkt zählt auch der Fenster-Alarm.
 

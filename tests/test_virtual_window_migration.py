@@ -16,6 +16,7 @@ HEATING_OFF = "window_temp_drop_heating_off_minutes"
 HOLD = "window_temp_drop_hold_minutes"
 GAP = "window_temp_drop_gap_tolerance_minutes"
 STREAK_CLOCKS = {"window_temp_drop_streak_started_at", "window_temp_drop_last_detected_at"}
+RECOVERED_AT = "window_temp_drop_recovered_at"
 
 
 @pytest.mark.migration
@@ -85,15 +86,19 @@ def test_virtual_window_migration(
             columns = (
                 state.c.window_open_by_temperature, state.c.window_open,
                 state.c.window_open_since, state.c.window_alarm, state.c.window_virtual_since,
+                state.c[RECOVERED_AT],
             )
             assert connection.execute(sa.select(*columns).where(
                 state.c.zone_id == zone_ids[True],
-            )).one() == (False, False, None, False, None)
+            )).one() == (False, False, None, False, None, None)
             assert connection.execute(sa.select(*columns).where(
                 state.c.zone_id == zone_ids[False],
-            )).one() == (False, True, NOW, True, None)
+            )).one() == (False, True, NOW, True, None, None)
             connection.execute(state.update().where(state.c.zone_id == zone_ids[True]).values(
                 window_open_by_temperature=True, window_virtual_since=NOW,
+            ))
+            connection.execute(state.update().where(state.c.zone_id == zone_ids[False]).values(
+                {RECOVERED_AT: NOW},
             ))
 
         run("downgrade", BEFORE)
@@ -105,6 +110,7 @@ def test_virtual_window_migration(
             ).one() == (down, 30, 10)
             assert HEATING_OFF not in setting.c
             assert "window_virtual_since" not in state.c
+            assert RECOVERED_AT not in state.c
             assert STREAK_CLOCKS.issubset(state.c.keys())
             assert connection.execute(sa.select(
                 state.c.window_open_by_temperature, state.c.window_open_since,
