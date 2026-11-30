@@ -81,6 +81,7 @@ export async function loopbackBroker(t, fixtures, { zoneCount = 2 } = {}) {
         subscribed,
         connects,
         simulator,
+        publish: (topic, payload, retain = true) => mqtt.publishAsync(topic, payload, { qos: 1, retain }),
         url,
         connected: () => subscribed().length >= zoneCount * statesPerZone,
         dropConnection: () => {
