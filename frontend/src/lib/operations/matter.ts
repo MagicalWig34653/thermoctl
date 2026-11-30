@@ -154,6 +154,7 @@ export function matterEntities(status: Pick<MatterStatus, 'zones' | 'entities'>)
 const ACTION_ERRORS: Record<string, string> = {
   bridge_unreachable: 'Die Matter-Bridge ist gerade nicht erreichbar. Status neu laden und es erneut versuchen; startet sie nicht, steht der Grund im Log.',
   unknown_fabric: 'Diese Kopplung gibt es nicht mehr. Die Liste wurde neu geladen.',
+  bridge_timeout: 'Die Bridge hat nicht rechtzeitig geantwortet. Ob die Änderung ausgeführt wurde, ist unklar; der Status wird neu geladen.',
   reset_failed: 'Die Bridge konnte die Kopplungen nicht zurücksetzen. Den Dienst neu starten und es erneut versuchen.',
 };
 

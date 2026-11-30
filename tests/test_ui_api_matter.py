@@ -177,3 +177,32 @@ def test_commands_return_updated_status_and_audit(
         for value in (QR, MANUAL, FORMATTED):
             assert value not in f"{record.summary} {record.detail} {record.object_id}"
             assert value not in caplog.text
+
+
+def test_change_timeout_is_reported_as_unknown_and_audited(
+    client_als: Als, session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The bridge got the command but did not answer in time. It may have removed every
+    pairing; "not reachable" would be wrong and leave no trace in the audit."""
+    from threading import Event
+
+    from thermoctl.domain import matter_bridge
+
+    monkeypatch.setattr(matter_bridge, "_CHANGE_TIMEOUT", 0.5)
+    release = Event()
+
+    def hang() -> bytes:
+        release.wait(5)
+        return b""
+
+    with socket_directory(tmp_path) as directory:
+        env = _env(matter_bridge="on", matter_bridge_storage_dir=directory)
+        monkeypatch.setattr(ui_api_operations, "get_settings", lambda: env)
+        with matter_server(directory, {"reset-pairing": hang}):
+            try:
+                response = _call(client_als(ALLES), "POST", RESET, {"confirm": True})
+            finally:
+                release.set()
+    _fehler(response, 504, "bridge_timeout")
+    actions = session.scalars(select(AuditEvent.action)).all()
+    assert "matter.pairing_reset_unknown" in actions

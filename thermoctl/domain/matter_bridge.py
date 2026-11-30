@@ -17,6 +17,7 @@ _TIMEOUT = 2.0
 # Removing fabrics and opening an enhanced window (fresh PAKE verifier) can take longer
 # than a status read. A change that times out on our side may still have happened.
 _CHANGE_TIMEOUT = 20.0
+_MAX_ERROR_TEXT = 500
 _MAX_REPLY = 64 * 1024
 _PAIRING_DATA = re.compile(r"(?i:MT:)\S+|\d{4}[- ]\d{3}[- ]\d{4}|\d{8,}")
 
@@ -94,6 +95,11 @@ class BridgeUnreachable(Exception):
     """Die Bridge ist aus oder der Socket antwortet nicht."""
 
 
+class BridgeTimeout(BridgeUnreachable):
+    """Das Kommando ist abgeschickt, die Antwort kam nicht rechtzeitig. Es kann trotzdem
+    ausgeführt worden sein -- das Ergebnis ist unbekannt, nicht "nicht erreichbar"."""
+
+
 class BridgeCommandError(Exception):
     """Das Kommando wurde mit einem Fehler oder einer ungültigen Antwort quittiert."""
 
@@ -143,8 +149,11 @@ def _read_line(path: Path, command: str, timeout: float) -> bytes:
         client.settimeout(_remaining(deadline))
         client.sendall(command.encode("ascii") + b"\n")
         while True:
-            client.settimeout(_remaining(deadline))
-            chunk = client.recv(min(4096, _MAX_REPLY + 1 - len(response)))
+            try:
+                client.settimeout(_remaining(deadline))
+                chunk = client.recv(min(4096, _MAX_REPLY + 1 - len(response)))
+            except TimeoutError:
+                raise BridgeTimeout from None
             if not chunk:
                 break
             response.extend(chunk)
@@ -162,6 +171,8 @@ def _command(
         raise BridgeUnreachable
     try:
         reply = _read_line(_storage_dir(settings) / "control.sock", command, timeout)
+    except BridgeTimeout:
+        raise
     except OSError:
         raise BridgeUnreachable from None
     except ValueError:
@@ -183,7 +194,7 @@ def _start_error(directory: Path) -> str | None:
             data = error_file.read(_MAX_REPLY + 1)
         if len(data) <= _MAX_REPLY:
             message = _StartError.model_validate_json(data, strict=True).message
-            return _redact_pairing(message)
+            return _redact_pairing(message)[:_MAX_ERROR_TEXT]
     except (OSError, ValidationError):
         pass
     return None
@@ -192,6 +203,13 @@ def _start_error(directory: Path) -> str | None:
 def _redact_pairing(text: str) -> str:
     """Entfernt Kopplungsdaten aus Diagnose- und Audit-Texten."""
     return _PAIRING_DATA.sub("***", text)
+
+
+def _zones_derived(addon: bool) -> bool:
+    """Nur das Add-on leitet die Bridge-Zonen beim Start aus der Datenbank ab
+    (`docker/entrypoint.sh`). Gibt der Betreiber sie selbst vor, bringt ein Neustart sie nie
+    in Einklang -- dann gibt es keinen Hinweis."""
+    return addon and not {"MATTER_BRIDGE_ZONES", "MATTER_BRIDGE_CONFIG"} & os.environ.keys()
 
 
 def status(
@@ -220,7 +238,8 @@ def status(
     return MatterStatus(
         enabled=True, addon=addon, state="running" if snapshot.online else "starting",
         port=snapshot.port, mqtt_connected=snapshot.mqtt_connected, zones=snapshot.zones,
-        zones_outdated=sorted(snapshot.zones, key=lambda zone: (zone["id"], zone["name"]))
+        zones_outdated=_zones_derived(addon)
+        and sorted(snapshot.zones, key=lambda zone: (zone["id"], zone["name"]))
         != matter_zones(session),
         commissioned=snapshot.commissioned, fabrics=snapshot.fabrics, window=snapshot.window,
         pairing=pairing,

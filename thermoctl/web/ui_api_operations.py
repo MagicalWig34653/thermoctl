@@ -1474,7 +1474,8 @@ class MatterWindowIn(BaseModel):
 
 def _need_matter(principal: Principal) -> None:
     _need(principal, "setting.manage")
-    if principal.ui_profile is WebUiProfile.TENANT:
+    # Fail-closed: nur die Anlagensicht, auch wenn später ein drittes Profil dazukommt.
+    if principal.ui_profile is not WebUiProfile.ADMIN:
         raise _forbidden()
 
 
@@ -1495,6 +1496,20 @@ def _change_matter(
     env_settings = get_settings()
     try:
         snapshot, vendor = command(env_settings)
+    except matter_bridge.BridgeTimeout:
+        # Abgeschickt, aber ohne Antwort: Die Bridge kann es ausgeführt haben. Im Audit
+        # festhalten, dass jemand es versucht hat, und das Ergebnis offen lassen.
+        audit.record(
+            session, source="web", action=f"{action}_unknown", object_type="matter",
+            object_id=str(fabric_index) if fabric_index is not None else None,
+            summary=f"{summary} (Ergebnis unbekannt, keine Antwort der Bridge)",
+            user_id=principal.user_id, token_id=principal.token_id,
+        )
+        session.commit()
+        raise RoomApiError(
+            504, "Die Matter-Bridge hat nicht rechtzeitig geantwortet. Das Ergebnis ist "
+            "unbekannt; bitte den Status neu laden.", "bridge_timeout",
+        ) from None
     except matter_bridge.BridgeUnreachable:
         raise RoomApiError(
             409, "Die Matter-Bridge antwortet nicht.", "bridge_unreachable",

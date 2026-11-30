@@ -39,9 +39,13 @@ def test_matter_off(settings: Settings, session: Session, monkeypatch: pytest.Mo
 @pytest.mark.parametrize("online", [True, False])
 def test_socket_status_and_zones(
     settings: Settings, session: Session, tmp_path: Path, online: bool,
-    caplog: pytest.LogCaptureFixture,
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     caplog.set_level(logging.DEBUG)
+    # Der Zonenabgleich gilt nur, wo die Zonen abgeleitet werden (Add-on).
+    monkeypatch.setenv("THERMOCTL_ENTRYPOINT_ADDON", "1")
+    monkeypatch.delenv("MATTER_BRIDGE_ZONES", raising=False)
+    monkeypatch.delenv("MATTER_BRIDGE_CONFIG", raising=False)
     create_zone(session, "bad")
     create_zone(session, "kueche")
     expected = matter_zones(session)
@@ -158,3 +162,41 @@ def test_changes_wait_longer_than_status(
         with matter_server(directory, {"reset-pairing": slow_reset}):
             result = reset_pairing(config)
     assert result.commissioned is False
+
+
+@pytest.mark.parametrize(("addon", "own_zones", "outdated"), [
+    ("1", None, True), (None, None, False), ("1", "MATTER_BRIDGE_ZONES", False),
+    ("1", "MATTER_BRIDGE_CONFIG", False),
+])
+def test_zone_hint_only_when_zones_are_derived(
+    settings: Settings, session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    addon: str | None, own_zones: str | None, outdated: bool,
+) -> None:
+    """Only the add-on derives the bridge zones from the database at start. With zones
+    given by the operator a restart never brings them in line -- no hint then."""
+    for name in ("THERMOCTL_ENTRYPOINT_ADDON", "MATTER_BRIDGE_ZONES", "MATTER_BRIDGE_CONFIG"):
+        monkeypatch.delenv(name, raising=False)
+    if addon:
+        monkeypatch.setenv("THERMOCTL_ENTRYPOINT_ADDON", addon)
+    if own_zones:
+        monkeypatch.setenv(own_zones, "x")
+    with socket_directory(tmp_path) as directory:
+        config = settings.model_copy(update={
+            "matter_bridge": "on", "matter_bridge_storage_dir": directory,
+        })
+        stale = bridge_status(zones=[{"id": 999, "name": "Alt"}])
+        with matter_server(directory, {"status": stale}):
+            assert status(config, session).zones_outdated is outdated
+
+
+def test_start_error_is_shortened(
+    settings: Settings, session: Session, tmp_path: Path,
+) -> None:
+    (tmp_path / "last-error.json").write_text(
+        json.dumps({"at": "2026-11-30T10:00:00Z", "message": "x" * 5000})
+    )
+    config = settings.model_copy(update={
+        "matter_bridge": "on", "matter_bridge_storage_dir": tmp_path,
+    })
+    result = status(config, session)
+    assert result.error is not None and len(result.error) <= 500
