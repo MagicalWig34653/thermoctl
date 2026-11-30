@@ -889,6 +889,74 @@ def test_only_a_participating_sensor_with_confirmed_recovery_can_close_the_windo
     assert state.window_virtual_since is None
 
 
+@pytest.mark.parametrize("high_outlier", [False, True])
+def test_recovered_virtual_contact_ignores_the_old_drop_over_the_full_history(
+    session: Session, high_outlier: bool,
+) -> None:
+    zone, _settings, temperature = _temp_drop_zone(session, "fenster-kein-flattern")
+    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    other = create_device(session, "stabiler-fuehler")
+    _attach(session, zone, other, order=1)
+    _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("18"))
+    _add_drop(session, other.id, temperature.id, EMPFANGEN_AM, Decimal("22"))
+    advance_zone_state(session, EMPFANGEN_AM)
+
+    for minute in range(1, 2 * _DROP_WINDOW_MINUTES + 6):
+        now = EMPFANGEN_AM + timedelta(minutes=minute)
+        value = Decimal("18.3")
+        if minute > 3:
+            noise = Decimal("0.1") if minute % 2 else Decimal("-0.1")
+            value += Decimal(minute - 3) * Decimal("0.02") + noise
+        if high_outlier and minute == 5:
+            value += Decimal("2")
+        _add_reading(session, device_id, temperature.id, value, now)
+        _add_reading(session, other.id, temperature.id, Decimal("22"), now)
+        advance_zone_state(session, now)
+        state = session.get(ZoneState, zone.id)
+        assert state is not None
+        assert state.window_open_by_temperature is (minute < 3), minute
+        assert state.window_open is False
+        assert state.window_open_since is None
+        assert state.window_temp_drop_silence_until is None
+        if minute == 3:
+            session.flush()
+            session.expunge_all()
+
+
+@pytest.mark.parametrize("same_sensor", [True, False])
+def test_new_drop_can_reopen_a_virtual_contact_shortly_after_recovery(
+    session: Session, same_sensor: bool,
+) -> None:
+    zone, settings, temperature = _temp_drop_zone(session, "fenster-erneutes-lueften")
+    settings.window_temp_drop_heating_off_minutes = 15
+    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    other = create_device(session, "zweiter-fuehler")
+    _attach(session, zone, other, order=1)
+    _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("18"))
+    _add_drop(session, other.id, temperature.id, EMPFANGEN_AM, Decimal("22"))
+    advance_zone_state(session, EMPFANGEN_AM)
+
+    for minute in range(1, 8):
+        now = EMPFANGEN_AM + timedelta(minutes=minute)
+        value = Decimal("17.5" if same_sensor and minute >= 5 else "18.3")
+        other_value = Decimal("21.2" if not same_sensor and minute >= 5 else "22")
+        _add_reading(session, device_id, temperature.id, value, now)
+        _add_reading(session, other.id, temperature.id, other_value, now)
+        advance_zone_state(session, now)
+        state = session.get(ZoneState, zone.id)
+        assert state is not None
+        assert state.window_open_by_temperature is (minute < 3 or minute == 7), minute
+        assert state.window_open is False
+        assert state.window_open_since is None
+    assert state.window_virtual_since == now
+
+    advance_zone_state(session, now + timedelta(minutes=14))
+    assert state.window_open is False
+    advance_zone_state(session, now + timedelta(minutes=15))
+    assert state.window_open is True
+    assert state.window_open_since == now + timedelta(minutes=15)
+
+
 def test_single_low_outlier_cannot_fake_recovery_of_an_uninvolved_sensor(
     session: Session,
 ) -> None:
