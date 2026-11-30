@@ -16,7 +16,7 @@
     roomStatus,
     shouldReload,
     toFailure,
-    virtualWindowHeating,
+    virtualWindowNotice,
     windowStatusLabel,
     type Failure,
   } from '$lib/rooms/logic';
@@ -59,7 +59,7 @@
   const ui = $derived(room ? roomActionsUi(room, room.next_switch !== null) : null);
   const tenantView = $derived(session.bootstrap?.ui_profile === 'tenant');
   const status = $derived(room ? roomStatus(room, tenantView) : null);
-  const windowHeating = $derived(room ? virtualWindowHeating(room) : null);
+  const windowNotice = $derived(room ? virtualWindowNotice(room, status?.kind === 'window') : null);
   const line = $derived(room ? measurementLine(room, tenantView) : null);
 
   // -- Schreibende Aufrufe: einer nach dem anderen, nie automatisch wiederholt ------------------
@@ -242,11 +242,9 @@
 
   <RoomJumps roomId={id} />
 
-  {#if windowHeating}
+  {#if windowNotice}
     <div class="mb-4">
-      <Notice tone="info">
-        {#if status?.kind !== 'window'}Fenster {windowStatusLabel(room.sensor)}. {/if}{windowHeating}
-      </Notice>
+      <Notice tone="info">{windowNotice}</Notice>
     </div>
   {/if}
 

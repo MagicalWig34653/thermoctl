@@ -105,6 +105,13 @@ export function virtualWindowHeating(room: Room): string | null {
   return room.decision.would_heat ? 'Die Heizung fordert weiter Wärme an.' : 'Derzeit keine Heizanforderung.';
 }
 
+/** Hinweis auf der Raumseite. Zeigt das Kennzeichen oben schon das Fenster, genügt die Wirkung. */
+export function virtualWindowNotice(room: Room, badgeShowsWindow: boolean): string | null {
+  const heating = virtualWindowHeating(room);
+  if (heating === null || badgeShowsWindow) return heating;
+  return `Fenster ${windowStatusLabel(room.sensor)}. ${heating}`;
+}
+
 /** Ein Wort für die Karte. Reihenfolge: Sensorstörung vor Fenster vor Aus vor Heizanforderung.
  *  „Heizanforderung“ ist eine Entscheidung (`decision.would_heat`), kein gemeldeter Schaltzustand.
  *  In der Wohnungssicht (`tenant`) ist ein veralteter Messwert keine Störung der Karte: Er steht

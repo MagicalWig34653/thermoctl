@@ -19,6 +19,7 @@ import {
   shouldReload,
   toFailure,
   virtualWindowHeating,
+  virtualWindowNotice,
   windowStatusLabel,
 } from '../src/lib/rooms/logic.ts';
 import type { Room } from '../src/lib/rooms/types.ts';
@@ -98,6 +99,18 @@ test('Virtueller Kontakt bleibt ohne aktuelle Raumtemperatur ohne Heizungswirkun
     sensor: { ...room().sensor, status_code: 'veraltet', window_open_by_temperature: true },
   });
   assert.equal(virtualWindowHeating(stale), 'Ohne aktuelle Raumtemperatur wirkt der Kontakt nicht auf die Heizung.');
+});
+
+test('Fensterhinweis nennt den Kontakt nur ohne Fenster-Kennzeichen und trennt die Sätze', () => {
+  const stale = room({
+    sensor: { ...room().sensor, status_code: 'veraltet', window_open_by_temperature: true },
+  });
+  assert.equal(
+    virtualWindowNotice(stale, false),
+    'Fenster vermutlich offen (Temperaturverlauf). Ohne aktuelle Raumtemperatur wirkt der Kontakt nicht auf die Heizung.',
+  );
+  assert.equal(virtualWindowNotice(stale, true), 'Ohne aktuelle Raumtemperatur wirkt der Kontakt nicht auf die Heizung.');
+  assert.equal(virtualWindowNotice(room(), false), null);
 });
 
 test('veralteter Messwert: Anlagensicht nennt den Gerätezustand, Wohnungssicht den neutralen Effekt', () => {
