@@ -66,6 +66,33 @@ Der Thermostat bietet **Aus** und **Heizen**. Matter-„Auto“ benötigt zusät
   macht die Zone nicht erreichbar, ein ungültiger Istwert zeigt „keine Temperatur“, ein ungültiger Heizbedarf
   „heizt nicht“. Je Übergang steht eine Warnung im Log, ohne den Inhalt zu nennen.
 
+## Herkunftsangaben
+
+Controller lesen aus Matter, woher die Geräte stammen (`identity.mjs`):
+
+| Attribut | Bridge | Jedes gebrückte Gerät |
+|---|---|---|
+| VendorName | `thermoctl` | `thermoctl` |
+| VendorID / ProductID | `0xFFF1` / `0x8000` (Test-Kennungen) | -- |
+| ProductName | `Matter Bridge` (auch ProductLabel) | `Heizzone`, `Fensterkontakt`, `Temperatursensor`, `Boost-Schalter`, `Störungsmelder`, `Fensteralarm`, `Außentemperatursensor`, `Regelungsstatus` |
+| ProductURL | `https://github.com/MagicalWig34653/thermoctl` | -- |
+| SerialNumber | 32 Zeichen je Installation | 32 Zeichen je Gerät |
+| HardwareVersionString | `Home-Assistant-Add-on`, `Docker` oder `Node.js` | -- |
+| SoftwareVersionString / SoftwareVersion | thermoctl-Version, z. B. `0.28.0` / `28000` | ebenso |
+
+- Matter kennt eine Produktseite (ProductURL), aber **keine Hersteller-URL**.
+- Seriennummern sind aus dem Instanzschlüssel abgeleitet (HMAC; der Schlüssel ist daraus nicht zu gewinnen). Sie
+  bleiben über Neustarts und Updates gleich, solange der Matter-Speicher erhalten bleibt. Neue Installationen
+  leiten auch die UniqueID der Bridge daraus ab; bestehende behalten ihre bisherige. Die UniqueIDs und
+  Endpunktnummern der Geräte ändern sich nicht.
+- Die Version stammt allein aus `pyproject.toml` (im Abbild `/opt/pyproject.toml`), nicht aus der `package.json` der
+  Bridge. Die Zahl ist `Major × 1000000 + Minor × 1000 + Patch`.
+- Die Betriebsart meldet `docker/entrypoint.sh` über `MATTER_BRIDGE_RUNTIME` (keine Betreiber-Einstellung, wird
+  überschrieben). `Docker` heißt: das thermoctl-Abbild ohne Add-on-Optionsdatei, gleich mit welcher
+  Container-Laufzeit. `Node.js` heißt: ohne den Entrypoint gestartet.
+- Bereits gekoppelte Installationen bekommen die Angaben nach dem Update ohne neues Koppeln. Ob und wann eine
+  Home-App ihre Anzeige erneuert, ist nicht an echten Geräten geprüft.
+
 ## Funktionen zur Laufzeit
 
 In der PWA unter **System & Betrieb → Verbindungen → Matter (Apple Home)** lassen sich die Funktionen freigeben.

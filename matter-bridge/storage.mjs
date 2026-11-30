@@ -16,8 +16,8 @@ const firstAdditionalEndpoint = 65534;
 const lowestAdditionalEndpoint = 32768;
 export const entityKey = (code, zoneId) => `${code}:${zoneId ?? 'plant'}`;
 
-function identity(instanceKey, id) {
-    return createHmac('sha256', instanceKey).update(`zone:${id}`).digest('hex').slice(0, 32);
+function derive(instanceKey, input) {
+    return createHmac('sha256', instanceKey).update(input).digest('hex').slice(0, 32);
 }
 
 export function pairingFingerprint({ passcode, discriminator }) {
@@ -146,7 +146,7 @@ export async function openStorage(config) {
                 allocations.set(id, number);
                 manifest.allocations.push(id);
             }
-            entries.set(id, { key: identity(manifest.key, id), number: allocations.get(id) });
+            entries.set(id, { key: derive(manifest.key, `zone:${id}`), number: allocations.get(id) });
         }
         async function persist(next) {
             await replaceJson(dir, manifestName, next).catch(error => { throw classify(error, dir); });
@@ -158,6 +158,13 @@ export async function openStorage(config) {
             entries,
             get functions() {
                 return normalizeFunctions(manifest.functionConfig) ?? defaultFunctions;
+            },
+            // Abgeleitet vom Instanzschluessel: je Installation stabil, der Schluessel selbst bleibt geheim.
+            serialNumber(input) {
+                return derive(manifest.key, `serial:${input}`).toUpperCase();
+            },
+            uniqueId() {
+                return derive(manifest.key, 'unique:bridge');
             },
             async reserveEntities(requested) {
                 const newAllocations = [...(manifest.entityAllocations ?? [])];
@@ -179,7 +186,7 @@ export async function openStorage(config) {
             },
             entity(code, id) {
                 const input = entityKey(code, id);
-                const key = createHmac('sha256', manifest.key).update(`entity:${input}`).digest('hex').slice(0, 32);
+                const key = derive(manifest.key, `entity:${input}`);
                 return { key, number: entities.get(input) };
             },
             async saveFunctions(functionConfig) {

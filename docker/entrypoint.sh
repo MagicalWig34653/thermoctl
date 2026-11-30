@@ -156,6 +156,12 @@ matter_bridge_starten() {
             fi
             export MATTER_BRIDGE_ZONES="$zonen"
         fi
+        # Betriebsart für die Matter-Basisangaben; die Markierung selbst entfällt gleich.
+        MATTER_BRIDGE_RUNTIME=docker
+        if [ "${THERMOCTL_ENTRYPOINT_ADDON:-}" = 1 ]; then
+            MATTER_BRIDGE_RUNTIME=addon
+        fi
+        export MATTER_BRIDGE_RUNTIME
         # Die Bridge braucht nur ihre MATTER_BRIDGE_*-Einstellungen. Alles, was thermoctl
         # gehört (Schlüssel, Datenbank-URL, Zugangsdaten, Supervisor-Token), bleibt dort.
         for name in $(env | sed -n 's/^\(THERMOCTL_[A-Za-z0-9_]*\)=.*/\1/p'); do

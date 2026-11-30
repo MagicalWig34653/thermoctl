@@ -119,6 +119,8 @@ export function readConfig(env = process.env) {
 
     return {
         logLevel,
+        // Kein Betreiber-Feld: docker/entrypoint.sh meldet so die Betriebsart (siehe identity.mjs).
+        runtime: env.MATTER_BRIDGE_RUNTIME,
         mqttUrl: mqttUrl.href,
         mqttUsername: raw.mqttUsername,
         mqttPassword: raw.mqttPassword,

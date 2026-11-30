@@ -1,14 +1,13 @@
-import { readFileSync } from 'node:fs';
 import { Boot, Environment, Filesystem, ServerNode, StorageService } from '@matter/main';
 import { FlatFileBlobStorageDriver, SqliteStorageDriver } from '@matter/nodejs';
 import { attachEntities } from './entities.mjs';
 import { BridgeCommissioning, commissioningCommands } from './commissioning.mjs';
 import { serveControl } from './control.mjs';
+import { createIdentity, readVersion } from './identity.mjs';
 import { redactPairing } from './log.mjs';
 import { connectMqtt } from './mqtt.mjs';
 import { nodeId, openStorage, StorageError } from './storage.mjs';
 
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 const root = ServerNode.RootEndpointWithoutGroupcast.with(BridgeCommissioning);
 
 // Kurze Ursache fuer die Startmeldung. Lange Ziffernfolgen (Kopplungsdaten) werden maskiert,
@@ -18,7 +17,8 @@ export function describe(error) {
     return redactPairing(`${cause?.name ?? 'Error'}: ${cause?.message ?? ''}`).slice(0, 200);
 }
 
-export async function startBridge(config, { output = () => {}, warning = () => {}, info = () => {}, network = {}, windowDurationMs = 900_000 } = {}) {
+export async function startBridge(config, { output = () => {}, warning = () => {}, info = () => {}, network = {}, windowDurationMs = 900_000,
+    version = readVersion(), identity = storage => createIdentity(storage, version, config.runtime) } = {}) {
     const log = { warning, info };
     await Boot.ready;
     const storage = await openStorage(config);
@@ -63,27 +63,16 @@ export async function startBridge(config, { output = () => {}, warning = () => {
         }
     }
     try {
+        const { root: basicInformation, bridged } = identity(storage);
         node = new ServerNode(root, {
             id: nodeId,
             environment,
             network: { ...network, port: config.matterPort },
-            // 0xFFF1 ist die Matter-Test-Hersteller-ID, 0x8000 eine Test-Produkt-ID: Die Bridge ist nicht
-            // zertifiziert und behauptet es nicht (Apple: "Add Anyway", Google: Test-VID im Entwicklerkonto).
-            basicInformation: {
-                nodeLabel: 'thermoctl',
-                vendorName: 'thermoctl',
-                productName: 'Matter Bridge',
-                vendorId: 0xfff1,
-                productId: 0x8000,
-                hardwareVersion: 1,
-                hardwareVersionString: 'container',
-                softwareVersion: 1,
-                softwareVersionString: version,
-            },
+            basicInformation,
         });
         await node.construction;
         attached = await attachEntities(node, config, storage, (path, value) => mqtt?.publish(path, value),
-            () => mqtt?.connected === true, log);
+            () => mqtt?.connected === true, log, bridged);
         await storage.save(node);
         await node.start();
         await storage.issueCode(node, output);

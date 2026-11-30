@@ -219,7 +219,7 @@ function createSignal(spec, config) {
     };
 }
 
-export async function attachEntities(node, config, storage, publish, connected, log) {
+export async function attachEntities(node, config, storage, publish, connected, log, information) {
     const aggregator = await node.add(new Endpoint(AggregatorEndpoint, { id: 'zones', number: 1 }));
     const zones = new Map();
     const routes = new Map();
@@ -270,7 +270,8 @@ export async function attachEntities(node, config, storage, publish, connected, 
         const context = contexts.get(zoneId);
         if (code === 'thermostat') {
             const zone = zones.get(zoneId);
-            const endpoint = await attachThermostat(node, aggregator, config, storage.entries.get(zoneId), name, zone.backend);
+            const endpoint = await attachThermostat(node, aggregator, config, storage.entries.get(zoneId), name, zone.backend,
+                information(code, zoneId));
             zone.endpoint = endpoint;
             return {
                 endpoint,
@@ -285,7 +286,7 @@ export async function attachEntities(node, config, storage, publish, connected, 
         const { key, number } = storage.entity(code, zoneId);
         const endpoint = new Endpoint(spec.device ?? contact, {
             id: key, number,
-            bridgedDeviceBasicInformation: { nodeLabel: name, uniqueId: key, reachable: false },
+            bridgedDeviceBasicInformation: { ...information(code, zoneId), nodeLabel: name, uniqueId: key, reachable: false },
         });
         const boost = code === 'boost' ? context.boost : undefined;
         if (boost) boostControls.set(endpoint, boost);
