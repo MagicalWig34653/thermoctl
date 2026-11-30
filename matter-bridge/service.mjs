@@ -1,27 +1,24 @@
 import { readFileSync } from 'node:fs';
-import { Boot, CommissioningServer, Environment, Filesystem, ServerNode, StorageService } from '@matter/main';
+import { Boot, Environment, Filesystem, ServerNode, StorageService } from '@matter/main';
 import { FlatFileBlobStorageDriver, SqliteStorageDriver } from '@matter/nodejs';
 import { attachZones } from './bridge.mjs';
+import { BridgeCommissioning, commissioningCommands } from './commissioning.mjs';
+import { serveControl } from './control.mjs';
+import { redactPairing } from './log.mjs';
 import { connectMqtt } from './mqtt.mjs';
 import { nodeId, openStorage, StorageError } from './storage.mjs';
 
-class QuietCommissioning extends CommissioningServer {
-    initiateCommissioning() {
-        // Disable the Matter.js default output of credentials.
-    }
-}
-
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-const root = ServerNode.RootEndpointWithoutGroupcast.with(QuietCommissioning);
+const root = ServerNode.RootEndpointWithoutGroupcast.with(BridgeCommissioning);
 
 // Kurze Ursache fuer die Startmeldung. Lange Ziffernfolgen (Kopplungsdaten) werden maskiert,
 // auch wenn keine Matter.js-Fehlermeldung bekannt ist, die sie enthielte.
 export function describe(error) {
     const cause = error?.cause ?? error;
-    return `${cause?.name ?? 'Error'}: ${cause?.message ?? ''}`.replace(/\d{8,}/g, '***').slice(0, 200);
+    return redactPairing(`${cause?.name ?? 'Error'}: ${cause?.message ?? ''}`).slice(0, 200);
 }
 
-export async function startBridge(config, { output = () => {}, warning = () => {}, info = () => {}, network = {} } = {}) {
+export async function startBridge(config, { output = () => {}, warning = () => {}, info = () => {}, network = {}, windowDurationMs = 900_000 } = {}) {
     const log = { warning, info };
     await Boot.ready;
     const storage = await openStorage(config);
@@ -36,7 +33,21 @@ export async function startBridge(config, { output = () => {}, warning = () => {
     let node;
     let mqtt;
     let zones;
-    async function close() {
+    let closeControl;
+    let closing;
+    function close() {
+        return closing ??= shutdown();
+    }
+
+    async function shutdown() {
+        try {
+            await closeControl?.();
+        } finally {
+            await closeBridge();
+        }
+    }
+
+    async function closeBridge() {
         try {
             await mqtt?.close();
         } finally {
@@ -76,6 +87,12 @@ export async function startBridge(config, { output = () => {}, warning = () => {
         mqtt = connectMqtt(config, attached.routes, () => {
             for (const { backend } of zones.values()) backend.reset();
         }, log);
+        try {
+            closeControl = await serveControl(config.storageDir,
+                commissioningCommands(node, config, () => mqtt.connected, windowDurationMs), warning);
+        } catch (error) {
+            throw new StorageError(`Steuer-Socket konnte nicht geöffnet werden (${describe(error)})`);
+        }
         return {
             node,
             zones,

@@ -147,6 +147,42 @@ Matter.js dafür ist abgeschaltet). Im Container also einmal `docker logs <conta
    **Niemals** das Verzeichnis leeren, solange noch ein Controller gekoppelt ist -- dessen Fabric wäre danach
    tot, und das Zubehör müsste in Home neu angelegt werden.
 
+### Lokaler Steuer-Socket
+
+`control.sock` liegt neben `health.sock` im Matter-Speicherverzeichnis und ist nur für den
+Bridge-Benutzer zugänglich. Pro Verbindung liest die Bridge eine mit LF abgeschlossene Zeile
+(höchstens 64 UTF-8-Bytes inklusive LF, Zeitgrenze 2 s). Sie antwortet mit einer JSON-Zeile und
+schließt die Verbindung. Unbekannte oder zu lange Anfragen erhalten
+`{"ok":false,"error":"unknown_command"}`.
+
+| Kommando | Wirkung |
+| --- | --- |
+| `status` | Liefert Betriebsstatus, MQTT-Verbindung, Port, Zonen, Fabric-Liste und den Zustand des Kopplungsfensters. |
+| `open-window` | Öffnet bei gekoppelter Bridge für 900 s ein zusätzliches Kopplungsfenster. Bei ungekoppelter Bridge gilt das initiale Fenster mit dem Standardcode. |
+| `close-window` | Schließt ein zusätzliches Kopplungsfenster vorzeitig. |
+| `remove-fabric <index>` | Entfernt die angegebene Fabric. Für einen unbekannten Index lautet der Fehler `unknown_fabric`. |
+| `reset-pairing` | Entfernt alle Fabrics und öffnet das initiale Fenster mit dem bisherigen Standardcode. |
+
+Alle erfolgreichen Kommandos liefern den aktuellen Status. `fabrics` enthält je Fabric Index,
+Label und Hersteller-ID samt bekanntem Herstellernamen. `window` enthält `open`, `kind`
+(`initial`, `additional` oder `null`) und `expiresAt`. `pairing` enthält QR-Payload und
+manuellen Code, wenn die Bridge die Codes des offenen Fensters kennt. Bei einem Fenster, das eine
+Home-App per Matter geöffnet hat, kommen Code und Ablaufanzeige aus dieser App.
+
+Das lokale Zusatzfenster verwendet das Enhanced Commissioning von Matter.js 0.18. Für jedes
+Fenster erzeugt der Dienst einen zufälligen Passcode, einen eigenen Discriminator und einen
+SPAKE2+-Verifier mit zufälligem Salt. Damit bleibt der Standardcode auf die initiale Kopplung
+beschränkt. Ein virtueller Matter-Controller hat sich mit den Codes des Zusatzfensters verbunden.
+Die Kopplung über dieses Fenster mit Apple Home, Home Assistant und Google Home steht noch aus.
+
+Beim Reset räumt `Fabric.leave()` die Fabric-Daten einschließlich der Schlüssel und Sessions auf.
+Nach der letzten Fabric öffnet die Bridge das initiale Fenster erneut. Instanzschlüssel, Endpunktnummern
+und die gespeicherte Kopplungsidentität bleiben erhalten. Der laufende Prozess kann direkt wieder
+koppeln. Nur der erste Start einer neuen Identität gibt den Standardcode einmal auf stdout aus.
+
+Fehlgeschlagene Starts hinterlegen nach Möglichkeit `last-error.json` mit Zeitstempel und
+bereinigter Meldung (Modus `0600`). Ein erfolgreicher Start entfernt die Datei.
+
 ## Persistenz und Backup
 
 Das Speicherverzeichnis (im Abbild `/data/matter-bridge`, im selben Volume wie die SQLite-Datenbank von thermoctl) enthält Passcode, Discriminator, Fabrics (die Schlüssel der gekoppelten

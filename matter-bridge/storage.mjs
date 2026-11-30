@@ -1,10 +1,11 @@
 import { constants } from 'node:fs';
-import { access, lstat, mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { access, lstat, mkdir, readdir, readFile } from 'node:fs/promises';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fromJson } from '@matter/main';
 import { NodeJsFilesystem } from '@matter/nodejs';
+import { replaceJson, startupErrorName } from './storage-files.mjs';
 
 export const nodeId = 'thermoctl-bridge';
 export class StorageError extends Error {}
@@ -17,28 +18,6 @@ function identity(instanceKey, id) {
 
 export function pairingFingerprint({ passcode, discriminator }) {
     return createHash('sha256').update(`${passcode}:${discriminator}`).digest('hex');
-}
-
-async function replaceManifest(dir, manifest) {
-    const temp = join(dir, `.instance-${randomBytes(8).toString('hex')}.tmp`);
-    const file = await open(temp, 'wx', 0o600);
-    try {
-        try {
-            await file.writeFile(JSON.stringify(manifest) + '\n');
-            await file.sync();
-        } finally {
-            await file.close();
-        }
-        await rename(temp, join(dir, manifestName));
-        const directory = await open(dir, 'r');
-        try {
-            await directory.sync();
-        } finally {
-            await directory.close();
-        }
-    } finally {
-        await rm(temp, { force: true });
-    }
 }
 
 function validateManifest(value) {
@@ -122,7 +101,7 @@ export async function openStorage(config) {
             validateManifest(manifest);
             await inspectDatabase(join(dir, nodeId), manifest);
         } else {
-            if (contents.some(name => name !== 'instance-lock')) {
+            if (contents.some(name => name !== 'instance-lock' && name !== startupErrorName)) {
                 throw new StorageError(
                     `Speicherverzeichnis ist nicht leer, aber ${manifestName} fehlt. Die Bridge überschreibt keine vorhandene `
                     + 'Kopplung. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren');
@@ -150,13 +129,13 @@ export async function openStorage(config) {
                     throw new StorageError('Matter-Speicher enthält eine andere Kopplungsidentität');
                 }
                 manifest.pairingFingerprint = fingerprint;
-                await replaceManifest(dir, manifest).catch(error => { throw classify(error, dir); });
+                await replaceJson(dir, manifestName, manifest).catch(error => { throw classify(error, dir); });
             },
             async issueCode(node, output) {
                 if (manifest.codeIssued || node.lifecycle.isCommissioned) return;
                 const code = node.state.commissioning.pairingCodes.manualPairingCode;
                 manifest.codeIssued = true;
-                await replaceManifest(dir, manifest).catch(error => { throw classify(error, dir); });
+                await replaceJson(dir, manifestName, manifest).catch(error => { throw classify(error, dir); });
                 await output(code);
             },
             release,
