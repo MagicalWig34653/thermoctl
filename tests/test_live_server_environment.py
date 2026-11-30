@@ -48,3 +48,19 @@ def test_no_meross_variable_reaches_the_browser_test_server_not_even_an_empty_on
     assert environment["THERMOCTL_MQTT_ENABLED"] == "false"
     assert environment["THERMOCTL_ROOT_PATH"] == "/api/hassio_ingress/x"
     assert environment["THERMOCTL_ENV_FILE"] == ""
+
+
+def test_extra_variables_reach_only_this_server_and_survive_the_filter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Der Matter-Browsertest richtet den Server auf eine nachgebildete Bridge aus. Die Variable
+    # kommt gezielt über `extra`, nicht aus der Umgebung des Aufrufers -- die wird weiter
+    # abgeschnitten.
+    monkeypatch.setenv("THERMOCTL_MATTER_BRIDGE_STORAGE_DIR", "/vom/entwicklerrechner")
+    environment = server_environment(
+        "sqlite:///wegwerf.db", 8765, "",
+        {"THERMOCTL_MATTER_BRIDGE": "on", "THERMOCTL_MATTER_BRIDGE_STORAGE_DIR": "/wegwerf/bridge"},
+    )
+    assert environment["THERMOCTL_MATTER_BRIDGE"] == "on"
+    assert environment["THERMOCTL_MATTER_BRIDGE_STORAGE_DIR"] == "/wegwerf/bridge"
+    assert "THERMOCTL_MATTER_BRIDGE" not in server_environment("sqlite:///wegwerf.db", 8765, "")

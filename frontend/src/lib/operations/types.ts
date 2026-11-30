@@ -342,3 +342,51 @@ export interface Interfaces {
   homebridge_zones: { zone_id: number; zone_name: string; config_json: string }[];
   homebridge_broker_configured: boolean;
 }
+
+// -- Matter (Apple Home) -------------------------------------------------------------------------
+// Vertrag `GET /ui-api/matter` (Karte 9B82F340, Nachtrag Multi-Admin). Felder, die nur bei
+// antwortender Bridge Sinn haben, sind sonst null bzw. leer.
+
+export type MatterState = 'off' | 'running' | 'starting' | 'stopped' | 'error';
+
+export interface MatterFabric {
+  index: number;
+  /** Vom Controller gesetzte Bezeichnung, oft leer. */
+  label: string;
+  vendor_id: number | null;
+  /** Aus einer Tabelle bekannter Hersteller-IDs, sonst null. */
+  vendor_name: string | null;
+}
+
+export interface MatterWindow {
+  open: boolean;
+  /** `initial`: ungekoppelt, Standardcode, ohne Ablauf; `additional`: nachträglich geöffnet. */
+  kind: 'initial' | 'additional' | null;
+  expires_at: string | null;
+}
+
+export interface MatterEntity {
+  zone_id: number | null;
+  kind: string;
+  name: string;
+}
+
+export interface MatterStatus {
+  enabled: boolean;
+  addon: boolean;
+  state: MatterState;
+  port: number | null;
+  mqtt_connected: boolean | null;
+  zones: { id: number; name: string }[];
+  zones_outdated: boolean;
+  commissioned: boolean | null;
+  fabrics: MatterFabric[] | null;
+  window: MatterWindow | null;
+  /** Nur bei offenem Kopplungsfenster; bei `additional` die Codes dieses Fensters. */
+  pairing: { qr_payload: string; manual_code: string } | null;
+  error: string | null;
+  /** Was in Apple Home erscheint; fehlt es, gilt je Zone ein Thermostat (Folgekarte 1A130808). */
+  entities?: MatterEntity[];
+  /** Nur falls der Server nach dem Zurücksetzen einen Neustart verlangt. */
+  restart_required?: boolean;
+}

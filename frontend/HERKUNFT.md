@@ -18,6 +18,7 @@ Swagger UI für `/docs` (`thermoctl/web/static/HERKUNFT.md`).
 | `tailwind-merge` | 3.7.0 | MIT | Laufzeit (ins Bundle) |
 | `tailwind-variants` | 3.3.1 | MIT | Laufzeit (ins Bundle) |
 | `tw-animate-css` | 1.4.0 | MIT | Laufzeit (ins Bundle) |
+| `uqr` | 0.1.3 | MIT | Laufzeit (ins Bundle; QR-Code der Matter-Kopplung, ohne Abhängigkeiten, veröffentlicht 2026-04-03) |
 | `@internationalized/date` | 3.12.4 | Apache-2.0 | Entwicklung/Build |
 | `@sveltejs/vite-plugin-svelte` | 7.3.1 | MIT | Entwicklung/Build |
 | `@tailwindcss/vite` | 4.3.3 | MIT | Entwicklung/Build |
@@ -173,6 +174,7 @@ Swagger UI für `/docs` (`thermoctl/web/static/HERKUNFT.md`).
 | `tw-animate-css` | 1.4.0 | MIT |
 | `typescript` | 5.9.3 | Apache-2.0 |
 | `undici-types` | 8.9.0 | MIT |
+| `uqr` | 0.1.3 | MIT |
 | `vite` | 8.3.4 | MIT |
 | `vite/node_modules/lightningcss` | 1.33.0 | MPL-2.0 |
 | `vite/node_modules/lightningcss-android-arm64` | 1.33.0 | MPL-2.0 |

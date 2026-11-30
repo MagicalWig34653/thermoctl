@@ -1,0 +1,319 @@
+"""Matter auf „Verbindungen“ im echten Browser (Karte 9B82F340): QR und Code, Kopplungsfenster mit
+Countdown, Entfernen nur nach Bestätigung -- hell, dunkel und auf 390 px.
+
+Statt der echten Node-Bridge antwortet eine nachgebildete auf `control.sock` im Speicherverzeichnis,
+nach dem Protokoll des Vertrags: eine Zeile Anfrage, eine JSON-Zeile Antwort, dann zu. Der Server
+wird über `THERMOCTL_MATTER_BRIDGE=on` und `THERMOCTL_MATTER_BRIDGE_STORAGE_DIR` auf sie
+ausgerichtet. Die Zustände ungekoppelt → gekoppelt (Apple) → Fenster offen stellt der Test an der
+Nachbildung ein, so wie sie die echte Bridge durch das Koppeln in der Home-App erreicht.
+
+Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_matter_connections.py`.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import socket
+import tempfile
+import threading
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+import pytest
+from playwright.sync_api import Browser, Page, expect
+
+from browser_tests.live_server import LiveServer, _live_server
+from browser_tests.seed import create_schedule_zone
+
+pytestmark = pytest.mark.browser
+Scheme = Literal["light", "dark"]
+
+SHOTS = Path(
+    os.environ.get(
+        "THERMOCTL_SHOT_DIR",
+        "/private/tmp/claude-501/-Users-linolaske-Development-PycharmProjects-thermoctl/"
+        "3cb3b450-7ecd-4a22-9dad-b1b248764197/scratchpad/shots",
+    )
+)
+# Beispielwerte aus der Matter-Spezifikation (Testgerät), keine echten Kopplungsdaten.
+INITIAL_QR = "MT:Y.K9042C00KA0648G00"
+INITIAL_CODE = "34970112332"
+WINDOW_QR = "MT:-24J0AFN00KA0648G00"
+WINDOW_CODE = "07494112336"
+
+
+class FakeBridge:
+    """Nachbildung von `control.sock`: genau eine Zeile lesen, genau eine JSON-Zeile schreiben."""
+
+    def __init__(self, socket_path: Path) -> None:
+        self.socket_path = socket_path
+        self.lock = threading.Lock()
+        self.zones: list[dict[str, Any]] = []
+        self.fabrics: list[dict[str, Any]] = []
+        self.window: dict[str, Any] = {"open": True, "kind": "initial", "expiresAt": None}
+        self.commands: list[str] = []
+        self._server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self._server.bind(str(socket_path))
+        self._server.listen(8)
+        self._stopped = False
+        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self._thread.start()
+
+    # -- Zustände, wie sie die echte Bridge durch Koppeln erreicht -----------------------------
+
+    def set_uncommissioned(self) -> None:
+        with self.lock:
+            self.fabrics = []
+            self.window = {"open": True, "kind": "initial", "expiresAt": None}
+
+    def set_commissioned_with_apple(self) -> None:
+        with self.lock:
+            self.fabrics = [{"index": 1, "label": "", "vendorId": 4937, "vendorName": "Apple"}]
+            self.window = {"open": False, "kind": None, "expiresAt": None}
+
+    # -- Protokoll ------------------------------------------------------------------------------
+
+    def _status(self) -> dict[str, Any]:
+        pairing = None
+        if self.window["open"]:
+            initial = self.window["kind"] == "initial"
+            pairing = {
+                "qrPairingCode": INITIAL_QR if initial else WINDOW_QR,
+                "manualPairingCode": INITIAL_CODE if initial else WINDOW_CODE,
+            }
+        return {
+            "ok": True, "version": 1, "online": True, "mqttConnected": True, "port": 5540,
+            "zones": list(self.zones), "commissioned": bool(self.fabrics),
+            "fabrics": list(self.fabrics), "window": dict(self.window), "pairing": pairing,
+        }
+
+    def _answer(self, line: str) -> dict[str, Any]:
+        with self.lock:
+            self.commands.append(line)
+            parts = line.split(" ")
+            if line == "status":
+                return self._status()
+            if line == "open-window" and self.fabrics:
+                expires = datetime.now(UTC) + timedelta(seconds=900)
+                self.window = {
+                    "open": True, "kind": "additional",
+                    "expiresAt": expires.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                }
+                return self._status()
+            if line == "open-window":
+                return self._status()
+            if line == "close-window":
+                if self.window["kind"] == "additional":
+                    self.window = {"open": False, "kind": None, "expiresAt": None}
+                return self._status()
+            if len(parts) == 2 and parts[0] == "remove-fabric" and parts[1].isdigit():
+                index = int(parts[1])
+                if not any(f["index"] == index for f in self.fabrics):
+                    return {"ok": False, "error": "unknown_fabric"}
+                self.fabrics = [f for f in self.fabrics if f["index"] != index]
+                if not self.fabrics:
+                    self.window = {"open": True, "kind": "initial", "expiresAt": None}
+                return self._status()
+            if line == "reset-pairing":
+                self.fabrics = []
+                self.window = {"open": True, "kind": "initial", "expiresAt": None}
+                return self._status()
+            return {"ok": False, "error": "unknown_command"}
+
+    def _serve(self) -> None:
+        while not self._stopped:
+            try:
+                conn, _ = self._server.accept()
+            except OSError:
+                return
+            with conn:
+                conn.settimeout(2)
+                data = b""
+                try:
+                    while b"\n" not in data and len(data) <= 64:
+                        chunk = conn.recv(64)
+                        if not chunk:
+                            break
+                        data += chunk
+                except TimeoutError:
+                    continue
+                line = data.split(b"\n", 1)[0].decode("utf-8", "replace").strip()
+                too_long = len(data) > 64 and b"\n" not in data
+                unknown = {"ok": False, "error": "unknown_command"}
+                answer = unknown if too_long else self._answer(line)
+                try:
+                    conn.sendall(json.dumps(answer).encode() + b"\n")
+                except OSError:
+                    pass
+
+    def close(self) -> None:
+        self._stopped = True
+        self._server.close()
+
+
+@pytest.fixture(scope="module")
+def storage_dir() -> Iterator[Path]:
+    # Kurzer Pfad: ein Unix-Socket-Pfad darf höchstens rund 100 Bytes lang sein.
+    path = Path(tempfile.mkdtemp(prefix="tcm-", dir="/tmp"))  # noqa: S108 -- Wegwerfverzeichnis
+    yield path
+    shutil.rmtree(path, ignore_errors=True)
+
+
+@pytest.fixture(scope="module")
+def bridge(storage_dir: Path) -> Iterator[FakeBridge]:
+    fake = FakeBridge(storage_dir / "control.sock")
+    yield fake
+    fake.close()
+
+
+@pytest.fixture(scope="module")
+def matter_server(storage_dir: Path, bridge: FakeBridge) -> Iterator[LiveServer]:
+    generator = _live_server(
+        "",
+        extra_env={
+            "THERMOCTL_MATTER_BRIDGE": "on",
+            "THERMOCTL_MATTER_BRIDGE_STORAGE_DIR": str(storage_dir),
+        },
+    )
+    server = next(generator)
+    with server.session() as session:
+        zones = [create_schedule_zone(session, name) for name in ("Bad", "Wohnzimmer")]
+        session.commit()
+        bridge.zones = [{"id": zone.id, "name": zone.display_name} for zone in zones]
+    try:
+        yield server
+    finally:
+        next(generator, None)
+
+
+def _open(
+    browser: Browser, server: LiveServer, scheme: Scheme, width: int
+) -> tuple[Page, list[str]]:
+    context = browser.new_context(
+        base_url=server.base_url, color_scheme=scheme, viewport={"width": width, "height": 900}
+    )
+    errors: list[str] = []
+    page = context.new_page()
+    page.on("pageerror", lambda exc: errors.append(f"[pageerror] {exc}"))
+    page.on(
+        "console",
+        lambda m: errors.append(f"[console] {m.text}")
+        if m.type == "error" and not m.text.startswith("Failed to load resource:") else None,
+    )
+    # Nicht `conftest.sign_in`: das wartet auf „Abmelden“, das auf 390 px in der Schublade steckt.
+    page.goto("/login")
+    page.get_by_label("Benutzername").fill(server.admin_username)
+    page.get_by_label("Passwort").fill(server.admin_password)
+    page.get_by_role("button", name="Anmelden", exact=True).click()
+    page.wait_for_url(lambda url: "/login" not in url)
+    page.goto("/app/system/verbindungen")
+    return page, errors
+
+
+def _shot(page: Page, name: str) -> None:
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    # Ganze Seite statt nur des Abschnitts: der feste Seitenkopf läge sonst über dem Ausschnitt.
+    page.get_by_test_id("matter").scroll_into_view_if_needed()
+    page.screenshot(path=str(SHOTS / f"matter-{name}.png"), full_page=True)
+
+
+def _no_horizontal_scroll(page: Page) -> None:
+    overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 0, f"Seite scrollt waagerecht um {overflow} px"
+
+
+@pytest.mark.parametrize(
+    ("scheme", "width"), [("light", 1100), ("dark", 1100), ("light", 390), ("dark", 390)]
+)
+def test_pair_open_window_and_remove_need_the_right_steps(
+    browser: Browser, matter_server: LiveServer, bridge: FakeBridge, scheme: Scheme, width: int
+) -> None:
+    tag = f"{scheme}-{width}"
+    bridge.set_uncommissioned()
+    page, errors = _open(browser, matter_server, scheme, width)
+    try:
+        section = page.get_by_test_id("matter")
+        expect(section).to_be_visible()
+        expect(section.get_by_test_id("matter-state")).to_have_text("Läuft")
+
+        # Ungekoppelt: QR (als SVG, schwarz auf weiß) und Code sofort sichtbar.
+        qr = section.get_by_test_id("matter-qr")
+        expect(qr).to_be_visible()
+        assert qr.evaluate("e => e.tagName.toLowerCase()") == "svg"
+        assert qr.locator("rect").get_attribute("fill") == "#ffffff"
+        expect(section.get_by_test_id("matter-code")).to_have_text("3497-011-2332")
+        expect(section.get_by_test_id("matter-guide")).to_contain_text("Trotzdem hinzufügen")
+        expect(section.get_by_test_id("matter-entities")).to_contain_text("Wohnzimmer")
+        expect(section.get_by_test_id("matter-entities")).to_contain_text("Thermostat (Aus/Heizen)")
+        expect(section.get_by_test_id("matter-open-window")).to_have_count(0)
+        _no_horizontal_scroll(page)
+        _shot(page, f"{tag}-1-ungekoppelt")
+
+        # Gekoppelt mit Apple: Liste, kein QR mehr, „Weiteres System koppeln“.
+        bridge.set_commissioned_with_apple()
+        page.reload()
+        fabric = section.get_by_test_id("matter-fabric-1")
+        expect(fabric).to_contain_text("Apple")
+        expect(section.get_by_test_id("matter-qr")).to_have_count(0)
+        expect(section.get_by_test_id("matter-reset")).to_be_visible()
+        _shot(page, f"{tag}-2-gekoppelt")
+
+        # Fenster öffnen: neuer Code, sichtbarer Countdown, „Fenster schließen“.
+        section.get_by_test_id("matter-open-window").click()
+        expect(section.get_by_test_id("matter-countdown")).to_contain_text(
+            re.compile(r"noch 1[45]:\d\d min")
+        )
+        expect(section.get_by_test_id("matter-qr")).to_be_visible()
+        expect(section.get_by_test_id("matter-code")).to_have_text("0749-411-2336")
+        expect(section.get_by_test_id("matter-close-window")).to_be_visible()
+        _no_horizontal_scroll(page)
+        _shot(page, f"{tag}-3-fenster-offen")
+        section.get_by_test_id("matter-close-window").click()
+        expect(section.get_by_test_id("matter-countdown")).to_have_count(0)
+        expect(section.get_by_test_id("matter-open-window")).to_be_visible()
+
+        # Entfernen fragt nach; Abbrechen lässt die Kopplung stehen.
+        before = len(bridge.commands)
+        fabric.get_by_role("button", name="Entfernen").click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("„Apple“ entfernen?")
+        page.screenshot(path=str(SHOTS / f"matter-{tag}-4-entfernen-bestaetigen.png"))
+        dialog.get_by_role("button", name="Abbrechen").click()
+        expect(dialog).to_have_count(0)
+        expect(fabric).to_be_visible()
+        assert not any(c.startswith("remove-fabric") for c in bridge.commands[before:])
+
+        # Bestätigt: genau ein Aufruf, danach wieder ungekoppelt mit QR.
+        fabric.get_by_role("button", name="Entfernen").click()
+        page.get_by_role("dialog").get_by_role("button", name="Entfernen").click()
+        expect(section.get_by_test_id("matter-fabric-1")).to_have_count(0)
+        expect(section.get_by_test_id("matter-qr")).to_be_visible()
+        removals = [c for c in bridge.commands[before:] if c.startswith("remove-fabric")]
+        assert removals == ["remove-fabric 1"]
+    finally:
+        page.context.close()
+    assert not errors, errors
+
+
+def test_reset_pairing_warns_before_it_removes_every_system(
+    browser: Browser, matter_server: LiveServer, bridge: FakeBridge
+) -> None:
+    bridge.set_commissioned_with_apple()
+    page, errors = _open(browser, matter_server, "light", 1100)
+    try:
+        section = page.get_by_test_id("matter")
+        section.get_by_test_id("matter-reset").click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_contain_text("verlieren sofort die Thermostate")
+        dialog.get_by_role("button", name="Alle Kopplungen entfernen").click()
+        expect(section.get_by_test_id("matter-qr")).to_be_visible()
+        expect(section.get_by_test_id("matter-code")).to_have_text("3497-011-2332")
+        assert "reset-pairing" in bridge.commands
+    finally:
+        page.context.close()
+    assert not errors, errors
