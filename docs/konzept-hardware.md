@@ -1,6 +1,6 @@
 # Konzept für das Wohnungs-Gateway
 
-Planungsstand 30.11.2026. Das Gateway regelt, speichert und bedient die Wohnung lokal. LTE ist der reguläre Weg für Wartung und Updates. Das Mieter-WLAN trägt lokales Matter und dient, wenn eingerichtet und mit Internetzugang, als Ersatzweg zu Fleet. Ein Internetausfall unterbricht weder die Heizung noch die Zigbee-Taster und bei intaktem Wohnungs-WLAN auch nicht den lokalen Matter-Verkehr.
+Planungsstand 30.11.2026. Das Gateway regelt, speichert und bedient die Wohnung lokal. LTE ist der reguläre Weg für Wartung und Updates. Das Mieter-WLAN trägt lokales Matter und dient, wenn eingerichtet und mit Internetzugang, als Ersatzweg zu Fleet. Bei einem reinen Internetausfall sollen lokale Regelung und Zigbee-Taster verfügbar bleiben. Bei intaktem Wohnungs-WLAN gilt das auch für den lokalen Matter-Verkehr.
 
 ## Empfehlung
 
