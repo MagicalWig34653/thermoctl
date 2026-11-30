@@ -3,7 +3,7 @@
 // steuert thermoctl über MQTT. Ein- und ausgeschaltet wird sie nur über die Startoption.
 import { encode } from 'uqr';
 import type { Failure } from '../rooms/logic';
-import type { MatterEntity, MatterFabric, MatterState, MatterStatus } from './types';
+import type { MatterFabric, MatterFunction, MatterState, MatterStatus } from './types';
 
 export type MatterTone = 'ok' | 'neutral' | 'warn' | 'error';
 
@@ -137,18 +137,75 @@ export function enableInstructions(addon: boolean): string {
     : 'Den Container mit der Umgebungsvariable THERMOCTL_MATTER_BRIDGE=on starten (Compose-Datei oder docker run -e) und neu starten. Dafür ist das Host-Netz nötig.';
 }
 
-const ENTITY_KINDS: Record<string, string> = {
-  thermostat: 'Thermostat (Aus/Heizen)',
+// -- In Apple Home verfügbar --------------------------------------------------------------------
+
+/** Kurze Namen der Funktionscodes für die Geräteliste. */
+const ENTITY_LABELS: Record<string, string> = {
+  thermostat: 'Thermostat',
+  window_contact: 'Fensterkontakt',
+  temperature: 'Raumtemperatur',
+  boost: 'Boost',
+  sensor_fault: 'Sensorstörung',
+  window_alarm: 'Fenster vergessen offen',
+  outdoor_temperature: 'Außentemperatur',
+  armed: 'Regelung unscharf',
 };
 
-export function matterEntityKind(kind: string): string {
-  return ENTITY_KINDS[kind] ?? kind;
+export interface MatterEntityGroup {
+  key: string;
+  title: string;
+  /** `name`: Gerätename, nur wenn er mehr sagt als Raum und Funktion. */
+  items: { key: string; label: string; name: string | null }[];
 }
 
-/** Was in Apple Home erscheint: die Liste der API, falls geliefert, sonst je Zone ein Thermostat. */
-export function matterEntities(status: Pick<MatterStatus, 'zones' | 'entities'>): MatterEntity[] {
-  if (status.entities) return status.entities;
-  return status.zones.map((zone) => ({ zone_id: zone.id, kind: 'thermostat', name: zone.name }));
+/** Was in Apple Home erscheint, nach Raum gruppiert (Reihenfolge der Zonen, Anlage zuletzt).
+ *  Ohne Liste der Bridge (ältere Fassung) je Zone ein Thermostat. */
+export function matterEntityGroups(status: Pick<MatterStatus, 'zones' | 'entities'>): MatterEntityGroup[] {
+  if (!status.entities) {
+    return status.zones.map((zone) => ({
+      key: `zone-${zone.id}`,
+      title: zone.name,
+      items: [{ key: 'thermostat-0', label: 'Thermostat (Aus/Heizen)', name: null }],
+    }));
+  }
+  const order = status.zones.map((zone) => zone.id);
+  const rank = (id: number | null) => (id === null ? Infinity : order.includes(id) ? order.indexOf(id) : order.length + id);
+  const sorted = [...status.entities].sort((a, b) => rank(a.zone_id) - rank(b.zone_id) || 0);
+  const groups: MatterEntityGroup[] = [];
+  for (const entity of sorted) {
+    const key = entity.zone_id === null ? 'plant' : `zone-${entity.zone_id}`;
+    let group = groups.find((item) => item.key === key);
+    if (!group) {
+      const title =
+        entity.zone_id === null
+          ? 'Anlage'
+          : (status.zones.find((zone) => zone.id === entity.zone_id)?.name ?? `Raum ${entity.zone_id}`);
+      group = { key, title, items: [] };
+      groups.push(group);
+    }
+    const label = ENTITY_LABELS[entity.function] ?? entity.function;
+    group.items.push({
+      key: `${entity.function}-${group.items.length}`,
+      label,
+      name: entity.name === group.title || entity.name === label ? null : entity.name,
+    });
+  }
+  return groups;
+}
+
+// -- Funktionen über Matter ---------------------------------------------------------------------
+
+/** Nicht Verfügbares steht sichtbar auf „aus“, auch wenn ein Wert gespeichert ist. */
+export function switchedOn(state: { enabled: boolean; available: boolean }): boolean {
+  return state.available && state.enabled;
+}
+
+/** Hinweis unter einer Raumfunktion: wie viele Räume abweichen oder dass keiner sie kann. */
+export function functionSummary(fn: MatterFunction): string | null {
+  if (!fn.zones.length) return null;
+  if (!fn.available) return 'Derzeit in keinem Raum verfügbar';
+  const own = fn.zones.filter((zone) => zone.override !== null).length;
+  return own === 0 ? null : own === 1 ? '1 Raum angepasst' : `${own} Räume angepasst`;
 }
 
 const ACTION_ERRORS: Record<string, string> = {

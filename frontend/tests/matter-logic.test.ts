@@ -5,10 +5,11 @@ import { createApi } from '../src/lib/api.ts';
 import { createOperationsClient } from '../src/lib/operations/client.ts';
 import {
   countdownText, enableInstructions, fabricLabel, fabricTitle, formatPairingCode, matterActionError,
-  canOpenAnotherWindow, createResponseOrder, expiryReloadDue, matterEntities, matterEntityKind, matterStateLabel,
+  canOpenAnotherWindow, createResponseOrder, expiryReloadDue, functionSummary, matterEntityGroups, matterStateLabel, switchedOn,
   qrModules, remainingSeconds, windowView,
 } from '../src/lib/operations/matter.ts';
 import { opsFailure } from '../src/lib/operations/logic.ts';
+import type { MatterFunction, MatterFunctionZone } from '../src/lib/operations/types.ts';
 
 // -- Status ---------------------------------------------------------------------------------
 
@@ -40,26 +41,68 @@ test('Label nur, wenn der Controller eins gesetzt hat; Leerraum zählt nicht', (
 
 // -- In Apple Home verfügbar ------------------------------------------------------------------
 
-test('Entitäten: ohne Angabe der API je Zone ein Thermostat', () => {
-  assert.deepEqual(matterEntities({ zones: [{ id: 1, name: 'Bad' }, { id: 4, name: 'Büro' }] }), [
-    { zone_id: 1, kind: 'thermostat', name: 'Bad' },
-    { zone_id: 4, kind: 'thermostat', name: 'Büro' },
+const ROOMS = [{ id: 1, name: 'Bad' }, { id: 4, name: 'Büro' }];
+
+test('Alte Bridge ohne Entitäten: je Zone ein Thermostat', () => {
+  assert.deepEqual(matterEntityGroups({ zones: ROOMS, entities: null }), [
+    { key: 'zone-1', title: 'Bad', items: [{ key: 'thermostat-0', label: 'Thermostat (Aus/Heizen)', name: null }] },
+    { key: 'zone-4', title: 'Büro', items: [{ key: 'thermostat-0', label: 'Thermostat (Aus/Heizen)', name: null }] },
   ]);
-  assert.deepEqual(matterEntities({ zones: [] }), []);
+  assert.deepEqual(matterEntityGroups({ zones: [] }), []);
 });
 
-test('Entitäten: liefert die API eine Liste, gilt nur diese', () => {
-  const entities = [
-    { zone_id: null, kind: 'outdoor_sensor', name: 'Außentemperatur' },
-    { zone_id: 1, kind: 'thermostat', name: 'Bad' },
-  ];
-  assert.deepEqual(matterEntities({ zones: [{ id: 1, name: 'Bad' }, { id: 2, name: 'Flur' }], entities }), entities);
-  assert.deepEqual(matterEntities({ zones: [{ id: 1, name: 'Bad' }], entities: [] }), []);
+test('Entitäten: nach Raum gruppiert in Zonenreihenfolge, Anlage zuletzt', () => {
+  const groups = matterEntityGroups({
+    zones: ROOMS,
+    entities: [
+      { zone_id: null, function: 'outdoor_temperature', name: 'Außentemperatur' },
+      { zone_id: 4, function: 'thermostat', name: 'Büro' },
+      { zone_id: 1, function: 'thermostat', name: 'Bad' },
+      { zone_id: 1, function: 'window_contact', name: 'Bad Fenster' },
+      { zone_id: 9, function: 'neu_aus_der_bridge', name: 'X' },
+    ],
+  });
+  assert.deepEqual(groups.map((g) => g.title), ['Bad', 'Büro', 'Raum 9', 'Anlage']);
+  assert.deepEqual(groups[0].items.map((i) => [i.label, i.name]), [
+    ['Thermostat', null],
+    ['Fensterkontakt', 'Bad Fenster'],
+  ]);
+  assert.deepEqual(groups[2].items.map((i) => i.label), ['neu_aus_der_bridge']);
+  assert.deepEqual(groups[3].items.map((i) => [i.label, i.name]), [['Außentemperatur', null]]);
 });
 
-test('Art-Beschriftung aus der Tabelle, Unbekanntes roh', () => {
-  assert.equal(matterEntityKind('thermostat'), 'Thermostat (Aus/Heizen)');
-  assert.equal(matterEntityKind('outdoor_sensor'), 'outdoor_sensor');
+test('Eine leere Liste der Bridge bleibt leer, auch mit Zonen', () => {
+  assert.deepEqual(matterEntityGroups({ zones: ROOMS, entities: [] }), []);
+});
+
+// -- Funktionen über Matter -------------------------------------------------------------------
+
+const zone = (zone_id: number, over: Partial<MatterFunctionZone> = {}): MatterFunctionZone => ({
+  zone_id, name: `Raum ${zone_id}`, enabled: true, override: null, available: true, reason: null, ...over,
+});
+const fn = (over: Partial<MatterFunction> = {}): MatterFunction => ({
+  code: 'window_contact', label: 'Fensterkontakt', level: 'room', default: true, enabled: true, custom: false,
+  available: true, reason: null, zones: [zone(1), zone(2)], ...over,
+});
+
+test('Zusammenfassung je Funktion: angepasste Räume und fehlende Verfügbarkeit', () => {
+  assert.equal(functionSummary(fn()), null);
+  assert.equal(functionSummary(fn({ zones: [zone(1, { override: false }), zone(2)] })), '1 Raum angepasst');
+  assert.equal(
+    functionSummary(fn({ zones: [zone(1, { override: false }), zone(2, { override: true })] })),
+    '2 Räume angepasst',
+  );
+  assert.equal(
+    functionSummary(fn({ available: false, zones: [zone(1, { available: false, reason: 'x' })] })),
+    'Derzeit in keinem Raum verfügbar',
+  );
+  assert.equal(functionSummary(fn({ zones: [] })), null);
+});
+
+test('Schalterstellung: Nicht Verfügbares steht immer aus', () => {
+  assert.equal(switchedOn({ enabled: true, available: true }), true);
+  assert.equal(switchedOn({ enabled: false, available: true }), false);
+  assert.equal(switchedOn({ enabled: true, available: false }), false);
 });
 
 // -- Code -----------------------------------------------------------------------------------
@@ -232,6 +275,9 @@ test('Matter-Aufrufe treffen die Endpunkte des Vertrags, schreibende mit Bestät
   await client.matterWindow(false);
   await client.removeMatterFabric(3);
   await client.resetMatterPairing();
+  await client.matterFunctions();
+  await client.setMatterFunction('boost', null, true);
+  await client.setMatterFunction('boost', 3, null);
   assert.deepEqual(
     calls.map((c) => [c.method, c.url, c.body]),
     [
@@ -240,6 +286,9 @@ test('Matter-Aufrufe treffen die Endpunkte des Vertrags, schreibende mit Bestät
       ['POST', '/p/ui-api/matter/window', { open: false }],
       ['POST', '/p/ui-api/matter/fabrics/3/remove', { confirm: true }],
       ['POST', '/p/ui-api/matter/reset-pairing', { confirm: true }],
+      ['GET', '/p/ui-api/matter/functions', undefined],
+      ['PUT', '/p/ui-api/matter/functions', { function: 'boost', zone_id: null, enabled: true }],
+      ['PUT', '/p/ui-api/matter/functions', { function: 'boost', zone_id: 3, enabled: null }],
     ],
   );
 });

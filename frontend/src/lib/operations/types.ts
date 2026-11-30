@@ -367,8 +367,39 @@ export interface MatterWindow {
 
 export interface MatterEntity {
   zone_id: number | null;
-  kind: string;
+  /** Funktionscode wie in `MatterFunction.code`; eine neuere Bridge kann weitere liefern. */
+  function: string;
+  /** Name des Geräts in Apple Home. */
   name: string;
+}
+
+// Vertrag `GET`/`PUT /ui-api/matter/functions` (Karte 1A130808).
+export interface MatterFunctionZone {
+  zone_id: number;
+  name: string;
+  enabled: boolean;
+  /** Eigener Wert des Raums; null folgt dem Wert für alle Räume. */
+  override: boolean | null;
+  available: boolean;
+  reason: string | null;
+}
+
+export interface MatterFunction {
+  code: string;
+  label: string;
+  level: 'room' | 'plant';
+  default: boolean;
+  enabled: boolean;
+  /** Ob ein eigener Wert für alle Räume bzw. die Anlage gespeichert ist. */
+  custom: boolean;
+  available: boolean;
+  reason: string | null;
+  zones: MatterFunctionZone[];
+}
+
+export interface MatterFunctions {
+  functions: MatterFunction[];
+  fixed: { code: string; label: string; reason: string }[];
 }
 
 export interface MatterStatus {
@@ -385,8 +416,8 @@ export interface MatterStatus {
   /** Nur bei offenem Kopplungsfenster; bei `additional` die Codes dieses Fensters. */
   pairing: { qr_payload: string; manual_code: string } | null;
   error: string | null;
-  /** Was in Apple Home erscheint; fehlt es, gilt je Zone ein Thermostat (Folgekarte 1A130808). */
-  entities?: MatterEntity[];
+  /** Was in Apple Home erscheint; null/fehlend (ältere Bridge) heißt je Zone ein Thermostat. */
+  entities?: MatterEntity[] | null;
   /** Nur falls der Server nach dem Zurücksetzen einen Neustart verlangt. */
   restart_required?: boolean;
 }

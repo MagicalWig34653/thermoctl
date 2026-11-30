@@ -1230,3 +1230,21 @@ def test_a_channel_value_ignores_a_stored_future_temperature(session: Session) -
     kind = SimpleNamespace(code="sensor_temperature")
 
     assert _channel_value(session, channel, kind, NOW) == Decimal("20.5")  # type: ignore[arg-type]
+
+
+@pytest.mark.anyio
+async def test_every_cycle_publishes_the_matter_configuration_retained(session: Session) -> None:
+    """Die Bridge richtet sich nach diesem Topic (Karte 1A130808): jeder Zyklus, retained,
+    nie schaltend, mit allen Räumen."""
+    create_settings(session)
+    zone = create_zone(session, "matter")
+    state = PublicationState()
+
+    for _ in range(2):
+        client = await _run(session, state)
+        payloads = [p for t, p in client.messages if t == "thermoctl/matter/config"]
+        assert [json.loads(p) for p in payloads] == [
+            {"version": 1, "zones": {str(zone.id): ["thermostat"]}, "plant": []}
+        ]
+        assert "thermoctl/matter/config" not in client.flüchtig
+        assert client.switched == []

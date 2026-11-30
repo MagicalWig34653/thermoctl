@@ -59,7 +59,12 @@ from thermoctl.db.models.sensor_failure import (
 )
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
-from thermoctl.domain import emergency_actuator_plan, emergency_cycle, sensor_failure_policy
+from thermoctl.domain import (
+    emergency_actuator_plan,
+    emergency_cycle,
+    integration_functions,
+    sensor_failure_policy,
+)
 from thermoctl.domain.emergency_operation import STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG
 from thermoctl.domain.fault import OK
 from thermoctl.domain.fault_notice import (
@@ -339,6 +344,22 @@ async def send_window_alarm_notice(
         )
 
 
+async def send_matter_config(session: Session, client: MqttPublisher, prefix: str) -> bool:
+    """Sagt der Matter-Bridge, welche Funktionen sie anbieten soll -- retained, nie schaltend.
+
+    Wie jede Veröffentlichung nur von der führenden Instanz aufzurufen. Schreibt die offene
+    Transaktion vor dem Senden fest.
+    """
+    payload = json.dumps(
+        integration_functions.published_config(session, integration_functions.MATTER),
+        separators=(",", ":"),
+    )
+    _finish_database_work(session)
+    return await client.publishing(
+        f"{prefix.strip('/')}/matter/config", payload, switches=False, retained=True
+    )
+
+
 async def cycle(
     session: Session,
     client: MqttPublisher,
@@ -418,6 +439,8 @@ async def cycle(
     if await client.publishing(
         armed_topic(prefix), _as_text(armed), switches=False, retained=True
     ):
+        sent_count += 1
+    if await send_matter_config(session, client, prefix):
         sent_count += 1
     if setting_row is not None:
         outdoor_value = _as_text(outdoor_reading(session, setting_row, now).temperature_c)

@@ -43,6 +43,15 @@ class MatterPairing(BaseModel):
     manual_code: str = Field(repr=False)
 
 
+class MatterEntity(BaseModel):
+    """Ein Gerät, das die Bridge gerade anbietet. Unbekannte Funktionscodes einer neueren
+    Bridge bleiben erhalten; die Oberfläche zeigt sie dann roh."""
+
+    function: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z_]{0,63}$")]
+    zone_id: int | None = Field(validation_alias="zoneId")
+    name: str
+
+
 class MatterStatus(BaseModel):
     enabled: bool
     addon: bool
@@ -51,6 +60,8 @@ class MatterStatus(BaseModel):
     mqtt_connected: bool | None = None
     zones: list[MatterZone] = Field(default_factory=list)
     zones_outdated: bool = False
+    #: None bei ausgeschalteter, nicht antwortender oder älterer Bridge.
+    entities: list[MatterEntity] | None = None
     commissioned: bool | None = None
     fabrics: list[MatterFabric] | None = None
     window: MatterWindow | None = None
@@ -80,6 +91,7 @@ class BridgeStatus(BaseModel):
     fabrics: list[MatterFabric]
     window: MatterWindow
     pairing: _BridgePairing | None = Field(repr=False)
+    entities: list[MatterEntity] | None = None
 
 
 class _BridgeFailure(BaseModel):
@@ -242,7 +254,7 @@ def status(
         and sorted(snapshot.zones, key=lambda zone: (zone["id"], zone["name"]))
         != matter_zones(session),
         commissioned=snapshot.commissioned, fabrics=snapshot.fabrics, window=snapshot.window,
-        pairing=pairing,
+        pairing=pairing, entities=snapshot.entities,
     )
 
 

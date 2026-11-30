@@ -1252,11 +1252,12 @@ def test_sensor_failure_upgrade_preserves_installation(
     # Nachkommastellen), then `a3e8c5d17b94` (PI-Erweiterungen), then `b5d1f8a3c264`
     # (Einstellungen für die befristete Übersteuerung am Sollwertrad), then `c7e2a9f4d813`
     # (I-Anteil-Anzeige), then `e3b7c1d9a452` (manueller Eingriff), then
-    # `a4d9c7e2b815` (Vorgabe der Temperatursturz-Schwelle, nur `setting`) -- every time the
+    # `a4d9c7e2b815` (Vorgabe der Temperatursturz-Schwelle, nur `setting`), then
+    # `b7e2d94a16c3` (Funktionen je Integration, zwei neue Tabellen) -- every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["a4d9c7e2b815"]
+    assert scripts.get_heads() == ["b7e2d94a16c3"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr

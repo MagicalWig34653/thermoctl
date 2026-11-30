@@ -30,6 +30,7 @@ Webhook-Adresse (kann ein Geheimnis im Pfad tragen) wird auf Schema und Rechner 
 Matter-Kopplungsdaten sind nur über die eigenen, geschützten Matter-Endpunkte abrufbar.
 """
 
+import logging
 from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -37,7 +38,7 @@ from typing import Annotated, Any, Literal, cast
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, StrictBool, StrictInt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -50,7 +51,7 @@ from thermoctl.db.models.lookup import SensorStatus
 from thermoctl.db.models.sensor_failure import SensorFailureProfile
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain import matter_bridge, pi_view
+from thermoctl.domain import integration_functions, matter_bridge, pi_view
 from thermoctl.domain.authz import has_permission, visible_zones
 from thermoctl.domain.device_assignment import CapabilityMissing
 from thermoctl.domain.interfaces import homebridge_zone_configs, overview
@@ -106,7 +107,7 @@ from thermoctl.domain.zone_settings import (
 )
 from thermoctl.domain.zones import latest_decisions_by_zone
 from thermoctl.integrations import notification
-from thermoctl.services import cluster
+from thermoctl.services import cluster, publishing
 from thermoctl.services.emergency_state import zone_emergency_view
 from thermoctl.web.forms import FormError
 from thermoctl.web.shared.control import PI_FALLBACK_LABELS, TEST_COOLDOWN
@@ -127,6 +128,8 @@ from thermoctl.web.ui_api_rooms import (
     _settings_or_error,
     _visible_zone,
 )
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/ui-api",
@@ -1464,6 +1467,15 @@ async def send_test_notification(principal: Prin, session: Sess) -> Notification
 # -- Schnittstellen -----------------------------------------------------------------------
 
 
+class MatterFunctionIn(BaseModel):
+    """Alle drei Felder sind Pflicht: Ein fehlendes `enabled` darf nicht als „zurücksetzen“
+    gelten. `zone_id=null` meint die Anlage, `enabled=null` entfernt den eigenen Wert."""
+
+    function: str
+    zone_id: StrictInt | None
+    enabled: StrictBool | None
+
+
 class MatterConfirmationIn(BaseModel):
     confirm: StrictBool
 
@@ -1531,6 +1543,48 @@ def _change_matter(
 def show_matter(principal: Prin, session: Sess) -> matter_bridge.MatterStatus:
     _need_matter(principal)
     return matter_bridge.status(get_settings(), session)
+
+
+_MATTER_FUNCTION_ERRORS: dict[type[ValueError], tuple[int, str, str]] = {
+    integration_functions.UnknownFunction: (404, "unknown_function", "function"),
+    integration_functions.UnknownZone: (404, "unknown_zone", "zone_id"),
+    integration_functions.NotSwitchable: (422, "not_switchable", "function"),
+    integration_functions.WrongLevel: (422, "wrong_level", "zone_id"),
+    integration_functions.FunctionUnavailable: (422, "not_available", "function"),
+}
+
+
+@router.get("/matter/functions")
+def show_matter_functions(principal: Prin, session: Sess) -> integration_functions.Overview:
+    _need_matter(principal)
+    return integration_functions.overview(session, integration_functions.MATTER)
+
+
+@router.put("/matter/functions")
+async def set_matter_function(
+    body: MatterFunctionIn, request: Request, principal: Prin, session: Sess,
+) -> integration_functions.Overview:
+    """Speichert unabhängig davon, ob die Bridge läuft, und sagt es ihr sofort, wenn diese
+    Instanz führt. Sonst bzw. bei einem Sendefehler holt es der nächste Zyklus nach."""
+    _need_matter(principal)
+    try:
+        integration_functions.set_function(
+            session, principal, integration_functions.MATTER,
+            body.function, body.zone_id, body.enabled,
+        )
+    except tuple(_MATTER_FUNCTION_ERRORS) as exc:
+        status_code, code, field = _MATTER_FUNCTION_ERRORS[type(exc)]
+        raise RoomApiError(status_code, str(exc), code, field) from None
+    session.commit()
+    publisher = getattr(request.app.state, "publisher", None)
+    # Wie bei Befehlsantworten (`app._handle_command`): im Verbund veröffentlicht nur die
+    # führende Instanz.
+    if publisher is not None and cluster.is_leader(session, holder=cluster.instance_id()):
+        try:
+            await publishing.send_matter_config(session, publisher, get_settings().mqtt_prefix)
+        except Exception:
+            log.exception("Matter-Konfiguration konnte nicht sofort veröffentlicht werden")
+    return integration_functions.overview(session, integration_functions.MATTER)
 
 
 @router.post("/matter/window")
