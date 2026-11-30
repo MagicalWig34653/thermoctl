@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
+  [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
+  Die Konzepte beschreiben Zielbilder für einen Pilot. Die aktuelle Implementierung steht unten.
 - **Unveröffentlicht auf `main` (Karten 1A130808, 3BDEF2BD, BE34F167):** Matter gleichwertig zu MQTT, soweit
   Matter das hergibt, virtueller Fensterkontakt und Matter-Herkunftsangaben. Keine Versionsnummer, kein Tag:
   eine Veröffentlichung braucht die Freigabe des Projektinhabers.
