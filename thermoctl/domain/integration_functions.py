@@ -64,21 +64,26 @@ CATALOGS: dict[str, Catalog] = {
             Function("armed", "Regelung unscharf (offen = Trockenlauf)", "plant", False),
         ),
         fixed=(
-            FixedFunction("operating_mode", "Betriebsart", "Im Thermostat enthalten."),
+            FixedFunction(
+                "operating_mode", "Betriebsart",
+                "Im Matter-Thermostat stehen Aus und Heizen zur Wahl. Heizen wählt Automatik.",
+            ),
             FixedFunction(
                 "setpoints_parameters", "Sollwerte je Modus und Regelparameter",
-                "Matter und Apple Home kennen keine Zahleneingabe. In der PWA oder über MQTT "
-                "einstellen.",
+                "Die Bridge bietet dafür keine Eingabe an. In der PWA oder über MQTT einstellen.",
             ),
             FixedFunction(
                 "timestamps", "Letzte Schaltung und nächster Moduswechsel",
-                "Matter hat keinen Zeitstempel-Typ. In der PWA oder über MQTT sichtbar.",
+                "Die Bridge gibt diese Zeitstempel nicht aus. In der PWA oder über MQTT sichtbar.",
             ),
             FixedFunction(
                 "vacation", "Urlaub und Abwesenheit",
                 "Braucht Zeitraum und Temperatur. In der PWA einstellen.",
             ),
-            FixedFunction("texts", "Texte und Sensorstatus", "Matter hat keine Textanzeige."),
+            FixedFunction(
+                "texts", "Texte und Sensorstatus",
+                "Die Bridge gibt Sensorstatus und Meldungstexte nicht aus.",
+            ),
         ),
     ),
 }
@@ -255,7 +260,7 @@ def set_function(
     if catalog is None:
         raise UnknownFunction("Diese Integration ist unbekannt.")
     if any(item.code == code for item in catalog.fixed):
-        raise NotSwitchable("Diese Funktion lässt sich nicht schalten.")
+        raise NotSwitchable("Für diese Funktion gibt es keine eigene Matter-Freigabe.")
     function = next((item for item in catalog.functions if item.code == code), None)
     if function is None:
         raise UnknownFunction("Diese Funktion ist unbekannt.")

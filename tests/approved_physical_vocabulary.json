@@ -260,6 +260,21 @@
       "einen echten, lokal initialisierten Swarm geprüft wurde.",
       "unter SQLite) — dieselbe Absicherung wie unter Swarm (`docs/docker-swarm.md`,"
     ],
+    "docs/matter.md": [
+      "1. Zwei Testräume mit unterschiedlichen Istwerten und Zeitplänen anlegen. Matter und MQTT einschalten. Unter „Verbindungen“ die PWA-Vorgaben und die Liste der angebotenen Geräte prüfen.",
+      "3. Bei einem Raum erst auf Aus, dann auf Heizen wechseln. In thermoctl müssen `off` und danach `auto` erscheinen, ohne neue Übersteuerung. Das Rad verstellen und prüfen, dass genau eine befristete Übersteuerung entsteht und die dauerhaften Planwerte gleich bleiben. Den anderen Raum mitprüfen.",
+      "4. Boost und den separaten Temperatursensor für einen Raum per PWA freigeben. Prüfen, ob das iPhone sie bei bestehender Kopplung findet. Bei einem Raum mit Zeitplan und ohne laufende Übersteuerung Boost einmal und danach mehrfach schnell hintereinander einschalten. thermoctl soll genau eine Übersteuerung bis zur nächsten Schaltung anlegen. Ausschalten muss die laufende Übersteuerung beenden. Bei einem Raum ohne Zeitplan soll thermoctl Boost ablehnen und die Anzeige wieder auf Aus gehen.",
+      "6. Jede Funktion einschließlich Thermostat in der PWA aus- und wieder einschalten. Geräteliste, Reaktionszeit und eine mögliche Wiederherstellung der bisherigen Raumzuordnung bzw. Automationen festhalten. Dieselbe Kennung muss wieder erscheinen. Die Bridge muss gekoppelt bleiben.",
+      "| PI-Regelung (Beta) eingeschaltet (`pi_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |",
+      "| PI-Vorsteuerung Außentemperatur (Beta) eingeschaltet (`pi_feedforward_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |",
+      "| PI-Vorsteuerung Faktor (Beta) (`pi_feedforward_gain`) | — | nicht möglich | nicht möglich | nicht möglich |",
+      "| Raumregelung (`climate`) | Thermostat / Thermostat | eingeschränkt · Thermostat | eingeschränkt · `climate` | eingeschränkt · Thermostat | Ist-/Solltemperatur, Heizbedarf, Aus und Heizen. Heizen setzt thermoctl auf Automatik. Das Matter-Sollwertrad legt eine befristete Übersteuerung an. Das MQTT-Sollwertrad ändert den Modus-Sollwert, sofern gerade ein Modus wirksam ist. Ist eine feste Übersteuerung wirksam, passt MQTT deren Zieltemperatur an. MQTT bietet Automatik und Manuell getrennt. Zeitpläne sind über PWA und REST konfigurierbar, dauerhafte Modus-Sollwerte zusätzlich über MQTT. |",
+      "| Regelung scharf (`binary_sensor`, Anlage) | Contact Sensor / Boolean State | eingeschränkt · Kontakt offen bei unscharf | eingeschränkt · binärer Kontaktsensor | eingeschränkt · Kontakt offen bei unscharf | „Regelung unscharf“ ist eine reine Anzeige und kann die Anlage nicht schalten. Schaltfreigabe über die PWA oder REST `/api/v1/control/armed`. |",
+      "| Ventilschutz eingeschaltet (`valve_protection_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |",
+      "| Ventilschutz-Abstand (`valve_protection_interval_days`) | — | nicht möglich | nicht möglich | nicht möglich |",
+      "| Ventilschutz-Dauer (`valve_protection_duration_minutes`) | — | nicht möglich | nicht möglich | nicht möglich |",
+      "„Unterstützt“ heißt, dass die Plattform den Gerätetyp dokumentiert bzw. der Home-Assistant-Code ihn abbildet. „Eingeschränkt“ kennzeichnet eine Abweichung von der MQTT-Funktion oder ihrer Darstellung. „Nicht möglich“ heißt hier, dass die Bridge keine semantisch passende Matter-Funktion für diese Plattform anbietet. Sämtliche Darstellungen dieser Bridge in den drei Plattformen sind **nicht an echtem Gerät geprüft**, ebenso das Aktualisieren der Geräteliste im laufenden Betrieb. Der virtuelle Matter-Controller prüft Geräteliste sowie Attribut- und Befehlsverhalten. [Apple-Gerätetypen](https://support.apple.com/de-at/102135), [Google-Gerätetypen](https://developers.home.google.com/matter/supported-devices), [Home Assistant Matter](https://www.home-assistant.io/integrations/matter/), [HA-Thermostat](https://github.com/home-assistant/core/blob/dev/homeassistant/components/matter/climate.py), [HA-Kontaktsensor](https://github.com/home-assistant/core/blob/dev/homeassistant/components/matter/binary_sensor.py), [HA-Temperatursensor](https://github.com/home-assistant/core/blob/dev/homeassistant/components/matter/sensor.py), [HA-Steckdose](https://github.com/home-assistant/core/blob/dev/homeassistant/components/matter/switch.py)"
+    ],
     "docs/mcp.md": [
       "**Kein Werkzeug schaltet die Anlage scharf.** `force_dry_run` gibt es, die",
       "**`boost` ist für ein Sprachmodell die verlässlichere Form von „mach es hier wärmer\".** Es",
@@ -565,6 +580,11 @@
       "Der Temperaturwert ist veraltet. Die Zone regelt die Heizung bis auf Weiteres gegen den Frostschutz-Sollwert von",
       "Der Zone ist keine Temperaturquelle zugeordnet. Ohne Temperaturwert kann sie die Heizung nicht gegen den Frostschutz-Sollwert von",
       "Die Temperaturquelle liefert wieder aktuelle Werte. Die Zone regelt die Heizung wieder normal."
+    ],
+    "thermoctl/domain/integration_functions.py": [
+      "Die Temperatursturz-Erkennung ist in diesem Raum ausgeschaltet.",
+      "Im Matter-Thermostat stehen Aus und Heizen zur Wahl. Heizen wählt Automatik.",
+      "Thermostat (Ist, Soll, Aus/Heizen)"
     ],
     "thermoctl/domain/interfaces.py": [
       "Die Matter-Bridge ist ausgeschaltet.",
