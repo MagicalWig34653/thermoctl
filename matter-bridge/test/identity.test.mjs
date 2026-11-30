@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { loopbackBroker, temp, until } from './fixtures.mjs';
 import { config, createController, virtualHost } from './matter.mjs';
+import { createIdentity, versionNumber } from '../identity.mjs';
 
 const { startBridge } = await import('../service.mjs');
 
@@ -13,7 +14,7 @@ const version = pyproject.match(/^version = "(\d+\.\d+\.\d+)"$/m)[1];
 const numberOf = text => text.split('.').reduce((sum, part) => sum * 1000 + Number(part), 0);
 const url = 'https://github.com/MagicalWig34653/thermoctl';
 
-// Genau die Werte, die 0.28.0 gesetzt hat (service.mjs); die gebrueckten Geraete hatten keine.
+// Basisangaben vor BE34F167: Root wie in 0.28.0, Endpunkte aus dem zusammengefuehrten Stand.
 const legacy = () => ({
     root: {
         nodeLabel: 'thermoctl', vendorName: 'thermoctl', productName: 'Matter Bridge', vendorId: 0xfff1,
@@ -39,6 +40,21 @@ const functions = {
     zones: { 1: ['thermostat', 'window_contact', 'temperature', 'boost', 'sensor_fault', 'window_alarm'] },
     plant: ['outdoor_temperature', 'armed'],
 };
+
+test('unbekannte Betriebsmarkierungen bleiben bei Node.js', () => {
+    const storage = { serialNumber: () => 'serial', uniqueId: () => 'id' };
+    for (const runtime of [undefined, 'sonstige', 'constructor', '__proto__', 'toString']) {
+        assert.equal(createIdentity(storage, version, runtime).root.hardwareVersionString, 'Node.js');
+    }
+});
+
+test('die Versionszahl akzeptiert nur X.Y.Z im Uint32-Bereich', () => {
+    assert.equal(versionNumber('1.2.3'), 1_002_003);
+    assert.equal(versionNumber('4294.967.295'), 0xffff_ffff);
+    for (const invalid of ['0.28.1abc', '0.28.1rc1', '0.28.1.post1', '1.1000.0', '4294.967.296']) {
+        assert.throws(() => versionNumber(invalid), /X\.Y\.Z/);
+    }
+});
 
 test('Hersteller, Modell, Seriennummer und Version kommen beim Controller an', { timeout: 120_000 }, async t => {
     const storage = join(await temp(t), 'bridge');
