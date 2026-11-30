@@ -191,6 +191,10 @@ def test_config_lists_every_zone_with_sorted_codes(session: Session) -> None:
     }
     assert list(config["zones"]) == [str(first.id), str(second.id)]
 
+    session.delete(first)
+    session.flush()
+    assert functions.published_config(session, "matter")["zones"] == {str(second.id): []}
+
 
 @pytest.mark.parametrize(
     ("code", "zone", "enabled", "error"),

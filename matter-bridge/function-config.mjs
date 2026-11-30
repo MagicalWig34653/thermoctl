@@ -3,7 +3,6 @@ export const zoneFunctions = [
     'thermostat', 'window_contact', 'temperature', 'boost', 'sensor_fault', 'window_alarm',
 ];
 export const plantFunctions = ['outdoor_temperature', 'armed'];
-export const defaultFunctions = { version: 1, zones: {}, plant: [] };
 
 const maxConfigBytes = 1024 * 1024;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);

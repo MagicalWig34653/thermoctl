@@ -37,7 +37,10 @@ const products = {
 };
 const functions = {
     version: 1,
-    zones: { 1: ['thermostat', 'window_contact', 'temperature', 'boost', 'sensor_fault', 'window_alarm'] },
+    zones: {
+        1: ['thermostat', 'window_contact', 'temperature', 'boost', 'sensor_fault', 'window_alarm'],
+        2: ['thermostat'],
+    },
     plant: ['outdoor_temperature', 'armed'],
 };
 
