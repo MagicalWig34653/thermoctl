@@ -147,7 +147,8 @@ class FakeBridge:
             }
         entities = {} if self.entities is None else {"entities": list(self.entities)}
         return {
-            **entities, "ok": True, "version": 1, "online": True, "mqttConnected": True, "port": 5540,
+            **entities,
+            "ok": True, "version": 1, "online": True, "mqttConnected": True, "port": 5540,
             "zones": list(self.zones), "commissioned": bool(self.fabrics),
             "fabrics": list(self.fabrics), "window": dict(self.window), "pairing": pairing,
         }

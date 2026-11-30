@@ -4,12 +4,13 @@
   import { Button } from '$lib/components/ui/button';
   import ConfirmDialog from '$lib/components/access/ConfirmDialog.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
+  import MatterFunctionsList from './MatterFunctionsList.svelte';
   import { browserClipboardEnv, copyText } from '$lib/operations/clipboard';
   import type { OperationsClient } from '$lib/operations/client';
   import { opsFailure } from '$lib/operations/logic';
   import {
     canOpenAnotherWindow, countdownText, createResponseOrder, enableInstructions, expiryReloadDue, fabricLabel,
-    fabricTitle, formatPairingCode, matterActionError, matterEntities, matterEntityKind, matterStateLabel, qrModules,
+    fabricTitle, formatPairingCode, matterActionError, matterEntityGroups, matterStateLabel, qrModules,
     windowView, type WindowView,
   } from '$lib/operations/matter';
   import type { MatterFabric, MatterStatus } from '$lib/operations/types';
@@ -88,7 +89,7 @@
 
   const answering = $derived(status !== null && (status.state === 'running' || status.state === 'starting'));
   const fabrics = $derived(status?.fabrics ?? []);
-  const entities = $derived(status ? matterEntities(status) : []);
+  const groups = $derived(status && answering ? matterEntityGroups(status) : []);
   const qr = $derived(view.kind === 'pairing' ? qrModules(view.qrPayload) : null);
   const code = $derived(view.kind === 'pairing' ? formatPairingCode(view.manualCode) : '');
   const additional = $derived(view.kind === 'pairing' && view.additional);
@@ -119,6 +120,14 @@
   }
   onMount(() => () => clearTimeout(copyTimer));
 
+  // Nach einer Funktionsänderung braucht die Bridge ein paar Sekunden; dann die Geräteliste neu lesen.
+  let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  function reloadSoon() {
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => void load(), 3000);
+  }
+  onMount(() => () => clearTimeout(reloadTimer));
+
   let removeOpen = $state(false);
   let removeTarget = $state<MatterFabric | null>(null);
   function askRemove(fabric: MatterFabric) {
@@ -136,7 +145,7 @@
     {/if}
   </div>
   <p class="mb-3 text-sm text-muted-foreground">
-    Zeigt die Räume als Thermostate in Apple Home und anderen Matter-Systemen (Google Home, Home Assistant). Die Bridge spricht
+    Zeigt die Räume als Thermostate und die unten gewählten Funktionen in Apple Home und anderen Matter-Systemen (Google Home, Home Assistant). Die Bridge spricht
     nur über MQTT mit thermoctl; geregelt wird weiterhin hier.
   </p>
 
@@ -197,17 +206,27 @@
         </Notice>
       {/if}
 
-      {#if entities.length}
+      {#if groups.length || (answering && status.entities)}
         <div data-testid="matter-entities">
           <h3 class="mb-1 text-base">In Apple Home verfügbar</h3>
-          <ul class="m-0 list-none space-y-1 p-0 text-sm">
-            {#each entities as entity, i (`${entity.kind}-${entity.zone_id ?? 'x'}-${i}`)}
-              <li class="flex flex-wrap justify-between gap-x-3">
-                <span class="min-w-0 break-words font-medium">{entity.name}</span>
-                <span class="text-muted-foreground">{matterEntityKind(entity.kind)}</span>
-              </li>
+          {#if !groups.length}
+            <p class="mb-0 text-sm text-muted-foreground">Zurzeit nichts: unten ist keine verfügbare Funktion eingeschaltet.</p>
+          {/if}
+          <div class="grid gap-2 sm:grid-cols-2">
+            {#each groups as group (group.key)}
+              <div class="min-w-0 rounded-lg border px-3 py-2" data-testid={`matter-entity-group-${group.key}`}>
+                <h4 class="mb-1 text-sm font-semibold break-words">{group.title}</h4>
+                <ul class="m-0 list-none space-y-1 p-0 text-sm">
+                  {#each group.items as item (item.key)}
+                    <li class="break-words">
+                      {item.label}
+                      {#if item.name}<span class="block text-xs text-muted-foreground">{item.name}</span>{/if}
+                    </li>
+                  {/each}
+                </ul>
+              </div>
             {/each}
-          </ul>
+          </div>
         </div>
       {/if}
 
@@ -353,6 +372,11 @@
       </details>
     </div>
   {/if}
+
+  <!-- Eigenständig: auch bei ausgeschalteter Bridge oder gescheitertem Status les- und änderbar. -->
+  <div class="mt-4">
+    <MatterFunctionsList {client} onchanged={reloadSoon} />
+  </div>
 </section>
 
 <ConfirmDialog

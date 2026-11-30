@@ -3,7 +3,7 @@
 // unklarem Ausgang könnte eine Freigabe oder einen Regelparameter doppelt setzen.
 import type { Api } from '../api';
 import type {
-  ArmedResult, Interfaces, MatterStatus, NotificationKey, NotificationTest, Operation, ParametersPatch,
+  ArmedResult, Interfaces, MatterFunctions, MatterStatus, NotificationKey, NotificationTest, Operation, ParametersPatch,
   RoomParameters, Settings,
 } from './types';
 
@@ -49,6 +49,10 @@ export function createOperationsClient(api: Api) {
     removeMatterFabric: (index: number) =>
       api.post<MatterStatus>(`/ui-api/matter/fabrics/${index}/remove`, { confirm: true }),
     resetMatterPairing: () => api.post<MatterStatus>('/ui-api/matter/reset-pairing', { confirm: true }),
+    matterFunctions: () => api.get<MatterFunctions>('/ui-api/matter/functions'),
+    /** `zone_id` null: alle Räume bzw. Anlage; `enabled` null: eigenen Wert entfernen. */
+    setMatterFunction: (code: string, zone_id: number | null, enabled: boolean | null) =>
+      api.put<MatterFunctions>('/ui-api/matter/functions', { function: code, zone_id, enabled }),
   };
 }
 

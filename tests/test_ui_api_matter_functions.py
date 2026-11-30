@@ -97,7 +97,7 @@ def test_read_and_change_while_the_bridge_is_off(
     event = session.scalars(
         select(AuditEvent).where(AuditEvent.action == "matter.functions")
     ).one()
-    assert event.object_id == str(zone.id) and event.user_id is not None
+    assert event.object_id == str(zone.id) and event.actor_user_id is not None
     # Zurücksetzen auf den Raumwert.
     response = _call(client, "PUT", URL, {**CHANGE, "zone_id": zone.id, "enabled": None})
     boost = next(f for f in response.json()["functions"] if f["code"] == "boost")

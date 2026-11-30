@@ -58,7 +58,7 @@ Die folgende Aufstellung ist aus den Topic-Erzeugern in
 |---|---|---|
 | thermoctl | abonnieren | `<basis>/bridge/devices`, `<basis>/bridge/state`, `<basis>/+`, `<basis>/+/availability` |
 | thermoctl | abonnieren | `<präfix>/zones/+/command/+`, `<präfix>/zones/+/command/+/+` |
-| thermoctl | veröffentlichen | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#` |
+| thermoctl | veröffentlichen | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#`, `<präfix>/matter/config` (welche Funktionen die Matter-Bridge anbietet, retained; die Bridge muss es abonnieren dürfen) |
 | thermoctl | veröffentlichen | `<basis>/+/set` für Anzeige-, Sollwert- und Schaltbefehle an Zigbee2MQTT-Geräte |
 | thermoctl | veröffentlichen | `homeassistant/climate/+/config`, `homeassistant/button/+/config`, `homeassistant/binary_sensor/+/config`, `homeassistant/sensor/+/config`, `homeassistant/number/+/config` |
 | Home Assistant | abonnieren | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#` und für Discovery `homeassistant/#` |
@@ -101,7 +101,7 @@ alles nicht ausdrücklich Erlaubte:
 {allow, {username, "thermoctl"}, publish, [
   "thermoctl/availability", "thermoctl/state/armed",
   "thermoctl/state/outdoor_temperature",
-  "thermoctl/zones/+/state/#", "zigbee2mqtt/+/set",
+  "thermoctl/zones/+/state/#", "thermoctl/matter/config", "zigbee2mqtt/+/set",
   "homeassistant/climate/+/config", "homeassistant/button/+/config",
   "homeassistant/binary_sensor/+/config", "homeassistant/sensor/+/config",
   "homeassistant/number/+/config"
