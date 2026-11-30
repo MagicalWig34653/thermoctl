@@ -563,6 +563,8 @@
       "Die Temperaturquelle liefert wieder aktuelle Werte. Die Zone regelt die Heizung wieder normal."
     ],
     "thermoctl/domain/interfaces.py": [
+      "Die Matter-Bridge ist ausgeschaltet.",
+      "Eingeschaltet",
       "Eingeschaltet",
       "Eingeschaltet, aber ohne Broker-Adresse — so kommt keine Verbindung zustande.",
       "Empfängt Messwerte. Erst scharf und danach neu gestartet gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",

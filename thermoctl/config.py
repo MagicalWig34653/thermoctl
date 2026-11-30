@@ -1,6 +1,7 @@
 import os
 import re
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -95,6 +96,8 @@ class Settings(BaseSettings):
     # trace anymore.
     mqtt_prefix: str = "thermoctl"
     mqtt_ca_cert: str | None = None
+    matter_bridge: str = "off"
+    matter_bridge_storage_dir: Path | None = None
     # Region-dependent: iotx-eu, iotx-us, iotx-ap. Lives in configuration and not in
     # source code for that reason (principle 1) — whoever registered their devices in
     # a different region enters theirs here instead of changing the adapter.
@@ -107,6 +110,11 @@ class Settings(BaseSettings):
     mcp_port: int | None = None
     public_url: str | None = None
     mcp_public_url: str | None = None
+
+    @field_validator("matter_bridge_storage_dir", mode="before")
+    @classmethod
+    def _empty_matter_storage_dir(cls, value: object) -> object:
+        return None if value == "" else value
 
     # --- Passkeys (WebAuthn) ---------------------------------------------------------
     # The relying party id is the bare hostname under which the interface is
