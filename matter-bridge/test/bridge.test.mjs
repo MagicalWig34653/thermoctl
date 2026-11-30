@@ -91,8 +91,10 @@ test('virtuelle Matter-Fabric mit zwei simulierten MQTT-Zonen', { timeout: 120_0
         await write(b, { systemMode: Heat });
         await until(() => simulator.state(22).operating_mode === 'auto', 'Heat aus manual hat auto nicht gesendet');
         await write(a, { systemMode: Off });
-        await until(() => simulator.state(11).operating_mode === 'off' && a.stateOf(thermostat).systemMode === Off,
-            'Off kam nicht an');
+        // Erst weiter, wenn die Bruecke die Bestaetigung "off" empfangen hat: Trifft sie nach dem naechsten
+        // "Heizen" ein, verwirft die Bruecke den Moduswunsch (Verhalten der Bruecke, hier bewusst nicht geprueft).
+        await until(() => simulator.state(11).operating_mode === 'off' && a.stateOf(thermostat).systemMode === Off
+            && bridge.zones.get(11).backend.value('operating_mode') === Off, 'Off kam nicht an');
         // Sollwert-Writes bei Matter-Modus Off werden abgelehnt, auch mit dem schon geltenden Wert.
         await assert.rejects(write(a, { occupiedHeatingSetpoint: 2230 }), { code: Status.InvalidInState });
         await assert.rejects(write(a, { occupiedHeatingSetpoint: 2250 }), { code: Status.InvalidInState });
