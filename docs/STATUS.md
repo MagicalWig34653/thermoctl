@@ -336,7 +336,9 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
   das Doppelte des Abstands zum Stand zwei Fenster zurück. Auslösung ab Vorgabe **0,8 K in 15 min**,
   Plausibilitätsgrenze 6 K, ein Fühler genügt. PWA, MQTT (`window_open_by_temperature`) und Matter zeigen ihn
   **sofort**; für Regelung und Fensteralarm zählt er erst ab der einstellbaren **Abschaltverzögerung (ab Werk
-  60 min)**. Er schließt, sobald ein beteiligter Fühler eine anhaltende Erholung um mindestens 0,3 K bestätigt,
+  60 min)** und **nur bei verwertbarer Raumtemperatur**: Fällt sie aus, endet die Wirkung (gemeldet bleibt er),
+  mit frischen Werten zählt die Verzögerung weiter ab der Erkennung, die Alarmdauer beginnt neu. Räume nur mit
+  Ein/Aus-Aktoren schaltet ein offenes Fenster wie bisher nicht ab (die PWA sagt das dort). Er schließt, sobald ein beteiligter Fühler eine anhaltende Erholung um mindestens 0,3 K bestätigt,
   spätestens nach der einstellbaren **Höchstdauer (ab Werk 120 min, 60–720)**, danach pausiert die Erkennung. Nach
   einer Erholung öffnet er, solange der alte Sturz noch in den Vergleichswerten liegt, nur bei einem neuen Sturz
   seit dem Schließen. Ist die Verzögerung mindestens so lang wie die Höchstdauer, hat er keine Heizungswirkung

@@ -173,7 +173,8 @@
       "`thermostat_mode`. **Nicht an der echten Anlage ausprobiert:** Karte auf Handy/Touch, Datenfluss bei vielen Aktoren,",
       "bei SQLite, Wartezeit `THERMOCTL_MIGRATION_LOCK_TIMEOUT_SECONDS`, Vorgabe 60 s); Anleitungen für Swarm und",
       "nimmt keinen zweiten Heizbefehl; mehrere Aktoren je Zone gehen, eine ODER-Regel gibt es nicht. Gilt nur für **neue**",
-      "und optional Google Home, je Zone ein Heating-only-Thermostat (nur Aus/Heizen), weitere Geräte nach der Funktionswahl oben. Beim Wechsel Aus → Heizen verwirft sie 2 s lang einen unveränderten Sollwert (Geräteprüfung Punkt 4). Sollwertrad → `command/temporary_setpoint` (befristete Übersteuerung, nie"
+      "und optional Google Home, je Zone ein Heating-only-Thermostat (nur Aus/Heizen), weitere Geräte nach der Funktionswahl oben. Beim Wechsel Aus → Heizen verwirft sie 2 s lang einen unveränderten Sollwert (Geräteprüfung Punkt 4). Sollwertrad → `command/temporary_setpoint` (befristete Übersteuerung, nie",
+      "Ein/Aus-Aktoren schaltet ein offenes Fenster wie bisher nicht ab (die PWA sagt das dort). Er schließt, sobald ein beteiligter Fühler eine anhaltende Erholung um mindestens 0,3 K bestätigt,"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",

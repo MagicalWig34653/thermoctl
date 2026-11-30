@@ -17,13 +17,13 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   Neustart und ohne neues Koppeln. Was Matter nicht abbilden kann, steht in [docs/matter.md](docs/matter.md).
 - **Virtueller Fensterkontakt:** Ein erkannter Temperatursturz erscheint sofort in der Weboberfläche, per MQTT
   und per Matter. Auf die Regelung wirkt er erst, wenn er die einstellbare Abschaltverzögerung (ab Werk
-  60 Minuten) lang offen ist. Er schließt, wenn die Raumtemperatur wieder steigt, spätestens nach der
+  60 Minuten) lang offen ist, und nur, solange eine verwertbare Raumtemperatur vorliegt. Er schließt, wenn die Raumtemperatur wieder steigt, spätestens nach der
   Höchstdauer (ab Werk 120 Minuten).
 - **Matter-Geräteangaben:** Bridge und Geräte melden Hersteller, Modell, Seriennummer und thermoctl-Version,
   die Bridge zusätzlich Projektseite und Betriebsart. Die Hersteller-ID bleibt die Test-ID 0xFFF1.
 - **Beim Upgrade zu wissen:**
-  - Zwei neue Datenbankmigrationen. Eine bisherige Höchstdauer von 90 Minuten wird 120, Werte unter 60 werden
-    60. Laufende Temperatursturz-Episoden beginnen neu.
+  - Zwei neue Datenbankmigrationen. Eine bisherige Höchstdauer von 90 Minuten oder höchstens 60 Minuten wird
+    120. Laufende Temperatursturz-Episoden beginnen neu.
   - Ein Temperatursturz schaltet die Heizung nicht mehr sofort ab, sondern erst nach der Abschaltverzögerung.
   - Broker mit Zugriffsregeln: thermoctl muss `<präfix>/matter/config` schreiben, die Bridge es lesen dürfen.
   - Fensterkontakt (Räume mit Erkennung und ohne echten Kontakt) und Außentemperatur erscheinen ab Werk in
