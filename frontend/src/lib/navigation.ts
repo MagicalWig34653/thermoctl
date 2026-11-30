@@ -209,7 +209,7 @@ export const AREAS: readonly NavArea[] = [
         id: 'verbindungen',
         label: 'Verbindungen',
         paths: ['/interfaces'],
-        keywords: 'Schnittstellen MQTT Zigbee2MQTT Meross Home Assistant Homebridge MCP Webhook',
+        keywords: 'Schnittstellen MQTT Zigbee2MQTT Meross Home Assistant Homebridge Matter Apple Home QR-Code Kopplung MCP Webhook',
       },
       {
         id: 'meldungen',

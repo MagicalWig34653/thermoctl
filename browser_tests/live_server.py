@@ -93,7 +93,9 @@ def _read_stream(stream: object, sink: list[str]) -> None:
 INGRESS_PREFIX = "/api/hassio_ingress/A1b2C3d4e5"
 
 
-def server_environment(database_url: str, port: int, root_path: str) -> dict[str, str]:
+def server_environment(
+    database_url: str, port: int, root_path: str, extra: dict[str, str] | None = None
+) -> dict[str, str]:
     """Die Umgebung des Server-Prozesses: eine Wegwerf-Datenbank, nichts vom Entwicklerrechner.
 
     Alle `THERMOCTL_*`-Variablen der Umgebung des Aufrufers werden abgeschnitten, und es werden
@@ -104,6 +106,9 @@ def server_environment(database_url: str, port: int, root_path: str) -> dict[str
     Meross-Dienst an). Genau das passierte hier lange; im Gesamtlauf standen dann hinter den
     gesäten Zeilen der Verlauf-Tests Zeilen der echten Schleife ("kein Messwert").
     `tests/test_live_server_environment.py` hält fest, dass die Schleife aus bleibt.
+
+    `extra` setzt einzelne Variablen zusätzlich (etwa `THERMOCTL_MATTER_BRIDGE` für einen Test mit
+    nachgebildeter Bridge); sie gelten nach dem Abschneiden, also gezielt und nur für diesen Server.
     """
     return {
         **{key: value for key, value in os.environ.items() if not key.startswith("THERMOCTL_")},
@@ -122,6 +127,7 @@ def server_environment(database_url: str, port: int, root_path: str) -> dict[str
         # MQTT explicitly off. Meross is off by *absence* (see the docstring): the THERMOCTL_*
         # variables of the caller are filtered above, so no account reaches this process.
         "THERMOCTL_MQTT_ENABLED": "false",
+        **(extra or {}),
     }
 
 
@@ -130,6 +136,7 @@ def _live_server(
     *,
     before_setup: Callable[[LiveServer], None] | None = None,
     admin_username: str = ADMIN_USERNAME,
+    extra_env: dict[str, str] | None = None,
 ) -> Generator[LiveServer]:
     """Shared implementation behind `live_server` and `live_server_with_prefix`.
 
@@ -137,6 +144,9 @@ def _live_server(
     plain fixture, `INGRESS_PREFIX` for the prefixed one. Everything else (database,
     admin setup, teardown) is identical; only the environment and, in the prefixed
     case, what fronts the server (see `live_server_with_prefix`) differ.
+
+    `extra_env` adds single environment variables for this server only (see
+    `server_environment`).
 
     `admin_username` defaults to the shared browser-test constant; `tools/screenshots.py`
     passes its own demo-schema name so the recorded username never becomes browser-test
@@ -148,7 +158,7 @@ def _live_server(
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
 
-    env = server_environment(database_url, port, root_path)
+    env = server_environment(database_url, port, root_path, extra_env)
 
     migration = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
