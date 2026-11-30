@@ -258,3 +258,12 @@ def test_virtual_window_contact_requires_a_room_temperature_source(session: Sess
     zone_mit_fuehler(session, zone, create_device(session, "raumfuehler"))
     assert _state(session, "window_contact").zones[0].available
     assert functions.published_config(session, "matter")["zones"][str(zone.id)] == ROOM_DEFAULTS
+
+
+def test_unchanged_override_does_not_add_an_audit_event(session: Session) -> None:
+    source(session, "web")
+    _set(session, "boost", None, None)
+    _set(session, "boost", None, True)
+    _set(session, "boost", None, True)
+    events = session.scalars(select(AuditEvent)).all()
+    assert len(events) == 1 and events[0].summary.endswith("ein")

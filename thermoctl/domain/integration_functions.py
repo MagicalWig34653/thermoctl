@@ -8,10 +8,12 @@ Einstellung überlebt so, dass eine Voraussetzung vorübergehend fehlt.
 Nichts davon wirkt auf die Regelung: Es bestimmt nur, was die Matter-Bridge anbietet.
 """
 
+import sqlite3
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
@@ -20,6 +22,7 @@ from thermoctl.db.models.integration_function import IntegrationFunction, Integr
 from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.administration import is_collision
 from thermoctl.domain.principal import Principal
 
 MATTER = "matter"
@@ -106,6 +109,10 @@ class WrongLevel(ValueError):
 
 
 class FunctionUnavailable(ValueError):
+    pass
+
+
+class ConcurrentFunctionChange(ValueError):
     pass
 
 
@@ -294,9 +301,12 @@ def set_function(
     else:
         row = session.get(IntegrationFunctionZone, (integration, code, zone_id))
     if enabled is None:
-        if row is not None:
-            session.delete(row)
+        if row is None:
+            return
+        session.delete(row)
     elif row is not None:
+        if row.enabled == enabled:
+            return
         row.enabled = enabled
     elif zone_id is None:
         session.add(IntegrationFunction(integration=integration, function=code, enabled=enabled))
@@ -321,3 +331,36 @@ def set_function(
         user_id=principal.user_id,
         token_id=principal.token_id,
     )
+
+
+def save_function(
+    session: Session,
+    principal: Principal,
+    integration: str,
+    code: str,
+    zone_id: int | None,
+    enabled: bool | None,
+) -> None:
+    """Schreibt Freigabe und Audit gemeinsam fest, bei einer Kollision mit einem neuen Versuch."""
+    for attempt in range(2):
+        try:
+            set_function(session, principal, integration, code, zone_id, enabled)
+            session.commit()
+        except (IntegrityError, OperationalError) as exc:
+            sqlite_code = getattr(exc.orig, "sqlite_errorcode", None)
+            sqlite_collision = sqlite_code is not None and (
+                (sqlite_code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+                or sqlite_code in (
+                    sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY, sqlite3.SQLITE_CONSTRAINT_UNIQUE,
+                )
+            )
+            if not (sqlite_collision or is_collision(exc)):
+                raise
+            session.rollback()
+            if attempt == 1:
+                raise ConcurrentFunctionChange(
+                    "Die Matter-Freigabe konnte wegen einer gleichzeitigen Änderung nicht "
+                    "gespeichert werden. Bitte erneut versuchen."
+                ) from exc
+        else:
+            return

@@ -128,7 +128,6 @@ from thermoctl.web.ui_api_rooms import (
     _visible_zone,
 )
 
-
 router = APIRouter(
     prefix="/ui-api",
     dependencies=[Depends(csrf_protection)],
@@ -1550,6 +1549,7 @@ _MATTER_FUNCTION_ERRORS: dict[type[ValueError], tuple[int, str, str]] = {
     integration_functions.NotSwitchable: (422, "not_switchable", "function"),
     integration_functions.WrongLevel: (422, "wrong_level", "zone_id"),
     integration_functions.FunctionUnavailable: (422, "not_available", "function"),
+    integration_functions.ConcurrentFunctionChange: (409, "matter_function_conflict", "function"),
 }
 
 
@@ -1567,14 +1567,13 @@ async def set_matter_function(
     Instanz führt. Sonst bzw. bei einem Sendefehler holt es der nächste Zyklus nach."""
     _need_matter(principal)
     try:
-        integration_functions.set_function(
+        integration_functions.save_function(
             session, principal, integration_functions.MATTER,
             body.function, body.zone_id, body.enabled,
         )
     except tuple(_MATTER_FUNCTION_ERRORS) as exc:
         status_code, code, field = _MATTER_FUNCTION_ERRORS[type(exc)]
         raise RoomApiError(status_code, str(exc), code, field) from None
-    session.commit()
     publisher = getattr(request.app.state, "publisher", None)
     if publisher is not None:
         await publishing.send_matter_config(session, publisher, get_settings().mqtt_prefix)
