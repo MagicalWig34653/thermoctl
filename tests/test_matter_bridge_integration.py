@@ -1037,7 +1037,10 @@ async def test_direktbefehl_ausserhalb_der_grenzen_wird_abgelehnt_zustand_zuruec
         await anlage.direktbefehl(zone, "temporary_setpoint", "99")
         # Die Rückmeldung nach der Ablehnung: der unveränderte Zustand geht trotzdem hinaus.
         await anlage.warten(
-            lambda: anlage.zustaende(zone, "setpoint", vorher),
+            lambda: all(
+                anlage.zustaende(zone, schluessel, vorher)
+                for schluessel in ("setpoint", "override_active", "operating_mode")
+            ),
             "Keine Rückmeldung nach abgelehntem Befehl",
         )
     assert anlage.zustaende(zone, "setpoint", vorher) == ["21.0"]
