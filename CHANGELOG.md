@@ -21,7 +21,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   Höchstdauer (ab Werk 120 Minuten).
 - **Behoben: Matter „Heizen“ nach „Aus“:** Kam die Bestätigung des vorherigen „Aus“ erst nach dem
   nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde
-  abgelehnt. Jetzt erledigt nur die passende Bestätigung den Moduswunsch.
+  abgelehnt. Jetzt erledigt nur die passende Bestätigung den Moduswunsch. Auch ein verspäteter Zustand von
+  vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.
 - **Behoben: Container mit MCP-Port konnte hängen,** wenn Web- und MCP-Dienst gleichzeitig endeten: Er blieb
   „laufend“ ohne Dienst, statt zu enden und neu zu starten.
 - **Matter-Geräteangaben:** Bridge und Geräte melden Hersteller, Modell, Seriennummer und thermoctl-Version,
@@ -33,7 +34,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   Automationen des alten Raums in Apple Home entfernen, bevor ein neuer Raum angelegt wird.
 - **Beim Upgrade zu wissen:**
   - Zwei neue Datenbankmigrationen. Eine bisherige Höchstdauer von 90 Minuten oder höchstens 60 Minuten wird
-    120. Laufende Temperatursturz-Episoden beginnen neu.
+    120. Laufende Temperatursturz-Episoden beginnen neu. Ein dadurch endender Fensteralarm wird im ersten
+    Regelzyklus als Entwarnung gemeldet, auch per MQTT und Matter, statt dort als „an“ stehen zu bleiben.
   - Ein Temperatursturz schaltet die Heizung nicht mehr sofort ab, sondern erst nach der Abschaltverzögerung.
   - Broker mit Zugriffsregeln: thermoctl muss `<präfix>/matter/config` schreiben, die Bridge es lesen dürfen.
   - Fensterkontakt (Räume mit Erkennung und ohne echten Kontakt) und Außentemperatur erscheinen ab Werk in

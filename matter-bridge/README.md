@@ -97,15 +97,18 @@ Controller lesen aus Matter, woher die Geräte stammen (`identity.mjs`):
 ## Funktionen zur Laufzeit
 
 In der PWA unter **System & Betrieb → Verbindungen → Matter (Apple Home)** lassen sich die Funktionen freigeben.
-Die Bridge empfängt den vollständigen Satz über `<prefix>/matter/config` (MQTT retained, QoS 1), zum Beispiel:
+Die Bridge empfängt den vollständigen Satz über `<prefix>/matter/config` (MQTT retained; thermoctl veröffentlicht mit QoS 0, die Bridge abonniert mit
+QoS 1, zugestellt wird also mit QoS 0), zum Beispiel:
 
 ```json
 {"version":1,"zones":{"1":["thermostat","window_contact"],"2":[]},"plant":["outdoor_temperature"]}
 ```
 
-Eine hier fehlende konfigurierte Zone bietet ihren Thermostat an. Eine leere Liste schaltet alle Funktionen
-dieser Zone aus. Gültige unbekannte Zonen-IDs und Funktionscodes werden ignoriert. Die Bridge prüft das Format,
-UTF-8, die Größe (maximal 64 KiB), positive sichere Ganzzahl-IDs und Duplikate. Ungültige Nachrichten
+Solange noch keine gültige Konfiguration angekommen ist (auch nicht aus dem Matter-Speicher), bietet jede
+konfigurierte Zone ihren Thermostat an. Danach gilt der Satz vollständig: Eine darin fehlende konfigurierte Zone
+bietet nichts mehr an, ihre Geräte werden entfernt. Eine leere Liste schaltet ebenfalls alle Funktionen dieser
+Zone aus. Gültige unbekannte Zonen-IDs und Funktionscodes werden ignoriert. Die Bridge prüft das Format,
+UTF-8, die Größe (maximal 1 MiB), positive sichere Ganzzahl-IDs und Duplikate. Ungültige Nachrichten
 lassen die bisherige Auswahl bestehen. Die Warnung enthält keine Nutzlast.
 
 | Code | Matter-Gerät | MQTT-State relativ zu `<prefix>/zones/<id>/state/` bzw. `<prefix>/state/` für die Anlage |
