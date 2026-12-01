@@ -1427,13 +1427,16 @@ async def test_fensteralarm_nach_migration_meldet_entwarnung(
             await one_cycle(None)
             await one_cycle(None)
             assert await retained_alarm() == "ON"
+            await anlage.entitaet_zeigt(entity, "booleanState", "stateValue", False)
         if kontakt_id is not None:
             messwert_empfangen(kontakt_id, "contact", value_text="true")
         if unbekannt == "aussenwert":
             messwert_empfangen(outdoor_id, "temperature", value_numeric=Decimal("-2.0"))
         await one_cycle(False)
-        assert await retained_alarm() == "OFF"
         await anlage.entitaet_zeigt(entity, "booleanState", "stateValue", True)
+        assert await retained_alarm() == "OFF"
+        await one_cycle(False)
+        assert anlage.zustaende(zone, "window_alarm") == ["ON", "OFF"]
     finally:
         loop.cancel()
         with contextlib.suppress(asyncio.CancelledError):

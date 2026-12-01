@@ -567,6 +567,8 @@ def advance_zone_state(session: Session, now: datetime) -> None:
         state.window_virtual_since = window.virtual_since
         state.window_temp_drop_silence_until = window.silence_until
         state.window_temp_drop_recovered_at = window.recovered_at
+        if state.window_alarm is not None:
+            state.window_alarm_previous_known = state.window_alarm
         state.window_alarm = window_alarm_state(
             window_open=window.effective,
             window_open_since=state.window_open_since,

@@ -1254,11 +1254,12 @@ def test_sensor_failure_upgrade_preserves_installation(
     # (I-Anteil-Anzeige), then `e3b7c1d9a452` (manueller Eingriff), then
     # `a4d9c7e2b815` (Vorgabe der Temperatursturz-Schwelle, nur `setting`), then
     # `b7e2d94a16c3` (Funktionen je Integration, zwei neue Tabellen), dann
-    # `5b71f2d0c9e4` (virtueller Fensterkontakt, `setting` und `zone_state`). Every time the
+    # `5b71f2d0c9e4` (virtueller Fensterkontakt, `setting` und `zone_state`), dann
+    # `1df5e47b73ac` (vorheriger bekannter Fensteralarm, `zone_state`). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["5b71f2d0c9e4"]
+    assert scripts.get_heads() == ["1df5e47b73ac"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr

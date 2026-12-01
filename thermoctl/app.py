@@ -430,17 +430,8 @@ def _stuck_notices(
     return notices
 
 
-def _window_alarm_states(session: Session) -> dict[int, bool | None]:
-    return {
-        zone_id: alarm
-        for zone_id, alarm in session.execute(
-            select(ZoneState.zone_id, ZoneState.window_alarm)
-        )
-    }
-
-
 def _window_alarm_notices(
-    session: Session, before: dict[int, bool | None], setting_row: Setting | None
+    session: Session, setting_row: Setting | None
 ) -> list[FaultNotice]:
     """The window-forgotten counterpart of `_sensor_notices`/`_stuck_notices` above.
 
@@ -449,21 +440,17 @@ def _window_alarm_notices(
     sensor reading, so it cannot share the entity `send_fault_notice` keys by
     `sensor:<zone id>` -- see `send_window_alarm_notice` in `services/publishing.py`.
 
-    `zone.id not in after` (rather than `after.get(zone.id) is None`, which
-    `_stuck_notices` above can use) matters here specifically: `window_alarm` is a
-    tri-state column, and a legitimately unknown value (`None`) must be looked up
-    and passed through to `window_alarm_notice`, not mistaken for a missing row.
+    Ingest keeps the previous confirmed state across unknown cycles. The current
+    judgement can still be unknown, in which case there is no transition to report.
     """
-    after = _window_alarm_states(session)
+    alarms = (
+        select(Zone.id, Zone.name, ZoneState.window_alarm_previous_known, ZoneState.window_alarm)
+        .join(ZoneState, ZoneState.zone_id == Zone.id)
+        .order_by(Zone.id)
+    )
     notices: list[FaultNotice] = []
-    for zone in session.scalars(select(Zone).order_by(Zone.id)):
-        if zone.id not in after:  # pragma: no cover
-            # Same reasoning as `_sensor_notices`: only a concurrently deleted row
-            # would be missing here.
-            continue
-        notice = window_alarm_notice(
-            f"fenster:{zone.id}", zone.name, before.get(zone.id), after[zone.id]
-        )
+    for zone_id, name, before, after in session.execute(alarms):
+        notice = window_alarm_notice(f"fenster:{zone_id}", name, before, after)
         if notice is not None:
             _audit(session, notice, setting_row)
             notices.append(notice)
@@ -684,11 +671,10 @@ async def _shadow_loop(app: FastAPI) -> None:
                 setting_row = session.get(Setting, 1)
                 before = _sensor_states(session)
                 stuck_before = _stuck_states(session)
-                window_alarm_before = _window_alarm_states(session)
                 advance_zone_state(session, now)
                 notices = _sensor_notices(session, before, setting_row)
                 notices += _stuck_notices(session, stuck_before, setting_row)
-                notices += _window_alarm_notices(session, window_alarm_before, setting_row)
+                notices += _window_alarm_notices(session, setting_row)
                 cycle(session, now, forecast)
                 # Runs *after* `cycle()`: that is where `shadow_run.py` creates,
                 # continues and closes `sensor_failure_episode` rows for this

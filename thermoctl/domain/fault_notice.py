@@ -236,7 +236,7 @@ def window_alarm_notice(
 ) -> FaultNotice | None:
     """Reports only entry into, and recovery from, a forgotten open window.
 
-    `after=None` (the outdoor reading is currently unknown --
+    `after=None` (the outdoor reading or window contact is currently unknown --
     `domain.window_alarm.window_alarm_state`) never produces a notice, in either
     direction: an unknown state is not "no alarm", so it must not be read as an
     all-clear if an alarm was active a moment ago, and it obviously is not itself
@@ -244,9 +244,8 @@ def window_alarm_notice(
     the same reasoning `window_alarm_state`'s own docstring gives for why `None`
     must never collapse into `False` upstream of this function either.
 
-    `before=None` counts as "not known to be alarming" (the usual case right
-    after a restart), the same convention every other transition notice in this
-    module uses for its own `before=None`.
+    `before` is the last confirmed state before this cycle. `before=None`
+    means no previous judgement is available.
     """
     if after is None:
         return None
