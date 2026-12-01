@@ -10,6 +10,8 @@ Letzte Aktualisierung: 2026-12-01. Diese Datei sagt, was **jetzt** gilt. Verlauf
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
+  Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich
+  begrenzte WireGuard-Konfiguration über den Fleet-Hub, offene Fleet-Fragen gesammelt für ein Meeting im Chat.
   Die Konzepte beschreiben Zielbilder für einen Pilot. Die aktuelle Implementierung steht unten.
 - **0.29.0 freigegeben am 2026-12-01** (Projektinhaber über das Brain, Frage AE5F9EA3 auf Karte 1A130808: „Ja, nach
   grünen Tests und Gegenlesen veröffentlichen“): Matter gleichwertig zu MQTT, soweit Matter das hergibt, virtueller
