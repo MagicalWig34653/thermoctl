@@ -62,6 +62,29 @@ def test_migration_forward_and_backward(migrations_database_url: str) -> None:
 
 
 @pytest.mark.migration
+def test_window_alarm_previous_known_column(migrations_database_url: str) -> None:
+    column_name = "window_alarm_previous_known"
+    previous_revision = "5b71f2d0c9e4"
+    engine = create_engine(migrations_database_url)
+    try:
+        up = _alembic(migrations_database_url, "upgrade", "head")
+        assert up.returncode == 0, up.stderr
+        columns = {
+            column["name"]: column for column in sa.inspect(engine).get_columns("zone_state")
+        }
+        assert columns[column_name]["nullable"] is True
+        down = _alembic(migrations_database_url, "downgrade", previous_revision)
+        assert down.returncode == 0, down.stderr
+        assert column_name not in {
+            column["name"] for column in sa.inspect(engine).get_columns("zone_state")
+        }
+    finally:
+        engine.dispose()
+        restore = _alembic(migrations_database_url, "upgrade", "head")
+        assert restore.returncode == 0, restore.stderr
+
+
+@pytest.mark.migration
 def test_models_and_migrations_are_in_sync(migrations_database_url: str) -> None:
     """`alembic check` reports when a model was changed without a migration."""
     prep = _alembic(migrations_database_url, "upgrade", "head")
