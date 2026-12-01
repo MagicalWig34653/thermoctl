@@ -93,7 +93,9 @@ def test_virtual_window_migration(
             )
             assert connection.execute(sa.select(*columns).where(
                 state.c.zone_id == zone_ids[True],
-            )).one() == (False, False, None, False, None, None)
+            # Der Alarm bleibt stehen: Erst der erste Regelzyklus sieht so den Übergang zu "aus"
+            # und veröffentlicht das retained OFF (sonst hinge ein ON in Home Assistant und Matter).
+            )).one() == (False, False, None, True, None, None)
             assert connection.execute(sa.select(*columns).where(
                 state.c.zone_id == zone_ids[False],
             )).one() == (False, True, NOW, True, None, None)
@@ -116,8 +118,8 @@ def test_virtual_window_migration(
             assert RECOVERED_AT not in state.c
             assert STREAK_CLOCKS.issubset(state.c.keys())
             assert connection.execute(sa.select(
-                state.c.window_open_by_temperature, state.c.window_open_since,
-            ).where(state.c.zone_id == zone_ids[True])).one() == (False, None)
+                state.c.window_open_by_temperature, state.c.window_open_since, state.c.window_alarm,
+            ).where(state.c.zone_id == zone_ids[True])).one() == (False, None, True)
     finally:
         engine.dispose()
         run("downgrade", "base")

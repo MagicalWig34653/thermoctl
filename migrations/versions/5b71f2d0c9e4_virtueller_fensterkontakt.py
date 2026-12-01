@@ -42,8 +42,11 @@ def _reset_temperature_episodes() -> None:
         sa.column("window_open_by_temperature", sa.Boolean()),
         sa.column("window_open", sa.Boolean()),
         sa.column("window_open_since", sa.DateTime()),
-        sa.column("window_alarm", sa.Boolean()),
     )
+    # `window_alarm` bleibt bewusst stehen: Benachrichtigung und MQTT-Zustand werden nur beim
+    # Übergang veröffentlicht. Setzte die Migration den Alarm still auf "aus", sähe der erste
+    # Regelzyklus keinen Übergang, und ein retained ON bliebe in Home Assistant und Matter stehen.
+    # So berechnet der Zyklus den Alarm neu und meldet die Entwarnung selbst.
     op.execute(
         state.update()
         .where(state.c.window_open_by_temperature == sa.true())
@@ -51,7 +54,6 @@ def _reset_temperature_episodes() -> None:
             window_open_by_temperature=False,
             window_open=False,
             window_open_since=None,
-            window_alarm=sa.case((state.c.window_alarm.is_(None), None), else_=sa.false()),
         )
     )
 
