@@ -412,6 +412,53 @@ test('virtuelle Matter-Fabric mit zwei simulierten MQTT-Zonen', { timeout: 120_0
         await until(() => b.stateOf(thermostat).systemMode === Heat && b.stateOf(thermostat).occupiedHeatingSetpoint === 1900, 'Zone 22 nicht zurückgesetzt');
     });
 
+    await t.test('externes „off“ in der 500-ms-Frist nach „Heizen“ sperrt Sollwerte (Karte A5D2FCA5)', async () => {
+        // Ausgangslage: Zone 22 steht auf Aus; es ist kein eigenes "Aus" unterwegs.
+        await simulator.set(22, 'operating_mode', 'off');
+        await until(() => b.stateOf(thermostat).systemMode === Off && bridge.zones.get(22).backend.value('operating_mode') === Off,
+            'Off der zweiten Zone fehlt');
+        await pause(100);
+        const first = commands.length;
+        await write(b, { systemMode: Heat });
+        await until(() => simulator.state(22).operating_mode === 'auto'
+            && bridge.zones.get(22).backend.value('operating_mode') === Heat, 'Heizen wurde nicht bestätigt');
+        // Jemand anderes (Weboberfläche, API, HA) schaltet die Zone innerhalb der Frist wieder aus.
+        await simulator.set(22, 'operating_mode', 'off');
+        await until(() => bridge.zones.get(22).backend.value('operating_mode') === Off, 'Externes off kam nicht an');
+        // Die Zone steht auf Aus: ein Sollwert darf weder angenommen noch gesendet werden. Sonst bliebe er als
+        // Uebersteuerung gespeichert und griffe beim naechsten Einschalten.
+        await assert.rejects(write(b, { occupiedHeatingSetpoint: 2000 }), { code: Status.InvalidInState });
+        await pause(400);
+        assert.deepEqual(commands.slice(first), [command(22, 'operating_mode', 'auto')],
+            'Nach externem off darf kein temporary_setpoint hinausgehen');
+        await simulator.set(22, 'operating_mode', 'auto');
+        await simulator.set(22, 'setpoint', '19.0');
+        await until(() => b.stateOf(thermostat).systemMode === Heat && b.stateOf(thermostat).occupiedHeatingSetpoint === 1900, 'Zone 22 nicht zurückgesetzt');
+    });
+
+    await t.test('externes „off“ in der Frist, solange thermoctl „Heizen“ noch nicht bestätigt hat, sperrt Sollwerte ebenfalls', async () => {
+        await simulator.set(22, 'operating_mode', 'off');
+        await until(() => b.stateOf(thermostat).systemMode === Off && bridge.zones.get(22).backend.value('operating_mode') === Off,
+            'Off der zweiten Zone fehlt');
+        await pause(100);
+        const first = commands.length;
+        simulator.rejected.add(22);
+        await write(b, { systemMode: Heat });
+        await until(() => commands.length === first + 1, 'Moduswunsch fehlt am Broker');
+        // Der Zustand "off" ist eine Meldung von thermoctl, kein Rest eines eigenen Befehls: es war kein "Aus" unterwegs.
+        await simulator.set(22, 'operating_mode', 'off');
+        // Der Zwischenspeicher steht schon auf off; die Zustellung an die Bruecke ist daher nur abzuwarten.
+        await pause(100);
+        await assert.rejects(write(b, { occupiedHeatingSetpoint: 2000 }), { code: Status.InvalidInState });
+        await pause(400);
+        assert.deepEqual(commands.slice(first), [command(22, 'operating_mode', 'auto')],
+            'Nach externem off darf kein temporary_setpoint hinausgehen');
+        simulator.rejected.delete(22);
+        await simulator.set(22, 'operating_mode', 'auto');
+        await simulator.set(22, 'setpoint', '19.0');
+        await until(() => b.stateOf(thermostat).systemMode === Heat && b.stateOf(thermostat).occupiedHeatingSetpoint === 1900, 'Zone 22 nicht zurückgesetzt');
+    });
+
     await t.test('Verbindungswechsel verwirft ungequittete und entprellte Befehle sowie Retained-Zustände', async () => {
         const first = commands.length;
         holdAcks(true);

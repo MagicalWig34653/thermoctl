@@ -112,6 +112,8 @@ export class ZoneBackend {
     #dirty = false;
     #modeRequested;
     #heatUntil;
+    #offSentAt;
+    #offUnacked = 0;
     #switchedOn;
     #announced;
 
@@ -160,6 +162,20 @@ export class ZoneBackend {
         return this.reachable && (mode === Heat || performance.now() < (this.#heatUntil ?? 0));
     }
 
+    // Die Quittung eines eigenen "Aus" kann bis zu zwei Abgleichfristen nach dem Senden eintreffen, auch nach
+    // einem inzwischen gesendeten "Heizen". Jede Quittung verbraucht genau einen unquittierten Befehl.
+    // Abwaegung: Ein fremdes "off" direkt nach einem eigenen "Aus" ist von dessen Quittung nicht zu
+    // unterscheiden (gilt als Quittung); ein altes, nach "Heizen" wiederholtes "off" aus einer schon auf Aus
+    // stehenden Zone (kein eigenes "Aus" unterwegs) gilt als fremdes und beendet die Frist.
+    #takeOwnOffAck() {
+        if (this.#offSentAt === undefined || performance.now() - this.#offSentAt >= 2 * reconcileMs) {
+            this.#offUnacked = 0;
+        }
+        if (this.#offUnacked === 0) return false;
+        this.#offUnacked -= 1;
+        return true;
+    }
+
     validate(attribute, value) {
         if (attribute !== modeAttribute && attribute !== targetAttribute) {
             throw new StatusResponse.UnsupportedWriteError('Dieses Thermostat-Attribut ist fest vorgegeben');
@@ -182,8 +198,22 @@ export class ZoneBackend {
         // Nur die passende Bestaetigung erledigt den Moduswunsch. Ein abweichender Modus kann die
         // verspaetete Bestaetigung eines frueheren Befehls sein ("off" nach Aus -> Heizen); er verwirft
         // den Wunsch nicht. Lehnt thermoctl ab, laeuft der Wunsch nach reconcileMs ohnehin ab.
-        if (key === 'operating_mode' && value === this.#modeRequested) {
+        if (key === 'operating_mode' && value === Off && this.#takeOwnOffAck()) {
+            // Quittung eines eigenen "Aus": verbraucht genau einen unquittierten Befehl und aendert sonst nichts.
+            if (value === this.#modeRequested) {
+                this.#modeRequested = undefined;
+                clearTimeout(this.#modeTimer);
+            }
+        } else if (key === 'operating_mode' && value === this.#modeRequested) {
             this.#modeRequested = undefined;
+            clearTimeout(this.#modeTimer);
+        } else if (key === 'operating_mode' && value === Off) {
+            // Ein "off", das nicht die Quittung eines eigenen "Aus" sein kann, kommt von aussen (Weboberflaeche,
+            // API, Home Assistant): Der Nutzer hat "Heizen" gewaehlt, aber thermoctl steht nun auf Aus. Die Frist
+            // nach "Heizen" endet sofort; sonst wuerde ein Sollwert darin als Uebersteuerung gespeichert, die beim
+            // naechsten Einschalten greift (und im Automatikbetrieb einen Frostschutz-Sollwert verdraengt).
+            this.#modeRequested = undefined;
+            this.#heatUntil = undefined;
             clearTimeout(this.#modeTimer);
         }
         const previous = this.#cache.get(key);
@@ -251,6 +281,10 @@ export class ZoneBackend {
             this.#switchedOn = { setpoint: this.value('setpoint'), until: performance.now() + modeEchoMs };
         }
         this.#modeRequested = value;
+        if (value === Off) {
+            this.#offSentAt = performance.now();
+            this.#offUnacked += 1;
+        }
         if (value === Heat) this.#heatUntil = performance.now() + reconcileMs;
         this.#send('operating_mode', value === Off ? 'off' : 'auto');
         // Eigener Timer: Ein Sollwert-Send ersetzt den Abgleich-Timer (#fallback). Haengt das Zuruecksetzen
@@ -313,6 +347,8 @@ export class ZoneBackend {
     #cancelCommands() {
         this.#modeRequested = undefined;
         this.#heatUntil = undefined;
+        this.#offSentAt = undefined;
+        this.#offUnacked = 0;
         clearTimeout(this.#debounce);
         clearTimeout(this.#fallback);
         clearTimeout(this.#modeTimer);

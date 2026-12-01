@@ -39,6 +39,10 @@ Der Thermostat bietet **Aus** und **Heizen**. Matter-„Auto“ benötigt zusät
   nicht auf einem Zehntelgrad liegen, Kühlmodi und Auto. Die Grenzen sind standardmäßig die von thermoctl
   (−20 bis 35 °C, `thermoctl/domain/modes.py`) und lassen sich nur **einengen**. Meldet thermoctl einen Sollwert
   außerhalb der eingestellten Grenzen, gilt die Zone als nicht erreichbar und die Bridge warnt.
+  Direkt nach „Heizen“ gilt ein Sollwert noch 500 ms, auch wenn thermoctl „off“ noch nicht quittiert hat. Meldet
+  thermoctl in dieser Frist ein „off“, das nicht die Quittung eines eigenen „Aus“ sein kann (Weboberfläche, API,
+  Home Assistant), endet sie sofort und der Sollwert wird abgelehnt. Ein fremdes „off“ direkt nach einem eigenen
+  „Aus“ ist von dessen Quittung nicht zu unterscheiden und beendet die Frist nicht.
 - **Zustand kommt nur aus MQTT.** Nach einem Write vergleicht die Bridge nach 500 ms mit dem zuletzt empfangenen
   Zustand: Ein von thermoctl abgelehntes Rad springt zurück, ein angenommenes ist dann längst bestätigt. Es gibt
   kein Echo: Die Bridge sendet nur, was ein Matter-Controller geschrieben hat, nie, was sie über MQTT empfängt.

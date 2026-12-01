@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-01. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Matter-Bridge (unveröffentlicht, Karte A5D2FCA5):** Meldet thermoctl innerhalb der 500 ms nach „Heizen“ ein
+  „off“, das nicht die Quittung eines eigenen „Aus“ sein kann (Weboberfläche, API, Home Assistant), endet die Frist
+  sofort: Die Bridge lehnt einen Sollwert dann ab, statt ihn als Übersteuerung zu speichern. Abwägung: Ein fremdes
+  „off“ direkt nach einem eigenen „Aus“ gilt als dessen Quittung.
 - **Matter-Bridge (unveröffentlicht, Karte C0EEF971):** Raum-IDs bleiben eindeutig. Erkennt die Bridge einen gelöschten Raum, entfernt sie dessen Matter-Endpunkte dauerhaft.
 - **Matter-Bridge (seit 0.29.0, Karte 88547741):** Die Bridge verwirft einen
   Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert
