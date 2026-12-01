@@ -166,7 +166,9 @@ export class ZoneBackend {
     // einem inzwischen gesendeten "Heizen". Jede Quittung verbraucht genau einen unquittierten Befehl.
     // Abwaegung: Ein fremdes "off" direkt nach einem eigenen "Aus" ist von dessen Quittung nicht zu
     // unterscheiden (gilt als Quittung); ein altes, nach "Heizen" wiederholtes "off" aus einer schon auf Aus
-    // stehenden Zone (kein eigenes "Aus" unterwegs) gilt als fremdes und beendet die Frist.
+    // stehenden Zone (kein eigenes "Aus" unterwegs) gilt als fremdes und beendet die Frist. Dasselbe gilt fuer
+    // das "off" aus einem Regelzyklus von thermoctl, das knapp vor der Verarbeitung von "Heizen" veroeffentlicht
+    // wurde: Der Sollwert wird dann abgelehnt (harmlos), das folgende "auto" stellt die Anzeige richtig.
     #takeOwnOffAck() {
         if (this.#offSentAt === undefined || performance.now() - this.#offSentAt >= 2 * reconcileMs) {
             this.#offUnacked = 0;
