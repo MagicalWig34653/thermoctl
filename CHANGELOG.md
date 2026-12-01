@@ -35,7 +35,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **Beim Upgrade zu wissen:**
   - Zwei neue Datenbankmigrationen. Eine bisherige Höchstdauer von 90 Minuten oder höchstens 60 Minuten wird
     120. Laufende Temperatursturz-Episoden beginnen neu. Ein dadurch endender Fensteralarm wird im ersten
-    Regelzyklus als Entwarnung gemeldet, auch per MQTT und Matter, statt dort als „an“ stehen zu bleiben.
+    Regelzyklus als Entwarnung gemeldet, auch per MQTT und Matter. Sind Außentemperatur oder Fensterkontakt
+    dann unbekannt, kann dort „an“ stehen bleiben, bis ein späterer Fensteralarm endet.
   - Ein Temperatursturz schaltet die Heizung nicht mehr sofort ab, sondern erst nach der Abschaltverzögerung.
   - Broker mit Zugriffsregeln: thermoctl muss `<präfix>/matter/config` schreiben, die Bridge es lesen dürfen.
   - Fensterkontakt (Räume mit Erkennung und ohne echten Kontakt) und Außentemperatur erscheinen ab Werk in
