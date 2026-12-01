@@ -52,7 +52,8 @@ from zoneinfo import ZoneInfo
 
 import aiomqtt
 import pytest
-from sqlalchemy import delete, select
+from fastapi import FastAPI
+from sqlalchemy import delete, select, text
 
 import thermoctl.app as thermoctl_app
 from tests.helpers import (
@@ -63,12 +64,16 @@ from tests.helpers import (
     create_user,
     create_zone,
     create_zone_state,
+    role,
     zone_mit_fuehler,
 )
+from tests.test_migrations import _alembic
+from tests.test_virtual_window_migration import BEFORE
 from thermoctl.app import _process_mqtt_message
 from thermoctl.config import Settings
 from thermoctl.db.base import Base
 from thermoctl.db.engine import create_engine_from_settings, session_factory, session_scope
+from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.lookup import (
     ACTOR_SOURCES,
@@ -1316,3 +1321,120 @@ async def test_matter_sensoren_zeigen_die_echten_thermoctl_publikationen(anlage:
     await anlage.entitaet_zeigt("Wohnzimmer Fensteralarm", "booleanState", "stateValue", True)
     await anlage.entitaet_zeigt("Regelung unscharf", "booleanState", "stateValue", True)
     assert await anlage.bruecken_befehle() == []
+
+
+@pytest.mark.parametrize("unbekannt", [None, "aussenwert", "kontakt"])
+async def test_fensteralarm_nach_migration_meldet_entwarnung(
+    anlage: Anlage, monkeypatch: pytest.MonkeyPatch, unbekannt: str | None
+) -> None:
+    assert anlage.client is not None
+    zone = anlage.zonen["A"]
+    url = anlage.einstellungen.database_url
+    for args in (("stamp", "head"), ("downgrade", BEFORE)):
+        migration = _alembic(url, *args)
+        assert migration.returncode == 0, migration.stderr
+    with anlage.engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE zone_state SET window_open_by_temperature = :virtual, window_open = true,"
+                " window_open_since = :opened, window_alarm = true WHERE zone_id = :zone"
+            ),
+            {
+                "virtual": unbekannt != "kontakt",
+                "opened": (START - timedelta(hours=1)).isoformat(" "),
+                "zone": zone,
+            },
+        )
+    migration = _alembic(url, "upgrade", "head")
+    assert migration.returncode == 0, migration.stderr
+
+    await anlage.matter_konfigurieren({zone: ["window_alarm"]}, [])
+    topic = f"{PREFIX}/zones/{zone}/state/window_alarm"
+    assert await anlage.client.publishing(topic, "ON", switches=False, retained=True)
+    entity = "Wohnzimmer Fensteralarm"
+    await anlage.entitaet_zeigt(entity, "booleanState", "stateValue", False)
+    with session_scope(anlage.factory) as session:
+        raum = session.get(Zone, zone)
+        assert raum is not None
+        raum.window_temp_drop_detection_enabled = True
+        zone_mit_fuehler(session, raum, create_device(session, "Test-Raumfühler"))
+        outdoor = create_device(session, "Test-Außenfühler")
+        setting = session.get(Setting, 1)
+        assert setting is not None
+        setting.outdoor_temperature_source_device_id = outdoor.id
+        outdoor_id = outdoor.id
+        kontakt_id = None
+        if unbekannt == "kontakt":
+            kontakt_id = create_device(session, "Test-Fensterkontakt").id
+            capability(session, "contact")
+            session.add(ZoneDevice(
+                zone_id=zone,
+                device_id=kontakt_id,
+                device_role_id=role(session, "window_contact").id,
+            ))
+
+    def messwert_empfangen(device_id: int, code: str, **wert: str | Decimal) -> None:
+        with session_scope(anlage.factory) as session:
+            now = anlage.uhr()
+            session.add(
+                Measurement(
+                    device_id=device_id,
+                    capability_id=capability(session, code).id,
+                    measured_at=now,
+                    received_at=now,
+                    **wert,
+                )
+            )
+
+    async def retained_alarm() -> str:
+        host, port = anlage.knoten.url.removeprefix("mqtt://").split(":")
+        async with aiomqtt.Client(host, int(port)) as subscriber:
+            await subscriber.subscribe(topic)
+            msg = await asyncio.wait_for(anext(subscriber.messages), 3)
+            assert msg.retain
+            return bytes(msg.payload).decode()  # type: ignore[arg-type]
+
+    # Step the actual loop one cycle at a time, including post-commit dispatch.
+    waiting = asyncio.Event()
+    step = asyncio.Semaphore(0)
+
+    async def interval(_factory: object) -> int:
+        waiting.set()
+        await step.acquire()
+        return 0
+
+    async def one_cycle(expected: bool | None) -> None:
+        waiting.clear()
+        step.release()
+        await asyncio.wait_for(waiting.wait(), 5)
+        await asyncio.gather(*thermoctl_app._running_notices)
+        with anlage.factory() as session:
+            state = session.get(ZoneState, zone)
+            assert state is not None and state.window_alarm is expected
+
+    monkeypatch.setattr(thermoctl_app, "_shadow_interval_s", interval)
+    monkeypatch.setattr(thermoctl_app, "get_settings", lambda: anlage.einstellungen)
+    app = FastAPI()
+    app.state.session_factory = anlage.factory
+    app.state.publisher = anlage.client
+    app.state.publication_state = publishing.PublicationState()
+    loop = asyncio.create_task(thermoctl_app._shadow_loop(app))
+    try:
+        await asyncio.wait_for(waiting.wait(), 5)
+        if unbekannt != "aussenwert":
+            messwert_empfangen(outdoor_id, "temperature", value_numeric=Decimal("-2.0"))
+        if unbekannt is not None:
+            await one_cycle(None)
+            await one_cycle(None)
+            assert await retained_alarm() == "ON"
+        if kontakt_id is not None:
+            messwert_empfangen(kontakt_id, "contact", value_text="true")
+        if unbekannt == "aussenwert":
+            messwert_empfangen(outdoor_id, "temperature", value_numeric=Decimal("-2.0"))
+        await one_cycle(False)
+        assert await retained_alarm() == "OFF"
+        await anlage.entitaet_zeigt(entity, "booleanState", "stateValue", True)
+    finally:
+        loop.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await loop
