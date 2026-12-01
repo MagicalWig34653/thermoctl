@@ -2,10 +2,7 @@
 
 Letzte Aktualisierung: 2026-12-01. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Bekannter Fehler seit 0.27.0 (Karte C0EEF971):** Unter SQLite bekommt ein neuer Raum die Nummer des zuvor
-  gelöschten höchsten Raums; Matter-Geräte und Automationen des alten Raums wirken dann auf den neuen. 0.29.0
-  erscheint mit Warnhinweis (Entscheidung des Projektinhabers, Frage 2C2C5D33). Behebung liegt auf dem Zweig
-  `fix/zone-id-stabil` (48695394), Kreuzreview und volle Testläufe offen, geplant für die Folgeversion.
+- **Matter-Bridge (unveröffentlicht, Karte C0EEF971):** Raum-IDs bleiben eindeutig. Erkennt die Bridge einen gelöschten Raum, entfernt sie dessen Matter-Endpunkte dauerhaft.
 - **Matter-Bridge (seit 0.29.0, Karte 88547741):** Die Bridge verwirft einen
   Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert
   nicht mehr). Ein verspäteter Zustand von vor dem „Aus“ verwirft einen nach „Heizen“ angenommenen Sollwert

@@ -65,9 +65,9 @@ async function setup(t, maxAge = '3') {
     }
     return {
         dir, broker, settings, warnings, parts, enable, status: () => status(dir),
-        async restart() {
+        async restart(restartedSettings = settings) {
             await bridge.close();
-            bridge = await startBridge(settings, { warning: m => warnings.push(m) });
+            bridge = await startBridge(restartedSettings, { warning: m => warnings.push(m) });
             assert.equal(bridge.node.lifecycle.isCommissioned, true);
         },
         get bridge() { return bridge; },
@@ -140,8 +140,33 @@ test('Matter-Konfiguration schaltet Endpunkte ohne neue Fabric und mit Identitä
     await parts(0);
     assert.deepEqual((await fixture.status()).entities, []);
     await enable({ 11: ['window_contact'], 22: ['thermostat'] }, ['outdoor_temperature']);
-    assert.deepEqual(await identify(await parts(3)), identities);
+    assert.deepEqual(await identify(await parts(2)), identities.filter(([number]) => number !== 3));
     broker.assertWireDiscipline();
+});
+
+test('Raumlöschung entfernt Thermostat und Boost dauerhaft aus dem Identitätsregister', async t => {
+    const fixture = await setup(t);
+    const path = join(fixture.dir, manifestName);
+    await fixture.enable({ 11: ['thermostat', 'boost'], 22: ['thermostat'] });
+    const old = (await fixture.parts(3)).filter(ep => ep.number !== 3);
+    const oldIdentities = await identify(old);
+    await fixture.enable({ 22: ['thermostat'] });
+    await fixture.parts(1);
+    const manifest = JSON.parse(await readFile(path, 'utf8'));
+    assert.ok(!manifest.allocations.includes(11));
+    assert.ok(!manifest.entityAllocations.some(entry => entry?.[1] === 11));
+
+    await fixture.restart();
+    await fixture.parts(1);
+    const replacement = { id: 33, name: 'Ersatzraum' };
+    await fixture.restart({ ...fixture.settings, zones: [zones[1], replacement] });
+    await until(fixture.broker.connected, 'MQTT nach Neustart fehlt');
+    await fixture.parts(1);
+    await fixture.enable({ 22: ['thermostat'], 33: ['thermostat', 'boost'] });
+    const remaining = await fixture.parts(3);
+    for (const [number, id] of await identify(remaining)) {
+        assert.ok(oldIdentities.every(([oldNumber, oldId]) => oldNumber !== number && oldId !== id));
+    }
 });
 
 test('retained Konfiguration und Alarmzustände werden beim ersten Start übernommen', async t => {
