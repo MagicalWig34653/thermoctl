@@ -9,7 +9,7 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
-## Unveröffentlicht
+## 0.29.0 — 2026-12-01
 
 - **Matter kann mehr:** Neben den Thermostaten kann die Bridge den virtuellen Fensterkontakt, Raum- und
   Außentemperatur, Boost, Sensorstörung, Fensteralarm und „Regelung unscharf“ anbieten. Unter Verbindungen →
@@ -21,14 +21,22 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   Höchstdauer (ab Werk 120 Minuten).
 - **Behoben: Matter „Heizen“ nach „Aus“:** Kam die Bestätigung des vorherigen „Aus“ erst nach dem
   nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde
-  abgelehnt. Jetzt erledigt nur die passende Bestätigung den Moduswunsch.
+  abgelehnt. Jetzt erledigt nur die passende Bestätigung den Moduswunsch. Auch ein verspäteter Zustand von
+  vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.
 - **Behoben: Container mit MCP-Port konnte hängen,** wenn Web- und MCP-Dienst gleichzeitig endeten: Er blieb
   „laufend“ ohne Dienst, statt zu enden und neu zu starten.
 - **Matter-Geräteangaben:** Bridge und Geräte melden Hersteller, Modell, Seriennummer und thermoctl-Version,
   die Bridge zusätzlich Projektseite und Betriebsart. Die Hersteller-ID bleibt die Test-ID 0xFFF1.
+- **Bekannter Fehler seit 0.27.0 (wird in einer Folgeversion behoben):** Unter SQLite bekommt ein neu
+  angelegter Raum dieselbe Nummer wie der zuvor gelöschte Raum mit der höchsten Nummer. Matter-Geräte und
+  Apple-Home-Automationen des gelöschten Raums wirken dann auf den neuen Raum und können ihn zum Beispiel
+  auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die
+  Automationen des alten Raums in Apple Home entfernen, bevor ein neuer Raum angelegt wird.
 - **Beim Upgrade zu wissen:**
   - Zwei neue Datenbankmigrationen. Eine bisherige Höchstdauer von 90 Minuten oder höchstens 60 Minuten wird
-    120. Laufende Temperatursturz-Episoden beginnen neu.
+    120. Laufende Temperatursturz-Episoden beginnen neu. Ein dadurch endender Fensteralarm wird im ersten
+    Regelzyklus als Entwarnung gemeldet, auch per MQTT und Matter. Sind Außentemperatur oder Fensterkontakt
+    dann unbekannt, kann dort „an“ stehen bleiben, bis ein späterer Fensteralarm endet.
   - Ein Temperatursturz schaltet die Heizung nicht mehr sofort ab, sondern erst nach der Abschaltverzögerung.
   - Broker mit Zugriffsregeln: thermoctl muss `<präfix>/matter/config` schreiben, die Bridge es lesen dürfen.
   - Fensterkontakt (Räume mit Erkennung und ohne echten Kontakt) und Außentemperatur erscheinen ab Werk in

@@ -111,6 +111,7 @@ export class ZoneBackend {
     #syncing;
     #dirty = false;
     #modeRequested;
+    #heatUntil;
     #switchedOn;
     #announced;
 
@@ -152,8 +153,11 @@ export class ZoneBackend {
     #canSetpoint() {
         // Ein noch unbestaetigter Matter-Moduswunsch geht vor dem zuletzt gemeldeten Modus,
         // damit "Heizen" und gleich danach ein Sollwert funktioniert und "Aus" sofort sperrt.
+        // Nach "Heizen" bleibt ein Sollwert bis reconcileMs erlaubt, auch wenn der Wunsch schon als bestaetigt
+        // galt: Ein Zustand von vor dem Befehl ("auto" vor Aus -> Heizen) sieht aus wie die Bestaetigung, und
+        // die danach eintreffende alte "off"-Quittung wuerde sonst den angenommenen Sollwert verwerfen.
         const mode = this.#modeRequested ?? this.value('operating_mode');
-        return this.reachable && mode === Heat;
+        return this.reachable && (mode === Heat || performance.now() < (this.#heatUntil ?? 0));
     }
 
     validate(attribute, value) {
@@ -237,6 +241,7 @@ export class ZoneBackend {
             clearTimeout(this.#debounce);
             this.#debounce = undefined;
             this.#switchedOn = undefined;
+            this.#heatUntil = undefined;
         }
         if (!this.reachable) {
             this.#sync();
@@ -246,6 +251,7 @@ export class ZoneBackend {
             this.#switchedOn = { setpoint: this.value('setpoint'), until: performance.now() + modeEchoMs };
         }
         this.#modeRequested = value;
+        if (value === Heat) this.#heatUntil = performance.now() + reconcileMs;
         this.#send('operating_mode', value === Off ? 'off' : 'auto');
         // Eigener Timer: Ein Sollwert-Send ersetzt den Abgleich-Timer (#fallback). Haengt das Zuruecksetzen
         // des Moduswunsches daran, bleibt er bei "Heizen" und Radschritt innerhalb von 500 ms ewig stehen,
@@ -306,6 +312,7 @@ export class ZoneBackend {
 
     #cancelCommands() {
         this.#modeRequested = undefined;
+        this.#heatUntil = undefined;
         clearTimeout(this.#debounce);
         clearTimeout(this.#fallback);
         clearTimeout(this.#modeTimer);

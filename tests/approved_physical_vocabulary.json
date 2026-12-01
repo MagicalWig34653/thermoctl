@@ -137,7 +137,9 @@
       "„brenner\" erkannt wurden. Die führende Grenze fällt jetzt bei den Substantiven, die",
       "„thermoctl schaltet“. Sollwert und Raumtemperatur: „Ventil regelt selbst“. Nur Raumtemperatur:",
       "- **Behoben: Matter „Heizen“ nach „Aus“:** Kam die Bestätigung des vorherigen „Aus“ erst nach dem",
-      "nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde"
+      "nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde",
+      "vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.",
+      "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die"
     ],
     "README.md": [
       "(Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung, Meross-Steckdosen).",
@@ -177,7 +179,8 @@
       "nimmt keinen zweiten Heizbefehl; mehrere Aktoren je Zone gehen, eine ODER-Regel gibt es nicht. Gilt nur für **neue**",
       "und optional Google Home, je Zone ein Heating-only-Thermostat (nur Aus/Heizen), weitere Geräte nach der Funktionswahl oben. Beim Wechsel Aus → Heizen verwirft sie 2 s lang einen unveränderten Sollwert (Geräteprüfung Punkt 4). Sollwertrad → `command/temporary_setpoint` (befristete Übersteuerung, nie",
       "Ein/Aus-Aktoren schaltet ein offenes Fenster wie bisher nicht ab (die PWA sagt das dort). Er schließt, sobald ein beteiligter Fühler eine anhaltende Erholung um mindestens 0,3 K bestätigt,",
-      "Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert"
+      "Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert",
+      "nicht mehr). Ein verspäteter Zustand von vor dem „Aus“ verwirft einen nach „Heizen“ angenommenen Sollwert"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
