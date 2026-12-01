@@ -21,7 +21,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   Höchstdauer (ab Werk 120 Minuten).
 - **Behoben: Matter „Heizen“ nach „Aus“:** Kam die Bestätigung des vorherigen „Aus“ erst nach dem
   nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde
-  abgelehnt. Jetzt erledigt nur die passende Bestätigung den Moduswunsch.
+  abgelehnt. Jetzt erledigt nur die passende Bestätigung den Moduswunsch. Auch ein verspäteter Zustand von
+  vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.
 - **Behoben: Container mit MCP-Port konnte hängen,** wenn Web- und MCP-Dienst gleichzeitig endeten: Er blieb
   „laufend“ ohne Dienst, statt zu enden und neu zu starten.
 - **Matter-Geräteangaben:** Bridge und Geräte melden Hersteller, Modell, Seriennummer und thermoctl-Version,

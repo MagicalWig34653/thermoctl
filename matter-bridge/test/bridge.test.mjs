@@ -389,6 +389,29 @@ test('virtuelle Matter-Fabric mit zwei simulierten MQTT-Zonen', { timeout: 120_0
         await until(() => b.stateOf(thermostat).systemMode === Heat && b.stateOf(thermostat).occupiedHeatingSetpoint === 1900, 'Zone 22 nicht zurückgesetzt');
     });
 
+    await t.test('Aus → Heizen: verspätetes „auto“ von vorher, dann altes „off“ verwirft den angenommenen Sollwert nicht', async () => {
+        const first = commands.length;
+        simulator.rejected.add(22);
+        await write(b, { systemMode: Off });
+        await write(b, { systemMode: Heat });
+        await until(() => commands.length === first + 2, 'Moduswechsel fehlen am Broker');
+        // Ein Zustand von vor dem Ausschalten trifft erst jetzt ein und sieht aus wie die Bestätigung von "Heizen".
+        await simulator.set(22, 'operating_mode', 'auto');
+        await pause(50);
+        await write(b, { occupiedHeatingSetpoint: 2000 });
+        // Noch in der Entprellung kommt die Quittung des "Aus".
+        await simulator.set(22, 'operating_mode', 'off');
+        await until(() => bridge.zones.get(22).backend.value('operating_mode') === Off, 'Verspätetes off kam nicht an');
+        simulator.rejected.delete(22);
+        await simulator.set(22, 'operating_mode', 'auto');
+        await until(() => simulator.state(22).setpoint === '20', 'Angenommener Sollwert ging verloren', 1500);
+        assert.deepEqual(commands.slice(first), [
+            command(22, 'operating_mode', 'off'), command(22, 'operating_mode', 'auto'), command(22, 'temporary_setpoint', '20'),
+        ]);
+        await simulator.set(22, 'setpoint', '19.0');
+        await until(() => b.stateOf(thermostat).systemMode === Heat && b.stateOf(thermostat).occupiedHeatingSetpoint === 1900, 'Zone 22 nicht zurückgesetzt');
+    });
+
     await t.test('Verbindungswechsel verwirft ungequittete und entprellte Befehle sowie Retained-Zustände', async () => {
         const first = commands.length;
         holdAcks(true);
