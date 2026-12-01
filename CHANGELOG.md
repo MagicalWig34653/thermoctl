@@ -26,6 +26,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   „laufend“ ohne Dienst, statt zu enden und neu zu starten.
 - **Matter-Geräteangaben:** Bridge und Geräte melden Hersteller, Modell, Seriennummer und thermoctl-Version,
   die Bridge zusätzlich Projektseite und Betriebsart. Die Hersteller-ID bleibt die Test-ID 0xFFF1.
+- **Bekannter Fehler seit 0.27.0 (wird in einer Folgeversion behoben):** Unter SQLite bekommt ein neu
+  angelegter Raum dieselbe Nummer wie der zuvor gelöschte Raum mit der höchsten Nummer. Matter-Geräte und
+  Apple-Home-Automationen des gelöschten Raums wirken dann auf den neuen Raum und können ihn zum Beispiel
+  auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die
+  Automationen des alten Raums in Apple Home entfernen, bevor ein neuer Raum angelegt wird.
 - **Beim Upgrade zu wissen:**
   - Zwei neue Datenbankmigrationen. Eine bisherige Höchstdauer von 90 Minuten oder höchstens 60 Minuten wird
     120. Laufende Temperatursturz-Episoden beginnen neu.

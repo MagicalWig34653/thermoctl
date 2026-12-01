@@ -137,7 +137,8 @@
       "„brenner\" erkannt wurden. Die führende Grenze fällt jetzt bei den Substantiven, die",
       "„thermoctl schaltet“. Sollwert und Raumtemperatur: „Ventil regelt selbst“. Nur Raumtemperatur:",
       "- **Behoben: Matter „Heizen“ nach „Aus“:** Kam die Bestätigung des vorherigen „Aus“ erst nach dem",
-      "nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde"
+      "nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde",
+      "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die"
     ],
     "README.md": [
       "(Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung, Meross-Steckdosen).",
