@@ -1,7 +1,10 @@
 # Stand
 
-Letzte Aktualisierung: 2026-11-30. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-01. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Matter-Bridge (unveröffentlicht, Karte 88547741):** Die Bridge verwirft einen
+  Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert
+  nicht mehr).
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Die Konzepte beschreiben Zielbilder für einen Pilot. Die aktuelle Implementierung steht unten.

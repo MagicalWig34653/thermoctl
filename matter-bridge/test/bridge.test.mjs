@@ -91,8 +91,8 @@ test('virtuelle Matter-Fabric mit zwei simulierten MQTT-Zonen', { timeout: 120_0
         await write(b, { systemMode: Heat });
         await until(() => simulator.state(22).operating_mode === 'auto', 'Heat aus manual hat auto nicht gesendet');
         await write(a, { systemMode: Off });
-        // Erst weiter, wenn die Bruecke die Bestaetigung "off" empfangen hat: Trifft sie nach dem naechsten
-        // "Heizen" ein, verwirft die Bruecke den Moduswunsch (Verhalten der Bruecke, hier bewusst nicht geprueft).
+        // Erst weiter, wenn die Bruecke die Bestaetigung "off" empfangen hat: Die Befehlsfolge unten setzt diese
+        // Reihenfolge voraus. Eine verspaetete Bestaetigung prueft ein eigener Teiltest weiter unten.
         await until(() => simulator.state(11).operating_mode === 'off' && a.stateOf(thermostat).systemMode === Off
             && bridge.zones.get(11).backend.value('operating_mode') === Off, 'Off kam nicht an');
         // Sollwert-Writes bei Matter-Modus Off werden abgelehnt, auch mit dem schon geltenden Wert.
@@ -363,6 +363,28 @@ test('virtuelle Matter-Fabric mit zwei simulierten MQTT-Zonen', { timeout: 120_0
         assert.deepEqual(commands.slice(first), [command(22, 'operating_mode', 'auto'), command(22, 'temporary_setpoint', '20')]);
         simulator.rejected.delete(22);
         await simulator.set(22, 'operating_mode', 'auto');
+        await simulator.set(22, 'setpoint', '19.0');
+        await until(() => b.stateOf(thermostat).systemMode === Heat && b.stateOf(thermostat).occupiedHeatingSetpoint === 1900, 'Zone 22 nicht zurückgesetzt');
+    });
+
+    await t.test('verspätete „off“-Bestätigung nach „Heizen“ verwirft den Moduswunsch nicht (Karte 88547741)', async () => {
+        const first = commands.length;
+        // thermoctl antwortet vorerst nicht: die Bestätigungen kommen unten von Hand und in vertauschter Reihenfolge.
+        simulator.rejected.add(22);
+        await write(b, { systemMode: Off });
+        await write(b, { systemMode: Heat });
+        await until(() => commands.length === first + 2, 'Moduswechsel fehlen am Broker');
+        // Erst jetzt trifft die Bestätigung des vorherigen "Aus" ein.
+        await simulator.set(22, 'operating_mode', 'off');
+        await until(() => bridge.zones.get(22).backend.value('operating_mode') === Off, 'Verspätetes off kam nicht an');
+        // Der Nutzer hat "Heizen" gewählt: ein Sollwert direkt danach gilt weiter.
+        await write(b, { occupiedHeatingSetpoint: 2000 });
+        simulator.rejected.delete(22);
+        await simulator.set(22, 'operating_mode', 'auto');
+        await until(() => simulator.state(22).setpoint === '20', 'Sollwert nach verspätetem off fehlt');
+        assert.deepEqual(commands.slice(first), [
+            command(22, 'operating_mode', 'off'), command(22, 'operating_mode', 'auto'), command(22, 'temporary_setpoint', '20'),
+        ]);
         await simulator.set(22, 'setpoint', '19.0');
         await until(() => b.stateOf(thermostat).systemMode === Heat && b.stateOf(thermostat).occupiedHeatingSetpoint === 1900, 'Zone 22 nicht zurückgesetzt');
     });

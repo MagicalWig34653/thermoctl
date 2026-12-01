@@ -174,11 +174,14 @@ export class ZoneBackend {
     }
 
     receive(key, payload) {
-        if (key === 'operating_mode') {
+        const value = parseState(key, payload, this.#config);
+        // Nur die passende Bestaetigung erledigt den Moduswunsch. Ein abweichender Modus kann die
+        // verspaetete Bestaetigung eines frueheren Befehls sein ("off" nach Aus -> Heizen); er verwirft
+        // den Wunsch nicht. Lehnt thermoctl ab, laeuft der Wunsch nach reconcileMs ohnehin ab.
+        if (key === 'operating_mode' && value === this.#modeRequested) {
             this.#modeRequested = undefined;
             clearTimeout(this.#modeTimer);
         }
-        const value = parseState(key, payload, this.#config);
         const previous = this.#cache.get(key);
         if (value === null && previous?.value !== null) {
             // Nie den Inhalt loggen: er ist beliebig gross und beliebig geformt.
