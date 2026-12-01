@@ -1350,8 +1350,9 @@ async def test_fensteralarm_nach_migration_meldet_entwarnung(
 
     await anlage.matter_konfigurieren({zone: ["window_alarm"]}, [])
     topic = f"{PREFIX}/zones/{zone}/state/window_alarm"
-    assert await anlage.client.publishing(topic, "ON", switches=False, retained=True)
     entity = "Wohnzimmer Fensteralarm"
+    await anlage.entitaet_zeigt(entity, "booleanState", "stateValue", True)
+    assert await anlage.client.publishing(topic, "ON", switches=False, retained=True)
     await anlage.entitaet_zeigt(entity, "booleanState", "stateValue", False)
     with session_scope(anlage.factory) as session:
         raum = session.get(Zone, zone)
