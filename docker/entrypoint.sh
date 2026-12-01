@@ -196,6 +196,15 @@ if [ "${THERMOCTL_MCP_MODE:-off}" = "port" ]; then
     # der Container stoppt.
     laufzeitverzeichnis="$(mktemp -d)"
     mkfifo "$laufzeitverzeichnis/ende"
+    # Die FIFO bleibt hier bis zum Schluss lesend und schreibend offen (fd 3). Früher
+    # öffnete jede Runde der Leseschleife sie neu und schloss sie nach der ersten Zeile.
+    # Endeten Web und MCP gleichzeitig, blockierte die zweite Teil-Shell danach beim
+    # Öffnen ohne Leser; erreichte sie das SIGTERM unten knapp *vor* dem Öffnen, lief
+    # ihr Trap ins Leere, und `wait` hing für immer (Container „läuft“ ohne Dienst).
+    # Mit dem offenen Leser kehrt jedes Öffnen sofort zurück, eine zweite Meldung landet
+    # ungelesen im Puffer, und ein durch SIGCHLD unterbrochenes `read` verliert nichts.
+    # Ein FIFO mit O_RDWR öffnen ist unter Linux (fifo(7)) und macOS festgelegt.
+    exec 3<>"$laufzeitverzeichnis/ende"
     web_pid=""
     mcp_pid=""
     # Der EXIT-Trap räumt nur auf und beendet nichts. Die Signal-Traps müssen dagegen
@@ -208,6 +217,7 @@ if [ "${THERMOCTL_MCP_MODE:-off}" = "port" ]; then
     # dem Handler weiterlaufen und auf die FIFO schreiben wollen.
     (
         trap 'kill "$kind_pid" 2>/dev/null || :; exit 143' HUP INT TERM
+        exec 3>&-
         thermoctl & kind_pid=$!
         rc=0
         wait "$kind_pid" || rc=$?
@@ -216,13 +226,14 @@ if [ "${THERMOCTL_MCP_MODE:-off}" = "port" ]; then
     web_pid=$!
     (
         trap 'kill "$kind_pid" 2>/dev/null || :; exit 143' HUP INT TERM
+        exec 3>&-
         thermoctl-mcp --http & kind_pid=$!
         rc=0
         wait "$kind_pid" || rc=$?
         echo "mcp $rc" > "$laufzeitverzeichnis/ende"
     ) &
     mcp_pid=$!
-    while ! read -r beendet code < "$laufzeitverzeichnis/ende"; do
+    while ! read -r beendet code <&3; do
         : # SIGCHLD kann das blockierende Lesen unterbrechen; erneut warten.
     done
     kill "$web_pid" "$mcp_pid" 2>/dev/null || :

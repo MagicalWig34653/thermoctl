@@ -19,6 +19,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   und per Matter. Auf die Regelung wirkt er erst, wenn er die einstellbare Abschaltverzögerung (ab Werk
   60 Minuten) lang offen ist, und nur, solange eine verwertbare Raumtemperatur vorliegt. Er schließt, wenn die Raumtemperatur wieder steigt, spätestens nach der
   Höchstdauer (ab Werk 120 Minuten).
+- **Behoben: Matter „Heizen“ nach „Aus“:** Kam die Bestätigung des vorherigen „Aus“ erst nach dem
+  nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde
+  abgelehnt. Jetzt erledigt nur die passende Bestätigung den Moduswunsch.
+- **Behoben: Container mit MCP-Port konnte hängen,** wenn Web- und MCP-Dienst gleichzeitig endeten: Er blieb
+  „laufend“ ohne Dienst, statt zu enden und neu zu starten.
 - **Matter-Geräteangaben:** Bridge und Geräte melden Hersteller, Modell, Seriennummer und thermoctl-Version,
   die Bridge zusätzlich Projektseite und Betriebsart. Die Hersteller-ID bleibt die Test-ID 0xFFF1.
 - **Beim Upgrade zu wissen:**

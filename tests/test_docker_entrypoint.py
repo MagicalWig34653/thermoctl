@@ -536,6 +536,55 @@ def test_port_mode_stops_cleanly_on_sigterm_without_busy_loop(tmp_path: Path, sh
         assert _process_gone(pid), f"Kind {pid} läuft noch"
 
 
+def _sigterm_ignorieren() -> None:  # pragma: no cover - läuft im Kindprozess vor exec
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_port_mode_a_late_second_end_report_does_not_hang(tmp_path: Path, shell: str) -> None:
+    """Enden Web und MCP gleichzeitig, liest die Leseschleife die erste Meldung und beendet
+    beide Teil-Shells per SIGTERM. Trifft das Signal die zweite Teil-Shell kurz *vor* dem
+    Öffnen der FIFO, läuft ihr Trap und ihr Öffnen blockiert danach ohne Leser für immer;
+    `wait` im Entrypoint hing mit (Karten 1B735268, 55BBF5A2: CI-Zeitüberschreitungen unter
+    dash). Das Zeitfenster ist Mikrosekunden breit; hier wird es festgezogen: SIGTERM ist
+    schon beim Start ignoriert (dann greift kein `trap`), und die zweite Meldung kommt
+    erst, nachdem die erste gelesen ist. Der Entrypoint muss trotzdem enden."""
+    bin_dir = _fake_bin(tmp_path)
+    stopp_mcp = tmp_path / "stopp-mcp"
+    _make_executable(bin_dir / "thermoctl", _WARTEN_BIS_STOPPDATEI % "WEB")
+    _make_executable(
+        bin_dir / "thermoctl-mcp",
+        "#!/bin/sh\n"
+        'echo $$ > "$THERMOCTL_TEST_PID_DIR/$(basename "$0").pid"\n'
+        'while [ ! -e "$THERMOCTL_TEST_STOPP_MCP" ]; do sleep 0.05; done\n',
+    )
+    env = _port_mode_env(tmp_path, bin_dir, {"THERMOCTL_TEST_STOPP_MCP": str(stopp_mcp)})
+    pid_dir = Path(env["THERMOCTL_TEST_PID_DIR"])
+    proc = subprocess.Popen(  # noqa: S603
+        [shell, str(ENTRYPOINT)],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        preexec_fn=_sigterm_ignorieren,  # noqa: PLW1509 - nur ein Signal, kein Thread-Zustand
+    )
+    try:
+        _wait_for(pid_dir / "thermoctl.pid")
+        _wait_for(pid_dir / "thermoctl-mcp.pid")
+        web = int((pid_dir / "thermoctl.pid").read_text())
+        Path(env["THERMOCTL_TEST_STOPP"]).write_text("")
+        assert _process_gone(web)
+        # Die erste Meldung ist geschrieben, sobald der Web-Dienst endet; danach braucht die
+        # Leseschleife Mikrosekunden. Die Pause schließt aus, dass beide Meldungen auf
+        # denselben Lesevorgang treffen -- genau den Fall, der den Hänger früher verbarg.
+        time.sleep(0.5)
+        stopp_mcp.write_text("")
+        code = proc.wait(timeout=10)
+    finally:
+        _reap(proc, pid_dir)
+    assert code == 1
+
+
 # --- Matter-Bridge im selben Abbild (THERMOCTL_MATTER_BRIDGE=on) ----------------------------
 #
 # Die Bridge ist experimentell. Ein Absturz oder eine Fehlkonfiguration darf thermoctl nicht
