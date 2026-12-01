@@ -93,9 +93,12 @@ const endpointOf = id => {
 
 async function entityNamed(name) {
     const { partsList } = await aggregator.getStateOf('descriptor');
+    const basicInformation = 'bridgedDeviceBasicInformation';
     for (const endpoint of aggregator.parts) {
         if (!partsList.includes(endpoint.number)) continue;
-        const { nodeLabel, reachable } = await endpoint.getStateOf('bridgedDeviceBasicInformation', ['nodeLabel', 'reachable']);
+        // The controller can learn a new part number before it has loaded its clusters.
+        if (!endpoint.behaviors.has(basicInformation)) continue;
+        const { nodeLabel, reachable } = await endpoint.getStateOf(basicInformation, ['nodeLabel', 'reachable']);
         if (nodeLabel === name) return { endpoint, reachable };
     }
     return null;
@@ -128,7 +131,7 @@ const operations = {
     },
     async readEntity({ name, cluster, attribute }) {
         const found = await entityNamed(name);
-        if (!found) return null;
+        if (!found?.endpoint.behaviors.has(cluster)) return null;
         const value = (await found.endpoint.getStateOf(cluster))[attribute];
         return { reachable: found.reachable, value };
     },

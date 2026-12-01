@@ -9,8 +9,12 @@ Letzte Aktualisierung: 2026-12-01. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Matter-Bridge (seit 0.29.0, Karte 88547741):** Die Bridge verwirft einen
   Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert
   nicht mehr). Ein verspäteter Zustand von vor dem „Aus“ verwirft einen nach „Heizen“ angenommenen Sollwert
-  nicht mehr (500 ms Frist). Die Migration zum virtuellen Fensterkontakt lässt `window_alarm` stehen, damit der
-  erste Zyklus die Entwarnung meldet; ein Ende-zu-Ende-Test dafür fehlt.
+  nicht mehr (500 ms Frist).
+- **Fensteralarm:** Der Regelzyklus speichert den letzten bestätigten Alarm über Messlücken und
+  Neustarts hinweg. Sobald das Alarmende feststeht, meldet er die Entwarnung per MQTT und Matter.
+  Nach der Migration zum virtuellen Fensterkontakt geschieht das im ersten Zyklus mit bekannten
+  Eingangswerten. Ein Ende-zu-Ende-Test prüft die Migration, das gespeicherte MQTT-OFF beim Broker
+  und den Zustand am virtuellen Matter-Controller.
 - **Entrypoint (seit 0.29.0, Karten 1B735268, 55BBF5A2):** Im MCP-Portmodus bleibt die Ende-FIFO auf
   fd 3 offen; enden Web und MCP gleichzeitig, kann die zweite Meldung nicht mehr blockieren und den Container
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).

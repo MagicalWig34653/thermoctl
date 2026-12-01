@@ -62,6 +62,29 @@ def test_migration_forward_and_backward(migrations_database_url: str) -> None:
 
 
 @pytest.mark.migration
+def test_window_alarm_previous_known_column(migrations_database_url: str) -> None:
+    column_name = "window_alarm_previous_known"
+    previous_revision = "5b71f2d0c9e4"
+    engine = create_engine(migrations_database_url)
+    try:
+        up = _alembic(migrations_database_url, "upgrade", "head")
+        assert up.returncode == 0, up.stderr
+        columns = {
+            column["name"]: column for column in sa.inspect(engine).get_columns("zone_state")
+        }
+        assert columns[column_name]["nullable"] is True
+        down = _alembic(migrations_database_url, "downgrade", previous_revision)
+        assert down.returncode == 0, down.stderr
+        assert column_name not in {
+            column["name"] for column in sa.inspect(engine).get_columns("zone_state")
+        }
+    finally:
+        engine.dispose()
+        restore = _alembic(migrations_database_url, "upgrade", "head")
+        assert restore.returncode == 0, restore.stderr
+
+
+@pytest.mark.migration
 def test_models_and_migrations_are_in_sync(migrations_database_url: str) -> None:
     """`alembic check` reports when a model was changed without a migration."""
     prep = _alembic(migrations_database_url, "upgrade", "head")
@@ -1254,11 +1277,12 @@ def test_sensor_failure_upgrade_preserves_installation(
     # (I-Anteil-Anzeige), then `e3b7c1d9a452` (manueller Eingriff), then
     # `a4d9c7e2b815` (Vorgabe der Temperatursturz-Schwelle, nur `setting`), then
     # `b7e2d94a16c3` (Funktionen je Integration, zwei neue Tabellen), dann
-    # `5b71f2d0c9e4` (virtueller Fensterkontakt, `setting` und `zone_state`). Every time the
+    # `5b71f2d0c9e4` (virtueller Fensterkontakt, `setting` und `zone_state`), dann
+    # `1df5e47b73ac` (vorheriger bekannter Fensteralarm, `zone_state`). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["5b71f2d0c9e4"]
+    assert scripts.get_heads() == ["1df5e47b73ac"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr
