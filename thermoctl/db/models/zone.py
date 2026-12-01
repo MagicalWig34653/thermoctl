@@ -81,6 +81,7 @@ class Zone(TimestampMixin, Base):
             "pi_feedforward_smoothing_hours BETWEEN 1 AND 12",
             name="pi_feedforward_smoothing_bereich",
         ),
+        {"sqlite_autoincrement": True},
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

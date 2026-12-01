@@ -40,14 +40,12 @@ export function normalizeFunctions(value) {
     };
 }
 
-export function parseFunctions(payload, zones) {
+export function parseFunctions(payload) {
     if (payload.length === 0 || payload.length > maxConfigBytes) return null;
     try {
         const json = new TextDecoder('utf-8', { fatal: true }).decode(payload);
         const functions = normalizeFunctions(JSON.parse(json));
         if (!functions || hasDuplicateKeys(json)) return null;
-        const known = new Set(zones.map(({ id }) => String(id)));
-        functions.zones = Object.fromEntries(Object.entries(functions.zones).filter(([id]) => known.has(id)));
         return functions;
     } catch {
         return null;
