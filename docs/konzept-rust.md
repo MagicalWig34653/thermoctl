@@ -32,7 +32,7 @@ Das Gateway speichert die zuletzt bestätigte Zuordnung lokal. Bei einem im Lage
 
 ## Matter im Wohnungs-WLAN
 
-Das Gateway ist eine Matter-over-IP-Bridge. mDNS/DNS-SD und IPv6 laufen lokal über das Mieter-WLAN. Steuerung über Apple Home, Google Home oder einen kompatiblen Controller greift auf dieselben Sollwerte, Begrenzungen und Berechtigungen wie Zigbee-Taster und lokale UI zu. Thread ist für die Bridge im WLAN entbehrlich. Zigbee- und Matter-Eingaben aktualisieren denselben lokalen Zustand, und die UI kann den Geräte- und Bestätigungsstatus anzeigen. Unicast-/Multicast-Erreichbarkeit, WLAN-Client-Isolation, Routerwechsel und IPv6 im Offline-Betrieb gehören zur Geräteabnahme.
+Das Gateway ist eine Matter-over-IP-Bridge. mDNS/DNS-SD und IPv6 laufen lokal über das Mieter-WLAN. Steuerung über Apple Home, Google Home oder einen kompatiblen Controller greift auf dieselben Sollwerte, Begrenzungen und Berechtigungen wie Zigbee-Taster und lokale UI zu. Für die Bridge selbst ist Thread nicht nötig; Thread-Raumgeräte beschreibt der folgende Abschnitt. Zigbee- und Matter-Eingaben aktualisieren denselben lokalen Zustand, und die UI kann den Geräte- und Bestätigungsstatus anzeigen. Unicast-/Multicast-Erreichbarkeit, WLAN-Client-Isolation, Routerwechsel und IPv6 im Offline-Betrieb gehören zur Geräteabnahme.
 
 Der bestehende Node-Dienst mit seinem [Matter- und MQTT-Vertrag](matter.md) bleibt während der Migration die Referenz. Für eigene Rust-Bridge `rs-matter` als Kandidat prüfen. Die Bibliothek liefert den Protokollstapel, der thermoctl-Nachweis braucht dynamische Thermostat-/Sensor-Endpunkte, stabile IDs, Persistenz, mehrere Fabrics, Enhanced Commissioning, Widerruf, Kopplung mit realen Controllern und das Verhalten bei Neustart. Aus bestehenden Fabric-Daten muss ein erprobter Import hervorgehen. Andernfalls kann der Haushalt bis zu einem angekündigten, expliziten Neu-Koppeln beim vorhandenen Bridge-Dienst bleiben. Eine neue Bridge ist erst nach Nachweis der bisherigen Fähigkeiten eine tragfähige Ablösung. [rs-matter](https://github.com/project-chip/rs-matter), [Matter Discovery](https://developers.home.google.com/matter/primer/commissionable-and-operational-discovery)
 
@@ -42,6 +42,31 @@ Im Zielbild darf ein wohnungsgebundenes Recht das Kopplungsfenster der eigenen B
 
 Die Abnahme für den Internetausfall prüft eine **bereits gekoppelte** Bridge bei eingeschaltetem WLAN und ohne WAN, mit lokalem Lese- und Schreibvorgang pro vorgesehenem Controller. Ersteinrichtung, Kontodienste und Fremd-Fernzugriff können zusätzlich von Herstellerdiensten abhängen. Bricht das WLAN selbst weg, bleiben Regelung und Zigbee-Taster lokal nutzbar.
 
+## Matter over Thread mit dem Dongle Max
+
+**Thread ist eine zusätzliche Option, kein Kernbestandteil.** Das Gateway ist ohne Thread vollständig: Zigbee über z2m, Matter über IP ins Mieter-WLAN. Border Router und Thread-Firmware werden nur eingerichtet, wenn eine Wohnung Thread-Geräte bekommt. Ohne sie läuft auf dem Gateway kein zusätzlicher Dienst, und die Abnahme des Kerns hängt nicht an Thread.
+
+Raumgeräte mit Matter over Thread (Fühler, Fensterkontakte, Heizkörperthermostate) kann das Gateway **ohne Mieter-WLAN** anbinden. Der SONOFF Dongle Max (EFR32MG24) läuft dazu mit Thread-RCP-Firmware am USB-Port. Auf dem Gateway läuft ein OpenThread Border Router (`ot-br-posix`) und baut ein eigenes Thread-Netz pro Wohnung auf. thermoctl nimmt die Geräte als Matter-Controller in die eigene Fabric auf. Fühler und Stellbefehle laufen dann über das Thread-Funknetz direkt zum Gateway. Regelung, Fensterlogik und Notbetrieb hängen weder vom WLAN noch vom Internet ab, genau wie bei Zigbee. Netzschlüssel und Datensatz des Thread-Netzes erzeugt das Gateway pro Wohnung. Sie liegen wie die übrigen Geräteschlüssel lokal und gehen nur verschlüsselt ins Fleet-Backup, nie in Logs oder Inventar. [OpenThread Border Router](https://openthread.io/guides/border-router), [SONOFF Dongle-M](https://dongle.sonoff.tech/guide/dongle-m/donglem-getting-started/)
+
+| Funkbelegung | Folge |
+| --- | --- |
+| **Ein Dongle Max nur mit Thread** | Für Wohnungen, die ausschließlich Thread-Geräte bekommen. Gleiches Gehäuse, gleiche Stückliste wie das [Gateway-Konzept](konzept-hardware.md). Zigbee entfällt dort. |
+| **Zwei Funksticks: Zigbee-Koordinator und Dongle Max als Thread-RCP** (Empfehlung, sobald beides gebraucht wird) | Getrennte Funkchips, getrennte Firmware, kein gemeinsames Zeitfenster. Kostet einen zweiten Stick (Listenpreis 42,91 €) und einen zweiten USB-Port. Die Kanäle von Zigbee, Thread und WLAN im 2,4-GHz-Band werden je Wohnung getrennt gewählt. |
+| **MultiPAN: Zigbee und Thread auf einem Chip** | Spart den zweiten Stick. Die Firmware gilt als experimentell, Funklast und Wiederanlauf sind schwer vorherzusagen. Erst nach eigener Messung mit der konkreten Firmware einplanen. |
+
+Der Border Router ist ein Plattformdienst in C++ wie der MQTT-Broker. Er fällt nicht unter das Ziel „Rust für eigenen Anwendungscode“ und wird in Version und Konfiguration gepinnt. Eigener Code ist der Matter-Controller-Teil in thermoctl: Inbetriebnahme, Geräteverwaltung, Abonnements auf Messwerte und Stellbefehle. `rs-matter` wird als Controller geprüft, die heutige Node-Bridge bleibt bis zum Nachweis Referenz für die Bridge-Seite. Fehlt dem Controller ein Merkmal, kommen in den Pilot nur Zigbee-Geräte, bis der Controller es beherrscht. Thread-Geräte sind eine zusätzliche Option. z2m und Zigbee bleiben der erste Pilotpfad (Antwort D0880834).
+
+Apple Home, Google Home und Home Assistant erreichen die thermoctl-Bridge weiterhin über das Mieter-WLAN. Fällt das WLAN aus, ist nur die Fernbedienung über diese Apps weg. Die Thread-Geräte regeln weiter. Bringt der Mieter einen eigenen Border Router mit (HomePod, Apple TV, Google Nest), bleibt dessen Thread-Netz getrennt. Ein gemeinsames Netz über Thread-1.4-Anmeldedaten ist im Pilot nicht vorgesehen.
+
+Die Speicherziele der Tabelle unten bleiben unverändert. Der Border Router wird als eigenes, optionales Profil gemessen („mit Thread“) und muss dieselbe Reserve von 25 % einhalten.
+
+Abnahme für die Thread-Option am Muster:
+
+- Thread-Netz bildet sich ohne WLAN und ohne Internet.
+- Ein Fühler und ein Stellantrieb werden aufgenommen und melden nach Strom- und Gateway-Neustart ohne neues Koppeln weiter.
+- Funkkanäle von Zigbee, Thread und WLAN stören sich bei gleichzeitigem Betrieb nicht messbar (Paketverlust, Latenz).
+- Netzschlüssel überstehen Backup und Wiederherstellung auf ein Ersatzgerät.
+
 ## Migrationspfad und Abnahme
 
 | Stufe | Umsetzung nach Freigabe und Nachweis |
@@ -50,7 +75,7 @@ Die Abnahme für den Internetausfall prüft eine **bereits gekoppelte** Bridge b
 | **2. Regelkern spiegeln** | Rust liest einen isolierten Snapshot oder eine Ereigniskopie und schreibt Entscheidungen in einen separaten Schattenstrom. Python bleibt alleinige Quelle für Aktorbefehle und DB-Betriebszustand. Replays für DST, Uhrsprung, Sensorausfall, Notbetrieb, Frost, Minimumzeiten, Startzustand, Benutzerüberschreibung und Neustart vergleichen. Jede Abweichung erklären und vorab entscheiden, ob sie eine ausdrückliche Fehlerkorrektur ist. |
 | **3. Lokale Anwendung übergeben** | HTTP/PWA, REST, Kiosk, MCP, Geräteadapter und Berechtigungen übernehmen. Erst mit Altschema und vorhandenen Alembic-Revisionsständen kompatibel arbeiten. In Proben auf beiden Datenbanken Version, Schlüssel, Zeilenzahlen und Semantik prüfen, konsistentes Backup und Wiederherstellung testen. Für inkompatible spätere Schemata erst nach einem freigegebenen Expand-/Contract-Fenster umschalten. Geeignete bisherige Version für den Rückweg bis zum Ende des Piloten bereithalten. |
 | **4. Fleet, Agent, Watchdog getrennt tauschen** | Cloud/Agent in gemischten alten und neuen Versionen mit Registrierung, Heartbeat-Retry, gewünschtem Zustand, Restore und Rollout prüfen. Watchdog unabhängig anhand derselben on-disk Zustandsdateien, Stromabbruch und Health-Timeout ersetzen. SSH-/WLAN-Funktionen brauchen das eigene Sicherheitsreview aus dem [Fleet-Konzept](konzept-fleet.md). |
-| **5. Funk und Matter ablösen** | Bestehendes z2m zuerst als Option voll nutzbar halten. Eigenen Zigbee-Adapter und Rust-Matter getrennt einführen und jeweils im echten Funk-/Controllerbetrieb prüfen. Durchgehend bestimmen, welcher Prozess Gerätezuordnung, Fabric und Funknetz besitzt. |
+| **5. Funk und Matter ablösen** | Bestehendes z2m zuerst als Option voll nutzbar halten. Eigenen Zigbee-Adapter und Rust-Matter getrennt einführen, den Thread-Controller nur als Option für Wohnungen mit Thread-Geräten, und jeweils im echten Funk-/Controllerbetrieb prüfen. Durchgehend bestimmen, welcher Prozess Gerätezuordnung, Fabric und Funknetz besitzt. |
 | **6. Eine Pilotwohnung scharf schalten** | Nach Schattenvergleich und dokumentierter Freigabe den alten Schreiber deaktivieren und den neuen über dasselbe lokale Fencing freigeben. Warm- und Kaltstart ohne Internet, Geräteverlust, Netzwerkwechsel und Rollback mit echten Aktoren erproben. Beim Rückweg neuen Schreiber deaktivieren, alte kompatible DB/Backup samt danach entstandenen Änderungen abgleichen und erst dann alten Schreiber freigeben. Altstände erst nach Abnahme entfernen. |
 
 Funktionsparität umfasst unter anderem Historie und Retention, Gerätewechsel, Zwei-Instanz-Betrieb, HA-Add-on, alle bisherigen Auth-Wege und lokale Notbedienung. Die Umfangsgrenze des als Zusatz angebotenen Eigenadapters bleibt transparent. Bestehende Funktionen, Geräte und frei konfigurierbare Ziele behalten über ihre bisherigen Integrationspfade ihre Reichweite. Zugang und Schreibrecht werden an Identität und Rolle gebunden. Relevante heutige Verträge stehen in [Regelmodule](regelmodule.md), [MQTT](mqtt.md), [REST](api.md), [MCP](mcp.md), [Selbstbetrieb](self-hosting.md) und [Schattenbetrieb](inbetriebnahme-schattenbetrieb.md).
