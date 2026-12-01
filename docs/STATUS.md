@@ -2,22 +2,23 @@
 
 Letzte Aktualisierung: 2026-12-01. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Matter-Bridge (unveröffentlicht, Karte 88547741):** Die Bridge verwirft einen
+- **Matter-Bridge (seit 0.29.0, Karte 88547741):** Die Bridge verwirft einen
   Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert
   nicht mehr).
-- **Entrypoint (unveröffentlicht, Karten 1B735268, 55BBF5A2):** Im MCP-Portmodus bleibt die Ende-FIFO auf
+- **Entrypoint (seit 0.29.0, Karten 1B735268, 55BBF5A2):** Im MCP-Portmodus bleibt die Ende-FIFO auf
   fd 3 offen; enden Web und MCP gleichzeitig, kann die zweite Meldung nicht mehr blockieren und den Container
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Die Konzepte beschreiben Zielbilder für einen Pilot. Die aktuelle Implementierung steht unten.
-- **Unveröffentlicht auf `main` (Karten 1A130808, 3BDEF2BD, BE34F167):** Matter gleichwertig zu MQTT, soweit
-  Matter das hergibt, virtueller Fensterkontakt und Matter-Herkunftsangaben. Keine Versionsnummer, kein Tag:
-  eine Veröffentlichung braucht die Freigabe des Projektinhabers.
+- **0.29.0 freigegeben am 2026-12-01** (Projektinhaber über das Brain, Frage AE5F9EA3 auf Karte 1A130808: „Ja, nach
+  grünen Tests und Gegenlesen veröffentlichen“): Matter gleichwertig zu MQTT, soweit Matter das hergibt, virtueller
+  Fensterkontakt, Matter-Herkunftsangaben (Karten 1A130808, 3BDEF2BD, BE34F167) und die beiden Fehlerbehebungen
+  oben. Davor 0.28.0 vom 2026-11-30. An der Anlage wurde nichts aktualisiert.
 - **Abbild-Bau:** Die Oberfläche wird im Docker-Bau auf der Plattform des Bauhosts gebaut (statische Dateien,
   für amd64 und arm64 gleich); unter Emulation blieb `vite build` im Docker-Lauf zu 934ebd74 zweimal stehen.
   Das Abbild entsteht weiter je Architektur. Der Docker-Lauf bricht nach 30 Minuten ab.
-- **Matter-Funktionen (unveröffentlicht):** Unter Verbindungen → „Matter (Apple Home)“ ist je Funktion für alle
+- **Matter-Funktionen (seit 0.29.0):** Unter Verbindungen → „Matter (Apple Home)“ ist je Funktion für alle
   Räume und je Raum wählbar, was die Bridge anbietet (Raum > alle Räume > Vorgabe; Vorgabe an: Thermostat,
   Fensterkontakt, Außentemperatur; aus: Raumtemperatur als Sensor, Boost, Sensorstörung, Fensteralarm,
   „Regelung unscharf“). Ein Fensterkontakt wird nur Räumen mit Temperatursturz-Erkennung, Temperaturfühler und
@@ -29,12 +30,11 @@ Letzte Aktualisierung: 2026-12-01. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Apple Home: [matter.md](matter.md). Broker mit ACL: thermoctl muss `<präfix>/matter/config` schreiben, die
   Bridge es lesen dürfen. Geprüft mit virtuellem Matter-Controller und der echten thermoctl-Befehlsverarbeitung;
   **nicht an Apple Home, Home Assistant oder Google Home geprüft.**
-- **Matter-Herkunftsangaben (unveröffentlicht):** Bridge und gebrückte Geräte melden Hersteller, Modell,
+- **Matter-Herkunftsangaben (seit 0.29.0):** Bridge und gebrückte Geräte melden Hersteller, Modell,
   Seriennummer und thermoctl-Version (aus `pyproject.toml`), die Bridge zusätzlich Projektseite und Betriebsart
   (Home-Assistant-Add-on, Docker, Node.js). Hersteller-ID bleibt die Test-ID 0xFFF1. Mit virtuellem Controller
   geprüft, auch der Wechsel von einem 0.28.0-Speicher ohne neues Koppeln; Ansicht in Apple Home offen
   (`matter.md`, Punkt 8).
-- **0.28.0 freigegeben am 2026-11-30** (Projektinhaber über das Brain, Karte 9B82F340: Release Matter-Einrichtung per PWA). Davor 0.27.0 vom selben Tag. An der Anlage wurde nichts aktualisiert.
 - **Matter in der PWA (Karte 9B82F340, seit 0.28.0):**
   System & Betrieb → Verbindungen hat einen Eintrag „Matter (Apple Home)“ (Status ohne Codes) und einen eigenen
   Abschnitt: Status (an/aus, läuft/startet/gestoppt/Fehler aus `last-error.json`, Port, MQTT, Zonen, Hinweis bei

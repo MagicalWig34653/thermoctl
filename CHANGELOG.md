@@ -9,7 +9,7 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
-## Unveröffentlicht
+## 0.29.0 — 2026-12-01
 
 - **Matter kann mehr:** Neben den Thermostaten kann die Bridge den virtuellen Fensterkontakt, Raum- und
   Außentemperatur, Boost, Sensorstörung, Fensteralarm und „Regelung unscharf“ anbieten. Unter Verbindungen →
