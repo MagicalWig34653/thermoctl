@@ -292,7 +292,8 @@ def test_refresh_button_points_only_to_an_existing_wait_hint(
     try:
         expect(page.get_by_test_id("zg-state")).to_have_text("Wird abgerufen")
         expect(page.get_by_test_id("zg-wait")).to_have_count(0)
-        expect(page.get_by_test_id("zg-refresh")).not_to_have_attribute("aria-describedby", "zg-wait")
+        refresh = page.get_by_test_id("zg-refresh")
+        expect(refresh).not_to_have_attribute("aria-describedby", "zg-wait")
     finally:
         page.context.close()
 
