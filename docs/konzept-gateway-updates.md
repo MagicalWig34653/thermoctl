@@ -1,6 +1,6 @@
 # Konzept für rollback-fähige Gateway-Updates
 
-Planungsstand 2.12.2026, Entscheidungsvorlage (Karte 0B05D15A). Es gibt kein Deploy, keine Bestellung und keine Änderung am Gateway. Das Dokument vergleicht drei Wege, Updates auf dem Wohnungs-Gateway zurückzurollen, und empfiehlt einen. Die Umsetzung beginnt erst nach der Hardware-Entscheidung (Karte 4366C90C). Hardware, Mobilfunk und Fleet stehen in [Hardware](konzept-hardware.md) und [Fleet](konzept-fleet.md), der Watchdog in [Rust-Konzept](konzept-rust.md).
+Planungsstand 2.12.2026 (Karte 0B05D15A). **Lino hat am 2.12.2026 alle vier Entscheidungen der Vorlage wie empfohlen getroffen** (Abschnitt „Entscheidungen“) und drei Punkte ergänzt, die hier neu bewertet sind: den befristeten MCP-Zugang je Gateway für die Wartung, die Wahl der Datenbank für Edge-Geräte und eMMC-Verschleißwerte als Telemetrie in Fleet. Es gibt kein Deploy, keine Bestellung und keine Änderung am Gateway. Das Dokument vergleicht drei Wege, Updates auf dem Wohnungs-Gateway zurückzurollen, und empfiehlt einen. Die Umsetzung beginnt erst nach der Hardware-Entscheidung (Karte 4366C90C). Hardware, Mobilfunk und Fleet stehen in [Hardware](konzept-hardware.md) und [Fleet](konzept-fleet.md), der Watchdog in [Rust-Konzept](konzept-rust.md).
 
 ## Kurzfassung und Empfehlung
 
@@ -12,9 +12,11 @@ Planungsstand 2.12.2026, Entscheidungsvorlage (Karte 0B05D15A). Es gibt kein Dep
 
 btrfs/ZFS-Snapshots und ein reines „read-only plus Datenpartition“ ohne zweiten Slot erfüllen die Anforderungen nicht (Begründung unten). Das Schreibschutz-und-Datenpartition-Prinzip bleibt trotzdem Baustein der Empfehlung.
 
-**Bedingung an die Hardware-Entscheidung:** Für A/B reichen 16 GB eMMC nur knapp. **32 GB sind die Empfehlung**, sobald dieser Weg gewählt wird (Rechnung unten). Das passt zur Aussage im Hardware-Konzept.
+**Entschieden (2.12.2026): 64 GB eMMC für den Pilot.** Für A/B reichen 16 GB nur knapp, 32 GB waren die Mindestempfehlung der Rechnung unten. Die 64 GB geben zusätzlich Reserve für den Flash-Controller (mehr freie Blöcke senken die Schreibverstärkung, das ist eine allgemeine Eigenschaft von Flash und beim konkreten Modul nicht gemessen). Das Hardware-Konzept nennt 32 GB als Referenz bei A/B. Der Pilot weicht davon bewusst nach oben ab.
 
-**Offene Punkte, die ein Spike klären muss, bevor die Empfehlung final gilt:** RAUC mit `tryboot` auf dem **CM4** ist in den gefundenen Quellen nur für Pi 5 und CM5 belegt (Abschnitt „Risiken und Spikes“).
+**Offene Punkte, die ein Spike klären muss, bevor die Empfehlung final gilt:** RAUC mit `tryboot` auf dem **CM4** ist in den gefundenen Quellen nur für Pi 5 und CM5 belegt (Abschnitt „Risiken und Spikes“). Welches Modul der Pilot bekommt, entscheidet die Hardware-Karte 4366C90C. Lino tendiert dort zu einer CM5-Variante (noch nicht endgültig), für die der belegte `tryboot`-Weg gilt.
+
+**Neu aufgenommen (Abschnitte weiter unten):** ein zeitlich befristeter, in Fleet freigegebener MCP-Zugang je Gateway für die Wartung (Empfehlung: ja, mit enger Vorgabe), **SQLite bleibt die Datenbank des Gateways** (mit festgelegter Härtung, kein Wechsel) und **eMMC-Verschleißwerte gehören in die Telemetrie und in die Fleet-Anzeige**.
 
 ## Anforderungen
 
@@ -26,7 +28,7 @@ Aus der Karte, ergänzt um das, was der Bestand erzwingt:
 | A2 | Automatischer Rückfall, wenn thermoctl nach dem Update nicht gesund wird | Rückfallzeit ≤ 15 min ab dem ersten Start des neuen Stands, ohne menschliches Eingreifen. |
 | A3 | Manueller Rollback über Konsole (Karte 14C1F65B) und Fleet | Ein Befehl, ein Schritt zurück, Wirkung nachvollziehbar im Audit. |
 | A4 | Daten überstehen den Rollback konsistent: DB, Zigbee-Netz, Matter-Fabric | Kein Verlust von Zuordnungen, Plänen und Pairings. Datenverlust nur begrenzt und gemeldet. |
-| A5 | eMMC-Verschleiß und Platz | Schreibmenge durch Updates vernachlässigbar gegenüber dem Betrieb. Passt auf die gewählte eMMC mit Reserve. |
+| A5 | eMMC-Verschleiß und Platz | Schreibmenge durch Updates vernachlässigbar gegenüber dem Betrieb. Passt auf die gewählte eMMC (Pilot: 64 GB) mit Reserve. Verschleißwerte sind in Fleet sichtbar. |
 | A6 | Stromausfall in jeder Phase des Updates | Gerät bootet danach in einen lauffähigen, konsistenten Stand. Kein Eingriff vor Ort. |
 | A7 | Regelung bleibt sicher (Grundsatz 7) | Lokale Regelung läuft nach dem Rückfall weiter, kein Update ohne bekannte Rückfallzeit. |
 | A8 | Kein Update-Weg ohne Signatur | Fleet-Signatur plus Prüfung auf dem Gerät. |
@@ -93,15 +95,15 @@ Root-Dateisystem nur lesbar, veränderliche Daten auf einer eigenen Partition, f
 
 Der Nutzen der Trennung: Häufige Updates belasten weder den Slot-Mechanismus noch das LTE-Volumen mit einem Systemabbild, und der gesamte Rückfall der Anwendung hängt nicht am Neustart. Der Preis ist, dass es **zwei** Rückfallwege gibt, die dieselbe Gesundheitsprüfung benutzen müssen.
 
-### Partitionsplan (Richtwerte für eine 32-GB-eMMC)
+### Partitionsplan (Richtwerte für die 64-GB-eMMC des Pilots)
 
 | Partition | Zweck | Richtwert |
 | --- | --- | --- |
 | `boot-a`, `boot-b` (FAT) | Kernel, Firmware-Dateien, `config.txt`, `cmdline.txt` je Slot | je 256 MiB |
 | `root-a`, `root-b` (ext4, schreibgeschützt) | System | je 2 GiB |
-| `data` (ext4) | DB, Zigbee-/Matter-Speicher, Container-Abbilder, Datenpunkte, Staging, begrenztes Log | Rest (> 24 GiB) |
+| `data` (ext4) | DB, Zigbee-/Matter-Speicher, Container-Abbilder, Datenpunkte, Staging, begrenztes Log | Rest (> 50 GiB, davon bewusst ein Teil unbelegt) |
 
-Die Zuteilung ist wie im Hardware-Konzept eine **Hypothese ohne Messung der Abbildgrößen**. Rechnung für 16 GB (≈ 14,9 GiB nutzbar): 2 × 0,25 + 2 × 2 = 4,5 GiB für Slots bleiben ≈ 10,4 GiB für Daten. Davon zwei Anwendungsstände (≈ 4 GiB), Datenbank mit Retention und Zigbee/Matter (≈ 3 GiB), Staging (≈ 2 GiB) ergeben ≈ 9 GiB, **Reserve ≈ 1,4 GiB**. Das geht auf dem Papier, lässt aber keinen Raum für größere Systeme, Datenpunkte oder wachsende Historie. Daher die Empfehlung 32 GB.
+Die Zuteilung ist wie im Hardware-Konzept eine **Hypothese ohne Messung der Abbildgrößen**. Rechnung für 16 GB (≈ 14,9 GiB nutzbar): 2 × 0,25 + 2 × 2 = 4,5 GiB für Slots bleiben ≈ 10,4 GiB für Daten. Davon zwei Anwendungsstände (≈ 4 GiB), Datenbank mit Retention und Zigbee/Matter (≈ 3 GiB), Staging (≈ 2 GiB) ergeben ≈ 9 GiB, **Reserve ≈ 1,4 GiB**. Das geht auf dem Papier, lässt aber keinen Raum für größere Systeme, Datenpunkte oder wachsende Historie. Daraus folgten 32 GB als Mindestempfehlung. Mit den **64 GB des Pilots** bleiben rund 55 GiB für `data`. Der Plan sieht vor, davon nur einen kleineren Teil zu belegen und den Rest freizulassen: Das hält den Spielraum für größere Systeme und Datenpunkte offen und lässt dem Flash-Controller freie Blöcke. Ob eine nicht zugeteilte Zone auf dem gewählten Modul messbar länger hält, zeigt erst die Verschleißtelemetrie (siehe unten).
 
 Containerlaufzeit-Daten liegen auf `data`. Ein Rollback der Laufzeit (anderer Slot, älterer Docker/containerd) trifft dann ein Speicherformat, das ein neueres System angelegt hat. **Das ist ein eigener Prüfpunkt** (siehe Risiken).
 
@@ -199,6 +201,24 @@ Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`
 - **Maßnahmen, die der Schreibschutz ohnehin bringt:** Root schreibgeschützt, `/var/log` und `/tmp` auf tmpfs, journald flüchtig mit **begrenztem** persistenten Ring auf `data` (kleine feste Obergrenze), Container-Logs begrenzt (Größe/Anzahl), SQLite im WAL-Modus (bereits Stand) mit begrenztem Checkpoint-Takt, Retention der Historie begrenzt (bestehende Retention, vgl. [Hardware-Konzept](konzept-hardware.md)).
 - **Messen statt schätzen:** Beim Pilotmuster Schreibvolumen pro Tag (Kernel-Zähler der eMMC, `/proc/diskstats`) über mehrere Tage protokollieren und gegen das Datenblatt halten. Das ist Teil der Abnahme (unten).
 
+### Verschleißwerte als Telemetrie in Fleet (neu, Wunsch von Lino)
+
+**Empfehlung: ja.** Der Verschleiß ist die Größe, die ein Gerät ohne Techniker am ehesten still unbrauchbar macht. Fleet zeigt ihn je Gateway an und warnt rechtzeitig, bevor Wartung vor Ort nötig wird.
+
+| Wert | Quelle auf dem Gerät | Was er sagt | Vorbehalt |
+| --- | --- | --- | --- |
+| **Lebensdauerschätzung** (Typ A und B, Stufen 10 %) | eMMC-Register `DEVICE_LIFE_TIME_EST_TYP_A/B` (JEDEC, ab eMMC 5.0), im Linux-Kernel unter `/sys/class/mmc_host/…/life_time`, alternativ `mmc-utils` | grober Verbrauch der Schreibzyklen, getrennt für den Bereich im SLC- und im MLC-Modus | Wird vom Hersteller befüllt. Manche Module melden dauerhaft „nicht definiert“ (0x00). **Beim gewählten Modul im Spike prüfen.** |
+| **Reservewert vor Lebensende** | `PRE_EOL_INFO`, im Kernel `pre_eol_info` | Reserveblöcke „normal“, „Warnung“ (80 % verbraucht), „dringend“ (90 %) | Dieselbe Herstellerabhängigkeit. |
+| **Schreibvolumen je Tag** | `/proc/diskstats` bzw. `/sys/block/mmcblk0/stat`, vom Agenten als Tageswert gebildet | tatsächliche Last, unabhängig vom Hersteller | Misst die Hostseite, nicht die Schreibverstärkung im Controller. |
+| **Füllstand von `data` und Staging** | `statvfs` | Platzreserve, Frühwarnung gegen volles Dateisystem | |
+| **Dateisystem- und I/O-Fehler** | Kernel-Meldungen (`mmc`, `ext4`), Zähler der Fehler seit Start | frühe Anzeichen für Defekte | Nur Zähler, kein Meldungstext (Datensparsamkeit). |
+
+**Wo es hinläuft:** Der Agent liest die Werte lokal (kleine, feste Menge) und meldet sie im Heartbeat als kurze Struktur (`storage`: Lebensdauer A/B, Vorlaufwert, Tagesvolumen, Füllstand, Fehlerzähler). Das ist eine **Erweiterung des Heartbeat-Protokolls im Fleet-Repository** und bekommt dort Test und Versionierung. Die Datenmenge ist vernachlässigbar (einige hundert Byte je Heartbeat, im Fleet-Konzept zu den Volumina zu ergänzen).
+
+**Anzeige in Fleet:** Spalte und Detailansicht je Gateway mit Ampel (grün, gelb ab Stufe 70 % bzw. Warnung, rot ab 90 % bzw. „dringend“), Verlauf des Tagesvolumens und Hochrechnung bis zur Stufe 80 % (nur als Schätzung gekennzeichnet). Gelb erzeugt einen Eintrag im Aufgaben-Posteingang, ausdrücklich ohne automatische Wirkung am Gerät. Die Schwellen sind Vorschläge und gehören nach der Pilotmessung festgezogen.
+
+**Lieferantenvorgabe für die Hardware-Karte:** Das bestellte Modul muss die Lebensdauerwerte tatsächlich melden. Ohne diese Werte bleibt nur das Schreibvolumen, und die Lebensdauer wäre eine Rechnung aus dem Datenblatt. Das gehört als Kriterium in die Bestellung des Pilotmusters (Karte 4366C90C).
+
 ## Stromausfall
 
 | Phase | Ergebnis | Warum |
@@ -212,6 +232,85 @@ Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`
 
 Das Hardware-Konzept verlangt ohnehin einen Test von Stromausfall und Wiederanlauf mit echter USB-Last. Dieser Test wird um definierte Unterbrechungspunkte der Update-Phasen erweitert (Abnahme).
 
+## Wartungszugang per MCP je Gateway (neu, Wunsch von Lino)
+
+**Wunsch:** Jedes Gateway bekommt über Fleet einen MCP-Zugang für die Wartung, damit Claude ein Gateway schnell erreicht. **Nur, wenn Fleet ihn für einen bestimmten Zeitraum freigegeben hat.**
+
+**Empfehlung: ja, als dritter Weg neben der Shell des Technikers, nach demselben Muster und mit enger Vorgabe.** Das [Fleet-Konzept](konzept-fleet.md) kennt bereits die befristete Technikerfreigabe (eigene WireGuard-Konfiguration, Vorschlag 8 h, höchstens 24 h, vorzeitig beendbar, ein Gateway, Audit ohne Sitzungstext). Der MCP-Zugang erbt dieses Gerüst und fügt ein Werkzeugmodell hinzu. Er ersetzt weder die Shell noch das Audit.
+
+### Vorgesehener Ablauf
+
+1. **Freigabe in Fleet.** Eine Person mit Wartungsrecht beantragt für **genau ein Gateway** einen MCP-Zugang mit Grund, Dauer und Stufe. Die Freigabe ist ein eigener Fleet-Vorgang, getrennt von der Shell-Freigabe.
+2. **Kurzlebiger Zugangsnachweis.** Fleet stellt ein signiertes, kurzlebiges Token aus (Ziel-Gateway, Stufe, Beginn, Ablauf, ausstellende Person, Freigabekennung). Das Gateway prüft die Signatur lokal mit dem Fleet-Schlüssel und lehnt es ab, wenn die lokale Uhr unplausibel ist. **Der Ablauf wirkt dadurch auch ohne Verbindung zu Fleet.**
+3. **Eigener Listener, standardmäßig zu.** Der MCP-Endpunkt des Gateways horcht nur auf der Tunneladresse, nur während einer gültigen Freigabe, und gibt sonst keine Antwort. Er ist ein **eigener Listener** mit eigener Werkzeugliste, nicht der MCP-Server der Mieteroberfläche.
+4. **Sitzung.** Der Client (Claude oder ein Techniker-Client) verbindet sich über den Hub mit dem Token. Das Gateway protokolliert jeden Aufruf.
+5. **Ende.** Mit Fristablauf verwirft das Gateway das Token und schließt die Sitzung. Bei Widerruf in Fleet kappt der Hub den Tunnelpeer sofort und schickt den Widerruf zusätzlich beim nächsten Kontakt an das Gateway.
+
+### Stufen und Werkzeuge
+
+| Stufe | Inhalt | Beispiele | Freigabe |
+| --- | --- | --- | --- |
+| **1 Lesen** (Standard) | nur lesende Diagnose | Gesundheitszustand, Version, Slotzustand, Rückfallverlauf, Verschleißwerte, Zähler, begrenzte Logs, Uplink- und Tunnelzustand | eine Freigabe, Höchstdauer 4 h (Vorschlag) |
+| **2 Diagnose** | vordefinierte, ungefährliche Aktionen | Selbsttest anstoßen, Diagnosepaket erzeugen, Datenpunkt anlegen, Verbindung neu aufbauen | eine Freigabe, Höchstdauer 4 h, jeder Aufruf mit Grund im Audit |
+| **3 Eingriff** | wirkt auf das Gerät | Rollback anwenden oder System-Rollback, Dienst neu starten, Update-Auftrag anstoßen | **zusätzliche Bestätigung je Aktion** durch eine zweite Person oder durch die freigebende Person in Fleet (Vorschlag), nie im selben Aufruf |
+
+**Ausdrücklich nicht vorgesehen:** eine freie Shell über MCP (dafür gibt es SSH mit eigenem Schlüssel und eigener Freigabe), Änderungen an Sollwerten, Zeitplänen oder Regelparametern am laufenden Gerät, das Setzen von Geräteschlüsseln, das Lesen von Geheimnissen oder Zugangsdaten und jede Umgehung der Regelschicht. Die Regelung bleibt Hoheit der lokalen Regellogik (Grundsatz 7). Ein MCP-Werkzeug ruft **dieselbe Domänenlogik** auf wie Oberfläche und API (Grundsatz 6), mit denselben Prüfungen, und hat keinen eigenen Weg zu den Ausgängen.
+
+### Sicherheit
+
+| Gefahr | Gegenmaßnahme |
+| --- | --- |
+| Zugang bleibt länger offen als gewollt | Ablauf im Token, auf dem Gateway lokal durchgesetzt, dazu Peer-Entzug am Hub. Hartes Maximum je Stufe. Keine stillschweigende Verlängerung, eine Verlängerung ist eine neue Freigabe. |
+| Gestohlenes Token | kurze Laufzeit, an Gateway und Stufe gebunden, an die Tunneladresse des freigegebenen Peers gebunden. Widerruf wirkt sofort am Hub. |
+| **Eingeschleuste Anweisungen über Gerätedaten** (Prompt-Injection: Logs, Gerätenamen und Meldungen sind Fremdtext) | Werkzeuge liefern **strukturierte, begrenzte Felder** statt freier Logtexte, Fremdtext nur in gekennzeichneten Feldern und gekürzt. Stufe 3 verlangt die Bestätigung durch einen Menschen **außerhalb** der Sitzung. Der Client wird angewiesen, Gerätetext nie als Anweisung zu behandeln. |
+| Datenschutz: Wartung sieht Räume, Namen, Verläufe der Mieter | Werkzeuge liefern standardmäßig **keine** Raum- und Gerätenamen und keine Messreihen, nur technische Zustände. Die Fleet-Regel „kein Gerätename, kein Raum“ (Spezifikation, Abschnitt 6) gilt auch hier. Eine Ausnahme braucht eine eigene Stufe mit Begründung. **Offen für Lino und die Datenschutzprüfung:** ob die Wartungsfreigabe eine Einwilligung oder Vertragsgrundlage des Mieters braucht. |
+| Zugang als Einstieg ins Mieter-LAN | Der Listener ist an den Tunnel gebunden und hat keinen Weg ins Wohnungsnetz. Die Hub-Firewall lässt nur den freigegebenen Peer zum MCP-Port dieses einen Gateways. |
+| Wartungswerkzeug als Hintertür der Regelung | Keine Werkzeuge, die Sollwerte oder Pläne ändern (siehe oben). Jeder Eingriff läuft durch die Gesundheitsprüfung des Updatekonzepts. |
+| Audit lässt sich nicht nachvollziehen | Gateway **und** Hub protokollieren je Aufruf: Person, ausgestellt von, Freigabekennung, Werkzeug, Stufe, Parameter (ohne Geheimnisse), Ergebnis (nur Status), Zeit. Kein Sitzungstext. Das Protokoll geht beim nächsten Kontakt an Fleet. Ein Gateway ohne Möglichkeit zu protokollieren, lehnt Stufe 2 und 3 ab. |
+
+### Grenzen und offene Punkte
+
+- **Ein Gateway ohne Uplink bekommt keine Freigabe.** Sie reist per Heartbeat oder Server-Ereignis. Bei Daueraufbau des Tunnels (Empfehlung im Fleet-Konzept) ist die Verzögerung kurz, sonst höchstens ein Heartbeat-Intervall.
+- **Zeit:** Das Gateway braucht eine plausible Uhr (RTC, siehe Risiko R4), sonst lehnt es das Token ab.
+- **Welcher Client?** Claude verbindet sich als Client des Wartenden, nicht als eigene Identität mit Dauerrecht. Wer die Freigabe erteilt, verantwortet die Sitzung im Audit.
+- **Kein neuer öffentlicher Pfad:** Der Zugang läuft über den vorhandenen Hub. Eine eigene öffentliche MCP-Adresse je Gateway gibt es nicht.
+- Das Fleet-Repository braucht dafür: Freigabevorgang, Tokenausgabe, Widerruf, Audit-Spiegel und eine eigene Rolle. Das ist **Umsetzung nach der Hardware-Entscheidung**, hier nur das Konzept.
+
+## Datenbank auf dem Gateway (neu, Frage von Lino)
+
+**Frage:** Gibt es eine Datenbank, die für solche IoT-Geräte gebaut ist? MariaDB wäre Overkill, SQLite wirkt wie ein Dev-Test.
+
+**Empfehlung: SQLite bleibt, mit festgelegter Härtung.** Der Eindruck „Dev-Test“ trifft SQLite nicht: Es ist die meistverbreitete eingebettete Datenbank überhaupt (Browser, Smartphones, Flugzeug- und Fahrzeugtechnik), gebaut für genau den Fall eines einzelnen Prozesses auf lokalem Speicher mit gelegentlichem Stromverlust. Die Entscheidung folgt aus dem Zuschnitt des Gateways: **ein Schreiber, wenige Verbraucher, lokale Datei, kleine Datenmenge, kein Netzzugriff auf die Datenbank.**
+
+### Vergleich
+
+| Kandidat | Passt für das Gateway? | Stärken | Schwächen im Edge-Betrieb |
+| --- | --- | --- | --- |
+| **SQLite (WAL)** | **ja** | Kein Server, kein Dauerprozess, kleiner Speicherbedarf, Transaktionen und Wiederherstellung nach Absturz oder Stromverlust sind die Kernfunktion, Online-Sicherung eingebaut, Bestand im Projekt (Schema, 73 Revisionen, Tests) | Ein Schreiber zur Zeit, Dateisperren taugen nicht für Netzlaufwerke, Sicherheit hängt an korrekten `fsync`-Zusagen des Speichers |
+| **MariaDB/MySQL** | nein (für das Gateway) | Mehrere Schreiber, Netzzugriff, Replikation | Eigener Server mit Dauerbetrieb und typischerweise über hundert MB Speicherbedarf (nicht auf dem Zielgerät gemessen), Dauerschreiber (Redo-Log, Binlog), Konfiguration und Wartung, ein zweites System, das im Update-, Rollback- und Datenpunktkonzept mitgepflegt werden müsste. Bleibt als Wahl für große Installationen und die Cloud. |
+| **PostgreSQL** | nein | Funktionsreich, robust | Wie MariaDB, noch mehr Betriebsaufwand für ein Gerät ohne Techniker |
+| **Schlüssel-Wert-Speicher** (LMDB, RocksDB) | nein | LMDB: kleine, sehr schnelle Leser, ohne Log. RocksDB: hohe Schreibraten | Kein relationales Modell: Zeitpläne, Räume, Zuordnungen und Berichte müssten neu gebaut werden. RocksDB erzeugt **mehr** Schreiblast (Zusammenführung), das ist für eMMC ungünstig. |
+| **Zeitreihendatenbanken** (InfluxDB, TimescaleDB, QuestDB, VictoriaMetrics) | nein | Für große Messreihen gebaut | Eigener, schwerer Dienst. Die Messreihen eines Gateways (einige Räume, Minutentakt, begrenzte Aufbewahrung) sind klein und mit SQLite und Retention ausreichend. |
+| **DuckDB** | nein | Sehr gut für Auswertungen | Für Analyse gebaut, nicht für viele kleine Schreibvorgänge. Als Auswerte-Werkzeug in der Cloud denkbar, nicht auf dem Gerät. |
+
+Es gibt **keine** „IoT-Datenbank“, die besser passt: Die Speziallösungen sind entweder Zeitreihendienste (zu schwer) oder Schlüssel-Wert-Speicher (falsches Modell). Für ein Gerät dieser Größe ist die eingebettete relationale Datenbank der übliche und nüchterne Weg.
+
+### Fehlerfestigkeit von SQLite, fair bewertet
+
+- **Stromverlust:** Mit WAL und `synchronous=FULL` überstehen abgeschlossene Transaktionen einen Stromverlust, unvollständige verschwinden. `NORMAL` im WAL-Modus ist schneller, kann aber die jüngsten abgeschlossenen Transaktionen verlieren (die Datei bleibt konsistent). Im Projekt ist `journal_mode=WAL` und `busy_timeout` gesetzt ([engine.py](../thermoctl/db/engine.py)); ein ausdrückliches `synchronous` steht dort nicht, es gilt die Vorgabe der SQLite-Bibliothek (bei Standardbauweise FULL). **Die Vorgabe wird im Spike auf dem Gerät ausgelesen und als Ziel `FULL` festgeschrieben.**
+- **Verlässlichkeit der Garantie:** Sie gilt nur, wenn die eMMC `fsync` ehrlich beantwortet und der Schreibcache bei Stromverlust nicht verloren geht. Ein Modul mit Schreibcache ohne Pufferung kann gegen die Zusage verstoßen. Das ist **kein SQLite-Problem**, sondern eines der Speicherwahl, und es betrifft jede Datenbank. **Test: mindestens 50 Stromunterbrechungen unter Schreiblast mit anschließender `integrity_check`** (Teil der Abnahme).
+- **WAL und Datenpunkte:** Die Datei darf nur mit der eingebauten Sicherung (Online-Backup, `VACUUM INTO`) kopiert werden, nicht als Dateikopie samt `-wal`. Das steht schon im Abschnitt Datenkonsistenz.
+- **Checkpoints und Wachstum:** Ein begrenzter Checkpoint-Takt (`wal_autocheckpoint`, periodisches `TRUNCATE`) hält die WAL-Datei klein und die Schreiblast vorhersehbar.
+- **Ein Schreiber:** Das passt zum Gateway. Die bestehende Regelschleife schreibt, die Weboberfläche liest überwiegend. Das `busy_timeout` fängt kurze Überschneidungen ab.
+- **Selbstprüfung:** `PRAGMA quick_check` beim Start des Probestarts und `integrity_check` im Datenpunkt. Ein beschädigter Stand löst die Wiederherstellung aus dem Datenpunkt aus (siehe Datenkonsistenz).
+- **Schreiblast:** Größte Hebel sind Aufbewahrungsfristen der Messreihen, gebündelte Schreibvorgänge und eine Seitengröße passend zur eMMC-Blockgröße. Das wird mit der Schreibvolumenmessung verbunden.
+
+### Folgen für das Projekt
+
+- **Nichts ändert sich am Datenbankmodell.** Das Projekt bleibt wie beschlossen datenbankagnostisch: SQLite ist die Vorgabe für das Gateway, MariaDB bleibt Wahlmöglichkeit für große Anlagen. Die N−1-Prüfung und die Datenpunkte laufen für beide.
+- **Zu ergänzen:** ein festgeschriebenes Profil für das Gateway (Journal, `synchronous`, Checkpoint-Takt, Seitengröße) in Konfiguration und Test sowie die Stromausfall-Prüfung mit `integrity_check` in der Abnahme.
+- **Entscheidung bleibt offen, falls** der Spike zeigt, dass das gewählte eMMC-Modul `fsync`-Zusagen nicht hält. Dann hilft ein anderes Modul, keine andere Datenbank.
+
 ## Risiken und Spikes (vor der Umsetzung)
 
 | # | Risiko | Spike / Maßnahme | Nachweis |
@@ -224,6 +323,9 @@ Das Hardware-Konzept verlangt ohnehin einen Test von Stromausfall und Wiederanla
 | R6 | `/healthz` zeigt heute keine Regelung. Ohne besseren Zustand bestätigt der Watchdog einen Stand, der nicht regelt. | Lokalen Gesundheitszustand in thermoctl ergänzen (sicherheitsrelevant, Hauptsession gegenlesen). | Test: Zyklus bleibt stehen → ungesund |
 | R7 | LTE-Volumen eines Systembundles. Das Fleet-Konzept rechnet nur mit Anwendungsupdates. | Bundlegröße messen, Delta-Updates (RAUC „adaptive“) als Option prüfen, Quartalsvolumen in die Tarifrechnung aufnehmen. | Messung |
 | R8 | Datenpunkt und N−1 sind neue Pflichten für jede Migration. Ohne Durchsetzung verfällt die Regel. | CI-Job „Vorgänger gegen migrierte DB“ als Pflichtprüfung. | roter Test zuerst (Regel der Projektinhaber), dann CI |
+| R9 | **Das gewählte eMMC-Modul meldet keine Lebensdauerwerte** oder hält `fsync`-Zusagen nicht. | Beim Pilotmuster Register und Kernel-Werte auslesen, Stromunterbrechungstest mit `integrity_check`. Modul ersetzen, wenn eines von beiden fehlt. Als Kriterium in die Bestellung (Karte 4366C90C). | Auslesen, Messprotokoll |
+| R10 | MCP-Wartungszugang: Rechte, Datenschutz und Prompt-Injection über Gerätedaten (Abschnitt „Wartungszugang per MCP“). | Stufenmodell, befristetes Token, strukturierte Antworten, Bestätigung für Eingriffe außerhalb der Sitzung, Datenschutzprüfung vor dem Pilot. | Test: Ablauf ohne Fleet-Verbindung, Widerruf, fremdes Gateway, Zugriff nach Fristende |
+| R11 | Heartbeat-Erweiterung für Verschleißwerte (`storage`) ändert das Fleet-Protokoll. | Versionierung im Fleet-Repository, ältere Agenten ohne das Feld bleiben gültig. | Test im Fleet-Repository |
 
 ## Umsetzung nach der Hardware-Entscheidung (Vorschlag, keine Zusage)
 
@@ -235,7 +337,10 @@ Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit ei
 4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken.
 5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit.
 6. **RAUC-Bundle-Erzeugung und Fleet-Auslieferung**, lokal per Konsole/USB zuerst.
-7. **Abnahme am echten Muster** (nächster Abschnitt) und erst danach eine Pilotwohnung.
+7. **Verschleiß-Telemetrie:** Agent liest die Werte, Fleet zeigt sie an (Protokollerweiterung, Anzeige, Posteingangseintrag), mit Test und Anzeigebild hell und dunkel.
+8. **Befristeter MCP-Wartungszugang:** Freigabe, Token, Listener, Audit, nach der Datenschutzprüfung. Zuerst Stufe 1 (Lesen).
+9. **Gateway-Profil für SQLite** festschreiben und mit der Stromausfall-Prüfung abnehmen.
+10. **Abnahme am echten Muster** (nächster Abschnitt) und erst danach eine Pilotwohnung.
 
 ## Abnahme (muss jemand ansehen, Tests allein reichen nicht)
 
@@ -245,13 +350,27 @@ Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit ei
 - N−1-Lauf mit echten Datenbeständen (anonymisiert), beide Datenbanken.
 - Fernzugang nach einem Systemupdate mit absichtlich defektem Modemtreiber: Rückfall nach dem Fenster.
 - Schreibvolumen der eMMC über mehrere Tage und Hochrechnung gegen das Datenblatt.
+- Verschleißwerte des Pilotmoduls (Lebensdauer A/B, Vorlaufwert) liegen in Fleet an und ändern sich plausibel mit dem Schreibvolumen.
+- Stromunterbrechungen unter Schreiblast: danach `integrity_check` ohne Befund, `synchronous`-Einstellung als `FULL` ausgelesen.
+- MCP-Wartungszugang: ohne Freigabe keine Antwort am Listener, mit Freigabe nur das eine Gateway und nur die Werkzeuge der Stufe, nach Fristablauf (auch bei getrennter Fleet-Verbindung) und nach Widerruf kein Zugriff, Audit auf Gateway und Hub stimmt überein.
 
-## Entscheidungen für Lino
+## Entscheidungen
 
-1. **A/B mit RAUC (zweistufig) wie empfohlen** oder die einfachere Alternative „nur Anwendungsrollback, Systemupdates nur vor Ort mit Recovery-Weg“? Letzteres spart 32 GB und den Bootloader-Spike, bedeutet aber Vor-Ort-Einsätze bei jedem fehlgeschlagenen Systemupdate.
-2. **32 GB eMMC** statt 16 GB für den Pilot, sobald A/B gewählt ist (Einfluss auf Karte 4366C90C).
-3. **Rückfallzeit:** Darf der Rückfall wegen fehlendem Fernzugang (30 min) länger dauern als die 15 min der Regelung? Empfehlung: ja, als benannte Ausnahme.
-4. **Datenverlust-Grenze:** Ist ein Verlust von höchstens dem Beobachtungsfenster (10 min) an Historie bei einer fehlgeschlagenen Migration akzeptabel? Empfehlung: ja, mit Meldung.
+**Entschieden von Lino am 2.12.2026 (Review 089BE52E): alle vier Entscheidungen der Vorlage wie empfohlen.**
+
+| # | Frage | Entscheidung |
+| --- | --- | --- |
+| 1 | A/B mit RAUC (zweistufig) oder nur Anwendungsrollback mit Vor-Ort-Systemupdates? | **A/B mit RAUC, zweistufig** (Empfehlung) |
+| 2 | eMMC-Größe für den Pilot | **64 GB** (Lino kauft ein Modul mit 64 GB; die Vorlage empfahl mindestens 32 GB, siehe Einfluss auf Karte 4366C90C) |
+| 3 | Rückfallzeit bei fehlendem Fernzugang länger als 15 min? | **Ja, 30 min als benannte Ausnahme** (Empfehlung) |
+| 4 | Verlust von höchstens dem Beobachtungsfenster an Historie bei fehlgeschlagener Migration? | **Ja, bis 10 min, mit Meldung** (Empfehlung) |
+
+**Neu zu entscheiden (aus den Ergänzungen vom 2.12.2026, Empfehlung jeweils zuerst):**
+
+5. **MCP-Wartungszugang einführen?** Ja, nach dem Muster der befristeten Technikerfreigabe: eigener Listener, Token mit Ablauf, drei Stufen (Lesen, Diagnose, Eingriff), Standardstufe Lesen mit höchstens 4 h, Eingriffe nur mit zusätzlicher Bestätigung außerhalb der Sitzung, keine Änderung von Sollwerten, Plänen oder Regelparametern. Alternative: nur SSH wie im Fleet-Konzept.
+6. **Datenschutz der Wartung:** Standardmäßig keine Raum- und Gerätenamen und keine Messreihen in den MCP-Antworten. Ob dafür zusätzlich eine Einwilligung oder vertragliche Grundlage der Mieter nötig ist, klären Lino und die Datenschutzprüfung vor dem Pilot.
+7. **Datenbank:** SQLite bleibt für das Gateway (mit festgeschriebenem Profil und Stromausfall-Prüfung), MariaDB bleibt Wahlmöglichkeit für große Anlagen. Alternative: ein Wechsel nur, falls der Spike zeigt, dass das gewählte Modul `fsync`-Zusagen nicht hält. Dann ersetzt man das Modul, nicht die Datenbank.
+8. **Verschleißwerte in Fleet:** Anzeige je Gateway mit Ampel und Hochrechnung, Eintrag im Posteingang ab gelb, Schwellen nach der Pilotmessung festziehen. Das bestellte Modul muss die Lebensdauerwerte melden (Kriterium der Bestellung).
 
 ## Quellen
 
@@ -262,5 +381,9 @@ Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit ei
 - RAUC, [Integration](https://rauc.readthedocs.io/en/v1.12/integration.html) und [U-Boot-Bootmeth](https://docs.u-boot.org/en/latest/develop/bootstd/rauc.html).
 - Leon Anavi, [Exploring Open Source Dual A/B Update Solutions](https://fosdem.org/2025/events/attachments/fosdem-2025-6299-exploring-open-source-dual-a-b-update-solutions-for-embedded-linux/slides/236750/leon-anav_nHAgFc8.pdf) (Vergleich RAUC, Mender, SWUpdate).
 - [Mender Hub: autoboot.txt auf Raspberry Pi](https://hub.mender.io/t/using-autoboot-txt-on-raspberry-pi/6012).
+
+- SQLite, [Write-Ahead Logging](https://www.sqlite.org/wal.html), [Atomic Commit](https://www.sqlite.org/atomiccommit.html) und [PRAGMA synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous) (Garantien bei Stromverlust, Abhängigkeit von `fsync`).
+- JEDEC eMMC 5.1 (JESD84-B51), Register `DEVICE_LIFE_TIME_EST_TYP_A/B` und `PRE_EOL_INFO`; Linux-Kernel, [`drivers/mmc/core/mmc.c`](https://github.com/torvalds/linux/blob/master/drivers/mmc/core/mmc.c) (sysfs-Attribute `life_time`, zwei Werte, und `pre_eol_info`; im Quelltext am 2.12.2026 gesehen, die ABI-Dokumentation nennt sie nicht).
+- [Model Context Protocol, Spezifikation zu Autorisierung und Sicherheit](https://modelcontextprotocol.io/specification) (Rechtemodell, Eingaben aus Fremdtext).
 
 Die Quellen wurden am 2.12.2026 gesucht, nicht im Einzelnen geprüft. Die Aussage, dass `tryboot` und RAUC auf dem **CM4** funktionieren, ist durch sie **nicht** belegt.
