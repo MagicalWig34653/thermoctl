@@ -48,7 +48,7 @@ from thermoctl.db.models.zone import Zone, ZoneSetpoint
 from thermoctl.domain.zone_settings import on_off_actuators_only
 from thermoctl.integrations.mqtt import client as client_modul
 from thermoctl.integrations.mqtt.client import MqttClient
-from thermoctl.services import cluster, meross_refresh, shadow_run
+from thermoctl.services import cluster, fault_dispatch, meross_refresh, shadow_run
 from thermoctl.services.ingest import advance_zone_state
 
 NOW = datetime(2026, 8, 29, 8, 0)
@@ -2099,7 +2099,9 @@ def test_window_alarm_notices_remember_the_last_known_state_after_restart(
                 assert state is not None and state.window_alarm is alarm
                 return [
                     notice.severity
-                    for notice in app_modul._window_alarm_notices(session, session.get(Setting, 1))
+                    for notice in fault_dispatch._window_alarm_notices(
+                        session, session.get(Setting, 1)
+                    )
                 ]
 
         assert cycle_at(NOW, before) == []

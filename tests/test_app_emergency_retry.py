@@ -30,6 +30,7 @@ from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.sensor_failure import SensorFailureEpisode
 from thermoctl.domain import emergency_operation
 from thermoctl.domain.fault_notice import FaultNotice
+from thermoctl.services import fault_dispatch
 
 
 @pytest.fixture
@@ -42,9 +43,9 @@ def fabrik(tmp_path: Path) -> Iterator[sessionmaker[Session]]:
 
 @pytest.fixture(autouse=True)
 def _no_stale_in_flight() -> Iterator[None]:
-    app_modul._emergency_in_flight.clear()
+    fault_dispatch._emergency_in_flight.clear()
     yield
-    app_modul._emergency_in_flight.clear()
+    fault_dispatch._emergency_in_flight.clear()
 
 
 class Sender:
@@ -70,12 +71,14 @@ def _seed(fabrik: sessionmaker[Session], **episode_kwargs: object) -> int:
         return _episode(session, zone, **episode_kwargs).id  # type: ignore[arg-type]
 
 
-def _cycle(fabrik: sessionmaker[Session], now: datetime = NOW) -> list[app_modul.EmergencyDispatch]:
+def _cycle(
+    fabrik: sessionmaker[Session], now: datetime = NOW
+) -> list[fault_dispatch.EmergencyDispatch]:
     """What the shadow loop does per cycle: plan inside the transaction, commit."""
     from thermoctl.db.models.operations import Setting
 
     with session_scope(fabrik) as session:
-        return app_modul._emergency_notices(session, now, session.get(Setting, 1))
+        return fault_dispatch._emergency_notices(session, now, session.get(Setting, 1))
 
 
 def _state(fabrik: sessionmaker[Session], episode_id: int) -> str:
@@ -87,12 +90,12 @@ def _state(fabrik: sessionmaker[Session], episode_id: int) -> str:
 
 async def _send(
     fabrik: sessionmaker[Session],
-    dispatches: list[app_modul.EmergencyDispatch],
+    dispatches: list[fault_dispatch.EmergencyDispatch],
     *,
     send: bool = True,
 ) -> None:
     for dispatch in dispatches:
-        await app_modul._deliver_emergency_notice(fabrik, object(), dispatch, send=send)  # type: ignore[arg-type]
+        await fault_dispatch._deliver_emergency_notice(fabrik, object(), dispatch, send=send)  # type: ignore[arg-type]
 
 
 @pytest.mark.anyio
@@ -100,7 +103,7 @@ async def test_entered_success_sends_exactly_one_notice(
     fabrik: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sender = Sender()
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(fabrik)
 
     dispatches = _cycle(fabrik)
@@ -119,14 +122,14 @@ async def test_crash_between_commit_and_send_retries_once_after_restart(
     fabrik: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sender = Sender()
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(fabrik)
 
     _cycle(fabrik)  # committed `melden_laeuft`, then the process dies: no send
     assert sender.sent == []
     assert _state(fabrik, episode_id) == "melden_laeuft"
 
-    app_modul._emergency_in_flight.clear()  # restart: nothing is in flight any more
+    fault_dispatch._emergency_in_flight.clear()  # restart: nothing is in flight any more
     dispatches = _cycle(fabrik)
     assert [(d.episode_id, d.is_retry) for d in dispatches] == [(episode_id, True)]
     assert dispatches[0].notice.severity == "stoerung"
@@ -144,7 +147,7 @@ async def test_a_failed_first_send_is_retried_once_and_never_a_third_time(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     sender = Sender([False, False])
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(fabrik)
 
     await _send(fabrik, _cycle(fabrik))
@@ -169,7 +172,7 @@ async def test_a_failed_first_send_then_successful_retry_ends_in_the_final_state
     fabrik: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sender = Sender([False, True])
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(fabrik)
 
     await _send(fabrik, _cycle(fabrik))
@@ -185,7 +188,7 @@ async def test_a_raising_deliver_counts_as_a_failed_attempt(
     fabrik: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sender = Sender([RuntimeError("boom"), RuntimeError("boom")])
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(fabrik)
 
     await _send(fabrik, _cycle(fabrik))
@@ -200,7 +203,7 @@ async def test_resolved_notice_success_sends_exactly_one_entwarnung(
     fabrik: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sender = Sender()
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(
         fabrik,
         notification_state="gemeldet",
@@ -222,7 +225,7 @@ async def test_resolved_notice_crash_retries_once_and_never_a_third_time(
     fabrik: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sender = Sender([False])
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(
         fabrik,
         notification_state="entwarnung_laeuft",
@@ -245,7 +248,7 @@ async def test_resolved_notice_failed_first_send_is_retried_next_cycle(
     fabrik: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sender = Sender([False, False])
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(
         fabrik,
         notification_state="gemeldet",
@@ -268,7 +271,7 @@ async def test_a_switched_off_notice_kind_skips_the_send_but_closes_the_state(
     """`notify_sensor_faults` off: unchanged -- nothing is sent, the episode still
     moves on (no retry loop for a notice that is switched off on purpose)."""
     sender = Sender()
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(fabrik)
 
     await _send(fabrik, _cycle(fabrik), send=False)
@@ -283,7 +286,7 @@ def test_an_episode_whose_send_is_still_in_flight_is_not_retried(
 ) -> None:
     episode_id = _seed(fabrik)
     _cycle(fabrik)
-    app_modul._emergency_in_flight.add(episode_id)
+    fault_dispatch._emergency_in_flight.add(episode_id)
 
     assert _cycle(fabrik) == []
     assert _state(fabrik, episode_id) == "melden_laeuft"
@@ -306,7 +309,7 @@ async def test_a_deactivated_episode_in_the_intermediate_state_is_retried_withou
     the meantime: the (missing) Stoerungsmeldung is still retried, but the episode then
     closes without an Entwarnung -- unchanged deactivation contract."""
     sender = Sender()
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     episode_id = _seed(
         fabrik,
         notification_state="melden_laeuft",
@@ -344,6 +347,7 @@ async def _run_loop_once(
     )
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
     monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
     monkeypatch.setattr(app_modul, "cycle", lambda *_a, **_k: None)
     monkeypatch.setattr(app_modul, "advance_zone_state", lambda *_a, **_k: None)
 
@@ -364,7 +368,7 @@ async def test_the_shadow_loop_sends_the_emergency_notice_and_then_marks_it_geme
 
     assert [n.key for n in sender.sent] == [f"notbetrieb:{episode_id}"]
     assert _state(fabrik, episode_id) == "gemeldet"
-    assert app_modul._emergency_in_flight == set()
+    assert fault_dispatch._emergency_in_flight == set()
 
 
 @pytest.mark.anyio
