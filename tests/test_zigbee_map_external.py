@@ -22,7 +22,7 @@ from thermoctl.app import _process_mqtt_message
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
 from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import Settings, get_settings
-from thermoctl.db.models.device import Device, ZoneDevice
+from thermoctl.db.models.device import ZoneDevice
 from thermoctl.domain import zigbee_map as zm
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
@@ -159,4 +159,82 @@ async def test_rooms_are_matched_to_the_external_devices_not_to_local_namesakes(
     nodes = {n["name"]: n for n in client.get("/ui-api/zigbee-map").json()["nodes"]}
     assert nodes[friendly]["device_id"] == external.id
     assert nodes[friendly]["rooms"] == ["Küche"]
-    assert isinstance(local, Device)
+
+
+def test_second_external_refresh_is_throttled_and_sends_nothing(
+    external_env: None, client_als: Als
+) -> None:
+    client = client_als(MANAGE)
+    app = _app(client)
+    external = Spy()
+    app.state.external_zigbee = external
+    app.state.zigbee_map = zm.ZigbeeMapState()
+    assert _post(client).status_code == 202
+    second = _post(client)
+    assert second.status_code == 429
+    assert len(external.calls) == 1
+
+
+def test_external_connection_that_refuses_the_request_is_503_and_starts_no_throttle(
+    external_env: None, client_als: Als
+) -> None:
+    client = client_als(MANAGE)
+    app = _app(client)
+    # Echter externer Client ohne Verbindung: `publishing` liefert False.
+    app.state.external_zigbee = MqttClient(
+        get_settings(), AsyncMock(), switching_allowed=False, external=True
+    )
+    app.state.zigbee_map = zm.ZigbeeMapState()
+    assert _post(client).status_code == 503
+    assert zm.zigbee_map_state(app).retry_after_s() == 0
+
+
+@pytest.mark.anyio
+async def test_only_a_local_namesake_gets_no_room_from_an_external_map(
+    external_env: None, client_als: Als, session: Session
+) -> None:
+    role(session, "actuator")
+    local = create_device(session, "Küche Heizung")
+    session.add(
+        ZoneDevice(
+            zone_id=create_zone(session, "Wohnen").id,
+            device_id=local.id,
+            device_role_id=role(session, "actuator").id,
+        )
+    )
+    session.flush()
+    client = client_als(MANAGE)
+    app = _app(client)
+    app.state.zigbee_map = zm.ZigbeeMapState()
+    await _process_mqtt_message(
+        app, get_settings(), EXTERNAL_RESPONSE, (FIXTURES / "gesund.json").read_bytes(), external=True
+    )
+    node = next(n for n in client.get("/ui-api/zigbee-map").json()["nodes"] if n["name"] == "Küche Heizung")
+    assert node["device_id"] is None and node["rooms"] == []
+
+
+@pytest.mark.anyio
+async def test_stale_external_device_is_not_matched_without_external_source(
+    client_als: Als, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("THERMOCTL_Z2M_EXTERNAL_HOST", raising=False)
+    get_settings.cache_clear()
+    role(session, "actuator")
+    stale = create_device(session, "Küche Heizung")
+    stale.is_external_zigbee = True  # Altlast einer entfernten externen Quelle
+    session.add(
+        ZoneDevice(
+            zone_id=create_zone(session, "Küche").id,
+            device_id=stale.id,
+            device_role_id=role(session, "actuator").id,
+        )
+    )
+    session.flush()
+    client = client_als(MANAGE)
+    app = _app(client)
+    app.state.zigbee_map = zm.ZigbeeMapState()
+    await _process_mqtt_message(
+        app, get_settings(), "zigbee2mqtt/bridge/response/networkmap", (FIXTURES / "gesund.json").read_bytes()
+    )
+    node = next(n for n in client.get("/ui-api/zigbee-map").json()["nodes"] if n["name"] == "Küche Heizung")
+    assert node["device_id"] is None
