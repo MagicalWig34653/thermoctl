@@ -417,10 +417,8 @@
         {/each}
       </div>
     </section>
-  {:else if map.state !== 'none' || map.mqtt_enabled}
-    <p class="mb-6 text-muted-foreground" data-testid="zg-empty">
-      {map.state === 'none' ? 'Noch keine Knoten bekannt.' : 'Die Karte enthält noch keine Knoten.'}
-    </p>
+  {:else if map.taken_at}
+    <p class="mb-6 text-muted-foreground" data-testid="zg-empty">Die Karte enthält keine Knoten.</p>
   {/if}
 
   <p class="text-sm text-muted-foreground" data-testid="zg-note">{LQI_NOTE}</p>

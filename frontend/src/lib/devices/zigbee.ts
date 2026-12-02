@@ -132,7 +132,9 @@ export function refreshFailure(error: unknown): RefreshFailure {
 export type Tone = 'ok' | 'neutral' | 'error';
 
 export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: string; tone: Tone } {
-  if (timedOut) return { text: 'Veraltet – Abruf ohne Antwort', tone: 'error' };
+  if (timedOut) {
+    return { text: state === 'none' ? 'Abruf ohne Antwort' : 'Veraltet – Abruf ohne Antwort', tone: 'error' };
+  }
   switch (state) {
     case 'ok': return { text: 'Aktuell', tone: 'ok' };
     case 'requested': return { text: 'Wird abgerufen', tone: 'neutral' };
@@ -149,8 +151,9 @@ export function pageNotice(map: ZigbeeMap, nowMs: number = Date.now()): { tone: 
     };
   }
   if (map.request_timed_out) {
-    const stand = relativeAge(map.taken_at, nowMs) ?? 'noch keine Karte';
-    return { tone: 'warn', text: `z2m hat auf den Abruf nicht geantwortet (Stand der Karte: ${stand}). „Karte neu abrufen“ versucht es erneut.` };
+    const stand = relativeAge(map.taken_at, nowMs);
+    const context = stand ? `Stand der Karte: ${stand}.` : 'Es liegt noch keine Karte vor.';
+    return { tone: 'warn', text: `Zigbee2MQTT hat auf den Abruf nicht geantwortet. ${context}` };
   }
   if (map.state === 'error') {
     const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';

@@ -299,7 +299,7 @@ def test_unanswered_request_is_not_shown_as_current(
     try:
         expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Antwort")
         expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "z2m hat auf den Abruf nicht geantwortet (Stand der Karte: vor 15 Minuten)"
+            "Zigbee2MQTT hat auf den Abruf nicht geantwortet. Stand der Karte: vor 15 Minuten."
         )
         expect(page.get_by_test_id("zg-refresh")).to_be_enabled()
         expect(page.locator("[data-node]")).to_have_count(12)
@@ -514,13 +514,13 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
         _assert_only_the_request_was_written(broker, 1)
         if os.environ.get("THERMOCTL_CAPTURE_ZIGBEE_TIMEOUT"):
             expect(page.get_by_test_id("zg-state")).to_have_text(
-                "Veraltet – Abruf ohne Antwort", timeout=195_000,
+                "Abruf ohne Antwort", timeout=195_000,
             )
             for scheme, width in SCHEMES:
                 timed_out, _ = _open(browser, server, scheme, width)
                 try:
                     expect(timed_out.get_by_test_id("zg-state")).to_have_text(
-                        "Veraltet – Abruf ohne Antwort"
+                        "Abruf ohne Antwort"
                     )
                     _shot(timed_out, scheme, width, "zeitueberschreitung")
                 finally:
