@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>Sonoff Dongle Max: zwei Funkwege, und das 2,4-GHz-Band mit dem Kanalplan des Gateways</title>
+  <rect width="1000" height="400" fill="#ffffff"/>
+  <!-- Dongle -->
+  <rect x="20" y="30" width="440" height="250" rx="12" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+  <text x="240" y="56" text-anchor="middle" font-weight="700" font-size="15">Sonoff Dongle Max (Dongle-M)</text>
+  <rect x="40" y="76" width="260" height="70" rx="8" fill="#fef9c3" stroke="#a16207"/>
+  <text x="170" y="100" text-anchor="middle" font-weight="700">ESP32 (WLAN, nur 2,4 GHz)</text>
+  <text x="170" y="120" text-anchor="middle" fill="#334155">Client; Hotspot nur zur Einrichtung</text>
+  <text x="170" y="138" text-anchor="middle" fill="#334155">(10 Minuten, Taste schaltet wieder ein)</text>
+  <rect x="40" y="176" width="260" height="70" rx="8" fill="#e0f2fe" stroke="#0369a1"/>
+  <text x="170" y="200" text-anchor="middle" font-weight="700">EFR32MG24 (Zigbee, Thread)</text>
+  <text x="170" y="220" text-anchor="middle" fill="#334155">IEEE 802.15.4, 2,4 GHz</text>
+  <text x="170" y="238" text-anchor="middle" fill="#334155">Koordinator, Router oder Thread-RCP</text>
+  <line x1="300" y1="111" x2="372" y2="111" stroke="#a16207" stroke-width="2.5"/>
+  <line x1="300" y1="211" x2="372" y2="211" stroke="#0369a1" stroke-width="2.5"/>
+  <rect x="372" y="96" width="70" height="30" rx="6" fill="#fff" stroke="#a16207"/>
+  <text x="407" y="116" text-anchor="middle" font-weight="700">SMA</text>
+  <rect x="372" y="196" width="70" height="30" rx="6" fill="#fff" stroke="#0369a1"/>
+  <text x="407" y="216" text-anchor="middle" font-weight="700">SMA</text>
+  <text x="240" y="268" text-anchor="middle" fill="#92400e" font-weight="700">Zwei Antennen = zwei getrennte Funkteile.</text>
+  <!-- Notes -->
+  <text x="20" y="312" fill="#334155" font-weight="700">Belegt:</text>
+  <text x="20" y="332" fill="#334155">Zwei Chips, zwei SMA-Buchsen „für WLAN und Zigbee“, WLAN nur 2,4 GHz.</text>
+  <text x="20" y="360" fill="#9f1239" font-weight="700">Offen:</text>
+  <text x="20" y="380" fill="#334155">Welche Buchse zu welchem Chip gehört; Diversity wird nirgends beschrieben.</text>
+  <!-- Channel bar -->
+  <text x="780" y="42" text-anchor="middle" font-weight="700" font-size="15">2,4-GHz-Band, Kanalplan des Gateways</text>
+  <line x1="600" y1="250" x2="985" y2="250" stroke="#334155" stroke-width="2"/>
+  <text x="600" y="272" text-anchor="middle" fill="#334155">2400</text>
+  <text x="780" y="272" text-anchor="middle" fill="#334155">2440</text>
+  <text x="960" y="272" text-anchor="middle" fill="#334155">2480 MHz</text>
+  <!-- WLAN Kanal 1 (Gateway-AP) -->
+  <rect x="604" y="90" width="99" height="70" rx="6" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+  <text x="654" y="116" text-anchor="middle" font-weight="700">AP</text>
+  <text x="654" y="134" text-anchor="middle" fill="#334155">Kanal 1</text>
+  <text x="654" y="150" text-anchor="middle" fill="#334155">(USB-Stick)</text>
+  <!-- WLAN Kanal 6 -->
+  <rect x="715" y="90" width="98" height="70" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="4 3"/>
+  <text x="764" y="125" text-anchor="middle" fill="#64748b">Kanal 6</text>
+  <text x="764" y="143" text-anchor="middle" fill="#64748b">(Nachbarn)</text>
+  <!-- WLAN Kanal 11 Mieter -->
+  <rect x="826" y="90" width="98" height="70" rx="6" fill="#fff" stroke="#334155" stroke-dasharray="6 4"/>
+  <text x="875" y="116" text-anchor="middle" font-weight="700">Mieter-Router</text>
+  <text x="875" y="134" text-anchor="middle" fill="#334155">z. B. Kanal 11</text>
+  <text x="875" y="150" text-anchor="middle" fill="#334155">(gibt er vor)</text>
+  <!-- Zigbee -->
+  <rect x="933" y="180" width="12" height="60" fill="#0369a1"/>
+  <rect x="957" y="180" width="12" height="60" fill="#0369a1"/>
+  <text x="939" y="172" text-anchor="middle" fill="#0369a1" font-weight="700">25</text>
+  <text x="963" y="172" text-anchor="middle" fill="#0369a1" font-weight="700">26</text>
+  <text x="900" y="206" text-anchor="end" fill="#0369a1" font-weight="700">Zigbee</text>
+  <text x="900" y="224" text-anchor="end" fill="#334155">oberhalb der</text>
+  <text x="900" y="240" text-anchor="end" fill="#334155">WLAN-Kanäle</text>
+  <!-- Legende -->
+  <text x="600" y="312" fill="#334155" font-weight="700">Merke</text>
+  <text x="600" y="332" fill="#334155">Der Dongle Max erzeugt kein zusätzliches Band. Ein Panel-AP auf ihm</text>
+  <text x="600" y="350" fill="#334155">läge im selben Band, im selben Gehäuse wie sein Zigbee-Chip.</text>
+  <text x="600" y="378" fill="#334155" font-style="italic">Kanalplan: Zigbee 25 oder 26, Gateway-AP Kanal 1 (Labortest 4).</text>
+</svg>
