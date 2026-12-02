@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     secret_key: SecretStr = Field(min_length=32)
     bind_host: str = "0.0.0.0"  # noqa: S104 — intentional in the container
     bind_port: int = 8000
+    gateway_health_port: int | None = Field(default=None, ge=1, le=65535)
+    gateway_health_window_seconds: int = Field(default=600, ge=1)
+    # A primary broker without Zigbee2MQTT can still carry HA or Matter traffic.
+    gateway_health_require_local_zigbee: bool = True
     # Path prefix the interface is served under -- e.g. behind a reverse proxy that
     # publishes it below a path instead of at the domain root. The motivating case is
     # running as a Home Assistant add-on: Home Assistant's Ingress proxies the

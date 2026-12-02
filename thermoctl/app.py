@@ -69,6 +69,7 @@ from thermoctl.integrations.mqtt.commands import (
 from thermoctl.integrations.mqtt.zigbee2mqtt import (
     MessageKind,
     bridge_reachable,
+    health_response_topic,
     trim,
 )
 from thermoctl.integrations.notification import deliver
@@ -78,6 +79,7 @@ from thermoctl.services import cluster
 from thermoctl.services.fault_dispatch import (
     audit_notice,
 )
+from thermoctl.services.gateway_health import GatewayHealth
 from thermoctl.services.ingest import process_message
 from thermoctl.services.meross_session import MerossSessionCache
 from thermoctl.services.publishing import (
@@ -274,6 +276,10 @@ async def _process_mqtt_message(
     if not external and settings.z2m_external_host is not None:
         return
     base = settings.z2m_external_base_topic if external else settings.mqtt_base_topic
+    health: GatewayHealth | None = getattr(app.state, "gateway_health", None)
+    if health is not None and topic == health_response_topic(base):
+        health.coordinator_response(payload)
+        return
     trimmed = trim(topic, base)
     if trimmed.kind == MessageKind.NETZKARTE:
         # The answer to our own network-map request: not a device message, so it never
@@ -298,6 +304,8 @@ async def _process_mqtt_message(
         if reachable is not None:
             notice = bridge_notice(app.state.bridge_reachable, reachable)
             app.state.bridge_reachable = reachable
+            if health is not None:
+                health.coordinator_changed(reachable)
     setting_row: Setting | None = None
     with session_scope(app.state.session_factory) as session:
         process_message(
@@ -380,6 +388,18 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # Each MQTT connection is opt-in. Building a test app must not open sockets.
     settings = get_settings()
+    local_zigbee = settings.z2m_external_host is None
+    require_local_coordinator = (
+        local_zigbee and settings.mqtt_enabled and settings.gateway_health_require_local_zigbee
+    )
+    health = (
+        GatewayHealth(
+            settings.gateway_health_window_seconds,
+            require_coordinator=not local_zigbee or require_local_coordinator,
+        )
+        if settings.gateway_health_port is not None else None
+    )
+    app.state.gateway_health = health
     app.state.bridge_reachable = None
     app.state.publisher = None
     app.state.external_zigbee = None
@@ -415,17 +435,29 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.sending_allowed = control_armed_at_startup(session)
     background_tasks: list[asyncio.Task[None]] = []
     if settings.mqtt_enabled:
+        def primary_disconnected() -> None:
+            if health is not None:
+                health.broker_disconnected(carries_coordinator=local_zigbee)
+
         client = MqttClient(
             settings,
             lambda topic, payload: _process_mqtt_message(app, settings, topic, payload),
             switching_allowed=app.state.sending_allowed,
             extra_subscriptions=command_subscriptions(settings.mqtt_prefix),
+            on_disconnect=primary_disconnected if health is not None else None,
+            check_coordinator=health is not None and require_local_coordinator,
         )
         app.state.publisher = client
+        if health is not None:
+            health.clients.append(client)
+            if require_local_coordinator:
+                health.coordinator = (client, settings.mqtt_base_topic)
         background_tasks.append(asyncio.create_task(client.run()))
     if settings.z2m_external_host is not None:
         def reset_bridge_reachability() -> None:
             app.state.bridge_reachable = None
+            if health is not None:
+                health.broker_disconnected(carries_coordinator=True)
 
         external_zigbee = MqttClient(
             settings,
@@ -435,8 +467,12 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             switching_allowed=app.state.sending_allowed,
             external=True,
             on_disconnect=reset_bridge_reachability,
+            check_coordinator=health is not None,
         )
         app.state.external_zigbee = external_zigbee
+        if health is not None:
+            health.clients.append(external_zigbee)
+            health.coordinator = (external_zigbee, settings.z2m_external_base_topic)
         background_tasks.append(asyncio.create_task(external_zigbee.run()))
     if settings.fleet_zigbee_snapshot is not None and (
         settings.mqtt_enabled or settings.z2m_external_host is not None
@@ -452,6 +488,10 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             if app.state.mcp_http_app is not None:
                 mcp_app = app.state.mcp_http_app
                 await stack.enter_async_context(mcp_app.router.lifespan_context(mcp_app))
+            if health is not None and settings.gateway_health_port is not None:
+                await stack.enter_async_context(
+                    health.listen(settings.gateway_health_port, app.state.engine)
+                )
             yield
     finally:
         # Cancel and wait, not just cancel: otherwise a task that is currently stuck

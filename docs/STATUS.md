@@ -8,6 +8,14 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Zigbee-Kopplung sperren und den Ausfallgrund für eine gezielte Wiederherstellung übergeben.
   SQLite-Alembic-Migrationen führen auch Batch-DDL in einer Transaktion aus. Bedienung und
   Voraussetzungen stehen im [Datenpunkt-Handbuch](datenpunkt.md).
+- **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
+  den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
+  vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss
+  eine aktuelle Health-Antwort zur Anfrage passen. Der Watchdog kann
+  nach dem durchgängigen Beobachtungsfenster (Standard 600 s) den Probestart bestätigen.
+  [Konfiguration und Protokoll](konzept-gateway-updates.md#lokaler-prüfanschluss-r6).
+  Lässt sich der Prüfport nicht öffnen (belegt), startet der Dienst samt Regelung trotzdem, protokolliert den
+  Fehler und bietet keinen Prüfzustand an; der Watchdog kann dann nicht bestätigen (Gegenlesen 2026-12-02).
 - **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
 - **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
   `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das skalierbare Diagramm
@@ -56,7 +64,7 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`); Daten nach der Regel
   „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Entschieden (Lino,
   2.12.2026): die vier Fragen der Vorlage wie empfohlen; Pilot-Hardware bestellt (CM5 mit 64 GB eMMC,
-  CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Offen: Spike RAUC mit
+  CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Ausstehend sind die Watchdog-Anbindung und der RAUC-Spike mit
   `tryboot` am gelieferten CM5 (Karte BAC55EB3, Ausweichweg U-Boot) und die Fragen 5 bis 8 am Dokumentende
   (MCP-Wartungszugang, Datenschutz, Datenbank, Verschleißwerte).
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
