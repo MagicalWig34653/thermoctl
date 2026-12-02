@@ -7,7 +7,7 @@ Planungsstand 2.12.2026, Entscheidungsvorlage (Karte 0B05D15A). Es gibt kein Dep
 **Zweistufig, mit einer gemeinsamen Datenregel.**
 
 1. **Anwendungsupdates (häufig, 100–300 MB)** bleiben, was sie nach dem Fleet-Konzept schon sind: ein Austausch verifizierter Container-Revisionen durch den Watchdog. Die vorige Revision bleibt auf dem Gerät. Hier ist kein A/B-System nötig.
-2. **Systemupdates (selten, Kernel, Firmware, Container-Laufzeit, Watchdog, Agent)** laufen als **A/B-Update mit RAUC** auf einem **schreibgeschützten Root-Dateisystem** und einer **gemeinsamen, beschreibbaren Datenpartition** (`/data`). Der Raspberry-Pi-Bootloader schaltet per `tryboot` zurück, wenn der neue Stand nicht bestätigt wird.
+2. **Systemupdates (selten, Kernel, Firmware, Container-Laufzeit, Watchdog, Agent)** laufen als **A/B-Update mit RAUC** auf einem **schreibgeschützten Root-Dateisystem** und einer **gemeinsamen, beschreibbaren Datenpartition** (`/data`). Der Raspberry-Pi-Bootloader fällt per `tryboot` auf den alten Slot zurück, wenn der neue Stand nicht bestätigt wird.
 3. **Datenregel für beide Stufen:** Jede Version muss mit dem Datenstand ihrer Vorgängerversion laufen (**N−1-Kompatibilität**, Expand/Contract), vor jeder Migration entsteht ein **Datenpunkt** (konsistente Kopie von DB, Zigbee-Daten und Matter-Speicher), und Zigbee-/Matter-Daten werden bei einem Rückfall **nicht** auf einen älteren Stand zurückgesetzt.
 
 btrfs/ZFS-Snapshots und ein reines „read-only plus Datenpartition“ ohne zweiten Slot erfüllen die Anforderungen nicht (Begründung unten). Das Schreibschutz-und-Datenpartition-Prinzip bleibt trotzdem Baustein der Empfehlung.
@@ -204,8 +204,8 @@ Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`
 | Phase | Ergebnis | Warum |
 | --- | --- | --- |
 | Download nach `data/staging` | Staging unvollständig, System unberührt, Download wird fortgesetzt oder verworfen | Hashprüfung vor dem Schreiben. |
-| Schreiben in den inaktiven Slot | Aktiver Slot unberührt, Gerät startet im alten Stand. Der halb beschriebene Slot gilt als ungültig | RAUC schaltet erst nach vollständiger Installation um. |
-| Umschalten der Boot-Reihenfolge | Alter oder neuer Slot, aber nie ein halber Zustand | Muss im Spike nachgewiesen werden. `autoboot.txt` ist klein (Grenze 512 Byte). Schreibreihenfolge und Sync prüfen. |
+| Schreiben in den inaktiven Slot | Aktiver Slot unberührt, Gerät startet im alten Stand. Der halb beschriebene Slot gilt als ungültig | RAUC trägt den neuen Slot erst nach vollständiger Installation als Startziel ein. |
+| Wechsel der Boot-Reihenfolge | Alter oder neuer Slot, aber nie ein halber Zustand | Muss im Spike nachgewiesen werden. `autoboot.txt` ist klein (Grenze 512 Byte). Schreibreihenfolge und Sync prüfen. |
 | Probestart | **Rückfall auf den alten Slot.** Ein Kaltstart löscht das `tryboot`-Flag (Quelle: CM5-Projekt) | Sicher, aber das Update gilt als gescheitert und die DB kann schon migriert sein. Deshalb N−1. Der Watchdog zählt Fehlversuche und stoppt Wiederholungen. |
 | Bestätigung | Nach der Bestätigung gilt der neue Stand | Das Umschreiben des Standardslots muss atomar genug sein, im Spike mit Unterbrechungen zu belegen. |
 | Migration der DB | SQLite hält die Transaktion. Bei Abbruch greift die Wiederherstellung aus dem Datenpunkt | Ob die Alembic-Batch-Migrationen auf SQLite vollständig in einer Transaktion laufen, ist **zu prüfen**. |
