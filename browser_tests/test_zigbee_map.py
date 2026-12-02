@@ -82,8 +82,10 @@ class Backend:
         self.get_queue: list[dict[str, Any]] = [get]
         self.post: tuple[int, dict[str, Any], dict[str, str]] | None = None
         self.posts = 0
+        self.gets = 0
 
     def on_get(self, route: Route) -> None:
+        self.gets += 1
         body = self.get_queue[0] if len(self.get_queue) == 1 else self.get_queue.pop(0)
         route.fulfill(status=200, json=body, headers={"Cache-Control": "no-store"})
 
@@ -258,6 +260,46 @@ def test_error_answer_keeps_the_older_map_visible(
         expect(page.locator("[data-node]")).to_have_count(12)  # ältere Karte bleibt sichtbar
         _no_horizontal_scroll(page)
         assert errors == []
+    finally:
+        page.context.close()
+
+
+def test_unanswered_request_is_not_shown_as_current(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=None))
+    page, errors = _open(browser, live_server, "light", 1100, backend)
+    try:
+        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Antwort")
+        expect(page.get_by_test_id("zg-notices")).to_contain_text(
+            "z2m hat auf den Abruf nicht geantwortet (Stand der Karte: vor 15 Minuten)"
+        )
+        expect(page.get_by_test_id("zg-refresh")).to_be_enabled()
+        expect(page.locator("[data-node]")).to_have_count(12)
+        gets = backend.gets
+        page.wait_for_timeout(6500)  # länger als das Nachladeintervall: es wird nicht nachgeladen
+        assert backend.gets == gets
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+def test_refresh_button_points_only_to_an_existing_wait_hint(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    backend = Backend(fixture("requested", next_in_s=120))
+    page, errors = _open(browser, live_server, "light", 1100, backend)
+    try:
+        expect(page.get_by_test_id("zg-state")).to_have_text("Wird abgerufen")
+        expect(page.get_by_test_id("zg-wait")).to_have_count(0)
+        expect(page.get_by_test_id("zg-refresh")).not_to_have_attribute("aria-describedby", "zg-wait")
+    finally:
+        page.context.close()
+
+    page, errors = _open(browser, live_server, "light", 1100, Backend(fixture("ok", next_in_s=120)))
+    try:
+        expect(page.get_by_test_id("zg-wait")).to_have_count(1)
+        expect(page.get_by_test_id("zg-refresh")).to_have_attribute("aria-describedby", "zg-wait")
     finally:
         page.context.close()
 
