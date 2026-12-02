@@ -56,6 +56,7 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select, text
 
 import thermoctl.app as thermoctl_app
+import thermoctl.services.shadow_loop as shadow_loop
 from tests.helpers import (
     capability,
     create_device,
@@ -302,7 +303,11 @@ class Anlage:
         self.beobachtet: list[tuple[str, str, bool]] = []
         self.zonen: dict[str, int] = {}
         self._tasks: list[asyncio.Task[None]] = []
-        self._uhr_patch = mock.patch.object(thermoctl_app, "utcnow", self.uhr)
+        # The clock is read by `app.py` (commands, MQTT intake) and by the shadow loop.
+        self._uhr_patches = [
+            mock.patch.object(thermoctl_app, "utcnow", self.uhr),
+            mock.patch.object(shadow_loop, "utcnow", self.uhr),
+        ]
         self._beobachter: aiomqtt.Client | None = None
         self._ha: aiomqtt.Client | None = None
         self.client: MqttClient | None = None
@@ -373,7 +378,8 @@ class Anlage:
             return zone.id
 
     async def hochfahren(self) -> None:
-        self._uhr_patch.start()
+        for uhr_patch in self._uhr_patches:
+            uhr_patch.start()
         self.datenbank_anlegen()
         await self.knoten.starten()
         host, port = self.knoten.url.removeprefix("mqtt://").split(":")
@@ -457,7 +463,8 @@ class Anlage:
                     await client.__aexit__(None, None, None)
         await self.knoten.beenden()
         self.engine.dispose()
-        self._uhr_patch.stop()
+        for uhr_patch in self._uhr_patches:
+            uhr_patch.stop()
 
     # -- Warten ---------------------------------------------------------------------------
 
@@ -1408,18 +1415,19 @@ async def test_fensteralarm_nach_migration_meldet_entwarnung(
         waiting.clear()
         step.release()
         await asyncio.wait_for(waiting.wait(), 5)
-        await asyncio.gather(*thermoctl_app._running_notices)
+        await asyncio.gather(*shadow_loop._running_notices)
         with anlage.factory() as session:
             state = session.get(ZoneState, zone)
             assert state is not None and state.window_alarm is expected
 
-    monkeypatch.setattr(thermoctl_app, "_shadow_interval_s", interval)
+    monkeypatch.setattr(shadow_loop, "_shadow_interval_s", interval)
+    monkeypatch.setattr(shadow_loop, "get_settings", lambda: anlage.einstellungen)
     monkeypatch.setattr(thermoctl_app, "get_settings", lambda: anlage.einstellungen)
     app = FastAPI()
     app.state.session_factory = anlage.factory
     app.state.publisher = anlage.client
     app.state.publication_state = publishing.PublicationState()
-    loop = asyncio.create_task(thermoctl_app._shadow_loop(app))
+    loop = asyncio.create_task(shadow_loop._shadow_loop(app))
     try:
         await asyncio.wait_for(waiting.wait(), 5)
         if unbekannt != "aussenwert":
