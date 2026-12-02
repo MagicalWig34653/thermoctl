@@ -146,3 +146,32 @@ test('Layout: der Ausschnitt (bounds) umschließt alle Knoten mit Rand und ist k
   const empty = layoutZigbeeMap([], []);
   assert.ok(empty.bounds.width > 0 && empty.bounds.height > 0);
 });
+
+test('LQI-Beschriftung: verdeckt weder Knoten noch Namen der Nachbarn (kurze, schwache Verbindung)', async () => {
+  const { labelObstacles, lqiLabelAt, LQI_LABEL } = await import('../src/lib/devices/zigbee-layout.ts');
+  const mk = (id: string, name: string, kind: ZigbeeNode['kind'], depth: number, weak = false): ZigbeeNode => ({
+    id, name, kind, network_address: null, manufacturer: null, model: null, last_seen: null, depth,
+    best_lqi: weak ? 40 : 170, weak, hint: weak ? 'Repeater nötig?' : null, device_id: null, rooms: weak ? ['Keller'] : [],
+  });
+  const nodes = [mk('a', 'Coordinator', 'coordinator', 0), mk('b', 'Flur Router', 'router', 1), mk('c', 'Keller Heizung', 'end_device', 2, true)];
+  const links: ZigbeeLink[] = [
+    { source: 'b', target: 'a', lqi: 170, lqi_forward: 170, lqi_reverse: 170, quality: 'good', depth: 1 },
+    { source: 'c', target: 'b', lqi: 40, lqi_forward: 40, lqi_reverse: 52, quality: 'weak', depth: 2 },
+  ];
+  const layout = layoutZigbeeMap(nodes, links);
+  const placed = new Map(layout.nodes.map((n) => [n.id, n]));
+  const boxes = labelObstacles(layout.nodes, new Map(nodes.map((n) => [n.id, n])));
+  for (const l of links) {
+    const p = lqiLabelAt(placed.get(l.source)!, placed.get(l.target)!, boxes);
+    const box = { x0: p.x - LQI_LABEL.w / 2, x1: p.x + LQI_LABEL.w / 2, y0: p.y - LQI_LABEL.h / 2, y1: p.y + LQI_LABEL.h / 2 };
+    for (const o of boxes) {
+      const overlap = Math.min(box.x1, o.x1) > Math.max(box.x0, o.x0) && Math.min(box.y1, o.y1) > Math.max(box.y0, o.y0);
+      assert.equal(overlap, false, `Beschriftung der Verbindung ${l.source}-${l.target} verdeckt ${JSON.stringify(o)}`);
+    }
+  }
+});
+
+test('LQI-Beschriftung: bei freier Strecke in der Mitte der Verbindung', async () => {
+  const { lqiLabelAt } = await import('../src/lib/devices/zigbee-layout.ts');
+  assert.deepEqual(lqiLabelAt({ x: 0, y: 0 }, { x: 400, y: 0 }, []), { x: 200, y: 0 });
+});

@@ -240,3 +240,61 @@ function relax(entries: Entry[], radius: number) {
     if (!moved) break;
   }
 }
+
+// -- Beschriftung der Verbindungen -----------------------------------------------------------
+
+export const LQI_LABEL = { w: 72, h: 22 };
+export interface Box { x0: number; y0: number; x1: number; y1: number }
+
+/** Radius des Knotensymbols (Koordinator, Router, Endgerät). */
+export const nodeRadius = (kind: ZigbeeNodeKind): number => (kind === 'coordinator' ? 21 : kind === 'router' ? 16 : 11);
+
+/** Grobe Flächen, die Symbol, Warnzeichen und Beschriftung eines Knotens belegen (Zeichen ≈ 7,4 Einheiten). */
+export function labelObstacles(placed: PlacedNode[], info: Map<string, ZigbeeNode>): Box[] {
+  const boxes: Box[] = [];
+  for (const p of placed) {
+    const n = info.get(p.id);
+    const r = nodeRadius(p.kind);
+    const weak = n?.weak ?? false;
+    const reach = r + (weak ? 20 : 4);
+    boxes.push({ x0: p.x - reach, x1: p.x + reach + (weak ? 4 : 0), y0: p.y - reach - (weak ? 4 : 0), y1: p.y + reach });
+    const base = r + (weak ? 22 : 15);
+    const chars = Math.max(
+      Math.min(p.name.length, p.kind === 'end_device' ? 13 : 18),
+      n?.hint ? n.hint.length : 0,
+      n?.rooms.length ? Math.min(n.rooms.join(', ').length, 16) : 0,
+    );
+    const lines = 1 + (n?.rooms.length ? 1 : 0) + (n?.hint ? 1 : 0);
+    boxes.push({ x0: p.x - chars * 3.7, x1: p.x + chars * 3.7, y0: p.y + base - 13, y1: p.y + base + 4 + (lines - 1) * 14 });
+  }
+  return boxes;
+}
+
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+const OFFSET_ALONG = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
+const OFFSET_SIDEWAYS = [0, 26, -26, 40, -40];
+
+/** Ort der LQI-Beschriftung: bevorzugt die Mitte der Verbindung; verdeckt sie dort einen Knoten oder
+ *  einen Namen, wird entlang der Linie und danach seitlich daneben die freieste Stelle gewählt. */
+export function lqiLabelAt(a: { x: number; y: number }, b: { x: number; y: number }, obstacles: Box[]): { x: number; y: number } {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  let best = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  let bestScore = Infinity;
+  for (const side of OFFSET_SIDEWAYS) {
+    for (const t of OFFSET_ALONG) {
+      const x = a.x + dx * t + nx * side;
+      const y = a.y + dy * t + ny * side;
+      const box = { x0: x - LQI_LABEL.w / 2, x1: x + LQI_LABEL.w / 2, y0: y - LQI_LABEL.h / 2, y1: y + LQI_LABEL.h / 2 };
+      const score = obstacles.reduce((s, o) => s + overlap(box, o), 0) * 100 + Math.abs(side) + Math.abs(t - 0.5) * 20;
+      if (score < bestScore) {
+        bestScore = score;
+        best = { x, y };
+      }
+    }
+  }
+  return { x: Math.round(best.x * 100) / 100, y: Math.round(best.y * 100) / 100 };
+}
