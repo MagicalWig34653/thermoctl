@@ -319,6 +319,7 @@
     ],
     "docs/mqtt.md": [
       "- **Lesen** — Sensordaten aus Zigbee2MQTT aufnehmen. Läuft, sobald MQTT eingeschaltet ist.",
+      "4. Zum Schalten gegebenenfalls Broker-Schreibrechte und Schreibfreigabe ergänzen. Es gelten",
       "Betrieb scharf schaltet, hat bis dahin einen Zustand, in dem scharf entschieden und",
       "Die Zonenoption ist ab Werk ausgeschaltet.",
       "Die zweite Zeile hat ihr Gegenstück für Thermostatventile: Die kennen kein `state`, sie",
@@ -329,7 +330,9 @@
       "Sie gelten dem **Schalten**, nicht dem Melden:",
       "Ventilmotor, und deshalb trägt er `switches=True` und geht durch beide Riegel. Wäre er als",
       "Wärmer und kälter verstellen dabei den Sollwert des Modus, der gerade gilt — dasselbe wie",
+      "`<basis>/<aktor>/set` der ausgewählten Aktoren. Nur Zigbee2MQTT darf die Gerätezustände und",
       "`system_mode` — ein Bosch BTH-RA etwa — wird ausgeschaltet, indem sein Sollwert auf den",
+      "als Sensoren oder Aktoren den Räumen zuordnen. Alte Zuordnungen können bei Bedarf",
       "anmelden. Läuft ebenfalls, sobald MQTT eingeschaltet ist — **auch im Trockenlauf.**",
       "beiden vorbei — sie bewegen nichts. Der Sollwert an ein **selbstregelndes** Ventil dagegen",
       "fiele erst auf, wenn es im Raum zu warm ist. Verglichen wird der Messzeitpunkt gegen den",
@@ -342,6 +345,7 @@
       "| Anzeige „heizt / bereit\" | `.../state/would_heat` |",
       "| Schaltbefehl an ein Ventil | `{\"state\": \"ON\"}` bzw. `{\"state\": \"OFF\"}` | `True` |",
       "| Sollwert an ein selbstregelndes Thermostatventil | `{\"occupied_heating_setpoint\": 21.0}`, dazu die gemessene Raumtemperatur, wo das Gerät sie annimmt | `True` |",
+      "| `THERMOCTL_Z2M_EXTERNAL_ALLOW_SWITCHING` | Vorgabe `false` (nur lesen). Bei `true` dürfen ausgewählte, in thermoctl als Aktoren zugeordnete Geräte über den scharf gestarteten Regler geschaltet werden. |",
       "übernommen, nur bewegt sich kein Ventil."
     ],
     "docs/phase-2-abnahme.md": [
@@ -618,6 +622,7 @@
       "Eingeschaltet, aber ohne Broker-Adresse — so kommt keine Verbindung zustande.",
       "Empfängt Messwerte. Erst scharf und danach neu gestartet gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",
       "Geräteerkennung und Schaltweg sind gebaut und gegen ein echtes Konto geprüft: Anmeldung und Geräteliste über HTTP, das Schalten über MQTT. Der frühere HTTP-Pfad zum Schalten existiert nicht — die Wolke antwortet dort mit 404. Nachgemessen sind Anmeldung, Geräteliste und ein `SET Appliance.Control.ToggleX` gegen echte Geräte, bestätigt mit `SETACK` und einem hochgezählten `lmTime`. Meross-Steckdosen sind mit dem Regelkreis verdrahtet; Befehle gehen scharf und nach einem Neustart über diesen Schaltweg hinaus.",
+      "Lesen und schalten",
       "Läuft und nimmt Befehle entgegen — auch im Trockenlauf. Eine Zustandsmeldung bewegt nichts, und eine Anbindung, die man erst nach dem Scharfschalten ausprobieren kann, ließe sich genau dann nicht mehr gefahrlos prüfen, wenn ein Fehler noch folgenlos wäre. Die Entität „Regelung scharf“ zeigt nur den gespeicherten ersten Riegel. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",
       "Schaltsteckdosen als zweiter Aktortyp neben den Zigbee-Ventilen.",
       "Scharf schalten kann der MCP-Server bewusst nicht — nur zurücknehmen."
