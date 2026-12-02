@@ -10,7 +10,7 @@
     linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     shortName, stateBadge, throttleRemainingS,
   } from '$lib/devices/zigbee';
-  import { layoutZigbeeMap, type PlacedNode } from '$lib/devices/zigbee-layout';
+  import { LQI_LABEL, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
   import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
 
   // Zigbee-Netz: Karte aus Zigbee2MQTT (`/ui-api/zigbee-map`). Empfangsstärke nur als LQI; RSSI liefert
@@ -113,12 +113,9 @@
   const rows = $derived(nodesWeakestFirst(map?.nodes ?? []));
   const total = $derived(map?.nodes.length ?? 0);
 
-  const nodeR = (kind: ZigbeeNode['kind']) => (kind === 'coordinator' ? 21 : kind === 'router' ? 16 : 11);
-  const mid = (l: ZigbeeLink) => {
-    const a = placed.get(l.source)!;
-    const b = placed.get(l.target)!;
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  };
+  const nodeR = nodeRadius;
+  const obstacles = $derived(layout ? labelObstacles(layout.nodes, byId) : []);
+  const mid = (l: ZigbeeLink) => lqiLabelAt(placed.get(l.source)!, placed.get(l.target)!, obstacles);
   const touches = (l: ZigbeeLink, id: string) => l.source === id || l.target === id;
   const showLabel = (l: ZigbeeLink) =>
     hoverLink === linkKey(l) ||
@@ -260,6 +257,7 @@
       <svg
         viewBox="{layout.bounds.x} {layout.bounds.y} {layout.bounds.width} {layout.bounds.height}"
         class="mx-auto block h-auto w-full min-w-[640px] select-none sm:min-w-0"
+        style="max-width: {layout.bounds.width}px"
         role="img"
         aria-label={diagramLabel}
         data-testid="zg-diagram"
@@ -329,7 +327,7 @@
           {#each drawnLinks.filter(showLabel) as l (linkKey(l))}
             {@const m = mid(l)}
             <g transform="translate({m.x} {m.y})" data-lqi-label={linkKey(l)} pointer-events="none">
-              <rect x="-36" y="-11" width="72" height="22" rx="6" class="fill-background" stroke="var({linkStroke(l.quality).cssVar})" stroke-width="2" />
+              <rect x={-LQI_LABEL.w / 2} y={-LQI_LABEL.h / 2} width={LQI_LABEL.w} height={LQI_LABEL.h} rx="6" class="fill-background" stroke="var({linkStroke(l.quality).cssVar})" stroke-width="2" />
               <text y="5" text-anchor="middle" font-size="13" font-weight="700" class="fill-foreground">LQI {l.lqi}</text>
             </g>
           {/each}
