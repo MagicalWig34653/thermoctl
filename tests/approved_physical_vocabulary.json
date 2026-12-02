@@ -512,9 +512,6 @@
     "thermoctl/api/routes.py": [
       "gehören nicht zu dieser Zone oder sind kein Thermostat-Aktor."
     ],
-    "thermoctl/app.py": [
-      "Kein Temperaturwert verfügbar. Die Heizung läuft im Notbetrieb."
-    ],
     "thermoctl/config.py": [
       "/heating-time"
     ],
@@ -747,6 +744,9 @@
     "thermoctl/services/emergency_state.py": [
       "- noch kein Aktor zugeordnet.",
       "Kein Temperaturwert verfügbar. Die Heizung läuft im Notbetrieb:"
+    ],
+    "thermoctl/services/fault_dispatch.py": [
+      "Kein Temperaturwert verfügbar. Die Heizung läuft im Notbetrieb."
     ],
     "thermoctl/services/ingest.py": [
       "Temperaturerkennung ausgeschaltet"
