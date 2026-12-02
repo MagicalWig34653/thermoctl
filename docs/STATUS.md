@@ -2,7 +2,7 @@
 
 Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Gateway-Updateprüfung (R6):** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
+- **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
   den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
   vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss
   eine aktuelle Health-Antwort zur Anfrage passen. Der Watchdog kann
@@ -57,7 +57,7 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`); Daten nach der Regel
   „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Entschieden (Lino,
   2.12.2026): die vier Fragen der Vorlage wie empfohlen; Pilot-Hardware bestellt (CM5 mit 64 GB eMMC,
-  CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Offen: Watchdog-Anbindung und Spike RAUC mit
+  CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Ausstehend sind die Watchdog-Anbindung und der RAUC-Spike mit
   `tryboot` am gelieferten CM5 (Karte BAC55EB3, Ausweichweg U-Boot) und die Fragen 5 bis 8 am Dokumentende
   (MCP-Wartungszugang, Datenschutz, Datenbank, Verschleißwerte).
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),

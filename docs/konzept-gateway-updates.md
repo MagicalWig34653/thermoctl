@@ -146,7 +146,7 @@ Zusätzlich ein **weiches Kriterium: Fernzugang**. Ein neuer Kernel kann Modem- 
 `127.0.0.1`. Standardmäßig ist er deaktiviert. Der Watchdog öffnet für jede Abfrage
 eine neue Verbindung im Netzwerk-Namensraum des Dienstes, z. B. aus dem Container, und
 liest mit kurzem Zeitlimit eine UTF-8-JSON-Zeile. Der Dienst sendet die Zeile unmittelbar
-nach Verbindungsaufbau und schließt die Verbindung. Beispiel nach Ablauf des Fensters:
+nach Verbindungsaufbau und schließt die Verbindung. Das Beispiel zeigt den Zustand nach Ablauf des Fensters.
 
 ```json
 {"status":"healthy","checks":{"database":true,"cycles":true,"broker":true,"coordinator":true}}

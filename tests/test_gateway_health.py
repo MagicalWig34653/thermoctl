@@ -257,4 +257,3 @@ async def test_gateway_confirmation(
             state = await _status(port)
             assert not state["checks"]["cycles"]
             await _wait_for_status(port, status="observing")
-
