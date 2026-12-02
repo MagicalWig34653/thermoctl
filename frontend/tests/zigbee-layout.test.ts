@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { layoutZigbeeMap } from '../src/lib/devices/zigbee-layout.ts';
+import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '../src/lib/devices/zigbee-types.ts';
+
+const fixture = (name: string): ZigbeeMap =>
+  JSON.parse(readFileSync(new URL(`../src/lib/devices/fixtures/zigbee-map-${name}.json`, import.meta.url), 'utf8'));
+
+/** Synthetisches Netz: 1 Koordinator, `routers` Router an ihm, `ends` Endgeräte reihum an den Routern. */
+function synthetic(routers: number, ends: number): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
+  const mk = (i: number, kind: ZigbeeNode['kind'], depth: number | null): ZigbeeNode => ({
+    id: `0x${String(i).padStart(16, '0')}`, name: `Knoten ${i}`, kind, network_address: i, manufacturer: null, model: null,
+    last_seen: null, depth, best_lqi: 100, weak: false, hint: null, device_id: null, rooms: [],
+  });
+  const nodes: ZigbeeNode[] = [mk(0, 'coordinator', 0)];
+  const links: ZigbeeLink[] = [];
+  const link = (a: ZigbeeNode, b: ZigbeeNode, lqi: number): ZigbeeLink => ({
+    source: a.id, target: b.id, lqi, lqi_forward: lqi, lqi_reverse: lqi, quality: 'good', depth: 1,
+  });
+  for (let r = 1; r <= routers; r++) {
+    const n = mk(r, 'router', 1);
+    nodes.push(n);
+    links.push(link(n, nodes[0], 150));
+  }
+  for (let e = 0; e < ends; e++) {
+    const n = mk(routers + 1 + e, 'end_device', 2);
+    nodes.push(n);
+    links.push(link(n, nodes[1 + (e % Math.max(1, routers))], 100 + (e % 7)));
+  }
+  return { nodes, links };
+}
+
+test('Layout: leere Karte liefert eine leere, aber gültige Fläche', () => {
+  const l = layoutZigbeeMap([], []);
+  assert.deepEqual(l.nodes, []);
+  assert.ok(l.width > 0 && l.height > 0);
+});
+
+test('Layout: ein einzelner Koordinator steht in der Mitte', () => {
+  const { nodes, links } = synthetic(0, 0);
+  const l = layoutZigbeeMap(nodes, links);
+  assert.equal(l.nodes.length, 1);
+  assert.equal(l.nodes[0].x, l.width / 2);
+  assert.equal(l.nodes[0].y, l.height / 2);
+});
+
+test('Layout: deterministisch, gleiche Eingabe gleiche Koordinaten, Eingabereihenfolge egal', () => {
+  const m = fixture('ok');
+  const a = layoutZigbeeMap(m.nodes, m.links);
+  const b = layoutZigbeeMap(m.nodes, m.links);
+  assert.deepEqual(a, b);
+  const shuffled = layoutZigbeeMap([...m.nodes].reverse(), [...m.links].reverse());
+  const pos = (l: typeof a) => Object.fromEntries(l.nodes.map((n) => [n.id, [n.x, n.y]]));
+  assert.deepEqual(pos(shuffled), pos(a));
+});
+
+test('Layout: Koordinator mittig, jeder Knoten genau einmal, alles innerhalb der Fläche', () => {
+  const m = fixture('ok');
+  const l = layoutZigbeeMap(m.nodes, m.links);
+  const coordinator = l.nodes.find((n) => n.kind === 'coordinator')!;
+  assert.equal(coordinator.x, l.width / 2);
+  assert.equal(coordinator.y, l.height / 2);
+  assert.deepEqual(l.nodes.map((n) => n.id).sort(), m.nodes.map((n) => n.id).sort());
+  for (const n of l.nodes) {
+    assert.ok(Number.isFinite(n.x) && Number.isFinite(n.y));
+    assert.ok(n.x >= 0 && n.x <= l.width && n.y >= 0 && n.y <= l.height, `${n.id} außerhalb`);
+  }
+});
+
+test('Layout: Router liegen auf Ringen nach Tiefe, tiefere weiter außen', () => {
+  const m = fixture('ok');
+  const l = layoutZigbeeMap(m.nodes, m.links);
+  const c = l.nodes.find((n) => n.kind === 'coordinator')!;
+  const dist = (id: string) => {
+    const n = l.nodes.find((x) => x.id === id)!;
+    return Math.hypot(n.x - c.x, n.y - c.y);
+  };
+  const byName = (name: string) => m.nodes.find((n) => n.name === name)!.id;
+  assert.ok(Math.abs(dist(byName('Flur Router')) - dist(byName('Küche Steckdose'))) < 0.01);
+  assert.ok(dist(byName('Wohnzimmer Lampe')) > dist(byName('Flur Router')));
+  assert.ok(Math.abs(dist(byName('Wohnzimmer Lampe')) - dist(byName('Keller Repeater'))) < 0.01);
+});
+
+test('Layout: Endgeräte liegen näher an ihrem stärksten Nachbarn als am Koordinator', () => {
+  const m = fixture('ok');
+  const l = layoutZigbeeMap(m.nodes, m.links);
+  const pos = (name: string) => l.nodes.find((n) => n.id === m.nodes.find((x) => x.name === name)!.id)!;
+  const d = (a: string, b: string) => Math.hypot(pos(a).x - pos(b).x, pos(a).y - pos(b).y);
+  // „Küche Fenster“ hat Küche Steckdose (140) und Flur Router (90): stärkster Nachbar gewinnt.
+  assert.ok(d('Küche Fenster', 'Küche Steckdose') < d('Küche Fenster', 'Flur Router'));
+  assert.ok(d('Bad Heizung', 'Flur Router') < d('Bad Heizung', 'Coordinator'));
+  assert.equal(l.nodes.find((n) => n.name === 'Bad Heizung')!.parent, m.nodes.find((n) => n.name === 'Flur Router')!.id);
+});
+
+test('Layout: unerreichbare Knoten liegen auf dem äußersten Ring', () => {
+  const m = fixture('ok');
+  const l = layoutZigbeeMap(m.nodes, m.links);
+  const c = l.nodes.find((n) => n.kind === 'coordinator')!;
+  const r = (n: { x: number; y: number }) => Math.hypot(n.x - c.x, n.y - c.y);
+  const lost = l.nodes.find((n) => n.name === 'Gäste-WC Sensor')!;
+  assert.equal(lost.unreachable, true);
+  for (const n of l.nodes.filter((x) => x !== lost && x.kind !== 'coordinator')) assert.ok(r(lost) > r(n), n.name);
+});
+
+test('Layout: Knoten ohne Kanten oder mit unbekanntem Nachbarn brechen nichts', () => {
+  const { nodes, links } = synthetic(2, 2);
+  links.push({ source: nodes[1].id, target: '0xfeind', lqi: 10, lqi_forward: 10, lqi_reverse: null, quality: 'weak', depth: null });
+  const l = layoutZigbeeMap(nodes, links);
+  assert.equal(l.nodes.length, nodes.length);
+});
+
+test('Layout: 60 Knoten, jeder einmal, keine zwei Knoten übereinander', () => {
+  const { nodes, links } = synthetic(12, 47);
+  assert.equal(nodes.length, 60);
+  const l = layoutZigbeeMap(nodes, links);
+  assert.equal(new Set(l.nodes.map((n) => n.id)).size, 60);
+  for (let i = 0; i < l.nodes.length; i++) {
+    for (let j = i + 1; j < l.nodes.length; j++) {
+      const d = Math.hypot(l.nodes[i].x - l.nodes[j].x, l.nodes[i].y - l.nodes[j].y);
+      assert.ok(d >= 30, `${l.nodes[i].id} und ${l.nodes[j].id} liegen ${d.toFixed(1)} auseinander`);
+    }
+  }
+  const again = layoutZigbeeMap(nodes, links);
+  assert.deepEqual(again, l);
+});
+
+test('Layout: 1 Koordinator und nur Endgeräte direkt daran', () => {
+  const { nodes, links } = synthetic(0, 0);
+  const e: ZigbeeNode = { ...nodes[0], id: '0xaa', kind: 'end_device', depth: 1, name: 'E' };
+  nodes.push(e);
+  links.push({ source: '0xaa', target: nodes[0].id, lqi: 90, lqi_forward: 90, lqi_reverse: 90, quality: 'fair', depth: 1 });
+  const l = layoutZigbeeMap(nodes, links);
+  assert.equal(l.nodes.length, 2);
+  assert.notDeepEqual([l.nodes[0].x, l.nodes[0].y], [l.nodes[1].x, l.nodes[1].y]);
+});

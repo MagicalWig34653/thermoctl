@@ -1,0 +1,332 @@
+{
+  "mqtt_enabled": true,
+  "state": "error",
+  "taken_at": "2026-12-02T05:00:00Z",
+  "requested_at": "2026-12-02T05:06:00Z",
+  "next_request_at": "2026-12-02T05:11:00Z",
+  "min_interval_s": 300,
+  "error": "Network map request failed: coordinator did not respond",
+  "summary": {
+    "nodes": 12,
+    "routers": 4,
+    "end_devices": 7,
+    "links": 13,
+    "weak_links": 2,
+    "weak_nodes": 2
+  },
+  "nodes": [
+    {
+      "id": "0x00124b0000000000",
+      "name": "Coordinator",
+      "kind": "coordinator",
+      "network_address": 0,
+      "manufacturer": null,
+      "model": null,
+      "last_seen": null,
+      "depth": 0,
+      "best_lqi": 190,
+      "weak": false,
+      "hint": null,
+      "device_id": null,
+      "rooms": []
+    },
+    {
+      "id": "0x00124b0000000001",
+      "name": "Flur Router",
+      "kind": "router",
+      "network_address": 1111,
+      "manufacturer": "IKEA",
+      "model": "Modell 1",
+      "last_seen": "2026-12-02T04:58:10Z",
+      "depth": 1,
+      "best_lqi": 190,
+      "weak": false,
+      "hint": null,
+      "device_id": 1,
+      "rooms": []
+    },
+    {
+      "id": "0x00124b0000000002",
+      "name": "Küche Steckdose",
+      "kind": "router",
+      "network_address": 2222,
+      "manufacturer": "Innr",
+      "model": "Modell 2",
+      "last_seen": "2026-12-02T04:59:40Z",
+      "depth": 1,
+      "best_lqi": 170,
+      "weak": false,
+      "hint": null,
+      "device_id": 2,
+      "rooms": [
+        "Küche"
+      ]
+    },
+    {
+      "id": "0x00124b0000000003",
+      "name": "Wohnzimmer Lampe",
+      "kind": "router",
+      "network_address": 3333,
+      "manufacturer": "IKEA",
+      "model": "Modell 3",
+      "last_seen": "2026-12-02T04:57:02Z",
+      "depth": 2,
+      "best_lqi": 125,
+      "weak": false,
+      "hint": null,
+      "device_id": 3,
+      "rooms": [
+        "Wohnzimmer"
+      ]
+    },
+    {
+      "id": "0x00124b0000000004",
+      "name": "Keller Repeater",
+      "kind": "router",
+      "network_address": 4444,
+      "manufacturer": "Aqara",
+      "model": "Modell 4",
+      "last_seen": "2026-12-02T04:40:55Z",
+      "depth": 2,
+      "best_lqi": 100,
+      "weak": false,
+      "hint": null,
+      "device_id": 4,
+      "rooms": []
+    },
+    {
+      "id": "0x00124b0000000005",
+      "name": "Küche Heizung",
+      "kind": "end_device",
+      "network_address": 5555,
+      "manufacturer": "Aqara",
+      "model": "Modell 5",
+      "last_seen": "2026-12-02T04:59:11Z",
+      "depth": 2,
+      "best_lqi": 170,
+      "weak": false,
+      "hint": null,
+      "device_id": 5,
+      "rooms": [
+        "Küche"
+      ]
+    },
+    {
+      "id": "0x00124b0000000006",
+      "name": "Küche Fenster",
+      "kind": "end_device",
+      "network_address": 6666,
+      "manufacturer": "Aqara",
+      "model": "Modell 6",
+      "last_seen": "2026-12-02T04:20:00Z",
+      "depth": 2,
+      "best_lqi": 140,
+      "weak": false,
+      "hint": null,
+      "device_id": 6,
+      "rooms": [
+        "Küche"
+      ]
+    },
+    {
+      "id": "0x00124b0000000007",
+      "name": "Wohnzimmer Thermostat",
+      "kind": "end_device",
+      "network_address": 7777,
+      "manufacturer": "Aqara",
+      "model": "Modell 7",
+      "last_seen": "2026-12-02T04:58:50Z",
+      "depth": 2,
+      "best_lqi": 118,
+      "weak": false,
+      "hint": null,
+      "device_id": 7,
+      "rooms": [
+        "Wohnzimmer"
+      ]
+    },
+    {
+      "id": "0x00124b0000000008",
+      "name": "Schlafzimmer Thermostat",
+      "kind": "end_device",
+      "network_address": 8888,
+      "manufacturer": "Aqara",
+      "model": "Modell 8",
+      "last_seen": "2026-12-02T04:55:30Z",
+      "depth": 2,
+      "best_lqi": 135,
+      "weak": false,
+      "hint": null,
+      "device_id": 8,
+      "rooms": [
+        "Schlafzimmer"
+      ]
+    },
+    {
+      "id": "0x00124b0000000009",
+      "name": "Bad Heizung",
+      "kind": "end_device",
+      "network_address": 9999,
+      "manufacturer": "Aqara",
+      "model": "Modell 9",
+      "last_seen": "2026-12-02T03:10:00Z",
+      "depth": 2,
+      "best_lqi": 41,
+      "weak": true,
+      "hint": "Repeater nötig?",
+      "device_id": 9,
+      "rooms": [
+        "Bad"
+      ]
+    },
+    {
+      "id": "0x00124b0000000010",
+      "name": "Keller Sensor",
+      "kind": "end_device",
+      "network_address": 11110,
+      "manufacturer": "Aqara",
+      "model": "Modell 10",
+      "last_seen": "2026-12-02T04:30:00Z",
+      "depth": 3,
+      "best_lqi": 100,
+      "weak": false,
+      "hint": null,
+      "device_id": 10,
+      "rooms": []
+    },
+    {
+      "id": "0x00124b0000000011",
+      "name": "Gäste-WC Sensor",
+      "kind": "end_device",
+      "network_address": 12221,
+      "manufacturer": "Aqara",
+      "model": "Modell 11",
+      "last_seen": null,
+      "depth": null,
+      "best_lqi": null,
+      "weak": true,
+      "hint": "Repeater nötig?",
+      "device_id": 11,
+      "rooms": []
+    }
+  ],
+  "links": [
+    {
+      "source": "0x00124b0000000001",
+      "target": "0x00124b0000000000",
+      "lqi": 190,
+      "lqi_forward": 190,
+      "lqi_reverse": 190,
+      "quality": "good",
+      "depth": 1
+    },
+    {
+      "source": "0x00124b0000000002",
+      "target": "0x00124b0000000000",
+      "lqi": 150,
+      "lqi_forward": 156,
+      "lqi_reverse": 150,
+      "quality": "good",
+      "depth": 1
+    },
+    {
+      "source": "0x00124b0000000003",
+      "target": "0x00124b0000000001",
+      "lqi": 125,
+      "lqi_forward": 137,
+      "lqi_reverse": 125,
+      "quality": "fair",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000003",
+      "target": "0x00124b0000000002",
+      "lqi": 80,
+      "lqi_forward": 80,
+      "lqi_reverse": null,
+      "quality": "fair",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000004",
+      "target": "0x00124b0000000002",
+      "lqi": 58,
+      "lqi_forward": 64,
+      "lqi_reverse": 58,
+      "quality": "weak",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000005",
+      "target": "0x00124b0000000002",
+      "lqi": 170,
+      "lqi_forward": 182,
+      "lqi_reverse": 170,
+      "quality": "good",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000006",
+      "target": "0x00124b0000000002",
+      "lqi": 140,
+      "lqi_forward": 140,
+      "lqi_reverse": 140,
+      "quality": "good",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000006",
+      "target": "0x00124b0000000001",
+      "lqi": 90,
+      "lqi_forward": 96,
+      "lqi_reverse": null,
+      "quality": "fair",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000007",
+      "target": "0x00124b0000000003",
+      "lqi": 118,
+      "lqi_forward": 130,
+      "lqi_reverse": 118,
+      "quality": "fair",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000007",
+      "target": "0x00124b0000000001",
+      "lqi": 70,
+      "lqi_forward": 70,
+      "lqi_reverse": 70,
+      "quality": "fair",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000008",
+      "target": "0x00124b0000000001",
+      "lqi": 135,
+      "lqi_forward": 141,
+      "lqi_reverse": 135,
+      "quality": "good",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000009",
+      "target": "0x00124b0000000001",
+      "lqi": 41,
+      "lqi_forward": 53,
+      "lqi_reverse": null,
+      "quality": "weak",
+      "depth": 2
+    },
+    {
+      "source": "0x00124b0000000010",
+      "target": "0x00124b0000000004",
+      "lqi": 100,
+      "lqi_forward": 100,
+      "lqi_reverse": 100,
+      "quality": "fair",
+      "depth": 3
+    }
+  ]
+}
