@@ -28,6 +28,7 @@ from thermoctl.db.datenpunkt_db import (
     sqlite_path,
     sqlite_valid,
 )
+from thermoctl.db.migration_lock import migration_lock
 
 
 @pytest.fixture
@@ -150,7 +151,7 @@ def test_pairing_switch_survives_cli_invocations(gateway):
 
 
 def test_mariadb_dump_and_restore_removes_tables_from_failed_migration(
-    gateway, monkeypatch, settings
+    gateway, monkeypatch, settings, capsys
 ):
     test_url = os.environ.get("THERMOCTL_DATENPUNKT_TEST_MARIADB_URL", settings.database_url)
     url = make_url(test_url)
@@ -166,6 +167,12 @@ def test_mariadb_dump_and_restore_removes_tables_from_failed_migration(
         "THERMOCTL_DATABASE_URL", url.set(database=schema).render_as_string(hide_password=False),
     )
     try:
+        monkeypatch.setenv("THERMOCTL_MIGRATION_LOCK_TIMEOUT_SECONDS", "1")
+        with engine.connect() as migration, migration_lock(migration, str(url)):
+            with pytest.raises(SystemExit, match="1"):
+                cli("erstellen")
+        assert "Konnte die Migrationssperre" in capsys.readouterr().err
+
         with engine.begin() as conn:
             conn.exec_driver_sql("CREATE TABLE measurements (id INT PRIMARY KEY)")
             conn.exec_driver_sql("INSERT INTO measurements VALUES (1)")
