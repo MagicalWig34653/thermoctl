@@ -1,6 +1,9 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-01. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+
+- **Zigbee-Netzkarte (Karte 1E9E3185), Stand Backend:** `GET /ui-api/zigbee-map` und `POST /ui-api/zigbee-map/refresh`
+  (Drosselung 300 s, Anfrage per `switches=False`, Zustand im Prozessspeicher, kein Schema); die Seite im Frontend folgt.
 
 - **Bekannter Fehler seit 0.27.0 (Karte C0EEF971):** Unter SQLite bekommt ein neuer Raum die Nummer des zuvor
   gelöschten höchsten Raums; Matter-Geräte und Automationen des alten Raums wirken dann auf den neuen. 0.29.0
