@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { layoutZigbeeMap } from '../src/lib/devices/zigbee-layout.ts';
+import { labelObstacles, layoutZigbeeMap } from '../src/lib/devices/zigbee-layout.ts';
 import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '../src/lib/devices/zigbee-types.ts';
 
 const fixture = (name: string): ZigbeeMap =>
@@ -174,4 +174,62 @@ test('LQI-Beschriftung: verdeckt weder Knoten noch Namen der Nachbarn (kurze, sc
 test('LQI-Beschriftung: bei freier Strecke in der Mitte der Verbindung', async () => {
   const { lqiLabelAt } = await import('../src/lib/devices/zigbee-layout.ts');
   assert.deepEqual(lqiLabelAt({ x: 0, y: 0 }, { x: 400, y: 0 }, []), { x: 200, y: 0 });
+});
+
+// -- Beschriftungen dürfen sich nicht überlappen (Befund 7) ---------------------------------
+
+function weakFan(ends: number, routers = 1): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
+  const { nodes, links } = synthetic(routers, 0);
+  for (let e = 0; e < ends; e++) {
+    const r = nodes[1 + (e % routers)];
+    const n: ZigbeeNode = {
+      id: `0xe${String(e).padStart(15, '0')}`, name: `Heizung Raum ${e}`, kind: 'end_device', network_address: 100 + e,
+      manufacturer: null, model: null, last_seen: null, depth: 2, best_lqi: 30, weak: true, hint: 'Repeater nötig?',
+      device_id: null, rooms: [`Schlafzimmer ${e}`],
+    };
+    nodes.push(n);
+    links.push({ source: n.id, target: r.id, lqi: 30, lqi_forward: 30, lqi_reverse: 30, quality: 'weak', depth: 2 });
+  }
+  return { nodes, links };
+}
+
+function overlaps(nodes: ZigbeeNode[], links: ZigbeeLink[]): string[] {
+  const l = layoutZigbeeMap(nodes, links);
+  const info = new Map(nodes.map((n) => [n.id, n]));
+  const found: string[] = [];
+  const boxes = l.nodes.map((p) => labelObstacles([p], info));
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      for (const a of boxes[i]) for (const b of boxes[j]) {
+        if (Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0) && Math.min(a.y1, b.y1) > Math.max(a.y0, b.y0)) found.push(`${l.nodes[i].id}~${l.nodes[j].id}`);
+      }
+    }
+  }
+  return found;
+}
+
+test('Layout: Router mit 8 schwachen Endgeräten (Raum und Hinweis) – keine überlappenden Beschriftungen', () => {
+  const { nodes, links } = weakFan(8);
+  const l = layoutZigbeeMap(nodes, links);
+  assert.equal(l.nodes.length, nodes.length);
+  assert.equal(new Set(l.nodes.map((n) => n.id)).size, nodes.length, 'jeder Knoten genau einmal');
+  assert.deepEqual(overlaps(nodes, links), []);
+  assert.deepEqual(layoutZigbeeMap(nodes, links), l, 'deterministisch');
+});
+
+test('Layout: mehrere Router mit je 8 schwachen Endgeräten, Beschriftungen überlappen nicht', () => {
+  for (const routers of [2, 3, 4]) {
+    const { nodes, links } = weakFan(8 * routers, routers);
+    assert.deepEqual(overlaps(nodes, links), [], `${routers} Router`);
+  }
+});
+
+test('Layout: 500 Knoten in unter einer Sekunde', () => {
+  const { nodes, links } = synthetic(50, 449);
+  assert.equal(nodes.length, 500);
+  const t0 = performance.now();
+  const l = layoutZigbeeMap(nodes, links);
+  const ms = performance.now() - t0;
+  assert.equal(l.nodes.length, 500);
+  assert.ok(ms < 1000, `${ms.toFixed(0)} ms`);
 });
