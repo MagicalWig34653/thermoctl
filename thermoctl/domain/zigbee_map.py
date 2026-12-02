@@ -15,6 +15,7 @@ error) arrived since -- so the UI can tell "old map, refresh failed" from "old m
 """
 
 import json
+import logging
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -23,11 +24,21 @@ from typing import Any, Literal
 
 from thermoctl.db.base import utcnow
 
+log = logging.getLogger(__name__)
+
 WEAK_BELOW = 60
 GOOD_FROM = 130
 MIN_INTERVAL_S = 300
 REQUEST_WINDOW_S = 180
 REPEATER_HINT = "Repeater nötig?"
+# Hard limits against a hostile or broken answer (anyone who may publish on the response
+# topic can feed this process). Beyond them the WHOLE answer is discarded -- a cut map
+# would look complete. A discarded answer becomes state `error`; the old map stays.
+MAX_PAYLOAD_BYTES = 1024 * 1024  # 1 MiB; a real map of a large home is far below
+MAX_NODES = 500  # Zigbee networks rarely exceed a few hundred devices
+MAX_LINKS = 5000  # raw links, both directions counted
+MAX_TEXT_LENGTH = 191  # friendlyName, manufacturer, model, IEEE address: longer is cut
+TOO_LARGE_MESSAGE = "Antwort zu groß"
 REQUEST_PAYLOAD = '{"type":"raw","routes":false}'
 
 Kind = Literal["coordinator", "router", "end_device"]
@@ -100,7 +111,9 @@ def hint_for(kind: Kind, best_lqi: int | None) -> str | None:
 
 
 def _text(value: object) -> str | None:
-    return value.strip() if isinstance(value, str) and value.strip() else None
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return value.strip()[:MAX_TEXT_LENGTH]
 
 
 def _int(value: object) -> int | None:
@@ -137,7 +150,13 @@ def _last_seen(value: object) -> datetime | None:
 
 
 def parse_response(payload: bytes) -> NetworkMap | ZigbeeMapError | None:
-    """Reads an answer; `None` if it is unusable (no valid JSON or no node list)."""
+    """Reads an answer; `None` if it is unusable (no valid JSON or no node list).
+
+    Over a size limit (`MAX_*`) the answer is a `ZigbeeMapError`. Deeply nested JSON ends in
+    `RecursionError` inside `json.loads` (bounded by the 1 MiB cap) and counts as unusable.
+    """
+    if len(payload) > MAX_PAYLOAD_BYTES:
+        return ZigbeeMapError(TOO_LARGE_MESSAGE)
     try:
         data = json.loads(payload)
     except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
@@ -151,6 +170,10 @@ def parse_response(payload: bytes) -> NetworkMap | ZigbeeMapError | None:
     if not isinstance(value, dict) or not isinstance(value.get("nodes"), list):
         return None
     raw_links = value.get("links")
+    if len(value["nodes"]) > MAX_NODES or (
+        isinstance(raw_links, list) and len(raw_links) > MAX_LINKS
+    ):
+        return ZigbeeMapError(TOO_LARGE_MESSAGE)
     return _evaluate(value["nodes"], raw_links if isinstance(raw_links, list) else [])
 
 
@@ -259,6 +282,11 @@ class ZigbeeMapState:
             self.error = self._error_at = None
             return True
         if isinstance(parsed, ZigbeeMapError):
+            if parsed.message == TOO_LARGE_MESSAGE:
+                log.warning(
+                    "Zigbee-Netzkarte: Antwort über den Grenzen, verworfen",
+                    extra={"bytes": len(payload)},
+                )
             self.error, self._error_at = parsed.message, now
             return True
         return False

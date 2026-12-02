@@ -403,3 +403,17 @@ async def test_get_reports_request_timed_out_while_state_stays_ok(
     clock.advance(180)
     body = client.get("/ui-api/zigbee-map").json()
     assert body["state"] == "ok" and body["request_timed_out"] is True
+
+
+@pytest.mark.anyio
+async def test_oversized_answer_through_the_handler_sets_error_and_keeps_the_map(
+    client_als: Als, spy: Spy
+) -> None:
+    client = client_als(READ)
+    await _deliver(client, "gesund.json")
+    app = _app(client)
+    huge = b" " * (zm.MAX_PAYLOAD_BYTES + 1)
+    await _process_mqtt_message(app, get_settings(), RESPONSE_TOPIC, huge)
+    body = client.get("/ui-api/zigbee-map").json()
+    assert body["state"] == "error" and body["error"] == "Antwort zu groß"
+    assert body["summary"]["nodes"] == 7
