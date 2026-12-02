@@ -185,8 +185,49 @@ def _yes_no(set_value: bool) -> str:
     return "hinterlegt" if set_value else "nicht hinterlegt"
 
 
+def _external_zigbee(
+    settings: Settings, connected: bool, bridge_reachable: bool | None,
+) -> Interface:
+    if not connected:
+        state, finding = "missing", "Der externe MQTT-Broker ist nicht verbunden."
+    elif bridge_reachable is True:
+        state, finding = "running", "Die externe Zigbee2MQTT-Brücke meldet sich."
+    elif bridge_reachable is False:
+        state, finding = "missing", "Der Broker ist verbunden, die externe Brücke ist offline."
+    else:
+        state, finding = (
+            "configured", "Broker verbunden, die Brücke hat noch keinen Status gemeldet."
+        )
+    host = settings.z2m_external_host
+    if host and ":" in host:
+        host = f"[{host}]"
+    scheme = "mqtts" if settings.z2m_external_tls else "mqtt"
+    password_configured = (
+        settings.z2m_external_password is not None
+        or settings.z2m_external_password_file is not None
+    )
+    return Interface(
+        "mqtt", "Zigbee2MQTT (extern)",
+        "Empfängt Messwerte der ausgewählten Geräte am externen MQTT-Broker.",
+        state, finding,
+        [
+            Detail("Verbindung", f"{scheme}://{host}:{settings.z2m_external_port}",
+                   "Umgebung", "THERMOCTL_Z2M_EXTERNAL_HOST"),
+            Detail("Basis-Topic", settings.z2m_external_base_topic,
+                   "Umgebung", "THERMOCTL_Z2M_EXTERNAL_BASE_TOPIC"),
+            Detail("Ausgewählte Geräte", str(len(settings.z2m_external_devices)),
+                   "Umgebung", "THERMOCTL_Z2M_EXTERNAL_DEVICES"),
+            Detail("Betriebsart", "Lesen und schalten" if settings.z2m_external_allow_switching
+                   else "Nur lesen", "Umgebung", "THERMOCTL_Z2M_EXTERNAL_ALLOW_SWITCHING"),
+            Detail("Passwort", _yes_no(password_configured), "Umgebung"),
+        ],
+        more=("Geräte ansehen", "/geraete/liste"),
+    )
+
+
 def overview(
-    session: Session, settings: Settings, bridge_reachable: bool | None
+    session: Session, settings: Settings, bridge_reachable: bool | None,
+    *, external_connected: bool = False,
 ) -> list[Interface]:
     """The state of all endpoints, in the order in which they get configured."""
     default = Settings.model_fields
@@ -205,56 +246,59 @@ def overview(
     items: list[Interface] = []
 
     # --- Zigbee2MQTT ---------------------------------------------------------
-    if not settings.mqtt_enabled:
-        mqtt_state, mqtt_finding = (
-            "off",
-            "Abgeschaltet. Ohne sie kommen keine Messwerte an und die Anlage regelt nichts.",
-        )
-    elif settings.mqtt_host is None:
-        mqtt_state, mqtt_finding = (
-            "missing",
-            "Eingeschaltet, aber ohne Broker-Adresse — so kommt keine Verbindung zustande.",
-        )
-    elif bridge_reachable is True:
-        mqtt_state, mqtt_finding = ("running", "Die Brücke meldet sich.")
-    elif bridge_reachable is False:
-        mqtt_state, mqtt_finding = (
-            "missing",
-            "Verbunden, aber die Zigbee2MQTT-Brücke meldet sich nicht.",
-        )
+    if settings.z2m_external_host is not None:
+        items.append(_external_zigbee(settings, external_connected, bridge_reachable))
     else:
-        mqtt_state, mqtt_finding = (
-            "configured",
-            "Eingerichtet; seit dem Start kam noch keine Zustandsmeldung der Brücke.",
-        )
+        if not settings.mqtt_enabled:
+            mqtt_state, mqtt_finding = (
+                "off",
+                "Abgeschaltet. Ohne sie kommen keine Messwerte an und die Anlage regelt nichts.",
+            )
+        elif settings.mqtt_host is None:
+            mqtt_state, mqtt_finding = (
+                "missing",
+                "Eingeschaltet, aber ohne Broker-Adresse — so kommt keine Verbindung zustande.",
+            )
+        elif bridge_reachable is True:
+            mqtt_state, mqtt_finding = ("running", "Die Brücke meldet sich.")
+        elif bridge_reachable is False:
+            mqtt_state, mqtt_finding = (
+                "missing",
+                "Verbunden, aber die Zigbee2MQTT-Brücke meldet sich nicht.",
+            )
+        else:
+            mqtt_state, mqtt_finding = (
+                "configured",
+                "Eingerichtet; seit dem Start kam noch keine Zustandsmeldung der Brücke.",
+            )
 
-    items.append(
-        Interface(
-            "mqtt",
-            "Zigbee2MQTT",
-            "Empfängt Messwerte. Erst scharf und danach neu gestartet gehen Sollwerte "
-            "an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche "
-            "Aktoren.",
-            mqtt_state,
-            mqtt_finding,
-            [
-                Detail("Eingeschaltet", "ja" if settings.mqtt_enabled else "nein",
-                       source("mqtt_enabled", settings.mqtt_enabled),
-                       "THERMOCTL_MQTT_ENABLED"),
-                Detail("Verbindung", settings.sanitized_mqtt_connection(),
-                       source("mqtt_host", settings.mqtt_host), "THERMOCTL_MQTT_HOST"),
-                Detail("TLS", "ja" if settings.mqtt_tls else "nein",
-                       source("mqtt_tls", settings.mqtt_tls), "THERMOCTL_MQTT_TLS"),
-                Detail("Basis-Topic", settings.mqtt_base_topic,
-                       source("mqtt_base_topic", settings.mqtt_base_topic),
-                       "THERMOCTL_MQTT_BASE_TOPIC"),
-                Detail("Passwort", _yes_no(settings.mqtt_password is not None),
-                       "Umgebung" if settings.mqtt_password else "Standard",
-                       "THERMOCTL_MQTT_PASSWORD"),
-            ],
-            more=("Geräte ansehen", "/geraete/liste"),
+        items.append(
+            Interface(
+                "mqtt",
+                "Zigbee2MQTT",
+                "Empfängt Messwerte. Erst scharf und danach neu gestartet gehen Sollwerte "
+                "an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche "
+                "Aktoren.",
+                mqtt_state,
+                mqtt_finding,
+                [
+                    Detail("Eingeschaltet", "ja" if settings.mqtt_enabled else "nein",
+                           source("mqtt_enabled", settings.mqtt_enabled),
+                           "THERMOCTL_MQTT_ENABLED"),
+                    Detail("Verbindung", settings.sanitized_mqtt_connection(),
+                           source("mqtt_host", settings.mqtt_host), "THERMOCTL_MQTT_HOST"),
+                    Detail("TLS", "ja" if settings.mqtt_tls else "nein",
+                           source("mqtt_tls", settings.mqtt_tls), "THERMOCTL_MQTT_TLS"),
+                    Detail("Basis-Topic", settings.mqtt_base_topic,
+                           source("mqtt_base_topic", settings.mqtt_base_topic),
+                           "THERMOCTL_MQTT_BASE_TOPIC"),
+                    Detail("Passwort", _yes_no(settings.mqtt_password is not None),
+                           "Umgebung" if settings.mqtt_password else "Standard",
+                           "THERMOCTL_MQTT_PASSWORD"),
+                ],
+                more=("Geräte ansehen", "/geraete/liste"),
+            )
         )
-    )
 
     # --- REST ----------------------------------------------------------------
     items.append(

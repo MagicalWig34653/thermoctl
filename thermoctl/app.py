@@ -542,19 +542,12 @@ async def _run_detached_meross_refresh(app: FastAPI, now: datetime) -> None:
 
 
 def _shadow_loop_needed(settings: Settings) -> bool:
-    """Whether the shadow loop has anything to do at all.
-
-    Not simply `settings.mqtt_enabled`: the loop also carries the Meross
-    reconciliation (finding 3 of the cross review), and the Meross cloud is not the
-    local Zigbee2MQTT broker -- an installation with Meross credentials set and
-    `THERMOCTL_MQTT_ENABLED=false` still needs its startup and hourly reconciliation.
-    Everything else the loop does (sensor state, solar forecast, the dry-run decisions,
-    retention) is already independent of MQTT; publication is the one part that needs
-    a broker, and it already guards itself with `getattr(app.state, "publisher",
-    None)` -- `publisher` stays `None` when `mqtt_enabled` is off, so that branch
-    simply never runs.
-    """
-    return settings.mqtt_enabled or credentials_configured(settings)
+    """External-only Zigbee and Meross installations also need regulation."""
+    return (
+        settings.mqtt_enabled
+        or settings.z2m_external_host is not None
+        or credentials_configured(settings)
+    )
 
 
 async def _shadow_loop(app: FastAPI) -> None:
@@ -663,7 +656,10 @@ async def _shadow_loop(app: FastAPI) -> None:
             # exists at all.
             meross_http = getattr(app.state, "meross_transport", None)
             meross_cache = getattr(app.state, "meross_session_cache", None)
-            if getattr(app.state, "publisher", None) is not None and meross_http is not None:
+            publisher = getattr(app.state, "publisher", None)
+            zigbee_publisher = getattr(app.state, "external_zigbee", None)
+            has_publisher = publisher is not None or zigbee_publisher is not None
+            if publisher is not None and meross_http is not None:
                 meross_transport = await ensure_transport(
                     get_settings(), meross_http, meross_cache or MerossSessionCache(), now
                 )
@@ -687,14 +683,15 @@ async def _shadow_loop(app: FastAPI) -> None:
                 notices += [dispatch.notice for dispatch in emergency_dispatches.values()]
                 # `getattr`: the loop also runs in tests that assemble an app without
                 # running through the full lifespan.
-                if getattr(app.state, "publisher", None) is not None:
+                if has_publisher:
                     await publication_cycle(
                         session,
-                        app.state.publisher,
+                        publisher,
                         app.state.publication_state,
                         get_settings().mqtt_prefix,
                         now,
                         notices=command_notices,
+                        zigbee_client=zigbee_publisher,
                         meross_transport=meross_transport,
                         # Without this, a failed Meross command never marks the
                         # cached session bad (`services/meross_session.py::
@@ -947,7 +944,7 @@ async def _handle_command(
 
 
 async def _process_mqtt_message(
-    app: FastAPI, settings: Settings, topic: str, payload: bytes
+    app: FastAPI, settings: Settings, topic: str, payload: bytes, *, external: bool = False
 ) -> None:
     """Handler for the MQTT client: each message in its own session.
 
@@ -959,7 +956,7 @@ async def _process_mqtt_message(
 
     # Our own command topics first: they live under our own prefix and have nothing to
     # do with the Zigbee2MQTT parsing.
-    if ist_command(topic, settings.mqtt_prefix):
+    if not external and ist_command(topic, settings.mqtt_prefix):
         try:
             await _handle_command(app, settings, topic, payload)
         except OperationalError as exc:
@@ -977,7 +974,10 @@ async def _process_mqtt_message(
             await _handle_command(app, settings, topic, payload)
         return
 
-    trimmed = trim(topic, settings.mqtt_base_topic)
+    if not external and settings.z2m_external_host is not None:
+        return
+    base = settings.z2m_external_base_topic if external else settings.mqtt_base_topic
+    trimmed = trim(topic, base)
     notice: FaultNotice | None = None
     if trimmed.kind == MessageKind.BRIDGE_STATE:
         reachable = bridge_reachable(payload)
@@ -990,8 +990,10 @@ async def _process_mqtt_message(
             session,
             topic,
             payload,
-            base=settings.mqtt_base_topic,
+            base=base,
             received_at=received_at,
+            device_names=settings.z2m_external_devices if external else None,
+            device_prefix=settings.external_zigbee_device_prefix() if external else "",
         )
         if notice is not None:
             setting_row = session.get(Setting, 1)
@@ -1062,12 +1064,11 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                 plaintext,
             )
 
-    # The MQTT client runs only with `mqtt_enabled` -- the test suite builds the
-    # application constantly (every `TestClient`), and doing so must not trigger a
-    # network connection. The shadow loop is broader than MQTT, though (see below).
+    # Each MQTT connection is opt-in. Building a test app must not open sockets.
     settings = get_settings()
     app.state.bridge_reachable = None
     app.state.publisher = None
+    app.state.external_zigbee = None
     app.state.publication_state = PublicationState()
     # No network call happens here -- `ForecastCache` fetches lazily, on the first
     # cycle that finds the feature configured. Set up unconditionally (unlike the
@@ -1107,6 +1108,21 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         app.state.publisher = client
         background_tasks.append(asyncio.create_task(client.run()))
+    if settings.z2m_external_host is not None:
+        def reset_bridge_reachability() -> None:
+            app.state.bridge_reachable = None
+
+        external_zigbee = MqttClient(
+            settings,
+            lambda topic, payload: _process_mqtt_message(
+                app, settings, topic, payload, external=True
+            ),
+            switching_allowed=app.state.sending_allowed,
+            external=True,
+            on_disconnect=reset_bridge_reachability,
+        )
+        app.state.external_zigbee = external_zigbee
+        background_tasks.append(asyncio.create_task(external_zigbee.run()))
     if _shadow_loop_needed(settings):
         background_tasks.append(asyncio.create_task(_shadow_loop(app)))
     if settings.loop_monitor_enabled:
