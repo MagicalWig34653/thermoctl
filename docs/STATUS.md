@@ -59,8 +59,11 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Entschieden (Lino,
   2.12.2026): die vier Fragen der Vorlage wie empfohlen; Pilot-Hardware bestellt (CM5 mit 64 GB eMMC,
   CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Ausstehend sind die Watchdog-Anbindung und der RAUC-Spike mit
-  `tryboot` am gelieferten CM5 (Karte BAC55EB3, Ausweichweg U-Boot) und die Fragen 5 bis 8 am Dokumentende
-  (MCP-Wartungszugang, Datenschutz, Datenbank, Verschleißwerte).
+  `tryboot` am gelieferten CM5 (Karte BAC55EB3, Ausweichweg U-Boot) ferner
+  zwei getrennte MCP-Server: `thermoctl-mcp` (Gateway, auch für Mieter) und das noch nicht gebaute
+  `thermoctl-fleet-mcp` (befristete Wartung ohne sensible Daten). Fragen 5 bis 8 sind entschieden
+  (SQLite, Verschleißwerte in Fleet). Offen: Fragen 9 bis 11 am Dokumentende (SSH über MCP,
+  Stellprobe aus der Ferne, neue Wartungsbefehle schon im Pilot).
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich
