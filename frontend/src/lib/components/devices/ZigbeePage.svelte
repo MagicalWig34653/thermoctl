@@ -1,0 +1,417 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { RefreshCw, TriangleAlert } from '@lucide/svelte';
+  import { useApp } from '$lib/context';
+  import { Button } from '$lib/components/ui/button';
+  import Notice from '$lib/components/rooms/Notice.svelte';
+  import { toFailure } from '$lib/rooms/logic';
+  import {
+    KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining, labelVisible,
+    linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    shortName, stateBadge, throttleRemainingS,
+  } from '$lib/devices/zigbee';
+  import { layoutZigbeeMap, type PlacedNode } from '$lib/devices/zigbee-layout';
+  import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
+
+  // Zigbee-Netz: Karte aus Zigbee2MQTT (`/ui-api/zigbee-map`). Empfangsstärke nur als LQI; RSSI liefert
+  // Zigbee2MQTT in der Netzkarte nicht. Die Liste darunter ist die barrierefreie und mobile Darstellung.
+  const { api } = useApp();
+  const client = createZigbeeClient(api);
+
+  let map = $state<ZigbeeMap | null>(null);
+  let loadError = $state<string | null>(null);
+  let busy = $state(false);
+  let notice = $state<{ tone: 'error' | 'success' | 'warn'; text: string } | null>(null);
+  let localUntil = $state<number | null>(null);
+  let now = $state(Date.now());
+  let pollExpired = $state(false);
+  let pollStart: number | null = null;
+  let generation = 0;
+  type Selection = { kind: 'node'; id: string } | { kind: 'link'; key: string } | null;
+  let selected = $state<Selection>(null);
+  let hoverLink = $state<string | null>(null);
+
+  async function load() {
+    const mine = ++generation;
+    try {
+      const value = await client.map();
+      if (mine !== generation) return;
+      map = value;
+      loadError = null;
+    } catch (error) {
+      if (mine !== generation) return;
+      loadError = toFailure(error, 'read').message;
+    }
+  }
+
+  onMount(() => {
+    void load();
+    const tick = setInterval(() => (now = Date.now()), 1000);
+    return () => {
+      generation += 1;
+      clearInterval(tick);
+    };
+  });
+
+  // Läuft eine Anfrage, wird alle paar Sekunden nachgeladen (höchstens drei Minuten).
+  $effect(() => {
+    if (map?.state !== 'requested') {
+      pollStart = null;
+      return;
+    }
+    const started = (pollStart ??= Date.now());
+    const timer = setInterval(() => {
+      if (!pollingDue('requested', started, Date.now())) {
+        clearInterval(timer);
+        pollExpired = true;
+        return;
+      }
+      void load();
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  });
+
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    notice = null;
+    pollExpired = false;
+    pollStart = null;
+    try {
+      generation += 1;
+      map = await client.refresh();
+      notice = { tone: 'success', text: 'Die Anfrage wurde an Zigbee2MQTT gesendet. Die Karte erscheint, sobald es antwortet.' };
+    } catch (error) {
+      const f = refreshFailure(error);
+      if (f.kind === 'throttled' && f.retryAfterS !== null) localUntil = Date.now() + f.retryAfterS * 1000;
+      notice = { tone: f.kind === 'throttled' ? 'warn' : 'error', text: f.message };
+      if (f.kind === 'throttled' || f.kind === 'unavailable') void load();
+    } finally {
+      busy = false;
+    }
+  }
+
+  const remaining = $derived(map ? throttleRemainingS(map, now, localUntil) : 0);
+  const refreshable = $derived(map ? canRefresh(map, now, localUntil, busy) : false);
+  const badge = $derived(map ? stateBadge(map.state) : null);
+  const info = $derived(map ? pageNotice(map) : null);
+  const stand = $derived(map ? relativeAge(map.taken_at, now) : null);
+
+  // -- Diagramm -------------------------------------------------------------------------------
+  const layout = $derived(map ? layoutZigbeeMap(map.nodes, map.links) : null);
+  const placed = $derived(new Map<string, PlacedNode>((layout?.nodes ?? []).map((n) => [n.id, n])));
+  const byId = $derived(new Map<string, ZigbeeNode>((map?.nodes ?? []).map((n) => [n.id, n])));
+  const linkKey = (l: ZigbeeLink) => `${l.source}|${l.target}`;
+  const drawnLinks = $derived(
+    (map?.links ?? [])
+      .filter((l) => placed.has(l.source) && placed.has(l.target))
+      .sort((a, b) => {
+        const rank = { good: 0, fair: 1, weak: 2 } as const;
+        return rank[a.quality] - rank[b.quality] || (linkKey(a) < linkKey(b) ? -1 : 1);
+      }),
+  );
+  const rows = $derived(nodesWeakestFirst(map?.nodes ?? []));
+  const total = $derived(map?.nodes.length ?? 0);
+
+  const nodeR = (kind: ZigbeeNode['kind']) => (kind === 'coordinator' ? 21 : kind === 'router' ? 16 : 11);
+  const mid = (l: ZigbeeLink) => {
+    const a = placed.get(l.source)!;
+    const b = placed.get(l.target)!;
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const touches = (l: ZigbeeLink, id: string) => l.source === id || l.target === id;
+  const showLabel = (l: ZigbeeLink) =>
+    hoverLink === linkKey(l) ||
+    (selected?.kind === 'link' && selected.key === linkKey(l)) ||
+    (selected?.kind === 'node' && touches(l, selected.id));
+  const dimmed = (l: ZigbeeLink) =>
+    selected?.kind === 'node' ? !touches(l, selected.id) : selected?.kind === 'link' ? selected.key !== linkKey(l) : false;
+  const name = (id: string) => byId.get(id)?.name ?? id;
+
+  const toggleNode = (id: string) => (selected = selected?.kind === 'node' && selected.id === id ? null : { kind: 'node', id });
+  const toggleLink = (l: ZigbeeLink) => {
+    const key = linkKey(l);
+    selected = selected?.kind === 'link' && selected.key === key ? null : { kind: 'link', key };
+  };
+
+  const diagramLabel = $derived(
+    map
+      ? `Netzdiagramm mit ${map.summary.nodes} Knoten und ${map.summary.links} Verbindungen, ${map.summary.weak_links} schwache Verbindungen, ${map.summary.weak_nodes} schwache Knoten. Alle Knoten stehen in der Liste darunter.`
+      : '',
+  );
+
+  const detail = $derived.by(() => {
+    if (!map || !selected) return null;
+    if (selected.kind === 'node') {
+      const n = byId.get(selected.id);
+      if (!n) return null;
+      const mine = map.links.filter((l) => touches(l, n.id));
+      return { title: n.name, node: n, lines: mine.map((l) => ({ other: name(l.source === n.id ? l.target : l.source), link: l })) };
+    }
+    const l = map.links.find((x) => linkKey(x) === (selected as { key: string }).key);
+    return l ? { title: `${name(l.source)} – ${name(l.target)}`, node: null, lines: [{ other: '', link: l }] } : null;
+  });
+
+  const lqiText = (v: number | null) => (v === null ? 'nicht gemeldet' : String(v));
+</script>
+
+<header class="mb-6">
+  <h1>Zigbee-Netz</h1>
+  <p class="text-muted-foreground">
+    Wie gut die Zigbee-Geräte miteinander verbunden sind, aus der Netzkarte von Zigbee2MQTT. Schwache Stellen sind markiert.
+  </p>
+</header>
+
+{#if loadError && !map}
+  <Notice tone="error">{loadError}</Notice>
+{:else if !map}
+  <p class="text-muted-foreground" role="status">Wird geladen …</p>
+{:else}
+  <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="zg-head">
+    <span
+      class="inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium {badge?.tone === 'error'
+        ? 'border-destructive text-destructive'
+        : ''}"
+      data-testid="zg-state"
+      data-state={map.state}>{badge?.text}</span>
+    <p class="m-0 text-sm" data-testid="zg-stand">
+      {#if map.taken_at}
+        Stand: {stand} <span class="text-muted-foreground">(<time datetime={map.taken_at}>{absoluteTime(map.taken_at)}</time>)</span>
+      {:else}
+        Stand: noch keine Karte
+      {/if}
+    </p>
+    <div class="flex flex-wrap items-center gap-3 sm:ml-auto">
+      {#if remaining > 0 && map.state !== 'requested'}
+        <span class="text-sm text-muted-foreground" id="zg-wait" data-testid="zg-wait">Nächster Abruf in {formatRemaining(remaining)}</span>
+      {/if}
+      <Button disabled={!refreshable} onclick={refresh} aria-describedby={remaining > 0 ? 'zg-wait' : undefined} data-testid="zg-refresh">
+        <RefreshCw size={16} aria-hidden="true" class={busy || map.state === 'requested' ? 'animate-spin' : ''} />
+        Karte neu abrufen
+      </Button>
+    </div>
+  </div>
+
+  <div class="mb-4 grid gap-2" data-testid="zg-notices">
+    {#if info}<Notice tone={info.tone}>{info.text}</Notice>{/if}
+    {#if notice}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
+    {#if loadError}<Notice tone="error">{loadError}</Notice>{/if}
+    {#if pollExpired && map.state === 'requested'}
+      <Notice tone="warn">
+        Zigbee2MQTT hat in drei Minuten nicht geantwortet. Die Karte kommt vielleicht noch.
+        <button type="button" class="underline" onclick={() => { pollExpired = false; pollStart = null; void load(); }}>Jetzt neu laden</button>
+      </Notice>
+    {/if}
+  </div>
+
+  {#if map.nodes.length && layout}
+    <dl class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="zg-summary">
+      {#each [
+        { label: 'Knoten', value: map.summary.nodes, warn: false },
+        { label: 'Router', value: map.summary.routers, warn: false },
+        { label: 'Endgeräte', value: map.summary.end_devices, warn: false },
+        { label: 'Schwache Verbindungen', value: map.summary.weak_links, warn: true },
+        { label: 'Schwache Knoten', value: map.summary.weak_nodes, warn: true },
+      ] as s (s.label)}
+        <div class="rounded-xl border bg-card p-3 {s.warn && s.value > 0 ? 'border-[var(--zg-weak)]' : ''}">
+          <dt class="text-sm text-muted-foreground">{s.label}</dt>
+          <dd class="m-0 flex items-center gap-2 text-2xl font-semibold">
+            {#if s.warn && s.value > 0}<TriangleAlert size={20} aria-hidden="true" style="color: var(--zg-weak)" />{/if}
+            {s.value}
+          </dd>
+        </div>
+      {/each}
+    </dl>
+
+    <section class="mb-6 rounded-xl border bg-card p-3 sm:p-4" aria-labelledby="zg-diagram-title">
+      <h2 id="zg-diagram-title" class="mb-2 text-lg">Netzdiagramm</h2>
+      <ul class="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Legende" data-testid="zg-legend">
+        {#each ['good', 'fair', 'weak'] as const as q (q)}
+          {@const s = linkStroke(q)}
+          <li class="flex items-center gap-2">
+            <svg width="40" height="12" aria-hidden="true">
+              <line x1="2" y1="6" x2="38" y2="6" stroke="var({s.cssVar})" stroke-width={s.width} stroke-dasharray={s.dash || undefined} stroke-linecap="round" />
+            </svg>
+            {qualityLabel(q)} ({q === 'good' ? 'ab 130' : q === 'fair' ? '60–129' : 'unter 60'})
+          </li>
+        {/each}
+        <li class="flex items-center gap-2">
+          <svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true"><rect x="-7" y="-7" width="14" height="14" transform="rotate(45)" class="fill-foreground" /></svg>
+          Koordinator
+        </li>
+        <li class="flex items-center gap-2">
+          <svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true"><rect x="-8" y="-8" width="16" height="16" rx="4" class="fill-background stroke-foreground" stroke-width="2" /></svg>
+          Router
+        </li>
+        <li class="flex items-center gap-2">
+          <svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="6" class="fill-background stroke-foreground" stroke-width="2" /></svg>
+          Endgerät
+        </li>
+        <li class="flex items-center gap-2">
+          <svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true"><polygon points="0,-9 9,7 -9,7" style="fill: var(--zg-weak)" /></svg>
+          schwache Stelle
+        </li>
+      </ul>
+
+      <p class="mb-1 text-xs text-muted-foreground sm:hidden">Auf dem Handy seitlich wischen; alle Werte stehen auch in der Liste.</p>
+      <div class="overflow-x-auto overscroll-x-contain rounded-lg" data-testid="zg-scroll">
+      <!-- Das Diagramm ist ein Bild für Sehende; die Liste unten trägt dieselben Angaben und ist per Tastatur erreichbar. -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+      <svg
+        viewBox="{layout.bounds.x} {layout.bounds.y} {layout.bounds.width} {layout.bounds.height}"
+        class="mx-auto block h-auto w-full min-w-[640px] select-none sm:min-w-0"
+        role="img"
+        aria-label={diagramLabel}
+        data-testid="zg-diagram"
+      >
+        <g aria-hidden="true">
+          {#each layout.rings as r (r)}
+            <circle cx={layout.width / 2} cy={layout.height / 2} {r} fill="none" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="3 7" />
+          {/each}
+          {#each drawnLinks as l (linkKey(l))}
+            {@const a = placed.get(l.source)!}
+            {@const b = placed.get(l.target)!}
+            {@const s = linkStroke(l.quality)}
+            <line
+              x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+              stroke="var({s.cssVar})" stroke-width={s.width} stroke-dasharray={s.dash || undefined} stroke-linecap="round"
+              opacity={dimmed(l) ? 0.18 : l.quality === 'good' ? 0.8 : 1}
+              data-link={linkKey(l)} data-quality={l.quality}
+            />
+          {/each}
+          {#each drawnLinks as l (linkKey(l))}
+            {@const a = placed.get(l.source)!}
+            {@const b = placed.get(l.target)!}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <line
+              class="zg-link-hit" x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+              onclick={() => toggleLink(l)}
+              onpointerenter={() => (hoverLink = linkKey(l))}
+              onpointerleave={() => (hoverLink = null)}
+            ><title>{name(l.source)} – {name(l.target)}: LQI {l.lqi} ({qualityLabel(l.quality)})</title></line>
+          {/each}
+
+          {#each layout.nodes as p (p.id)}
+            {@const n = byId.get(p.id)!}
+            {@const r = nodeR(n.kind)}
+            {@const isSel = selected?.kind === 'node' && selected.id === n.id}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <g class="zg-node" transform="translate({p.x} {p.y})" data-node={n.id} data-kind={n.kind} data-weak={n.weak} onclick={() => toggleNode(n.id)}>
+              <title>{n.name} · {KIND_LABEL[n.kind]}{n.rooms.length ? ` · ${n.rooms.join(', ')}` : ''} · bester LQI {lqiText(n.best_lqi)}{n.hint ? ` · ${n.hint}` : ''}</title>
+              {#if isSel}<circle r={r + 15} fill="none" class="stroke-foreground" stroke-width="2.5" />{/if}
+              {#if n.weak}<circle r={r + 9} fill="none" stroke="var(--zg-weak)" stroke-width="3.5" stroke-dasharray="5 3" />{/if}
+              {#if n.kind === 'coordinator'}
+                <rect x={-r * 0.72} y={-r * 0.72} width={r * 1.44} height={r * 1.44} transform="rotate(45)" class="fill-foreground" />
+              {:else if n.kind === 'router'}
+                <rect x={-r} y={-r} width={r * 2} height={r * 2} rx="6" class="fill-background stroke-foreground" stroke-width="3" />
+              {:else}
+                <circle {r} class="fill-background stroke-foreground" stroke-width="3" />
+              {/if}
+              {#if n.weak}
+                <g transform="translate({r + 8} {-r - 8})">
+                  <polygon points="0,-11 11,9 -11,9" style="fill: var(--zg-weak)" />
+                  <text y="6" text-anchor="middle" font-size="13" font-weight="700" style="fill: var(--background)">!</text>
+                </g>
+              {/if}
+              {#if labelVisible(n, total) || isSel}
+                {@const base = r + (n.weak ? 22 : 15)}
+                <text y={base} text-anchor="middle" font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground">{shortName(n.name, n.kind === 'end_device' ? 13 : 18)}</text>
+                {#if n.rooms.length && (total <= 24 || isSel)}
+                  <text y={base + 14} text-anchor="middle" font-size="11" class="zg-halo fill-muted-foreground max-sm:hidden">{shortName(n.rooms.join(', '), 16)}</text>
+                {/if}
+                {#if n.weak && n.hint}
+                  <text y={base + (n.rooms.length && (total <= 24 || isSel) ? 28 : 14)} text-anchor="middle" font-size="12" font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{n.hint}</text>
+                {/if}
+              {/if}
+            </g>
+          {/each}
+
+          {#each drawnLinks.filter(showLabel) as l (linkKey(l))}
+            {@const m = mid(l)}
+            <g transform="translate({m.x} {m.y})" data-lqi-label={linkKey(l)} pointer-events="none">
+              <rect x="-36" y="-11" width="72" height="22" rx="6" class="fill-background" stroke="var({linkStroke(l.quality).cssVar})" stroke-width="2" />
+              <text y="5" text-anchor="middle" font-size="13" font-weight="700" class="fill-foreground">LQI {l.lqi}</text>
+            </g>
+          {/each}
+        </g>
+      </svg>
+      </div>
+
+      <div class="mt-3 rounded-lg border bg-muted/40 p-3 text-sm" aria-live="polite" data-testid="zg-detail">
+        {#if detail}
+          <p class="m-0 font-medium">{detail.title}</p>
+          {#if detail.node}
+            <p class="m-0 text-muted-foreground">
+              {KIND_LABEL[detail.node.kind]}{detail.node.rooms.length ? ` · ${detail.node.rooms.join(', ')}` : ''} · bester LQI {lqiText(detail.node.best_lqi)}{detail.node.hint ? ` · ${detail.node.hint}` : ''}
+            </p>
+          {/if}
+          <ul class="mt-1 list-none p-0">
+            {#each detail.lines as line (linkKey(line.link))}
+              <li>
+                {#if line.other}{line.other + ': '}{/if}LQI {line.link.lqi} ({qualityLabel(line.link.quality)}), hin {lqiText(line.link.lqi_forward)}, zurück {lqiText(line.link.lqi_reverse)}
+              </li>
+            {/each}
+            {#if !detail.lines.length}<li>Keine Verbindung gemeldet.</li>{/if}
+          </ul>
+        {:else}
+          <p class="m-0 text-muted-foreground">Knoten oder Verbindung antippen oder in der Liste wählen, um den LQI-Wert zu sehen.</p>
+        {/if}
+      </div>
+    </section>
+
+    <section aria-labelledby="zg-list-title" class="mb-6">
+      <h2 id="zg-list-title" class="mb-2 text-lg">Alle Knoten, schwächste zuerst</h2>
+      <div role="table" aria-label="Knoten des Zigbee-Netzes" class="w-full text-sm" data-testid="zg-table">
+        <div role="rowgroup" class="max-sm:sr-only">
+          <div role="row" class="grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] gap-x-3 border-b px-2 py-2 text-left font-medium text-muted-foreground">
+            <span role="columnheader">Name</span><span role="columnheader">Art</span><span role="columnheader">Räume</span>
+            <span role="columnheader">Bester LQI</span><span role="columnheader">Tiefe</span><span role="columnheader">Zuletzt gesehen</span><span role="columnheader">Hinweis</span>
+          </div>
+        </div>
+        <div role="rowgroup">
+          {#each rows as n (n.id)}
+            {@const q = qualityOfLqi(n.best_lqi)}
+            <div
+              role="row"
+              data-row={n.id}
+              data-weak={n.weak}
+              class="grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-x-3 border-b px-2 py-1 max-sm:mb-2 max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:rounded-lg max-sm:border max-sm:p-3 {n.weak ? 'border-l-4 border-l-[var(--zg-weak)] bg-[color-mix(in_srgb,var(--zg-weak)_8%,transparent)]' : ''} {selected?.kind === 'node' && selected.id === n.id ? 'outline-2 outline-offset-[-2px] outline-ring' : ''}"
+            >
+              <span role="cell" class="min-w-0">
+                <button type="button" title={n.name} class="min-h-9 max-w-full truncate rounded px-1 text-left font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none" aria-pressed={selected?.kind === 'node' && selected.id === n.id} onclick={() => toggleNode(n.id)}>{n.name}</button>
+              </span>
+              <span role="cell"><span class="mr-1 sm:hidden text-muted-foreground">Art: </span>{KIND_LABEL[n.kind]}</span>
+              <span role="cell" class="min-w-0 truncate"><span class="mr-1 sm:hidden text-muted-foreground">Räume: </span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
+              <span role="cell" class="flex items-center gap-2">
+                {#if n.kind === 'coordinator'}
+                  <span class="text-muted-foreground">—</span>
+                {:else}
+                  <span class="h-2 w-14 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                    <span class="block h-full rounded-full" style="width: {lqiPercent(n.best_lqi)}%; background: var({linkStroke(q).cssVar})"></span>
+                  </span>
+                  <span class="tabular-nums">{n.best_lqi === null ? 'keiner' : n.best_lqi}</span>
+                  {#if n.best_lqi !== null}<span class="whitespace-nowrap text-muted-foreground">({qualityLabel(q)})</span>{/if}
+                {/if}
+              </span>
+              <span role="cell" class="tabular-nums"><span class="mr-1 sm:hidden text-muted-foreground">Tiefe: </span>{n.depth ?? 'unerreichbar'}</span>
+              <span role="cell" class="min-w-0"><span class="mr-1 sm:hidden text-muted-foreground">Zuletzt gesehen: </span>{relativeAge(n.last_seen, now) ?? '—'}</span>
+              <span role="cell" class="min-w-0">
+                {#if n.hint}
+                  <span class="inline-flex items-center gap-1 font-semibold" style="color: var(--zg-weak)"><TriangleAlert size={16} aria-hidden="true" />{n.hint}</span>
+                {:else}
+                  <span class="text-muted-foreground">—</span>
+                {/if}
+              </span>
+            </div>
+          {/each}
+        </div>
+      </div>
+    </section>
+  {:else if map.state !== 'none' || map.mqtt_enabled}
+    <p class="mb-6 text-muted-foreground" data-testid="zg-empty">
+      {map.state === 'none' ? 'Noch keine Knoten bekannt.' : 'Die Karte enthält noch keine Knoten.'}
+    </p>
+  {/if}
+
+  <p class="text-sm text-muted-foreground" data-testid="zg-note">{LQI_NOTE}</p>
+{/if}

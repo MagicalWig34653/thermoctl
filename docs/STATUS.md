@@ -5,6 +5,7 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Zigbee-Netzkarte (Karte 1E9E3185), Stand Backend:** `GET /ui-api/zigbee-map` und `POST /ui-api/zigbee-map/refresh`
   (Drosselung 300 s, Anfrage per `switches=False`, Zustand im Prozessspeicher, kein Schema); die Seite im Frontend folgt.
 
+- **Zigbee-Netz, Oberfläche (Karte 1E9E3185, Zweig `feat/zigbee-netzkarte-frontend`, nicht gemerged):** Seite `/app/geraete/zigbee` zeigt die Netzkarte als SVG-Diagramm (Koordinator mittig, Router auf Ringen nach Tiefe, Endgeräte um ihren stärksten Router) und als Liste, schwächste zuerst; Empfangsstärke nur als LQI, RSSI liefert Zigbee2MQTT in der Netzkarte nicht. Spricht `/ui-api/zigbee-map` an, das der Backend-Zweig liefert; bis zum Merge ist der Browsertest `test_zigbee_map.py` per Routen-Abfang gegen nachgebildete Fixtures gelaufen (kein Echtdatum).
 - **Bekannter Fehler seit 0.27.0 (Karte C0EEF971):** Unter SQLite bekommt ein neuer Raum die Nummer des zuvor
   gelöschten höchsten Raums; Matter-Geräte und Automationen des alten Raums wirken dann auf den neuen. 0.29.0
   erscheint mit Warnhinweis (Entscheidung des Projektinhabers, Frage 2C2C5D33). Behebung liegt auf dem Zweig

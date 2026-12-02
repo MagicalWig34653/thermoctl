@@ -136,6 +136,12 @@ export const AREAS: readonly NavArea[] = [
         paths: ['/devices/map', '/zones/data-flow'],
         keywords: 'Zuordnungskarte Datenfluss',
       },
+      {
+        id: 'zigbee',
+        label: 'Zigbee-Netz',
+        paths: ['/zigbee'],
+        keywords: 'Zigbee Netz Karte LQI Empfang Repeater Router Funk',
+      },
     ],
   },
   {

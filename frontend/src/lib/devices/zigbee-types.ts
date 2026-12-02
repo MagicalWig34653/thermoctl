@@ -1,0 +1,53 @@
+// Vertrag `GET /ui-api/zigbee-map` (Karte 1E9E3185). Die Daten stammen aus der Netzkarte von
+// Zigbee2MQTT (`bridge/request/networkmap`, Typ `raw`); RSSI liefert Zigbee2MQTT dort nicht, nur LQI.
+export type ZigbeeMapState = 'none' | 'requested' | 'ok' | 'error';
+export type ZigbeeNodeKind = 'coordinator' | 'router' | 'end_device';
+export type ZigbeeQuality = 'good' | 'fair' | 'weak';
+
+export interface ZigbeeNode {
+  id: string;
+  name: string;
+  kind: ZigbeeNodeKind;
+  network_address: number | null;
+  manufacturer: string | null;
+  model: string | null;
+  last_seen: string | null;
+  depth: number | null;
+  best_lqi: number | null;
+  weak: boolean;
+  hint: string | null;
+  device_id: number | null;
+  rooms: string[];
+}
+
+export interface ZigbeeLink {
+  source: string;
+  target: string;
+  lqi: number;
+  lqi_forward: number | null;
+  lqi_reverse: number | null;
+  quality: ZigbeeQuality;
+  depth: number | null;
+}
+
+export interface ZigbeeSummary {
+  nodes: number;
+  routers: number;
+  end_devices: number;
+  links: number;
+  weak_links: number;
+  weak_nodes: number;
+}
+
+export interface ZigbeeMap {
+  mqtt_enabled: boolean;
+  state: ZigbeeMapState;
+  taken_at: string | null;
+  requested_at: string | null;
+  next_request_at: string | null;
+  min_interval_s: number;
+  error: string | null;
+  summary: ZigbeeSummary;
+  nodes: ZigbeeNode[];
+  links: ZigbeeLink[];
+}

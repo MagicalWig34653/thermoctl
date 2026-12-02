@@ -1,0 +1,190 @@
+// Logik der Seite „Zigbee-Netz“ (Karte 1E9E3185): Qualitätsklassen, Drosselung, Nachladen,
+// Fehlertexte, Sortierung. Rein und getestet; die Seite zeigt nur an.
+import type { Api } from '../api';
+import { ApiError } from '../api';
+import { toFailure } from '../rooms/logic';
+import type { ZigbeeMap, ZigbeeMapState, ZigbeeNode, ZigbeeQuality } from './zigbee-types';
+
+/** Schwellen wie im Server (LQI < 60 schwach, ab 130 gut). Die Klasse je Verbindung kommt vom
+ *  Server; diese Werte dienen nur den Knotenwerten und der Legende. */
+export const WEAK_BELOW = 60;
+export const GOOD_FROM = 130;
+
+export const LQI_NOTE = 'Empfangsstärke als LQI (0–255). RSSI liefert Zigbee2MQTT in der Netzkarte nicht.';
+export const POLL_INTERVAL_MS = 5000;
+export const POLL_MAX_MS = 180_000;
+
+export function createZigbeeClient(api: Api) {
+  return {
+    map: () => api.get<ZigbeeMap>('/ui-api/zigbee-map'),
+    refresh: () => api.post<ZigbeeMap>('/ui-api/zigbee-map/refresh'),
+  };
+}
+
+export function qualityOfLqi(lqi: number | null): ZigbeeQuality {
+  if (lqi === null || lqi < WEAK_BELOW) return 'weak';
+  return lqi < GOOD_FROM ? 'fair' : 'good';
+}
+
+const QUALITY_LABEL: Record<ZigbeeQuality, string> = { good: 'gut', fair: 'mittel', weak: 'schwach' };
+export const qualityLabel = (q: ZigbeeQuality): string => QUALITY_LABEL[q] ?? String(q);
+
+/** Strichart und Dicke je Klasse: Farbenblinde erkennen schwache Verbindungen auch ohne Farbe
+ *  (gut: durchgezogen, mittel: gestrichelt, schwach: dick gepunktet). */
+export function linkStroke(q: ZigbeeQuality): { dash: string; width: number; cssVar: string } {
+  if (q === 'good') return { dash: '', width: 2, cssVar: '--zg-good' };
+  if (q === 'fair') return { dash: '8 5', width: 2.5, cssVar: '--zg-fair' };
+  return { dash: '2 6', width: 4, cssVar: '--zg-weak' };
+}
+
+export const KIND_LABEL: Record<ZigbeeNode['kind'], string> = {
+  coordinator: 'Koordinator',
+  router: 'Router',
+  end_device: 'Endgerät',
+};
+
+/** Schwächste zuerst: ohne Verbindung ganz vorn, der Koordinator ganz hinten, sonst nach Name. */
+export function nodesWeakestFirst(nodes: ZigbeeNode[]): ZigbeeNode[] {
+  const key = (n: ZigbeeNode) => (n.kind === 'coordinator' ? Infinity : (n.best_lqi ?? -1));
+  return [...nodes].sort((a, b) => {
+    const ka = key(a);
+    const kb = key(b);
+    if (ka !== kb) return ka < kb ? -1 : 1;
+    return a.name.localeCompare(b.name, 'de') || (a.id < b.id ? -1 : 1);
+  });
+}
+
+/** Router, Koordinator und schwache Knoten tragen immer eine Beschriftung; Endgeräte nur in
+ *  kleinen Netzen, sonst überlappen sich die Namen (sie stehen in der Liste und im Hinweis). */
+export function labelVisible(node: ZigbeeNode, total: number): boolean {
+  return node.kind !== 'end_device' || node.weak || total <= 24;
+}
+
+// -- Drosselung und Nachladen --------------------------------------------------------------
+
+export function throttleRemainingS(map: ZigbeeMap, nowMs: number, localUntilMs: number | null): number {
+  const until = (iso: number | null) => (iso === null || Number.isNaN(iso) ? 0 : Math.max(0, Math.ceil((iso - nowMs) / 1000)));
+  const server = map.next_request_at === null ? null : new Date(map.next_request_at).getTime();
+  return Math.max(until(server), until(localUntilMs));
+}
+
+export function formatRemaining(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`;
+}
+
+export function canRefresh(map: ZigbeeMap, nowMs: number, localUntilMs: number | null, busy: boolean): boolean {
+  if (busy || !map.mqtt_enabled || map.state === 'requested') return false;
+  return throttleRemainingS(map, nowMs, localUntilMs) === 0;
+}
+
+/** Läuft eine Anfrage, wird alle paar Sekunden nachgeladen, höchstens drei Minuten lang. */
+export function pollingDue(state: ZigbeeMapState, startedMs: number, nowMs: number): boolean {
+  return state === 'requested' && nowMs - startedMs < POLL_MAX_MS;
+}
+
+export interface RefreshFailure {
+  kind: 'throttled' | 'unavailable' | 'forbidden' | 'other';
+  message: string;
+  retryAfterS: number | null;
+}
+
+/** Fehler von `POST /ui-api/zigbee-map/refresh`. Der Server legt Code und Text bei 429/503 in
+ *  `detail` als Objekt ab; der Client reicht den Körper unter `body` durch. */
+export function refreshFailure(error: unknown): RefreshFailure {
+  if (error instanceof ApiError) {
+    const raw = error.body?.detail;
+    const detail = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const text = typeof detail.message === 'string' ? detail.message : '';
+    if (error.status === 429) {
+      const after = typeof detail.retry_after_s === 'number' ? Math.max(0, Math.ceil(detail.retry_after_s)) : null;
+      return {
+        kind: 'throttled',
+        retryAfterS: after,
+        message:
+          after === null
+            ? 'Die Karte wurde gerade erst abgerufen. Bitte später erneut versuchen.'
+            : `Die Karte wurde gerade erst abgerufen. Ein neuer Abruf ist in ${formatRemaining(after)} möglich.`,
+      };
+    }
+    if (error.status === 503) {
+      return {
+        kind: 'unavailable',
+        retryAfterS: null,
+        message: text || 'Ohne MQTT-Verbindung kann die Karte nicht abgerufen werden.',
+      };
+    }
+    if (error.kind === 'forbidden' && !error.stale) {
+      return { kind: 'forbidden', retryAfterS: null, message: 'Zum Abrufen der Karte fehlt die Berechtigung.' };
+    }
+  }
+  return { kind: 'other', retryAfterS: null, message: toFailure(error).message };
+}
+
+// -- Anzeige --------------------------------------------------------------------------------
+
+export type Tone = 'ok' | 'neutral' | 'error';
+
+export function stateBadge(state: ZigbeeMapState): { text: string; tone: Tone } {
+  switch (state) {
+    case 'ok': return { text: 'Aktuell', tone: 'ok' };
+    case 'requested': return { text: 'Wird abgerufen', tone: 'neutral' };
+    case 'error': return { text: 'Fehler', tone: 'error' };
+    default: return { text: 'Keine Karte', tone: 'neutral' };
+  }
+}
+
+export function pageNotice(map: ZigbeeMap): { tone: 'info' | 'warn' | 'error'; text: string } | null {
+  if (!map.mqtt_enabled) {
+    return {
+      tone: 'warn',
+      text: 'MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei Zigbee2MQTT anfragen.',
+    };
+  }
+  if (map.state === 'error') {
+    const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
+    return { tone: 'error', text: `Zigbee2MQTT meldet einen Fehler: ${map.error ?? 'ohne Angabe'}.${older}` };
+  }
+  if (map.state === 'requested') {
+    return { tone: 'info', text: 'Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab. Das kann einige Minuten dauern, die Seite lädt selbst nach.' };
+  }
+  if (map.state === 'none') {
+    return {
+      tone: 'info',
+      text: 'Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; das dauert je nach Netz etwa eine Minute.',
+    };
+  }
+  return null;
+}
+
+/** „vor 3 Minuten“ o. ä.; unbekannt oder in der Zukunft ergibt „gerade eben“ bzw. null. */
+export function relativeAge(iso: string | null, nowMs: number): string | null {
+  if (iso === null) return null;
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return null;
+  const s = Math.max(0, Math.round((nowMs - t) / 1000));
+  if (s < 45) return 'gerade eben';
+  const m = Math.round(s / 60);
+  if (m < 60) return m === 1 ? 'vor 1 Minute' : `vor ${m} Minuten`;
+  const h = Math.round(m / 60);
+  if (h < 48) return h === 1 ? 'vor 1 Stunde' : `vor ${h} Stunden`;
+  const d = Math.round(h / 24);
+  return `vor ${d} Tagen`;
+}
+
+export function absoluteTime(iso: string | null): string {
+  if (iso === null) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+}
+
+export function shortName(name: string, max = 14): string {
+  return name.length <= max ? name : `${name.slice(0, max - 1)}…`;
+}
+
+/** Balkenbreite 0–100 % für einen LQI-Wert. */
+export function lqiPercent(lqi: number | null): number {
+  if (lqi === null) return 0;
+  return Math.round((Math.min(255, Math.max(0, lqi)) / 255) * 100);
+}
