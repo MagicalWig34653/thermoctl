@@ -17,6 +17,8 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Verbindungen über laufende Nummern und den Zeitpunkt. Siehe [MQTT-Dokumentation](mqtt.md#zigbee-netzkarte-für-fleet).
   Browser-E2E nutzt einen lokalen MQTT-Nachbau für das Zigbee2MQTT-Protokoll und prüft
   hell/dunkel mit 390, 768 und 1280 px.
+  Ein Brokerfehler beim Veröffentlichen beendet den stündlichen Abruf nicht (Kreuzreview 2026-12-02): Fehler wird
+  protokolliert, nach 10 s folgt der nächste Versuch, die gescheiterte Anfrage drosselt nicht.
 - **Bekannter Fehler seit 0.27.0 (Karte C0EEF971):** Unter SQLite bekommt ein neuer Raum die Nummer des zuvor
   gelöschten höchsten Raums; Matter-Geräte und Automationen des alten Raums wirken dann auf den neuen. 0.29.0
   erscheint mit Warnhinweis (Entscheidung des Projektinhabers, Frage 2C2C5D33). Behebung liegt auf dem Zweig

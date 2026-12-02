@@ -71,5 +71,11 @@ async def request_map(app: FastAPI, settings: Settings) -> bool:
 async def scan_for_fleet(app: FastAPI, settings: Settings) -> None:
     """Collect at most hourly on an explicitly configured gateway."""
     while True:
-        sent = await request_map(app, settings)
+        try:
+            sent = await request_map(app, settings)
+        except Exception:
+            # A broker error during publish (`request_map` already took the request back,
+            # so it does not throttle) must not end the hourly scan for the process lifetime.
+            log.warning("Zigbee-Netzkarte für Fleet konnte nicht angefragt werden.", exc_info=True)
+            sent = False
         await asyncio.sleep(SCAN_INTERVAL_S if sent else RECONNECT_CHECK_S)

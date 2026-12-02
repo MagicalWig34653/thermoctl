@@ -105,6 +105,34 @@ async def test_scan_retries_when_disconnected_and_shares_cooldown(settings: Sett
     assert delays == [RECONNECT_CHECK_S, SCAN_INTERVAL_S, RECONNECT_CHECK_S]
 
 
+@pytest.mark.anyio
+async def test_scan_survives_publish_error_and_retries(
+    settings: Settings, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A broker hiccup during publish must not end the hourly scan for good."""
+    app = FastAPI()
+    app.state.publisher = AsyncMock()
+    app.state.publisher.publishing.side_effect = [OSError("Verbindung verloren"), True]
+
+    class Finished(Exception):
+        pass
+
+    delays = []
+
+    async def next_tick(delay: int) -> None:
+        delays.append(delay)
+        if len(delays) == 2:
+            raise Finished
+
+    with patch("thermoctl.services.zigbee_snapshot.asyncio.sleep", new=next_tick):
+        with pytest.raises(Finished):
+            await scan_for_fleet(app, settings)
+    # The failed request did not throttle: the very next tick asked again and succeeded.
+    assert app.state.publisher.publishing.await_count == 2
+    assert delays == [RECONNECT_CHECK_S, SCAN_INTERVAL_S]
+    assert "Zigbee-Netzkarte für Fleet konnte nicht angefragt werden" in caplog.text
+
+
 def test_opt_in_gateway_enables_scan(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
