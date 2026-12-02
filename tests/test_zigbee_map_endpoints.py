@@ -114,6 +114,18 @@ def test_refresh_without_device_manage_is_403_and_publishes_nothing(
     assert spy.calls == []
 
 
+def test_refresh_with_plant_manage_but_only_zone_read_is_403_and_publishes_nothing(
+    client_als: Als, session: Session, spy: Spy
+) -> None:
+    """Gegenlesen Befund 1: Die POST-Antwort trägt die ganze Karte samt Raumnamen; wer sie per
+    GET nicht lesen darf, darf sie auch nicht über den Abruf zurückbekommen."""
+    zone = create_zone(session, "Küche")
+    client = client_als([("device.manage", None), ("device.read", zone.id)])
+    assert client.get("/ui-api/zigbee-map").status_code == 403
+    assert _post(client).status_code == 403
+    assert spy.calls == []
+
+
 def test_tenant_profile_does_not_block_the_rights(tenant_client: Als, spy: Spy) -> None:
     client = tenant_client(MANAGE)
     assert client.get("/ui-api/zigbee-map").status_code == 200

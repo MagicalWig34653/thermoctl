@@ -316,12 +316,16 @@ async def refresh_zigbee_map(
     principal: Annotated[Principal, Depends(current_principal)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Json:
-    """Fragt Zigbee2MQTT nach einer neuen Netzkarte (`device.manage`, Anlagensicht).
+    """Fragt Zigbee2MQTT nach einer neuen Netzkarte (`device.manage` und `device.read`, Anlagensicht).
 
     Eine Anfrage, kein Schaltbefehl: `switches=False`, also auch im Trockenlauf erlaubt und
     ohne jede Ventilbewegung. Nach 300 s frühestens wieder.
     """
     _need(principal, "device.manage")
+    # Die Antwort trägt die ganze Karte samt Raumnamen -- genau das, was das GET nur mit
+    # anlagenweitem `device.read` liefert. Ohne diese zweite Prüfung wäre der Abruf ein Umweg
+    # an der Lesesperre vorbei (Gegenlesen, Befund 1).
+    _need(principal, "device.read")
     _no_store(response)
     state = zmap.zigbee_map_state(request.app)
     wait = state.retry_after_s()
