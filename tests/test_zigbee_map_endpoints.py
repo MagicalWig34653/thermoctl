@@ -314,6 +314,20 @@ def test_failed_publish_is_503_and_does_not_start_the_throttle(client_als: Als, 
     assert _post(client).status_code == 202
 
 
+def test_publish_exception_does_not_start_the_throttle(client_als: Als, spy: Spy) -> None:
+    """Wirft das Veröffentlichen, bleibt keine Sperre zurück: Der nächste Versuch geht durch."""
+
+    async def boom(*args: Any, **kwargs: Any) -> bool:
+        raise ConnectionError("Broker weg")
+
+    spy.publishing = boom  # type: ignore[method-assign]
+    client = client_als(MANAGE)
+    with pytest.raises(ConnectionError):
+        _post(client)
+    del spy.publishing  # zurück zur Klassenmethode
+    assert _post(client).status_code == 202
+
+
 def test_mqtt_enabled_reflects_the_setting(
     client_als: Als, spy: Spy, monkeypatch: pytest.MonkeyPatch
 ) -> None:
