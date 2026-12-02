@@ -65,6 +65,7 @@ from thermoctl.domain.remote_control import (
 )
 from thermoctl.domain.schedule import cancel_override, frost_protection_temperature
 from thermoctl.domain.solar_setback import HourlyForecast
+from thermoctl.domain.zigbee_map import ZigbeeMapState, zigbee_map_state
 from thermoctl.domain.zone_settings import (
     ParameterOutOfRange,
     UnknownParameter,
@@ -978,6 +979,16 @@ async def _process_mqtt_message(
         return
     base = settings.z2m_external_base_topic if external else settings.mqtt_base_topic
     trimmed = trim(topic, base)
+    if trimmed.kind == MessageKind.NETZKARTE:
+        # The answer to our own network-map request: not a device message, so it never
+        # goes through `process_message` into the measurements. A broken payload leaves
+        # the state as it was.
+        if not zigbee_map_state(app).accept(payload):
+            log.warning(
+                "Zigbee-Netzkarte: Antwort unbrauchbar, verworfen",
+                extra={"topic": topic, "bytes": len(payload)},
+            )
+        return
     notice: FaultNotice | None = None
     if trimmed.kind == MessageKind.BRIDGE_STATE:
         reachable = bridge_reachable(payload)
@@ -1070,6 +1081,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.publisher = None
     app.state.external_zigbee = None
     app.state.publication_state = PublicationState()
+    app.state.zigbee_map = ZigbeeMapState()
     # No network call happens here -- `ForecastCache` fetches lazily, on the first
     # cycle that finds the feature configured. Set up unconditionally (unlike the
     # MQTT client below) so a later `settings.solar_forecast_enabled` flip takes

@@ -22,13 +22,15 @@ from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, cast
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.exceptions import HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from thermoctl import audit
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
+from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import (
     Device,
@@ -37,10 +39,17 @@ from thermoctl.db.models.device import (
     ZoneDevice,
     ZoneTemperatureSource,
 )
-from thermoctl.db.models.lookup import ActorSource, CommandOutcome, DeviceCapability, DeviceRole
+from thermoctl.db.models.lookup import (
+    ActorSource,
+    CommandOutcome,
+    DeviceCapability,
+    DeviceRole,
+    Integration,
+)
 from thermoctl.db.models.state import DeviceCommand
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import pi_view
+from thermoctl.domain import zigbee_map as zmap
 from thermoctl.domain.authz import (
     Forbidden,
     ZoneScope,
@@ -86,6 +95,7 @@ from thermoctl.domain.thermostat_mode import MODE_DESCRIPTIONS, MODE_LABELS, MOD
 from thermoctl.domain.time import local_day_start_utc
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
 from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
+from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id, request_topic
 from thermoctl.web.shared.controllers import (
     controllers_context,
     managed_device,
@@ -214,6 +224,191 @@ def _decimal(value: str | None, field: str) -> Decimal | None:
     if not number.is_finite():
         raise _invalid("Bitte eine Zahl angeben.", field)
     return number
+
+
+# -- Zigbee-Netzkarte --------------------------------------------------------------------
+
+
+def _utc(moment: datetime | None) -> str | None:
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ") if moment is not None else None
+
+
+def _rooms_by_node(
+    session: Session, node_ids: dict[str, str], device_prefix: str = ""
+) -> dict[str, tuple[int, list[str]]]:
+    """Knoten-ID -> (Geräte-ID, Raumnamen) für Geräte, deren `external_id` dem Anzeigenamen
+    (friendlyName) oder der IEEE-Adresse des Knotens entspricht.
+
+    Mit `device_prefix` (externe Quelle) zählen nur die externen, namensraumgetrennten
+    Geräte; ohne ihn nur die lokalen -- ein gleichnamiges Gerät der anderen Quelle ist ein
+    anderes Gerät in einem anderen Raum.
+    """
+    keys = {
+        namespaced_device_id(device_prefix, key)
+        for ident, name in node_ids.items()
+        for key in (ident, name)
+    }
+    if not keys:
+        return {}
+    # Nur Zigbee2MQTT-Geräte: dieselbe Bestimmung wie `services/ingest._integration`.
+    # Eine gleichlautende `external_id` einer anderen Anbindung darf nicht zugeordnet werden.
+    devices = {
+        d.external_id: d.id
+        for d in session.scalars(
+            select(Device)
+            .join(Integration, Integration.id == Device.integration_id)
+            .where(
+                Integration.code == "zigbee2mqtt",
+                Device.is_external_zigbee == bool(device_prefix),
+                Device.external_id.in_(keys),
+            )
+        )
+    }
+    rooms: dict[int, list[str]] = {}
+    for device_id, name in session.execute(
+        select(ZoneDevice.device_id, Zone.display_name)
+        .join(Zone, Zone.id == ZoneDevice.zone_id)
+        .where(ZoneDevice.device_id.in_(devices.values()))
+        .order_by(Zone.display_name)
+    ):
+        if name not in rooms.setdefault(device_id, []):
+            rooms[device_id].append(name)
+    found: dict[str, tuple[int, list[str]]] = {}
+    for ident, name in node_ids.items():
+        device_id = devices.get(
+            namespaced_device_id(device_prefix, name),
+            devices.get(namespaced_device_id(device_prefix, ident)),
+        )
+        if device_id is not None:
+            found[ident] = (device_id, rooms.get(device_id, []))
+    return found
+
+
+def _zigbee_map_body(request: Request, session: Session) -> Json:
+    state = zmap.zigbee_map_state(request.app)
+    snapshot = state.snapshot
+    settings = get_settings()
+    prefix = (
+        settings.external_zigbee_device_prefix() if settings.z2m_external_host is not None else ""
+    )
+    matched = (
+        _rooms_by_node(session, {n.id: n.name for n in snapshot.nodes}, prefix) if snapshot else {}
+    )
+    summary = snapshot.summary if snapshot else zmap.Summary(0, 0, 0, 0, 0, 0)
+    return {
+        # An external Zigbee2MQTT source is an MQTT connection of its own.
+        "mqtt_enabled": settings.mqtt_enabled or settings.z2m_external_host is not None,
+        "state": state.status(),
+        "request_timed_out": state.request_timed_out(),
+        "taken_at": _utc(state.taken_at),
+        "requested_at": _utc(state.requested_at),
+        "next_request_at": _utc(state.next_request_at),
+        "min_interval_s": zmap.MIN_INTERVAL_S,
+        "error": state.error,
+        "summary": asdict(summary),
+        "nodes": [
+            {
+                "id": n.id,
+                "name": n.name,
+                "kind": n.kind,
+                "network_address": n.network_address,
+                "manufacturer": n.manufacturer,
+                "model": n.model,
+                "last_seen": _utc(n.last_seen),
+                "depth": n.depth,
+                "best_lqi": n.best_lqi,
+                "weak": n.weak,
+                "hint": n.hint,
+                "device_id": matched[n.id][0] if n.id in matched else None,
+                "rooms": matched[n.id][1] if n.id in matched else [],
+            }
+            for n in (snapshot.nodes if snapshot else ())
+        ],
+        "links": [asdict(link) for link in (snapshot.links if snapshot else ())],
+    }
+
+
+def _no_store(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+
+
+@router.get("/zigbee-map")
+def show_zigbee_map(
+    request: Request,
+    response: Response,
+    principal: Annotated[Principal, Depends(current_principal)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Json:
+    """Letzte Zigbee-Netzkarte dieser Instanz (`device.read`, Anlagensicht)."""
+    _need(principal, "device.read")
+    _no_store(response)
+    return _zigbee_map_body(request, session)
+
+
+@router.post("/zigbee-map/refresh", status_code=202)
+async def refresh_zigbee_map(
+    request: Request,
+    response: Response,
+    principal: Annotated[Principal, Depends(current_principal)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Json:
+    """Fragt Zigbee2MQTT nach einer neuen Netzkarte (`device.manage` + `device.read`, Anlagensicht).
+
+    Eine Anfrage, kein Schaltbefehl: `switches=False`, also auch im Trockenlauf erlaubt und
+    ohne jede Ventilbewegung. Nach 300 s frühestens wieder.
+    """
+    _need(principal, "device.manage")
+    # Die Antwort trägt die ganze Karte samt Raumnamen -- genau das, was das GET nur mit
+    # anlagenweitem `device.read` liefert. Ohne diese zweite Prüfung wäre der Abruf ein Umweg
+    # an der Lesesperre vorbei (Gegenlesen, Befund 1).
+    _need(principal, "device.read")
+    _no_store(response)
+    state = zmap.zigbee_map_state(request.app)
+    wait = state.retry_after_s()
+    if wait > 0:
+        raise HTTPException(
+            429,
+            detail={
+                "code": "zigbee_map_throttled",
+                "message": f"Netzkarte eben erst angefragt; wieder in {wait} s möglich.",
+                "retry_after_s": wait,
+            },
+            headers={"Retry-After": str(wait), "Cache-Control": "no-store"},
+        )
+    settings = get_settings()
+    # With an external Zigbee2MQTT the map lives on that broker: ask there, never as a
+    # fallback on the primary one (whose Zigbee2MQTT topics are not subscribed then).
+    external = settings.z2m_external_host is not None
+    publisher = getattr(request.app.state, "external_zigbee" if external else "publisher", None)
+    base = settings.z2m_external_base_topic if external else settings.mqtt_base_topic
+    unavailable = HTTPException(
+        503,
+        detail={
+            "code": "zigbee_map_unavailable",
+            "message": "Keine MQTT-Verbindung; die Netzkarte kann nicht angefragt werden.",
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+    if publisher is None:
+        raise unavailable
+    previous = state.mark_requested()
+    try:
+        sent = await publisher.publishing(
+            request_topic(base), zmap.REQUEST_PAYLOAD, switches=False
+        )
+    except Exception:
+        state.restore_request(previous)
+        raise
+    if not sent:
+        state.restore_request(previous)
+        raise unavailable
+    audit.record(
+        session, source="web", action="zigbee_map.requested", object_type="zigbee_map",
+        summary="Zigbee-Netzkarte angefragt", user_id=principal.user_id,
+        token_id=principal.token_id,
+    )
+    response.status_code = 202
+    return _zigbee_map_body(request, session)
 
 
 # -- Geräteüberblick und Anlagenbild (R076, R077) ----------------------------------------

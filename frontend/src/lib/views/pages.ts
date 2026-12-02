@@ -17,6 +17,7 @@ export const PAGE_LOADERS: Record<string, PageLoader> = {
   'geraete/bediengeraete': () => import('$lib/components/devices/ControllersPage.svelte'),
   'geraete/anlagenbild': () => import('$lib/components/devices/PlantPage.svelte'),
   'geraete/karte': () => import('$lib/components/devices/MapPage.svelte'),
+  'geraete/zigbee': () => import('$lib/components/devices/ZigbeePage.svelte'),
   'personen/rechte': () => import('$lib/components/access/PeoplePage.svelte'),
   'personen/tokens': () => import('$lib/components/access/TokensPage.svelte'),
   'personen/kiosk': () => import('$lib/components/access/KioskPage.svelte'),

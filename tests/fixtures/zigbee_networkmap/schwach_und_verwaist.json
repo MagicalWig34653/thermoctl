@@ -1,0 +1,189 @@
+{
+ "data": {
+  "routes": false,
+  "type": "raw",
+  "value": {
+   "nodes": [
+    {
+     "ieeeAddr": "0x00124b0000000001",
+     "friendlyName": "Coordinator",
+     "type": "Coordinator",
+     "networkAddress": 0,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell1",
+     "failed": [],
+     "lastSeen": 1764640001000,
+     "definition": {
+      "model": "Modell1",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000002",
+     "friendlyName": "Flur Router",
+     "type": "Router",
+     "networkAddress": 100,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell2",
+     "failed": [],
+     "lastSeen": 1764640002000,
+     "definition": {
+      "model": "Modell2",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000003",
+     "friendlyName": "Küche Heizung",
+     "type": "EndDevice",
+     "networkAddress": 200,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell3",
+     "failed": [],
+     "lastSeen": 1764640003000,
+     "definition": {
+      "model": "Modell3",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000004",
+     "friendlyName": "Keller Heizung",
+     "type": "EndDevice",
+     "networkAddress": 201,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell4",
+     "failed": [],
+     "lastSeen": 1764640004000,
+     "definition": {
+      "model": "Modell4",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000005",
+     "friendlyName": "Verwaist Fühler",
+     "type": "EndDevice",
+     "networkAddress": 202,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell5",
+     "failed": [],
+     "lastSeen": 1764640005000,
+     "definition": {
+      "model": "Modell5",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    }
+   ],
+   "links": [
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000001",
+      "networkAddress": 0
+     },
+     "sourceIeeeAddr": "0x00124b0000000002",
+     "targetIeeeAddr": "0x00124b0000000001",
+     "sourceNwkAddr": 100,
+     "targetNwkAddr": 0,
+     "linkquality": 170,
+     "lqi": 170,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000003",
+      "networkAddress": 200
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "sourceIeeeAddr": "0x00124b0000000003",
+     "targetIeeeAddr": "0x00124b0000000002",
+     "sourceNwkAddr": 200,
+     "targetNwkAddr": 100,
+     "linkquality": 150,
+     "lqi": 150,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000003",
+      "networkAddress": 200
+     },
+     "sourceIeeeAddr": "0x00124b0000000002",
+     "targetIeeeAddr": "0x00124b0000000003",
+     "sourceNwkAddr": 100,
+     "targetNwkAddr": 200,
+     "linkquality": 155,
+     "lqi": 155,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000004",
+      "networkAddress": 201
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "sourceIeeeAddr": "0x00124b0000000004",
+     "targetIeeeAddr": "0x00124b0000000002",
+     "sourceNwkAddr": 201,
+     "targetNwkAddr": 100,
+     "linkquality": 40,
+     "lqi": 40,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000004",
+      "networkAddress": 201
+     },
+     "sourceIeeeAddr": "0x00124b0000000002",
+     "targetIeeeAddr": "0x00124b0000000004",
+     "sourceNwkAddr": 100,
+     "targetNwkAddr": 201,
+     "linkquality": 52,
+     "lqi": 52,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    }
+   ]
+  }
+ },
+ "status": "ok",
+ "transaction": "abcd-1"
+}

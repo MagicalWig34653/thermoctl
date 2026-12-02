@@ -115,6 +115,13 @@ NAVIGATION_ITEMS: tuple[NavigationItem, ...] = (
     ),
     # -- System ------------------------------------------------------------------
     NavigationItem(
+        "/zigbee",
+        "Zigbee-Netz",
+        "device.read",
+        "thermoctl.web.ui_api_devices.show_zigbee_map",
+        section="system",
+    ),
+    NavigationItem(
         "/settings",
         "Regelvorgaben",
         "zone.read",

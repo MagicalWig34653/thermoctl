@@ -11,6 +11,7 @@ class MessageKind(StrEnum):
     BRIDGE_STATE = "brueckenzustand"
     DEVICE_STATE = "geraetezustand"
     AVAILABILITY = "erreichbarkeit"
+    NETZKARTE = "netzkarte"
     UNBEKANNT = "unbekannt"
 
 
@@ -38,6 +39,8 @@ def trim(topic: str, base: str) -> TopicCut:
         return TopicCut(MessageKind.DEVICE_LIST, None)
     if rest == ["bridge", "state"]:
         return TopicCut(MessageKind.BRIDGE_STATE, None)
+    if rest == ["bridge", "response", "networkmap"]:
+        return TopicCut(MessageKind.NETZKARTE, None)
     if not rest or rest[0] == "bridge":
         return unknown
     if len(rest) == 1 and rest[0]:
@@ -48,14 +51,20 @@ def trim(topic: str, base: str) -> TopicCut:
 
 
 def subscriptions(base: str) -> list[str]:
-    """Returns the four deliberately narrow Zigbee2MQTT subscriptions."""
+    """Returns the five deliberately narrow Zigbee2MQTT subscriptions."""
     base = base.strip("/")
     return [
         f"{base}/bridge/devices",
         f"{base}/bridge/state",
         f"{base}/+",
         f"{base}/+/availability",
+        f"{base}/bridge/response/networkmap",
     ]
+
+
+def request_topic(base: str) -> str:
+    """Topic on which Zigbee2MQTT is asked for its network map (a request, not a command)."""
+    return f"{base.strip('/')}/bridge/request/networkmap"
 
 
 def bridge_reachable(payload: bytes) -> bool | None:

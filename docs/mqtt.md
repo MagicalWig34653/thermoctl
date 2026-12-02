@@ -56,10 +56,11 @@ Die folgende Aufstellung ist aus den Topic-Erzeugern in
 
 | Zugang | Operation | Topics, die der aktuelle Code tatsächlich braucht |
 |---|---|---|
-| thermoctl | abonnieren | `<basis>/bridge/devices`, `<basis>/bridge/state`, `<basis>/+`, `<basis>/+/availability` |
+| thermoctl | abonnieren | `<basis>/bridge/devices`, `<basis>/bridge/state`, `<basis>/+`, `<basis>/+/availability`, `<basis>/bridge/response/networkmap` |
 | thermoctl | abonnieren | `<präfix>/zones/+/command/+`, `<präfix>/zones/+/command/+/+` |
 | thermoctl | veröffentlichen | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#`, `<präfix>/matter/config` (welche Funktionen die Matter-Bridge anbietet, retained; die Bridge muss es abonnieren dürfen) |
 | thermoctl | veröffentlichen | `<basis>/+/set` für Anzeige-, Sollwert- und Schaltbefehle an Zigbee2MQTT-Geräte |
+| thermoctl | veröffentlichen | `<basis>/bridge/request/networkmap` (Anfrage der Zigbee-Netzkarte, nur auf Knopfdruck, höchstens alle 5 Minuten; ein Schaltbefehl ist das nicht) |
 | thermoctl | veröffentlichen | `homeassistant/climate/+/config`, `homeassistant/button/+/config`, `homeassistant/binary_sensor/+/config`, `homeassistant/sensor/+/config`, `homeassistant/number/+/config` |
 | Home Assistant | abonnieren | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#` und für Discovery `homeassistant/#` |
 | Home Assistant | veröffentlichen | nur `<präfix>/zones/+/command/+` und `<präfix>/zones/+/command/+/+` |
@@ -100,12 +101,14 @@ alles nicht ausdrücklich Erlaubte:
 {allow, {username, "thermoctl"}, subscribe, [
   "zigbee2mqtt/bridge/devices", "zigbee2mqtt/bridge/state",
   "zigbee2mqtt/+", "zigbee2mqtt/+/availability",
+  "zigbee2mqtt/bridge/response/networkmap",
   "thermoctl/zones/+/command/+", "thermoctl/zones/+/command/+/+"
 ]}.
 {allow, {username, "thermoctl"}, publish, [
   "thermoctl/availability", "thermoctl/state/armed",
   "thermoctl/state/outdoor_temperature",
   "thermoctl/zones/+/state/#", "thermoctl/matter/config", "zigbee2mqtt/+/set",
+  "zigbee2mqtt/bridge/request/networkmap",
   "homeassistant/climate/+/config", "homeassistant/button/+/config",
   "homeassistant/binary_sensor/+/config", "homeassistant/sensor/+/config",
   "homeassistant/number/+/config"
@@ -205,7 +208,7 @@ zentrale Verteilung dieser Geräte- und Secret-Konfiguration ist ein eigener Fle
 ## 1. Lesen: Zigbee2MQTT
 
 Konfiguriert wird über `.env` (siehe [self-hosting.md](self-hosting.md)). Abonniert werden
-genau vier Topics:
+genau fünf Topics:
 
 | Topic | Wozu |
 |---|---|
@@ -213,6 +216,21 @@ genau vier Topics:
 | `<basis>/bridge/state` | Ist die Brücke erreichbar? Ein Wechsel löst eine Meldung aus |
 | `<basis>/+` | Zustandsnachricht eines Geräts (Temperatur, Feuchte, Batterie, …) |
 | `<basis>/+/availability` | Erreichbarkeit eines einzelnen Geräts |
+| `<basis>/bridge/response/networkmap` | Antwort auf die Netzkarten-Anfrage (siehe unten); sie gelangt nie in die Messwerte |
+
+**Zigbee-Netzkarte.** Die Seite „Zigbee-Netz" der Weboberfläche fragt Zigbee2MQTT auf
+Knopfdruck (`device.manage`) mit `{"type":"raw","routes":false}` an
+`<basis>/bridge/request/networkmap` und liest die Antwort auf
+`<basis>/bridge/response/networkmap`. Das ist eine Anfrage, kein Schaltbefehl: Sie geht
+auch im Trockenlauf hinaus und verändert nichts an der Anlage. Zwischen zwei Anfragen liegen
+mindestens 300 Sekunden; die Karte steht nur im Speicher des jeweiligen Prozesses.
+Zigbee2MQTT liefert dabei nur die Verbindungsqualität (LQI, 0 bis 255), kein RSSI. Wer
+das Konto von thermoctl per ACL einschränkt, muss das Abo der Antwort **und** das
+Veröffentlichen der Anfrage freigeben (siehe die Regeln oben); sonst bleibt die Seite
+bei „angefragt", ohne dass sonst etwas ausfällt.
+Bleibt die Antwort länger als 180 Sekunden aus, fällt `state` wieder auf `ok` (mit
+älterer Karte) bzw. `none` zurück; das Feld `request_timed_out` in der Antwort von
+`GET /ui-api/zigbee-map` ist dann `true`, bis wieder eine Antwort eingeht.
 
 `<basis>` ist `THERMOCTL_MQTT_BASE_TOPIC`, standardmäßig `zigbee2mqtt`.
 

@@ -1,0 +1,6 @@
+{
+ "data": {},
+ "error": "Failed to execute networkmap: Coordinator busy",
+ "status": "error",
+ "transaction": "abcd-2"
+}

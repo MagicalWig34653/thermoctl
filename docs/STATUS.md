@@ -3,6 +3,27 @@
 Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Konzept Wandtablett über eigenes Gateway-WLAN (Karte 5E4E7658, nur Konzept):** [konzept-wandtablet.md](konzept-wandtablet.md). Versteckter WPA3-Access-Point auf einem zweiten USB-Funkmodul (5 GHz, Schlüssel und MAC-Bindung je Gerät, Kopplung per QR, Kiosk-Listener ohne Verwaltungsrouten), Tablett-Vergleich mit Stückliste (Empfehlung Linux-Panel, bei Netzwerkkabel PoE-Tablett). Der Kiosk selbst besteht bereits; neu zu bauen wären Kopplungsseite, Listener, Leerlauf-Signal. Nichts davon ist umgesetzt, bestellt oder im Labor geprüft; die WLAN-Annahmen (WPA3 im AP-Betrieb, MAC-Bindung nach Erstverbindung) stehen als Labortests im Konzept.
+- **Zigbee-Netzkarte (Karte 1E9E3185, Zweig `feat/zigbee-netzkarte`, nicht in `main`, nicht freigegeben):** Seite
+  `/app/geraete/zigbee` („Zigbee-Netz", System → Geräte) zeigt die z2m-Netzkarte (`bridge/request/networkmap`, Typ `raw`,
+  Antwort auf `bridge/response/networkmap`) als SVG-Diagramm (Koordinator mittig, Router auf Ringen nach Tiefe) und als
+  Liste, schwächste zuerst; Verbindungen nach LQI gefärbt und zusätzlich nach Strichart (schwach < 60, mittel 60–129,
+  gut ab 130), schwache Knoten mit „Repeater nötig?", Räume aus der Gerätezuordnung. **Empfangsstärke nur als LQI,
+  RSSI liefert Zigbee2MQTT in der Netzkarte nicht.** `GET /ui-api/zigbee-map` (`device.read`, Anlagensicht) und
+  `POST /ui-api/zigbee-map/refresh` (`device.manage` **und** `device.read`, Anlagensicht): Mindestabstand 300 s, die
+  Sperre gilt **je Prozess** (mehrere Replikate am selben Broker können je einen Scan auslösen; Neustart setzt sie
+  zurück), Anfrage mit `switches=False`, Zustand im Prozessspeicher, kein Schema. Antwort über 1 MiB, über 500 Knoten
+  oder 5000 Verbindungen wird verworfen (Zustand `error`, alte Karte bleibt); `request_timed_out` meldet einen
+  unbeantworteten Abruf nach 180 s. Fixtures sind nach dem z2m-Format **nachgebildet**, keine Aufzeichnung aus einer
+  echten Anlage; **nicht gegen echtes Zigbee2MQTT geprüft.** Browsertest `test_zigbee_map.py` läuft über einen
+  Mini-MQTT-Broker mit z2m-Nachbau (`browser_tests/fake_mqtt.py`), hell/dunkel, 1100/390 px; Bilder in
+  `docs/bilder/zigbee-netz-*.png`. Das Frontend blendet den Abruf-Knopf ohne `device.manage` nicht aus (Server
+  antwortet 403, Seite zeigt es). **Externe Zigbee2MQTT-Quelle:** Mit `THERMOCTL_Z2M_EXTERNAL_HOST` geht die Anfrage über den externen
+  Client an dessen Basis-Topic (nie ersatzweise an den primären Broker), der externe Client abonniert dort die Antwort, und die
+  Raumzuordnung gilt nur den externen, namensraumgetrennten Geräten (`tests/test_zigbee_map_external.py`). Die Anfrage geht auch ohne Schreibfreigabe der externen Quelle und im Trockenlauf (Leseanfrage, löst im echten Netz einen Funkscan aus; durch die 300 s begrenzt). Eine externe Quelle zählt als MQTT-Verbindung (`mqtt_enabled`), auch ohne primären Broker; Browsertest über den Mini-Broker als externe Quelle. Gegenstück in Fleet: Zweig `feat/schwache-funkwohnungen` (Seite „Funkempfang").
+- **Bekannter Fehler seit 0.27.0 (Karte C0EEF971):** Unter SQLite bekommt ein neuer Raum die Nummer des zuvor
+  gelöschten höchsten Raums; Matter-Geräte und Automationen des alten Raums wirken dann auf den neuen. 0.29.0
+  erscheint mit Warnhinweis (Entscheidung des Projektinhabers, Frage 2C2C5D33). Behebung liegt auf dem Zweig
+  `fix/zone-id-stabil` (48695394), Kreuzreview und volle Testläufe offen, geplant für die Folgeversion.
 - **Externe Zigbee2MQTT-Quelle:** Der thermoctl-Container kann eigene Zugangsdaten, TLS und
   Basis-Topic für einen externen Broker verwenden. Er übernimmt nur ausgewählte Geräte,
   die neu zugeordnet werden, und startet standardmäßig lesend. Der primäre Broker bedient
@@ -25,6 +46,11 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Entrypoint (seit 0.29.0, Karten 1B735268, 55BBF5A2):** Im MCP-Portmodus bleibt die Ende-FIFO auf
   fd 3 offen; enden Web und MCP gleichzeitig, kann die zweite Meldung nicht mehr blockieren und den Container
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).
+- **Rollback-fähige Gateway-Updates (Konzept, 2.12.2026, Karte 0B05D15A):**
+  [Entscheidungsvorlage](konzept-gateway-updates.md). Empfehlung: Anwendungsupdates per Container-Austausch im Watchdog,
+  Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`), 32 GB eMMC; Daten nach der Regel
+  „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Nichts umgesetzt;
+  offen: Spike RAUC mit `tryboot` auf dem CM4 und vier Entscheidungen am Dokumentende.
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich

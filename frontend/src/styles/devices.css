@@ -370,3 +370,32 @@
 }
 .dm-hud-close:hover { color: var(--foreground); }
 .dm-hud-close:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+/* Zigbee-Netzkarte (Karte 1E9E3185). Verbindungen sind zusätzlich zur Farbe nach Strichart und Dicke
+   unterscheidbar (Farbenblindheit); die Farben hier erreichen auf hellem und dunklem Grund mindestens
+   4,5:1 und gehören zu den Verbindungen, Rändern und der Warnmarke. */
+:root {
+  --zg-good: #15803d;
+  --zg-fair: #b45309;
+  --zg-weak: #c81e1e;
+}
+.dark {
+  --zg-good: #4ade80;
+  --zg-fair: #fbbf24;
+  --zg-weak: #f87171;
+}
+.zg-halo {
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+.zg-link-hit {
+  stroke: transparent;
+  stroke-width: 22px;
+  fill: none;
+  cursor: pointer;
+}
+.zg-node {
+  cursor: pointer;
+}
