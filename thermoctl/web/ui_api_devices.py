@@ -296,7 +296,8 @@ def _zigbee_map_body(request: Request, session: Session) -> Json:
     )
     summary = snapshot.summary if snapshot else zmap.Summary(0, 0, 0, 0, 0, 0)
     return {
-        "mqtt_enabled": get_settings().mqtt_enabled,
+        # An external Zigbee2MQTT source is an MQTT connection of its own.
+        "mqtt_enabled": settings.mqtt_enabled or settings.z2m_external_host is not None,
         "state": state.status(),
         "request_timed_out": state.request_timed_out(),
         "taken_at": _utc(state.taken_at),

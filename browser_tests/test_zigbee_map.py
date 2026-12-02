@@ -37,7 +37,9 @@ from browser_tests.fake_mqtt import FakeBroker
 from browser_tests.live_server import REPO_ROOT, LiveServer, _live_server
 from browser_tests.seed import create_login_user, create_schedule_zone
 from tests.helpers import create_device, role
+from thermoctl.config import Settings
 from thermoctl.db.models.device import ZoneDevice
+from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
 
 pytestmark = pytest.mark.browser
 Scheme = Literal["light", "dark"]
@@ -499,6 +501,78 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
             "MQTT ist nicht eingerichtet oder nicht verbunden"
         )
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# -- Ende zu Ende mit externer Zigbee2MQTT-Quelle (ohne primären Broker) --------------------------
+
+EXTERNAL_BASE = "z2m-extern-e2e"
+
+
+@pytest.fixture
+def zigbee_e2e_external() -> Iterator[tuple[LiveServer, FakeBroker]]:
+    """Zigbee2MQTT liegt auf einem eigenen Broker; der primäre MQTT-Zugang ist aus."""
+    load = lambda name: json.loads((NETWORKMAP / name).read_text("utf-8"))  # noqa: E731
+    broker = FakeBroker(
+        EXTERNAL_BASE, load("schwach_und_verwaist.json"), load("fehler.json")
+    )
+    generator = _live_server(
+        "",
+        extra_env={
+            "THERMOCTL_Z2M_EXTERNAL_HOST": "127.0.0.1",
+            "THERMOCTL_Z2M_EXTERNAL_PORT": str(broker.port),
+            "THERMOCTL_Z2M_EXTERNAL_CLIENT_ID": f"thermoctl-ext-e2e-{broker.port}",
+            "THERMOCTL_Z2M_EXTERNAL_BASE_TOPIC": EXTERNAL_BASE,
+            "THERMOCTL_Z2M_EXTERNAL_DEVICES": '["Keller Heizung","Küche Heizung"]',
+        },
+    )
+    try:
+        server = next(generator)
+        prefix = Settings.model_construct(
+            z2m_external_host="127.0.0.1",
+            z2m_external_port=broker.port,
+            z2m_external_base_topic=EXTERNAL_BASE,
+        ).external_zigbee_device_prefix()
+        with server.session() as session:
+            for room, node in (("Keller", "Keller Heizung"), ("Küche", "Küche Heizung")):
+                zone = create_schedule_zone(session, room)
+                device = create_device(session, namespaced_device_id(prefix, node))
+                device.is_external_zigbee = True
+                session.add(
+                    ZoneDevice(
+                        zone_id=zone.id, device_id=device.id,
+                        device_role_id=role(session, "actuator").id,
+                    )
+                )
+            session.commit()
+        assert broker.wait_for(lambda: broker.response_topic in broker.subscriptions), (
+            f"externer Client hat {broker.response_topic} nicht abonniert: {broker.subscriptions}"
+        )
+        yield server, broker
+    finally:
+        next(generator, None)
+        broker.close()
+
+
+def test_e2e_external_source_request_goes_to_the_external_broker_and_shows_the_map(
+    browser: Browser, zigbee_e2e_external: tuple[LiveServer, FakeBroker]
+) -> None:
+    server, broker = zigbee_e2e_external
+    assert broker.client_ids == [f"thermoctl-ext-e2e-{broker.port}"]
+    page, errors = _open(browser, server, "dark", 390)
+    try:
+        refresh = page.get_by_test_id("zg-refresh")
+        expect(refresh).to_be_enabled()
+        refresh.click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        assert page.locator("[data-node]").count() == 5
+        keller = page.locator("[data-row]").filter(has_text="Keller Heizung")
+        expect(keller.get_by_role("cell").nth(2)).to_have_text(re.compile(r"(Räume: )?Keller$"))
+        _no_horizontal_scroll(page)
+        ours = [t for t in broker.published_topics() if t.startswith(f"{EXTERNAL_BASE}/")]
+        assert ours == [broker.request_topic]
         assert errors == []
     finally:
         page.context.close()

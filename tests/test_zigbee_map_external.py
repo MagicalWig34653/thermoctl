@@ -238,3 +238,22 @@ async def test_stale_external_device_is_not_matched_without_external_source(
     )
     node = next(n for n in client.get("/ui-api/zigbee-map").json()["nodes"] if n["name"] == "Küche Heizung")
     assert node["device_id"] is None
+
+
+def test_external_source_counts_as_mqtt_enabled_even_without_the_primary_broker(
+    external_env: None, client_als: Als, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("THERMOCTL_MQTT_ENABLED", "false")
+    get_settings.cache_clear()
+    client = client_als(MANAGE)
+    assert client.get("/ui-api/zigbee-map").json()["mqtt_enabled"] is True
+
+
+def test_without_any_zigbee_source_the_map_reports_mqtt_off(
+    client_als: Als, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("THERMOCTL_MQTT_ENABLED", "false")
+    monkeypatch.delenv("THERMOCTL_Z2M_EXTERNAL_HOST", raising=False)
+    get_settings.cache_clear()
+    client = client_als(MANAGE)
+    assert client.get("/ui-api/zigbee-map").json()["mqtt_enabled"] is False
