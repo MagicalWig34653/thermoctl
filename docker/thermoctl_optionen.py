@@ -198,6 +198,9 @@ BEWUSST_AUSGELASSEN: dict[str, str] = {
     "abschaltbar.",
     "bind_host": "Container-intern; die Supervisor-Ingress-Anbindung legt das fest.",
     "bind_port": "Container-intern; die Supervisor-Ingress-Anbindung legt das fest.",
+    "gateway_health_port": "Loopback-Prüfanschluss für den Gateway-Watchdog; über `env`.",
+    "gateway_health_window_seconds": "Beobachtungsdauer des Gateway-Watchdogs; über `env`.",
+    "gateway_health_require_local_zigbee": "Zigbee-Kriterium des Gateway-Watchdogs; über `env`.",
     "secure_cookies": "Container-intern; das Add-on terminiert TLS nicht selbst, das "
     "übernimmt Ingress.",
     **{

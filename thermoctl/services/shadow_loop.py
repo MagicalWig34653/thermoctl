@@ -37,6 +37,7 @@ from thermoctl.services.fault_dispatch import (
     _stuck_states,
     _window_alarm_notices,
 )
+from thermoctl.services.gateway_health import GatewayHealth
 from thermoctl.services.ingest import advance_zone_state
 from thermoctl.services.meross_refresh import MEROSS_REFRESH_S, _start_meross_refresh
 from thermoctl.services.meross_session import MerossSessionCache, ensure_transport
@@ -114,9 +115,10 @@ async def _shadow_interval_s(session_factory: sessionmaker[Session]) -> int:
 
 
 def _shadow_loop_needed(settings: Settings) -> bool:
-    """External-only Zigbee and Meross installations also need regulation."""
+    """Run for configured integrations and for a gateway proving regulation."""
     return (
-        settings.mqtt_enabled
+        settings.gateway_health_port is not None
+        or settings.mqtt_enabled
         or settings.z2m_external_host is not None
         or credentials_configured(settings)
     )
@@ -194,7 +196,16 @@ async def _shadow_loop(app: FastAPI) -> None:
             "Anspruch auf die aktive Rolle vor dem ersten Schattenzyklus "
             "fehlgeschlagen -- nächster Versuch mit dem ersten Durchlauf"
         )
+
+    health: GatewayHealth | None = getattr(app.state, "gateway_health", None)
+    zone_failed = False
+
+    def on_zone_failure() -> None:
+        nonlocal zone_failed
+        zone_failed = True
+
     while True:
+        zone_failed = False
         try:
             interval = await _shadow_interval_s(app.state.session_factory)
             await asyncio.sleep(interval)
@@ -213,6 +224,8 @@ async def _shadow_loop(app: FastAPI) -> None:
                 )
                 was_leader = became_leader
             if not became_leader:
+                if health is not None:
+                    health.cycle_failed()
                 continue
             notices: list[FaultNotice]
             command_notices: list[FaultNotice] = []
@@ -243,7 +256,12 @@ async def _shadow_loop(app: FastAPI) -> None:
                 notices = _sensor_notices(session, before, setting_row)
                 notices += _stuck_notices(session, stuck_before, setting_row)
                 notices += _window_alarm_notices(session, setting_row)
-                cycle(session, now, forecast)
+                if health is None:
+                    cycle(session, now, forecast)
+                else:
+                    cycle(session, now, forecast, on_zone_failure=on_zone_failure)
+                    if zone_failed:
+                        health.cycle_failed()
                 # Runs *after* `cycle()`: that is where `shadow_run.py` creates,
                 # continues and closes `sensor_failure_episode` rows for this
                 # cycle -- reading `notification_state` beforehand could miss an
@@ -383,4 +401,9 @@ async def _shadow_loop(app: FastAPI) -> None:
                     _running_notices.add(mqtt_task)
                     mqtt_task.add_done_callback(_running_notices.discard)
         except Exception:
+            if health is not None:
+                health.cycle_failed()
             log.exception("Schattenzyklus fehlgeschlagen -- nächster Versuch folgt")
+        else:
+            if health is not None and not zone_failed:
+                health.cycle_completed(interval)

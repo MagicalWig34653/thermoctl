@@ -124,21 +124,58 @@ Beim lokalen Update (Konsole, USB-Stick) entfallen Schritt 2 und der Fleet-Teil 
 
 ### Gesundheitsprüfung und Rückfall
 
-Der heutige `/healthz` ([thermoctl/app.py:1601](../thermoctl/app.py)) liefert nur `status: ok` und die Version. Das beweist, dass der Webserver antwortet, **nicht dass geregelt wird**. Für diesen Zweck ist er zu schwach.
+Der heutige `/healthz` ([thermoctl/app.py](../thermoctl/app.py)) liefert nur `status: ok` und die Version. Das beweist, dass der Webserver antwortet, **nicht dass geregelt wird**. Für diesen Zweck ist er zu schwach.
 
-**Vorgeschlagen:** ein zweiter, lokaler Gesundheitszustand (nur 127.0.0.1, kein neuer öffentlicher Pfad), der folgendes prüft:
+Der zweite, lokale Gesundheitszustand (nur `127.0.0.1`) prüft folgende Kriterien:
 
 | Kriterium | Gilt als gut, wenn | Warum |
 | --- | --- | --- |
 | Prozess und DB | Dienst läuft, DB auf erwartetem Alembic-Stand, Migration abgeschlossen | Migration kann fehlgeschlagen sein, während der Webserver schon antwortet. |
 | Regelzyklus | Mindestens zwei vollständige Zyklen nach dem Start abgeschlossen, letzter Zyklus jünger als die Zyklusfrist | Beweist die Regelung, nicht nur das HTTP. |
 | Zigbee/MQTT | Verbindung zu Broker und Koordinator steht, sofern konfiguriert | Ein Stand, der den Dongle nicht öffnet, regelt blind. |
-| Matter-Bridge | läuft oder ist nicht aktiviert. **Absturz der Bridge allein löst keinen Rollback aus**, wie im Entrypoint festgelegt | Die Bridge ist optional und darf thermoctl nicht stoppen. |
+| Matter-Bridge | Der Zustand der optionalen Bridge beeinflusst die Bestätigung nicht. | Ein Bridge-Absturz darf thermoctl nicht stoppen. |
 | Dauer | Alles oben besteht durchgehend über ein Beobachtungsfenster (Richtwert 10 min) | Fängt Abstürze nach dem Start und Neustartschleifen. |
 
 Zusätzlich ein **weiches Kriterium: Fernzugang**. Ein neuer Kernel kann Modem- oder WLAN-Treiber brechen, während die Regelung lokal tadellos läuft. Dann ist das Gerät nicht mehr wartbar. War vor dem Update ein Uplink vorhanden, **muss** der neue Stand innerhalb eines längeren Fensters (Richtwert 30 min) einen Heartbeat an Fleet schicken, sonst Rückfall. War das Gerät schon vorher offline, entfällt das Kriterium, und der Slot wird erst nach dem lokalen Fenster bestätigt (und bei der nächsten Verbindung gemeldet). Ein falscher Rückfall wegen eines Providerausfalls ist unschädlich, weil er auf den bewährten Stand zurückführt.
 
 **Zeiten bis zum Rückfall:** Bootzähler im Bootloader (z. B. drei Startversuche) deckt den Startfehler und Kernelabstürze ab. Der Hardware-Watchdog des SoC (über systemd) startet bei einem Hänger neu, und der Probestart fällt danach zurück. Der Beobachtungsfenster-Rückfall (10 min) deckt den Rest ab. Damit liegt die Rückfallzeit im Bereich der Anforderung A2 (≤ 15 min), sofern der weiche Fernzugang-Rückfall (30 min) als **Ausnahme** gilt und so benannt wird. Das ist ein offener Entscheidungspunkt (Frage 3).
+
+#### Lokaler Prüfanschluss (R6)
+
+`THERMOCTL_GATEWAY_HEALTH_PORT` aktiviert einen eigenen TCP-Listener, fest gebunden an
+`127.0.0.1`. Standardmäßig ist er deaktiviert. Der Watchdog öffnet für jede Abfrage
+eine neue Verbindung im Netzwerk-Namensraum des Dienstes, z. B. aus dem Container, und
+liest mit kurzem Zeitlimit eine UTF-8-JSON-Zeile. Der Dienst sendet die Zeile unmittelbar
+nach Verbindungsaufbau und schließt die Verbindung. Das Beispiel zeigt den Zustand nach Ablauf des Fensters.
+
+```json
+{"status":"healthy","checks":{"database":true,"cycles":true,"broker":true,"coordinator":true}}
+```
+
+Der Watchdog bestätigt ausschließlich bei `healthy`. `observing` bedeutet, dass die
+Kriterien derzeit erfüllt sind und das Beobachtungsfenster noch läuft. `unhealthy`,
+ein Verbindungsfehler, eine Zeitüberschreitung und ein unbekannter Status erlauben keine
+Bestätigung. Der öffentliche HTTP-Check `/healthz` behält seinen bisherigen Vertrag.
+
+- Das monotone Beobachtungsfenster startet nach Erfüllung aller Kriterien und beginnt
+  nach einer erkannten Unterbrechung neu. `THERMOCTL_GATEWAY_HEALTH_WINDOW_SECONDS`
+  legt die Dauer fest (Standard 600 s). Bei Neustart beginnt die Messung wieder bei null.
+- Die Zyklusfrist beträgt das Doppelte des Intervalls des zuletzt abgeschlossenen
+  Zyklus. Die Regelschleife wartet ein Intervall zwischen den Durchläufen. Nur vollständig
+  abgeschlossene Durchläufe der aktiven Instanz zählen, einschließlich Datenbank-Commit.
+  Der aktivierte Prüfanschluss lässt die Regelschleife auch ohne MQTT oder Meross laufen.
+- Die Datenbankrevision wird einmal pro Sekunde geprüft. Ein Ergebnis verfällt drei
+  Sekunden nach Beginn seiner Abfrage. Auch fehlende Migrationsdateien, ein fehlender
+  Versionsstempel oder mehrere Stempel verhindern die Bestätigung.
+- Jede konfigurierte MQTT-Verbindung zählt. Auf der ausgewählten Zigbee2MQTT-Quelle
+  braucht es eine Online-Meldung auf `bridge/state` und eine frische, zur Transaktions-ID
+  passende Antwort auf `health_check`. Der Dienst fragt alle zehn Sekunden an, eine
+  erfolgreiche Antwort gilt 25 Sekunden. Eine Offline-Meldung oder der Abbruch der
+  Verbindung zur Quelle entwertet beide Signale. Das prüft die von Zigbee2MQTT gemeldete
+  Koordinator-Verfügbarkeit. Die [MQTT-Rechtematrix](mqtt.md) nennt beide Health-Topics.
+  Externe Zigbee2MQTT-Quellen zählen immer. Wenn der primäre Broker ausschließlich für
+  Home Assistant oder Matter verwendet wird, lässt sich die lokale Zigbee-Prüfung mit
+  `THERMOCTL_GATEWAY_HEALTH_REQUIRE_LOCAL_ZIGBEE=false` deaktivieren.
 
 ### Manueller Rollback (Konsole, Fleet)
 
@@ -336,7 +373,7 @@ Es gibt **keine** „IoT-Datenbank“, die besser passt: Die Speziallösungen si
 Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). Die Schritte unten sind als Karten im Gateway-Image-Plan angelegt (Kartenkennung am Ende jedes Schritts). Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit eigenem Review.
 
 1. **Spike R1** (Labor, auf dem gelieferten CM5102064: `tryboot` bestätigen oder auf U-Boot ausweichen, Lebensdauerwerte und `fsync` prüfen) und Festlegung des Bootloader-Pfads. Karte BAC55EB3.
-2. **Lokaler Gesundheitszustand** in thermoctl (R6) mit Test, der erst rot ist. Sicherheitsrelevant, daher Hauptsession. Karte 076F2F26.
+2. **Lokaler Gesundheitszustand** in thermoctl (R6) implementiert und Ende zu Ende getestet. Sicherheitsreview in der Hauptsession. Karte 076F2F26.
 3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen. Karte 59CE18DD.
 4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken. Karte 0C0A328C.
 5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit. Karte 3593BA93.
