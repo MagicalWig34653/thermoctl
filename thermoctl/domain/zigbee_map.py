@@ -305,11 +305,8 @@ class ZigbeeMapState:
         remaining = (due - self._clock()).total_seconds()
         return max(0, int(-(-remaining // 1)))
 
-    def _unanswered(self) -> bool:
-        """A request exists and no answer (map or error) arrived since."""
-        asked = self.requested_at
-        if asked is None:
-            return False
+    def _unanswered(self, asked: datetime) -> bool:
+        """No answer (map or error) arrived since the request at `asked`."""
         answered = max((t for t in (self.taken_at, self._error_at) if t), default=None)
         return answered is None or answered < asked
 
@@ -320,7 +317,7 @@ class ZigbeeMapState:
         the caller still learns that the refresh itself failed.
         """
         asked = self.requested_at
-        if asked is None or not self._unanswered():
+        if asked is None or not self._unanswered(asked):
             return False
         return (self._clock() - asked).total_seconds() >= REQUEST_WINDOW_S
 
@@ -329,7 +326,7 @@ class ZigbeeMapState:
         if (
             asked is not None
             and (self._clock() - asked).total_seconds() < REQUEST_WINDOW_S
-            and self._unanswered()
+            and self._unanswered(asked)
         ):
             return "requested"
         if self.error is not None:

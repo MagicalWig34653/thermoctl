@@ -417,3 +417,13 @@ async def test_oversized_answer_through_the_handler_sets_error_and_keeps_the_map
     body = client.get("/ui-api/zigbee-map").json()
     assert body["state"] == "error" and body["error"] == "Antwort zu groß"
     assert body["summary"]["nodes"] == 7
+
+
+@pytest.mark.anyio
+async def test_empty_map_has_no_matches(client_als: Als, spy: Spy) -> None:
+    client = client_als(READ)
+    await _process_mqtt_message(
+        _app(client), get_settings(), RESPONSE_TOPIC, b'{"status":"ok","data":{"value":{"nodes":[],"links":[]}}}'
+    )
+    body = client.get("/ui-api/zigbee-map").json()
+    assert body["state"] == "ok" and body["nodes"] == []

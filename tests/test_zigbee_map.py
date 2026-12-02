@@ -358,7 +358,11 @@ def test_node_count_limit() -> None:
 
 def test_link_count_limit() -> None:
     nodes = [_node(1), _node(2)]
-    link = {"sourceIeeeAddr": _node(1)["ieeeAddr"], "targetIeeeAddr": _node(2)["ieeeAddr"], "lqi": 100}
+    link = {
+        "sourceIeeeAddr": _node(1)["ieeeAddr"],
+        "targetIeeeAddr": _node(2)["ieeeAddr"],
+        "lqi": 100,
+    }
     ok = zm.parse_response(_answer(nodes, [link] * zm.MAX_LINKS))
     assert isinstance(ok, zm.NetworkMap) and ok.summary.links == 1
     too_many = zm.parse_response(_answer(nodes, [link] * (zm.MAX_LINKS + 1)))
@@ -386,3 +390,25 @@ def test_deeply_nested_payload_is_unusable_not_a_crash(opener: bytes) -> None:
     assert zm.parse_response(payload) is None
     state = zm.ZigbeeMapState(clock=Clock())
     assert state.accept(payload) is False and state.snapshot is None
+
+
+def test_numbers_given_as_whole_floats_are_read_and_absurd_timestamps_are_dropped() -> None:
+    parsed = zm.parse_response(
+        _answer([
+            _node(1, networkAddress=200.0, lastSeen=1_700_000_000_000.0),
+            _node(2, networkAddress=200.5, lastSeen=10**30),
+        ])
+    )
+    assert isinstance(parsed, zm.NetworkMap)
+    first, second = parsed.nodes
+    assert first.network_address == 200
+    assert first.last_seen == datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)
+    assert second.network_address is None and second.last_seen is None
+
+
+def test_state_is_created_on_first_use_when_the_lifespan_never_ran() -> None:
+    from types import SimpleNamespace
+
+    app = SimpleNamespace(state=SimpleNamespace())
+    state = zm.zigbee_map_state(app)
+    assert isinstance(state, zm.ZigbeeMapState) and zm.zigbee_map_state(app) is state
