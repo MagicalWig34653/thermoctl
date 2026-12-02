@@ -329,7 +329,7 @@ async def refresh_zigbee_map(
     principal: Annotated[Principal, Depends(current_principal)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Json:
-    """Fragt Zigbee2MQTT nach einer neuen Netzkarte (`device.manage` und `device.read`, Anlagensicht).
+    """Fragt Zigbee2MQTT nach einer neuen Netzkarte (`device.manage` + `device.read`, Anlagensicht).
 
     Eine Anfrage, kein Schaltbefehl: `switches=False`, also auch im Trockenlauf erlaubt und
     ohne jede Ventilbewegung. Nach 300 s frühestens wieder.
