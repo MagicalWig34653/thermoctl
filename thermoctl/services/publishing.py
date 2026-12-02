@@ -48,7 +48,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
-from thermoctl.config import get_settings
+from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, get_settings
 from thermoctl.db.models.device import ControllerChannel, Device, DeviceProperty
 from thermoctl.db.models.lookup import ChannelKind, DeviceCapability, Integration, SensorStatus
 from thermoctl.db.models.measurement import Measurement
@@ -144,6 +144,16 @@ from thermoctl.services.shadow_run import derive_switch_phase_started_at, zone_a
 _EMERGENCY_STAGES = frozenset({STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG})
 
 log = logging.getLogger(__name__)
+
+
+def _zigbee_address(device: Device) -> str:
+    """Keep local reserved-looking topics distinct from actual external addresses."""
+    address = device.external_id
+    if not device.is_external_zigbee and address.startswith(
+        (EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE)
+    ):
+        return LOCAL_ZIGBEE_ID_ESCAPE + address
+    return address
 
 
 def _finish_database_work(session: Session) -> None:
@@ -505,7 +515,8 @@ async def cycle(
             # the actuator's state. Leave Meross and HA state caches alone.
             device_ids = session.scalars(
                 select(Device.id).where(
-                    Device.external_id.startswith(settings.external_zigbee_device_prefix())
+                    Device.is_external_zigbee.is_(True),
+                    Device.external_id.startswith(settings.external_zigbee_device_prefix()),
                 )
             )
             for device_id in device_ids:
@@ -730,7 +741,7 @@ async def _send_emergency_handover(
     _finish_database_work(session)
 
     result = await send_emergency_handover(
-        session, client, base, device.external_id, policy.emergency_setpoint_c
+        session, client, base, _zigbee_address(device), policy.emergency_setpoint_c
     )
     outcome = _outcome_of(result)
     row.handover_result = outcome
@@ -857,7 +868,7 @@ async def _send_emergency_restore(
     _finish_database_work(session)
 
     result = await send_emergency_restore(
-        session, client, base, device.external_id, row.handover_previous_operating_mode
+        session, client, base, _zigbee_address(device), row.handover_previous_operating_mode
     )
     outcome = _outcome_of(result)
     row.restore_result = outcome
@@ -1026,7 +1037,7 @@ async def _send_emergency_switch(
 
     actuator: Actuator
     if integration_code == "zigbee2mqtt":
-        actuator = Zigbee2MqttValve(session, client, base, device.external_id)
+        actuator = Zigbee2MqttValve(session, client, base, _zigbee_address(device))
         payload = json.dumps({"state": "ON" if heating else "OFF"})
     else:
         actuator = MerossSwitch(
@@ -1279,7 +1290,7 @@ async def _send_self_regulating_valves(
         if command.temperature_property is not None and command.temperature_c is not None:
             payload_values[command.temperature_property] = float(command.temperature_c)
         payload = json.dumps(payload_values, ensure_ascii=False, separators=(",", ":"))
-        topic = f"{base.rstrip('/')}/{command.device.external_id}/set"
+        topic = f"{base.rstrip('/')}/{_zigbee_address(command.device)}/set"
         last_entry = state.valve_commands.get(command.device.id)
 
         if not armed:
@@ -1567,7 +1578,7 @@ async def _send_actuator_switches(
 
         actuator: Actuator
         if command.integration_code == "zigbee2mqtt":
-            actuator = Zigbee2MqttValve(session, client, base, device.external_id)
+            actuator = Zigbee2MqttValve(session, client, base, _zigbee_address(device))
             payload = json.dumps({"state": "ON" if heating else "OFF"})
         else:
             # The only other member of `_WIRED_INTEGRATIONS`. `meross_transport` is
@@ -1696,7 +1707,7 @@ async def _send_actuator_switches(
             session,
             client,
             base,
-            device.external_id,
+            _zigbee_address(device),
             thermostat_setpoint,
             has_system_mode=thermostat_command.has_system_mode,
         )
@@ -1839,7 +1850,7 @@ async def _send_controller_channels(
         payload_value: object = float(value) if isinstance(value, Decimal) else value
         payload = json.dumps({channel.property_name: payload_value}, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
-        if await client.publishing(f"{base.rstrip('/')}/{device.external_id}/set", payload, switches=False):
+        if await client.publishing(f"{base.rstrip('/')}/{_zigbee_address(device)}/set", payload, switches=False):
             state.controller_values[channel.id] = value
             sent += 1
     return sent

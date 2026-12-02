@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import aiomqtt
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 from tests.helpers import (
@@ -25,9 +25,10 @@ from tests.helpers import (
     integration,
 )
 from tests.test_actuator_switches import MerossTransportStub, _actuator_zone, _decision
+from tests.test_migrations import _alembic
 from tests.test_publishing import NOW, _zone_with_self_regulating_valve
 from thermoctl.app import _lifespan, _process_mqtt_message, _shadow_loop_needed, create_app
-from thermoctl.config import Settings, get_settings
+from thermoctl.config import LOCAL_ZIGBEE_ID_ESCAPE, Settings, get_settings
 from thermoctl.db.base import Base, utcnow
 from thermoctl.db.models.device import (
     Device,
@@ -151,6 +152,11 @@ async def test_the_external_transport_cannot_publish_outside_the_allowlist(
     assert await client.publishing(allowed_topic, "{}", switches=True)
     wire.publish.assert_awaited_once_with("test/zigbee/Ventil/set", "{}", retain=False)
 
+    assert await local.publishing(
+        f"zigbee2mqtt/{LOCAL_ZIGBEE_ID_ESCAPE}{target}/set", "{}", switches=True,
+    )
+    wire.publish.assert_awaited_with(f"zigbee2mqtt/{target}/set", "{}", retain=False)
+
 
 @pytest.mark.parametrize(("field", "value"), [
     ("host", "mqtt://benutzer@broker"),
@@ -235,6 +241,10 @@ async def test_external_broker_end_to_end(
                 capability(session, "temperature")
                 create_settings(session)
                 zone = _zone_with_self_regulating_valve(session, "Raum")
+                local_valve = session.scalars(select(Device)).one()
+                prefix = get_settings().external_zigbee_device_prefix()
+                valve_address = namespaced_device_id(prefix, "Raum-ventil")
+                local_valve.external_id = valve_address
                 arm(session, True, reason="lokaler Test", user_id=None)
                 session.commit()
                 zone_id = zone.id
@@ -276,16 +286,18 @@ async def test_external_broker_end_to_end(
                     now = utcnow()
                     publication_state = PublicationState()
                     with Session(app.state.engine) as session:
-                        devices = {d.external_id: d for d in session.scalars(select(Device))}
-                        prefix = get_settings().external_zigbee_device_prefix()
-                        sensor_id = devices[namespaced_device_id(prefix, "Thermometer")].id
-                        valve_id = devices[namespaced_device_id(prefix, "Raum-ventil")].id
-                        local_valve_id = devices["Raum-ventil"].id
-                        assert set(devices) == {
-                            "Raum-ventil", namespaced_device_id(prefix, "Thermometer"),
-                            namespaced_device_id(prefix, "Raum-ventil"),
+                        devices = {
+                            (d.external_id, d.is_external_zigbee): d
+                            for d in session.scalars(select(Device))
                         }
-                        # The old room assignment cannot reach the new actuator.
+                        sensor_address = namespaced_device_id(prefix, "Thermometer")
+                        assert set(devices) == {
+                            (valve_address, False), (sensor_address, True), (valve_address, True),
+                        }
+                        sensor_id = devices[sensor_address, True].id
+                        valve_id = devices[valve_address, True].id
+                        local_valve_id = devices[valve_address, False].id
+                        # A matching raw address does not qualify as external.
                         await cycle(
                             session, None, PublicationState(), "thermoctl", NOW,
                             zigbee_client=external,
@@ -460,3 +472,72 @@ async def test_primary_publish_failure_does_not_interrupt_external_publication(
         with pytest.raises(aiomqtt.MqttError):
             await cycle(session, primary, PublicationState(), "thermoctl", NOW)
         mock.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_external_import_does_not_adopt_an_existing_reserved_local_address(
+    session: Session, external_settings: Settings,
+) -> None:
+    prefix = external_settings.external_zigbee_device_prefix()
+    address = namespaced_device_id(prefix, "Thermometer")
+    local = Device(
+        integration_id=integration(session).id, external_id=address,
+        display_name="Lokaler Fühler",
+    )
+    session.add(local)
+    capability(session, "temperature")
+    session.flush()
+    app = SimpleNamespace(state=SimpleNamespace(session_factory=lambda: Session(
+        session.connection(), join_transaction_mode="create_savepoint",
+    )))
+
+    await _process_mqtt_message(
+        app, external_settings, "test/zigbee/Thermometer", b'{"temperature":26}',
+        external=True,
+    )
+
+    reading = session.scalars(select(Measurement)).one()
+    assert reading.device_id != local.id
+    assert len(list(session.scalars(select(Device).where(Device.external_id == address)))) == 2
+
+
+@pytest.mark.migration
+def test_existing_device_keeps_its_origin_after_schema_upgrade(
+    migrations_database_url: str,
+) -> None:
+    previous = "2d9bf13ae586"
+    up = _alembic(migrations_database_url, "upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    down = _alembic(migrations_database_url, "downgrade", previous)
+    assert down.returncode == 0, down.stderr
+    engine = create_engine(migrations_database_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO device (integration_id, external_id, display_name, is_enabled) "
+                "SELECT id, 'origin-migration-test', 'Local', true "
+                "FROM integration WHERE code = 'zigbee2mqtt'"
+            ))
+        upgrade = _alembic(migrations_database_url, "upgrade", "head")
+        assert upgrade.returncode == 0, upgrade.stderr
+        with engine.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO device (integration_id, external_id, display_name, "
+                "is_enabled, is_external_zigbee) "
+                "SELECT id, 'origin-migration-test', 'External', true, true "
+                "FROM integration WHERE code = 'zigbee2mqtt'"
+            ))
+        denied = _alembic(migrations_database_url, "downgrade", previous)
+        assert denied.returncode != 0
+        assert "Downgrade mit externen Zigbee-Geräten gesperrt" in denied.stderr
+        with engine.begin() as conn:
+            origins = conn.execute(text(
+                "SELECT display_name, is_external_zigbee FROM device "
+                "WHERE external_id = 'origin-migration-test'"
+            ))
+            assert {name: bool(external) for name, external in origins} == {
+                "Local": False, "External": True,
+            }
+            conn.execute(text("DELETE FROM device WHERE external_id = 'origin-migration-test'"))
+    finally:
+        engine.dispose()

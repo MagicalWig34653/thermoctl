@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
 EXTERNAL_ZIGBEE_ID_ROOT = "z2m-external/"
+LOCAL_ZIGBEE_ID_ESCAPE = "z2m-local/"
 
 # Zulässige Pfade für den MCP-Endpunkt: nur unreservierte URL-Zeichen je Segment, kein
 # Leerraum, kein Prozent-Escape, keine leeren Segmente.

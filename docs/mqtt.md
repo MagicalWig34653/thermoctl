@@ -192,6 +192,11 @@ Aktorbefehle erneut.
    die bisherigen Geräte wieder zuordnen, externe Startparameter entfernen und den
    Container neu starten.
 
+Die Schema-Migration behält die Herkunft vorhandener Geräte als lokal bei. Nach dem
+Import externer Geräte stellt ein Rückgang auf die vorherige Softwareversion die
+Datenbanksicherung aus Schritt 1 wieder her. Damit interpretiert die ältere Version
+externe Zuordnungen nicht als lokale.
+
 ThermoctlOS verwendet für einen Pilot-Gateway-Container dieselben Startparameter. Ein lokaler
 Administrator hinterlegt sie am thermoctl-Dienst und bindet das Broker-Passwort als Secret ein.
 Der Fleet-Desired-State verteilt zurzeit Image-Referenzen und Aktualisierungsfenster. Eine

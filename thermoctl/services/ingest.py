@@ -74,16 +74,19 @@ def _device_display_name(name: str, device_prefix: str) -> str:
 def _device(session: Session, name: str, received_at: datetime, device_prefix: str) -> Device:
     integration = _integration(session)
     external_id = namespaced_device_id(device_prefix, name)
+    is_external = bool(device_prefix)
     device = session.scalar(
         select(Device).where(
             Device.integration_id == integration.id,
             Device.external_id == external_id,
+            Device.is_external_zigbee == is_external,
         )
     )
     if device is None:
         device = Device(
             integration_id=integration.id,
             external_id=external_id,
+            is_external_zigbee=is_external,
             display_name=_device_display_name(name, device_prefix),
             is_enabled=True,
             first_seen_at=received_at,

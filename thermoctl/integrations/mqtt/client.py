@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable
 
 import aiomqtt
 
-from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, Settings
+from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, Settings
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id, subscriptions
 
 log = logging.getLogger(__name__)
@@ -237,12 +237,14 @@ class MqttClient:
             if not switches or retained or wire_topic is None:
                 return False
             topic = wire_topic
-        elif topic.startswith(
-            f"{self._settings.mqtt_base_topic.rstrip('/')}/{EXTERNAL_ZIGBEE_ID_ROOT}"
-        ):
-            # Old room assignments may remain when the external source is removed.
-            # A local broker must never receive the external device identity.
-            return False
+        else:
+            base = f"{self._settings.mqtt_base_topic.rstrip('/')}/"
+            local = base + LOCAL_ZIGBEE_ID_ESCAPE
+            if topic.startswith(local):
+                topic = base + topic.removeprefix(local)
+            elif topic.startswith(base + EXTERNAL_ZIGBEE_ID_ROOT):
+                # Old room assignments may remain when the external source is removed.
+                return False
         if switches and not self._switching_allowed:
             log.warning(
                 "Trockenlauf: Schaltbefehl abgewiesen, obwohl der Aufrufer ihn "
