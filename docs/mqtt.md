@@ -161,7 +161,7 @@ genau fünf Topics:
 Knopfdruck (`device.manage`) mit `{"type":"raw","routes":false}` an
 `<basis>/bridge/request/networkmap` und liest die Antwort auf
 `<basis>/bridge/response/networkmap`. Das ist eine Anfrage, kein Schaltbefehl: Sie geht
-auch im Trockenlauf hinaus und bewegt kein Ventil. Zwischen zwei Anfragen liegen
+auch im Trockenlauf hinaus und verändert nichts an der Anlage. Zwischen zwei Anfragen liegen
 mindestens 300 Sekunden; die Karte steht nur im Speicher des jeweiligen Prozesses.
 Zigbee2MQTT liefert dabei nur die Verbindungsqualität (LQI, 0 bis 255), kein RSSI. Wer
 das Konto von thermoctl per ACL einschränkt, muss das Abo der Antwort **und** das
