@@ -39,7 +39,13 @@ from thermoctl.db.models.device import (
     ZoneDevice,
     ZoneTemperatureSource,
 )
-from thermoctl.db.models.lookup import ActorSource, CommandOutcome, DeviceCapability, DeviceRole
+from thermoctl.db.models.lookup import (
+    ActorSource,
+    CommandOutcome,
+    DeviceCapability,
+    DeviceRole,
+    Integration,
+)
 from thermoctl.db.models.state import DeviceCommand
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import pi_view
@@ -233,9 +239,15 @@ def _rooms_by_node(session: Session, node_ids: dict[str, str]) -> dict[str, tupl
     keys = {key for ident, name in node_ids.items() for key in (ident, name)}
     if not keys:
         return {}
+    # Nur Zigbee2MQTT-Geräte: dieselbe Bestimmung wie `services/ingest._integration`.
+    # Eine gleichlautende `external_id` einer anderen Anbindung darf nicht zugeordnet werden.
     devices = {
         d.external_id: d.id
-        for d in session.scalars(select(Device).where(Device.external_id.in_(keys)))
+        for d in session.scalars(
+            select(Device)
+            .join(Integration, Integration.id == Device.integration_id)
+            .where(Integration.code == "zigbee2mqtt", Device.external_id.in_(keys))
+        )
     }
     rooms: dict[int, list[str]] = {}
     for device_id, name in session.execute(

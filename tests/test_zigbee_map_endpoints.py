@@ -364,3 +364,24 @@ async def test_nodes_are_matched_to_devices_and_rooms(
     assert nodes["0x00124b0000000005"]["rooms"] == ["Küche", "Wohnen"]
     unknown = nodes["0x00124b0000000006"]
     assert unknown["device_id"] is None and unknown["rooms"] == []
+
+
+@pytest.mark.anyio
+async def test_device_of_another_integration_with_the_same_external_id_is_not_matched(
+    client_als: Als, session: Session, spy: Spy
+) -> None:
+    """Befund 4: Nur Zigbee2MQTT-Geräte werden zugeordnet; eine Meross-`external_id`, die
+    zufällig dem friendlyName oder der IEEE-Adresse gleicht, liefert weder Gerät noch Raum."""
+    kitchen = create_zone(session, "Küche")
+    foreign_name = create_device(session, "Küche Heizung", code="meross")
+    foreign_ieee = create_device(session, "0x00124b0000000005", code="meross")
+    for device in (foreign_name, foreign_ieee):
+        session.add(
+            ZoneDevice(zone_id=kitchen.id, device_id=device.id, device_role_id=role(session, "actuator").id)
+        )
+    session.flush()
+    client = client_als(MANAGE)
+    await _deliver(client, "gesund.json")
+    nodes = {n["id"]: n for n in client.get("/ui-api/zigbee-map").json()["nodes"]}
+    for ident in ("0x00124b0000000004", "0x00124b0000000005"):
+        assert nodes[ident]["device_id"] is None and nodes[ident]["rooms"] == []
