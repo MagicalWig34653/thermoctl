@@ -9,7 +9,11 @@ from collections.abc import Awaitable, Callable
 import aiomqtt
 
 from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, Settings
-from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id, subscriptions
+from thermoctl.integrations.mqtt.zigbee2mqtt import (
+    namespaced_device_id,
+    request_topic,
+    subscriptions,
+)
 
 log = logging.getLogger(__name__)
 
@@ -139,6 +143,8 @@ class MqttClient:
             return [
                 f"{base}/bridge/devices",
                 f"{base}/bridge/state",
+                # Answer to our own network-map request (`request_topic`), nothing else.
+                f"{base}/bridge/response/networkmap",
                 *(f"{base}/{name}" for name in settings.z2m_external_devices),
                 *(f"{base}/{name}/availability" for name in settings.z2m_external_devices),
             ]
@@ -233,10 +239,16 @@ class MqttClient:
         under the same lock as the valve command.
         """
         if self._external:
-            wire_topic = self._write_topics.get(topic)
-            if not switches or retained or wire_topic is None:
-                return False
-            topic = wire_topic
+            if topic == request_topic(self._settings.z2m_external_base_topic):
+                # The network-map request is a plain read request, no command: it needs
+                # neither switching rights nor an allowlisted device.
+                if switches or retained:
+                    return False
+            else:
+                wire_topic = self._write_topics.get(topic)
+                if not switches or retained or wire_topic is None:
+                    return False
+                topic = wire_topic
         else:
             base = f"{self._settings.mqtt_base_topic.rstrip('/')}/"
             local = base + LOCAL_ZIGBEE_ID_ESCAPE

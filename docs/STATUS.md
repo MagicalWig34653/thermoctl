@@ -16,7 +16,9 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   echten Anlage; **nicht gegen echtes Zigbee2MQTT geprüft.** Browsertest `test_zigbee_map.py` läuft über einen
   Mini-MQTT-Broker mit z2m-Nachbau (`browser_tests/fake_mqtt.py`), hell/dunkel, 1100/390 px; Bilder in
   `docs/bilder/zigbee-netz-*.png`. Das Frontend blendet den Abruf-Knopf ohne `device.manage` nicht aus (Server
-  antwortet 403, Seite zeigt es). Gegenstück in Fleet: Zweig `feat/schwache-funkwohnungen` (Seite „Funkempfang").
+  antwortet 403, Seite zeigt es). **Externe Zigbee2MQTT-Quelle:** Mit `THERMOCTL_Z2M_EXTERNAL_HOST` geht die Anfrage über den externen
+  Client an dessen Basis-Topic (nie ersatzweise an den primären Broker), der externe Client abonniert dort die Antwort, und die
+  Raumzuordnung gilt nur den externen, namensraumgetrennten Geräten (`tests/test_zigbee_map_external.py`). Gegenstück in Fleet: Zweig `feat/schwache-funkwohnungen` (Seite „Funkempfang").
 - **Bekannter Fehler seit 0.27.0 (Karte C0EEF971):** Unter SQLite bekommt ein neuer Raum die Nummer des zuvor
   gelöschten höchsten Raums; Matter-Geräte und Automationen des alten Raums wirken dann auf den neuen. 0.29.0
   erscheint mit Warnhinweis (Entscheidung des Projektinhabers, Frage 2C2C5D33). Behebung liegt auf dem Zweig

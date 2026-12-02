@@ -95,7 +95,7 @@ from thermoctl.domain.thermostat_mode import MODE_DESCRIPTIONS, MODE_LABELS, MOD
 from thermoctl.domain.time import local_day_start_utc
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
 from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
-from thermoctl.integrations.mqtt.zigbee2mqtt import request_topic
+from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id, request_topic
 from thermoctl.web.shared.controllers import (
     controllers_context,
     managed_device,
@@ -233,10 +233,21 @@ def _utc(moment: datetime | None) -> str | None:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ") if moment is not None else None
 
 
-def _rooms_by_node(session: Session, node_ids: dict[str, str]) -> dict[str, tuple[int, list[str]]]:
+def _rooms_by_node(
+    session: Session, node_ids: dict[str, str], device_prefix: str = ""
+) -> dict[str, tuple[int, list[str]]]:
     """Knoten-ID -> (Geräte-ID, Raumnamen) für Geräte, deren `external_id` dem Anzeigenamen
-    (friendlyName) oder der IEEE-Adresse des Knotens entspricht."""
-    keys = {key for ident, name in node_ids.items() for key in (ident, name)}
+    (friendlyName) oder der IEEE-Adresse des Knotens entspricht.
+
+    Mit `device_prefix` (externe Quelle) zählen nur die externen, namensraumgetrennten
+    Geräte; ohne ihn nur die lokalen -- ein gleichnamiges Gerät der anderen Quelle ist ein
+    anderes Gerät in einem anderen Raum.
+    """
+    keys = {
+        namespaced_device_id(device_prefix, key)
+        for ident, name in node_ids.items()
+        for key in (ident, name)
+    }
     if not keys:
         return {}
     # Nur Zigbee2MQTT-Geräte: dieselbe Bestimmung wie `services/ingest._integration`.
@@ -246,7 +257,11 @@ def _rooms_by_node(session: Session, node_ids: dict[str, str]) -> dict[str, tupl
         for d in session.scalars(
             select(Device)
             .join(Integration, Integration.id == Device.integration_id)
-            .where(Integration.code == "zigbee2mqtt", Device.external_id.in_(keys))
+            .where(
+                Integration.code == "zigbee2mqtt",
+                Device.is_external_zigbee == bool(device_prefix),
+                Device.external_id.in_(keys),
+            )
         )
     }
     rooms: dict[int, list[str]] = {}
@@ -260,7 +275,10 @@ def _rooms_by_node(session: Session, node_ids: dict[str, str]) -> dict[str, tupl
             rooms[device_id].append(name)
     found: dict[str, tuple[int, list[str]]] = {}
     for ident, name in node_ids.items():
-        device_id = devices.get(name, devices.get(ident))
+        device_id = devices.get(
+            namespaced_device_id(device_prefix, name),
+            devices.get(namespaced_device_id(device_prefix, ident)),
+        )
         if device_id is not None:
             found[ident] = (device_id, rooms.get(device_id, []))
     return found
@@ -269,8 +287,12 @@ def _rooms_by_node(session: Session, node_ids: dict[str, str]) -> dict[str, tupl
 def _zigbee_map_body(request: Request, session: Session) -> Json:
     state = zmap.zigbee_map_state(request.app)
     snapshot = state.snapshot
+    settings = get_settings()
+    prefix = (
+        settings.external_zigbee_device_prefix() if settings.z2m_external_host is not None else ""
+    )
     matched = (
-        _rooms_by_node(session, {n.id: n.name for n in snapshot.nodes}) if snapshot else {}
+        _rooms_by_node(session, {n.id: n.name for n in snapshot.nodes}, prefix) if snapshot else {}
     )
     summary = snapshot.summary if snapshot else zmap.Summary(0, 0, 0, 0, 0, 0)
     return {
@@ -352,7 +374,12 @@ async def refresh_zigbee_map(
             },
             headers={"Retry-After": str(wait), "Cache-Control": "no-store"},
         )
-    publisher = getattr(request.app.state, "publisher", None)
+    settings = get_settings()
+    # With an external Zigbee2MQTT the map lives on that broker: ask there, never as a
+    # fallback on the primary one (whose Zigbee2MQTT topics are not subscribed then).
+    external = settings.z2m_external_host is not None
+    publisher = getattr(request.app.state, "external_zigbee" if external else "publisher", None)
+    base = settings.z2m_external_base_topic if external else settings.mqtt_base_topic
     unavailable = HTTPException(
         503,
         detail={
@@ -366,7 +393,7 @@ async def refresh_zigbee_map(
     previous = state.mark_requested()
     try:
         sent = await publisher.publishing(
-            request_topic(get_settings().mqtt_base_topic), zmap.REQUEST_PAYLOAD, switches=False
+            request_topic(base), zmap.REQUEST_PAYLOAD, switches=False
         )
     except Exception:
         state.restore_request(previous)
