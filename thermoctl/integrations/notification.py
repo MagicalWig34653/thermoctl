@@ -156,7 +156,7 @@ async def deliver(
 
     Returns whether the attempt went through (`True` as well when no webhook is
     configured -- there was nothing to fail). Callers that do not care ignore it;
-    the Notbetrieb dispatch (`services/fault_dispatch.py::_deliver_emergency_notice`) uses it to decide
+    the Notbetrieb dispatch (`fault_dispatch::_deliver_emergency_notice`) uses it to decide
     whether its one repeated attempt is still due.
     """
     ok, error = await _attempt_delivery(settings, notice)

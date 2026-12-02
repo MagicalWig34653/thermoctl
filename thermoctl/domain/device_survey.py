@@ -25,7 +25,7 @@ from typing import Literal
 # get hold of a replacement cell.
 BATTERY_LOW_PERCENT = Decimal(20)
 
-# How often the Meross cloud is reconciled (`services/meross_refresh.py::MEROSS_REFRESH_S`, defined here
+# How often the Meross cloud is reconciled (`meross_refresh::MEROSS_REFRESH_S`, defined here
 # instead so both places share one number instead of two that can drift apart --
 # `services/meross_refresh.py` imports this constant rather than declaring its own).
 MEROSS_RECONCILE_INTERVAL_SECONDS = 3600
