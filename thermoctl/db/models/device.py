@@ -26,13 +26,21 @@ class Device(Base):
 
     __tablename__ = "device"
     __table_args__ = (
-        UniqueConstraint("integration_id", "external_id", name="adresse_je_anbindung"),
+        UniqueConstraint(
+            "integration_id", "external_id", "is_external_zigbee",
+            name="adresse_je_anbindung_und_zigbee_herkunft",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     integration_id: Mapped[int] = mapped_column(ForeignKey("integration.id"), nullable=False)
     # 191 characters: under utf8mb4 the limit of indexable key length in MariaDB
     external_id: Mapped[str] = mapped_column(String(191), nullable=False)
+    # A local bridge can send a name shaped like an external address. Scope is
+    # stored separately so the same address cannot inherit another device's role.
+    is_external_zigbee: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     display_name: Mapped[str] = mapped_column(String(128), nullable=False)
     model: Mapped[str | None] = mapped_column(String(128), nullable=True)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

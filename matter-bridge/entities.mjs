@@ -66,11 +66,11 @@ function label(name, suffix) {
     return result.trimEnd() + suffix;
 }
 
-function requestedEntities(config, functions) {
+function requestedEntities(config, functions, entries) {
     // Fehlt ein Raum in der vollständigen Freigabe, ist er etwa inzwischen gelöscht.
     const codesForZone = id => functions === null ? ['thermostat'] : (functions.zones[id] ?? []);
     return [
-        ...config.zones.flatMap(({ id, name }) => codesForZone(id).map(code => ({
+        ...config.zones.filter(({ id }) => entries.has(id)).flatMap(({ id, name }) => codesForZone(id).map(code => ({
             function: code, zoneId: id, name: code === 'thermostat' ? name : label(name, specifications[code].suffix),
         }))),
         ...(functions?.plant ?? []).map(code => ({ function: code, zoneId: null, name: specifications[code].name })),
@@ -325,27 +325,27 @@ export async function attachEntities(node, config, storage, publish, connected, 
         }
     }
 
-    await reconcile(requestedEntities(config, applied));
+    await reconcile(requestedEntities(config, applied, storage.entries));
     const topic = `${prefix}/matter/config`;
     retained.add(topic);
     routes.set(topic, payload => {
-        const updated = parseFunctions(payload, config.zones);
+        const updated = parseFunctions(payload);
         if (!updated) {
             log.warning('Ungültige Matter-Funktionskonfiguration verworfen');
             return;
         }
         changes = changes.then(async () => {
             const changed = JSON.stringify(updated) !== JSON.stringify(applied);
-            const requested = requestedEntities(config, updated);
             try {
-                await reconcile(requested);
+                await storage.retireMissingZones(updated.zones);
+                await reconcile(requestedEntities(config, updated, storage.entries));
                 if (changed) {
                     await storage.saveFunctions(updated);
                     applied = updated;
                 }
             } catch {
                 log.warning('Matter-Funktionskonfiguration konnte nicht angewendet werden');
-                await reconcile(requestedEntities(config, applied)).catch(() => {
+                await reconcile(requestedEntities(config, applied, storage.entries)).catch(() => {
                     log.warning('Vorherige Matter-Funktionskonfiguration konnte nicht vollständig wiederhergestellt werden');
                 });
             }

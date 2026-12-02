@@ -199,6 +199,15 @@ BEWUSST_AUSGELASSEN: dict[str, str] = {
     "bind_port": "Container-intern; die Supervisor-Ingress-Anbindung legt das fest.",
     "secure_cookies": "Container-intern; das Add-on terminiert TLS nicht selbst, das "
     "übernimmt Ingress.",
+    **{
+        f"z2m_external_{feld}": (
+            "Externe Zigbee2MQTT-Quelle, über das Add-on-Feld `env` konfigurierbar."
+        )
+        for feld in (
+            "host", "port", "tls", "ca_cert", "username", "password", "password_file",
+            "client_id", "base_topic", "devices", "allow_switching",
+        )
+    },
     "matter_bridge_storage_dir": "Der Socket liegt im Bridge-Speicherverzeichnis. "
     "Einen abweichenden Python-Pfad über das freie `env`-Feld setzen.",
     "meross_api_base": "Regionswahl (iotx-eu/us/ap), die so gut wie nie vom "

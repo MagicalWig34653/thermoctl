@@ -9,6 +9,15 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
+## Unveröffentlicht
+
+- **Fensteralarm:** Eine neue Datenbankmigration erlaubt es, den letzten bestätigten Alarm über
+  fehlende Messwerte hinweg zu speichern. Sobald feststeht, dass der Alarm beendet ist, sendet
+  thermoctl die Entwarnung an MQTT und Matter, auch wenn der erste Regelzyklus den Fensterkontakt
+  oder die Außentemperatur noch nicht kannte.
+- **Matter-Raumidentität:** Gelöschte Räume geben ihre IDs und Matter-Endpunktnummern nicht mehr
+  zur Wiederverwendung frei. Die Bridge entfernt die zugehörigen Thermostate, Boost-Schalter und Sensoren.
+
 ## 0.29.0 — 2026-12-01
 
 - **Matter kann mehr:** Neben den Thermostaten kann die Bridge den virtuellen Fensterkontakt, Raum- und

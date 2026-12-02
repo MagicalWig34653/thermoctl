@@ -42,7 +42,7 @@ from thermoctl.domain.window_temperature_drop import (
     window_open_suspected,
 )
 from thermoctl.domain.zone_settings import control_parameters
-from thermoctl.integrations.mqtt.zigbee2mqtt import MessageKind, trim
+from thermoctl.integrations.mqtt.zigbee2mqtt import MessageKind, namespaced_device_id, trim
 
 log = logging.getLogger(__name__)
 
@@ -63,19 +63,31 @@ def _integration(session: Session) -> Integration:
     return integration
 
 
-def _device(session: Session, name: str, received_at: datetime) -> Device:
+def _device_display_name(name: str, device_prefix: str) -> str:
+    if not device_prefix:
+        return name
+    suffix = " (extern)"
+    limit = int(Device.display_name.type.length or 0)
+    return f"{name[:limit - len(suffix)]}{suffix}"
+
+
+def _device(session: Session, name: str, received_at: datetime, device_prefix: str) -> Device:
     integration = _integration(session)
+    external_id = namespaced_device_id(device_prefix, name)
+    is_external = bool(device_prefix)
     device = session.scalar(
         select(Device).where(
             Device.integration_id == integration.id,
-            Device.external_id == name,
+            Device.external_id == external_id,
+            Device.is_external_zigbee == is_external,
         )
     )
     if device is None:
         device = Device(
             integration_id=integration.id,
-            external_id=name,
-            display_name=name,
+            external_id=external_id,
+            is_external_zigbee=is_external,
+            display_name=_device_display_name(name, device_prefix),
             is_enabled=True,
             first_seen_at=received_at,
         )
@@ -84,7 +96,13 @@ def _device(session: Session, name: str, received_at: datetime) -> Device:
     return device
 
 
-def _process_device_list(session: Session, payload: bytes, received_at: datetime) -> None:
+def _process_device_list(
+    session: Session,
+    payload: bytes,
+    received_at: datetime,
+    device_names: tuple[str, ...] | None,
+    device_prefix: str,
+) -> None:
     try:
         descriptions = descriptions_from_bridge_list(payload)
     except ValueError:
@@ -96,7 +114,10 @@ def _process_device_list(session: Session, payload: bytes, received_at: datetime
     }
     unknown_ones: set[str] = set()
     for description in descriptions:
-        _save_description(session, description, received_at, capabilities, unknown_ones)
+        if device_names is None or description.name in device_names:
+            _save_description(
+                session, description, received_at, capabilities, unknown_ones, device_prefix,
+            )
     for code in sorted(unknown_ones):
         log.warning(
             "Geraetefaehigkeit fehlt in der Nachschlagetabelle",
@@ -110,9 +131,10 @@ def _save_description(
     received_at: datetime,
     capabilities: dict[str, DeviceCapability],
     unknown_ones: set[str],
+    device_prefix: str,
 ) -> None:
-    device = _device(session, description.name, received_at)
-    device.display_name = description.name
+    device = _device(session, description.name, received_at, device_prefix)
+    device.display_name = _device_display_name(description.name, device_prefix)
     device.model = description.model
     device.is_group = description.ist_group
     if device.first_seen_at is None:
@@ -149,12 +171,12 @@ def _save_description(
 
 
 def _process_state(
-    session: Session, name: str, payload: bytes, received_at: datetime
+    session: Session, name: str, payload: bytes, received_at: datetime, device_prefix: str
 ) -> None:
     readings = readings_from_payload(payload, received_at)
     if not readings:
         return
-    device = _device(session, name, received_at)
+    device = _device(session, name, received_at, device_prefix)
     try:
         raw_values = json.loads(payload, parse_float=Decimal, parse_int=Decimal)
     except (json.JSONDecodeError, UnicodeDecodeError):  # pragma: no cover
@@ -303,7 +325,7 @@ def _integer(readings: list[Reading], code: str, so_far: int | None) -> int | No
 
 
 def _process_availability(
-    session: Session, name: str, payload: bytes, received_at: datetime
+    session: Session, name: str, payload: bytes, received_at: datetime, device_prefix: str
 ) -> None:
     try:
         data = json.loads(payload)
@@ -318,7 +340,7 @@ def _process_availability(
     if not isinstance(data, dict) or not isinstance(data.get("state"), str):
         log.warning("Zigbee2MQTT-Erreichbarkeit enthält keinen Zustand")
         return
-    device = _device(session, name, received_at)
+    device = _device(session, name, received_at, device_prefix)
     healthy = session.get(DeviceHealth, device.id)
     if healthy is None:
         healthy = DeviceHealth(
@@ -337,17 +359,23 @@ def process_message(
     *,
     base: str,
     received_at: datetime,
+    device_names: tuple[str, ...] | None = None,
+    device_prefix: str = "",
 ) -> None:
     """Writes a received Zigbee2MQTT message into the database."""
     trimmed = trim(topic, base)
+    if device_names is not None and trimmed.device_name is not None:
+        if trimmed.device_name not in device_names:
+            return
+
     if trimmed.kind == MessageKind.DEVICE_LIST:
-        _process_device_list(session, payload, received_at)
+        _process_device_list(session, payload, received_at, device_names, device_prefix)
     elif trimmed.kind == MessageKind.DEVICE_STATE:
         assert trimmed.device_name is not None
-        _process_state(session, trimmed.device_name, payload, received_at)
+        _process_state(session, trimmed.device_name, payload, received_at, device_prefix)
     elif trimmed.kind == MessageKind.AVAILABILITY:
         assert trimmed.device_name is not None
-        _process_availability(session, trimmed.device_name, payload, received_at)
+        _process_availability(session, trimmed.device_name, payload, received_at, device_prefix)
     else:
         log.info(
             "Zigbee2MQTT-Nachricht wird nicht verarbeitet",
@@ -567,6 +595,8 @@ def advance_zone_state(session: Session, now: datetime) -> None:
         state.window_virtual_since = window.virtual_since
         state.window_temp_drop_silence_until = window.silence_until
         state.window_temp_drop_recovered_at = window.recovered_at
+        if state.window_alarm is not None:
+            state.window_alarm_previous_known = state.window_alarm
         state.window_alarm = window_alarm_state(
             window_open=window.effective,
             window_open_since=state.window_open_since,

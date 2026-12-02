@@ -21,14 +21,33 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   gelöschten höchsten Raums; Matter-Geräte und Automationen des alten Raums wirken dann auf den neuen. 0.29.0
   erscheint mit Warnhinweis (Entscheidung des Projektinhabers, Frage 2C2C5D33). Behebung liegt auf dem Zweig
   `fix/zone-id-stabil` (48695394), Kreuzreview und volle Testläufe offen, geplant für die Folgeversion.
+- **Externe Zigbee2MQTT-Quelle:** Der thermoctl-Container kann eigene Zugangsdaten, TLS und
+  Basis-Topic für einen externen Broker verwenden. Er übernimmt nur ausgewählte Geräte,
+  die neu zugeordnet werden, und startet standardmäßig lesend. Der primäre Broker bedient
+  weiter Home Assistant und Matter. „Verbindungen“ zeigt Broker und Brücke an. Konfiguration, Wechsel und Gateway-Pilot:
+  [MQTT-Dokumentation](mqtt.md#externe-zigbee2mqtt-instanz).
+- **Matter-Bridge (unveröffentlicht, Karte A5D2FCA5):** Meldet thermoctl innerhalb der 500 ms nach „Heizen“ ein
+  „off“, das nicht die Quittung eines eigenen „Aus“ sein kann (Weboberfläche, API, Home Assistant), endet die Frist
+  sofort: Die Bridge lehnt einen Sollwert dann ab, statt ihn als Übersteuerung zu speichern. Abwägung: Ein fremdes
+  „off“ direkt nach einem eigenen „Aus“ gilt als dessen Quittung.
+- **Matter-Bridge (unveröffentlicht, Karte C0EEF971):** Raum-IDs bleiben eindeutig. Erkennt die Bridge einen gelöschten Raum, entfernt sie dessen Matter-Endpunkte dauerhaft.
 - **Matter-Bridge (seit 0.29.0, Karte 88547741):** Die Bridge verwirft einen
   Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert
   nicht mehr). Ein verspäteter Zustand von vor dem „Aus“ verwirft einen nach „Heizen“ angenommenen Sollwert
-  nicht mehr (500 ms Frist). Die Migration zum virtuellen Fensterkontakt lässt `window_alarm` stehen, damit der
-  erste Zyklus die Entwarnung meldet; ein Ende-zu-Ende-Test dafür fehlt.
+  nicht mehr (500 ms Frist).
+- **Fensteralarm:** Der Regelzyklus speichert den letzten bestätigten Alarm über Messlücken und
+  Neustarts hinweg. Sobald das Alarmende feststeht, meldet er die Entwarnung per MQTT und Matter.
+  Nach der Migration zum virtuellen Fensterkontakt geschieht das im ersten Zyklus mit bekannten
+  Eingangswerten. Ein Ende-zu-Ende-Test prüft die Migration, das gespeicherte MQTT-OFF beim Broker
+  und den Zustand am virtuellen Matter-Controller.
 - **Entrypoint (seit 0.29.0, Karten 1B735268, 55BBF5A2):** Im MCP-Portmodus bleibt die Ende-FIFO auf
   fd 3 offen; enden Web und MCP gleichzeitig, kann die zweite Meldung nicht mehr blockieren und den Container
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).
+- **Rollback-fähige Gateway-Updates (Konzept, 2.12.2026, Karte 0B05D15A):**
+  [Entscheidungsvorlage](konzept-gateway-updates.md). Empfehlung: Anwendungsupdates per Container-Austausch im Watchdog,
+  Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`), 32 GB eMMC; Daten nach der Regel
+  „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Nichts umgesetzt;
+  offen: Spike RAUC mit `tryboot` auf dem CM4 und vier Entscheidungen am Dokumentende.
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich

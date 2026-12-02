@@ -88,6 +88,14 @@ jobs:
           python-version: "3.14"
           cache: pip
       - run: pip install -e ".[dev]"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: matter-bridge/package-lock.json
+      # Der externe Zigbee2MQTT-Test startet zwei getrennte, authentifizierte MQTT-Broker.
+      - run: npm ci --no-audit --no-fund
+        working-directory: matter-bridge
       - name: Verbindungszeichenfolge setzen
         run: |
           if [ "${{ matrix.datenbank }}" = "sqlite" ]; then
@@ -101,7 +109,8 @@ jobs:
       # hier statt in pyproject.toml -- sonst scheitert jeder Lauf einer einzelnen
       # Testdatei daran. Der Wert liegt knapp unter dem erreichten Stand: hoch genug,
       # dass ungetesteter Code auffällt, niedrig genug, dass er nicht grundlos blockt.
-      - run: pytest -v --cov-fail-under=100
+      # Der eigene Matter-Job prüft die virtuelle Matter-Fabric einmal gegen SQLite.
+      - run: pytest -v --ignore=tests/test_matter_bridge_integration.py --cov-fail-under=100
 
   # Optionale Matter-Brücke (Node-Dienst, Teil des thermoctl-Abbilds). Hier laufen ihre
   # Tests; der Abbild-Bau samt Smoke je Architektur steht im Job docker-build.

@@ -1676,7 +1676,11 @@ def show_interfaces(request: Request, principal: Prin, session: Sess) -> Interfa
     """Schnittstellen lesen: `setting.manage`; Zonennamen nur für sichtbare Zonen."""
     _need(principal, "setting.manage")
     env_settings = get_settings()
-    items = overview(session, env_settings, getattr(request.app.state, "bridge_reachable", None))
+    external = getattr(request.app.state, "external_zigbee", None)
+    items = overview(
+        session, env_settings, getattr(request.app.state, "bridge_reachable", None),
+        external_connected=external is not None and external.connected,
+    )
     configs = homebridge_zone_configs(visible_zones(session, principal, "zone.read"), env_settings)
     return InterfacesOut(
         interfaces=[

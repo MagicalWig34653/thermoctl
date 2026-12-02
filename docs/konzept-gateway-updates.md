@@ -1,0 +1,266 @@
+# Konzept für rollback-fähige Gateway-Updates
+
+Planungsstand 2.12.2026, Entscheidungsvorlage (Karte 0B05D15A). Es gibt kein Deploy, keine Bestellung und keine Änderung am Gateway. Das Dokument vergleicht drei Wege, Updates auf dem Wohnungs-Gateway zurückzurollen, und empfiehlt einen. Die Umsetzung beginnt erst nach der Hardware-Entscheidung (Karte 4366C90C). Hardware, Mobilfunk und Fleet stehen in [Hardware](konzept-hardware.md) und [Fleet](konzept-fleet.md), der Watchdog in [Rust-Konzept](konzept-rust.md).
+
+## Kurzfassung und Empfehlung
+
+**Zweistufig, mit einer gemeinsamen Datenregel.**
+
+1. **Anwendungsupdates (häufig, 100–300 MB)** bleiben, was sie nach dem Fleet-Konzept schon sind: ein Austausch verifizierter Container-Revisionen durch den Watchdog. Die vorige Revision bleibt auf dem Gerät. Hier ist kein A/B-System nötig.
+2. **Systemupdates (selten, Kernel, Firmware, Container-Laufzeit, Watchdog, Agent)** laufen als **A/B-Update mit RAUC** auf einem **schreibgeschützten Root-Dateisystem** und einer **gemeinsamen, beschreibbaren Datenpartition** (`/data`). Der Raspberry-Pi-Bootloader fällt per `tryboot` auf den alten Slot zurück, wenn der neue Stand nicht bestätigt wird.
+3. **Datenregel für beide Stufen:** Jede Version muss mit dem Datenstand ihrer Vorgängerversion laufen (**N−1-Kompatibilität**, Expand/Contract), vor jeder Migration entsteht ein **Datenpunkt** (konsistente Kopie von DB, Zigbee-Daten und Matter-Speicher), und Zigbee-/Matter-Daten werden bei einem Rückfall **nicht** auf einen älteren Stand zurückgesetzt.
+
+btrfs/ZFS-Snapshots und ein reines „read-only plus Datenpartition“ ohne zweiten Slot erfüllen die Anforderungen nicht (Begründung unten). Das Schreibschutz-und-Datenpartition-Prinzip bleibt trotzdem Baustein der Empfehlung.
+
+**Bedingung an die Hardware-Entscheidung:** Für A/B reichen 16 GB eMMC nur knapp. **32 GB sind die Empfehlung**, sobald dieser Weg gewählt wird (Rechnung unten). Das passt zur Aussage im Hardware-Konzept.
+
+**Offene Punkte, die ein Spike klären muss, bevor die Empfehlung final gilt:** RAUC mit `tryboot` auf dem **CM4** ist in den gefundenen Quellen nur für Pi 5 und CM5 belegt (Abschnitt „Risiken und Spikes“).
+
+## Anforderungen
+
+Aus der Karte, ergänzt um das, was der Bestand erzwingt:
+
+| # | Anforderung | Maßstab |
+| --- | --- | --- |
+| A1 | Update aus Fleet **und** lokal (Konsole, USB-Stick ohne Uplink) | Derselbe signierte Artefakttyp, derselbe Installationsweg. |
+| A2 | Automatischer Rückfall, wenn thermoctl nach dem Update nicht gesund wird | Rückfallzeit ≤ 15 min ab dem ersten Start des neuen Stands, ohne menschliches Eingreifen. |
+| A3 | Manueller Rollback über Konsole (Karte 14C1F65B) und Fleet | Ein Befehl, ein Schritt zurück, Wirkung nachvollziehbar im Audit. |
+| A4 | Daten überstehen den Rollback konsistent: DB, Zigbee-Netz, Matter-Fabric | Kein Verlust von Zuordnungen, Plänen und Pairings. Datenverlust nur begrenzt und gemeldet. |
+| A5 | eMMC-Verschleiß und Platz | Schreibmenge durch Updates vernachlässigbar gegenüber dem Betrieb. Passt auf die gewählte eMMC mit Reserve. |
+| A6 | Stromausfall in jeder Phase des Updates | Gerät bootet danach in einen lauffähigen, konsistenten Stand. Kein Eingriff vor Ort. |
+| A7 | Regelung bleibt sicher (Grundsatz 7) | Lokale Regelung läuft nach dem Rückfall weiter, kein Update ohne bekannte Rückfallzeit. |
+| A8 | Kein Update-Weg ohne Signatur | Fleet-Signatur plus Prüfung auf dem Gerät. |
+
+## Die drei Varianten
+
+### Variante 1: A/B-Slots mit automatischem Rückfall (RAUC, Mender, SWUpdate)
+
+Zwei Root-Dateisysteme (und zwei kleine Boot-Partitionen), eine gemeinsame Datenpartition. Ein Update wird in den **inaktiven** Slot geschrieben, geprüft und erst dann als Boot-Ziel für einen Probestart eingetragen. Wird der neue Stand nicht als gut bestätigt, bootet das Gerät vom alten Slot.
+
+| Werkzeug | Einordnung für thermoctl |
+| --- | --- |
+| **RAUC** (LGPL-2.1) | Reiner Update-Client mit signierten Bundles, Slot-Verwaltung und Bootloader-Anbindung. **Kein eigener Server**, Fleet bleibt der Orchestrator. Bootloader über Rückfallweg `custom`, U-Boot oder GRUB. Für Raspberry Pi gibt es eine belegte Lösung ohne U-Boot über `tryboot` (Bootlin, Pi 5/CM5). |
+| **Mender** (Client Apache-2.0) | Vollständiger Client-Server-Stack mit eigener Geräteverwaltung. Das **doppelt Fleet** (Registrierung, Inventory, Rollouts). Starke Yocto-Anbindung, weniger frei bei eigenem Partitionsschema. |
+| **SWUpdate** (GPLv2, Bibliothek LGPLv2.1) | Sehr flexibel (Handler, Skripte, hawkBit-Anbindung), aber mehr Eigenbau. Sinnvoll, wenn Updatelogik stark von RAUCs Modell abweicht, was hier nicht der Fall ist. |
+
+Lizenzangaben stammen aus Sekundärquellen und sind vor einer Festlegung an den Repositories zu prüfen.
+
+**Stärken:** Der Rückfall braucht keine Hilfe des kaputten Systems (der Bootloader entscheidet). Ein Stromausfall beim Schreiben berührt den aktiven Slot nicht. Kernel, Module und Firmware wechseln zusammen. Signierte Bundles sind der Standard.
+**Schwächen:** Doppelter Platz für das System. Die Datenpartition wird **nicht** mit zurückgerollt (das ist hier gewollt, verlangt aber die Datenregel). Der Bootloader-Pfad ist auf dem CM4 zu belegen.
+
+### Variante 2: Snapshot-Dateisystem (btrfs/ZFS) mit Boot in Snapshot
+
+Vor jedem Update entsteht ein Snapshot des Root-Dateisystems. Bei Problemen wird in den Snapshot gebootet oder zurückgesetzt.
+
+**Gründe dagegen:**
+- **Der Boot-Pfad wird nicht mitgerollt.** Die Pi-Firmware liest Kernel und Startdateien von einer FAT-Partition, nicht von btrfs. Ein Snapshot des Roots mit neuem Kernel auf der Boot-Partition liefert nach dem Rollback alte Module zu neuem Kernel (oder umgekehrt). Das Problem lässt sich nur mit einer zweiten Boot-Partition lösen, womit man wieder bei A/B ist.
+- **Kein automatischer Rückfall bei Bootfehler.** Snapshots sind ein Rollback-, kein Boot-Zähler-Mechanismus. Wer einen Bootversuchszähler und eine Rückschaltung braucht, baut ihn selbst.
+- **Kein Update-Mechanismus.** Snapshots liefern weder Signaturprüfung noch Download noch Installation. Das fehlt weiter.
+- **Ein Datenträger, ein Fehlerbild.** Beschädigt ein Dateisystemfehler die Metadaten, sind aktueller Stand und Snapshots gemeinsam betroffen. Bei btrfs kommt volles Dateisystem (ENOSPC) als bekanntes Betriebsrisiko dazu, das auf einem Gerät ohne Techniker teuer ist.
+- **ZFS scheidet aus:** nicht im Standardkernel, speicherhungrig (Cache) auf einem 2-GB-Gerät, keine Pi-Betriebserfahrung im Projekt.
+- Ob der Pi-Kernel btrfs ohne Eigenbau mitbringt, wurde nicht geprüft und müsste vor jeder weiteren Betrachtung geklärt werden.
+
+**Brauchbar bleibt** die Idee für die **Datenpartition** (schnelle Datenpunkte). Dafür ist die SQLite-eigene Sicherung konsistenter als ein Dateisystem-Snapshot einer laufenden Datenbank. Kein Grund, dafür ein neues Dateisystem einzuführen.
+
+### Variante 3: Schreibgeschütztes System plus Datenpartition (Overlay), ein Slot
+
+Root-Dateisystem nur lesbar, veränderliche Daten auf einer eigenen Partition, flüchtige Dateien auf tmpfs oder Overlay.
+
+**Stärken:** Weniger Schreibzugriffe, Stromausfälle beschädigen das System nicht, Zustand des Systems ist reproduzierbar. Das ist der beste Baustein gegen eMMC-Verschleiß und Dateisystemfehler.
+**Schwächen als alleinige Lösung:** Ein Systemupdate überschreibt das einzige Root-Dateisystem. Bricht es ab (Strom, LTE-Abbruch, defektes Image), ist das Gerät ohne Recovery-Partition nicht mehr startfähig, und ein Rollback hieße, das alte Image erneut zu laden (bei LTE und ohne laufendes System keine Option). Es gibt keinen automatischen Rückfall.
+
+### Vergleich gegen die Anforderungen
+
+| Anforderung | 1: A/B (RAUC) | 2: btrfs/ZFS-Snapshots | 3: nur read-only + Daten |
+| --- | --- | --- | --- |
+| A1 Fleet und lokal | erfüllt (ein Bundle, Fleet-Download oder lokale Datei/USB) | nicht gelöst, Update-Mechanismus fehlt | nicht gelöst, Update-Mechanismus fehlt |
+| A2 Automatischer Rückfall | erfüllt (Bootloader-Probestart, Bootzähler) | Eigenbau, deckt Bootfehler nicht ab | nicht erfüllt |
+| A3 Manueller Rollback | erfüllt (anderen Slot aktivieren, Neustart) | erfüllt für Root, nicht für Boot-Partition | nicht erfüllt |
+| A4 Datenkonsistenz | nicht automatisch, braucht die Datenregel | nicht automatisch | nicht automatisch |
+| A5 Verschleiß und Platz | wenig Update-Schreiblast, doppelter Systemplatz | Copy-on-Write, mehr Schreiblast und Metadaten | wenig Schreiblast, kein Zusatzplatz |
+| A6 Stromausfall | erfüllt (aktiver Slot unberührt) | Dateisystem robust, Boot-Partition ungeschützt | Updatevorgang kann das Gerät unbrauchbar machen |
+| A7 Regelung sicher | erfüllt, Rückfallzeit planbar | unklar | Ausfall bis zum Vor-Ort-Einsatz |
+| A8 Signatur | erfüllt (signierte Bundles) | nicht gelöst | nicht gelöst |
+
+## Empfohlene Architektur im Detail
+
+### Zwei Update-Klassen
+
+| Klasse | Inhalt | Häufigkeit | Mechanismus | Rückfall |
+| --- | --- | --- | --- | --- |
+| **Anwendung** | thermoctl-Container, Matter-Bridge, z2m (als Container-Revision) | oft (Planwert 100–300 MB, [Fleet-Konzept](konzept-fleet.md#datenvolumen-und-tarif)) | Watchdog: Revision herunterladen, Hash und Signatur prüfen, austauschen | Vorige Revision bleibt lokal, Austausch zurück ohne Neustart des Geräts |
+| **System** | Kernel, Pi-Firmware/Bootloader-Dateien, Container-Laufzeit, Watchdog, Agent, Treiber (Modem, WLAN) | selten (Planwert: quartalsweise, nicht gemessen) | RAUC-Bundle in den inaktiven Slot, Neustart per `tryboot` | Bootloader fällt auf den alten Slot zurück |
+
+Der Nutzen der Trennung: Häufige Updates belasten weder den Slot-Mechanismus noch das LTE-Volumen mit einem Systemabbild, und der gesamte Rückfall der Anwendung hängt nicht am Neustart. Der Preis ist, dass es **zwei** Rückfallwege gibt, die dieselbe Gesundheitsprüfung benutzen müssen.
+
+### Partitionsplan (Richtwerte für eine 32-GB-eMMC)
+
+| Partition | Zweck | Richtwert |
+| --- | --- | --- |
+| `boot-a`, `boot-b` (FAT) | Kernel, Firmware-Dateien, `config.txt`, `cmdline.txt` je Slot | je 256 MiB |
+| `root-a`, `root-b` (ext4, schreibgeschützt) | System | je 2 GiB |
+| `data` (ext4) | DB, Zigbee-/Matter-Speicher, Container-Abbilder, Datenpunkte, Staging, begrenztes Log | Rest (> 24 GiB) |
+
+Die Zuteilung ist wie im Hardware-Konzept eine **Hypothese ohne Messung der Abbildgrößen**. Rechnung für 16 GB (≈ 14,9 GiB nutzbar): 2 × 0,25 + 2 × 2 = 4,5 GiB für Slots bleiben ≈ 10,4 GiB für Daten. Davon zwei Anwendungsstände (≈ 4 GiB), Datenbank mit Retention und Zigbee/Matter (≈ 3 GiB), Staging (≈ 2 GiB) ergeben ≈ 9 GiB, **Reserve ≈ 1,4 GiB**. Das geht auf dem Papier, lässt aber keinen Raum für größere Systeme, Datenpunkte oder wachsende Historie. Daher die Empfehlung 32 GB.
+
+Containerlaufzeit-Daten liegen auf `data`. Ein Rollback der Laufzeit (anderer Slot, älterer Docker/containerd) trifft dann ein Speicherformat, das ein neueres System angelegt hat. **Das ist ein eigener Prüfpunkt** (siehe Risiken).
+
+### Update-Ablauf
+
+1. **Vorprüfungen (lokal, im Watchdog):** freier Platz auf `data` und Staging, Uhr plausibel (Zertifikatsprüfung braucht sie), Gateway aktuell gesund, Slot-Zustand bekannt.
+2. **Herunterladen** nach `data/staging`, fortsetzbar, Hash und Signatur prüfen. Danach erst wird der Slot beschrieben. Dem Streaming (RAUC kann direkt von HTTPS installieren) wird bei LTE nicht der Vorzug gegeben, weil ein Abbruch mitten im Schreiben den Slot ungültig lässt und der Download nicht fortsetzbar ist.
+3. **Datenpunkt** erstellen (Abschnitt „Datenkonsistenz“). Kopplung neuer Funkgeräte wird bis zur Bestätigung gesperrt.
+4. **Installation** in den inaktiven Slot, dann Probestart: Bootloader bootet **einmal** den neuen Slot (`tryboot`). Ein Kaltstart oder Stromausfall im Probestart führt zum alten Slot zurück.
+5. **Gesundheitsprüfung** (unten) im neuen Stand. Erst wenn sie besteht, markiert der Watchdog den Slot als gut und macht ihn zum Standard (`autoboot.txt`/RAUC „mark-good“). **Der Watchdog ist die einzige Stelle, die bestätigt.**
+6. **Fehlschlag oder Zeitüberschreitung:** Rückfall auf den alten Slot, Meldung an Fleet beim nächsten Uplink, der Slot gilt als schlecht, ein automatischer Wiederholversuch erst nach neuem Fleet-Auftrag.
+
+Beim lokalen Update (Konsole, USB-Stick) entfallen Schritt 2 und der Fleet-Teil der Prüfung. Bundle, Signatur und Ablauf bleiben dieselben. Das lokale Update ist damit auch der Weg für ein Gerät ohne funktionierende LTE-Strecke.
+
+### Gesundheitsprüfung und Rückfall
+
+Der heutige `/healthz` ([thermoctl/app.py:1601](../thermoctl/app.py)) liefert nur `status: ok` und die Version. Das beweist, dass der Webserver antwortet, **nicht dass geregelt wird**. Für diesen Zweck ist er zu schwach.
+
+**Vorgeschlagen:** ein zweiter, lokaler Gesundheitszustand (nur 127.0.0.1, kein neuer öffentlicher Pfad), der folgendes prüft:
+
+| Kriterium | Gilt als gut, wenn | Warum |
+| --- | --- | --- |
+| Prozess und DB | Dienst läuft, DB auf erwartetem Alembic-Stand, Migration abgeschlossen | Migration kann fehlgeschlagen sein, während der Webserver schon antwortet. |
+| Regelzyklus | Mindestens zwei vollständige Zyklen nach dem Start abgeschlossen, letzter Zyklus jünger als die Zyklusfrist | Beweist die Regelung, nicht nur das HTTP. |
+| Zigbee/MQTT | Verbindung zu Broker und Koordinator steht, sofern konfiguriert | Ein Stand, der den Dongle nicht öffnet, regelt blind. |
+| Matter-Bridge | läuft oder ist nicht aktiviert. **Absturz der Bridge allein löst keinen Rollback aus**, wie im Entrypoint festgelegt | Die Bridge ist optional und darf thermoctl nicht stoppen. |
+| Dauer | Alles oben besteht durchgehend über ein Beobachtungsfenster (Richtwert 10 min) | Fängt Abstürze nach dem Start und Neustartschleifen. |
+
+Zusätzlich ein **weiches Kriterium: Fernzugang**. Ein neuer Kernel kann Modem- oder WLAN-Treiber brechen, während die Regelung lokal tadellos läuft. Dann ist das Gerät nicht mehr wartbar. War vor dem Update ein Uplink vorhanden, **muss** der neue Stand innerhalb eines längeren Fensters (Richtwert 30 min) einen Heartbeat an Fleet schicken, sonst Rückfall. War das Gerät schon vorher offline, entfällt das Kriterium, und der Slot wird erst nach dem lokalen Fenster bestätigt (und bei der nächsten Verbindung gemeldet). Ein falscher Rückfall wegen eines Providerausfalls ist unschädlich, weil er auf den bewährten Stand zurückführt.
+
+**Zeiten bis zum Rückfall:** Bootzähler im Bootloader (z. B. drei Startversuche) deckt den Startfehler und Kernelabstürze ab. Der Hardware-Watchdog des SoC (über systemd) startet bei einem Hänger neu, und der Probestart fällt danach zurück. Der Beobachtungsfenster-Rückfall (10 min) deckt den Rest ab. Damit liegt die Rückfallzeit im Bereich der Anforderung A2 (≤ 15 min), sofern der weiche Fernzugang-Rückfall (30 min) als **Ausnahme** gilt und so benannt wird. Das ist ein offener Entscheidungspunkt (Frage 3).
+
+### Manueller Rollback (Konsole, Fleet)
+
+Ein Befehl des Watchdogs mit zwei Stufen (`rollback anwendung`, `rollback system`). Beide sind **ein Schritt zurück**:
+
+- **Anwendung:** vorige Revision aktivieren, Gesundheitsprüfung, Ergebnis ins Audit.
+- **System:** inaktiven Slot (der vorige, noch gültige Stand) per Probestart aktivieren und nach bestandener Prüfung bestätigen.
+- Nach dem nächsten Update ist der vorige Stand überschrieben. „Weiter zurück“ ist ausdrücklich nicht vorgesehen, sondern wäre ein neues Update mit einem älteren, **signierten** Bundle durch Fleet.
+- **Anti-Rollback-Schutz:** Ein normales Update darf keine ältere Version einspielen. Der Rollback ist **kein Update**, sondern ein Slot-Wechsel zu einem bereits installierten Stand. Die Signaturkette lässt Downgrades über Bundles nur mit ausdrücklicher Fleet-Freigabe zu.
+
+## Datenkonsistenz bei Rollback
+
+Das ist der schwierigste Teil, weil Slot-Wechsel nur das System zurücksetzen, die Daten aber **nach vorne** gelaufen sein können. Der heutige Entrypoint führt bei jedem Start `alembic upgrade head` aus ([docker/entrypoint.sh](../docker/entrypoint.sh)). Ein Probestart migriert die DB daher **sofort**, noch bevor jemand beurteilt hat, ob der neue Stand gut ist.
+
+### Datenbank (SQLite, später ggf. MariaDB bei Kunden)
+
+Es gibt drei Wege, das Problem zu lösen:
+
+| Weg | Wirkung | Bewertung |
+| --- | --- | --- |
+| **a) Migration rückwärts** (`alembic downgrade`) | Alle 73 Revisionen haben ein `downgrade`, vor-/rückwärts wird getestet (`tests/test_migrations.py`). | Reicht **nicht** als Rückfallweg: Einige Downgrades sind verlustbehaftet (z. B. beschneiden sie Werte, Pi-Parameter werden begrenzt), laufen auf echtem Datenbestand ungetestet und gehören nicht in einen automatischen Weg ohne Aufsicht. Bleibt als Entwickler- und Technikerwerkzeug. |
+| **b) Datenpunkt zurückspielen** | Die Kopie vor der Migration ersetzt die DB. | Einfach, aber **Daten seit dem Update gehen verloren**. Vertretbar im kurzen Fenster eines Probestarts, nicht Tage später. |
+| **c) N−1-Kompatibilität** (Expand/Contract) | Der Stand N läuft mit der Datenbank, die N+1 migriert hat. Nichts muss zurückgerollt werden. | **Empfohlen als Regel.** Dieselbe Linie nennt das [Rust-Konzept](konzept-rust.md#migrationspfad-und-abnahme) bereits („Expand-/Contract-Fenster“). |
+
+**Regel:** Eine Migration darf nur ergänzen (neue Tabellen, neue Spalten mit Default, neue Indizes). Entfernen, Umbenennen und Verengen folgt **frühestens ein Release später**, nachdem der Vorgänger bestätigt ist und kein Rollback auf einen älteren Stand mehr vorgesehen ist (Contract-Release). Der Datenpunkt ist die zweite Verteidigungslinie für den Fall, dass eine Migration selbst scheitert, nicht der normale Rollbackweg.
+
+**CI-Test für die Regel (neu):** Ein Job migriert eine DB mit dem Stand N und startet danach das Abbild des Vorgängers (N−1) mit Rauchtest. Bricht das, ist die Migration nicht rückfallfähig und muss in zwei Releases aufgeteilt oder als bewusste Ausnahme gekennzeichnet werden. Das ist ein E2E-Test im Sinne der Projektregeln, kein Einheitstest.
+
+**Datenpunkt der DB:** SQLite-eigene konsistente Kopie bei laufendem Betrieb (Online-Backup oder `VACUUM INTO`), nicht ein Datei-Kopieren der Datenbank samt `-wal`/`-shm`. Aufbewahrung: die beiden jüngsten Datenpunkte (Größe der DB mal zwei, ein Posten im Platzplan). Wie die Kopie technisch gezogen wird (CLI-Befehl in thermoctl oder Watchdog-Aufruf), entscheidet die Umsetzung. Vorhanden ist heute **kein** solcher Befehl.
+
+**Entscheidung, wann der Datenpunkt zurückgespielt wird:** nur bei fehlgeschlagener Migration (DB nicht auf `head`, Integritätsprüfung schlägt an) oder wenn der Probestart eine Migration mit dem Merkmal „nicht rückwärtskompatibel“ ausgeführt hat und noch innerhalb des Beobachtungsfensters scheitert. Danach meldet der Watchdog, wie viele Minuten Daten verloren gingen. Außerhalb dieser Fälle bleibt die DB, wie sie ist.
+
+### Zigbee-Netz
+
+Netzwerkschlüssel, PAN-ID und Kanal liegen im Koordinator (Dongle) **und** in der Sicherung der Zigbee2MQTT-Daten. Die Zuordnung der Geräte liegt in der z2m-Datenbank und in thermoctl. Folgen:
+
+- **Der Funkstick wird von einem Slot-Wechsel nicht berührt.** Dessen Firmware wird **nie** im automatischen Update mitgeführt, sondern getrennt, manuell und im Labor erprobt (Brick-Risiko, kein Rückfall).
+- Die z2m-Daten gehören auf `data` und in den Datenpunkt. **Beim Rückfall wird der Datenpunkt der z2m-Daten nicht zurückgespielt**, außer sie sind beschädigt. Grund: Hat ein Gerät nach dem Datenpunkt neu gekoppelt, kennt der Koordinator es, die z2m-Datei aber nicht, und es muss neu angelernt werden.
+- Deshalb ist **Kopplung während des Update-Fensters gesperrt** (vom Start des Datenpunkts bis zur Bestätigung). Das ist eine Eigenschaft von thermoctl/z2m-Konfiguration, die der Watchdog setzt. Die Sperre ist kurz und entfällt im Normalbetrieb nicht.
+- Versionssprünge von z2m können das Datenformat ändern. Auch hier gilt N−1: kein z2m-Update, das ältere Daten nicht mehr liest, ohne vorherigen Zwischenschritt.
+
+### Matter-Fabric
+
+Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`. Die Controller (Apple Home, Home Assistant usw.) halten ihre eigene Sicht auf dieselbe Fabric. **Wird der Speicher der Bridge auf einen älteren Stand zurückgesetzt, laufen Controller und Bridge auseinander** (Annahme, im Test mit echtem Controller zu belegen: Nachrichtenzähler und Sitzungsdaten; im ungünstigen Fall muss neu gekoppelt werden). Daher:
+
+- Der Matter-Speicher wird beim Rückfall **nie** auf einen Datenpunkt zurückgesetzt. Er läuft nach vorn weiter und muss N−1-kompatibel bleiben (gepinnte Matter.js-Version nur mit Prüfung des Speicherformats anheben).
+- Der Datenpunkt enthält den Matter-Speicher nur als **Notfallkopie für einen defekten Speicher**, nicht für den Rollback.
+- Unklar ist, wie sich ein Rückfall der Bridge-Version zu bereits registrierten Controllern verhält. Das ist ein Prüfpunkt im Spike (Risiken).
+
+### Zusammenfassung der Datenregeln
+
+| Datenbestand | Beim Rückfall | Voraussetzung |
+| --- | --- | --- |
+| thermoctl-DB | bleibt (N−1-kompatibel), Datenpunkt nur bei fehlgeschlagener Migration | CI-Test N−1, Contract frühestens ein Release später |
+| Zigbee2MQTT-Daten | bleiben, Datenpunkt nur bei Beschädigung | Kopplung im Update-Fenster gesperrt |
+| Koordinator-Firmware | unberührt | kein automatisches Firmware-Update |
+| Matter-Speicher | bleibt, nie zurückgespielt | N−1 beim Speicherformat |
+| Fleet-Zugang, Schlüssel | liegen auf `data`, nicht im Slot | Rollback darf Schlüssel nicht verlieren oder erneuern |
+
+## eMMC-Verschleiß
+
+- **Updates sind nicht der Verschleißtreiber.** Ein Systemupdate schreibt den inaktiven Slot einmal (rund 2 GiB), bei vierteljährlichen Updates etwa 8 GiB im Jahr, dazu das Staging-Bundle. Das ist gegenüber den Dauerschreibern (DB, Protokolle, z2m, Container-Logs) klein. Die Zahl hängt von Planwerten ab und ist **nicht gemessen**.
+- **Die eMMC-Haltbarkeit (Schreibzyklen, pSLC-Modus) steht nicht im Repo** und kommt aus dem Datenblatt des konkret bestellten Moduls. Bis dahin ist jede Lebensdauerrechnung eine Annahme.
+- **Maßnahmen, die der Schreibschutz ohnehin bringt:** Root schreibgeschützt, `/var/log` und `/tmp` auf tmpfs, journald flüchtig mit **begrenztem** persistenten Ring auf `data` (kleine feste Obergrenze), Container-Logs begrenzt (Größe/Anzahl), SQLite im WAL-Modus (bereits Stand) mit begrenztem Checkpoint-Takt, Retention der Historie begrenzt (bestehende Retention, vgl. [Hardware-Konzept](konzept-hardware.md)).
+- **Messen statt schätzen:** Beim Pilotmuster Schreibvolumen pro Tag (Kernel-Zähler der eMMC, `/proc/diskstats`) über mehrere Tage protokollieren und gegen das Datenblatt halten. Das ist Teil der Abnahme (unten).
+
+## Stromausfall
+
+| Phase | Ergebnis | Warum |
+| --- | --- | --- |
+| Download nach `data/staging` | Staging unvollständig, System unberührt, Download wird fortgesetzt oder verworfen | Hashprüfung vor dem Schreiben. |
+| Schreiben in den inaktiven Slot | Aktiver Slot unberührt, Gerät startet im alten Stand. Der halb beschriebene Slot gilt als ungültig | RAUC trägt den neuen Slot erst nach vollständiger Installation als Startziel ein. |
+| Wechsel der Boot-Reihenfolge | Alter oder neuer Slot, aber nie ein halber Zustand | Muss im Spike nachgewiesen werden. `autoboot.txt` ist klein (Grenze 512 Byte). Schreibreihenfolge und Sync prüfen. |
+| Probestart | **Rückfall auf den alten Slot.** Ein Kaltstart löscht das `tryboot`-Flag (Quelle: CM5-Projekt) | Sicher, aber das Update gilt als gescheitert und die DB kann schon migriert sein. Deshalb N−1. Der Watchdog zählt Fehlversuche und stoppt Wiederholungen. |
+| Bestätigung | Nach der Bestätigung gilt der neue Stand | Das Umschreiben des Standardslots muss atomar genug sein, im Spike mit Unterbrechungen zu belegen. |
+| Migration der DB | SQLite hält die Transaktion. Bei Abbruch greift die Wiederherstellung aus dem Datenpunkt | Ob die Alembic-Batch-Migrationen auf SQLite vollständig in einer Transaktion laufen, ist **zu prüfen**. |
+
+Das Hardware-Konzept verlangt ohnehin einen Test von Stromausfall und Wiederanlauf mit echter USB-Last. Dieser Test wird um definierte Unterbrechungspunkte der Update-Phasen erweitert (Abnahme).
+
+## Risiken und Spikes (vor der Umsetzung)
+
+| # | Risiko | Spike / Maßnahme | Nachweis |
+| --- | --- | --- | --- |
+| R1 | **RAUC mit `tryboot` auf dem CM4 ist hier nicht belegt.** Belege gibt es für Pi 5 und CM5 (Bootlin, Community-Projekt). Der Bootloader (EEPROM) muss neu genug sein (Bootlin nennt die Ausgabe 2025-03-10 für `[boot_partition=N]` in `config.txt`). | Laborspike mit dem gewählten Modul: A/B-Image bauen, 3 Rückfallpfade (Bootfehler, Hänger, Kaltstart im Probestart), mindestens 50 Stromunterbrechungen. Ausweichen auf U-Boot (RAUC-Standardpfad), wenn `tryboot` auf dem CM4 nicht trägt. | Messprotokoll, Rückfallzeiten |
+| R2 | Systemabbild und Baupfad (Yocto, Buildroot oder Debian-/Raspberry-Pi-OS-Basis) sind nicht festgelegt. Schreibschutz und A/B sind mit Yocto/Buildroot einfacher als mit Debian. | Entscheidung im Gateway-Image-Plan, außerhalb dieses Dokuments. | |
+| R3 | Container-Laufzeitdaten auf `data` und Rollback der Laufzeit (älteres Docker/containerd liest neueres Speicherformat?). | Test: System-Rollback nach Containerstart und Abbildzug, dann Start aller Container. Alternative: Abbild-Speicher je Slot oder Laufzeit-Version nur mit Kompatibilitätsmatrix ändern. | Testprotokoll |
+| R4 | Signaturgültigkeit hängt an der Uhr (RTC, Hardware-Konzept). Abgelaufenes Zertifikat oder falsche Uhr verhindert die Installation oder erlaubt Replay alter Bundles. | Zertifikatslaufzeit, Uhr-Plausibilität als Vorbedingung, Schlüsselrotation im Fleet-Konzept ergänzen. | |
+| R5 | Rückfallverhalten der Matter-Bridge gegenüber echten Controllern (Abschnitt Matter). | Test mit Apple Home und Home Assistant: Bridge-Slot-Wechsel, Speicher bleibt, Controller verbindet sich wieder? | Testprotokoll |
+| R6 | `/healthz` zeigt heute keine Regelung. Ohne besseren Zustand bestätigt der Watchdog einen Stand, der nicht regelt. | Lokalen Gesundheitszustand in thermoctl ergänzen (sicherheitsrelevant, Hauptsession gegenlesen). | Test: Zyklus bleibt stehen → ungesund |
+| R7 | LTE-Volumen eines Systembundles. Das Fleet-Konzept rechnet nur mit Anwendungsupdates. | Bundlegröße messen, Delta-Updates (RAUC „adaptive“) als Option prüfen, Quartalsvolumen in die Tarifrechnung aufnehmen. | Messung |
+| R8 | Datenpunkt und N−1 sind neue Pflichten für jede Migration. Ohne Durchsetzung verfällt die Regel. | CI-Job „Vorgänger gegen migrierte DB“ als Pflichtprüfung. | roter Test zuerst (Regel der Projektinhaber), dann CI |
+
+## Umsetzung nach der Hardware-Entscheidung (Vorschlag, keine Zusage)
+
+Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit eigenem Review.
+
+1. **Spike R1** (Labor, Hardware-Entscheidung vorausgesetzt) und Festlegung des Bootloader-Pfads.
+2. **Lokaler Gesundheitszustand** in thermoctl (R6) mit Test, der erst rot ist. Sicherheitsrelevant, daher Hauptsession.
+3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen.
+4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken.
+5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit.
+6. **RAUC-Bundle-Erzeugung und Fleet-Auslieferung**, lokal per Konsole/USB zuerst.
+7. **Abnahme am echten Muster** (nächster Abschnitt) und erst danach eine Pilotwohnung.
+
+## Abnahme (muss jemand ansehen, Tests allein reichen nicht)
+
+- Probestart mit absichtlich defektem Kernel, defektem Dienst, hängendem Regelzyklus und fehlendem Funkstick: jeweils automatischer Rückfall innerhalb der Frist, Zeit gemessen.
+- Strom ziehen in jeder Phase aus „Stromausfall“, mindestens 50 Läufe, danach lauffähiger Stand und konsistente DB.
+- Rollback von Hand über Konsole und Fleet, danach Pläne, Zonen, Zigbee-Geräte und Matter-Anbindung unverändert nutzbar.
+- N−1-Lauf mit echten Datenbeständen (anonymisiert), beide Datenbanken.
+- Fernzugang nach einem Systemupdate mit absichtlich defektem Modemtreiber: Rückfall nach dem Fenster.
+- Schreibvolumen der eMMC über mehrere Tage und Hochrechnung gegen das Datenblatt.
+
+## Entscheidungen für Lino
+
+1. **A/B mit RAUC (zweistufig) wie empfohlen** oder die einfachere Alternative „nur Anwendungsrollback, Systemupdates nur vor Ort mit Recovery-Weg“? Letzteres spart 32 GB und den Bootloader-Spike, bedeutet aber Vor-Ort-Einsätze bei jedem fehlgeschlagenen Systemupdate.
+2. **32 GB eMMC** statt 16 GB für den Pilot, sobald A/B gewählt ist (Einfluss auf Karte 4366C90C).
+3. **Rückfallzeit:** Darf der Rückfall wegen fehlendem Fernzugang (30 min) länger dauern als die 15 min der Regelung? Empfehlung: ja, als benannte Ausnahme.
+4. **Datenverlust-Grenze:** Ist ein Verlust von höchstens dem Beobachtungsfenster (10 min) an Historie bei einer fehlgeschlagenen Migration akzeptabel? Empfehlung: ja, mit Meldung.
+
+## Quellen
+
+- Bootlin, [Safe updates using RAUC on Raspberry Pi 5](https://bootlin.com/?p=19769) (RAUC mit Raspberry-Pi-Firmware und `tryboot`, ohne U-Boot).
+- Raspberry Pi, [config.txt und autoboot.txt](https://www.raspberrypi.com/documentation/computers/config_txt.html) (A/B-Muster `tryboot_a_b`, `[tryboot]`-Abschnitt, Grenze 512 Byte).
+- Ubuntu, [A/B boot on Ubuntu for Raspberry Pi](https://ubuntu.com/hardware/docs/boards/explanations/piboot-ab/) (Rückfallverhalten, Probestart ist flüchtig).
+- Community-Projekt, [RAUC A/B OTA für CM5 via tryboot](https://codeberg.org/buildacubesat-project/bac-software/pulls/84) (`bootloader=custom`, Kaltstart löscht das Flag).
+- RAUC, [Integration](https://rauc.readthedocs.io/en/v1.12/integration.html) und [U-Boot-Bootmeth](https://docs.u-boot.org/en/latest/develop/bootstd/rauc.html).
+- Leon Anavi, [Exploring Open Source Dual A/B Update Solutions](https://fosdem.org/2025/events/attachments/fosdem-2025-6299-exploring-open-source-dual-a-b-update-solutions-for-embedded-linux/slides/236750/leon-anav_nHAgFc8.pdf) (Vergleich RAUC, Mender, SWUpdate).
+- [Mender Hub: autoboot.txt auf Raspberry Pi](https://hub.mender.io/t/using-autoboot-txt-on-raspberry-pi/6012).
+
+Die Quellen wurden am 2.12.2026 gesucht, nicht im Einzelnen geprüft. Die Aussage, dass `tryboot` und RAUC auf dem **CM4** funktionieren, ist durch sie **nicht** belegt.

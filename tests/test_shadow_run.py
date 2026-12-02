@@ -49,6 +49,7 @@ from thermoctl.domain.zone_settings import on_off_actuators_only
 from thermoctl.integrations.mqtt import client as client_modul
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.services import cluster, shadow_run
+from thermoctl.services.ingest import advance_zone_state
 
 NOW = datetime(2026, 8, 29, 8, 0)
 DATENPFAD = Path(__file__).parent / "daten" / "anlage-beispiele.json"
@@ -2044,6 +2045,73 @@ async def test_the_shadow_loop_reports_a_newly_stuck_reading(
         )
 
     engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "expected_notices"),
+    [(True, False, ["entwarnung"]), (False, True, ["stoerung"]), (True, True, [])],
+)
+def test_window_alarm_notices_remember_the_last_known_state_after_restart(
+    tmp_path: Path, before: bool, after: bool, expected_notices: list[str]
+) -> None:
+    engine, factory = _own_database(tmp_path, "fensteralarm-neustart")
+    try:
+        with factory.begin() as session:
+            settings = create_settings(session)
+            settings.default_sensor_timeout_seconds = 1800
+            settings.window_alarm_open_minutes = 10
+            settings.window_alarm_outdoor_threshold_c = Decimal("5")
+            source(session, "system")
+            status = sensor_status_of(session, "keine_quelle")
+            temperature_id = capability(session, "temperature").id
+            contact_id = capability(session, "contact").id
+            outdoor_id = create_device(session, "außen").id
+            window_id = create_device(session, "kontakt").id
+            settings.outdoor_temperature_source_device_id = outdoor_id
+            zone = create_zone(session, "fenster")
+            zone_id = zone.id
+            session.add(ZoneDevice(
+                zone_id=zone_id,
+                device_id=window_id,
+                device_role_id=role(session, "window_contact").id,
+            ))
+            session.add(ZoneState(
+                zone_id=zone_id, sensor_status_id=status.id, window_open=True,
+                window_open_since=NOW - timedelta(hours=1), window_alarm=before, updated_at=NOW,
+            ))
+
+        def cycle_at(now: datetime, alarm: bool | None) -> list[str]:
+            with factory.begin() as session:
+                if alarm is not None:
+                    session.add_all([
+                        Measurement(
+                            device_id=outdoor_id, capability_id=temperature_id,
+                            value_numeric=Decimal("-2" if alarm else "10"),
+                            measured_at=now, received_at=now,
+                        ),
+                        Measurement(
+                            device_id=window_id, capability_id=contact_id, value_text="false",
+                            measured_at=now, received_at=now,
+                        ),
+                    ])
+                advance_zone_state(session, now)
+                state = session.get(ZoneState, zone_id)
+                assert state is not None and state.window_alarm is alarm
+                return [
+                    notice.severity
+                    for notice in app_modul._window_alarm_notices(session, session.get(Setting, 1))
+                ]
+
+        assert cycle_at(NOW, before) == []
+        assert cycle_at(NOW + timedelta(hours=1), None) == []
+        engine.dispose()
+        # Reopen the same database with a fresh engine and sessions after the gap.
+        engine, factory = _own_database(tmp_path, "fensteralarm-neustart")
+        recovered_at = NOW + timedelta(hours=1, minutes=1)
+        assert cycle_at(recovered_at, after) == expected_notices
+        assert cycle_at(recovered_at + timedelta(minutes=1), after) == []
+    finally:
+        engine.dispose()
 
 
 @pytest.mark.anyio

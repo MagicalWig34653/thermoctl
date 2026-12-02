@@ -43,11 +43,12 @@ from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from aiomqtt import MqttError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
-from thermoctl.config import get_settings
+from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, get_settings
 from thermoctl.db.models.device import ControllerChannel, Device, DeviceProperty
 from thermoctl.db.models.lookup import ChannelKind, DeviceCapability, Integration, SensorStatus
 from thermoctl.db.models.measurement import Measurement
@@ -98,6 +99,7 @@ from thermoctl.integrations.actuators import (
     thermostat_payload,
 )
 from thermoctl.integrations.meross_mqtt import MerossCommandTransport, toggle_payload
+from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.mqtt.publication import (
     DiscoveryMessage,
     FaultNoticeTopics,
@@ -144,6 +146,16 @@ _EMERGENCY_STAGES = frozenset({STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG})
 log = logging.getLogger(__name__)
 
 
+def _zigbee_address(device: Device) -> str:
+    """Keep local reserved-looking topics distinct from actual external addresses."""
+    address = device.external_id
+    if not device.is_external_zigbee and address.startswith(
+        (EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE)
+    ):
+        return LOCAL_ZIGBEE_ID_ESCAPE + address
+    return address
+
+
 def _finish_database_work(session: Session) -> None:
     """Close the current transaction before waiting for an external system."""
     if session.in_transaction():
@@ -167,6 +179,7 @@ class PublicationState:
 
     registered: dict[int, list[str]] = field(default_factory=dict)
     service_registered: bool = False
+    external_zigbee_generation: int = 0
     controller_values: dict[int, object] = field(default_factory=dict)
     # Per self-regulating valve, the (payload, armed, outcome) last **logged** --
     # sent, withheld, or attempted and failed. `outcome` had to join this key
@@ -366,55 +379,17 @@ async def send_matter_config(session: Session, client: MqttPublisher, prefix: st
         return False
 
 
-async def cycle(
+async def _publish_primary_state(
     session: Session,
     client: MqttPublisher,
     state: PublicationState,
     prefix: str,
     now: datetime,
-    *,
-    source: str = "system",
-    meross_transport: MerossCommandTransport | None = None,
-    meross_session_cache: MerossSessionCache | None = None,
-    meross_switching_allowed: bool = False,
-    notices: list[FaultNotice] | None = None,
+    zones: list[Zone],
+    setting_row: Setting | None,
 ) -> int:
-    """One publication cycle. Returns the number of messages sent.
-
-    `notices` collects any "Schaltbefehl gescheitert" transition raised this
-    cycle -- appended to in place, the same object the caller passed in, so the
-    return type stays `int` for every existing caller that does not care.
-    `app.py::_shadow_loop` passes its own list and dispatches what lands in it
-    after this whole cycle's `session_scope` has closed, exactly like the sensor
-    and bridge notices it already collects the same way.
-
-    `meross_transport` is signed in (or not) before this function is ever called --
-    see `app.py`'s `_shadow_loop` and `services/meross_session.py`. Passing `None`
-    here (no account configured, or the cloud refused the sign-in) is not this
-    function's problem to solve: every attempt to reach a Meross actuator this cycle
-    is recorded as `failed` in the command log, same as any other failed send.
-    `meross_session_cache`, when given, is where a failed attempt is flagged so the
-    *next* cycle signs in again rather than trusting a connection already known bad.
-
-    `meross_switching_allowed` is the frozen, start-of-process bolt for the Meross
-    path -- see `MerossSwitch`'s docstring in `integrations/actuators.py`. Defaults
-    to `False` (dry run), the same safe default `MqttClient.__init__` chooses for
-    its own `switching_allowed`: a caller that forgets to pass this must get a
-    plant that never really switches, not one that does. `app.py` passes
-    `app.state.sending_allowed` here -- the very same value already frozen for
-    `MqttClient` at startup, since both bolts exist to answer the identical
-    question ("was the plant armed when this process started").
-    """
-    armed = switching_allowed(session)
-    zones = list(session.scalars(select(Zone).order_by(Zone.id)))
     sent_count = 0
-    notice_sink: list[FaultNotice] = [] if notices is None else notices
-    # Fetched once per cycle, not once per notice: the audit action
-    # (`notification_audit_action`) needs to know whether the notice kind is
-    # switched on at the moment the fault is recorded, and `setting` does not
-    # change mid-cycle.
-    setting_row = session.get(Setting, 1)
-
+    armed = switching_allowed(session)
     # Availability first: it's the statement "whatever comes next is current".
     _finish_database_work(session)
     if await client.publishing(
@@ -464,7 +439,92 @@ async def cycle(
     sent_count += await _deregister_deleted(client, state, {zone.id for zone in zones})
     for zone in zones:
         sent_count += await _send_zone_state(session, client, zone, prefix, now)
-    sent_count += await _send_controller_channels(session, client, state, get_settings().mqtt_base_topic, now)
+    return sent_count
+
+
+async def cycle(
+    session: Session,
+    client: MqttPublisher | None,
+    state: PublicationState,
+    prefix: str,
+    now: datetime,
+    *,
+    source: str = "system",
+    meross_transport: MerossCommandTransport | None = None,
+    meross_session_cache: MerossSessionCache | None = None,
+    meross_switching_allowed: bool = False,
+    notices: list[FaultNotice] | None = None,
+    zigbee_client: MqttClient | None = None,
+) -> int:
+    """One publication cycle. Returns the number of messages sent.
+
+    `notices` collects any "Schaltbefehl gescheitert" transition raised this
+    cycle -- appended to in place, the same object the caller passed in, so the
+    return type stays `int` for every existing caller that does not care.
+    `app.py::_shadow_loop` passes its own list and dispatches what lands in it
+    after this whole cycle's `session_scope` has closed, exactly like the sensor
+    and bridge notices it already collects the same way.
+
+    `meross_transport` is signed in (or not) before this function is ever called --
+    see `app.py`'s `_shadow_loop` and `services/meross_session.py`. Passing `None`
+    here (no account configured, or the cloud refused the sign-in) is not this
+    function's problem to solve: every attempt to reach a Meross actuator this cycle
+    is recorded as `failed` in the command log, same as any other failed send.
+    `meross_session_cache`, when given, is where a failed attempt is flagged so the
+    *next* cycle signs in again rather than trusting a connection already known bad.
+
+    `meross_switching_allowed` is the frozen, start-of-process bolt for the Meross
+    path -- see `MerossSwitch`'s docstring in `integrations/actuators.py`. Defaults
+    to `False` (dry run), the same safe default `MqttClient.__init__` chooses for
+    its own `switching_allowed`: a caller that forgets to pass this must get a
+    plant that never really switches, not one that does. `app.py` passes
+    `app.state.sending_allowed` here -- the very same value already frozen for
+    `MqttClient` at startup, since both bolts exist to answer the identical
+    question ("was the plant armed when this process started").
+    """
+    zones = list(session.scalars(select(Zone).order_by(Zone.id)))
+    sent_count = 0
+    notice_sink: list[FaultNotice] = [] if notices is None else notices
+    # Fetched once per cycle, not once per notice: the audit action
+    # (`notification_audit_action`) needs to know whether the notice kind is
+    # switched on at the moment the fault is recorded, and `setting` does not
+    # change mid-cycle.
+    setting_row = session.get(Setting, 1)
+
+    if client is None:
+        # External-only mode must not enable an existing Meross actuator.
+        meross_transport = None
+        meross_switching_allowed = False
+    else:
+        try:
+            sent_count += await _publish_primary_state(
+                session, client, state, prefix, now, zones, setting_row,
+            )
+        except MqttError:
+            if zigbee_client is None:
+                raise
+            log.warning("Status am primären MQTT-Broker konnte nicht gesendet werden", exc_info=True)
+
+    settings = get_settings()
+    zigbee_base = settings.mqtt_base_topic
+    if zigbee_client is not None:
+        zigbee_base = settings.z2m_external_base_topic
+        generation = zigbee_client.connection_generation
+        if generation != state.external_zigbee_generation:
+            # Successful sends cached before a broker restart no longer prove
+            # the actuator's state. Leave Meross and HA state caches alone.
+            device_ids = session.scalars(
+                select(Device.id).where(
+                    Device.is_external_zigbee.is_(True),
+                    Device.external_id.startswith(settings.external_zigbee_device_prefix()),
+                )
+            )
+            for device_id in device_ids:
+                _invalidate_dedup(state, device_id)
+            state.external_zigbee_generation = generation
+    device_client = zigbee_client or client
+    assert device_client is not None
+    sent_count += await _send_controller_channels(session, device_client, state, zigbee_base, now)
 
     # Notbetrieb (plan Auftrag 7b): every zone that has ever had a
     # `ZoneSensorFailureState` row runs through `_send_emergency_actuators`
@@ -484,9 +544,9 @@ async def cycle(
             emergency_active_zone_ids.add(zone.id)
         sent_count += await _send_emergency_actuators(
             session,
-            client,
+            device_client,
             state,
-            get_settings().mqtt_base_topic,
+            zigbee_base,
             zone,
             zone_sf_state,
             setting_row,
@@ -509,9 +569,9 @@ async def cycle(
             continue
         sent_count += await _send_self_regulating_valves(
             session,
-            client,
+            device_client,
             state,
-            get_settings().mqtt_base_topic,
+            zigbee_base,
             zone,
             now,
             source,
@@ -528,9 +588,9 @@ async def cycle(
             continue
         sent_count += await _send_actuator_switches(
             session,
-            client,
+            device_client,
             state,
-            get_settings().mqtt_base_topic,
+            zigbee_base,
             zone,
             now,
             source,
@@ -540,7 +600,7 @@ async def cycle(
             notice_sink,
             setting_row,
         )
-    if await send_matter_config(session, client, prefix):
+    if client is not None and await send_matter_config(session, client, prefix):
         sent_count += 1
     return sent_count
 
@@ -681,7 +741,7 @@ async def _send_emergency_handover(
     _finish_database_work(session)
 
     result = await send_emergency_handover(
-        session, client, base, device.external_id, policy.emergency_setpoint_c
+        session, client, base, _zigbee_address(device), policy.emergency_setpoint_c
     )
     outcome = _outcome_of(result)
     row.handover_result = outcome
@@ -808,7 +868,7 @@ async def _send_emergency_restore(
     _finish_database_work(session)
 
     result = await send_emergency_restore(
-        session, client, base, device.external_id, row.handover_previous_operating_mode
+        session, client, base, _zigbee_address(device), row.handover_previous_operating_mode
     )
     outcome = _outcome_of(result)
     row.restore_result = outcome
@@ -977,7 +1037,7 @@ async def _send_emergency_switch(
 
     actuator: Actuator
     if integration_code == "zigbee2mqtt":
-        actuator = Zigbee2MqttValve(session, client, base, device.external_id)
+        actuator = Zigbee2MqttValve(session, client, base, _zigbee_address(device))
         payload = json.dumps({"state": "ON" if heating else "OFF"})
     else:
         actuator = MerossSwitch(
@@ -1230,7 +1290,7 @@ async def _send_self_regulating_valves(
         if command.temperature_property is not None and command.temperature_c is not None:
             payload_values[command.temperature_property] = float(command.temperature_c)
         payload = json.dumps(payload_values, ensure_ascii=False, separators=(",", ":"))
-        topic = f"{base.rstrip('/')}/{command.device.external_id}/set"
+        topic = f"{base.rstrip('/')}/{_zigbee_address(command.device)}/set"
         last_entry = state.valve_commands.get(command.device.id)
 
         if not armed:
@@ -1518,7 +1578,7 @@ async def _send_actuator_switches(
 
         actuator: Actuator
         if command.integration_code == "zigbee2mqtt":
-            actuator = Zigbee2MqttValve(session, client, base, device.external_id)
+            actuator = Zigbee2MqttValve(session, client, base, _zigbee_address(device))
             payload = json.dumps({"state": "ON" if heating else "OFF"})
         else:
             # The only other member of `_WIRED_INTEGRATIONS`. `meross_transport` is
@@ -1647,7 +1707,7 @@ async def _send_actuator_switches(
             session,
             client,
             base,
-            device.external_id,
+            _zigbee_address(device),
             thermostat_setpoint,
             has_system_mode=thermostat_command.has_system_mode,
         )
@@ -1790,7 +1850,7 @@ async def _send_controller_channels(
         payload_value: object = float(value) if isinstance(value, Decimal) else value
         payload = json.dumps({channel.property_name: payload_value}, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
-        if await client.publishing(f"{base.rstrip('/')}/{device.external_id}/set", payload, switches=False):
+        if await client.publishing(f"{base.rstrip('/')}/{_zigbee_address(device)}/set", payload, switches=False):
             state.controller_values[channel.id] = value
             sent += 1
     return sent

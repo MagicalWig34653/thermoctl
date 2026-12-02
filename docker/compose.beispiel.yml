@@ -17,6 +17,10 @@ services:
     image: ghcr.io/magicalwig34653/thermoctl:latest
     restart: unless-stopped
     env_file: .env
+    # Externer Zigbee2MQTT-Broker: THERMOCTL_Z2M_EXTERNAL_* in .env setzen.
+    # Für THERMOCTL_Z2M_EXTERNAL_PASSWORD_FILE=/run/secrets/z2m_mqtt_password:
+    # secrets:
+    #   - z2m_mqtt_password
     # Modus path: THERMOCTL_MCP_MODE=path und THERMOCTL_PUBLIC_URL in .env
     # setzen; der MCP-Endpunkt liegt dann unter /mcp auf dem Web-Port.
     ports:
@@ -89,3 +93,8 @@ services:
 volumes:
   thermoctl-data:
   # thermoctl-db:
+
+# Die Secret-Datei außerhalb von Git und für Container-UID 10001 lesbar halten.
+# secrets:
+#   z2m_mqtt_password:
+#     file: ./secrets/z2m_mqtt_password

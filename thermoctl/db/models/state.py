@@ -65,6 +65,9 @@ class ZoneState(Base):
     # and `domain.fault_notice.window_alarm_notice`. The alarm itself is for
     # notification. `decide()` in `domain/control_decision.py` uses window_open.
     window_alarm: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # Before this cycle's judgement, the last non-unknown alarm. Preserved across
+    # restarts so a confirmed recovery after a measurement gap still sends an all-clear.
+    window_alarm_previous_known: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # Virtual contact for MQTT and the UI. Its opening may precede window_open.
     window_open_by_temperature: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False

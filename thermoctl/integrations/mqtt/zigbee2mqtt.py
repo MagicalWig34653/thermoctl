@@ -3,6 +3,7 @@
 import json
 from dataclasses import dataclass
 from enum import StrEnum
+from hashlib import sha256
 
 
 class MessageKind(StrEnum):
@@ -18,6 +19,11 @@ class MessageKind(StrEnum):
 class TopicCut:
     kind: MessageKind
     device_name: str | None
+
+
+def namespaced_device_id(prefix: str, name: str) -> str:
+    """Preserve exact topic names on databases with case-insensitive comparison."""
+    return f"{prefix}{sha256(name.encode()).hexdigest()}" if prefix else name
 
 
 def trim(topic: str, base: str) -> TopicCut:

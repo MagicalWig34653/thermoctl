@@ -32,10 +32,10 @@ function validateManifest(value) {
     }
     const ids = new Set();
     for (const [index, id] of value.allocations.entries()) {
-        if (!Number.isSafeInteger(id) || id < 1 || ids.has(id) || index + 2 > 65534) {
+        if (!Number.isSafeInteger(id) || id === 0 || ids.has(Math.abs(id)) || index + 2 > 65534) {
             throw new Error('Ungültige Endpoint-Zuordnung');
         }
-        ids.add(id);
+        ids.add(Math.abs(id));
     }
     if ('functionConfig' in value && !normalizeFunctions(value.functionConfig)) {
         throw new Error('Ungültige gespeicherte Funktionskonfiguration');
@@ -43,15 +43,20 @@ function validateManifest(value) {
     if (!('entityAllocations' in value)) return;
 
     if (!Array.isArray(value.entityAllocations)) throw new Error('Ungültiges Funktionsregister');
+    const liveIds = new Set(value.allocations.filter(id => id > 0));
     const keys = new Set();
     for (const [index, entry] of value.entityAllocations.entries()) {
+        const number = firstAdditionalEndpoint - index;
+        if (number <= value.allocations.length + 1 || number < lowestAdditionalEndpoint) {
+            throw new Error('Ungültige Funktionszuordnung');
+        }
+        if (entry === null) continue;
         if (!Array.isArray(entry) || entry.length !== 2) throw new Error('Ungültige Funktionszuordnung');
         const [code, id] = entry;
         const key = entityKey(code, id);
-        const number = firstAdditionalEndpoint - index;
         const valid = id === null ? plantFunctions.includes(code)
-            : ids.has(id) && code !== 'thermostat' && zoneFunctions.includes(code);
-        if (!valid || keys.has(key) || number <= value.allocations.length + 1 || number < lowestAdditionalEndpoint) {
+            : liveIds.has(id) && code !== 'thermostat' && zoneFunctions.includes(code);
+        if (!valid || keys.has(key)) {
             throw new Error('Ungültige Funktionszuordnung');
         }
         keys.add(key);
@@ -134,12 +139,13 @@ export async function openStorage(config) {
 
         const entityAllocations = manifest.entityAllocations ?? [];
         const numberLimit = firstAdditionalEndpoint - entityAllocations.length;
-        const entities = new Map(entityAllocations.map(([code, id], index) => [
-            entityKey(code, id), firstAdditionalEndpoint - index,
+        const entities = new Map(entityAllocations.flatMap((entry, index) => entry === null ? [] : [
+            [entityKey(...entry), firstAdditionalEndpoint - index],
         ]));
         const allocations = new Map(manifest.allocations.map((id, index) => [id, index + 2]));
         const entries = new Map();
         for (const { id } of config.zones) {
+            if (allocations.has(-id)) continue;
             if (!allocations.has(id)) {
                 const number = manifest.allocations.length + 2;
                 if (number > numberLimit) throw new StorageError('Matter-Speicher hat keine freien Endpoint-Nummern');
@@ -166,20 +172,41 @@ export async function openStorage(config) {
             uniqueId() {
                 return derive(manifest.key, 'unique:bridge');
             },
+            async retireMissingZones(liveZones) {
+                const previousZones = manifest.functionConfig?.zones ?? {};
+                // A retained snapshot can predate a newly configured room.
+                // Absence only proves deletion after the backend has listed it.
+                const retired = new Set(manifest.allocations.filter(id =>
+                    id > 0 && Object.hasOwn(previousZones, id) && !Object.hasOwn(liveZones, id)));
+                if (retired.size === 0) return;
+                // Keep the slots spent so existing Matter automations can never
+                // address a different device via the same endpoint number.
+                await persist({
+                    ...manifest,
+                    allocations: manifest.allocations.map(id => retired.has(id) ? -id : id),
+                    entityAllocations: (manifest.entityAllocations ?? []).map(entry =>
+                        entry && retired.has(entry[1]) ? null : entry),
+                });
+                for (const id of retired) {
+                    entries.delete(id);
+                    for (const code of zoneFunctions) entities.delete(entityKey(code, id));
+                }
+            },
             async reserveEntities(requested) {
-                const newAllocations = [...(manifest.entityAllocations ?? [])];
+                const previous = manifest.entityAllocations ?? [];
+                const newAllocations = [...previous];
                 for (const { function: code, zoneId } of requested) {
                     if (code !== 'thermostat' && !entities.has(entityKey(code, zoneId))) {
                         newAllocations.push([code, zoneId]);
                     }
                 }
-                if (newAllocations.length === entities.size) return;
+                if (newAllocations.length === previous.length) return;
                 const lowest = firstAdditionalEndpoint - newAllocations.length + 1;
                 if (lowest <= manifest.allocations.length + 1 || lowest < lowestAdditionalEndpoint) {
                     throw new StorageError('Matter-Speicher hat keine freien Endpoint-Nummern für zusätzliche Funktionen');
                 }
                 await persist({ ...manifest, entityAllocations: newAllocations });
-                for (let index = entities.size; index < newAllocations.length; index++) {
+                for (let index = previous.length; index < newAllocations.length; index++) {
                     const [code, id] = newAllocations[index];
                     entities.set(entityKey(code, id), firstAdditionalEndpoint - index);
                 }
