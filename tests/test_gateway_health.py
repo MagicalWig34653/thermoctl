@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+import logging
 import socket
+import threading
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager, closing, suppress
 from datetime import datetime
@@ -11,7 +13,7 @@ from typing import Any
 import aiomqtt
 import httpx2
 import pytest
-from sqlalchemy import text
+from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
 import thermoctl
@@ -26,7 +28,7 @@ from thermoctl.services import gateway_health, shadow_loop, shadow_run
 
 @asynccontextmanager
 async def _zigbee_responses(
-    client: aiomqtt.Client, allowed: asyncio.Event,
+    client: aiomqtt.Client, allowed: asyncio.Event, oversized: asyncio.Event,
 ) -> AsyncIterator[None]:
     request = "zigbee2mqtt/bridge/request/health_check"
     response = "zigbee2mqtt/bridge/response/health_check"
@@ -36,8 +38,10 @@ async def _zigbee_responses(
         async for message in client.messages:
             if str(message.topic) == request and allowed.is_set():
                 transaction = json.loads(bytes(message.payload))["transaction"]
+                # Otherwise a valid answer to the open request; only its size differs.
                 await client.publish(response, json.dumps({
                     "transaction": transaction, "status": "ok", "data": {"healthy": True},
+                    "padding": "x" * (4096 if oversized.is_set() else 0),
                 }), qos=1)
 
     task = asyncio.create_task(respond())
@@ -73,11 +77,12 @@ async def _wait_for_status(port: int, status: str) -> dict[str, Any]:
 @pytest.mark.parametrize(
     "scenario", [
         "standalone", "cycle_stale", "zone_failure", "standby", "cycle_failure",
-        "db", "broker", "coordinator", "external", "mqtt_only",
+        "db", "db_hang", "broker", "coordinator", "external", "mqtt_only", "port_busy",
     ],
 )
 async def test_gateway_confirmation(
     migrations_database_url: str, monkeypatch: pytest.MonkeyPatch, scenario: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     reset = _alembic(migrations_database_url, "downgrade", "base")
     assert reset.returncode == 0, reset.stderr
@@ -93,8 +98,10 @@ async def test_gateway_confirmation(
     monkeypatch.setenv("THERMOCTL_LOOP_MONITOR_ENABLED", "false")
     needs_primary = scenario in {"broker", "coordinator", "external", "mqtt_only"}
     responses = asyncio.Event()
-    if scenario != "coordinator":
-        responses.set()
+    responses.set()
+    oversized = asyncio.Event()
+    if scenario == "coordinator":
+        oversized.set()
     monkeypatch.setattr(gateway_health, "_COORDINATOR_POLL_SECONDS", 0.15)
     monkeypatch.setattr(gateway_health, "_COORDINATOR_MAX_AGE_SECONDS", 0.8)
     proceed = asyncio.Event()
@@ -140,7 +147,25 @@ async def test_gateway_confirmation(
                 await cached_source.publish(
                     "zigbee2mqtt/bridge/state", '"online"', qos=1, retain=True,
                 )
+        if scenario == "port_busy":
+            blocker = socket.create_server(("127.0.0.1", port))
+            stack.callback(blocker.close)
+            # create_app() replaces the root handlers, so caplog has to attach here.
+            health_log = logging.getLogger(gateway_health.__name__)
+            health_log.addHandler(caplog.handler)
+            stack.callback(health_log.removeHandler, caplog.handler)
         await stack.enter_async_context(app.router.lifespan_context(app))
+        if scenario == "port_busy":
+            # The confirmation is optional: its port must never stop the control loop.
+            def decided() -> bool:
+                with Session(engine) as session:
+                    return session.execute(text(
+                        "SELECT COUNT(*) FROM shadow_decision WHERE zone_id = :zone_id"
+                    ), {"zone_id": zone_id}).scalar_one() >= 2
+
+            await _until(decided)
+            assert "Prüfanschluss" in caplog.text
+            return
 
         assert (await _status(port))["status"] == "unhealthy"
         if needs_primary:
@@ -153,12 +178,11 @@ async def test_gateway_confirmation(
                 "127.0.0.1", external_port if scenario == "external" else broker_port,
                 username="zigbee-test", password="test-only",
             ))
-            await stack.enter_async_context(_zigbee_responses(zigbee, responses))
+            await stack.enter_async_context(_zigbee_responses(zigbee, responses, oversized))
             if scenario == "coordinator":
                 # The broker remembers the old online state without a running source.
                 await _until(lambda: app.state.bridge_reachable is True)
                 await asyncio.sleep(0.25)
-                await zigbee.publish("zigbee2mqtt/bridge/response/health_check", "x" * 4097, qos=1)
                 await zigbee.publish("zigbee2mqtt/bridge/response/health_check", "not-json", qos=1)
                 await zigbee.publish("zigbee2mqtt/bridge/response/health_check", json.dumps({
                     "transaction": "from-before-start", "status": "ok", "data": {"healthy": True},
@@ -167,7 +191,7 @@ async def test_gateway_confirmation(
                 state = await _status(port)
                 assert state["checks"]["cycles"]
                 assert not state["checks"]["coordinator"]
-                responses.set()
+                oversized.clear()
             else:
                 await zigbee.publish("zigbee2mqtt/bridge/state", '"online"', qos=1)
 
@@ -229,6 +253,23 @@ async def test_gateway_confirmation(
                     text("UPDATE alembic_version SET version_num = :revision"),
                     {"revision": revision},
                 )
+            await _wait_for_status(port, status="observing")
+        elif scenario == "db_hang":
+            release = threading.Event()
+            real_heads = gateway_health.database_heads
+
+            def hanging(bind: Engine) -> tuple[str, ...]:
+                release.wait(30)
+                return real_heads(bind)
+
+            # A check that never returns must not keep the last good result alive.
+            monkeypatch.setattr(gateway_health, "database_heads", hanging)
+            try:
+                unhealthy = await _wait_for_status(port, status="unhealthy")
+                assert not unhealthy["checks"]["database"]
+                assert unhealthy["checks"]["cycles"]
+            finally:
+                release.set()
             await _wait_for_status(port, status="observing")
         elif scenario in {"broker", "external"}:
             await broker_stack.aclose()

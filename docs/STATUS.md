@@ -8,6 +8,8 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   eine aktuelle Health-Antwort zur Anfrage passen. Der Watchdog kann
   nach dem durchgängigen Beobachtungsfenster (Standard 600 s) den Probestart bestätigen.
   [Konfiguration und Protokoll](konzept-gateway-updates.md#lokaler-prüfanschluss-r6).
+  Lässt sich der Prüfport nicht öffnen (belegt), startet der Dienst samt Regelung trotzdem, protokolliert den
+  Fehler und bietet keinen Prüfzustand an; der Watchdog kann dann nicht bestätigen (Gegenlesen 2026-12-02).
 - **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
 - **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
   `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das skalierbare Diagramm

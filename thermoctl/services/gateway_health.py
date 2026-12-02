@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from time import monotonic
@@ -14,6 +15,8 @@ from sqlalchemy import Engine
 from thermoctl.db.schema_state import database_heads, migration_head
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.mqtt.zigbee2mqtt import health_request_topic
+
+log = logging.getLogger(__name__)
 
 _DATABASE_POLL_SECONDS = 1.0
 _DATABASE_MAX_AGE_SECONDS = 3.0
@@ -137,7 +140,14 @@ class GatewayHealth:
     @asynccontextmanager
     async def listen(self, port: int, engine: Engine) -> AsyncIterator[None]:
         head = migration_head()
-        server = await asyncio.start_server(self._send, host="127.0.0.1", port=port)
+        try:
+            server = await asyncio.start_server(self._send, host="127.0.0.1", port=port)
+        except OSError:
+            # Optional confirmation for an updater: without it the update is not
+            # confirmed, but heating control must still start.
+            log.exception("Lokaler Prüfanschluss auf Port %s konnte nicht geöffnet werden", port)
+            yield
+            return
         async with server:
             tasks = [asyncio.create_task(self._watch_database(engine, head))]
             if self.coordinator is not None:
