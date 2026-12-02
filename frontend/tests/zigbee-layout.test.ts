@@ -134,3 +134,15 @@ test('Layout: 1 Koordinator und nur Endgeräte direkt daran', () => {
   assert.equal(l.nodes.length, 2);
   assert.notDeepEqual([l.nodes[0].x, l.nodes[0].y], [l.nodes[1].x, l.nodes[1].y]);
 });
+
+test('Layout: der Ausschnitt (bounds) umschließt alle Knoten mit Rand und ist kleiner als die Fläche', () => {
+  const m = fixture('ok');
+  const l = layoutZigbeeMap(m.nodes, m.links);
+  for (const n of l.nodes) {
+    assert.ok(n.x - 40 >= l.bounds.x && n.x + 40 <= l.bounds.x + l.bounds.width, `${n.id} x`);
+    assert.ok(n.y - 40 >= l.bounds.y && n.y + 40 <= l.bounds.y + l.bounds.height, `${n.id} y`);
+  }
+  assert.ok(l.bounds.width * l.bounds.height < l.width * l.height);
+  const empty = layoutZigbeeMap([], []);
+  assert.ok(empty.bounds.width > 0 && empty.bounds.height > 0);
+});

@@ -253,11 +253,13 @@
         </li>
       </ul>
 
+      <p class="mb-1 text-xs text-muted-foreground sm:hidden">Auf dem Handy seitlich wischen; alle Werte stehen auch in der Liste.</p>
+      <div class="overflow-x-auto overscroll-x-contain rounded-lg" data-testid="zg-scroll">
       <!-- Das Diagramm ist ein Bild für Sehende; die Liste unten trägt dieselben Angaben und ist per Tastatur erreichbar. -->
       <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
       <svg
-        viewBox="0 0 {layout.width} {layout.height}"
-        class="mx-auto block h-auto w-full max-h-[75vh] select-none"
+        viewBox="{layout.bounds.x} {layout.bounds.y} {layout.bounds.width} {layout.bounds.height}"
+        class="mx-auto block h-auto w-full min-w-[640px] select-none sm:min-w-0"
         role="img"
         aria-label={diagramLabel}
         data-testid="zg-diagram"
@@ -333,6 +335,7 @@
           {/each}
         </g>
       </svg>
+      </div>
 
       <div class="mt-3 rounded-lg border bg-muted/40 p-3 text-sm" aria-live="polite" data-testid="zg-detail">
         {#if detail}
@@ -345,7 +348,7 @@
           <ul class="mt-1 list-none p-0">
             {#each detail.lines as line (linkKey(line.link))}
               <li>
-                {#if line.other}{line.other}: {/if}LQI {line.link.lqi} ({qualityLabel(line.link.quality)}), hin {lqiText(line.link.lqi_forward)}, zurück {lqiText(line.link.lqi_reverse)}
+                {#if line.other}{line.other + ': '}{/if}LQI {line.link.lqi} ({qualityLabel(line.link.quality)}), hin {lqiText(line.link.lqi_forward)}, zurück {lqiText(line.link.lqi_reverse)}
               </li>
             {/each}
             {#if !detail.lines.length}<li>Keine Verbindung gemeldet.</li>{/if}
@@ -360,7 +363,7 @@
       <h2 id="zg-list-title" class="mb-2 text-lg">Alle Knoten, schwächste zuerst</h2>
       <div role="table" aria-label="Knoten des Zigbee-Netzes" class="w-full text-sm" data-testid="zg-table">
         <div role="rowgroup" class="max-sm:sr-only">
-          <div role="row" class="grid grid-cols-[minmax(0,2fr)_6rem_minmax(0,1.4fr)_minmax(0,1.6fr)_4rem_minmax(0,1.2fr)_minmax(0,1.3fr)] gap-x-3 border-b px-2 py-2 text-left font-medium text-muted-foreground">
+          <div role="row" class="grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] gap-x-3 border-b px-2 py-2 text-left font-medium text-muted-foreground">
             <span role="columnheader">Name</span><span role="columnheader">Art</span><span role="columnheader">Räume</span>
             <span role="columnheader">Bester LQI</span><span role="columnheader">Tiefe</span><span role="columnheader">Zuletzt gesehen</span><span role="columnheader">Hinweis</span>
           </div>
@@ -372,26 +375,26 @@
               role="row"
               data-row={n.id}
               data-weak={n.weak}
-              class="grid grid-cols-[minmax(0,2fr)_6rem_minmax(0,1.4fr)_minmax(0,1.6fr)_4rem_minmax(0,1.2fr)_minmax(0,1.3fr)] items-center gap-x-3 border-b px-2 py-1 max-sm:mb-2 max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:rounded-lg max-sm:border max-sm:p-3 {n.weak ? 'border-l-4 border-l-[var(--zg-weak)] bg-[color-mix(in_srgb,var(--zg-weak)_8%,transparent)]' : ''} {selected?.kind === 'node' && selected.id === n.id ? 'outline-2 outline-offset-[-2px] outline-ring' : ''}"
+              class="grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-x-3 border-b px-2 py-1 max-sm:mb-2 max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:rounded-lg max-sm:border max-sm:p-3 {n.weak ? 'border-l-4 border-l-[var(--zg-weak)] bg-[color-mix(in_srgb,var(--zg-weak)_8%,transparent)]' : ''} {selected?.kind === 'node' && selected.id === n.id ? 'outline-2 outline-offset-[-2px] outline-ring' : ''}"
             >
               <span role="cell" class="min-w-0">
-                <button type="button" class="min-h-9 max-w-full truncate rounded px-1 text-left font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none" aria-pressed={selected?.kind === 'node' && selected.id === n.id} onclick={() => toggleNode(n.id)}>{n.name}</button>
+                <button type="button" title={n.name} class="min-h-9 max-w-full truncate rounded px-1 text-left font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none" aria-pressed={selected?.kind === 'node' && selected.id === n.id} onclick={() => toggleNode(n.id)}>{n.name}</button>
               </span>
-              <span role="cell"><span class="sm:hidden text-muted-foreground">Art: </span>{KIND_LABEL[n.kind]}</span>
-              <span role="cell" class="min-w-0 truncate"><span class="sm:hidden text-muted-foreground">Räume: </span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
+              <span role="cell"><span class="mr-1 sm:hidden text-muted-foreground">Art: </span>{KIND_LABEL[n.kind]}</span>
+              <span role="cell" class="min-w-0 truncate"><span class="mr-1 sm:hidden text-muted-foreground">Räume: </span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
               <span role="cell" class="flex items-center gap-2">
                 {#if n.kind === 'coordinator'}
                   <span class="text-muted-foreground">—</span>
                 {:else}
-                  <span class="h-2 w-16 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <span class="h-2 w-14 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                     <span class="block h-full rounded-full" style="width: {lqiPercent(n.best_lqi)}%; background: var({linkStroke(q).cssVar})"></span>
                   </span>
                   <span class="tabular-nums">{n.best_lqi === null ? 'keiner' : n.best_lqi}</span>
-                  <span class="text-muted-foreground">({n.best_lqi === null ? 'ohne Verbindung' : qualityLabel(q)})</span>
+                  {#if n.best_lqi !== null}<span class="whitespace-nowrap text-muted-foreground">({qualityLabel(q)})</span>{/if}
                 {/if}
               </span>
-              <span role="cell" class="tabular-nums"><span class="sm:hidden text-muted-foreground">Tiefe: </span>{n.depth ?? 'unerreichbar'}</span>
-              <span role="cell" class="min-w-0"><span class="sm:hidden text-muted-foreground">Zuletzt gesehen: </span>{relativeAge(n.last_seen, now) ?? '—'}</span>
+              <span role="cell" class="tabular-nums"><span class="mr-1 sm:hidden text-muted-foreground">Tiefe: </span>{n.depth ?? 'unerreichbar'}</span>
+              <span role="cell" class="min-w-0"><span class="mr-1 sm:hidden text-muted-foreground">Zuletzt gesehen: </span>{relativeAge(n.last_seen, now) ?? '—'}</span>
               <span role="cell" class="min-w-0">
                 {#if n.hint}
                   <span class="inline-flex items-center gap-1 font-semibold" style="color: var(--zg-weak)"><TriangleAlert size={16} aria-hidden="true" />{n.hint}</span>

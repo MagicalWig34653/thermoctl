@@ -22,18 +22,22 @@ export interface ZigbeeLayout {
   width: number;
   height: number;
   nodes: PlacedNode[];
+  /** Enger Ausschnitt um alle Knoten (für den viewBox); Koordinaten wie `nodes`. */
+  bounds: { x: number; y: number; width: number; height: number };
   /** Radien der gezeichneten Ringe (für die Hilfslinien), ohne den Koordinator. */
   rings: number[];
 }
 
 const ROUTER_W = 78; // Platz entlang des Rings je Router ohne Endgeräte
-const END_SPACING = 64; // Abstand der Endgeräte in einer Reihe (Platz für eine Beschriftung)
+const END_SPACING = 82; // Abstand der Endgeräte in einer Reihe (Platz für eine Beschriftung)
 const END_ROW_GAP = 48;
-const END_FIRST = 56; // Abstand der ersten Endgeräte-Reihe zum Router
+const END_FIRST = 92; // Abstand der ersten Endgeräte-Reihe zum Router
 const PER_ROW = 3;
-const RING_GAP = 104;
-const FIRST_RING = 130;
+const RING_GAP = 120;
+const FIRST_RING = 140;
 const MARGIN = 70;
+// Erster Sektor beginnt schräg, damit zwei Router nicht auf einer Waagerechten landen (mehr Höhe genutzt).
+const START = -Math.PI / 4;
 const MIN_HALF = 120;
 
 interface Entry {
@@ -51,7 +55,7 @@ const round = (v: number) => Math.round(v * 100) / 100;
 
 export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink[]): ZigbeeLayout {
   const nodes = [...inputNodes].sort(byId);
-  if (!nodes.length) return { width: 2 * MIN_HALF, height: 2 * MIN_HALF, nodes: [], rings: [] };
+  if (!nodes.length) return { width: 2 * MIN_HALF, height: 2 * MIN_HALF, nodes: [], rings: [], bounds: { x: 0, y: 0, width: 2 * MIN_HALF, height: 2 * MIN_HALF } };
   const known = new Map(nodes.map((n) => [n.id, n]));
 
   // Nachbarn mit Stärke, nach (Stärke absteigend, Kennung) geordnet.
@@ -150,7 +154,7 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
       node, ring, unreachable, parent: null, children: kids(node.id), width: widthOf(node.id), angle: 0,
     }));
     const total = entries.reduce((s, e) => s + e.width, 0);
-    const gap = prevRadius === 0 ? FIRST_RING : prevRadius + RING_GAP + END_ROW_GAP * prevRows;
+    const gap = prevRadius === 0 ? FIRST_RING : prevRadius + RING_GAP + (prevRows > 0 ? END_FIRST + END_ROW_GAP * (prevRows - 1) + 40 : 0);
     const base = Math.max(gap, innerEdge + RING_GAP - 20);
     const radius = Math.max(base, total / (2 * Math.PI));
     // Wunschwinkel: Richtung des Elternteils; ohne Elternteil gleichmäßig verteilt.
@@ -163,7 +167,7 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
       // Gleichmäßig nach Breite verteilt (Sektoren), beginnend oben.
       let acc = 0;
       for (const e of entries) {
-        e.angle = -Math.PI / 2 + ((acc + e.width / 2) / total) * 2 * Math.PI;
+        e.angle = START + ((acc + e.width / 2) / total) * 2 * Math.PI;
         acc += e.width;
       }
     } else {
@@ -202,7 +206,15 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
   const out = [...placed.values()]
     .sort(byId)
     .map((p) => ({ ...p, x: round(p.x + half), y: round(p.y + half) }));
-  return { width: 2 * half, height: 2 * half, nodes: out, rings };
+  // Ausschnitt: Rand für Beschriftungen (seitlich knapp, unten Platz für drei Textzeilen).
+  const xs = out.map((p) => p.x);
+  const ys = out.map((p) => p.y);
+  const x0 = Math.min(...xs) - 60;
+  const x1 = Math.max(...xs) + 60;
+  const y0 = Math.min(...ys) - 50;
+  const y1 = Math.max(...ys) + 80;
+  const bounds = { x: round(x0), y: round(y0), width: round(Math.max(x1 - x0, 240)), height: round(Math.max(y1 - y0, 200)) };
+  return { width: 2 * half, height: 2 * half, nodes: out, rings, bounds };
 }
 
 /** Winkel entlang des Rings so schieben, dass Nachbarn ihre Breite behalten (Mittelwertverfahren). */
