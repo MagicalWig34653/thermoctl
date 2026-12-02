@@ -1,7 +1,12 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-01. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Externe Zigbee2MQTT-Quelle:** Der thermoctl-Container kann eigene Zugangsdaten, TLS und
+  Basis-Topic für einen externen Broker verwenden. Er übernimmt nur ausgewählte Geräte und
+  startet standardmäßig lesend. Der primäre Broker bedient weiter Home Assistant und Matter.
+  „Verbindungen“ zeigt Broker und Brücke an. Konfiguration, Wechsel und Gateway-Pilot:
+  [MQTT-Dokumentation](mqtt.md#externe-zigbee2mqtt-instanz).
 - **Matter-Bridge (unveröffentlicht, Karte A5D2FCA5):** Meldet thermoctl innerhalb der 500 ms nach „Heizen“ ein
   „off“, das nicht die Quittung eines eigenen „Aus“ sein kann (Weboberfläche, API, Home Assistant), endet die Frist
   sofort: Die Bridge lehnt einen Sollwert dann ab, statt ihn als Übersteuerung zu speichern. Abwägung: Ein fremdes

@@ -218,7 +218,7 @@ def test_every_setting_is_listed_in_the_example_file() -> None:
     find it by reading the source code.
     """
     text = (ROOT / ".env.example").read_text(encoding="utf-8")
-    present = set(re.findall(r"^(THERMOCTL_[A-Z_]+)=", text, re.MULTILINE))
+    present = set(re.findall(r"^(?:# )?(THERMOCTL_[A-Z0-9_]+)=", text, re.MULTILINE))
     expected = {f"THERMOCTL_{name.upper()}" for name in Settings.model_fields}
     missing = sorted(expected - present)
     assert not missing, ".env.example does not know these settings: " + ", ".join(missing)

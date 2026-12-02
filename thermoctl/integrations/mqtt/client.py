@@ -51,6 +51,8 @@ class MqttClient:
         *,
         switching_allowed: bool = False,
         extra_subscriptions: list[str] | None = None,
+        external: bool = False,
+        on_disconnect: Callable[[], None] | None = None,
     ) -> None:
         """`switching_allowed` is the hard limit of the dry run -- for switching.
 
@@ -68,6 +70,18 @@ class MqttClient:
         doesn't move anything.
         """
         self._settings = settings
+        self._external = external
+        self._on_disconnect = on_disconnect
+        self._host = settings.z2m_external_host if external else settings.mqtt_host
+        self._port = settings.z2m_external_port if external else settings.mqtt_port
+        self._client_id = (
+            settings.z2m_external_client_id or f"{settings.mqtt_client_id}-z2m"
+            if external else settings.mqtt_client_id
+        )
+        self._write_topics = frozenset(
+            f"{settings.z2m_external_base_topic}/{name}/set"
+            for name in settings.z2m_external_devices
+        ) if external and settings.z2m_external_allow_switching else frozenset()
         self._handler = handler
         self._switching_allowed = switching_allowed
         # Beyond the Zigbee2MQTT subscriptions: our own command topics. They are not
@@ -76,32 +90,57 @@ class MqttClient:
         self._extra_subscriptions = list(extra_subscriptions or [])
         self._client: aiomqtt.Client | None = None
 
+    @property
+    def connected(self) -> bool:
+        return self._client is not None
+
     def _tls_context(self) -> ssl.SSLContext | None:
-        if not self._settings.mqtt_tls:
+        settings = self._settings
+        if self._external:
+            return (
+                ssl.create_default_context(cafile=settings.z2m_external_ca_cert)
+                if settings.z2m_external_tls else None
+            )
+        if not settings.mqtt_tls:
             return None
-        return ssl.create_default_context(cafile=self._settings.mqtt_ca_cert)
+        return ssl.create_default_context(cafile=settings.mqtt_ca_cert)
 
     def _newer_client(self) -> aiomqtt.Client:
-        host = self._settings.mqtt_host
-        if host is None:
+        settings = self._settings
+        if self._host is None:
             raise ValueError("MQTT ist aktiviert, aber THERMOCTL_MQTT_HOST fehlt")
-        password = (
-            self._settings.mqtt_password.get_secret_value()
-            if self._settings.mqtt_password is not None
-            else None
-        )
+        password = settings.z2m_external_password if self._external else settings.mqtt_password
+        password_text = password.get_secret_value() if password is not None else None
+        password_file = settings.z2m_external_password_file
+        if self._external and password_text is None and password_file is not None:
+            password_text = password_file.read_text(encoding="utf-8").rstrip("\r\n")
         return aiomqtt.Client(
-            hostname=host,
-            port=self._settings.mqtt_port,
-            username=self._settings.mqtt_username,
-            password=password,
-            identifier=self._settings.mqtt_client_id,
+            hostname=self._host,
+            port=self._port,
+            username=settings.z2m_external_username if self._external else settings.mqtt_username,
+            password=password_text,
+            identifier=self._client_id,
             tls_context=self._tls_context(),
         )
 
+    def _subscriptions(self) -> list[str]:
+        settings = self._settings
+        if self._external:
+            base = settings.z2m_external_base_topic
+            return [
+                f"{base}/bridge/devices",
+                f"{base}/bridge/state",
+                *(f"{base}/{name}" for name in settings.z2m_external_devices),
+                *(f"{base}/{name}/availability" for name in settings.z2m_external_devices),
+            ]
+        if settings.z2m_external_host is not None:
+            return self._extra_subscriptions
+        return [*subscriptions(settings.mqtt_base_topic), *self._extra_subscriptions]
+
     async def run(self) -> None:
         """Receives messages and reconnects indefinitely after errors."""
-        if not self._settings.mqtt_enabled:
+        enabled = self._host is not None if self._external else self._settings.mqtt_enabled
+        if not enabled:
             log.info("MQTT-Empfang ist deaktiviert")
             return
 
@@ -113,17 +152,14 @@ class MqttClient:
                 client = self._newer_client()
                 async with client:
                     connected_at = now()
-                    self._client = client
                     log.info(
                         "MQTT-Verbindung hergestellt",
-                        extra={"host": self._settings.mqtt_host, "port": self._settings.mqtt_port},
+                        extra={"host": self._host, "port": self._port},
                     )
 
-                    for topic in [
-                        *subscriptions(self._settings.mqtt_base_topic),
-                        *self._extra_subscriptions,
-                    ]:
+                    for topic in self._subscriptions():
                         await client.subscribe(topic)
+                    self._client = client
                     async for message in client.messages:
                         try:
                             await self._handler(str(message.topic), bytes(message.payload))
@@ -140,13 +176,15 @@ class MqttClient:
                 melden(
                     "MQTT-Verbindung verloren; neuer Versuch folgt",
                     extra={
-                        "host": self._settings.mqtt_host,
-                        "port": self._settings.mqtt_port,
+                        "host": self._host,
+                        "port": self._port,
                         "wartezeit_s": interval,
                     },
                 )
             finally:
                 self._client = None
+                if self._on_disconnect is not None:
+                    self._on_disconnect()
 
             held_s = 0.0 if connected_at is None else now() - connected_at
             if held_s >= STABLE_AFTER_S:
@@ -161,10 +199,11 @@ class MqttClient:
                         "MQTT-Verbindung bricht sofort wieder ab. Haeufigste Ursache: "
                         "ein zweiter Client mit derselben Kennung -- dann werfen sich "
                         "beide gegenseitig hinaus, endlos. Jede Instanz braucht eine "
-                        "eigene THERMOCTL_MQTT_CLIENT_ID.",
+                        "eigene MQTT-Client-Kennung (THERMOCTL_MQTT_CLIENT_ID bzw. "
+                        "THERMOCTL_Z2M_EXTERNAL_CLIENT_ID).",
                         extra={
-                            "client_id": self._settings.mqtt_client_id,
-                            "host": self._settings.mqtt_host,
+                            "client_id": self._client_id,
+                            "host": self._host,
                             "verbindungsdauer_s": round(held_s, 1),
                         },
                     )
@@ -183,6 +222,8 @@ class MqttClient:
         to set it, *and* the client had to be built armed. That put the state message
         under the same lock as the valve command.
         """
+        if self._external and (not switches or retained or topic not in self._write_topics):
+            return False
         if switches and not self._switching_allowed:
             log.warning(
                 "Trockenlauf: Schaltbefehl abgewiesen, obwohl der Aufrufer ihn "

@@ -141,6 +141,59 @@ eingerichteten TCP/TLS-Proxy; thermoctl verbindet sich dann mit
 `THERMOCTL_MQTT_CA_CERT` auf deren Zertifikat. TLS ersetzt weder Authentifizierung noch
 Topic-Rechte, und Topic-Rechte ersetzen keine Transportverschlüsselung.
 
+## Externe Zigbee2MQTT-Instanz
+
+In Docker und auf dem Gateway übernimmt der thermoctl-Container die folgenden Werte aus
+seiner Umgebung, zum Beispiel per Compose-`env_file`. Im Home-Assistant-Add-on werden
+dieselben Zeilen in das freie Feld `env` eingetragen. Änderungen werden beim nächsten
+Start des thermoctl-Containers wirksam.
+
+| Variable | Wert |
+|---|---|
+| `THERMOCTL_Z2M_EXTERNAL_HOST` | DNS-Name oder IP des MQTT-Brokers von Zigbee2MQTT. Leer lässt die bisherige MQTT-Konfiguration unverändert. |
+| `THERMOCTL_Z2M_EXTERNAL_PORT` | Broker-Port, Vorgabe `1883`. Bei TLS häufig `8883`. |
+| `THERMOCTL_Z2M_EXTERNAL_TLS` | `true` für TLS mit Zertifikatsprüfung. |
+| `THERMOCTL_Z2M_EXTERNAL_CA_CERT` | Optionaler Pfad zum CA-Zertifikat im Container, etwa für eine private CA. |
+| `THERMOCTL_Z2M_EXTERNAL_USERNAME` | Eigenes Broker-Konto für thermoctl. |
+| `THERMOCTL_Z2M_EXTERNAL_PASSWORD_FILE` | Lesbarer Pfad zu einem gemounteten Secret. Alternativ `THERMOCTL_Z2M_EXTERNAL_PASSWORD` aus der geschützten Startkonfiguration. Ist beides gesetzt, hat der direkte Wert Vorrang. |
+| `THERMOCTL_Z2M_EXTERNAL_CLIENT_ID` | Optional. Vorgabe ist die bisherige MQTT-Kennung mit `-z2m` am Ende. Auf demselben Broker braucht jeder Client eine eigene Kennung. |
+| `THERMOCTL_Z2M_EXTERNAL_BASE_TOPIC` | Basis-Topic der externen Instanz, Vorgabe `zigbee2mqtt`. |
+| `THERMOCTL_Z2M_EXTERNAL_DEVICES` | JSON-Liste exakter Zigbee2MQTT-Gerätenamen, z. B. `["Fühler Wohnzimmer","Ventil Wohnzimmer"]`. Die Vorgabe `[]` wählt kein Gerät aus. |
+| `THERMOCTL_Z2M_EXTERNAL_ALLOW_SWITCHING` | Vorgabe `false` (nur lesen). Bei `true` dürfen ausgewählte, in thermoctl als Aktoren zugeordnete Geräte über den scharf gestarteten Regler geschaltet werden. |
+
+Der externe Broker ist eine Vertrauensgrenze. Das thermoctl-Konto erhält Leserechte nur für
+`<basis>/bridge/devices`, `<basis>/bridge/state`, die ausgewählten `<basis>/<gerät>` und
+deren `/availability`. Für Schaltbetrieb erhält es zusätzlich Schreibrechte auf
+`<basis>/<aktor>/set` der ausgewählten Aktoren. Nur Zigbee2MQTT darf die Gerätezustände und
+Brückenmeldungen schreiben. Die Zertifikatsprüfung erwartet, dass der konfigurierte DNS-Name
+bzw. die IP im Zertifikat eingetragen ist.
+
+Die externe Quelle ersetzt in dieser thermoctl-Instanz den lokalen Zigbee2MQTT-Empfang.
+Beide Quellen verwenden Gerätenamen als Datenbankschlüssel. Home Assistant und Matter
+verwenden weiter den primären MQTT-Broker aus `THERMOCTL_MQTT_*`. Für eine Installation
+ohne diese Integrationen genügt die externe Quelle. Die vorhandenen Sensor-Ausfallregeln
+greifen nach Ablauf des eingestellten Messwertalters. **Verbindungen → Zigbee2MQTT (extern)**
+zeigt den Ausfall des Brokers und, bei erreichbarem Broker, den Status der Brücke getrennt an.
+
+### Wechsel einer vorhandenen Installation
+
+1. Datenbank sichern und die Regelung in den Trockenlauf versetzen.
+2. Externen Broker und nur die gewünschten Geräte freigeben. Namen, die bereits in der
+   Datenbank stehen, behalten ihre bisherige Raumzuordnung. Vor dem Start prüfen, dass ein
+   gleichnamiges Gerät tatsächlich dasselbe Gerät ist. Bei Namensgleichheit verschiedener
+   Geräte das neue Gerät in Zigbee2MQTT eindeutig benennen.
+3. Container im Lesebetrieb starten. Unter **Geräte** die importierten Sensoren und Aktoren
+   den Räumen zuordnen und alte Zuordnungen entfernen, für die keine Quelle mehr existiert.
+   Unter **Verbindungen** den Brokerstatus und in den Räumen frische Werte prüfen.
+4. Zum Schalten gegebenenfalls Broker-Schreibrechte und Schreibfreigabe ergänzen. Es gelten
+   weiter Scharfschaltung, Neustart und die Freigabe des führenden Reglers. Zur Rückkehr
+   externe Startparameter entfernen und den Container neu starten.
+
+ThermoctlOS verwendet für einen Pilot-Gateway-Container dieselben Startparameter. Ein lokaler
+Administrator hinterlegt sie am thermoctl-Dienst und bindet das Broker-Passwort als Secret ein.
+Der Fleet-Desired-State verteilt zurzeit Image-Referenzen und Aktualisierungsfenster. Eine
+zentrale Verteilung dieser Geräte- und Secret-Konfiguration ist ein eigener Fleet-Schritt.
+
 ## 1. Lesen: Zigbee2MQTT
 
 Konfiguriert wird über `.env` (siehe [self-hosting.md](self-hosting.md)). Abonniert werden

@@ -366,55 +366,17 @@ async def send_matter_config(session: Session, client: MqttPublisher, prefix: st
         return False
 
 
-async def cycle(
+async def _publish_primary_state(
     session: Session,
     client: MqttPublisher,
     state: PublicationState,
     prefix: str,
     now: datetime,
-    *,
-    source: str = "system",
-    meross_transport: MerossCommandTransport | None = None,
-    meross_session_cache: MerossSessionCache | None = None,
-    meross_switching_allowed: bool = False,
-    notices: list[FaultNotice] | None = None,
+    zones: list[Zone],
+    setting_row: Setting | None,
 ) -> int:
-    """One publication cycle. Returns the number of messages sent.
-
-    `notices` collects any "Schaltbefehl gescheitert" transition raised this
-    cycle -- appended to in place, the same object the caller passed in, so the
-    return type stays `int` for every existing caller that does not care.
-    `app.py::_shadow_loop` passes its own list and dispatches what lands in it
-    after this whole cycle's `session_scope` has closed, exactly like the sensor
-    and bridge notices it already collects the same way.
-
-    `meross_transport` is signed in (or not) before this function is ever called --
-    see `app.py`'s `_shadow_loop` and `services/meross_session.py`. Passing `None`
-    here (no account configured, or the cloud refused the sign-in) is not this
-    function's problem to solve: every attempt to reach a Meross actuator this cycle
-    is recorded as `failed` in the command log, same as any other failed send.
-    `meross_session_cache`, when given, is where a failed attempt is flagged so the
-    *next* cycle signs in again rather than trusting a connection already known bad.
-
-    `meross_switching_allowed` is the frozen, start-of-process bolt for the Meross
-    path -- see `MerossSwitch`'s docstring in `integrations/actuators.py`. Defaults
-    to `False` (dry run), the same safe default `MqttClient.__init__` chooses for
-    its own `switching_allowed`: a caller that forgets to pass this must get a
-    plant that never really switches, not one that does. `app.py` passes
-    `app.state.sending_allowed` here -- the very same value already frozen for
-    `MqttClient` at startup, since both bolts exist to answer the identical
-    question ("was the plant armed when this process started").
-    """
-    armed = switching_allowed(session)
-    zones = list(session.scalars(select(Zone).order_by(Zone.id)))
     sent_count = 0
-    notice_sink: list[FaultNotice] = [] if notices is None else notices
-    # Fetched once per cycle, not once per notice: the audit action
-    # (`notification_audit_action`) needs to know whether the notice kind is
-    # switched on at the moment the fault is recorded, and `setting` does not
-    # change mid-cycle.
-    setting_row = session.get(Setting, 1)
-
+    armed = switching_allowed(session)
     # Availability first: it's the statement "whatever comes next is current".
     _finish_database_work(session)
     if await client.publishing(
@@ -464,7 +426,67 @@ async def cycle(
     sent_count += await _deregister_deleted(client, state, {zone.id for zone in zones})
     for zone in zones:
         sent_count += await _send_zone_state(session, client, zone, prefix, now)
-    sent_count += await _send_controller_channels(session, client, state, get_settings().mqtt_base_topic, now)
+    return sent_count
+
+
+async def cycle(
+    session: Session,
+    client: MqttPublisher | None,
+    state: PublicationState,
+    prefix: str,
+    now: datetime,
+    *,
+    source: str = "system",
+    meross_transport: MerossCommandTransport | None = None,
+    meross_session_cache: MerossSessionCache | None = None,
+    meross_switching_allowed: bool = False,
+    notices: list[FaultNotice] | None = None,
+    zigbee_client: MqttPublisher | None = None,
+) -> int:
+    """One publication cycle. Returns the number of messages sent.
+
+    `notices` collects any "Schaltbefehl gescheitert" transition raised this
+    cycle -- appended to in place, the same object the caller passed in, so the
+    return type stays `int` for every existing caller that does not care.
+    `app.py::_shadow_loop` passes its own list and dispatches what lands in it
+    after this whole cycle's `session_scope` has closed, exactly like the sensor
+    and bridge notices it already collects the same way.
+
+    `meross_transport` is signed in (or not) before this function is ever called --
+    see `app.py`'s `_shadow_loop` and `services/meross_session.py`. Passing `None`
+    here (no account configured, or the cloud refused the sign-in) is not this
+    function's problem to solve: every attempt to reach a Meross actuator this cycle
+    is recorded as `failed` in the command log, same as any other failed send.
+    `meross_session_cache`, when given, is where a failed attempt is flagged so the
+    *next* cycle signs in again rather than trusting a connection already known bad.
+
+    `meross_switching_allowed` is the frozen, start-of-process bolt for the Meross
+    path -- see `MerossSwitch`'s docstring in `integrations/actuators.py`. Defaults
+    to `False` (dry run), the same safe default `MqttClient.__init__` chooses for
+    its own `switching_allowed`: a caller that forgets to pass this must get a
+    plant that never really switches, not one that does. `app.py` passes
+    `app.state.sending_allowed` here -- the very same value already frozen for
+    `MqttClient` at startup, since both bolts exist to answer the identical
+    question ("was the plant armed when this process started").
+    """
+    zones = list(session.scalars(select(Zone).order_by(Zone.id)))
+    sent_count = 0
+    notice_sink: list[FaultNotice] = [] if notices is None else notices
+    # Fetched once per cycle, not once per notice: the audit action
+    # (`notification_audit_action`) needs to know whether the notice kind is
+    # switched on at the moment the fault is recorded, and `setting` does not
+    # change mid-cycle.
+    setting_row = session.get(Setting, 1)
+
+    if client is not None:
+        sent_count += await _publish_primary_state(session, client, state, prefix, now, zones, setting_row)
+    settings = get_settings()
+    zigbee_base = (
+        settings.z2m_external_base_topic if zigbee_client is not None else settings.mqtt_base_topic
+    )
+    device_client = zigbee_client or client
+    assert device_client is not None
+    sent_count += await _send_controller_channels(session, device_client, state, zigbee_base, now)
 
     # Notbetrieb (plan Auftrag 7b): every zone that has ever had a
     # `ZoneSensorFailureState` row runs through `_send_emergency_actuators`
@@ -484,9 +506,9 @@ async def cycle(
             emergency_active_zone_ids.add(zone.id)
         sent_count += await _send_emergency_actuators(
             session,
-            client,
+            device_client,
             state,
-            get_settings().mqtt_base_topic,
+            zigbee_base,
             zone,
             zone_sf_state,
             setting_row,
@@ -509,9 +531,9 @@ async def cycle(
             continue
         sent_count += await _send_self_regulating_valves(
             session,
-            client,
+            device_client,
             state,
-            get_settings().mqtt_base_topic,
+            zigbee_base,
             zone,
             now,
             source,
@@ -528,9 +550,9 @@ async def cycle(
             continue
         sent_count += await _send_actuator_switches(
             session,
-            client,
+            device_client,
             state,
-            get_settings().mqtt_base_topic,
+            zigbee_base,
             zone,
             now,
             source,
@@ -540,7 +562,7 @@ async def cycle(
             notice_sink,
             setting_row,
         )
-    if await send_matter_config(session, client, prefix):
+    if client is not None and await send_matter_config(session, client, prefix):
         sent_count += 1
     return sent_count
 

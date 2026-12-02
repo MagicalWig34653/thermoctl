@@ -84,7 +84,12 @@ def _device(session: Session, name: str, received_at: datetime) -> Device:
     return device
 
 
-def _process_device_list(session: Session, payload: bytes, received_at: datetime) -> None:
+def _process_device_list(
+    session: Session,
+    payload: bytes,
+    received_at: datetime,
+    device_names: tuple[str, ...] | None,
+) -> None:
     try:
         descriptions = descriptions_from_bridge_list(payload)
     except ValueError:
@@ -96,7 +101,8 @@ def _process_device_list(session: Session, payload: bytes, received_at: datetime
     }
     unknown_ones: set[str] = set()
     for description in descriptions:
-        _save_description(session, description, received_at, capabilities, unknown_ones)
+        if device_names is None or description.name in device_names:
+            _save_description(session, description, received_at, capabilities, unknown_ones)
     for code in sorted(unknown_ones):
         log.warning(
             "Geraetefaehigkeit fehlt in der Nachschlagetabelle",
@@ -337,11 +343,16 @@ def process_message(
     *,
     base: str,
     received_at: datetime,
+    device_names: tuple[str, ...] | None = None,
 ) -> None:
     """Writes a received Zigbee2MQTT message into the database."""
     trimmed = trim(topic, base)
+    if device_names is not None and trimmed.device_name is not None:
+        if trimmed.device_name not in device_names:
+            return
+
     if trimmed.kind == MessageKind.DEVICE_LIST:
-        _process_device_list(session, payload, received_at)
+        _process_device_list(session, payload, received_at, device_names)
     elif trimmed.kind == MessageKind.DEVICE_STATE:
         assert trimmed.device_name is not None
         _process_state(session, trimmed.device_name, payload, received_at)

@@ -1,6 +1,7 @@
 import os
 import re
 from functools import lru_cache
+from ipaddress import IPv6Address
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -96,6 +97,20 @@ class Settings(BaseSettings):
     # trace anymore.
     mqtt_prefix: str = "thermoctl"
     mqtt_ca_cert: str | None = None
+    # Optional replacement for the Zigbee2MQTT source. The primary MQTT
+    # connection continues to carry the thermoctl, HA and Matter topics.
+    z2m_external_host: str | None = None
+    z2m_external_port: int = Field(default=1883, ge=1, le=65535)
+    z2m_external_tls: bool = False
+    z2m_external_ca_cert: str | None = None
+    z2m_external_username: str | None = None
+    z2m_external_password: SecretStr | None = None
+    z2m_external_password_file: Path | None = None
+    z2m_external_client_id: str | None = None
+    z2m_external_base_topic: str = "zigbee2mqtt"
+    z2m_external_devices: tuple[str, ...] = ()
+    z2m_external_allow_switching: bool = False
+
     matter_bridge: str = "off"
     matter_bridge_storage_dir: Path | None = None
     # Region-dependent: iotx-eu, iotx-us, iotx-ap. Lives in configuration and not in
@@ -133,6 +148,34 @@ class Settings(BaseSettings):
     passkey_origin: str | None = None
     notify_webhook: str | None = None
     notify_webhook_token: SecretStr | None = None
+
+    @field_validator("z2m_external_host")
+    @classmethod
+    def _external_host(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        value = value.strip()
+        if re.fullmatch(r"[a-zA-Z0-9._:%-]+", value) is None:
+            raise ValueError("Hostnamen oder IP-Adresse ohne URL oder Zugangsdaten angeben")
+        if ":" in value:
+            IPv6Address(value)
+        return value
+
+    @field_validator("z2m_external_base_topic")
+    @classmethod
+    def _external_base_topic(cls, value: str) -> str:
+        value = value.strip("/")
+        if not value or any(char in value for char in ("+", "#", "\x00")):
+            raise ValueError("Basis-Topic ohne MQTT-Platzhalter angeben")
+        return value
+
+    @field_validator("z2m_external_devices")
+    @classmethod
+    def _external_device_names(cls, values: tuple[str, ...]) -> tuple[str, ...]:
+        for name in values:
+            if not name.strip() or name == "bridge" or any(c in name for c in "/+#\x00"):
+                raise ValueError("Gerätenamen ohne '/' oder MQTT-Platzhalter angeben")
+        return tuple(dict.fromkeys(values))
 
     @field_validator("root_path")
     @classmethod
