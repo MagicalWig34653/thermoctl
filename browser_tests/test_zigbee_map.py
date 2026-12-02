@@ -538,7 +538,8 @@ def zigbee_e2e_external() -> Iterator[tuple[LiveServer, FakeBroker]]:
         with server.session() as session:
             for room, node in (("Keller", "Keller Heizung"), ("Küche", "Küche Heizung")):
                 zone = create_schedule_zone(session, room)
-                device = create_device(session, namespaced_device_id(prefix, node))
+                device = create_device(session, node)
+                device.external_id = namespaced_device_id(prefix, node)
                 device.is_external_zigbee = True
                 session.add(
                     ZoneDevice(

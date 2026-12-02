@@ -22,7 +22,7 @@ from thermoctl.app import _process_mqtt_message
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
 from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import Settings, get_settings
-from thermoctl.db.models.device import ZoneDevice
+from thermoctl.db.models.device import Device, ZoneDevice
 from thermoctl.domain import zigbee_map as zm
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
@@ -143,8 +143,14 @@ async def test_rooms_are_matched_to_the_external_devices_not_to_local_namesakes(
     kitchen = create_zone(session, "Küche")
     prefix = get_settings().external_zigbee_device_prefix()
     friendly = "Küche Heizung"  # Name in der gesund.json-Karte (siehe Fixture)
-    external = create_device(session, namespaced_device_id(prefix, friendly))
-    external.is_external_zigbee = True
+    external = Device(
+        integration_id=create_device(session, "Hilfsgeraet").integration_id,
+        external_id=namespaced_device_id(prefix, friendly),
+        display_name=f"{friendly} (extern)",  # kurz: der Hash-Name passt nicht in die Spalte
+        is_external_zigbee=True,
+    )
+    session.add(external)
+    session.flush()
     local = create_device(session, friendly)  # gleichnamiges lokales Gerät
     wohnen = create_zone(session, "Wohnen")
     for zone, device in ((kitchen, external), (wohnen, local)):
