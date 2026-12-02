@@ -659,7 +659,7 @@ async def _shadow_loop(app: FastAPI) -> None:
             publisher = getattr(app.state, "publisher", None)
             zigbee_publisher = getattr(app.state, "external_zigbee", None)
             has_publisher = publisher is not None or zigbee_publisher is not None
-            if has_publisher and meross_http is not None:
+            if publisher is not None and meross_http is not None:
                 meross_transport = await ensure_transport(
                     get_settings(), meross_http, meross_cache or MerossSessionCache(), now
                 )
@@ -993,6 +993,7 @@ async def _process_mqtt_message(
             base=base,
             received_at=received_at,
             device_names=settings.z2m_external_devices if external else None,
+            device_prefix=settings.external_zigbee_device_prefix() if external else "",
         )
         if notice is not None:
             setting_row = session.get(Setting, 1)

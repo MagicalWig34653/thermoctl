@@ -17,18 +17,32 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from tests.helpers import capability, create_settings, integration
+from tests.helpers import (
+    capability,
+    create_all_command_outcomes,
+    create_device,
+    create_settings,
+    integration,
+)
+from tests.test_actuator_switches import MerossTransportStub, _actuator_zone, _decision
 from tests.test_publishing import NOW, _zone_with_self_regulating_valve
 from thermoctl.app import _lifespan, _process_mqtt_message, _shadow_loop_needed, create_app
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.base import Base, utcnow
-from thermoctl.db.models.device import Device, ZoneTemperatureSource
+from thermoctl.db.models.device import (
+    Device,
+    DeviceCapabilityLink,
+    DeviceProperty,
+    ZoneDevice,
+    ZoneTemperatureSource,
+)
 from thermoctl.db.models.lookup import ACTOR_SOURCES, ActorSource
 from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.interfaces import overview
 from thermoctl.domain.plant_settings import arm
 from thermoctl.integrations.mqtt.client import MqttClient
+from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
 from thermoctl.services.ingest import zone_room_temperature
 from thermoctl.services.publishing import PublicationState, cycle
 
@@ -104,7 +118,9 @@ async def test_external_ingest_limits_device_list_and_state(
     await _process_mqtt_message(
         app, external_settings, "zigbee2mqtt/Intern", b'{"temperature":45}',
     )
-    assert set(session.scalars(select(Device.external_id))) == {"Thermometer", "Ventil"}
+    assert set(session.scalars(select(Device.display_name))) == {
+        "Thermometer (extern)", "Ventil (extern)",
+    }
 
 
 @pytest.mark.anyio
@@ -114,18 +130,25 @@ async def test_the_external_transport_cannot_publish_outside_the_allowlist(
     client = MqttClient(external_settings, AsyncMock(), switching_allowed=True, external=True)
     wire = AsyncMock()
     client._client = wire
-    assert not await client.publishing("test/zigbee/Ventil/set", "{}", switches=True)
+    prefix = external_settings.external_zigbee_device_prefix()
+    target = namespaced_device_id(prefix, "Ventil")
+    allowed_topic = f"test/zigbee/{target}/set"
+    assert not await client.publishing(allowed_topic, "{}", switches=True)
     external_settings.z2m_external_allow_switching = True
     client = MqttClient(external_settings, AsyncMock(), switching_allowed=True, external=True)
     client._client = wire
-    assert not await client.publishing("test/zigbee/Lampe/set", "{}", switches=True)
-    assert not await client.publishing("test/zigbee/Ventil/set", "{}", switches=False)
-    assert not await client.publishing("thermoctl/availability", "{}", switches=False)
+    assert not await client.publishing("test/zigbee/Ventil/set", "{}", switches=True)
     assert not await client.publishing(
-        "test/zigbee/Ventil/set", "{}", switches=True, retained=True
+        f"test/zigbee/{namespaced_device_id(prefix, 'Lampe')}/set", "{}", switches=True,
     )
+    assert not await client.publishing(allowed_topic, "{}", switches=False)
+    assert not await client.publishing("thermoctl/availability", "{}", switches=False)
+    assert not await client.publishing(allowed_topic, "{}", switches=True, retained=True)
+    local = MqttClient(external_settings, AsyncMock(), switching_allowed=True)
+    local._client = wire
+    assert not await local.publishing(f"zigbee2mqtt/{target}/set", "{}", switches=True)
     wire.publish.assert_not_awaited()
-    assert await client.publishing("test/zigbee/Ventil/set", "{}", switches=True)
+    assert await client.publishing(allowed_topic, "{}", switches=True)
     wire.publish.assert_awaited_once_with("test/zigbee/Ventil/set", "{}", retain=False)
 
 
@@ -236,7 +259,8 @@ async def test_external_broker_end_to_end(
                     await zigbee.publish("wohnung/zigbee/bridge/state", '"online"', qos=1)
                     await zigbee.publish(
                         "wohnung/zigbee/bridge/devices",
-                        '[{"friendly_name":"Thermometer"},{"friendly_name":"Lampe"}]',
+                        '[{"friendly_name":"Thermometer"},{"friendly_name":"Raum-ventil"},'
+                        '{"friendly_name":"Lampe"}]',
                         qos=1,
                     )
                     await zigbee.publish("wohnung/zigbee/Lampe", '{"temperature":99}', qos=1)
@@ -250,12 +274,34 @@ async def test_external_broker_end_to_end(
                     await _until(imported)
                     assert app.state.bridge_reachable is True
                     now = utcnow()
+                    publication_state = PublicationState()
                     with Session(app.state.engine) as session:
                         devices = {d.external_id: d for d in session.scalars(select(Device))}
-                        assert devices.keys() == {"Raum-ventil", "Thermometer"}
+                        prefix = get_settings().external_zigbee_device_prefix()
+                        sensor_id = devices[namespaced_device_id(prefix, "Thermometer")].id
+                        valve_id = devices[namespaced_device_id(prefix, "Raum-ventil")].id
+                        local_valve_id = devices["Raum-ventil"].id
+                        assert set(devices) == {
+                            "Raum-ventil", namespaced_device_id(prefix, "Thermometer"),
+                            namespaced_device_id(prefix, "Raum-ventil"),
+                        }
+                        # The old room assignment cannot reach the new actuator.
+                        await cycle(
+                            session, None, PublicationState(), "thermoctl", NOW,
+                            zigbee_client=external,
+                        )
+                        with pytest.raises(TimeoutError):
+                            async with asyncio.timeout(0.15):
+                                await anext(zigbee.messages)
+                        # Assign the imported devices explicitly, like the operator does.
                         session.add(ZoneTemperatureSource(
-                            zone_id=zone_id, device_id=devices["Thermometer"].id, sort_order=0,
+                            zone_id=zone_id, device_id=sensor_id, sort_order=0,
                         ))
+                        for model in (ZoneDevice, DeviceProperty, DeviceCapabilityLink):
+                            row = session.scalars(
+                                select(model).where(model.device_id == local_valve_id)
+                            ).one()
+                            row.device_id = valve_id
                         session.commit()
                         assert zone_room_temperature(
                             session, session.get(Zone, zone_id), now, 300,
@@ -263,7 +309,7 @@ async def test_external_broker_end_to_end(
                         if primary is not None:
                             await _until(lambda: primary.connected)
                         await cycle(
-                            session, primary, PublicationState(), "thermoctl", NOW,
+                            session, primary, publication_state, "thermoctl", NOW,
                             zigbee_client=external,
                         )
                     async with asyncio.timeout(5):
@@ -294,6 +340,18 @@ async def test_external_broker_end_to_end(
                 async with _broker(external_port):
                     await _until(lambda: external.connected)
                     assert app.state.bridge_reachable is None
+                    async with aiomqtt.Client(
+                        "127.0.0.1", external_port, username="zigbee-test", password="test-only",
+                    ) as observer:
+                        await observer.subscribe("wohnung/zigbee/Raum-ventil/set")
+                        with Session(app.state.engine) as session:
+                            await cycle(
+                                session, primary, publication_state, "thermoctl", NOW,
+                                zigbee_client=external,
+                            )
+                        async with asyncio.timeout(1):
+                            message = await anext(observer.messages)
+                        assert json.loads(message.payload)["occupied_heating_setpoint"] == 21
         finally:
             app.state.engine.dispose()
             get_settings.cache_clear()
@@ -329,3 +387,76 @@ def test_external_tls_uses_the_configured_ca(
         transport.return_value
     )
     transport.assert_called_once_with(cafile="external-test-ca.crt")
+
+
+@pytest.mark.anyio
+async def test_external_readings_never_reuse_the_local_device(
+    session: Session, external_settings: Settings,
+) -> None:
+    local = create_device(session, "Thermometer")
+    external_settings.z2m_external_devices = ("Thermometer", "thermometer")
+    capability(session, "temperature")
+    app = SimpleNamespace(state=SimpleNamespace(session_factory=lambda: Session(
+        session.connection(), join_transaction_mode="create_savepoint",
+    )))
+    await _process_mqtt_message(
+        app, external_settings, "test/zigbee/Thermometer", b'{"temperature":26}',
+        external=True,
+    )
+    await _process_mqtt_message(
+        app, external_settings, "test/zigbee/thermometer", b'{"temperature":21}',
+        external=True,
+    )
+    device_ids = set(session.scalars(select(Measurement.device_id)))
+    assert local.id not in device_ids
+    assert len(device_ids) == 2
+    assert {session.get(Device, device_id).display_name for device_id in device_ids} == {
+        "Thermometer (extern)", "thermometer (extern)",
+    }
+
+
+def test_external_base_cannot_overlap_the_primary_command_prefix(settings: Settings) -> None:
+    with pytest.raises(ValidationError, match="THERMOCTL_MQTT_PREFIX"):
+        Settings(
+            _env_file=None, database_url=settings.database_url, secret_key=settings.secret_key,
+            mqtt_enabled=True, z2m_external_host="localhost",
+            z2m_external_base_topic="thermoctl/zones/1/command",
+        )
+
+
+@pytest.mark.anyio
+async def test_external_only_does_not_activate_meross(
+    session: Session, external_settings: Settings,
+) -> None:
+    create_settings(session)
+    create_all_command_outcomes(session)
+    zone, _ = _actuator_zone(session, "meross", integration_code="meross")
+    _decision(session, zone, heating=True)
+    arm(session, True, reason="lokaler Test", user_id=None)
+    session.flush()
+    external = MqttClient(external_settings, AsyncMock(), switching_allowed=True, external=True)
+    meross = MerossTransportStub()
+    await cycle(
+        session, None, PublicationState(), "thermoctl", NOW,
+        zigbee_client=external, meross_transport=meross, meross_switching_allowed=True,
+    )
+    assert meross.calls == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("with_external", [False, True])
+async def test_primary_publish_failure_does_not_interrupt_external_publication(
+    session: Session, external_settings: Settings, monkeypatch: pytest.MonkeyPatch,
+    with_external: bool,
+) -> None:
+    primary = SimpleNamespace(publishing=AsyncMock(side_effect=aiomqtt.MqttError("Test")))
+    external = MqttClient(external_settings, AsyncMock(), external=True)
+    mock = AsyncMock(return_value=0)
+    monkeypatch.setattr("thermoctl.services.publishing._send_controller_channels", mock)
+    if with_external:
+        await cycle(session, primary, PublicationState(), "thermoctl", NOW, zigbee_client=external)
+        mock.assert_awaited_once()
+    else:
+        with pytest.raises(aiomqtt.MqttError):
+            await cycle(session, primary, PublicationState(), "thermoctl", NOW)
+        mock.assert_not_awaited()

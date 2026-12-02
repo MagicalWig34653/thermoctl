@@ -157,7 +157,7 @@ Start des thermoctl-Containers wirksam.
 | `THERMOCTL_Z2M_EXTERNAL_USERNAME` | Eigenes Broker-Konto für thermoctl. |
 | `THERMOCTL_Z2M_EXTERNAL_PASSWORD_FILE` | Lesbarer Pfad zu einem gemounteten Secret. Alternativ `THERMOCTL_Z2M_EXTERNAL_PASSWORD` aus der geschützten Startkonfiguration. Ist beides gesetzt, hat der direkte Wert Vorrang. |
 | `THERMOCTL_Z2M_EXTERNAL_CLIENT_ID` | Optional. Vorgabe ist die bisherige MQTT-Kennung mit `-z2m` am Ende. Auf demselben Broker braucht jeder Client eine eigene Kennung. |
-| `THERMOCTL_Z2M_EXTERNAL_BASE_TOPIC` | Basis-Topic der externen Instanz, Vorgabe `zigbee2mqtt`. |
+| `THERMOCTL_Z2M_EXTERNAL_BASE_TOPIC` | Basis-Topic der externen Instanz, Vorgabe `zigbee2mqtt`. Bei aktiviertem primärem MQTT muss es vom `THERMOCTL_MQTT_PREFIX` getrennt sein. |
 | `THERMOCTL_Z2M_EXTERNAL_DEVICES` | JSON-Liste exakter Zigbee2MQTT-Gerätenamen, z. B. `["Fühler Wohnzimmer","Ventil Wohnzimmer"]`. Die Vorgabe `[]` wählt kein Gerät aus. |
 | `THERMOCTL_Z2M_EXTERNAL_ALLOW_SWITCHING` | Vorgabe `false` (nur lesen). Bei `true` dürfen ausgewählte, in thermoctl als Aktoren zugeordnete Geräte über den scharf gestarteten Regler geschaltet werden. |
 
@@ -169,25 +169,28 @@ Brückenmeldungen schreiben. Die Zertifikatsprüfung erwartet, dass der konfigur
 bzw. die IP im Zertifikat eingetragen ist.
 
 Die externe Quelle ersetzt in dieser thermoctl-Instanz den lokalen Zigbee2MQTT-Empfang.
-Beide Quellen verwenden Gerätenamen als Datenbankschlüssel. Home Assistant und Matter
-verwenden weiter den primären MQTT-Broker aus `THERMOCTL_MQTT_*`. Für eine Installation
-ohne diese Integrationen genügt die externe Quelle. Die vorhandenen Sensor-Ausfallregeln
-greifen nach Ablauf des eingestellten Messwertalters. **Verbindungen → Zigbee2MQTT (extern)**
-zeigt den Ausfall des Brokers und, bei erreichbarem Broker, den Status der Brücke getrennt an.
+Geräte der externen Quelle haben eigene Identitäten pro Broker-Adresse, Port und Basis-Topic.
+Home Assistant und Matter verwenden weiter den primären MQTT-Broker aus `THERMOCTL_MQTT_*`.
+Für eine Installation ohne diese Integrationen genügt die externe Quelle. Die vorhandenen
+Sensor-Ausfallregeln greifen nach Ablauf des eingestellten Messwertalters.
+**Verbindungen → Zigbee2MQTT (extern)** zeigt den Status von Broker und Brücke getrennt an.
+Nach der Wiederverbindung sendet ein scharf gestarteter, führender Regler freigegebene
+Aktorbefehle erneut.
 
 ### Wechsel einer vorhandenen Installation
 
 1. Datenbank sichern und die Regelung in den Trockenlauf versetzen.
-2. Externen Broker und nur die gewünschten Geräte freigeben. Namen, die bereits in der
-   Datenbank stehen, behalten ihre bisherige Raumzuordnung. Vor dem Start prüfen, dass ein
-   gleichnamiges Gerät tatsächlich dasselbe Gerät ist. Bei Namensgleichheit verschiedener
-   Geräte das neue Gerät in Zigbee2MQTT eindeutig benennen.
-3. Container im Lesebetrieb starten. Unter **Geräte** die importierten Sensoren und Aktoren
-   den Räumen zuordnen und alte Zuordnungen entfernen, für die keine Quelle mehr existiert.
-   Unter **Verbindungen** den Brokerstatus und in den Räumen frische Werte prüfen.
+2. Externen Broker und nur die gewünschten Geräte freigeben. Die vorhandenen
+   Raumzuordnungen und Messreihen gehören weiter zu den bisherigen Geräten.
+3. Container im Lesebetrieb starten. Unter **Geräte** die Einträge mit Zusatz „(extern)“
+   als Sensoren oder Aktoren den Räumen zuordnen. Alte Zuordnungen können bei Bedarf
+   entfernt werden. Unter **Verbindungen** den Brokerstatus und in den Räumen frische
+   Werte prüfen. Ein Wechsel von Broker-Adresse, Port oder Basis-Topic erzeugt neue
+   Geräte-Einträge und erfordert erneut eine Zuordnung.
 4. Zum Schalten gegebenenfalls Broker-Schreibrechte und Schreibfreigabe ergänzen. Es gelten
    weiter Scharfschaltung, Neustart und die Freigabe des führenden Reglers. Zur Rückkehr
-   externe Startparameter entfernen und den Container neu starten.
+   die bisherigen Geräte wieder zuordnen, externe Startparameter entfernen und den
+   Container neu starten.
 
 ThermoctlOS verwendet für einen Pilot-Gateway-Container dieselben Startparameter. Ein lokaler
 Administrator hinterlegt sie am thermoctl-Dienst und bindet das Broker-Passwort als Secret ein.

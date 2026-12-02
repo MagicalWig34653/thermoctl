@@ -1,14 +1,17 @@
 import os
 import re
 from functools import lru_cache
+from hashlib import sha256
 from ipaddress import IPv6Address
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
+
+EXTERNAL_ZIGBEE_ID_ROOT = "z2m-external/"
 
 # Zulässige Pfade für den MCP-Endpunkt: nur unreservierte URL-Zeichen je Segment, kein
 # Leerraum, kein Prozent-Escape, keine leeren Segmente.
@@ -173,9 +176,33 @@ class Settings(BaseSettings):
     @classmethod
     def _external_device_names(cls, values: tuple[str, ...]) -> tuple[str, ...]:
         for name in values:
-            if not name.strip() or name == "bridge" or any(c in name for c in "/+#\x00"):
-                raise ValueError("Gerätenamen ohne '/' oder MQTT-Platzhalter angeben")
+            if (
+                not name.strip() or len(name) > 128 or name == "bridge"
+                or any(c in name for c in "/+#\x00")
+            ):
+                raise ValueError(
+                    "Gerätenamen mit bis zu 128 Zeichen ohne '/' oder MQTT-Platzhalter angeben"
+                )
         return tuple(dict.fromkeys(values))
+
+    @model_validator(mode="after")
+    def _separate_mqtt_namespaces(self) -> Self:
+        if self.mqtt_enabled and self.z2m_external_host is not None:
+            prefix = self.mqtt_prefix.strip("/")
+            base = self.z2m_external_base_topic
+            # The host can be a DNS alias of the primary broker. A shared
+            # subtree can feed Zigbee state into the primary command wildcard.
+            if prefix and (
+                prefix == base or base.startswith(f"{prefix}/") or prefix.startswith(f"{base}/")
+            ):
+                raise ValueError("Externes Basis-Topic und THERMOCTL_MQTT_PREFIX überlappen")
+        return self
+
+    def external_zigbee_device_prefix(self) -> str:
+        """Reserve device identities per source, independently of local Zigbee names."""
+        host = (self.z2m_external_host or "").casefold()
+        identity = f"{host}\0{self.z2m_external_port}\0{self.z2m_external_base_topic}"
+        return f"{EXTERNAL_ZIGBEE_ID_ROOT}{sha256(identity.encode()).hexdigest()}/"
 
     @field_validator("root_path")
     @classmethod

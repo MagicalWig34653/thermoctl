@@ -8,8 +8,8 @@ from collections.abc import Awaitable, Callable
 
 import aiomqtt
 
-from thermoctl.config import Settings
-from thermoctl.integrations.mqtt.zigbee2mqtt import subscriptions
+from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, Settings
+from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id, subscriptions
 
 log = logging.getLogger(__name__)
 
@@ -78,10 +78,15 @@ class MqttClient:
             settings.z2m_external_client_id or f"{settings.mqtt_client_id}-z2m"
             if external else settings.mqtt_client_id
         )
-        self._write_topics = frozenset(
-            f"{settings.z2m_external_base_topic}/{name}/set"
-            for name in settings.z2m_external_devices
-        ) if external and settings.z2m_external_allow_switching else frozenset()
+        self._write_topics: dict[str, str] = {}
+        if external and settings.z2m_external_allow_switching:
+            base = settings.z2m_external_base_topic
+            prefix = settings.external_zigbee_device_prefix()
+            self._write_topics = {
+                f"{base}/{namespaced_device_id(prefix, name)}/set": f"{base}/{name}/set"
+                for name in settings.z2m_external_devices
+            }
+        self._connection_generation = 0
         self._handler = handler
         self._switching_allowed = switching_allowed
         # Beyond the Zigbee2MQTT subscriptions: our own command topics. They are not
@@ -93,6 +98,10 @@ class MqttClient:
     @property
     def connected(self) -> bool:
         return self._client is not None
+
+    @property
+    def connection_generation(self) -> int:
+        return self._connection_generation
 
     def _tls_context(self) -> ssl.SSLContext | None:
         settings = self._settings
@@ -160,6 +169,7 @@ class MqttClient:
                     for topic in self._subscriptions():
                         await client.subscribe(topic)
                     self._client = client
+                    self._connection_generation += 1
                     async for message in client.messages:
                         try:
                             await self._handler(str(message.topic), bytes(message.payload))
@@ -222,7 +232,16 @@ class MqttClient:
         to set it, *and* the client had to be built armed. That put the state message
         under the same lock as the valve command.
         """
-        if self._external and (not switches or retained or topic not in self._write_topics):
+        if self._external:
+            wire_topic = self._write_topics.get(topic)
+            if not switches or retained or wire_topic is None:
+                return False
+            topic = wire_topic
+        elif topic.startswith(
+            f"{self._settings.mqtt_base_topic.rstrip('/')}/{EXTERNAL_ZIGBEE_ID_ROOT}"
+        ):
+            # Old room assignments may remain when the external source is removed.
+            # A local broker must never receive the external device identity.
             return False
         if switches and not self._switching_allowed:
             log.warning(

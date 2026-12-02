@@ -43,6 +43,7 @@ from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from aiomqtt import MqttError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -98,6 +99,7 @@ from thermoctl.integrations.actuators import (
     thermostat_payload,
 )
 from thermoctl.integrations.meross_mqtt import MerossCommandTransport, toggle_payload
+from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.mqtt.publication import (
     DiscoveryMessage,
     FaultNoticeTopics,
@@ -167,6 +169,7 @@ class PublicationState:
 
     registered: dict[int, list[str]] = field(default_factory=dict)
     service_registered: bool = False
+    external_zigbee_generation: int = 0
     controller_values: dict[int, object] = field(default_factory=dict)
     # Per self-regulating valve, the (payload, armed, outcome) last **logged** --
     # sent, withheld, or attempted and failed. `outcome` had to join this key
@@ -441,7 +444,7 @@ async def cycle(
     meross_session_cache: MerossSessionCache | None = None,
     meross_switching_allowed: bool = False,
     notices: list[FaultNotice] | None = None,
-    zigbee_client: MqttPublisher | None = None,
+    zigbee_client: MqttClient | None = None,
 ) -> int:
     """One publication cycle. Returns the number of messages sent.
 
@@ -478,12 +481,36 @@ async def cycle(
     # change mid-cycle.
     setting_row = session.get(Setting, 1)
 
-    if client is not None:
-        sent_count += await _publish_primary_state(session, client, state, prefix, now, zones, setting_row)
+    if client is None:
+        # External-only mode must not enable an existing Meross actuator.
+        meross_transport = None
+        meross_switching_allowed = False
+    else:
+        try:
+            sent_count += await _publish_primary_state(
+                session, client, state, prefix, now, zones, setting_row,
+            )
+        except MqttError:
+            if zigbee_client is None:
+                raise
+            log.warning("Status am primären MQTT-Broker konnte nicht gesendet werden", exc_info=True)
+
     settings = get_settings()
-    zigbee_base = (
-        settings.z2m_external_base_topic if zigbee_client is not None else settings.mqtt_base_topic
-    )
+    zigbee_base = settings.mqtt_base_topic
+    if zigbee_client is not None:
+        zigbee_base = settings.z2m_external_base_topic
+        generation = zigbee_client.connection_generation
+        if generation != state.external_zigbee_generation:
+            # Successful sends cached before a broker restart no longer prove
+            # the actuator's state. Leave Meross and HA state caches alone.
+            device_ids = session.scalars(
+                select(Device.id).where(
+                    Device.external_id.startswith(settings.external_zigbee_device_prefix())
+                )
+            )
+            for device_id in device_ids:
+                _invalidate_dedup(state, device_id)
+            state.external_zigbee_generation = generation
     device_client = zigbee_client or client
     assert device_client is not None
     sent_count += await _send_controller_channels(session, device_client, state, zigbee_base, now)
