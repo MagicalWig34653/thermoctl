@@ -2,6 +2,7 @@
 
 Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Konzept Wandtablett über eigenes Gateway-WLAN (Karte 5E4E7658, nur Konzept):** [konzept-wandtablet.md](konzept-wandtablet.md). Versteckter WPA3-Access-Point auf einem zweiten USB-Funkmodul (5 GHz, Schlüssel und MAC-Bindung je Gerät, Kopplung per QR, Kiosk-Listener ohne Verwaltungsrouten), Tablett-Vergleich mit Stückliste (Empfehlung Linux-Panel, bei Netzwerkkabel PoE-Tablett). Der Kiosk selbst besteht bereits; neu zu bauen wären Kopplungsseite, Listener, Leerlauf-Signal. Nichts davon ist umgesetzt, bestellt oder im Labor geprüft; die WLAN-Annahmen (WPA3 im AP-Betrieb, MAC-Bindung nach Erstverbindung) stehen als Labortests im Konzept.
 - **Externe Zigbee2MQTT-Quelle:** Der thermoctl-Container kann eigene Zugangsdaten, TLS und
   Basis-Topic für einen externen Broker verwenden. Er übernimmt nur ausgewählte Geräte,
   die neu zugeordnet werden, und startet standardmäßig lesend. Der primäre Broker bedient

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>Ablauf der Kopplung per QR-Code</title>
+  <rect width="960" height="470" fill="#ffffff"/>
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+  <g font-weight="700" text-anchor="middle">
+    <rect x="40" y="20" width="200" height="34" rx="8" fill="#e0f2fe" stroke="#0369a1"/><text x="140" y="42">Admin am Telefon/Laptop</text>
+    <rect x="380" y="20" width="200" height="34" rx="8" fill="#f1f5f9" stroke="#334155"/><text x="480" y="42">Gateway</text>
+    <rect x="720" y="20" width="200" height="34" rx="8" fill="#fef9c3" stroke="#a16207"/><text x="820" y="42">Wandtablett</text>
+  </g>
+  <g stroke="#94a3b8" stroke-dasharray="4 4"><line x1="140" y1="54" x2="140" y2="450"/><line x1="480" y1="54" x2="480" y2="450"/><line x1="820" y1="54" x2="820" y2="450"/></g>
+  <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#b)">
+    <line x1="140" y1="92" x2="478" y2="92"/>
+    <line x1="480" y1="170" x2="142" y2="170"/>
+    <line x1="820" y1="230" x2="482" y2="230"/>
+    <line x1="480" y1="290" x2="818" y2="290"/>
+    <line x1="820" y1="340" x2="482" y2="340"/>
+    <line x1="480" y1="410" x2="142" y2="410"/>
+  </g>
+  <g fill="#0f172a">
+    <text x="150" y="80"><tspan font-weight="700">1</tspan> „Wandtablett koppeln“ (angemeldet, Recht zum Ausstellen)</text>
+    <text x="150" y="118" fill="#334155">Gateway erzeugt Gerätekennung, Schlüssel (nur für dieses Gerät)</text>
+    <text x="150" y="136" fill="#334155">und Kiosk-Token (nur Räume, Sollwert, Boost). Fenster: 10 Minuten.</text>
+    <text x="150" y="158"><tspan font-weight="700">2</tspan> zwei QR-Codes: ① WLAN, ② Kiosk-Adresse (beide einmalig)</text>
+    <text x="490" y="218"><tspan font-weight="700">3</tspan> Tablett scannt ①, verbindet sich (WPA3-SAE)</text>
+    <text x="490" y="248" fill="#334155">Gateway bindet den Schlüssel an die MAC-Adresse des Tabletts</text>
+    <text x="490" y="266" fill="#334155">und nimmt sie in die Allowlist auf</text>
+    <text x="490" y="282"><tspan font-weight="700">4</tspan> DHCP: 10.42.0.2, nur Zugriff auf den Kiosk-Listener</text>
+    <text x="490" y="328"><tspan font-weight="700">5</tspan> Tablett scannt ②, Kiosk-Browser löst Token ein (Cookie)</text>
+    <text x="150" y="398"><tspan font-weight="700">6</tspan> „Gekoppelt“: Gerät erscheint in der Liste, Fenster schließt</text>
+    <text x="150" y="430" fill="#334155">Widerruf jederzeit: Schlüssel, Allowlist-Eintrag und Token fallen gemeinsam weg.</text>
+  </g>
+</svg>

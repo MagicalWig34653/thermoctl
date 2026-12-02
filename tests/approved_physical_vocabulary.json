@@ -276,6 +276,12 @@
       "| **6. Eine Pilotwohnung scharf schalten** | Nach Schattenvergleich und dokumentierter Freigabe den alten Schreiber deaktivieren und den neuen über dasselbe lokale Fencing freigeben. Warm- und Kaltstart ohne Internet, Geräteverlust, Netzwerkwechsel und Rollback mit echten Aktoren erproben. Beim Rückweg neuen Schreiber deaktivieren, alte kompatible DB/Backup samt danach entstandenen Änderungen abgleichen und erst dann alten Schreiber freigeben. Altstände erst nach Abnahme entfernen. |",
       "| **Schlanker Rust-Adapter** | Prototyp an genau einem EFR32MG24-NCP mit festgelegter Ember-Firmware und dokumentiertem EZSP/ASH über USB. Der NCP übernimmt Zigbee-Netz und Funk. Der Host behandelt Initialisierung, Wiederanlauf, Trust Center und Join-Fenster, Gerätedatenbank, Adresswechsel, ausgewählte ZCL-Reports und gerätespezifische Ereignisse. Erste Gerätematrix: W100 (Temperatur, Batterie und ausgewählte Tasten), ein Temperaturfühler und, wenn in der Pilotwohnung erforderlich, ein Kontakt sowie ein bestehender Heizaktor. Für den W100 die herstellerspezifischen Tasten und gegebenenfalls Anzeige/Sollwert explizit mit Hardware belegen. |"
     ],
+    "docs/konzept-wandtablet.md": [
+      "| MAC-Randomisierung | Im Tablett für dieses Netz ausschalten (Android: „Geräte-MAC verwenden“) | Sonst ändert sich die Adresse und die Bindung greift ins Leere. |",
+      "- **Linux-Panel:** Kein Näherungssensor an Bord. Ein Präsenzsensor am GPIO (zum Beispiel ein mmWave-Radar, einige Euro) oder ein Zigbee-Präsenzmelder in der Wohnung, dessen Zustand das Gateway an das Tablett meldet. Die Hintergrundbeleuchtung wird über den Systemdienst geschaltet; bei Berührung geht sie wieder an.",
+      "**Mit Kabel (Variante E).** ALLNET PrimeOne-100 rund 351 € brutto ([Lieske](https://industry-electronics.com/allnet/primeone-100-touch-display-tablet-10-inch-poe-4gb-16gb-rk3568-android-13-lieske_2026999.htm)), Rahmen und Blenden nach Angebot, PoE-Einspeisung (PoE-Switch oder Injektor) 20–40 € (Schätzung). Kein Funkmodul.",
+      "4. **Leerlauf-Signal.** Die Kiosk-Ansicht kennt eine Leerlaufzeit (Vorschlag 2 Minuten ohne Berührung), zeigt dann eine ruhige Anzeige und gibt sie über einen kleinen Endpunkt oder einen Browser-Hook weiter, damit der Systemdienst die Beleuchtung schaltet."
+    ],
     "docs/kubernetes.md": [
       "**Der Verbund setzt MariaDB voraus**, aus demselben Grund wie unter Swarm",
       "**Für wen das hier gedacht ist.** `thermoctl` steuert eine Heizung in einer bewohnten",
