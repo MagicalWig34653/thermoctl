@@ -1,6 +1,6 @@
 # Konzept für rollback-fähige Gateway-Updates
 
-Planungsstand 2.12.2026 (Karte 0B05D15A). **Lino hat am 2.12.2026 alle vier Entscheidungen der Vorlage wie empfohlen getroffen** (Abschnitt „Entscheidungen“) und drei Punkte ergänzt, die hier neu bewertet sind: den befristeten MCP-Zugang je Gateway für die Wartung, die Wahl der Datenbank für Edge-Geräte und eMMC-Verschleißwerte als Telemetrie in Fleet. Es gibt kein Deploy, keine Bestellung und keine Änderung am Gateway. Das Dokument vergleicht drei Wege, Updates auf dem Wohnungs-Gateway zurückzurollen, und empfiehlt einen. Die Umsetzung beginnt erst nach der Hardware-Entscheidung (Karte 4366C90C). Hardware, Mobilfunk und Fleet stehen in [Hardware](konzept-hardware.md) und [Fleet](konzept-fleet.md), der Watchdog in [Rust-Konzept](konzept-rust.md).
+Planungsstand 2.12.2026 (Karte 0B05D15A). **Lino hat am 2.12.2026 alle vier Entscheidungen der Vorlage wie empfohlen getroffen** (Abschnitt „Entscheidungen“) und drei Punkte ergänzt, die hier neu bewertet sind: den befristeten MCP-Zugang je Gateway für die Wartung, die Wahl der Datenbank für Edge-Geräte und eMMC-Verschleißwerte als Telemetrie in Fleet. **Die Pilothardware ist bestellt (Karte 4366C90C): ein Raspberry Pi Compute Module 5 mit 64 GB eMMC.** Das Dokument ist auf dieses Modul umgestellt, die frühere Frage „CM4 oder CM5“ ist beantwortet. Es gibt in diesem Dokument kein Deploy und keine Änderung an einem Gerät. Es vergleicht drei Wege, Updates auf dem Wohnungs-Gateway zurückzurollen, und empfiehlt einen. Die Umsetzung beginnt mit dem Spike auf dem gelieferten Muster (Karte BAC55EB3). Hardware, Mobilfunk und Fleet stehen in [Hardware](konzept-hardware.md) und [Fleet](konzept-fleet.md), der Watchdog in [Rust-Konzept](konzept-rust.md).
 
 ## Kurzfassung und Empfehlung
 
@@ -12,9 +12,13 @@ Planungsstand 2.12.2026 (Karte 0B05D15A). **Lino hat am 2.12.2026 alle vier Ents
 
 btrfs/ZFS-Snapshots und ein reines „read-only plus Datenpartition“ ohne zweiten Slot erfüllen die Anforderungen nicht (Begründung unten). Das Schreibschutz-und-Datenpartition-Prinzip bleibt trotzdem Baustein der Empfehlung.
 
-**Entschieden (2.12.2026): 64 GB eMMC für den Pilot.** Für A/B reichen 16 GB nur knapp, 32 GB waren die Mindestempfehlung der Rechnung unten. Die 64 GB geben zusätzlich Reserve für den Flash-Controller (mehr freie Blöcke senken die Schreibverstärkung, das ist eine allgemeine Eigenschaft von Flash und beim konkreten Modul nicht gemessen). Das Hardware-Konzept nennt 32 GB als Referenz bei A/B. Der Pilot weicht davon bewusst nach oben ab.
+**Entschieden und bestellt (2.12.2026): Compute Module 5 mit 64 GB eMMC (Artikel CM5102064, 2 GB RAM, WLAN) auf dem Trägerboard CM5-IO-WIRELESS-BASE.** Dazu bestellt: Sonoff Dongle Max als Zigbee-Koordinator, CR1220 für die Echtzeituhr, 12-V-Hutschienen-Netzteil, aktive Kühlung, zwei Antennen (WS-18574, RPICM4-A) und ein ESP32-LoRa-Entwicklungsboard für den wM-Bus-Test. **Ein LTE-Modul ist bewusst nicht bestellt.** Der Pilot hängt zunächst an Ethernet oder WLAN. Alles, was dieses Dokument zu LTE sagt (Datenvolumen, Fernzugang über Mobilfunk), gilt erst, wenn ein Modem hinzukommt.
 
-**Offene Punkte, die ein Spike klären muss, bevor die Empfehlung final gilt:** RAUC mit `tryboot` auf dem **CM4** ist in den gefundenen Quellen nur für Pi 5 und CM5 belegt (Abschnitt „Risiken und Spikes“). Welches Modul der Pilot bekommt, entscheidet die Hardware-Karte 4366C90C. Lino tendiert dort zu einer CM5-Variante (noch nicht endgültig), für die der belegte `tryboot`-Weg gilt.
+Für A/B reichen 16 GB nur knapp, 32 GB waren die Mindestempfehlung der Rechnung unten. Die 64 GB geben zusätzlich Reserve für den Flash-Controller (mehr freie Blöcke senken die Schreibverstärkung, das ist eine allgemeine Eigenschaft von Flash und beim gelieferten Modul nicht gemessen). Das Hardware-Konzept nennt 32 GB als Referenz bei A/B. Der Pilot weicht davon bewusst nach oben ab.
+
+**Bootloader-Pfad: RAUC mit `tryboot` auf dem CM5.** Belegt ist dieser Weg in den gefundenen Quellen für Pi 5 und CM5 (Bootlin, Community-Projekt, siehe Quellen). Das CM5 gehört zur selben Familie wie der Pi 5, **am gelieferten Modul ist er trotzdem nicht erprobt.** Der Spike auf dem Muster (Risiko R1) bestätigt ihn oder führt auf den Ausweichweg U-Boot. Ein CM4-Zweig wird nicht weiterverfolgt.
+
+**Offene Punkte für den Spike am Muster:** Stand des Bootloaders (EEPROM) auf dem gelieferten Modul, Verhalten von `tryboot` bei Kaltstart und Stromunterbrechung, die Lebensdauerwerte der eMMC und das Verhalten von `fsync` (R9). Bis dahin ist die Empfehlung eine begründete Annahme, keine Messung.
 
 **Neu aufgenommen (Abschnitte weiter unten):** ein zeitlich befristeter, in Fleet freigegebener MCP-Zugang je Gateway für die Wartung (Empfehlung: ja, mit enger Vorgabe), **SQLite bleibt die Datenbank des Gateways** (mit festgelegter Härtung, kein Wechsel) und **eMMC-Verschleißwerte gehören in die Telemetrie und in die Fleet-Anzeige**.
 
@@ -41,14 +45,14 @@ Zwei Root-Dateisysteme (und zwei kleine Boot-Partitionen), eine gemeinsame Daten
 
 | Werkzeug | Einordnung für thermoctl |
 | --- | --- |
-| **RAUC** (LGPL-2.1) | Reiner Update-Client mit signierten Bundles, Slot-Verwaltung und Bootloader-Anbindung. **Kein eigener Server**, Fleet bleibt der Orchestrator. Bootloader über Rückfallweg `custom`, U-Boot oder GRUB. Für Raspberry Pi gibt es eine belegte Lösung ohne U-Boot über `tryboot` (Bootlin, Pi 5/CM5). |
+| **RAUC** (LGPL-2.1) | Reiner Update-Client mit signierten Bundles, Slot-Verwaltung und Bootloader-Anbindung. **Kein eigener Server**, Fleet bleibt der Orchestrator. Bootloader über Rückfallweg `custom`, U-Boot oder GRUB. Für Raspberry Pi 5 und CM5 gibt es eine belegte Lösung ohne U-Boot über `tryboot` (Bootlin, Community-Projekt). Sie ist der gewählte Pfad für das CM5 des Piloten, am Muster zu bestätigen. |
 | **Mender** (Client Apache-2.0) | Vollständiger Client-Server-Stack mit eigener Geräteverwaltung. Das **doppelt Fleet** (Registrierung, Inventory, Rollouts). Starke Yocto-Anbindung, weniger frei bei eigenem Partitionsschema. |
 | **SWUpdate** (GPLv2, Bibliothek LGPLv2.1) | Sehr flexibel (Handler, Skripte, hawkBit-Anbindung), aber mehr Eigenbau. Sinnvoll, wenn Updatelogik stark von RAUCs Modell abweicht, was hier nicht der Fall ist. |
 
 Lizenzangaben stammen aus Sekundärquellen und sind vor einer Festlegung an den Repositories zu prüfen.
 
 **Stärken:** Der Rückfall braucht keine Hilfe des kaputten Systems (der Bootloader entscheidet). Ein Stromausfall beim Schreiben berührt den aktiven Slot nicht. Kernel, Module und Firmware wechseln zusammen. Signierte Bundles sind der Standard.
-**Schwächen:** Doppelter Platz für das System. Die Datenpartition wird **nicht** mit zurückgerollt (das ist hier gewollt, verlangt aber die Datenregel). Der Bootloader-Pfad ist auf dem CM4 zu belegen.
+**Schwächen:** Doppelter Platz für das System. Die Datenpartition wird **nicht** mit zurückgerollt (das ist hier gewollt, verlangt aber die Datenregel). Der Bootloader-Pfad (`tryboot`) ist auf dem gelieferten CM5 zu bestätigen.
 
 ### Variante 2: Snapshot-Dateisystem (btrfs/ZFS) mit Boot in Snapshot
 
@@ -103,7 +107,7 @@ Der Nutzen der Trennung: Häufige Updates belasten weder den Slot-Mechanismus no
 | `root-a`, `root-b` (ext4, schreibgeschützt) | System | je 2 GiB |
 | `data` (ext4) | DB, Zigbee-/Matter-Speicher, Container-Abbilder, Datenpunkte, Staging, begrenztes Log | Rest (> 50 GiB, davon bewusst ein Teil unbelegt) |
 
-Die Zuteilung ist wie im Hardware-Konzept eine **Hypothese ohne Messung der Abbildgrößen**. Rechnung für 16 GB (≈ 14,9 GiB nutzbar): 2 × 0,25 + 2 × 2 = 4,5 GiB für Slots bleiben ≈ 10,4 GiB für Daten. Davon zwei Anwendungsstände (≈ 4 GiB), Datenbank mit Retention und Zigbee/Matter (≈ 3 GiB), Staging (≈ 2 GiB) ergeben ≈ 9 GiB, **Reserve ≈ 1,4 GiB**. Das geht auf dem Papier, lässt aber keinen Raum für größere Systeme, Datenpunkte oder wachsende Historie. Daraus folgten 32 GB als Mindestempfehlung. Mit den **64 GB des Pilots** bleiben rund 55 GiB für `data`. Der Plan sieht vor, davon nur einen kleineren Teil zu belegen und den Rest freizulassen: Das hält den Spielraum für größere Systeme und Datenpunkte offen und lässt dem Flash-Controller freie Blöcke. Ob eine nicht zugeteilte Zone auf dem gewählten Modul messbar länger hält, zeigt erst die Verschleißtelemetrie (siehe unten).
+Die Zuteilung ist wie im Hardware-Konzept eine **Hypothese ohne Messung der Abbildgrößen**. Rechnung zum Vergleich für 16 GB (≈ 14,9 GiB nutzbar): 2 × 0,25 + 2 × 2 = 4,5 GiB für Slots bleiben ≈ 10,4 GiB für Daten. Davon zwei Anwendungsstände (≈ 4 GiB), Datenbank mit Retention und Zigbee/Matter (≈ 3 GiB), Staging (≈ 2 GiB) ergeben ≈ 9 GiB, **Reserve ≈ 1,4 GiB**. Das geht auf dem Papier, lässt aber keinen Raum für größere Systeme, Datenpunkte oder wachsende Historie. Daraus folgten 32 GB als Mindestempfehlung. Mit den **64 GB des bestellten CM5** bleiben rund 55 GiB für `data`. Der Plan sieht vor, davon nur einen kleineren Teil zu belegen und den Rest freizulassen: Das hält den Spielraum für größere Systeme und Datenpunkte offen und lässt dem Flash-Controller freie Blöcke. Ob eine nicht zugeteilte Zone auf dem gewählten Modul messbar länger hält, zeigt erst die Verschleißtelemetrie (siehe unten).
 
 Containerlaufzeit-Daten liegen auf `data`. Ein Rollback der Laufzeit (anderer Slot, älterer Docker/containerd) trifft dann ein Speicherformat, das ein neueres System angelegt hat. **Das ist ein eigener Prüfpunkt** (siehe Risiken).
 
@@ -197,7 +201,7 @@ Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`
 ## eMMC-Verschleiß
 
 - **Updates sind nicht der Verschleißtreiber.** Ein Systemupdate schreibt den inaktiven Slot einmal (rund 2 GiB), bei vierteljährlichen Updates etwa 8 GiB im Jahr, dazu das Staging-Bundle. Das ist gegenüber den Dauerschreibern (DB, Protokolle, z2m, Container-Logs) klein. Die Zahl hängt von Planwerten ab und ist **nicht gemessen**.
-- **Die eMMC-Haltbarkeit (Schreibzyklen, pSLC-Modus) steht nicht im Repo** und kommt aus dem Datenblatt des konkret bestellten Moduls. Bis dahin ist jede Lebensdauerrechnung eine Annahme.
+- **Die eMMC-Haltbarkeit (Schreibzyklen, pSLC-Modus) steht nicht im Repo** und kommt aus dem Datenblatt des bestellten CM5 (CM5102064). Bis das vorliegt und am Muster ausgelesen ist, ist jede Lebensdauerrechnung eine Annahme.
 - **Maßnahmen, die der Schreibschutz ohnehin bringt:** Root schreibgeschützt, `/var/log` und `/tmp` auf tmpfs, journald flüchtig mit **begrenztem** persistenten Ring auf `data` (kleine feste Obergrenze), Container-Logs begrenzt (Größe/Anzahl), SQLite im WAL-Modus (bereits Stand) mit begrenztem Checkpoint-Takt, Retention der Historie begrenzt (bestehende Retention, vgl. [Hardware-Konzept](konzept-hardware.md)).
 - **Messen statt schätzen:** Beim Pilotmuster Schreibvolumen pro Tag (Kernel-Zähler der eMMC, `/proc/diskstats`) über mehrere Tage protokollieren und gegen das Datenblatt halten. Das ist Teil der Abnahme (unten).
 
@@ -217,7 +221,7 @@ Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`
 
 **Anzeige in Fleet:** Spalte und Detailansicht je Gateway mit Ampel (grün, gelb ab Stufe 70 % bzw. Warnung, rot ab 90 % bzw. „dringend“), Verlauf des Tagesvolumens und Hochrechnung bis zur Stufe 80 % (nur als Schätzung gekennzeichnet). Gelb erzeugt einen Eintrag im Aufgaben-Posteingang, ausdrücklich ohne automatische Wirkung am Gerät. Die Schwellen sind Vorschläge und gehören nach der Pilotmessung festgezogen.
 
-**Lieferantenvorgabe für die Hardware-Karte:** Das bestellte Modul muss die Lebensdauerwerte tatsächlich melden. Ohne diese Werte bleibt nur das Schreibvolumen, und die Lebensdauer wäre eine Rechnung aus dem Datenblatt. Das gehört als Kriterium in die Bestellung des Pilotmusters (Karte 4366C90C).
+**Prüfung am gelieferten Modul:** Das bestellte CM5 muss die Lebensdauerwerte tatsächlich melden. Ob es das tut, war vor der Bestellung nicht geklärt und wird beim Auspacken ausgelesen (Risiko R9). Ohne diese Werte bleibt nur das Schreibvolumen, und die Lebensdauer wäre eine Rechnung aus dem Datenblatt. Dann ist für spätere Geräte ein Modul mit meldenden Werten zu wählen, das Pilotmuster bleibt Testgerät.
 
 ## Stromausfall
 
@@ -226,7 +230,7 @@ Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`
 | Download nach `data/staging` | Staging unvollständig, System unberührt, Download wird fortgesetzt oder verworfen | Hashprüfung vor dem Schreiben. |
 | Schreiben in den inaktiven Slot | Aktiver Slot unberührt, Gerät startet im alten Stand. Der halb beschriebene Slot gilt als ungültig | RAUC trägt den neuen Slot erst nach vollständiger Installation als Startziel ein. |
 | Wechsel der Boot-Reihenfolge | Alter oder neuer Slot, aber nie ein halber Zustand | Muss im Spike nachgewiesen werden. `autoboot.txt` ist klein (Grenze 512 Byte). Schreibreihenfolge und Sync prüfen. |
-| Probestart | **Rückfall auf den alten Slot.** Ein Kaltstart löscht das `tryboot`-Flag (Quelle: CM5-Projekt) | Sicher, aber das Update gilt als gescheitert und die DB kann schon migriert sein. Deshalb N−1. Der Watchdog zählt Fehlversuche und stoppt Wiederholungen. |
+| Probestart | **Rückfall auf den alten Slot.** Ein Kaltstart löscht das `tryboot`-Flag (Quelle: CM5-Projekt, am Muster zu bestätigen) | Sicher, aber das Update gilt als gescheitert und die DB kann schon migriert sein. Deshalb N−1. Der Watchdog zählt Fehlversuche und stoppt Wiederholungen. |
 | Bestätigung | Nach der Bestätigung gilt der neue Stand | Das Umschreiben des Standardslots muss atomar genug sein, im Spike mit Unterbrechungen zu belegen. |
 | Migration der DB | SQLite hält die Transaktion. Bei Abbruch greift die Wiederherstellung aus dem Datenpunkt | Ob die Alembic-Batch-Migrationen auf SQLite vollständig in einer Transaktion laufen, ist **zu prüfen**. |
 
@@ -274,7 +278,7 @@ Das Hardware-Konzept verlangt ohnehin einen Test von Stromausfall und Wiederanla
 - **Zeit:** Das Gateway braucht eine plausible Uhr (RTC, siehe Risiko R4), sonst lehnt es das Token ab.
 - **Welcher Client?** Claude verbindet sich als Client des Wartenden, nicht als eigene Identität mit Dauerrecht. Wer die Freigabe erteilt, verantwortet die Sitzung im Audit.
 - **Kein neuer öffentlicher Pfad:** Der Zugang läuft über den vorhandenen Hub. Eine eigene öffentliche MCP-Adresse je Gateway gibt es nicht.
-- Das Fleet-Repository braucht dafür: Freigabevorgang, Tokenausgabe, Widerruf, Audit-Spiegel und eine eigene Rolle. Das ist **Umsetzung nach der Hardware-Entscheidung**, hier nur das Konzept.
+- Das Fleet-Repository braucht dafür: Freigabevorgang, Tokenausgabe, Widerruf, Audit-Spiegel und eine eigene Rolle. Das ist **Umsetzung nach dem Spike auf dem Pilotmuster**, hier nur das Konzept.
 
 ## Datenbank auf dem Gateway (neu, Frage von Lino)
 
@@ -315,23 +319,23 @@ Es gibt **keine** „IoT-Datenbank“, die besser passt: Die Speziallösungen si
 
 | # | Risiko | Spike / Maßnahme | Nachweis |
 | --- | --- | --- | --- |
-| R1 | **RAUC mit `tryboot` auf dem CM4 ist hier nicht belegt.** Belege gibt es für Pi 5 und CM5 (Bootlin, Community-Projekt). Der Bootloader (EEPROM) muss neu genug sein (Bootlin nennt die Ausgabe 2025-03-10 für `[boot_partition=N]` in `config.txt`). | Laborspike mit dem gewählten Modul: A/B-Image bauen, 3 Rückfallpfade (Bootfehler, Hänger, Kaltstart im Probestart), mindestens 50 Stromunterbrechungen. Ausweichen auf U-Boot (RAUC-Standardpfad), wenn `tryboot` auf dem CM4 nicht trägt. | Messprotokoll, Rückfallzeiten |
+| R1 | **RAUC mit `tryboot` ist für das CM5 belegt, aber am gelieferten Modul nicht erprobt.** Belege gibt es für Pi 5 und CM5 (Bootlin, Community-Projekt). Der Bootloader (EEPROM) muss neu genug sein (Bootlin nennt die Ausgabe 2025-03-10 für `[boot_partition=N]` in `config.txt`). Die Anbindung an RAUC läuft über einen eigenen Bootloader-Pfad (`custom`), den es für das CM5 nur als Community-Arbeit gibt. | Laborspike auf dem CM5102064: EEPROM-Stand prüfen und bei Bedarf aktualisieren, A/B-Image bauen, 3 Rückfallpfade (Bootfehler, Hänger, Kaltstart im Probestart), mindestens 50 Stromunterbrechungen. Ausweichen auf U-Boot (RAUC-Standardpfad), wenn `tryboot` nicht trägt. | Messprotokoll, Rückfallzeiten |
 | R2 | Systemabbild und Baupfad (Yocto, Buildroot oder Debian-/Raspberry-Pi-OS-Basis) sind nicht festgelegt. Schreibschutz und A/B sind mit Yocto/Buildroot einfacher als mit Debian. | Entscheidung im Gateway-Image-Plan, außerhalb dieses Dokuments. | |
 | R3 | Container-Laufzeitdaten auf `data` und Rollback der Laufzeit (älteres Docker/containerd liest neueres Speicherformat?). | Test: System-Rollback nach Containerstart und Abbildzug, dann Start aller Container. Alternative: Abbild-Speicher je Slot oder Laufzeit-Version nur mit Kompatibilitätsmatrix ändern. | Testprotokoll |
 | R4 | Signaturgültigkeit hängt an der Uhr (RTC, Hardware-Konzept). Abgelaufenes Zertifikat oder falsche Uhr verhindert die Installation oder erlaubt Replay alter Bundles. | Zertifikatslaufzeit, Uhr-Plausibilität als Vorbedingung, Schlüsselrotation im Fleet-Konzept ergänzen. | |
 | R5 | Rückfallverhalten der Matter-Bridge gegenüber echten Controllern (Abschnitt Matter). | Test mit Apple Home und Home Assistant: Bridge-Slot-Wechsel, Speicher bleibt, Controller verbindet sich wieder? | Testprotokoll |
 | R6 | `/healthz` zeigt heute keine Regelung. Ohne besseren Zustand bestätigt der Watchdog einen Stand, der nicht regelt. | Lokalen Gesundheitszustand in thermoctl ergänzen (sicherheitsrelevant, Hauptsession gegenlesen). | Test: Zyklus bleibt stehen → ungesund |
-| R7 | LTE-Volumen eines Systembundles. Das Fleet-Konzept rechnet nur mit Anwendungsupdates. | Bundlegröße messen, Delta-Updates (RAUC „adaptive“) als Option prüfen, Quartalsvolumen in die Tarifrechnung aufnehmen. | Messung |
+| R7 | LTE-Volumen eines Systembundles. Das Fleet-Konzept rechnet nur mit Anwendungsupdates. **Für den Pilot ohne Gewicht, weil kein LTE-Modul bestellt ist** (Ethernet oder WLAN). Gilt, sobald ein Modem hinzukommt. | Bundlegröße messen, Delta-Updates (RAUC „adaptive“) als Option prüfen, Quartalsvolumen in die Tarifrechnung aufnehmen, sobald LTE dazukommt. | Messung |
 | R8 | Datenpunkt und N−1 sind neue Pflichten für jede Migration. Ohne Durchsetzung verfällt die Regel. | CI-Job „Vorgänger gegen migrierte DB“ als Pflichtprüfung. | roter Test zuerst (Regel der Projektinhaber), dann CI |
-| R9 | **Das gewählte eMMC-Modul meldet keine Lebensdauerwerte** oder hält `fsync`-Zusagen nicht. | Beim Pilotmuster Register und Kernel-Werte auslesen, Stromunterbrechungstest mit `integrity_check`. Modul ersetzen, wenn eines von beiden fehlt. Als Kriterium in die Bestellung (Karte 4366C90C). | Auslesen, Messprotokoll |
+| R9 | **Die eMMC des bestellten CM5 meldet keine Lebensdauerwerte** oder hält `fsync`-Zusagen nicht. Das Kriterium konnte der Bestellung nicht mehr vorangestellt werden, es ist jetzt eine Prüfung am gelieferten Modul. | Beim Pilotmuster Register und Kernel-Werte auslesen, Stromunterbrechungstest mit `integrity_check`. Fehlt eines von beiden, bleibt das Muster Testgerät, und für spätere Geräte wird ein anderes Modul gewählt (nicht eine andere Datenbank). | Auslesen, Messprotokoll |
 | R10 | MCP-Wartungszugang: Rechte, Datenschutz und Prompt-Injection über Gerätedaten (Abschnitt „Wartungszugang per MCP“). | Stufenmodell, befristetes Token, strukturierte Antworten, Bestätigung für Eingriffe außerhalb der Sitzung, Datenschutzprüfung vor dem Pilot. | Test: Ablauf ohne Fleet-Verbindung, Widerruf, fremdes Gateway, Zugriff nach Fristende |
 | R11 | Heartbeat-Erweiterung für Verschleißwerte (`storage`) ändert das Fleet-Protokoll. | Versionierung im Fleet-Repository, ältere Agenten ohne das Feld bleiben gültig. | Test im Fleet-Repository |
 
 ## Umsetzung nach der Hardware-Entscheidung (Vorschlag, keine Zusage)
 
-Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit eigenem Review.
+Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). Die Schritte unten sind als Karten im Gateway-Image-Plan angelegt (Kartenverweise im Abschnitt „Karten“ der Statusdatei). Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit eigenem Review.
 
-1. **Spike R1** (Labor, Hardware-Entscheidung vorausgesetzt) und Festlegung des Bootloader-Pfads.
+1. **Spike R1** (Labor, auf dem gelieferten CM5102064: `tryboot` bestätigen oder auf U-Boot ausweichen, Lebensdauerwerte und `fsync` prüfen) und Festlegung des Bootloader-Pfads. Karte BAC55EB3.
 2. **Lokaler Gesundheitszustand** in thermoctl (R6) mit Test, der erst rot ist. Sicherheitsrelevant, daher Hauptsession.
 3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen.
 4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken.
@@ -356,12 +360,12 @@ Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit ei
 
 ## Entscheidungen
 
-**Entschieden von Lino am 2.12.2026 (Review 089BE52E): alle vier Entscheidungen der Vorlage wie empfohlen.**
+**Entschieden von Lino am 2.12.2026 (Review 089BE52E): alle vier Entscheidungen der Vorlage wie empfohlen.** Mit der Bestellung der Pilothardware am 2.12.2026 (Karte 4366C90C) ist auch die Frage „welches Modul“ beantwortet: **CM5 mit 64 GB eMMC**, kein CM4.
 
 | # | Frage | Entscheidung |
 | --- | --- | --- |
 | 1 | A/B mit RAUC (zweistufig) oder nur Anwendungsrollback mit Vor-Ort-Systemupdates? | **A/B mit RAUC, zweistufig** (Empfehlung) |
-| 2 | eMMC-Größe für den Pilot | **64 GB** (Lino kauft ein Modul mit 64 GB; die Vorlage empfahl mindestens 32 GB, siehe Einfluss auf Karte 4366C90C) |
+| 2 | eMMC-Größe für den Pilot | **64 GB**, bestellt als CM5102064 (die Vorlage empfahl mindestens 32 GB) |
 | 3 | Rückfallzeit bei fehlendem Fernzugang länger als 15 min? | **Ja, 30 min als benannte Ausnahme** (Empfehlung) |
 | 4 | Verlust von höchstens dem Beobachtungsfenster an Historie bei fehlgeschlagener Migration? | **Ja, bis 10 min, mit Meldung** (Empfehlung) |
 
@@ -370,7 +374,7 @@ Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit ei
 5. **MCP-Wartungszugang einführen?** Ja, nach dem Muster der befristeten Technikerfreigabe: eigener Listener, Token mit Ablauf, drei Stufen (Lesen, Diagnose, Eingriff), Standardstufe Lesen mit höchstens 4 h, Eingriffe nur mit zusätzlicher Bestätigung außerhalb der Sitzung, keine Änderung von Sollwerten, Plänen oder Regelparametern. Alternative: nur SSH wie im Fleet-Konzept.
 6. **Datenschutz der Wartung:** Standardmäßig keine Raum- und Gerätenamen und keine Messreihen in den MCP-Antworten. Ob dafür zusätzlich eine Einwilligung oder vertragliche Grundlage der Mieter nötig ist, klären Lino und die Datenschutzprüfung vor dem Pilot.
 7. **Datenbank:** SQLite bleibt für das Gateway (mit festgeschriebenem Profil und Stromausfall-Prüfung), MariaDB bleibt Wahlmöglichkeit für große Anlagen. Alternative: ein Wechsel nur, falls der Spike zeigt, dass das gewählte Modul `fsync`-Zusagen nicht hält. Dann ersetzt man das Modul, nicht die Datenbank.
-8. **Verschleißwerte in Fleet:** Anzeige je Gateway mit Ampel und Hochrechnung, Eintrag im Posteingang ab gelb, Schwellen nach der Pilotmessung festziehen. Das bestellte Modul muss die Lebensdauerwerte melden (Kriterium der Bestellung).
+8. **Verschleißwerte in Fleet:** Anzeige je Gateway mit Ampel und Hochrechnung, Eintrag im Posteingang ab gelb, Schwellen nach der Pilotmessung festziehen. Ob das bestellte CM5 die Lebensdauerwerte meldet, wird am gelieferten Modul geprüft (R9). Meldet es sie nicht, ändert sich die Anzeige nicht, sie zeigt dann nur Schreibvolumen und Füllstand.
 
 ## Quellen
 
@@ -386,4 +390,4 @@ Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit ei
 - JEDEC eMMC 5.1 (JESD84-B51), Register `DEVICE_LIFE_TIME_EST_TYP_A/B` und `PRE_EOL_INFO`; Linux-Kernel, [`drivers/mmc/core/mmc.c`](https://github.com/torvalds/linux/blob/master/drivers/mmc/core/mmc.c) (sysfs-Attribute `life_time`, zwei Werte, und `pre_eol_info`; im Quelltext am 2.12.2026 gesehen, die ABI-Dokumentation nennt sie nicht).
 - [Model Context Protocol, Spezifikation zu Autorisierung und Sicherheit](https://modelcontextprotocol.io/specification) (Rechtemodell, Eingaben aus Fremdtext).
 
-Die Quellen wurden am 2.12.2026 gesucht, nicht im Einzelnen geprüft. Die Aussage, dass `tryboot` und RAUC auf dem **CM4** funktionieren, ist durch sie **nicht** belegt.
+Die Quellen wurden am 2.12.2026 gesucht, nicht im Einzelnen geprüft. Die Quellen belegen `tryboot` mit RAUC für Pi 5 und CM5, nicht für das konkret gelieferte Modul. Das bestätigt erst der Spike (R1). Für das CM4 gibt es keine Quelle, es wird nicht weiterverfolgt.

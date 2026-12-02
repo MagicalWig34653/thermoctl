@@ -47,9 +47,12 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).
 - **Rollback-fähige Gateway-Updates (Konzept, 2.12.2026, Karte 0B05D15A):**
   [Entscheidungsvorlage](konzept-gateway-updates.md). Empfehlung: Anwendungsupdates per Container-Austausch im Watchdog,
-  Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`), 32 GB eMMC; Daten nach der Regel
-  „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Nichts umgesetzt;
-  offen: Spike RAUC mit `tryboot` auf dem CM4 und vier Entscheidungen am Dokumentende.
+  Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`); Daten nach der Regel
+  „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Entschieden (Lino,
+  2.12.2026): die vier Fragen der Vorlage wie empfohlen; Pilot-Hardware bestellt (CM5 mit 64 GB eMMC,
+  CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Nichts umgesetzt; offen: Spike RAUC mit
+  `tryboot` am gelieferten CM5 (Karte BAC55EB3, Ausweichweg U-Boot) und die Fragen 5 bis 8 am Dokumentende
+  (MCP-Wartungszugang, Datenschutz, Datenbank, Verschleißwerte).
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich
