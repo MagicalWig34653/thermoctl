@@ -59,12 +59,12 @@ async def _status(port: int) -> dict[str, Any]:
             await writer.wait_closed()
 
 
-async def _wait_for_status(port: int, status: str) -> None:
+async def _wait_for_status(port: int, status: str) -> dict[str, Any]:
     async with asyncio.timeout(8):
         while True:
             result = await _status(port)
             if result["status"] == status:
-                return
+                return result
             await asyncio.sleep(0.02)
 
 
@@ -96,13 +96,13 @@ async def test_gateway_confirmation(
     if scenario != "coordinator":
         responses.set()
     monkeypatch.setattr(gateway_health, "_COORDINATOR_POLL_SECONDS", 0.15)
-    monkeypatch.setattr(gateway_health, "_COORDINATOR_MAX_AGE_SECONDS", 0.45)
+    monkeypatch.setattr(gateway_health, "_COORDINATOR_MAX_AGE_SECONDS", 0.8)
     proceed = asyncio.Event()
     proceed.set()
 
     async def interval(_factory: object) -> float:
         await proceed.wait()
-        return 0.25
+        return 0.4
 
     monkeypatch.setattr(shadow_loop, "_shadow_interval_s", interval)
     async with AsyncExitStack() as stack:
@@ -158,6 +158,7 @@ async def test_gateway_confirmation(
                 # The broker remembers the old online state without a running source.
                 await _until(lambda: app.state.bridge_reachable is True)
                 await asyncio.sleep(0.25)
+                await zigbee.publish("zigbee2mqtt/bridge/response/health_check", "x" * 4097, qos=1)
                 await zigbee.publish("zigbee2mqtt/bridge/response/health_check", "not-json", qos=1)
                 await zigbee.publish("zigbee2mqtt/bridge/response/health_check", json.dumps({
                     "transaction": "from-before-start", "status": "ok", "data": {"healthy": True},
@@ -185,8 +186,8 @@ async def test_gateway_confirmation(
                 assert private.status_code == 404
         elif scenario == "cycle_stale":
             proceed.clear()
-            await _wait_for_status(port, status="unhealthy")
-            assert not (await _status(port))["checks"]["cycles"]
+            unhealthy = await _wait_for_status(port, status="unhealthy")
+            assert not unhealthy["checks"]["cycles"]
             proceed.set()
             await _wait_for_status(port, status="observing")
             await _wait_for_status(port, status="healthy")
@@ -197,8 +198,8 @@ async def test_gateway_confirmation(
                 claim.holder_id = "other-instance"
                 claim.expires_at = datetime(2099, 1, 1)
                 session.commit()
-            await _wait_for_status(port, status="unhealthy")
-            assert not (await _status(port))["checks"]["cycles"]
+            unhealthy = await _wait_for_status(port, status="unhealthy")
+            assert not unhealthy["checks"]["cycles"]
         elif scenario in {"cycle_failure", "zone_failure"}:
             def failed(*_args: object, **_kwargs: object) -> None:
                 raise RuntimeError("controlled cycle failure")
@@ -210,8 +211,8 @@ async def test_gateway_confirmation(
                     fault.setattr(shadow_run, "_process_zone", failed)
                 else:
                     fault.setattr(shadow_loop, "advance_zone_state", failed)
-                await _wait_for_status(port, status="unhealthy")
-                assert not (await _status(port))["checks"]["cycles"]
+                unhealthy = await _wait_for_status(port, status="unhealthy")
+                assert not unhealthy["checks"]["cycles"]
             await _wait_for_status(port, status="observing")
             with Session(engine) as session:
                 assert session.execute(text(
@@ -221,8 +222,8 @@ async def test_gateway_confirmation(
             with engine.begin() as connection:
                 revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
                 connection.execute(text("UPDATE alembic_version SET version_num = 'old'"))
-            await _wait_for_status(port, status="unhealthy")
-            assert not (await _status(port))["checks"]["database"]
+            unhealthy = await _wait_for_status(port, status="unhealthy")
+            assert not unhealthy["checks"]["database"]
             with engine.begin() as connection:
                 connection.execute(
                     text("UPDATE alembic_version SET version_num = :revision"),
@@ -231,8 +232,8 @@ async def test_gateway_confirmation(
             await _wait_for_status(port, status="observing")
         elif scenario in {"broker", "external"}:
             await broker_stack.aclose()
-            await _wait_for_status(port, status="unhealthy")
-            assert not (await _status(port))["checks"]["broker"]
+            unhealthy = await _wait_for_status(port, status="unhealthy")
+            assert not unhealthy["checks"]["broker"]
         elif scenario == "coordinator":
             await zigbee.publish("zigbee2mqtt/bridge/state", '"offline"', qos=1)
             await _until(lambda: app.state.bridge_reachable is False)
@@ -243,8 +244,8 @@ async def test_gateway_confirmation(
             await _wait_for_status(port, status="observing")
             await _wait_for_status(port, status="healthy")
             responses.clear()
-            await _wait_for_status(port, status="unhealthy")
-            assert not (await _status(port))["checks"]["coordinator"]
+            unhealthy = await _wait_for_status(port, status="unhealthy")
+            assert not unhealthy["checks"]["coordinator"]
 
     with pytest.raises(ConnectionRefusedError):
         await _status(port)
