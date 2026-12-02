@@ -24,6 +24,11 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Entrypoint (seit 0.29.0, Karten 1B735268, 55BBF5A2):** Im MCP-Portmodus bleibt die Ende-FIFO auf
   fd 3 offen; enden Web und MCP gleichzeitig, kann die zweite Meldung nicht mehr blockieren und den Container
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).
+- **Rollback-fähige Gateway-Updates (Konzept, 2.12.2026, Karte 0B05D15A):**
+  [Entscheidungsvorlage](konzept-gateway-updates.md). Empfehlung: Anwendungsupdates per Container-Austausch im Watchdog,
+  Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`), 32 GB eMMC; Daten nach der Regel
+  „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Nichts umgesetzt;
+  offen: Spike RAUC mit `tryboot` auf dem CM4 und vier Entscheidungen am Dokumentende.
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich
