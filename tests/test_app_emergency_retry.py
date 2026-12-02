@@ -1,4 +1,4 @@
-"""Dreistufiger Meldezustand der Notbetrieb-Meldungen (`app.py::_emergency_notices`).
+"""Dreistufiger Meldezustand der Notbetrieb-Meldungen (`fault_dispatch.py::_emergency_notices`).
 
 Vor dem Versand wird ein Zwischenzustand committet (`melden_laeuft` bzw.
 `entwarnung_laeuft`), nach dem Versand der Endzustand (`gemeldet` bzw.
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from tests.helpers import create_settings, create_zone, source
@@ -389,3 +390,43 @@ async def test_the_shadow_loop_with_the_notice_kind_switched_off_sends_nothing(
 
     assert sender.sent == []
     assert _state(fabrik, episode_id) == "gemeldet"
+
+
+@pytest.mark.anyio
+async def test_a_failing_state_write_after_the_send_is_logged_and_repeated_next_cycle(
+    fabrik: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Entflechten L5, `except`-Pruefung: the send went out, but the write that moves the
+    episode on fails (database locked, connection gone). That must not leave the dispatch
+    task with a bare exception only asyncio reports at garbage collection: it is logged
+    with the episode, the episode stays in its intermediate state, and the next cycle
+    repeats the notice once -- 'lieber eine doppelte als eine fehlende Meldung'."""
+    sender = Sender()
+    monkeypatch.setattr(fault_dispatch, "deliver", sender)
+    episode_id = _seed(fabrik)
+    dispatches = _cycle(fabrik)
+
+    def _broken_scope(_factory: object) -> object:
+        raise OperationalError("UPDATE sensor_failure_episode", {}, Exception("database is locked"))
+
+    monkeypatch.setattr(fault_dispatch, "session_scope", _broken_scope)
+    fault_dispatch._emergency_in_flight.add(episode_id)
+    with caplog.at_level(logging.ERROR, logger=fault_dispatch.log.name):
+        await _send(fabrik, dispatches)  # must not raise
+
+    assert [r.levelno for r in caplog.records if r.name == fault_dispatch.log.name] == [
+        logging.ERROR
+    ]
+    assert caplog.records[-1].__dict__["schluessel"] == dispatches[0].notice.key
+    assert len(sender.sent) == 1
+    assert _state(fabrik, episode_id) == "melden_laeuft"
+    assert fault_dispatch._emergency_in_flight == set()
+
+    monkeypatch.setattr(fault_dispatch, "session_scope", session_scope)
+    again = _cycle(fabrik)
+    assert [(d.episode_id, d.is_retry) for d in again] == [(episode_id, True)]
+    await _send(fabrik, again)
+    assert _state(fabrik, episode_id) == "gemeldet"
+    assert len(sender.sent) == 2

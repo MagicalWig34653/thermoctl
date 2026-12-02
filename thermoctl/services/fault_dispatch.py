@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from thermoctl import audit
@@ -252,6 +253,11 @@ async def _deliver_emergency_notice(
             try:
                 delivered = await deliver(factory, settings, dispatch.notice) is not False
             except Exception:
+                # Deliberately broad (Entflechten L5, checked): `deliver` catches its own
+                # transport errors, so what lands here is an unforeseen one -- and for a
+                # fault notice every kind must count as "not delivered" (episode stays in
+                # its intermediate state, the next cycle repeats once), never as a task
+                # that dies and leaves the episode neither reported nor retried.
                 log.exception(
                     "Notbetrieb-Meldung konnte nicht versendet werden",
                     extra={"schluessel": dispatch.notice.key},
@@ -269,13 +275,26 @@ async def _deliver_emergency_notice(
                 "es folgt kein weiterer",
                 extra={"schluessel": dispatch.notice.key},
             )
-        with session_scope(factory) as session:
-            episode = session.get(SensorFailureEpisode, dispatch.episode_id)
-            if (
-                episode is not None
-                and _EMERGENCY_FINAL_STATE.get(episode.notification_state) == dispatch.final_state
-            ):
-                episode.notification_state = dispatch.final_state
+        try:
+            with session_scope(factory) as session:
+                episode = session.get(SensorFailureEpisode, dispatch.episode_id)
+                if (
+                    episode is not None
+                    and _EMERGENCY_FINAL_STATE.get(episode.notification_state)
+                    == dispatch.final_state
+                ):
+                    episode.notification_state = dispatch.final_state
+        except SQLAlchemyError:
+            # Narrow on purpose (Entflechten L5): only a database failure is expected
+            # here (locked, connection gone). Before, it ended this fire-and-forget task
+            # with an exception nobody retrieves -- asyncio reported it, unstructured,
+            # at garbage collection. The episode stays in its intermediate state, so the
+            # next cycle repeats the notice once (a duplicate, never a missing one).
+            log.exception(
+                "Notbetrieb-Episode konnte nach dem Versand nicht weitergeschaltet "
+                "werden -- der nächste Zyklus wiederholt die Meldung einmal",
+                extra={"schluessel": dispatch.notice.key},
+            )
     finally:
         _emergency_in_flight.discard(dispatch.episode_id)
 
