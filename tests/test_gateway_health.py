@@ -3,7 +3,8 @@
 import asyncio
 import json
 import socket
-from contextlib import AsyncExitStack, closing
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager, closing, suppress
 from datetime import datetime
 from typing import Any
 
@@ -20,7 +21,32 @@ from tests.test_migrations import _alembic
 from thermoctl.app import create_app
 from thermoctl.config import get_settings
 from thermoctl.db.models.operations import ClusterClaim
-from thermoctl.services import shadow_loop, shadow_run
+from thermoctl.services import gateway_health, shadow_loop, shadow_run
+
+
+@asynccontextmanager
+async def _zigbee_responses(
+    client: aiomqtt.Client, allowed: asyncio.Event,
+) -> AsyncIterator[None]:
+    request = "zigbee2mqtt/bridge/request/health_check"
+    response = "zigbee2mqtt/bridge/response/health_check"
+    await client.subscribe(request)
+
+    async def respond() -> None:
+        async for message in client.messages:
+            if str(message.topic) == request and allowed.is_set():
+                transaction = json.loads(bytes(message.payload))["transaction"]
+                await client.publish(response, json.dumps({
+                    "transaction": transaction, "status": "ok", "data": {"healthy": True},
+                }), qos=1)
+
+    task = asyncio.create_task(respond())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError, aiomqtt.MqttError):
+            await task
 
 
 async def _status(port: int) -> dict[str, Any]:
@@ -66,6 +92,11 @@ async def test_gateway_confirmation(
     monkeypatch.setenv("THERMOCTL_MATTER_BRIDGE", "on")
     monkeypatch.setenv("THERMOCTL_LOOP_MONITOR_ENABLED", "false")
     needs_primary = scenario in {"broker", "coordinator", "external", "mqtt_only"}
+    responses = asyncio.Event()
+    if scenario != "coordinator":
+        responses.set()
+    monkeypatch.setattr(gateway_health, "_COORDINATOR_POLL_SECONDS", 0.15)
+    monkeypatch.setattr(gateway_health, "_COORDINATOR_MAX_AGE_SECONDS", 0.45)
     proceed = asyncio.Event()
     proceed.set()
 
@@ -102,6 +133,13 @@ async def test_gateway_confirmation(
             zone = create_zone(session, "Wohnraum")
             zone_id = zone.id
             session.commit()
+        if scenario == "coordinator":
+            async with aiomqtt.Client(
+                "127.0.0.1", broker_port, username="zigbee-test", password="test-only",
+            ) as cached_source:
+                await cached_source.publish(
+                    "zigbee2mqtt/bridge/state", '"online"', qos=1, retain=True,
+                )
         await stack.enter_async_context(app.router.lifespan_context(app))
 
         assert (await _status(port))["status"] == "unhealthy"
@@ -115,7 +153,22 @@ async def test_gateway_confirmation(
                 "127.0.0.1", external_port if scenario == "external" else broker_port,
                 username="zigbee-test", password="test-only",
             ))
-            await zigbee.publish("zigbee2mqtt/bridge/state", '"online"', qos=1)
+            await stack.enter_async_context(_zigbee_responses(zigbee, responses))
+            if scenario == "coordinator":
+                # The broker remembers the old online state without a running source.
+                await _until(lambda: app.state.bridge_reachable is True)
+                await asyncio.sleep(0.25)
+                await zigbee.publish("zigbee2mqtt/bridge/response/health_check", "not-json", qos=1)
+                await zigbee.publish("zigbee2mqtt/bridge/response/health_check", json.dumps({
+                    "transaction": "from-before-start", "status": "ok", "data": {"healthy": True},
+                }), qos=1, retain=True)
+                await asyncio.sleep(1.7)
+                state = await _status(port)
+                assert state["checks"]["cycles"]
+                assert not state["checks"]["coordinator"]
+                responses.set()
+            else:
+                await zigbee.publish("zigbee2mqtt/bridge/state", '"online"', qos=1)
 
         await _wait_for_status(port, status="observing")
         await _wait_for_status(port, status="healthy")
@@ -187,7 +240,11 @@ async def test_gateway_confirmation(
             # message must not preserve the previous observation window.
             await zigbee.publish("zigbee2mqtt/bridge/state", '"online"', qos=1)
             await _until(lambda: app.state.bridge_reachable is True)
-            assert (await _status(port))["status"] == "observing"
+            await _wait_for_status(port, status="observing")
+            await _wait_for_status(port, status="healthy")
+            responses.clear()
+            await _wait_for_status(port, status="unhealthy")
+            assert not (await _status(port))["checks"]["coordinator"]
 
     with pytest.raises(ConnectionRefusedError):
         await _status(port)

@@ -167,8 +167,12 @@ Bestätigung. Der öffentliche HTTP-Check `/healthz` behält seinen bisherigen V
 - Die Datenbankrevision wird einmal pro Sekunde geprüft. Ein Ergebnis verfällt drei
   Sekunden nach Beginn seiner Abfrage. Auch fehlende Migrationsdateien, ein fehlender
   Versionsstempel oder mehrere Stempel verhindern die Bestätigung.
-- Jede konfigurierte MQTT-Verbindung zählt. Zigbee2MQTT muss auf der ausgewählten Quelle
-  `bridge/state` als online melden, nach MQTT-Abbruch auch beim neuen Verbindungsaufbau.
+- Jede konfigurierte MQTT-Verbindung zählt. Auf der ausgewählten Zigbee2MQTT-Quelle
+  braucht es eine Online-Meldung auf `bridge/state` und eine frische, zur Transaktions-ID
+  passende Antwort auf `health_check`. Der Dienst fragt alle zehn Sekunden an, eine
+  erfolgreiche Antwort gilt 25 Sekunden. Eine Offline-Meldung oder der Abbruch der
+  Verbindung zur Quelle entwertet beide Signale. Das prüft die von Zigbee2MQTT gemeldete
+  Koordinator-Verfügbarkeit. Die [MQTT-Rechtematrix](mqtt.md) nennt beide Health-Topics.
   Externe Zigbee2MQTT-Quellen zählen immer. Wenn der primäre Broker ausschließlich für
   Home Assistant oder Matter verwendet wird, lässt sich die lokale Zigbee-Prüfung mit
   `THERMOCTL_GATEWAY_HEALTH_REQUIRE_LOCAL_ZIGBEE=false` deaktivieren.

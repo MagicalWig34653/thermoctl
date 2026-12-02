@@ -6,22 +6,30 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from time import monotonic
 from typing import Literal
+from uuid import uuid4
 
+from aiomqtt import MqttError
 from sqlalchemy import Engine
 
 from thermoctl.db.schema_state import database_heads, migration_head
 from thermoctl.integrations.mqtt.client import MqttClient
+from thermoctl.integrations.mqtt.zigbee2mqtt import health_request_topic
 
 _DATABASE_POLL_SECONDS = 1.0
 _DATABASE_MAX_AGE_SECONDS = 3.0
+_COORDINATOR_POLL_SECONDS = 10.0
+_COORDINATOR_MAX_AGE_SECONDS = 25.0
 Status = Literal["unhealthy", "observing", "healthy"]
 
 
 class GatewayHealth:
     def __init__(self, window_seconds: int, *, require_coordinator: bool) -> None:
         self.clients: list[MqttClient] = []
+        self.coordinator: tuple[MqttClient, str] | None = None
         self._require_coordinator = require_coordinator
         self._coordinator_online = False
+        self._coordinator_expires = 0.0
+        self._transaction: str | None = None
         self._window_seconds = window_seconds
         self._good_since: float | None = None
         self._cycles = 0
@@ -45,12 +53,35 @@ class GatewayHealth:
 
     def coordinator_changed(self, online: bool) -> None:
         self._coordinator_online = online
+        if not online:
+            self._coordinator_expires = 0.0
+            self._transaction = None
         self._sample(monotonic())
+
+    def coordinator_response(self, payload: bytes) -> None:
+        if self._transaction is None or len(payload) > 4096:
+            return
+        try:
+            response = json.loads(payload)
+        except ValueError:
+            return
+        if not isinstance(response, dict) or response.get("transaction") != self._transaction:
+            return
+        self._transaction = None
+        data = response.get("data")
+        healthy = (
+            response.get("status") == "ok" and isinstance(data, dict)
+            and data.get("healthy") is True
+        )
+        now = monotonic()
+        self._sample(now)
+        self._coordinator_expires = now + _COORDINATOR_MAX_AGE_SECONDS if healthy else 0.0
+        self._sample(now)
 
     def broker_disconnected(self, *, carries_coordinator: bool) -> None:
         if carries_coordinator:
             # Require a fresh bridge state on this MQTT session.
-            self._coordinator_online = False
+            self.coordinator_changed(False)
         self._good_since = None
 
     def _sample(self, now: float) -> tuple[Status, dict[str, bool]]:
@@ -58,7 +89,9 @@ class GatewayHealth:
             "database": now < self._database_expires,
             "cycles": self._cycles >= 2 and now < self._cycle_expires,
             "broker": all(client.connected for client in self.clients),
-            "coordinator": not self._require_coordinator or self._coordinator_online,
+            "coordinator": not self._require_coordinator or (
+                self._coordinator_online and now < self._coordinator_expires
+            ),
         }
         if not all(checks.values()):
             self._good_since = None
@@ -82,6 +115,19 @@ class GatewayHealth:
             self._sample(now)
             await asyncio.sleep(_DATABASE_POLL_SECONDS)
 
+    async def _watch_coordinator(self, client: MqttClient, base: str) -> None:
+        topic = health_request_topic(base)
+        while True:
+            if client.connected and self._coordinator_online:
+                # A retained online state may outlive Zigbee2MQTT after a broker
+                # crash. Only a response to this process's fresh request counts.
+                self._transaction = uuid4().hex
+                with suppress(MqttError):
+                    await client.publishing(
+                        topic, json.dumps({"transaction": self._transaction}), switches=False
+                    )
+            await asyncio.sleep(_COORDINATOR_POLL_SECONDS)
+
     def _send(self, _reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         status, checks = self._sample(monotonic())
         # One small, fixed-shape response per connection, independent of input.
@@ -93,10 +139,14 @@ class GatewayHealth:
         head = migration_head()
         server = await asyncio.start_server(self._send, host="127.0.0.1", port=port)
         async with server:
-            database_watch = asyncio.create_task(self._watch_database(engine, head))
+            tasks = [asyncio.create_task(self._watch_database(engine, head))]
+            if self.coordinator is not None:
+                tasks.append(asyncio.create_task(self._watch_coordinator(*self.coordinator)))
             try:
                 yield
             finally:
-                database_watch.cancel()
-                with suppress(asyncio.CancelledError):
-                    await database_watch
+                for task in tasks:
+                    task.cancel()
+                for task in tasks:
+                    with suppress(asyncio.CancelledError):
+                        await task

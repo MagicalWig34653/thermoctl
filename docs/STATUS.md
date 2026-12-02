@@ -4,7 +4,8 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Gateway-Updateprüfung (R6):** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
   den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
-  vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Der Watchdog kann
+  vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss
+  eine aktuelle Health-Antwort zur Anfrage passen. Der Watchdog kann
   nach dem durchgängigen Beobachtungsfenster (Standard 600 s) den Probestart bestätigen.
   [Konfiguration und Protokoll](konzept-gateway-updates.md#lokaler-prüfanschluss-r6).
 - **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
