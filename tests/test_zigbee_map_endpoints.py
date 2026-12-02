@@ -385,3 +385,21 @@ async def test_device_of_another_integration_with_the_same_external_id_is_not_ma
     nodes = {n["id"]: n for n in client.get("/ui-api/zigbee-map").json()["nodes"]}
     for ident in ("0x00124b0000000004", "0x00124b0000000005"):
         assert nodes[ident]["device_id"] is None and nodes[ident]["rooms"] == []
+
+
+@pytest.mark.anyio
+async def test_get_reports_request_timed_out_while_state_stays_ok(
+    client: TestClient, client_als: Als, spy: Spy
+) -> None:
+    clock = _Clock()
+    _app(client).state.zigbee_map = zm.ZigbeeMapState(clock=clock)
+    client = client_als(MANAGE)
+    assert client.get("/ui-api/zigbee-map").json()["request_timed_out"] is False
+    await _deliver(client, "gesund.json")
+    clock.advance(1)
+    assert _post(client).status_code == 202
+    body = client.get("/ui-api/zigbee-map").json()
+    assert body["state"] == "requested" and body["request_timed_out"] is False
+    clock.advance(180)
+    body = client.get("/ui-api/zigbee-map").json()
+    assert body["state"] == "ok" and body["request_timed_out"] is True

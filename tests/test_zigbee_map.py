@@ -288,3 +288,31 @@ def test_response_without_request_is_still_taken() -> None:
     state = zm.ZigbeeMapState(clock=Clock())
     assert state.accept(fixture("gesund.json")) is True
     assert state.status() == "ok"
+
+
+def test_unanswered_request_times_out_but_the_old_map_stays_ok() -> None:
+    """Befund 5: `state` bleibt `ok`, `request_timed_out` verrät den ausgebliebenen Abruf."""
+    clock = Clock()
+    state = zm.ZigbeeMapState(clock=clock)
+    assert state.request_timed_out() is False
+    state.accept(fixture("gesund.json"))
+    clock.advance(10)
+    state.mark_requested()
+    clock.advance(179)
+    assert state.status() == "requested" and state.request_timed_out() is False
+    clock.advance(1)
+    assert state.status() == "ok" and state.request_timed_out() is True
+
+
+def test_answer_after_the_request_clears_the_timeout() -> None:
+    clock = Clock()
+    state = zm.ZigbeeMapState(clock=clock)
+    state.mark_requested()
+    clock.advance(500)
+    assert state.request_timed_out() is True and state.status() == "none"
+    state.accept(fixture("gesund.json"))
+    assert state.request_timed_out() is False
+    state.mark_requested()
+    clock.advance(200)
+    state.restore_request(None)
+    assert state.request_timed_out() is False

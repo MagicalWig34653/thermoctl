@@ -167,6 +167,9 @@ Zigbee2MQTT liefert dabei nur die Verbindungsqualität (LQI, 0 bis 255), kein RS
 das Konto von thermoctl per ACL einschränkt, muss das Abo der Antwort **und** das
 Veröffentlichen der Anfrage freigeben (siehe die Regeln oben); sonst bleibt die Seite
 bei „angefragt", ohne dass sonst etwas ausfällt.
+Bleibt die Antwort länger als 180 Sekunden aus, fällt `state` wieder auf `ok` (mit
+älterer Karte) bzw. `none` zurück; das Feld `request_timed_out` in der Antwort von
+`GET /ui-api/zigbee-map` ist dann `true`, bis wieder eine Antwort eingeht.
 
 `<basis>` ist `THERMOCTL_MQTT_BASE_TOPIC`, standardmäßig `zigbee2mqtt`.
 

@@ -6,6 +6,12 @@ Zigbee2MQTT answers `bridge/request/networkmap` (type `raw`) on
 rooms happens in the endpoint.
 
 Zigbee2MQTT reports only `linkquality` (LQI, 0-255), no RSSI.
+
+Contract of `GET /ui-api/zigbee-map` (state part): `state` is `none | requested | ok |
+error`. After `REQUEST_WINDOW_S` without an answer a request no longer counts as
+`requested`; with an old map `state` is then `ok` again. `request_timed_out` (bool) is true
+exactly while `requested_at` is set, older than `REQUEST_WINDOW_S` and no answer (map or
+error) arrived since -- so the UI can tell "old map, refresh failed" from "old map, fine".
 """
 
 import json
@@ -271,13 +277,33 @@ class ZigbeeMapState:
         remaining = (due - self._clock()).total_seconds()
         return max(0, int(-(-remaining // 1)))
 
-    def status(self) -> Status:
-        now = self._clock()
+    def _unanswered(self) -> bool:
+        """A request exists and no answer (map or error) arrived since."""
         asked = self.requested_at
-        if asked is not None and (now - asked).total_seconds() < REQUEST_WINDOW_S:
-            answered = max((t for t in (self.taken_at, self._error_at) if t), default=None)
-            if answered is None or answered < asked:
-                return "requested"
+        if asked is None:
+            return False
+        answered = max((t for t in (self.taken_at, self._error_at) if t), default=None)
+        return answered is None or answered < asked
+
+    def request_timed_out(self) -> bool:
+        """The last request got no answer within `REQUEST_WINDOW_S`.
+
+        `status()` falls back to `ok` (old map) or `none` after the window; this flag is how
+        the caller still learns that the refresh itself failed.
+        """
+        asked = self.requested_at
+        if asked is None or not self._unanswered():
+            return False
+        return (self._clock() - asked).total_seconds() >= REQUEST_WINDOW_S
+
+    def status(self) -> Status:
+        asked = self.requested_at
+        if (
+            asked is not None
+            and (self._clock() - asked).total_seconds() < REQUEST_WINDOW_S
+            and self._unanswered()
+        ):
+            return "requested"
         if self.error is not None:
             return "error"
         return "ok" if self.snapshot is not None else "none"
