@@ -2,6 +2,7 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
+from sqlalchemy.engine import Connection
 
 from thermoctl.config import get_settings
 from thermoctl.db.base import Base
@@ -39,15 +40,26 @@ def run_migrations_online() -> None:
         # Wirkt für jeden Alembic-Aufruf, auch von Hand -- nicht nur beim
         # Containerstart -- weil sie hier sitzt und nicht im Entrypoint.
         with migration_lock(verbindung, config.get_main_option("sqlalchemy.url")):
-            context.configure(
-                connection=verbindung,
-                target_metadata=target_metadata,
-                # Pflicht für SQLite: dort gibt es kein ALTER TABLE für Constraints,
-                # Alembic baut die Tabelle stattdessen neu auf.
-                render_as_batch=True,
-            )
-            with context.begin_transaction():
-                context.run_migrations()
+            if verbindung.dialect.name == "sqlite":
+                # pysqlite beginnt im Standardmodus bei DDL keine Transaktion.
+                # Auch CREATE TABLE der Batch-Kopie und Versionszeile müssen
+                # gemeinsam zurückrollen, wenn eine spätere Revision fehlschlägt.
+                with verbindung.begin():
+                    verbindung.exec_driver_sql("BEGIN IMMEDIATE")
+                    _migrate(verbindung, transactional_ddl=True)
+            else:
+                _migrate(verbindung, transactional_ddl=False)
+
+
+def _migrate(connection: Connection, *, transactional_ddl: bool) -> None:
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        render_as_batch=True,
+        transactional_ddl=transactional_ddl,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
 
 
 if context.is_offline_mode():

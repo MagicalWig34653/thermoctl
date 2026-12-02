@@ -116,7 +116,7 @@ def migration_lock(connection: Connection, url: str) -> Iterator[None]:
     """
     backend = _make_url(url).get_backend_name()
     if backend == "sqlite":
-        with _sqlite_file_lock(url, _timeout_seconds()):
+        with sqlite_migration_lock(url):
             yield
     else:
         with _mariadb_named_lock(connection, _timeout_seconds()):
@@ -149,9 +149,10 @@ def _mariadb_named_lock(connection: Connection, timeout: int) -> Iterator[None]:
 
 
 @contextlib.contextmanager
-def _sqlite_file_lock(url: str, timeout: int) -> Iterator[None]:
+def sqlite_migration_lock(url: str) -> Iterator[None]:
     import fcntl
 
+    timeout = _timeout_seconds()
     database = _make_url(url).database
     if not database or database == ":memory:":
         # Belongs to exactly one process by construction -- nothing to

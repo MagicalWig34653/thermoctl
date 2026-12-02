@@ -2,6 +2,12 @@
 
 Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Gateway-Datenpunkt:** `thermoctl datenpunkt` erstellt eine geprüfte Online-Kopie der SQLite-DB
+  oder einen transaktionalen MariaDB-Dump und hält die beiden jüngsten Datenpunkte vor. Optionale
+  Zigbee2MQTT- und Matter-Speicher dienen der Notfallwiederherstellung. Der Watchdog kann die
+  Zigbee-Kopplung sperren und den Ausfallgrund für eine gezielte Wiederherstellung übergeben.
+  SQLite-Alembic-Migrationen führen auch Batch-DDL in einer Transaktion aus. Bedienung und
+  Voraussetzungen stehen im [Datenpunkt-Handbuch](datenpunkt.md).
 - **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
 - **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
   `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das skalierbare Diagramm
@@ -50,7 +56,7 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`); Daten nach der Regel
   „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Entschieden (Lino,
   2.12.2026): die vier Fragen der Vorlage wie empfohlen; Pilot-Hardware bestellt (CM5 mit 64 GB eMMC,
-  CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Nichts umgesetzt; offen: Spike RAUC mit
+  CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Offen: Spike RAUC mit
   `tryboot` am gelieferten CM5 (Karte BAC55EB3, Ausweichweg U-Boot) und die Fragen 5 bis 8 am Dokumentende
   (MCP-Wartungszugang, Datenschutz, Datenbank, Verschleißwerte).
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),

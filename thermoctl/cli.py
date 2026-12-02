@@ -5,13 +5,17 @@ import uvicorn
 from sqlalchemy.orm import Session
 
 from thermoctl.config import get_settings
+from thermoctl.datenpunkt_cli import run as run_datenpunkt
 from thermoctl.db.engine import create_engine_from_settings
 from thermoctl.domain.zones import matter_zones
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["datenpunkt"]:
+        run_datenpunkt(sys.argv[2:])
+        return
     settings = get_settings()
-    # Einziger Unterbefehl. Alles andere wird wie bisher ignoriert und startet den Dienst.
+    # Unbekannte Argumente starten wie bisher den Dienst.
     if sys.argv[1:] == ["matter-zones"]:
         engine = create_engine_from_settings(settings)
         try:

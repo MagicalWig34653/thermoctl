@@ -114,6 +114,13 @@ docker logs "$kennung" 2>&1 | grep -q "thermoctl läuft weiter" \
     || { echo "FEHLER: der Container läuft nach dem Ende der Bridge nicht mehr" >&2; exit 1; }
 gesund || { echo "FEHLER: /healthz antwortet nach dem Ende der Bridge nicht" >&2; exit 1; }
 
+# Die CLI muss im gebauten Wheel und die MariaDB-Clients im Laufzeitabbild stecken.
+docker exec --user "$benutzer" "$kennung" sh -ec '
+    command -v mariadb
+    command -v mariadb-dump
+    thermoctl datenpunkt --ablage /data/smoke-datenpunkte erstellen
+'
+
 echo "-- 5. Add-on-Start mit und ohne Matter-Bridge"
 docker rm -f -v "$compose" >/dev/null
 kennung="$addon"
