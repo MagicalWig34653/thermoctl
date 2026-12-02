@@ -26,7 +26,7 @@ class SchemaMismatch(RuntimeError):
     """The service cannot start because the schema is missing or outdated."""
 
 
-def _migration_head() -> str | None:
+def migration_head() -> str | None:
     """The target revision according to the migration directory, or None if it
     cannot be found.
 
@@ -53,16 +53,19 @@ def _migration_head() -> str | None:
     return heads[0] if len(heads) == 1 else None
 
 
-def database_state(engine: Engine) -> str | None:
-    """The recorded revision, or None if the database has no schema."""
+def database_heads(engine: Engine) -> tuple[str, ...]:
+    """All recorded revisions; an absent or unreadable stamp yields no heads."""
     try:
-        if not inspect(engine).has_table("alembic_version"):
-            return None
         with engine.connect() as db_connection:
-            entry = db_connection.scalar(text("SELECT version_num FROM alembic_version"))
-            return str(entry) if entry is not None else None
-    except SQLAlchemyError:  # pragma: no cover - an unreachable database reports itself
-        return None
+            return tuple(db_connection.scalars(text("SELECT version_num FROM alembic_version")))
+    except SQLAlchemyError:
+        return ()
+
+
+def database_state(engine: Engine) -> str | None:
+    """The recorded revision for the startup check, or None without a stamp."""
+    heads = database_heads(engine)
+    return heads[0] if heads else None
 
 
 def check_schema(engine: Engine) -> None:
@@ -86,7 +89,7 @@ def check_schema(engine: Engine) -> None:
         )
         return
 
-    head = _migration_head()
+    head = migration_head()
     if head is None:
         log.debug("Migrationsverzeichnis nicht gefunden, Versionsvergleich entfällt")
         return

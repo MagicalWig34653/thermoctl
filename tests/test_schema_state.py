@@ -46,7 +46,7 @@ def test_an_empty_database_names_the_command(tmp_path) -> None:
 def test_an_outdated_state_names_both_revisions(tmp_path, monkeypatch) -> None:
     """The less pleasant case: the schema exists, but is old. Without this check
     that only surfaces later, at some arbitrary column that does not exist yet."""
-    monkeypatch.setattr("thermoctl.db.schema_state._migration_head", lambda: "neue_revision")
+    monkeypatch.setattr("thermoctl.db.schema_state.migration_head", lambda: "neue_revision")
     with pytest.raises(SchemaMismatch) as errors:
         check_schema(_stamped_database(tmp_path, "alte_revision"))
     notice = str(errors.value)
@@ -58,14 +58,14 @@ def test_an_outdated_state_names_both_revisions(tmp_path, monkeypatch) -> None:
 def test_a_current_state_lets_the_start_through(tmp_path, monkeypatch) -> None:
     """Counter-check to the two cases above. Without it, they would also be
     satisfied by a function that always aborts."""
-    monkeypatch.setattr("thermoctl.db.schema_state._migration_head", lambda: "kopf")
+    monkeypatch.setattr("thermoctl.db.schema_state.migration_head", lambda: "kopf")
     check_schema(_stamped_database(tmp_path, "kopf"))
 
 
 def test_without_a_determinable_head_there_is_no_false_alarm(tmp_path, monkeypatch) -> None:
     """Anyone running thermoctl without the migrations directory should still be
     able to start -- better one check fewer than one that blocks at the wrong moment."""
-    monkeypatch.setattr("thermoctl.db.schema_state._migration_head", lambda: None)
+    monkeypatch.setattr("thermoctl.db.schema_state.migration_head", lambda: None)
     check_schema(_stamped_database(tmp_path, "irgendeine"))
 
 
@@ -91,10 +91,10 @@ def test_the_migration_head_finds_the_real_revision() -> None:
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
-    from thermoctl.db.schema_state import _migration_head
+    from thermoctl.db.schema_state import migration_head
 
     expected = ScriptDirectory.from_config(Config("alembic.ini")).get_heads()
-    assert _migration_head() == expected[0]
+    assert migration_head() == expected[0]
 
 
 def test_without_a_migration_directory_the_comparison_is_skipped(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -104,7 +104,7 @@ def test_without_a_migration_directory_the_comparison_is_skipped(tmp_path, monke
     with the package. Whoever embeds thermoctl differently must not be stopped at
     startup by a comparison that cannot be made; the answer is "unknown", not "wrong".
     """
-    from thermoctl.db.schema_state import _migration_head
+    from thermoctl.db.schema_state import migration_head
 
     monkeypatch.chdir(tmp_path)
-    assert _migration_head() is None
+    assert migration_head() is None
