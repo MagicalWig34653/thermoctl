@@ -161,12 +161,15 @@ genau fünf Topics:
 Knopfdruck (`device.manage`) mit `{"type":"raw","routes":false}` an
 `<basis>/bridge/request/networkmap` und liest die Antwort auf
 `<basis>/bridge/response/networkmap`. Das ist eine Anfrage, kein Schaltbefehl: Sie geht
-auch im Trockenlauf hinaus und bewegt kein Ventil. Zwischen zwei Anfragen liegen
+auch im Trockenlauf hinaus und verändert nichts an der Anlage. Zwischen zwei Anfragen liegen
 mindestens 300 Sekunden; die Karte steht nur im Speicher des jeweiligen Prozesses.
 Zigbee2MQTT liefert dabei nur die Verbindungsqualität (LQI, 0 bis 255), kein RSSI. Wer
 das Konto von thermoctl per ACL einschränkt, muss das Abo der Antwort **und** das
 Veröffentlichen der Anfrage freigeben (siehe die Regeln oben); sonst bleibt die Seite
 bei „angefragt", ohne dass sonst etwas ausfällt.
+Bleibt die Antwort länger als 180 Sekunden aus, fällt `state` wieder auf `ok` (mit
+älterer Karte) bzw. `none` zurück; das Feld `request_timed_out` in der Antwort von
+`GET /ui-api/zigbee-map` ist dann `true`, bis wieder eine Antwort eingeht.
 
 `<basis>` ist `THERMOCTL_MQTT_BASE_TOPIC`, standardmäßig `zigbee2mqtt`.
 

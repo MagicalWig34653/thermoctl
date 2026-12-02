@@ -288,3 +288,127 @@ def test_response_without_request_is_still_taken() -> None:
     state = zm.ZigbeeMapState(clock=Clock())
     assert state.accept(fixture("gesund.json")) is True
     assert state.status() == "ok"
+
+
+def test_unanswered_request_times_out_but_the_old_map_stays_ok() -> None:
+    """Befund 5: `state` bleibt `ok`, `request_timed_out` verrät den ausgebliebenen Abruf."""
+    clock = Clock()
+    state = zm.ZigbeeMapState(clock=clock)
+    assert state.request_timed_out() is False
+    state.accept(fixture("gesund.json"))
+    clock.advance(10)
+    state.mark_requested()
+    clock.advance(179)
+    assert state.status() == "requested" and state.request_timed_out() is False
+    clock.advance(1)
+    assert state.status() == "ok" and state.request_timed_out() is True
+
+
+def test_answer_after_the_request_clears_the_timeout() -> None:
+    clock = Clock()
+    state = zm.ZigbeeMapState(clock=clock)
+    state.mark_requested()
+    clock.advance(500)
+    assert state.request_timed_out() is True and state.status() == "none"
+    state.accept(fixture("gesund.json"))
+    assert state.request_timed_out() is False
+    state.mark_requested()
+    clock.advance(200)
+    state.restore_request(None)
+    assert state.request_timed_out() is False
+
+
+# -- Harte Grenzen (Befund 3) -------------------------------------------------------------
+
+
+def _answer(nodes: list[object], links: list[object] | None = None) -> bytes:
+    body = {"status": "ok", "data": {"value": {"nodes": nodes, "links": links or []}}}
+    return json.dumps(body).encode()
+
+
+def _node(n: int, **extra: object) -> dict[str, object]:
+    return {"ieeeAddr": f"0x{n:016x}", "type": "EndDevice", **extra}
+
+
+def test_oversized_payload_is_an_error_and_keeps_the_old_map(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    state = zm.ZigbeeMapState(clock=Clock())
+    state.accept(fixture("gesund.json"))
+    padding = b" " * (zm.MAX_PAYLOAD_BYTES + 1)
+    assert state.accept(fixture("gesund.json") + padding) is True
+    assert state.error == zm.TOO_LARGE_MESSAGE == "Antwort zu groß"
+    assert state.status() == "error"
+    assert state.snapshot is not None and state.snapshot.summary.nodes == 7
+    assert "über den Grenzen" in caplog.text
+
+
+def test_payload_exactly_at_the_size_limit_is_still_parsed() -> None:
+    payload = fixture("gesund.json")
+    payload += b" " * (zm.MAX_PAYLOAD_BYTES - len(payload))
+    assert isinstance(zm.parse_response(payload), zm.NetworkMap)
+
+
+def test_node_count_limit() -> None:
+    ok = zm.parse_response(_answer([_node(n) for n in range(zm.MAX_NODES)]))
+    assert isinstance(ok, zm.NetworkMap) and ok.summary.nodes == zm.MAX_NODES
+    too_many = zm.parse_response(_answer([_node(n) for n in range(zm.MAX_NODES + 1)]))
+    assert too_many == zm.ZigbeeMapError(zm.TOO_LARGE_MESSAGE)
+
+
+def test_link_count_limit() -> None:
+    nodes = [_node(1), _node(2)]
+    link = {
+        "sourceIeeeAddr": _node(1)["ieeeAddr"],
+        "targetIeeeAddr": _node(2)["ieeeAddr"],
+        "lqi": 100,
+    }
+    ok = zm.parse_response(_answer(nodes, [link] * zm.MAX_LINKS))
+    assert isinstance(ok, zm.NetworkMap) and ok.summary.links == 1
+    too_many = zm.parse_response(_answer(nodes, [link] * (zm.MAX_LINKS + 1)))
+    assert too_many == zm.ZigbeeMapError(zm.TOO_LARGE_MESSAGE)
+
+
+def test_long_strings_are_truncated_and_foreign_types_ignored() -> None:
+    long = "ä" * 1000
+    parsed = zm.parse_response(
+        _answer([
+            _node(1, friendlyName=long, manufacturerName=long, modelID=long),
+            _node(2, friendlyName=["liste"], manufacturerName={"a": 1}, modelID=42),
+        ])
+    )
+    assert isinstance(parsed, zm.NetworkMap)
+    first, second = {n.id: n for n in parsed.nodes}.values()
+    assert first.name == first.manufacturer == first.model == "ä" * zm.MAX_TEXT_LENGTH
+    assert second.name == second.id and second.manufacturer is None and second.model is None
+
+
+@pytest.mark.parametrize("opener", [b"[", b'{"a":'])
+def test_deeply_nested_payload_is_unusable_not_a_crash(opener: bytes) -> None:
+    payload = opener * 200_000
+    assert len(payload) < zm.MAX_PAYLOAD_BYTES
+    assert zm.parse_response(payload) is None
+    state = zm.ZigbeeMapState(clock=Clock())
+    assert state.accept(payload) is False and state.snapshot is None
+
+
+def test_numbers_given_as_whole_floats_are_read_and_absurd_timestamps_are_dropped() -> None:
+    parsed = zm.parse_response(
+        _answer([
+            _node(1, networkAddress=200.0, lastSeen=1_700_000_000_000.0),
+            _node(2, networkAddress=200.5, lastSeen=10**30),
+        ])
+    )
+    assert isinstance(parsed, zm.NetworkMap)
+    first, second = parsed.nodes
+    assert first.network_address == 200
+    assert first.last_seen == datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)
+    assert second.network_address is None and second.last_seen is None
+
+
+def test_state_is_created_on_first_use_when_the_lifespan_never_ran() -> None:
+    from types import SimpleNamespace
+
+    app = SimpleNamespace(state=SimpleNamespace())
+    state = zm.zigbee_map_state(app)
+    assert isinstance(state, zm.ZigbeeMapState) and zm.zigbee_map_state(app) is state

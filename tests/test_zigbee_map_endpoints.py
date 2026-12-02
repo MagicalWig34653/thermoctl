@@ -376,3 +376,66 @@ async def test_nodes_are_matched_to_devices_and_rooms(
     assert nodes["0x00124b0000000005"]["rooms"] == ["Küche", "Wohnen"]
     unknown = nodes["0x00124b0000000006"]
     assert unknown["device_id"] is None and unknown["rooms"] == []
+
+
+@pytest.mark.anyio
+async def test_device_of_another_integration_with_the_same_external_id_is_not_matched(
+    client_als: Als, session: Session, spy: Spy
+) -> None:
+    """Befund 4: Nur Zigbee2MQTT-Geräte werden zugeordnet; eine Meross-`external_id`, die
+    zufällig dem friendlyName oder der IEEE-Adresse gleicht, liefert weder Gerät noch Raum."""
+    kitchen = create_zone(session, "Küche")
+    foreign_name = create_device(session, "Küche Heizung", code="meross")
+    foreign_ieee = create_device(session, "0x00124b0000000005", code="meross")
+    for device in (foreign_name, foreign_ieee):
+        session.add(
+            ZoneDevice(zone_id=kitchen.id, device_id=device.id, device_role_id=role(session, "actuator").id)
+        )
+    session.flush()
+    client = client_als(MANAGE)
+    await _deliver(client, "gesund.json")
+    nodes = {n["id"]: n for n in client.get("/ui-api/zigbee-map").json()["nodes"]}
+    for ident in ("0x00124b0000000004", "0x00124b0000000005"):
+        assert nodes[ident]["device_id"] is None and nodes[ident]["rooms"] == []
+
+
+@pytest.mark.anyio
+async def test_get_reports_request_timed_out_while_state_stays_ok(
+    client: TestClient, client_als: Als, spy: Spy
+) -> None:
+    clock = _Clock()
+    _app(client).state.zigbee_map = zm.ZigbeeMapState(clock=clock)
+    client = client_als(MANAGE)
+    assert client.get("/ui-api/zigbee-map").json()["request_timed_out"] is False
+    await _deliver(client, "gesund.json")
+    clock.advance(1)
+    assert _post(client).status_code == 202
+    body = client.get("/ui-api/zigbee-map").json()
+    assert body["state"] == "requested" and body["request_timed_out"] is False
+    clock.advance(180)
+    body = client.get("/ui-api/zigbee-map").json()
+    assert body["state"] == "ok" and body["request_timed_out"] is True
+
+
+@pytest.mark.anyio
+async def test_oversized_answer_through_the_handler_sets_error_and_keeps_the_map(
+    client_als: Als, spy: Spy
+) -> None:
+    client = client_als(READ)
+    await _deliver(client, "gesund.json")
+    app = _app(client)
+    huge = b" " * (zm.MAX_PAYLOAD_BYTES + 1)
+    await _process_mqtt_message(app, get_settings(), RESPONSE_TOPIC, huge)
+    body = client.get("/ui-api/zigbee-map").json()
+    assert body["state"] == "error" and body["error"] == "Antwort zu groß"
+    assert body["summary"]["nodes"] == 7
+
+
+@pytest.mark.anyio
+async def test_empty_map_has_no_matches(client_als: Als, spy: Spy) -> None:
+    client = client_als(READ)
+    await _process_mqtt_message(
+        _app(client), get_settings(), RESPONSE_TOPIC, b'{"status":"ok","data":{"value":{"nodes":[],"links":[]}}}'
+    )
+    body = client.get("/ui-api/zigbee-map").json()
+    assert body["state"] == "ok" and body["nodes"] == []

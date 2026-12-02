@@ -100,6 +100,7 @@ async def test_subscriptions_and_a_message_are_delivered(
         "testbasis/bridge/state",
         "testbasis/+",
         "testbasis/+/availability",
+        "testbasis/bridge/response/networkmap",
     ]
     assert empfangen == [("testbasis/Sensor", b"wert")]
 
