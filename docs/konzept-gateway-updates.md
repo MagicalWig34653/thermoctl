@@ -333,18 +333,18 @@ Es gibt **keine** „IoT-Datenbank“, die besser passt: Die Speziallösungen si
 
 ## Umsetzung nach der Hardware-Entscheidung (Vorschlag, keine Zusage)
 
-Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). Die Schritte unten sind als Karten im Gateway-Image-Plan angelegt (Kartenverweise im Abschnitt „Karten“ der Statusdatei). Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit eigenem Review.
+Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). Die Schritte unten sind als Karten im Gateway-Image-Plan angelegt (Kartenkennung am Ende jedes Schritts). Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit eigenem Review.
 
 1. **Spike R1** (Labor, auf dem gelieferten CM5102064: `tryboot` bestätigen oder auf U-Boot ausweichen, Lebensdauerwerte und `fsync` prüfen) und Festlegung des Bootloader-Pfads. Karte BAC55EB3.
-2. **Lokaler Gesundheitszustand** in thermoctl (R6) mit Test, der erst rot ist. Sicherheitsrelevant, daher Hauptsession.
-3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen.
-4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken.
-5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit.
-6. **RAUC-Bundle-Erzeugung und Fleet-Auslieferung**, lokal per Konsole/USB zuerst.
-7. **Verschleiß-Telemetrie:** Agent liest die Werte, Fleet zeigt sie an (Protokollerweiterung, Anzeige, Posteingangseintrag), mit Test und Anzeigebild hell und dunkel.
-8. **Befristeter MCP-Wartungszugang:** Freigabe, Token, Listener, Audit, nach der Datenschutzprüfung. Zuerst Stufe 1 (Lesen).
-9. **Gateway-Profil für SQLite** festschreiben und mit der Stromausfall-Prüfung abnehmen.
-10. **Abnahme am echten Muster** (nächster Abschnitt) und erst danach eine Pilotwohnung.
+2. **Lokaler Gesundheitszustand** in thermoctl (R6) mit Test, der erst rot ist. Sicherheitsrelevant, daher Hauptsession. Karte 076F2F26.
+3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen. Karte 59CE18DD.
+4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken. Karte 0C0A328C.
+5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit. Karte 3593BA93.
+6. **RAUC-Bundle-Erzeugung und Fleet-Auslieferung**, lokal per Konsole/USB zuerst. Karte 862A5E97.
+7. **Verschleiß-Telemetrie:** Agent liest die Werte, Fleet zeigt sie an (Protokollerweiterung, Anzeige, Posteingangseintrag), mit Test und Anzeigebild hell und dunkel. Karte 027AE586.
+8. **Befristeter MCP-Wartungszugang:** Freigabe, Token, Listener, Audit, nach der Datenschutzprüfung. Zuerst Stufe 1 (Lesen). Karte 727E6FCC.
+9. **Gateway-Profil für SQLite** festschreiben und mit der Stromausfall-Prüfung abnehmen. Karte 4CAA4342.
+10. **Abnahme am echten Muster** (nächster Abschnitt) und erst danach eine Pilotwohnung. Karte F89D4434.
 
 ## Abnahme (muss jemand ansehen, Tests allein reichen nicht)
 
