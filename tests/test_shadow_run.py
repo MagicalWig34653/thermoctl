@@ -48,7 +48,7 @@ from thermoctl.db.models.zone import Zone, ZoneSetpoint
 from thermoctl.domain.zone_settings import on_off_actuators_only
 from thermoctl.integrations.mqtt import client as client_modul
 from thermoctl.integrations.mqtt.client import MqttClient
-from thermoctl.services import cluster, shadow_run
+from thermoctl.services import cluster, meross_refresh, shadow_run
 from thermoctl.services.ingest import advance_zone_state
 
 NOW = datetime(2026, 8, 29, 8, 0)
@@ -2664,17 +2664,19 @@ async def test_the_shadow_loop_commits_before_a_slow_meross_reconciliation_retur
             session_factory=fabrik, meross_transport=_HangingTransport()
         )
     )
-    monkeypatch.setattr(
-        app_modul,
-        "get_settings",
-        lambda: Settings(
+    def _meross_settings() -> Settings:
+        return Settings(
             _env_file=None,
             database_url="sqlite://",
             secret_key="q" * 32,
             meross_email="a@b.de",
             meross_password="geheim",  # type: ignore[arg-type]
-        ),
-    )
+        )
+
+    # The loop and the detached reconciliation (`services/meross_refresh.py`) each
+    # read the settings through their own module.
+    monkeypatch.setattr(app_modul, "get_settings", _meross_settings)
+    monkeypatch.setattr(meross_refresh, "get_settings", _meross_settings)
 
     # Captured before `asyncio.sleep` is patched below -- `app_modul.asyncio` is the
     # same module object as `asyncio` here, so patching one patches both; a plain

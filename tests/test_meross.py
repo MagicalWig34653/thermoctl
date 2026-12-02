@@ -26,7 +26,6 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from tests.helpers import capability, create_device, create_settings, integration
-from thermoctl import app as app_module
 from thermoctl.config import Settings
 from thermoctl.db.base import Base
 from thermoctl.db.engine import create_engine_from_settings, session_factory, session_scope
@@ -43,6 +42,7 @@ from thermoctl.integrations.meross import (
     is_permanent_login_failure,
     sign_in,
 )
+from thermoctl.services import meross_refresh
 from thermoctl.services.meross_discovery import fetch_devices, save_devices
 from thermoctl.services.meross_session import MerossSessionCache
 
@@ -748,7 +748,7 @@ async def test_the_loop_hook_reconciles_through_the_transport_on_app_state(
 ) -> None:
     # Pinned settings rather than `get_settings()`: whether the operator's `.env` holds
     # Meross credentials must not decide whether this test tests anything.
-    monkeypatch.setattr(app_module, "get_settings", _settings_with_credentials)
+    monkeypatch.setattr(meross_refresh, "get_settings", _settings_with_credentials)
     integration(session, "meross")
     capability(session, "switch")
     transport = _FakeTransportCounting()
@@ -760,7 +760,7 @@ async def test_the_loop_hook_reconciles_through_the_transport_on_app_state(
         )
     )
 
-    await app_module._run_detached_meross_refresh(app, NOW)  # type: ignore[arg-type]
+    await meross_refresh._run_detached_meross_refresh(app, NOW)  # type: ignore[arg-type]
     session.expire_all()
 
     assert transport.rounds == 1
@@ -815,7 +815,7 @@ async def test_meross_network_calls_run_without_an_open_database_session(
                 )
             return await super().post_json(url, body, headers)
 
-    monkeypatch.setattr(app_module, "get_settings", _settings_with_credentials)
+    monkeypatch.setattr(meross_refresh, "get_settings", _settings_with_credentials)
     transport = _WritingTransport(_SIGN_IN_ANSWER, _DEVICE_LIST_ANSWER)
     app = types.SimpleNamespace(
         state=types.SimpleNamespace(
@@ -825,7 +825,7 @@ async def test_meross_network_calls_run_without_an_open_database_session(
     )
 
     try:
-        await app_module._run_detached_meross_refresh(app, NOW)  # type: ignore[arg-type]
+        await meross_refresh._run_detached_meross_refresh(app, NOW)  # type: ignore[arg-type]
     finally:
         engine.dispose()
 
