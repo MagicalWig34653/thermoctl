@@ -118,6 +118,7 @@ class Settings(BaseSettings):
     z2m_external_base_topic: str = "zigbee2mqtt"
     z2m_external_devices: tuple[str, ...] = ()
     z2m_external_allow_switching: bool = False
+    fleet_zigbee_snapshot: Path | None = None
 
     matter_bridge: str = "off"
     matter_bridge_storage_dir: Path | None = None

@@ -10,7 +10,7 @@
     linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     shortName, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
-  import { LQI_LABEL, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
+  import { LQI_LABEL, NODE_LABEL_LENGTH, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
   import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
 
   // Zigbee-Netz: Karte aus Zigbee2MQTT (`/ui-api/zigbee-map`). Empfangsstärke nur als LQI; RSSI liefert
@@ -21,12 +21,13 @@
   let map = $state<ZigbeeMap | null>(null);
   let loadError = $state<string | null>(null);
   let busy = $state(false);
-  let notice = $state<{ tone: 'error' | 'success' | 'warn'; text: string } | null>(null);
+  let notice = $state<{ tone: 'error' | 'warn'; text: string } | null>(null);
   let localUntil = $state<number | null>(null);
   let now = $state(Date.now());
   let generation = 0;
   type Selection = { kind: 'node'; id: string } | { kind: 'link'; key: string } | null;
   let selected = $state<Selection>(null);
+  let groupByRoom = $state(false);
   let hoverLink = $state<string | null>(null);
 
   async function load() {
@@ -66,7 +67,6 @@
     try {
       generation += 1;
       map = await client.refresh();
-      notice = { tone: 'success', text: 'Die Anfrage wurde an Zigbee2MQTT gesendet. Die Karte erscheint, sobald es antwortet.' };
     } catch (error) {
       const f = refreshFailure(error);
       if (f.kind === 'throttled' && f.retryAfterS !== null) localUntil = Date.now() + f.retryAfterS * 1000;
@@ -98,6 +98,18 @@
       }),
   );
   const rows = $derived(nodesWeakestFirst(map?.nodes ?? []));
+  const roomGroups = $derived.by(() => {
+    const groups = new Map<string, ZigbeeNode[]>();
+    for (const n of rows) {
+      for (const room of n.rooms.length ? n.rooms : ['Ohne Raum']) {
+        const group = groups.get(room);
+        if (group) group.push(n);
+        else groups.set(room, [n]);
+      }
+    }
+    return [...groups].sort(([a], [b]) => a.localeCompare(b, 'de'));
+  });
+  const groups = $derived(groupByRoom ? roomGroups : [['', rows] as const]);
   const total = $derived(map?.nodes.length ?? 0);
 
   const nodeR = nodeRadius;
@@ -167,7 +179,7 @@
     </p>
     <div class="flex flex-wrap items-center gap-3 sm:ml-auto">
       {#if waitShown}
-        <span class="text-sm text-muted-foreground" id="zg-wait" data-testid="zg-wait">Nächster Abruf in {formatRemaining(remaining)}</span>
+        <span class="text-sm text-muted-foreground" id="zg-wait" data-testid="zg-wait">Erneut abrufbar in {formatRemaining(remaining)}</span>
       {/if}
       <Button disabled={!refreshable} onclick={refresh} aria-describedby={waitShown ? 'zg-wait' : undefined} data-testid="zg-refresh">
         <RefreshCw size={16} aria-hidden="true" class={busy || polling ? 'animate-spin' : ''} />
@@ -203,6 +215,7 @@
 
     <section class="mb-6 rounded-xl border bg-card p-3 sm:p-4" aria-labelledby="zg-diagram-title">
       <h2 id="zg-diagram-title" class="mb-2 text-lg">Netzdiagramm</h2>
+      <p class="mb-3 text-sm text-muted-foreground">LQI misst die Empfangsstärke einer Verbindung auf einer Skala von 0 bis 255. Höher ist besser.</p>
       <ul class="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Legende" data-testid="zg-legend">
         {#each ['good', 'fair', 'weak'] as const as q (q)}
           {@const s = linkStroke(q)}
@@ -215,11 +228,11 @@
         {/each}
         <li class="flex items-center gap-2">
           <svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true"><rect x="-7" y="-7" width="14" height="14" transform="rotate(45)" class="fill-foreground" /></svg>
-          Koordinator
+          Koordinator (Zentrale)
         </li>
         <li class="flex items-center gap-2">
           <svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true"><rect x="-8" y="-8" width="16" height="16" rx="4" class="fill-background stroke-foreground" stroke-width="2" /></svg>
-          Router
+          Router (leitet Funk weiter)
         </li>
         <li class="flex items-center gap-2">
           <svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="6" class="fill-background stroke-foreground" stroke-width="2" /></svg>
@@ -229,15 +242,17 @@
           <svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true"><polygon points="0,-9 9,7 -9,7" style="fill: var(--zg-weak)" /></svg>
           schwache Stelle
         </li>
+        <li class="flex items-center gap-2">
+          <svg width="40" height="12" aria-hidden="true"><line x1="2" y1="6" x2="38" y2="6" stroke="currentColor" stroke-dasharray="3 7" /></svg>
+          Ringe zeigen den Abstand zum Koordinator
+        </li>
       </ul>
-
-      <p class="mb-1 text-xs text-muted-foreground sm:hidden">Auf dem Handy seitlich wischen; alle Werte stehen auch in der Liste.</p>
       <div class="overflow-x-auto overscroll-x-contain rounded-lg" data-testid="zg-scroll">
       <!-- Das Diagramm ist ein Bild für Sehende; die Liste unten trägt dieselben Angaben und ist per Tastatur erreichbar. -->
       <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
       <svg
         viewBox="{layout.bounds.x} {layout.bounds.y} {layout.bounds.width} {layout.bounds.height}"
-        class="mx-auto block h-auto w-full min-w-[640px] select-none sm:min-w-0"
+        class="mx-auto block h-auto w-full select-none"
         style="max-width: {layout.bounds.width}px"
         role="img"
         aria-label={diagramLabel}
@@ -294,9 +309,9 @@
               {/if}
               {#if labelVisible(n, total) || isSel}
                 {@const base = r + (n.weak ? 22 : 15)}
-                <text y={base} text-anchor="middle" font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground">{shortName(n.name, n.kind === 'end_device' ? 13 : 18)}</text>
+                <text y={base} text-anchor="middle" font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground">{shortName(n.name, NODE_LABEL_LENGTH)}</text>
                 {#if n.rooms.length && (total <= 24 || isSel)}
-                  <text y={base + 14} text-anchor="middle" font-size="11" class="zg-halo fill-muted-foreground max-sm:hidden">{shortName(n.rooms.join(', '), 16)}</text>
+                  <text y={base + 14} text-anchor="middle" font-size="11" class="zg-halo fill-muted-foreground">{shortName(n.rooms.join(', '), 16)}</text>
                 {/if}
                 {#if n.weak && n.hint}
                   <text y={base + (n.rooms.length && (total <= 24 || isSel) ? 28 : 14)} text-anchor="middle" font-size="12" font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{n.hint}</text>
@@ -339,57 +354,71 @@
     </section>
 
     <section aria-labelledby="zg-list-title" class="mb-6">
-      <h2 id="zg-list-title" class="mb-2 text-lg">Alle Knoten, schwächste zuerst</h2>
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="zg-list-title" class="m-0 text-lg">Alle Zigbee-Geräte</h2>
+        {#if rows.some((n) => n.rooms.length)}
+          <Button variant="outline" onclick={() => (groupByRoom = !groupByRoom)}>
+            {groupByRoom ? 'Schwächste zuerst' : 'Nach Räumen gruppieren'}
+          </Button>
+        {/if}
+      </div>
+      <p class="mb-3 text-sm text-muted-foreground">Abstand zum Koordinator in Funkstationen. „Kein Pfad“ bedeutet, dass die Karte keinen Weg zeigt. Die letzte Gerätemeldung wird unabhängig davon erfasst.</p>
       <div role="table" aria-label="Knoten des Zigbee-Netzes" class="w-full text-sm" data-testid="zg-table">
-        <div role="rowgroup" class="max-sm:sr-only">
+        <div role="rowgroup" class="max-lg:sr-only">
           <div role="row" class="grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] gap-x-3 border-b px-2 py-2 text-left font-medium text-muted-foreground">
             <span role="columnheader">Name</span><span role="columnheader">Art</span><span role="columnheader">Räume</span>
-            <span role="columnheader">Bester LQI</span><span role="columnheader">Tiefe</span><span role="columnheader">Zuletzt gesehen</span><span role="columnheader">Hinweis</span>
+            <span role="columnheader">Bester LQI</span><span role="columnheader">Abstand</span><span role="columnheader">Zuletzt gesehen</span><span role="columnheader">Hinweis</span>
           </div>
         </div>
-        <div role="rowgroup">
-          {#each rows as n (n.id)}
+        {#each groups as [room, devices] (room)}
+        <div role="rowgroup" data-room-group={room || undefined}>
+          {#if room}
+            <div role="row" class="border-b bg-muted/40 px-2 py-2 font-semibold">
+              <div role="cell" aria-colspan="7">{room}</div>
+            </div>
+          {/if}
+          {#each devices as n (n.id)}
             {@const q = qualityOfLqi(n.best_lqi)}
             <div
               role="row"
               data-row={n.id}
               data-weak={n.weak}
-              class="grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-x-3 border-b px-2 py-1 max-sm:mb-2 max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:rounded-lg max-sm:border max-sm:p-3 {n.weak ? 'border-l-4 border-l-[var(--zg-weak)] bg-[color-mix(in_srgb,var(--zg-weak)_8%,transparent)]' : ''} {selected?.kind === 'node' && selected.id === n.id ? 'outline-2 outline-offset-[-2px] outline-ring' : ''}"
+              class="zg-device-row grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-x-3 border-b px-2 py-1 max-lg:mb-2 max-lg:grid-cols-1 max-lg:gap-y-1 max-lg:rounded-lg max-lg:border max-lg:p-3 {n.weak ? 'border-l-4 border-l-[var(--zg-weak)] bg-[color-mix(in_srgb,var(--zg-weak)_8%,transparent)]' : ''} {selected?.kind === 'node' && selected.id === n.id ? 'outline-2 outline-offset-[-2px] outline-ring' : ''}"
             >
               <span role="cell" class="min-w-0">
                 <button type="button" title={n.name} class="min-h-9 max-w-full truncate rounded px-1 text-left font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none" aria-pressed={selected?.kind === 'node' && selected.id === n.id} onclick={() => toggleNode(n.id)}>{n.name}</button>
               </span>
-              <span role="cell"><span class="mr-1 sm:hidden text-muted-foreground">Art: </span>{KIND_LABEL[n.kind]}</span>
-              <span role="cell" class="min-w-0 truncate"><span class="mr-1 sm:hidden text-muted-foreground">Räume: </span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
-              <span role="cell" class="flex items-center gap-2">
+              <span role="cell"><span class="mr-1 lg:hidden text-muted-foreground">Art: </span>{KIND_LABEL[n.kind]}</span>
+              <span role="cell" class="min-w-0 truncate"><span class="mr-1 lg:hidden text-muted-foreground">Räume: </span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
+              <span role="cell" class="flex flex-wrap items-center gap-x-2">
+                <span class="lg:hidden text-muted-foreground">Bester LQI</span>
                 {#if n.kind === 'coordinator'}
                   <span class="text-muted-foreground">—</span>
                 {:else}
                   <span class="h-2 w-14 shrink-0 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                     <span class="block h-full rounded-full" style="width: {lqiPercent(n.best_lqi)}%; background: var({linkStroke(q).cssVar})"></span>
                   </span>
-                  <span class="tabular-nums">{n.best_lqi === null ? 'keiner' : n.best_lqi}</span>
+                  <span class="tabular-nums">{n.best_lqi === null ? '—' : n.best_lqi}</span>
                   {#if n.best_lqi !== null}<span class="whitespace-nowrap text-muted-foreground">({qualityLabel(q)})</span>{/if}
                 {/if}
               </span>
-              <span role="cell" class="tabular-nums"><span class="mr-1 sm:hidden text-muted-foreground">Tiefe: </span>{n.depth ?? 'unerreichbar'}</span>
-              <span role="cell" class="min-w-0"><span class="mr-1 sm:hidden text-muted-foreground">Zuletzt gesehen: </span>{relativeAge(n.last_seen, now) ?? '—'}</span>
+              <span role="cell" class="tabular-nums"><span class="mr-1 lg:hidden text-muted-foreground">Abstand: </span>{n.depth ?? 'Kein Pfad'}</span>
+              <span role="cell" class="min-w-0"><span class="mr-1 lg:hidden text-muted-foreground">Zuletzt gesehen: </span>{relativeAge(n.last_seen, now) ?? '—'}</span>
               <span role="cell" class="min-w-0">
                 {#if n.hint}
                   <span class="inline-flex items-center gap-1 font-semibold" style="color: var(--zg-weak)"><TriangleAlert size={16} aria-hidden="true" />{n.hint}</span>
                 {:else}
-                  <span class="text-muted-foreground">—</span>
+                  <span class="text-muted-foreground">{n.depth === null ? 'Gerät und Stromversorgung prüfen' : '—'}</span>
                 {/if}
               </span>
             </div>
           {/each}
         </div>
+        {/each}
       </div>
     </section>
-  {:else if map.state !== 'none' || map.mqtt_enabled}
-    <p class="mb-6 text-muted-foreground" data-testid="zg-empty">
-      {map.state === 'none' ? 'Noch keine Knoten bekannt.' : 'Die Karte enthält noch keine Knoten.'}
-    </p>
+  {:else if map.taken_at}
+    <p class="mb-6 text-muted-foreground" data-testid="zg-empty">Die Karte enthält keine Knoten.</p>
   {/if}
 
   <p class="text-sm text-muted-foreground" data-testid="zg-note">{LQI_NOTE}</p>

@@ -102,7 +102,7 @@ def test_weak_end_device_and_orphan_are_flagged() -> None:
     assert nodes[ieee(4)].hint == zm.REPEATER_HINT == "Repeater nötig?"
     orphan = nodes[ieee(5)]
     assert (orphan.best_lqi, orphan.depth, orphan.weak, orphan.hint) == (
-        None, None, True, "Repeater nötig?",
+        None, None, True, None,
     )
     assert not nodes[ieee(1)].weak and nodes[ieee(1)].hint is None
     assert not nodes[ieee(2)].weak and not nodes[ieee(3)].weak
@@ -182,8 +182,9 @@ def test_quality_thresholds_at_the_boundaries(lqi: int, quality: str) -> None:
 @pytest.mark.parametrize(("best", "weak"), [(None, True), (59, True), (60, False), (130, False)])
 def test_node_weakness_boundary_and_hint(best: int | None, weak: bool) -> None:
     assert zm.is_weak("router", best) is weak
-    assert zm.hint_for("router", best) == ("Repeater nötig?" if weak else None)
-    assert zm.hint_for("end_device", best) == ("Repeater nötig?" if weak else None)
+    hint = "Repeater nötig?" if weak and best is not None else None
+    assert zm.hint_for("router", best) == hint
+    assert zm.hint_for("end_device", best) == hint
 
 
 def test_coordinator_is_never_weak() -> None:

@@ -525,3 +525,21 @@ Eine gelöschte Zone bekommt die leere Nutzlast auf ihrem Config-Topic. Der Wech
 in den Trockenlauf meldet dagegen **nicht** ab — er benennt nur um. Abmelden und
 Neuanmelden bei jedem Umschalten ließe die Entität in Home Assistant kurz verschwinden, und
 Verlaufsdaten und Automatisierungen liefen dort ins Leere.
+
+
+## Zigbee-Netzkarte für Fleet
+
+Auf einem registrierten Fleet-Gateway kann thermoctl die zuletzt empfangene Zigbee-Topologie
+für den lokalen Gateway-Agenten ablegen. Setze dazu `THERMOCTL_FLEET_ZIGBEE_SNAPSHOT` auf eine
+Datei im bereits gemeinsam eingebundenen Datenverzeichnis. Ist das Hostverzeichnis
+`/var/lib/thermoctl` in thermoctl unter `/data` eingehängt, trägt die Variable den Wert
+`/data/zigbee-topology.json`. Der Gateway-Agent liest dieselbe Datei standardmäßig unter
+`/var/lib/thermoctl/zigbee-topology.json`. thermoctl benötigt Schreibrechte, der Agent Lese-
+und Zugriffsrechte auf das Verzeichnis.
+
+Mit dieser Einstellung fragt thermoctl das Netz stündlich beim konfigurierten Zigbee2MQTT ab.
+Der automatische und der manuelle Abruf verwenden dieselbe Sperre von 300 Sekunden je Prozess.
+Bei Ausfall des Brokers bleibt der Zeitpunkt des letzten erfolgreichen Abrufs sichtbar.
+Der Agent überträgt die anonymen Rollen, Entfernungen und LQI-Werte sowie die Verbindungen per
+bestehender Gateway-Authentifizierung. Die Nummer eines Geräts ist nur innerhalb einer Karte
+gültig. Namen, Adressen, Modelle, Räume und letzte Gerätemeldungen bleiben in thermoctl.

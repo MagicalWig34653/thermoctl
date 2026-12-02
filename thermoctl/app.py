@@ -87,6 +87,7 @@ from thermoctl.services.publishing import (
     _send_zone_state,
 )
 from thermoctl.services.shadow_loop import _shadow_loop, _shadow_loop_needed
+from thermoctl.services.zigbee_snapshot import scan_for_fleet, write_fleet_snapshot
 from thermoctl.setup import SETUP_TOKEN_LIFETIME, create_setup_token, setup_needed
 from thermoctl.web import STATIC_DIR, templates
 from thermoctl.web.assets import ASSET_VERSION
@@ -284,11 +285,18 @@ async def _process_mqtt_message(
         # The answer to our own network-map request: not a device message, so it never
         # goes through `process_message` into the measurements. A broken payload leaves
         # the state as it was.
-        if not zigbee_map_state(app).accept(payload):
+        state = zigbee_map_state(app)
+        previous_snapshot = state.snapshot
+        if not state.accept(payload):
             log.warning(
                 "Zigbee-Netzkarte: Antwort unbrauchbar, verworfen",
                 extra={"topic": topic, "bytes": len(payload)},
             )
+        elif settings.fleet_zigbee_snapshot is not None and state.snapshot is not previous_snapshot:
+            try:
+                write_fleet_snapshot(settings.fleet_zigbee_snapshot, state)
+            except OSError:
+                log.warning("Anonyme Zigbee-Netzkarte konnte nicht für Fleet gespeichert werden.")
         return
     notice: FaultNotice | None = None
     if trimmed.kind == MessageKind.BRIDGE_STATE:
@@ -466,6 +474,10 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             health.clients.append(external_zigbee)
             health.coordinator = (external_zigbee, settings.z2m_external_base_topic)
         background_tasks.append(asyncio.create_task(external_zigbee.run()))
+    if settings.fleet_zigbee_snapshot is not None and (
+        settings.mqtt_enabled or settings.z2m_external_host is not None
+    ):
+        background_tasks.append(asyncio.create_task(scan_for_fleet(app, settings)))
     if _shadow_loop_needed(settings):
         background_tasks.append(asyncio.create_task(_shadow_loop(app)))
     if settings.loop_monitor_enabled:

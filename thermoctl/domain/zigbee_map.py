@@ -107,7 +107,7 @@ def is_weak(kind: Kind, best_lqi: int | None) -> bool:
 
 
 def hint_for(kind: Kind, best_lqi: int | None) -> str | None:
-    return REPEATER_HINT if is_weak(kind, best_lqi) else None
+    return REPEATER_HINT if best_lqi is not None and is_weak(kind, best_lqi) else None
 
 
 def _text(value: object) -> str | None:

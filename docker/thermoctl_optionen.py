@@ -189,6 +189,7 @@ ABGEBILDETE_FELDER: dict[str, str] = {
 #: option below, or through a real environment variable, both of which win over
 #: whatever this script would otherwise fill in.
 BEWUSST_AUSGELASSEN: dict[str, str] = {
+    "fleet_zigbee_snapshot": "Gateway-Option für einen lokalen Fleet-Agenten.",
     "db_pool_size": "Feintuning des Verbindungspools; über das freie `env`-Feld erreichbar.",
     "db_max_overflow": "Feintuning des Verbindungspools; über das freie `env`-Feld erreichbar.",
     "db_pool_timeout": "Feintuning des Verbindungspools; über das freie `env`-Feld erreichbar.",

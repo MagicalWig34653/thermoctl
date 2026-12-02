@@ -10,7 +10,7 @@ import type { ZigbeeMap, ZigbeeMapState, ZigbeeNode, ZigbeeQuality } from './zig
 export const WEAK_BELOW = 60;
 export const GOOD_FROM = 130;
 
-export const LQI_NOTE = 'Empfangsstärke als LQI (0–255). RSSI liefert Zigbee2MQTT in der Netzkarte nicht.';
+export const LQI_NOTE = 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.';
 export const POLL_INTERVAL_MS = 5000;
 
 export function createZigbeeClient(api: Api) {
@@ -83,7 +83,7 @@ export function pollingDue(state: ZigbeeMapState, timedOut: boolean): boolean {
   return state === 'requested' && !timedOut;
 }
 
-/** „Nächster Abruf in …“ gibt es nicht, solange eine Anfrage wirklich läuft; der Knopf verweist
+/** „Erneut abrufbar in …“ gibt es nicht, solange eine Anfrage wirklich läuft; der Knopf verweist
  *  nur dann per aria-describedby darauf, wenn das Element existiert. */
 export function waitHintVisible(map: ZigbeeMap, remainingS: number): boolean {
   return remainingS > 0 && (map.state !== 'requested' || map.request_timed_out);
@@ -132,7 +132,9 @@ export function refreshFailure(error: unknown): RefreshFailure {
 export type Tone = 'ok' | 'neutral' | 'error';
 
 export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: string; tone: Tone } {
-  if (timedOut) return { text: 'Veraltet – Abruf ohne Antwort', tone: 'error' };
+  if (timedOut) {
+    return { text: state === 'none' ? 'Abruf ohne Antwort' : 'Veraltet – Abruf ohne Antwort', tone: 'error' };
+  }
   switch (state) {
     case 'ok': return { text: 'Aktuell', tone: 'ok' };
     case 'requested': return { text: 'Wird abgerufen', tone: 'neutral' };
@@ -149,8 +151,9 @@ export function pageNotice(map: ZigbeeMap, nowMs: number = Date.now()): { tone: 
     };
   }
   if (map.request_timed_out) {
-    const stand = relativeAge(map.taken_at, nowMs) ?? 'noch keine Karte';
-    return { tone: 'warn', text: `z2m hat auf den Abruf nicht geantwortet (Stand der Karte: ${stand}). „Karte neu abrufen“ versucht es erneut.` };
+    const stand = relativeAge(map.taken_at, nowMs);
+    const context = stand ? `Stand der Karte: ${stand}.` : 'Es liegt noch keine Karte vor.';
+    return { tone: 'warn', text: `Zigbee2MQTT hat auf den Abruf nicht geantwortet. ${context}` };
   }
   if (map.state === 'error') {
     const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';

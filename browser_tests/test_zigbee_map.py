@@ -142,25 +142,49 @@ def _no_horizontal_scroll(page: Page) -> None:
     assert overflow <= 0, f"Seite scrollt waagerecht um {overflow} px"
 
 
-def _shot(page: Page, scheme: Scheme, width: int) -> None:
+
+def _weak_row_text_contrast(page: Page) -> float:
+    return float(page.locator("[data-row][data-weak=true] .text-muted-foreground").first.evaluate(
+        """(text) => {
+            const row = text.closest('[data-row]');
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            function paint(color) {
+                ctx.fillStyle = color;
+                ctx.fillRect(0, 0, 1, 1);
+            }
+            function luminance() {
+                const rgb = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255);
+                const [r, g, b] = rgb.map(
+                    v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4
+                );
+                return .2126 * r + .7152 * g + .0722 * b;
+            }
+            paint(getComputedStyle(document.documentElement).getPropertyValue('--background'));
+            paint(getComputedStyle(row).backgroundColor);
+            const background = luminance();
+            paint(getComputedStyle(text).color);
+            const foreground = luminance();
+            return (Math.max(background, foreground) + .05)
+                 / (Math.min(background, foreground) + .05);
+        }"""
+    ))
+
+def _shot(page: Page, scheme: Scheme, width: int, state: str) -> None:
     if not SHOT_DIR:
         return
     out = Path(SHOT_DIR)
     out.mkdir(parents=True, exist_ok=True)
     theme = "hell" if scheme == "light" else "dunkel"
-    name = f"zigbee-netz-{theme}-{'desktop' if width > 500 else 'mobil'}.png"
-    # Hohes Fenster statt `full_page`: Sonst legt sich die feste Seitenleiste mitten ins Bild.
+    name = f"thermoctl-{state}-{theme}-{width}.png"
+    # Das feste Menü soll auch im Vollbild am linken Rand bleiben.
     height = int(page.evaluate("document.documentElement.scrollHeight"))
-    page.set_viewport_size({"width": width, "height": height})
-    page.wait_for_function("h => window.innerHeight === h", arg=height)
+    page.set_viewport_size({"width": width, "height": max(height, 900)})
     page.screenshot(path=str(out / name))
-    if width < 500:  # Die Ganzseite ist auf dem Handy sehr hoch: Diagramm zusätzlich für sich.
-        page.get_by_label("Netzdiagramm").first.screenshot(
-            path=str(out / name.replace(".png", "-diagramm.png"))
-        )
+    page.set_viewport_size({"width": width, "height": 900})
 
 
-SCHEMES = [("light", 1100), ("dark", 1100), ("light", 390), ("dark", 390)]
+SCHEMES = [(scheme, width) for width in (390, 768, 1280) for scheme in ("light", "dark")]
 
 
 @pytest.mark.parametrize(("scheme", "width"), SCHEMES)
@@ -174,7 +198,7 @@ def test_map_shows_diagram_list_and_weak_spots(
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell")
         expect(page.get_by_test_id("zg-stand")).to_contain_text("Stand: vor 3 Minuten")
         expect(page.get_by_test_id("zg-note")).to_have_text(
-            "Empfangsstärke als LQI (0–255). RSSI liefert Zigbee2MQTT in der Netzkarte nicht."
+            "Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert."
         )
         summary = page.get_by_test_id("zg-summary")
         expect(summary).to_contain_text("Schwache Verbindungen")
@@ -197,6 +221,7 @@ def test_map_shows_diagram_list_and_weak_spots(
         # Liste: schwächste zuerst, per Tastatur erreichbar.
         rows = page.locator("[data-row]")
         assert rows.count() == 12
+        assert _weak_row_text_contrast(page) >= 4.5
         assert "Gäste-WC Sensor" in (rows.first.inner_text())
         assert rows.nth(1).get_attribute("data-weak") == "true"
         rows.nth(1).get_by_role("button").focus()
@@ -274,7 +299,7 @@ def test_unanswered_request_is_not_shown_as_current(
     try:
         expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Antwort")
         expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "z2m hat auf den Abruf nicht geantwortet (Stand der Karte: vor 15 Minuten)"
+            "Zigbee2MQTT hat auf den Abruf nicht geantwortet. Stand der Karte: vor 15 Minuten."
         )
         expect(page.get_by_test_id("zg-refresh")).to_be_enabled()
         expect(page.locator("[data-node]")).to_have_count(12)
@@ -315,12 +340,25 @@ READER = ("nur-lesen", "Klein-Kennwort-123")
 
 
 @pytest.fixture
-def zigbee_e2e() -> Iterator[tuple[LiveServer, FakeBroker]]:
+def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, FakeBroker]]:
     """Frischer Server samt Broker je Test: Die Drosselung (300 s) lebt im Serverprozess."""
     load = lambda name: json.loads((NETWORKMAP / name).read_text("utf-8"))  # noqa: E731
-    broker = FakeBroker(
-        BASE_TOPIC, load("schwach_und_verwaist.json"), load("fehler.json")
-    )
+    payload = load("schwach_und_verwaist.json")
+    if getattr(request, "param", None) == "many":
+        graph = payload["data"]["value"]
+        router = graph["nodes"][1]["ieeeAddr"]
+        for i in range(25):
+            address = f"0xa00000000000{i:04x}"
+            graph["nodes"].append({
+                "type": "EndDevice", "ieeeAddr": address,
+                "friendlyName": f"Temperaturfühler im Nebengebäude, Gerät {i + 1}",
+            })
+            graph["links"].append({
+                "sourceIeeeAddr": address, "targetIeeeAddr": router, "linkquality": 100 + i,
+            })
+    if getattr(request, "param", None) == "empty":
+        payload["data"]["value"] = {"nodes": [], "links": []}
+    broker = FakeBroker(BASE_TOPIC, payload, load("fehler.json"))
     generator = _live_server(
         "",
         extra_env={
@@ -372,17 +410,19 @@ def test_e2e_request_shows_the_real_map_then_throttles(
     page, errors = _open(browser, server, scheme, width)
     try:
         # Navigation kommt vom Server (auf 390 px steckt sie in der Schublade: nur Desktop).
-        if width > 500:
+        if width >= 1024:
             expect(page.get_by_role("link", name="Zigbee-Netz")).to_be_visible()
         # (a) leer -> Abruf -> läuft -> Karte
         expect(page.get_by_test_id("zg-state")).to_have_text("Keine Karte")
         expect(page.get_by_test_id("zg-stand")).to_have_text("Stand: noch keine Karte")
+        _shot(page, scheme, width, "keine-karte")
         refresh = page.get_by_test_id("zg-refresh")
         expect(refresh).to_be_enabled()
         refresh.click()
         expect(page.get_by_test_id("zg-state")).to_have_text("Wird abgerufen")
         expect(refresh).to_be_disabled()
         assert broker.wait_for(lambda: len(broker.requests()) == 1)
+        _shot(page, scheme, width, "abruf-laeuft")
         broker.gate.set()
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
         expect(page.get_by_test_id("zg-stand")).to_contain_text(
@@ -402,10 +442,20 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         )
         expect(rooms("Küche Heizung")).to_have_text(re.compile(r"(Räume: )?Küche$"))
         expect(rooms("Verwaist")).to_have_text(re.compile(r"—$"))
+        expect(page.get_by_text("Die Karte erscheint", exact=False)).to_have_count(0)
+        expect(page.get_by_text("Abstand zum Koordinator", exact=False).first).to_be_visible()
+        expect(page.get_by_text("Keller Heizung", exact=True).first).to_be_visible()
+        if width == 390:
+            container = page.get_by_test_id("zg-scroll")
+            assert container.evaluate("(e) => e.scrollWidth === e.clientWidth")
+        page.get_by_role("button", name="Nach Räumen gruppieren").click()
+        room = page.locator("[data-room-group]").get_by_text("Keller", exact=True).first
+        expect(room).to_be_visible()
+        page.get_by_role("button", name="Schwächste zuerst").click()
         # (b) gedrosselt: Knopf gesperrt mit Restzeit; ein erzwungener zweiter Abruf wird abgewiesen
         expect(refresh).to_be_disabled()
         expect(page.get_by_test_id("zg-wait")).to_contain_text(
-            re.compile(r"Nächster Abruf in [45]:")
+            re.compile(r"Erneut abrufbar in [45]:")
         )
         if width < 500:
             assert refresh.bounding_box()["height"] >= 44  # type: ignore[index]
@@ -420,18 +470,19 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         keller.get_by_role("button").first.click()
         expect(page.locator("[data-lqi-label]")).to_have_count(1)
         _no_horizontal_scroll(page)
-        _shot(page, scheme, width)
+        _shot(page, scheme, width, "netzkarte")
         assert errors == []
     finally:
         page.context.close()
 
 
+@pytest.mark.parametrize(("scheme", "width"), SCHEMES)
 def test_e2e_error_answer_from_z2m_is_shown_and_nothing_breaks(
-    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker]
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme, width: int
 ) -> None:
     server, broker = zigbee_e2e
     broker.mode = "error"
-    page, errors = _open(browser, server, "dark", 390)
+    page, errors = _open(browser, server, scheme, width)
     try:
         page.get_by_test_id("zg-refresh").click()
         expect(page.get_by_test_id("zg-state")).to_have_text("Fehler", timeout=20_000)
@@ -439,6 +490,7 @@ def test_e2e_error_answer_from_z2m_is_shown_and_nothing_breaks(
             "Zigbee2MQTT meldet einen Fehler: Failed to execute networkmap: Coordinator busy"
         )
         expect(page.locator("[data-node]")).to_have_count(0)
+        _shot(page, scheme, width, "fehler")
         _no_horizontal_scroll(page)
         _assert_only_the_request_was_written(broker, 1)
         assert errors == []
@@ -460,6 +512,19 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
         expect(page.get_by_test_id("zg-state")).to_have_text("Wird abgerufen")
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
         _assert_only_the_request_was_written(broker, 1)
+        if os.environ.get("THERMOCTL_CAPTURE_ZIGBEE_TIMEOUT"):
+            expect(page.get_by_test_id("zg-state")).to_have_text(
+                "Abruf ohne Antwort", timeout=195_000,
+            )
+            for scheme, width in SCHEMES:
+                timed_out, _ = _open(browser, server, scheme, width)
+                try:
+                    expect(timed_out.get_by_test_id("zg-state")).to_have_text(
+                        "Abruf ohne Antwort"
+                    )
+                    _shot(timed_out, scheme, width, "zeitueberschreitung")
+                finally:
+                    timed_out.context.close()
         assert errors == []
     finally:
         page.context.close()
@@ -492,15 +557,44 @@ def test_e2e_reader_sees_the_map_but_the_server_refuses_the_request(
         admin.context.close()
 
 
+@pytest.mark.parametrize(("scheme", "width"), SCHEMES)
 def test_server_without_mqtt_says_so_and_offers_no_request(
-    browser: Browser, live_server: LiveServer
+    browser: Browser, live_server: LiveServer, scheme: Scheme, width: int
 ) -> None:
-    page, errors = _open(browser, live_server, "light", 390)  # `live_server`: MQTT aus
+    page, errors = _open(browser, live_server, scheme, width)  # `live_server`: MQTT aus
     try:
         expect(page.get_by_test_id("zg-notices")).to_contain_text(
             "MQTT ist nicht eingerichtet oder nicht verbunden"
         )
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
+        _shot(page, scheme, width, "mqtt-aus")
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize(("scheme", "width"), SCHEMES)
+@pytest.mark.parametrize(("zigbee_e2e", "count", "state"), [
+    ("many", 30, "viele-knoten"), ("empty", 0, "leer"),
+], indirect=["zigbee_e2e"])
+def test_e2e_handles_empty_and_large_networks(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker],
+    count: int, state: str, scheme: Scheme, width: int,
+) -> None:
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, width)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(count)
+        if count:
+            expect(page.locator("[data-row]").get_by_text(
+                "Temperaturfühler im Nebengebäude, Gerät 1", exact=True
+            )).to_be_visible()
+        else:
+            expect(page.get_by_test_id("zg-empty")).to_contain_text("keine Knoten")
+        _no_horizontal_scroll(page)
+        _shot(page, scheme, width, state)
         assert errors == []
     finally:
         page.context.close()
@@ -557,12 +651,13 @@ def zigbee_e2e_external() -> Iterator[tuple[LiveServer, FakeBroker]]:
         broker.close()
 
 
+@pytest.mark.parametrize(("scheme", "width"), SCHEMES)
 def test_e2e_external_source_request_goes_to_the_external_broker_and_shows_the_map(
-    browser: Browser, zigbee_e2e_external: tuple[LiveServer, FakeBroker]
+    browser: Browser, zigbee_e2e_external: tuple[LiveServer, FakeBroker], scheme: Scheme, width: int
 ) -> None:
     server, broker = zigbee_e2e_external
     assert broker.client_ids == [f"thermoctl-ext-e2e-{broker.port}"]
-    page, errors = _open(browser, server, "dark", 390)
+    page, errors = _open(browser, server, scheme, width)
     try:
         refresh = page.get_by_test_id("zg-refresh")
         expect(refresh).to_be_enabled()
@@ -574,6 +669,38 @@ def test_e2e_external_source_request_goes_to_the_external_broker_and_shows_the_m
         _no_horizontal_scroll(page)
         ours = [t for t in broker.published_topics() if t.startswith(f"{EXTERNAL_BASE}/")]
         assert ours == [broker.request_topic]
+        _shot(page, scheme, width, "externe-quelle")
         assert errors == []
     finally:
         page.context.close()
+
+
+def test_e2e_external_gateway_writes_anonymous_snapshot(tmp_path: Path) -> None:
+    snapshot = Path(os.environ.get("THERMOCTL_FLEET_E2E_SNAPSHOT", tmp_path / "zigbee.json"))
+    assert not snapshot.exists(), "Das E2E-Ziel muss eine neue Datei sein."
+    broker = FakeBroker(
+        EXTERNAL_BASE,
+        json.loads((NETWORKMAP / "schwach_und_verwaist.json").read_text()),
+        json.loads((NETWORKMAP / "fehler.json").read_text()),
+    )
+    generator = _live_server(
+        "",
+        extra_env={
+            "THERMOCTL_Z2M_EXTERNAL_HOST": "127.0.0.1",
+            "THERMOCTL_Z2M_EXTERNAL_PORT": str(broker.port),
+            "THERMOCTL_Z2M_EXTERNAL_BASE_TOPIC": EXTERNAL_BASE,
+            "THERMOCTL_FLEET_ZIGBEE_SNAPSHOT": str(snapshot),
+        },
+    )
+    try:
+        next(generator)
+        assert broker.wait_for(snapshot.is_file, timeout=30)
+        report = json.loads(snapshot.read_text())
+        assert set(report) == {"taken_at", "nodes", "links"}
+        assert datetime.fromisoformat(report["taken_at"]).tzinfo is UTC
+        assert all(set(node) == {"role", "depth", "lqi"} for node in report["nodes"])
+        assert min(node["lqi"] for node in report["nodes"] if node["lqi"] is not None) == 40
+        assert broker.requests() == [b'{"type":"raw","routes":false}']
+    finally:
+        next(generator, None)
+        broker.close()

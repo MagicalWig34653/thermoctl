@@ -94,13 +94,13 @@ test('Abruf ohne Antwort (request_timed_out): nicht „Aktuell“, deutlicher Hi
   assert.equal(b.tone, 'error');
   const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
   assert.equal(n.tone, 'warn');
-  assert.match(n.text, /z2m hat auf den Abruf nicht geantwortet \(Stand der Karte: vor 3 Minuten\)/);
+  assert.match(n.text, /Zigbee2MQTT hat auf den Abruf nicht geantwortet\. Stand der Karte: vor 3 Minuten/);
   assert.equal(canRefresh(m, T(m.next_request_at!) + 1, null, false), true);
   assert.equal(canRefresh(m, T(m.next_request_at!) - 60_000, null, false), false, 'Drosselung gilt weiter');
   // Auch wenn der Server den Zustand noch auf „requested“ ließe, bleibt der Knopf nach Ablauf bedienbar.
   assert.equal(canRefresh({ ...m, state: 'requested' }, T(m.next_request_at!) + 1, null, false), true);
   // Ohne Zeitstempel der Karte.
-  assert.match(pageNotice({ ...m, taken_at: null }, 0)!.text, /Stand der Karte: noch keine Karte/);
+  assert.match(pageNotice({ ...m, taken_at: null }, 0)!.text, /Es liegt noch keine Karte vor/);
 });
 
 test('Hinweis „Nächster Abruf in …“ und aria-describedby des Knopfes hängen an derselben Bedingung', () => {
@@ -135,6 +135,7 @@ test('Fehler beim Abruf: 429 nennt die Restzeit, 503 den Grund, beides aus dem v
 
 test('Statusabzeichen und Hinweise für alle vier Zustände', () => {
   assert.equal(stateBadge('none').text, 'Keine Karte');
+  assert.equal(stateBadge('none', true).text, 'Abruf ohne Antwort');
   assert.equal(stateBadge('requested').text, 'Wird abgerufen');
   assert.equal(stateBadge('ok').text, 'Aktuell');
   assert.equal(stateBadge('error').text, 'Fehler');
@@ -149,7 +150,7 @@ test('Statusabzeichen und Hinweise für alle vier Zustände', () => {
   assert.match(e.text, /coordinator did not respond/);
   assert.match(e.text, /ältere Karte/);
   assert.equal(pageNotice(fixture('ok')), null);
-  assert.equal(LQI_NOTE, 'Empfangsstärke als LQI (0–255). RSSI liefert Zigbee2MQTT in der Netzkarte nicht.');
+  assert.equal(LQI_NOTE, 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.');
 });
 
 test('Beschriftungen im Diagramm: Router und Schwache immer, Endgeräte nur in kleinen Netzen', () => {
