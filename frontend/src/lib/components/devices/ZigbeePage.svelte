@@ -8,7 +8,7 @@
   import {
     KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining, labelVisible,
     linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
-    shortName, stateBadge, throttleRemainingS,
+    shortName, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
   import { LQI_LABEL, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
   import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
@@ -24,8 +24,6 @@
   let notice = $state<{ tone: 'error' | 'success' | 'warn'; text: string } | null>(null);
   let localUntil = $state<number | null>(null);
   let now = $state(Date.now());
-  let pollExpired = $state(false);
-  let pollStart: number | null = null;
   let generation = 0;
   type Selection = { kind: 'node'; id: string } | { kind: 'link'; key: string } | null;
   let selected = $state<Selection>(null);
@@ -53,21 +51,11 @@
     };
   });
 
-  // Läuft eine Anfrage, wird alle paar Sekunden nachgeladen (höchstens drei Minuten).
+  // Läuft eine Anfrage, wird alle paar Sekunden nachgeladen; der Server beendet das mit `request_timed_out`.
+  const polling = $derived(map ? pollingDue(map.state, map.request_timed_out) : false);
   $effect(() => {
-    if (map?.state !== 'requested') {
-      pollStart = null;
-      return;
-    }
-    const started = (pollStart ??= Date.now());
-    const timer = setInterval(() => {
-      if (!pollingDue('requested', started, Date.now())) {
-        clearInterval(timer);
-        pollExpired = true;
-        return;
-      }
-      void load();
-    }, POLL_INTERVAL_MS);
+    if (!polling) return;
+    const timer = setInterval(() => void load(), POLL_INTERVAL_MS);
     return () => clearInterval(timer);
   });
 
@@ -75,8 +63,6 @@
     if (busy) return;
     busy = true;
     notice = null;
-    pollExpired = false;
-    pollStart = null;
     try {
       generation += 1;
       map = await client.refresh();
@@ -93,8 +79,9 @@
 
   const remaining = $derived(map ? throttleRemainingS(map, now, localUntil) : 0);
   const refreshable = $derived(map ? canRefresh(map, now, localUntil, busy) : false);
-  const badge = $derived(map ? stateBadge(map.state) : null);
-  const info = $derived(map ? pageNotice(map) : null);
+  const badge = $derived(map ? stateBadge(map.state, map.request_timed_out) : null);
+  const info = $derived(map ? pageNotice(map, now) : null);
+  const waitShown = $derived(map ? waitHintVisible(map, remaining) : false);
   const stand = $derived(map ? relativeAge(map.taken_at, now) : null);
 
   // -- Diagramm -------------------------------------------------------------------------------
@@ -179,11 +166,11 @@
       {/if}
     </p>
     <div class="flex flex-wrap items-center gap-3 sm:ml-auto">
-      {#if remaining > 0 && map.state !== 'requested'}
+      {#if waitShown}
         <span class="text-sm text-muted-foreground" id="zg-wait" data-testid="zg-wait">Nächster Abruf in {formatRemaining(remaining)}</span>
       {/if}
-      <Button disabled={!refreshable} onclick={refresh} aria-describedby={remaining > 0 ? 'zg-wait' : undefined} data-testid="zg-refresh">
-        <RefreshCw size={16} aria-hidden="true" class={busy || map.state === 'requested' ? 'animate-spin' : ''} />
+      <Button disabled={!refreshable} onclick={refresh} aria-describedby={waitShown ? 'zg-wait' : undefined} data-testid="zg-refresh">
+        <RefreshCw size={16} aria-hidden="true" class={busy || polling ? 'animate-spin' : ''} />
         Karte neu abrufen
       </Button>
     </div>
@@ -193,12 +180,6 @@
     {#if info}<Notice tone={info.tone}>{info.text}</Notice>{/if}
     {#if notice}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
     {#if loadError}<Notice tone="error">{loadError}</Notice>{/if}
-    {#if pollExpired && map.state === 'requested'}
-      <Notice tone="warn">
-        Zigbee2MQTT hat in drei Minuten nicht geantwortet. Die Karte kommt vielleicht noch.
-        <button type="button" class="underline" onclick={() => { pollExpired = false; pollStart = null; void load(); }}>Jetzt neu laden</button>
-      </Notice>
-    {/if}
   </div>
 
   {#if map.nodes.length && layout}

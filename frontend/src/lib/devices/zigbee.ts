@@ -12,7 +12,6 @@ export const GOOD_FROM = 130;
 
 export const LQI_NOTE = 'Empfangsstärke als LQI (0–255). RSSI liefert Zigbee2MQTT in der Netzkarte nicht.';
 export const POLL_INTERVAL_MS = 5000;
-export const POLL_MAX_MS = 180_000;
 
 export function createZigbeeClient(api: Api) {
   return {
@@ -74,13 +73,20 @@ export function formatRemaining(seconds: number): string {
 }
 
 export function canRefresh(map: ZigbeeMap, nowMs: number, localUntilMs: number | null, busy: boolean): boolean {
-  if (busy || !map.mqtt_enabled || map.state === 'requested') return false;
+  if (busy || !map.mqtt_enabled || (map.state === 'requested' && !map.request_timed_out)) return false;
   return throttleRemainingS(map, nowMs, localUntilMs) === 0;
 }
 
-/** Läuft eine Anfrage, wird alle paar Sekunden nachgeladen, höchstens drei Minuten lang. */
-export function pollingDue(state: ZigbeeMapState, startedMs: number, nowMs: number): boolean {
-  return state === 'requested' && nowMs - startedMs < POLL_MAX_MS;
+/** Läuft eine Anfrage, wird alle paar Sekunden nachgeladen. Das Ende bestimmt der Server:
+ *  `request_timed_out` (Anfrage älter als 180 s ohne Antwort) beendet das Nachladen. */
+export function pollingDue(state: ZigbeeMapState, timedOut: boolean): boolean {
+  return state === 'requested' && !timedOut;
+}
+
+/** „Nächster Abruf in …“ gibt es nicht, solange eine Anfrage wirklich läuft; der Knopf verweist
+ *  nur dann per aria-describedby darauf, wenn das Element existiert. */
+export function waitHintVisible(map: ZigbeeMap, remainingS: number): boolean {
+  return remainingS > 0 && (map.state !== 'requested' || map.request_timed_out);
 }
 
 export interface RefreshFailure {
@@ -125,7 +131,8 @@ export function refreshFailure(error: unknown): RefreshFailure {
 
 export type Tone = 'ok' | 'neutral' | 'error';
 
-export function stateBadge(state: ZigbeeMapState): { text: string; tone: Tone } {
+export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: string; tone: Tone } {
+  if (timedOut) return { text: 'Veraltet – Abruf ohne Antwort', tone: 'error' };
   switch (state) {
     case 'ok': return { text: 'Aktuell', tone: 'ok' };
     case 'requested': return { text: 'Wird abgerufen', tone: 'neutral' };
@@ -134,12 +141,16 @@ export function stateBadge(state: ZigbeeMapState): { text: string; tone: Tone } 
   }
 }
 
-export function pageNotice(map: ZigbeeMap): { tone: 'info' | 'warn' | 'error'; text: string } | null {
+export function pageNotice(map: ZigbeeMap, nowMs: number = Date.now()): { tone: 'info' | 'warn' | 'error'; text: string } | null {
   if (!map.mqtt_enabled) {
     return {
       tone: 'warn',
       text: 'MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei Zigbee2MQTT anfragen.',
     };
+  }
+  if (map.request_timed_out) {
+    const stand = relativeAge(map.taken_at, nowMs) ?? 'noch keine Karte';
+    return { tone: 'warn', text: `z2m hat auf den Abruf nicht geantwortet (Stand der Karte: ${stand}). „Karte neu abrufen“ versucht es erneut.` };
   }
   if (map.state === 'error') {
     const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';

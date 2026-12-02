@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
   LQI_NOTE, canRefresh, formatRemaining, labelVisible, linkStroke, nodesWeakestFirst, pageNotice, pollingDue,
-  qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, WEAK_BELOW, GOOD_FROM,
+  qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
 
@@ -77,13 +77,39 @@ test('Knopf „Karte neu abrufen“: gesperrt bei Drosselung, laufender Anfrage,
 });
 
 test('Nachladen nur während „requested“ und höchstens drei Minuten', () => {
-  const start = 1_000_000;
-  assert.equal(pollingDue('requested', start, start + 5000), true);
-  assert.equal(pollingDue('requested', start, start + 179_000), true);
-  assert.equal(pollingDue('requested', start, start + 181_000), false);
-  assert.equal(pollingDue('ok', start, start + 5000), false);
-  assert.equal(pollingDue('none', start, start + 5000), false);
-  assert.equal(pollingDue('error', start, start + 5000), false);
+  assert.equal(pollingDue('requested', false), true);
+  assert.equal(pollingDue('requested', true), false, 'Server meldet: ohne Antwort, Nachladen endet');
+  assert.equal(pollingDue('ok', false), false);
+  assert.equal(pollingDue('none', false), false);
+  assert.equal(pollingDue('error', false), false);
+});
+
+test('Abruf ohne Antwort (request_timed_out): nicht „Aktuell“, deutlicher Hinweis mit Stand, Knopf bedienbar', () => {
+  const m = fixture('timeout');
+  assert.equal(m.request_timed_out, true);
+  assert.equal(m.state, 'ok');
+  const b = stateBadge(m.state, m.request_timed_out);
+  assert.notEqual(b.text, 'Aktuell');
+  assert.equal(b.text, 'Veraltet – Abruf ohne Antwort');
+  assert.equal(b.tone, 'error');
+  const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
+  assert.equal(n.tone, 'warn');
+  assert.match(n.text, /z2m hat auf den Abruf nicht geantwortet \(Stand der Karte: vor 3 Minuten\)/);
+  assert.equal(canRefresh(m, T(m.next_request_at!) + 1, null, false), true);
+  assert.equal(canRefresh(m, T(m.next_request_at!) - 60_000, null, false), false, 'Drosselung gilt weiter');
+  // Auch wenn der Server den Zustand noch auf „requested“ ließe, bleibt der Knopf nach Ablauf bedienbar.
+  assert.equal(canRefresh({ ...m, state: 'requested' }, T(m.next_request_at!) + 1, null, false), true);
+  // Ohne Zeitstempel der Karte.
+  assert.match(pageNotice({ ...m, taken_at: null }, 0)!.text, /Stand der Karte: noch keine Karte/);
+});
+
+test('Hinweis „Nächster Abruf in …“ und aria-describedby des Knopfes hängen an derselben Bedingung', () => {
+  const ok = fixture('ok');
+  const req = fixture('requested');
+  assert.equal(waitHintVisible(ok, 120), true);
+  assert.equal(waitHintVisible(ok, 0), false);
+  assert.equal(waitHintVisible(req, 120), false, 'während „requested“ gibt es das Element nicht, also auch keine Referenz');
+  assert.equal(waitHintVisible({ ...req, request_timed_out: true }, 120), true);
 });
 
 test('Fehler beim Abruf: 429 nennt die Restzeit, 503 den Grund, beides aus dem verschachtelten detail', () => {
