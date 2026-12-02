@@ -95,7 +95,8 @@ from thermoctl.domain.thermostat_mode import MODE_DESCRIPTIONS, MODE_LABELS, MOD
 from thermoctl.domain.time import local_day_start_utc
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
 from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
-from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id, request_topic
+from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
+from thermoctl.services.zigbee_snapshot import request_map
 from thermoctl.web.shared.controllers import (
     controllers_context,
     managed_device,
@@ -309,7 +310,9 @@ def _zigbee_map_body(request: Request, session: Session) -> Json:
         "nodes": [
             {
                 "id": n.id,
-                "name": n.name,
+                "name": (
+                    "Koordinator" if n.kind == "coordinator" and n.name == "Coordinator" else n.name
+                ),
                 "kind": n.kind,
                 "network_address": n.network_address,
                 "manufacturer": n.manufacturer,
@@ -376,11 +379,6 @@ async def refresh_zigbee_map(
             headers={"Retry-After": str(wait), "Cache-Control": "no-store"},
         )
     settings = get_settings()
-    # With an external Zigbee2MQTT the map lives on that broker: ask there, never as a
-    # fallback on the primary one (whose Zigbee2MQTT topics are not subscribed then).
-    external = settings.z2m_external_host is not None
-    publisher = getattr(request.app.state, "external_zigbee" if external else "publisher", None)
-    base = settings.z2m_external_base_topic if external else settings.mqtt_base_topic
     unavailable = HTTPException(
         503,
         detail={
@@ -389,18 +387,7 @@ async def refresh_zigbee_map(
         },
         headers={"Cache-Control": "no-store"},
     )
-    if publisher is None:
-        raise unavailable
-    previous = state.mark_requested()
-    try:
-        sent = await publisher.publishing(
-            request_topic(base), zmap.REQUEST_PAYLOAD, switches=False
-        )
-    except Exception:
-        state.restore_request(previous)
-        raise
-    if not sent:
-        state.restore_request(previous)
+    if not await request_map(request.app, settings):
         raise unavailable
     audit.record(
         session, source="web", action="zigbee_map.requested", object_type="zigbee_map",

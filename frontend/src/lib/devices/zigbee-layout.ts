@@ -28,6 +28,7 @@ export interface ZigbeeLayout {
   rings: number[];
 }
 
+export const NODE_LABEL_LENGTH = 24;
 const ROUTER_W = 78; // Platz entlang des Rings je Router ohne Endgeräte
 const END_SPACING = 82; // Mindestabstand der Endgeräte in einer Reihe
 const END_FIRST = 92; // Mindestabstand der ersten Endgeräte-Reihe zum Router
@@ -56,7 +57,7 @@ export function nodeFootprint(n: ZigbeeNode): { halfW: number; top: number; bott
   const r = nodeRadius(n.kind);
   const reach = r + (n.weak ? 24 : 4);
   const chars = Math.max(
-    Math.min(n.name.length, n.kind === 'end_device' ? 13 : 18),
+    Math.min(n.name.length, NODE_LABEL_LENGTH),
     n.hint ? n.hint.length : 0,
     n.rooms.length ? Math.min(n.rooms.join(', ').length, 16) : 0,
   );
@@ -263,9 +264,13 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
   // Ausschnitt: Rand für Beschriftungen (seitlich knapp, unten Platz für drei Textzeilen).
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const p of out) {
-    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+    const f = nodeFootprint(known.get(p.id)!);
+    x0 = Math.min(x0, p.x - f.halfW);
+    x1 = Math.max(x1, p.x + f.halfW);
+    y0 = Math.min(y0, p.y + f.top);
+    y1 = Math.max(y1, p.y + f.bottom);
   }
-  x0 -= 60; x1 += 60; y0 -= 50; y1 += 80;
+  x0 -= 12; x1 += 12; y0 -= 12; y1 += 12;
   const bounds = { x: round(x0), y: round(y0), width: round(Math.max(x1 - x0, 240)), height: round(Math.max(y1 - y0, 200)) };
   return { width: 2 * half, height: 2 * half, nodes: out, rings, bounds };
 }
@@ -313,7 +318,7 @@ export function labelObstacles(placed: PlacedNode[], info: Map<string, ZigbeeNod
     boxes.push({ x0: p.x - reach, x1: p.x + reach + (weak ? 4 : 0), y0: p.y - reach - (weak ? 4 : 0), y1: p.y + reach });
     const base = r + (weak ? 22 : 15);
     const chars = Math.max(
-      Math.min(p.name.length, p.kind === 'end_device' ? 13 : 18),
+      Math.min(p.name.length, NODE_LABEL_LENGTH),
       n?.hint ? n.hint.length : 0,
       n?.rooms.length ? Math.min(n.rooms.join(', ').length, 16) : 0,
     );
@@ -325,10 +330,9 @@ export function labelObstacles(placed: PlacedNode[], info: Map<string, ZigbeeNod
 
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 const OFFSET_ALONG = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
-const OFFSET_SIDEWAYS = [0, 26, -26, 40, -40];
 
-/** Ort der LQI-Beschriftung: bevorzugt die Mitte der Verbindung; verdeckt sie dort einen Knoten oder
- *  einen Namen, wird entlang der Linie und danach seitlich daneben die freieste Stelle gewählt. */
+
+/** Ort der LQI-Beschriftung neben der Verbindung, möglichst in ihrer Mitte und frei von Labels. */
 export function lqiLabelAt(a: { x: number; y: number }, b: { x: number; y: number }, obstacles: Box[]): { x: number; y: number } {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -337,7 +341,8 @@ export function lqiLabelAt(a: { x: number; y: number }, b: { x: number; y: numbe
   const ny = dx / len;
   let best = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   let bestScore = Infinity;
-  for (const side of OFFSET_SIDEWAYS) {
+  const minOffset = Math.abs(nx) * LQI_LABEL.w / 2 + Math.abs(ny) * LQI_LABEL.h / 2 + 6;
+  for (const side of [minOffset, -minOffset, minOffset + 14, -minOffset - 14]) {
     for (const t of OFFSET_ALONG) {
       const x = a.x + dx * t + nx * side;
       const y = a.y + dy * t + ny * side;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { labelObstacles, layoutZigbeeMap } from '../src/lib/devices/zigbee-layout.ts';
+import { labelObstacles, layoutZigbeeMap, nodeFootprint } from '../src/lib/devices/zigbee-layout.ts';
 import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '../src/lib/devices/zigbee-types.ts';
 
 const fixture = (name: string): ZigbeeMap =>
@@ -139,8 +139,9 @@ test('Layout: der Ausschnitt (bounds) umschließt alle Knoten mit Rand und ist k
   const m = fixture('ok');
   const l = layoutZigbeeMap(m.nodes, m.links);
   for (const n of l.nodes) {
-    assert.ok(n.x - 40 >= l.bounds.x && n.x + 40 <= l.bounds.x + l.bounds.width, `${n.id} x`);
-    assert.ok(n.y - 40 >= l.bounds.y && n.y + 40 <= l.bounds.y + l.bounds.height, `${n.id} y`);
+    const f = nodeFootprint(m.nodes.find((node) => node.id === n.id)!);
+    assert.ok(n.x - f.halfW >= l.bounds.x && n.x + f.halfW <= l.bounds.x + l.bounds.width, `${n.id} x`);
+    assert.ok(n.y + f.top >= l.bounds.y && n.y + f.bottom <= l.bounds.y + l.bounds.height, `${n.id} y`);
   }
   assert.ok(l.bounds.width * l.bounds.height < l.width * l.height);
   const empty = layoutZigbeeMap([], []);
@@ -171,9 +172,11 @@ test('LQI-Beschriftung: verdeckt weder Knoten noch Namen der Nachbarn (kurze, sc
   }
 });
 
-test('LQI-Beschriftung: bei freier Strecke in der Mitte der Verbindung', async () => {
+test('LQI-Beschriftung: neben der Mitte, mit Abstand zur Verbindung', async () => {
   const { lqiLabelAt } = await import('../src/lib/devices/zigbee-layout.ts');
-  assert.deepEqual(lqiLabelAt({ x: 0, y: 0 }, { x: 400, y: 0 }, []), { x: 200, y: 0 });
+  const position = lqiLabelAt({ x: 0, y: 0 }, { x: 400, y: 0 }, []);
+  assert.equal(position.x, 200);
+  assert.ok(Math.abs(position.y) >= 17);
 });
 
 // -- Beschriftungen dürfen sich nicht überlappen (Befund 7) ---------------------------------

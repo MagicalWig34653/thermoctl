@@ -3,23 +3,20 @@
 Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
-- **Zigbee-Netzkarte (Karte 1E9E3185, Zweig `feat/zigbee-netzkarte`, nicht in `main`, nicht freigegeben):** Seite
-  `/app/geraete/zigbee` („Zigbee-Netz", System → Geräte) zeigt die z2m-Netzkarte (`bridge/request/networkmap`, Typ `raw`,
-  Antwort auf `bridge/response/networkmap`) als SVG-Diagramm (Koordinator mittig, Router auf Ringen nach Tiefe) und als
-  Liste, schwächste zuerst; Verbindungen nach LQI gefärbt und zusätzlich nach Strichart (schwach < 60, mittel 60–129,
-  gut ab 130), schwache Knoten mit „Repeater nötig?", Räume aus der Gerätezuordnung. **Empfangsstärke nur als LQI,
-  RSSI liefert Zigbee2MQTT in der Netzkarte nicht.** `GET /ui-api/zigbee-map` (`device.read`, Anlagensicht) und
-  `POST /ui-api/zigbee-map/refresh` (`device.manage` **und** `device.read`, Anlagensicht): Mindestabstand 300 s, die
-  Sperre gilt **je Prozess** (mehrere Replikate am selben Broker können je einen Scan auslösen; Neustart setzt sie
-  zurück), Anfrage mit `switches=False`, Zustand im Prozessspeicher, kein Schema. Antwort über 1 MiB, über 500 Knoten
-  oder 5000 Verbindungen wird verworfen (Zustand `error`, alte Karte bleibt); `request_timed_out` meldet einen
-  unbeantworteten Abruf nach 180 s. Fixtures sind nach dem z2m-Format **nachgebildet**, keine Aufzeichnung aus einer
-  echten Anlage; **nicht gegen echtes Zigbee2MQTT geprüft.** Browsertest `test_zigbee_map.py` läuft über einen
-  Mini-MQTT-Broker mit z2m-Nachbau (`browser_tests/fake_mqtt.py`), hell/dunkel, 1100/390 px; Bilder in
-  `docs/bilder/zigbee-netz-*.png`. Das Frontend blendet den Abruf-Knopf ohne `device.manage` nicht aus (Server
-  antwortet 403, Seite zeigt es). **Externe Zigbee2MQTT-Quelle:** Mit `THERMOCTL_Z2M_EXTERNAL_HOST` geht die Anfrage über den externen
-  Client an dessen Basis-Topic (nie ersatzweise an den primären Broker), der externe Client abonniert dort die Antwort, und die
-  Raumzuordnung gilt nur den externen, namensraumgetrennten Geräten (`tests/test_zigbee_map_external.py`). Die Anfrage geht auch ohne Schreibfreigabe der externen Quelle und im Trockenlauf (Leseanfrage, löst im echten Netz einen Funkscan aus; durch die 300 s begrenzt). Eine externe Quelle zählt als MQTT-Verbindung (`mqtt_enabled`), auch ohne primären Broker; Browsertest über den Mini-Broker als externe Quelle. Gegenstück in Fleet: Zweig `feat/schwache-funkwohnungen` (Seite „Funkempfang").
+- **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
+  `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das skalierbare Diagramm
+  passt auf schmale Fenster. Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
+  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise. LQI läuft von 0 bis 255,
+  mittel ist 60–129, gut ab 130. Zigbee2MQTT liefert keinen RSSI für die Karte.
+  `GET /ui-api/zigbee-map` benötigt anlagenweites `device.read`, der manuelle Abruf zusätzlich
+  `device.manage`. Die Sperre beträgt 300 s je Prozess, die Wartezeit auf eine Antwort 180 s.
+  Die Anfrage geht an die konfigurierte Zigbee2MQTT-Quelle, auch bei externem Broker und im Trockenlauf.
+  Antworten über 1 MiB, 500 Knoten oder 5000 Verbindungen werden mit Fehlerstatus verworfen.
+  Mit `THERMOCTL_FLEET_ZIGBEE_SNAPSHOT` erstellt thermoctl auf einem Gateway stündlich
+  eine anonyme Momentaufnahme für den Fleet-Agenten. Die Datei enthält Rollen, Abstände und LQI,
+  Verbindungen über laufende Nummern und den Zeitpunkt. Siehe [MQTT-Dokumentation](mqtt.md#zigbee-netzkarte-für-fleet).
+  Browser-E2E nutzt einen lokalen MQTT-Nachbau für das Zigbee2MQTT-Protokoll und prüft
+  hell/dunkel mit 390, 768 und 1280 px.
 - **Bekannter Fehler seit 0.27.0 (Karte C0EEF971):** Unter SQLite bekommt ein neuer Raum die Nummer des zuvor
   gelöschten höchsten Raums; Matter-Geräte und Automationen des alten Raums wirken dann auf den neuen. 0.29.0
   erscheint mit Warnhinweis (Entscheidung des Projektinhabers, Frage 2C2C5D33). Behebung liegt auf dem Zweig

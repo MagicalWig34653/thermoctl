@@ -399,3 +399,7 @@
 .zg-node {
   cursor: pointer;
 }
+
+.zg-device-row[data-weak="true"] .text-muted-foreground {
+  color: var(--foreground);
+}

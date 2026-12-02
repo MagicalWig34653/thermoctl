@@ -149,7 +149,7 @@ test('Statusabzeichen und Hinweise für alle vier Zustände', () => {
   assert.match(e.text, /coordinator did not respond/);
   assert.match(e.text, /ältere Karte/);
   assert.equal(pageNotice(fixture('ok')), null);
-  assert.equal(LQI_NOTE, 'Empfangsstärke als LQI (0–255). RSSI liefert Zigbee2MQTT in der Netzkarte nicht.');
+  assert.equal(LQI_NOTE, 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.');
 });
 
 test('Beschriftungen im Diagramm: Router und Schwache immer, Endgeräte nur in kleinen Netzen', () => {

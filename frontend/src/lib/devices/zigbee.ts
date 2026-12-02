@@ -10,7 +10,7 @@ import type { ZigbeeMap, ZigbeeMapState, ZigbeeNode, ZigbeeQuality } from './zig
 export const WEAK_BELOW = 60;
 export const GOOD_FROM = 130;
 
-export const LQI_NOTE = 'Empfangsstärke als LQI (0–255). RSSI liefert Zigbee2MQTT in der Netzkarte nicht.';
+export const LQI_NOTE = 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.';
 export const POLL_INTERVAL_MS = 5000;
 
 export function createZigbeeClient(api: Api) {
@@ -83,7 +83,7 @@ export function pollingDue(state: ZigbeeMapState, timedOut: boolean): boolean {
   return state === 'requested' && !timedOut;
 }
 
-/** „Nächster Abruf in …“ gibt es nicht, solange eine Anfrage wirklich läuft; der Knopf verweist
+/** „Erneut abrufbar in …“ gibt es nicht, solange eine Anfrage wirklich läuft; der Knopf verweist
  *  nur dann per aria-describedby darauf, wenn das Element existiert. */
 export function waitHintVisible(map: ZigbeeMap, remainingS: number): boolean {
   return remainingS > 0 && (map.state !== 'requested' || map.request_timed_out);
