@@ -32,6 +32,7 @@ def test_subscriptions_are_limited_to_read_only_topics(base: str) -> None:
         f"{base}/bridge/state",
         f"{base}/+",
         f"{base}/+/availability",
+        f"{base}/bridge/response/networkmap",
     ]
 
 

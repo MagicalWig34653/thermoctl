@@ -1,0 +1,296 @@
+{
+ "data": {
+  "routes": false,
+  "type": "raw",
+  "value": {
+   "nodes": [
+    {
+     "ieeeAddr": "0x00124b0000000001",
+     "friendlyName": "Coordinator",
+     "type": "Coordinator",
+     "networkAddress": 0,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell1",
+     "failed": [],
+     "definition": {
+      "model": "Modell1",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000002",
+     "friendlyName": "Flur Router",
+     "type": "Router",
+     "networkAddress": 100,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell2",
+     "failed": [],
+     "lastSeen": 1764640002000,
+     "definition": {
+      "model": "Modell2",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000003",
+     "friendlyName": "Küche Router",
+     "type": "Router",
+     "networkAddress": 101,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell3",
+     "failed": [],
+     "lastSeen": 1764640003000,
+     "definition": {
+      "model": "Modell3",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000004",
+     "friendlyName": "Küche Heizung",
+     "type": "EndDevice",
+     "networkAddress": 200,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell4",
+     "failed": [],
+     "lastSeen": 1764640004000,
+     "definition": {
+      "model": "Modell4",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000005",
+     "friendlyName": "Wohnen Heizung",
+     "type": "EndDevice",
+     "networkAddress": 201,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell5",
+     "failed": [],
+     "lastSeen": 1764640005000,
+     "definition": {
+      "model": "Modell5",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000006",
+     "friendlyName": "Bad Fühler",
+     "type": "EndDevice",
+     "networkAddress": 202,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell6",
+     "failed": [],
+     "lastSeen": 1764640006000,
+     "definition": {
+      "model": "Modell6",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000007",
+     "friendlyName": "Schlafen Heizung",
+     "type": "EndDevice",
+     "networkAddress": 203,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell7",
+     "failed": [],
+     "lastSeen": 1764640007000,
+     "definition": {
+      "model": "Modell7",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    }
+   ],
+   "links": [
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000001",
+      "networkAddress": 0
+     },
+     "sourceIeeeAddr": "0x00124b0000000002",
+     "targetIeeeAddr": "0x00124b0000000001",
+     "sourceNwkAddr": 100,
+     "targetNwkAddr": 0,
+     "linkquality": 180,
+     "lqi": 180,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000001",
+      "networkAddress": 0
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "sourceIeeeAddr": "0x00124b0000000001",
+     "targetIeeeAddr": "0x00124b0000000002",
+     "sourceNwkAddr": 0,
+     "targetNwkAddr": 100,
+     "linkquality": 175,
+     "lqi": 175,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000003",
+      "networkAddress": 101
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000001",
+      "networkAddress": 0
+     },
+     "sourceIeeeAddr": "0x00124b0000000003",
+     "targetIeeeAddr": "0x00124b0000000001",
+     "sourceNwkAddr": 101,
+     "targetNwkAddr": 0,
+     "linkquality": 140,
+     "lqi": 140,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000003",
+      "networkAddress": 101
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "sourceIeeeAddr": "0x00124b0000000003",
+     "targetIeeeAddr": "0x00124b0000000002",
+     "sourceNwkAddr": 101,
+     "targetNwkAddr": 100,
+     "linkquality": 90,
+     "lqi": 90,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000004",
+      "networkAddress": 200
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000003",
+      "networkAddress": 101
+     },
+     "sourceIeeeAddr": "0x00124b0000000004",
+     "targetIeeeAddr": "0x00124b0000000003",
+     "sourceNwkAddr": 200,
+     "targetNwkAddr": 101,
+     "linkquality": 112,
+     "lqi": 112,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000003",
+      "networkAddress": 101
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000004",
+      "networkAddress": 200
+     },
+     "sourceIeeeAddr": "0x00124b0000000003",
+     "targetIeeeAddr": "0x00124b0000000004",
+     "sourceNwkAddr": 101,
+     "targetNwkAddr": 200,
+     "linkquality": 98,
+     "lqi": 98,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000005",
+      "networkAddress": 201
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "sourceIeeeAddr": "0x00124b0000000005",
+     "targetIeeeAddr": "0x00124b0000000002",
+     "sourceNwkAddr": 201,
+     "targetNwkAddr": 100,
+     "linkquality": 200,
+     "lqi": 200,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000006",
+      "networkAddress": 202
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000003",
+      "networkAddress": 101
+     },
+     "sourceIeeeAddr": "0x00124b0000000006",
+     "targetIeeeAddr": "0x00124b0000000003",
+     "sourceNwkAddr": 202,
+     "targetNwkAddr": 101,
+     "linkquality": 135,
+     "lqi": 135,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000007",
+      "networkAddress": 203
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "sourceIeeeAddr": "0x00124b0000000007",
+     "targetIeeeAddr": "0x00124b0000000002",
+     "sourceNwkAddr": 203,
+     "targetNwkAddr": 100,
+     "linkquality": 150,
+     "lqi": 150,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    }
+   ]
+  }
+ },
+ "status": "ok",
+ "transaction": "abcd-1"
+}

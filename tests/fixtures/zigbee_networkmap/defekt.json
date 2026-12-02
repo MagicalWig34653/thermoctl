@@ -1,0 +1,110 @@
+{
+ "data": {
+  "routes": false,
+  "type": "raw",
+  "value": {
+   "nodes": [
+    {
+     "ieeeAddr": "0x00124b0000000001",
+     "friendlyName": "Coordinator",
+     "type": "Coordinator",
+     "networkAddress": 0,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell1",
+     "failed": [],
+     "lastSeen": 1764640001000,
+     "definition": {
+      "model": "Modell1",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "ieeeAddr": "0x00124b0000000002",
+     "friendlyName": "Router A",
+     "type": "Router",
+     "networkAddress": 100,
+     "manufacturerName": "Hersteller",
+     "modelID": "Modell2",
+     "failed": [],
+     "lastSeen": 1764640002000,
+     "definition": {
+      "model": "Modell2",
+      "vendor": "Hersteller",
+      "description": "Beispiel",
+      "supports": "linkquality"
+     }
+    },
+    {
+     "friendlyName": "Ohne Adresse",
+     "type": "Router"
+    },
+    {
+     "ieeeAddr": "0x00124b0000000003",
+     "type": "EndDevice",
+     "lastSeen": "gestern"
+    },
+    {
+     "ieeeAddr": "0x00124b0000000004",
+     "friendlyName": "Typ fehlt"
+    },
+    "kein Objekt"
+   ],
+   "links": [
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000002",
+      "networkAddress": 100
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000001",
+      "networkAddress": 0
+     },
+     "sourceIeeeAddr": "0x00124b0000000002",
+     "targetIeeeAddr": "0x00124b0000000001",
+     "sourceNwkAddr": 100,
+     "targetNwkAddr": 0,
+     "linkquality": 130,
+     "lqi": 130,
+     "depth": 1,
+     "relationship": 1,
+     "routes": []
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000003"
+     },
+     "target": {
+      "ieeeAddr": "0x00124b0000000002"
+     },
+     "linkquality": "viel"
+    },
+    {
+     "source": {
+      "ieeeAddr": "0x00124b0000000003"
+     },
+     "targetIeeeAddr": "0x00124b0000000002",
+     "lqi": 75
+    },
+    {
+     "sourceIeeeAddr": "0x00124b0000000004",
+     "targetIeeeAddr": "0x00124b0000000002"
+    },
+    {
+     "sourceIeeeAddr": "0x00124b0000000002",
+     "targetIeeeAddr": "0x00124b0000000063",
+     "linkquality": 100
+    },
+    {
+     "sourceIeeeAddr": "0x00124b0000000002",
+     "targetIeeeAddr": "0x00124b0000000002",
+     "linkquality": 100
+    },
+    null
+   ]
+  }
+ },
+ "status": "ok",
+ "transaction": "abcd-1"
+}
