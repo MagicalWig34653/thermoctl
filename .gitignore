@@ -14,6 +14,7 @@ dist/
 .env
 .env.*
 !.env.example
+/secrets/z2m_mqtt_password
 
 # Lokale Daten (SQLite-Standardbetrieb)
 *.db

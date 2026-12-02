@@ -94,6 +94,7 @@ volumes:
   thermoctl-data:
   # thermoctl-db:
 
+# Die Secret-Datei außerhalb von Git und für Container-UID 10001 lesbar halten.
 # secrets:
 #   z2m_mqtt_password:
 #     file: ./secrets/z2m_mqtt_password
