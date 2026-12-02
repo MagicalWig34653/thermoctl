@@ -2,6 +2,7 @@
 
 Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
 - **Zigbee-Netzkarte (Karte 1E9E3185, Zweig `feat/zigbee-netzkarte`, nicht in `main`, nicht freigegeben):** Seite
   `/app/geraete/zigbee` („Zigbee-Netz", System → Geräte) zeigt die z2m-Netzkarte (`bridge/request/networkmap`, Typ `raw`,
   Antwort auf `bridge/response/networkmap`) als SVG-Diagramm (Koordinator mittig, Router auf Ringen nach Tiefe) und als
@@ -229,7 +230,7 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   gehen ins Log (`thermoctl/observability.py`); der DB-Pool ist über `THERMOCTL_DB_POOL_*` einstellbar, das Frontend bricht Anfragen nach
   30 s ab. Die Schleifenwarnung hat die Ursache sichtbar gemacht (siehe Antwortzeit oben).
 - **Bekannte Folgearbeiten (Antwortzeit), nicht begonnen:** Regelschleife, MQTT-Ingest und Aufräumlauf laufen weiter als synchrone DB-Arbeit
-  in `async def` (`app.py`) und blockieren die Ereignisschleife, solange sie arbeiten; per `asyncio.to_thread` auszulagern ist
+  in `async def` (`services/shadow_loop.py`, `app.py`) und blockieren die Ereignisschleife, solange sie arbeiten; per `asyncio.to_thread` auszulagern ist
   sicherheitsrelevant (Regelkette) und braucht eigene Tests samt Gegenlesen. Dazu: `PUT /ui-api/devices/map/layout` je Verschiebung
   entprellen, die rund 50-60 Asset-Dateien beim Kaltstart bündeln, Statistik-Abfragen in SQL aggregieren, Index auf der Aktion von
   `audit_event`, `/device-commands` (DISTINCT über Raumnamen).

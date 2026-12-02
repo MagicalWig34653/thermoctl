@@ -55,7 +55,7 @@ def control_armed_at_startup(session: Session) -> bool:
     Aktiv-Bereitschafts-Verbund (`services/cluster.py::is_leader`) -- a question the
     lifespan cannot answer yet at the point it calls this, because it runs before the
     shadow loop has started, and only that loop claims and renews leadership
-    (`app.py::_shadow_loop`, `cluster.try_become_leader`). Freezing `switching_allowed`'s
+    (`services/shadow_loop.py::_shadow_loop`, `cluster.try_become_leader`). Freezing `switching_allowed`'s
     answer at that moment would freeze `is_leader` at `False` for the rest of the
     process -- exactly the bug this function exists to avoid: on any clustered
     installation (i.e. any real one; see `services/cluster.py`'s module docstring on
@@ -68,7 +68,7 @@ def control_armed_at_startup(session: Session) -> bool:
     out. Two things still stand in the way of a standby instance switching anything,
     both checked at runtime, independently of this bolt:
 
-    1. `app.py::_shadow_loop` claims leadership once per pass, before doing anything
+    1. `services/shadow_loop.py::_shadow_loop` claims leadership once per pass, before doing anything
        else, and skips the *entire* rest of the pass -- sensor advance, shadow
        decisions, publication -- on the instance that does not currently hold it.
        A standby's cycle never reaches an actuator at all.
@@ -98,7 +98,7 @@ def switching_allowed(session: Session) -> bool:
 
     In an Aktiv-Bereitschafts-Verbund, the shadow loop already skips the whole
     control cycle -- and therefore every call into this module -- on the
-    instance that is not currently leading (`app.py::_shadow_loop`). The check
+    instance that is not currently leading (`services/shadow_loop.py::_shadow_loop`). The check
     here is deliberately redundant with that: a bug in the loop's own gating
     must not be the only thing standing between a standby instance and a real
     relay. It also protects against the one case the loop-level gate cannot see

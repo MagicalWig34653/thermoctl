@@ -49,6 +49,7 @@ from thermoctl.domain.zone_settings import on_off_actuators_only
 from thermoctl.integrations.mqtt import client as client_modul
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.services import cluster, fault_dispatch, meross_refresh, shadow_run
+from thermoctl.services import shadow_loop as loop_modul
 from thermoctl.services.ingest import advance_zone_state
 
 NOW = datetime(2026, 8, 29, 8, 0)
@@ -1029,7 +1030,7 @@ def test_shadow_loop_needed_reflects_mqtt_and_meross_together(
         meross_email=meross_email,
         meross_password=meross_password,  # type: ignore[arg-type]
     )
-    assert app_modul._shadow_loop_needed(settings) is expected
+    assert loop_modul._shadow_loop_needed(settings) is expected
 
 
 def test_the_lifespan_starts_the_shadow_loop_for_meross_credentials_alone(
@@ -1143,7 +1144,7 @@ async def test_the_shadow_loop_reads_the_interval_and_writes_a_result(
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert waited[0] == 42  # read from setting.shadow_interval_seconds, not the
     # built-in default value
@@ -1184,9 +1185,9 @@ async def test_the_shadow_loop_still_runs_cycle_when_the_meross_sign_in_hits_a_n
     async def _no_publication(*args: object, **kwargs: object) -> None:
         return None
 
-    monkeypatch.setattr(app_modul, "publication_cycle", _no_publication)
+    monkeypatch.setattr(loop_modul, "publication_cycle", _no_publication)
     monkeypatch.setattr(
-        app_modul,
+        loop_modul,
         "get_settings",
         lambda: Settings(meross_email="a@b.de", meross_password="geheim"),  # type: ignore[arg-type]
     )
@@ -1210,7 +1211,7 @@ async def test_the_shadow_loop_still_runs_cycle_when_the_meross_sign_in_hits_a_n
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert _DownTransport.calls == 1
     assert cache.retry_after is not None
@@ -1239,7 +1240,7 @@ async def test_the_shadow_loop_survives_a_missing_interval(
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert waited == [60, 60]  # built-in default value, twice in a row
 
@@ -1281,7 +1282,7 @@ async def test_the_shadow_loop_runs_nothing_while_another_instance_leads(
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert len(waited) == 2  # one full standby pass ran before the simulated abort
 
@@ -1326,7 +1327,7 @@ async def test_the_shadow_loop_claims_an_unheld_row_and_runs(
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     with fabrik() as http_session:
         assert http_session.query(ShadowDecision).count() == 1
@@ -1373,7 +1374,7 @@ async def test_the_shadow_loop_leads_before_its_first_sleep(
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert holder_seen_before_first_sleep_returns == [cluster.instance_id()]
 
@@ -1430,7 +1431,7 @@ async def test_an_exception_in_the_initial_claim_does_not_end_the_loop(
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert calls == 2  # the initial attempt failed, the first regular pass tried again
     with fabrik() as http_session:
@@ -1458,7 +1459,7 @@ async def test_the_shadow_loop_survives_an_exception_in_the_cycle(
     fake_app = types.SimpleNamespace(state=types.SimpleNamespace(session_factory=fabrik))
 
     aufrufe = 0
-    original = app_modul.advance_zone_state
+    original = loop_modul.advance_zone_state
 
     def _first_attempt_fails(session: Session, now: datetime) -> None:
         nonlocal aufrufe
@@ -1467,7 +1468,7 @@ async def test_the_shadow_loop_survives_an_exception_in_the_cycle(
             raise ValueError("Simulated error in the first cycle")
         original(session, now)
 
-    monkeypatch.setattr(app_modul, "advance_zone_state", _first_attempt_fails)
+    monkeypatch.setattr(loop_modul, "advance_zone_state", _first_attempt_fails)
 
     waited: list[float] = []
 
@@ -1479,7 +1480,7 @@ async def test_the_shadow_loop_survives_an_exception_in_the_cycle(
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert aufrufe == 2  # the first attempt failed, the second continued regularly
     with fabrik() as http_session:
@@ -1506,11 +1507,11 @@ async def test_the_shadow_loop_triggers_retention_once_a_day(
     # measurement time of the single cycle before the abort) is two days later --
     # well above that, so retention must show up exactly once.
     moments = iter([NOW, NOW + timedelta(days=2)])
-    monkeypatch.setattr(app_modul, "utcnow", lambda: next(moments))
+    monkeypatch.setattr(loop_modul, "utcnow", lambda: next(moments))
 
     aufrufe: list[tuple[str, datetime]] = []
-    delete_measurements_original = app_modul.delete_old_measurements
-    delete_shadow_original = app_modul.delete_old_shadow_decisions
+    delete_measurements_original = loop_modul.delete_old_measurements
+    delete_shadow_original = loop_modul.delete_old_shadow_decisions
 
     def _measurements(session: Session, now: datetime, **kwargs: object) -> int:
         aufrufe.append(("measurement", now))
@@ -1520,8 +1521,8 @@ async def test_the_shadow_loop_triggers_retention_once_a_day(
         aufrufe.append(("shadow_decision", now))
         return delete_shadow_original(session, now, **kwargs)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(app_modul, "delete_old_measurements", _measurements)
-    monkeypatch.setattr(app_modul, "delete_old_shadow_decisions", _shadow)
+    monkeypatch.setattr(loop_modul, "delete_old_measurements", _measurements)
+    monkeypatch.setattr(loop_modul, "delete_old_shadow_decisions", _shadow)
 
     waited: list[float] = []
 
@@ -1533,7 +1534,7 @@ async def test_the_shadow_loop_triggers_retention_once_a_day(
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert aufrufe == [
         ("measurement", NOW + timedelta(days=2)),
@@ -1931,16 +1932,16 @@ async def test_the_shadow_loop_reports_a_new_sensor_failure(
         )
     )
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
-    monkeypatch.setattr(app_modul, "deliver", mitschreiben)
+    monkeypatch.setattr(loop_modul, "deliver", mitschreiben)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     # Sending has run alongside since the closing review, so that a hanging
     # webhook does not shift the cycle cadence. The still-open tasks are
     # awaited here so the test does not depend on when the event loop gets
     # around to them.
-    for task in list(app_modul._running_notices):
+    for task in list(loop_modul._running_notices):
         await task
 
     assert len(sent_count) == 1, (
@@ -2015,16 +2016,16 @@ async def test_the_shadow_loop_reports_a_newly_stuck_reading(
 
     fake_app = types.SimpleNamespace(state=types.SimpleNamespace(session_factory=fabrik))
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
-    monkeypatch.setattr(app_modul, "deliver", mitschreiben)
+    monkeypatch.setattr(loop_modul, "deliver", mitschreiben)
     # Every cycle sees the same `now` -- the measurement history above is anchored
     # to the fixed `NOW`, not the real wall clock `_shadow_loop` would otherwise ask
     # `utcnow()` for.
-    monkeypatch.setattr(app_modul, "utcnow", lambda: NOW)
+    monkeypatch.setattr(loop_modul, "utcnow", lambda: NOW)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
-    for task in list(app_modul._running_notices):
+    for task in list(loop_modul._running_notices):
         await task
 
     assert len(sent_count) == 1, (
@@ -2229,16 +2230,16 @@ async def test_the_shadow_loop_reports_a_forgotten_open_window(
         )
     )
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
-    monkeypatch.setattr(app_modul, "deliver", mitschreiben)
+    monkeypatch.setattr(loop_modul, "deliver", mitschreiben)
     # Every cycle sees the same `now` -- `opened_at` above is anchored to the
     # fixed `NOW`, not the real wall clock `_shadow_loop` would otherwise ask
     # `utcnow()` for.
-    monkeypatch.setattr(app_modul, "utcnow", lambda: NOW)
+    monkeypatch.setattr(loop_modul, "utcnow", lambda: NOW)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
-    for task in list(app_modul._running_notices):
+    for task in list(loop_modul._running_notices):
         await task
 
     assert len(sent_count) == 1, (
@@ -2328,12 +2329,12 @@ async def test_a_switched_off_sensor_notice_still_reaches_home_assistant(
         )
     )
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
-    monkeypatch.setattr(app_modul, "deliver", mitschreiben)
+    monkeypatch.setattr(loop_modul, "deliver", mitschreiben)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
-    for task in list(app_modul._running_notices):
+    for task in list(loop_modul._running_notices):
         await task
 
     assert delivered == [], "notify_sensor_faults=False must silence the webhook path."
@@ -2422,7 +2423,7 @@ async def test_the_shadow_loop_also_publishes_when_a_publisher_is_configured(
 
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     # Nothing switched -- every message from the publication cycle is a state message.
     assert sent, "Der Zyklus hat nichts veröffentlicht"
@@ -2489,13 +2490,13 @@ async def test_the_shadow_loop_passes_the_meross_session_cache_and_frozen_bolt_t
     )
 
     captured: dict[str, object] = {}
-    real_publication_cycle = app_modul.publication_cycle
+    real_publication_cycle = loop_modul.publication_cycle
 
     async def _recording_publication_cycle(*args: object, **kwargs: object) -> int:
         captured.update(kwargs)
         return await real_publication_cycle(*args, **kwargs)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(app_modul, "publication_cycle", _recording_publication_cycle)
+    monkeypatch.setattr(loop_modul, "publication_cycle", _recording_publication_cycle)
 
     waited: list[float] = []
 
@@ -2506,7 +2507,7 @@ async def test_the_shadow_loop_passes_the_meross_session_cache_and_frozen_bolt_t
 
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     # The property finding B is about: the cache and the frozen bolt actually
     # reached `publication_cycle` -- not `None` and not the unhelpful default.
@@ -2546,7 +2547,7 @@ async def test_the_meross_sign_in_never_happens_while_a_write_transaction_is_ope
     session_open = False
     violation_seen = False
 
-    real_session_scope = app_modul.session_scope
+    real_session_scope = loop_modul.session_scope
 
     @contextlib.contextmanager
     def _tracking_session_scope(
@@ -2560,7 +2561,7 @@ async def test_the_meross_sign_in_never_happens_while_a_write_transaction_is_ope
             finally:
                 session_open = False
 
-    monkeypatch.setattr(app_modul, "session_scope", _tracking_session_scope)
+    monkeypatch.setattr(loop_modul, "session_scope", _tracking_session_scope)
 
     call_count = 0
 
@@ -2600,7 +2601,7 @@ async def test_the_meross_sign_in_never_happens_while_a_write_transaction_is_ope
         )
     )
     monkeypatch.setattr(
-        app_modul,
+        loop_modul,
         "get_settings",
         lambda: Settings(
             _env_file=None,
@@ -2620,7 +2621,7 @@ async def test_the_meross_sign_in_never_happens_while_a_write_transaction_is_ope
 
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert call_count == 1, "Die Anmeldung wurde nie versucht -- der Test prüft nichts"
     assert not violation_seen, (
@@ -2677,7 +2678,7 @@ async def test_the_shadow_loop_commits_before_a_slow_meross_reconciliation_retur
 
     # The loop and the detached reconciliation (`services/meross_refresh.py`) each
     # read the settings through their own module.
-    monkeypatch.setattr(app_modul, "get_settings", _meross_settings)
+    monkeypatch.setattr(loop_modul, "get_settings", _meross_settings)
     monkeypatch.setattr(meross_refresh, "get_settings", _meross_settings)
 
     # Captured before `asyncio.sleep` is patched below -- `app_modul.asyncio` is the
@@ -2695,7 +2696,7 @@ async def test_the_shadow_loop_commits_before_a_slow_meross_reconciliation_retur
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     # The cycle's own result was committed and the loop reached its second wait --
     # which it could not have done had it awaited the hanging transport inline, since

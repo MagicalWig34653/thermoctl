@@ -33,7 +33,7 @@ notice_enabled`.** That switch governs the generic delivery path (log and webhoo
 own visibility into the plant regardless of whether the operator also wants a
 webhook call for the same event, and turning the webhook off must not blind Home
 Assistant as a side effect. The gate is applied once, by the caller
-(`app.py::_shadow_loop`), only in front of the webhook path.
+(`services/shadow_loop.py::_shadow_loop`), only in front of the webhook path.
 """
 
 import json
@@ -346,7 +346,7 @@ async def send_window_alarm_notice(
     they are unrelated conditions and must never share one Home Assistant entity.
     The key carries a `fenster:` prefix instead of `sensor:` for exactly that
     reason; see `domain.fault_notice.window_alarm_notice` and
-    `app.py::_window_alarm_notices`.
+    `services/fault_dispatch.py::_window_alarm_notices`.
     """
     try:
         zone_id = int(notice.key.removeprefix("fenster:"))
@@ -461,7 +461,7 @@ async def cycle(
     `notices` collects any "Schaltbefehl gescheitert" transition raised this
     cycle -- appended to in place, the same object the caller passed in, so the
     return type stays `int` for every existing caller that does not care.
-    `app.py::_shadow_loop` passes its own list and dispatches what lands in it
+    `services/shadow_loop.py::_shadow_loop` passes its own list and dispatches what lands in it
     after this whole cycle's `session_scope` has closed, exactly like the sensor
     and bridge notices it already collects the same way.
 
@@ -1450,7 +1450,7 @@ def _latest_decision(session: Session, zone_id: int) -> tuple[bool, str] | None:
     """The most recent `heating`/`reason` this zone's control loop decided on.
 
     Not passed in: `shadow_run.cycle()` and this publication cycle are two separate
-    calls (see `app.py::_shadow_loop`), the same reason `_would_heat` above reads it
+    calls (see `services/shadow_loop.py::_shadow_loop`), the same reason `_would_heat` above reads it
     back from the database rather than taking it as a parameter. `None` when no
     decision has ever been logged for this zone -- a zone the control loop has never
     run for has nothing here to act on, and inventing a state (heating or not) would

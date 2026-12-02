@@ -35,6 +35,8 @@ from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.fault_notice import FaultNotice
 from thermoctl.domain.plant_settings import arm
+from thermoctl.services import fault_dispatch
+from thermoctl.services import shadow_loop as loop_modul
 from thermoctl.services.publishing import PublicationState, cycle
 
 
@@ -48,9 +50,9 @@ def fabrik(tmp_path: Path) -> Iterator[sessionmaker[Session]]:
 
 @pytest.fixture(autouse=True)
 def _no_stale_in_flight() -> Iterator[None]:
-    app_modul._emergency_in_flight.clear()
+    fault_dispatch._emergency_in_flight.clear()
     yield
-    app_modul._emergency_in_flight.clear()
+    fault_dispatch._emergency_in_flight.clear()
 
 
 def _fault_audit(fabrik: sessionmaker[Session]) -> list[str]:
@@ -85,7 +87,7 @@ async def test_emergency_notice_of_a_muted_zone_is_not_sent_but_episode_still_cl
     assert sender.sent == []
     assert _state(fabrik, episode_id) == "gemeldet"
     assert _fault_audit(fabrik) == ["notification.suppressed"]
-    assert app_modul._emergency_in_flight == set()
+    assert fault_dispatch._emergency_in_flight == set()
     # Kein Wiederholungsversuch im nächsten Zyklus: die Episode ist im Endzustand.
     assert _cycle(fabrik) == []
 
@@ -214,14 +216,14 @@ async def _run_window_alarm_loop(
         )
     )
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
-    monkeypatch.setattr(app_modul, "deliver", _deliver)
-    monkeypatch.setattr(app_modul, "cycle", lambda *_a, **_k: None)
-    monkeypatch.setattr(app_modul, "advance_zone_state", _advance)
-    monkeypatch.setattr(app_modul, "publication_cycle", _publication_cycle)
-    monkeypatch.setattr(app_modul, "send_window_alarm_notice", _send_window)
+    monkeypatch.setattr(loop_modul, "deliver", _deliver)
+    monkeypatch.setattr(loop_modul, "cycle", lambda *_a, **_k: None)
+    monkeypatch.setattr(loop_modul, "advance_zone_state", _advance)
+    monkeypatch.setattr(loop_modul, "publication_cycle", _publication_cycle)
+    monkeypatch.setattr(loop_modul, "send_window_alarm_notice", _send_window)
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
-    for task in list(app_modul._running_notices):
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+    for task in list(loop_modul._running_notices):
         await task
     return webhook, home_assistant
 
@@ -345,7 +347,7 @@ async def test_a_broken_zone_switch_lookup_delivers_the_notice_anyway(
     def _broken(*_args: object, **_kwargs: object) -> bool:
         raise RuntimeError("Datenbank weg")
 
-    monkeypatch.setattr(app_modul, "notice_deliverable", _broken)
+    monkeypatch.setattr(loop_modul, "notice_deliverable", _broken)
 
     await _run_loop_once(fabrik, monkeypatch, sender)
 

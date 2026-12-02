@@ -14,12 +14,12 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from tests.helpers import create_settings
-from thermoctl import app as app_modul
 from thermoctl.config import Settings
 from thermoctl.db.base import Base
 from thermoctl.db.engine import create_engine_from_settings, session_factory, session_scope
 from thermoctl.db.models.operations import Setting
 from thermoctl.domain.solar_setback import HourlyForecast
+from thermoctl.services import shadow_loop as loop_modul
 
 NOW = datetime(2026, 8, 30, 8, 0)
 
@@ -45,7 +45,7 @@ async def test_disabled_by_default_never_touches_the_cache(session: Session) -> 
     create_settings(session)  # solar_forecast_enabled defaults to False
     cache = _FakeCache([HourlyForecast(NOW, None, Decimal(300), Decimal(300))])
 
-    result = await app_modul._solar_forecast(_fake_app(cache), lambda: session, NOW)  # type: ignore[arg-type]
+    result = await loop_modul._solar_forecast(_fake_app(cache), lambda: session, NOW)  # type: ignore[arg-type]
 
     assert result is None
     assert cache.calls == []
@@ -60,7 +60,7 @@ async def test_enabled_but_without_a_location_stays_off(session: Session) -> Non
     session.flush()
     cache = _FakeCache([HourlyForecast(NOW, None, Decimal(300), Decimal(300))])
 
-    result = await app_modul._solar_forecast(_fake_app(cache), lambda: session, NOW)  # type: ignore[arg-type]
+    result = await loop_modul._solar_forecast(_fake_app(cache), lambda: session, NOW)  # type: ignore[arg-type]
 
     assert result is None
     assert cache.calls == []
@@ -76,7 +76,7 @@ async def test_enabled_and_configured_fetches_through_the_cache(session: Session
     forecast = [HourlyForecast(NOW, None, Decimal(300), Decimal(300))]
     cache = _FakeCache(forecast)
 
-    result = await app_modul._solar_forecast(_fake_app(cache), lambda: session, NOW)  # type: ignore[arg-type]
+    result = await loop_modul._solar_forecast(_fake_app(cache), lambda: session, NOW)  # type: ignore[arg-type]
 
     assert result == forecast
     assert cache.calls == [(Decimal("52.520"), Decimal("13.405"), NOW)]
@@ -86,7 +86,7 @@ async def test_enabled_and_configured_fetches_through_the_cache(session: Session
 async def test_no_setting_row_at_all_stays_off(session: Session) -> None:
     """Setup not completed yet -- must not raise, exactly like the rest of the
     shadow loop's degraded-startup handling."""
-    result = await app_modul._solar_forecast(
+    result = await loop_modul._solar_forecast(
         _fake_app(_FakeCache([])), lambda: session, NOW  # type: ignore[arg-type]
     )
     assert result is None
@@ -103,7 +103,7 @@ async def test_a_missing_cache_is_treated_like_no_forecast(session: Session) -> 
     settings.solar_forecast_longitude = Decimal("13.405")
     session.flush()
 
-    result = await app_modul._solar_forecast(_fake_app(None), lambda: session, NOW)  # type: ignore[arg-type]
+    result = await loop_modul._solar_forecast(_fake_app(None), lambda: session, NOW)  # type: ignore[arg-type]
 
     assert result is None
 
@@ -132,7 +132,7 @@ async def test_network_fetch_does_not_hold_a_sqlite_transaction(tmp_path: Path) 
             return [HourlyForecast(NOW, None, Decimal(300), Decimal(300))]
 
     try:
-        result = await app_modul._solar_forecast(
+        result = await loop_modul._solar_forecast(
             _fake_app(_ConcurrentWriter()), factory, NOW  # type: ignore[arg-type]
         )
     finally:

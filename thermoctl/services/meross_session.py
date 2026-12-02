@@ -292,7 +292,7 @@ async def ensure_transport(
     except OSError as exc:
         # `urllib.error.URLError` (DNS failure, refused connection) and `TimeoutError`
         # are `OSError`s and are not wrapped in `MerossError` by the transport. Left
-        # uncaught they escaped into `app.py::_shadow_loop`, which runs this *before*
+        # uncaught they escaped into `services/shadow_loop.py::_shadow_loop`, which runs this *before*
         # `cycle()` -- one internet outage then stopped regulation for every zone.
         log.error(
             "Meross-Anmeldung nicht erreichbar (Netzfehler) -- Aktoren bleiben "

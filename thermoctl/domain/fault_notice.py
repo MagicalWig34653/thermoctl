@@ -68,7 +68,7 @@ class FaultNotice:
 #: eigener Schalter -- ein Betreiber, der Sensorstörungen abschaltet, würde
 #: sonst doppelt verwundert sein, wenn die ausführlichere Notbetrieb-Variante
 #: trotzdem weiter käme. Siehe `emergency_entered_notice`/
-#: `emergency_resolved_notice` unten und `app.py::_sensor_notices`, das die
+#: `emergency_resolved_notice` unten und `services/fault_dispatch.py::_sensor_notices`, das die
 #: generische Meldung für genau die Zonen unterdrückt, deren Notbetrieb diese
 #: Meldung hier übernimmt (keine Doppelmeldung für dieselbe Störung).
 NOTICE_KIND_EMERGENCY = NOTICE_KIND_SENSOR_FAULT
@@ -380,7 +380,7 @@ def notification_audit_action(
 
 
 #: Shared between `emergency_entered_notice`/`emergency_resolved_notice` below
-#: and `app.py`'s Home Assistant dispatch, which must recognise and skip this
+#: and the Home Assistant dispatch in `services/shadow_loop.py`, which must recognise and skip this
 #: key shape (`send_fault_notice` only knows `sensor:<zone id>` keys -- an
 #: episode-scoped key would otherwise fail its `int(...)` parse on every single
 #: dispatch attempt, logged as an exception each time for no actionable reason).
@@ -400,7 +400,7 @@ def emergency_entered_notice(
     `sensor_notice` above, which is keyed by zone and therefore only knows "a
     problem" vs "no problem" at any one time): a zone can run through several
     distinct Notbetrieb episodes over its lifetime, each with its own
-    Entwarnung, and the caller (`app.py::_emergency_notices`) drives this from
+    Entwarnung, and the caller (`services/fault_dispatch.py::_emergency_notices`) drives this from
     `sensor_failure_episode.notification_state`, not from a Home-Assistant-
     style before/after comparison -- there is no `before` value to compare
     here, idempotency comes entirely from that column (`offen` -> `gemeldet`
@@ -430,7 +430,7 @@ def emergency_resolved_notice(episode_id: int, zone_name: str) -> FaultNotice:
     (plan Auftrag 8: "Entwarnung bei echter Rückkehr" -- deactivating the
     feature mid-episode is not a recovery and must never produce this text;
     the caller is the one place that checks `ended_reason_code` before even
-    calling this function, see `app.py::_emergency_notices`).
+    calling this function, see `services/fault_dispatch.py::_emergency_notices`).
     """
     return FaultNotice(
         key=f"{EMERGENCY_NOTICE_KEY_PREFIX}{episode_id}",

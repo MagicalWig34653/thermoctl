@@ -31,6 +31,7 @@ from thermoctl.db.models.sensor_failure import SensorFailureEpisode
 from thermoctl.domain import emergency_operation
 from thermoctl.domain.fault_notice import FaultNotice
 from thermoctl.services import fault_dispatch
+from thermoctl.services import shadow_loop as loop_modul
 
 
 @pytest.fixture
@@ -346,14 +347,14 @@ async def _run_loop_once(
         state=types.SimpleNamespace(session_factory=fabrik, sending_allowed=False)
     )
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
-    monkeypatch.setattr(app_modul, "deliver", sender)
+    monkeypatch.setattr(loop_modul, "deliver", sender)
     monkeypatch.setattr(fault_dispatch, "deliver", sender)
-    monkeypatch.setattr(app_modul, "cycle", lambda *_a, **_k: None)
-    monkeypatch.setattr(app_modul, "advance_zone_state", lambda *_a, **_k: None)
+    monkeypatch.setattr(loop_modul, "cycle", lambda *_a, **_k: None)
+    monkeypatch.setattr(loop_modul, "advance_zone_state", lambda *_a, **_k: None)
 
     with pytest.raises(asyncio.CancelledError):
-        await app_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
-    for task in list(app_modul._running_notices):
+        await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
+    for task in list(loop_modul._running_notices):
         await task
 
 
