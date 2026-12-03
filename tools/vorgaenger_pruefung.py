@@ -200,18 +200,22 @@ def _alembic(migrationen: Path) -> Config:
     return konfiguration
 
 
-def _migrationen(arbeitsordner: Path, zusatz: Path | None) -> Path:
-    """Die Migrationen dieses Stands, bei einer Gegenprobe um eine Datei ergänzt.
-    Das Repository bleibt unberührt."""
+def _migrationen(arbeitsordner: Path) -> Path:
+    """Eine Kopie der Migrationen dieses Stands; die Gegenprobe ergänzt sie, das
+    Repository bleibt unberührt."""
     ziel = arbeitsordner / "migrations"
     shutil.copytree(WURZEL / "migrations", ziel, ignore=shutil.ignore_patterns("__pycache__"))
-    if zusatz is not None:
-        shutil.copy(zusatz, ziel / "versions" / zusatz.name)
     return ziel
 
 
-def _migrieren_und_befuellen(datenbank: Datenbank, migrationen: Path, passwort: str) -> str:
-    """Schritte 1 und 2 mit dem Code dieses Stands; gibt dessen ``head`` zurück."""
+def _migrieren_und_befuellen(
+    datenbank: Datenbank, migrationen: Path, passwort: str, zusatz: Path | None
+) -> str:
+    """Schritte 1 und 2 mit dem Code dieses Stands; gibt den erreichten ``head`` zurück.
+
+    Eine Zusatzmigration läuft erst nach der Befüllung: Die Demodaten schreibt das
+    Modell dieses Stands, das die Zusatzmigration nicht kennt. So entspricht es auch
+    dem Ernstfall -- eine Anlage mit Daten wird migriert."""
     os.environ["THERMOCTL_DATABASE_URL"] = datenbank.url_hier
     os.environ.setdefault("THERMOCTL_SECRET_KEY", secrets.token_hex(32))
     from alembic import command
@@ -240,6 +244,9 @@ def _migrieren_und_befuellen(datenbank: Datenbank, migrationen: Path, passwort: 
             session.commit()
     finally:
         engine.dispose()
+    if zusatz is not None:
+        shutil.copy(zusatz, migrationen / "versions" / zusatz.name)
+        command.upgrade(_alembic(migrationen), "head")
     (kopf,) = ScriptDirectory.from_config(_alembic(migrationen)).get_heads()
     return kopf
 
@@ -345,8 +352,8 @@ def pruefen(abbild: str, datenbank_art: str, zusatz: Path | None) -> int:
         arbeitsordner = Path(ordner).resolve()
         quelle = _sqlite(arbeitsordner) if datenbank_art == "sqlite" else _mariadb(name)
         with quelle as datenbank:
-            migrationen = _migrationen(arbeitsordner, zusatz)
-            kopf = _migrieren_und_befuellen(datenbank, migrationen, passwort)
+            migrationen = _migrationen(arbeitsordner)
+            kopf = _migrieren_und_befuellen(datenbank, migrationen, passwort, zusatz)
             neu = _neue_revisionen(migrationen, kopf, vorgaenger_kopf)
             print(f"-- Vorgänger kennt {vorgaenger_kopf}, dieser Stand steht auf {kopf}")
             print(f"-- dem Vorgänger unbekannte Revisionen: {[r for r, _ in neu] or 'keine'}")
@@ -356,6 +363,10 @@ def pruefen(abbild: str, datenbank_art: str, zusatz: Path | None) -> int:
 
                 command.stamp(_alembic(migrationen), vorgaenger_kopf, purge=True)
                 print(f"-- Revisionskennung für den Start auf {vorgaenger_kopf} gesetzt")
+            # Datenbank und Migrationssperre (`*.lock`) gehören dem Aufrufer; der
+            # unprivilegierte Benutzer des Abbilds muss beide öffnen können.
+            for datei in (arbeitsordner / "daten").glob("*"):
+                datei.chmod(0o666)
             try:
                 belege = _vorgaenger_pruefen(abbild, datenbank, name, passwort)
             except Fehlschlag as fehler:
