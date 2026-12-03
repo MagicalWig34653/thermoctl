@@ -1,17 +1,16 @@
-"""The background loop of the service: one pass per interval -- claim leadership, advance
-the zone state, run the cycle, publish, reconcile Meross, dispatch the fault notices.
-
-Moved out of `app.py` unchanged (Entflechten L5); `app.py::_lifespan` only starts and stops it.
-"""
+"""Claim leadership, run the control cycle, publish and dispatch fault notices."""
 
 import asyncio
 import logging
 from datetime import datetime, timedelta
+from decimal import Decimal
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
 from thermoctl.config import Settings, get_settings
+from thermoctl.db.background import run_database, run_sql
 from thermoctl.db.base import utcnow
 from thermoctl.db.engine import session_scope
 from thermoctl.db.models.operations import Setting
@@ -24,6 +23,8 @@ from thermoctl.domain.fault_notice import (
 from thermoctl.domain.solar_setback import HourlyForecast
 from thermoctl.integrations.forecast import ForecastCache
 from thermoctl.integrations.meross import credentials_configured
+from thermoctl.integrations.meross_mqtt import MerossCommandTransport
+from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.notification import deliver
 from thermoctl.services import cluster
 from thermoctl.services.fault_dispatch import (
@@ -87,13 +88,8 @@ async def _solar_forecast(
     default location, principle 1), or `ForecastCache.get()` could not reach the
     source this cycle.
     """
-    with session_scope(session_factory) as session:
-        settings_row = session.get(Setting, 1)
-        if settings_row is None or not settings_row.solar_forecast_enabled:
-            return None
-        latitude = settings_row.solar_forecast_latitude
-        longitude = settings_row.solar_forecast_longitude
-    if latitude is None or longitude is None:
+    location = await run_sql(_forecast_location, session_factory)
+    if location is None:
         return None
     cache: ForecastCache | None = getattr(app.state, "forecast_cache", None)
     if cache is None:
@@ -101,10 +97,25 @@ async def _solar_forecast(
         # directly against a bare `SimpleNamespace`, as some tests do) -- in normal
         # operation `_lifespan` always sets this up, whether or not MQTT is enabled.
         return None
-    return await cache.get(latitude, longitude, now)
+    return await cache.get(*location, now)
+
+
+def _forecast_location(factory: sessionmaker[Session]) -> tuple[Decimal, Decimal] | None:
+    with session_scope(factory) as session:
+        settings = session.get(Setting, 1)
+        if settings is None or not settings.solar_forecast_enabled:
+            return None
+        latitude, longitude = settings.solar_forecast_latitude, settings.solar_forecast_longitude
+        if latitude is None or longitude is None:
+            return None
+        return latitude, longitude
 
 
 async def _shadow_interval_s(session_factory: sessionmaker[Session]) -> int:
+    return await run_sql(_read_shadow_interval, session_factory)
+
+
+def _read_shadow_interval(session_factory: sessionmaker[Session]) -> int:
     with session_scope(session_factory) as session:
         settings = session.get(Setting, 1)
         return (
@@ -112,6 +123,36 @@ async def _shadow_interval_s(session_factory: sessionmaker[Session]) -> int:
             if settings is not None
             else _SHADOW_INTERVAL_DEFAULT_S
         )
+
+
+def _claim_leadership(factory: sessionmaker[Session], holder: str) -> bool:
+    with session_scope(factory) as session:
+        timeout_seconds = cluster.takeover_timeout_seconds(session.get(Setting, 1))
+        return cluster.try_become_leader(session, holder=holder, timeout_seconds=timeout_seconds)
+
+
+def _notice_enabled(
+    factory: sessionmaker[Session], notice: FaultNotice, setting: Setting | None
+) -> bool:
+    try:
+        with session_scope(factory) as session:
+            return notice_deliverable(session, notice, setting)
+    except Exception:
+        # A failed lookup must not swallow a fault notice.
+        log.exception(
+            "Zonen-Schalter der Meldung nicht lesbar -- sie wird zugestellt",
+            extra={"schluessel": notice.key},
+        )
+        return True
+
+
+def _track_notice(app: FastAPI, task: asyncio.Task[Any]) -> None:
+    _running_notices.add(task)
+    task.add_done_callback(_running_notices.discard)
+    detached: set[asyncio.Task[Any]] | None = getattr(app.state, "detached_database_tasks", None)
+    if detached is not None:
+        detached.add(task)
+        task.add_done_callback(detached.discard)
 
 
 def _shadow_loop_needed(settings: Settings) -> bool:
@@ -146,6 +187,8 @@ async def _shadow_loop(app: FastAPI) -> None:
     system against, and a standby computing its own would silently double that
     log with decisions nobody armed the plant to act on.
     """
+    factory = app.state.session_factory
+    service_loop = asyncio.get_running_loop()
     started = utcnow()
     next_retention = started + timedelta(days=1)
     # Right on the first pass: whoever has just entered credentials should see their
@@ -173,11 +216,7 @@ async def _shadow_loop(app: FastAPI) -> None:
     # not once more for a "transition" that already happened here.
     was_leader = False
     try:
-        with session_scope(app.state.session_factory) as session:
-            timeout_seconds = cluster.takeover_timeout_seconds(session.get(Setting, 1))
-            was_leader = cluster.try_become_leader(
-                session, holder=holder, timeout_seconds=timeout_seconds
-            )
+        was_leader = await run_sql(_claim_leadership, factory, holder)
         if was_leader:
             log.info("Verbund: aktive Rolle übernommen", extra={"instanz": holder})
     except Exception:
@@ -204,17 +243,93 @@ async def _shadow_loop(app: FastAPI) -> None:
         nonlocal zone_failed
         zone_failed = True
 
+    async def run_cycle(
+        now: datetime,
+        forecast: list[HourlyForecast] | None,
+        publisher: MqttClient | None,
+        zigbee_publisher: MqttClient | None,
+        meross_transport: MerossCommandTransport | None,
+        meross_cache: MerossSessionCache | None,
+    ) -> tuple[list[tuple[FaultNotice, bool]], dict[str, EmergencyDispatch]]:
+        nonlocal next_retention
+        command_notices: list[FaultNotice] = []
+        with session_scope(factory) as session:
+            setting_row = session.get(Setting, 1)
+            before = _sensor_states(session)
+            stuck_before = _stuck_states(session)
+            advance_zone_state(session, now)
+            notices = _sensor_notices(session, before, setting_row)
+            notices += _stuck_notices(session, stuck_before, setting_row)
+            notices += _window_alarm_notices(session, setting_row)
+            if health is None:
+                cycle(session, now, forecast)
+            else:
+                cycle(session, now, forecast, on_zone_failure=on_zone_failure)
+                if zone_failed:
+                    service_loop.call_soon_threadsafe(health.cycle_failed)
+            # Runs *after* `cycle()`: that is where `shadow_run.py` creates,
+            # continues and closes `sensor_failure_episode` rows for this
+            # cycle -- reading `notification_state` beforehand could miss an
+            # episode that starts or ends in this very cycle.
+            emergency_dispatches = {
+                dispatch.notice.key: dispatch
+                for dispatch in _emergency_notices(session, now, setting_row)
+            }
+            notices += [dispatch.notice for dispatch in emergency_dispatches.values()]
+            if publisher is not None or zigbee_publisher is not None:
+                await publication_cycle(
+                    session,
+                    publisher,
+                    app.state.publication_state,
+                    get_settings().mqtt_prefix,
+                    now,
+                    notices=command_notices,
+                    zigbee_client=zigbee_publisher,
+                    meross_transport=meross_transport,
+                    # Without this, a failed Meross command never marks the
+                    # cached session bad (`services/meross_session.py::
+                    # invalidate`) -- the dead connection then sits in the
+                    # cache as "valid" for up to `SESSION_TTL` (six hours),
+                    # and every cycle in between reuses it and keeps
+                    # failing. Cross-review finding B: this parameter was
+                    # defined on `publication_cycle` but never actually
+                    # passed here.
+                    meross_session_cache=meross_cache,
+                    # The Meross path's own frozen, start-of-process bolt --
+                    # see `MerossSwitch`'s docstring. Reuses the exact value
+                    # already frozen for `MqttClient` above: both answer the
+                    # same question (was the plant armed when this process
+                    # started). `getattr`, like the others here: the loop
+                    # also runs in tests that assemble an app without
+                    # running through the full lifespan.
+                    meross_switching_allowed=getattr(
+                        app.state, "sending_allowed", False
+                    ),
+                )
+            if now >= next_retention:
+                delete_old_measurements(session, now)
+                delete_old_shadow_decisions(session, now)
+                delete_old_device_commands(session, now)
+                trim_device_commands_to_size(session)
+                delete_old_sensor_failure_source_comparisons(session, now)
+                delete_old_actuator_decisions(session, now)
+                delete_expired_oauth(session)
+                delete_old_changes(session, now)
+                next_retention = now + timedelta(days=1)
+        # Open a fresh transaction for each per-zone notification gate,
+        # after committing the cycle's own writes.
+        return [
+            (notice, _notice_enabled(factory, notice, setting_row))
+            for notice in notices + command_notices
+        ], emergency_dispatches
+
     while True:
         zone_failed = False
         try:
             interval = await _shadow_interval_s(app.state.session_factory)
             await asyncio.sleep(interval)
             now = utcnow()
-            with session_scope(app.state.session_factory) as session:
-                timeout_seconds = cluster.takeover_timeout_seconds(session.get(Setting, 1))
-                became_leader = cluster.try_become_leader(
-                    session, holder=holder, timeout_seconds=timeout_seconds
-                )
+            became_leader = await run_sql(_claim_leadership, factory, holder)
             if became_leader != was_leader:
                 log.info(
                     "Verbund: aktive Rolle übernommen"
@@ -227,11 +342,7 @@ async def _shadow_loop(app: FastAPI) -> None:
                 if health is not None:
                     health.cycle_failed()
                 continue
-            notices: list[FaultNotice]
-            command_notices: list[FaultNotice] = []
-            emergency_dispatches: dict[str, EmergencyDispatch] = {}
-            setting_row: Setting | None = None
-            forecast = await _solar_forecast(app, app.state.session_factory, now)
+            forecast = await _solar_forecast(app, factory, now)
             # Signing in (if due) happens here, before any transaction opens -- the
             # same reason `forecast` above is fetched out here rather than inside
             # `session_scope`. See `services/meross_session.py`.
@@ -243,76 +354,16 @@ async def _shadow_loop(app: FastAPI) -> None:
             meross_cache = getattr(app.state, "meross_session_cache", None)
             publisher = getattr(app.state, "publisher", None)
             zigbee_publisher = getattr(app.state, "external_zigbee", None)
-            has_publisher = publisher is not None or zigbee_publisher is not None
             if publisher is not None and meross_http is not None:
                 meross_transport = await ensure_transport(
                     get_settings(), meross_http, meross_cache or MerossSessionCache(), now
                 )
-            with session_scope(app.state.session_factory) as session:
-                setting_row = session.get(Setting, 1)
-                before = _sensor_states(session)
-                stuck_before = _stuck_states(session)
-                advance_zone_state(session, now)
-                notices = _sensor_notices(session, before, setting_row)
-                notices += _stuck_notices(session, stuck_before, setting_row)
-                notices += _window_alarm_notices(session, setting_row)
-                if health is None:
-                    cycle(session, now, forecast)
-                else:
-                    cycle(session, now, forecast, on_zone_failure=on_zone_failure)
-                    if zone_failed:
-                        health.cycle_failed()
-                # Runs *after* `cycle()`: that is where `shadow_run.py` creates,
-                # continues and closes `sensor_failure_episode` rows for this
-                # cycle -- reading `notification_state` beforehand could miss an
-                # episode that starts or ends in this very cycle.
-                emergency_dispatches = {
-                    dispatch.notice.key: dispatch
-                    for dispatch in _emergency_notices(session, now, setting_row)
-                }
-                notices += [dispatch.notice for dispatch in emergency_dispatches.values()]
-                # `getattr`: the loop also runs in tests that assemble an app without
-                # running through the full lifespan.
-                if has_publisher:
-                    await publication_cycle(
-                        session,
-                        publisher,
-                        app.state.publication_state,
-                        get_settings().mqtt_prefix,
-                        now,
-                        notices=command_notices,
-                        zigbee_client=zigbee_publisher,
-                        meross_transport=meross_transport,
-                        # Without this, a failed Meross command never marks the
-                        # cached session bad (`services/meross_session.py::
-                        # invalidate`) -- the dead connection then sits in the
-                        # cache as "valid" for up to `SESSION_TTL` (six hours),
-                        # and every cycle in between reuses it and keeps
-                        # failing. Cross-review finding B: this parameter was
-                        # defined on `publication_cycle` but never actually
-                        # passed here.
-                        meross_session_cache=meross_cache,
-                        # The Meross path's own frozen, start-of-process bolt --
-                        # see `MerossSwitch`'s docstring. Reuses the exact value
-                        # already frozen for `MqttClient` above: both answer the
-                        # same question (was the plant armed when this process
-                        # started). `getattr`, like the others here: the loop
-                        # also runs in tests that assemble an app without
-                        # running through the full lifespan.
-                        meross_switching_allowed=getattr(
-                            app.state, "sending_allowed", False
-                        ),
-                    )
-                if now >= next_retention:
-                    delete_old_measurements(session, now)
-                    delete_old_shadow_decisions(session, now)
-                    delete_old_device_commands(session, now)
-                    trim_device_commands_to_size(session)
-                    delete_old_sensor_failure_source_comparisons(session, now)
-                    delete_old_actuator_decisions(session, now)
-                    delete_expired_oauth(session)
-                    delete_old_changes(session, now)
-                    next_retention = now + timedelta(days=1)
+            notices_and_flags, emergency_dispatches = await run_database(
+                partial(
+                    run_cycle,
+                    now, forecast, publisher, zigbee_publisher, meross_transport, meross_cache
+                )
+            )
             if now >= next_meross:
                 next_meross = now + timedelta(seconds=MEROSS_REFRESH_S)
                 _start_meross_refresh(app, now)
@@ -322,30 +373,9 @@ async def _shadow_loop(app: FastAPI) -> None:
             # actually starts switching, the cycle timing stops being a side concern.
             # `deliver` catches its own errors; the task is deliberately not awaited,
             # but kept referenced so it does not disappear via garbage collection.
-            for notice in notices + command_notices:
-                # The gate applies only to this generic path (log + webhook). Home
-                # Assistant, dispatched right below unconditionally, has its own
-                # visibility into the plant and is deliberately not coupled to this
-                # switch -- see `services/publishing.py`'s module docstring.
-                # `setting_row` is `None` before setup finishes (the `setting` row
-                # does not exist yet); fail open in that case rather than silently
-                # dropping a notice nobody has had the chance to configure yet.
-                # The zone's own switch (`zone.fault_notifications_enabled`, resolved
-                # per notice in `services/notice_routing.py`) comes on top of the
-                # plant-wide one and gates exactly the same thing: this delivery.
-                # An emergency episode moves on either way (below), and Home
-                # Assistant is not asked at all.
-                try:
-                    with session_scope(app.state.session_factory) as gate_session:
-                        enabled = notice_deliverable(gate_session, notice, setting_row)
-                except Exception:
-                    # Fail-open: a lookup that breaks must never swallow a fault
-                    # notice (nor abort the notices still to go out this cycle).
-                    log.exception(
-                        "Zonen-Schalter der Meldung nicht lesbar -- sie wird zugestellt",
-                        extra={"schluessel": notice.key},
-                    )
-                    enabled = True
+            # The gates only control webhooks and logs. Home Assistant gets
+            # its state independently, and an emergency episode always moves on.
+            for notice, enabled in notices_and_flags:
                 emergency = emergency_dispatches.get(notice.key)
                 if emergency is not None:
                     # The episode moves to its final state only after the send
@@ -359,14 +389,12 @@ async def _shadow_loop(app: FastAPI) -> None:
                             send=enabled,
                         )
                     )
-                    _running_notices.add(task)
-                    task.add_done_callback(_running_notices.discard)
+                    _track_notice(app, task)
                 elif enabled:
                     send_task = asyncio.create_task(
                         deliver(app.state.session_factory, get_settings(), notice)
                     )
-                    _running_notices.add(send_task)
-                    send_task.add_done_callback(_running_notices.discard)
+                    _track_notice(app, send_task)
                 publisher = getattr(app.state, "publisher", None)
                 # `send_fault_notice` publishes to a per-zone Home Assistant entity
                 # keyed by `sensor:<zone id>` -- there is no such entity for a
@@ -381,8 +409,7 @@ async def _shadow_loop(app: FastAPI) -> None:
                             publisher, notice, get_settings().mqtt_prefix
                         )
                     )
-                    _running_notices.add(mqtt_task)
-                    mqtt_task.add_done_callback(_running_notices.discard)
+                    _track_notice(app, mqtt_task)
                 elif (
                     publisher is not None
                     and notice.kind != NOTICE_KIND_COMMAND_FAILURE
@@ -398,8 +425,7 @@ async def _shadow_loop(app: FastAPI) -> None:
                             publisher, notice, get_settings().mqtt_prefix
                         )
                     )
-                    _running_notices.add(mqtt_task)
-                    mqtt_task.add_done_callback(_running_notices.discard)
+                    _track_notice(app, mqtt_task)
         except Exception:
             if health is not None:
                 health.cycle_failed()
