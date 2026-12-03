@@ -431,12 +431,16 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
   // Verbindungen: gerade, außer sie liefen durch ein fremdes Symbol; dann so wenig wie nötig gebogen.
   const at = new Map(out.map((p) => [p.id, p]));
   const routes: Record<string, { x: number; y: number }> = {};
+  // Endpunkte als Paar: Der Schlüssel `source|target` wird nie wieder zerlegt (Kennungen dürfen „|“ enthalten).
+  const curves: { a: PlacedNode; b: PlacedNode; c: Pt }[] = [];
   for (const l of inputLinks) {
     const a = at.get(l.source);
     const b = at.get(l.target);
     if (!a || !b || a === b) continue;
     const c = routeLink(a, b, out);
-    routes[`${l.source}|${l.target}`] = { x: round(c.x), y: round(c.y) };
+    const rc = { x: round(c.x), y: round(c.y) };
+    routes[`${l.source}|${l.target}`] = rc;
+    curves.push({ a, b, c: rc });
   }
 
   // Ausschnitt: Rand für Beschriftungen und gebogene Verbindungen, waagerecht symmetrisch um den
@@ -449,9 +453,8 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
     y0 = Math.min(y0, p.y + f.top);
     y1 = Math.max(y1, p.y + f.bottom);
   }
-  for (const [key, c] of Object.entries(routes)) {
-    const [s, t] = key.split('|');
-    for (const q of curvePoints(at.get(s)!, c, at.get(t)!, 16)) {
+  for (const { a, b, c } of curves) {
+    for (const q of curvePoints(a, c, b, 16)) {
       x0 = Math.min(x0, q.x - 4);
       x1 = Math.max(x1, q.x + 4);
       y0 = Math.min(y0, q.y - 4);
