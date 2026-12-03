@@ -8,10 +8,18 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   und mit den Screenshot-Demodaten befüllt hat, gegen SQLite und MariaDB. Geprüft: `/healthz`,
   Anmeldung samt `/ui-api/bootstrap`, jedes Modell des Vorgängers vollständig über sein ORM.
   Gegenprobe im selben Job: Eine Migration, die `zone.display_name` umbenennt, macht die
-  Prüfung rot. Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
+  Prüfung rot, gegen SQLite und MariaDB. Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
   (ohne `THERMOCTL_N1_ABBILD` übersprungen; im Job gilt ein Skip als Fehler). Eine bewusst
   nicht rückfallfähige Migration trägt `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
-  dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt.
+  dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt. Die Regel steht
+  in `CLAUDE.md` (Grundsatz 3).
+  **Ausnahme-Fenster:** Liegt zwischen der letzten Freigabe und dem geprüften Stand eine
+  gekennzeichnete Migration, entschuldigt sie jeden Fehlschlag des Vorgängers. Bis zur
+  nächsten Freigabe ist der Job damit blind für weitere nicht rückfallfähige Migrationen:
+  Der Vorgänger scheitert schon an der gekennzeichneten, welche Revision sonst noch schuld
+  wäre, lässt sich so nicht trennen. Belegt durch
+  `test_eine_ausnahme_entschuldigt_auch_eine_weitere_ungekennzeichnete_migration`; der Job
+  nennt alle dem Vorgänger unbekannten Revisionen, sie sind in diesem Fenster von Hand zu prüfen.
   **Grenzen:** Befüllt wird nach der Migration mit dem Modell dieses Stands; ob eine Migration
   bestehende Daten verliert, prüft der Job nicht (das ist Sache der Migrationstests). Wird ein
   Freigabe-Tag gepusht, fehlt dessen Abbild, bis `docker.yml` fertig ist (7 bis 13 Minuten);
@@ -20,13 +28,18 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   unbekannten, neueren Revision (Entrypoint: `alembic upgrade head` scheitert; `check_schema`:
   Revision weicht ab). Ein echter Rückfall scheitert daran heute unabhängig vom Schema. Der Job
   stempelt deshalb die Revisionskennung vor dem Start auf den `head` des Vorgängers zurück und
-  prüft nur das Schema. Behebung und Umstellung des Jobs auf den Weg ohne Rückstempeln: Folgekarte.
+  prüft nur das Schema. Behebung und Umstellung des Jobs auf den Weg ohne Rückstempeln: Karte 30A309BF.
+  Dieselbe Prüfung für die Alembic-Migrationen von thermoctl-fleet: Karte 8A8DB16F.
   **Bisherige Ausnahmen**, ungekennzeichnet, weil vor dieser Regel entstanden (Migrationen,
-  die im `upgrade` Spalten entfernen, Rückfall auf die jeweils vorige Freigabe also nicht möglich): `d8e3a51c7f24` (0.16.0, `self_regulating`),
+  die im `upgrade` Spalten entfernen oder umbenennen, Rückfall auf die jeweils vorige Freigabe also nicht möglich):
+  `f2c6d90a41b8` (0.3.0, benennt `user_passkey.bezeichnung` in `label` und
+  `passkey_challenge.zeremonie` in `ceremony` um), `d8e3a51c7f24` (0.16.0, `self_regulating`),
   `c7e2a4f91d38` (0.22.0, `temperature_source_device_id`), `5b71f2d0c9e4` (0.29.0, vier Spalten
   des virtuellen Fensterkontakts). Ermittelt per Durchsicht aller 73 `upgrade()` auf
   `drop_column`/`drop_table`/Umbenennen/Verengen; Änderungen an Constraints und Daten fallen nur
-  auf, soweit Start, Anmeldung und ORM-Lesen des Vorgängers sie berühren. Die Pflichtprüfung im Branch-Schutz stellt der Projektinhaber ein.
+  auf, soweit Start, Anmeldung und ORM-Lesen des Vorgängers sie berühren.
+  **Vorschlag Pflichtprüfung:** Check `vorgaenger` (Workflow CI) im Branch-Schutz von `main`
+  als erforderlich eintragen; das stellt der Projektinhaber ein.
 - **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
   den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
   vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss

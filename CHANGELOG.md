@@ -14,7 +14,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **Rückfallprüfung in der CI (N−1):** Jede Änderung wird darauf geprüft, ob die vorige Freigabe noch
   mit der Datenbank läuft, die der neue Stand migriert hat (SQLite und MariaDB). Eine Migration, die
   Spalten entfernt oder umbenennt, macht die CI rot, solange sie nicht als bewusste Ausnahme gekennzeichnet
-  ist. Für Betreiber ändert sich nichts.
+  ist. Für Betreiber ändert sich nichts. Die Regel steht in `CLAUDE.md`; dass eine Ausnahme die
+  Prüfung bis zur nächsten Freigabe auch für weitere Migrationen abschaltet, ist in `docs/STATUS.md`
+  offengelegt und durch einen Test belegt.
 - **Zigbee-Netzkarte** (System → Geräte → „Zigbee-Netz“): Karte des Zigbee-Netzes mit Verbindungsqualität (LQI), schwachen Stellen und Räumen, mit Abruf-Knopf (frühestens alle 300 s). Funktioniert auch mit einer externen Zigbee2MQTT-Quelle: Die Anfrage geht dann an deren Broker, und der Kopf der Seite nennt die Quelle. Das Diagramm ordnet jeden Knoten auf dem Ring seines Abstands an, benennt auch in großen Netzen alle Knoten mit ganzem Namen (lange Namen an Wortgrenzen umbrochen, Breite im Browser gemessen) ohne Überlappung und passt mit 30 Geräten am Desktop ganz in den Rahmen (verkleinert, Schrift nie unter 11 px). Auf dem Telefon bleibt es lesbar: seitlich verschiebbar statt weiter verkleinert, der erste Ausschnitt zeigt die schwachen Geräte samt Namen, per Tastatur erreichbar und mit Pfeiltasten verschiebbar. Verbindungen laufen nicht durch fremde Knoten, wo nötig als Bogen.
 - **Fensteralarm:** Eine neue Datenbankmigration erlaubt es, den letzten bestätigten Alarm über
   fehlende Messwerte hinweg zu speichern. Sobald feststeht, dass der Alarm beendet ist, sendet

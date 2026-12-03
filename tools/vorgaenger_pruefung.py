@@ -9,7 +9,7 @@ schon migrierte Datenbank vor und muss mit ihr laufen.
 Ablauf, Ende zu Ende:
 
 1. Leere Datenbank (SQLite-Datei oder eigener MariaDB-Container) mit den Migrationen
-   *dieses* Stands auf ``head`` bringen, optional plus einer Zusatzmigration (Gegenprobe).
+   *dieses* Stands auf ``head`` bringen, optional plus Zusatzmigrationen (Gegenprobe).
 2. Mit dem Code dieses Stands Demodaten anlegen (dieselben wie für die Screenshots) und
    eine anmeldefähige Verwaltung.
 3. Die Revisionskennung auf den ``head`` des Vorgängers zurückstempeln. Begründung: Jede
@@ -24,12 +24,15 @@ Ablauf, Ende zu Ende:
 
 Scheitert Schritt 4 und liegt zwischen Vorgänger und diesem Stand eine Migration mit
 ``n_minus_1_ausnahme = "Begründung"``, gilt das als bewusste Ausnahme: gemeldet, Code 0.
-Der Datenpunkt ist dann der einzige Rückfallweg für diese Freigabe.
+Der Datenpunkt ist dann der einzige Rückfallweg für diese Freigabe. Offengelegte Grenze
+(docs/STATUS.md, „Ausnahme-Fenster“): Bis zur nächsten Freigabe entschuldigt die Ausnahme
+auch jede weitere, ungekennzeichnete Migration; alle dem Vorgänger unbekannten Revisionen
+werden deshalb genannt.
 
 Aufruf aus der Wurzel des Repositorys::
 
     python -m tools.vorgaenger_pruefung --abbild ghcr.io/<inhaber>/thermoctl:<version> \\
-        [--datenbank sqlite|mariadb] [--zusatzmigration <datei.py>]
+        [--datenbank sqlite|mariadb] [--zusatzmigration <datei.py> ...]
 
 Zugangsdaten entstehen zufällig zur Laufzeit und werden nicht ausgegeben.
 """
@@ -229,12 +232,12 @@ def _migrationen(arbeitsordner: Path) -> Path:
 
 
 def _migrieren_und_befuellen(
-    datenbank: Datenbank, migrationen: Path, passwort: str, zusatz: Path | None
+    datenbank: Datenbank, migrationen: Path, passwort: str, zusatz: list[Path]
 ) -> str:
     """Schritte 1 und 2 mit dem Code dieses Stands; gibt den erreichten ``head`` zurück.
 
-    Eine Zusatzmigration läuft erst nach der Befüllung: Die Demodaten schreibt das
-    Modell dieses Stands, das die Zusatzmigration nicht kennt. So entspricht es auch
+    Zusatzmigrationen laufen erst nach der Befüllung: Die Demodaten schreibt das
+    Modell dieses Stands, das die Zusatzmigrationen nicht kennt. So entspricht es auch
     dem Ernstfall -- eine Anlage mit Daten wird migriert."""
     os.environ["THERMOCTL_DATABASE_URL"] = datenbank.url_hier
     os.environ.setdefault("THERMOCTL_SECRET_KEY", secrets.token_hex(32))
@@ -264,8 +267,9 @@ def _migrieren_und_befuellen(
             session.commit()
     finally:
         engine.dispose()
-    if zusatz is not None:
-        shutil.copy(zusatz, migrationen / "versions" / zusatz.name)
+    if zusatz:
+        for datei in zusatz:
+            shutil.copy(datei, migrationen / "versions" / datei.name)
         command.upgrade(_alembic(migrationen), "head")
     (kopf,) = ScriptDirectory.from_config(_alembic(migrationen)).get_heads()
     return kopf
@@ -366,7 +370,7 @@ def _vorgaenger_pruefen(abbild: str, datenbank: Datenbank, name: str, passwort: 
             print(f"Warnung: Container {container} nicht entfernt: {weg.stderr.strip()}")
 
 
-def pruefen(abbild: str, datenbank_art: str, zusatz: Path | None) -> int:
+def pruefen(abbild: str, datenbank_art: str, zusatz: list[Path]) -> int:
     name = f"thermoctl-n1-{secrets.token_hex(4)}"
     passwort = _geheim(secrets.token_urlsafe(24))
     print(f"== N−1-Prüfung: {abbild} auf {datenbank_art}, migriert von diesem Stand")
@@ -402,7 +406,9 @@ def pruefen(abbild: str, datenbank_art: str, zusatz: Path | None) -> int:
                 if ausnahmen:
                     # Jede gekennzeichnete Revision im Fenster entschuldigt jeden Fehlschlag:
                     # Ist eine Freigabe ohnehin nicht rückfallfähig, ändert ein zweiter
-                    # Grund daran nichts. Rückfall dann nur per Datenpunkt.
+                    # Grund daran nichts. Rückfall dann nur per Datenpunkt. Offengelegt in
+                    # docs/STATUS.md („Ausnahme-Fenster“), belegt durch den Test
+                    # test_eine_ausnahme_entschuldigt_auch_eine_weitere_ungekennzeichnete_migration.
                     print(
                         f"== N−1-Prüfung: bewusste Ausnahme, Rückfall nur per Datenpunkt: {abbild}"
                     )
@@ -422,7 +428,13 @@ def main(argumente: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--abbild", required=True, help="Vorgänger-Abbild, z. B. …:0.29.0")
     parser.add_argument("--datenbank", choices=["sqlite", "mariadb"], default="sqlite")
-    parser.add_argument("--zusatzmigration", type=Path, help="nur für die Gegenprobe")
+    parser.add_argument(
+        "--zusatzmigration",
+        type=Path,
+        action="append",
+        default=[],
+        help="nur für die Gegenprobe; mehrfach angebbar, in Kettenreihenfolge",
+    )
     werte = parser.parse_args(argumente)
     return pruefen(werte.abbild, werte.datenbank, werte.zusatzmigration)
 
