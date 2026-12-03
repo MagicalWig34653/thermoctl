@@ -558,8 +558,14 @@ const BENDS = [0, 0.12, -0.12, 0.22, -0.22, 0.34, -0.34, 0.48, -0.48, 0.65, -0.6
 
 type Sym = { x: number; y: number; kind: ZigbeeNodeKind; weak: boolean };
 
-/** Kontrollpunkt der Verbindung a–b: Die Kurve hält zu jedem fremden Symbol (samt Warnring)
- *  `LINK_CLEAR` Abstand. Gibt es das nicht, gewinnt die Biegung mit dem meisten Abstand. */
+/** Warndreieck eines schwachen Knotens (ZigbeePage.svelte: Spitze 11 über, Grundlinie 9 unter
+ *  (r + 8, -r - 8)) als Kreis um seinen Schwerpunkt, der alle drei Ecken einschließt. */
+const WARN_DX = 8;
+const WARN_DY = -8 + 7 / 3;
+const WARN_R = 13.4;
+
+/** Kontrollpunkt der Verbindung a–b: Die Kurve hält zu jedem fremden Symbol (samt Warnring und
+ *  Warndreieck) `LINK_CLEAR` Abstand. Gibt es das nicht, gewinnt die Biegung mit dem meisten Abstand. */
 function routeLink(a: Sym, b: Sym, all: Sym[]): Pt {
   const mx = (a.x + b.x) / 2;
   const my = (a.y + b.y) / 2;
@@ -574,14 +580,18 @@ function routeLink(a: Sym, b: Sym, all: Sym[]): Pt {
     const pts = curvePoints(a, c, b, 40);
     const xs = [a.x, b.x, c.x];
     const ys = [a.y, b.y, c.y];
-    const pad = 21 + 11 + LINK_CLEAR;
+    const pad = 21 + WARN_DX + WARN_R + 21 + LINK_CLEAR; // Symbol bzw. Warndreieck samt Abstand
     const lo = { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad };
     const hi = { x: Math.max(...xs) + pad, y: Math.max(...ys) + pad };
     let clear = Infinity;
     for (const p of all) {
       if (p === a || p === b || p.x < lo.x || p.x > hi.x || p.y < lo.y || p.y > hi.y) continue;
-      const rad = nodeRadius(p.kind) + (p.weak ? 11 : 0);
+      const r = nodeRadius(p.kind);
+      const rad = r + (p.weak ? 11 : 0);
       for (let i = 1; i < pts.length && clear > -Infinity; i++) clear = Math.min(clear, segmentDistance(p, pts[i - 1], pts[i]) - rad);
+      if (!p.weak) continue;
+      const warn = { x: p.x + r + WARN_DX, y: p.y - r + WARN_DY };
+      for (let i = 1; i < pts.length && clear > -Infinity; i++) clear = Math.min(clear, segmentDistance(warn, pts[i - 1], pts[i]) - WARN_R);
     }
     if (clear >= LINK_CLEAR) return c;
     if (clear > bestClear) {

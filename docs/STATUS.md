@@ -26,8 +26,8 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Koordinator trägt seinen Namen nur darüber oder darunter, damit er samt Namen mittig steht; liegen
   Router über und unter ihm, kreuzt eine eigene Linie seinen Namen (Halo hält ihn lesbar). Ebenso bei
   Routern, deren Linien in alle Richtungen laufen. Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
-  berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol; dann
-  laufen sie als Bogen darum (auch Router↔Router). Beschriftungen werden nie kleiner als 11 px: Passt
+  berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol (samt
+  Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Beschriftungen werden nie kleiner als 11 px: Passt
   das Diagramm nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm
   seitlich verschiebbar“. Der Ausschnitt ist waagerecht symmetrisch um den Koordinator, er steht anfangs
   mittig. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
