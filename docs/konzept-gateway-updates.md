@@ -1,6 +1,6 @@
 # Konzept für rollback-fähige Gateway-Updates
 
-Planungsstand 2.12.2026 (Karte 0B05D15A). **Lino hat am 2.12.2026 alle vier Entscheidungen der Vorlage wie empfohlen getroffen** (Abschnitt „Entscheidungen“) und drei Punkte ergänzt: MCP für die Wartung, die Wahl der Datenbank für Edge-Geräte und eMMC-Verschleißwerte als Telemetrie in Fleet. **Auch die Fragen 5 bis 8 dazu sind entschieden (Frage 3E1EBC05).** Offen sind die Fragen 9 bis 11 am Ende. **Die Pilothardware ist bestellt (Karte 4366C90C): ein Raspberry Pi Compute Module 5 mit 64 GB eMMC.** Das Dokument ist auf dieses Modul umgestellt, die frühere Frage „CM4 oder CM5“ ist beantwortet. Es gibt in diesem Dokument kein Deploy und keine Änderung an einem Gerät. Es vergleicht drei Wege, Updates auf dem Wohnungs-Gateway zurückzurollen, und empfiehlt einen. Die Umsetzung beginnt mit dem Spike auf dem gelieferten Muster (Karte BAC55EB3). Hardware, Mobilfunk und Fleet stehen in [Hardware](konzept-hardware.md) und [Fleet](konzept-fleet.md), der Watchdog in [Rust-Konzept](konzept-rust.md).
+Planungsstand 3.12.2026 (Karte 0B05D15A). **Lino hat am 2.12.2026 alle vier Entscheidungen der Vorlage wie empfohlen getroffen** (Abschnitt „Entscheidungen“) und drei Punkte ergänzt: MCP für die Wartung, die Wahl der Datenbank für Edge-Geräte und eMMC-Verschleißwerte als Telemetrie in Fleet. **Auch die Fragen 5 bis 8 (Frage 3E1EBC05) und 9 bis 11 (Review 53967C93, 3.12.2026) sind entschieden.** Für Lino ist nichts mehr offen, vor dem Pilot steht noch die Datenschutzprüfung. **Die Pilothardware ist bestellt (Karte 4366C90C): ein Raspberry Pi Compute Module 5 mit 64 GB eMMC.** Das Dokument ist auf dieses Modul umgestellt, die frühere Frage „CM4 oder CM5“ ist beantwortet. Es gibt in diesem Dokument kein Deploy und keine Änderung an einem Gerät. Es vergleicht drei Wege, Updates auf dem Wohnungs-Gateway zurückzurollen, und empfiehlt einen. Die Umsetzung beginnt mit dem Spike auf dem gelieferten Muster (Karte BAC55EB3). Hardware, Mobilfunk und Fleet stehen in [Hardware](konzept-hardware.md) und [Fleet](konzept-fleet.md), der Watchdog in [Rust-Konzept](konzept-rust.md).
 
 ## Kurzfassung und Empfehlung
 
@@ -25,7 +25,9 @@ Für A/B reichen 16 GB nur knapp, 32 GB waren die Mindestempfehlung der Rechnung
 - **Zwei getrennte MCP-Server.** `thermoctl-mcp` auf dem Gateway für Mieter und andere Konten, mit den eigenen Daten. `thermoctl-fleet-mcp` für die Wartung, befristet freigegeben, ohne sensible Daten und mit allem, was ein Techniker zum Reparieren braucht.
 - **SQLite bleibt die Datenbank des Gateways**, mit festgelegter Härtung.
 - **eMMC-Verschleißwerte gehören in die Telemetrie** und in die Fleet-Anzeige.
-- **Offen:** SSH über MCP (Frage 9), eine Stellprobe aus der Ferne (Frage 10) und der Zeitpunkt der neuen Wartungsbefehle (Frage 11).
+- **Eingeschränkte Shell über MCP auf allen Gateways** (Frage 9): ohne Root, eigene Freigabe, höchstens 1 Stunde. Damit gilt „SSH nur über USB-C“ (763F0B77) nicht mehr ausschließlich.
+- **Stellprobe aus der Ferne** (Frage 10): ein Ausgang, höchstens 5 Minuten, die einzige Ausnahme von „keine Eingriffe in die Regelung über Fleet“.
+- **Reparaturwerkzeuge schon im Pilot** (Frage 11), nicht erst nach einer Heizperiode.
 
 ## Anforderungen
 
@@ -317,6 +319,18 @@ Aus der Sicht eines Technikers, der ein Gerät in einer fremden Wohnung aus der 
 
 Die letzte Zeile ist die einzige zusätzliche Hürde. Grund: Ein Modell, das fremden Gerätetext liest, soll nicht allein etwas auslösen können, das sich nicht zurücknehmen lässt.
 
+#### Stellprobe (Entscheidung 10)
+
+Für den Fall „ein Raum bleibt kalt“: Lässt sich ein einzelner Ausgang stellen, und kommt am Raum etwas an? Das Werkzeug gehört zur Klasse Beheben (umkehrbar) und ist die **einzige** Ausnahme von „keine Eingriffe in die Regelung über Fleet“.
+
+- **Ein Ausgang, höchstens 5 Minuten**, danach von selbst zurück in den Regelbetrieb. Die Rückkehr setzt die Regellogik am Gerät durch, nicht Fleet; sie wirkt auch, wenn die Verbindung abreißt.
+- **Durch die Domänenlogik** von thermoctl (Grundsatz 6), mit unverändertem Frostschutz, Notbetrieb und Mindestschaltdauer. Ein eigener Weg zu den Ausgängen entsteht nicht.
+- **Nur im Regelbetrieb und nicht im Trockenlauf.** Ein Gerät, das noch nicht scharf ist, lehnt ab, statt die Probe nur vorzutäuschen.
+- **Höchstens eine Probe zur Zeit je Gateway**, mit Pause zwischen zwei Proben, damit wiederholte Aufrufe keinen Dauerbetrieb ergeben.
+- **Sichtbar:** im Protokoll des Gateways (für den Mieter lesbar) und im Audit von Fleet, mit Person, Freigabe und Ausgang (nur als Nummer).
+- **Antwort ohne Messwerte:** Ob der Ausgang den Befehl angenommen hat, ja. Raumtemperaturen bleiben außen vor (Entscheidung 6). Den Raum beurteilt der Mieter oder der Techniker vor Ort.
+- Weil sie physisch wirkt, ist sie **sicherheitsrelevant** (Grundsatz 7): eigener Auftrag in thermoctl, Gegenlesen in der Hauptsession.
+
 **Nicht in thermoctl-fleet-mcp**, jeweils mit Grund:
 
 | Fehlt | Grund | Weg stattdessen |
@@ -324,7 +338,7 @@ Die letzte Zeile ist die einzige zusätzliche Hürde. Grund: Ein Modell, das fre
 | Raum- und Gerätenamen, Temperaturen, Verläufe, Sollwerte, Zeitpläne, Urlaub, Mieterdaten | Entscheidung 6, dazu Abschnitt 6 der Fleet-Spezifikation (Anwesenheitsprofil) | Mieter schildert das Problem oder zeigt es über sein eigenes Konto |
 | Lesen oder Setzen von Geheimnissen (WLAN-Passwort, Schlüssel, Token) | würden im Verlauf der Sitzung und beim KI-Dienst landen | Neuen WLAN-Einrichtungslink aus Fleet verschicken, Schlüssel entstehen am Gerät |
 | Konten, Rechte | Mieterhoheit | Oberfläche des Gateways |
-| Sollwerte, Pläne, Frostschutz, Übersteuern, Scharfschalten | „Nie, in keiner Stufe“ (Fleet-Spezifikation, Abschnitt 7), Grundsatz 7 | siehe Frage 10 zur Stellprobe |
+| Sollwerte, Pläne, Frostschutz, Übersteuern, Scharfschalten | „Nie, in keiner Stufe“ (Fleet-Spezifikation, Abschnitt 7), Grundsatz 7 | Einzige Ausnahme: die Stellprobe (unten, Entscheidung 10) |
 | Werksreset | zerstört den Fernweg selbst | Konsole vor Ort (Karte 14C1F65B) |
 
 #### Freigabe und Ablauf
@@ -350,7 +364,7 @@ Die letzte Zeile ist die einzige zusätzliche Hürde. Grund: Ein Modell, das fre
 
 #### Verhältnis zur Fleet-Regel „geschlossene Befehlsliste“
 
-Das Fleet-Repository kennt heute fünf Befehle (`report_now`, `fetch_logs`, `backup_now`, `agent_restart`, `diagnostic_bundle`). Neue Befehle brauchen nach seiner Arbeitsanweisung die ausdrückliche Freigabe des Projektinhabers, weiterreichende (Stufe 2) erst nach einer Heizperiode Betriebserfahrung. Die Werkzeugliste oben geht darüber hinaus. Entscheidung 5 verlangt den Umfang, **den Zeitpunkt klärt Frage 11**. Die Spezifikation des Fleet-Repositories wird im selben Zug nachgezogen.
+Das Fleet-Repository kennt heute fünf Befehle (`report_now`, `fetch_logs`, `backup_now`, `agent_restart`, `diagnostic_bundle`). Neue Befehle brauchen nach seiner Arbeitsanweisung die ausdrückliche Freigabe des Projektinhabers, weiterreichende (Stufe 2) erst nach einer Heizperiode Betriebserfahrung. **Diese Freigabe hat Lino mit den Entscheidungen 5, 10 und 11 erteilt:** die Werkzeugliste oben samt Stellprobe, ab dem Pilot. Die Liste bleibt geschlossen, sie wird nur länger: Der Agent kennt jedes Werkzeug einzeln und lehnt alles andere ab. Arbeitsanweisung und Spezifikation des Fleet-Repositories werden im Auftrag 727E6FCC nachgezogen (siehe „Widersprüche im Fleet-Bestand“).
 
 ### SSH über MCP: Bewertung
 
@@ -364,20 +378,35 @@ Das Fleet-Repository kennt heute fünf Befehle (`report_now`, `fetch_logs`, `bac
 2. **Entscheidung 6 ist nicht mehr durch die Bauart gesichert.** Eine Shell liest, was die Dateirechte erlauben. Mit Root sind das Datenbank, WLAN-Passwort und private Schlüssel, und die Ausgabe landet beim KI-Dienst.
 3. **Ein übernommener Zugang reicht in die Wohnung**, nicht nur an eine Werkzeugliste.
 4. **Mit Root lassen sich Regelung, Audit und Rückfall verändern.**
-5. **Es widerspricht bisherigen Festlegungen.** Das heutige Image nimmt SSH nur über USB-C an (Entscheidung vom 1.12.2026, Karte 763F0B77, Fleet-Repository). Die Fleet-Spezifikation (21.4) erlaubt einen ausgehenden Fernkanal nur auf Pilotgeräten (`pilot_mode`), höchstens 60 Minuten. Das [Fleet-Konzept](konzept-fleet.md) beschreibt dagegen einen Technikerzugang per WireGuard mit sudo. Dieser Widerspruch ist unabhängig vom MCP aufzulösen.
+5. **Es widerspricht bisherigen Festlegungen.** Das heutige Image nimmt SSH nur über USB-C an (Entscheidung vom 1.12.2026, Karte 763F0B77, Fleet-Repository). Die Fleet-Spezifikation (21.4) erlaubt einen ausgehenden Fernkanal nur auf Pilotgeräten (`pilot_mode`), höchstens 60 Minuten. Das [Fleet-Konzept](konzept-fleet.md) beschreibt dagegen einen Technikerzugang per WireGuard mit sudo. Aufgelöst durch Entscheidung 9, siehe „Widersprüche im Fleet-Bestand“.
 
-**Absicherung, falls es kommt:**
+**Entschieden (Lino, 3.12.2026, Frage 9): eingeschränkte Shell ohne Root, für alle Gateways**, nicht nur für Pilotgeräte. Absicherung:
 
 - Eigene Freigabe, getrennt von der Wartungsfreigabe, höchstens 1 Stunde.
-- Nur auf Geräten mit gesetztem `pilot_mode`, geprüft vom Agenten am Gerät.
+- Auf allen Gateways verfügbar. Die bisherige Sperre über `pilot_mode` entfällt für diesen Zugang.
 - Eigenes Benutzerkonto ohne Root, nicht in den Gruppen `docker`, `adm` oder `systemd-journal`, ohne Leserecht auf Mieterdaten und Geheimnisse. Erhöhte Rechte nur für feste Hilfsbefehle, dieselben wie die Werkzeuge.
-- Ausgehender Kanal, der von selbst endet. Kein Weg ins Mieter-LAN. Ausgabe begrenzt.
+- Ausgehender Kanal, der von selbst endet. Kein eingehender Port, kein Weg ins Mieter-LAN. Ausgabe begrenzt.
 - Jeder Befehl und Rückgabewert im Protokoll von Gateway und Fleet, die Ausgabe selbst wird nicht gespeichert.
+- Die Freigabe ist mit einem Schlüssel signiert, der nicht beim Fleet-Webdienst liegt. Der Agent prüft sie am Gerät.
 - Test: Mit diesem Konto Datenbank, Schlüssel, WLAN-Profil und Journal lesen wollen, jeder Versuch muss scheitern.
 
-**Ehrliche Grenze:** Auch dann gilt „keine sensiblen Daten“ nur so gut wie die Dateirechte. Eine übersehene, allgemein lesbare Datei fällt durch. Die Rückfrage im MCP-Client vor jedem Befehl hilft, das Gerät kann sie aber nicht erzwingen.
+**Was die Ausweitung auf alle Geräte kostet:** Die Fleet-Spezifikation (21.4) beschränkte den Fernkanal auf Pilotgeräte, damit ein übernommenes Fleet in bewohnten Wohnungen keine Sitzung öffnen kann. Diese Zusage gilt nicht mehr. Was bleibt: Ein Angreifer braucht zusätzlich den getrennten Signaturschlüssel, landet in einem Konto ohne Root und ohne Leserecht auf Mieterdaten, und jede Sitzung steht im Protokoll des Gateways. Im bewohnten Gerät ist jede Sitzung ein Zugriff auf ein Gerät in fremder Wohnung, das gehört in die Datenschutzhinweise (Datenschutzprüfung vor dem Pilot).
 
-**Empfehlung:** Die benannten Werkzeuge zuerst bauen. SSH über MCP nur als eingeschränkte Shell nach obiger Absicherung und nur auf Pilotgeräten, **keine Root-Shell**. Was im Pilot mit der Shell erledigt wurde, zeigt, welches Werkzeug fehlt. Entscheidung: Frage 9.
+**Ehrliche Grenze:** Auch so gilt „keine sensiblen Daten“ nur so gut wie die Dateirechte. Eine übersehene, allgemein lesbare Datei fällt durch. Die Rückfrage im MCP-Client vor jedem Befehl hilft, das Gerät kann sie aber nicht erzwingen.
+
+**SSH vor Ort bleibt:** USB-C und serielle Konsole bleiben der Weg für den Techniker am Gerät, so wie das Image sie festlegt. Ethernet nimmt weiterhin nichts eingehend an. Der Fernweg ist ausgehend und kommt **zusätzlich** hinzu.
+
+### Widersprüche im Fleet-Bestand
+
+Mit den Entscheidungen 9 bis 11 sind diese Stellen im Bestand überholt. Sie werden im jeweiligen Auftrag angepasst, nicht in diesem Dokument:
+
+| Stelle | Steht dort | Gilt jetzt |
+| --- | --- | --- |
+| Fleet-Repository, `image/common/technician/README.md` (Entscheidung 763F0B77) | Techniker nur lokal über USB-C oder serielle Konsole | Lokal unverändert. Zusätzlich die eingeschränkte Shell über den ausgehenden Kanal des Agenten, auf allen Gateways. |
+| Fleet-Spezifikation 21.4 | Fernkanal nur mit `pilot_mode`, 60 Minuten, SSH-Zertifikat für eine Stunde | Auf allen Gateways, höchstens 1 Stunde, Konto ohne Root |
+| Fleet-Spezifikation 7 und Arbeitsanweisung (geschlossene Liste, Stufe 2 erst nach einer Heizperiode) | Fünf Befehle, weitere erst nach Betriebserfahrung | Werkzeugliste von thermoctl-fleet-mcp ab dem Pilot, weiterhin einzeln am Agenten geprüft |
+| Fleet-Spezifikation 1 und 7 („Nie, in keiner Stufe“: Übersteuern) | Kein Eingriff in die Regelung über Fleet | Einzige Ausnahme: Stellprobe, ein Ausgang, höchstens 5 Minuten |
+| [Fleet-Konzept](konzept-fleet.md), Abschnitt „Warten“ | WireGuard-Zugang zum SSH des Gateways, Shell mit vollem sudo | Fernzugang nur als eingeschränkte Shell ohne Root. Dort vermerkt. |
 
 ## Datenbank auf dem Gateway (Frage von Lino, entschieden)
 
@@ -427,7 +456,7 @@ Es gibt **keine** „IoT-Datenbank“, die besser passt: Die Speziallösungen si
 | R7 | LTE-Volumen eines Systembundles. Das Fleet-Konzept rechnet nur mit Anwendungsupdates. **Für den Pilot ohne Gewicht, weil kein LTE-Modul bestellt ist** (Ethernet oder WLAN). Gilt, sobald ein Modem hinzukommt. | Bundlegröße messen, Delta-Updates (RAUC „adaptive“) als Option prüfen, Quartalsvolumen in die Tarifrechnung aufnehmen, sobald LTE dazukommt. | Messung |
 | R8 | Datenpunkt und N−1 sind neue Pflichten für jede Migration. Ohne Durchsetzung verfällt die Regel. | CI-Job „Vorgänger gegen migrierte DB“ als Pflichtprüfung. | roter Test zuerst (Regel der Projektinhaber), dann CI |
 | R9 | **Die eMMC des bestellten CM5 meldet keine Lebensdauerwerte** oder hält `fsync`-Zusagen nicht. Das Kriterium konnte der Bestellung nicht mehr vorangestellt werden, es ist jetzt eine Prüfung am gelieferten Modul. | Beim Pilotmuster Register und Kernel-Werte auslesen, Stromunterbrechungstest mit `integrity_check`. Fehlt eines von beiden, bleibt das Muster Testgerät, und für spätere Geräte wird ein anderes Modul gewählt (nicht eine andere Datenbank). | Auslesen, Messprotokoll |
-| R10 | Wartungs-MCP: sensible Daten in Antworten, Prompt-Injection über Gerätetexte, übernommenes Fleet. Mieter-MCP: zu weite Rechte (Abschnitt „Zwei MCP-Server“). | Filterung am Gerät nach Erlaubnisliste, geschlossene Werkzeugliste am Agenten, Bestätigung für nicht Umkehrbares, Mieter-Vorauswahl, Datenschutzprüfung vor dem Pilot. | Test: eingesäte Namen und Werte tauchen nirgends auf, Ablauf ohne Fleet-Verbindung, Widerruf, fremdes Gateway, Mieterkonto an allen Werkzeugen |
+| R10 | Wartungs-MCP: sensible Daten in Antworten, Prompt-Injection über Gerätetexte, übernommenes Fleet (mit Shell auf allen Gateways und Stellprobe größer als zuvor). Mieter-MCP: zu weite Rechte (Abschnitt „Zwei MCP-Server“). | Filterung am Gerät nach Erlaubnisliste, geschlossene Werkzeugliste am Agenten, Bestätigung für nicht Umkehrbares, Mieter-Vorauswahl, Datenschutzprüfung vor dem Pilot. | Test: eingesäte Namen und Werte tauchen nirgends auf, Ablauf ohne Fleet-Verbindung, Widerruf, fremdes Gateway, Mieterkonto an allen Werkzeugen |
 | R11 | Heartbeat-Erweiterung für Verschleißwerte (`storage`) ändert das Fleet-Protokoll. | Versionierung im Fleet-Repository, ältere Agenten ohne das Feld bleiben gültig. | Test im Fleet-Repository |
 
 ## Umsetzung nach der Hardware-Entscheidung (Vorschlag, keine Zusage)
@@ -444,7 +473,8 @@ Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). D
 8. **MCP, zwei getrennte Aufträge:**
    - **thermoctl-fleet-mcp:** Freigabe, Endpunkt, Werkzeuge am Agenten, Audit, nach der Datenschutzprüfung. Reihenfolge Sehen, Prüfen, Beheben. Karte 727E6FCC.
    - **thermoctl-mcp für Mieter:** Vorauswahl, Prüfung aller Werkzeuge mit Mieterkonto, Weg von außen. Karte C6CECDCD.
-   - **SSH über MCP:** erst nach der Antwort auf Frage 9. Karte 068303EB.
+   - **Eingeschränkte Shell über MCP** auf allen Gateways (Entscheidung 9). Karte 068303EB.
+   - **Stellprobe** als Domänenfunktion in thermoctl, sicherheitsrelevant. Karte E5305D78.
 9. **Gateway-Profil für SQLite** festschreiben und mit der Stromausfall-Prüfung abnehmen. Karte 4CAA4342.
 10. **Abnahme am echten Muster** (nächster Abschnitt) und erst danach eine Pilotwohnung. Karte F89D4434.
 
@@ -462,6 +492,8 @@ Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). D
 - thermoctl-fleet-mcp: Eine Person liest die Antworten aller Werkzeuge an einem Gerät mit echten Raum- und Gerätenamen und findet keine davon, auch nicht in Logs.
 - Trennung: Ein Token von thermoctl-mcp wird von thermoctl-fleet-mcp abgewiesen und umgekehrt.
 - thermoctl-mcp: Ein Mieterkonto kann bedienen und lesen, aber weder Regelparameter ändern noch die Anlage umbauen.
+- Eingeschränkte Shell: endet nach spätestens 1 Stunde von selbst; Datenbank, Schlüssel, WLAN-Profil und Journal sind mit dem Konto nicht lesbar; Befehle stehen im Protokoll von Gateway und Fleet.
+- Stellprobe am Muster: ein Ausgang, Rückkehr spätestens nach 5 Minuten, auch wenn die Verbindung während der Probe abreißt; im Trockenlauf abgelehnt; Eintrag im Protokoll des Gateways.
 
 ## Entscheidungen
 
@@ -477,12 +509,11 @@ Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). D
 | 6 | Datenschutz der Wartung | **Keine sensiblen Daten im Wartungs-MCP.** Mieter nutzen MCP auch, deshalb `thermoctl-fleet-mcp` und `thermoctl-mcp` klar getrennt. Die Prüfung der Rechtsgrundlage vor dem Pilot bleibt offen. |
 | 7 | Datenbank des Gateways | **SQLite**, mit festgeschriebenem Profil (Empfehlung) |
 | 8 | Verschleißwerte in Fleet | **Ja**, Ampel und Hochrechnung (Empfehlung) |
+| 9 | SSH über MCP? | **Eingeschränkte Shell ohne Root, eigene Freigabe (1 h), für alle Gateways** (Lino 3.12.2026, Review 53967C93; die Empfehlung sah nur Pilotgeräte vor). „SSH nur über USB-C“ (763F0B77) gilt damit nur noch für den Zugang vor Ort. |
+| 10 | Stellprobe aus der Ferne? | **Ja**, ein Ausgang, höchstens 5 Minuten, einzige Ausnahme (Empfehlung) |
+| 11 | Neue Wartungsbefehle schon im Pilot? | **Ja**, ab dem Pilot statt nach einer Heizperiode; die Fleet-Spezifikation wird nachgezogen (Empfehlung) |
 
-**Neu zu entscheiden (aus Entscheidung 5, Empfehlung jeweils zuerst):**
-
-9. **SSH über MCP?** Eingeschränkte Shell ohne Root mit eigener Freigabe (1 h), nur auf Pilotgeräten. Alternativen: keine Shell über MCP, nur die benannten Werkzeuge; oder volle Shell mit sudo (nicht empfohlen, hebt Entscheidung 6 praktisch auf). Eine Shell aus der Ferne ändert für Pilotgeräte die Entscheidung „SSH nur über USB-C“ (763F0B77).
-10. **Stellprobe aus der Ferne?** Einen einzelnen Ausgang für höchstens 5 Minuten stellen, um „ein Raum bleibt kalt“ zu prüfen, durch die Regellogik mit unverändertem Frostschutz, danach von selbst zurück. Das ist eine eng begrenzte Ausnahme von „Übersteuern nie über Fleet“. Alternative: keine Eingriffe in die Regelung über Fleet, die Probe macht der Mieter selbst oder der Techniker vor Ort.
-11. **Neue Wartungsbefehle schon im Pilot?** Ja, auf Geräten mit `pilot_mode`, und die Fleet-Spezifikation wird nachgezogen. Alternative: wie bisher erst nach einer Heizperiode, bis dahin nur Sehen und Prüfen.
+Für Lino ist in diesem Dokument nichts mehr offen. **Vor dem Pilot bleibt die Datenschutzprüfung:** ob Wartung, Shell und Stellprobe in bewohnten Wohnungen eine Zustimmung oder vertragliche Grundlage der Mieter brauchen, und was in die Datenschutzhinweise gehört.
 
 ## Quellen
 

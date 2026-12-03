@@ -77,7 +77,7 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Entrypoint (seit 0.29.0, Karten 1B735268, 55BBF5A2):** Im MCP-Portmodus bleibt die Ende-FIFO auf
   fd 3 offen; enden Web und MCP gleichzeitig, kann die zweite Meldung nicht mehr blockieren und den Container
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).
-- **Rollback-fähige Gateway-Updates (Konzept, 2.12.2026, Karte 0B05D15A):**
+- **Rollback-fähige Gateway-Updates (Konzept, 3.12.2026, Karte 0B05D15A):**
   [Entscheidungsvorlage](konzept-gateway-updates.md). Empfehlung: Anwendungsupdates per Container-Austausch im Watchdog,
   Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`); Daten nach der Regel
   „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Entschieden (Lino,
@@ -85,9 +85,11 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Ausstehend sind die Watchdog-Anbindung und der RAUC-Spike mit
   `tryboot` am gelieferten CM5 (Karte BAC55EB3, Ausweichweg U-Boot) ferner
   zwei getrennte MCP-Server: `thermoctl-mcp` (Gateway, auch für Mieter) und das noch nicht gebaute
-  `thermoctl-fleet-mcp` (befristete Wartung ohne sensible Daten). Fragen 5 bis 8 sind entschieden
-  (SQLite, Verschleißwerte in Fleet). Offen: Fragen 9 bis 11 am Dokumentende (SSH über MCP,
-  Stellprobe aus der Ferne, neue Wartungsbefehle schon im Pilot).
+  `thermoctl-fleet-mcp` (befristete Wartung ohne sensible Daten). Alle elf Fragen sind entschieden
+  (SQLite, Verschleißwerte in Fleet; 3.12.2026: eingeschränkte Shell ohne Root über MCP auf allen
+  Gateways, Stellprobe aus der Ferne mit einem Ausgang für höchstens 5 Minuten, Reparaturwerkzeuge
+  schon im Pilot). Damit überholte Stellen im Fleet-Bestand nennt das Konzept; vor dem Pilot steht
+  die Datenschutzprüfung aus.
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich
