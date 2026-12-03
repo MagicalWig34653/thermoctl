@@ -636,3 +636,54 @@ test('Beschriftungsseite: keine eigene Linie durch die eigene Beschriftung (übr
     }
   }
 });
+
+/** Das Netz aus dem Abnahmebild „viele Knoten“: z2m-Nachbau (schwach_und_verwaist) und 25
+ *  Endgeräte „Temperaturfühler im Nebengebäude, Gerät N“ am Flur Router (Fixture „many“). */
+function acceptanceMany(): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
+  const base = acceptanceLongNames();
+  const keep = new Set(['0x00124b0000000001', '0x00124b0000000002', '0x00124b0000000003', '0x00124b0000000004', '0x00124b0000000005']);
+  const nodes = base.nodes.filter((n) => keep.has(n.id));
+  const links = base.links.filter((l) => keep.has(l.source) && keep.has(l.target));
+  const r = '0x00124b0000000002';
+  for (let i = 0; i < 25; i++) {
+    const id = `0xa00000000000${i.toString(16).padStart(4, '0')}`;
+    const lqi = 100 + i;
+    nodes.push({
+      id, name: `Temperaturfühler im Nebengebäude, Gerät ${i + 1}`, kind: 'end_device', network_address: null, manufacturer: null,
+      model: null, last_seen: null, depth: 2, best_lqi: lqi, weak: false, hint: null, device_id: null, rooms: [],
+    });
+    links.push({ source: id, target: r, lqi, lqi_forward: lqi, lqi_reverse: null, quality: lqi < 130 ? 'fair' : 'good', depth: 2 });
+  }
+  return { nodes, links };
+}
+
+/** Knoten, deren Beschriftung mehr eigene Linien schneidet als auf einer anderen erlaubten Seite. */
+function moreCrossingsThanNeeded(nodes: ZigbeeNode[], links: ZigbeeLink[], measure: Z.Measure): string[] {
+  const l = layoutZigbeeMap(nodes, links, measure);
+  const info = new Map(nodes.map((n) => [n.id, n]));
+  const found: string[] = [];
+  for (const p of l.nodes) {
+    const lines = ownPolylines(l, links, p.id);
+    const count = (box: Z.Box) => {
+      const abs = { x0: p.x + box.x0, x1: p.x + box.x1, y0: p.y + box.y0, y1: p.y + box.y1 };
+      return lines.filter((ln) => ln.pts.some((q, i) => i > 0 && segmentHitsBox(ln.pts[i - 1], q, abs))).length;
+    };
+    const sides = p.kind === 'coordinator' ? (['below', 'above'] as const) : (['below', 'above', 'left', 'right'] as const);
+    const best = Math.min(...sides.map((side) => count(Z.nodeLabel(info.get(p.id)!, measure, side).box)));
+    const now = count(p.label.box);
+    if (now > best) found.push(`${p.name}: ${now} eigene Linien durch die Beschriftung (${p.label.side}), möglich wären ${best}`);
+  }
+  return found;
+}
+
+test('Beschriftungsseite (Gegenlese A, Abnahmenetz viele Knoten): keine gezeichnete Kurve durch den eigenen Namen', () => {
+  const { nodes, links } = acceptanceMany();
+  assert.equal(nodes.length, 30);
+  assert.deepEqual(ownLinesThroughLabels(nodes, links, Z.estimateTextWidth), [], 'geschätzte Breite');
+  assert.deepEqual(ownLinesThroughLabels(nodes, links, wider), [], 'Breite +15 % (wie Canvas)');
+  // Läuft jede Seite durch Linien (Flur Router mit 27 Linien), dann die Seite mit den wenigsten.
+  for (const measure of [Z.estimateTextWidth, wider]) {
+    assert.deepEqual(moreCrossingsThanNeeded(nodes, links, measure), []);
+    assert.deepEqual(moreCrossingsThanNeeded(manyNodes().nodes, manyNodes().links, measure), [], '30');
+  }
+});
