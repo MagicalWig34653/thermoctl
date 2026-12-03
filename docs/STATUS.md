@@ -17,10 +17,13 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen ihren ganzen Namen, lange Namen umbrochen
   an Wortgrenzen (Zeilen bis 150 px, ein überlanges Wort bleibt ganz, eine kurze Nummer am Ende nie
   allein). Die Breite misst der Browser (Canvas, Schrift der Seite); ohne Messung gilt eine vorsichtige
-  Schätzung (Vollbreite/CJK eine Schriftgröße je Zeichen). Die Beschriftung steht auf der Seite des
-  Symbols, an der die wenigsten eigenen Linien laufen, bei Gleichstand außen (oben, unten, links oder
-  rechts); bei Routern mit Linien in alle Richtungen kreuzt sie trotzdem eine Linie (Halo hält sie
-  lesbar). Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
+  Schätzung (Vollbreite/CJK eine Schriftgröße je Zeichen). Die Seite der Beschriftung (oben, unten,
+  links, rechts) wird geometrisch gewählt: die Seite, deren Fläche keine eigene gezeichnete Verbindung
+  (Gerade oder Bogen) schneidet; erst bei Gleichstand zählen die Linienrichtungen, dann außen. Nach jedem
+  Seitenwechsel wird neu platziert und an der neuen Lage erneut geprüft (höchstens 8 Runden). Der
+  Koordinator trägt seinen Namen nur darüber oder darunter, damit er samt Namen mittig steht; liegen
+  Router über und unter ihm, kreuzt eine eigene Linie seinen Namen (Halo hält ihn lesbar). Ebenso bei
+  Routern, deren Linien in alle Richtungen laufen. Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
   berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol; dann
   laufen sie als Bogen darum (auch Router↔Router). Beschriftungen werden nie kleiner als 11 px: Passt
   das Diagramm nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm

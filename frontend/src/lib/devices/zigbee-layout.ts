@@ -16,7 +16,7 @@ export interface NodeLabel {
   lines: string[];
   room: string | null;
   hint: string | null;
-  /** Seite am Symbol: dort, wo am wenigsten eigene Linien laufen, bei Gleichstand außen. */
+  /** Seite am Symbol: wo keine eigene Linie die Fläche schneidet (`labelSide`), bei Gleichstand außen. */
   side: LabelSide;
   /** Grundlinien relativ zur Knotenmitte, je Zeile: erst die Namenszeilen, dann Raum, dann Hinweis. */
   baselines: number[];
@@ -76,6 +76,10 @@ const LEAF_ANGLE = (40 * Math.PI) / 180;
 const MAX_CHILD_WEDGE = (300 * Math.PI) / 180;
 /** So viel Luft lässt eine Verbindung zu fremden Symbolen (über deren Radius samt Warnring hinaus). */
 const LINK_CLEAR = 6;
+/** Höchstens so viele Runden aus Seitenwahl und Neuplatzierung. */
+const SIDE_ROUNDS = 8;
+/** Ab dieser Runde wechselt eine Seite nur noch, wenn eine andere weniger Linien schneidet. */
+const SETTLE_ROUND = 3;
 
 /** Radius des Knotensymbols (Koordinator, Router, Endgerät). */
 export const nodeRadius = (kind: ZigbeeNodeKind): number => (kind === 'coordinator' ? 21 : kind === 'router' ? 16 : 11);
@@ -323,45 +327,55 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
     return { placed, rings };
   }
 
-  // Seite der Beschriftung: dorthin, wo am wenigsten eigene Linien laufen; bei Gleichstand nach
-  // außen (vom Koordinator weg). Ein Endgerät hängt an einem Knoten weiter innen, sein Name steht
-  // deshalb außen: oben über, unten unter, links und rechts neben dem Symbol. Seitlich stehen die
-  // Namen nebeneinander statt übereinander, das hält die Ringe klein. Die Lage der Fläche ändert
-  // sich mit der Seite: nach einem Wechsel wird neu platziert.
-  const SIDES: [LabelSide, number, number][] = [['below', 0, 1], ['above', 0, -1], ['right', 1, 0], ['left', -1, 0]];
+  // Seite der Beschriftung: die Seite, deren Fläche keine eigene (gezeichnete) Verbindung schneidet
+  // (`labelSide`). Die Lage der Fläche ändert sich mit der Seite: nach einem Wechsel wird neu
+  // platziert, und die Seiten werden an der neuen Lage erneut geprüft, bis sie dazu passen.
+  // Ab `SETTLE_ROUND` entscheiden nur noch geschnittene Linien (kein Hin und Her über die
+  // Gleichstandsregeln). Kommt es nach `SIDE_ROUNDS` Runden nicht zur Ruhe, gilt von den
+  // geprüften Lagen die mit den wenigsten geschnittenen Beschriftungen: Jede Lage, die am Ende
+  // steht, ist mit ihren eigenen Seiten geprüft, keine endet mit veralteten Positionen.
   let { placed, rings } = placeRings();
-  for (let round = 0; round < 4; round++) {
-    const pos = new Map(placed.map((p) => [p.id, p]));
-    const pull = new Map<string, { x: number; y: number }[]>(nodes.map((n) => [n.id, []]));
+  const center = { x: 0, y: 0 };
+  let fallback: { cost: number[]; labels: Map<string, NodeLabel>; placed: Placed[]; rings: number[] } | null = null;
+  for (let round = 0; round < SIDE_ROUNDS; round++) {
+    const sym = new Map(placed.map((p) => {
+      const n = known.get(p.id)!;
+      return [p.id, { x: p.x, y: p.y, kind: n.kind, weak: n.weak }];
+    }));
+    const all = [...sym.values()];
+    const lines = new Map<string, Pt[][]>(nodes.map((n) => [n.id, []]));
     for (const l of inputLinks) {
-      const a = pos.get(l.source);
-      const b = pos.get(l.target);
+      const a = sym.get(l.source);
+      const b = sym.get(l.target);
       if (!a || !b || a === b) continue;
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      if (len < 1e-9) continue;
-      pull.get(l.source)!.push({ x: (b.x - a.x) / len, y: (b.y - a.y) / len });
-      pull.get(l.target)!.push({ x: (a.x - b.x) / len, y: (a.y - b.y) / len });
+      const pts = curvePoints(a, routeLink(a, b, all), b, 32);
+      lines.get(l.source)!.push(pts);
+      lines.get(l.target)!.push(pts);
     }
     let changed = false;
-    for (const n of others) {
-      const p = pos.get(n.id)!;
-      const out = Math.hypot(p.x, p.y) || 1;
-      let best: LabelSide = 'below';
-      let bestScore = Infinity;
-      for (const [side, sx, sy] of SIDES) {
-        const crowd = pull.get(n.id)!.reduce((sum, u) => sum + Math.max(0, u.x * sx + u.y * sy), 0);
-        const score = Math.round(crowd * 20) / 20 - ((p.x * sx + p.y * sy) / out) * 0.01;
-        if (score < bestScore - 1e-9) {
-          bestScore = score;
-          best = side;
-        }
-      }
-      if (labels.get(n.id)!.side !== best) {
-        labels.set(n.id, nodeLabel(n, measure, best));
+    const cost = [0, 0];
+    const next = new Map(labels);
+    for (const n of nodes) {
+      const now = labels.get(n.id)!.side;
+      const [crossed, inside] = sideCost(n, sym.get(n.id)!, lines.get(n.id)!, measure, now);
+      cost[0] += crossed;
+      cost[1] += inside;
+      const best = labelSide(n, sym.get(n.id)!, lines.get(n.id)!, measure, center, round >= SETTLE_ROUND ? now : undefined);
+      if (now !== best) {
+        next.set(n.id, nodeLabel(n, measure, best));
         changed = true;
       }
     }
     if (!changed) break;
+    if (!fallback || cost[0] < fallback.cost[0] || (cost[0] === fallback.cost[0] && cost[1] < fallback.cost[1] - 1e-6)) {
+      fallback = { cost, labels: new Map(labels), placed, rings };
+    }
+    if (round === SIDE_ROUNDS - 1) {
+      for (const [id, lb] of fallback.labels) labels.set(id, lb);
+      ({ placed, rings } = fallback);
+      break;
+    }
+    for (const [id, lb] of next) labels.set(id, lb);
     spread(roots, start, start + 2 * Math.PI); // Winkelanteile nach den neuen Flächen
     ({ placed, rings } = placeRings());
   }
@@ -436,12 +450,91 @@ const segmentDistance = (p: Pt, a: Pt, b: Pt): number => {
   return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
 };
 
+/** Länge der Strecke a–b innerhalb der Fläche (Liang–Barsky), 0 wenn sie sie nicht schneidet. */
+function lengthInBox(a: Pt, b: Pt, box: Box): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [[-dx, a.x - box.x0], [dx, box.x1 - a.x], [-dy, a.y - box.y0], [dy, box.y1 - a.y]]) {
+    if (Math.abs(p) < 1e-12) {
+      if (q <= 0) return 0;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+    if (t0 >= t1) return 0;
+  }
+  return (t1 - t0) * Math.hypot(dx, dy);
+}
+
+/** Wie viele eigene Verbindungen (`lines`) die Beschriftungsfläche auf `side` schneiden, und
+ *  mit welcher Länge zusammen. */
+function sideCost(n: ZigbeeNode, at: Pt, lines: Pt[][], measure: Measure, side: LabelSide): [number, number] {
+  const b = nodeLabel(n, measure, side).box;
+  const box = { x0: at.x + b.x0, x1: at.x + b.x1, y0: at.y + b.y0, y1: at.y + b.y1 };
+  let crossed = 0;
+  let inside = 0;
+  for (const pts of lines) {
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += lengthInBox(pts[i - 1], pts[i], box);
+    if (len > 1e-6) crossed++;
+    inside += len;
+  }
+  return [crossed, inside];
+}
+
+const SIDES: [LabelSide, number, number][] = [['below', 0, 1], ['above', 0, -1], ['right', 1, 0], ['left', -1, 0]];
+
+/** Seite der Beschriftung eines Knotens bei `at`, geometrisch: Für jede Seite wird die Fläche
+ *  (`nodeLabel(…).box`) gegen die eigenen Verbindungen geprüft, so wie sie gezeichnet werden
+ *  (`lines`: Streckenzüge, Gerade oder Kurve). Es gewinnt, der Reihe nach: die wenigsten
+ *  geschnittenen Verbindungen, dann die kürzeste Länge in der Fläche, dann die wenigsten Linien,
+ *  die in Richtung der Seite laufen (Summe der Projektionen), dann außen (von `center` weg).
+ *  Mit `keep` bleibt diese Seite, solange keine andere weniger geschnittene Linien hat: Die
+ *  Gleichstandsregeln entscheiden dann nicht mehr, das beendet ein Hin und Her zwischen Runden.
+ *  Der Koordinator wählt nur zwischen darüber und darunter: Er steht samt Namen mittig. */
+export function labelSide(
+  n: ZigbeeNode, at: Pt, lines: Pt[][], measure: Measure = estimateTextWidth, center: Pt = { x: 0, y: 0 }, keep?: LabelSide,
+): LabelSide {
+  const dirs = lines.map((pts) => {
+    const a = pts[0];
+    const b = pts[pts.length - 1];
+    const far = Math.hypot(a.x - at.x, a.y - at.y) > Math.hypot(b.x - at.x, b.y - at.y) ? a : b;
+    const len = Math.hypot(far.x - at.x, far.y - at.y);
+    return len < 1e-9 ? { x: 0, y: 0 } : { x: (far.x - at.x) / len, y: (far.y - at.y) / len };
+  });
+  const ox = at.x - center.x;
+  const oy = at.y - center.y;
+  const out = Math.hypot(ox, oy) || 1;
+  let best: LabelSide = 'below';
+  let bestScore: number[] | null = null;
+  let kept: number[] | null = null;
+  // Der Koordinator trägt seinen Namen nur darüber oder darunter: So steht er samt Namen mittig.
+  for (const [side, sx, sy] of n.kind === 'coordinator' ? SIDES.slice(0, 2) : SIDES) {
+    const [crossed, inside] = sideCost(n, at, lines, measure, side);
+    const crowd = dirs.reduce((sum, u) => sum + Math.max(0, u.x * sx + u.y * sy), 0);
+    const score = [crossed, Math.round(inside), Math.round(crowd * 20) / 20 - ((ox * sx + oy * sy) / out) * 0.01];
+    if (side === keep) kept = score;
+    const i = bestScore ? score.findIndex((v, k) => Math.abs(v - bestScore![k]) > 1e-9) : 0;
+    const better = !bestScore || (i >= 0 && score[i] < bestScore[i]);
+    if (better) {
+      bestScore = score;
+      best = side;
+    }
+  }
+  return keep && kept && kept[0] === bestScore![0] && kept[1] === bestScore![1] ? keep : best;
+}
+
 /** Biegungen, in dieser Reihenfolge versucht (Scheitelabstand als Anteil der Länge, beide Seiten). */
 const BENDS = [0, 0.12, -0.12, 0.22, -0.22, 0.34, -0.34, 0.48, -0.48, 0.65, -0.65];
 
+type Sym = { x: number; y: number; kind: ZigbeeNodeKind; weak: boolean };
+
 /** Kontrollpunkt der Verbindung a–b: Die Kurve hält zu jedem fremden Symbol (samt Warnring)
  *  `LINK_CLEAR` Abstand. Gibt es das nicht, gewinnt die Biegung mit dem meisten Abstand. */
-function routeLink(a: PlacedNode, b: PlacedNode, all: PlacedNode[]): Pt {
+function routeLink(a: Sym, b: Sym, all: Sym[]): Pt {
   const mx = (a.x + b.x) / 2;
   const my = (a.y + b.y) / 2;
   const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;

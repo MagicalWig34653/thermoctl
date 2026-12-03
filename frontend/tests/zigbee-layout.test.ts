@@ -554,7 +554,9 @@ function ownLinesThroughLabels(nodes: ZigbeeNode[], links: ZigbeeLink[], measure
     const lines = ownPolylines(l, links, p.id);
     const crossed = hits(p, p.label.box, lines);
     if (!crossed.length) continue;
-    const free = (['below', 'above', 'left', 'right'] as const).filter(
+    // Der Koordinator steht samt Namen mittig (Browsertest „Koordinator mittig“): nur darüber oder darunter.
+    const sides = p.kind === 'coordinator' ? (['below', 'above'] as const) : (['below', 'above', 'left', 'right'] as const);
+    const free = sides.filter(
       (side) => !hits(p, Z.nodeLabel(info.get(p.id)!, measure, side).box, lines).length,
     );
     if (free.length) found.push(`${p.name}: ${crossed.join(', ')} durch die Beschriftung (${p.label.side}), frei wäre ${free.join('/')}`);
