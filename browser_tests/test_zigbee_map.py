@@ -14,8 +14,10 @@ Zwei Arten von Tests, sauber getrennt:
   die Fixtures aus `frontend/src/lib/devices/fixtures/` (viele Knoten, Fehler neben älterer Karte,
   Fehlertexte). Anmeldung und `/ui-api/bootstrap` bleiben echt.
 
-Screenshots entstehen nur, wenn `THERMOCTL_SHOT_DIR` gesetzt ist (für `docs/bilder`); sie stammen
-aus der Ende-zu-Ende-Kette.
+Screenshots entstehen nur, wenn `THERMOCTL_SHOT_DIR` gesetzt ist; sie stammen aus der
+Ende-zu-Ende-Kette. Jedes Bild ist ein Fensterausschnitt mit einer Leiste „Hier prüfen: …“ und dem
+geänderten Element magenta gestrichelt gerahmt; `THERMOCTL_SHOT_PLAIN=1` lässt beides weg (für
+`docs/bilder`).
 
 Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_zigbee_map.py`.
 """
@@ -205,7 +207,7 @@ _MARK = """([el, text, plain, block]) => {
         }
     }
     el.scrollIntoView({ block, inline: 'nearest' });
-    if (block === 'start') window.scrollBy(0, -((bar?.getBoundingClientRect().height ?? 0) + 14));
+    if (block === 'start') window.scrollBy(0, -((bar?.getBoundingClientRect().height ?? 0) + 24));
 }"""
 
 _UNMARK = """(el) => {
@@ -706,7 +708,8 @@ _RING_LABEL_OVERLAPS = """(g) => {
         const t = text.getBoundingClientRect();
         if (Math.min(box.r, t.right) > Math.max(box.l, t.left)
             && Math.min(box.b, t.bottom) > Math.max(box.t, t.top)) {
-            found.push(`${text.textContent}: Ring unten ${box.b.toFixed(1)}, Text oben ${t.top.toFixed(1)}`);
+            const where = `Ring unten ${box.b.toFixed(1)}, Text oben ${t.top.toFixed(1)}`;
+            found.push(`${text.textContent}: ${where}`);
         }
     }
     return found;
@@ -736,10 +739,10 @@ _LABEL_REPORT = """(svg) => {
     const fonts = [...svg.querySelectorAll('text')]
         .filter((t) => t.textContent.trim().length > 1)
         .map((t) => [t.textContent, parseFloat(getComputedStyle(t).fontSize) * scale]);
-    const background = getComputedStyle(document.body).backgroundColor;
     const halo = texts.map(([, t]) => {
         const s = getComputedStyle(t);
-        return s.paintOrder.startsWith('stroke') && parseFloat(s.strokeWidth) >= 3 && s.stroke !== 'none';
+        return s.paintOrder.startsWith('stroke') && parseFloat(s.strokeWidth) >= 3
+            && s.stroke !== 'none';
     });
     return {
         named: nodes.filter((g) => g.querySelector(':scope > text')).length,
@@ -747,7 +750,6 @@ _LABEL_REPORT = """(svg) => {
         smallest: fonts.reduce((m, [, px]) => Math.min(m, px), Infinity),
         small: fonts.filter(([, px]) => px < 11).map(([t, px]) => `${t}: ${px.toFixed(1)} px`),
         halo: halo.every(Boolean),
-        background,
     };
 }"""
 
@@ -785,11 +787,17 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
             assert box is not None and coordinator is not None
             middle = box["x"] + box["width"] / 2
             assert abs(coordinator["x"] + coordinator["width"] / 2 - middle) < 24
+        if width < 500:
+            # Für das Bild an den linken Rand geschoben: dort stehen die meisten Namen.
+            container.evaluate("(e) => { e.scrollLeft = 0; }")
         _shot(
             page, scheme, width, "viele-knoten",
             "Alle 30 Geräte tragen einen lesbaren Namen auf dem Ring ihres Abstands; keine "
             "Beschriftung überdeckt eine andere"
-            + (", das Diagramm lässt sich seitlich verschieben." if width < 500 else "."),
+            + (
+                ". Das Diagramm ist seitlich verschiebbar, hier an den linken Rand geschoben."
+                if width < 500 else "."
+            ),
             container,
         )
         assert errors == []
