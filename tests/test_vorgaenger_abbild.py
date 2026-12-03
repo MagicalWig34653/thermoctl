@@ -57,26 +57,37 @@ def _kopf() -> str:
     return heads[0]
 
 
-def _umbenennende_migration(ziel: Path, ausnahme: str | None = None) -> Path:
-    """Eine Migration, wie die Regel sie verbietet: Sie benennt eine Spalte um, die
-    jede bisherige Version liest. Der Vorgänger kennt danach ``zone.display_name``
-    nicht mehr."""
+def _umbenennende_migration(
+    ziel: Path,
+    ausnahme: str | None = None,
+    *,
+    revision: str = "ffff00000001",
+    vorgaenger: str | None = None,
+    spalte: tuple[str, str, str] = ("display_name", "anzeigename", "sa.String(length=128)"),
+) -> Path:
+    """Eine Migration, wie die Regel sie verbietet: Sie benennt eine Spalte von ``zone``
+    um, die jede bisherige Version liest (Standard: ``zone.display_name``). Der Typ steht
+    dabei, weil MariaDB beim Umbenennen den vollständigen Spaltentyp verlangt."""
+    alt, neu, typ = spalte
     markierung = f"n_minus_1_ausnahme = {ausnahme!r}\n" if ausnahme else ""
-    datei = ziel / "ffff00000001_zone_anzeigename.py"
+    datei = ziel / f"{revision}_zone_{neu}.py"
     datei.write_text(
-        '"""Absichtlich nicht rückfallfähig: benennt zone.display_name um."""\n'
+        f'"""Absichtlich nicht rückfallfähig: benennt zone.{alt} um."""\n'
+        "import sqlalchemy as sa\n"
         "from alembic import op\n\n"
-        'revision = "ffff00000001"\n'
-        f'down_revision = "{_kopf()}"\n'
+        f'revision = "{revision}"\n'
+        f'down_revision = "{vorgaenger or _kopf()}"\n'
         "branch_labels = None\n"
         "depends_on = None\n"
         f"{markierung}\n\n"
         "def upgrade() -> None:\n"
         '    with op.batch_alter_table("zone") as batch:\n'
-        '        batch.alter_column("display_name", new_column_name="anzeigename")\n\n\n'
+        f'        batch.alter_column("{alt}", new_column_name="{neu}", existing_type={typ},'
+        " existing_nullable=False)\n\n\n"
         "def downgrade() -> None:\n"
         '    with op.batch_alter_table("zone") as batch:\n'
-        '        batch.alter_column("anzeigename", new_column_name="display_name")\n',
+        f'        batch.alter_column("{neu}", new_column_name="{alt}", existing_type={typ},'
+        " existing_nullable=False)\n",
         encoding="utf-8",
     )
     return datei
@@ -104,16 +115,24 @@ def test_vorgaenger_laeuft_auf_der_vom_aktuellen_stand_migrierten_datenbank(
     assert int(gelesen[1]) > 0 and int(gelesen[2]) > 0, gelesen[0]
 
 
-def test_eine_umbenannte_spalte_macht_die_pruefung_rot(tmp_path: Path) -> None:
+# Woran der Vorgänger an der umbenannten Spalte scheitert, je Datenbank: belegt, dass
+# der Lauf an der Spalte rot wird, nicht an Docker, Registry oder Befüllung.
+SPALTE_FEHLT = {
+    "sqlite": r"no such column: zone\.display_name",
+    "mariadb": r"Unknown column 'zone\.display_name'",
+}
+
+
+@pytest.mark.parametrize("datenbank", ["sqlite", "mariadb"])
+def test_eine_umbenannte_spalte_macht_die_pruefung_rot(datenbank: str, tmp_path: Path) -> None:
     lauf = _pruefung(
-        "--datenbank", "sqlite", "--zusatzmigration", str(_umbenennende_migration(tmp_path))
+        "--datenbank", datenbank, "--zusatzmigration", str(_umbenennende_migration(tmp_path))
     )
 
     ausgabe = _ausgabe(lauf)
     assert lauf.returncode == 1, ausgabe
     assert "N−1-Prüfung fehlgeschlagen" in ausgabe
-    # Scheitert an der umbenannten Spalte, nicht an Docker, Registry oder Befüllung.
-    assert "no such column: zone.display_name" in ausgabe
+    assert re.search(SPALTE_FEHLT[datenbank], ausgabe), ausgabe
     assert "ffff00000001" in ausgabe
 
 
@@ -132,3 +151,36 @@ def test_eine_gekennzeichnete_ausnahme_wird_gemeldet_statt_rot(tmp_path: Path) -
     assert "no such column: zone.display_name" in ausgabe
     assert f"bewusste Ausnahme: ffff00000001 ({grund})" in ausgabe
     assert "== N−1-Prüfung: bewusste Ausnahme" in ausgabe
+
+
+def test_eine_ausnahme_entschuldigt_auch_eine_weitere_ungekennzeichnete_migration(
+    tmp_path: Path,
+) -> None:
+    """Offengelegte Grenze (docs/STATUS.md): Steht im Fenster seit der letzten Freigabe
+    eine gekennzeichnete Ausnahme, ist der Job bis zur nächsten Freigabe blind für weitere
+    nicht rückfallfähige Migrationen. Ob ein Fehlschlag nur von der gekennzeichneten
+    Revision kommt, lässt sich nicht trennen: Der Vorgänger scheitert schon an ihr. Der Test
+    hält fest, dass eine zweite, ungekennzeichnete Umbenennung dann grün durchgeht, aber
+    unter den unbekannten Revisionen genannt wird."""
+    erste = _umbenennende_migration(tmp_path, ausnahme="Contract-Release")
+    zweite = _umbenennende_migration(
+        tmp_path,
+        revision="ffff00000002",
+        vorgaenger="ffff00000001",
+        spalte=("sort_order", "reihenfolge", "sa.Integer()"),
+    )
+    lauf = _pruefung(
+        "--datenbank",
+        "sqlite",
+        "--zusatzmigration",
+        str(erste),
+        "--zusatzmigration",
+        str(zweite),
+    )
+
+    ausgabe = _ausgabe(lauf)
+    assert lauf.returncode == 0, ausgabe
+    assert "== N−1-Prüfung: bewusste Ausnahme" in ausgabe
+    assert "bewusste Ausnahme: ffff00000001 (Contract-Release)" in ausgabe
+    assert "bewusste Ausnahme: ffff00000002" not in ausgabe
+    assert re.search(r"Dem Vorgänger unbekannte Revisionen: .*ffff00000002", ausgabe), ausgabe

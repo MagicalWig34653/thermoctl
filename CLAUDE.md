@@ -87,6 +87,15 @@ stillschweigend anders bauen.
    Altsystems wurden bewusst nicht übernommen.
 3. **Datenbankagnostisch.** Kein `ENUM`, kein `SET`, keine JSON-Spalten als Datenmodell,
    keine datenbankspezifischen Funktionen. Jede Schemaänderung als Alembic-Migration.
+   **Eine Migration darf nur ergänzen (N−1-Regel).** Spalten oder Tabellen entfernen,
+   umbenennen oder verengen kommt frühestens ein Release später (Expand/Contract), denn
+   nach einem Rückfall muss die Vorgängerversion auf der schon migrierten Datenbank laufen.
+   Der CI-Job `vorgaenger` prüft das gegen SQLite und MariaDB. Geht es ausnahmsweise nicht
+   anders, steht in der Migration `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
+   dann statt rot zu werden, und der Rückfall für diese Freigabe geht nur per Datenpunkt.
+   Eine solche Ausnahme macht den Job bis zur nächsten Freigabe blind für weitere
+   Verstöße; Migrationen in diesem Fenster deshalb von Hand auf die Regel prüfen
+   (`tools/vorgaenger_pruefung.py`, `docs/STATUS.md`).
 4. **Authentifizierung ist verpflichtend.** Im Altsystem war fehlende Auth eine akzeptierte
    Heimnetz-Eigenschaft. Hier ausdrücklich nicht mehr.
 5. **Debuggbarkeit ist ein Ziel, kein Nebenprodukt.** Strukturiertes Logging, nachvollziehbare
