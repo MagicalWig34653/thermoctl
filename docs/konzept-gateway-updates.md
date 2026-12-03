@@ -378,7 +378,7 @@ Das Fleet-Repository kennt heute fünf Befehle (`report_now`, `fetch_logs`, `bac
 2. **Entscheidung 6 ist nicht mehr durch die Bauart gesichert.** Eine Shell liest, was die Dateirechte erlauben. Mit Root sind das Datenbank, WLAN-Passwort und private Schlüssel, und die Ausgabe landet beim KI-Dienst.
 3. **Ein übernommener Zugang reicht in die Wohnung**, nicht nur an eine Werkzeugliste.
 4. **Mit Root lassen sich Regelung, Audit und Rückfall verändern.**
-5. **Es widerspricht bisherigen Festlegungen.** Das heutige Image nimmt SSH nur über USB-C an (Entscheidung vom 1.12.2026, Karte 763F0B77, Fleet-Repository). Die Fleet-Spezifikation (21.4) erlaubt einen ausgehenden Fernkanal nur auf Pilotgeräten (`pilot_mode`), höchstens 60 Minuten. Das [Fleet-Konzept](konzept-fleet.md) beschreibt dagegen einen Technikerzugang per WireGuard mit sudo. Dieser Widerspruch ist unabhängig vom MCP aufzulösen.
+5. **Es widerspricht bisherigen Festlegungen.** Das heutige Image nimmt SSH nur über USB-C an (Entscheidung vom 1.12.2026, Karte 763F0B77, Fleet-Repository). Die Fleet-Spezifikation (21.4) erlaubt einen ausgehenden Fernkanal nur auf Pilotgeräten (`pilot_mode`), höchstens 60 Minuten. Das [Fleet-Konzept](konzept-fleet.md) beschreibt dagegen einen Technikerzugang per WireGuard mit sudo. Aufgelöst durch Entscheidung 9, siehe „Widersprüche im Fleet-Bestand“.
 
 **Entschieden (Lino, 3.12.2026, Frage 9): eingeschränkte Shell ohne Root, für alle Gateways**, nicht nur für Pilotgeräte. Absicherung:
 
