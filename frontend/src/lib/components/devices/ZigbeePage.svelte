@@ -8,9 +8,9 @@
   import {
     DIAGRAM_MIN_SCALE, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
     linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
-    shortName, sourceText, stateBadge, throttleRemainingS, waitHintVisible,
+    sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
-  import { LABEL_LINE, LQI_LABEL, diagramName, labelBase, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
+  import { LQI_LABEL, canvasMeasure, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
   import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
 
   // Zigbee-Netz: Karte aus Zigbee2MQTT (`/ui-api/zigbee-map`). Empfangsstärke nur als LQI; RSSI liefert
@@ -85,7 +85,10 @@
   const stand = $derived(map ? relativeAge(map.taken_at, now) : null);
 
   // -- Diagramm -------------------------------------------------------------------------------
-  const layout = $derived(map ? layoutZigbeeMap(map.nodes, map.links) : null);
+  // Beschriftungen werden im Browser gemessen (Canvas, Schrift der Seite): Breite Zeichen wie
+  // Vollbreite oder CJK bekommen ihren echten Platz, nicht eine Pauschale je Zeichen.
+  const measure = canvasMeasure();
+  const layout = $derived(map ? layoutZigbeeMap(map.nodes, map.links, measure) : null);
   const placed = $derived(new Map<string, PlacedNode>((layout?.nodes ?? []).map((n) => [n.id, n])));
   const byId = $derived(new Map<string, ZigbeeNode>((map?.nodes ?? []).map((n) => [n.id, n])));
   const linkKey = (l: ZigbeeLink) => `${l.source}|${l.target}`;
@@ -122,18 +125,27 @@
     const update = () => (scrollable = el.scrollWidth > el.clientWidth + 1);
     update();
     const svg = el.querySelector('svg');
-    if (svg && scrollable) {
-      const scale = svg.getBoundingClientRect().width / l.bounds.width;
-      el.scrollLeft = (l.width / 2 - l.bounds.x) * scale - el.clientWidth / 2;
-    }
+    // Der Ausschnitt ist waagerecht symmetrisch um den Koordinator: Mitte des Bereichs = Koordinator.
+    if (svg && scrollable) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
   });
 
   const nodeR = nodeRadius;
-  const obstacles = $derived(layout ? labelObstacles(layout.nodes, byId) : []);
-  const mid = (l: ZigbeeLink) => lqiLabelAt(placed.get(l.source)!, placed.get(l.target)!, obstacles);
+  const obstacles = $derived(layout ? labelObstacles(layout.nodes) : []);
+  const control = (l: ZigbeeLink) => {
+    const a = placed.get(l.source)!;
+    const b = placed.get(l.target)!;
+    return layout?.routes[linkKey(l)] ?? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const pathOf = (l: ZigbeeLink) => {
+    const a = placed.get(l.source)!;
+    const b = placed.get(l.target)!;
+    const c = control(l);
+    return `M ${a.x} ${a.y} Q ${c.x} ${c.y} ${b.x} ${b.y}`;
+  };
+  const mid = (l: ZigbeeLink) => lqiLabelAt(placed.get(l.source)!, placed.get(l.target)!, obstacles, control(l));
   const touches = (l: ZigbeeLink, id: string) => l.source === id || l.target === id;
   const showLabel = (l: ZigbeeLink) =>
     hoverLink === linkKey(l) ||
@@ -272,7 +284,17 @@
           <MoveHorizontal size={16} aria-hidden="true" />Diagramm seitlich verschiebbar
         </p>
       {/if}
-      <div class="overflow-x-auto overscroll-x-contain rounded-lg" data-testid="zg-scroll" bind:this={scroller}>
+      <!-- Per Tastatur erreichbar (WCAG 2.1.1): Pfeiltasten verschieben den Ausschnitt (Browser-Standard
+           für fokussierte Scrollbereiche). -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div
+        class="zg-scroll overflow-x-auto overscroll-x-contain rounded-lg"
+        data-testid="zg-scroll"
+        bind:this={scroller}
+        tabindex="0"
+        role="region"
+        aria-label={scrollable ? 'Netzdiagramm, mit Pfeiltasten verschieben' : 'Netzdiagramm'}
+      >
       <!-- Das Diagramm ist ein Bild für Sehende; die Liste unten trägt dieselben Angaben und ist per Tastatur erreichbar. -->
       <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
       <svg
@@ -288,33 +310,29 @@
             <circle cx={layout.width / 2} cy={layout.height / 2} {r} fill="none" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="3 7" />
           {/each}
           {#each drawnLinks as l (linkKey(l))}
-            {@const a = placed.get(l.source)!}
-            {@const b = placed.get(l.target)!}
             {@const s = linkStroke(l.quality)}
-            <line
-              x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+            <path
+              d={pathOf(l)} fill="none"
               stroke="var({s.cssVar})" stroke-width={s.width} stroke-dasharray={s.dash || undefined} stroke-linecap="round"
               opacity={dimmed(l) ? 0.18 : l.quality === 'good' ? 0.8 : 1}
               data-link={linkKey(l)} data-quality={l.quality}
             />
           {/each}
           {#each drawnLinks as l (linkKey(l))}
-            {@const a = placed.get(l.source)!}
-            {@const b = placed.get(l.target)!}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-            <line
-              class="zg-link-hit" x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+            <path
+              class="zg-link-hit" d={pathOf(l)}
               onclick={() => toggleLink(l)}
               onpointerenter={() => (hoverLink = linkKey(l))}
               onpointerleave={() => (hoverLink = null)}
-            ><title>{name(l.source)} – {name(l.target)}: LQI {l.lqi} ({qualityLabel(l.quality)})</title></line>
+            ><title>{name(l.source)} – {name(l.target)}: LQI {l.lqi} ({qualityLabel(l.quality)})</title></path>
           {/each}
 
           {#each layout.nodes as p (p.id)}
             {@const n = byId.get(p.id)!}
             {@const r = nodeR(n.kind)}
             {@const isSel = selected?.kind === 'node' && selected.id === n.id}
-            {@const base = labelBase(n.kind, n.weak)}
+            {@const lb = p.label}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
             <g class="zg-node" transform="translate({p.x} {p.y})" data-node={n.id} data-kind={n.kind} data-weak={n.weak} onclick={() => toggleNode(n.id)}>
               <title>{n.name} · {KIND_LABEL[n.kind]}{n.rooms.length ? ` · ${n.rooms.join(', ')}` : ''} · bester LQI {lqiText(n.best_lqi)}{n.hint ? ` · ${n.hint}` : ''}</title>
@@ -333,12 +351,15 @@
                   <text y="6" text-anchor="middle" font-size="13" font-weight="700" style="fill: var(--background)">!</text>
                 </g>
               {/if}
-              <text y={base} text-anchor="middle" font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground">{diagramName(n.name)}</text>
-              {#if n.rooms.length}
-                <text y={base + LABEL_LINE} text-anchor="middle" font-size="12" class="zg-halo fill-muted-foreground">{shortName(n.rooms.join(', '), 16)}</text>
+              <!-- Ganzer Name, an Wortgrenzen umbrochen; auf der Seite des Symbols, an der die wenigsten Linien laufen. -->
+              <text text-anchor={lb.anchor} font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" data-label-side={lb.side}
+                >{#each lb.lines as line, i (i)}<tspan x={lb.x} y={lb.baselines[i]}>{line}</tspan>{/each}</text
+              >
+              {#if lb.room}
+                <text x={lb.x} y={lb.baselines[lb.lines.length]} text-anchor={lb.anchor} font-size="12" class="zg-halo fill-muted-foreground">{lb.room}</text>
               {/if}
-              {#if n.weak && n.hint}
-                <text y={base + (n.rooms.length ? 2 : 1) * LABEL_LINE} text-anchor="middle" font-size="12" font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{n.hint}</text>
+              {#if lb.hint}
+                <text x={lb.x} y={lb.baselines[lb.lines.length + (lb.room ? 1 : 0)]} text-anchor={lb.anchor} font-size="12" font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{lb.hint}</text>
               {/if}
             </g>
           {/each}

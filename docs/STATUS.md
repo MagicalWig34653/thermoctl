@@ -14,11 +14,21 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
   `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das Diagramm ist ein
   radialer Baum: Jeder Knoten liegt genau auf dem Ring seines Abstands, Kinder beim Elternknoten,
-  Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen einen Namen (lange Namen in der Mitte
-  gekürzt), Beschriftungen überlappen nicht und haben einen Halo; der Warnring schwacher Knoten
-  schneidet die Beschriftung nicht. Beschriftungen werden nie kleiner als 11 px: Passt das Diagramm
-  nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, anfangs auf den Koordinator
-  zentriert, mit Hinweis „Diagramm seitlich verschiebbar“. Der Kopf nennt die Quelle
+  Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen ihren ganzen Namen, lange Namen umbrochen
+  an Wortgrenzen (Zeilen bis 150 px, ein überlanges Wort bleibt ganz, eine kurze Nummer am Ende nie
+  allein). Die Breite misst der Browser (Canvas, Schrift der Seite); ohne Messung gilt eine vorsichtige
+  Schätzung (Vollbreite/CJK eine Schriftgröße je Zeichen). Die Beschriftung steht auf der Seite des
+  Symbols, an der die wenigsten eigenen Linien laufen, bei Gleichstand außen (oben, unten, links oder
+  rechts); bei Routern mit Linien in alle Richtungen kreuzt sie trotzdem eine Linie (Halo hält sie
+  lesbar). Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
+  berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol; dann
+  laufen sie als Bogen darum (auch Router↔Router). Beschriftungen werden nie kleiner als 11 px: Passt
+  das Diagramm nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm
+  seitlich verschiebbar“. Der Ausschnitt ist waagerecht symmetrisch um den Koordinator, er steht anfangs
+  mittig. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
+  nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
+  mit einem Nachbau. Der Kopf nennt die Quelle
   („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
   API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
   (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach

@@ -7,6 +7,26 @@
 // Gleiche Karte ergibt gleiche Koordinaten, egal in welcher Reihenfolge der Server liefert.
 import type { ZigbeeLink, ZigbeeNode, ZigbeeNodeKind } from './zigbee-types';
 
+/** Breite eines Textes in Diagrammeinheiten (px bei Maßstab 1). Im Browser gemessen, sonst geschätzt. */
+export type Measure = (text: string, size: number, bold: boolean) => number;
+export type LabelSide = 'below' | 'above' | 'left' | 'right';
+
+/** Beschriftung eines Knotens: ganzer Name, an Wortgrenzen umbrochen, dazu Raum und Hinweis. */
+export interface NodeLabel {
+  lines: string[];
+  room: string | null;
+  hint: string | null;
+  /** Seite am Symbol: dort, wo am wenigsten eigene Linien laufen, bei Gleichstand außen. */
+  side: LabelSide;
+  /** Grundlinien relativ zur Knotenmitte, je Zeile: erst die Namenszeilen, dann Raum, dann Hinweis. */
+  baselines: number[];
+  /** Waagerechter Ankerpunkt der Zeilen relativ zur Knotenmitte und SVG-`text-anchor`. */
+  x: number;
+  anchor: 'middle' | 'start' | 'end';
+  /** Fläche der Zeilen (samt Halo) relativ zur Knotenmitte. */
+  box: { x0: number; x1: number; y0: number; y1: number };
+}
+
 export interface PlacedNode {
   id: string;
   name: string;
@@ -19,24 +39,32 @@ export interface PlacedNode {
   parent: string | null;
   /** Ohne Weg zum Koordinator: liegt auf dem äußersten Ring. */
   unreachable: boolean;
+  weak: boolean;
+  label: NodeLabel;
 }
 
 export interface ZigbeeLayout {
   width: number;
   height: number;
   nodes: PlacedNode[];
-  /** Enger Ausschnitt um alle Knoten (für den viewBox); Koordinaten wie `nodes`. */
+  /** Ausschnitt um alle Knoten und Verbindungen (für den viewBox), waagerecht symmetrisch um den
+   *  Koordinator: Er steht dadurch anfangs in der Mitte, auch im verschiebbaren Bereich. */
   bounds: { x: number; y: number; width: number; height: number };
   /** Radius je Ring: `rings[d - 1]` für Abstand d, der letzte Eintrag ist bei Knoten ohne Pfad deren Ring. */
   rings: number[];
+  /** Kontrollpunkt je Verbindung (`source|target`) für eine quadratische Kurve; liegt er auf der
+   *  Mitte, ist die Verbindung gerade. Gebogen wird nur, wo die Gerade durch ein fremdes Symbol liefe. */
+  routes: Record<string, { x: number; y: number }>;
 }
 
-export const NODE_LABEL_LENGTH = 24;
-/** Halbe Breite eines Zeichens der Beschriftung (13 px, auch halbfett) in Diagrammeinheiten. */
-const HALF_CHAR = 3.9;
-/** Zeilenabstand unter dem Namen: Die Zeilenboxen (13 und 12 px) berühren sich nicht. */
-export const LABEL_LINE = 16;
-const LINE = LABEL_LINE;
+/** Breiteste Namenszeile, bevor an der nächsten Wortgrenze umbrochen wird. */
+export const LABEL_MAX_WIDTH = 150;
+const NAME_SIZE = 13;
+const SMALL_SIZE = 12;
+const ROOM_CHARS = 16;
+/** Zeilenabstand der Beschriftung: Die Zeilenboxen (13 und 12 px) berühren sich nicht. */
+const LINE = 16;
+const HALO = 3; // Halo (4 px Strich) und Rundung der Messung, je Seite
 const FOOT_GAP = 6; // Luft zwischen zwei Beschriftungsflächen
 const FIRST_RING = 110;
 const RING_GAP = 90; // Mindestabstand zweier Ringe
@@ -46,39 +74,118 @@ const MIN_HALF = 120;
 const LEAF_ANGLE = (40 * Math.PI) / 180;
 /** Höchstens so viel Winkel für die Kinder eines Routers: Linien laufen nicht durch die Mitte. */
 const MAX_CHILD_WEDGE = (300 * Math.PI) / 180;
+/** So viel Luft lässt eine Verbindung zu fremden Symbolen (über deren Radius samt Warnring hinaus). */
+const LINK_CLEAR = 6;
 
 /** Radius des Knotensymbols (Koordinator, Router, Endgerät). */
 export const nodeRadius = (kind: ZigbeeNodeKind): number => (kind === 'coordinator' ? 21 : kind === 'router' ? 16 : 11);
 
-/** Grundlinie des Namens unter dem Knoten. Schwache Knoten tragen einen Warnring (Radius r + 9,
- *  Strich 3,5): Der Name beginnt mit Luft darunter, damit der Ring ihn nicht schneidet. */
-export const labelBase = (kind: ZigbeeNodeKind, weak: boolean): number => nodeRadius(kind) + (weak ? 30 : 15);
+// Doppelt breite Zeichen (CJK, Hangul, Vollbreite, Emoji): mindestens eine Schriftgröße je Zeichen.
+const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}]/u;
 
-/** Name für das Diagramm: Lange Namen werden in der Mitte gekürzt, damit das Unterscheidende am
- *  Ende („Gerät 12“) sichtbar bleibt; höchstens `NODE_LABEL_LENGTH` Zeichen. */
-export function diagramName(name: string, max = NODE_LABEL_LENGTH): string {
-  if (name.length <= max) return name;
-  let tail = name.slice(-Math.floor((max - 1) / 2));
-  const cut = tail.search(/[\s,]\S/);
-  if (cut >= 0 && cut < tail.length - 3) tail = tail.slice(cut + 1);
-  const head = name.slice(0, max - 1 - tail.length).trimEnd();
-  return `${head}…${tail}`;
+/** Vorsichtige Schätzung der Textbreite, wenn nicht gemessen werden kann (Unit-Tests, kein Canvas):
+ *  lieber zu breit als zu schmal, damit nichts überlappt. */
+export function estimateTextWidth(text: string, size: number, bold: boolean): number {
+  let em = 0;
+  for (const ch of text) {
+    if (WIDE.test(ch) || /[MWmw@%]/.test(ch)) em += 1;
+    else if (/[A-ZÄÖÜ]/.test(ch)) em += 0.75;
+    else if (/[\s.,:;'!|ijlIft()[\]-]/.test(ch)) em += 0.4;
+    else em += 0.62;
+  }
+  return em * size * (bold ? 1.05 : 1);
 }
 
-const nameChars = (n: { name: string }) => diagramName(n.name).length;
+/** Messung im Browser (Canvas, Schrift des Dokuments); ohne Canvas die Schätzung. */
+export function canvasMeasure(): Measure {
+  if (typeof document === 'undefined') return estimateTextWidth;
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return estimateTextWidth; // ohne Canvas (sehr alte Browser) wird geschätzt
+  const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  const cache = new Map<string, number>();
+  return (text, size, bold) => {
+    const key = `${size}|${bold ? 1 : 0}|${text}`;
+    let w = cache.get(key);
+    if (w === undefined) {
+      ctx.font = `${bold ? 700 : 400} ${size}px ${family}`;
+      w = ctx.measureText(text).width;
+      cache.set(key, w);
+    }
+    return w;
+  };
+}
 
-/** Fläche, die Symbol, Warnzeichen und Beschriftung (Name, Raum, Hinweis) eines Knotens belegen;
- *  deckt `labelObstacles` ab. Die Höhe folgt der tatsächlichen Zeilenzahl. */
-export function nodeFootprint(n: ZigbeeNode): { halfW: number; top: number; bottom: number } {
+/** Name in Zeilen, umbrochen nur an Leerzeichen; ein einzelnes überlanges Wort bleibt ganz, ein
+ *  kurzes Wort am Ende steht nie allein. */
+export function wrapName(name: string, measure: Measure = estimateTextWidth, bold = false, max = LABEL_MAX_WIDTH): string[] {
+  // Kurze Wörter (bis drei Zeichen, etwa „12“ in „Gerät 12“) bleiben beim Wort davor.
+  const words: string[] = [];
+  for (const w of name.trim().split(/\s+/).filter(Boolean)) {
+    if (words.length && [...w].length <= 3) words[words.length - 1] += ` ${w}`;
+    else words.push(w);
+  }
+  const lines: string[] = [];
+  let line = '';
+  for (const w of words) {
+    const next = line ? `${line} ${w}` : w;
+    if (!line || measure(next, NAME_SIZE, bold) <= max) line = next;
+    else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  if (line || !lines.length) lines.push(line);
+  return lines;
+}
+
+const roomText = (rooms: string[]): string | null => {
+  if (!rooms.length) return null;
+  const t = rooms.join(', ');
+  return t.length <= ROOM_CHARS ? t : `${t.slice(0, ROOM_CHARS - 1)}…`;
+};
+
+/** Beschriftung eines Knotens für eine Seite: Zeilen, Grundlinien, Fläche. Schwache Knoten tragen
+ *  einen Warnring (Radius r + 9, Strich 3,5) und oben rechts ein Warnzeichen: Die Beschriftung hält
+ *  zu beiden Abstand. Seitlich stehen die Zeilen mittig neben dem Symbol. */
+export function nodeLabel(n: ZigbeeNode, measure: Measure = estimateTextWidth, side: LabelSide = 'below'): NodeLabel {
+  const bold = n.kind !== 'end_device';
+  const lines = wrapName(n.name, measure, bold);
+  const room = roomText(n.rooms);
+  const hint = n.hint ?? null;
+  const w = Math.max(
+    ...lines.map((l) => measure(l, NAME_SIZE, bold)),
+    room ? measure(room, SMALL_SIZE, false) : 0,
+    hint ? measure(hint, SMALL_SIZE, true) : 0,
+  ) + 2 * HALO;
+  const count = lines.length + (room ? 1 : 0) + (hint ? 1 : 0);
   const r = nodeRadius(n.kind);
-  const reach = r + (n.weak ? 24 : 4);
-  const chars = Math.max(
-    nameChars(n),
-    n.hint ? n.hint.length : 0,
-    n.rooms.length ? Math.min(n.rooms.join(', ').length, 16) : 0,
-  );
-  const lines = 1 + (n.rooms.length ? 1 : 0) + (n.hint ? 1 : 0);
-  return { halfW: Math.max(chars * HALF_CHAR, reach), top: -reach, bottom: labelBase(n.kind, n.weak) + 4 + (lines - 1) * LINE };
+  const span = (count - 1) * LINE;
+  const first =
+    side === 'below' ? r + (n.weak ? 30 : 15)
+      : side === 'above' ? -(r + (n.weak ? 32 : 9)) - span
+        : 4.5 - span / 2; // seitlich: Mitte der Zeilen auf Höhe der Knotenmitte
+  const baselines = Array.from({ length: count }, (_, i) => first + i * LINE);
+  const gap = r + (n.weak ? 26 : 8);
+  const x = side === 'right' ? gap : side === 'left' ? -gap : 0;
+  const x0 = side === 'right' ? x - HALO : side === 'left' ? x - w + HALO : -w / 2;
+  return {
+    lines, room, hint, side, baselines, x,
+    anchor: side === 'right' ? 'start' : side === 'left' ? 'end' : 'middle',
+    box: { x0, x1: x0 + w, y0: first - 13, y1: baselines[count - 1] + 4 },
+  };
+}
+
+/** Fläche, die Symbol, Warnzeichen und Beschriftung (Name, Raum, Hinweis) eines Knotens belegen,
+ *  relativ zur Knotenmitte; deckt `labelObstacles` ab. Folgt den tatsächlichen Zeilen. */
+export function nodeFootprint(
+  n: ZigbeeNode, opts: { measure?: Measure; side?: LabelSide; label?: NodeLabel } = {},
+): { x0: number; x1: number; top: number; bottom: number } {
+  const label = opts.label ?? nodeLabel(n, opts.measure, opts.side);
+  const reach = nodeRadius(n.kind) + (n.weak ? 24 : 4);
+  return {
+    x0: Math.min(-reach, label.box.x0), x1: Math.max(reach, label.box.x1),
+    top: Math.min(-reach, label.box.y0), bottom: Math.max(reach, label.box.y1),
+  };
 }
 
 /** Kleinster Abstand zweier Flächen (w × h) entlang der Richtung (dx, dy), bei dem sie sich nicht
@@ -100,10 +207,13 @@ interface Tree {
   angle: number;
 }
 
-export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink[]): ZigbeeLayout {
+export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink[], measure: Measure = estimateTextWidth): ZigbeeLayout {
   const nodes = [...inputNodes].sort(byId);
-  if (!nodes.length) return { width: 2 * MIN_HALF, height: 2 * MIN_HALF, nodes: [], rings: [], bounds: { x: 0, y: 0, width: 2 * MIN_HALF, height: 2 * MIN_HALF } };
+  if (!nodes.length) return { width: 2 * MIN_HALF, height: 2 * MIN_HALF, nodes: [], rings: [], routes: {}, bounds: { x: 0, y: 0, width: 2 * MIN_HALF, height: 2 * MIN_HALF } };
   const known = new Map(nodes.map((n) => [n.id, n]));
+  // Beschriftung zuerst unten; die Seite steht fest, sobald die Winkel bekannt sind (Höhe gleich).
+  const labels = new Map(nodes.map((n) => [n.id, nodeLabel(n, measure)]));
+  const footprint = (n: ZigbeeNode) => nodeFootprint(n, { label: labels.get(n.id)! });
 
   // Nachbarn mit Stärke, nach (Stärke absteigend, Kennung) geordnet.
   const neighbours = new Map<string, { id: string; lqi: number }[]>(nodes.map((n) => [n.id, []]));
@@ -148,8 +258,8 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
   function spread(children: Tree[], from: number, to: number) {
     const span = to - from;
     const boxes = children.map((c) => {
-      const f = nodeFootprint(c.node);
-      return { w: 2 * f.halfW + FOOT_GAP, h: f.bottom - f.top + FOOT_GAP };
+      const f = footprint(c.node);
+      return { w: f.x1 - f.x0 + FOOT_GAP, h: f.bottom - f.top + FOOT_GAP };
     });
     let shares = children.map((c) => (span * c.weight) / children.reduce((s, x) => s + x.weight, 0));
     const place = () => {
@@ -181,33 +291,79 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
 
   // Ringe von innen nach außen: Radius wächst, bis keine Beschriftungsfläche eine andere berührt.
   type Placed = { id: string; ring: number; x: number; y: number; box: { x0: number; x1: number; y0: number; y1: number } };
-  const placed: Placed[] = [];
   const boxAt = (n: ZigbeeNode, x: number, y: number) => {
-    const f = nodeFootprint(n);
-    return { x0: x - f.halfW - FOOT_GAP / 2, x1: x + f.halfW + FOOT_GAP / 2, y0: y + f.top - FOOT_GAP / 2, y1: y + f.bottom + FOOT_GAP / 2 };
+    const f = footprint(n);
+    return { x0: x + f.x0 - FOOT_GAP / 2, x1: x + f.x1 + FOOT_GAP / 2, y0: y + f.top - FOOT_GAP / 2, y1: y + f.bottom + FOOT_GAP / 2 };
   };
-  if (coordinator) placed.push({ id: coordinator.id, ring: 0, x: 0, y: 0, box: boxAt(coordinator, 0, 0) });
   const byRing = new Map<number, Tree[]>();
   for (const t of trees.values()) if (t.ring > 0) byRing.set(t.ring, [...(byRing.get(t.ring) ?? []), t]);
   const lastRing = byRing.has(lostRing) ? lostRing : maxDepth;
-  const rings: number[] = [];
-  let prev = 0;
-  for (let ring = 1; ring <= lastRing; ring++) {
-    const items = byRing.get(ring) ?? [];
-    let radius = Math.max(prev + RING_GAP, FIRST_RING);
-    let candidate: Placed[] = [];
-    for (let attempt = 0; attempt < 400; attempt++) {
-      candidate = items.map((t) => {
-        const x = Math.cos(t.angle) * radius;
-        const y = Math.sin(t.angle) * radius;
-        return { id: t.node.id, ring, x, y, box: boxAt(t.node, x, y) };
-      });
-      if (!collides(placed, candidate)) break;
-      radius += Math.max(4, radius * 0.03);
+  function placeRings(): { placed: Placed[]; rings: number[] } {
+    const placed: Placed[] = [];
+    if (coordinator) placed.push({ id: coordinator.id, ring: 0, x: 0, y: 0, box: boxAt(coordinator, 0, 0) });
+    const rings: number[] = [];
+    let prev = 0;
+    for (let ring = 1; ring <= lastRing; ring++) {
+      const items = byRing.get(ring) ?? [];
+      let radius = Math.max(prev + RING_GAP, FIRST_RING);
+      let candidate: Placed[] = [];
+      for (let attempt = 0; attempt < 400; attempt++) {
+        candidate = items.map((t) => {
+          const x = Math.cos(t.angle) * radius;
+          const y = Math.sin(t.angle) * radius;
+          return { id: t.node.id, ring, x, y, box: boxAt(t.node, x, y) };
+        });
+        if (!collides(placed, candidate)) break;
+        radius += Math.max(4, radius * 0.03);
+      }
+      placed.push(...candidate);
+      rings.push(radius);
+      prev = radius;
     }
-    placed.push(...candidate);
-    rings.push(radius);
-    prev = radius;
+    return { placed, rings };
+  }
+
+  // Seite der Beschriftung: dorthin, wo am wenigsten eigene Linien laufen; bei Gleichstand nach
+  // außen (vom Koordinator weg). Ein Endgerät hängt an einem Knoten weiter innen, sein Name steht
+  // deshalb außen: oben über, unten unter, links und rechts neben dem Symbol. Seitlich stehen die
+  // Namen nebeneinander statt übereinander, das hält die Ringe klein. Die Lage der Fläche ändert
+  // sich mit der Seite: nach einem Wechsel wird neu platziert.
+  const SIDES: [LabelSide, number, number][] = [['below', 0, 1], ['above', 0, -1], ['right', 1, 0], ['left', -1, 0]];
+  let { placed, rings } = placeRings();
+  for (let round = 0; round < 4; round++) {
+    const pos = new Map(placed.map((p) => [p.id, p]));
+    const pull = new Map<string, { x: number; y: number }[]>(nodes.map((n) => [n.id, []]));
+    for (const l of inputLinks) {
+      const a = pos.get(l.source);
+      const b = pos.get(l.target);
+      if (!a || !b || a === b) continue;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 1e-9) continue;
+      pull.get(l.source)!.push({ x: (b.x - a.x) / len, y: (b.y - a.y) / len });
+      pull.get(l.target)!.push({ x: (a.x - b.x) / len, y: (a.y - b.y) / len });
+    }
+    let changed = false;
+    for (const n of others) {
+      const p = pos.get(n.id)!;
+      const out = Math.hypot(p.x, p.y) || 1;
+      let best: LabelSide = 'below';
+      let bestScore = Infinity;
+      for (const [side, sx, sy] of SIDES) {
+        const crowd = pull.get(n.id)!.reduce((sum, u) => sum + Math.max(0, u.x * sx + u.y * sy), 0);
+        const score = Math.round(crowd * 20) / 20 - ((p.x * sx + p.y * sy) / out) * 0.01;
+        if (score < bestScore - 1e-9) {
+          bestScore = score;
+          best = side;
+        }
+      }
+      if (labels.get(n.id)!.side !== best) {
+        labels.set(n.id, nodeLabel(n, measure, best));
+        changed = true;
+      }
+    }
+    if (!changed) break;
+    spread(roots, start, start + 2 * Math.PI); // Winkelanteile nach den neuen Flächen
+    ({ placed, rings } = placeRings());
   }
 
   // In die Fläche verschieben.
@@ -220,21 +376,101 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
       return {
         id: n.id, name: n.name, kind: n.kind, x: round(p.x + half), y: round(p.y + half), ring: p.ring,
         parent: n === coordinator ? null : (parentOf.get(n.id) ?? null), unreachable: n !== coordinator && n.depth === null,
+        weak: n.weak, label: labels.get(n.id)!,
       };
     })
     .sort(byId);
-  // Ausschnitt: Rand für Beschriftungen.
+
+  // Verbindungen: gerade, außer sie liefen durch ein fremdes Symbol; dann so wenig wie nötig gebogen.
+  const at = new Map(out.map((p) => [p.id, p]));
+  const routes: Record<string, { x: number; y: number }> = {};
+  for (const l of inputLinks) {
+    const a = at.get(l.source);
+    const b = at.get(l.target);
+    if (!a || !b || a === b) continue;
+    const c = routeLink(a, b, out);
+    routes[`${l.source}|${l.target}`] = { x: round(c.x), y: round(c.y) };
+  }
+
+  // Ausschnitt: Rand für Beschriftungen und gebogene Verbindungen, waagerecht symmetrisch um den
+  // Koordinator (bzw. die Mitte), damit er anfangs mittig steht.
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const p of out) {
-    const f = nodeFootprint(known.get(p.id)!);
-    x0 = Math.min(x0, p.x - f.halfW);
-    x1 = Math.max(x1, p.x + f.halfW);
+    const f = nodeFootprint(known.get(p.id)!, { label: p.label });
+    x0 = Math.min(x0, p.x + f.x0);
+    x1 = Math.max(x1, p.x + f.x1);
     y0 = Math.min(y0, p.y + f.top);
     y1 = Math.max(y1, p.y + f.bottom);
   }
-  x0 -= 12; x1 += 12; y0 -= 12; y1 += 12;
-  const bounds = { x: round(x0), y: round(y0), width: round(Math.max(x1 - x0, 240)), height: round(Math.max(y1 - y0, 200)) };
-  return { width: 2 * half, height: 2 * half, nodes: out, rings: rings.map(round), bounds };
+  for (const [key, c] of Object.entries(routes)) {
+    const [s, t] = key.split('|');
+    for (const q of curvePoints(at.get(s)!, c, at.get(t)!, 16)) {
+      x0 = Math.min(x0, q.x - 4);
+      x1 = Math.max(x1, q.x + 4);
+      y0 = Math.min(y0, q.y - 4);
+      y1 = Math.max(y1, q.y + 4);
+    }
+  }
+  const cx = coordinator ? at.get(coordinator.id)!.x : half;
+  const halfWidth = Math.max(cx - x0, x1 - cx, 120 - 12) + 12;
+  y0 -= 12; y1 += 12;
+  const bounds = { x: round(cx - halfWidth), y: round(y0), width: round(2 * halfWidth), height: round(Math.max(y1 - y0, 200)) };
+  return { width: 2 * half, height: 2 * half, nodes: out, rings: rings.map(round), bounds, routes };
+}
+
+type Pt = { x: number; y: number };
+
+/** Punkte einer quadratischen Kurve a → b mit Kontrollpunkt c (Anfang und Ende eingeschlossen). */
+export function curvePoints(a: Pt, c: Pt, b: Pt, steps = 32): Pt[] {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const u = 1 - t;
+    return { x: u * u * a.x + 2 * t * u * c.x + t * t * b.x, y: u * u * a.y + 2 * t * u * c.y + t * t * b.y };
+  });
+}
+
+const segmentDistance = (p: Pt, a: Pt, b: Pt): number => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = dx || dy ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))) : 0;
+  return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
+};
+
+/** Biegungen, in dieser Reihenfolge versucht (Scheitelabstand als Anteil der Länge, beide Seiten). */
+const BENDS = [0, 0.12, -0.12, 0.22, -0.22, 0.34, -0.34, 0.48, -0.48, 0.65, -0.65];
+
+/** Kontrollpunkt der Verbindung a–b: Die Kurve hält zu jedem fremden Symbol (samt Warnring)
+ *  `LINK_CLEAR` Abstand. Gibt es das nicht, gewinnt die Biegung mit dem meisten Abstand. */
+function routeLink(a: PlacedNode, b: PlacedNode, all: PlacedNode[]): Pt {
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const nx = -(b.y - a.y) / len;
+  const ny = (b.x - a.x) / len;
+  let best = { x: mx, y: my };
+  let bestClear = -Infinity;
+  for (const f of BENDS) {
+    // Scheitel der Kurve liegt bei der Hälfte des Kontrollpunktabstands.
+    const c = { x: mx + nx * 2 * f * len, y: my + ny * 2 * f * len };
+    const pts = curvePoints(a, c, b, 40);
+    const xs = [a.x, b.x, c.x];
+    const ys = [a.y, b.y, c.y];
+    const pad = 21 + 11 + LINK_CLEAR;
+    const lo = { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad };
+    const hi = { x: Math.max(...xs) + pad, y: Math.max(...ys) + pad };
+    let clear = Infinity;
+    for (const p of all) {
+      if (p === a || p === b || p.x < lo.x || p.x > hi.x || p.y < lo.y || p.y > hi.y) continue;
+      const rad = nodeRadius(p.kind) + (p.weak ? 11 : 0);
+      for (let i = 1; i < pts.length && clear > -Infinity; i++) clear = Math.min(clear, segmentDistance(p, pts[i - 1], pts[i]) - rad);
+    }
+    if (clear >= LINK_CLEAR) return c;
+    if (clear > bestClear) {
+      bestClear = clear;
+      best = c;
+    }
+  }
+  return best;
 }
 
 /** Berührt eine Fläche aus `fresh` eine andere (aus `fresh` oder `fixed`)? Sweep entlang x. */
@@ -264,23 +500,16 @@ function collides(
 export const LQI_LABEL = { w: 72, h: 22 };
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
-/** Grobe Flächen, die Symbol, Warnzeichen und Beschriftung eines Knotens belegen (Zeichen ≈ 2 × HALF_CHAR Einheiten). */
-export function labelObstacles(placed: PlacedNode[], info: Map<string, ZigbeeNode>): Box[] {
+/** Flächen, die Symbol, Warnzeichen und Beschriftung eines Knotens belegen (je Knoten zwei:
+ *  Symbol, dann Beschriftung). */
+export function labelObstacles(placed: PlacedNode[]): Box[] {
   const boxes: Box[] = [];
   for (const p of placed) {
-    const n = info.get(p.id);
     const r = nodeRadius(p.kind);
-    const weak = n?.weak ?? false;
-    const reach = r + (weak ? 20 : 4);
-    boxes.push({ x0: p.x - reach, x1: p.x + reach + (weak ? 4 : 0), y0: p.y - reach - (weak ? 4 : 0), y1: p.y + reach });
-    const base = labelBase(p.kind, weak);
-    const chars = Math.max(
-      nameChars(p),
-      n?.hint ? n.hint.length : 0,
-      n?.rooms.length ? Math.min(n.rooms.join(', ').length, 16) : 0,
-    );
-    const lines = 1 + (n?.rooms.length ? 1 : 0) + (n?.hint ? 1 : 0);
-    boxes.push({ x0: p.x - chars * HALF_CHAR, x1: p.x + chars * HALF_CHAR, y0: p.y + base - 13, y1: p.y + base + 4 + (lines - 1) * LINE });
+    const reach = r + (p.weak ? 20 : 4);
+    boxes.push({ x0: p.x - reach, x1: p.x + reach + (p.weak ? 4 : 0), y0: p.y - reach - (p.weak ? 4 : 0), y1: p.y + reach });
+    const b = p.label.box;
+    boxes.push({ x0: p.x + b.x0, x1: p.x + b.x1, y0: p.y + b.y0, y1: p.y + b.y1 });
   }
   return boxes;
 }
@@ -290,19 +519,24 @@ const OFFSET_ALONG = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
 
 
 /** Ort der LQI-Beschriftung neben der Verbindung, möglichst in ihrer Mitte und frei von Labels. */
-export function lqiLabelAt(a: { x: number; y: number }, b: { x: number; y: number }, obstacles: Box[]): { x: number; y: number } {
+export function lqiLabelAt(a: Pt, b: Pt, obstacles: Box[], c: Pt = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }): Pt {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len;
   const ny = dx / len;
-  let best = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const on = (t: number): Pt => ({
+    x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * c.x + t * t * b.x,
+    y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * c.y + t * t * b.y,
+  });
+  let best = on(0.5);
   let bestScore = Infinity;
   const minOffset = Math.abs(nx) * LQI_LABEL.w / 2 + Math.abs(ny) * LQI_LABEL.h / 2 + 6;
   for (const side of [0, 14, 30, 50, 75].flatMap((d) => [minOffset + d, -minOffset - d])) {
     for (const t of OFFSET_ALONG) {
-      const x = a.x + dx * t + nx * side;
-      const y = a.y + dy * t + ny * side;
+      const q = on(t);
+      const x = q.x + nx * side;
+      const y = q.y + ny * side;
       const box = { x0: x - LQI_LABEL.w / 2, x1: x + LQI_LABEL.w / 2, y0: y - LQI_LABEL.h / 2, y1: y + LQI_LABEL.h / 2 };
       const score = obstacles.reduce((s, o) => s + overlap(box, o), 0) * 100 + Math.abs(side) + Math.abs(t - 0.5) * 20;
       if (score < bestScore) {
