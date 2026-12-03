@@ -1168,6 +1168,45 @@ def test_e2e_first_view_on_a_phone_shows_the_weak_devices_whole(
         page.context.close()
 
 
+@pytest.mark.parametrize("zigbee_e2e", ["long"], indirect=True)
+def test_e2e_first_view_is_set_when_the_area_becomes_scrollable_only_after_a_resize(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker]
+) -> None:
+    """Codex-Review zu Runde 5: Bei 1280 px passt das Netz, nichts ist verschiebbar. Wird das
+    Fenster danach auf 390 px verkleinert, kommt der erste Ausschnitt genau dann (Koordinator-
+    symbol und schwache Geräte ganz zu sehen), nicht nur der Hinweis. Hat der Nutzer danach selbst
+    verschoben, springt der Ausschnitt bei weiteren Größenänderungen nicht mehr."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", 1280)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(11)
+        container = page.get_by_test_id("zg-scroll")
+        state = container.evaluate(_SCROLL_STATE)
+        assert state["scrollWidth"] <= state["clientWidth"] + 1, state
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        assert _clipped(page, "[data-node][data-weak=true]") == []
+        first = container.evaluate(_SCROLL_STATE)["scrollLeft"]
+
+        # Der Nutzer verschiebt selbst; weitere Größenänderungen setzen den Ausschnitt nicht neu.
+        target = 0 if first > 0 else 40
+        container.evaluate("(e, x) => { e.scrollLeft = x; }", target)
+        page.wait_for_timeout(100)
+        page.set_viewport_size({"width": 380, "height": 844})
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == target
+        assert errors == []
+    finally:
+        page.context.close()
+
+
 _SCROLLABLE_REGIONS_WITHOUT_KEYBOARD = """() => {
     // Nachbau der axe-Regel „scrollable-region-focusable“: Jeder Bereich, der sich verschieben
     // lässt, ist selbst fokussierbar oder enthält etwas Fokussierbares.

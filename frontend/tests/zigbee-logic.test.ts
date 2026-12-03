@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
-  DIAGRAM_MIN_SCALE, LQI_NOTE, canRefresh, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
+  DIAGRAM_MIN_SCALE, LQI_NOTE, canRefresh, initialAlignment, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
@@ -159,34 +159,114 @@ test('Quelle der Karte: externes Zigbee2MQTT mit Hostname, sonst diese Anlage', 
   assert.equal(sourceText(fixture('ok').source), 'Quelle: Zigbee2MQTT dieser Anlage');
 });
 
+// Koordinatorsymbol bei 281–319 (Mitte 300) in einem 600 px breiten Inhalt, Bereich 300 px breit.
+const C = { x0: 281, x1: 319 };
+
 test('Anfangsausschnitt (Runde 5): ohne schwache Knoten oder wenn sie mittig schon ganz zu sehen sind, steht der Koordinator in der Mitte', () => {
-  // Bereich 300 px breit, Inhalt 600 px, Koordinator bei 300: mittig heißt scrollLeft 150.
-  assert.equal(initialScrollLeft(300, 600, 300, []), 150);
-  assert.equal(initialScrollLeft(300, 600, 300, [{ x0: 160, x1: 440 }]), 150);
+  // mittig heißt scrollLeft 150.
+  assert.equal(initialScrollLeft(300, 600, C, []), 150);
+  assert.equal(initialScrollLeft(300, 600, C, [{ x0: 160, x1: 440 }]), 150);
 });
 
 test('Anfangsausschnitt (Runde 5): ein schwacher Knoten links außerhalb wird mit der kleinsten Verschiebung ganz gezeigt', () => {
   // Abnahmenetz „lange Namen“ auf 390 px: beide schwachen Knoten links vom Koordinator.
-  const left = initialScrollLeft(300, 600, 300, [{ x0: 40, x1: 180 }, { x0: 30, x1: 290 }]);
+  const left = initialScrollLeft(300, 600, C, [{ x0: 40, x1: 180 }, { x0: 30, x1: 290 }]);
   assert.equal(left, 30, 'linker Rand des linken Knotens');
   // rechts außerhalb: rechter Rand bündig
-  assert.equal(initialScrollLeft(300, 600, 300, [{ x0: 420, x1: 520 }]), 220);
+  assert.equal(initialScrollLeft(300, 600, C, [{ x0: 420, x1: 520 }]), 220);
+});
+
+test('Anfangsausschnitt (Codex-Review): das Koordinatorsymbol bleibt ganz sichtbar, dann so viele schwache Knoten wie möglich', () => {
+  // Befund aus dem Review: Symbol 281–319, schwache Knoten 480–560 und 570–596. Beide schwachen
+  // zusammen (480–596) passen nur ohne den Koordinator hinein; bisher kam scrollLeft 296 heraus,
+  // das schneidet 15 px vom Symbol ab. Richtig: Symbol und der schwächste Knoten, also 260.
+  const left = initialScrollLeft(300, 600, C, [{ x0: 480, x1: 560 }, { x0: 570, x1: 596 }]);
+  assert.ok(left <= C.x0 && left + 300 >= C.x1, `Koordinator ganz sichtbar, scrollLeft ${left}`);
+  assert.equal(left, 260);
 });
 
 test('Anfangsausschnitt (Runde 5): passen nicht alle schwachen Knoten zusammen hinein, zählen die schwächsten zuerst', () => {
-  // Der erste (schwächste) liegt rechts, der zweite links; zusammen breiter als der Bereich.
-  const weak = [{ x0: 480, x1: 590 }, { x0: 10, x1: 120 }];
-  assert.equal(initialScrollLeft(300, 600, 300, weak), 290);
-  assert.equal(initialScrollLeft(300, 600, 300, [...weak].reverse()), 10);
-  // Ein einzelner Knoten breiter als der Bereich wird übersprungen, der nächste zählt.
-  assert.equal(initialScrollLeft(300, 600, 300, [{ x0: 0, x1: 400 }, { x0: 500, x1: 560 }]), 260);
+  // Der erste (schwächste) liegt rechts, der zweite links; mit dem Koordinator zusammen zu breit.
+  const weak = [{ x0: 450, x1: 560 }, { x0: 40, x1: 150 }];
+  assert.equal(initialScrollLeft(300, 600, C, weak), 260);
+  assert.equal(initialScrollLeft(300, 600, C, [...weak].reverse()), 40);
+  // Ein einzelner Knoten, der mit dem Koordinator nicht in den Bereich passt, wird übersprungen.
+  assert.equal(initialScrollLeft(300, 600, C, [{ x0: 0, x1: 400 }, { x0: 500, x1: 560 }]), 260);
+  assert.equal(initialScrollLeft(300, 600, C, [{ x0: 480, x1: 590 }, { x0: 10, x1: 120 }]), 150);
+  // Nur wenn schon das Symbol breiter ist als der Bereich, zählen die schwachen Knoten allein.
+  assert.equal(initialScrollLeft(300, 600, { x0: 100, x1: 500 }, [{ x0: 500, x1: 560 }]), 260);
+});
+
+test('Anfangsausschnitt (Codex-Review): gerundet wird zur sicheren Seite, ein bündiger Knoten bleibt ganz', () => {
+  // Linker Rand bei 30,6: scrollLeft 31 schnitte 0,4 px ab, also abrunden.
+  assert.equal(initialScrollLeft(300, 600, C, [{ x0: 30.6, x1: 100 }]), 30);
+  // Rechter Rand bei 549,4: scrollLeft 249 schnitte ab (249 + 300 < 549,4), also aufrunden.
+  assert.equal(initialScrollLeft(300, 600, C, [{ x0: 500, x1: 549.4 }]), 250);
+  // Auch das Koordinatorsymbol selbst: rechter Rand 320,6 verlangt scrollLeft ≥ 20,6, der schwache
+  // Knoten links ab 21,4 verlangt ≤ 21,4 — ganzzahlig geht nur 21.
+  assert.equal(initialScrollLeft(300, 600, { x0: 290, x1: 320.6 }, [{ x0: 21.4, x1: 100 }]), 21);
+  // Ohne schwache Knoten: normal gerundete Mitte.
+  assert.equal(initialScrollLeft(300, 600, { x0: 280.2, x1: 320.4 }, []), 150);
 });
 
 test('Anfangsausschnitt (Runde 5): nie außerhalb des Inhalts, auch nicht ohne Überstand', () => {
-  assert.equal(initialScrollLeft(300, 600, 20, []), 0);
-  assert.equal(initialScrollLeft(300, 600, 590, []), 300);
-  assert.equal(initialScrollLeft(300, 300, 150, [{ x0: 0, x1: 120 }]), 0);
-  assert.equal(initialScrollLeft(300, 200, 100, []), 0);
+  assert.equal(initialScrollLeft(300, 600, { x0: 10, x1: 30 }, []), 0);
+  assert.equal(initialScrollLeft(300, 600, { x0: 580, x1: 600 }, []), 300);
+  assert.equal(initialScrollLeft(300, 300, { x0: 140, x1: 160 }, [{ x0: 0, x1: 120 }]), 0);
+  assert.equal(initialScrollLeft(300, 200, { x0: 90, x1: 110 }, []), 0);
+});
+
+/** Bereich wie im Browser: Breite, Inhaltsbreite, Verschiebung; zählt, wie oft der Ausschnitt gesetzt wird. */
+function area(clientWidth: number, scrollWidth: number) {
+  const a = { clientWidth, scrollWidth, sets: 0, _left: 0 };
+  return Object.defineProperty(a, 'scrollLeft', {
+    get: () => a._left,
+    set: (v: number) => { a.sets += 1; a._left = v; },
+  }) as typeof a & { scrollLeft: number };
+}
+
+test('Anfangsausschnitt (Codex-Review): gesetzt, sobald der Bereich erstmals eine Breite hat und verschiebbar ist', () => {
+  // Erste Messung mit Breite 0 (noch nicht gelegt): nichts setzen.
+  const el = area(0, 0);
+  const a = initialAlignment(el, () => 260);
+  assert.equal(a.measure(), false);
+  assert.equal(el.sets, 0);
+  // Größenänderung: Breite da, aber alles passt hinein — nicht verschiebbar, nichts setzen.
+  el.clientWidth = 934;
+  el.scrollWidth = 934;
+  assert.equal(a.measure(), false);
+  assert.equal(el.sets, 0);
+  // Fenster schmaler: jetzt verschiebbar, der Anfangsausschnitt kommt genau jetzt.
+  el.clientWidth = 300;
+  el.scrollWidth = 600;
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260);
+  assert.equal(el.sets, 1);
+  // Weitere Messungen (Größenänderung, neu geladene Karte) verschieben nicht mehr.
+  el.clientWidth = 320;
+  assert.equal(a.measure(), true);
+  assert.equal(el.sets, 1);
+});
+
+test('Anfangsausschnitt (Codex-Review): nach eigenem Verschieben des Nutzers springt der Ausschnitt nicht mehr', () => {
+  const el = area(300, 600);
+  let wanted = 260;
+  const a = initialAlignment(el, () => wanted);
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260);
+  el.scrollLeft = 12; // Nutzer
+  a.userScrolled();
+  wanted = 100; // neue Karte, andere Lage
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 12);
+  // Hat der Nutzer schon vor dem ersten Setzen verschoben, bleibt es ebenfalls dabei.
+  const el2 = area(0, 0);
+  const b = initialAlignment(el2, () => 260);
+  b.userScrolled();
+  el2.clientWidth = 300;
+  el2.scrollWidth = 600;
+  assert.equal(b.measure(), true);
+  assert.equal(el2.sets, 0);
 });
 
 test('Maßstab (Runde 5): die kleinste Schrift im Diagramm (13 Einheiten) bleibt bei mindestens 11 px', () => {
