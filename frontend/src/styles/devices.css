@@ -387,7 +387,7 @@
 .zg-halo {
   paint-order: stroke;
   stroke: var(--background);
-  stroke-width: 3.5px;
+  stroke-width: 4px;
   stroke-linejoin: round;
 }
 .zg-link-hit {
@@ -402,4 +402,11 @@
 
 .zg-device-row[data-weak="true"] .text-muted-foreground {
   color: var(--foreground);
+}
+
+/* Verschiebbarer Diagrammbereich: deutlicher Fokusring (Vordergrundfarbe, in hell und dunkel
+   mindestens 3:1 zum Grund) statt des blassen Standardrings. */
+.zg-scroll:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 2px;
 }

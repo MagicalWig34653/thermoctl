@@ -12,6 +12,31 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   ein abgebrochenes MariaDB-Einspielen sperrt Migration und Start per Markertabelle, und
   `migration-fehlgeschlagen` prüft den Alembic-Stand. Bedienung und Voraussetzungen stehen im
   [Datenpunkt-Handbuch](datenpunkt.md).
+- **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
+  startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
+  ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
+  und mit den Screenshot-Demodaten befüllt hat, gegen SQLite und MariaDB. Geprüft: `/healthz`,
+  Anmeldung samt `/ui-api/bootstrap`, jedes Modell des Vorgängers vollständig über sein ORM.
+  Gegenprobe im selben Job: Eine Migration, die `zone.display_name` umbenennt, macht die
+  Prüfung rot. Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
+  (ohne `THERMOCTL_N1_ABBILD` übersprungen; im Job gilt ein Skip als Fehler). Eine bewusst
+  nicht rückfallfähige Migration trägt `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
+  dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt.
+  **Grenzen:** Befüllt wird nach der Migration mit dem Modell dieses Stands; ob eine Migration
+  bestehende Daten verliert, prüft der Job nicht (das ist Sache der Migrationstests). Wird ein
+  Freigabe-Tag gepusht, fehlt dessen Abbild, bis `docker.yml` fertig ist (7 bis 13 Minuten);
+  ein Lauf auf `main` in diesem Fenster scheitert am Abruf und ist zu wiederholen.
+  **Offengelegte Lücke:** Jede Freigabe bis 0.29.0 verweigert eine Datenbank mit einer ihr
+  unbekannten, neueren Revision (Entrypoint: `alembic upgrade head` scheitert; `check_schema`:
+  Revision weicht ab). Ein echter Rückfall scheitert daran heute unabhängig vom Schema. Der Job
+  stempelt deshalb die Revisionskennung vor dem Start auf den `head` des Vorgängers zurück und
+  prüft nur das Schema. Behebung und Umstellung des Jobs auf den Weg ohne Rückstempeln: Folgekarte.
+  **Bisherige Ausnahmen**, ungekennzeichnet, weil vor dieser Regel entstanden (Migrationen,
+  die im `upgrade` Spalten entfernen, Rückfall auf die jeweils vorige Freigabe also nicht möglich): `d8e3a51c7f24` (0.16.0, `self_regulating`),
+  `c7e2a4f91d38` (0.22.0, `temperature_source_device_id`), `5b71f2d0c9e4` (0.29.0, vier Spalten
+  des virtuellen Fensterkontakts). Ermittelt per Durchsicht aller 73 `upgrade()` auf
+  `drop_column`/`drop_table`/Umbenennen/Verengen; Änderungen an Constraints und Daten fallen nur
+  auf, soweit Start, Anmeldung und ORM-Lesen des Vorgängers sie berühren. Die Pflichtprüfung im Branch-Schutz stellt der Projektinhaber ein.
 - **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
   den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
   vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss
@@ -22,9 +47,33 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Fehler und bietet keinen Prüfzustand an; der Watchdog kann dann nicht bestätigen (Gegenlesen 2026-12-02).
 - **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
 - **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
-  `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das skalierbare Diagramm
-  passt auf schmale Fenster. Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
-  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise. LQI läuft von 0 bis 255,
+  `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das Diagramm ist ein
+  radialer Baum: Jeder Knoten liegt genau auf dem Ring seines Abstands, Kinder beim Elternknoten,
+  Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen ihren ganzen Namen (Leerzeichenfolgen bleiben erhalten und sichtbar,
+  „Router  Flur“ ist nicht „Router Flur“), lange Namen umbrochen
+  an Wortgrenzen (Zeilen bis 150 px, ein überlanges Wort bleibt ganz, eine kurze Nummer am Ende nie
+  allein). Die Breite misst der Browser (Canvas, Schrift der Seite); ohne Messung gilt eine vorsichtige
+  Schätzung (Vollbreite/CJK samt Ebene 2/3 eine Schriftgröße je Zeichen). Die Seite der Beschriftung (oben, unten,
+  links, rechts) wird geometrisch gewählt: die Seite, deren Fläche keine eigene gezeichnete Verbindung
+  (Gerade oder Bogen) schneidet; erst bei Gleichstand zählen die Linienrichtungen, dann außen. Nach jedem
+  Seitenwechsel wird neu platziert und an der neuen Lage erneut geprüft (höchstens 8 Runden; pendeln
+  die Seiten, bleibt die Lage und jeder Knoten nimmt die Seite mit den wenigsten eigenen Linien, sofern
+  dort nichts überlappt). Das gilt
+  auch für den Koordinator; mittig steht sein Symbol, sein Name kann daneben stehen. Nur wo auf jeder
+  Seite eigene Linien laufen (Router mit Linien in alle Richtungen), kreuzt eine den Namen (Halo hält ihn
+  lesbar). Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
+  berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol (samt
+  Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Beschriftungen werden nie kleiner als 11 px: Passt
+  das Diagramm nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm
+  seitlich verschiebbar“. Der Ausschnitt ist waagerecht symmetrisch um den Koordinator, er steht anfangs
+  mittig. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
+  nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
+  mit einem Nachbau. Der Kopf nennt die Quelle
+  („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
+  API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
+  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach,
+  auch bei gutem LQI eines getrennten Gerätepaars (Kennzahl „Schwache Knoten“, Referenz für Fleet). LQI läuft von 0 bis 255,
   mittel ist 60–129, gut ab 130. Zigbee2MQTT liefert keinen RSSI für die Karte.
   `GET /ui-api/zigbee-map` benötigt anlagenweites `device.read`, der manuelle Abruf zusätzlich
   `device.manage`. Die Sperre beträgt 300 s je Prozess, die Wartezeit auf eine Antwort 180 s.
@@ -63,7 +112,7 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Entrypoint (seit 0.29.0, Karten 1B735268, 55BBF5A2):** Im MCP-Portmodus bleibt die Ende-FIFO auf
   fd 3 offen; enden Web und MCP gleichzeitig, kann die zweite Meldung nicht mehr blockieren und den Container
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).
-- **Rollback-fähige Gateway-Updates (Konzept, 2.12.2026, Karte 0B05D15A):**
+- **Rollback-fähige Gateway-Updates (Konzept, 3.12.2026, Karte 0B05D15A):**
   [Entscheidungsvorlage](konzept-gateway-updates.md). Empfehlung: Anwendungsupdates per Container-Austausch im Watchdog,
   Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`); Daten nach der Regel
   „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Entschieden (Lino,
@@ -71,9 +120,11 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Ausstehend sind die Watchdog-Anbindung und der RAUC-Spike mit
   `tryboot` am gelieferten CM5 (Karte BAC55EB3, Ausweichweg U-Boot) ferner
   zwei getrennte MCP-Server: `thermoctl-mcp` (Gateway, auch für Mieter) und das noch nicht gebaute
-  `thermoctl-fleet-mcp` (befristete Wartung ohne sensible Daten). Fragen 5 bis 8 sind entschieden
-  (SQLite, Verschleißwerte in Fleet). Offen: Fragen 9 bis 11 am Dokumentende (SSH über MCP,
-  Stellprobe aus der Ferne, neue Wartungsbefehle schon im Pilot).
+  `thermoctl-fleet-mcp` (befristete Wartung ohne sensible Daten). Alle elf Fragen sind entschieden
+  (SQLite, Verschleißwerte in Fleet; 3.12.2026: eingeschränkte Shell ohne Root über MCP auf allen
+  Gateways, Stellprobe aus der Ferne mit einem Ausgang für höchstens 5 Minuten, Reparaturwerkzeuge
+  schon im Pilot). Damit überholte Stellen im Fleet-Bestand nennt das Konzept; vor dem Pilot steht
+  die Datenschutzprüfung aus.
 - **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich

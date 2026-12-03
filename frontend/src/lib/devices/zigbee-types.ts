@@ -39,8 +39,15 @@ export interface ZigbeeSummary {
   weak_nodes: number;
 }
 
+/** Quelle der Karte: Zigbee2MQTT dieser Anlage oder ein externer Broker (nur Hostname). */
+export interface ZigbeeMapSource {
+  kind: 'local' | 'external';
+  host: string | null;
+}
+
 export interface ZigbeeMap {
   mqtt_enabled: boolean;
+  source: ZigbeeMapSource;
   state: ZigbeeMapState;
   taken_at: string | null;
   requested_at: string | null;

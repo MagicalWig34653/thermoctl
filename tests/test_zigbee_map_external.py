@@ -263,3 +263,37 @@ def test_without_any_zigbee_source_the_map_reports_mqtt_off(
     get_settings.cache_clear()
     client = client_als(MANAGE)
     assert client.get("/ui-api/zigbee-map").json()["mqtt_enabled"] is False
+
+
+# -- Quelle der Karte im Kopf der Seite (Abnahme Runde 3, Punkt C) -------------------------------
+
+
+def test_map_names_the_external_source_by_host_without_credentials(
+    external_env: None, client_als: Als, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("THERMOCTL_Z2M_EXTERNAL_USERNAME", "geheimer-nutzer")
+    monkeypatch.setenv("THERMOCTL_Z2M_EXTERNAL_PASSWORD", "geheimes-kennwort")
+    get_settings.cache_clear()
+    response = client_als(MANAGE).get("/ui-api/zigbee-map")
+    assert response.json()["source"] == {"kind": "external", "host": "external.example.invalid"}
+    assert "geheim" not in response.text
+
+
+def test_map_names_the_local_source_without_a_host(
+    client_als: Als, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("THERMOCTL_MQTT_ENABLED", "true")
+    monkeypatch.setenv("THERMOCTL_MQTT_HOST", "broker.example.invalid")
+    monkeypatch.delenv("THERMOCTL_Z2M_EXTERNAL_HOST", raising=False)
+    get_settings.cache_clear()
+    response = client_als(MANAGE).get("/ui-api/zigbee-map")
+    assert response.json()["source"] == {"kind": "local", "host": None}
+    assert "broker.example.invalid" not in response.text
+
+
+def test_map_source_follows_the_configuration() -> None:
+    external = Settings.model_construct(z2m_external_host="z2m.example.invalid")
+    assert zm.map_source(external) == zm.MapSource("external", "z2m.example.invalid")
+    assert zm.map_source(Settings.model_construct(z2m_external_host=None)) == zm.MapSource(
+        "local", None
+    )

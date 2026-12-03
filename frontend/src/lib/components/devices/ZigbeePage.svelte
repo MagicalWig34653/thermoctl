@@ -1,16 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { RefreshCw, TriangleAlert } from '@lucide/svelte';
+  import { MoveHorizontal, RefreshCw, TriangleAlert } from '@lucide/svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { toFailure } from '$lib/rooms/logic';
   import {
-    KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining, labelVisible,
+    DIAGRAM_MIN_SCALE, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
     linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
-    shortName, stateBadge, throttleRemainingS, waitHintVisible,
+    sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
-  import { LQI_LABEL, NODE_LABEL_LENGTH, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
+  import { LQI_LABEL, canvasMeasure, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
   import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
 
   // Zigbee-Netz: Karte aus Zigbee2MQTT (`/ui-api/zigbee-map`). Empfangsstärke nur als LQI; RSSI liefert
@@ -85,7 +85,10 @@
   const stand = $derived(map ? relativeAge(map.taken_at, now) : null);
 
   // -- Diagramm -------------------------------------------------------------------------------
-  const layout = $derived(map ? layoutZigbeeMap(map.nodes, map.links) : null);
+  // Beschriftungen werden im Browser gemessen (Canvas, Schrift der Seite): Breite Zeichen wie
+  // Vollbreite oder CJK bekommen ihren echten Platz, nicht eine Pauschale je Zeichen.
+  const measure = canvasMeasure();
+  const layout = $derived(map ? layoutZigbeeMap(map.nodes, map.links, measure) : null);
   const placed = $derived(new Map<string, PlacedNode>((layout?.nodes ?? []).map((n) => [n.id, n])));
   const byId = $derived(new Map<string, ZigbeeNode>((map?.nodes ?? []).map((n) => [n.id, n])));
   const linkKey = (l: ZigbeeLink) => `${l.source}|${l.target}`;
@@ -110,11 +113,39 @@
     return [...groups].sort(([a], [b]) => a.localeCompare(b, 'de'));
   });
   const groups = $derived(groupByRoom ? roomGroups : [['', rows] as const]);
-  const total = $derived(map?.nodes.length ?? 0);
+
+  // Große Netze: Das Diagramm wird nie so klein, dass Beschriftungen unter 11 px fallen; es steht
+  // dann in einem eigenen, seitlich verschiebbaren Bereich, anfangs auf den Koordinator zentriert.
+  let scroller = $state<HTMLDivElement | null>(null);
+  let scrollable = $state(false);
+  $effect(() => {
+    const el = scroller;
+    const l = layout;
+    if (!el || !l) return;
+    const update = () => (scrollable = el.scrollWidth > el.clientWidth + 1);
+    update();
+    const svg = el.querySelector('svg');
+    // Der Ausschnitt ist waagerecht symmetrisch um den Koordinator: Mitte des Bereichs = Koordinator.
+    if (svg && scrollable) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
 
   const nodeR = nodeRadius;
-  const obstacles = $derived(layout ? labelObstacles(layout.nodes, byId) : []);
-  const mid = (l: ZigbeeLink) => lqiLabelAt(placed.get(l.source)!, placed.get(l.target)!, obstacles);
+  const obstacles = $derived(layout ? labelObstacles(layout.nodes) : []);
+  const control = (l: ZigbeeLink) => {
+    const a = placed.get(l.source)!;
+    const b = placed.get(l.target)!;
+    return layout?.routes[linkKey(l)] ?? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const pathOf = (l: ZigbeeLink) => {
+    const a = placed.get(l.source)!;
+    const b = placed.get(l.target)!;
+    const c = control(l);
+    return `M ${a.x} ${a.y} Q ${c.x} ${c.y} ${b.x} ${b.y}`;
+  };
+  const mid = (l: ZigbeeLink) => lqiLabelAt(placed.get(l.source)!, placed.get(l.target)!, obstacles, control(l));
   const touches = (l: ZigbeeLink, id: string) => l.source === id || l.target === id;
   const showLabel = (l: ZigbeeLink) =>
     hoverLink === linkKey(l) ||
@@ -170,6 +201,7 @@
         : ''}"
       data-testid="zg-state"
       data-state={map.state}>{badge?.text}</span>
+    <p class="m-0 text-sm" data-testid="zg-source">{sourceText(map.source)}</p>
     <p class="m-0 text-sm" data-testid="zg-stand">
       {#if map.taken_at}
         Stand: {stand} <span class="text-muted-foreground">(<time datetime={map.taken_at}>{absoluteTime(map.taken_at)}</time>)</span>
@@ -240,20 +272,35 @@
         </li>
         <li class="flex items-center gap-2">
           <svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true"><polygon points="0,-9 9,7 -9,7" style="fill: var(--zg-weak)" /></svg>
-          schwache Stelle
+          schwache Stelle (LQI unter 60; kein Pfad zählt als schwach)
         </li>
         <li class="flex items-center gap-2">
           <svg width="40" height="12" aria-hidden="true"><line x1="2" y1="6" x2="38" y2="6" stroke="currentColor" stroke-dasharray="3 7" /></svg>
-          Ringe zeigen den Abstand zum Koordinator
+          Ringe zeigen den Abstand zum Koordinator{map.nodes.some((n) => n.depth === null && n.kind !== 'coordinator') ? ' (außen: kein Pfad)' : ''}
         </li>
       </ul>
-      <div class="overflow-x-auto overscroll-x-contain rounded-lg" data-testid="zg-scroll">
+      {#if scrollable}
+        <p class="mb-2 flex items-center gap-2 text-sm text-muted-foreground" data-testid="zg-scroll-hint">
+          <MoveHorizontal size={16} aria-hidden="true" />Diagramm seitlich verschiebbar
+        </p>
+      {/if}
+      <!-- Per Tastatur erreichbar (WCAG 2.1.1): Pfeiltasten verschieben den Ausschnitt (Browser-Standard
+           für fokussierte Scrollbereiche). -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div
+        class="zg-scroll overflow-x-auto overscroll-x-contain rounded-lg"
+        data-testid="zg-scroll"
+        bind:this={scroller}
+        tabindex="0"
+        role="region"
+        aria-label={scrollable ? 'Netzdiagramm, mit Pfeiltasten verschieben' : 'Netzdiagramm'}
+      >
       <!-- Das Diagramm ist ein Bild für Sehende; die Liste unten trägt dieselben Angaben und ist per Tastatur erreichbar. -->
       <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
       <svg
         viewBox="{layout.bounds.x} {layout.bounds.y} {layout.bounds.width} {layout.bounds.height}"
         class="mx-auto block h-auto w-full select-none"
-        style="max-width: {layout.bounds.width}px"
+        style="max-width: {layout.bounds.width}px; min-width: {Math.ceil(layout.bounds.width * DIAGRAM_MIN_SCALE)}px"
         role="img"
         aria-label={diagramLabel}
         data-testid="zg-diagram"
@@ -263,37 +310,34 @@
             <circle cx={layout.width / 2} cy={layout.height / 2} {r} fill="none" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="3 7" />
           {/each}
           {#each drawnLinks as l (linkKey(l))}
-            {@const a = placed.get(l.source)!}
-            {@const b = placed.get(l.target)!}
             {@const s = linkStroke(l.quality)}
-            <line
-              x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+            <path
+              d={pathOf(l)} fill="none"
               stroke="var({s.cssVar})" stroke-width={s.width} stroke-dasharray={s.dash || undefined} stroke-linecap="round"
               opacity={dimmed(l) ? 0.18 : l.quality === 'good' ? 0.8 : 1}
               data-link={linkKey(l)} data-quality={l.quality}
             />
           {/each}
           {#each drawnLinks as l (linkKey(l))}
-            {@const a = placed.get(l.source)!}
-            {@const b = placed.get(l.target)!}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-            <line
-              class="zg-link-hit" x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+            <path
+              class="zg-link-hit" d={pathOf(l)}
               onclick={() => toggleLink(l)}
               onpointerenter={() => (hoverLink = linkKey(l))}
               onpointerleave={() => (hoverLink = null)}
-            ><title>{name(l.source)} – {name(l.target)}: LQI {l.lqi} ({qualityLabel(l.quality)})</title></line>
+            ><title>{name(l.source)} – {name(l.target)}: LQI {l.lqi} ({qualityLabel(l.quality)})</title></path>
           {/each}
 
           {#each layout.nodes as p (p.id)}
             {@const n = byId.get(p.id)!}
             {@const r = nodeR(n.kind)}
             {@const isSel = selected?.kind === 'node' && selected.id === n.id}
+            {@const lb = p.label}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
             <g class="zg-node" transform="translate({p.x} {p.y})" data-node={n.id} data-kind={n.kind} data-weak={n.weak} onclick={() => toggleNode(n.id)}>
               <title>{n.name} · {KIND_LABEL[n.kind]}{n.rooms.length ? ` · ${n.rooms.join(', ')}` : ''} · bester LQI {lqiText(n.best_lqi)}{n.hint ? ` · ${n.hint}` : ''}</title>
               {#if isSel}<circle r={r + 15} fill="none" class="stroke-foreground" stroke-width="2.5" />{/if}
-              {#if n.weak}<circle r={r + 9} fill="none" stroke="var(--zg-weak)" stroke-width="3.5" stroke-dasharray="5 3" />{/if}
+              {#if n.weak}<circle r={r + 9} fill="none" stroke="var(--zg-weak)" stroke-width="3.5" stroke-dasharray="5 3" data-warn-ring />{/if}
               {#if n.kind === 'coordinator'}
                 <rect x={-r * 0.72} y={-r * 0.72} width={r * 1.44} height={r * 1.44} transform="rotate(45)" class="fill-foreground" />
               {:else if n.kind === 'router'}
@@ -307,15 +351,16 @@
                   <text y="6" text-anchor="middle" font-size="13" font-weight="700" style="fill: var(--background)">!</text>
                 </g>
               {/if}
-              {#if labelVisible(n, total) || isSel}
-                {@const base = r + (n.weak ? 22 : 15)}
-                <text y={base} text-anchor="middle" font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground">{shortName(n.name, NODE_LABEL_LENGTH)}</text>
-                {#if n.rooms.length && (total <= 24 || isSel)}
-                  <text y={base + 14} text-anchor="middle" font-size="11" class="zg-halo fill-muted-foreground">{shortName(n.rooms.join(', '), 16)}</text>
-                {/if}
-                {#if n.weak && n.hint}
-                  <text y={base + (n.rooms.length && (total <= 24 || isSel) ? 28 : 14)} text-anchor="middle" font-size="12" font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{n.hint}</text>
-                {/if}
+              <!-- Ganzer Name, an Wortgrenzen umbrochen; auf der Seite des Symbols, die keine eigene Linie schneidet.
+                   white-space: pre: Leerzeichenfolgen bleiben sichtbar („Router  Flur“ ist nicht „Router Flur“). -->
+              <text text-anchor={lb.anchor} font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" style="white-space: pre" data-label-side={lb.side}
+                >{#each lb.lines as line, i (i)}<tspan x={lb.x} y={lb.baselines[i]}>{line}</tspan>{/each}</text
+              >
+              {#if lb.room}
+                <text x={lb.x} y={lb.baselines[lb.lines.length]} text-anchor={lb.anchor} font-size="12" class="zg-halo fill-muted-foreground">{lb.room}</text>
+              {/if}
+              {#if lb.hint}
+                <text x={lb.x} y={lb.baselines[lb.lines.length + (lb.room ? 1 : 0)]} text-anchor={lb.anchor} font-size="12" font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{lb.hint}</text>
               {/if}
             </g>
           {/each}
@@ -362,7 +407,7 @@
           </Button>
         {/if}
       </div>
-      <p class="mb-3 text-sm text-muted-foreground">Abstand zum Koordinator in Funkstationen. „Kein Pfad“ bedeutet, dass die Karte keinen Weg zeigt. Die letzte Gerätemeldung wird unabhängig davon erfasst.</p>
+      <p class="mb-3 text-sm text-muted-foreground">Abstand zum Koordinator in Funkstationen. „Kein Pfad“ bedeutet, dass die Karte keinen Weg zeigt; kein Pfad zählt als schwach (Kennzahl „Schwache Knoten“). Die letzte Gerätemeldung wird unabhängig davon erfasst.</p>
       <div role="table" aria-label="Knoten des Zigbee-Netzes" class="w-full text-sm" data-testid="zg-table">
         <div role="rowgroup" class="max-lg:sr-only">
           <div role="row" class="grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] gap-x-3 border-b px-2 py-2 text-left font-medium text-muted-foreground">

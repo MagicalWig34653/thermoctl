@@ -113,7 +113,52 @@ jobs:
       # Testdatei daran. Der Wert liegt knapp unter dem erreichten Stand: hoch genug,
       # dass ungetesteter Code auffällt, niedrig genug, dass er nicht grundlos blockt.
       # Der eigene Matter-Job prüft die virtuelle Matter-Fabric einmal gegen SQLite.
-      - run: pytest -v --ignore=tests/test_matter_bridge_integration.py --cov-fail-under=100
+      - run: >-
+          pytest -v --ignore=tests/test_matter_bridge_integration.py
+          --ignore=tests/test_vorgaenger_abbild.py --cov-fail-under=100
+
+  # N−1-Prüfung (docs/konzept-gateway-updates.md, R8): Das Abbild der letzten Freigabe
+  # vor diesem Stand startet mit seinem echten Entrypoint auf einer Datenbank, die dieser
+  # Stand migriert und befüllt hat -- SQLite und MariaDB. Dazu die Gegenprobe: Eine
+  # Migration, die eine Spalte umbenennt, muss die Prüfung rot machen. Scheitert der Job,
+  # ist eine Migration nicht rückfallfähig: in zwei Freigaben aufteilen (Expand/Contract)
+  # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/vorgaenger_pruefung.py).
+  vorgaenger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Für `git describe`: Verlauf und Freigabe-Tags.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      # Vorgänger ist die letzte Freigabe vor diesem Commit (HEAD^): Auf einem Tag-Push
+      # vX also vX-1, sonst die letzte Freigabe auf dem Zweig.
+      - name: Vorgänger-Abbild bestimmen
+        run: |
+          tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^)"
+          abbild="ghcr.io/${GITHUB_REPOSITORY,,}:${tag#v}"
+          echo "Vorgänger: $abbild"
+          echo "THERMOCTL_N1_ABBILD=$abbild" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Ein Skip gilt als Fehler: Ohne Abbild oder Docker wäre der Lauf grün und bewiese
+      # nichts.
+      - name: N−1-Prüfung samt Gegenprobe
+        run: |
+          set -o pipefail
+          pytest tests/test_vorgaenger_abbild.py --no-cov -v -rsP | tee vorgaenger.log
+          ! grep -E "[0-9]+ skipped" vorgaenger.log
 
   # Optionale Matter-Brücke (Node-Dienst, Teil des thermoctl-Abbilds). Hier laufen ihre
   # Tests; der Abbild-Bau samt Smoke je Architektur steht im Job docker-build.

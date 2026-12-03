@@ -3,7 +3,7 @@
 import type { Api } from '../api';
 import { ApiError } from '../api';
 import { toFailure } from '../rooms/logic';
-import type { ZigbeeMap, ZigbeeMapState, ZigbeeNode, ZigbeeQuality } from './zigbee-types';
+import type { ZigbeeMap, ZigbeeMapSource, ZigbeeMapState, ZigbeeNode, ZigbeeQuality } from './zigbee-types';
 
 /** Schwellen wie im Server (LQI < 60 schwach, ab 130 gut). Die Klasse je Verbindung kommt vom
  *  Server; diese Werte dienen nur den Knotenwerten und der Legende. */
@@ -53,10 +53,15 @@ export function nodesWeakestFirst(nodes: ZigbeeNode[]): ZigbeeNode[] {
   });
 }
 
-/** Router, Koordinator und schwache Knoten tragen immer eine Beschriftung; Endgeräte nur in
- *  kleinen Netzen, sonst überlappen sich die Namen (sie stehen in der Liste und im Hinweis). */
-export function labelVisible(node: ZigbeeNode, total: number): boolean {
-  return node.kind !== 'end_device' || node.weak || total <= 24;
+/** Kleinster Maßstab des Diagramms: Die kleinste Beschriftung (12 Einheiten) bleibt damit bei
+ *  mindestens 11 CSS-px. Passt das Diagramm so nicht ins Fenster, wird es seitlich verschiebbar. */
+export const DIAGRAM_MIN_SCALE = 11 / 12;
+
+/** Woher die Karte stammt (Kopf der Seite). Bei externer Quelle nur der Hostname, nie Zugangsdaten. */
+export function sourceText(source: ZigbeeMapSource): string {
+  return source.kind === 'external' && source.host
+    ? `Quelle: externes Zigbee2MQTT (${source.host})`
+    : 'Quelle: Zigbee2MQTT dieser Anlage';
 }
 
 // -- Drosselung und Nachladen --------------------------------------------------------------
@@ -191,10 +196,6 @@ export function absoluteTime(iso: string | null): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
   return new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(d);
-}
-
-export function shortName(name: string, max = 14): string {
-  return name.length <= max ? name : `${name.slice(0, max - 1)}…`;
 }
 
 /** Balkenbreite 0–100 % für einen LQI-Wert. */

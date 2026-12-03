@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
-  LQI_NOTE, canRefresh, formatRemaining, labelVisible, linkStroke, nodesWeakestFirst, pageNotice, pollingDue,
+  LQI_NOTE, canRefresh, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
@@ -153,12 +153,8 @@ test('Statusabzeichen und Hinweise für alle vier Zustände', () => {
   assert.equal(LQI_NOTE, 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.');
 });
 
-test('Beschriftungen im Diagramm: Router und Schwache immer, Endgeräte nur in kleinen Netzen', () => {
-  const m = fixture('ok');
-  const n = (name: string) => m.nodes.find((x) => x.name === name)!;
-  assert.equal(labelVisible(n('Coordinator'), 100), true);
-  assert.equal(labelVisible(n('Flur Router'), 100), true);
-  assert.equal(labelVisible(n('Bad Heizung'), 100), true, 'schwach');
-  assert.equal(labelVisible(n('Küche Heizung'), 12), true);
-  assert.equal(labelVisible(n('Küche Heizung'), 40), false);
+test('Quelle der Karte: externes Zigbee2MQTT mit Hostname, sonst diese Anlage', () => {
+  assert.equal(sourceText({ kind: 'external', host: 'z2m.example.invalid' }), 'Quelle: externes Zigbee2MQTT (z2m.example.invalid)');
+  assert.equal(sourceText({ kind: 'local', host: null }), 'Quelle: Zigbee2MQTT dieser Anlage');
+  assert.equal(sourceText(fixture('ok').source), 'Quelle: Zigbee2MQTT dieser Anlage');
 });
