@@ -506,3 +506,131 @@ test('Beschriftung (Runde 4): eine kurze Nummer am Ende steht nicht allein in de
   assert.ok(lines.every((l) => l.length > 3), JSON.stringify(lines));
   assert.ok(lines.at(-1)!.endsWith('Gerät 17'));
 });
+
+// -- Seite der Beschriftung geometrisch (Abnahmebild Runde 4) ----------------------------------
+
+/** Schneidet die Strecke a–b das Innere der Fläche? (Liang–Barsky) */
+function segmentHitsBox(a: Pt, b: Pt, box: Z.Box): boolean {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  for (const [p, q] of [[-dx, a.x - box.x0], [dx, box.x1 - a.x], [-dy, a.y - box.y0], [dy, box.y1 - a.y]]) {
+    if (Math.abs(p) < 1e-12) {
+      if (q <= 0) return false;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+    if (t0 >= t1) return false;
+  }
+  return t1 - t0 > 1e-6;
+}
+
+/** Gezeichnete Verbindungen eines Knotens als Streckenzug, wie das SVG sie zeichnet (Kurve über `routes`). */
+function ownPolylines(l: Layout, links: ZigbeeLink[], id: string): { key: string; pts: Pt[] }[] {
+  const at = new Map(l.nodes.map((n) => [n.id, n]));
+  return links
+    .filter((x) => (x.source === id || x.target === id) && at.has(x.source) && at.has(x.target) && x.source !== x.target)
+    .map((x) => {
+      const a = at.get(x.source)!;
+      const b = at.get(x.target)!;
+      const c = l.routes[`${x.source}|${x.target}`] ?? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      return { key: `${x.source}–${x.target}`, pts: Z.curvePoints(a, c, b, 64) };
+    });
+}
+
+/** Knoten, deren Beschriftung von einer eigenen Linie geschnitten wird, obwohl eine Seite frei wäre. */
+function ownLinesThroughLabels(nodes: ZigbeeNode[], links: ZigbeeLink[], measure: Z.Measure): string[] {
+  const l = layoutZigbeeMap(nodes, links, measure);
+  const info = new Map(nodes.map((n) => [n.id, n]));
+  const found: string[] = [];
+  const hits = (p: PlacedNode, box: Z.Box, lines: { key: string; pts: Pt[] }[]) => {
+    const abs = { x0: p.x + box.x0, x1: p.x + box.x1, y0: p.y + box.y0, y1: p.y + box.y1 };
+    return lines.filter((ln) => ln.pts.some((q, i) => i > 0 && segmentHitsBox(ln.pts[i - 1], q, abs))).map((ln) => ln.key);
+  };
+  for (const p of l.nodes) {
+    const lines = ownPolylines(l, links, p.id);
+    const crossed = hits(p, p.label.box, lines);
+    if (!crossed.length) continue;
+    const free = (['below', 'above', 'left', 'right'] as const).filter(
+      (side) => !hits(p, Z.nodeLabel(info.get(p.id)!, measure, side).box, lines).length,
+    );
+    if (free.length) found.push(`${p.name}: ${crossed.join(', ')} durch die Beschriftung (${p.label.side}), frei wäre ${free.join('/')}`);
+  }
+  return found;
+}
+
+/** Breiter messend als die Schätzung, wie der Browser per Canvas. */
+const wider: Z.Measure = (t, size, bold) => Z.estimateTextWidth(t, size, bold) * 1.15;
+
+/** Das Netz aus dem Abnahmebild „lange Namen“: z2m-Nachbau (schwach_und_verwaist) samt zweitem Router. */
+function acceptanceLongNames(): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
+  const mk = (id: string, name: string, kind: ZigbeeNode['kind'], depth: number | null, best: number | null, rooms: string[] = []): ZigbeeNode => {
+    const weak = kind !== 'coordinator' && (best === null || best < 60);
+    return {
+      id, name, kind, network_address: null, manufacturer: null, model: null, last_seen: null, depth,
+      best_lqi: best, weak, hint: weak && best !== null ? 'Repeater nötig?' : null, device_id: null, rooms,
+    };
+  };
+  const link = (source: string, target: string, lqi: number, depth: number | null): ZigbeeLink => ({
+    source, target, lqi, lqi_forward: lqi, lqi_reverse: null, quality: lqi < 60 ? 'weak' : lqi < 130 ? 'fair' : 'good', depth,
+  });
+  const c = '0x00124b0000000001';
+  const r = '0x00124b0000000002';
+  const z = '0xb000000000000001';
+  const nodes = [
+    mk(c, 'Coordinator', 'coordinator', 0, 170),
+    mk(r, 'Flur Router', 'router', 1, 170),
+    mk('0x00124b0000000003', 'Küche Heizung', 'end_device', 2, 150, ['Küche']),
+    mk('0x00124b0000000004', 'Keller Heizung', 'end_device', 2, 40, ['Keller']),
+    mk('0x00124b0000000005', 'Verwaist Fühler', 'end_device', null, null),
+    mk(z, 'Zwischenstecker Arbeitszimmer Obergeschoss', 'router', 1, 160),
+    ...LONG_NAMES.map((n, i) => mk(`0xb10000000000000${i}`, n, 'end_device', 2, 110 + 5 * i)),
+  ];
+  const links = [
+    link(r, c, 170, 1), link('0x00124b0000000003', r, 150, 2), link('0x00124b0000000004', r, 40, 2),
+    link(z, c, 160, 1), link(z, r, 95, 1),
+    ...LONG_NAMES.map((_, i) => link(`0xb10000000000000${i}`, i % 2 ? z : r, 110 + 5 * i, 2)),
+  ];
+  return { nodes, links };
+}
+
+test('Beschriftungsseite: eine Linie fast senkrecht nach unten, zwei schräg nach oben links – unten bleibt frei', () => {
+  // Router m in der Mitte; zwei Nachbarn schräg oben links, ein Endgerät fast senkrecht darunter.
+  const mk = (id: string, name: string, kind: ZigbeeNode['kind'], depth: number): ZigbeeNode => ({
+    id, name, kind, network_address: null, manufacturer: null, model: null, last_seen: null, depth,
+    best_lqi: 150, weak: false, hint: null, device_id: null, rooms: [],
+  });
+  const m = mk('0x02', 'Zwischenstecker Arbeitszimmer Obergeschoss', 'router', 1);
+  const at = { x: 400, y: 400 };
+  const neighbours = [
+    { x: at.x - 0.53 * 160, y: at.y - 0.85 * 160 },
+    { x: at.x - 0.72 * 200, y: at.y - 0.69 * 200 },
+    { x: at.x + 0.4 * 150, y: at.y + 0.9 * 150 },
+  ];
+  const lines = neighbours.map((b) => Z.curvePoints(at, { x: (at.x + b.x) / 2, y: (at.y + b.y) / 2 }, b, 8));
+  assert.equal(typeof Z.labelSide, 'function', 'labelSide (geometrische Seitenwahl) fehlt');
+  for (const measure of [Z.estimateTextWidth, wider]) {
+    const side = Z.labelSide(m, at, lines, measure, { x: 0, y: 0 });
+    const box = Z.nodeLabel(m, measure, side).box;
+    const abs = { x0: at.x + box.x0, x1: at.x + box.x1, y0: at.y + box.y0, y1: at.y + box.y1 };
+    const crossed = lines.filter((pts) => pts.some((q, i) => i > 0 && segmentHitsBox(pts[i - 1], q, abs)));
+    assert.deepEqual(crossed, [], `Seite ${side}: eine eigene Linie läuft durch die Beschriftung`);
+  }
+});
+
+test('Beschriftungsseite (Abnahmenetz lange Namen): keine eigene Linie durch die eigene Beschriftung', () => {
+  const { nodes, links } = acceptanceLongNames();
+  assert.deepEqual(ownLinesThroughLabels(nodes, links, Z.estimateTextWidth), [], 'geschätzte Breite');
+  assert.deepEqual(ownLinesThroughLabels(nodes, links, wider), [], 'Breite +15 % (wie Canvas)');
+});
+
+test('Beschriftungsseite: keine eigene Linie durch die eigene Beschriftung (übrige Netze)', () => {
+  for (const [name, { nodes, links }] of [['ok', fixture('ok')], ['30', manyNodes()], ['lang', longNames()], ['kreuz', crossRouters()]] as const) {
+    for (const measure of [Z.estimateTextWidth, wider]) {
+      assert.deepEqual(ownLinesThroughLabels(nodes, links, measure), [], name);
+    }
+  }
+});
