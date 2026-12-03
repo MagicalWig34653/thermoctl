@@ -862,8 +862,8 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
             page.set_viewport_size({"width": width, "height": 1250})  # ganzes Diagramm im Bild
         _shot(
             page, scheme, width, "viele-knoten",
-            "Alle 30 Geräte tragen ihren ganzen Namen auf dem Ring ihres Abstands; keine "
-            "Beschriftung überdeckt eine andere"
+            "Jeder Name im Bild steht ungekürzt, an Wortgrenzen umbrochen („Temperaturfühler im "
+            "Nebengebäude, Gerät 7“); keine Beschriftung überdeckt eine andere"
             + (
                 ". Das Diagramm ist seitlich verschiebbar"
                 + (", hier an den linken Rand geschoben" if width < 500 else ", mittig")
@@ -1040,12 +1040,12 @@ def test_e2e_long_names_wrap_at_word_boundaries(
         _shot(
             page, scheme, width, "lange-namen",
             "Namen über 24 Zeichen stehen vollständig und brechen nur an Wortgrenzen um "
-            "(„Fensterkontakt Schlafzimmer Nord“ und „… Süd“ sind unterscheidbar)"
             + (
-                ". Der Bereich ist seitlich verschiebbar; am Rand Abgeschnittenes erscheint beim "
-                "Verschieben ganz."
+                "(„Zwischenstecker Arbeitszimmer Obergeschoss“, „Fensterkontakt Schlafzimmer "
+                "Nord“). Der Bereich ist seitlich verschiebbar; am Rand Abgeschnittenes erscheint "
+                "beim Verschieben ganz."
                 if width < 500
-                else "."
+                else "(„Fensterkontakt Schlafzimmer Nord“ und „… Süd“ sind unterscheidbar)."
             ),
             container,
             block="center",
