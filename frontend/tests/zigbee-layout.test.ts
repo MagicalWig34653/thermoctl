@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { NODE_LABEL_LENGTH, diagramName, labelObstacles, layoutZigbeeMap, nodeFootprint, nodeRadius } from '../src/lib/devices/zigbee-layout.ts';
+import { labelObstacles, layoutZigbeeMap, nodeFootprint, nodeRadius } from '../src/lib/devices/zigbee-layout.ts';
 import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '../src/lib/devices/zigbee-types.ts';
 
 const fixture = (name: string): ZigbeeMap =>
@@ -139,8 +139,8 @@ test('Layout: der Ausschnitt (bounds) umschließt alle Knoten mit Rand und ist k
   const m = fixture('ok');
   const l = layoutZigbeeMap(m.nodes, m.links);
   for (const n of l.nodes) {
-    const f = nodeFootprint(m.nodes.find((node) => node.id === n.id)!);
-    assert.ok(n.x - f.halfW >= l.bounds.x && n.x + f.halfW <= l.bounds.x + l.bounds.width, `${n.id} x`);
+    const f = nodeFootprint(m.nodes.find((node) => node.id === n.id)!, { label: n.label });
+    assert.ok(n.x + f.x0 >= l.bounds.x && n.x + f.x1 <= l.bounds.x + l.bounds.width, `${n.id} x`);
     assert.ok(n.y + f.top >= l.bounds.y && n.y + f.bottom <= l.bounds.y + l.bounds.height, `${n.id} y`);
   }
   assert.ok(l.bounds.width * l.bounds.height < l.width * l.height);
@@ -161,7 +161,7 @@ test('LQI-Beschriftung: verdeckt weder Knoten noch Namen der Nachbarn (kurze, sc
   ];
   const layout = layoutZigbeeMap(nodes, links);
   const placed = new Map(layout.nodes.map((n) => [n.id, n]));
-  const boxes = labelObstacles(layout.nodes, new Map(nodes.map((n) => [n.id, n])));
+  const boxes = labelObstacles(layout.nodes);
   for (const l of links) {
     const p = lqiLabelAt(placed.get(l.source)!, placed.get(l.target)!, boxes);
     const box = { x0: p.x - LQI_LABEL.w / 2, x1: p.x + LQI_LABEL.w / 2, y0: p.y - LQI_LABEL.h / 2, y1: p.y + LQI_LABEL.h / 2 };
@@ -198,9 +198,8 @@ function weakFan(ends: number, routers = 1): { nodes: ZigbeeNode[]; links: Zigbe
 
 function overlaps(nodes: ZigbeeNode[], links: ZigbeeLink[]): string[] {
   const l = layoutZigbeeMap(nodes, links);
-  const info = new Map(nodes.map((n) => [n.id, n]));
   const found: string[] = [];
-  const boxes = l.nodes.map((p) => labelObstacles([p], info));
+  const boxes = l.nodes.map((p) => labelObstacles([p]));
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       for (const a of boxes[i]) for (const b of boxes[j]) {
@@ -321,11 +320,189 @@ test('Layout (30 Knoten): Verbindungen laufen nicht durch fremde Knoten (radiale
   }
 });
 
-test('Beschriftung: lange Namen werden in der Mitte gekürzt und bleiben unterscheidbar', () => {
-  const { nodes } = manyNodes();
-  const labels = nodes.map((n) => diagramName(n.name));
+test('Beschriftung: lange Namen bleiben ganz und unterscheidbar (Runde 4 ersetzt die Kürzung in der Mitte)', () => {
+  const { nodes, links } = manyNodes();
+  const l = layoutZigbeeMap(nodes, links);
+  const labels = l.nodes.map((p) => p.label.lines.join(' '));
   assert.equal(new Set(labels).size, nodes.length, 'jeder Knoten hat einen eigenen Namen im Diagramm');
-  for (const t of labels) assert.ok(t.length <= NODE_LABEL_LENGTH, t);
-  assert.equal(diagramName('Keller Heizung'), 'Keller Heizung');
-  assert.match(diagramName('Temperaturfühler im Nebengebäude, Gerät 12'), /^Temperatur.*….*Gerät 12$/);
+  for (const p of l.nodes) assert.equal(p.label.lines.join(' '), p.name);
+  assert.deepEqual(l.nodes.find((p) => p.name === 'Keller Heizung')!.label.lines, ['Keller Heizung']);
+});
+
+// -- Runde 4 (Abnahme und Gegenlese): ganze Namen, echte Breiten, alle Verbindungen ------------
+
+// Neue Bausteine über den Namensraum: Fehlen sie, scheitert der einzelne Test, nicht die Datei.
+import * as Z from '../src/lib/devices/zigbee-layout.ts';
+
+type Layout = ReturnType<typeof layoutZigbeeMap>;
+type Pt = { x: number; y: number };
+
+const LONG_NAMES = [
+  'Heizkörperthermostat Kinderzimmer',
+  'Bad Heizkörper Handtuchhalter',
+  'Temperaturfühler Wohnzimmer im Nebengebäude',
+  'Fensterkontakt Schlafzimmer Nord',
+  'Fensterkontakt Schlafzimmer Süd',
+];
+
+/** Netz mit langen, realistischen Namen: zwei Router, Endgeräte daran, eine Router↔Router-Kante. */
+function longNames(): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
+  const mk = (id: string, name: string, kind: ZigbeeNode['kind'], depth: number): ZigbeeNode => ({
+    id, name, kind, network_address: null, manufacturer: null, model: null, last_seen: null, depth,
+    best_lqi: 120, weak: false, hint: null, device_id: null, rooms: [],
+  });
+  const link = (source: string, target: string, lqi: number, depth: number): ZigbeeLink => ({
+    source, target, lqi, lqi_forward: lqi, lqi_reverse: lqi, quality: lqi < 60 ? 'weak' : lqi < 130 ? 'fair' : 'good', depth,
+  });
+  const nodes = [
+    mk('0x01', 'Koordinator', 'coordinator', 0),
+    mk('0x02', 'Steckdose Flur Erdgeschoss', 'router', 1),
+    mk('0x03', 'Zwischenstecker Arbeitszimmer', 'router', 1),
+    ...LONG_NAMES.map((n, i) => mk(`0x1${i}`, n, 'end_device', 2)),
+  ];
+  const links = [
+    link('0x02', '0x01', 180, 1), link('0x03', '0x01', 170, 1), link('0x02', '0x03', 90, 1),
+    ...LONG_NAMES.map((_, i) => link(`0x1${i}`, i % 2 ? '0x03' : '0x02', 110 + i, 2)),
+  ];
+  return { nodes, links };
+}
+
+const fullName = (p: PlacedNode): string => (p as PlacedNode & { label?: { lines: string[] } }).label?.lines.join(' ') ?? '';
+type PlacedNode = Layout['nodes'][number];
+
+test('Beschriftung (Runde 4): lange Namen stehen vollständig, umbrochen nur an Wortgrenzen', () => {
+  const { nodes, links } = longNames();
+  const l = layoutZigbeeMap(nodes, links);
+  for (const p of l.nodes) {
+    const lines = (p as PlacedNode & { label?: { lines: string[] } }).label?.lines ?? [];
+    assert.equal(fullName(p), p.name, `${p.name} erscheint vollständig`);
+    const words = new Set(p.name.split(' '));
+    for (const line of lines) for (const w of line.split(' ')) assert.ok(words.has(w), `„${w}“ ist kein ganzes Wort von ${p.name}`);
+    if (p.name.length > 24) assert.ok(lines.length > 1, `${p.name} wird umbrochen`);
+  }
+  const shown = l.nodes.map(fullName);
+  assert.equal(new Set(shown).size, nodes.length, 'Namen, die sich nur am Ende unterscheiden, bleiben unterscheidbar');
+  // Ein einzelnes überlanges Wort bleibt ganz.
+  const one = layoutZigbeeMap([{ ...nodes[0] }, { ...nodes[3], name: 'Donaudampfschifffahrtsgesellschaftskapitän' }], [links[3]]);
+  assert.deepEqual(one.nodes.map((p) => (p as PlacedNode & { label?: { lines: string[] } }).label?.lines), [['Koordinator'], ['Donaudampfschifffahrtsgesellschaftskapitän']]);
+});
+
+test('Beschriftung (Runde 4): lange Namen überlappen nicht', () => {
+  const { nodes, links } = longNames();
+  assert.deepEqual(overlaps(nodes, links), []);
+});
+
+test('Breite (Runde 4): breite Zeichen werden nicht schmal geschätzt', () => {
+  assert.equal(typeof Z.estimateTextWidth, 'function', 'estimateTextWidth fehlt');
+  // Vollbreite und CJK: mindestens eine Schriftgröße je Zeichen; „W“ breiter als ein Durchschnittszeichen.
+  assert.ok(Z.estimateTextWidth('ＷＷＷＷ', 13, true) >= 4 * 13);
+  assert.ok(Z.estimateTextWidth('温度センサー', 13, false) >= 6 * 13);
+  assert.ok(Z.estimateTextWidth('WWWW', 13, true) >= 4 * 0.95 * 13);
+  const wide = { ...longNames().nodes[3], name: 'ＷＷＷＷＷＷＷＷ' };
+  const f = nodeFootprint(wide);
+  assert.ok(f.x1 - f.x0 >= 8 * 13, 'Fußabdruck nach Breite, nicht nach Zeichenzahl');
+});
+
+test('Breite (Runde 4): eine übergebene Messung bestimmt Umbruch und Platz', () => {
+  const { nodes, links } = longNames();
+  const wideMeasure = (t: string, size: number) => [...t].length * size; // jedes Zeichen 1 em
+  const l = (layoutZigbeeMap as (...a: unknown[]) => Layout)(nodes, links, wideMeasure);
+  const p = l.nodes.find((n) => n.name === 'Bad Heizkörper Handtuchhalter')!;
+  assert.deepEqual((p as PlacedNode & { label?: { lines: string[] } }).label?.lines, ['Bad', 'Heizkörper', 'Handtuchhalter']);
+  const info = new Map(nodes.map((n) => [n.id, n]));
+  const boxes = (Z.labelObstacles as (...a: unknown[]) => Z.Box[])([p], info);
+  assert.ok(boxes[1].x1 - boxes[1].x0 >= 'Handtuchhalter'.length * 13, 'Fläche folgt der gemessenen Breite');
+});
+
+function routePoints(l: Layout, link: ZigbeeLink): Pt[] {
+  const at = (id: string) => l.nodes.find((n) => n.id === id)!;
+  const a = at(link.source);
+  const b = at(link.target);
+  const routes = (l as Layout & { routes?: Record<string, Pt> }).routes;
+  const c = routes?.[`${link.source}|${link.target}`] ?? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  return Array.from({ length: 97 }, (_, i) => {
+    const t = i / 96;
+    return { x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * c.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * c.y + t * t * b.y };
+  });
+}
+
+function distToPolyline(pts: Pt[], p: Pt): number {
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const dx = pts[i].x - a.x;
+    const dy = pts[i].y - a.y;
+    const t = dx || dy ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))) : 0;
+    best = Math.min(best, Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y));
+  }
+  return best;
+}
+
+function linksThroughNodes(nodes: ZigbeeNode[], links: ZigbeeLink[]): string[] {
+  const l = layoutZigbeeMap(nodes, links);
+  const found: string[] = [];
+  for (const link of links) {
+    const pts = routePoints(l, link);
+    for (const p of l.nodes) {
+      if (p.id === link.source || p.id === link.target) continue;
+      const d = distToPolyline(pts, p);
+      if (d <= nodeRadius(p.kind) + 4) found.push(`${link.source}–${link.target} durch ${p.name} (${d.toFixed(1)})`);
+    }
+  }
+  return found;
+}
+
+/** Vier Router am Koordinator, zwei gegenüberliegende sind verbunden: die Gerade liefe durch die Mitte. */
+function crossRouters(): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
+  const { nodes, links } = synthetic(4, 4);
+  const [, r1, , r3] = nodes;
+  links.push({ source: r1.id, target: r3.id, lqi: 95, lqi_forward: 95, lqi_reverse: 95, quality: 'fair', depth: 1 });
+  links.push({ source: nodes[2].id, target: nodes[4].id, lqi: 80, lqi_forward: 80, lqi_reverse: 80, quality: 'fair', depth: 1 });
+  return { nodes, links };
+}
+
+test('Verbindungen (Runde 4): keine Verbindung läuft durch ein fremdes Knotensymbol, auch Router↔Router', () => {
+  const m = fixture('ok');
+  assert.ok(m.links.some((l) => l.source === '0x00124b0000000001' && l.target === '0x00124b0000000002'), 'Fixture mit Router↔Router-Kante');
+  assert.deepEqual(linksThroughNodes(m.nodes, m.links), [], 'fixture ok');
+  assert.deepEqual(linksThroughNodes(longNames().nodes, longNames().links), [], 'lange Namen');
+  assert.deepEqual(linksThroughNodes(crossRouters().nodes, crossRouters().links), [], 'gegenüberliegende Router');
+  assert.deepEqual(linksThroughNodes(manyNodes().nodes, manyNodes().links), [], '30 Knoten');
+});
+
+test('Ausschnitt (Runde 4): waagerecht symmetrisch um den Koordinator', () => {
+  for (const [name, { nodes, links }] of [['ok', fixture('ok')], ['30', manyNodes()], ['lang', longNames()], ['kreuz', crossRouters()]] as const) {
+    const l = layoutZigbeeMap(nodes, links);
+    const c = l.nodes.find((n) => n.kind === 'coordinator')!;
+    assert.ok(Math.abs(l.bounds.x + l.bounds.width / 2 - c.x) < 0.5, `${name}: Mitte ${l.bounds.x + l.bounds.width / 2}, Koordinator ${c.x}`);
+  }
+});
+
+test('Ausschnitt (Runde 4): gebogene Verbindungen bleiben im Ausschnitt', () => {
+  const { nodes, links } = crossRouters();
+  const l = layoutZigbeeMap(nodes, links);
+  for (const link of links) for (const p of routePoints(l, link)) {
+    assert.ok(p.x >= l.bounds.x && p.x <= l.bounds.x + l.bounds.width && p.y >= l.bounds.y && p.y <= l.bounds.y + l.bounds.height);
+  }
+});
+
+test('Beschriftung (Runde 4): Endgeräte tragen den Namen auf der von ihren Linien abgewandten Seite', () => {
+  for (const [name, { nodes, links }] of [['ok', fixture('ok')], ['30', manyNodes()], ['lang', longNames()]] as const) {
+    const l = layoutZigbeeMap(nodes, links);
+    const info = new Map(nodes.map((n) => [n.id, n]));
+    for (const p of l.nodes.filter((n) => n.kind === 'end_device')) {
+      const box = (Z.labelObstacles as (...a: unknown[]) => Z.Box[])([p], info)[1];
+      for (const link of links.filter((x) => x.source === p.id || x.target === p.id)) {
+        const inside = routePoints(l, link).some((q) => q.x > box.x0 && q.x < box.x1 && q.y > box.y0 && q.y < box.y1);
+        assert.equal(inside, false, `${name}: Linie ${link.source}–${link.target} durch die Beschriftung von ${p.name}`);
+      }
+    }
+  }
+});
+
+test('Beschriftung (Runde 4): eine kurze Nummer am Ende steht nicht allein in der Zeile', () => {
+  const lines = Z.wrapName('Temperaturfühler im Nebengebäude, Gerät 17', (t: string, size: number) => [...t].length * size * 0.62);
+  assert.equal(lines.join(' '), 'Temperaturfühler im Nebengebäude, Gerät 17');
+  assert.ok(lines.every((l) => l.length > 3), JSON.stringify(lines));
+  assert.ok(lines.at(-1)!.endsWith('Gerät 17'));
 });
