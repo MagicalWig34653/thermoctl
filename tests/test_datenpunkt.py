@@ -4,11 +4,13 @@ import asyncio
 import fcntl
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
 import sys
 from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -29,6 +31,10 @@ from thermoctl.db.datenpunkt_db import (
     sqlite_valid,
 )
 from thermoctl.db.migration_lock import migration_lock
+from thermoctl.db.schema_state import SchemaMismatch, check_schema, migration_head
+
+# Contract with migrations/env.py and the startup check, named here on purpose.
+RESTORE_MARKER = "datenpunkt_wiederherstellung_offen"
 
 
 @pytest.fixture
@@ -527,3 +533,347 @@ def test_restore_refuses_unexpected_entries_at_destination(gateway):
     assert sidecar.is_dir()
     sidecar.rmdir()
     assert read_rows(db) == []
+
+
+class _Uhr(datetime):
+    """Wall clock under test control; the gateway may lack an RTC battery."""
+
+    jetzt = datetime(2026, 12, 3, 12, tzinfo=UTC)
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.jetzt
+
+
+@pytest.fixture
+def uhr(monkeypatch):
+    monkeypatch.setattr(_Uhr, "jetzt", datetime(2026, 12, 3, 12, tzinfo=UTC))
+    monkeypatch.setattr("thermoctl.services.datenpunkt.datetime", _Uhr)
+    # Only the wall clock: on Linux the boot clock would otherwise take precedence.
+    monkeypatch.setattr("thermoctl.services.datenpunkt._boot_clock", lambda: None, raising=False)
+    return _Uhr
+
+
+def _measurements(db, *values):
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS measurements (id INTEGER PRIMARY KEY)")
+        conn.executemany("INSERT INTO measurements VALUES (?)", [(v,) for v in values])
+
+
+FAILED = ("--grund", "migration-fehlgeschlagen", "--dienste-gestoppt")
+
+
+def test_clock_jump_back_never_rotates_the_new_point(gateway, uhr):
+    db, store, cli = gateway
+    _measurements(db, 1)
+    cli("erstellen")
+    uhr.jetzt += timedelta(minutes=1)
+    second = cli("erstellen")["datenpunkt"]
+    # Before NTP, timesyncd only restores the last saved time.
+    uhr.jetzt = datetime(2025, 1, 1, tzinfo=UTC)
+    third = cli("erstellen")["datenpunkt"]
+    assert sorted(p.name for p in store.iterdir() if p.is_dir()) == sorted([second, third])
+    uhr.jetzt += timedelta(minutes=30)
+    assert cli("wiederherstellen", third, *FAILED)["verlustminuten"] == 30
+    # The older point carries a wall time "in the future": no fabricated zero.
+    assert cli("wiederherstellen", second, *FAILED)["verlustminuten"] is None
+
+
+def test_loss_minutes_follow_boot_time_within_the_same_boot(gateway, uhr, monkeypatch):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    clock = iter([("boot-a", 1000.0), ("boot-a", 1600.0), ("boot-b", 5.0)])
+    monkeypatch.setattr("thermoctl.services.datenpunkt._boot_clock", lambda: next(clock))
+    point = cli("erstellen")["datenpunkt"]
+    uhr.jetzt = datetime(2030, 1, 1, tzinfo=UTC)  # NTP corrected a wrong clock
+    result = cli("wiederherstellen", point, *FAILED)
+    assert (result["verlustminuten"], result["zeitbasis"]) == (10, "laufzeit")
+    result = cli("wiederherstellen", point, *FAILED)
+    assert result["zeitbasis"] == "uhr"
+
+
+def test_boot_clock_is_absent_without_a_boot_id(monkeypatch, tmp_path):
+    from thermoctl.services import datenpunkt
+
+    monkeypatch.setattr(datenpunkt, "_BOOT_ID", tmp_path / "fehlt")
+    assert datenpunkt._boot_clock() is None
+
+
+def test_replaced_sqlite_db_is_kept_until_the_next_point_or_release(gateway):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _measurements(db, 2)
+    kept = [Path(p) for p in cli("wiederherstellen", point, *FAILED)["vorheriger_stand"]]
+    assert len(kept) == 1
+    assert read_rows(kept[0] / db.name) == [(1,), (2,)]
+    assert read_rows(db) == [(1,)]
+    cli("kopplung", "status")
+    assert kept[0].is_dir()
+    cli("erstellen")
+    assert not kept[0].exists()
+    kept = [Path(p) for p in cli("wiederherstellen", point, *FAILED)["vorheriger_stand"]]
+    assert kept[0].is_dir()
+    cli("kopplung", "freigeben")
+    assert not kept[0].exists()
+
+
+def test_staging_left_by_a_power_cut_is_removed(gateway):
+    db, store, cli = gateway
+    _measurements(db, 1)
+    cli("kopplung", "status")
+    (store / ".datenpunkt-abgebrochen" / "teil").mkdir(parents=True)
+    (db.parent / ".datenpunkt-restore-abgebrochen").mkdir()
+    point = cli("erstellen")["datenpunkt"]
+    assert not (store / ".datenpunkt-abgebrochen").exists()
+    assert not (db.parent / ".datenpunkt-restore-abgebrochen").exists()
+    (db.parent / ".datenpunkt-restore-abgebrochen").mkdir()
+    cli("wiederherstellen", point, *FAILED)
+    assert not (db.parent / ".datenpunkt-restore-abgebrochen").exists()
+
+
+def test_point_needs_free_space_and_keeps_the_existing_points(gateway, monkeypatch, capsys):
+    db, store, cli = gateway
+    _measurements(db, 1)
+    points = [cli("erstellen")["datenpunkt"] for _ in range(2)]
+    usage = shutil.disk_usage(store)
+    monkeypatch.setattr(
+        "thermoctl.services.datenpunkt.shutil.disk_usage", lambda path: usage._replace(free=1),
+    )
+    with pytest.raises(SystemExit, match="1"):
+        cli("erstellen")
+    assert "freier Platz" in capsys.readouterr().err
+    assert sorted(p.name for p in store.iterdir() if p.is_dir()) == sorted(points)
+
+
+def test_failed_migration_reason_requires_a_db_off_the_code_head(gateway, capsys):
+    db, _, cli = gateway
+    head = migration_head()
+    assert head is not None
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)")
+        conn.execute("INSERT INTO alembic_version VALUES (?)", (head,))
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _measurements(db, 2)
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", point, *FAILED)
+    assert "Migrationsstand" in capsys.readouterr().err
+    assert read_rows(db) == [(1,), (2,)]
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("UPDATE alembic_version SET version_num = 'neuer_als_der_code'")
+    assert cli("wiederherstellen", point, *FAILED)["wiederhergestellt"] == ["db"]
+    assert read_rows(db) == [(1,)]
+
+
+def test_failed_migration_reason_needs_the_migration_directory(
+    gateway, monkeypatch, tmp_path, capsys,
+):
+    db, store, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", point, *FAILED)
+    assert "alembic.ini" in capsys.readouterr().err
+
+
+def test_restore_keeps_owner_and_mode_of_the_replaced_files(gateway, tmp_path):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    z2m = tmp_path / "z2m"
+    z2m.mkdir()
+    (z2m / "database.db").write_text("vorher")
+    cli("kopplung", "sperren")
+    paths = ("--z2m", str(z2m))
+    point = cli("erstellen", *paths, "--funkspeicher-gestoppt")["datenpunkt"]
+    db.chmod(0o640)
+    z2m.chmod(0o750)
+    owner = db.stat().st_uid, db.stat().st_gid
+    cli("wiederherstellen", point, *FAILED)
+    cli("wiederherstellen", point, *paths, "--grund", "rollback", "--beschaedigt", "z2m",
+        "--dienste-gestoppt")
+    assert (db.stat().st_mode & 0o777, (db.stat().st_uid, db.stat().st_gid)) == (0o640, owner)
+    assert z2m.stat().st_mode & 0o777 == 0o750
+
+
+def test_restore_aborts_before_replacing_when_the_owner_cannot_be_kept(
+    gateway, monkeypatch, capsys,
+):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _measurements(db, 2)
+
+    def refuse(*args, **kwargs):
+        raise PermissionError("anderes Konto")
+
+    monkeypatch.setattr("thermoctl.services.datenpunkt.os.chown", refuse)
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", point, *FAILED)
+    assert "Konto" in capsys.readouterr().err
+    assert read_rows(db) == [(1,), (2,)]
+
+
+def test_incomplete_mariadb_dump_is_rejected(tmp_path, monkeypatch):
+    url = make_url("mysql+pymysql://user:example-secret@127.0.0.1/app")
+    tool = tmp_path / "mariadb-dump"
+    tool.write_text("#!/bin/sh\nprintf -- '-- MariaDB dump\\nCREATE TABLE `t` (\\n'\n")
+    tool.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(DatenpunktFehler, match="unvollständig"):
+        mariadb_transfer(url, tmp_path / "point.sql", restore=False)
+
+
+def test_mariadb_client_without_tls_options_connects_like_the_app():
+    opts = _mariadb_config(make_url("mysql+pymysql://user@db/app")).splitlines()
+    assert "skip-ssl" in opts
+    assert "ssl" not in opts
+
+
+def test_service_start_refuses_an_open_restore(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'halb.db'}")
+    with engine.begin() as conn:
+        conn.exec_driver_sql(f"CREATE TABLE {RESTORE_MARKER} (id INTEGER PRIMARY KEY)")
+    try:
+        with pytest.raises(SchemaMismatch, match="Wiederherstellung"):
+            check_schema(engine)
+    finally:
+        engine.dispose()
+
+
+def test_interrupted_mariadb_restore_blocks_migrations_until_repeated(
+    gateway, monkeypatch, settings, capsys,
+):
+    test_url = os.environ.get("THERMOCTL_DATENPUNKT_TEST_MARIADB_URL", settings.database_url)
+    url = make_url(test_url)
+    if url.get_backend_name() == "sqlite":
+        pytest.skip("MariaDB-Test-URL fehlt")
+    _, _, cli = gateway
+    schema = f"thermoctl_datenpunkt_{uuid4().hex[:12]}"
+    target = url.set(database=schema)
+    admin = create_engine(url._replace(database=None))
+    with admin.begin() as conn:
+        conn.exec_driver_sql(f"CREATE DATABASE `{schema}`")
+    engine = create_engine(target)
+    monkeypatch.setenv("THERMOCTL_DATABASE_URL", target.render_as_string(hide_password=False))
+    real_run = subprocess.run
+
+    def interrupted(command, *args, stdin=None, **kwargs):
+        if Path(command[0]).name == "mariadb":
+            data = stdin.read()
+            # Aborts after the version table: it already reads head again.
+            cut = data.index(b"`measurements`")
+            real_run(command, input=data[:cut], capture_output=True, check=False)
+            raise subprocess.CalledProcessError(1, command)
+        return real_run(command, *args, stdin=stdin, **kwargs)
+
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("CREATE TABLE measurements (id INT PRIMARY KEY)")
+            conn.exec_driver_sql("INSERT INTO measurements VALUES (1)")
+            # The point holds the head of this code; the failed update moved past it.
+            conn.exec_driver_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)")
+            conn.exec_driver_sql("INSERT INTO alembic_version VALUES (%s)", (migration_head(),))
+        point = cli("erstellen")["datenpunkt"]
+        with engine.begin() as conn:
+            conn.exec_driver_sql("UPDATE alembic_version SET version_num = 'neuer_als_der_code'")
+            conn.exec_driver_sql("INSERT INTO measurements VALUES (2)")
+            conn.exec_driver_sql("CREATE TABLE migration_partial (id INT PRIMARY KEY)")
+            conn.exec_driver_sql("CREATE VIEW migration_view AS SELECT id FROM measurements")
+        with monkeypatch.context() as patch:
+            patch.setattr("thermoctl.db.datenpunkt_db.subprocess.run", interrupted)
+            with pytest.raises(SystemExit, match="1"):
+                cli("wiederherstellen", point, *FAILED)
+        capsys.readouterr()
+        env = {
+            **os.environ,
+            "THERMOCTL_DATABASE_URL": target.render_as_string(hide_password=False),
+            "THERMOCTL_MIGRATION_LOCK_TIMEOUT_SECONDS": "5",
+        }
+        migrate = subprocess.run(  # noqa: S603 - local interpreter and fixed Alembic command
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            env=env, capture_output=True, text=True, check=False, timeout=120,
+        )
+        assert migrate.returncode != 0
+        assert "Wiederherstellung" in migrate.stderr
+        with engine.connect() as conn:
+            assert "user" not in conn.exec_driver_sql("SHOW TABLES").scalars().all()
+        with pytest.raises(SystemExit, match="1"):
+            cli("erstellen")
+        assert "Wiederherstellung" in capsys.readouterr().err
+        result = cli("wiederherstellen", point, *FAILED)
+        with engine.connect() as conn:
+            tables = conn.exec_driver_sql("SHOW TABLES").scalars().all()
+            assert sorted(tables) == ["alembic_version", "measurements"]
+            assert conn.exec_driver_sql("SELECT id FROM measurements").scalars().all() == [1]
+        # The state before the first attempt stays available as a dump.
+        (kept,) = result["vorheriger_stand"]
+        dump = (Path(kept) / "thermoctl.sql").read_text()
+        assert "migration_partial" in dump
+        assert re.search(r"INSERT INTO `measurements` VALUES\s*\(1\),\s*\(2\);", dump)
+    finally:
+        engine.dispose()
+        with admin.begin() as conn:
+            conn.exec_driver_sql(f"DROP DATABASE `{schema}`")
+        admin.dispose()
+
+
+def test_restore_refuses_a_radio_target_of_the_wrong_type(gateway, tmp_path, capsys):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    matter = tmp_path / "matter"
+    matter.mkdir()
+    (matter / "instance.json").write_text("vorher")
+    point = cli("erstellen", "--matter", str(matter), "--funkspeicher-gestoppt")["datenpunkt"]
+    shutil.rmtree(matter)
+    matter.write_text("kein Verzeichnis")
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", point, "--matter", str(matter), "--grund", "rollback",
+            "--beschaedigt", "matter", "--dienste-gestoppt")
+    assert "unerwarteten Dateityp" in capsys.readouterr().err
+    assert matter.read_text() == "kein Verzeichnis"
+
+
+def test_missing_targets_are_restored_without_a_kept_state(gateway, tmp_path):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    matter = tmp_path / "matter"
+    matter.mkdir()
+    (matter / "instance.json").write_text("vorher")
+    point = cli("erstellen", "--matter", str(matter), "--funkspeicher-gestoppt")["datenpunkt"]
+    db.unlink()
+    shutil.rmtree(matter)
+    result = cli("wiederherstellen", point, "--matter", str(matter), *FAILED,
+                 "--beschaedigt", "matter")
+    assert (result["wiederhergestellt"], result["vorheriger_stand"]) == (["db", "matter"], [])
+    assert read_rows(db) == [(1,)]
+    assert (matter / "instance.json").read_text() == "vorher"
+
+
+def test_damaged_records_fail_closed_or_rotate_first(gateway, capsys):
+    db, store, cli = gateway
+    _measurements(db, 1)
+    first, second = (cli("erstellen")["datenpunkt"] for _ in range(2))
+    # An unreadable manifest gives no creation order: that point goes first.
+    (store / second / "manifest.json").write_text("defekt")
+    third = cli("erstellen")["datenpunkt"]
+    assert sorted(p.name for p in store.iterdir() if p.is_dir()) == sorted([first, third])
+    (store / "vor-wiederherstellung.json").write_text('{"pfad": "/"}')
+    with pytest.raises(SystemExit, match="1"):
+        cli("kopplung", "freigeben")
+    assert "aufbewahrten Stände" in capsys.readouterr().err
+
+
+def test_unusable_time_in_the_manifest_does_not_fail_a_done_restore(gateway):
+    db, store, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    manifest = store / point / "manifest.json"
+    data = json.loads(manifest.read_text())
+    data["zeit"] = {"uhr": "kein Zeitpunkt", "boot": None}
+    manifest.write_text(json.dumps(data))
+    _measurements(db, 2)
+    result = cli("wiederherstellen", point, *FAILED)
+    assert (result["verlustminuten"], result["zeitbasis"]) == (None, "unbekannt")
+    assert read_rows(db) == [(1,)]
