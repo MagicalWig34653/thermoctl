@@ -762,3 +762,12 @@ test('Beschriftung (Gegenlese C): Namen, die sich nur in Leerzeichen unterscheid
     }
   }
 });
+
+test('Breite (Gegenlese D): breite Zeichen der ergänzenden CJK-Ebenen (U+20000–U+3FFFF) zählen voll', () => {
+  for (const ch of ['\u{20000}', '\u{2A6D6}', '\u{30000}', '\u{3FFFD}']) {
+    assert.ok(Z.estimateTextWidth(ch, 13, false) >= 13, `U+${ch.codePointAt(0)!.toString(16)} zu schmal geschätzt`);
+  }
+  // Über Codepoints, nicht UTF-16-Einheiten: vier Zeichen der Ebene 2 sind vier Breiten, nicht acht.
+  const w = Z.estimateTextWidth('\u{20000}'.repeat(4), 13, false);
+  assert.ok(w >= 4 * 13 && w < 5 * 13, String(w));
+});
