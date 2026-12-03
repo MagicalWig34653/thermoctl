@@ -57,6 +57,28 @@ def database_lock(url: URL, *, require_innodb: bool = False) -> Iterator[None]:
             engine.dispose()
 
 
+def sqlite_require_closed(file: Path) -> None:
+    """Refuse to replace a database another process still has open.
+
+    Every WAL connection, even an idle one, holds a read lock on SQLite's shared
+    byte range (part of the file format, 0x40000002 + 510). Asking for the write
+    lock needs no readable content, so it also works on a damaged database.
+    Closing any descriptor drops this process's POSIX locks on the file: call
+    it only while this process holds no connection to the database.
+    """
+    import fcntl
+
+    if not file.is_file():
+        return
+    with file.open("r+b") as handle:
+        try:
+            fcntl.lockf(handle, fcntl.LOCK_EX | fcntl.LOCK_NB, 510, 0x40000002)
+        except (BlockingIOError, PermissionError):
+            raise DatenpunktFehler(
+                "Die SQLite-Datenbank ist noch geöffnet; zuerst alle Dienste stoppen."
+            ) from None
+
+
 def sqlite_valid(file: Path) -> bool:
     try:
         with closing(sqlite3.connect(file.as_uri() + "?mode=rw", uri=True)) as conn:

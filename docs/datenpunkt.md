@@ -67,6 +67,12 @@ thermoctl datenpunkt --ablage /data/datenpunkte wiederherstellen KENNUNG \
   --grund migration-fehlgeschlagen --dienste-gestoppt
 ```
 
+`--dienste-gestoppt` ist eine Zusage des Aufrufers. Bei SQLite prüft der Befehl
+sie zusätzlich: Hält ein anderer Prozess die Datenbank noch offen (auch ohne
+laufende Anfrage), bricht er ab, bevor etwas ersetzt wird. Grenzen: Die Prüfung
+sieht Verbindungen im WAL-Modus (so arbeitet thermoctl) auf demselben Kernel,
+nicht über ein Netzdateisystem, und nicht die Funkdienste oder MariaDB.
+
 Bei einer nachgewiesenen DB-Beschädigung `--grund db-beschaedigt` verwenden.
 SQLite prüft die vorhandene Datei dabei erneut. Bei einem beschädigten
 Funkspeicher den betroffenen Dienst anhalten und gezielt beispielsweise

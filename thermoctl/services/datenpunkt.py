@@ -29,6 +29,7 @@ from thermoctl.db.datenpunkt_db import (
     mariadb_transfer,
     sqlite_backup,
     sqlite_path,
+    sqlite_require_closed,
     sqlite_valid,
 )
 from thermoctl.db.schema_state import database_heads, migration_head
@@ -424,6 +425,8 @@ def restore_point(
                     stage = Path(temp) / "db"
                     sqlite_backup(point / db_name, stage)
                     sync_path(stage)
+                    # Last check before the rename: writes to the replaced file would be lost.
+                    sqlite_require_closed(target)
                     _publish_restore(
                         stage, target, partial(_keep, root, target.parent), _SQLITE_SIDECARS,
                     )

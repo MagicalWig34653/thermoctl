@@ -879,3 +879,48 @@ def test_unusable_time_in_the_manifest_does_not_fail_a_done_restore(gateway):
     result = cli("wiederherstellen", point, *FAILED)
     assert (result["verlustminuten"], result["zeitbasis"]) == (None, "unbekannt")
     assert read_rows(db) == [(1,)]
+
+
+# The service as it holds its database: its own engine (WAL), one pooled, idle connection.
+_RUNNING_SERVICE = """
+import sys
+from sqlalchemy import text
+from thermoctl.config import get_settings
+from thermoctl.db.engine import create_engine_from_settings
+
+engine = create_engine_from_settings(get_settings())
+with engine.connect() as conn:
+    conn.execute(text("SELECT count(*) FROM sqlite_master")).scalar()
+print("bereit", flush=True)
+sys.stdin.readline()
+engine.dispose()
+"""
+
+
+@pytest.mark.parametrize("reason", ["migration-fehlgeschlagen", "db-beschaedigt"])
+def test_restore_refuses_while_the_service_still_has_the_database_open(gateway, capsys, reason):
+    """Befund 5: --dienste-gestoppt alone is only a claim by the caller."""
+    db, store, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _measurements(db, 2)
+    service = subprocess.Popen(  # noqa: S603 - own interpreter, fixed script
+        [sys.executable, "-c", _RUNNING_SERVICE],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    )
+    restore = ("wiederherstellen", point, "--grund", reason, "--dienste-gestoppt")
+    try:
+        assert service.stdout.readline() == "bereit\n"
+        if reason == "db-beschaedigt":
+            with db.open("r+b") as handle:
+                handle.write(b"defekt" * 20)
+        inode, content = db.stat().st_ino, db.read_bytes()
+        with pytest.raises(SystemExit, match="1"):
+            cli(*restore)
+        assert "noch geöffnet" in capsys.readouterr().err
+        assert (db.stat().st_ino, db.read_bytes()) == (inode, content)
+        assert not list(db.parent.glob(".vor-wiederherstellung-*"))
+    finally:
+        service.communicate("\n", timeout=30)
+    assert cli(*restore)["wiederhergestellt"] == ["db"]
+    assert read_rows(db) == [(1,)]

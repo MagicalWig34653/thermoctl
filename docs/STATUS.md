@@ -10,7 +10,8 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Gegenlese (Karte 0C0A328C): Rotation über einen Zähler statt der Uhrzeit, Verlustminuten über
   die Boot-Laufzeit oder `null`, der ersetzte Stand bleibt bis zum nächsten Datenpunkt erhalten,
   ein abgebrochenes MariaDB-Einspielen sperrt Migration und Start per Markertabelle, und
-  `migration-fehlgeschlagen` prüft den Alembic-Stand. Bedienung und Voraussetzungen stehen im
+  `migration-fehlgeschlagen` prüft den Alembic-Stand. Eine SQLite-Wiederherstellung bricht ab,
+  solange ein anderer Prozess die Datenbank offen hält. Bedienung und Voraussetzungen stehen im
   [Datenpunkt-Handbuch](datenpunkt.md).
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
