@@ -554,8 +554,7 @@ function ownLinesThroughLabels(nodes: ZigbeeNode[], links: ZigbeeLink[], measure
     const lines = ownPolylines(l, links, p.id);
     const crossed = hits(p, p.label.box, lines);
     if (!crossed.length) continue;
-    // Der Koordinator steht samt Namen mittig (Browsertest „Koordinator mittig“): nur darüber oder darunter.
-    const sides = p.kind === 'coordinator' ? (['below', 'above'] as const) : (['below', 'above', 'left', 'right'] as const);
+    const sides = ['below', 'above', 'left', 'right'] as const;
     const free = sides.filter(
       (side) => !hits(p, Z.nodeLabel(info.get(p.id)!, measure, side).box, lines).length,
     );
@@ -627,6 +626,14 @@ test('Beschriftungsseite (Abnahmenetz lange Namen): keine eigene Linie durch die
   const { nodes, links } = acceptanceLongNames();
   assert.deepEqual(ownLinesThroughLabels(nodes, links, Z.estimateTextWidth), [], 'geschätzte Breite');
   assert.deepEqual(ownLinesThroughLabels(nodes, links, wider), [], 'Breite +15 % (wie Canvas)');
+  // Auch der Koordinator wählt alle vier Seiten: Sein Name ist frei von Linien.
+  for (const measure of [Z.estimateTextWidth, wider]) {
+    const l = layoutZigbeeMap(nodes, links, measure);
+    const c = l.nodes.find((p) => p.kind === 'coordinator')!;
+    const abs = { x0: c.x + c.label.box.x0, x1: c.x + c.label.box.x1, y0: c.y + c.label.box.y0, y1: c.y + c.label.box.y1 };
+    const crossed = ownPolylines(l, links, c.id).filter((ln) => ln.pts.some((q, i) => i > 0 && segmentHitsBox(ln.pts[i - 1], q, abs)));
+    assert.deepEqual(crossed.map((ln) => ln.key), [], `Koordinator (${c.label.side})`);
+  }
 });
 
 test('Beschriftungsseite: keine eigene Linie durch die eigene Beschriftung (übrige Netze)', () => {
@@ -668,7 +675,7 @@ function moreCrossingsThanNeeded(nodes: ZigbeeNode[], links: ZigbeeLink[], measu
       const abs = { x0: p.x + box.x0, x1: p.x + box.x1, y0: p.y + box.y0, y1: p.y + box.y1 };
       return lines.filter((ln) => ln.pts.some((q, i) => i > 0 && segmentHitsBox(ln.pts[i - 1], q, abs))).length;
     };
-    const sides = p.kind === 'coordinator' ? (['below', 'above'] as const) : (['below', 'above', 'left', 'right'] as const);
+    const sides = ['below', 'above', 'left', 'right'] as const;
     const best = Math.min(...sides.map((side) => count(Z.nodeLabel(info.get(p.id)!, measure, side).box)));
     const now = count(p.label.box);
     if (now > best) found.push(`${p.name}: ${now} eigene Linien durch die Beschriftung (${p.label.side}), möglich wären ${best}`);
