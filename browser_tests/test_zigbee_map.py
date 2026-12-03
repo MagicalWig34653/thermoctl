@@ -237,6 +237,11 @@ def _shot(
     plain = os.environ.get("THERMOCTL_SHOT_PLAIN") == "1"
     handle = target.element_handle()
     page.evaluate(_MARK, [handle, plain, block])
+    # Die Maus steht sonst, wo der Test zuletzt geklickt hat (etwa „Karte neu abrufen“); nach dem
+    # Verschieben der Seite liegt dort womöglich eine Verbindung, und das Bild zeigt deren
+    # LQI-Hover. Oben links liegt die feste Kopfleiste, nie das Diagramm. Eine Auswahl (Klick)
+    # bleibt bestehen und wird in der Bildunterschrift genannt.
+    page.mouse.move(0, 0)
     page.wait_for_timeout(150)
     image = page.screenshot()
     page.evaluate(_UNMARK, handle)
@@ -607,7 +612,8 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         _shot(
             page, scheme, width, "netzkarte",
             f"Name, Raum und Hinweis von „Keller Heizung“ stehen {where}, abgewandt von der roten "
-            "Verbindung; der rote gestrichelte Warnring berührt sie nicht.",
+            "Verbindung; der rote gestrichelte Warnring berührt sie nicht. „Keller Heizung“ ist in "
+            "der Liste angewählt, deshalb steht der LQI-Wert seiner Verbindung im Diagramm.",
             page.locator("[data-node][data-weak=true]").filter(has_text="Keller Heizung"),
             block="center",
         )
@@ -869,7 +875,8 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
                 + (", hier an den linken Rand geschoben" if width < 500 else ", mittig")
                 + "; am Rand Abgeschnittenes erscheint beim Verschieben ganz."
                 if wide
-                else "."
+                else ". Alle 30 Knoten stehen samt Namen ganz im Rahmen, nichts ist angeschnitten "
+                "und es gibt nichts zu verschieben (kein Hinweis „seitlich verschiebbar“)."
             ),
             container,
         )
@@ -1025,6 +1032,15 @@ def test_long_and_wide_names_are_complete_and_do_not_overlap(
 def test_e2e_long_names_wrap_at_word_boundaries(
     browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme, width: int
 ) -> None:
+    """Ganze Namen, Umbruch an Wortgrenzen, keine Linie durch fremde Symbole.
+
+    Erster Ausschnitt: Nachforderung Runde 5, Befund 1 ersetzt die Runde-4-Regel „anfangs auf den
+    Koordinator zentriert, in jeder Breite“. Bei 1280 px passt beides zusammen, dort bleibt die
+    Zentrierung. Auf 390 px liegen beide schwachen Geräte links und sind mit Beschriftung
+    breiter, als der zentrierte Ausschnitt links vom Koordinator zeigt; dort gilt: das
+    Koordinatorsymbol und jedes schwache Gerät (Symbol, Name, „Repeater nötig?“) stehen ganz im
+    ersten Ausschnitt. (Im 30-Knoten-Netz auf 390 px passt die Zentrierung weiter, siehe
+    `test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap`.)"""
     server, _ = zigbee_e2e
     page, errors = _open(browser, server, scheme, width)
     try:
@@ -1036,22 +1052,172 @@ def test_e2e_long_names_wrap_at_word_boundaries(
         report = diagram.evaluate(_LABEL_REPORT)
         assert report["overlaps"] == [], report["overlaps"]
         assert diagram.evaluate(_LINKS_THROUGH_NODES) == []
-        assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
+        if width < 500:
+            assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+            weak = page.locator("[data-node][data-weak=true]")
+            expect(weak).to_have_count(2)
+            expect(weak.get_by_text("Repeater nötig?", exact=True)).to_have_count(1)
+            assert _clipped(page, "[data-node][data-weak=true]") == []
+        else:
+            assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
         _no_horizontal_scroll(page)
         container = page.get_by_test_id("zg-scroll")
         _shot(
             page, scheme, width, "lange-namen",
             "Namen über 24 Zeichen stehen vollständig und brechen nur an Wortgrenzen um "
             + (
-                "(„Zwischenstecker Arbeitszimmer Obergeschoss“, „Fensterkontakt Schlafzimmer "
-                "Nord“). Der Bereich ist seitlich verschiebbar; am Rand Abgeschnittenes erscheint "
-                "beim Verschieben ganz."
+                "(„Zwischenstecker Arbeitszimmer Obergeschoss“). Erster Ausschnitt: beide "
+                "schwachen Geräte stehen ganz darin, „Keller Heizung“ mit Raum und „Repeater "
+                "nötig?“, dazu „Verwaist Fühler“ und der Koordinator. Der Bereich ist seitlich "
+                "verschiebbar; rechts Abgeschnittenes erscheint beim Verschieben ganz."
                 if width < 500
                 else "(„Fensterkontakt Schlafzimmer Nord“ und „… Süd“ sind unterscheidbar)."
             ),
             container,
             block="center",
         )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# -- Runde 5: im Anfangszustand nichts angeschnitten -----------------------------------------------
+
+# Was von Symbol und Beschriftungen der gewählten Knoten außerhalb des sichtbaren Rahmens des
+# Scrollbereichs liegt (getBoundingClientRect gegen den Bereich, 0,5 px Rundung).
+_CLIPPED = """(e, [selector, withText]) => {
+    const view = e.getBoundingClientRect();
+    const found = [];
+    for (const g of e.querySelectorAll(selector)) {
+        const name = g.querySelector(':scope > title').textContent.split(' · ')[0];
+        const shape = [...g.querySelectorAll(':scope > rect, :scope > circle')]
+            .find((s) => s.getAttribute('fill') !== 'none');
+        const parts = [['Symbol', shape], ...(withText ? [...g.querySelectorAll(':scope > text')]
+            .map((t) => [`„${t.textContent}“`, t]) : [])];
+        for (const [what, el] of parts) {
+            const r = el.getBoundingClientRect();
+            if (r.left < view.left - 0.5 || r.right > view.right + 0.5
+                || r.top < view.top - 0.5 || r.bottom > view.bottom + 0.5) {
+                found.push(`${name}: ${what} ${r.left.toFixed(0)}–${r.right.toFixed(0)} `
+                    + `außerhalb ${view.left.toFixed(0)}–${view.right.toFixed(0)}`);
+            }
+        }
+    }
+    return found;
+}"""
+
+
+def _clipped(page: Page, selector: str, *, with_text: bool = True) -> list[str]:
+    """Was von Symbol (und Beschriftungen) der Knoten außerhalb des sichtbaren Ausschnitts liegt."""
+    return list(page.get_by_test_id("zg-scroll").evaluate(_CLIPPED, [selector, with_text]))
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_many_nodes_fit_the_frame_at_1280_without_scrolling(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme
+) -> None:
+    """Runde 5, Befund 1: Bei 1280 px passen 30 Knoten samt ganzer Namen in den Rahmen; im
+    Anfangszustand ist kein Symbol und keine Beschriftung angeschnitten, nichts zu verschieben."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, 1280)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        container = page.get_by_test_id("zg-scroll")
+        state = container.evaluate(_SCROLL_STATE)
+        assert state["scrollWidth"] <= state["clientWidth"], state
+        assert _clipped(page, "[data-node]") == []
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+        report = page.get_by_test_id("zg-diagram").evaluate(_LABEL_REPORT)
+        assert report["overlaps"] == [], report["overlaps"]
+        assert report["small"] == [], report["small"]
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("zigbee_e2e", ["long"], indirect=True)
+def test_e2e_first_view_on_a_phone_shows_the_weak_devices_whole(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme
+) -> None:
+    """Runde 5, Befund 1: Auf 390 px zeigt der erste Ausschnitt jedes schwache Gerät ganz, mit
+    Symbol, Namen und „Repeater nötig?“; verschieben lässt sich weiterhin."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(11)
+        weak = page.locator("[data-node][data-weak=true]")
+        expect(weak).to_have_count(2)
+        expect(weak.get_by_text("Repeater nötig?", exact=True)).to_have_count(1)
+        assert _clipped(page, "[data-node][data-weak=true]") == []
+        container = page.get_by_test_id("zg-scroll")
+        state = container.evaluate(_SCROLL_STATE)
+        if state["scrollWidth"] > state["clientWidth"] + 1:
+            expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+                "Diagramm seitlich verschiebbar"
+            )
+        else:
+            expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize(
+    ("zigbee_e2e", "count"), [("long", 11), ("many", 30)], indirect=["zigbee_e2e"]
+)
+def test_e2e_first_view_is_set_when_the_area_becomes_scrollable_only_after_a_resize(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], count: int
+) -> None:
+    """Codex-Review zu Runde 5: Bei 1280 px passt das Netz, nichts ist verschiebbar. Wird das
+    Fenster danach auf 390 px verkleinert, kommt der erste Ausschnitt genau dann — derselbe wie
+    beim Öffnen direkt auf 390 px, Koordinatorsymbol und schwache Geräte ganz zu sehen —, nicht
+    nur der Hinweis. Hat der Nutzer danach selbst verschoben, springt der Ausschnitt bei weiteren
+    Größenänderungen nicht mehr."""
+    server, _ = zigbee_e2e
+    phone, errors_phone = _open(browser, server, "light", 390)
+    try:
+        phone.get_by_test_id("zg-refresh").click()
+        expect(phone.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(phone.locator("[data-node]")).to_have_count(count)
+        expect(phone.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        wanted = phone.get_by_test_id("zg-scroll").evaluate(_SCROLL_STATE)["scrollLeft"]
+        assert errors_phone == []
+    finally:
+        phone.context.close()
+
+    page, errors = _open(browser, server, "light", 1280)
+    try:
+        expect(page.locator("[data-node]")).to_have_count(count, timeout=20_000)
+        container = page.get_by_test_id("zg-scroll")
+        state = container.evaluate(_SCROLL_STATE)
+        assert state["scrollWidth"] <= state["clientWidth"] + 1, state
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        if count == 11:
+            assert _clipped(page, "[data-node][data-weak=true]") == []
+
+        # Der Nutzer verschiebt selbst; weitere Größenänderungen setzen den Ausschnitt nicht neu.
+        target = 0 if wanted > 0 else 40
+        container.evaluate("(e, x) => { e.scrollLeft = x; }", target)
+        page.wait_for_timeout(100)
+        page.set_viewport_size({"width": 380, "height": 844})
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == target
         assert errors == []
     finally:
         page.context.close()

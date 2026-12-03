@@ -66,10 +66,18 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Seite eigene Linien laufen (Router mit Linien in alle Richtungen), kreuzt eine den Namen (Halo hält ihn
   lesbar). Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
   berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol (samt
-  Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Beschriftungen werden nie kleiner als 11 px: Passt
-  das Diagramm nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm
-  seitlich verschiebbar“. Der Ausschnitt ist waagerecht symmetrisch um den Koordinator, er steht anfangs
-  mittig. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Jeder Ring liegt so eng, wie die
+  Beschriftungen es zulassen (erster überlappungsfreier Radius in groben Schritten, per Bisektion auf etwa
+  einen Punkt verfeinert; nicht zwingend der kleinste überhaupt, weil Überlappung nicht monoton ist). Alle Schriften im Diagramm haben 13 Einheiten; es
+  wird bis 11/13 verkleinert, Schrift also nie unter 11 px (30 Geräte passen so bei 1280 px Fensterbreite
+  ohne Verschieben in den Rahmen; der Diagrammbereich reicht bis an den Kartenrand). Passt es auch dann
+  nicht, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm seitlich verschiebbar“
+  (nur dann). Der Ausschnitt ist waagerecht symmetrisch um den Koordinator. Der erste Ausschnitt steht auf
+  dem Koordinator, so wenig wie nötig verschoben, dass die schwachen Knoten (schwächste zuerst, solange
+  sie zusammen hineinpassen) samt Namen und „Repeater nötig?“ ganz zu sehen sind; das Koordinatorsymbol
+  bleibt dabei immer ganz sichtbar, gerundet wird zur sicheren Seite. Gesetzt wird er einmal, sobald der
+  Bereich erstmals verschiebbar ist (auch erst nach einer Größenänderung des Fensters); nachdem der
+  Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen der Karte. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
   Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
   nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
   mit einem Nachbau. Der Kopf nennt die Quelle

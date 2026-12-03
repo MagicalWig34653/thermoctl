@@ -53,9 +53,62 @@ export function nodesWeakestFirst(nodes: ZigbeeNode[]): ZigbeeNode[] {
   });
 }
 
-/** Kleinster Maßstab des Diagramms: Die kleinste Beschriftung (12 Einheiten) bleibt damit bei
- *  mindestens 11 CSS-px. Passt das Diagramm so nicht ins Fenster, wird es seitlich verschiebbar. */
-export const DIAGRAM_MIN_SCALE = 11 / 12;
+/** Kleinster Maßstab des Diagramms: Die kleinste Schrift darin (13 Einheiten: Name, Raum, Hinweis,
+ *  LQI) bleibt damit bei mindestens 11 CSS-px. Bis dahin wird das Diagramm verkleinert, damit
+ *  größere Netze ohne Verschieben in den Rahmen passen; erst darunter wird es seitlich verschiebbar. */
+export const DIAGRAM_MIN_SCALE = 11 / 13;
+
+/** Waagrechte Lage im Inhalt eines Scrollbereichs (px), etwa ein Symbol samt Beschriftung. */
+export interface Span { x0: number; x1: number }
+
+/** Anfangsausschnitt eines seitlich verschiebbaren Diagramms (`scrollLeft`, alles in px des
+ *  Inhalts). Vorrang hat das Koordinatorsymbol (`coordinator`): Es steht ganz im Ausschnitt, wenn es
+ *  überhaupt hineinpasst. Dazu kommen die schwachen Knoten (`weak`, je Symbol samt Warnzeichen und
+ *  Beschriftung) in der Reihenfolge der Liste (schwächste zuerst); ein Knoten, der mit dem schon
+ *  Gezeigten nicht mehr in die Breite passt, wird übersprungen. Unter allen Lagen, die das erfüllen,
+ *  gilt die, die am wenigsten von der Mitte auf dem Koordinator abweicht. Ganzzahlig und zur sicheren
+ *  Seite gerundet: Ein bündig liegender Rand (etwa 30,6) wird nicht durch Runden angeschnitten. */
+export function initialScrollLeft(view: number, content: number, coordinator: Span, weak: Span[]): number {
+  const max = Math.max(0, Math.floor(content - view));
+  // Ganzzahlige Lagen, in denen [lo, hi] ganz im Ausschnitt [left, left + view] steht.
+  const range = (lo: number, hi: number) => [Math.max(0, Math.ceil(hi - view)), Math.min(max, Math.floor(lo))];
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const s of [coordinator, ...weak]) {
+    const [a, b] = range(Math.min(lo, s.x0), Math.max(hi, s.x1));
+    if (a > b) continue;
+    lo = Math.min(lo, s.x0);
+    hi = Math.max(hi, s.x1);
+  }
+  const [a, b] = range(lo, hi);
+  const centered = Math.round((coordinator.x0 + coordinator.x1) / 2 - view / 2);
+  return Math.min(b, Math.max(a, centered));
+}
+
+/** Ein Scrollbereich, wie ihn `initialAlignment` braucht (im Browser das Element selbst). */
+export interface ScrollArea { readonly clientWidth: number; readonly scrollWidth: number; scrollLeft: number }
+
+/** Setzt den Anfangsausschnitt eines Scrollbereichs genau einmal: bei der ersten Messung, in der
+ *  der Bereich eine Breite hat und seitlich verschiebbar ist — auch wenn das erst nach einer
+ *  Größenänderung so ist (erste Messung mit Breite 0, Fenster später schmaler). Danach, oder sobald
+ *  der Nutzer selbst verschoben hat (`userScrolled`), bleibt der Ausschnitt, wo er ist; auch eine
+ *  neu geladene Karte setzt ihn nicht zurück. `measure` meldet, ob der Bereich verschiebbar ist. */
+export function initialAlignment(el: ScrollArea, target: () => number) {
+  let done = false;
+  return {
+    measure(): boolean {
+      const wide = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
+      if (wide && !done) {
+        done = true;
+        el.scrollLeft = target();
+      }
+      return wide;
+    },
+    userScrolled() {
+      done = true;
+    },
+  };
+}
 
 /** Woher die Karte stammt (Kopf der Seite). Bei externer Quelle nur der Hostname, nie Zugangsdaten. */
 export function sourceText(source: ZigbeeMapSource): string {

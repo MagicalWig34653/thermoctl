@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { MoveHorizontal, RefreshCw, TriangleAlert } from '@lucide/svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
@@ -7,10 +7,12 @@
   import { toFailure } from '$lib/rooms/logic';
   import {
     DIAGRAM_MIN_SCALE, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    initialAlignment, initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
-  import { LQI_LABEL, canvasMeasure, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
+  import {
+    LQI_LABEL, NAME_SIZE, SMALL_SIZE, canvasMeasure, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode,
+  } from '$lib/devices/zigbee-layout';
   import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
 
   // Zigbee-Netz: Karte aus Zigbee2MQTT (`/ui-api/zigbee-map`). Empfangsstärke nur als LQI; RSSI liefert
@@ -114,22 +116,57 @@
   });
   const groups = $derived(groupByRoom ? roomGroups : [['', rows] as const]);
 
-  // Große Netze: Das Diagramm wird nie so klein, dass Beschriftungen unter 11 px fallen; es steht
-  // dann in einem eigenen, seitlich verschiebbaren Bereich, anfangs auf den Koordinator zentriert.
+  // Große Netze: Das Diagramm wird bis `DIAGRAM_MIN_SCALE` verkleinert, nie so weit, dass eine
+  // Schrift unter 11 px fällt; passt es dann noch nicht, steht es in einem eigenen, seitlich
+  // verschiebbaren Bereich. Der erste Ausschnitt zeigt das Koordinatorsymbol ganz und so viele
+  // schwache Knoten wie möglich (`initialScrollLeft`). Gesetzt wird er einmal, sobald der Bereich
+  // erstmals verschiebbar ist, auch erst nach einer Größenänderung (`initialAlignment`); danach,
+  // und nachdem der Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen.
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollable = $state(false);
+  let alignment = $state.raw<ReturnType<typeof initialAlignment> | null>(null);
+  const weakFirst = $derived(rows.filter((n) => n.weak).map((n) => n.id));
+  function firstView(el: HTMLDivElement): number {
+    // Lage im Inhalt (px) aus dem gezeichneten Diagramm: Symbol, Warnzeichen und Beschriftung.
+    const box = el.getBoundingClientRect();
+    const span = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      return { x0: r.left - box.left + el.scrollLeft, x1: r.right - box.left + el.scrollLeft };
+    };
+    const groups = new Map([...el.querySelectorAll<SVGGElement>('[data-node]')].map((g) => [g.dataset.node, g]));
+    const symbol = el.querySelector('[data-node][data-kind=coordinator] > rect');
+    const c = symbol ? span(symbol) : { x0: el.scrollWidth / 2, x1: el.scrollWidth / 2 };
+    const spans = untrack(() => weakFirst).flatMap((id) => {
+      const g = groups.get(id);
+      return g ? [span(g)] : [];
+    });
+    return initialScrollLeft(el.clientWidth, el.scrollWidth, c, spans);
+  }
   $effect(() => {
     const el = scroller;
-    const l = layout;
-    if (!el || !l) return;
-    const update = () => (scrollable = el.scrollWidth > el.clientWidth + 1);
-    update();
-    const svg = el.querySelector('svg');
-    // Der Ausschnitt ist waagerecht symmetrisch um den Koordinator: Mitte des Bereichs = Koordinator.
-    if (svg && scrollable) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-    const observer = new ResizeObserver(update);
+    if (!el) return;
+    const a = initialAlignment(el, () => firstView(el));
+    const check = () => (scrollable = a.measure());
+    // Bereich und Diagramm beobachten: Verschiebbar wird es, wenn der Bereich schmaler oder das
+    // Diagramm breiter wird.
+    const observer = new ResizeObserver(check);
     observer.observe(el);
-    return () => observer.disconnect();
+    const svg = el.querySelector('svg');
+    if (svg) observer.observe(svg);
+    const scrolled = () => a.userScrolled();
+    el.addEventListener('scroll', scrolled, { passive: true });
+    alignment = a;
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', scrolled);
+      alignment = null;
+    };
+  });
+  // Neue Karte: neu messen (Hinweis „verschiebbar“), den Ausschnitt nur setzen, wenn noch nie geschehen.
+  $effect(() => {
+    void layout;
+    const a = alignment;
+    if (a) scrollable = a.measure();
   });
 
   const nodeR = nodeRadius;
@@ -288,7 +325,7 @@
            für fokussierte Scrollbereiche). -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
-        class="zg-scroll overflow-x-auto overscroll-x-contain rounded-lg"
+        class="zg-scroll -mx-3 overflow-x-auto overscroll-x-contain rounded-lg sm:-mx-4"
         data-testid="zg-scroll"
         bind:this={scroller}
         tabindex="0"
@@ -353,14 +390,14 @@
               {/if}
               <!-- Ganzer Name, an Wortgrenzen umbrochen; auf der Seite des Symbols, die keine eigene Linie schneidet.
                    white-space: pre: Leerzeichenfolgen bleiben sichtbar („Router  Flur“ ist nicht „Router Flur“). -->
-              <text text-anchor={lb.anchor} font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" style="white-space: pre" data-label-side={lb.side}
+              <text text-anchor={lb.anchor} font-size={NAME_SIZE} font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" style="white-space: pre" data-label-side={lb.side}
                 >{#each lb.lines as line, i (i)}<tspan x={lb.x} y={lb.baselines[i]}>{line}</tspan>{/each}</text
               >
               {#if lb.room}
-                <text x={lb.x} y={lb.baselines[lb.lines.length]} text-anchor={lb.anchor} font-size="12" class="zg-halo fill-muted-foreground">{lb.room}</text>
+                <text x={lb.x} y={lb.baselines[lb.lines.length]} text-anchor={lb.anchor} font-size={SMALL_SIZE} class="zg-halo fill-muted-foreground">{lb.room}</text>
               {/if}
               {#if lb.hint}
-                <text x={lb.x} y={lb.baselines[lb.lines.length + (lb.room ? 1 : 0)]} text-anchor={lb.anchor} font-size="12" font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{lb.hint}</text>
+                <text x={lb.x} y={lb.baselines[lb.lines.length + (lb.room ? 1 : 0)]} text-anchor={lb.anchor} font-size={SMALL_SIZE} font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{lb.hint}</text>
               {/if}
             </g>
           {/each}
