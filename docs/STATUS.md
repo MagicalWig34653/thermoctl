@@ -37,8 +37,8 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   mit einem Nachbau. Der Kopf nennt die Quelle
   („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
   API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
-  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach
-  (Kennzahl „Schwache Knoten“, Referenz für Fleet). LQI läuft von 0 bis 255,
+  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach,
+  auch bei gutem LQI eines getrennten Gerätepaars (Kennzahl „Schwache Knoten“, Referenz für Fleet). LQI läuft von 0 bis 255,
   mittel ist 60–129, gut ab 130. Zigbee2MQTT liefert keinen RSSI für die Karte.
   `GET /ui-api/zigbee-map` benötigt anlagenweites `device.read`, der manuelle Abruf zusätzlich
   `device.manage`. Die Sperre beträgt 300 s je Prozess, die Wartezeit auf eine Antwort 180 s.

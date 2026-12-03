@@ -238,7 +238,9 @@ def _evaluate(raw_nodes: list[Any], raw_links: list[Any]) -> NetworkMap:
             network_address=_int(raw.get("networkAddress")),
             manufacturer=_text(raw.get("manufacturerName")), model=_text(raw.get("modelID")),
             last_seen=_last_seen(raw.get("lastSeen")), depth=depth.get(ident),
-            best_lqi=best.get(ident), weak=is_weak(kind, best.get(ident)),
+            best_lqi=best.get(ident),
+            # Ohne Pfad zum Koordinator ist ein Gerät schwach, egal welcher LQI (Legende, Fleet).
+            weak=is_weak(kind, best.get(ident)) or (kind != "coordinator" and ident not in depth),
             hint=hint_for(kind, best.get(ident)),
         )
         for ident, (name, kind, raw) in heads.items()
