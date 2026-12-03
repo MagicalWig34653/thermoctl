@@ -1,6 +1,9 @@
-// Deterministisches Layout der Zigbee-Netzkarte (rein, kein Zufall): Der Koordinator liegt in der
-// Mitte, Router auf Ringen nach Sprungtiefe, Endgeräte als kleiner Fächer nach außen um ihren
-// stärksten Router. Was nicht erreichbar ist (Tiefe unbekannt) liegt auf dem äußersten Ring.
+// Deterministisches Layout der Zigbee-Netzkarte (rein, kein Zufall), als radialer Baum: Der
+// Koordinator liegt in der Mitte, jeder andere Knoten genau auf dem Ring seines Abstands zum
+// Koordinator (Radius hängt nur vom Abstand ab). Jeder Knoten hängt am stärksten Nachbarn weiter
+// innen; Kinder liegen im Winkelbereich ihres Elternknotens, damit Verbindungen nicht quer durch
+// fremde Äste laufen. Knoten ohne Pfad liegen auf einem eigenen äußersten Ring. Die Ringradien
+// wachsen so weit, bis sich keine zwei Beschriftungsflächen mehr überlappen.
 // Gleiche Karte ergibt gleiche Koordinaten, egal in welcher Reihenfolge der Server liefert.
 import type { ZigbeeLink, ZigbeeNode, ZigbeeNodeKind } from './zigbee-types';
 
@@ -10,7 +13,7 @@ export interface PlacedNode {
   kind: ZigbeeNodeKind;
   x: number;
   y: number;
-  /** 0 = Koordinator, 1.. = Ring der Router; Endgeräte tragen den Ring ihres Routers. */
+  /** 0 = Koordinator, sonst der Abstand (Sprungzahl); Knoten ohne Pfad tragen den äußersten Ring. */
   ring: number;
   /** Stärkster Nachbar weiter innen (Router bzw. Koordinator), sonst null. */
   parent: string | null;
@@ -24,59 +27,78 @@ export interface ZigbeeLayout {
   nodes: PlacedNode[];
   /** Enger Ausschnitt um alle Knoten (für den viewBox); Koordinaten wie `nodes`. */
   bounds: { x: number; y: number; width: number; height: number };
-  /** Radien der gezeichneten Ringe (für die Hilfslinien), ohne den Koordinator. */
+  /** Radius je Ring: `rings[d - 1]` für Abstand d, der letzte Eintrag ist bei Knoten ohne Pfad deren Ring. */
   rings: number[];
 }
 
 export const NODE_LABEL_LENGTH = 24;
-const ROUTER_W = 78; // Platz entlang des Rings je Router ohne Endgeräte
-const END_SPACING = 82; // Mindestabstand der Endgeräte in einer Reihe
-const END_FIRST = 92; // Mindestabstand der ersten Endgeräte-Reihe zum Router
+/** Halbe Breite eines Zeichens der Beschriftung (13 px, auch halbfett) in Diagrammeinheiten. */
+const HALF_CHAR = 3.9;
+/** Zeilenabstand unter dem Namen: Die Zeilenboxen (13 und 12 px) berühren sich nicht. */
+export const LABEL_LINE = 16;
+const LINE = LABEL_LINE;
 const FOOT_GAP = 6; // Luft zwischen zwei Beschriftungsflächen
-const PER_ROW = 3;
-const RING_GAP = 120;
-const FIRST_RING = 140;
+const FIRST_RING = 110;
+const RING_GAP = 90; // Mindestabstand zweier Ringe
 const MARGIN = 70;
-// Erster Sektor beginnt schräg, damit zwei Router nicht auf einer Waagerechten landen (mehr Höhe genutzt).
-const START = -Math.PI / 4;
 const MIN_HALF = 120;
+/** Höchstens so viel Winkel je Blatt (radialer Baum): kleine Äste bleiben eng beim Elternknoten. */
+const LEAF_ANGLE = (40 * Math.PI) / 180;
+/** Höchstens so viel Winkel für die Kinder eines Routers: Linien laufen nicht durch die Mitte. */
+const MAX_CHILD_WEDGE = (300 * Math.PI) / 180;
 
-interface Entry {
-  node: ZigbeeNode;
-  ring: number;
-  unreachable: boolean;
-  parent: string | null;
-  children: ZigbeeNode[];
-  width: number;
-  angle: number;
+/** Radius des Knotensymbols (Koordinator, Router, Endgerät). */
+export const nodeRadius = (kind: ZigbeeNodeKind): number => (kind === 'coordinator' ? 21 : kind === 'router' ? 16 : 11);
+
+/** Grundlinie des Namens unter dem Knoten. Schwache Knoten tragen einen Warnring (Radius r + 9,
+ *  Strich 3,5): Der Name beginnt mit Luft darunter, damit der Ring ihn nicht schneidet. */
+export const labelBase = (kind: ZigbeeNodeKind, weak: boolean): number => nodeRadius(kind) + (weak ? 30 : 15);
+
+/** Name für das Diagramm: Lange Namen werden in der Mitte gekürzt, damit das Unterscheidende am
+ *  Ende („Gerät 12“) sichtbar bleibt; höchstens `NODE_LABEL_LENGTH` Zeichen. */
+export function diagramName(name: string, max = NODE_LABEL_LENGTH): string {
+  if (name.length <= max) return name;
+  let tail = name.slice(-Math.floor((max - 1) / 2));
+  const cut = tail.search(/[\s,]\S/);
+  if (cut >= 0 && cut < tail.length - 3) tail = tail.slice(cut + 1);
+  const head = name.slice(0, max - 1 - tail.length).trimEnd();
+  return `${head}…${tail}`;
 }
 
+const nameChars = (n: { name: string }) => diagramName(n.name).length;
+
 /** Fläche, die Symbol, Warnzeichen und Beschriftung (Name, Raum, Hinweis) eines Knotens belegen;
- *  deckt sich mit `labelObstacles`. Die Höhe folgt der tatsächlichen Zeilenzahl. */
+ *  deckt `labelObstacles` ab. Die Höhe folgt der tatsächlichen Zeilenzahl. */
 export function nodeFootprint(n: ZigbeeNode): { halfW: number; top: number; bottom: number } {
   const r = nodeRadius(n.kind);
   const reach = r + (n.weak ? 24 : 4);
   const chars = Math.max(
-    Math.min(n.name.length, NODE_LABEL_LENGTH),
+    nameChars(n),
     n.hint ? n.hint.length : 0,
     n.rooms.length ? Math.min(n.rooms.join(', ').length, 16) : 0,
   );
   const lines = 1 + (n.rooms.length ? 1 : 0) + (n.hint ? 1 : 0);
-  return { halfW: Math.max(chars * 3.7, reach), top: -reach, bottom: r + (n.weak ? 22 : 15) + 4 + (lines - 1) * 14 };
+  return { halfW: Math.max(chars * HALF_CHAR, reach), top: -reach, bottom: labelBase(n.kind, n.weak) + 4 + (lines - 1) * LINE };
 }
 
-/** Kleinster Abstand zweier gleich großer Flächen (w × h) entlang der Richtung (dx, dy), bei dem sie
- *  sich nicht überlappen: waagerecht oder senkrecht getrennt genügt. */
+/** Kleinster Abstand zweier Flächen (w × h) entlang der Richtung (dx, dy), bei dem sie sich nicht
+ *  überlappen: waagerecht oder senkrecht getrennt genügt. */
 function clearance(w: number, h: number, dx: number, dy: number): number {
-  const ax = Math.abs(dx);
-  const ay = Math.abs(dy);
-  const sx = ax < 1e-9 ? Infinity : w / ax;
-  const sy = ay < 1e-9 ? Infinity : h / ay;
+  const sx = Math.abs(dx) < 1e-9 ? Infinity : w / Math.abs(dx);
+  const sy = Math.abs(dy) < 1e-9 ? Infinity : h / Math.abs(dy);
   return Math.min(sx, sy);
 }
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const round = (v: number) => Math.round(v * 100) / 100;
+
+interface Tree {
+  node: ZigbeeNode;
+  ring: number;
+  children: Tree[];
+  weight: number;
+  angle: number;
+}
 
 export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink[]): ZigbeeLayout {
   const nodes = [...inputNodes].sort(byId);
@@ -93,175 +115,115 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
   for (const list of neighbours.values()) list.sort((a, b) => b.lqi - a.lqi || (a.id < b.id ? -1 : 1));
 
   const coordinator = nodes.find((n) => n.kind === 'coordinator') ?? null;
+  const others = nodes.filter((n) => n !== coordinator);
+  const maxDepth = Math.max(0, ...others.map((n) => (n.depth === null ? 0 : Math.max(1, n.depth))));
+  const lostRing = maxDepth + 1;
+  const ringOf = (n: ZigbeeNode) => (n === coordinator ? 0 : n.depth === null ? lostRing : Math.max(1, n.depth));
   const isHub = (n: ZigbeeNode) => n.kind !== 'end_device';
-  const ringOf = (n: ZigbeeNode) => (n.depth === null ? null : Math.max(1, n.depth));
 
-  const hubs = nodes.filter((n) => isHub(n) && n !== coordinator);
-  const maxDepth = Math.max(0, ...hubs.map((n) => ringOf(n) ?? 0));
-  // Router je Ring in einem Durchlauf gruppieren (statt je Ring neu zu filtern).
-  const hubsByRing = new Map<number, ZigbeeNode[]>();
-  const lostHubs: ZigbeeNode[] = [];
-  for (const n of hubs) {
-    const ring = ringOf(n);
-    if (ring === null) lostHubs.push(n);
-    else if (hubsByRing.has(ring)) hubsByRing.get(ring)!.push(n);
-    else hubsByRing.set(ring, [n]);
-  }
-
-  // Endgeräte: stärkster Router (oder Koordinator) als Elternteil.
-  const childrenOf = new Map<string, ZigbeeNode[]>();
-  const orphans: ZigbeeNode[] = [];
+  // Elternknoten: stärkster Router/Koordinator weiter innen. Ohne Pfad gibt es keinen.
   const parentOf = new Map<string, string | null>();
-  for (const n of nodes.filter((x) => x.kind === 'end_device')) {
-    const p = neighbours.get(n.id)!.find((x) => isHub(known.get(x.id)!));
-    parentOf.set(n.id, p?.id ?? null);
-    if (p) {
-      const list = childrenOf.get(p.id);
-      if (list) list.push(n);
-      else childrenOf.set(p.id, [n]);
-    } else orphans.push(n);
-  }
-  const kids = (id: string) => childrenOf.get(id) ?? [];
-  /** Größte Beschriftungsfläche (Breite, Höhe) in der Gruppe aus Router und seinen Endgeräten. */
-  const groupBox = (hub: ZigbeeNode) => {
-    let w = 0;
-    let h = 0;
-    for (const c of [hub, ...kids(hub.id)]) {
-      const f = nodeFootprint(c);
-      w = Math.max(w, 2 * f.halfW + FOOT_GAP);
-      h = Math.max(h, f.bottom - f.top + FOOT_GAP);
-    }
-    return { w, h };
-  };
-  const widthOf = (hub: ZigbeeNode) => {
-    const n = kids(hub.id).length;
-    return n === 0 ? ROUTER_W : Math.max(ROUTER_W, Math.min(PER_ROW, n) * Math.max(END_SPACING, groupBox(hub).w) + 20);
-  };
-
-  const placed = new Map<string, PlacedNode>();
-  const cx0 = 0;
-  const cy0 = 0; // zunächst um den Ursprung, am Ende in die Fläche verschoben
-  const put = (n: ZigbeeNode, x: number, y: number, ring: number, unreachable: boolean) =>
-    placed.set(n.id, {
-      id: n.id, name: n.name, kind: n.kind, x, y, ring, unreachable,
-      parent: n.kind === 'coordinator' ? null : n.kind === 'end_device' ? (parentOf.get(n.id) ?? null) : upstream(n),
-    });
-  // Stärkster Nachbar weiter innen für Router.
-  function upstream(n: ZigbeeNode): string | null {
+  for (const n of others) {
     const ring = ringOf(n);
-    const list = neighbours.get(n.id)!;
-    for (const x of list) {
+    const p = ring === lostRing ? undefined : neighbours.get(n.id)!.find((x) => {
       const other = known.get(x.id)!;
-      if (other === coordinator) return other.id;
-      if (isHub(other) && ring !== null && (ringOf(other) ?? Infinity) < ring) return other.id;
-    }
-    return null;
-  }
-
-  /** Fächer der Endgeräte eines Routers nach außen, `angle` ist die Richtung vom Mittelpunkt.
-   *  Abstände ergeben sich aus der Beschriftungsfläche und der Richtung. Rückgabe: Abstand der
-   *  letzten Reihe zum Router (0 ohne Endgeräte). */
-  function placeKids(hub: ZigbeeNode, x: number, y: number, angle: number, ring: number, unreachable: boolean): number {
-    const list = kids(hub.id);
-    if (!list.length) return 0;
-    const ur = [Math.cos(angle), Math.sin(angle)];
-    const ut = [-Math.sin(angle), Math.cos(angle)];
-    const { w, h } = groupBox(hub);
-    const colStep = Math.max(END_SPACING, clearance(w, h, ut[0], ut[1]));
-    const rowStep = clearance(w, h, ur[0], ur[1]);
-    const first = Math.max(END_FIRST, rowStep);
-    let last = first;
-    list.forEach((child, i) => {
-      const row = Math.floor(i / PER_ROW);
-      const inRow = Math.min(PER_ROW, list.length - row * PER_ROW);
-      const col = i - row * PER_ROW;
-      const radial = first + rowStep * row;
-      last = radial;
-      const tangent = (col - (inRow - 1) / 2) * colStep;
-      put(child, x + ur[0] * radial + ut[0] * tangent, y + ur[1] * radial + ut[1] * tangent, ring, unreachable);
+      return isHub(other) && ringOf(other) < ring;
     });
-    return last;
+    parentOf.set(n.id, p?.id ?? null);
   }
 
-  // Koordinator und seine Endgeräte: innerer Kranz.
-  let innerEdge = 0;
-  if (coordinator) {
-    put(coordinator, cx0, cy0, 0, false);
-    const own = kids(coordinator.id);
-    if (own.length) {
-      const r = Math.max(84, (own.length * 60) / (2 * Math.PI));
-      own.forEach((child, i) => {
-        const a = -Math.PI / 2 + (2 * Math.PI * i) / own.length;
-        put(child, cx0 + Math.cos(a) * r, cy0 + Math.sin(a) * r, 0, false);
+  // Baum: Knoten ohne Elternknoten hängen an der Mitte (dem Koordinator).
+  const trees = new Map<string, Tree>(nodes.map((n) => [n.id, { node: n, ring: ringOf(n), children: [], weight: 1, angle: 0 }]));
+  const roots: Tree[] = [];
+  for (const n of others) {
+    const p = parentOf.get(n.id);
+    (p && p !== coordinator?.id ? trees.get(p)!.children : roots).push(trees.get(n.id)!);
+  }
+  const weigh = (t: Tree): number => (t.weight = t.children.length ? Math.max(1, t.children.reduce((s, c) => s + weigh(c), 0)) : 1);
+  for (const t of roots) weigh(t);
+
+  /** Kinder im Winkelbereich [from, to) verteilen, je nach Gewicht und nach Platzbedarf der
+   *  Beschriftung in ihrer Richtung: Oben und unten stehen waagerechte Namen nebeneinander und
+   *  brauchen ihre Breite, seitlich stehen sie übereinander und brauchen nur ihre Höhe. */
+  function spread(children: Tree[], from: number, to: number) {
+    const span = to - from;
+    const boxes = children.map((c) => {
+      const f = nodeFootprint(c.node);
+      return { w: 2 * f.halfW + FOOT_GAP, h: f.bottom - f.top + FOOT_GAP };
+    });
+    let shares = children.map((c) => (span * c.weight) / children.reduce((s, x) => s + x.weight, 0));
+    const place = () => {
+      let acc = from;
+      children.forEach((c, i) => {
+        c.angle = acc + shares[i] / 2;
+        acc += shares[i];
       });
-      innerEdge = r + 22;
+    };
+    place();
+    for (let pass = 0; pass < 6; pass++) {
+      const need = children.map((c, i) => c.weight * clearance(boxes[i].w, boxes[i].h, -Math.sin(c.angle), Math.cos(c.angle)));
+      const total = need.reduce((s, v) => s + v, 0);
+      shares = need.map((v) => (span * v) / total);
+      place();
     }
-  }
-
-  const rings: number[] = [];
-  let prevRadius = 0;
-  let prevExtent = 0;
-  const angleOf = new Map<string, number>();
-  if (coordinator) angleOf.set(coordinator.id, 0);
-
-  /** Einen Ring belegen: Router mit Wunschwinkel, Abstände entlang des Rings werden aufgelöst. */
-  function layRing(items: ZigbeeNode[], ring: number, unreachable: boolean) {
-    if (!items.length) return;
-    const entries: Entry[] = items.map((node) => ({
-      node, ring, unreachable, parent: null, children: kids(node.id), width: widthOf(node), angle: 0,
-    }));
-    const total = entries.reduce((s, e) => s + e.width, 0);
-    const gap = prevRadius === 0 ? FIRST_RING : prevRadius + RING_GAP + (prevExtent > 0 ? prevExtent + 40 : 0);
-    const base = Math.max(gap, innerEdge + RING_GAP - 20);
-    const radius = Math.max(base, total / (2 * Math.PI));
-    // Wunschwinkel: Richtung des Elternteils; ohne Elternteil gleichmäßig verteilt.
-    entries.forEach((e, i) => {
-      const up = unreachable || ring === 1 ? null : upstream(e.node);
-      const wanted = up !== null ? angleOf.get(up) : undefined;
-      e.angle = wanted ?? -Math.PI / 2 + (2 * Math.PI * i) / entries.length;
-    });
-    if (ring === 1 || unreachable) {
-      // Gleichmäßig nach Breite verteilt (Sektoren), beginnend oben.
-      let acc = 0;
-      for (const e of entries) {
-        e.angle = START + ((acc + e.width / 2) / total) * 2 * Math.PI;
-        acc += e.width;
+    children.forEach((c, i) => {
+      if (c.children.length) {
+        const wedge = Math.min(shares[i], c.weight * LEAF_ANGLE, MAX_CHILD_WEDGE);
+        spread(c.children, c.angle - wedge / 2, c.angle + wedge / 2);
       }
-    } else {
-      entries.sort((a, b) => a.angle - b.angle || byId(a.node, b.node));
-      relax(entries, radius);
-    }
-    let extent = 0;
-    for (const e of entries) {
-      const x = cx0 + Math.cos(e.angle) * radius;
-      const y = cy0 + Math.sin(e.angle) * radius;
-      put(e.node, x, y, ring, unreachable);
-      angleOf.set(e.node.id, e.angle);
-      extent = Math.max(extent, placeKids(e.node, x, y, e.angle, ring, unreachable));
-    }
-    rings.push(radius);
-    prevRadius = radius;
-    prevExtent = extent;
+    });
   }
+  // Der erste (schwerste) Ast zeigt nach oben: Hochformat statt Querformat, das passt auf Telefone.
+  roots.sort((a, b) => b.weight - a.weight || byId(a.node, b.node));
+  const rootTotal = roots.reduce((s, c) => s + c.weight, 0);
+  const start = -Math.PI / 2 - (roots.length ? (Math.PI * roots[0].weight) / rootTotal : 0);
+  spread(roots, start, start + 2 * Math.PI);
 
-  for (let d = 1; d <= maxDepth; d++) layRing(hubsByRing.get(d) ?? [], d, false);
-  // Äußerster Ring: unerreichbare Router (mit ihren Endgeräten) und verwaiste Endgeräte.
-  const outer = maxDepth + 1;
-  const lost = [...lostHubs, ...orphans].sort(byId);
-  for (const o of orphans) parentOf.set(o.id, null);
-  if (lost.length) {
-    // Verwaiste Endgeräte zählen wie Router ohne Kinder; `kids` ist für sie leer.
-    layRing(lost, outer, true);
+  // Ringe von innen nach außen: Radius wächst, bis keine Beschriftungsfläche eine andere berührt.
+  type Placed = { id: string; ring: number; x: number; y: number; box: { x0: number; x1: number; y0: number; y1: number } };
+  const placed: Placed[] = [];
+  const boxAt = (n: ZigbeeNode, x: number, y: number) => {
+    const f = nodeFootprint(n);
+    return { x0: x - f.halfW - FOOT_GAP / 2, x1: x + f.halfW + FOOT_GAP / 2, y0: y + f.top - FOOT_GAP / 2, y1: y + f.bottom + FOOT_GAP / 2 };
+  };
+  if (coordinator) placed.push({ id: coordinator.id, ring: 0, x: 0, y: 0, box: boxAt(coordinator, 0, 0) });
+  const byRing = new Map<number, Tree[]>();
+  for (const t of trees.values()) if (t.ring > 0) byRing.set(t.ring, [...(byRing.get(t.ring) ?? []), t]);
+  const lastRing = byRing.has(lostRing) ? lostRing : maxDepth;
+  const rings: number[] = [];
+  let prev = 0;
+  for (let ring = 1; ring <= lastRing; ring++) {
+    const items = byRing.get(ring) ?? [];
+    let radius = Math.max(prev + RING_GAP, FIRST_RING);
+    let candidate: Placed[] = [];
+    for (let attempt = 0; attempt < 400; attempt++) {
+      candidate = items.map((t) => {
+        const x = Math.cos(t.angle) * radius;
+        const y = Math.sin(t.angle) * radius;
+        return { id: t.node.id, ring, x, y, box: boxAt(t.node, x, y) };
+      });
+      if (!collides(placed, candidate)) break;
+      radius += Math.max(4, radius * 0.03);
+    }
+    placed.push(...candidate);
+    rings.push(radius);
+    prev = radius;
   }
 
   // In die Fläche verschieben.
   let extent = MIN_HALF;
-  for (const p of placed.values()) extent = Math.max(extent, Math.abs(p.x) + MARGIN, Math.abs(p.y) + MARGIN);
+  for (const p of placed) extent = Math.max(extent, Math.abs(p.x) + MARGIN, Math.abs(p.y) + MARGIN);
   const half = Math.ceil(extent);
-  const out = [...placed.values()]
-    .sort(byId)
-    .map((p) => ({ ...p, x: round(p.x + half), y: round(p.y + half) }));
-  // Ausschnitt: Rand für Beschriftungen (seitlich knapp, unten Platz für drei Textzeilen).
+  const out: PlacedNode[] = placed
+    .map((p) => {
+      const n = known.get(p.id)!;
+      return {
+        id: n.id, name: n.name, kind: n.kind, x: round(p.x + half), y: round(p.y + half), ring: p.ring,
+        parent: n === coordinator ? null : (parentOf.get(n.id) ?? null), unreachable: n !== coordinator && n.depth === null,
+      };
+    })
+    .sort(byId);
+  // Ausschnitt: Rand für Beschriftungen.
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const p of out) {
     const f = nodeFootprint(known.get(p.id)!);
@@ -272,31 +234,29 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
   }
   x0 -= 12; x1 += 12; y0 -= 12; y1 += 12;
   const bounds = { x: round(x0), y: round(y0), width: round(Math.max(x1 - x0, 240)), height: round(Math.max(y1 - y0, 200)) };
-  return { width: 2 * half, height: 2 * half, nodes: out, rings, bounds };
+  return { width: 2 * half, height: 2 * half, nodes: out, rings: rings.map(round), bounds };
 }
 
-/** Winkel entlang des Rings so schieben, dass Nachbarn ihre Breite behalten (Mittelwertverfahren). */
-function relax(entries: Entry[], radius: number) {
-  const n = entries.length;
-  if (n < 2) return;
-  const need = (a: Entry, b: Entry) => (a.width + b.width) / 2 / radius;
-  for (let pass = 0; pass < 400; pass++) {
-    let moved = false;
-    for (let i = 0; i < n; i++) {
-      const a = entries[i];
-      const b = entries[(i + 1) % n];
-      const bAngle = i + 1 === n ? b.angle + 2 * Math.PI : b.angle;
-      const gap = bAngle - a.angle;
-      const want = need(a, b);
-      if (gap < want - 1e-9) {
-        const d = (want - gap) / 2;
-        a.angle -= d;
-        b.angle += d;
-        moved = true;
+/** Berührt eine Fläche aus `fresh` eine andere (aus `fresh` oder `fixed`)? Sweep entlang x. */
+function collides(
+  fixed: { box: { x0: number; x1: number; y0: number; y1: number } }[],
+  fresh: { box: { x0: number; x1: number; y0: number; y1: number } }[],
+): boolean {
+  const all = [...fixed.map((p) => ({ b: p.box, fresh: false })), ...fresh.map((p) => ({ b: p.box, fresh: true }))]
+    .sort((a, b) => a.b.x0 - b.b.x0);
+  const active: typeof all = [];
+  for (const cur of all) {
+    for (let i = active.length - 1; i >= 0; i--) {
+      const o = active[i];
+      if (o.b.x1 <= cur.b.x0) {
+        active.splice(i, 1);
+        continue;
       }
+      if ((o.fresh || cur.fresh) && Math.min(o.b.y1, cur.b.y1) > Math.max(o.b.y0, cur.b.y0)) return true;
     }
-    if (!moved) break;
+    active.push(cur);
   }
+  return false;
 }
 
 // -- Beschriftung der Verbindungen -----------------------------------------------------------
@@ -304,10 +264,7 @@ function relax(entries: Entry[], radius: number) {
 export const LQI_LABEL = { w: 72, h: 22 };
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
-/** Radius des Knotensymbols (Koordinator, Router, Endgerät). */
-export const nodeRadius = (kind: ZigbeeNodeKind): number => (kind === 'coordinator' ? 21 : kind === 'router' ? 16 : 11);
-
-/** Grobe Flächen, die Symbol, Warnzeichen und Beschriftung eines Knotens belegen (Zeichen ≈ 7,4 Einheiten). */
+/** Grobe Flächen, die Symbol, Warnzeichen und Beschriftung eines Knotens belegen (Zeichen ≈ 2 × HALF_CHAR Einheiten). */
 export function labelObstacles(placed: PlacedNode[], info: Map<string, ZigbeeNode>): Box[] {
   const boxes: Box[] = [];
   for (const p of placed) {
@@ -316,14 +273,14 @@ export function labelObstacles(placed: PlacedNode[], info: Map<string, ZigbeeNod
     const weak = n?.weak ?? false;
     const reach = r + (weak ? 20 : 4);
     boxes.push({ x0: p.x - reach, x1: p.x + reach + (weak ? 4 : 0), y0: p.y - reach - (weak ? 4 : 0), y1: p.y + reach });
-    const base = r + (weak ? 22 : 15);
+    const base = labelBase(p.kind, weak);
     const chars = Math.max(
-      Math.min(p.name.length, NODE_LABEL_LENGTH),
+      nameChars(p),
       n?.hint ? n.hint.length : 0,
       n?.rooms.length ? Math.min(n.rooms.join(', ').length, 16) : 0,
     );
     const lines = 1 + (n?.rooms.length ? 1 : 0) + (n?.hint ? 1 : 0);
-    boxes.push({ x0: p.x - chars * 3.7, x1: p.x + chars * 3.7, y0: p.y + base - 13, y1: p.y + base + 4 + (lines - 1) * 14 });
+    boxes.push({ x0: p.x - chars * HALF_CHAR, x1: p.x + chars * HALF_CHAR, y0: p.y + base - 13, y1: p.y + base + 4 + (lines - 1) * LINE });
   }
   return boxes;
 }
@@ -342,7 +299,7 @@ export function lqiLabelAt(a: { x: number; y: number }, b: { x: number; y: numbe
   let best = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   let bestScore = Infinity;
   const minOffset = Math.abs(nx) * LQI_LABEL.w / 2 + Math.abs(ny) * LQI_LABEL.h / 2 + 6;
-  for (const side of [minOffset, -minOffset, minOffset + 14, -minOffset - 14]) {
+  for (const side of [0, 14, 30, 50, 75].flatMap((d) => [minOffset + d, -minOffset - d])) {
     for (const t of OFFSET_ALONG) {
       const x = a.x + dx * t + nx * side;
       const y = a.y + dy * t + ny * side;

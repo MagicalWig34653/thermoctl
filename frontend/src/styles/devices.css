@@ -387,7 +387,7 @@
 .zg-halo {
   paint-order: stroke;
   stroke: var(--background);
-  stroke-width: 3.5px;
+  stroke-width: 4px;
   stroke-linejoin: round;
 }
 .zg-link-hit {

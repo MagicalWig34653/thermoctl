@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from thermoctl.config import Settings
 from thermoctl.db.base import utcnow
 
 log = logging.getLogger(__name__)
@@ -94,6 +95,22 @@ class NetworkMap:
 @dataclass(frozen=True)
 class ZigbeeMapError:
     message: str
+
+
+@dataclass(frozen=True)
+class MapSource:
+    """Where the map comes from: the Zigbee2MQTT of this installation (primary broker) or an
+    external one. Only the host name of an external broker, never port, user or password."""
+
+    kind: Literal["local", "external"]
+    host: str | None
+
+
+def map_source(settings: Settings) -> MapSource:
+    """The source `request_map` asks: an external Zigbee2MQTT replaces the local one."""
+    if settings.z2m_external_host is not None:
+        return MapSource("external", settings.z2m_external_host)
+    return MapSource("local", None)
 
 
 def quality_of(lqi: int) -> Quality:

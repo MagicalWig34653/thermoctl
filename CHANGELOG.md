@@ -11,7 +11,7 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
-- **Zigbee-Netzkarte** (System → Geräte → „Zigbee-Netz“): Karte des Zigbee-Netzes mit Verbindungsqualität (LQI), schwachen Stellen und Räumen, mit Abruf-Knopf (frühestens alle 300 s). Funktioniert auch mit einer externen Zigbee2MQTT-Quelle: Die Anfrage geht dann an deren Broker.
+- **Zigbee-Netzkarte** (System → Geräte → „Zigbee-Netz“): Karte des Zigbee-Netzes mit Verbindungsqualität (LQI), schwachen Stellen und Räumen, mit Abruf-Knopf (frühestens alle 300 s). Funktioniert auch mit einer externen Zigbee2MQTT-Quelle: Die Anfrage geht dann an deren Broker, und der Kopf der Seite nennt die Quelle. Das Diagramm ordnet jeden Knoten auf dem Ring seines Abstands an, benennt auch in großen Netzen alle Knoten ohne Überlappung und bleibt auf dem Telefon lesbar (seitlich verschiebbar statt verkleinert).
 - **Fensteralarm:** Eine neue Datenbankmigration erlaubt es, den letzten bestätigten Alarm über
   fehlende Messwerte hinweg zu speichern. Sobald feststeht, dass der Alarm beendet ist, sendet
   thermoctl die Entwarnung an MQTT und Matter, auch wenn der erste Regelzyklus den Fensterkontakt

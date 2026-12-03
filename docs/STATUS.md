@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
   den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
@@ -12,9 +12,17 @@ Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Fehler und bietet keinen Prüfzustand an; der Watchdog kann dann nicht bestätigen (Gegenlesen 2026-12-02).
 - **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
 - **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
-  `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das skalierbare Diagramm
-  passt auf schmale Fenster. Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
-  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise. LQI läuft von 0 bis 255,
+  `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das Diagramm ist ein
+  radialer Baum: Jeder Knoten liegt genau auf dem Ring seines Abstands, Kinder beim Elternknoten,
+  Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen einen Namen (lange Namen in der Mitte
+  gekürzt), Beschriftungen überlappen nicht und haben einen Halo; der Warnring schwacher Knoten
+  schneidet die Beschriftung nicht. Beschriftungen werden nie kleiner als 11 px: Passt das Diagramm
+  nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, anfangs auf den Koordinator
+  zentriert, mit Hinweis „Diagramm seitlich verschiebbar“. Der Kopf nennt die Quelle
+  („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
+  API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
+  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach
+  (Kennzahl „Schwache Knoten“, Referenz für Fleet). LQI läuft von 0 bis 255,
   mittel ist 60–129, gut ab 130. Zigbee2MQTT liefert keinen RSSI für die Karte.
   `GET /ui-api/zigbee-map` benötigt anlagenweites `device.read`, der manuelle Abruf zusätzlich
   `device.manage`. Die Sperre beträgt 300 s je Prozess, die Wartezeit auf eine Antwort 180 s.
