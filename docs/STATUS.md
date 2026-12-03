@@ -2,6 +2,27 @@
 
 Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
+  startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
+  ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
+  und mit den Screenshot-Demodaten befüllt hat, gegen SQLite und MariaDB. Geprüft: `/healthz`,
+  Anmeldung samt `/ui-api/bootstrap`, jedes Modell des Vorgängers vollständig über sein ORM.
+  Gegenprobe im selben Job: Eine Migration, die `zone.display_name` umbenennt, macht die
+  Prüfung rot. Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
+  (ohne `THERMOCTL_N1_ABBILD` übersprungen; im Job gilt ein Skip als Fehler). Eine bewusst
+  nicht rückfallfähige Migration trägt `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
+  dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt.
+  **Offengelegte Lücke:** Jede Freigabe bis 0.29.0 verweigert eine Datenbank mit einer ihr
+  unbekannten, neueren Revision (Entrypoint: `alembic upgrade head` scheitert; `check_schema`:
+  Revision weicht ab). Ein echter Rückfall scheitert daran heute unabhängig vom Schema. Der Job
+  stempelt deshalb die Revisionskennung vor dem Start auf den `head` des Vorgängers zurück und
+  prüft nur das Schema. Behebung und Umstellung des Jobs auf den Weg ohne Rückstempeln: Folgekarte.
+  **Bisherige Ausnahmen** (Migrationen, die im `upgrade` Spalten entfernen, Rückfall auf die
+  jeweils vorige Freigabe also nicht möglich): `d8e3a51c7f24` (0.16.0, `self_regulating`),
+  `c7e2a4f91d38` (0.22.0, `temperature_source_device_id`), `5b71f2d0c9e4` (0.29.0, vier Spalten
+  des virtuellen Fensterkontakts). Ermittelt per Durchsicht aller 73 `upgrade()` auf
+  `drop_column`/`drop_table`/Umbenennen/Verengen; Änderungen an Constraints und Daten erkennt
+  nur der Lauf. Die Pflichtprüfung im Branch-Schutz stellt der Projektinhaber ein.
 - **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
   den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
   vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss
