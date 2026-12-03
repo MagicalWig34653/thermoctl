@@ -1057,6 +1057,92 @@ def test_e2e_long_names_wrap_at_word_boundaries(
         page.context.close()
 
 
+# -- Runde 5: im Anfangszustand nichts angeschnitten -----------------------------------------------
+
+# Was von Symbol und Beschriftungen der gewählten Knoten außerhalb des sichtbaren Rahmens des
+# Scrollbereichs liegt (getBoundingClientRect gegen den Bereich, 0,5 px Rundung).
+_CLIPPED = """(e, selector) => {
+    const view = e.getBoundingClientRect();
+    const found = [];
+    for (const g of e.querySelectorAll(selector)) {
+        const name = g.querySelector(':scope > title').textContent.split(' · ')[0];
+        const shape = [...g.querySelectorAll(':scope > rect, :scope > circle')]
+            .find((s) => s.getAttribute('fill') !== 'none');
+        const parts = [['Symbol', shape], ...[...g.querySelectorAll(':scope > text')]
+            .map((t) => [`„${t.textContent}“`, t])];
+        for (const [what, el] of parts) {
+            const r = el.getBoundingClientRect();
+            if (r.left < view.left - 0.5 || r.right > view.right + 0.5
+                || r.top < view.top - 0.5 || r.bottom > view.bottom + 0.5) {
+                found.push(`${name}: ${what} ${r.left.toFixed(0)}–${r.right.toFixed(0)} `
+                    + `außerhalb ${view.left.toFixed(0)}–${view.right.toFixed(0)}`);
+            }
+        }
+    }
+    return found;
+}"""
+
+
+def _clipped(page: Page, selector: str) -> list[str]:
+    return list(page.get_by_test_id("zg-scroll").evaluate(_CLIPPED, selector))
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_many_nodes_fit_the_frame_at_1280_without_scrolling(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme
+) -> None:
+    """Runde 5, Befund 1: Bei 1280 px passen 30 Knoten samt ganzer Namen in den Rahmen; im
+    Anfangszustand ist kein Symbol und keine Beschriftung angeschnitten, nichts zu verschieben."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, 1280)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        container = page.get_by_test_id("zg-scroll")
+        state = container.evaluate(_SCROLL_STATE)
+        assert state["scrollWidth"] <= state["clientWidth"], state
+        assert _clipped(page, "[data-node]") == []
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+        report = page.get_by_test_id("zg-diagram").evaluate(_LABEL_REPORT)
+        assert report["overlaps"] == [], report["overlaps"]
+        assert report["small"] == [], report["small"]
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("zigbee_e2e", ["long"], indirect=True)
+def test_e2e_first_view_on_a_phone_shows_the_weak_devices_whole(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme
+) -> None:
+    """Runde 5, Befund 1: Auf 390 px zeigt der erste Ausschnitt jedes schwache Gerät ganz, mit
+    Symbol, Namen und „Repeater nötig?“; verschieben lässt sich weiterhin."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(11)
+        weak = page.locator("[data-node][data-weak=true]")
+        expect(weak).to_have_count(2)
+        expect(weak.get_by_text("Repeater nötig?", exact=True)).to_have_count(1)
+        assert _clipped(page, "[data-node][data-weak=true]") == []
+        container = page.get_by_test_id("zg-scroll")
+        state = container.evaluate(_SCROLL_STATE)
+        if state["scrollWidth"] > state["clientWidth"] + 1:
+            expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+                "Diagramm seitlich verschiebbar"
+            )
+        else:
+            expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+        assert errors == []
+    finally:
+        page.context.close()
+
+
 _SCROLLABLE_REGIONS_WITHOUT_KEYBOARD = """() => {
     // Nachbau der axe-Regel „scrollable-region-focusable“: Jeder Bereich, der sich verschieben
     // lässt, ist selbst fokussierbar oder enthält etwas Fokussierbares.
