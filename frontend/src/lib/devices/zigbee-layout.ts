@@ -84,8 +84,9 @@ const SETTLE_ROUND = 3;
 /** Radius des Knotensymbols (Koordinator, Router, Endgerät). */
 export const nodeRadius = (kind: ZigbeeNodeKind): number => (kind === 'coordinator' ? 21 : kind === 'router' ? 16 : 11);
 
-// Doppelt breite Zeichen (CJK, Hangul, Vollbreite, Emoji): mindestens eine Schriftgröße je Zeichen.
-const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}]/u;
+// Doppelt breite Zeichen (CJK samt Ebene 2/3, Hangul, Vollbreite, Emoji): mindestens eine Schriftgröße
+// je Zeichen. Geprüft je Codepoint (`for … of`, Flag `u`), nicht je UTF-16-Einheit.
+const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3ffff}]/u;
 
 /** Vorsichtige Schätzung der Textbreite, wenn nicht gemessen werden kann (Unit-Tests, kein Canvas):
  *  lieber zu breit als zu schmal, damit nichts überlappt. */

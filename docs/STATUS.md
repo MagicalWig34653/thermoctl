@@ -18,7 +18,7 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   „Router  Flur“ ist nicht „Router Flur“), lange Namen umbrochen
   an Wortgrenzen (Zeilen bis 150 px, ein überlanges Wort bleibt ganz, eine kurze Nummer am Ende nie
   allein). Die Breite misst der Browser (Canvas, Schrift der Seite); ohne Messung gilt eine vorsichtige
-  Schätzung (Vollbreite/CJK eine Schriftgröße je Zeichen). Die Seite der Beschriftung (oben, unten,
+  Schätzung (Vollbreite/CJK samt Ebene 2/3 eine Schriftgröße je Zeichen). Die Seite der Beschriftung (oben, unten,
   links, rechts) wird geometrisch gewählt: die Seite, deren Fläche keine eigene gezeichnete Verbindung
   (Gerade oder Bogen) schneidet; erst bei Gleichstand zählen die Linienrichtungen, dann außen. Nach jedem
   Seitenwechsel wird neu platziert und an der neuen Lage erneut geprüft (höchstens 8 Runden; pendeln
