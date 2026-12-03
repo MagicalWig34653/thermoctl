@@ -687,3 +687,58 @@ test('Beschriftungsseite (Gegenlese A, Abnahmenetz viele Knoten): keine gezeichn
     assert.deepEqual(moreCrossingsThanNeeded(manyNodes().nodes, manyNodes().links, measure), [], '30');
   }
 });
+
+/** Warndreieck eines schwachen Knotens, wie ZigbeePage.svelte es zeichnet (absolut). */
+function warnTriangle(p: PlacedNode): Pt[] {
+  const r = nodeRadius(p.kind);
+  const cx = p.x + r + 8;
+  const cy = p.y - r - 8;
+  return [{ x: cx, y: cy - 11 }, { x: cx + 11, y: cy + 9 }, { x: cx - 11, y: cy + 9 }];
+}
+
+const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+const inTriangle = (q: Pt, [a, b, c]: Pt[]) => {
+  const d1 = cross(a, b, q);
+  const d2 = cross(b, c, q);
+  const d3 = cross(c, a, q);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+};
+const segmentsCross = (p1: Pt, p2: Pt, q1: Pt, q2: Pt) =>
+  cross(p1, p2, q1) * cross(p1, p2, q2) < 0 && cross(q1, q2, p1) * cross(q1, q2, p2) < 0;
+
+/** Verbindungen, deren gezeichnete Linie das Warndreieck eines fremden Knotens berührt. */
+function linksThroughWarnings(nodes: ZigbeeNode[], links: ZigbeeLink[], measure: Z.Measure = Z.estimateTextWidth): string[] {
+  const l = layoutZigbeeMap(nodes, links, measure);
+  const found: string[] = [];
+  for (const link of links) {
+    const pts = routePoints(l, link);
+    for (const p of l.nodes.filter((n) => n.weak)) {
+      if (p.id === link.source || p.id === link.target) continue;
+      const tri = warnTriangle(p);
+      const hit = pts.some((q) => inTriangle(q, tri))
+        || pts.some((q, i) => i > 0 && tri.some((t, k) => segmentsCross(pts[i - 1], q, t, tri[(k + 1) % 3])));
+      if (hit) found.push(`${link.source}–${link.target} durch das Warndreieck von ${p.name}`);
+    }
+  }
+  return found;
+}
+
+/** Sechs Router am Koordinator, drei davon schwach (Warndreieck), dazu Nicht-Baum-Kanten zwischen
+ *  übernächsten Routern: Die Gerade Router 3–5 läuft am Warndreieck von Router 4 entlang. */
+function weakRouterRing(): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
+  const { nodes, links } = synthetic(6, 3);
+  for (const r of [1, 2, 4]) nodes[r] = { ...nodes[r], weak: true, best_lqi: 40, hint: 'Repeater nötig?' };
+  for (let r = 1; r + 2 <= 6; r++) {
+    links.push({ source: nodes[r].id, target: nodes[r + 2].id, lqi: 80, lqi_forward: 80, lqi_reverse: 80, quality: 'fair', depth: 1 });
+  }
+  return { nodes, links };
+}
+
+test('Verbindungen (Gegenlese B): keine Linie durch das Warndreieck eines fremden Knotens', () => {
+  for (const [name, { nodes, links }] of [
+    ['schwache Router', weakRouterRing()],
+    ['viele (Abnahme)', acceptanceMany()], ['lang (Abnahme)', acceptanceLongNames()], ['30', manyNodes()], ['ok', fixture('ok')],
+  ] as const) {
+    for (const measure of [Z.estimateTextWidth, wider]) assert.deepEqual(linksThroughWarnings(nodes, links, measure), [], name);
+  }
+});
