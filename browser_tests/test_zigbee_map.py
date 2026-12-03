@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, expect
+from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 from browser_tests.fake_mqtt import FakeBroker
 from browser_tests.live_server import REPO_ROOT, LiveServer, _live_server
@@ -170,18 +170,75 @@ def _weak_row_text_contrast(page: Page) -> float:
         }"""
     ))
 
-def _shot(page: Page, scheme: Scheme, width: int, state: str) -> None:
+_MARK = """([el, text, plain, block]) => {
+    const svgPart = el instanceof SVGGraphicsElement && !(el instanceof SVGSVGElement);
+    let bar = null;
+    if (!plain) {
+        bar = document.createElement('div');
+        bar.id = 'zg-shot-caption';
+        bar.textContent = text;
+        Object.assign(bar.style, {
+            position: 'fixed', top: '0', left: '0', right: '0', zIndex: '2147483647',
+            background: '#111827', color: '#ffffff', font: '600 15px/1.35 system-ui, sans-serif',
+            padding: '10px 14px', borderBottom: '4px solid #e00087',
+        });
+        document.body.appendChild(bar);
+        if (svgPart) {
+            const b = el.getBBox();
+            const scale = el.getScreenCTM()?.a || 1;
+            const pad = 6 / scale;
+            const frame = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            frame.setAttribute('id', 'zg-shot-frame');
+            frame.setAttribute('x', b.x - pad);
+            frame.setAttribute('y', b.y - pad);
+            frame.setAttribute('width', b.width + 2 * pad);
+            frame.setAttribute('height', b.height + 2 * pad);
+            frame.setAttribute('fill', 'none');
+            frame.setAttribute('stroke', '#e00087');
+            frame.setAttribute('stroke-width', 3 / scale);
+            frame.setAttribute('stroke-dasharray', `${8 / scale} ${5 / scale}`);
+            el.appendChild(frame);
+        } else {
+            el.dataset.shotOutline = el.style.outline;
+            el.style.outline = '3px dashed #e00087';
+            el.style.outlineOffset = '4px';
+        }
+    }
+    el.scrollIntoView({ block, inline: 'nearest' });
+    if (block === 'start') window.scrollBy(0, -((bar?.getBoundingClientRect().height ?? 0) + 14));
+}"""
+
+_UNMARK = """(el) => {
+    document.getElementById('zg-shot-caption')?.remove();
+    document.getElementById('zg-shot-frame')?.remove();
+    if (el.dataset.shotOutline !== undefined) {
+        el.style.outline = el.dataset.shotOutline;
+        el.style.outlineOffset = '';
+        delete el.dataset.shotOutline;
+    }
+}"""
+
+
+def _shot(
+    page: Page, scheme: Scheme, width: int, state: str, check: str, target: Locator,
+    *, block: Literal["start", "center"] = "start",
+) -> None:
+    """Abnahmebild: Leiste „Hier prüfen: …“ oben, das geänderte Element magenta gestrichelt
+    gerahmt und im Bild, Ausschnitt des Fensters (nicht die ganze Seite).
+
+    `THERMOCTL_SHOT_PLAIN=1` lässt Leiste und Rahmen weg (für `docs/bilder`)."""
     if not SHOT_DIR:
         return
     out = Path(SHOT_DIR)
     out.mkdir(parents=True, exist_ok=True)
     theme = "hell" if scheme == "light" else "dunkel"
     name = f"thermoctl-{state}-{theme}-{width}.png"
-    # Das feste Menü soll auch im Vollbild am linken Rand bleiben.
-    height = int(page.evaluate("document.documentElement.scrollHeight"))
-    page.set_viewport_size({"width": width, "height": max(height, 900)})
+    plain = os.environ.get("THERMOCTL_SHOT_PLAIN") == "1"
+    handle = target.element_handle()
+    page.evaluate(_MARK, [handle, f"Hier prüfen: {check}", plain, block])
+    page.wait_for_timeout(150)
     page.screenshot(path=str(out / name))
-    page.set_viewport_size({"width": width, "height": 900})
+    page.evaluate(_UNMARK, handle)
 
 
 SCHEMES = [(scheme, width) for width in (390, 768, 1280) for scheme in ("light", "dark")]
@@ -202,6 +259,8 @@ def test_map_shows_diagram_list_and_weak_spots(
         )
         summary = page.get_by_test_id("zg-summary")
         expect(summary).to_contain_text("Schwache Verbindungen")
+        # Punkt D: Geräte ohne Pfad zählen als schwach (Referenz für Fleet) -- das steht da.
+        expect(page.get_by_test_id("zg-legend")).to_contain_text("kein Pfad zählt als schwach")
 
         diagram = page.get_by_test_id("zg-diagram")
         expect(diagram).to_be_visible()
@@ -415,14 +474,21 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         # (a) leer -> Abruf -> läuft -> Karte
         expect(page.get_by_test_id("zg-state")).to_have_text("Keine Karte")
         expect(page.get_by_test_id("zg-stand")).to_have_text("Stand: noch keine Karte")
-        _shot(page, scheme, width, "keine-karte")
+        expect(page.get_by_test_id("zg-source")).to_have_text("Quelle: Zigbee2MQTT dieser Anlage")
+        _shot(
+            page, scheme, width, "keine-karte", "Ohne Karte zeigt die Seite nur den Abrufknopf.",
+            page.get_by_test_id("zg-head"),
+        )
         refresh = page.get_by_test_id("zg-refresh")
         expect(refresh).to_be_enabled()
         refresh.click()
         expect(page.get_by_test_id("zg-state")).to_have_text("Wird abgerufen")
         expect(refresh).to_be_disabled()
         assert broker.wait_for(lambda: len(broker.requests()) == 1)
-        _shot(page, scheme, width, "abruf-laeuft")
+        _shot(
+            page, scheme, width, "abruf-laeuft", "Der Zustand „Wird abgerufen“ ist erkennbar.",
+            page.get_by_test_id("zg-head"),
+        )
         broker.gate.set()
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
         expect(page.get_by_test_id("zg-stand")).to_contain_text(
@@ -448,9 +514,17 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         if width == 390:
             container = page.get_by_test_id("zg-scroll")
             assert container.evaluate("(e) => e.scrollWidth === e.clientWidth")
+        # Punkt B: Der gestrichelte Warnring schneidet die Beschriftung nicht.
+        assert _ring_label_overlaps(page, "Keller Heizung") == []
         page.get_by_role("button", name="Nach Räumen gruppieren").click()
         room = page.locator("[data-room-group]").get_by_text("Keller", exact=True).first
         expect(room).to_be_visible()
+        _shot(
+            page, scheme, width, "gruppiert",
+            "Die Liste ist nach Räumen gruppiert (Keller, Küche, Ohne Raum), "
+            "jede Gruppe mit eigener Überschrift.",
+            page.get_by_test_id("zg-table"),
+        )
         page.get_by_role("button", name="Schwächste zuerst").click()
         # (b) gedrosselt: Knopf gesperrt mit Restzeit; ein erzwungener zweiter Abruf wird abgewiesen
         expect(refresh).to_be_disabled()
@@ -470,7 +544,13 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         keller.get_by_role("button").first.click()
         expect(page.locator("[data-lqi-label]")).to_have_count(1)
         _no_horizontal_scroll(page)
-        _shot(page, scheme, width, "netzkarte")
+        _shot(
+            page, scheme, width, "netzkarte",
+            "Der rote gestrichelte Warnring um „Keller Heizung“ berührt Name, Raum und Hinweis "
+            "darunter nicht.",
+            page.locator("[data-node][data-weak=true]").filter(has_text="Keller Heizung"),
+            block="center",
+        )
         assert errors == []
     finally:
         page.context.close()
@@ -490,7 +570,10 @@ def test_e2e_error_answer_from_z2m_is_shown_and_nothing_breaks(
             "Zigbee2MQTT meldet einen Fehler: Failed to execute networkmap: Coordinator busy"
         )
         expect(page.locator("[data-node]")).to_have_count(0)
-        _shot(page, scheme, width, "fehler")
+        _shot(
+            page, scheme, width, "fehler", "Die Fehlermeldung von Zigbee2MQTT ist lesbar.",
+            page.get_by_test_id("zg-notices"),
+        )
         _no_horizontal_scroll(page)
         _assert_only_the_request_was_written(broker, 1)
         assert errors == []
@@ -522,7 +605,11 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
                     expect(timed_out.get_by_test_id("zg-state")).to_have_text(
                         "Abruf ohne Antwort"
                     )
-                    _shot(timed_out, scheme, width, "zeitueberschreitung")
+                    _shot(
+                        timed_out, scheme, width, "zeitueberschreitung",
+                        "„Abruf ohne Antwort“ ist als Fehler markiert.",
+                        timed_out.get_by_test_id("zg-head"),
+                    )
                 finally:
                     timed_out.context.close()
         assert errors == []
@@ -567,7 +654,10 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
             "MQTT ist nicht eingerichtet oder nicht verbunden"
         )
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
-        _shot(page, scheme, width, "mqtt-aus")
+        _shot(
+            page, scheme, width, "mqtt-aus", "Der Hinweis erklärt, dass MQTT fehlt.",
+            page.get_by_test_id("zg-notices"),
+        )
         assert errors == []
     finally:
         page.context.close()
@@ -594,7 +684,114 @@ def test_e2e_handles_empty_and_large_networks(
         else:
             expect(page.get_by_test_id("zg-empty")).to_contain_text("keine Knoten")
         _no_horizontal_scroll(page)
-        _shot(page, scheme, width, state)
+        if not count:
+            _shot(
+                page, scheme, width, state, "Eine leere Karte sagt „keine Knoten“.",
+                page.get_by_test_id("zg-empty"),
+            )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+_RING_LABEL_OVERLAPS = """(g) => {
+    const ring = g.querySelector(':scope > circle[stroke-dasharray="5 3"]');
+    if (!ring) return ['kein Warnring'];
+    const scale = g.ownerSVGElement.getScreenCTM().a;
+    const half = (parseFloat(ring.getAttribute('stroke-width')) / 2) * scale;
+    const r = ring.getBoundingClientRect();
+    const box = { l: r.left - half, r: r.right + half, t: r.top - half, b: r.bottom + half };
+    const found = [];
+    for (const text of g.querySelectorAll(':scope > text')) {
+        const t = text.getBoundingClientRect();
+        if (Math.min(box.r, t.right) > Math.max(box.l, t.left)
+            && Math.min(box.b, t.bottom) > Math.max(box.t, t.top)) {
+            found.push(`${text.textContent}: Ring unten ${box.b.toFixed(1)}, Text oben ${t.top.toFixed(1)}`);
+        }
+    }
+    return found;
+}"""
+
+
+def _ring_label_overlaps(page: Page, name: str) -> list[str]:
+    node = page.locator("[data-node][data-weak=true]").filter(has_text=name)
+    return list(node.evaluate(_RING_LABEL_OVERLAPS))
+
+
+_LABEL_REPORT = """(svg) => {
+    const scale = svg.getScreenCTM().a;
+    const nodes = [...svg.querySelectorAll('[data-node]')];
+    const texts = nodes.flatMap((g) => [...g.querySelectorAll(':scope > text')].map((t) => [g, t]));
+    const boxes = texts.map(([g, t]) => [g.dataset.node, t.textContent, t.getBoundingClientRect()]);
+    const overlaps = [];
+    for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+            const [, ta, a] = boxes[i];
+            const [, tb, b] = boxes[j];
+            const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (w > 0.5 && h > 0.5) overlaps.push(`${ta} ~ ${tb}`);
+        }
+    }
+    const fonts = [...svg.querySelectorAll('text')]
+        .filter((t) => t.textContent.trim().length > 1)
+        .map((t) => [t.textContent, parseFloat(getComputedStyle(t).fontSize) * scale]);
+    const background = getComputedStyle(document.body).backgroundColor;
+    const halo = texts.map(([, t]) => {
+        const s = getComputedStyle(t);
+        return s.paintOrder.startsWith('stroke') && parseFloat(s.strokeWidth) >= 3 && s.stroke !== 'none';
+    });
+    return {
+        named: nodes.filter((g) => g.querySelector(':scope > text')).length,
+        overlaps,
+        smallest: fonts.reduce((m, [, px]) => Math.min(m, px), Infinity),
+        small: fonts.filter(([, px]) => px < 11).map(([t, px]) => `${t}: ${px.toFixed(1)} px`),
+        halo: halo.every(Boolean),
+        background,
+    };
+}"""
+
+MANY = [(scheme, width) for width in (390, 1280) for scheme in ("light", "dark")]
+
+
+@pytest.mark.parametrize(("scheme", "width"), MANY)
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme, width: int
+) -> None:
+    """Punkt A der Abnahme: 30 Knoten, jeder mit Namen, nichts überlappt, ab 11 px lesbar."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, width)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        diagram = page.get_by_test_id("zg-diagram")
+        report = diagram.evaluate(_LABEL_REPORT)
+        assert report["named"] == 30, report
+        assert report["overlaps"] == [], report["overlaps"]
+        assert report["small"] == [], report["small"]
+        assert report["halo"], "Beschriftungen ohne Halo"
+        expect(diagram.locator("[data-node] > text", has_text="Gerät 17")).to_have_count(1)
+        _no_horizontal_scroll(page)
+        container = page.get_by_test_id("zg-scroll")
+        if container.evaluate("(e) => e.scrollWidth > e.clientWidth + 1"):
+            expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+                "Diagramm seitlich verschiebbar"
+            )
+            # Anfangs auf den Koordinator zentriert.
+            box = container.bounding_box()
+            coordinator = page.locator("[data-node][data-kind=coordinator]").bounding_box()
+            assert box is not None and coordinator is not None
+            middle = box["x"] + box["width"] / 2
+            assert abs(coordinator["x"] + coordinator["width"] / 2 - middle) < 24
+        _shot(
+            page, scheme, width, "viele-knoten",
+            "Alle 30 Geräte tragen einen lesbaren Namen auf dem Ring ihres Abstands; keine "
+            "Beschriftung überdeckt eine andere"
+            + (", das Diagramm lässt sich seitlich verschieben." if width < 500 else "."),
+            container,
+        )
         assert errors == []
     finally:
         page.context.close()
@@ -669,7 +866,17 @@ def test_e2e_external_source_request_goes_to_the_external_broker_and_shows_the_m
         _no_horizontal_scroll(page)
         ours = [t for t in broker.published_topics() if t.startswith(f"{EXTERNAL_BASE}/")]
         assert ours == [broker.request_topic]
-        _shot(page, scheme, width, "externe-quelle")
+        # Punkt C: Der Kopf sagt, woher die Karte kommt.
+        source = page.get_by_test_id("zg-source")
+        expect(source).to_have_text("Quelle: externes Zigbee2MQTT (127.0.0.1)")
+        expect(source).to_be_visible()
+        page.evaluate("window.scrollTo(0, 0)")
+        _shot(
+            page, scheme, width, "externe-quelle",
+            "Im Kopf steht „Quelle: externes Zigbee2MQTT (127.0.0.1)“: Die Karte stammt "
+            "vom externen Broker.",
+            source,
+        )
         assert errors == []
     finally:
         page.context.close()

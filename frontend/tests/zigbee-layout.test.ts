@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { labelObstacles, layoutZigbeeMap, nodeFootprint } from '../src/lib/devices/zigbee-layout.ts';
+import { NODE_LABEL_LENGTH, diagramName, labelObstacles, layoutZigbeeMap, nodeFootprint, nodeRadius } from '../src/lib/devices/zigbee-layout.ts';
 import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '../src/lib/devices/zigbee-types.ts';
 
 const fixture = (name: string): ZigbeeMap =>
@@ -235,4 +235,97 @@ test('Layout: 500 Knoten in unter einer Sekunde', () => {
   const ms = performance.now() - t0;
   assert.equal(l.nodes.length, 500);
   assert.ok(ms < 1000, `${ms.toFixed(0)} ms`);
+});
+
+// -- Runde 3 (Abnahme „viele Knoten“): Ringe nach Abstand, alle Namen, radialer Baum ----------
+
+/** Nachbau des Ende-zu-Ende-Netzes „viele Knoten“ (30 Knoten): Koordinator, ein Router, zwei
+ *  Heizungen (eine schwach), ein Gerät ohne Pfad und 25 Temperaturfühler am Router. */
+function manyNodes(): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
+  const mk = (id: string, name: string, kind: ZigbeeNode['kind'], depth: number | null, lqi: number | null, rooms: string[] = []): ZigbeeNode => {
+    const weak = kind !== 'coordinator' && (lqi === null || lqi < 60);
+    return {
+      id, name, kind, network_address: null, manufacturer: null, model: null, last_seen: null, depth, best_lqi: lqi,
+      weak, hint: weak && lqi !== null ? 'Repeater nötig?' : null, device_id: null, rooms,
+    };
+  };
+  const link = (source: string, target: string, lqi: number, depth: number): ZigbeeLink => ({
+    source, target, lqi, lqi_forward: lqi, lqi_reverse: lqi, quality: lqi < 60 ? 'weak' : lqi < 130 ? 'fair' : 'good', depth,
+  });
+  const nodes = [
+    mk('0x01', 'Koordinator', 'coordinator', 0, null),
+    mk('0x02', 'Flur Router', 'router', 1, 170),
+    mk('0x03', 'Küche Heizung', 'end_device', 2, 155, ['Küche']),
+    mk('0x04', 'Keller Heizung', 'end_device', 2, 52, ['Keller']),
+    mk('0x05', 'Verwaist Fühler', 'end_device', null, null),
+  ];
+  const links = [link('0x02', '0x01', 170, 1), link('0x03', '0x02', 155, 2), link('0x04', '0x02', 52, 2)];
+  for (let i = 0; i < 25; i++) {
+    const id = `0xa${String(i).padStart(4, '0')}`;
+    nodes.push(mk(id, `Temperaturfühler im Nebengebäude, Gerät ${i + 1}`, 'end_device', 2, 100 + i));
+    links.push(link(id, '0x02', 100 + i, 2));
+  }
+  return { nodes, links };
+}
+
+test('Layout (30 Knoten): jeder Knoten liegt genau auf dem Ring seines Abstands', () => {
+  const { nodes, links } = manyNodes();
+  assert.equal(nodes.length, 30);
+  const l = layoutZigbeeMap(nodes, links);
+  const c = l.nodes.find((n) => n.kind === 'coordinator')!;
+  const depthOf = new Map(nodes.map((n) => [n.id, n.depth]));
+  // Ringe: Abstand 1, 2, dann der Ring „ohne Pfad“ ganz außen.
+  assert.equal(l.rings.length, 3);
+  for (const p of l.nodes) {
+    const dist = Math.hypot(p.x - c.x, p.y - c.y);
+    if (p.kind === 'coordinator') {
+      assert.equal(dist, 0);
+      continue;
+    }
+    const depth = depthOf.get(p.id) ?? l.rings.length;
+    assert.ok(Math.abs(dist - l.rings[depth - 1]) < 0.02, `${p.name}: Abstand ${dist.toFixed(2)}, Ring ${l.rings[depth - 1]}`);
+  }
+  for (let i = 1; i < l.rings.length; i++) assert.ok(l.rings[i] > l.rings[i - 1]);
+});
+
+test('Layout (fixture ok): der Radius hängt nur vom Abstand ab, auch bei Endgeräten', () => {
+  const m = fixture('ok');
+  const l = layoutZigbeeMap(m.nodes, m.links);
+  const c = l.nodes.find((n) => n.kind === 'coordinator')!;
+  for (const p of l.nodes.filter((n) => n.kind !== 'coordinator')) {
+    const depth = m.nodes.find((n) => n.id === p.id)!.depth ?? l.rings.length;
+    assert.ok(Math.abs(Math.hypot(p.x - c.x, p.y - c.y) - l.rings[depth - 1]) < 0.02, p.name);
+  }
+});
+
+test('Layout (30 Knoten): Beschriftungsflächen überlappen nicht', () => {
+  const { nodes, links } = manyNodes();
+  assert.deepEqual(overlaps(nodes, links), []);
+});
+
+test('Layout (30 Knoten): Verbindungen laufen nicht durch fremde Knoten (radialer Baum)', () => {
+  const { nodes, links } = manyNodes();
+  const l = layoutZigbeeMap(nodes, links);
+  const at = new Map(l.nodes.map((p) => [p.id, p]));
+  for (const link of links) {
+    const a = at.get(link.source)!;
+    const b = at.get(link.target)!;
+    for (const p of l.nodes) {
+      if (p.id === link.source || p.id === link.target) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
+      const d = Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
+      assert.ok(d > nodeRadius(p.kind) + 4, `${a.name} – ${b.name} läuft durch ${p.name} (${d.toFixed(1)})`);
+    }
+  }
+});
+
+test('Beschriftung: lange Namen werden in der Mitte gekürzt und bleiben unterscheidbar', () => {
+  const { nodes } = manyNodes();
+  const labels = nodes.map((n) => diagramName(n.name));
+  assert.equal(new Set(labels).size, nodes.length, 'jeder Knoten hat einen eigenen Namen im Diagramm');
+  for (const t of labels) assert.ok(t.length <= NODE_LABEL_LENGTH, t);
+  assert.equal(diagramName('Keller Heizung'), 'Keller Heizung');
+  assert.match(diagramName('Temperaturfühler im Nebengebäude, Gerät 12'), /^Temperatur.*….*Gerät 12$/);
 });
