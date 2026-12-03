@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { MoveHorizontal, RefreshCw, TriangleAlert } from '@lucide/svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
@@ -7,7 +7,7 @@
   import { toFailure } from '$lib/rooms/logic';
   import {
     DIAGRAM_MIN_SCALE, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    initialAlignment, initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
   import {
@@ -118,37 +118,55 @@
 
   // Große Netze: Das Diagramm wird bis `DIAGRAM_MIN_SCALE` verkleinert, nie so weit, dass eine
   // Schrift unter 11 px fällt; passt es dann noch nicht, steht es in einem eigenen, seitlich
-  // verschiebbaren Bereich. Der erste Ausschnitt steht auf dem Koordinator, so wenig wie nötig
-  // verschoben, damit die schwachen Knoten ganz zu sehen sind (`initialScrollLeft`).
+  // verschiebbaren Bereich. Der erste Ausschnitt zeigt das Koordinatorsymbol ganz und so viele
+  // schwache Knoten wie möglich (`initialScrollLeft`). Gesetzt wird er einmal, sobald der Bereich
+  // erstmals verschiebbar ist, auch erst nach einer Größenänderung (`initialAlignment`); danach,
+  // und nachdem der Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen.
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollable = $state(false);
+  let alignment = $state.raw<ReturnType<typeof initialAlignment> | null>(null);
   const weakFirst = $derived(rows.filter((n) => n.weak).map((n) => n.id));
+  function firstView(el: HTMLDivElement): number {
+    // Lage im Inhalt (px) aus dem gezeichneten Diagramm: Symbol, Warnzeichen und Beschriftung.
+    const box = el.getBoundingClientRect();
+    const span = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      return { x0: r.left - box.left + el.scrollLeft, x1: r.right - box.left + el.scrollLeft };
+    };
+    const groups = new Map([...el.querySelectorAll<SVGGElement>('[data-node]')].map((g) => [g.dataset.node, g]));
+    const symbol = el.querySelector('[data-node][data-kind=coordinator] > rect');
+    const c = symbol ? span(symbol) : { x0: el.scrollWidth / 2, x1: el.scrollWidth / 2 };
+    const spans = untrack(() => weakFirst).flatMap((id) => {
+      const g = groups.get(id);
+      return g ? [span(g)] : [];
+    });
+    return initialScrollLeft(el.clientWidth, el.scrollWidth, c, spans);
+  }
   $effect(() => {
     const el = scroller;
-    const l = layout;
-    const weak = weakFirst;
-    if (!el || !l) return;
-    const wide = el.scrollWidth > el.clientWidth + 1;
-    scrollable = wide;
-    if (wide) {
-      // Lage im Inhalt (px) aus dem gezeichneten Diagramm: Symbol, Warnzeichen und Beschriftung.
-      const box = el.getBoundingClientRect();
-      const span = (e: Element) => {
-        const r = e.getBoundingClientRect();
-        return { x0: r.left - box.left + el.scrollLeft, x1: r.right - box.left + el.scrollLeft };
-      };
-      const groups = new Map([...el.querySelectorAll<SVGGElement>('[data-node]')].map((g) => [g.dataset.node, g]));
-      const symbol = el.querySelector('[data-node][data-kind=coordinator] > rect');
-      const c = symbol ? span(symbol) : { x0: el.scrollWidth / 2, x1: el.scrollWidth / 2 };
-      const spans = weak.flatMap((id) => {
-        const g = groups.get(id);
-        return g ? [span(g)] : [];
-      });
-      el.scrollLeft = initialScrollLeft(el.clientWidth, el.scrollWidth, (c.x0 + c.x1) / 2, spans);
-    }
-    const observer = new ResizeObserver(() => (scrollable = el.scrollWidth > el.clientWidth + 1));
+    if (!el) return;
+    const a = initialAlignment(el, () => firstView(el));
+    const check = () => (scrollable = a.measure());
+    // Bereich und Diagramm beobachten: Verschiebbar wird es, wenn der Bereich schmaler oder das
+    // Diagramm breiter wird.
+    const observer = new ResizeObserver(check);
     observer.observe(el);
-    return () => observer.disconnect();
+    const svg = el.querySelector('svg');
+    if (svg) observer.observe(svg);
+    const scrolled = () => a.userScrolled();
+    el.addEventListener('scroll', scrolled, { passive: true });
+    alignment = a;
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', scrolled);
+      alignment = null;
+    };
+  });
+  // Neue Karte: neu messen (Hinweis „verschiebbar“), den Ausschnitt nur setzen, wenn noch nie geschehen.
+  $effect(() => {
+    void layout;
+    const a = alignment;
+    if (a) scrollable = a.measure();
   });
 
   const nodeR = nodeRadius;

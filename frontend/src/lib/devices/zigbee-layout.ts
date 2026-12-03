@@ -3,7 +3,10 @@
 // Koordinator (Radius hängt nur vom Abstand ab). Jeder Knoten hängt am stärksten Nachbarn weiter
 // innen; Kinder liegen im Winkelbereich ihres Elternknotens, damit Verbindungen nicht quer durch
 // fremde Äste laufen. Knoten ohne Pfad liegen auf einem eigenen äußersten Ring. Jeder Ringradius
-// ist der kleinste (auf einen Punkt genau), bei dem sich keine zwei Beschriftungsflächen überlappen.
+// wächst in groben Schritten bis zum ersten Radius, bei dem sich keine zwei Beschriftungsflächen
+// überlappen; zwischen dem letzten überlappenden und diesem verfeinert eine Bisektion auf etwa einen
+// Punkt. Überlappung ist nicht monoton im Radius: Das Ergebnis ist kollisionsfrei und dicht am ersten
+// freien Radius, aber nicht zwingend der kleinste überhaupt.
 // Gleiche Karte ergibt gleiche Koordinaten, egal in welcher Reihenfolge der Server liefert.
 import type { ZigbeeLink, ZigbeeNode, ZigbeeNodeKind } from './zigbee-types';
 
