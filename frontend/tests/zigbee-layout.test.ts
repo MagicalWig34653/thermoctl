@@ -771,3 +771,18 @@ test('Breite (Gegenlese D): breite Zeichen der ergänzenden CJK-Ebenen (U+20000�
   const w = Z.estimateTextWidth('\u{20000}'.repeat(4), 13, false);
   assert.ok(w >= 4 * 13 && w < 5 * 13, String(w));
 });
+
+test('Layout (Gegenlese E): eine Kennung mit „|“ bricht die Karte nicht', () => {
+  const { nodes, links } = synthetic(2, 3);
+  const rename = (id: string) => id.replace(/^0x0+1$/, 'a|b').replace(/^0x0+4$/, 'c|d|e');
+  const n2 = nodes.map((n) => ({ ...n, id: rename(n.id) }));
+  const l2 = links.map((l) => ({ ...l, source: rename(l.source), target: rename(l.target) }));
+  assert.ok(n2.some((n) => n.id === 'a|b') && n2.some((n) => n.id === 'c|d|e'));
+  const l = layoutZigbeeMap(n2, l2);
+  assert.equal(l.nodes.length, n2.length);
+  for (const v of [l.bounds.x, l.bounds.y, l.bounds.width, l.bounds.height]) assert.ok(Number.isFinite(v), JSON.stringify(l.bounds));
+  for (const n of l.nodes) {
+    const f = nodeFootprint(n2.find((x) => x.id === n.id)!, { label: n.label });
+    assert.ok(n.x + f.x0 >= l.bounds.x - 0.5 && n.x + f.x1 <= l.bounds.x + l.bounds.width + 0.5, n.id);
+  }
+});
