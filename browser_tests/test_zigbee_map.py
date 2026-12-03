@@ -885,9 +885,11 @@ _SCROLL_STATE = """(e) => ({
     clientWidth: e.clientWidth, scrollLeft: e.scrollLeft,
 })"""
 
+# Gemessen wird nur das Symbol (Raute), nicht die Gruppe samt Name: Gemeint ist die Lage des
+# Knotens, und sein Name darf wie bei jedem Knoten links oder rechts stehen, wo keine Linie läuft.
 _COORDINATOR_OFFSET = """(e) => {
     const box = e.getBoundingClientRect();
-    const c = e.querySelector('[data-node][data-kind=coordinator]').getBoundingClientRect();
+    const c = e.querySelector('[data-node][data-kind=coordinator] > rect').getBoundingClientRect();
     return (c.left + c.width / 2) - (box.left + box.width / 2);
 }"""
 

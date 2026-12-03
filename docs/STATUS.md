@@ -23,10 +23,10 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (Gerade oder Bogen) schneidet; erst bei Gleichstand zählen die Linienrichtungen, dann außen. Nach jedem
   Seitenwechsel wird neu platziert und an der neuen Lage erneut geprüft (höchstens 8 Runden; pendeln
   die Seiten, bleibt die Lage und jeder Knoten nimmt die Seite mit den wenigsten eigenen Linien, sofern
-  dort nichts überlappt). Der
-  Koordinator trägt seinen Namen nur darüber oder darunter, damit er samt Namen mittig steht; liegen
-  Router über und unter ihm, kreuzt eine eigene Linie seinen Namen (Halo hält ihn lesbar). Ebenso bei
-  Routern, deren Linien in alle Richtungen laufen. Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
+  dort nichts überlappt). Das gilt
+  auch für den Koordinator; mittig steht sein Symbol, sein Name kann daneben stehen. Nur wo auf jeder
+  Seite eigene Linien laufen (Router mit Linien in alle Richtungen), kreuzt eine den Namen (Halo hält ihn
+  lesbar). Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
   berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol (samt
   Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Beschriftungen werden nie kleiner als 11 px: Passt
   das Diagramm nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm

@@ -529,8 +529,7 @@ const SIDES: [LabelSide, number, number][] = [['below', 0, 1], ['above', 0, -1],
  *  geschnittenen Verbindungen, dann die kürzeste Länge in der Fläche, dann die wenigsten Linien,
  *  die in Richtung der Seite laufen (Summe der Projektionen), dann außen (von `center` weg).
  *  Mit `keep` bleibt diese Seite, solange keine andere weniger geschnittene Linien hat: Die
- *  Gleichstandsregeln entscheiden dann nicht mehr, das beendet ein Hin und Her zwischen Runden.
- *  Der Koordinator wählt nur zwischen darüber und darunter: Er steht samt Namen mittig. */
+ *  Gleichstandsregeln entscheiden dann nicht mehr, das beendet ein Hin und Her zwischen Runden. */
 export function labelSide(
   n: ZigbeeNode, at: Pt, lines: Pt[][], measure: Measure = estimateTextWidth, center: Pt = { x: 0, y: 0 }, keep?: LabelSide,
 ): LabelSide {
@@ -547,8 +546,7 @@ export function labelSide(
   let best: LabelSide = 'below';
   let bestScore: number[] | null = null;
   let kept: number[] | null = null;
-  // Der Koordinator trägt seinen Namen nur darüber oder darunter: So steht er samt Namen mittig.
-  for (const [side, sx, sy] of n.kind === 'coordinator' ? SIDES.slice(0, 2) : SIDES) {
+  for (const [side, sx, sy] of SIDES) {
     const [crossed, inside] = sideCost(n, at, lines, measure, side);
     const crowd = dirs.reduce((sum, u) => sum + Math.max(0, u.x * sx + u.y * sy), 0);
     const score = [crossed, Math.round(inside), Math.round(crowd * 20) / 20 - ((ox * sx + oy * sy) / out) * 0.01];
