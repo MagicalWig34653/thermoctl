@@ -30,6 +30,7 @@ from thermoctl.db.datenpunkt_db import (
     sqlite_backup,
     sqlite_path,
     sqlite_require_closed,
+    sqlite_restore_marker,
     sqlite_valid,
 )
 from thermoctl.db.schema_state import database_heads, migration_head
@@ -250,7 +251,8 @@ def _migration_failed(url: URL) -> bool:
         )
     if url.get_backend_name() == "sqlite":
         target = sqlite_path(url)
-        if not target.exists() or not sqlite_valid(target):
+        interrupted = sqlite_restore_marker(target).exists()
+        if interrupted or not target.exists() or not sqlite_valid(target):
             return True
     elif mariadb_restore_pending(url):
         # An interrupted load may already have restored the version table.
@@ -346,6 +348,7 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
 
 def _publish_restore(
     staged: Path, target: Path, keep: Callable[[], Path], sidecars: tuple[str, ...] = (),
+    marker: Path | None = None,
 ) -> None:
     """Replace a stopped component and keep the replaced files (see `discard_kept`)."""
     old_files = [target, *(Path(f"{target}{suffix}") for suffix in sidecars)]
@@ -353,12 +356,8 @@ def _publish_restore(
     expected_type = stat.S_ISREG if staged.is_file() else stat.S_ISDIR
     if any(not expected_type(path.lstat().st_mode) for path in old_files):
         raise DatenpunktFehler("Wiederherstellungsziel hat einen unerwarteten Dateityp.")
-    if not old_files:
-        staged.rename(target)
-        sync_path(target.parent)
-        return
     # The service must still open its files, also when the watchdog runs as root.
-    owner = old_files[0].lstat()
+    owner = (old_files[0] if old_files else target.parent).lstat()
     try:
         for entry in _paths(staged):
             os.chown(entry, owner.st_uid, owner.st_gid)
@@ -366,16 +365,24 @@ def _publish_restore(
         raise DatenpunktFehler(
             "Wiederherstellung unter dem Konto ausführen, dem der Speicher gehört."
         ) from error
-    staged.chmod(stat.S_IMODE(owner.st_mode))
-    previous = keep()
-    for old in old_files:
-        old.rename(previous / old.name)
-    sync_path(previous)
-    # This boundary ensures that WAL/journal files from the previous DB cannot
-    # reappear alongside the replacement after a power interruption.
-    sync_path(target.parent)
+    if old_files:
+        staged.chmod(stat.S_IMODE(owner.st_mode))
+        if marker:
+            # Until the new file is in place, nothing may create an empty one.
+            marker.touch(mode=0o644)
+            sync_path(marker.parent)
+        previous = keep()
+        for old in old_files:
+            old.rename(previous / old.name)
+        sync_path(previous)
+        # This boundary ensures that WAL/journal files from the previous DB cannot
+        # reappear alongside the replacement after a power interruption.
+        sync_path(target.parent)
     staged.rename(target)
     sync_path(target.parent)
+    if marker:
+        marker.unlink(missing_ok=True)
+        sync_path(marker.parent)
 
 
 def restore_point(
@@ -418,7 +425,10 @@ def restore_point(
         with database_lock(url):
             if db_name == "thermoctl.sqlite":
                 target = sqlite_path(url)
-                if reason == "db-beschaedigt" and target.exists() and sqlite_valid(target):
+                if (
+                    reason == "db-beschaedigt" and target.exists() and sqlite_valid(target)
+                    and not sqlite_restore_marker(target).exists()
+                ):
                     raise DatenpunktFehler("SQLite-integrity_check meldet keine Beschädigung.")
                 # Copy to the target filesystem, then publish by rename.
                 with TemporaryDirectory(prefix=_RESTORE_STAGING, dir=target.parent) as temp:
@@ -429,6 +439,7 @@ def restore_point(
                     sqlite_require_closed(target)
                     _publish_restore(
                         stage, target, partial(_keep, root, target.parent), _SQLITE_SIDECARS,
+                        sqlite_restore_marker(target),
                     )
             else:
                 # After an interrupted load the first attempt already kept the state.

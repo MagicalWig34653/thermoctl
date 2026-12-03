@@ -924,3 +924,65 @@ def test_restore_refuses_while_the_service_still_has_the_database_open(gateway, 
         service.communicate("\n", timeout=30)
     assert cli(*restore)["wiederhergestellt"] == ["db"]
     assert read_rows(db) == [(1,)]
+
+
+def test_interrupted_sqlite_restore_blocks_migration_and_start(gateway, monkeypatch):
+    """Old DB already moved away, new one not yet in place: never start on an empty DB."""
+    db, _, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    rename = Path.rename
+
+    def power_cut(self, target):
+        if self.name == "db":  # the staged replacement
+            raise OSError("Stromausfall")
+        return rename(self, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", power_cut)
+        with pytest.raises(SystemExit, match="1"):
+            cli("wiederherstellen", point, *FAILED)
+    assert not db.exists()
+    migrate = subprocess.run(  # noqa: S603 - own interpreter, fixed arguments
+        [sys.executable, "-m", "alembic", "upgrade", "head"], capture_output=True, text=True,
+    )
+    assert migrate.returncode != 0 and "unvollständig" in migrate.stderr
+    engine = create_engine(f"sqlite:///{db}")
+    try:
+        with pytest.raises(SchemaMismatch, match="unvollständig"):
+            check_schema(engine)
+    finally:
+        engine.dispose()
+    assert cli("wiederherstellen", point, *FAILED)["wiederhergestellt"] == ["db"]
+    assert read_rows(db) == [(1,)]
+    assert not Path(f"{db}.restore-pending").exists()
+
+
+def test_lock_file_is_never_truncated_or_followed(gateway, tmp_path):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    victim = tmp_path / "opfer"
+    victim.write_text("wichtig")
+    lock = Path(f"{db}.lock")
+    lock.symlink_to(victim)
+    with pytest.raises(SystemExit, match="1"):
+        cli("erstellen")
+    assert victim.read_text() == "wichtig"
+    lock.unlink()
+    lock.write_text("vorhanden")
+    cli("erstellen")
+    assert lock.read_text() == "vorhanden"
+
+
+def test_recreated_database_gets_the_owner_of_its_directory(gateway, monkeypatch):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    db.unlink()
+    owners = []
+    monkeypatch.setattr(
+        "thermoctl.services.datenpunkt.os.chown", lambda path, uid, gid: owners.append((uid, gid)),
+    )
+    assert cli("wiederherstellen", point, *FAILED)["wiederhergestellt"] == ["db"]
+    parent = db.parent.stat()
+    assert owners and set(owners) == {(parent.st_uid, parent.st_gid)}

@@ -162,7 +162,9 @@ def sqlite_migration_lock(url: str) -> Iterator[None]:
 
     lock_path = Path(f"{database}.lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    handle = lock_path.open("w")
+    # Never truncate or follow a link: this also runs as root in a directory the
+    # service account can write to.
+    handle = os.fdopen(os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o666), "r+")
     try:
         deadline = time.monotonic() + timeout
         while True:

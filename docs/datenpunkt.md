@@ -71,7 +71,14 @@ thermoctl datenpunkt --ablage /data/datenpunkte wiederherstellen KENNUNG \
 sie zusätzlich: Hält ein anderer Prozess die Datenbank noch offen (auch ohne
 laufende Anfrage), bricht er ab, bevor etwas ersetzt wird. Grenzen: Die Prüfung
 sieht Verbindungen im WAL-Modus (so arbeitet thermoctl) auf demselben Kernel,
-nicht über ein Netzdateisystem, und nicht die Funkdienste oder MariaDB.
+nicht über ein Netzdateisystem, und nicht die Funkdienste oder MariaDB. Ein Dienst,
+der erst während des Dateitauschs startet, wird nicht erkannt: Der Aufrufer muss
+Neustarts bis zum Ende des Befehls verhindern.
+
+Bricht eine SQLite-Wiederherstellung mitten im Dateitausch ab, bleibt neben der
+Datenbank `<datei>.restore-pending` liegen. Migration und Dienststart verweigern
+dann; denselben Aufruf wiederholen. Eine ältere Version ohne diese Prüfung kennt
+die Datei nicht.
 
 Bei einer nachgewiesenen DB-Beschädigung `--grund db-beschaedigt` verwenden.
 SQLite prüft die vorhandene Datei dabei erneut. Bei einem beschädigten

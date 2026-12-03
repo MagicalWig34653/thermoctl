@@ -23,7 +23,16 @@ class DatenpunktFehler(RuntimeError):
 
 def restore_pending(connection: Connection) -> bool:
     """Whether an interrupted restore left this schema incomplete."""
+    url = connection.engine.url
+    if url.get_backend_name() == "sqlite" and url.database:
+        if sqlite_restore_marker(Path(url.database)).exists():
+            return True
     return inspect(connection).has_table(RESTORE_MARKER)
+
+
+def sqlite_restore_marker(database: Path) -> Path:
+    """Exists while the files of a SQLite database are being swapped."""
+    return Path(f"{database}.restore-pending")
 
 
 def sqlite_path(url: URL) -> Path:
