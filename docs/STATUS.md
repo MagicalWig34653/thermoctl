@@ -12,17 +12,21 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (ohne `THERMOCTL_N1_ABBILD` übersprungen; im Job gilt ein Skip als Fehler). Eine bewusst
   nicht rückfallfähige Migration trägt `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
   dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt.
+  **Grenzen:** Befüllt wird nach der Migration mit dem Modell dieses Stands; ob eine Migration
+  bestehende Daten verliert, prüft der Job nicht (das ist Sache der Migrationstests). Wird ein
+  Freigabe-Tag gepusht, fehlt dessen Abbild, bis `docker.yml` fertig ist (7 bis 13 Minuten);
+  ein Lauf auf `main` in diesem Fenster scheitert am Abruf und ist zu wiederholen.
   **Offengelegte Lücke:** Jede Freigabe bis 0.29.0 verweigert eine Datenbank mit einer ihr
   unbekannten, neueren Revision (Entrypoint: `alembic upgrade head` scheitert; `check_schema`:
   Revision weicht ab). Ein echter Rückfall scheitert daran heute unabhängig vom Schema. Der Job
   stempelt deshalb die Revisionskennung vor dem Start auf den `head` des Vorgängers zurück und
   prüft nur das Schema. Behebung und Umstellung des Jobs auf den Weg ohne Rückstempeln: Folgekarte.
-  **Bisherige Ausnahmen** (Migrationen, die im `upgrade` Spalten entfernen, Rückfall auf die
-  jeweils vorige Freigabe also nicht möglich): `d8e3a51c7f24` (0.16.0, `self_regulating`),
+  **Bisherige Ausnahmen**, ungekennzeichnet, weil vor dieser Regel entstanden (Migrationen,
+  die im `upgrade` Spalten entfernen, Rückfall auf die jeweils vorige Freigabe also nicht möglich): `d8e3a51c7f24` (0.16.0, `self_regulating`),
   `c7e2a4f91d38` (0.22.0, `temperature_source_device_id`), `5b71f2d0c9e4` (0.29.0, vier Spalten
   des virtuellen Fensterkontakts). Ermittelt per Durchsicht aller 73 `upgrade()` auf
-  `drop_column`/`drop_table`/Umbenennen/Verengen; Änderungen an Constraints und Daten erkennt
-  nur der Lauf. Die Pflichtprüfung im Branch-Schutz stellt der Projektinhaber ein.
+  `drop_column`/`drop_table`/Umbenennen/Verengen; Änderungen an Constraints und Daten fallen nur
+  auf, soweit Start, Anmeldung und ORM-Lesen des Vorgängers sie berühren. Die Pflichtprüfung im Branch-Schutz stellt der Projektinhaber ein.
 - **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
   den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
   vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss

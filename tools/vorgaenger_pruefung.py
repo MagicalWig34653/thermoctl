@@ -94,6 +94,23 @@ with urllib.request.urlopen(bootstrap) as antwort:
 """
 
 
+# Zufällige Zugangsdaten dieses Laufs. Sie gehen nur über Umgebungsvariablen an Docker;
+# taucht einer trotzdem in einer Fehlermeldung oder einem Container-Log auf (etwa eine
+# Datenbank-URL), wird er vor der Ausgabe geschwärzt.
+_GEHEIM: set[str] = set()
+
+
+def _geheim(wert: str) -> str:
+    _GEHEIM.add(wert)
+    return wert
+
+
+def _schwaerzen(text: str) -> str:
+    for wert in _GEHEIM:
+        text = text.replace(wert, "***")
+    return text
+
+
 class Fehlschlag(Exception):
     """Der Vorgänger läuft nicht auf der migrierten Datenbank."""
 
@@ -116,9 +133,12 @@ def _docker(
         text=True,
         check=False,
         env={**os.environ, **(umgebung or {})},
+        # Ein hängender Docker-Aufruf soll als Fehler enden, solange die Aufräumpfade
+        # (finally) noch laufen, nicht erst am Zeitlimit des Tests.
+        timeout=600,
     )
     if pruefen and lauf.returncode != 0:
-        raise RuntimeError(f"docker {argumente[0]} scheiterte: {lauf.stderr.strip()}")
+        raise RuntimeError(_schwaerzen(f"docker {argumente[0]} scheiterte: {lauf.stderr.strip()}"))
     return lauf
 
 
@@ -146,7 +166,7 @@ def _sqlite(arbeitsordner: Path) -> Iterator[Datenbank]:
 
 @contextmanager
 def _mariadb(name: str) -> Iterator[Datenbank]:
-    passwort = secrets.token_hex(16)
+    passwort = _geheim(secrets.token_hex(16))
     netz = f"{name}-netz"
     server = f"{name}-mariadb"
     _docker("network", "create", netz)
@@ -276,25 +296,27 @@ def _vorgaenger_pruefen(abbild: str, datenbank: Datenbank, name: str, passwort: 
     """Schritt 4. Gibt die Belegzeilen zurück, wirft ``Fehlschlag`` mit Log-Auszug."""
     container = f"{name}-vorgaenger"
     umgebung = {
-        "THERMOCTL_SECRET_KEY": secrets.token_hex(32),
+        "THERMOCTL_SECRET_KEY": _geheim(secrets.token_hex(32)),
         "THERMOCTL_DATABASE_URL": datenbank.url_container,
         "N1_NAME": ANMELDENAME,
         "N1_PASSWORT": passwort,
     }
-    _docker(
-        "run",
-        "-d",
-        "--name",
-        container,
-        *datenbank.docker_argumente,
-        "-e",
-        "THERMOCTL_SECRET_KEY",
-        "-e",
-        "THERMOCTL_DATABASE_URL",
-        abbild,
-        umgebung=umgebung,
-    )
     try:
+        # Im try: Legt Docker den Container an und scheitert erst beim Start, räumt
+        # das finally ihn trotzdem weg.
+        _docker(
+            "run",
+            "-d",
+            "--name",
+            container,
+            *datenbank.docker_argumente,
+            "-e",
+            "THERMOCTL_SECRET_KEY",
+            "-e",
+            "THERMOCTL_DATABASE_URL",
+            abbild,
+            umgebung=umgebung,
+        )
 
         def laeuft() -> bool:
             zustand = _docker("inspect", "-f", "{{.State.Running}}", container).stdout
@@ -339,12 +361,14 @@ def _vorgaenger_pruefen(abbild: str, datenbank: Datenbank, name: str, passwort: 
             f"{fehler}\n--- Log des Vorgängers ---\n{log.stdout}{log.stderr}"
         ) from None
     finally:
-        _docker("rm", "-f", "-v", container, pruefen=False)
+        weg = _docker("rm", "-f", "-v", container, pruefen=False)
+        if weg.returncode != 0 and "No such container" not in weg.stderr:
+            print(f"Warnung: Container {container} nicht entfernt: {weg.stderr.strip()}")
 
 
 def pruefen(abbild: str, datenbank_art: str, zusatz: Path | None) -> int:
     name = f"thermoctl-n1-{secrets.token_hex(4)}"
-    passwort = secrets.token_urlsafe(24)
+    passwort = _geheim(secrets.token_urlsafe(24))
     print(f"== N−1-Prüfung: {abbild} auf {datenbank_art}, migriert von diesem Stand")
     vorgaenger_kopf = _kopf_des_vorgaengers(abbild)
     with tempfile.TemporaryDirectory(prefix="thermoctl-n1-") as ordner:
@@ -370,14 +394,17 @@ def pruefen(abbild: str, datenbank_art: str, zusatz: Path | None) -> int:
             try:
                 belege = _vorgaenger_pruefen(abbild, datenbank, name, passwort)
             except Fehlschlag as fehler:
-                print(f"N−1-Prüfung fehlgeschlagen: {fehler}")
+                print(f"N−1-Prüfung fehlgeschlagen: {_schwaerzen(str(fehler))}")
                 print(f"Dem Vorgänger unbekannte Revisionen: {', '.join(r for r, _ in neu)}")
                 ausnahmen = [(r, grund) for r, grund in neu if grund]
                 for revision, grund in ausnahmen:
                     print(f"bewusste Ausnahme: {revision} ({grund})")
                 if ausnahmen:
+                    # Jede gekennzeichnete Revision im Fenster entschuldigt jeden Fehlschlag:
+                    # Ist eine Freigabe ohnehin nicht rückfallfähig, ändert ein zweiter
+                    # Grund daran nichts. Rückfall dann nur per Datenpunkt.
                     print(
-                        "Gilt als gekennzeichnet; Rückfall für diese Freigabe nur per Datenpunkt."
+                        f"== N−1-Prüfung: bewusste Ausnahme, Rückfall nur per Datenpunkt: {abbild}"
                     )
                     return 0
                 print(

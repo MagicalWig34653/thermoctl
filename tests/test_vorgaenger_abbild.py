@@ -15,6 +15,7 @@ Lokal, mit der letzten Freigabe als Vorgänger::
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -87,12 +88,20 @@ def test_vorgaenger_laeuft_auf_der_vom_aktuellen_stand_migrierten_datenbank(
 ) -> None:
     lauf = _pruefung("--datenbank", datenbank)
 
-    assert lauf.returncode == 0, _ausgabe(lauf)
     ausgabe = _ausgabe(lauf)
+    assert lauf.returncode == 0, ausgabe
+    if "== N−1-Prüfung: bewusste Ausnahme" in ausgabe:
+        # Eine Migration dieses Stands ist gekennzeichnet: Der Vorgänger scheitert
+        # erwartungsgemäß, die Freigabe ist nur per Datenpunkt rückfallfähig.
+        assert "N−1-Prüfung fehlgeschlagen" in ausgabe
+        assert "bewusste Ausnahme: " in ausgabe
+        return
     assert "N−1-Prüfung bestanden" in ausgabe
     # Belegt, dass der Vorgänger wirklich gelesen und bedient hat, nicht nur lief.
     assert "Anmeldung und /ui-api/bootstrap als Vorgänger: 200" in ausgabe
-    assert "Zeilen über das Modell des Vorgängers gelesen" in ausgabe
+    gelesen = re.search(r"(\d+) Modelle, (\d+) Zeilen über das Modell des Vorgängers", ausgabe)
+    assert gelesen is not None, ausgabe
+    assert int(gelesen[1]) > 0 and int(gelesen[2]) > 0, gelesen[0]
 
 
 def test_eine_umbenannte_spalte_macht_die_pruefung_rot(tmp_path: Path) -> None:
@@ -104,7 +113,7 @@ def test_eine_umbenannte_spalte_macht_die_pruefung_rot(tmp_path: Path) -> None:
     assert lauf.returncode == 1, ausgabe
     assert "N−1-Prüfung fehlgeschlagen" in ausgabe
     # Scheitert an der umbenannten Spalte, nicht an Docker, Registry oder Befüllung.
-    assert "display_name" in ausgabe
+    assert "no such column: zone.display_name" in ausgabe
     assert "ffff00000001" in ausgabe
 
 
@@ -120,4 +129,6 @@ def test_eine_gekennzeichnete_ausnahme_wird_gemeldet_statt_rot(tmp_path: Path) -
     ausgabe = _ausgabe(lauf)
     assert lauf.returncode == 0, ausgabe
     assert "N−1-Prüfung fehlgeschlagen" in ausgabe
+    assert "no such column: zone.display_name" in ausgabe
     assert f"bewusste Ausnahme: ffff00000001 ({grund})" in ausgabe
+    assert "== N−1-Prüfung: bewusste Ausnahme" in ausgabe
