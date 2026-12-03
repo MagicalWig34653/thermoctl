@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 400" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="860" height="400" fill="#ffffff"/>
+  <defs>
+    <marker id="pf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <text x="20" y="28" font-size="17" font-weight="bold" fill="#222">SONOFF Dongle Max (Dongle-M): zwei Chips, zwei Antennen, drei Anschlüsse</text>
+
+  <!-- Gehäuse -->
+  <rect x="200" y="70" width="460" height="250" rx="14" fill="#f4f6f8" stroke="#6b7680" stroke-width="2"/>
+  <text x="215" y="92" fill="#6b7680">Gehäuse 169 × 32,5 × 22 mm</text>
+
+  <!-- Antennen -->
+  <line x1="300" y1="70" x2="300" y2="44" stroke="#444" stroke-width="3"/>
+  <circle cx="300" cy="40" r="5" fill="#444"/>
+  <text x="312" y="50" fill="#1f5fa8">Antenne WLAN (2,4 GHz)</text>
+  <line x1="560" y1="70" x2="560" y2="44" stroke="#444" stroke-width="3"/>
+  <circle cx="560" cy="40" r="5" fill="#444"/>
+  <text x="572" y="50" fill="#2e7d32">Antenne Zigbee/Thread</text>
+
+  <!-- ESP32 -->
+  <rect x="230" y="110" width="160" height="110" rx="8" fill="#e3eefb" stroke="#1f5fa8" stroke-width="2"/>
+  <text x="310" y="134" text-anchor="middle" font-weight="bold" fill="#1f5fa8">ESP32-D0WDR2</text>
+  <text x="310" y="154" text-anchor="middle">WLAN-Client oder</text>
+  <text x="310" y="170" text-anchor="middle">Einrichtungs-Hotspot,</text>
+  <text x="310" y="186" text-anchor="middle">Ethernet, Web-Konsole,</text>
+  <text x="310" y="202" text-anchor="middle">TCP-Seriell-Brücke</text>
+
+  <!-- MG24 -->
+  <rect x="470" y="110" width="170" height="110" rx="8" fill="#e6f4e7" stroke="#2e7d32" stroke-width="2"/>
+  <text x="555" y="134" text-anchor="middle" font-weight="bold" fill="#2e7d32">EFR32MG24</text>
+  <text x="555" y="154" text-anchor="middle">ein 802.15.4-Funkteil</text>
+  <text x="555" y="172" text-anchor="middle">Koordinator | Router |</text>
+  <text x="555" y="188" text-anchor="middle">Thread-RCP | MultiPAN</text>
+  <text x="555" y="206" text-anchor="middle" fill="#b23b3b">immer nur ein Modus</text>
+
+  <!-- UART -->
+  <line x1="390" y1="165" x2="468" y2="165" stroke="#444" stroke-width="2" marker-end="url(#pf)" marker-start="url(#pf)"/>
+  <text x="429" y="157" text-anchor="middle" font-size="11">UART</text>
+
+  <!-- CP2102N -->
+  <rect x="470" y="250" width="170" height="50" rx="8" fill="#fff8e1" stroke="#a07800" stroke-width="2"/>
+  <text x="555" y="272" text-anchor="middle" font-weight="bold" fill="#a07800">CP2102N</text>
+  <text x="555" y="290" text-anchor="middle" font-size="11">USB-Seriell-Wandler</text>
+  <line x1="555" y1="250" x2="555" y2="222" stroke="#444" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#pf)"/>
+  <text x="565" y="240" font-size="11" fill="#555">seriell zum Funkchip*</text>
+
+  <!-- Anschlüsse links/rechts -->
+  <rect x="20" y="120" width="150" height="40" rx="6" fill="#ffffff" stroke="#1f5fa8"/>
+  <text x="95" y="145" text-anchor="middle">RJ45 mit PoE (48 V)</text>
+  <line x1="170" y1="140" x2="228" y2="140" stroke="#444" stroke-width="2" marker-end="url(#pf)"/>
+  <rect x="20" y="180" width="150" height="40" rx="6" fill="#ffffff" stroke="#1f5fa8"/>
+  <text x="95" y="205" text-anchor="middle">WLAN (Mieter/Router)</text>
+  <line x1="170" y1="200" x2="228" y2="200" stroke="#444" stroke-width="2" stroke-dasharray="3,3" marker-end="url(#pf)"/>
+  <rect x="690" y="255" width="150" height="40" rx="6" fill="#ffffff" stroke="#a07800"/>
+  <text x="765" y="280" text-anchor="middle">USB-C (5 V) zum CM5</text>
+  <line x1="690" y1="275" x2="642" y2="275" stroke="#444" stroke-width="2" marker-end="url(#pf)"/>
+
+  <!-- Legende -->
+  <text x="20" y="345" font-size="12" fill="#333">Pilot (Variante a): nur USB-C zum CM5, MG24 als Zigbee-Koordinator; ESP32 ohne Mieter-WLAN, Hotspot und Auto-Update aus.</text>
+  <text x="20" y="365" font-size="12" fill="#333">Zigbee und Thread zugleich (MultiPAN) teilen den einen MG24-Funkteil in Zeitscheiben auf demselben Kanal.</text>
+  <text x="20" y="385" font-size="11" fill="#666">* Dass der USB-Pfad seriell zum MG24 führt, folgt aus dem Betrieb als USB-Koordinator; ob direkt oder über den ESP32, nennt SONOFF nicht.</text>
+</svg>
