@@ -742,3 +742,23 @@ test('Verbindungen (Gegenlese B): keine Linie durch das Warndreieck eines fremde
     for (const measure of [Z.estimateTextWidth, wider]) assert.deepEqual(linksThroughWarnings(nodes, links, measure), [], name);
   }
 });
+
+test('Beschriftung (Gegenlese C): Namen, die sich nur in Leerzeichen unterscheiden, bleiben unterscheidbar', () => {
+  const base = acceptanceLongNames();
+  const pairs: [string, string][] = [
+    ['Router  Flur', 'Router Flur'],
+    ['Zwischenstecker Arbeitszimmer  Obergeschoss links', 'Zwischenstecker Arbeitszimmer Obergeschoss links'],
+    ['Temperaturfühler Wohnzimmer im Nebengebäude Nord', 'Temperaturfühler Wohnzimmer im Nebengebäude Süd'],
+  ];
+  for (const measure of [Z.estimateTextWidth, wider]) {
+    for (const [a, b] of pairs) {
+      const nodes = base.nodes.map((n) => n.id === '0xb100000000000000' ? { ...n, name: a } : n.id === '0xb100000000000001' ? { ...n, name: b } : n);
+      const l = layoutZigbeeMap(nodes, base.links, measure);
+      const shown = (id: string) => l.nodes.find((n) => n.id === id)!.label.lines;
+      assert.notDeepEqual(shown('0xb100000000000000'), shown('0xb100000000000001'), `${a} / ${b}`);
+      // Die Zeilen ergeben den Namen genau wieder (Umbruch ersetzt ein Leerzeichen).
+      assert.equal(shown('0xb100000000000000').join(' '), a);
+      assert.equal(shown('0xb100000000000001').join(' '), b);
+    }
+  }
+});
