@@ -813,7 +813,9 @@ def test_a_crashing_matter_bridge_does_not_stop_thermoctl(
         assert proc.poll() is None, "der Entrypoint endete mit der Bridge"
         assert _alive(int((pid_dir / "thermoctl.pid").read_text()))
         if modus == "port":
-            assert _alive(int((pid_dir / "thermoctl-mcp.pid").read_text()))
+            mcp_pid = pid_dir / "thermoctl-mcp.pid"
+            _wait_for(mcp_pid)
+            assert _alive(int(mcp_pid.read_text()))
         Path(env["THERMOCTL_TEST_STOPP"]).write_text("")
         code = proc.wait(timeout=FRIST)
     finally:

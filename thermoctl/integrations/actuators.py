@@ -8,6 +8,7 @@ from typing import Protocol
 
 from sqlalchemy.orm import Session
 
+from thermoctl.db.background import on_service_loop
 from thermoctl.db.models.operations import Setting
 from thermoctl.integrations.meross import MerossError
 from thermoctl.integrations.meross_mqtt import MerossCommandTransport, toggle_payload
@@ -132,7 +133,8 @@ class Zigbee2MqttValve:
 
         try:
             self._session.commit()
-            executed = await self._client.publishing(
+            executed = await on_service_loop(
+                self._client.publishing,
                 self._topic, payload, switches=True
             )
         except Exception as exc:
@@ -257,7 +259,8 @@ class Zigbee2MqttThermostat:
 
         try:
             self._session.commit()
-            executed = await self._client.publishing(
+            executed = await on_service_loop(
+                self._client.publishing,
                 self._topic, payload, switches=True
             )
         except Exception as exc:
@@ -312,7 +315,7 @@ async def send_emergency_handover(
 
     try:
         session.commit()
-        executed = await client.publishing(topic, payload, switches=True)
+        executed = await on_service_loop(client.publishing, topic, payload, switches=True)
     except Exception as exc:
         return SwitchResult(False, message, str(exc))
     if not executed:
@@ -354,7 +357,7 @@ async def send_emergency_restore(
 
     try:
         session.commit()
-        executed = await client.publishing(topic, payload, switches=True)
+        executed = await on_service_loop(client.publishing, topic, payload, switches=True)
     except Exception as exc:
         return SwitchResult(False, message, str(exc))
     if not executed:
@@ -464,7 +467,8 @@ class MerossSwitch:
 
         try:
             self._session.commit()
-            answer = await self._transport.send(
+            answer = await on_service_loop(
+                self._transport.send,
                 self._device_uuid, TOGGLE_NAMESPACE, "SET", payload
             )
         except MerossError as exc:

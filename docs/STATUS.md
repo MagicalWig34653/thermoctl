@@ -2,6 +2,14 @@
 
 Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Hintergrund-Datenbankarbeit:** Regelzyklus, MQTT-Empfang und tägliche Aufbewahrung
+  nutzen einen gemeinsamen Datenbank-Thread. Synchrone Abschnitte laufen nacheinander,
+  und jede Sitzung bleibt bis zum Commit oder Rollback in diesem Thread. MQTT- und
+  Meross-Aufrufe bleiben auf der Dienst-Ereignisschleife. Beim Herunterfahren wartet
+  thermoctl den Abschluss laufender Datenbankarbeit ab, bevor es den Verbundanspruch
+  freigibt. Die Schaltfreigaben, Regelentscheidungen und Aufbewahrungsfristen gelten
+  unverändert. Tests halten echte SQL-Aufrufe an und prüfen, dass die
+  Dienst-Ereignisschleife währenddessen weiterläuft.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
   ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
