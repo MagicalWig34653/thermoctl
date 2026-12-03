@@ -203,6 +203,29 @@ def test_node_weak_when_best_link_is_the_boundary_59() -> None:
         assert {n.id: n.weak for n in parsed.nodes}[ieee(2)] is weak
 
 
+def test_device_without_path_to_the_coordinator_is_weak_whatever_its_lqi() -> None:
+    # Ein getrenntes Paar: nur untereinander verbunden (LQI 150), kein Weg zum Koordinator.
+    # Die Legende sagt „kein Pfad zählt als schwach“; Fleet zählt es ebenso.
+    nodes = [
+        {"ieeeAddr": ieee(1), "type": "Coordinator"},
+        {"ieeeAddr": ieee(2), "type": "Router"},
+        {"ieeeAddr": ieee(3), "type": "Router"},
+        {"ieeeAddr": ieee(4), "type": "EndDevice"},
+    ]
+    links = [
+        {"sourceIeeeAddr": ieee(2), "targetIeeeAddr": ieee(1), "linkquality": 150},
+        {"sourceIeeeAddr": ieee(4), "targetIeeeAddr": ieee(3), "linkquality": 150},
+    ]
+    body = {"status": "ok", "data": {"value": {"nodes": nodes, "links": links}}}
+    parsed = zm.parse_response(json.dumps(body).encode())
+    assert isinstance(parsed, zm.NetworkMap)
+    by_id = {n.id: n for n in parsed.nodes}
+    for ident in (ieee(3), ieee(4)):
+        assert (by_id[ident].depth, by_id[ident].best_lqi, by_id[ident].weak) == (None, 150, True)
+    assert not by_id[ieee(2)].weak and not by_id[ieee(1)].weak
+    assert parsed.summary.weak_nodes == 2
+
+
 # -- Zustand ------------------------------------------------------------------------------
 
 

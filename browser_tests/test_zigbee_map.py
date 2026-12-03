@@ -24,6 +24,7 @@ Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_zigbee_map.py`.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -172,19 +173,9 @@ def _weak_row_text_contrast(page: Page) -> float:
         }"""
     ))
 
-_MARK = """([el, text, plain, block]) => {
+_MARK = """([el, plain, block]) => {
     const svgPart = el instanceof SVGGraphicsElement && !(el instanceof SVGSVGElement);
-    let bar = null;
     if (!plain) {
-        bar = document.createElement('div');
-        bar.id = 'zg-shot-caption';
-        bar.textContent = text;
-        Object.assign(bar.style, {
-            position: 'fixed', top: '0', left: '0', right: '0', zIndex: '2147483647',
-            background: '#111827', color: '#ffffff', font: '600 15px/1.35 system-ui, sans-serif',
-            padding: '10px 14px', borderBottom: '4px solid #e00087',
-        });
-        document.body.appendChild(bar);
         if (svgPart) {
             const b = el.getBBox();
             const scale = el.getScreenCTM()?.a || 1;
@@ -207,11 +198,12 @@ _MARK = """([el, text, plain, block]) => {
         }
     }
     el.scrollIntoView({ block, inline: 'nearest' });
-    if (block === 'start') window.scrollBy(0, -((bar?.getBoundingClientRect().height ?? 0) + 24));
+    // Die Kopfleiste der Anwendung (Brotkrumen) klebt oben: das Ziel nicht darunter schieben.
+    const top = document.querySelector('.app-topbar')?.getBoundingClientRect().height ?? 0;
+    if (block === 'start') window.scrollBy(0, -(top + 16));
 }"""
 
 _UNMARK = """(el) => {
-    document.getElementById('zg-shot-caption')?.remove();
     document.getElementById('zg-shot-frame')?.remove();
     if (el.dataset.shotOutline !== undefined) {
         el.style.outline = el.dataset.shotOutline;
@@ -220,13 +212,20 @@ _UNMARK = """(el) => {
     }
 }"""
 
+_CAPTION_PAGE = """<!doctype html><meta charset="utf-8"><style>
+    html, body { margin: 0; background: #111827; }
+    p { margin: 0; color: #fff; font: 600 15px/1.35 system-ui, sans-serif; padding: 10px 14px;
+        border-bottom: 4px solid #e00087; }
+    img { display: block; width: 100%; }
+</style><p></p><img alt="">"""
+
 
 def _shot(
     page: Page, scheme: Scheme, width: int, state: str, check: str, target: Locator,
     *, block: Literal["start", "center"] = "start",
 ) -> None:
-    """Abnahmebild: Leiste „Hier prüfen: …“ oben, das geänderte Element magenta gestrichelt
-    gerahmt und im Bild, Ausschnitt des Fensters (nicht die ganze Seite).
+    """Abnahmebild: Leiste „Hier prüfen: …“ als eigener Block ÜBER dem Fensterausschnitt (sie
+    verdeckt weder Titel noch Brotkrumen), das geänderte Element magenta gestrichelt gerahmt.
 
     `THERMOCTL_SHOT_PLAIN=1` lässt Leiste und Rahmen weg (für `docs/bilder`)."""
     if not SHOT_DIR:
@@ -237,10 +236,29 @@ def _shot(
     name = f"thermoctl-{state}-{theme}-{width}.png"
     plain = os.environ.get("THERMOCTL_SHOT_PLAIN") == "1"
     handle = target.element_handle()
-    page.evaluate(_MARK, [handle, f"Hier prüfen: {check}", plain, block])
+    page.evaluate(_MARK, [handle, plain, block])
     page.wait_for_timeout(150)
-    page.screenshot(path=str(out / name))
+    image = page.screenshot()
     page.evaluate(_UNMARK, handle)
+    if plain:
+        (out / name).write_bytes(image)
+        return
+    # Leiste und Fensterbild in einer eigenen Seite untereinander setzen.
+    sheet = page.context.new_page()
+    try:
+        sheet.set_content(_CAPTION_PAGE)
+        sheet.evaluate(
+            """([text, src]) => {
+                document.querySelector('p').textContent = text;
+                const img = document.querySelector('img');
+                img.src = src;
+                return img.decode();
+            }""",
+            [f"Hier prüfen: {check}", "data:image/png;base64," + base64.b64encode(image).decode()],
+        )
+        sheet.screenshot(path=str(out / name), full_page=True)
+    finally:
+        sheet.close()
 
 
 SCHEMES = [(scheme, width) for width in (390, 768, 1280) for scheme in ("light", "dark")]
@@ -273,7 +291,7 @@ def test_map_shows_diagram_list_and_weak_spots(
         # Drei Strichstärken/-arten, nicht nur Farben.
         dashes = {
             (line.get_attribute("data-quality"), line.get_attribute("stroke-dasharray"))
-            for line in page.locator("line[data-quality]").all()
+            for line in page.locator("[data-link][data-quality]").all()
         }
         assert dashes == {("good", None), ("fair", "8 5"), ("weak", "2 6")}
         # Die schwache Stelle trägt den Hinweis im Diagramm UND in der Liste.
@@ -294,6 +312,9 @@ def test_map_shows_diagram_list_and_weak_spots(
         expect(page.locator("[data-lqi-label]")).to_contain_text("LQI 41")
 
         _no_horizontal_scroll(page)
+        # Runde 4, Punkt 3: keine Verbindung (auch Router↔Router) läuft durch ein fremdes Symbol.
+        assert page.locator("[data-link]").count() == 14
+        assert diagram.evaluate(_LINKS_THROUGH_NODES) == []
         # Für das Bild: Router mit der schwachen 58er-Verbindung wählen (lange Linie).
         page.locator("[data-row]").filter(has_text="Keller Repeater").get_by_role("button").click()
         expect(page.locator("[data-lqi-label]")).to_have_count(2)
@@ -398,6 +419,13 @@ def test_refresh_button_points_only_to_an_existing_wait_hint(
 NETWORKMAP = REPO_ROOT / "tests/fixtures/zigbee_networkmap"
 BASE_TOPIC = "z2m-e2e"  # absichtlich nicht der Standard: das Topic kommt aus der Konfiguration
 READER = ("nur-lesen", "Klein-Kennwort-123")
+LONG_NAMES = [
+    "Heizkörperthermostat Kinderzimmer",
+    "Bad Heizkörper Handtuchhalter",
+    "Temperaturfühler Wohnzimmer im Nebengebäude",
+    "Fensterkontakt Schlafzimmer Nord",
+    "Fensterkontakt Schlafzimmer Süd",
+]
 
 
 @pytest.fixture
@@ -416,6 +444,27 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
             })
             graph["links"].append({
                 "sourceIeeeAddr": address, "targetIeeeAddr": router, "linkquality": 100 + i,
+            })
+    if getattr(request, "param", None) == "long":
+        # Runde 4: realistische lange Namen, zwei davon nur am Ende verschieden, dazu ein
+        # zweiter Router mit einer Router↔Router-Verbindung (keine Baumkante).
+        graph = payload["data"]["value"]
+        coordinator, router = (graph["nodes"][i]["ieeeAddr"] for i in (0, 1))
+        second = "0xb000000000000001"
+        graph["nodes"].append({
+            "type": "Router", "ieeeAddr": second,
+            "friendlyName": "Zwischenstecker Arbeitszimmer Obergeschoss",
+        })
+        graph["links"] += [
+            {"sourceIeeeAddr": second, "targetIeeeAddr": coordinator, "linkquality": 160},
+            {"sourceIeeeAddr": second, "targetIeeeAddr": router, "linkquality": 95},
+        ]
+        for i, name in enumerate(LONG_NAMES):
+            address = f"0xb10000000000{i:04x}"
+            graph["nodes"].append({"type": "EndDevice", "ieeeAddr": address, "friendlyName": name})
+            graph["links"].append({
+                "sourceIeeeAddr": address, "targetIeeeAddr": second if i % 2 else router,
+                "linkquality": 110 + 5 * i,
             })
     if getattr(request, "param", None) == "empty":
         payload["data"]["value"] = {"nodes": [], "links": []}
@@ -518,6 +567,11 @@ def test_e2e_request_shows_the_real_map_then_throttles(
             assert container.evaluate("(e) => e.scrollWidth === e.clientWidth")
         # Punkt B: Der gestrichelte Warnring schneidet die Beschriftung nicht.
         assert _ring_label_overlaps(page, "Keller Heizung") == []
+        # Runde 4, Punkt 7: Eigene Linien eines Endgeräts laufen nicht durch seine Beschriftung.
+        for name in ("Keller Heizung", "Küche Heizung"):
+            assert _own_links_through_label(page, name) == [], name
+        # Runde 4, Punkt 4: Der Koordinator steht anfangs mittig.
+        assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
         page.get_by_role("button", name="Nach Räumen gruppieren").click()
         room = page.locator("[data-room-group]").get_by_text("Keller", exact=True).first
         expect(room).to_be_visible()
@@ -546,10 +600,14 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         keller.get_by_role("button").first.click()
         expect(page.locator("[data-lqi-label]")).to_have_count(1)
         _no_horizontal_scroll(page)
+        side = page.locator("[data-node]").filter(has_text="Keller Heizung").locator(
+            "[data-label-side]"
+        ).get_attribute("data-label-side")
+        where = {"above": "darüber", "below": "darunter", "left": "links", "right": "rechts"}[side]
         _shot(
             page, scheme, width, "netzkarte",
-            "Der rote gestrichelte Warnring um „Keller Heizung“ berührt Name, Raum und Hinweis "
-            "darunter nicht.",
+            f"Name, Raum und Hinweis von „Keller Heizung“ stehen {where}, abgewandt von der roten "
+            "Verbindung; der rote gestrichelte Warnring berührt sie nicht.",
             page.locator("[data-node][data-weak=true]").filter(has_text="Keller Heizung"),
             block="center",
         )
@@ -774,31 +832,321 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
         assert report["overlaps"] == [], report["overlaps"]
         assert report["small"] == [], report["small"]
         assert report["halo"], "Beschriftungen ohne Halo"
-        expect(diagram.locator("[data-node] > text", has_text="Gerät 17")).to_have_count(1)
+        shown = [" ".join(lines) for _, lines in diagram.evaluate(_SHOWN_NAMES)]
+        assert shown.count("Temperaturfühler im Nebengebäude, Gerät 17") == 1, shown
         _no_horizontal_scroll(page)
         container = page.get_by_test_id("zg-scroll")
-        if container.evaluate("(e) => e.scrollWidth > e.clientWidth + 1"):
+        # Runde 4, Punkt 4: anfangs auf den Koordinator zentriert, in jeder Breite.
+        assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
+        if width < 500:
+            # Runde 4, Punkt 5: wirklich verschiebbar, nicht nur breiter als der Bereich.
+            state = container.evaluate(_SCROLL_STATE)
+            assert state["overflowX"] in ("auto", "scroll"), state
+            assert state["scrollWidth"] > state["clientWidth"] + 1, state
             expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
                 "Diagramm seitlich verschiebbar"
             )
-            # Anfangs auf den Koordinator zentriert.
-            box = container.bounding_box()
-            coordinator = page.locator("[data-node][data-kind=coordinator]").bounding_box()
-            assert box is not None and coordinator is not None
-            middle = box["x"] + box["width"] / 2
-            assert abs(coordinator["x"] + coordinator["width"] / 2 - middle) < 24
-        if width < 500:
+            handle = container.element_handle()
+            container.hover()
+            page.mouse.wheel(160, 0)  # Wischen/Rad waagerecht: nur ein echter Scrollbereich folgt
+            page.wait_for_function(
+                "([e, x]) => e.scrollLeft > x + 20", arg=[handle, state["scrollLeft"]]
+            )
+            moved = container.evaluate("(e) => e.scrollLeft")
+            container.evaluate("(e) => e.scrollBy({ left: -60, behavior: 'instant' })")
+            assert container.evaluate("(e) => e.scrollLeft") < moved
             # Für das Bild an den linken Rand geschoben: dort stehen die meisten Namen.
             container.evaluate("(e) => { e.scrollLeft = 0; }")
+        wide = container.evaluate("(e) => e.scrollWidth > e.clientWidth + 1")
+        if SHOT_DIR:
+            page.set_viewport_size({"width": width, "height": 1250})  # ganzes Diagramm im Bild
         _shot(
             page, scheme, width, "viele-knoten",
-            "Alle 30 Geräte tragen einen lesbaren Namen auf dem Ring ihres Abstands; keine "
-            "Beschriftung überdeckt eine andere"
+            "Jeder Name im Bild steht ungekürzt, an Wortgrenzen umbrochen („Temperaturfühler im "
+            "Nebengebäude, Gerät 7“); keine Beschriftung überdeckt eine andere"
             + (
-                ". Das Diagramm ist seitlich verschiebbar, hier an den linken Rand geschoben."
-                if width < 500 else "."
+                ". Das Diagramm ist seitlich verschiebbar"
+                + (", hier an den linken Rand geschoben" if width < 500 else ", mittig")
+                + "; am Rand Abgeschnittenes erscheint beim Verschieben ganz."
+                if wide
+                else "."
             ),
             container,
+        )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# -- Runde 4: ganze Namen, echte Breiten, alle Verbindungen, Mitte, Tastatur ----------------------
+
+_SCROLL_STATE = """(e) => ({
+    overflowX: getComputedStyle(e).overflowX, scrollWidth: e.scrollWidth,
+    clientWidth: e.clientWidth, scrollLeft: e.scrollLeft,
+})"""
+
+# Gemessen wird nur das Symbol (Raute), nicht die Gruppe samt Name: Gemeint ist die Lage des
+# Knotens, und sein Name darf wie bei jedem Knoten links oder rechts stehen, wo keine Linie läuft.
+_COORDINATOR_OFFSET = """(e) => {
+    const box = e.getBoundingClientRect();
+    const c = e.querySelector('[data-node][data-kind=coordinator] > rect').getBoundingClientRect();
+    return (c.left + c.width / 2) - (box.left + box.width / 2);
+}"""
+
+
+def _coordinator_offset(page: Page) -> float:
+    """Abstand der Koordinatormitte von der Mitte des sichtbaren Diagrammbereichs (px)."""
+    return float(page.get_by_test_id("zg-scroll").evaluate(_COORDINATOR_OFFSET))
+
+
+_LINKS_THROUGH_NODES = """(svg) => {
+    const symbols = [...svg.querySelectorAll('[data-node]')].map((g) => {
+        const shape = [...g.querySelectorAll(':scope > rect, :scope > circle')]
+            .find((e) => e.getAttribute('fill') !== 'none');
+        const r = shape.getBoundingClientRect();
+        return {
+            id: g.dataset.node, name: g.querySelector(':scope > title').textContent.split(' · ')[0],
+            x: r.left + r.width / 2, y: r.top + r.height / 2, rad: Math.max(r.width, r.height) / 2,
+        };
+    });
+    const found = [];
+    for (const el of svg.querySelectorAll('[data-link]')) {
+        const [s, t] = el.dataset.link.split('|');
+        const m = el.getScreenCTM();
+        const len = el.getTotalLength();
+        const pts = Array.from({ length: 241 }, (_, i) => {
+            const p = el.getPointAtLength((len * i) / 240);
+            return new DOMPoint(p.x, p.y).matrixTransform(m);
+        });
+        for (const n of symbols) {
+            if (n.id === s || n.id === t) continue;
+            const d = Math.min(...pts.map((p) => Math.hypot(p.x - n.x, p.y - n.y)));
+            if (d <= n.rad + 4 * m.a) {
+                found.push(`${el.dataset.link} durch ${n.name} (${d.toFixed(1)})`);
+            }
+        }
+    }
+    return found;
+}"""
+
+_OWN_LINKS_THROUGH_LABEL = """(g) => {
+    const svg = g.ownerSVGElement;
+    const id = g.dataset.node;
+    const boxes = [...g.querySelectorAll(':scope > text')]
+        .map((t) => [t.textContent, t.getBoundingClientRect()]);
+    const found = [];
+    for (const el of svg.querySelectorAll('[data-link]')) {
+        if (!el.dataset.link.split('|').includes(id)) continue;
+        const m = el.getScreenCTM();
+        const len = el.getTotalLength();
+        for (let i = 0; i <= 200; i++) {
+            const p = el.getPointAtLength((len * i) / 200);
+            const q = new DOMPoint(p.x, p.y).matrixTransform(m);
+            for (const [text, b] of boxes) {
+                if (q.x > b.left + 1 && q.x < b.right - 1
+                    && q.y > b.top + 1 && q.y < b.bottom - 1) {
+                    found.push(`${el.dataset.link} durch „${text}“`);
+                    break;
+                }
+            }
+        }
+    }
+    return [...new Set(found)];
+}"""
+
+
+def _own_links_through_label(page: Page, name: str) -> list[str]:
+    node = page.locator("[data-node]").filter(has_text=name).first
+    return list(node.evaluate(_OWN_LINKS_THROUGH_LABEL))
+
+
+_SHOWN_NAMES = """(svg) => [...svg.querySelectorAll('[data-node]')].map((g) => [
+    g.querySelector(':scope > title').textContent.split(' · ')[0],
+    [...g.querySelector(':scope > text').querySelectorAll('tspan')].map((t) => t.textContent),
+])"""
+
+
+def _assert_names_complete(diagram: Locator) -> None:
+    """Jeder Name steht ganz im Diagramm, Zeilen enden nur an Wortgrenzen."""
+    shown = diagram.evaluate(_SHOWN_NAMES)
+    for name, lines in shown:
+        assert " ".join(lines) == name, f"{name!r} erscheint als {lines!r}"
+        assert all(line == line.strip() and line for line in lines), lines
+    assert len({" ".join(lines) for _, lines in shown}) == len(shown)
+
+
+RENAMED = {
+    "lang": {
+        "Flur Router": "Zwischenstecker Flur Erdgeschoss",
+        "Küche Heizung": "Heizkörperthermostat Kinderzimmer",
+        "Küche Fenster": "Fensterkontakt Schlafzimmer Nord",
+        "Wohnzimmer Thermostat": "Fensterkontakt Schlafzimmer Süd",
+        "Schlafzimmer Thermostat": "Bad Heizkörper Handtuchhalter",
+        "Bad Heizung": "Temperaturfühler Wohnzimmer im Nebengebäude",
+    },
+    "breit": {
+        "Flur Router": "ＷＷＷＷＷＷ Steckdose",
+        "Küche Steckdose": "WWWW MMMM Wohnzimmer",
+        "Keller Repeater": "温度センサー 地下室",
+        "Küche Heizung": "ＷＷＷＷＷＷＷＷ",
+        "Küche Fenster": "ＭＭＭＭ Fenster",
+        "Wohnzimmer Thermostat": "WWWWWWWWWWWW",
+        "Bad Heizung": "温度センサー 浴室 ＷＷ",
+    },
+}
+
+
+@pytest.mark.parametrize(("scheme", "width"), MANY)
+@pytest.mark.parametrize("variant", ["lang", "breit"])
+def test_long_and_wide_names_are_complete_and_do_not_overlap(
+    browser: Browser, live_server: LiveServer, scheme: Scheme, width: int, variant: str
+) -> None:
+    """Punkte 1 und 2: ganze Namen, Umbruch an Wortgrenzen, gemessene Breite (auch Vollbreite)."""
+    data = fixture("ok")
+    for node in data["nodes"]:
+        node["name"] = RENAMED[variant].get(node["name"], node["name"])
+    page, errors = _open(browser, live_server, scheme, width, Backend(data))
+    try:
+        diagram = page.get_by_test_id("zg-diagram")
+        expect(page.locator("[data-node]")).to_have_count(12)
+        _assert_names_complete(diagram)
+        report = diagram.evaluate(_LABEL_REPORT)
+        assert report["overlaps"] == [], report["overlaps"]
+        assert report["small"] == [], report["small"]
+        assert diagram.evaluate(_LINKS_THROUGH_NODES) == []
+        _no_horizontal_scroll(page)
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize(("scheme", "width"), MANY)
+@pytest.mark.parametrize("zigbee_e2e", ["long"], indirect=True)
+def test_e2e_long_names_wrap_at_word_boundaries(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme, width: int
+) -> None:
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, width)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(11)
+        diagram = page.get_by_test_id("zg-diagram")
+        _assert_names_complete(diagram)
+        report = diagram.evaluate(_LABEL_REPORT)
+        assert report["overlaps"] == [], report["overlaps"]
+        assert diagram.evaluate(_LINKS_THROUGH_NODES) == []
+        assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
+        _no_horizontal_scroll(page)
+        container = page.get_by_test_id("zg-scroll")
+        _shot(
+            page, scheme, width, "lange-namen",
+            "Namen über 24 Zeichen stehen vollständig und brechen nur an Wortgrenzen um "
+            + (
+                "(„Zwischenstecker Arbeitszimmer Obergeschoss“, „Fensterkontakt Schlafzimmer "
+                "Nord“). Der Bereich ist seitlich verschiebbar; am Rand Abgeschnittenes erscheint "
+                "beim Verschieben ganz."
+                if width < 500
+                else "(„Fensterkontakt Schlafzimmer Nord“ und „… Süd“ sind unterscheidbar)."
+            ),
+            container,
+            block="center",
+        )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+_SCROLLABLE_REGIONS_WITHOUT_KEYBOARD = """() => {
+    // Nachbau der axe-Regel „scrollable-region-focusable“: Jeder Bereich, der sich verschieben
+    // lässt, ist selbst fokussierbar oder enthält etwas Fokussierbares.
+    const focusable = 'a[href], button:not([disabled]), input, select, textarea, '
+        + '[tabindex]:not([tabindex="-1"])';
+    const found = [];
+    for (const el of document.querySelectorAll('body *')) {
+        const s = getComputedStyle(el);
+        const x = ['auto', 'scroll'].includes(s.overflowX) && el.scrollWidth > el.clientWidth + 1;
+        const y = ['auto', 'scroll'].includes(s.overflowY) && el.scrollHeight > el.clientHeight + 1;
+        if (!x && !y) continue;
+        if (el.matches(focusable) || el.querySelector(focusable)) continue;
+        found.push(el.dataset.testid || el.className || el.tagName);
+    }
+    return found;
+}"""
+
+_FOCUS_RING = """(e) => {
+    const s = getComputedStyle(e);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const lum = (color) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v / 255)
+            .map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4));
+        return .2126 * r + .7152 * g + .0722 * b;
+    };
+    const a = lum(s.outlineColor);
+    const b = lum(getComputedStyle(document.body).backgroundColor);
+    return {
+        style: s.outlineStyle, width: parseFloat(s.outlineWidth),
+        contrast: (Math.max(a, b) + .05) / (Math.min(a, b) + .05),
+    };
+}"""
+
+
+@pytest.mark.parametrize(("scheme", "width"), MANY)
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_diagram_region_is_reachable_and_scrollable_by_keyboard(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme, width: int
+) -> None:
+    """Punkt 6 (WCAG 2.1.1): Der Diagrammbereich ist per Tab erreichbar, zeigt einen Fokusring
+    und lässt sich mit den Pfeiltasten verschieben."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, width)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        assert page.evaluate(_SCROLLABLE_REGIONS_WITHOUT_KEYBOARD) == []
+        container = page.get_by_test_id("zg-scroll")
+        expect(container).to_have_attribute("role", "region")
+        expect(container).to_have_attribute("tabindex", "0")
+        page.locator("body").focus()
+        page.evaluate("window.scrollTo(0, 0); document.activeElement?.blur()")
+        for _ in range(80):
+            page.keyboard.press("Tab")
+            if page.evaluate("document.activeElement?.dataset?.testid") == "zg-scroll":
+                break
+        else:
+            pytest.fail("Diagrammbereich per Tab nicht erreichbar")
+        ring = container.evaluate(_FOCUS_RING)
+        assert ring["style"] != "none" and ring["width"] >= 2, ring
+        assert ring["contrast"] >= 3, ring
+        scrollable = container.evaluate("(e) => e.scrollWidth > e.clientWidth + 1")
+        if scrollable:
+            expect(container).to_have_attribute(
+                "aria-label", "Netzdiagramm, mit Pfeiltasten verschieben"
+            )
+            before = container.evaluate("(e) => e.scrollLeft")
+            for _ in range(3):
+                page.keyboard.press("ArrowRight")
+            page.wait_for_function(
+                "([e, x]) => e.scrollLeft > x", arg=[container.element_handle(), before]
+            )
+        else:
+            assert width > 500, "bei 390 px muss das Diagramm verschiebbar sein"
+        _shot(
+            page, scheme, width, "tastatur",
+            "Der Diagrammbereich ist per Tab fokussiert und trägt einen sichtbaren Fokusring"
+            + (
+                "; nach dreimal Pfeil rechts ist der Ausschnitt nach rechts verschoben, der "
+                "Koordinator steht deshalb links der Mitte."
+                if scrollable
+                else "; das Diagramm passt hier ganz hinein, es gibt nichts zu verschieben."
+            ),
+            # Rahmen um den Abschnitt, nicht um den Bereich: dessen Fokusring soll zu sehen sein.
+            page.locator("section[aria-labelledby=zg-diagram-title]"),
         )
         assert errors == []
     finally:

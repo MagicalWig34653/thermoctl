@@ -39,15 +39,31 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
   `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das Diagramm ist ein
   radialer Baum: Jeder Knoten liegt genau auf dem Ring seines Abstands, Kinder beim Elternknoten,
-  Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen einen Namen (lange Namen in der Mitte
-  gekürzt), Beschriftungen überlappen nicht und haben einen Halo; der Warnring schwacher Knoten
-  schneidet die Beschriftung nicht. Beschriftungen werden nie kleiner als 11 px: Passt das Diagramm
-  nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, anfangs auf den Koordinator
-  zentriert, mit Hinweis „Diagramm seitlich verschiebbar“. Der Kopf nennt die Quelle
+  Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen ihren ganzen Namen (Leerzeichenfolgen bleiben erhalten und sichtbar,
+  „Router  Flur“ ist nicht „Router Flur“), lange Namen umbrochen
+  an Wortgrenzen (Zeilen bis 150 px, ein überlanges Wort bleibt ganz, eine kurze Nummer am Ende nie
+  allein). Die Breite misst der Browser (Canvas, Schrift der Seite); ohne Messung gilt eine vorsichtige
+  Schätzung (Vollbreite/CJK samt Ebene 2/3 eine Schriftgröße je Zeichen). Die Seite der Beschriftung (oben, unten,
+  links, rechts) wird geometrisch gewählt: die Seite, deren Fläche keine eigene gezeichnete Verbindung
+  (Gerade oder Bogen) schneidet; erst bei Gleichstand zählen die Linienrichtungen, dann außen. Nach jedem
+  Seitenwechsel wird neu platziert und an der neuen Lage erneut geprüft (höchstens 8 Runden; pendeln
+  die Seiten, bleibt die Lage und jeder Knoten nimmt die Seite mit den wenigsten eigenen Linien, sofern
+  dort nichts überlappt). Das gilt
+  auch für den Koordinator; mittig steht sein Symbol, sein Name kann daneben stehen. Nur wo auf jeder
+  Seite eigene Linien laufen (Router mit Linien in alle Richtungen), kreuzt eine den Namen (Halo hält ihn
+  lesbar). Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
+  berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol (samt
+  Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Beschriftungen werden nie kleiner als 11 px: Passt
+  das Diagramm nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm
+  seitlich verschiebbar“. Der Ausschnitt ist waagerecht symmetrisch um den Koordinator, er steht anfangs
+  mittig. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
+  nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
+  mit einem Nachbau. Der Kopf nennt die Quelle
   („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
   API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
-  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach
-  (Kennzahl „Schwache Knoten“, Referenz für Fleet). LQI läuft von 0 bis 255,
+  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach,
+  auch bei gutem LQI eines getrennten Gerätepaars (Kennzahl „Schwache Knoten“, Referenz für Fleet). LQI läuft von 0 bis 255,
   mittel ist 60–129, gut ab 130. Zigbee2MQTT liefert keinen RSSI für die Karte.
   `GET /ui-api/zigbee-map` benötigt anlagenweites `device.read`, der manuelle Abruf zusätzlich
   `device.manage`. Die Sperre beträgt 300 s je Prozess, die Wartezeit auf eine Antwort 180 s.

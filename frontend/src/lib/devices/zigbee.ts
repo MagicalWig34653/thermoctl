@@ -198,10 +198,6 @@ export function absoluteTime(iso: string | null): string {
   return new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 }
 
-export function shortName(name: string, max = 14): string {
-  return name.length <= max ? name : `${name.slice(0, max - 1)}…`;
-}
-
 /** Balkenbreite 0–100 % für einen LQI-Wert. */
 export function lqiPercent(lqi: number | null): number {
   if (lqi === null) return 0;

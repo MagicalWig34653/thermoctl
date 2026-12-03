@@ -14,7 +14,7 @@
     "nodes": 12,
     "routers": 4,
     "end_devices": 7,
-    "links": 13,
+    "links": 14,
     "weak_links": 2,
     "weak_nodes": 2
   },
@@ -331,6 +331,15 @@
       "lqi_reverse": 100,
       "quality": "fair",
       "depth": 3
+    },
+    {
+      "source": "0x00124b0000000001",
+      "target": "0x00124b0000000002",
+      "lqi": 110,
+      "lqi_forward": 112,
+      "lqi_reverse": 108,
+      "quality": "fair",
+      "depth": 1
     }
   ],
   "request_timed_out": false
