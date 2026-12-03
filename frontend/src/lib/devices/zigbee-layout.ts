@@ -2,8 +2,8 @@
 // Koordinator liegt in der Mitte, jeder andere Knoten genau auf dem Ring seines Abstands zum
 // Koordinator (Radius hängt nur vom Abstand ab). Jeder Knoten hängt am stärksten Nachbarn weiter
 // innen; Kinder liegen im Winkelbereich ihres Elternknotens, damit Verbindungen nicht quer durch
-// fremde Äste laufen. Knoten ohne Pfad liegen auf einem eigenen äußersten Ring. Die Ringradien
-// wachsen so weit, bis sich keine zwei Beschriftungsflächen mehr überlappen.
+// fremde Äste laufen. Knoten ohne Pfad liegen auf einem eigenen äußersten Ring. Jeder Ringradius
+// ist der kleinste (auf einen Punkt genau), bei dem sich keine zwei Beschriftungsflächen überlappen.
 // Gleiche Karte ergibt gleiche Koordinaten, egal in welcher Reihenfolge der Server liefert.
 import type { ZigbeeLink, ZigbeeNode, ZigbeeNodeKind } from './zigbee-types';
 
@@ -59,10 +59,13 @@ export interface ZigbeeLayout {
 
 /** Breiteste Namenszeile, bevor an der nächsten Wortgrenze umbrochen wird. */
 export const LABEL_MAX_WIDTH = 150;
-const NAME_SIZE = 13;
-const SMALL_SIZE = 12;
+/** Schriftgrößen der Beschriftung in Diagrammeinheiten. Raum und Hinweis haben dieselbe Größe wie
+ *  der Name: Das Diagramm darf bis `DIAGRAM_MIN_SCALE` verkleinert werden, und keine Schrift darin
+ *  soll dabei unter 11 px fallen. */
+export const NAME_SIZE = 13;
+export const SMALL_SIZE = 13;
 const ROOM_CHARS = 16;
-/** Zeilenabstand der Beschriftung: Die Zeilenboxen (13 und 12 px) berühren sich nicht. */
+/** Zeilenabstand der Beschriftung: Die Zeilenboxen (13 px) berühren sich nicht. */
 const LINE = 16;
 const HALO = 3; // Halo (4 px Strich) und Rundung der Messung, je Seite
 const FOOT_GAP = 6; // Luft zwischen zwei Beschriftungsflächen
@@ -316,16 +319,30 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
     let prev = 0;
     for (let ring = 1; ring <= lastRing; ring++) {
       const items = byRing.get(ring) ?? [];
+      const at = (r: number): Placed[] => items.map((t) => {
+        const x = Math.cos(t.angle) * r;
+        const y = Math.sin(t.angle) * r;
+        return { id: t.node.id, ring, x, y, box: boxAt(t.node, x, y) };
+      });
       let radius = Math.max(prev + RING_GAP, FIRST_RING);
-      let candidate: Placed[] = [];
-      for (let attempt = 0; attempt < 400; attempt++) {
-        candidate = items.map((t) => {
-          const x = Math.cos(t.angle) * radius;
-          const y = Math.sin(t.angle) * radius;
-          return { id: t.node.id, ring, x, y, box: boxAt(t.node, x, y) };
-        });
-        if (!collides(placed, candidate)) break;
+      let candidate = at(radius);
+      let below = -1; // größter geprüfter Radius mit Überlappung
+      for (let attempt = 0; attempt < 400 && collides(placed, candidate); attempt++) {
+        below = radius;
         radius += Math.max(4, radius * 0.03);
+        candidate = at(radius);
+      }
+      // Grobe Schritte schießen bis zu 3 % über das Nötige hinaus; bei großen Netzen ist das
+      // die halbe Breite eines Namens. Halbieren bis auf einen Punkt: Jeder übernommene Radius
+      // ist selbst geprüft, auch wenn Überlappung nicht streng monoton im Radius ist.
+      while (below >= 0 && radius - below > 1) {
+        const mid = (below + radius) / 2;
+        const trial = at(mid);
+        if (collides(placed, trial)) below = mid;
+        else {
+          radius = mid;
+          candidate = trial;
+        }
       }
       placed.push(...candidate);
       rings.push(radius);

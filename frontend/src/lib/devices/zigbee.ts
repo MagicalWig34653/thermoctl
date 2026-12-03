@@ -53,9 +53,33 @@ export function nodesWeakestFirst(nodes: ZigbeeNode[]): ZigbeeNode[] {
   });
 }
 
-/** Kleinster Maßstab des Diagramms: Die kleinste Beschriftung (12 Einheiten) bleibt damit bei
- *  mindestens 11 CSS-px. Passt das Diagramm so nicht ins Fenster, wird es seitlich verschiebbar. */
-export const DIAGRAM_MIN_SCALE = 11 / 12;
+/** Kleinster Maßstab des Diagramms: Die kleinste Schrift darin (13 Einheiten: Name, Raum, Hinweis,
+ *  LQI) bleibt damit bei mindestens 11 CSS-px. Bis dahin wird das Diagramm verkleinert, damit
+ *  größere Netze ohne Verschieben in den Rahmen passen; erst darunter wird es seitlich verschiebbar. */
+export const DIAGRAM_MIN_SCALE = 11 / 13;
+
+/** Anfangsausschnitt eines seitlich verschiebbaren Diagramms (`scrollLeft`, alles in px des
+ *  Inhalts): mittig auf dem Koordinator (`center`), aber so wenig wie nötig verschoben, dass die
+ *  schwachen Knoten (`weak`, je Symbol samt Warnzeichen und Beschriftung) ganz im ersten Ausschnitt
+ *  stehen. Sie kommen in der Reihenfolge der Liste (schwächste zuerst); ein Knoten, der mit den
+ *  schon gezeigten nicht mehr in die Breite passt, wird übersprungen. */
+export function initialScrollLeft(view: number, content: number, center: number, weak: { x0: number; x1: number }[]): number {
+  const max = Math.max(0, content - view);
+  const clamp = (v: number) => Math.min(max, Math.max(0, v));
+  const centered = center - view / 2;
+  let left = clamp(centered);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const s of weak) {
+    const nlo = Math.min(lo, s.x0);
+    const nhi = Math.max(hi, s.x1);
+    if (nhi - nlo > view) continue;
+    lo = nlo;
+    hi = nhi;
+    left = clamp(Math.min(Math.max(centered, hi - view), lo));
+  }
+  return Math.round(left);
+}
 
 /** Woher die Karte stammt (Kopf der Seite). Bei externer Quelle nur der Hostname, nie Zugangsdaten. */
 export function sourceText(source: ZigbeeMapSource): string {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
-  LQI_NOTE, canRefresh, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
+  DIAGRAM_MIN_SCALE, LQI_NOTE, canRefresh, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
@@ -157,4 +157,39 @@ test('Quelle der Karte: externes Zigbee2MQTT mit Hostname, sonst diese Anlage', 
   assert.equal(sourceText({ kind: 'external', host: 'z2m.example.invalid' }), 'Quelle: externes Zigbee2MQTT (z2m.example.invalid)');
   assert.equal(sourceText({ kind: 'local', host: null }), 'Quelle: Zigbee2MQTT dieser Anlage');
   assert.equal(sourceText(fixture('ok').source), 'Quelle: Zigbee2MQTT dieser Anlage');
+});
+
+test('Anfangsausschnitt (Runde 5): ohne schwache Knoten oder wenn sie mittig schon ganz zu sehen sind, steht der Koordinator in der Mitte', () => {
+  // Bereich 300 px breit, Inhalt 600 px, Koordinator bei 300: mittig heißt scrollLeft 150.
+  assert.equal(initialScrollLeft(300, 600, 300, []), 150);
+  assert.equal(initialScrollLeft(300, 600, 300, [{ x0: 160, x1: 440 }]), 150);
+});
+
+test('Anfangsausschnitt (Runde 5): ein schwacher Knoten links außerhalb wird mit der kleinsten Verschiebung ganz gezeigt', () => {
+  // Abnahmenetz „lange Namen“ auf 390 px: beide schwachen Knoten links vom Koordinator.
+  const left = initialScrollLeft(300, 600, 300, [{ x0: 40, x1: 180 }, { x0: 30, x1: 290 }]);
+  assert.equal(left, 30, 'linker Rand des linken Knotens');
+  // rechts außerhalb: rechter Rand bündig
+  assert.equal(initialScrollLeft(300, 600, 300, [{ x0: 420, x1: 520 }]), 220);
+});
+
+test('Anfangsausschnitt (Runde 5): passen nicht alle schwachen Knoten zusammen hinein, zählen die schwächsten zuerst', () => {
+  // Der erste (schwächste) liegt rechts, der zweite links; zusammen breiter als der Bereich.
+  const weak = [{ x0: 480, x1: 590 }, { x0: 10, x1: 120 }];
+  assert.equal(initialScrollLeft(300, 600, 300, weak), 290);
+  assert.equal(initialScrollLeft(300, 600, 300, [...weak].reverse()), 10);
+  // Ein einzelner Knoten breiter als der Bereich wird übersprungen, der nächste zählt.
+  assert.equal(initialScrollLeft(300, 600, 300, [{ x0: 0, x1: 400 }, { x0: 500, x1: 560 }]), 260);
+});
+
+test('Anfangsausschnitt (Runde 5): nie außerhalb des Inhalts, auch nicht ohne Überstand', () => {
+  assert.equal(initialScrollLeft(300, 600, 20, []), 0);
+  assert.equal(initialScrollLeft(300, 600, 590, []), 300);
+  assert.equal(initialScrollLeft(300, 300, 150, [{ x0: 0, x1: 120 }]), 0);
+  assert.equal(initialScrollLeft(300, 200, 100, []), 0);
+});
+
+test('Maßstab (Runde 5): die kleinste Schrift im Diagramm (13 Einheiten) bleibt bei mindestens 11 px', () => {
+  assert.ok(13 * DIAGRAM_MIN_SCALE >= 11 - 1e-9);
+  assert.ok(DIAGRAM_MIN_SCALE < 11 / 12, 'kleiner als zuvor: große Netze passen eher ohne Verschieben');
 });

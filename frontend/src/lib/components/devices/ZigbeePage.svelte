@@ -7,10 +7,12 @@
   import { toFailure } from '$lib/rooms/logic';
   import {
     DIAGRAM_MIN_SCALE, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
-  import { LQI_LABEL, canvasMeasure, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
+  import {
+    LQI_LABEL, NAME_SIZE, SMALL_SIZE, canvasMeasure, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode,
+  } from '$lib/devices/zigbee-layout';
   import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
 
   // Zigbee-Netz: Karte aus Zigbee2MQTT (`/ui-api/zigbee-map`). Empfangsstärke nur als LQI; RSSI liefert
@@ -114,20 +116,37 @@
   });
   const groups = $derived(groupByRoom ? roomGroups : [['', rows] as const]);
 
-  // Große Netze: Das Diagramm wird nie so klein, dass Beschriftungen unter 11 px fallen; es steht
-  // dann in einem eigenen, seitlich verschiebbaren Bereich, anfangs auf den Koordinator zentriert.
+  // Große Netze: Das Diagramm wird bis `DIAGRAM_MIN_SCALE` verkleinert, nie so weit, dass eine
+  // Schrift unter 11 px fällt; passt es dann noch nicht, steht es in einem eigenen, seitlich
+  // verschiebbaren Bereich. Der erste Ausschnitt steht auf dem Koordinator, so wenig wie nötig
+  // verschoben, damit die schwachen Knoten ganz zu sehen sind (`initialScrollLeft`).
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollable = $state(false);
+  const weakFirst = $derived(rows.filter((n) => n.weak).map((n) => n.id));
   $effect(() => {
     const el = scroller;
     const l = layout;
+    const weak = weakFirst;
     if (!el || !l) return;
-    const update = () => (scrollable = el.scrollWidth > el.clientWidth + 1);
-    update();
-    const svg = el.querySelector('svg');
-    // Der Ausschnitt ist waagerecht symmetrisch um den Koordinator: Mitte des Bereichs = Koordinator.
-    if (svg && scrollable) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-    const observer = new ResizeObserver(update);
+    const wide = el.scrollWidth > el.clientWidth + 1;
+    scrollable = wide;
+    if (wide) {
+      // Lage im Inhalt (px) aus dem gezeichneten Diagramm: Symbol, Warnzeichen und Beschriftung.
+      const box = el.getBoundingClientRect();
+      const span = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        return { x0: r.left - box.left + el.scrollLeft, x1: r.right - box.left + el.scrollLeft };
+      };
+      const groups = new Map([...el.querySelectorAll<SVGGElement>('[data-node]')].map((g) => [g.dataset.node, g]));
+      const symbol = el.querySelector('[data-node][data-kind=coordinator] > rect');
+      const c = symbol ? span(symbol) : { x0: el.scrollWidth / 2, x1: el.scrollWidth / 2 };
+      const spans = weak.flatMap((id) => {
+        const g = groups.get(id);
+        return g ? [span(g)] : [];
+      });
+      el.scrollLeft = initialScrollLeft(el.clientWidth, el.scrollWidth, (c.x0 + c.x1) / 2, spans);
+    }
+    const observer = new ResizeObserver(() => (scrollable = el.scrollWidth > el.clientWidth + 1));
     observer.observe(el);
     return () => observer.disconnect();
   });
@@ -288,7 +307,7 @@
            für fokussierte Scrollbereiche). -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
-        class="zg-scroll overflow-x-auto overscroll-x-contain rounded-lg"
+        class="zg-scroll -mx-3 overflow-x-auto overscroll-x-contain rounded-lg sm:-mx-4"
         data-testid="zg-scroll"
         bind:this={scroller}
         tabindex="0"
@@ -353,14 +372,14 @@
               {/if}
               <!-- Ganzer Name, an Wortgrenzen umbrochen; auf der Seite des Symbols, die keine eigene Linie schneidet.
                    white-space: pre: Leerzeichenfolgen bleiben sichtbar („Router  Flur“ ist nicht „Router Flur“). -->
-              <text text-anchor={lb.anchor} font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" style="white-space: pre" data-label-side={lb.side}
+              <text text-anchor={lb.anchor} font-size={NAME_SIZE} font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" style="white-space: pre" data-label-side={lb.side}
                 >{#each lb.lines as line, i (i)}<tspan x={lb.x} y={lb.baselines[i]}>{line}</tspan>{/each}</text
               >
               {#if lb.room}
-                <text x={lb.x} y={lb.baselines[lb.lines.length]} text-anchor={lb.anchor} font-size="12" class="zg-halo fill-muted-foreground">{lb.room}</text>
+                <text x={lb.x} y={lb.baselines[lb.lines.length]} text-anchor={lb.anchor} font-size={SMALL_SIZE} class="zg-halo fill-muted-foreground">{lb.room}</text>
               {/if}
               {#if lb.hint}
-                <text x={lb.x} y={lb.baselines[lb.lines.length + (lb.room ? 1 : 0)]} text-anchor={lb.anchor} font-size="12" font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{lb.hint}</text>
+                <text x={lb.x} y={lb.baselines[lb.lines.length + (lb.room ? 1 : 0)]} text-anchor={lb.anchor} font-size={SMALL_SIZE} font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{lb.hint}</text>
               {/if}
             </g>
           {/each}
