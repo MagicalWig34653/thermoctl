@@ -14,7 +14,8 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
   `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das Diagramm ist ein
   radialer Baum: Jeder Knoten liegt genau auf dem Ring seines Abstands, Kinder beim Elternknoten,
-  Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen ihren ganzen Namen, lange Namen umbrochen
+  Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen ihren ganzen Namen (Leerzeichenfolgen bleiben erhalten und sichtbar,
+  „Router  Flur“ ist nicht „Router Flur“), lange Namen umbrochen
   an Wortgrenzen (Zeilen bis 150 px, ein überlanges Wort bleibt ganz, eine kurze Nummer am Ende nie
   allein). Die Breite misst der Browser (Canvas, Schrift der Seite); ohne Messung gilt eine vorsichtige
   Schätzung (Vollbreite/CJK eine Schriftgröße je Zeichen). Die Seite der Beschriftung (oben, unten,

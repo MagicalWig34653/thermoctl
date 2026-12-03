@@ -120,22 +120,28 @@ export function canvasMeasure(): Measure {
 }
 
 /** Name in Zeilen, umbrochen nur an Leerzeichen; ein einzelnes überlanges Wort bleibt ganz, ein
- *  kurzes Wort am Ende steht nie allein. */
+ *  kurzes Wort am Ende steht nie allein. Leerzeichenfolgen bleiben erhalten („Router  Flur“ ist
+ *  nicht „Router Flur“): Ein Umbruch ersetzt genau ein Leerzeichen, die übrigen bleiben am
+ *  Zeilenende, die Zeilen mit einem Leerzeichen verbunden ergeben also wieder den Namen. */
 export function wrapName(name: string, measure: Measure = estimateTextWidth, bold = false, max = LABEL_MAX_WIDTH): string[] {
-  // Kurze Wörter (bis drei Zeichen, etwa „12“ in „Gerät 12“) bleiben beim Wort davor.
-  const words: string[] = [];
-  for (const w of name.trim().split(/\s+/).filter(Boolean)) {
-    if (words.length && [...w].length <= 3) words[words.length - 1] += ` ${w}`;
-    else words.push(w);
+  // Wörter samt der Leerzeichenfolge davor. Kurze Wörter (bis drei Zeichen, etwa „12“ in
+  // „Gerät 12“) bleiben beim Wort davor.
+  const parts = name.trim().split(/( +)/);
+  const words: { text: string; gap: string }[] = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const w = parts[i];
+    const gap = i ? parts[i - 1] : '';
+    if (words.length && [...w].length <= 3) words[words.length - 1].text += gap + w;
+    else words.push({ text: w, gap });
   }
   const lines: string[] = [];
   let line = '';
-  for (const w of words) {
-    const next = line ? `${line} ${w}` : w;
+  for (const { text, gap } of words) {
+    const next = line ? line + gap + text : text;
     if (!line || measure(next, NAME_SIZE, bold) <= max) line = next;
     else {
-      lines.push(line);
-      line = w;
+      lines.push(line + gap.slice(1));
+      line = text;
     }
   }
   if (line || !lines.length) lines.push(line);

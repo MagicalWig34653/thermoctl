@@ -351,8 +351,9 @@
                   <text y="6" text-anchor="middle" font-size="13" font-weight="700" style="fill: var(--background)">!</text>
                 </g>
               {/if}
-              <!-- Ganzer Name, an Wortgrenzen umbrochen; auf der Seite des Symbols, an der die wenigsten Linien laufen. -->
-              <text text-anchor={lb.anchor} font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" data-label-side={lb.side}
+              <!-- Ganzer Name, an Wortgrenzen umbrochen; auf der Seite des Symbols, die keine eigene Linie schneidet.
+                   white-space: pre: Leerzeichenfolgen bleiben sichtbar („Router  Flur“ ist nicht „Router Flur“). -->
+              <text text-anchor={lb.anchor} font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" style="white-space: pre" data-label-side={lb.side}
                 >{#each lb.lines as line, i (i)}<tspan x={lb.x} y={lb.baselines[i]}>{line}</tspan>{/each}</text
               >
               {#if lb.room}
