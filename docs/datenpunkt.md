@@ -5,10 +5,13 @@ folgenden Unterbefehle auf. Der Prozess braucht Zugriff auf dieselbe
 `THERMOCTL_DATABASE_URL` und auf die angegebenen Speicherpfade. Die Ablage
 liegt auf dem persistenten Datenvolume und gehört dem Dienstkonto (Modus
 0700). Sie enthält Datenbankinhalte und gegebenenfalls Netzwerkschlüssel.
-Für Dateiwiederherstellungen das Konto verwenden, dem der jeweilige
-Dienstspeicher gehören soll. Im Container für den Einmalaufruf direkt
-`thermoctl` als Entrypoint verwenden, damit die reguläre Startmigration
-erst nach der Wiederherstellung läuft.
+Eine Wiederherstellung übernimmt Eigentümer, Gruppe und Modus der ersetzten
+Datei bzw. des ersetzten Verzeichnisses. Darf das aufrufende Konto den
+Eigentümer nicht setzen, bricht sie vor dem Ersetzen ab. Im Container für
+den Einmalaufruf direkt `thermoctl` als Entrypoint verwenden, im
+Arbeitsverzeichnis `/app`, damit die reguläre Startmigration erst nach der
+Wiederherstellung läuft. Dort liegt auch `alembic.ini`, das der Grund
+`migration-fehlgeschlagen` braucht.
 
 ## Vor dem Update sichern
 
@@ -32,7 +35,15 @@ erst nach der Wiederherstellung läuft.
    `PRAGMA integrity_check`. MariaDB nutzt `mariadb-dump --single-transaction`
    für das InnoDB-Anwendungsschema. Beide sichern unter der Migrationssperre.
    Der Datenpunkt ist erst nach vollständiger Prüfung und Ablage sichtbar. Die
-   zwei neuesten Datenpunkte bleiben erhalten.
+   zwei zuletzt erstellten Datenpunkte bleiben erhalten. Die Reihenfolge
+   kommt aus einem Zähler im Manifest, nicht aus der Uhrzeit im Namen: Ein
+   Gateway ohne RTC kann vor dem NTP-Abgleich eine zu frühe Zeit haben, der
+   gerade erstellte Datenpunkt wird trotzdem nie wegrotiert. Vorab prüft der
+   Befehl den freien Platz in der Ablage (Größe von DB und Funkspeichern plus
+   64 MiB Reserve für den laufenden Dienst). Nach einem Stromausfall übrig
+   gebliebene Staging-Verzeichnisse (`.datenpunkt-*`) räumt jeder Lauf unter
+   der Ablagesperre weg. MariaDB-Dumps gelten erst mit ihrer Endzeile
+   `-- Dump completed` als vollständig.
 3. Der Watchdog merkt sich die zurückgegebene `datenpunkt`-Kennung.
    `kopplung freigeben` hebt beim bestätigten Update oder nach beendetem
    Rückfall die Sperre auf. Der Befehl öffnet selbst kein Funkfenster.
@@ -65,11 +76,36 @@ Beschädigungsdiagnose bei MariaDB und den Funkdiensten kommt von der Instanz,
 die den Wiederherstellungsbefehl auslöst. Die Ausgabe nennt die ersetzten
 Komponenten und in `verlustminuten` das Zeitfenster seit Beginn der Sicherung.
 Wie viele Änderungen in dieser Zeit geschrieben wurden, hängt vom Betrieb ab.
+`zeitbasis` sagt, woher die Zahl kommt: `laufzeit` (seit dem Start gemessen,
+gleicher Boot), `uhr` (Wanduhr, nach einem Neustart; kann zu hoch sein, wenn
+NTP die Uhr nach dem Sichern vorgestellt hat) oder `unbekannt`. Bei
+`unbekannt` liegt der Datenpunkt laut Uhr in der Zukunft, und
+`verlustminuten` ist `null` statt einer erfundenen Null.
+
+`--grund migration-fehlgeschlagen` wird nur ausgeführt, wenn die DB nicht auf
+dem Migrationsstand (`head`) des aufrufenden Codes steht, SQLite eine
+Beschädigung meldet oder ein MariaDB-Einspielen unvollständig geblieben ist
+(dessen Wiederholung lehnt der Befehl also nie ab, auch wenn die
+Versionstabelle schon wieder auf `head` steht). Nach einem Rückfall auf den alten Slot gilt das auch für
+eine Migration, die die neue Version erfolgreich, aber nicht rückfallfähig
+ausgeführt hat: Der alte Code kennt ihren Stand nicht.
+
+Der ersetzte Stand geht nicht verloren. SQLite-Datei und Funkspeicher wandern
+in ein Verzeichnis `.vor-wiederherstellung-*` neben dem Ziel, bei MariaDB
+entsteht vorher ein Dump in der Ablage. Die Ausgabe nennt diese Orte in
+`vorheriger_stand`. Sie werden beim nächsten erfolgreichen `erstellen` oder
+bei `kopplung freigeben` verworfen. Bis dahin lässt sich eine fälschlich
+ausgelöste Wiederherstellung von Hand zurücknehmen.
 
 MariaDB benötigt die Clients `mariadb-dump` und `mariadb` (im thermoctl-Abbild
-enthalten). Die Wiederherstellung ersetzt das eigene Anwendungsschema
-vollständig, einschließlich Tabellen aus einem abgebrochenen Update. Dafür
-braucht das Konto Berechtigungen zum Löschen und Anlegen dieses Schemas.
-MariaDB-DDL führt implizite Commits aus. Schlägt das Einspielen fehl, Dienste
-auch über einen Neustart hinweg gestoppt lassen und nach Behebung des Fehlers mit derselben Kennung wiederholen.
-Der SQL-Dump bleibt erhalten.
+enthalten). Ohne `ssl_*`-Optionen in der URL verbinden sie sich wie die
+Anwendung ohne TLS. Die Wiederherstellung ersetzt den Inhalt des eigenen
+Anwendungsschemas vollständig, einschließlich Tabellen aus einem abgebrochenen
+Update. Dafür braucht das Konto Rechte zum Anlegen und Löschen von Tabellen und
+Views in diesem Schema. MariaDB-DDL führt implizite Commits aus, das Einspielen
+ist deshalb nicht eine Transaktion. Bevor etwas gelöscht wird, legt der Befehl
+die Tabelle `datenpunkt_wiederherstellung_offen` an und entfernt sie erst nach
+vollständigem Einspielen. Solange sie existiert, verweigern Alembic (also auch
+der Containerstart) und der Dienststart die Arbeit, und `erstellen` lehnt ab.
+Ein abgebrochenes Einspielen führt so nie zu einer Neumigration auf ein leeres
+Schema. Nach Behebung des Fehlers mit derselben Kennung wiederholen.

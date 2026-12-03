@@ -8,14 +8,22 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import monotonic
 
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import URL, Connection
 
 from thermoctl.db.migration_lock import migration_lock, sqlite_migration_lock
+
+# Present while a MariaDB restore is incomplete; migrations and startup refuse it.
+RESTORE_MARKER = "datenpunkt_wiederherstellung_offen"
 
 
 class DatenpunktFehler(RuntimeError):
     """An operation could not safely complete."""
+
+
+def restore_pending(connection: Connection) -> bool:
+    """Whether an interrupted restore left this schema incomplete."""
+    return inspect(connection).has_table(RESTORE_MARKER)
 
 
 def sqlite_path(url: URL) -> Path:
@@ -125,7 +133,9 @@ def _mariadb_config(url: URL) -> str:
     tls = any(key.startswith("ssl_") for key in url.query)
     if tls and "ssl_ca" not in url.query:
         raise DatenpunktFehler("Für den MariaDB-Datenpunkt mit TLS ist ssl_ca erforderlich.")
-    tls_option = "ssl-verify-server-cert" if tls else "ssl"
+    # Without ssl_* the application (PyMySQL) connects without TLS; the client must
+    # match it, or a server without TLS would fail only during an update.
+    tls_option = "ssl-verify-server-cert" if tls else "skip-ssl"
     return "[client]\n" + tls_option + "\n" + "\n".join(
         f"{key}={_option(value)}" for key, value in options.items()
     ) + "\n"
@@ -139,12 +149,12 @@ def mariadb_transfer(url: URL, path: Path, *, restore: bool) -> None:
         opts.flush()
         command = [tool, f"--defaults-file={opts.name}"]
         try:
-            # Credentials are confined to the private option file. The dump is
-            # tied to this schema so migration-created tables also disappear.
+            # Credentials are confined to the private option file. The dump names
+            # no schema; `mariadb_restore` decides where it is loaded.
             if restore:
                 with path.open("rb") as dump:
                     subprocess.run(  # noqa: S603 - fixed executable, no shell
-                        [*command, "--binary-mode", "--local-infile=0"],
+                        [*command, "--binary-mode", "--local-infile=0", database],
                         stdin=dump, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                         check=True, timeout=600,
                     )
@@ -153,7 +163,7 @@ def mariadb_transfer(url: URL, path: Path, *, restore: bool) -> None:
                 with path.open("wb") as dump:
                     subprocess.run(  # noqa: S603 - fixed executable, no shell
                         [*command, "--single-transaction", "--quick", "--skip-lock-tables",
-                         "--no-tablespaces", "--add-drop-database", "--databases", database],
+                         "--no-tablespaces", database],
                         stdin=subprocess.DEVNULL, stdout=dump, stderr=subprocess.PIPE,
                         check=True, timeout=600,
                     )
@@ -162,3 +172,73 @@ def mariadb_transfer(url: URL, path: Path, *, restore: bool) -> None:
         except subprocess.SubprocessError as error:
             # Client diagnostics can contain SQL values; keep them out of CLI/logs.
             raise DatenpunktFehler(f"{tool} fehlgeschlagen.") from error
+    if not restore and not _dump_completed(path):
+        raise DatenpunktFehler("mariadb-dump unvollständig (Endzeile fehlt).")
+
+
+def _dump_completed(path: Path) -> bool:
+    with path.open("rb") as dump:
+        dump.seek(max(0, path.stat().st_size - 512))
+        return b"\n-- Dump completed" in dump.read()
+
+
+def mariadb_size(url: URL) -> int:
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            size = conn.execute(text("""
+                SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0)
+                FROM information_schema.TABLES WHERE TABLE_SCHEMA = :schema
+            """), {"schema": mariadb_database(url)}).scalar()
+        return int(size or 0)
+    finally:
+        engine.dispose()
+
+
+def mariadb_restore_pending(url: URL) -> bool:
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            return restore_pending(conn)
+    finally:
+        engine.dispose()
+
+
+def _quote(name: str) -> str:
+    return "`" + name.replace("`", "``") + "`"
+
+
+def mariadb_restore(url: URL, dump: Path, previous: Path | None) -> None:
+    """Replace the schema contents; refuse migrations until the load succeeded.
+
+    MariaDB commits DDL implicitly, so the load cannot be one transaction. The
+    marker table is created before anything is dropped and removed only after a
+    complete load. `migrations/env.py` and the startup check refuse to work on a
+    schema that still has it, so an interrupted load is never migrated afresh.
+    """
+    database = mariadb_database(url)
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            if previous is not None:
+                mariadb_transfer(url, previous, restore=False)
+            conn.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS {_quote(RESTORE_MARKER)} (id INT PRIMARY KEY)"
+            )
+            objects = conn.execute(text("""
+                SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = :schema AND TABLE_NAME <> :marker
+            """), {"schema": database, "marker": RESTORE_MARKER}).all()
+            conn.commit()
+            views = [_quote(name) for name, kind in objects if kind == "VIEW"]
+            tables = [_quote(name) for name, kind in objects if kind != "VIEW"]
+            conn.exec_driver_sql("SET FOREIGN_KEY_CHECKS=0")
+            if views:
+                conn.exec_driver_sql("DROP VIEW " + ", ".join(views))
+            if tables:
+                conn.exec_driver_sql("DROP TABLE " + ", ".join(tables))
+        mariadb_transfer(url, dump, restore=True)
+        with engine.connect() as conn:
+            conn.exec_driver_sql(f"DROP TABLE {_quote(RESTORE_MARKER)}")
+    finally:
+        engine.dispose()

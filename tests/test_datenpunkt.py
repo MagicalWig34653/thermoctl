@@ -773,7 +773,9 @@ def test_interrupted_mariadb_restore_blocks_migrations_until_repeated(
             conn.exec_driver_sql("CREATE TABLE measurements (id INT PRIMARY KEY)")
             conn.exec_driver_sql("INSERT INTO measurements VALUES (1)")
             # The point holds the head of this code; the failed update moved past it.
-            conn.exec_driver_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)")
+            conn.exec_driver_sql(
+                "CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)"
+            )
             conn.exec_driver_sql("INSERT INTO alembic_version VALUES (%s)", (migration_head(),))
         point = cli("erstellen")["datenpunkt"]
         with engine.begin() as conn:

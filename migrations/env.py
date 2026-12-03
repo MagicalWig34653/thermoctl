@@ -6,6 +6,7 @@ from sqlalchemy.engine import Connection
 
 from thermoctl.config import get_settings
 from thermoctl.db.base import Base
+from thermoctl.db.datenpunkt_db import restore_pending
 from thermoctl.db import models  # noqa: F401 — lädt alle Modelle in die Metadaten
 from thermoctl.db.migration_lock import migration_lock
 
@@ -40,6 +41,16 @@ def run_migrations_online() -> None:
         # Wirkt für jeden Alembic-Aufruf, auch von Hand -- nicht nur beim
         # Containerstart -- weil sie hier sitzt und nicht im Entrypoint.
         with migration_lock(verbindung, config.get_main_option("sqlalchemy.url")):
+            if restore_pending(verbindung):
+                # Nach einem abgebrochenen MariaDB-Einspielen nie auf ein leeres
+                # oder halbes Schema migrieren -- die Heizung liefe ohne Zonen.
+                raise RuntimeError(
+                    "Datenpunkt-Wiederherstellung unvollständig; mit derselben Kennung "
+                    "wiederholen, bevor migriert wird."
+                )
+            # Die Prüfung beginnt implizit eine Transaktion; die Migration braucht
+            # eine frische.
+            verbindung.rollback()
             if verbindung.dialect.name == "sqlite":
                 # pysqlite beginnt im Standardmodus bei DDL keine Transaktion.
                 # Auch CREATE TABLE der Batch-Kopie und Versionszeile müssen

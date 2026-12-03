@@ -18,6 +18,7 @@ from thermoctl.services.datenpunkt import (
     PAIRING_CLOSED,
     PAIRING_LOCK,
     create_point,
+    discard_kept,
     locked_store,
     restore_point,
     sync_path,
@@ -62,6 +63,7 @@ def _pairing(root: Path, args: argparse.Namespace) -> dict[str, bool]:
     elif args.stellung == "freigeben":
         marker.unlink(missing_ok=True)
         sync_path(root)
+        discard_kept(root)
     elif args.stellung == "oeffnen":
         if marker.exists():
             raise DatenpunktFehler("Kopplung ist bis zur Update-Bestätigung gesperrt.")

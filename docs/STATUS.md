@@ -1,13 +1,17 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Gateway-Datenpunkt:** `thermoctl datenpunkt` erstellt eine geprüfte Online-Kopie der SQLite-DB
   oder einen transaktionalen MariaDB-Dump und hält die beiden jüngsten Datenpunkte vor. Optionale
   Zigbee2MQTT- und Matter-Speicher dienen der Notfallwiederherstellung. Der Watchdog kann die
   Zigbee-Kopplung sperren und den Ausfallgrund für eine gezielte Wiederherstellung übergeben.
-  SQLite-Alembic-Migrationen führen auch Batch-DDL in einer Transaktion aus. Bedienung und
-  Voraussetzungen stehen im [Datenpunkt-Handbuch](datenpunkt.md).
+  SQLite-Alembic-Migrationen führen auch Batch-DDL in einer Transaktion aus. Nach der
+  Gegenlese (Karte 0C0A328C): Rotation über einen Zähler statt der Uhrzeit, Verlustminuten über
+  die Boot-Laufzeit oder `null`, der ersetzte Stand bleibt bis zum nächsten Datenpunkt erhalten,
+  ein abgebrochenes MariaDB-Einspielen sperrt Migration und Start per Markertabelle, und
+  `migration-fehlgeschlagen` prüft den Alembic-Stand. Bedienung und Voraussetzungen stehen im
+  [Datenpunkt-Handbuch](datenpunkt.md).
 - **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
   den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
   vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss

@@ -7,29 +7,74 @@ import os
 import re
 import shutil
 import stat
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from uuid import uuid4
 
+from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 
 from thermoctl.db.datenpunkt_db import (
     DatenpunktFehler,
     database_lock,
     mariadb_database,
+    mariadb_restore,
+    mariadb_restore_pending,
+    mariadb_size,
     mariadb_transfer,
     sqlite_backup,
     sqlite_path,
     sqlite_valid,
 )
+from thermoctl.db.schema_state import database_heads, migration_head
 
 POINT_NAME = re.compile(r"[0-9]{8}T[0-9]{6}\.[0-9]{6}Z-[0-9a-f]{12}")
 PAIRING_LOCK = "kopplung.gesperrt"
 PAIRING_CLOSED = "geschlossen\n"
 _SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
+MANIFEST_VERSION = 2
+# Replaced states, kept until the next successful point or `kopplung freigeben`.
+KEPT = "vor-wiederherstellung.json"
+_KEPT_PREFIX = ".vor-wiederherstellung-"
+_STAGING = ".datenpunkt-"
+_RESTORE_STAGING = ".datenpunkt-restore-"
+# Room the running service keeps for its own writes while a point is staged.
+_SPACE_MARGIN = 64 * 1024 * 1024
+_BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
+
+
+def _boot_clock() -> tuple[str, float] | None:
+    """Boot id and time since boot: immune to wall-clock jumps within one boot."""
+    try:
+        boot_id = _BOOT_ID.read_text(encoding="ascii").strip()
+        return boot_id, time.clock_gettime(getattr(time, "CLOCK_BOOTTIME"))  # noqa: B009
+    except (OSError, AttributeError):  # no Linux boot id, e.g. during development
+        return None
+
+
+def _loss(then: dict[str, object]) -> tuple[float | None, str]:
+    """Minutes since the point was taken, or None if no clock can tell.
+
+    A gateway without RTC battery starts with the last saved time until NTP
+    corrects it. Within one boot the boot time is reliable; across a reboot only
+    the wall clock remains, and a negative span proves it wrong.
+    """
+    boot, now_boot = then.get("boot"), _boot_clock()
+    try:
+        if isinstance(boot, list) and now_boot is not None and boot[0] == now_boot[0]:
+            return round((now_boot[1] - float(boot[1])) / 60, 2), "laufzeit"
+        elapsed = (datetime.now(UTC) - datetime.fromisoformat(str(then["uhr"]))).total_seconds()
+    except (TypeError, ValueError, IndexError):
+        # Reported after the restore already happened: never turn it into a failure.
+        return None, "unbekannt"
+    if elapsed < 0:
+        return None, "unbekannt"
+    return round(elapsed / 60, 2), "uhr"
 
 
 def sync_path(path: Path) -> None:
@@ -103,6 +148,119 @@ def _sync_tree(path: Path) -> None:
         sync_path(entry)
 
 
+def _remove_staging(parent: Path, prefix: str) -> None:
+    """Remove staging directories a power cut left behind (under the store lock)."""
+    for path in parent.glob(f"{prefix}*"):
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+
+
+def _remove_stale(root: Path, url: URL, radio: dict[str, Path]) -> None:
+    _remove_staging(root, _STAGING)
+    targets = list(radio.values())
+    if url.get_backend_name() == "sqlite":
+        targets.append(sqlite_path(url))
+    for parent in {target.parent for target in targets}:
+        _remove_staging(parent, _RESTORE_STAGING)
+
+
+def _kept(root: Path) -> list[Path]:
+    try:
+        data = json.loads((root / KEPT).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
+        raise DatenpunktFehler("Verzeichnis der aufbewahrten Stände ist beschädigt.")
+    return [Path(item) for item in data]
+
+
+def _write_kept(root: Path, kept: list[Path]) -> None:
+    temp = root / f"{KEPT}.neu"
+    temp.write_text(json.dumps([str(path) for path in kept]), encoding="utf-8")
+    sync_path(temp)
+    temp.replace(root / KEPT)
+    sync_path(root)
+
+
+def _keep(root: Path, parent: Path) -> Path:
+    """A recorded directory for a replaced state, on the target's filesystem."""
+    kept = Path(mkdtemp(prefix=_KEPT_PREFIX, dir=parent))
+    _write_kept(root, [*_kept(root), kept])
+    sync_path(parent)
+    return kept
+
+
+def discard_kept(root: Path) -> None:
+    for path in _kept(root):
+        if path.name.startswith(_KEPT_PREFIX) and path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+    (root / KEPT).unlink(missing_ok=True)
+    sync_path(root)
+
+
+def _points(root: Path) -> list[Path]:
+    return [
+        path for path in root.iterdir()
+        if POINT_NAME.fullmatch(path.name) and not path.is_symlink() and path.is_dir()
+    ]
+
+
+def _sequence(point: Path) -> int:
+    """Creation order from the manifest; never from the wall-clock name."""
+    manifest = point / "manifest.json"
+    try:
+        value = None if manifest.is_symlink() else json.loads(
+            manifest.read_text(encoding="utf-8")
+        ).get("folge")
+    except (OSError, ValueError, AttributeError):
+        return -1
+    return value if isinstance(value, int) else -1
+
+
+def _size(path: Path) -> int:
+    if not path.is_dir() or path.is_symlink():
+        return path.stat().st_size if path.is_file() else 0
+    return sum(
+        entry.lstat().st_size for entry in path.rglob("*") if stat.S_ISREG(entry.lstat().st_mode)
+    )
+
+
+def _check_space(root: Path, url: URL, radio: dict[str, Path]) -> None:
+    if url.get_backend_name() == "sqlite":
+        db = sqlite_path(url)
+        needed = _size(db) + _size(Path(f"{db}-wal"))
+    else:
+        needed = mariadb_size(url)
+    needed += sum(_size(path) for path in radio.values())
+    if shutil.disk_usage(root).free < needed + _SPACE_MARGIN:
+        raise DatenpunktFehler("Zu wenig freier Platz in der Ablage für den Datenpunkt.")
+
+
+def _migration_failed(url: URL) -> bool:
+    """Whether the database is off the head of the code running this command.
+
+    After a slot fallback the old code runs this command; a schema migrated by
+    the newer version is then off its head as well.
+    """
+    head = migration_head()
+    if head is None:
+        raise DatenpunktFehler(
+            "Migrationsstand nicht prüfbar: alembic.ini fehlt im Arbeitsverzeichnis (Abbild: /app)."
+        )
+    if url.get_backend_name() == "sqlite":
+        target = sqlite_path(url)
+        if not target.exists() or not sqlite_valid(target):
+            return True
+    elif mariadb_restore_pending(url):
+        # An interrupted load may already have restored the version table.
+        return True
+    engine = create_engine(url)
+    try:
+        return database_heads(engine) != (head,)
+    finally:
+        engine.dispose()
+
+
 def _copy_radio(name: str, source: Path, target: Path) -> None:
     if not source.is_dir() or source.is_symlink():
         raise DatenpunktFehler(f"Funkspeicher {name} fehlt oder ist kein Verzeichnis.")
@@ -142,10 +300,15 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
         if not marker.is_file() or marker.read_text(encoding="utf-8") != PAIRING_CLOSED:
             raise DatenpunktFehler("Vor dem Zigbee-Datenpunkt die Kopplung sperren und schließen.")
     db_name = _db_name(url)
-    created = datetime.now(UTC)
+    _remove_stale(root, url, radio)
+    if db_name == "thermoctl.sql" and mariadb_restore_pending(url):
+        raise DatenpunktFehler("Eine Datenpunkt-Wiederherstellung ist unvollständig.")
+    _check_space(root, url, radio)
+    sequence = max((_sequence(point) for point in _points(root)), default=-1) + 1
+    created, boot = datetime.now(UTC), _boot_clock()
     name = f"{created:%Y%m%dT%H%M%S.%fZ}-{uuid4().hex[:12]}"
     # Close all files and sync the directory before making the point visible.
-    with TemporaryDirectory(prefix=".datenpunkt-", dir=root) as temporary:
+    with TemporaryDirectory(prefix=_STAGING, dir=root) as temporary:
         stage = Path(temporary) / name
         stage.mkdir(mode=0o700)
         with database_lock(url, require_innodb=True):
@@ -157,8 +320,10 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
             _copy_radio(radio_name, path, stage / radio_name)
         checksums = {part: _digest(stage / part) for part in (db_name, *radio)}
         (stage / "manifest.json").write_text(json.dumps({
-            "version": 1,
+            "version": MANIFEST_VERSION,
             "datenpunkt": name,
+            "folge": sequence,
+            "zeit": {"uhr": created.isoformat(), "boot": list(boot) if boot else None},
             "mariadb_schema": url.database if db_name == "thermoctl.sql" else None,
             "sha256": checksums,
         }), encoding="utf-8")
@@ -166,25 +331,42 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
         stage.rename(root / name)
         sync_path(root)
 
-    points = sorted(
-        (path for path in root.iterdir()
-         if POINT_NAME.fullmatch(path.name) and not path.is_symlink() and path.is_dir()),
-        reverse=True,
+    # The new point always stays, whatever the clock says; of the others only
+    # the most recently created one.
+    others = sorted(
+        (point for point in _points(root) if point.name != name), key=_sequence, reverse=True,
     )
-    for old in points[2:]:
+    for old in others[1:]:
         shutil.rmtree(old)
     sync_path(root)
+    discard_kept(root)
     return {"datenpunkt": name, "gesichert": ["db", *radio]}
 
 
-def _publish_restore(staged: Path, target: Path, sidecars: tuple[str, ...] = ()) -> None:
-    """Replace a stopped component. Keep the previous files if publication fails."""
+def _publish_restore(
+    staged: Path, target: Path, keep: Callable[[], Path], sidecars: tuple[str, ...] = (),
+) -> None:
+    """Replace a stopped component and keep the replaced files (see `discard_kept`)."""
     old_files = [target, *(Path(f"{target}{suffix}") for suffix in sidecars)]
     old_files = [path for path in old_files if path.exists() or path.is_symlink()]
     expected_type = stat.S_ISREG if staged.is_file() else stat.S_ISDIR
     if any(not expected_type(path.lstat().st_mode) for path in old_files):
         raise DatenpunktFehler("Wiederherstellungsziel hat einen unerwarteten Dateityp.")
-    previous = Path(mkdtemp(prefix=".vor-datenpunkt-", dir=target.parent))
+    if not old_files:
+        staged.rename(target)
+        sync_path(target.parent)
+        return
+    # The service must still open its files, also when the watchdog runs as root.
+    owner = old_files[0].lstat()
+    try:
+        for entry in _paths(staged):
+            os.chown(entry, owner.st_uid, owner.st_gid)
+    except PermissionError as error:
+        raise DatenpunktFehler(
+            "Wiederherstellung unter dem Konto ausführen, dem der Speicher gehört."
+        ) from error
+    staged.chmod(stat.S_IMODE(owner.st_mode))
+    previous = keep()
     for old in old_files:
         old.rename(previous / old.name)
     sync_path(previous)
@@ -193,8 +375,6 @@ def _publish_restore(staged: Path, target: Path, sidecars: tuple[str, ...] = ())
     sync_path(target.parent)
     staged.rename(target)
     sync_path(target.parent)
-    shutil.rmtree(previous)
-    sync_path(target.parent)
 
 
 def restore_point(
@@ -202,7 +382,6 @@ def restore_point(
 ) -> dict[str, object]:
     if not POINT_NAME.fullmatch(name):
         raise DatenpunktFehler("Ungültige Datenpunkt-Kennung.")
-    created = datetime.strptime(name[:23], "%Y%m%dT%H%M%S.%fZ").replace(tzinfo=UTC)
     _check_paths(root, url, radio)
     db_name = _db_name(url)
     db_requested = reason != "rollback"
@@ -214,16 +393,24 @@ def restore_point(
     schema = url.database if db_name == "thermoctl.sql" else None
     if (
         not isinstance(manifest, dict)
-        or manifest.get("version") != 1
+        or manifest.get("version") != MANIFEST_VERSION
         or manifest.get("datenpunkt") != name
         or manifest.get("mariadb_schema") != schema
         or not isinstance(manifest.get("sha256"), dict)
+        or not isinstance(manifest.get("zeit"), dict)
+        or not isinstance(manifest["zeit"].get("uhr"), str)
     ):
         raise DatenpunktFehler("Datenpunkt passt nicht zur konfigurierten Datenbank.")
     for part in parts:
         expected = manifest["sha256"].get(part)
         if expected is None or expected != _digest(point / part):
             raise DatenpunktFehler(f"Datenpunkt für {part} fehlt oder ist beschädigt.")
+    _remove_stale(root, url, radio)
+    if reason == "migration-fehlgeschlagen" and not _migration_failed(url):
+        raise DatenpunktFehler(
+            "Die Datenbank steht auf dem Migrationsstand des Codes; "
+            "keine fehlgeschlagene Migration erkennbar."
+        )
 
     restored = []
     if db_requested:
@@ -233,21 +420,30 @@ def restore_point(
                 if reason == "db-beschaedigt" and target.exists() and sqlite_valid(target):
                     raise DatenpunktFehler("SQLite-integrity_check meldet keine Beschädigung.")
                 # Copy to the target filesystem, then publish by rename.
-                with TemporaryDirectory(prefix=".datenpunkt-restore-", dir=target.parent) as temp:
+                with TemporaryDirectory(prefix=_RESTORE_STAGING, dir=target.parent) as temp:
                     stage = Path(temp) / "db"
                     sqlite_backup(point / db_name, stage)
                     sync_path(stage)
-                    _publish_restore(stage, target, _SQLITE_SIDECARS)
+                    _publish_restore(
+                        stage, target, partial(_keep, root, target.parent), _SQLITE_SIDECARS,
+                    )
             else:
-                mariadb_transfer(url, point / db_name, restore=True)
+                # After an interrupted load the first attempt already kept the state.
+                previous = None if mariadb_restore_pending(url) else _keep(root, root) / db_name
+                mariadb_restore(url, point / db_name, previous)
         restored.append("db")
     for part in damaged:
         dest = radio[part]
-        with TemporaryDirectory(prefix=".datenpunkt-restore-", dir=dest.parent) as temp:
+        with TemporaryDirectory(prefix=_RESTORE_STAGING, dir=dest.parent) as temp:
             stage = Path(temp) / part
             shutil.copytree(point / part, stage)
             _sync_tree(stage)
-            _publish_restore(stage, dest)
+            _publish_restore(stage, dest, partial(_keep, root, dest.parent))
         restored.append(part)
-    elapsed = (datetime.now(UTC) - created).total_seconds()
-    return {"wiederhergestellt": restored, "verlustminuten": round(max(0.0, elapsed) / 60, 2)}
+    minutes, basis = _loss(manifest["zeit"])
+    return {
+        "wiederhergestellt": restored,
+        "verlustminuten": minutes,
+        "zeitbasis": basis,
+        "vorheriger_stand": [str(path) for path in _kept(root)],
+    }
