@@ -237,6 +237,11 @@ def _shot(
     plain = os.environ.get("THERMOCTL_SHOT_PLAIN") == "1"
     handle = target.element_handle()
     page.evaluate(_MARK, [handle, plain, block])
+    # Die Maus steht sonst, wo der Test zuletzt geklickt hat (etwa „Karte neu abrufen“); nach dem
+    # Verschieben der Seite liegt dort womöglich eine Verbindung, und das Bild zeigt deren
+    # LQI-Hover. Oben links liegt die feste Kopfleiste, nie das Diagramm. Eine Auswahl (Klick)
+    # bleibt bestehen und wird in der Bildunterschrift genannt.
+    page.mouse.move(0, 0)
     page.wait_for_timeout(150)
     image = page.screenshot()
     page.evaluate(_UNMARK, handle)
@@ -607,7 +612,8 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         _shot(
             page, scheme, width, "netzkarte",
             f"Name, Raum und Hinweis von „Keller Heizung“ stehen {where}, abgewandt von der roten "
-            "Verbindung; der rote gestrichelte Warnring berührt sie nicht.",
+            "Verbindung; der rote gestrichelte Warnring berührt sie nicht. „Keller Heizung“ ist in "
+            "der Liste angewählt, deshalb steht der LQI-Wert seiner Verbindung im Diagramm.",
             page.locator("[data-node][data-weak=true]").filter(has_text="Keller Heizung"),
             block="center",
         )
@@ -869,7 +875,8 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
                 + (", hier an den linken Rand geschoben" if width < 500 else ", mittig")
                 + "; am Rand Abgeschnittenes erscheint beim Verschieben ganz."
                 if wide
-                else "."
+                else ". Alle 30 Knoten stehen samt Namen ganz im Rahmen, nichts ist angeschnitten "
+                "und es gibt nichts zu verschieben (kein Hinweis „seitlich verschiebbar“)."
             ),
             container,
         )
@@ -1025,6 +1032,15 @@ def test_long_and_wide_names_are_complete_and_do_not_overlap(
 def test_e2e_long_names_wrap_at_word_boundaries(
     browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme, width: int
 ) -> None:
+    """Ganze Namen, Umbruch an Wortgrenzen, keine Linie durch fremde Symbole.
+
+    Erster Ausschnitt: Nachforderung Runde 5, Befund 1 ersetzt die Runde-4-Regel „anfangs auf den
+    Koordinator zentriert, in jeder Breite“. Bei 1280 px passt beides zusammen, dort bleibt die
+    Zentrierung. Auf 390 px liegen beide schwachen Geräte links und sind mit Beschriftung
+    breiter, als der zentrierte Ausschnitt links vom Koordinator zeigt; dort gilt: das
+    Koordinatorsymbol und jedes schwache Gerät (Symbol, Name, „Repeater nötig?“) stehen ganz im
+    ersten Ausschnitt. (Im 30-Knoten-Netz auf 390 px passt die Zentrierung weiter, siehe
+    `test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap`.)"""
     server, _ = zigbee_e2e
     page, errors = _open(browser, server, scheme, width)
     try:
@@ -1036,16 +1052,24 @@ def test_e2e_long_names_wrap_at_word_boundaries(
         report = diagram.evaluate(_LABEL_REPORT)
         assert report["overlaps"] == [], report["overlaps"]
         assert diagram.evaluate(_LINKS_THROUGH_NODES) == []
-        assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
+        if width < 500:
+            assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+            weak = page.locator("[data-node][data-weak=true]")
+            expect(weak).to_have_count(2)
+            expect(weak.get_by_text("Repeater nötig?", exact=True)).to_have_count(1)
+            assert _clipped(page, "[data-node][data-weak=true]") == []
+        else:
+            assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
         _no_horizontal_scroll(page)
         container = page.get_by_test_id("zg-scroll")
         _shot(
             page, scheme, width, "lange-namen",
             "Namen über 24 Zeichen stehen vollständig und brechen nur an Wortgrenzen um "
             + (
-                "(„Zwischenstecker Arbeitszimmer Obergeschoss“, „Fensterkontakt Schlafzimmer "
-                "Nord“). Der Bereich ist seitlich verschiebbar; am Rand Abgeschnittenes erscheint "
-                "beim Verschieben ganz."
+                "(„Zwischenstecker Arbeitszimmer Obergeschoss“). Erster Ausschnitt: beide "
+                "schwachen Geräte stehen ganz darin, „Keller Heizung“ mit Raum und „Repeater "
+                "nötig?“, dazu „Verwaist Fühler“ und der Koordinator. Der Bereich ist seitlich "
+                "verschiebbar; rechts Abgeschnittenes erscheint beim Verschieben ganz."
                 if width < 500
                 else "(„Fensterkontakt Schlafzimmer Nord“ und „… Süd“ sind unterscheidbar)."
             ),
@@ -1061,15 +1085,15 @@ def test_e2e_long_names_wrap_at_word_boundaries(
 
 # Was von Symbol und Beschriftungen der gewählten Knoten außerhalb des sichtbaren Rahmens des
 # Scrollbereichs liegt (getBoundingClientRect gegen den Bereich, 0,5 px Rundung).
-_CLIPPED = """(e, selector) => {
+_CLIPPED = """(e, [selector, withText]) => {
     const view = e.getBoundingClientRect();
     const found = [];
     for (const g of e.querySelectorAll(selector)) {
         const name = g.querySelector(':scope > title').textContent.split(' · ')[0];
         const shape = [...g.querySelectorAll(':scope > rect, :scope > circle')]
             .find((s) => s.getAttribute('fill') !== 'none');
-        const parts = [['Symbol', shape], ...[...g.querySelectorAll(':scope > text')]
-            .map((t) => [`„${t.textContent}“`, t])];
+        const parts = [['Symbol', shape], ...(withText ? [...g.querySelectorAll(':scope > text')]
+            .map((t) => [`„${t.textContent}“`, t]) : [])];
         for (const [what, el] of parts) {
             const r = el.getBoundingClientRect();
             if (r.left < view.left - 0.5 || r.right > view.right + 0.5
@@ -1083,8 +1107,9 @@ _CLIPPED = """(e, selector) => {
 }"""
 
 
-def _clipped(page: Page, selector: str) -> list[str]:
-    return list(page.get_by_test_id("zg-scroll").evaluate(_CLIPPED, selector))
+def _clipped(page: Page, selector: str, *, with_text: bool = True) -> list[str]:
+    """Was von Symbol (und Beschriftungen) der Knoten außerhalb des sichtbaren Ausschnitts liegt."""
+    return list(page.get_by_test_id("zg-scroll").evaluate(_CLIPPED, [selector, with_text]))
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
