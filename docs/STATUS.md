@@ -20,7 +20,9 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Schätzung (Vollbreite/CJK eine Schriftgröße je Zeichen). Die Seite der Beschriftung (oben, unten,
   links, rechts) wird geometrisch gewählt: die Seite, deren Fläche keine eigene gezeichnete Verbindung
   (Gerade oder Bogen) schneidet; erst bei Gleichstand zählen die Linienrichtungen, dann außen. Nach jedem
-  Seitenwechsel wird neu platziert und an der neuen Lage erneut geprüft (höchstens 8 Runden). Der
+  Seitenwechsel wird neu platziert und an der neuen Lage erneut geprüft (höchstens 8 Runden; pendeln
+  die Seiten, bleibt die Lage und jeder Knoten nimmt die Seite mit den wenigsten eigenen Linien, sofern
+  dort nichts überlappt). Der
   Koordinator trägt seinen Namen nur darüber oder darunter, damit er samt Namen mittig steht; liegen
   Router über und unter ihm, kreuzt eine eigene Linie seinen Namen (Halo hält ihn lesbar). Ebenso bei
   Routern, deren Linien in alle Richtungen laufen. Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten

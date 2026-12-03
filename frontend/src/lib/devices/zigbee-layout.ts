@@ -336,9 +336,9 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
   // steht, ist mit ihren eigenen Seiten geprüft, keine endet mit veralteten Positionen.
   let { placed, rings } = placeRings();
   const center = { x: 0, y: 0 };
-  let fallback: { cost: number[]; labels: Map<string, NodeLabel>; placed: Placed[]; rings: number[] } | null = null;
-  for (let round = 0; round < SIDE_ROUNDS; round++) {
-    const sym = new Map(placed.map((p) => {
+  /** Lage der Symbole und gezeichnete eigene Verbindungen je Knoten (unabhängig von den Beschriftungen). */
+  const geometry = (at: Placed[]) => {
+    const sym = new Map(at.map((p) => {
       const n = known.get(p.id)!;
       return [p.id, { x: p.x, y: p.y, kind: n.kind, weak: n.weak }];
     }));
@@ -352,6 +352,12 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
       lines.get(l.source)!.push(pts);
       lines.get(l.target)!.push(pts);
     }
+    return { sym, lines };
+  };
+  let fallback: { cost: number[]; labels: Map<string, NodeLabel>; placed: Placed[]; rings: number[] } | null = null;
+  let settled = false;
+  for (let round = 0; round < SIDE_ROUNDS; round++) {
+    const { sym, lines } = geometry(placed);
     let changed = false;
     const cost = [0, 0];
     const next = new Map(labels);
@@ -366,7 +372,10 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
         changed = true;
       }
     }
-    if (!changed) break;
+    if (!changed) {
+      settled = true;
+      break;
+    }
     if (!fallback || cost[0] < fallback.cost[0] || (cost[0] === fallback.cost[0] && cost[1] < fallback.cost[1] - 1e-6)) {
       fallback = { cost, labels: new Map(labels), placed, rings };
     }
@@ -378,6 +387,23 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
     for (const [id, lb] of next) labels.set(id, lb);
     spread(roots, start, start + 2 * Math.PI); // Winkelanteile nach den neuen Flächen
     ({ placed, rings } = placeRings());
+  }
+  // Ohne Ruhe (Seiten pendeln zwischen zwei Lagen): Die Lage bleibt, und jeder Knoten nimmt die
+  // Seite mit weniger geschnittenen Linien, sofern die Fläche dort nichts anderes berührt.
+  if (!settled) {
+    const { sym, lines } = geometry(placed);
+    placed = placed.map((p) => ({ ...p }));
+    for (const p of placed) {
+      const n = known.get(p.id)!;
+      const now = labels.get(n.id)!.side;
+      const best = labelSide(n, sym.get(n.id)!, lines.get(n.id)!, measure, center, now);
+      if (best === now) continue;
+      const before = labels.get(n.id)!;
+      labels.set(n.id, nodeLabel(n, measure, best));
+      const box = boxAt(n, p.x, p.y);
+      if (collides(placed.filter((o) => o !== p), [{ box }])) labels.set(n.id, before);
+      else p.box = box;
+    }
   }
 
   // In die Fläche verschieben.
