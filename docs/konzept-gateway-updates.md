@@ -209,7 +209,7 @@ Es gibt drei Wege, das Problem zu lösen:
 
 **Regel:** Eine Migration darf nur ergänzen (neue Tabellen, neue Spalten mit Default, neue Indizes). Entfernen, Umbenennen und Verengen folgt **frühestens ein Release später**, nachdem der Vorgänger bestätigt ist und kein Rollback auf einen älteren Stand mehr vorgesehen ist (Contract-Release). Der Datenpunkt ist die zweite Verteidigungslinie für den Fall, dass eine Migration selbst scheitert, nicht der normale Rollbackweg.
 
-**CI-Test für die Regel (neu):** Ein Job migriert eine DB mit dem Stand N und startet danach das Abbild des Vorgängers (N−1) mit Rauchtest. Bricht das, ist die Migration nicht rückfallfähig und muss in zwei Releases aufgeteilt oder als bewusste Ausnahme gekennzeichnet werden. Das ist ein E2E-Test im Sinne der Projektregeln, kein Einheitstest.
+**CI-Test für die Regel (neu):** Ein Job migriert eine DB mit dem Stand N und startet danach das Abbild des Vorgängers (N−1) mit Rauchtest. Bricht das, ist die Migration nicht rückfallfähig und muss in zwei Releases aufgeteilt oder als bewusste Ausnahme gekennzeichnet werden. Das ist ein E2E-Test im Sinne der Projektregeln, kein Einheitstest. Umgesetzt als CI-Job `vorgaenger` ([tools/vorgaenger_pruefung.py](../tools/vorgaenger_pruefung.py)); die Kennzeichnung einer bewussten Ausnahme ist `n_minus_1_ausnahme = "Begründung"` in der Migration.
 
 **Datenpunkt der DB:** SQLite-eigene konsistente Kopie bei laufendem Betrieb (Online-Backup oder `VACUUM INTO`), nicht ein Datei-Kopieren der Datenbank samt `-wal`/`-shm`. Aufbewahrung: die beiden jüngsten Datenpunkte (Größe der DB mal zwei, ein Posten im Platzplan). Wie die Kopie technisch gezogen wird (CLI-Befehl in thermoctl oder Watchdog-Aufruf), entscheidet die Umsetzung. Vorhanden ist heute **kein** solcher Befehl.
 
@@ -465,7 +465,7 @@ Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). D
 
 1. **Spike R1** (Labor, auf dem gelieferten CM5102064: `tryboot` bestätigen oder auf U-Boot ausweichen, Lebensdauerwerte und `fsync` prüfen) und Festlegung des Bootloader-Pfads. Karte BAC55EB3.
 2. **Lokaler Gesundheitszustand** in thermoctl (R6) implementiert und Ende zu Ende getestet. Sicherheitsreview in der Hauptsession. Karte 076F2F26.
-3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen. Karte 59CE18DD.
+3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen. Karte 59CE18DD. **Umgesetzt:** CI-Job `vorgaenger`, Ausnahmen und die Lücke beim Start auf unbekannter Revision stehen in [STATUS.md](STATUS.md).
 4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken. Karte 0C0A328C.
 5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit. Karte 3593BA93.
 6. **RAUC-Bundle-Erzeugung und Fleet-Auslieferung**, lokal per Konsole/USB zuerst. Karte 862A5E97.
