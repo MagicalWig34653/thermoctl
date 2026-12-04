@@ -426,6 +426,12 @@ def pruefen(
             # Datenbank und Migrationssperre (`*.lock`) gehören dem Aufrufer; der
             # unprivilegierte Benutzer des Abbilds muss beide öffnen können.
             for datei in (arbeitsordner / "daten").glob("*"):
+                if datei.name.endswith(".use-lock"):
+                    # Die Nutzungssperre des Aufrufers hält niemand mehr. Eine fremde
+                    # Sperrdatei verweigert das Abbild zu Recht (nicht root, nicht der
+                    # Dienst); im Betrieb legt sie nur der Dienst oder root an.
+                    datei.unlink()
+                    continue
                 datei.chmod(0o666)
             try:
                 belege = _vorgaenger_pruefen(abbild, datenbank, name, passwort)
