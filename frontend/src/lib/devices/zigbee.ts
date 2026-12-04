@@ -260,10 +260,10 @@ export function refreshFailure(error: unknown): RefreshFailure {
 
 export type Tone = 'ok' | 'neutral' | 'error';
 
+/** Abzeichen im Kopf. Ein Abruf ohne Ergebnis ist ein Fehlerzustand: rot wie „Fehler“, und wie dort
+ *  ohne Zusatz, wenn eine ältere Karte zu sehen ist (die nennen „Stand“ und Hinweis; Abnahme Runde 8). */
 export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: string; tone: Tone } {
-  if (timedOut) {
-    return { text: state === 'none' ? 'Abruf ohne Ergebnis' : 'Veraltet – Abruf ohne Ergebnis', tone: 'error' };
-  }
+  if (timedOut) return { text: 'Abruf ohne Ergebnis', tone: 'error' };
   switch (state) {
     case 'ok': return { text: 'Aktuell', tone: 'ok' };
     case 'requested': return { text: 'Wird abgerufen', tone: 'neutral' };
@@ -373,14 +373,15 @@ export function pageNotice(
     const context = stand ? `Stand der Karte: ${stand}.${older}` : 'Es liegt noch keine Karte vor.';
     const section = `„${map.source.kind === 'external' ? 'Zigbee2MQTT (extern)' : 'Zigbee2MQTT'}“`;
     const text = `${TIMEOUT_HEAD} ${context} ${TIMEOUT_WHY} ${TIMEOUT_CHECK}`;
+    // Rot wie das Abzeichen und wie „Fehler“: Der Abruf hat kein Ergebnis gebracht (Abnahme Runde 8).
     if (connections) {
       return {
-        tone: 'warn', text,
+        tone: 'error', text,
         link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ` im Abschnitt ${section}. ${TIMEOUT_DO}` },
       };
     }
     return {
-      tone: 'warn',
+      tone: 'error',
       text: `${text} ${CONNECTIONS_LABEL} im Abschnitt ${section} (öffnet nur, wer die Anlage verwaltet). ${TIMEOUT_DO}`,
     };
   }

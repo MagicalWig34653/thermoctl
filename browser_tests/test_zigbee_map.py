@@ -475,10 +475,11 @@ def test_unanswered_request_is_not_shown_as_current(
     backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=None))
     page, errors = _open(browser, live_server, "light", 1100, backend)
     try:
-        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
+        expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         expect(page.get_by_test_id("zg-notices")).to_contain_text(
             f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte."
         )
+        _assert_red_like_the_badge(page)
         expect(page.get_by_test_id("zg-refresh")).to_be_enabled()
         expect(page.locator("[data-node]")).to_have_count(12)
         gets = backend.gets
@@ -502,6 +503,16 @@ TIMEOUT_WHY = (
     "stehen unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“. Zigbee2MQTT muss "
     "laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht."
 )
+
+
+def _assert_red_like_the_badge(page: Page) -> None:
+    """Abnahme Runde 8: Abzeichen und Hinweis der Zeitüberschreitung in derselben Signalfarbe wie
+    bei „Fehler“: das Abzeichen rot, der Hinweis ein roter Fehlerhinweis (`role=alert`), kein
+    gelber Warnhinweis daneben."""
+    expect(page.get_by_test_id("zg-state")).to_have_class(re.compile(r"\btext-destructive\b"))
+    notices = page.get_by_test_id("zg-notices")
+    expect(notices.get_by_role("alert")).to_have_count(1)
+    expect(notices.get_by_role("status")).to_have_count(0)
 
 
 def _assert_timeout_link_leads_to_broker_and_topic(page: Page, base_topic: str) -> None:
@@ -530,12 +541,13 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
     backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=120))
     page, errors = _open(browser, live_server, scheme, width, backend)
     try:
-        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
+        expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         notices = page.get_by_test_id("zg-notices")
         expect(notices).to_have_text(
             f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
             f"{TIMEOUT_WHY}"
         )
+        _assert_red_like_the_badge(page)
         expect(page.get_by_test_id("zg-wait")).to_contain_text("Erneut abrufbar in")
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
         expect(page.locator("[data-node]")).to_have_count(12)
@@ -543,7 +555,9 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-aeltere-karte",
-            "Zigbee2MQTT hat nicht verwertbar geantwortet, eine ältere Karte gibt es: Der Hinweis "
+            "Runde 8: Abzeichen „Abruf ohne Ergebnis“ (ohne „Veraltet“, wie bei „Fehler“) und "
+            "Hinweis beide rot. Zigbee2MQTT hat nicht verwertbar geantwortet, eine ältere Karte "
+            "gibt es: Der Hinweis "
             "sagt, was passiert ist (Anfrage gesendet, innerhalb von drei Minuten keine "
             "verwertbare Antwort), nennt den Stand der "
             "angezeigten älteren Karte, mögliche Gründe (ohne einen als sicher hinzustellen) und "
@@ -902,11 +916,13 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
                     expect(notices).to_have_text(
                         f"{TIMEOUT_HEAD} Es liegt noch keine Karte vor. {TIMEOUT_WHY}"
                     )
+                    _assert_red_like_the_badge(timed_out)
                     _no_horizontal_scroll(timed_out)
                     _shot(
                         timed_out, scheme, width, "zeitueberschreitung",
-                        "Keine verwertbare Antwort von Zigbee2MQTT (echter Ablauf: thermoctl "
-                        "hat 180 s gewartet). Oben „Abruf ohne Ergebnis“ in Rot; der Hinweis sagt, "
+                        "Runde 8: Abzeichen und Hinweis beide rot wie bei „Fehler“. Keine "
+                        "verwertbare Antwort von Zigbee2MQTT (echter Ablauf: thermoctl hat 180 s "
+                        "gewartet). Oben „Abruf ohne Ergebnis“ in Rot; der Hinweis sagt, "
                         "was passiert ist, dass noch keine Karte vorliegt, mögliche Gründe ohne "
                         "einen als sicher hinzustellen und was zu tun ist; „System & Betrieb › "
                         "Verbindungen“ ist ein Link. Daneben „Erneut abrufbar in …“ beim "
@@ -1091,19 +1107,21 @@ def test_unanswered_request_tells_a_reader_the_way_without_link(
     backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=120))
     page, errors = _open(browser, live_server, scheme, width, backend, login=login)
     try:
-        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
+        expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         notices = page.get_by_test_id("zg-notices")
         expect(notices).to_have_text(
             f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
             f"{TIMEOUT_WHY_WITHOUT_RIGHTS}"
         )
         _assert_way_as_text_without_link(page)
+        _assert_red_like_the_badge(page)
         expect(page.locator("[data-node]")).to_have_count(12)
         _no_horizontal_scroll(page)
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-ohne-rechte",
-            "Angemeldet ohne das Recht, die Anlage zu verwalten (nur Geräte lesen): Der Hinweis "
+            "Runde 8: Abzeichen und Hinweis beide rot wie bei „Fehler“. Angemeldet ohne das "
+            "Recht, die Anlage zu verwalten (nur Geräte lesen): Der Hinweis "
             "zur ausgebliebenen verwertbaren Antwort nennt „System & Betrieb › Verbindungen“ als "
             "Text, nicht als Link, mit „(öffnet nur, wer die Anlage verwaltet)“. Darunter die "
             "ältere Karte. (Zustand aus der Fixture, nicht live.)",

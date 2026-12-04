@@ -90,10 +90,11 @@ test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher H
   assert.equal(m.state, 'ok');
   const b = stateBadge(m.state, m.request_timed_out);
   assert.notEqual(b.text, 'Aktuell');
-  assert.equal(b.text, 'Veraltet – Abruf ohne Ergebnis');
+  // Wie „Fehler“ mit älterer Karte: kein Zusatz „Veraltet“, die ältere Karte nennt der Hinweis (Runde 8).
+  assert.equal(b.text, 'Abruf ohne Ergebnis');
   assert.equal(b.tone, 'error');
   const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
-  assert.equal(n.tone, 'warn');
+  assert.equal(n.tone, 'error');
   assert.match(n.text, /innerhalb von drei Minuten kam keine verwertbare Antwort/);
   assert.match(n.text, /Stand der Karte: vor 3 Minuten\. Angezeigt wird die ältere Karte\./);
   assert.equal(canRefresh(m, T(m.next_request_at!) + 1, null, false), true);
@@ -117,7 +118,7 @@ test('Abruf ohne Ergebnis (Abnahme Runde 6): was passiert ist, mögliche Gründe
   const AGAIN = 'Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht.';
   // Mit Recht auf „Verbindungen“ und älterer Karte: Weg als Link, Stand und ältere Karte bleiben.
   const admin = pageNotice(m, now, { connections: true })!;
-  assert.equal(admin.tone, 'warn');
+  assert.equal(admin.tone, 'error');
   assert.equal(admin.text, `${HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. ${WHY} ${CHECK}`);
   assert.deepEqual(admin.link, {
     label: 'System & Betrieb › Verbindungen', to: '/system/verbindungen', after: ` im Abschnitt „Zigbee2MQTT“. ${AGAIN}`,
@@ -147,6 +148,36 @@ test('Abruf ohne Ergebnis (Abnahme Runde 6): was passiert ist, mögliche Gründe
   assert.equal(ext.link?.after, ` im Abschnitt „Zigbee2MQTT (extern)“. ${AGAIN}`);
   const extReader = pageNotice({ ...m, source: { kind: 'external', host: 'z2m.example.invalid' } }, now)!;
   assert.match(extReader.text, /im Abschnitt „Zigbee2MQTT \(extern\)“ \(öffnet nur/);
+});
+
+test('Signalfarbe (Abnahme Runde 8): Abzeichen und Hinweis haben in jedem Fehlerzustand denselben Ton', () => {
+  const now = T('2026-12-02T05:15:00Z');
+  const timeout = fixture('timeout');
+  const error = fixture('error');
+  const states: [string, ZigbeeMap][] = [
+    ...(['ok', 'none', 'requested', 'mqtt-off'] as const).map((n) => [n, fixture(n)] as [string, ZigbeeMap]),
+    ['Fehler mit älterer Karte', error],
+    ['Fehler ohne Karte', { ...error, taken_at: null, nodes: [], links: [] }],
+    ['Fehler von thermoctl', { ...error, error_source: 'thermoctl', error_code: 'response_too_large' }],
+    ['Zeitüberschreitung mit älterer Karte', timeout],
+    ['Zeitüberschreitung ohne Karte', { ...timeout, state: 'none', taken_at: null, nodes: [], links: [] }],
+    ['Zeitüberschreitung, ältere Karte leer', { ...timeout, nodes: [], links: [] }],
+    ['Zeitüberschreitung, externe Quelle', { ...timeout, source: { kind: 'external', host: 'z2m.example.invalid' } }],
+  ];
+  let errorStates = 0;
+  for (const [name, m] of states) {
+    for (const connections of [true, false]) {
+      const badge = stateBadge(m.state, m.request_timed_out);
+      const notice = pageNotice(m, now, { connections });
+      const red = badge.tone === 'error';
+      assert.equal(notice?.tone === 'error', red, `${name} (Recht auf Verbindungen: ${connections}): Abzeichen ${badge.tone}, Hinweis ${notice?.tone}`);
+      if (red) errorStates += 1;
+    }
+  }
+  assert.equal(errorStates, 14, 'alle Fehler- und Zeitüberschreitungsfälle geprüft');
+  // Mit älterer Karte heißt das Abzeichen wie ohne, so wie bei „Fehler“.
+  assert.equal(stateBadge('ok', true).text, stateBadge('none', true).text);
+  assert.equal(stateBadge('error').text, 'Fehler');
 });
 
 test('Hinweis „Nächster Abruf in …“ und aria-describedby des Knopfes hängen an derselben Bedingung', () => {
