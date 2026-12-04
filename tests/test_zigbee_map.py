@@ -298,6 +298,20 @@ def test_throttle_is_300_seconds() -> None:
     assert state.retry_after_s() == 0
 
 
+@pytest.mark.parametrize("then", ["fehler.json", "gesund.json"])
+def test_error_code_of_a_size_error_is_reset_by_the_next_answer(then: str) -> None:
+    """Der Code `response_too_large` gilt nur, solange der Größenfehler der letzte Stand ist: Eine
+    folgende Fehlerantwort von Zigbee2MQTT oder eine gültige Karte setzt ihn zurück (sonst erklärte
+    die Seite den Broker-Fehler als zu große Antwort)."""
+    state = zm.ZigbeeMapState(clock=Clock())
+    assert state.accept(b" " * (zm.MAX_PAYLOAD_BYTES + 1)) is True
+    assert state.error_code == zm.TOO_LARGE_CODE
+    assert state.accept(fixture(then)) is True
+    assert state.error_code is None
+    expected = ("zigbee2mqtt", "error") if then == "fehler.json" else (None, "ok")
+    assert (state.error_source, state.status()) == expected
+
+
 def test_error_keeps_the_older_valid_map() -> None:
     clock = Clock()
     state = zm.ZigbeeMapState(clock=clock)
