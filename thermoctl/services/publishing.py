@@ -94,7 +94,11 @@ from thermoctl.domain.self_regulating import (
     valve_commands,
 )
 from thermoctl.domain.switch_commands import switch_commands, thermostat_commands
-from thermoctl.domain.wall_controller_channels import display_companions, may_be_written
+from thermoctl.domain.wall_controller_channels import (
+    REMOTE_DISPLAY_PROPERTIES,
+    display_companions,
+    may_be_written,
+)
 from thermoctl.domain.zone_settings import PARAMETERS, ControlParameters, control_parameters
 from thermoctl.integrations.actuators import (
     Actuator,
@@ -1883,7 +1887,7 @@ def _echoed(session: Session, device_id: int, property_name: str, value: object)
     if prop is None or prop.last_value_at is None:
         return False
     if isinstance(value, Decimal) and prop.last_value_number is not None:
-        return abs(prop.last_value_number - value) < _ECHO_TOLERANCE
+        return abs(prop.last_value_number - value) <= _ECHO_TOLERANCE
     return prop.last_value_text is not None and prop.last_value_text == str(value)
 
 
@@ -1914,7 +1918,13 @@ async def send_display_values_on_report(
     for channel, kind in session.execute(
         select(ControllerChannel, ChannelKind)
         .join(ChannelKind, ChannelKind.id == ControllerChannel.kind_id)
-        .where(ControllerChannel.device_id == device_id, ControllerChannel.direction == "write")
+        .where(
+            ControllerChannel.device_id == device_id,
+            ControllerChannel.direction == "write",
+            # Nur Anzeigewerte: Ein Wandregler, an dem jemand dreht, soll nicht bei jeder
+            # Meldung zurückgesetzt werden; seine übrigen Kanäle schickt der Regeltakt.
+            ControllerChannel.property_name.in_(REMOTE_DISPLAY_PROPERTIES),
+        )
         .order_by(ControllerChannel.property_name)
     ):
         value = _channel_value(session, channel, kind, now)

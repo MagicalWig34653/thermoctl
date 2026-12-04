@@ -68,7 +68,11 @@ from thermoctl.domain.thermostat_mode import (
     writes_anything,
     writes_setpoint,
 )
-from thermoctl.domain.wall_controller_channels import MOVING_CAPABILITIES, may_be_written
+from thermoctl.domain.wall_controller_channels import (
+    MOVING_CAPABILITIES,
+    REMOTE_DISPLAY_PROPERTIES,
+    may_be_written,
+)
 
 Direction = Literal["out", "in"]
 NodeKind = Literal["device", "zone"]
@@ -142,8 +146,9 @@ SLOT_TOOLTIP = {
     "room_temperature": "Messwert der Messquelle dieser Zone, wird als Istwert ans Ventil geschrieben.",
 }
 NO_SOURCE_REASON = "Diese Zone hat keine Messquelle -- ohne Messwert gibt es keine Raumtemperatur, die ans Ventil geschrieben werden könnte. Verbinden Sie zuerst eine Messquelle."
-# Anzeige (Karte 4214B981, SONOFF SNZB-02UL): ein beschreibbarer Temperaturwert eines Geräts,
-# das nichts bewegt (keine Fähigkeit aus `MOVING_CAPABILITIES`). thermoctl schreibt dorthin über
+# Anzeige (Karte 4214B981, SONOFF SNZB-02UL): ein beschreibbarer Anzeige-Temperaturwert
+# (`REMOTE_DISPLAY_PROPERTIES`, etwa `remote_temperature`; nie Kalibrierung oder Komfortgrenzen,
+# die eine Messung oder Regelung verändern würden) eines Geräts, das nichts bewegt (keine Fähigkeit aus `MOVING_CAPABILITIES`). thermoctl schreibt dorthin über
 # einen Bediengeräte-Kanal (`domain/wall_controller_channels.py`) einen Wert zum Ablesen: die
 # Temperatur eines Fühlers, die Ist-Temperatur oder den Sollwert einer Zone. Welche Zonen-Ausgänge
 # dafür taugen und welche Kanalart daraus wird, steht hier und nirgends sonst.
@@ -578,6 +583,7 @@ def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: se
             display = (
                 channel is None
                 and kind == "temperature"
+                and prop.name in REMOTE_DISPLAY_PROPERTIES
                 and not MOVING_CAPABILITIES & set(codes_by_device.get(device.id, ()))
             )
             if display:

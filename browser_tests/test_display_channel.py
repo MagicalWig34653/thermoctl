@@ -1,8 +1,9 @@
-"""SONOFF SNZB-02UL (E-Ink) bekommt in der Gerätekarte einen Fühler als Anzeigequelle (Karte 4214B981).
+"""SONOFF SNZB-02UL (E-Ink) bekommt in der Gerätekarte einen Fühler als Anzeigequelle.
 
-Ende zu Ende im echten Browser: Anmeldung, Gerätekarte (Liste und Karte), `check` und `connect` kommen
-echt vom Live-Server; gespeichert wird ein Schreibkanal `remote_temperature` am E-Ink, keine Rolle
-als Aktor. Bilder entstehen nur mit `THERMOCTL_SHOT_DIR` (Leiste „Hier prüfen: …“, Ziel gerahmt).
+Karte 4214B981. Ende zu Ende im echten Browser: Anmeldung, Gerätekarte (Liste und Karte),
+`check` und `connect` kommen echt vom Live-Server; gespeichert wird ein Schreibkanal
+`remote_temperature` am E-Ink, keine Rolle als Aktor.
+Bilder entstehen nur mit `THERMOCTL_SHOT_DIR` (Leiste „Hier prüfen: …“, Ziel gerahmt).
 
 Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_display_channel.py`.
 """
@@ -96,7 +97,9 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(form.get_by_role("status")).to_have_count(0)  # keine Sperre unter den Feldern
     form.get_by_role("button", name="Prüfen und verbinden").click()
 
-    notice = page.get_by_text("ein Batteriegerät bekommt ihn, sobald es sich das nächste Mal meldet")
+    notice = page.get_by_text(
+        "ein Batteriegerät bekommt ihn, sobald es sich das nächste Mal meldet"
+    )
     expect(notice).to_be_visible()
     row = page.get_by_test_id("connection-row").filter(has_text="remote_temperature")
     expect(row).to_contain_text("Thermometer Flur")

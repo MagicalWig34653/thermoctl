@@ -257,6 +257,20 @@ def _connect_display(
     # Der Anschluss stammt aus derselben Sitzung.
     if device is None or inp.property_name is None:  # pragma: no cover
         return no_outcome("Gerät nicht gefunden.", "not_found", 404)
+    # Auch ein Kanal, den der Betrachter nicht sieht (Zone ohne Recht, fester Wert), bleibt
+    # unangetastet: `configure_channel` würde ihn sonst still überschreiben.
+    if session.scalar(
+        select(ControllerChannel.id).where(
+            ControllerChannel.device_id == device.id,
+            ControllerChannel.property_name == inp.property_name,
+        )
+    ) is not None:
+        return no_outcome(
+            f"'{device.display_name}' zeigt über {inp.property_name} schon einen Wert an. Lösen "
+            "Sie die vorhandene Verbindung zuerst; ist sie hier nicht zu sehen, gehört sie zu "
+            "einem Raum, den Sie nicht ändern dürfen.",
+            "connection_rejected",
+        )
     if out.node_kind == "zone":
         # Der Graph ist aus genau diesen Zonen gebaut.
         if out.zone_id not in zones or out.slot is None:  # pragma: no cover
@@ -266,7 +280,8 @@ def _connect_display(
     else:
         candidates = [z for z in display_zone_candidates(session, device.id) if z in zones]
         if not candidates and out.device_id is not None:
-            # Die Anzeige hängt in keinem Raum: dorthin, wo der Fühler misst.
+            # Die Anzeige hängt in keinem Raum, den der Betrachter ändern darf: dorthin, wo
+            # der Fühler misst (dieselbe Rechteprüfung wie jede Zuordnung).
             candidates = [z for z in display_zone_candidates(session, out.device_id) if z in zones]
         if not candidates:
             return no_outcome(

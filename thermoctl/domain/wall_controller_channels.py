@@ -34,9 +34,11 @@ REMOTE_DISPLAY_PROPERTIES = frozenset({"remote_temperature", "remote_humidity", 
 REMOTE_DISPLAY_SWITCH = "remote_sensors_state"
 REMOTE_DISPLAY_SWITCH_ON = "enable"
 
-# Fähigkeiten, die etwas bewegen. Ein Gerät mit einer davon bekommt in der Gerätekarte keine
-# Anzeigelinie: Ein Wert, den thermoctl dorthin schreibt, wäre mehr als eine Anzeige.
-MOVING_CAPABILITIES = frozenset({"switch", "thermostat"})
+# Fähigkeiten, die etwas bewegen oder regeln. Ein Gerät mit einer davon bekommt in der
+# Gerätekarte keine Anzeigelinie: Ein Wert, den thermoctl dorthin schreibt, wäre mehr als eine
+# Anzeige. `setpoint`/`valve_position` decken Ventile ab, die `_is_thermostat` nicht erkennt
+# (etwa nur `current_heating_setpoint`).
+MOVING_CAPABILITIES = frozenset({"switch", "thermostat", "setpoint", "valve_position"})
 
 
 class ControllerChannelError(ValueError):
