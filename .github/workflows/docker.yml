@@ -15,6 +15,22 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Für den Wächter: Verlauf und Tags, um den vorigen Freigabe-Tag zu finden.
+          fetch-depth: 0
+      # Release-Wächter, nur bei Tags und vor jedem Bau: Jede Freigabe braucht einen
+      # eigenen Alembic-head, sonst vermerkt ein Sprung über sie hinweg einen Rückfall,
+      # den Expand/Contract nicht deckt; außerdem muss ROLLBACK_BASE_REVISION der head
+      # des vorigen Tags sein (tools/freigabe_pruefung.py, docs/STATUS.md).
+      - uses: actions/setup-python@v5
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          python-version: "3.14"
+          cache: pip
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: pip install -e .
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: python -m tools.freigabe_pruefung
       # Für linux/arm64 auf dem amd64-Läufer: buildx allein baut nur für die
       # Architektur des Läufers, QEMU emuliert die fremde Architektur beim Bauen.
       - uses: docker/setup-qemu-action@v3
