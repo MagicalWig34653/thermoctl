@@ -94,7 +94,7 @@ test('Abruf ohne Antwort (request_timed_out): nicht „Aktuell“, deutlicher Hi
   assert.equal(b.tone, 'error');
   const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
   assert.equal(n.tone, 'warn');
-  assert.match(n.text, /Zigbee2MQTT hat auf den Abruf nicht geantwortet/);
+  assert.match(n.text, /nach drei Minuten Warten kam keine verwertbare Antwort/);
   assert.match(n.text, /Stand der Karte: vor 3 Minuten\. Angezeigt wird die ältere Karte\./);
   assert.equal(canRefresh(m, T(m.next_request_at!) + 1, null, false), true);
   assert.equal(canRefresh(m, T(m.next_request_at!) - 60_000, null, false), false, 'Drosselung gilt weiter');
@@ -107,13 +107,14 @@ test('Abruf ohne Antwort (request_timed_out): nicht „Aktuell“, deutlicher Hi
 test('Abruf ohne Antwort (Abnahme Runde 6): was passiert ist, mögliche Gründe ohne Gewissheit, was zu tun ist', () => {
   const m = fixture('timeout');
   const now = T('2026-12-02T05:15:00Z');
-  const HEAD = 'Zigbee2MQTT hat auf den Abruf nicht geantwortet: thermoctl hat die Anfrage über MQTT gesendet, '
-    + 'nach drei Minuten Warten kam keine Antwort.';
-  const WHY = 'Mögliche Gründe: Zigbee2MQTT läuft nicht, ist mit einem anderen MQTT-Broker verbunden oder nutzt '
-    + 'ein anderes Basis-Topic als thermoctl, oder es braucht bei einem großen Netz länger.';
-  const CHECK = 'In Zigbee2MQTT prüfen, ob es läuft und mit demselben Broker verbunden ist; Broker und Basis-Topic '
-    + 'von thermoctl stehen unter';
-  const AGAIN = 'Danach die Karte neu abrufen, sobald der Knopf wieder bereitsteht.';
+  // Codex-Kreuzreview Runde 7: „keine verwertbare Antwort“ -- auch eine empfangene, aber unbrauchbare
+  // Antwort endet nach 180 s so (`ZigbeeMapState.accept` verwirft sie). Kürzer, Gründe und Weg bleiben.
+  const HEAD = 'Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, '
+    + 'nach drei Minuten Warten kam keine verwertbare Antwort.';
+  const WHY = 'Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes '
+    + 'Basis-Topic, oder ein großes Netz braucht länger.';
+  const CHECK = 'Broker und Basis-Topic von thermoctl stehen unter';
+  const AGAIN = 'Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht.';
   // Mit Recht auf „Verbindungen“ und älterer Karte: Weg als Link, Stand und ältere Karte bleiben.
   const admin = pageNotice(m, now, { connections: true })!;
   assert.equal(admin.tone, 'warn');
@@ -127,9 +128,10 @@ test('Abruf ohne Antwort (Abnahme Runde 6): was passiert ist, mögliche Gründe 
   assert.equal(
     reader.text,
     `${HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. ${WHY} ${CHECK} `
-      + 'System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“; diese Seite öffnet nur die Person, die die '
-      + `Anlage verwaltet. ${AGAIN}`,
+      + `System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“ (öffnet nur, wer die Anlage verwaltet). ${AGAIN}`,
   );
+  // Kürzer als in Runde 7 (dort 699 Zeichen ohne Rechte, mit älterer Karte).
+  assert.ok(reader.text.length <= 600, `${reader.text.length} Zeichen`);
   // Ohne ältere Karte (noch nie eine erhalten).
   const none = pageNotice({ ...m, state: 'none', taken_at: null, nodes: [], links: [] }, now, { connections: true })!;
   assert.equal(none.text, `${HEAD} Es liegt noch keine Karte vor. ${WHY} ${CHECK}`);
@@ -144,7 +146,7 @@ test('Abruf ohne Antwort (Abnahme Runde 6): was passiert ist, mögliche Gründe 
   const ext = pageNotice({ ...m, source: { kind: 'external', host: 'z2m.example.invalid' } }, now, { connections: true })!;
   assert.equal(ext.link?.after, ` im Abschnitt „Zigbee2MQTT (extern)“. ${AGAIN}`);
   const extReader = pageNotice({ ...m, source: { kind: 'external', host: 'z2m.example.invalid' } }, now)!;
-  assert.match(extReader.text, /im Abschnitt „Zigbee2MQTT \(extern\)“; diese Seite öffnet nur/);
+  assert.match(extReader.text, /im Abschnitt „Zigbee2MQTT \(extern\)“ \(öffnet nur/);
 });
 
 test('Hinweis „Nächster Abruf in …“ und aria-describedby des Knopfes hängen an derselben Bedingung', () => {

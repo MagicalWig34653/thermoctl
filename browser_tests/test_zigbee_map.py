@@ -488,17 +488,18 @@ def test_unanswered_request_is_not_shown_as_current(
         page.context.close()
 
 
-# Abruf ohne Antwort (Abnahme Runde 6): was passiert ist, mögliche Gründe, was zu tun ist.
+# Abruf ohne Antwort (Abnahme Runde 6, gekürzt im Codex-Kreuzreview Runde 7): was passiert ist
+# („keine verwertbare Antwort“: auch eine unbrauchbare Antwort endet so), mögliche Gründe, was zu
+# tun ist.
 TIMEOUT_HEAD = (
-    "Zigbee2MQTT hat auf den Abruf nicht geantwortet: thermoctl hat die Anfrage über MQTT "
-    "gesendet, nach drei Minuten Warten kam keine Antwort."
+    "Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, nach drei "
+    "Minuten Warten kam keine verwertbare Antwort."
 )
 TIMEOUT_WHY = (
-    "Mögliche Gründe: Zigbee2MQTT läuft nicht, ist mit einem anderen MQTT-Broker verbunden oder "
-    "nutzt ein anderes Basis-Topic als thermoctl, oder es braucht bei einem großen Netz länger. "
-    "In Zigbee2MQTT prüfen, ob es läuft und mit demselben Broker verbunden ist; Broker und "
-    "Basis-Topic von thermoctl stehen unter System & Betrieb › Verbindungen im Abschnitt "
-    "„Zigbee2MQTT“. Danach die Karte neu abrufen, sobald der Knopf wieder bereitsteht."
+    "Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes "
+    "Basis-Topic, oder ein großes Netz braucht länger. Broker und Basis-Topic von thermoctl "
+    "stehen unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“. Zigbee2MQTT muss "
+    "laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht."
 )
 
 
@@ -541,8 +542,9 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-aeltere-karte",
-            "Zigbee2MQTT hat nicht geantwortet, eine ältere Karte gibt es: Der Hinweis sagt, was "
-            "passiert ist (Anfrage gesendet, nach drei Minuten keine Antwort), nennt den Stand der "
+            "Zigbee2MQTT hat nicht verwertbar geantwortet, eine ältere Karte gibt es: Der Hinweis "
+            "sagt, was passiert ist (Anfrage gesendet, nach drei Minuten keine verwertbare "
+            "Antwort), nennt den Stand der "
             "angezeigten älteren Karte, mögliche Gründe (ohne einen als sicher hinzustellen) und "
             "was zu tun ist; „System & Betrieb › Verbindungen“ ist ein Link. Daneben „Erneut "
             "abrufbar in …“ beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
@@ -902,7 +904,7 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
                     _no_horizontal_scroll(timed_out)
                     _shot(
                         timed_out, scheme, width, "zeitueberschreitung",
-                        "Zigbee2MQTT hat auf den Abruf nicht geantwortet (echter Ablauf: thermoctl "
+                        "Keine verwertbare Antwort von Zigbee2MQTT (echter Ablauf: thermoctl "
                         "hat 180 s gewartet). Oben „Abruf ohne Antwort“ in Rot; der Hinweis sagt, "
                         "was passiert ist, dass noch keine Karte vorliegt, mögliche Gründe ohne "
                         "einen als sicher hinzustellen und was zu tun ist; „System & Betrieb › "

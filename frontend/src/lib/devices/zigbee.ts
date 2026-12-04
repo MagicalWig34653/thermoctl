@@ -234,19 +234,18 @@ const CONNECTIONS_LABEL = (() => {
 
 // Abruf ohne Antwort (`request_timed_out`). Sicher ist nur: thermoctl hat die Anfrage über MQTT
 // abgeschickt (sonst gäbe es keinen Zeitstempel der Anfrage, `request_map`), und nach
-// `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch Fehler. Die Gründe sind deshalb nur
-// mögliche; Broker und Basis-Topic, die thermoctl benutzt, zeigt „Verbindungen“ im Abschnitt
+// `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch erkannter Fehler. Eine empfangene, aber
+// unbrauchbare Antwort verwirft der Server und endet genauso, daher „keine verwertbare Antwort“.
+// Die Gründe sind nur mögliche; Broker und Basis-Topic, die thermoctl benutzt, zeigt „Verbindungen“ im Abschnitt
 // „Zigbee2MQTT“ (bzw. „Zigbee2MQTT (extern)“), nicht diese Seite.
 const TIMEOUT_HEAD =
-  'Zigbee2MQTT hat auf den Abruf nicht geantwortet: thermoctl hat die Anfrage über MQTT gesendet, '
-  + 'nach drei Minuten Warten kam keine Antwort.';
+  'Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, '
+  + 'nach drei Minuten Warten kam keine verwertbare Antwort.';
 const TIMEOUT_WHY =
-  'Mögliche Gründe: Zigbee2MQTT läuft nicht, ist mit einem anderen MQTT-Broker verbunden oder nutzt '
-  + 'ein anderes Basis-Topic als thermoctl, oder es braucht bei einem großen Netz länger.';
-const TIMEOUT_CHECK =
-  'In Zigbee2MQTT prüfen, ob es läuft und mit demselben Broker verbunden ist; Broker und Basis-Topic '
-  + 'von thermoctl stehen unter';
-const TIMEOUT_AGAIN = 'Danach die Karte neu abrufen, sobald der Knopf wieder bereitsteht.';
+  'Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes '
+  + 'Basis-Topic, oder ein großes Netz braucht länger.';
+const TIMEOUT_CHECK = 'Broker und Basis-Topic von thermoctl stehen unter';
+const TIMEOUT_DO = 'Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht.';
 
 const RETRY = 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von';
 /** Code von thermoctl, wenn es eine Antwort über einer Größengrenze verwirft (`TOO_LARGE_CODE`). */
@@ -317,12 +316,12 @@ export function pageNotice(
     if (connections) {
       return {
         tone: 'warn', text,
-        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ` im Abschnitt ${section}. ${TIMEOUT_AGAIN}` },
+        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ` im Abschnitt ${section}. ${TIMEOUT_DO}` },
       };
     }
     return {
       tone: 'warn',
-      text: `${text} ${CONNECTIONS_LABEL} im Abschnitt ${section}; diese Seite öffnet nur die Person, die die Anlage verwaltet. ${TIMEOUT_AGAIN}`,
+      text: `${text} ${CONNECTIONS_LABEL} im Abschnitt ${section} (öffnet nur, wer die Anlage verwaltet). ${TIMEOUT_DO}`,
     };
   }
   if (map.state === 'error') {
