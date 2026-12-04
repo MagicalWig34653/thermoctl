@@ -1,7 +1,12 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Zigbee-Netzkarte, Kreuzreview Runde 6 (Karte 1E9E3185, Zweig `fix/zigbee-runde6`):** Fehlertexte nennen eine
+  Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source`/`error_code` und
+  heißen so; der Fokus bleibt am Diagrammbereich, wenn das Fenster wächst; Kontrast 4,5:1 für die Vorschau beim
+  Ziehen und beim Speichern im Wochenplan und für Knöpfe „destructive“ beim Überfahren (dunkel). Einzelheiten in den Abschnitten
+  „Zigbee-Netzkarte“ und „Fehlertext auf getöntem Fehlergrund“.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
   ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
@@ -80,7 +85,38 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen der Karte. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
   Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
   nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
-  mit einem Nachbau. Der Kopf nennt die Quelle
+  mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher
+  Satz mit Weg („in ein paar Minuten erneut abrufen“, sonst Protokoll von Zigbee2MQTT prüfen); eine Ursache nennt er
+  nur bei eindeutigem Rohtext (Koordinator beschäftigt: „Coordinator busy“; Zeitüberschreitung: „timed out“, „did
+  not respond“, die Wartezeit von zigbee-herdsman „SRSP|AREQ … after <n>ms“ oder das Wort „Timeout“ ohne folgendes
+  Wort, dann immer neutral „Bei der Abfrage kam eine Antwort nicht rechtzeitig“, wer nicht geantwortet hat, wird
+  nicht geraten), sonst keine Vermutung („Router busy“, „Invalid timeout setting“, „Timeout setting is invalid“,
+  eine Zeitangabe ohne Anfragebeschreibung wie „disconnected after 1000ms“ gelten als allgemein). Der englische Rohtext steht nur klein als
+  „Meldung von Zigbee2MQTT: …“. Fehler, die thermoctl selbst erzeugt (Antwort über den Größengrenzen verworfen,
+  „Antwort zu groß“), trägt die API als `error_source: "thermoctl"` (sonst `"zigbee2mqtt"`, ohne Fehler `null`),
+  dazu den festen Code `error_code: "response_too_large"` (für alle drei Größengrenzen, sonst `null`); die Seite
+  erkennt den Fehler am Code, nicht am Wortlaut, und nennt thermoctl als Quelle samt Grund und Weg (Protokoll von
+  thermoctl). Sendet Zigbee2MQTT einen
+  Fehler ohne Text, bleibt `error` leer, statt dass thermoctl einen Rohtext erfindet.
+  Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
+  Person steht, sonst der Weg in Worten; der Link steht im Absatz und bleibt damit auch auf Touch-Geräten Fließtext
+  statt 44-px-Insel). Eine leere Karte sagt „Karte ohne Geräte“ samt Grund und nächstem Schritt.
+  Der Diagrammbereich ist nur dann eigener Abschnitt („Netzdiagramm, mit Pfeiltasten verschieben“) und Tab-Halt,
+  wenn er verschiebbar ist oder gerade den Fokus hat (wird das Fenster breiter, bis alles passt, bleibt der Fokus
+  dort statt auf `body` zu fallen; beim Verlassen entfallen Tab-Halt und Abschnitt); sonst gäbe es zwei Abschnitte „Netzdiagramm“ (axe „landmark-unique“, Browsertest prüft
+  Rolle und Namen aller Landmarken bei 390 und 1280 px).
+- **Fehlertext auf getöntem Fehlergrund (Abnahme Runde 6, axe „color-contrast“):** Token `--destructive-ink`
+  (hell dunkleres Rot, dunkel gleich `--destructive`) für Text auf `bg-destructive/10` bis `/30`: Hinweise
+  (`Notice`), Abzeichen, Knöpfe und Alert-Variante „destructive“, Raumstatus, Gerätebefunde, Wochenplan, Matter,
+  Verschleiß. Vorher hell 3,97:1, gefordert 4,5:1; der Zigbee-Browsertest misst den Kontrast aus den berechneten Stilen.
+  Knopfart „destructive“ beim Überfahren dunkel `bg-destructive/25` (mit `/30` 4,40:1, jetzt rund 4,9:1; Browsertest
+  `test_destructive_button_contrast.py`, hell und dunkel, in Ruhe und beim Überfahren). Die Vorschau beim Ziehen im
+  Wochenplan („Besetzt“, Uhrzeit) und der Ghost beim Speichern liegen halbdurchsichtig über farbigen Blöcken; ihre
+  Beschriftung trägt deshalb einen eigenen deckenden Grund (`bg-background`), 4,5:1 über jeder Blockfarbe. Beim
+  Speichern pulsiert nur die Fläche des Ghosts, nicht die Beschriftung (vorher hell über leerer Spur bei halber
+  Deckkraft 3,85:1). Browsertest `test_week_plan_contrast.py` misst über dem kältesten und dem wärmsten Block sowie
+  „Wird gespeichert“ über leerer Spur und kaltem Block über eine ganze Pulsperiode.
+  Der Kopf nennt die Quelle
   („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
   API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
   (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach,

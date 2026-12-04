@@ -42,6 +42,7 @@ from browser_tests.seed import create_login_user, create_schedule_zone
 from tests.helpers import create_device, role
 from thermoctl.config import Settings
 from thermoctl.db.models.device import ZoneDevice
+from thermoctl.db.models.identity import User
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
 
 pytestmark = pytest.mark.browser
@@ -268,6 +269,45 @@ def _shot(
 
 SCHEMES = [(scheme, width) for width in (390, 768, 1280) for scheme in ("light", "dark")]
 
+# WCAG-Kontrast eines Textelements aus den berechneten Stilen: Hintergründe aller Vorfahren (auch
+# halbdurchsichtige wie `bg-destructive/10`) werden auf einer Canvas übereinandergelegt, darauf die
+# Textfarbe; der Browser rechnet dabei oklch/color-mix selbst in sRGB um.
+_TEXT_CONTRAST = """(e) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const chain = [];
+    for (let n = e; n; n = n.parentElement) chain.unshift(n);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1, 1);
+    for (const n of chain) {
+        ctx.fillStyle = getComputedStyle(n).backgroundColor;
+        ctx.fillRect(0, 0, 1, 1);
+    }
+    const px = () => [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    const bg = px();
+    ctx.fillStyle = getComputedStyle(e).color;
+    ctx.fillRect(0, 0, 1, 1);
+    const fg = px();
+    const lum = (rgb) => {
+        const [r, g, b] = rgb.map((v) => v / 255)
+            .map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4));
+        return .2126 * r + .7152 * g + .0722 * b;
+    };
+    const a = lum(fg);
+    const b = lum(bg);
+    return {
+        contrast: (Math.max(a, b) + .05) / (Math.min(a, b) + .05),
+        fg: fg.join(','), bg: bg.join(','), size: getComputedStyle(e).fontSize,
+    };
+}"""
+
+
+def _assert_readable(target: Locator, minimum: float = 4.5) -> None:
+    """Text erfüllt WCAG 1.4.3 (AA, normaler Text: 4,5:1)."""
+    result = target.evaluate(_TEXT_CONTRAST)
+    assert result["contrast"] >= minimum, result
+
 
 @pytest.mark.parametrize(("scheme", "width"), SCHEMES)
 def test_map_shows_diagram_list_and_weak_spots(
@@ -367,10 +407,18 @@ def test_error_answer_keeps_the_older_map_visible(
     backend = Backend(fixture("error", taken_ago_s=600))
     page, errors = _open(browser, live_server, scheme, 390, backend)
     try:
-        expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "Zigbee2MQTT meldet einen Fehler: Network map request failed"
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_contain_text(
+            "Zigbee2MQTT konnte die Netzkarte nicht erstellen: Bei der Abfrage kam eine Antwort "
+            "nicht rechtzeitig."
+        )
+        expect(notices).to_contain_text("Angezeigt wird die ältere Karte.")
+        expect(page.get_by_test_id("zg-notice-detail")).to_have_text(
+            "Meldung von Zigbee2MQTT: Network map request failed: coordinator did not respond"
         )
         expect(page.get_by_test_id("zg-state")).to_have_text("Fehler")
+        _assert_readable(notices.locator("[role=alert] > div"))
+        _assert_readable(page.get_by_test_id("zg-notice-detail"))
         expect(page.locator("[data-node]")).to_have_count(12)  # ältere Karte bleibt sichtbar
         _no_horizontal_scroll(page)
         assert errors == []
@@ -632,12 +680,33 @@ def test_e2e_error_answer_from_z2m_is_shown_and_nothing_breaks(
     try:
         page.get_by_test_id("zg-refresh").click()
         expect(page.get_by_test_id("zg-state")).to_have_text("Fehler", timeout=20_000)
-        expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "Zigbee2MQTT meldet einen Fehler: Failed to execute networkmap: Coordinator busy"
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_contain_text(
+            "Zigbee2MQTT konnte die Netzkarte nicht erstellen: Der Koordinator ist gerade "
+            "beschäftigt. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll "
+            "von Zigbee2MQTT prüfen."
         )
+        # Der englische Rohtext steht nur noch als kleines Detail, nicht als einzige Aussage.
+        detail = page.get_by_test_id("zg-notice-detail")
+        expect(detail).to_have_text(
+            "Meldung von Zigbee2MQTT: Failed to execute networkmap: Coordinator busy"
+        )
+        assert float(detail.evaluate("(e) => parseFloat(getComputedStyle(e).fontSize)")) < float(
+            notices.locator("[role=alert]").evaluate(
+                "(e) => parseFloat(getComputedStyle(e).fontSize)"
+            )
+        )
+        expect(notices).not_to_contain_text("ältere Karte")  # es gibt keine
+        # axe „color-contrast“ (Abnahme Runde 6): Fehlertext auf getöntem Grund, beide Schemata.
+        _assert_readable(notices.locator("[role=alert] > div"))
+        _assert_readable(detail)
         expect(page.locator("[data-node]")).to_have_count(0)
         _shot(
-            page, scheme, width, "fehler", "Die Fehlermeldung von Zigbee2MQTT ist lesbar.",
+            page, scheme, width, "fehler",
+            "Der rote Hinweis sagt auf Deutsch, dass Zigbee2MQTT die Netzkarte nicht erstellen "
+            "konnte, weil der Koordinator gerade beschäftigt ist, und was zu tun ist (in ein paar "
+            "Minuten erneut abrufen, sonst das Protokoll von Zigbee2MQTT prüfen). Der englische "
+            "Rohtext steht nur klein darunter als „Meldung von Zigbee2MQTT: …“.",
             page.get_by_test_id("zg-notices"),
         )
         _no_horizontal_scroll(page)
@@ -716,14 +785,57 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
 ) -> None:
     page, errors = _open(browser, live_server, scheme, width)  # `live_server`: MQTT aus
     try:
-        expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "MQTT ist nicht eingerichtet oder nicht verbunden"
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_contain_text(
+            "MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die "
+            "Netzkarte nicht bei Zigbee2MQTT anfragen. MQTT wird in den Einstellungen des Servers "
+            "eingetragen; was eingeschaltet ist und was fehlt, steht unter System & Betrieb › "
+            "Verbindungen im Abschnitt „Zigbee2MQTT“."
         )
+        link = notices.get_by_role("link", name="System & Betrieb › Verbindungen")
+        expect(link).to_have_attribute("href", "/app/system/verbindungen")
+        # Der Link steht im Fließtext (auch auf Touch-Geräten keine 44-px-Insel mit Leerraum).
+        rects = link.evaluate("(e) => [...e.getClientRects()].map((r) => r.height)")
+        assert rects and all(h < 30 for h in rects), rects
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
         _shot(
-            page, scheme, width, "mqtt-aus", "Der Hinweis erklärt, dass MQTT fehlt.",
+            page, scheme, width, "mqtt-aus",
+            "Der Hinweis sagt, dass MQTT fehlt und deshalb keine Netzkarte abgerufen werden kann, "
+            "und nennt den Weg: „System & Betrieb › Verbindungen“ ist ein unterstrichener Link, "
+            "dort steht im Abschnitt „Zigbee2MQTT“, was eingeschaltet ist und was fehlt. "
+            "„Karte neu abrufen“ ist ausgegraut.",
             page.get_by_test_id("zg-notices"),
         )
+        # Der Link führt wirklich auf die Seite, und dort steht der genannte Abschnitt.
+        link.click()
+        expect(page.get_by_role("heading", name="Verbindungen", level=1)).to_be_visible()
+        expect(page.get_by_test_id("interface-mqtt")).to_contain_text("Zigbee2MQTT")
+        expect(page.get_by_test_id("interface-mqtt")).to_contain_text("Abgeschaltet.")
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+MQTT_READER = ("zigbee-nur-lesen", "Klein-Kennwort-123")
+
+
+def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    """Wer „Verbindungen“ nicht öffnen darf, bekommt keinen Link dorthin, sondern den Weg in
+    Worten und wer ihn gehen kann (wie die Seite „Nicht verfügbar“)."""
+    with live_server.session() as session:
+        if session.query(User).filter_by(username=MQTT_READER[0]).first() is None:
+            create_login_user(session, MQTT_READER[0], MQTT_READER[1], [("device.read", None)])
+            session.commit()
+    page, errors = _open(browser, live_server, "light", 1100, login=MQTT_READER)
+    try:
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_contain_text(
+            "Eingerichtet wird MQTT in den Einstellungen des Servers, unter System & Betrieb › "
+            "Verbindungen; diese Seite öffnet nur die Person, die die Anlage verwaltet."
+        )
+        expect(notices.get_by_role("link")).to_have_count(0)
         assert errors == []
     finally:
         page.context.close()
@@ -748,11 +860,17 @@ def test_e2e_handles_empty_and_large_networks(
                 "Temperaturfühler im Nebengebäude, Gerät 1", exact=True
             )).to_be_visible()
         else:
-            expect(page.get_by_test_id("zg-empty")).to_contain_text("keine Knoten")
+            expect(page.get_by_test_id("zg-empty")).to_have_text(
+                "Zigbee2MQTT hat eine Karte ohne Geräte geliefert. Meist sind noch keine Geräte "
+                "gekoppelt: Geräte in Zigbee2MQTT koppeln und die Karte danach neu abrufen."
+            )
         _no_horizontal_scroll(page)
         if not count:
             _shot(
-                page, scheme, width, state, "Eine leere Karte sagt „keine Knoten“.",
+                page, scheme, width, state,
+                "Unter dem Kopf steht statt eines Diagramms ein Satz ohne Fachwort „Knoten“: "
+                "Zigbee2MQTT hat eine Karte ohne Geräte geliefert, vermutlich sind noch keine "
+                "Geräte gekoppelt; nächster Schritt: in Zigbee2MQTT koppeln und neu abrufen.",
                 page.get_by_test_id("zg-empty"),
             )
         assert errors == []
@@ -845,6 +963,32 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
         # Runde 4, Punkt 4: anfangs auf den Koordinator zentriert, in jeder Breite.
         assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
         if width < 500:
+            # Abnahme Runde 5: der Anfangsausschnitt, so wie er sich öffnet (nicht verschoben).
+            start = container.evaluate("(e) => e.scrollLeft")
+            if SHOT_DIR:
+                page.set_viewport_size({"width": width, "height": 1250})  # ganzes Diagramm
+            assert container.evaluate("(e) => e.scrollLeft") == start
+            # Was die Bildunterschrift behauptet, wird hier gemessen: Koordinator ganz im
+            # Ausschnitt; jeder schwache Knoten ganz im Bild oder zusammen mit dem Koordinator
+            # breiter als der Ausschnitt (passt dann gar nicht mit hinein).
+            view = container.evaluate(_INITIAL_VIEW)
+            assert view["coordinator"], view
+            shown = [w["name"] for w in view["weak"] if w["inside"]]
+            assert "Verwaist Fühler" in shown, view
+            assert all(w["inside"] or w["span"] > view["width"] for w in view["weak"]), view
+            cut = [w["name"] for w in view["weak"] if not w["inside"]]
+            assert cut == ["Keller Heizung"], view
+            _shot(
+                page, scheme, width, "viele-knoten-start",
+                "So öffnet sich die Karte auf dem Telefon, ohne Verschieben: oben der Hinweis "
+                "„Diagramm seitlich verschiebbar“, der Ausschnitt steht auf dem Koordinator "
+                "(Raute ganz sichtbar), der schwächste Knoten „Verwaist Fühler“ (rot "
+                "gestrichelter Ring, Warndreieck) steht samt Namen ganz im Bild. „Keller "
+                "Heizung“ am Ende der roten gepunkteten Linie links ist angeschnitten: Er liegt "
+                "zu weit vom Koordinator, um mit ihm zusammen in 390 px zu passen; er erscheint "
+                "beim Verschieben nach links.",
+                page.locator("section[aria-labelledby=zg-diagram-title]"),
+            )
             # Runde 4, Punkt 5: wirklich verschiebbar, nicht nur breiter als der Bereich.
             state = container.evaluate(_SCROLL_STATE)
             assert state["overflowX"] in ("auto", "scroll"), state
@@ -886,6 +1030,23 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
 
 
 # -- Runde 4: ganze Namen, echte Breiten, alle Verbindungen, Mitte, Tastatur ----------------------
+
+# Anfangsausschnitt: Koordinatorsymbol und jeder schwache Knoten (Gruppe samt Name und Hinweis)
+# ganz im sichtbaren Bereich? `span`: Breite von Koordinator bis Knoten zusammen.
+_INITIAL_VIEW = """(e) => {
+    const box = e.getBoundingClientRect();
+    const inside = (r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
+    const c = e.querySelector('[data-node][data-kind=coordinator] > rect').getBoundingClientRect();
+    const weak = [...e.querySelectorAll('[data-node][data-weak=true]')].map((g) => {
+        const r = g.getBoundingClientRect();
+        return {
+            name: g.querySelector(':scope > title').textContent.split(' · ')[0],
+            inside: inside(r),
+            span: Math.max(r.right, c.right) - Math.min(r.left, c.left),
+        };
+    });
+    return { width: box.width, coordinator: inside(c), weak };
+}"""
 
 _SCROLL_STATE = """(e) => ({
     overflowX: getComputedStyle(e).overflowX, scrollWidth: e.scrollWidth,
@@ -1276,6 +1437,16 @@ def test_e2e_diagram_region_is_reachable_and_scrollable_by_keyboard(
         expect(page.locator("[data-node]")).to_have_count(30)
         assert page.evaluate(_SCROLLABLE_REGIONS_WITHOUT_KEYBOARD) == []
         container = page.get_by_test_id("zg-scroll")
+        scrollable = container.evaluate("(e) => e.scrollWidth > e.clientWidth + 1")
+        if not scrollable:
+            # Abnahme Runde 6 (axe „landmark-unique“): Passt das Diagramm ganz hinein, ist der
+            # Bereich kein eigener Abschnitt und kein Tab-Halt (es gibt nichts zu verschieben).
+            assert width > 500, "bei 390 px muss das Diagramm verschiebbar sein"
+            assert container.get_attribute("role") is None
+            assert container.get_attribute("tabindex") is None
+            assert container.get_attribute("aria-label") is None
+            assert errors == []
+            return
         expect(container).to_have_attribute("role", "region")
         expect(container).to_have_attribute("tabindex", "0")
         page.locator("body").focus()
@@ -1289,31 +1460,131 @@ def test_e2e_diagram_region_is_reachable_and_scrollable_by_keyboard(
         ring = container.evaluate(_FOCUS_RING)
         assert ring["style"] != "none" and ring["width"] >= 2, ring
         assert ring["contrast"] >= 3, ring
-        scrollable = container.evaluate("(e) => e.scrollWidth > e.clientWidth + 1")
-        if scrollable:
-            expect(container).to_have_attribute(
-                "aria-label", "Netzdiagramm, mit Pfeiltasten verschieben"
-            )
-            before = container.evaluate("(e) => e.scrollLeft")
-            for _ in range(3):
-                page.keyboard.press("ArrowRight")
-            page.wait_for_function(
-                "([e, x]) => e.scrollLeft > x", arg=[container.element_handle(), before]
-            )
-        else:
-            assert width > 500, "bei 390 px muss das Diagramm verschiebbar sein"
+        expect(container).to_have_attribute(
+            "aria-label", "Netzdiagramm, mit Pfeiltasten verschieben"
+        )
+        before = container.evaluate("(e) => e.scrollLeft")
+        for _ in range(3):
+            page.keyboard.press("ArrowRight")
+        page.wait_for_function(
+            "([e, x]) => e.scrollLeft > x", arg=[container.element_handle(), before]
+        )
         _shot(
             page, scheme, width, "tastatur",
-            "Der Diagrammbereich ist per Tab fokussiert und trägt einen sichtbaren Fokusring"
-            + (
-                "; nach dreimal Pfeil rechts ist der Ausschnitt nach rechts verschoben, der "
-                "Koordinator steht deshalb links der Mitte."
-                if scrollable
-                else "; das Diagramm passt hier ganz hinein, es gibt nichts zu verschieben."
-            ),
+            "Der Diagrammbereich ist per Tab fokussiert und trägt einen sichtbaren Fokusring; "
+            "nach dreimal Pfeil rechts ist der Ausschnitt nach rechts verschoben, der "
+            "Koordinator steht deshalb links der Mitte.",
             # Rahmen um den Abschnitt, nicht um den Bereich: dessen Fokusring soll zu sehen sein.
             page.locator("section[aria-labelledby=zg-diagram-title]"),
         )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_focus_stays_on_the_diagram_when_the_window_grows_until_it_fits(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker]
+) -> None:
+    """Kreuzreview Runde 6, Befund 2: Der Diagrammbereich ist nur verschiebbar ein Tab-Halt. Hat
+    er den Fokus und wird das Fenster so breit, dass alles passt, darf der Fokus nicht auf `body`
+    fallen (Chromium nimmt ihn einem Element, dessen `tabindex` verschwindet). Er bleibt auf dem
+    Bereich; Tab führt von dort zum nächsten Bedienelement, danach ist der Bereich kein Tab-Halt
+    und kein eigener Abschnitt mehr."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        container = page.get_by_test_id("zg-scroll")
+        expect(container).to_have_attribute("tabindex", "0")
+        container.focus()
+        assert page.evaluate("document.activeElement?.dataset?.testid") == "zg-scroll"
+
+        page.set_viewport_size({"width": 1280, "height": 900})
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+        page.wait_for_timeout(300)
+        state = container.evaluate(_SCROLL_STATE)
+        assert state["scrollWidth"] <= state["clientWidth"] + 1, state
+        focused = page.evaluate(
+            "document.activeElement === document.body ? 'body'"
+            " : document.activeElement?.dataset?.testid ?? document.activeElement?.tagName"
+        )
+        assert focused == "zg-scroll", f"Fokus nach dem Vergrößern auf {focused!r}"
+
+        page.keyboard.press("Tab")
+        after = page.evaluate(
+            """(area) => {
+                const e = document.activeElement;
+                return {
+                    body: e === document.body || e === null,
+                    following: !!(area.compareDocumentPosition(e)
+                        & Node.DOCUMENT_POSITION_FOLLOWING),
+                    text: (e?.textContent || '').trim().slice(0, 40),
+                };
+            }""",
+            container.element_handle(),
+        )
+        assert not after["body"] and after["following"], after
+        # Ohne Fokus und ohne etwas zu verschieben: kein Tab-Halt, kein eigener Abschnitt.
+        assert container.get_attribute("tabindex") is None
+        assert container.get_attribute("role") is None
+        assert container.get_attribute("aria-label") is None
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+_LANDMARKS = """() => {
+    // Nachbau der axe-Regel „landmark-unique“: Rolle und zugänglicher Name jeder sichtbaren
+    // Landmarke (auch `section` mit Namen = region) sind zusammen eindeutig.
+    const implicit = { MAIN: 'main', NAV: 'navigation', ASIDE: 'complementary', HEADER: 'banner',
+        FOOTER: 'contentinfo', SECTION: 'region', FORM: 'form', SEARCH: 'search' };
+    const landmarks = ['banner', 'complementary', 'contentinfo', 'form', 'main', 'navigation',
+        'region', 'search'];
+    const name = (e) => {
+        const ids = e.getAttribute('aria-labelledby');
+        if (ids) {
+            return ids.split(/\\s+/)
+                .map((i) => document.getElementById(i)?.textContent.trim() ?? '').join(' ').trim();
+        }
+        return (e.getAttribute('aria-label') || e.getAttribute('title') || '').trim();
+    };
+    const found = [];
+    for (const e of document.querySelectorAll('body *')) {
+        if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+        if (e.closest('[aria-hidden=true], [hidden], [inert]')) continue;
+        const explicit = e.getAttribute('role');
+        const role = explicit || implicit[e.tagName];
+        if (!landmarks.includes(role)) continue;
+        const n = name(e);
+        if ((role === 'region' || role === 'form') && !n) continue;
+        if (!explicit && ['HEADER', 'FOOTER'].includes(e.tagName)
+            && e.parentElement.closest('main, article, aside, nav, section')) continue;
+        found.push(`${role}: ${n}`);
+    }
+    return found;
+}"""
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_landmarks_have_unique_names(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], width: int
+) -> None:
+    """Abnahme Runde 6 (axe „landmark-unique“): Bei 1280 px hießen Abschnitt und Diagrammbereich
+    beide „Netzdiagramm“. Jede Landmarke der Seite ist nach Rolle und Name eindeutig."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", width)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        found = page.evaluate(_LANDMARKS)
+        assert "region: Netzdiagramm" in found, found  # der Abschnitt selbst
+        duplicates = sorted({f for f in found if found.count(f) > 1})
+        assert duplicates == [], found
         assert errors == []
     finally:
         page.context.close()

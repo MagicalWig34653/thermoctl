@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
-  DIAGRAM_MIN_SCALE, LQI_NOTE, canRefresh, initialAlignment, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
+  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, canRefresh, initialAlignment, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
@@ -147,10 +147,130 @@ test('Statusabzeichen und Hinweise für alle vier Zustände', () => {
   assert.match(pageNotice(fixture('requested'))!.text, /Zigbee2MQTT/);
   const e = pageNotice(fixture('error'))!;
   assert.equal(e.tone, 'error');
-  assert.match(e.text, /coordinator did not respond/);
   assert.match(e.text, /ältere Karte/);
   assert.equal(pageNotice(fixture('ok')), null);
   assert.equal(LQI_NOTE, 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.');
+});
+
+test('Fehler von Zigbee2MQTT: deutscher Satz, Ursache nur bei eindeutigem Rohtext, der Rohtext nur als Detail', () => {
+  const base: ZigbeeMap = { ...fixture('error'), error_source: 'zigbee2mqtt' };
+  const WAY = /In ein paar Minuten erneut abrufen\. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen\./;
+  const head = 'Zigbee2MQTT konnte die Netzkarte nicht erstellen';
+  // Zeitüberschreitung: immer der neutrale Satz, auch wenn der Rohtext den Koordinator nennt (Fixture,
+  // mit älterer Karte). Wer nicht geantwortet hat, steht nur im Rohtext; die Seite rät es nicht.
+  const neutral = `${head}: Bei der Abfrage kam eine Antwort nicht rechtzeitig. In ein paar Minuten erneut abrufen. `
+    + 'Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.';
+  const late = pageNotice(base)!;
+  assert.equal(late.text, `${neutral} Angezeigt wird die ältere Karte.`);
+  assert.doesNotMatch(late.text, /coordinator|failed|request|Meist|Koordinator/i, 'kein Rohtext, keine geratene Ursache');
+  assert.equal(late.detail, 'Meldung von Zigbee2MQTT: Network map request failed: coordinator did not respond');
+  for (const raw of [
+    'Timeout - 0x1234 after 10000ms', 'Failed to execute networkmap: Timeout', 'networkmap timed out',
+    'Coordinator timed out', 'timeout (10000ms)', 'Failed to execute networkmap: Timeout.',
+    // Wartezeit von zigbee-herdsman (z-stack, znp.ts): „<Typ> - <Subsystem> - <Befehl> after <n>ms“.
+    'SRSP - ZDO - mgmtLqiReq after 6000ms', 'AREQ - ZDO - mgmtLqiRsp after 10000ms',
+    // Kreuzreview: „Coordinator“ steht im Text, nicht geantwortet hat aber ein Router.
+    'Coordinator scan: Router 0x1234 did not respond',
+  ]) {
+    const n = pageNotice({ ...base, nodes: [], error: raw })!;
+    assert.equal(n.text, neutral, raw);
+    assert.equal(n.detail, `Meldung von Zigbee2MQTT: ${raw}`, raw);
+  }
+  // Der Koordinator ist beschäftigt, ohne ältere Karte: kein Hinweis auf eine ältere Karte.
+  for (const raw of ['Failed to execute networkmap: Coordinator busy', 'Coordinator is busy']) {
+    const busy = pageNotice({ ...base, nodes: [], links: [], error: raw })!;
+    assert.equal(
+      busy.text,
+      `${head}: Der Koordinator ist gerade beschäftigt. In ein paar Minuten erneut abrufen. `
+        + 'Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.',
+      raw,
+    );
+    assert.equal(busy.detail, `Meldung von Zigbee2MQTT: ${raw}`);
+  }
+  // Ähnliche Wörter, aber keine dieser Ursachen: allgemeiner Satz ohne Vermutung, Rohtext als Detail.
+  const general = `${head}. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.`;
+  // Eine Zeitangabe ohne Anfragebeschreibung ist keine Zeitüberschreitung; „Timeout“, auf das ein Wort
+  // folgt, auch nicht („Timeout setting …“).
+  for (const raw of [
+    'Router busy', 'Invalid timeout setting', 'Something unexpected', 'disconnected after 1000ms',
+    'Failed to execute networkmap: Timeout setting is invalid',
+  ]) {
+    const other = pageNotice({ ...base, nodes: [], error: raw })!;
+    assert.equal(other.text, general, raw);
+    assert.doesNotMatch(other.text, /Koordinator|rechtzeitig|beschäftigt|Meist/, raw);
+    assert.equal(other.detail, `Meldung von Zigbee2MQTT: ${raw}`);
+  }
+  // Ohne Rohtext: sagt, dass kein Grund genannt wurde, und kein Detail (kein „ohne Angabe“, kein „null“).
+  const bare = pageNotice({ ...base, error: null })!;
+  assert.equal(
+    bare.text,
+    `${head} und hat keinen Grund genannt. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll `
+      + 'von Zigbee2MQTT prüfen. Angezeigt wird die ältere Karte.',
+  );
+  assert.equal(bare.detail ?? null, null);
+  for (const n of [late, bare]) assert.match(n.text, WAY);
+});
+
+test('Eigener Fehler von thermoctl (Antwort zu groß): thermoctl als Quelle, Grund und Weg, nicht als Meldung von Zigbee2MQTT', () => {
+  const base: ZigbeeMap = {
+    ...fixture('error'), error: 'Antwort zu groß', error_source: 'thermoctl', error_code: 'response_too_large',
+  };
+  const big = pageNotice(base)!;
+  assert.equal(big.tone, 'error');
+  assert.equal(
+    big.text,
+    'thermoctl hat die Antwort von Zigbee2MQTT verworfen: Sie ist größer, als thermoctl für eine Netzkarte '
+      + 'zulässt (Datenmenge, Zahl der Geräte oder der Verbindungen). Eine gekürzte Karte sähe vollständig aus, '
+      + 'deshalb übernimmt thermoctl sie nicht. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das '
+      + 'Protokoll von thermoctl prüfen. Angezeigt wird die ältere Karte.',
+  );
+  assert.equal(big.detail, 'Meldung von thermoctl: Antwort zu groß');
+  assert.doesNotMatch(`${big.text} ${big.detail}`, /Meldung von Zigbee2MQTT|Zigbee2MQTT konnte/);
+  // Erkannt wird am Code, nicht am Wortlaut: anderer Text, derselbe Code, dieselbe Erklärung.
+  const reworded = pageNotice({ ...base, error: 'Response too large' })!;
+  assert.equal(reworded.text, big.text);
+  assert.equal(reworded.detail, 'Meldung von thermoctl: Response too large');
+  // Ein anderer eigener Fehler: ebenfalls thermoctl als Quelle, ohne erfundene Ursache.
+  // Derselbe Wortlaut ohne den Code gilt nicht als Größenfehler.
+  const other = pageNotice({ ...base, nodes: [], error: 'Antwort zu groß', error_code: null })!;
+  assert.equal(
+    other.text,
+    'thermoctl hat die Antwort von Zigbee2MQTT nicht übernommen. In ein paar Minuten erneut abrufen. '
+      + 'Bleibt der Fehler, das Protokoll von thermoctl prüfen.',
+  );
+  assert.equal(other.detail, 'Meldung von thermoctl: Antwort zu groß');
+});
+
+test('MQTT aus: nennt den Weg zu „Verbindungen“ als Link, wer dort nicht hindarf, bekommt den Weg in Worten', () => {
+  const off = fixture('mqtt-off');
+  const admin = pageNotice(off, Date.now(), { connections: true })!;
+  assert.equal(admin.tone, 'warn');
+  assert.equal(
+    admin.text,
+    'MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei '
+      + 'Zigbee2MQTT anfragen. MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist '
+      + 'und was fehlt, steht unter',
+  );
+  assert.deepEqual(admin.link, { label: 'System & Betrieb › Verbindungen', to: '/system/verbindungen', after: ' im Abschnitt „Zigbee2MQTT“.' });
+  const reader = pageNotice(off, Date.now(), { connections: false })!;
+  assert.equal(reader.link ?? null, null);
+  assert.equal(
+    reader.text,
+    'MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei '
+      + 'Zigbee2MQTT anfragen. Eingerichtet wird MQTT in den Einstellungen des Servers, unter '
+      + 'System & Betrieb › Verbindungen; diese Seite öffnet nur die Person, die die Anlage verwaltet.',
+  );
+  // Ohne Angabe gilt: kein Link (nie ein Link auf eine Seite, die die Person nicht öffnen darf).
+  assert.equal(pageNotice(off)!.link ?? null, null);
+});
+
+test('Leere Karte: ohne Fachwort „Knoten“, mit möglichem Grund und nächstem Schritt', () => {
+  assert.equal(
+    EMPTY_MAP_TEXT,
+    'Zigbee2MQTT hat eine Karte ohne Geräte geliefert. Meist sind noch keine Geräte gekoppelt: '
+      + 'Geräte in Zigbee2MQTT koppeln und die Karte danach neu abrufen.',
+  );
+  assert.doesNotMatch(EMPTY_MAP_TEXT, /Knoten/);
 });
 
 test('Quelle der Karte: externes Zigbee2MQTT mit Hostname, sonst diese Anlage', () => {

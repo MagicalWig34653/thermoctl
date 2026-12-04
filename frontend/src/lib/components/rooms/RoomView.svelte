@@ -230,7 +230,7 @@
   <header class="mb-4 flex flex-wrap items-center gap-3">
     <h1 class="m-0">{room.name}</h1>
     {#if status}
-      <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {status.attention ? 'bg-destructive/10 text-destructive' : 'bg-secondary'}">{status.label}</span>
+      <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {status.attention ? 'bg-destructive/10 text-destructive-ink' : 'bg-secondary'}">{status.label}</span>
     {/if}
     {#if ui.operatingMode.show}
       <span class="ml-auto flex gap-2">
