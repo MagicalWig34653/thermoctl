@@ -47,6 +47,8 @@ _SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
 MANIFEST_VERSION = 2
 # Replaced states, kept until the next successful point or `kopplung freigeben`.
 KEPT = "vor-wiederherstellung.json"
+# Which point holds the state from before the running update, until `kopplung freigeben`.
+WINDOW = "update-fenster.json"
 _KEPT_PREFIX = ".vor-wiederherstellung-"
 _STAGING = ".datenpunkt-"
 _RESTORE_STAGING = ".datenpunkt-restore-"
@@ -249,11 +251,12 @@ def _keep(root: Path, parent: Path) -> Path:
     return kept
 
 
-def discard_kept(root: Path) -> None:
+def discard_kept(root: Path, *, keep_dumps: bool = False) -> None:
+    """`keep_dumps`: a MariaDB load is unfinished, so its dump in the store stays."""
     remaining = []
     for path in _kept(root):
         if path.name.startswith(_KEPT_PREFIX) and path.is_dir() and not path.is_symlink():
-            if any(path.parent.glob("*.restore-pending")):
+            if (keep_dumps and path.parent == root) or any(path.parent.glob("*.restore-pending")):
                 # A restore beside it is unfinished: this may be the only original.
                 remaining.append(path)
                 continue
@@ -287,6 +290,46 @@ def _sequence(point: Path) -> int:
     except (OSError, ValueError, AttributeError):
         return -1
     return value if isinstance(value, int) else -1
+
+
+def _window(root: Path) -> dict[str, object] | None:
+    """The open update window: written once, never derived from the surviving points.
+
+    `datenpunkt` and `revision` name the state before the update of the code
+    `code_head`; `zurueckgespielt` says that exactly this state has been restored.
+    """
+    try:
+        data = json.loads((root / WINDOW).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except ValueError:
+        data = None
+    if not (
+        isinstance(data, dict)
+        and all(isinstance(data.get(key), str) for key in ("code_head", "revision", "datenpunkt"))
+        and isinstance(data.get("zurueckgespielt"), bool)
+    ):
+        raise DatenpunktFehler(
+            f"{WINDOW} in der Ablage ist beschädigt; „kopplung freigeben“ verwirft sie. Der Stand "
+            "vor dem Update ist dann nicht mehr bekannt: vorher von Hand entscheiden."
+        )
+    return data
+
+
+def _open_window(root: Path, name: str, revision: str | None, head: str | None) -> None:
+    """Record a new point as the state before an update, if none is recorded yet.
+
+    A later point never takes over: during an update even an unchanged revision may
+    sit on a changed schema (MariaDB DDL). Only a different code, or a restore of
+    the recorded state, starts over.
+    """
+    if head is None or revision is None or revision == head:
+        return
+    window = _window(root)
+    if window is None or window["code_head"] != head or window["zurueckgespielt"]:
+        write_own(root / WINDOW, json.dumps({
+            "code_head": head, "revision": revision, "datenpunkt": name, "zurueckgespielt": False,
+        }))
 
 
 def _size(path: Path) -> int:
@@ -354,25 +397,33 @@ def _marked_migration_between(revision: str, current: str | None) -> bool:
 def _undo_needs_db(root: Path, url: URL, name: str, revision: object) -> bool:
     """Whether `migration-nicht-rueckfallfaehig` still has to replace the database.
 
-    False means it already is at the point's revision, so a repeat (lost exit code,
-    unfinished radio part) ends successfully without touching newer data.
+    Only the point from before the update is accepted. False means the database
+    already is at its revision, so a repeat (lost exit code, unfinished radio
+    part) ends successfully without touching newer data.
     """
-    _code_head()
-    if name != max(_points(root), key=_sequence).name:
-        raise DatenpunktFehler(
-            "Mit diesem Grund nur den jüngsten Datenpunkt zurückspielen: Ein älterer verwirft "
-            "auch Daten aus bereits bestätigten Updates."
-        )
-    if _restore_interrupted(url):
-        return True
+    head = _code_head()
     if not isinstance(revision, str):
         raise DatenpunktFehler(
             "Der Datenpunkt nennt keinen Migrationsstand; ob seitdem eine nicht rückfallfähige "
             "Migration lief, ist nicht prüfbar. Die Datenbank bleibt, wie sie ist."
         )
+    window = _window(root)
+    if window is None or window["code_head"] != head:
+        raise DatenpunktFehler(
+            "Zum laufenden Update gibt es keinen Datenpunkt von vor dem Update (nach der "
+            "Migration erstellt oder schon mit „kopplung freigeben“ abgeschlossen). Die "
+            "Datenbank bleibt, wie sie ist."
+        )
+    if name != window["datenpunkt"]:
+        raise DatenpunktFehler(
+            f"Mit diesem Grund nur den Datenpunkt {window['datenpunkt']} zurückspielen: Er hält "
+            "den Stand vor dem Update."
+        )
+    if _restore_interrupted(url):
+        return True
     current = _revision(url)
-    if current == revision:
-        return False
+    if current == revision and window["zurueckgespielt"]:
+        return False  # a repeat; without a restore the stamp alone proves nothing
     if not _marked_migration_between(revision, current):
         raise DatenpunktFehler(
             "Seit dem Datenpunkt ist keine als nicht rückfallfähig gekennzeichnete Migration "
@@ -381,6 +432,16 @@ def _undo_needs_db(root: Path, url: URL, name: str, revision: object) -> bool:
             "(--grund rollback)."
         )
     return True
+
+
+def _refuse_later_point(root: Path, name: str) -> None:
+    """A later point may hold a half changed schema and would still report success."""
+    window = _window(root)
+    if window and window["code_head"] == _code_head() and window["datenpunkt"] != name:
+        raise DatenpunktFehler(
+            f"Zum laufenden Update nur den Datenpunkt {window['datenpunkt']} zurückspielen: Er "
+            "hält den Stand vor dem Update, spätere können schon geänderte Daten enthalten."
+        )
 
 
 def _db_done_radio_open(url: URL, radio: dict[str, Path], damaged: list[str]) -> bool:
@@ -456,10 +517,12 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
                 "Aufruf „wiederherstellen“ wiederholen."
             )
     _remove_stale(root, url, radio)
-    if db_name == "thermoctl.sql" and mariadb_restore_pending(url):
+    if _restore_interrupted(url):
         raise DatenpunktFehler("Eine Datenpunkt-Wiederherstellung ist unvollständig.")
     _check_space(root, url, radio)
     sequence = max((_sequence(point) for point in _points(root)), default=-1) + 1
+    head = migration_head()
+    _window(root)  # a broken window file stops here, before anything is written
     created, boot = datetime.now(UTC), _boot_clock()
     name = f"{created:%Y%m%dT%H%M%S.%fZ}-{uuid4().hex[:12]}"
     # Close all files and sync the directory before making the point visible.
@@ -489,21 +552,46 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
         stage.rename(root / name)
         sync_path(root)
 
-    # The new point always stays, whatever the clock says; of the others only
-    # the most recently created one.
+    _open_window(root, name, revision, head)
+    # The new point always stays, whatever the clock says. Beside it stays the state
+    # from before an open update, else the most recently created other point.
     others = sorted(
         (point for point in _points(root) if point.name != name), key=_sequence, reverse=True,
     )
-    for old in others[1:]:
-        shutil.rmtree(old)
+    window = _window(root)
+    before = root / str(window["datenpunkt"]) if window else None
+    second = before if before in others else next(iter(others), None)
+    for old in others:
+        if old != second:
+            shutil.rmtree(old)
     sync_path(root)
     discard_kept(root)
-    return {"datenpunkt": name, "gesichert": ["db", *radio]}
+    return {
+        "datenpunkt": name,
+        "gesichert": ["db", *radio],
+        # The one the `migration-…` reasons accept; may be an earlier point.
+        "vor_dem_update": window["datenpunkt"] if window and window["code_head"] == head else None,
+    }
+
+
+def release_update(root: Path, url: URL) -> None:
+    """The update is confirmed or rolled back: close its window, drop replaced states.
+
+    While a restore is unfinished neither happens: the same call must stay possible,
+    and the replaced state may be the only original.
+    """
+    pending = _restore_interrupted(url)
+    if not pending and not any(
+        any(path.parent.glob("*.restore-pending")) for path in _kept(root)
+    ):
+        (root / WINDOW).unlink(missing_ok=True)  # unread: this also removes a broken one
+        sync_path(root)
+    discard_kept(root, keep_dumps=pending and url.get_backend_name() != "sqlite")
 
 
 def _publish_restore(
     staged: Path, target: Path, keep: Callable[[], Path], sidecars: tuple[str, ...] = (),
-    marker: Path | None = None,
+    marker: Path | None = None, done: Callable[[], None] = lambda: None,
 ) -> None:
     """Replace a stopped component and keep the replaced files (see `discard_kept`)."""
     old_files = [target, *(Path(f"{target}{suffix}") for suffix in sidecars)]
@@ -548,6 +636,7 @@ def _publish_restore(
         sync_path(target.parent)
     staged.rename(target)
     sync_path(target.parent)
+    done()  # while the marker still stands: a failure here leaves the call repeatable
     if marker:
         marker.unlink(missing_ok=True)
         sync_path(marker.parent)
@@ -588,12 +677,21 @@ def restore_point(
             "Migration erkennbar. Scheitert die neue Version im Beobachtungsfenster nach einer "
             "nicht rückfallfähigen Migration: --grund migration-nicht-rueckfallfaehig."
         )
+    elif reason == "migration-fehlgeschlagen":
+        _refuse_later_point(root, name)
     if reason == "migration-nicht-rueckfallfaehig":
         db_requested = _undo_needs_db(root, url, name, manifest.get("revision"))
     elif reason == "db-beschaedigt" and _db_done_radio_open(url, radio, damaged):
         db_requested = False
 
     restored = []
+
+    def note_window() -> None:
+        window = _window(root) if reason.startswith("migration-") else None
+        if window and window["datenpunkt"] == name:
+            # Known clean again: a repeat succeeds, the next `erstellen` may start over.
+            write_own(root / WINDOW, json.dumps({**window, "zurueckgespielt": True}))
+
     if db_requested:
         # Exclusive until the new files are in place: no service can open them meanwhile.
         with database_lock(url), sqlite_use_lock(str(url), exclusive=True) or nullcontext():
@@ -613,12 +711,12 @@ def restore_point(
                     sqlite_require_closed(target)
                     _publish_restore(
                         stage, target, partial(_keep, root, target.parent), _SQLITE_SIDECARS,
-                        restore_marker(target),
+                        restore_marker(target), note_window,
                     )
             else:
                 # After an interrupted load the first attempt already kept the state.
                 previous = None if mariadb_restore_pending(url) else _keep(root, root) / db_name
-                mariadb_restore(url, point / db_name, previous)
+                mariadb_restore(url, point / db_name, previous, note_window)
         restored.append("db")
     for part in damaged:
         dest = radio[part]

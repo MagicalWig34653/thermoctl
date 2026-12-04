@@ -34,7 +34,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   schmalen Geräteliste steht „Räume:“ nur bei mehreren Räumen, sonst „Raum:“ (auch „Raum: —“); nach jeder
   Beschriftung steht ein echtes Leerzeichen. Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
 - **Gateway-Datenpunkt:** `thermoctl datenpunkt` erstellt eine geprüfte Online-Kopie der SQLite-DB
-  oder einen transaktionalen MariaDB-Dump und hält die beiden jüngsten Datenpunkte vor. Optionale
+  oder einen transaktionalen MariaDB-Dump und hält zwei Datenpunkte vor (den neuen und den von vor dem
+  laufenden Update, sonst den zweitjüngsten). Optionale
   Zigbee2MQTT- und Matter-Speicher dienen der Notfallwiederherstellung. Der Watchdog kann die
   Zigbee-Kopplung sperren und den Ausfallgrund für eine gezielte Wiederherstellung übergeben.
   SQLite-Alembic-Migrationen führen auch Batch-DDL in einer Transaktion aus. Nach der
@@ -48,7 +49,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Befehle, Optionen und zusätzliche Argumente enden mit Code 2, der Dienst startet nur mit
   `thermoctl` oder `thermoctl serve`. Eine gelungene, mit `n_minus_1_ausnahme` gekennzeichnete
   Migration nimmt `--grund migration-nicht-rueckfallfaehig` im Beobachtungsfenster zurück. Dafür gilt nur der
-  jüngste Datenpunkt; die Wiederholung nach Erfolg oder nach abgebrochenem Funkteil endet mit 0. Ein
+  Datenpunkt von vor dem Update (`erstellen` hält ihn in `update-fenster.json` fest, bis `kopplung freigeben`; beide
+  `migration-…`-Gründe lehnen spätere Punkte ab, `erstellen` nennt die Kennung als `vor_dem_update`); die Wiederholung nach Erfolg oder nach abgebrochenem Funkteil endet mit 0. Ein
   abgebrochener Funkspeicher-Tausch hinterlässt `<verzeichnis>.restore-pending`: Matter-Bridge
   und `erstellen` verweigern dann, ein eigenständiges Zigbee2MQTT nicht. Broker-Vorlage `docs/gateway-mosquitto.acl`. Bedienung und Voraussetzungen stehen im
   [Datenpunkt-Handbuch](datenpunkt.md).
