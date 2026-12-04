@@ -80,11 +80,12 @@ from thermoctl.services.fault_dispatch import (
     audit_notice,
 )
 from thermoctl.services.gateway_health import GatewayHealth
-from thermoctl.services.ingest import process_message
+from thermoctl.services.ingest import process_message, reporting_device_id
 from thermoctl.services.meross_session import MerossSessionCache
 from thermoctl.services.publishing import (
     PublicationState,
     _send_zone_state,
+    send_display_values_on_report,
 )
 from thermoctl.services.shadow_loop import _shadow_loop, _shadow_loop_needed
 from thermoctl.services.zigbee_snapshot import scan_for_fleet, write_fleet_snapshot
@@ -324,10 +325,35 @@ async def _process_mqtt_message(
         if notice is not None:
             setting_row = session.get(Setting, 1)
             audit_notice(session, notice, setting_row)
+    if (
+        trimmed.kind == MessageKind.DEVICE_STATE
+        and trimmed.device_name is not None
+        and not external
+    ):
+        await _send_display_values(app, trimmed.device_name, base, received_at)
     if notice is not None and (
         setting_row is None or notice_enabled(notice.kind, setting_row)
     ):
         await deliver(app.state.session_factory, settings, notice)
+
+
+async def _send_display_values(app: FastAPI, name: str, base: str, now: datetime) -> None:
+    """Ein Gerät hat sich gemeldet, ist also wach: offene Anzeigewerte jetzt senden.
+
+    Für Batteriegeräte mit Anzeige (SONOFF SNZB-02UL); die Regeln stehen in
+    `send_display_values_on_report`. Nur am eigenen Zigbee2MQTT: ein externes nimmt von
+    thermoctl nur Schaltbefehle an (`MqttClient.publishing`). Nur die führende Instanz
+    sendet, wie im Regeltakt.
+    """
+    publisher = getattr(app.state, "publisher", None)
+    state: PublicationState | None = getattr(app.state, "publication_state", None)
+    if publisher is None or state is None:
+        return
+    with session_scope(app.state.session_factory) as session:
+        device_id = reporting_device_id(session, name)
+        if device_id is None or not cluster.is_leader(session, holder=cluster.instance_id()):
+            return
+        await send_display_values_on_report(session, publisher, state, base, device_id, now)
 
 
 def _unused_setup_token_exists(session: Session) -> bool:

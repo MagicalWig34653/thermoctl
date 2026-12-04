@@ -106,7 +106,12 @@ from thermoctl.web.shared.controllers import (
 from thermoctl.web.shared.device_assignment import assignment_context
 from thermoctl.web.shared.device_commands import ENTRIES_PER_PAGE, SETBACK_OUTCOME_LABELS
 from thermoctl.web.shared.device_survey import build_device_survey
-from thermoctl.web.shared.mapping_map import MapOutcome, connect_ports, disconnect_connection
+from thermoctl.web.shared.mapping_map import (
+    MapOutcome,
+    connect_ports,
+    connection_title,
+    disconnect_connection,
+)
 from thermoctl.web.ui_api_reports import _day, _invalid, _page, _timezone
 from thermoctl.web.ui_api_rooms import (
     RoomApiError,
@@ -539,9 +544,7 @@ def _map_json(session: Session, graph: MappingMap, zones: list[Zone], editable: 
                 "slot": c.slot,
                 "editable": c.editable,
                 "from_zone": c.from_zone,
-                "title": f"{c.text} → {c.device_name}"
-                if c.from_zone
-                else f"{c.device_name} → {c.text}",
+                "title": connection_title(c),
             }
             for c in graph.connections
         ],
@@ -581,7 +584,17 @@ def _without_hidden(model: Json, hidden: set[int]) -> Json:
     hidden_nodes = {f"dev-{device_id}" for device_id in hidden}
     nodes = [n for n in model["nodes"] if n["id"] not in hidden_nodes]
     port_ids = {p["id"] for n in nodes for p in n["ports"]}
-    connections = [c for c in model["connections"] if c["device_id"] not in hidden]
+    # Auch die Quelle zählt: Eine Anzeigelinie gehört zur Anzeige (`device_id`), beginnt aber
+    # an einem Fühler, der verborgen sein kann.
+    connections = [
+        c
+        for c in model["connections"]
+        if c["device_id"] not in hidden
+        and all(
+            end is None or end in port_ids or not end.startswith("dev-")
+            for end in (c["out_port"], c["in_port"])
+        )
+    ]
     old_reasons: list[str] = model["reasons"]
     kept: dict[int, int] = {}
     rejections: dict[str, dict[str, int]] = {}
@@ -667,7 +680,7 @@ def connect(
     outcome = connect_ports(session, principal, body.from_id, body.to_id)
     if not outcome.ok:
         raise _fail(outcome)
-    return {"ok": True, "mode": outcome.mode}
+    return {"ok": True, "mode": outcome.mode, "message": outcome.message}
 
 
 @router.post("/devices/map/disconnect")

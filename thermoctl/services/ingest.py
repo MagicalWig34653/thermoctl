@@ -170,6 +170,19 @@ def _save_description(
             session.add(DevicePropertyValue(property_id=property_model.id, value=value, sort_order=sort_order))
 
 
+def reporting_device_id(session: Session, name: str, device_prefix: str = "") -> int | None:
+    """Das Gerät hinter einer Zustandsmeldung, ohne es anzulegen (`_device` legt an)."""
+    return session.scalar(
+        select(Device.id)
+        .join(Integration, Integration.id == Device.integration_id)
+        .where(
+            Integration.code == "zigbee2mqtt",
+            Device.external_id == namespaced_device_id(device_prefix, name),
+            Device.is_external_zigbee.is_(bool(device_prefix)),
+        )
+    )
+
+
 def _process_state(
     session: Session, name: str, payload: bytes, received_at: datetime, device_prefix: str
 ) -> None:

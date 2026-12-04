@@ -5,6 +5,24 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
   antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
   Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
+- **`opentelemetry-api` auf <1.46 gepinnt (2026-12-04):** 1.46.0 bricht die eingebaute
+  Telemetrie von FastAPI 0.165 (`get_logger`-Signatur); jede Anfrage endete in 500, der
+  Docker-Smoke und die N−1-Prüfung wurden rot. Aufheben, sobald FastAPI angepasst ist
+  (Kommentar in `pyproject.toml`).
+- **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981):** In der Gerätekarte lässt sich
+  ein Fühler (Ausgang „Temperatur“) oder die Raumtemperatur/der Sollwert eines Raums an eine
+  Anzeige-Eigenschaft (`remote_temperature`, allgemein `REMOTE_DISPLAY_PROPERTIES` in °C) eines
+  Geräts ohne Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit andocken; Kalibrierung
+  und Komfortgrenzen bleiben gesperrt. Ein vorhandener Kanal (auch einer fremden Zone) wird nie
+  still überschrieben. Gespeichert wird ein Schreibkanal des Bediengeräts (Rolle `controller`
+  kommt automatisch dazu, nie `actuator`); je Anzeige genau eine Quelle. Mit dem Wert geht
+  `remote_sensors_state: enable` mit, außer ein eigener Kanal setzt den Schalter. Schlafende
+  Batteriegeräte: Meldet sich das Gerät und sein Zustand zeigt den geschickten Wert noch nicht, schickt
+  thermoctl ihn erneut (nur Anzeigewerte), höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne
+  Warteschlange.
+  Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_humidity`
+  ist nicht angebunden (es gibt keine Kanalart für Feuchte). Test: `tests/test_display_channel_snzb02ul.py`,
+  Browser `browser_tests/test_display_channel.py`.
 - **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
   `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
   Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
@@ -12,6 +30,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `domain/device_payloads.py`, `meross_credentials_configured` in `config.py`. Reine Verschiebung.
   Offen: B9 (Domäne nutzt `auth.passwords/secrets/sessions/tokens`, im Test als Ausnahme
   benannt, Teilkarte „L3b“) und L4 (wartet auf Freigabe).
+- **Beschreibung des Rechtebereichs „Betrieb der Anlage“ (Karte 0DC50CB8):** nennt
+  `health.read` als reines Leserecht (`domain/authz.py`).
 - **`GET /api/v1/health` mit Recht `health.read` (Karte 0DC50CB8):** Betriebszustand für den
   Fleet-Agenten (Betriebsart, letzte Regelentscheidung, Zonen ohne Messwert, Bridge, Batterie,
   Funk, stille Geräte, offene Störungen `sensor_fault`, `bridge_fault`, `command_failure`), keine
@@ -302,7 +322,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Gateways, Stellprobe aus der Ferne mit einem Ausgang für höchstens 5 Minuten, Reparaturwerkzeuge
   schon im Pilot). Damit überholte Stellen im Fleet-Bestand nennt das Konzept; vor dem Pilot steht
   die Datenschutzprüfung aus.
-- **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
+- **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md) (überholt seit 4.12.2026,
+  gültig ist `docs/konzept-wohnungs-gateway.md` im Repository thermoctl-fleet, Karte 4366C90C),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich
   begrenzte WireGuard-Konfiguration über den Fleet-Hub, offene Fleet-Fragen gesammelt für ein Meeting im Chat.

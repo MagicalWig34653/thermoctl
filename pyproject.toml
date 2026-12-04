@@ -6,6 +6,11 @@ license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 dependencies = [
     "fastapi>=0.141",
+    # <1.46 gepinnt: Mit opentelemetry-api 1.46.0 (erschienen 2026-12-04) ruft die
+    # eingebaute Telemetrie von FastAPI 0.165 `_logs.get_logger` mit einer Signatur auf,
+    # die es nicht mehr gibt -- jede Anfrage endet in 500, auch /healthz. Aufheben, sobald
+    # FastAPI angepasst ist (Probe: GET /healthz mit beiden aktuellen Fassungen).
+    "opentelemetry-api<1.46",
     "uvicorn[standard]>=0.52",
     # <2.1 gepinnt: 2.1.1 brach mypy an fünf Stellen (thermoctl/domain/zones.py,
     # thermoctl/api/routes.py und drei inzwischen entfernte Ansichten), ohne
