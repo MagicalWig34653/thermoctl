@@ -29,7 +29,11 @@ export function createMapActions(deps: {
       }
       const result = await deps.client.connect(verdict.out_port, verdict.in_port);
       const mode = modeLabel(deps.map(), result.mode);
-      notice = { tone: 'success', text: mode ? `Verbunden. Betriebsart des Ventils: ${mode}.` : 'Verbunden.' };
+      // Der Text des Servers sagt bei einer Anzeige, wann der Wert ankommt (Batteriegerät).
+      notice = {
+        tone: 'success',
+        text: result.message || (mode ? `Verbunden. Betriebsart des Ventils: ${mode}.` : 'Verbunden.'),
+      };
       await deps.reload();
       return true;
     } catch (error) {
