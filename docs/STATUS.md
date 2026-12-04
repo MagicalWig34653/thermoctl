@@ -2,11 +2,14 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Zigbee-Netzkarte, Kreuzreview Runde 6 (Karte 1E9E3185, Zweig `fix/zigbee-runde6`):** Fehlertexte nennen eine
-  Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source`/`error_code` und
-  heißen so; der Fokus bleibt am Diagrammbereich, wenn das Fenster wächst; Kontrast 4,5:1 für die Vorschau beim
-  Ziehen und beim Speichern im Wochenplan und für Knöpfe „destructive“ beim Überfahren (dunkel). Einzelheiten in den Abschnitten
-  „Zigbee-Netzkarte“ und „Fehlertext auf getöntem Fehlergrund“.
+- **Zigbee-Netzkarte, Abnahme Runde 6, Codex-Kreuzreview und -Nachprüfung Runde 7 nachgezogen (Karte 1E9E3185,
+  Zweig `fix/zigbee-runde7`):** Der Hinweis bei ausbleibender verwertbarer Antwort („Abruf ohne Ergebnis“) sagt
+  kürzer, was passiert ist, mögliche Gründe und was zu tun ist, mit Weg zu Broker und Basis-Topic; bei 30 Geräten auf
+  390 px stehen beide schwachen Geräte im ersten Ausschnitt, mit derselben Anordnung wie bei 1280 px; nach
+  390 → 1280 → 390 px kommt der erste Ausschnitt wieder, auch bei schnellem Wechsel, denn eigenes Verschieben zählt
+  nur nach echter Eingabe am Bereich; Beschriftungen liegen auf deckender Fläche; „Karte neu abrufen“ steht bei 1280 px in jedem
+  Zustand an derselben Stelle; die Seite sagt „Gerät“ statt „Knoten“, der Vorlesetext beugt Einzahl und Mehrzahl.
+  Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
   ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
@@ -64,8 +67,11 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
 - **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
   `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das Diagramm ist ein
-  radialer Baum: Jeder Knoten liegt genau auf dem Ring seines Abstands, Kinder beim Elternknoten,
-  Geräte ohne Pfad auf dem äußersten Ring. Alle Knoten tragen ihren ganzen Namen (Leerzeichenfolgen bleiben erhalten und sichtbar,
+  radialer Baum: Jedes Gerät liegt genau auf dem Ring seines Abstands, Kinder beim Elterngerät,
+  Geräte ohne Pfad auf dem äußersten Ring. Die Seite sagt durchgehend „Gerät“, nicht „Knoten“ (Kennzahlen, Hinweis
+  unter dem Diagramm, Vorlesetext von Diagramm und Tabelle; Browsertest prüft den ganzen Inhaltsbereich). Der
+  Vorlesetext des Diagramms (`diagramLabel`) nennt Geräte, Verbindungen und schwache davon in Einzahl oder Mehrzahl
+  („1 Verbindung, 1 schwache Verbindung, 1 schwaches Gerät“). Alle Knoten tragen ihren ganzen Namen (Leerzeichenfolgen bleiben erhalten und sichtbar,
   „Router  Flur“ ist nicht „Router Flur“), lange Namen umbrochen
   an Wortgrenzen (Zeilen bis 150 px, ein überlanges Wort bleibt ganz, eine kurze Nummer am Ende nie
   allein). Die Breite misst der Browser (Canvas, Schrift der Seite); ohne Messung gilt eine vorsichtige
@@ -76,8 +82,10 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   die Seiten, bleibt die Lage und jeder Knoten nimmt die Seite mit den wenigsten eigenen Linien, sofern
   dort nichts überlappt). Das gilt
   auch für den Koordinator; mittig steht sein Symbol, sein Name kann daneben stehen. Nur wo auf jeder
-  Seite eigene Linien laufen (Router mit Linien in alle Richtungen), kreuzt eine den Namen (Halo hält ihn
-  lesbar). Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
+  Seite eigene Linien laufen (Router mit Linien in alle Richtungen), läuft eine unter dem Namen durch. Jede
+  Beschriftung liegt auf einer deckenden Fläche in der Farbe des Seitengrunds (`.zg-label-bg`, unter allen Symbolen,
+  nicht klickbar), dazu ein Halo; der Browsertest findet hell und dunkel kein farbiges Pixel einer Linie im Namen
+  „Flur Router“. Beschriftungen überlappen nicht; Warnring und Warnzeichen schwacher Knoten
   berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol (samt
   Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Jeder Ring liegt so eng, wie die
   Beschriftungen es zulassen (erster überlappungsfreier Radius in groben Schritten, per Bisektion auf etwa
@@ -87,10 +95,24 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   nicht, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm seitlich verschiebbar“
   (nur dann). Der Ausschnitt ist waagerecht symmetrisch um den Koordinator. Der erste Ausschnitt steht auf
   dem Koordinator, so wenig wie nötig verschoben, dass die schwachen Knoten (schwächste zuerst, solange
-  sie zusammen hineinpassen) samt Namen und „Repeater nötig?“ ganz zu sehen sind; das Koordinatorsymbol
-  bleibt dabei immer ganz sichtbar, gerundet wird zur sicheren Seite. Gesetzt wird er einmal, sobald der
-  Bereich erstmals verschiebbar ist (auch erst nach einer Größenänderung des Fensters); nachdem der
-  Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen der Karte. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  sie zusammen hineinpassen) samt Namen und „Repeater nötig?“ ganz zu sehen sind. Wären Koordinator und schwache
+  Geräte zusammen breiter als 420 Einheiten (356 px Telefonbereich bei Maßstab 11/13), legt das Layout schwache
+  Kinder auf die Plätze nächst der Senkrechten durch den Koordinator und nimmt das nur, wenn es schmaler wird; so
+  stehen im 30-Geräte-Testnetz bei 390 px beide schwachen Testgeräte ganz im ersten Ausschnitt, kleinste
+  Schrift 11 px. Die 420 Einheiten sind ein fester Maßstab, nicht das Fenster: Ob die kompakte Anordnung greift,
+  hängt nur vom Netz ab, Telefon und Desktop zeigen dasselbe Bild (im 30-Geräte-Testnetz rückt das weit links liegende schwache Testgerät also auch
+  bei 1280 px an die Senkrechte; Browsertest vergleicht die Lage jedes Geräts bei 390 und 1280 px). Das
+  Koordinatorsymbol bleibt dabei immer ganz sichtbar, gerundet wird zur sicheren Seite. Gesetzt wird der Ausschnitt,
+  sobald der Bereich verschiebbar wird (auch erst nach einer Größenänderung des Fensters); solange er verschiebbar
+  bleibt, springt er nicht mehr, auch nicht nach eigenem Verschieben oder beim Nachladen der Karte. Passt das
+  Diagramm zwischendurch ganz hinein (der Browser setzt den Ausschnitt dann auf 0), kommt der erste Ausschnitt beim
+  nächsten Schmalerwerden erneut (390 → 1280 → 390 px, Browsertest). Schon 1 px Überstand zählt als verschiebbar.
+  Als eigenes Verschieben zählt ein Scrollen nur nach echter Eingabe am Bereich: solange ein Zeiger gedrückt ist oder
+  ein Finger den Bereich berührt (touchstart bis touchend), sonst bis 1 s nach Mausrad, Pfeil links/rechts, Bild
+  auf/ab, Pos1/Ende oder dem Loslassen; jedes gezählte Scrollen hält das Fenster 300 ms länger offen (Nachlauf beim
+  Wischen). Eine Größenänderung des Bereichs schließt das Fenster sofort. Das Zurücksetzen durch den Browser zählt
+  so nie, auch wenn es erst nach dem erneuten Schmalerwerden und kurz nach einer Taste ankommt (Browsertests
+  erzwingen beide Reihenfolgen). Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
   Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
   nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
   mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher
@@ -106,6 +128,14 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   erkennt den Fehler am Code, nicht am Wortlaut, und nennt thermoctl als Quelle samt Grund und Weg (Protokoll von
   thermoctl). Sendet Zigbee2MQTT einen
   Fehler ohne Text, bleibt `error` leer, statt dass thermoctl einen Rohtext erfindet.
+  Kommt auf einen Abruf binnen 180 s keine verwertbare Antwort (weder Karte noch erkannter Fehler; auch eine
+  empfangene, aber unbrauchbare Antwort endet so), steht oben „Abruf ohne Ergebnis“ (mit älterer Karte „Veraltet –
+  Abruf ohne Ergebnis“), und der Hinweis sagt, dass thermoctl die Anfrage über MQTT gesendet hat und innerhalb von
+  drei Minuten keine verwertbare Antwort kam, nennt mögliche Gründe ohne einen als sicher hinzustellen (Zigbee2MQTT läuft nicht,
+  anderer Broker, anderes Basis-Topic, großes Netz braucht länger) und was zu tun ist; Broker und Basis-Topic stehen
+  unter „System & Betrieb › Verbindungen“ im Abschnitt „Zigbee2MQTT“ bzw. „Zigbee2MQTT (extern)“ (Link wie unten nur
+  mit Zugriff); „Stand der Karte“ und „Angezeigt wird die ältere Karte“ bleiben. Im Kopf steht „Karte neu abrufen“
+  ab `sm` in einer eigenen rechten Spalte, bei 1280 px in jedem Zustand an derselben Stelle (Browsertest).
   Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
   Person steht, sonst der Weg in Worten; der Link steht im Absatz und bleibt damit auch auf Touch-Geräten Fließtext
   statt 44-px-Insel). Eine leere Karte sagt „Karte ohne Geräte“ samt Grund und nächstem Schritt.
@@ -128,7 +158,7 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
   API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
   (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach,
-  auch bei gutem LQI eines getrennten Gerätepaars (Kennzahl „Schwache Knoten“, Referenz für Fleet). LQI läuft von 0 bis 255,
+  auch bei gutem LQI eines getrennten Gerätepaars (Kennzahl „Schwache Geräte“, Referenz für Fleet). LQI läuft von 0 bis 255,
   mittel ist 60–129, gut ab 130. Zigbee2MQTT liefert keinen RSSI für die Karte.
   `GET /ui-api/zigbee-map` benötigt anlagenweites `device.read`, der manuelle Abruf zusätzlich
   `device.manage`. Die Sperre beträgt 300 s je Prozess, die Wartezeit auf eine Antwort 180 s.

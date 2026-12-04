@@ -7,7 +7,7 @@
   import { toFailure } from '$lib/rooms/logic';
   import {
     DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    initialAlignment, initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    diagramLabel, initialAlignment, initialScrollLeft, userScrollDetector, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
   import {
@@ -123,9 +123,12 @@
   // Große Netze: Das Diagramm wird bis `DIAGRAM_MIN_SCALE` verkleinert, nie so weit, dass eine
   // Schrift unter 11 px fällt; passt es dann noch nicht, steht es in einem eigenen, seitlich
   // verschiebbaren Bereich. Der erste Ausschnitt zeigt das Koordinatorsymbol ganz und so viele
-  // schwache Knoten wie möglich (`initialScrollLeft`). Gesetzt wird er einmal, sobald der Bereich
-  // erstmals verschiebbar ist, auch erst nach einer Größenänderung (`initialAlignment`); danach,
-  // und nachdem der Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen.
+  // schwache Geräte wie möglich (`initialScrollLeft`). Gesetzt wird er, sobald der Bereich
+  // verschiebbar wird, auch erst nach einer Größenänderung (`initialAlignment`); solange er
+  // verschiebbar bleibt, springt er nicht mehr, auch nicht nach eigenem Verschieben oder beim
+  // Nachladen. Passt das Diagramm zwischendurch ganz hinein, kommt er beim Schmalerwerden erneut.
+  // Eigenes Verschieben erkennt `userScrollDetector` an echter Eingabe am Bereich (Mausrad, Zeiger,
+  // Tasten), nicht am Scroll-Ereignis allein: Das Zurücksetzen durch den Browser zählt nie.
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollable = $state(false);
   // Hat der Bereich den Fokus, bleibt er Tab-Halt, auch wenn er nach einer Größenänderung ganz
@@ -155,19 +158,49 @@
     const el = scroller;
     if (!el) return;
     const a = initialAlignment(el, () => firstView(el));
-    const check = () => (scrollable = a.measure());
+    const d = userScrollDetector(() => a.userScrolled());
+    const check = () => {
+      // Eine Größenänderung ist nie eigenes Verschieben: Ein Zurücksetzen durch den Browser kurz
+      // nach einer Taste zählt so nicht (Codex-Nachprüfung zu 69407f26).
+      d.resized();
+      scrollable = a.measure();
+    };
     // Bereich und Diagramm beobachten: Verschiebbar wird es, wenn der Bereich schmaler oder das
     // Diagramm breiter wird.
     const observer = new ResizeObserver(check);
     observer.observe(el);
     const svg = el.querySelector('svg');
     if (svg) observer.observe(svg);
-    const scrolled = () => a.userScrolled();
+    const scrolled = () => d.scroll();
+    const wheel = () => d.wheel();
+    const key = (e: KeyboardEvent) => d.key(e.key);
+    const down = () => d.pointer(true);
+    const up = () => d.pointer(false);
+    const touchStart = () => d.touch(true);
+    const touchEnd = () => d.touch(false);
     el.addEventListener('scroll', scrolled, { passive: true });
+    el.addEventListener('wheel', wheel, { passive: true });
+    el.addEventListener('keydown', key);
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('touchstart', touchStart, { passive: true });
+    // Losgelassen wird oft außerhalb des Bereichs (Ziehen an der Leiste). Beim Wischen meldet
+    // Chromium pointercancel schon zu Beginn; bis touchend gilt die Berührung als Eingabe.
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    window.addEventListener('touchend', touchEnd);
+    window.addEventListener('touchcancel', touchEnd);
     alignment = a;
     return () => {
       observer.disconnect();
       el.removeEventListener('scroll', scrolled);
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('keydown', key);
+      el.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      el.removeEventListener('touchstart', touchStart);
+      window.removeEventListener('touchend', touchEnd);
+      window.removeEventListener('touchcancel', touchEnd);
       alignment = null;
     };
   });
@@ -207,11 +240,7 @@
     selected = selected?.kind === 'link' && selected.key === key ? null : { kind: 'link', key };
   };
 
-  const diagramLabel = $derived(
-    map
-      ? `Netzdiagramm mit ${map.summary.nodes} Knoten und ${map.summary.links} Verbindungen, ${map.summary.weak_links} schwache Verbindungen, ${map.summary.weak_nodes} schwache Knoten. Alle Knoten stehen in der Liste darunter.`
-      : '',
-  );
+  const diagramText = $derived(map ? diagramLabel(map.summary) : '');
 
   const detail = $derived.by(() => {
     if (!map || !selected) return null;
@@ -240,22 +269,27 @@
 {:else if !map}
   <p class="text-muted-foreground" role="status">Wird geladen …</p>
 {:else}
-  <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="zg-head">
-    <span
-      class="inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium {badge?.tone === 'error'
-        ? 'border-destructive text-destructive'
-        : ''}"
-      data-testid="zg-state"
-      data-state={map.state}>{badge?.text}</span>
-    <p class="m-0 text-sm" data-testid="zg-source">{sourceText(map.source)}</p>
-    <p class="m-0 text-sm" data-testid="zg-stand">
-      {#if map.taken_at}
-        Stand: {stand} <span class="text-muted-foreground">(<time datetime={map.taken_at}>{absoluteTime(map.taken_at)}</time>)</span>
-      {:else}
-        Stand: noch keine Karte
-      {/if}
-    </p>
-    <div class="flex flex-wrap items-center gap-3 sm:ml-auto">
+  <!-- Zwei Spalten ab sm: links Zustand, Quelle und Stand (umbrechen in ihrer Spalte), rechts oben
+       „Karte neu abrufen“. So steht der Knopf in jedem Zustand an derselben Stelle, auch wenn der
+       Stand mit Datum lang ist (Abnahme Runde 6). -->
+  <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start" data-testid="zg-head">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <span
+        class="inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium {badge?.tone === 'error'
+          ? 'border-destructive text-destructive'
+          : ''}"
+        data-testid="zg-state"
+        data-state={map.state}>{badge?.text}</span>
+      <p class="m-0 text-sm" data-testid="zg-source">{sourceText(map.source)}</p>
+      <p class="m-0 text-sm" data-testid="zg-stand">
+        {#if map.taken_at}
+          Stand: {stand} <span class="text-muted-foreground">(<time datetime={map.taken_at}>{absoluteTime(map.taken_at)}</time>)</span>
+        {:else}
+          Stand: noch keine Karte
+        {/if}
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 sm:justify-end">
       {#if waitShown}
         <span class="text-sm text-muted-foreground" id="zg-wait" data-testid="zg-wait">Erneut abrufbar in {formatRemaining(remaining)}</span>
       {/if}
@@ -281,11 +315,11 @@
   {#if map.nodes.length && layout}
     <dl class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="zg-summary">
       {#each [
-        { label: 'Knoten', value: map.summary.nodes, warn: false },
+        { label: 'Geräte', value: map.summary.nodes, warn: false },
         { label: 'Router', value: map.summary.routers, warn: false },
         { label: 'Endgeräte', value: map.summary.end_devices, warn: false },
         { label: 'Schwache Verbindungen', value: map.summary.weak_links, warn: true },
-        { label: 'Schwache Knoten', value: map.summary.weak_nodes, warn: true },
+        { label: 'Schwache Geräte', value: map.summary.weak_nodes, warn: true },
       ] as s (s.label)}
         <div class="rounded-xl border bg-card p-3 {s.warn && s.value > 0 ? 'border-[var(--zg-weak)]' : ''}">
           <dt class="text-sm text-muted-foreground">{s.label}</dt>
@@ -359,7 +393,7 @@
         class="mx-auto block h-auto w-full select-none"
         style="max-width: {layout.bounds.width}px; min-width: {Math.ceil(layout.bounds.width * DIAGRAM_MIN_SCALE)}px"
         role="img"
-        aria-label={diagramLabel}
+        aria-label={diagramText}
         data-testid="zg-diagram"
       >
         <g aria-hidden="true">
@@ -383,6 +417,16 @@
               onpointerenter={() => (hoverLink = linkKey(l))}
               onpointerleave={() => (hoverLink = null)}
             ><title>{name(l.source)} – {name(l.target)}: LQI {l.lqi} ({qualityLabel(l.quality)})</title></path>
+          {/each}
+
+          <!-- Fläche im Seitengrund unter jeder Beschriftung (Abnahme Runde 6): Linien, die durch die
+               Beschriftung liefen (etwa der Fächer am „Flur Router“), verschwinden dort. Eigene Ebene vor
+               allen Symbolen, damit keine Fläche ein fremdes Symbol verdeckt; nicht klickbar. Oben und unten
+               2 Einheiten mehr als `label.box`: Die Box beginnt 13 Einheiten über der Grundlinie, der Halo
+               der Großbuchstaben reicht etwas darüber. -->
+          {#each layout.nodes as p (p.id)}
+            {@const b = p.label.box}
+            <rect class="zg-label-bg" x={p.x + b.x0} y={p.y + b.y0 - 2} width={b.x1 - b.x0} height={b.y1 - b.y0 + 4} rx="4" data-label-bg={p.id} />
           {/each}
 
           {#each layout.nodes as p (p.id)}
@@ -450,7 +494,7 @@
             {#if !detail.lines.length}<li>Keine Verbindung gemeldet.</li>{/if}
           </ul>
         {:else}
-          <p class="m-0 text-muted-foreground">Knoten oder Verbindung antippen oder in der Liste wählen, um den LQI-Wert zu sehen.</p>
+          <p class="m-0 text-muted-foreground">Gerät oder Verbindung antippen oder in der Liste wählen, um den LQI-Wert zu sehen.</p>
         {/if}
       </div>
     </section>
@@ -464,8 +508,8 @@
           </Button>
         {/if}
       </div>
-      <p class="mb-3 text-sm text-muted-foreground">Abstand zum Koordinator in Funkstationen. „Kein Pfad“ bedeutet, dass die Karte keinen Weg zeigt; kein Pfad zählt als schwach (Kennzahl „Schwache Knoten“). Die letzte Gerätemeldung wird unabhängig davon erfasst.</p>
-      <div role="table" aria-label="Knoten des Zigbee-Netzes" class="w-full text-sm" data-testid="zg-table">
+      <p class="mb-3 text-sm text-muted-foreground">Abstand zum Koordinator in Funkstationen. „Kein Pfad“ bedeutet, dass die Karte keinen Weg zeigt; kein Pfad zählt als schwach (Kennzahl „Schwache Geräte“). Die letzte Gerätemeldung wird unabhängig davon erfasst.</p>
+      <div role="table" aria-label="Geräte des Zigbee-Netzes" class="w-full text-sm" data-testid="zg-table">
         <div role="rowgroup" class="max-lg:sr-only">
           <div role="row" class="grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] gap-x-3 border-b px-2 py-2 text-left font-medium text-muted-foreground">
             <span role="columnheader">Name</span><span role="columnheader">Art</span><span role="columnheader">Räume</span>
