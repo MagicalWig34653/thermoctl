@@ -224,7 +224,43 @@ interface Tree {
   angle: number;
 }
 
+/** Breite des Diagrammbereichs auf einem Telefon (390 px Fenster, 356 px Bereich) in
+ *  Diagrammeinheiten beim kleinsten Maßstab 11/13 (`DIAGRAM_MIN_SCALE`, Schrift 11 px). */
+export const PHONE_VIEW_UNITS = Math.floor(356 / (11 / 13));
+
+/** Waagrechte Ausdehnung von Koordinatorsymbol und allen schwachen Knoten samt Warnzeichen und
+ *  Beschriftung: So breit muss ein Ausschnitt sein, der sie alle zusammen zeigt. */
+export function weakSpan(layout: ZigbeeLayout, nodes: ZigbeeNode[]): number {
+  const known = new Map(nodes.map((n) => [n.id, n]));
+  const c = layout.nodes.find((p) => p.kind === 'coordinator');
+  let x0 = c ? c.x - nodeRadius('coordinator') : Infinity;
+  let x1 = c ? c.x + nodeRadius('coordinator') : -Infinity;
+  for (const p of layout.nodes) {
+    if (!p.weak) continue;
+    const f = nodeFootprint(known.get(p.id)!, { label: p.label });
+    x0 = Math.min(x0, p.x + f.x0);
+    x1 = Math.max(x1, p.x + f.x1);
+  }
+  return x1 > x0 ? x1 - x0 : 0;
+}
+
+/** Layout der Karte. Passen Koordinator und alle schwachen Knoten nicht zusammen in die Breite eines
+ *  Telefons (`PHONE_VIEW_UNITS`), wird ein zweites Layout mit den schwachen Knoten an der Senkrechten
+ *  durch den Koordinator gerechnet (`weakTowardsAxis`) und genommen, wenn es schmaler ist (Abnahme
+ *  Runde 6: auf 390 px lag „Keller Heizung“ im Netz mit 30 Geräten außerhalb des ersten Ausschnitts).
+ *  Netze, in denen sie schon passen, bleiben wie sie sind. Die Telefonbreite ist hier ein fester
+ *  Maßstab, nicht das Fenster: Die Entscheidung hängt nur vom Netz ab, Telefon und Desktop zeigen
+ *  dasselbe Bild (bei 1280 px rückt „Keller Heizung“ im 30-Geräte-Netz also ebenfalls an die
+ *  Senkrechte; Browsertest `test_e2e_layout_is_the_same_at_390_and_1280`). */
 export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink[], measure: Measure = estimateTextWidth): ZigbeeLayout {
+  const plain = layoutWith(inputNodes, inputLinks, measure, false);
+  const before = weakSpan(plain, inputNodes);
+  if (before <= PHONE_VIEW_UNITS) return plain;
+  const toAxis = layoutWith(inputNodes, inputLinks, measure, true);
+  return weakSpan(toAxis, inputNodes) < before ? toAxis : plain;
+}
+
+function layoutWith(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink[], measure: Measure, weakToAxis: boolean): ZigbeeLayout {
   const nodes = [...inputNodes].sort(byId);
   if (!nodes.length) return { width: 2 * MIN_HALF, height: 2 * MIN_HALF, nodes: [], rings: [], routes: {}, bounds: { x: 0, y: 0, width: 2 * MIN_HALF, height: 2 * MIN_HALF } };
   const known = new Map(nodes.map((n) => [n.id, n]));
@@ -269,10 +305,45 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
   const weigh = (t: Tree): number => (t.weight = t.children.length ? Math.max(1, t.children.reduce((s, c) => s + weigh(c), 0)) : 1);
   for (const t of roots) weigh(t);
 
+  /** Schwache Knoten (Abnahme Runde 6) auf die Plätze des Winkelbereichs, die der Senkrechten durch
+   *  den Koordinator am nächsten liegen (kleinstes |cos|, also oben oder unten): Dort zeigt auch ein
+   *  schmaler Bildschirm sie im ersten Ausschnitt zusammen mit dem Koordinator. Nur im zweiten
+   *  Layout (`weakToAxis`, siehe `layoutZigbeeMap`). Der schwächste bekommt den besten Platz. Die übrigen behalten ihre Reihenfolge (nach Kennung),
+   *  die ersten `fixed` Plätze bleiben, wie sie sind. Die Plätze folgen den Gewichten der jetzigen
+   *  Reihenfolge; bei gleich schweren Ästen (Blätter) ist das genau. Ohne schwache Knoten ändert
+   *  sich nichts. */
+  function weakTowardsAxis(children: Tree[], from: number, to: number, fixed: number): Tree[] {
+    const weakKey = (t: Tree) => t.node.best_lqi ?? -1;
+    const weak = children
+      .filter((c, i) => i >= fixed && c.node.weak)
+      .sort((a, b) => weakKey(a) - weakKey(b) || byId(a.node, b.node));
+    if (!weak.length) return children;
+    const total = children.reduce((s, c) => s + c.weight, 0);
+    let acc = from;
+    const slots = children.map((c, i) => {
+      const angle = acc + ((to - from) * c.weight) / total / 2;
+      acc += ((to - from) * c.weight) / total;
+      return { i, off: Math.abs(Math.cos(angle)) };
+    });
+    const best = slots
+      .filter((x) => x.i >= fixed)
+      .sort((a, b) => a.off - b.off || a.i - b.i)
+      .slice(0, weak.length)
+      .map((x) => x.i);
+    const rest = children.filter((c, i) => i >= fixed && !c.node.weak);
+    const out = children.slice(0, fixed);
+    for (let i = fixed; i < children.length; i++) {
+      const rank = best.indexOf(i);
+      out.push(rank >= 0 ? weak[rank] : rest.shift()!);
+    }
+    return out;
+  }
+
   /** Kinder im Winkelbereich [from, to) verteilen, je nach Gewicht und nach Platzbedarf der
    *  Beschriftung in ihrer Richtung: Oben und unten stehen waagerechte Namen nebeneinander und
    *  brauchen ihre Breite, seitlich stehen sie übereinander und brauchen nur ihre Höhe. */
-  function spread(children: Tree[], from: number, to: number) {
+  function spread(input: Tree[], from: number, to: number, fixed = 0) {
+    const children = weakToAxis ? weakTowardsAxis(input, from, to, fixed) : input;
     const span = to - from;
     const boxes = children.map((c) => {
       const f = footprint(c.node);
@@ -301,10 +372,11 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
     });
   }
   // Der erste (schwerste) Ast zeigt nach oben: Hochformat statt Querformat, das passt auf Telefone.
+  // Er bleibt dort (`fixed`), auch wenn ein schwacher Knoten den Platz oben gern hätte.
   roots.sort((a, b) => b.weight - a.weight || byId(a.node, b.node));
   const rootTotal = roots.reduce((s, c) => s + c.weight, 0);
   const start = -Math.PI / 2 - (roots.length ? (Math.PI * roots[0].weight) / rootTotal : 0);
-  spread(roots, start, start + 2 * Math.PI);
+  spread(roots, start, start + 2 * Math.PI, 1);
 
   // Ringe von innen nach außen: Radius wächst, bis keine Beschriftungsfläche eine andere berührt.
   type Placed = { id: string; ring: number; x: number; y: number; box: { x0: number; x1: number; y0: number; y1: number } };
@@ -412,7 +484,7 @@ export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink
       break;
     }
     for (const [id, lb] of next) labels.set(id, lb);
-    spread(roots, start, start + 2 * Math.PI); // Winkelanteile nach den neuen Flächen
+    spread(roots, start, start + 2 * Math.PI, 1); // Winkelanteile nach den neuen Flächen
     ({ placed, rings } = placeRings());
   }
   // Ohne Ruhe (Seiten pendeln zwischen zwei Lagen): Die Lage bleibt, und jeder Knoten nimmt die
