@@ -2,7 +2,7 @@
 
 import sqlite3
 import subprocess
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -239,13 +239,17 @@ def _quote(name: str) -> str:
     return "`" + name.replace("`", "``") + "`"
 
 
-def mariadb_restore(url: URL, dump: Path, previous: Path | None) -> None:
+def mariadb_restore(
+    url: URL, dump: Path, previous: Path | None, done: Callable[[], None] = lambda: None,
+) -> None:
     """Replace the schema contents; refuse migrations until the load succeeded.
 
     MariaDB commits DDL implicitly, so the load cannot be one transaction. The
     marker table is created before anything is dropped and removed only after a
     complete load. `migrations/env.py` and the startup check refuse to work on a
     schema that still has it, so an interrupted load is never migrated afresh.
+    `done` runs after the load and before the marker goes: if it fails, the
+    restore still counts as unfinished.
     """
     database = mariadb_database(url)
     engine = create_engine(url)
@@ -269,6 +273,7 @@ def mariadb_restore(url: URL, dump: Path, previous: Path | None) -> None:
             if tables:
                 conn.exec_driver_sql("DROP TABLE " + ", ".join(tables))
         mariadb_transfer(url, dump, restore=True)
+        done()
         with engine.connect() as conn:
             conn.exec_driver_sql(f"DROP TABLE {_quote(RESTORE_MARKER)}")
     finally:

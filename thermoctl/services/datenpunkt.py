@@ -517,7 +517,7 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
                 "Aufruf „wiederherstellen“ wiederholen."
             )
     _remove_stale(root, url, radio)
-    if db_name == "thermoctl.sql" and mariadb_restore_pending(url):
+    if _restore_interrupted(url):
         raise DatenpunktFehler("Eine Datenpunkt-Wiederherstellung ist unvollständig.")
     _check_space(root, url, radio)
     sequence = max((_sequence(point) for point in _points(root)), default=-1) + 1
@@ -591,7 +591,7 @@ def release_update(root: Path, url: URL) -> None:
 
 def _publish_restore(
     staged: Path, target: Path, keep: Callable[[], Path], sidecars: tuple[str, ...] = (),
-    marker: Path | None = None,
+    marker: Path | None = None, done: Callable[[], None] = lambda: None,
 ) -> None:
     """Replace a stopped component and keep the replaced files (see `discard_kept`)."""
     old_files = [target, *(Path(f"{target}{suffix}") for suffix in sidecars)]
@@ -636,6 +636,7 @@ def _publish_restore(
         sync_path(target.parent)
     staged.rename(target)
     sync_path(target.parent)
+    done()  # while the marker still stands: a failure here leaves the call repeatable
     if marker:
         marker.unlink(missing_ok=True)
         sync_path(marker.parent)
@@ -684,6 +685,13 @@ def restore_point(
         db_requested = False
 
     restored = []
+
+    def note_window() -> None:
+        window = _window(root) if reason.startswith("migration-") else None
+        if window and window["datenpunkt"] == name:
+            # Known clean again: a repeat succeeds, the next `erstellen` may start over.
+            write_own(root / WINDOW, json.dumps({**window, "zurueckgespielt": True}))
+
     if db_requested:
         # Exclusive until the new files are in place: no service can open them meanwhile.
         with database_lock(url), sqlite_use_lock(str(url), exclusive=True) or nullcontext():
@@ -703,17 +711,13 @@ def restore_point(
                     sqlite_require_closed(target)
                     _publish_restore(
                         stage, target, partial(_keep, root, target.parent), _SQLITE_SIDECARS,
-                        restore_marker(target),
+                        restore_marker(target), note_window,
                     )
             else:
                 # After an interrupted load the first attempt already kept the state.
                 previous = None if mariadb_restore_pending(url) else _keep(root, root) / db_name
-                mariadb_restore(url, point / db_name, previous)
+                mariadb_restore(url, point / db_name, previous, note_window)
         restored.append("db")
-        window = _window(root) if reason.startswith("migration-") else None
-        if window and window["datenpunkt"] == name:
-            # Known clean again: a repeat succeeds, the next `erstellen` may start over.
-            write_own(root / WINDOW, json.dumps({**window, "zurueckgespielt": True}))
     for part in damaged:
         dest = radio[part]
         with _staging(dest.parent, _RESTORE_STAGING) as temp:

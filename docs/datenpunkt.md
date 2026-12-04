@@ -185,6 +185,9 @@ dieser Punkt schon zurückgespielt wurde; der unveränderte Migrationsstand alle
 genügt nicht. Neu festgehalten wird erst nach `kopplung freigeben`, bei anderem
 `head` oder nachdem eine der beiden Migrations-Wiederherstellungen genau den
 festgehaltenen Punkt zurückgespielt hat.
+Die Marke dafür wird geschrieben, solange die Wiederherstellung noch als offen
+gilt: Ein Abbruch dazwischen lässt denselben Aufruf wiederholbar. Während eines
+offenen Datenbanktauschs (SQLite wie MariaDB) lehnt `erstellen` ab.
 
 Deshalb ruft der Watchdog `kopplung freigeben` **nach jeder Bestätigung und nach
 jedem abgeschlossenen Rückfall** auf, auch ohne Funkspeicher. Das schließt das
