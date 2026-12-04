@@ -163,6 +163,16 @@ verlorener Exitcode), endet er mit 0, ohne sie anzufassen. **Das Beobachtungsfen
 nicht**: Wer den Grund angibt, sagt zu, dass es noch läuft; alle Daten seit dem
 Datenpunkt gehen verloren (`verlustminuten`).
 
+Zwischen dem Datenpunkt eines Updates und dessen Bestätigung oder Rückfall läuft
+**kein weiteres `erstellen`** (auch nicht, wenn der Watchdog nach einem
+Stromausfall Schritte wiederholt): Der neue Punkt trüge schon den migrierten
+Stand.
+
+Bekannte Grenzen: Bei MariaDB verwirft `kopplung freigeben` den Dump des
+ersetzten Stands auch bei offener Wiederherstellung (der Datenpunkt bleibt). Wird
+`db-beschaedigt` nach vollem Erfolg wiederholt, endet der Befehl mit Code 1
+(„keine Beschädigung“), die Datenbank bleibt unversehrt.
+
 Liegt ein ersetzter Stand in einem Verzeichnis, in dem das Dienstkonto nicht
 löschen darf (etwa ein Funkspeicher eines root-Dienstes), bleibt er in
 `vorheriger_stand` stehen, bis ein Lauf mit den Rechten ihn entfernt.
