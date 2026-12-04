@@ -3,9 +3,9 @@
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Zigbee-Netzkarte, Kreuzreview Runde 6 (Karte 1E9E3185, Zweig `fix/zigbee-runde6`):** Fehlertexte nennen eine
-  Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source` und heißen so; der
-  Fokus bleibt am Diagrammbereich, wenn das Fenster wächst; Kontrast 4,5:1 für die Vorschau beim Ziehen im
-  Wochenplan und für Knöpfe „destructive“ beim Überfahren (dunkel). Einzelheiten in den Abschnitten
+  Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source`/`error_code` und
+  heißen so; der Fokus bleibt am Diagrammbereich, wenn das Fenster wächst; Kontrast 4,5:1 für die Vorschau beim
+  Ziehen und beim Speichern im Wochenplan und für Knöpfe „destructive“ beim Überfahren (dunkel). Einzelheiten in den Abschnitten
   „Zigbee-Netzkarte“ und „Fehlertext auf getöntem Fehlergrund“.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
@@ -87,12 +87,15 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
   mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher
   Satz mit Weg („in ein paar Minuten erneut abrufen“, sonst Protokoll von Zigbee2MQTT prüfen); eine Ursache nennt er
-  nur bei eindeutigem Rohtext (Koordinator beschäftigt: „Coordinator busy“; Zeitüberschreitung: „Timeout …“,
-  „timed out“, „… after 10000ms“, „did not respond“; den Koordinator nur, wenn der Rohtext ihn nennt), sonst keine
-  Vermutung („Router busy“, „Invalid timeout setting“ gelten als allgemein). Der englische Rohtext steht nur klein als
+  nur bei eindeutigem Rohtext (Koordinator beschäftigt: „Coordinator busy“; Zeitüberschreitung: „timed out“, „did
+  not respond“ oder „Timeout“ am Anfang bzw. nach einem Doppelpunkt, dann immer neutral „Bei der Abfrage kam eine
+  Antwort nicht rechtzeitig“, wer nicht geantwortet hat, wird nicht geraten), sonst keine Vermutung („Router busy“,
+  „Invalid timeout setting“, eine Zeitangabe allein wie „disconnected after 1000ms“ gelten als allgemein). Der englische Rohtext steht nur klein als
   „Meldung von Zigbee2MQTT: …“. Fehler, die thermoctl selbst erzeugt (Antwort über den Größengrenzen verworfen,
-  „Antwort zu groß“), trägt die API als `error_source: "thermoctl"` (sonst `"zigbee2mqtt"`, ohne Fehler `null`);
-  die Seite nennt dann thermoctl als Quelle samt Grund und Weg (Protokoll von thermoctl). Sendet Zigbee2MQTT einen
+  „Antwort zu groß“), trägt die API als `error_source: "thermoctl"` (sonst `"zigbee2mqtt"`, ohne Fehler `null`),
+  dazu den festen Code `error_code: "response_too_large"` (für alle drei Größengrenzen, sonst `null`); die Seite
+  erkennt den Fehler am Code, nicht am Wortlaut, und nennt thermoctl als Quelle samt Grund und Weg (Protokoll von
+  thermoctl). Sendet Zigbee2MQTT einen
   Fehler ohne Text, bleibt `error` leer, statt dass thermoctl einen Rohtext erfindet.
   Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
   Person steht, sonst der Weg in Worten; der Link steht im Absatz und bleibt damit auch auf Touch-Geräten Fließtext
@@ -108,8 +111,10 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Knopfart „destructive“ beim Überfahren dunkel `bg-destructive/25` (mit `/30` 4,40:1, jetzt rund 4,9:1; Browsertest
   `test_destructive_button_contrast.py`, hell und dunkel, in Ruhe und beim Überfahren). Die Vorschau beim Ziehen im
   Wochenplan („Besetzt“, Uhrzeit) und der Ghost beim Speichern liegen halbdurchsichtig über farbigen Blöcken; ihre
-  Beschriftung trägt deshalb einen eigenen deckenden Grund (`bg-background`), 4,5:1 über jeder Blockfarbe (Browsertest
-  `test_week_plan_contrast.py` misst über dem kältesten und dem wärmsten Block).
+  Beschriftung trägt deshalb einen eigenen deckenden Grund (`bg-background`), 4,5:1 über jeder Blockfarbe. Beim
+  Speichern pulsiert nur die Fläche des Ghosts, nicht die Beschriftung (vorher hell über leerer Spur bei halber
+  Deckkraft 3,85:1). Browsertest `test_week_plan_contrast.py` misst über dem kältesten und dem wärmsten Block sowie
+  „Wird gespeichert“ über leerer Spur und kaltem Block über eine ganze Pulsperiode.
   Der Kopf nennt die Quelle
   („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
   API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
