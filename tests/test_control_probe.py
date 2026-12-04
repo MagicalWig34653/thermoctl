@@ -125,6 +125,13 @@ def test_the_probe_never_switches_anything_off() -> None:
         assert domain.output_heating(True, _window(), moment, 300) is True
 
 
+def test_without_a_probe_or_before_its_start_control_decides() -> None:
+    assert domain.output_heating(False, None, NOW, 300) is False
+    assert domain.output_heating(True, None, NOW, 300) is True
+    early = NOW - timedelta(seconds=1)
+    assert domain.output_heating(False, _window(), early, 300) is False
+
+
 def test_after_the_deadline_control_decides_again() -> None:
     end = NOW + domain.PROBE_DURATION
     assert domain.output_heating(False, _window(), end, 300) is False
@@ -446,6 +453,28 @@ async def test_emergency_operation_is_refused_and_keeps_its_outputs(
     session.add(ZoneSensorFailureState(zone_id=zone.id, stage="notbetrieb"))
     session.flush()
     assert start(device.id).rejection == domain.REJECT_EMERGENCY
+
+
+def test_no_output_at_an_integration_that_cannot_switch_or_in_two_zones(
+    session: Session, plant: tuple[Zone, Device], start: Start
+) -> None:
+    """Ein Ausgang an einer Integration ohne Schaltweg ist keiner; ein Gerät, das in
+    zwei Zonen schaltet, wäre nicht „ein Ausgang“ einer Zone."""
+    _zone, device = plant
+    _fzone, foreign = _actuator_zone(session, "fremd", integration_code="homeassistant")
+    shared_zone, shared = _actuator_zone(session, "geteilt")
+    session.add(
+        ZoneDevice(
+            zone_id=create_zone(session, "zweite").id,
+            device_id=shared.id,
+            device_role_id=role(session, "actuator").id,
+            thermostat_mode="controlled",
+        )
+    )
+    session.flush()
+    for other in (foreign.id, shared.id):
+        assert start(other).rejection == domain.REJECT_UNKNOWN_OUTPUT
+    assert control_probe.probe_status(session, NOW).outputs == [device.id]
 
 
 def test_only_ordinary_on_off_outputs_can_be_probed(
