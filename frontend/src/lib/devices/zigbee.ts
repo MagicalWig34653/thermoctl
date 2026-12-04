@@ -13,6 +13,8 @@ export const GOOD_FROM = 130;
 
 export const LQI_NOTE = 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.';
 export const POLL_INTERVAL_MS = 5000;
+/** Nachladen nach einem Abruf ohne Ergebnis: seltener, aber weiter (siehe `pollIntervalMs`). */
+export const LATE_POLL_INTERVAL_MS = 15_000;
 /** Leere Karte (Zigbee2MQTT hat geantwortet, aber ohne Geräte): Grund und nächster Schritt. */
 export const EMPTY_MAP_TEXT =
   'Zigbee2MQTT hat eine Karte ohne Geräte geliefert. Meist sind noch keine Geräte gekoppelt: '
@@ -46,6 +48,13 @@ export const KIND_LABEL: Record<ZigbeeNode['kind'], string> = {
   router: 'Router',
   end_device: 'Endgerät',
 };
+
+/** Beschriftung der Raumspalte in der schmalen Ansicht: „Räume:“ nur bei mehreren Räumen, sonst „Raum:“,
+ *  auch ohne Raum („Raum: —“). Abnahme Runde 8, Review PR #24. Das Leerzeichen danach setzt die Seite
+ *  als Text (Svelte entfernt es am Ende eines Elements), damit es auch im Textinhalt steht. */
+export function roomsLabel(count: number): string {
+  return count > 1 ? 'Räume:' : 'Raum:';
+}
 
 /** Schwächste zuerst: ohne Verbindung ganz vorn, der Koordinator ganz hinten, sonst nach Name. */
 export function nodesWeakestFirst(nodes: ZigbeeNode[]): ZigbeeNode[] {
@@ -206,10 +215,15 @@ export function canRefresh(map: ZigbeeMap, nowMs: number, localUntilMs: number |
   return throttleRemainingS(map, nowMs, localUntilMs) === 0;
 }
 
-/** Läuft eine Anfrage, wird alle paar Sekunden nachgeladen. Das Ende bestimmt der Server:
- *  `request_timed_out` (Anfrage älter als 180 s ohne Antwort) beendet das Nachladen. */
-export function pollingDue(state: ZigbeeMapState, timedOut: boolean): boolean {
-  return state === 'requested' && !timedOut;
+/** Takt des Nachladens in ms, `null` = keins. Läuft eine Anfrage, alle 5 s. Nach Ablauf der Wartezeit
+ *  (`request_timed_out`, 180 s ohne Antwort) nimmt der Server eine späte Karte weiter an
+ *  (`ZigbeeMapState.accept`), und `request_timed_out` endet damit; die Seite lädt deshalb alle 15 s weiter
+ *  nach, damit die späte Karte von selbst erscheint, wie der Hinweis sagt. Das gilt, solange der Zustand
+ *  anhält, also auch über die Drosselung hinaus, bis eine Antwort kommt oder neu abgerufen wird
+ *  (Review PR #24). */
+export function pollIntervalMs(state: ZigbeeMapState, timedOut: boolean): number | null {
+  if (timedOut) return LATE_POLL_INTERVAL_MS;
+  return state === 'requested' ? POLL_INTERVAL_MS : null;
 }
 
 /** „Erneut abrufbar in …“ gibt es nicht, solange eine Anfrage wirklich läuft; der Knopf verweist
@@ -260,10 +274,10 @@ export function refreshFailure(error: unknown): RefreshFailure {
 
 export type Tone = 'ok' | 'neutral' | 'error';
 
+/** Abzeichen im Kopf. Ein Abruf ohne Ergebnis ist ein Fehlerzustand: rot wie „Fehler“, und wie dort
+ *  ohne Zusatz, wenn eine ältere Karte zu sehen ist (die nennen „Stand“ und Hinweis; Abnahme Runde 8). */
 export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: string; tone: Tone } {
-  if (timedOut) {
-    return { text: state === 'none' ? 'Abruf ohne Ergebnis' : 'Veraltet – Abruf ohne Ergebnis', tone: 'error' };
-  }
+  if (timedOut) return { text: 'Abruf ohne Ergebnis', tone: 'error' };
   switch (state) {
     case 'ok': return { text: 'Aktuell', tone: 'ok' };
     case 'requested': return { text: 'Wird abgerufen', tone: 'neutral' };
@@ -275,7 +289,8 @@ export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: str
 export interface PageNotice {
   tone: 'info' | 'warn' | 'error';
   text: string;
-  /** Verweis, der direkt hinter `text` steht (mit Leerzeichen davor), dann `after`. */
+  /** Verweis, der unmittelbar hinter `text` steht, dann `after`. Ein Leerzeichen davor trägt `text` selbst
+   *  (vor einer Klammer steht keins). */
   link?: { label: string; to: string; after: string } | null;
   /** Zusatz in kleiner Schrift, etwa der Rohtext von Zigbee2MQTT. */
   detail?: string | null;
@@ -293,19 +308,15 @@ const CONNECTIONS_LABEL = (() => {
 })();
 
 // Abruf ohne Ergebnis (`request_timed_out`). Sicher ist nur: thermoctl hat die Anfrage über MQTT
-// abgeschickt (sonst gäbe es keinen Zeitstempel der Anfrage, `request_map`), und nach
-// `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch erkannter Fehler. Eine empfangene, aber
-// unbrauchbare Antwort verwirft der Server und endet genauso, daher „keine verwertbare Antwort“.
-// Die Gründe sind nur mögliche; Broker und Basis-Topic, die thermoctl benutzt, zeigt „Verbindungen“ im Abschnitt
-// „Zigbee2MQTT“ (bzw. „Zigbee2MQTT (extern)“), nicht diese Seite.
-const TIMEOUT_HEAD =
-  'Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, '
-  + 'innerhalb von drei Minuten kam keine verwertbare Antwort.';
-const TIMEOUT_WHY =
-  'Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes '
-  + 'Basis-Topic, oder ein großes Netz braucht länger.';
-const TIMEOUT_CHECK = 'Broker und Basis-Topic von thermoctl stehen unter';
-const TIMEOUT_DO = 'Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht.';
+// abgeschickt, und nach `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch erkannter Fehler
+// (eine unbrauchbare Antwort verwirft der Server und endet genauso). Eine Ursache behauptet der
+// Hinweis deshalb nicht, er sagt, was zu prüfen ist: Broker und Basis-Topic, die thermoctl benutzt,
+// zeigt „Verbindungen“ im Abschnitt „Zigbee2MQTT“ (bzw. „Zigbee2MQTT (extern)“). Abnahme Runde 8:
+// kurz und die Handlung zuerst, welche Karte zu sehen ist, steht zuletzt.
+const TIMEOUT_HEAD = 'Kein Ergebnis nach drei Minuten.';
+const TIMEOUT_CHECK = 'Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt wie thermoctl (';
+// Eine späte Karte nimmt der Server weiter an, und die Seite lädt nach Ablauf weiter nach (`pollIntervalMs`).
+const TIMEOUT_AGAIN = 'dann erneut abrufen. Kommt die Karte später, erscheint sie hier von selbst.';
 
 const RETRY = 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von';
 /** Code von thermoctl, wenn es eine Antwort über einer Größengrenze verwirft (`TOO_LARGE_CODE`). */
@@ -358,7 +369,7 @@ export function pageNotice(
     if (connections) {
       return {
         tone: 'warn',
-        text: `${MQTT_MISSING} MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist und was fehlt, steht unter`,
+        text: `${MQTT_MISSING} MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist und was fehlt, steht unter `,
         link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ' im Abschnitt „Zigbee2MQTT“.' },
       };
     }
@@ -369,19 +380,20 @@ export function pageNotice(
   }
   if (map.request_timed_out) {
     const stand = relativeAge(map.taken_at, nowMs);
-    const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
-    const context = stand ? `Stand der Karte: ${stand}.${older}` : 'Es liegt noch keine Karte vor.';
+    // Wie bei „Fehler“: Den Stand nennt die Zeile „Stand: …“ darüber, eine leere ältere Karte keinen Satz.
+    const context = !stand ? ' Es liegt noch keine Karte vor.' : map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
     const section = `„${map.source.kind === 'external' ? 'Zigbee2MQTT (extern)' : 'Zigbee2MQTT'}“`;
-    const text = `${TIMEOUT_HEAD} ${context} ${TIMEOUT_WHY} ${TIMEOUT_CHECK}`;
+    const head = `${TIMEOUT_HEAD} ${TIMEOUT_CHECK}`;
+    // Rot wie das Abzeichen und wie „Fehler“: Der Abruf hat kein Ergebnis gebracht (Abnahme Runde 8).
     if (connections) {
       return {
-        tone: 'warn', text,
-        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ` im Abschnitt ${section}. ${TIMEOUT_DO}` },
+        tone: 'error', text: head,
+        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: `, Abschnitt ${section}), ${TIMEOUT_AGAIN}${context}` },
       };
     }
     return {
-      tone: 'warn',
-      text: `${text} ${CONNECTIONS_LABEL} im Abschnitt ${section} (öffnet nur, wer die Anlage verwaltet). ${TIMEOUT_DO}`,
+      tone: 'error',
+      text: `${head}${CONNECTIONS_LABEL}, Abschnitt ${section}; öffnet nur, wer die Anlage verwaltet), ${TIMEOUT_AGAIN}${context}`,
     };
   }
   if (map.state === 'error') {
@@ -394,13 +406,16 @@ export function pageNotice(
       detail: raw ? `Meldung von ${own ? 'thermoctl' : 'Zigbee2MQTT'}: ${raw}` : null,
     };
   }
+  // Zeitangaben: „bis zu drei Minuten“ ist die feste Wartezeit des Servers (`REQUEST_WINDOW_S`, 180 s),
+  // danach meldet die Seite „Abruf ohne Ergebnis“. Keine kürzere Angabe, sonst hält man zwei Minuten
+  // Warten schon für einen Fehler (Abnahme Runde 8).
   if (map.state === 'requested') {
-    return { tone: 'info', text: 'Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab. Das kann einige Minuten dauern, die Seite lädt selbst nach.' };
+    return { tone: 'info', text: 'Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab, thermoctl wartet bis zu drei Minuten. Die Seite lädt selbst nach.' };
   }
   if (map.state === 'none') {
     return {
       tone: 'info',
-      text: 'Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; das dauert je nach Netz etwa eine Minute.',
+      text: 'Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; thermoctl wartet bis zu drei Minuten auf die Antwort.',
     };
   }
   return null;

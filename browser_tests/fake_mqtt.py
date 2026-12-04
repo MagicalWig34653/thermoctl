@@ -190,6 +190,12 @@ class FakeBroker:
         if topic == self.request_topic and self.mode != "silent":
             threading.Thread(target=self._answer, args=(self.mode,), daemon=True).start()
 
+    def answer_late(self, mode: Mode = "ok") -> None:
+        """Antwortet jetzt, auch nach Ablauf der Wartezeit von thermoctl (späte Karte)."""
+        self._fan_out(self.response_topic, json.dumps(
+            self._error if mode == "error" else _fresh(self._ok)
+        ).encode("utf-8"))
+
     def _answer(self, mode: Mode) -> None:
         self.gate.wait(30)
         time.sleep(0.05)

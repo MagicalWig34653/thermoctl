@@ -2,14 +2,15 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Zigbee-Netzkarte, Abnahme Runde 6, Codex-Kreuzreview und -Nachprüfung Runde 7 nachgezogen (Karte 1E9E3185,
-  Zweig `fix/zigbee-runde7`):** Der Hinweis bei ausbleibender verwertbarer Antwort („Abruf ohne Ergebnis“) sagt
-  kürzer, was passiert ist, mögliche Gründe und was zu tun ist, mit Weg zu Broker und Basis-Topic; bei 30 Geräten auf
-  390 px stehen beide schwachen Geräte im ersten Ausschnitt, mit derselben Anordnung wie bei 1280 px; nach
-  390 → 1280 → 390 px kommt der erste Ausschnitt wieder, auch bei schnellem Wechsel, denn eigenes Verschieben zählt
-  nur nach echter Eingabe am Bereich; Beschriftungen liegen auf deckender Fläche; „Karte neu abrufen“ steht bei 1280 px in jedem
-  Zustand an derselben Stelle; die Seite sagt „Gerät“ statt „Knoten“, der Vorlesetext beugt Einzahl und Mehrzahl.
-  Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
+- **Zigbee-Netzkarte, Abnahme Runde 8 und Review von PR #24 nachgezogen (Karte 1E9E3185, Zweig
+  `fix/zigbee-runde8`):** „Abruf ohne Ergebnis“ ist ein Fehlerzustand: Abzeichen und Hinweis rot wie bei „Fehler“,
+  auch mit älterer Karte ohne Zusatz „Veraltet“. Die Angaben zur Wartezeit eines Abrufs („Keine Karte“, „Abruf
+  läuft“) sagen „thermoctl wartet bis zu drei Minuten“, passend zu `REQUEST_WINDOW_S` (180 s; ein Test liest den Wert
+  aus dem Server). Der Hinweis zur Zeitüberschreitung ist kurz (263 bis 343 Zeichen statt 509 bis 592) und nennt
+  die Handlung zuerst. Eine Karte, die nach Ablauf doch noch kommt, nimmt der Server an, und die Seite zeigt sie
+  von selbst: Nach der Zeitüberschreitung lädt sie alle 15 s weiter nach (während des Abrufs alle 5 s). In der
+  schmalen Geräteliste steht „Räume:“ nur bei mehreren Räumen, sonst „Raum:“ (auch „Raum: —“); nach jeder
+  Beschriftung steht ein echtes Leerzeichen. Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
 - **Gateway-Datenpunkt:** `thermoctl datenpunkt` erstellt eine geprüfte Online-Kopie der SQLite-DB
   oder einen transaktionalen MariaDB-Dump und hält die beiden jüngsten Datenpunkte vor. Optionale
   Zigbee2MQTT- und Matter-Speicher dienen der Notfallwiederherstellung. Der Watchdog kann die
@@ -144,12 +145,18 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   thermoctl). Sendet Zigbee2MQTT einen
   Fehler ohne Text, bleibt `error` leer, statt dass thermoctl einen Rohtext erfindet.
   Kommt auf einen Abruf binnen 180 s keine verwertbare Antwort (weder Karte noch erkannter Fehler; auch eine
-  empfangene, aber unbrauchbare Antwort endet so), steht oben „Abruf ohne Ergebnis“ (mit älterer Karte „Veraltet –
-  Abruf ohne Ergebnis“), und der Hinweis sagt, dass thermoctl die Anfrage über MQTT gesendet hat und innerhalb von
-  drei Minuten keine verwertbare Antwort kam, nennt mögliche Gründe ohne einen als sicher hinzustellen (Zigbee2MQTT läuft nicht,
-  anderer Broker, anderes Basis-Topic, großes Netz braucht länger) und was zu tun ist; Broker und Basis-Topic stehen
-  unter „System & Betrieb › Verbindungen“ im Abschnitt „Zigbee2MQTT“ bzw. „Zigbee2MQTT (extern)“ (Link wie unten nur
-  mit Zugriff); „Stand der Karte“ und „Angezeigt wird die ältere Karte“ bleiben. Im Kopf steht „Karte neu abrufen“
+  empfangene, aber unbrauchbare Antwort endet so), steht oben rot „Abruf ohne Ergebnis“, und der rote Hinweis sagt
+  „Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt
+  wie thermoctl (System & Betrieb › Verbindungen, Abschnitt „Zigbee2MQTT“), dann erneut abrufen. Kommt die Karte
+  später, erscheint sie hier von selbst.“, bei externer Quelle „Zigbee2MQTT (extern)“; der Weg ist ein Link nur mit
+  Zugriff, sonst Text mit „öffnet nur, wer die Anlage verwaltet“. Zuletzt steht wie bei „Fehler“ „Angezeigt wird die
+  ältere Karte.“ bzw. „Es liegt noch keine Karte vor.“, bei einer älteren Karte ohne Geräte keiner der beiden Sätze
+  (den Stand nennt die Zeile „Stand: …“ darüber). Der Server
+  nimmt eine späte Karte an; die Seite lädt nach der Zeitüberschreitung alle 15 s nach, solange der Zustand anhält
+  (`pollIntervalMs`), der Abrufknopf dreht sich dabei nicht. Läuft ein Abruf oder gibt es noch keine Karte, sagt
+  der Hinweis „thermoctl wartet bis zu drei Minuten“; „In ein paar Minuten erneut abrufen“ bei „Fehler“ ist ein Rat
+  zum nächsten Versuch und bleibt so. In der Geräteliste steht in der schmalen Ansicht „Räume:“ nur bei mehreren
+  Räumen, sonst „Raum:“ (andere Seiten mit derselben Beschriftung sind davon nicht erfasst). Im Kopf steht „Karte neu abrufen“
   ab `sm` in einer eigenen rechten Spalte, bei 1280 px in jedem Zustand an derselben Stelle (Browsertest).
   Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
   Person steht, sonst der Weg in Worten; der Link steht im Absatz und bleibt damit auch auf Touch-Geräten Fließtext
