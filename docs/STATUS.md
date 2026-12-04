@@ -77,7 +77,13 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
   Abbild fände seine Spalte womöglich nicht mehr. Container-Start und `check_schema` verweigern
-  dann den Rückfall; Ausweg ist die Datensicherung von vor dem Upgrade. Eine unbekannte
+  dann den Rückfall; Ausweg ist die Datensicherung von vor dem Upgrade. Das gilt nur, solange
+  jede Freigabe einen eigenen Alembic-Head trägt, denn die Basis erkennt Freigaben allein an
+  ihrer Revision (v0.26.0 bis v0.28.0 teilen sich `a4d9c7e2b815`; ein Sprung über eine solche
+  Freigabe begänne an der Basis und vermerkte einen Rückfall). Deshalb hält `docker.yml` bei
+  einem Tag `v*` vor Bau und Push an, wenn der Head gleich `ROLLBACK_BASE_REVISION` ist oder
+  es mehrere Heads gibt (`tools/freigabe_pruefung.py`); Abhilfe ist eine leere
+  Markierungsmigration vor dem Tag (`CLAUDE.md`, Release-Schritt 1). Eine unbekannte
   Revision oder eine Basis, die der Verlauf nicht kennt, ergibt ebenfalls keinen Vermerk.
   Belegt in `tests/test_schema_rollback.py` (Basis, Zwischenstand, Sprung über die Basis).
   **Release-Schritt:** Nach dem Tag `vX` `ROLLBACK_BASE_REVISION` auf den Head von `vX` setzen.
