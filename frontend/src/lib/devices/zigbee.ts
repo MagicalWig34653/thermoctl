@@ -13,6 +13,8 @@ export const GOOD_FROM = 130;
 
 export const LQI_NOTE = 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.';
 export const POLL_INTERVAL_MS = 5000;
+/** Nachladen nach einem Abruf ohne Ergebnis: seltener, aber weiter (siehe `pollIntervalMs`). */
+export const LATE_POLL_INTERVAL_MS = 15_000;
 /** Leere Karte (Zigbee2MQTT hat geantwortet, aber ohne Geräte): Grund und nächster Schritt. */
 export const EMPTY_MAP_TEXT =
   'Zigbee2MQTT hat eine Karte ohne Geräte geliefert. Meist sind noch keine Geräte gekoppelt: '
@@ -212,10 +214,15 @@ export function canRefresh(map: ZigbeeMap, nowMs: number, localUntilMs: number |
   return throttleRemainingS(map, nowMs, localUntilMs) === 0;
 }
 
-/** Läuft eine Anfrage, wird alle paar Sekunden nachgeladen. Das Ende bestimmt der Server:
- *  `request_timed_out` (Anfrage älter als 180 s ohne Antwort) beendet das Nachladen. */
-export function pollingDue(state: ZigbeeMapState, timedOut: boolean): boolean {
-  return state === 'requested' && !timedOut;
+/** Takt des Nachladens in ms, `null` = keins. Läuft eine Anfrage, alle 5 s. Nach Ablauf der Wartezeit
+ *  (`request_timed_out`, 180 s ohne Antwort) nimmt der Server eine späte Karte weiter an
+ *  (`ZigbeeMapState.accept`), und `request_timed_out` endet damit; die Seite lädt deshalb alle 15 s weiter
+ *  nach, damit die späte Karte von selbst erscheint, wie der Hinweis sagt. Das gilt, solange der Zustand
+ *  anhält, also auch über die Drosselung hinaus, bis eine Antwort kommt oder neu abgerufen wird
+ *  (Review PR #24). */
+export function pollIntervalMs(state: ZigbeeMapState, timedOut: boolean): number | null {
+  if (timedOut) return LATE_POLL_INTERVAL_MS;
+  return state === 'requested' ? POLL_INTERVAL_MS : null;
 }
 
 /** „Erneut abrufbar in …“ gibt es nicht, solange eine Anfrage wirklich läuft; der Knopf verweist
@@ -307,7 +314,8 @@ const CONNECTIONS_LABEL = (() => {
 // kurz und die Handlung zuerst, welche Karte zu sehen ist, steht zuletzt.
 const TIMEOUT_HEAD = 'Kein Ergebnis nach drei Minuten.';
 const TIMEOUT_CHECK = 'Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt wie thermoctl (';
-const TIMEOUT_AGAIN = 'dann erneut abrufen.';
+// Eine späte Karte nimmt der Server weiter an, und die Seite lädt nach Ablauf weiter nach (`pollIntervalMs`).
+const TIMEOUT_AGAIN = 'dann erneut abrufen. Kommt die Karte später, erscheint sie hier von selbst.';
 
 const RETRY = 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von';
 /** Code von thermoctl, wenn es eine Antwort über einer Größengrenze verwirft (`TOO_LARGE_CODE`). */
@@ -401,12 +409,12 @@ export function pageNotice(
   // danach meldet die Seite „Abruf ohne Ergebnis“. Keine kürzere Angabe, sonst hält man zwei Minuten
   // Warten schon für einen Fehler (Abnahme Runde 8).
   if (map.state === 'requested') {
-    return { tone: 'info', text: 'Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab. Das kann bis zu drei Minuten dauern, die Seite lädt selbst nach.' };
+    return { tone: 'info', text: 'Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab, thermoctl wartet bis zu drei Minuten. Die Seite lädt selbst nach.' };
   }
   if (map.state === 'none') {
     return {
       tone: 'info',
-      text: 'Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; das dauert je nach Netz bis zu drei Minuten.',
+      text: 'Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; thermoctl wartet bis zu drei Minuten auf die Antwort.',
     };
   }
   return null;

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
-  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, SCROLL_SLIDE_MS, USER_INPUT_WINDOW_MS, canRefresh, diagramLabel, initialAlignment, userScrollDetector, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
+  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LATE_POLL_INTERVAL_MS, LQI_NOTE, POLL_INTERVAL_MS, SCROLL_SLIDE_MS, USER_INPUT_WINDOW_MS, canRefresh, diagramLabel, initialAlignment, userScrollDetector, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollIntervalMs, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, roomsLabel, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { PageNotice } from '../src/lib/devices/zigbee.ts';
@@ -77,12 +77,24 @@ test('Knopf „Karte neu abrufen“: gesperrt bei Drosselung, laufender Anfrage,
   assert.equal(canRefresh(fixture('none'), after, null, false), true, 'noch nie abgerufen');
 });
 
-test('Nachladen nur während „requested“ und höchstens drei Minuten', () => {
-  assert.equal(pollingDue('requested', false), true);
-  assert.equal(pollingDue('requested', true), false, 'Server meldet: ohne Antwort, Nachladen endet');
-  assert.equal(pollingDue('ok', false), false);
-  assert.equal(pollingDue('none', false), false);
-  assert.equal(pollingDue('error', false), false);
+test('Nachladen: während der Abruf läuft alle 5 s, nach Ablauf langsamer weiter (Review PR #24)', () => {
+  assert.equal(pollIntervalMs('requested', false), POLL_INTERVAL_MS);
+  assert.equal(POLL_INTERVAL_MS, 5000);
+  // Nach 180 s ohne Antwort nimmt der Server eine späte Karte weiter an (`ZigbeeMapState.accept`), und
+  // `request_timed_out` endet damit. Die Seite lädt deshalb weiter nach, nur seltener, damit die späte
+  // Karte von selbst erscheint, wie der Hinweis sagt; ohne Ende, solange der Zustand anhält, also auch
+  // über die Drosselung (300 s) hinaus. Der Server meldet `state` dann je nach älterer Karte unterschiedlich.
+  for (const state of ['requested', 'ok', 'none'] as const) {
+    assert.equal(pollIntervalMs(state, true), LATE_POLL_INTERVAL_MS, state);
+  }
+  assert.ok(LATE_POLL_INTERVAL_MS > POLL_INTERVAL_MS && LATE_POLL_INTERVAL_MS <= 15_000);
+  // Ohne laufenden oder ausgebliebenen Abruf wird nicht nachgeladen.
+  for (const state of ['ok', 'none', 'error'] as const) assert.equal(pollIntervalMs(state, false), null, state);
+  // Die Fixture der Zeitüberschreitung lädt nach, die einer fertigen Karte nicht.
+  const t = fixture('timeout');
+  assert.equal(pollIntervalMs(t.state, t.request_timed_out), LATE_POLL_INTERVAL_MS);
+  const ok = fixture('ok');
+  assert.equal(pollIntervalMs(ok.state, ok.request_timed_out), null);
 });
 
 test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher Hinweis, Knopf bedienbar', () => {
@@ -115,7 +127,8 @@ test('Abruf ohne Ergebnis (Abnahme Runde 8): kurz, die Handlung zuerst, Weg und 
   // sondern sagt, was zu prüfen ist, und wo.
   const HEAD = 'Kein Ergebnis nach drei Minuten.';
   const DO = 'Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt wie thermoctl (';
-  const AGAIN = 'dann erneut abrufen.';
+  // Kommt die Karte doch noch, nimmt der Server sie an und die Seite lädt sie von selbst (pollIntervalMs).
+  const AGAIN = 'dann erneut abrufen. Kommt die Karte später, erscheint sie hier von selbst.';
   const OLDER = 'Angezeigt wird die ältere Karte.';
   // Mit Recht auf „Verbindungen“: der Weg als Link in der Klammer.
   const admin = pageNotice(m, now, { connections: true })!;
@@ -137,25 +150,28 @@ test('Abruf ohne Ergebnis (Abnahme Runde 8): kurz, die Handlung zuerst, Weg und 
   // Ältere Karte ohne Geräte: wie bei „Fehler“ kein Satz zur Karte (zu sehen ist keine, den Stand
   // nennt die Zeile darüber).
   const empty = pageNotice({ ...m, nodes: [], links: [] }, now, { connections: true })!;
-  assert.match(shown(empty), /erneut abrufen\.$/);
+  assert.match(shown(empty), /erscheint sie hier von selbst\.$/);
   // Externe Quelle: der Abschnitt heißt dort „Zigbee2MQTT (extern)“.
   const external = { ...m, source: { kind: 'external' as const, host: 'z2m.example.invalid' } };
   const ext = pageNotice(external, now, { connections: true })!;
   assert.match(ext.link!.after, /^, Abschnitt „Zigbee2MQTT \(extern\)“\), /);
   const extReader = pageNotice(external, now)!;
   assert.match(extReader.text, /Abschnitt „Zigbee2MQTT \(extern\)“; öffnet nur, wer die Anlage verwaltet\)/);
-  // Handlung vor dem Zustand der Karte, Ursache nicht behauptet, nichts, was ein erneuter Abruf nicht ändert.
+  // Handlung vor dem Zustand der Karte, keine Ursache behauptet. Dass die Karte nur später kommt (etwa
+  // bei einem großen Netz), deckt der Satz zur späten Karte ab, ohne es als Grund hinzustellen.
   const all = [admin, reader, none, empty, ext, extReader].map(shown);
   for (const t of all) {
     const map = t.search(/Angezeigt wird|Es liegt noch/);
     assert.ok(map === -1 || t.indexOf('Prüfen, ob') < map, t);
     assert.doesNotMatch(t, /Stand/, 'den Stand nennt die Zeile „Stand: …“ über dem Hinweis');
-    assert.doesNotMatch(t, /\bweil\b|\bliegt daran\b|\bist ausgefallen\b|großes Netz/);
+    assert.doesNotMatch(t, /\bweil\b|\bliegt daran\b|\bist ausgefallen\b/);
+    assert.match(t, /Kommt die Karte später, erscheint sie hier von selbst\./);
   }
-  // Kurz: mit Recht höchstens 300 Zeichen; ohne Recht kommt „öffnet nur, wer die Anlage verwaltet“
-  // dazu (längster Fall: externe Quelle mit älterer Karte, 288 Zeichen). Vorher 509 bis 592.
-  for (const t of [admin, none, empty, ext].map(shown)) assert.ok(t.length <= 300, `${t.length}: ${t}`);
-  for (const t of [reader, extReader].map(shown)) assert.ok(t.length <= 315, `${t.length}: ${t}`);
+  // Kurz: mit Recht höchstens 305 Zeichen, ohne Recht kommt „öffnet nur, wer die Anlage verwaltet“
+  // dazu, höchstens 345 (längster Fall jeweils: externe Quelle mit älterer Karte, 305 bzw. 343 Zeichen;
+  // der Satz zur späten Karte kostet 54). Vorher 509 bis 592.
+  for (const t of [admin, none, empty, ext].map(shown)) assert.ok(t.length <= 305, `${t.length}: ${t}`);
+  for (const t of [reader, extReader].map(shown)) assert.ok(t.length <= 345, `${t.length}: ${t}`);
 });
 
 test('Signalfarbe (Abnahme Runde 8): Abzeichen und Hinweis haben in jedem Fehlerzustand denselben Ton', () => {
@@ -217,6 +233,11 @@ test('Zeitangaben (Abnahme Runde 8): kein Hinweis verspricht weniger als die War
     ['Zeitüberschreitung ohne Karte', pageNotice({ ...timeout, state: 'none', taken_at: null, nodes: [], links: [] }, now)!.text],
     ['Zeitüberschreitung mit Recht', pageNotice({ ...timeout, taken_at: null }, now, { connections: true })!.text],
   ];
+  // Die 180 s sind die Wartezeit von thermoctl, keine Zusage, wie lange das Netz braucht (Review PR #24).
+  for (const [name, text] of texts.slice(0, 2)) {
+    assert.match(text, /thermoctl wartet bis zu drei Minuten/, name);
+    assert.doesNotMatch(text, /je nach Netz|dauer/, name);
+  }
   for (const [name, text] of texts) {
     const ds = durations(text);
     assert.ok(ds.length > 0, `${name}: nennt eine Zeit („${text}“)`);

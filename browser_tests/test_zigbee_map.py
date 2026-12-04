@@ -482,9 +482,19 @@ def test_unanswered_request_is_not_shown_as_current(
         _assert_red_like_the_badge(page)
         expect(page.get_by_test_id("zg-refresh")).to_be_enabled()
         expect(page.locator("[data-node]")).to_have_count(12)
+        # Review PR #24: Eine späte Karte nimmt der Server noch an. Die Seite lädt nach Ablauf
+        # seltener (15 s statt 5 s), aber weiter nach und zeigt sie von selbst, ohne Neuladen.
+        # Der Knopf dreht sich dabei nicht: Es läuft keine Anfrage mehr, nur das späte Nachladen.
+        expect(page.get_by_test_id("zg-refresh").locator("svg")).not_to_have_class(
+            re.compile(r"\banimate-spin\b")
+        )
         gets = backend.gets
-        page.wait_for_timeout(6500)  # länger als das Nachladeintervall: es wird nicht nachgeladen
-        assert backend.gets == gets
+        backend.get_queue = [fixture("ok", taken_ago_s=0, next_in_s=None)]
+        page.wait_for_timeout(6500)  # länger als das Intervall eines laufenden Abrufs
+        assert backend.gets == gets, "nach Ablauf nicht im 5-s-Takt"
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=12_000)
+        assert backend.gets == gets + 1
+        expect(page.get_by_test_id("zg-notices").get_by_role("alert")).to_have_count(0)
         assert errors == []
     finally:
         page.context.close()
@@ -496,7 +506,7 @@ def test_unanswered_request_is_not_shown_as_current(
 TIMEOUT_DO = (
     "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und "
     "dasselbe Basis-Topic nutzt wie thermoctl (System & Betrieb › Verbindungen, Abschnitt "
-    "„Zigbee2MQTT“), dann erneut abrufen."
+    "„Zigbee2MQTT“), dann erneut abrufen. Kommt die Karte später, erscheint sie hier von selbst."
 )
 # Wie bei „Fehler“ ohne Stand: den nennt die Zeile „Stand: …“ über dem Hinweis.
 TIMEOUT_OLDER_MAP = "Angezeigt wird die ältere Karte."
@@ -551,12 +561,12 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-aeltere-karte",
-            "Runde 8: Der Hinweis ist kurz (241 statt 544 Zeichen) und nennt die Handlung "
-            "zuerst: „Kein Ergebnis nach drei Minuten. Prüfen, ob …, dann erneut abrufen.“, "
-            "zuletzt „Angezeigt wird die ältere Karte.“ (der Stand steht darüber); „System & "
-            "Betrieb › Verbindungen“ ist ein Link. "
-            "Abzeichen „Abruf ohne Ergebnis“ und Hinweis beide rot wie bei „Fehler“. Daneben "
-            "„Erneut abrufbar in …“ beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
+            "Runde 8: Der Hinweis nennt die Handlung zuerst („Kein Ergebnis nach drei Minuten. "
+            "Prüfen, ob …, dann erneut abrufen.“), dann „Kommt die Karte später, erscheint sie "
+            "hier von selbst.“ (die Seite lädt weiter nach), zuletzt „Angezeigt wird die ältere "
+            "Karte.“ (der Stand steht darüber); „System & Betrieb › Verbindungen“ ist ein Link. "
+            "Abzeichen und Hinweis beide rot wie bei „Fehler“. Daneben „Erneut abrufbar in …“ "
+            "beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
             notices, block="center",
         )
         _assert_timeout_link_leads_to_broker_and_topic(page, "zigbee2mqtt")
@@ -722,11 +732,11 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
 
 # Abnahme Runde 8: dieselbe Zeitangabe wie die feste Wartezeit des Servers (180 s).
 NO_MAP_NOTICE = (
-    "Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; das dauert je "
-    "nach Netz bis zu drei Minuten."
+    "Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; thermoctl "
+    "wartet bis zu drei Minuten auf die Antwort."
 )
 REQUESTED_NOTICE = (
-    "Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab. Das kann bis zu drei Minuten dauern, die "
+    "Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab, thermoctl wartet bis zu drei Minuten. Die "
     "Seite lädt selbst nach."
 )
 
@@ -756,9 +766,9 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         expect(page.get_by_test_id("zg-notices")).to_have_text(NO_MAP_NOTICE)
         _shot(
             page, scheme, width, "keine-karte",
-            "Runde 8: Der Hinweis sagt „bis zu drei Minuten“ (vorher „etwa eine Minute“), so lange "
-            "wie thermoctl höchstens auf die Karte wartet. Ohne Karte zeigt die Seite nur den "
-            "Abrufknopf.",
+            "Runde 8: Der Hinweis sagt „thermoctl wartet bis zu drei Minuten auf die Antwort“ "
+            "(vorher „etwa eine Minute“), die feste Wartezeit von thermoctl, keine Zusage, wie "
+            "lange das Netz braucht. Ohne Karte zeigt die Seite nur den Abrufknopf.",
             page.get_by_test_id("zg-notices"),
         )
         refresh = page.get_by_test_id("zg-refresh")
@@ -770,9 +780,9 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         expect(page.get_by_test_id("zg-notices")).to_have_text(REQUESTED_NOTICE)
         _shot(
             page, scheme, width, "abruf-laeuft",
-            "Runde 8: Der Hinweis sagt „bis zu drei Minuten“ (vorher „einige Minuten“), so lange "
-            "wie thermoctl höchstens auf die Karte wartet. Der Zustand „Wird abgerufen“ ist "
-            "erkennbar.",
+            "Runde 8: Der Hinweis sagt „thermoctl wartet bis zu drei Minuten“ (vorher „einige "
+            "Minuten“), die feste Wartezeit von thermoctl, keine Zusage, wie lange das Netz "
+            "braucht. Der Zustand „Wird abgerufen“ ist erkennbar.",
             page.get_by_test_id("zg-notices"),
         )
         broker.gate.set()
@@ -938,18 +948,25 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
                     _no_horizontal_scroll(timed_out)
                     _shot(
                         timed_out, scheme, width, "zeitueberschreitung",
-                        "Runde 8: Der Hinweis ist kurz und nennt die Handlung zuerst: „Kein "
-                        "Ergebnis nach drei Minuten. Prüfen, ob …, dann erneut abrufen.“, "
-                        "zuletzt „Es liegt noch keine Karte vor.“; „System & Betrieb › "
-                        "Verbindungen“ ist ein Link. Abzeichen und Hinweis beide rot wie bei "
-                        "„Fehler“ (echter Ablauf: thermoctl hat 180 s gewartet). Daneben "
-                        "„Erneut abrufbar in …“ beim gesperrten Knopf.",
+                        "Runde 8: Der Hinweis nennt die Handlung zuerst („Kein Ergebnis nach drei "
+                        "Minuten. Prüfen, ob …, dann erneut abrufen.“), dann „Kommt die Karte "
+                        "später, erscheint sie hier von selbst.“, zuletzt „Es liegt noch keine "
+                        "Karte vor.“; „System & Betrieb › Verbindungen“ ist ein Link. Abzeichen "
+                        "und Hinweis beide rot wie bei „Fehler“ (echter Ablauf: thermoctl hat 180 "
+                        "s gewartet). Daneben „Erneut abrufbar in …“ beim gesperrten Knopf.",
                         notices, block="center",
                     )
                     _assert_timeout_link_leads_to_broker_and_topic(timed_out, BASE_TOPIC)
                     assert shot_errors == []
                 finally:
                     timed_out.context.close()
+            # Review PR #24: Die Karte kommt nach Ablauf doch noch. Der Server nimmt sie an, die
+            # offene Seite lädt seltener, aber weiter nach und zeigt sie ohne Neuladen.
+            expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
+            broker.answer_late("ok")
+            expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+            expect(page.locator("[data-node]")).to_have_count(5)
+            expect(page.get_by_test_id("zg-notices").get_by_role("alert")).to_have_count(0)
         assert errors == []
     finally:
         page.context.close()
@@ -1107,7 +1124,8 @@ def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
 TIMEOUT_DO_WITHOUT_RIGHTS = (
     "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und "
     "dasselbe Basis-Topic nutzt wie thermoctl (System & Betrieb › Verbindungen, Abschnitt "
-    "„Zigbee2MQTT“; öffnet nur, wer die Anlage verwaltet), dann erneut abrufen."
+    "„Zigbee2MQTT“; öffnet nur, wer die Anlage verwaltet), dann erneut abrufen. Kommt die Karte "
+    "später, erscheint sie hier von selbst."
 )
 
 
@@ -1134,12 +1152,12 @@ def test_unanswered_request_tells_a_reader_the_way_without_link(
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-ohne-rechte",
-            "Runde 8: Der Hinweis ist kurz und nennt die Handlung zuerst („Prüfen, ob …, dann "
-            "erneut abrufen.“), zuletzt „Angezeigt wird die ältere Karte.“ Angemeldet ohne das "
-            "Recht, die Anlage zu verwalten (nur Geräte lesen): „System & Betrieb › "
-            "Verbindungen“ steht als Text, nicht als Link, mit „öffnet nur, wer die Anlage "
-            "verwaltet“. Abzeichen und Hinweis beide rot wie bei „Fehler“. (Zustand aus der "
-            "Fixture, nicht live.)",
+            "Runde 8: Der Hinweis nennt die Handlung zuerst („Prüfen, ob …, dann erneut "
+            "abrufen.“), dann „Kommt die Karte später, erscheint sie hier von selbst.“, zuletzt "
+            "„Angezeigt wird die ältere Karte.“ Angemeldet ohne das Recht, die Anlage zu "
+            "verwalten (nur Geräte lesen): „System & Betrieb › Verbindungen“ steht als Text, "
+            "nicht als Link, mit „öffnet nur, wer die Anlage verwaltet“. Abzeichen und Hinweis "
+            "beide rot wie bei „Fehler“. (Zustand aus der Fixture, nicht live.)",
             notices, block="center",
         )
         assert errors == []

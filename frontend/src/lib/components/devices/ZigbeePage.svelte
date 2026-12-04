@@ -6,8 +6,8 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { toFailure } from '$lib/rooms/logic';
   import {
-    DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    diagramLabel, initialAlignment, initialScrollLeft, userScrollDetector, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge, roomsLabel,
+    DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
+    diagramLabel, initialAlignment, initialScrollLeft, userScrollDetector, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollIntervalMs, qualityLabel, qualityOfLqi, refreshFailure, relativeAge, roomsLabel,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
   import {
@@ -55,11 +55,14 @@
     };
   });
 
-  // Läuft eine Anfrage, wird alle paar Sekunden nachgeladen; der Server beendet das mit `request_timed_out`.
-  const polling = $derived(map ? pollingDue(map.state, map.request_timed_out) : false);
+  // Läuft eine Anfrage, wird alle 5 s nachgeladen; nach einem Abruf ohne Ergebnis alle 15 s, bis die
+  // späte Karte kommt oder neu abgerufen wird (`pollIntervalMs`).
+  const pollEvery = $derived(map ? pollIntervalMs(map.state, map.request_timed_out) : null);
+  // Der Knopf dreht sich nur, solange die Anfrage wirklich läuft, nicht beim späten Nachladen.
+  const running = $derived(map ? map.state === 'requested' && !map.request_timed_out : false);
   $effect(() => {
-    if (!polling) return;
-    const timer = setInterval(() => void load(), POLL_INTERVAL_MS);
+    if (pollEvery === null) return;
+    const timer = setInterval(() => void load(), pollEvery);
     return () => clearInterval(timer);
   });
 
@@ -294,7 +297,7 @@
         <span class="text-sm text-muted-foreground" id="zg-wait" data-testid="zg-wait">Erneut abrufbar in {formatRemaining(remaining)}</span>
       {/if}
       <Button disabled={!refreshable} onclick={refresh} aria-describedby={waitShown ? 'zg-wait' : undefined} data-testid="zg-refresh">
-        <RefreshCw size={16} aria-hidden="true" class={busy || polling ? 'animate-spin' : ''} />
+        <RefreshCw size={16} aria-hidden="true" class={busy || running ? 'animate-spin' : ''} />
         Karte neu abrufen
       </Button>
     </div>
