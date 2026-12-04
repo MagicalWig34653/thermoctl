@@ -42,8 +42,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Befehle, Optionen und zusätzliche Argumente enden mit Code 2, der Dienst startet nur mit
   `thermoctl` oder `thermoctl serve`. Eine gelungene, mit `n_minus_1_ausnahme` gekennzeichnete
   Migration nimmt `--grund migration-nicht-rueckfallfaehig` im Beobachtungsfenster zurück. Dafür gilt nur der
-  Datenpunkt von vor dem Update (`erstellen` hält ihn in `update-fenster.json` fest, bis `kopplung freigeben`; ein
-  zweites `erstellen` wird mit Code 1 abgelehnt und rotiert ihn nicht weg); die Wiederholung nach Erfolg oder nach abgebrochenem Funkteil endet mit 0. Ein
+  Datenpunkt von vor dem Update (`erstellen` hält ihn in `update-fenster.json` fest, bis `kopplung freigeben`; beide
+  `migration-…`-Gründe lehnen spätere Punkte ab, `erstellen` nennt die Kennung als `vor_dem_update`); die Wiederholung nach Erfolg oder nach abgebrochenem Funkteil endet mit 0. Ein
   abgebrochener Funkspeicher-Tausch hinterlässt `<verzeichnis>.restore-pending`: Matter-Bridge
   und `erstellen` verweigern dann, ein eigenständiges Zigbee2MQTT nicht. Broker-Vorlage `docs/gateway-mosquitto.acl`. Bedienung und Voraussetzungen stehen im
   [Datenpunkt-Handbuch](datenpunkt.md).

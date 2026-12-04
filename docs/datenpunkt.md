@@ -49,7 +49,8 @@ dem alten Abbild entsteht zwar ein gültiger Datenpunkt, aber kein Update-Fenste
    gebliebene Staging-Verzeichnisse (`.datenpunkt-*` mit der Herkunftsmarke
    `.thermoctl-staging`) räumt jeder Lauf weg; andere Verzeichnisse bleiben. MariaDB-Dumps gelten erst mit ihrer Endzeile
    `-- Dump completed` als vollständig.
-3. Der Watchdog merkt sich die zurückgegebene `datenpunkt`-Kennung.
+3. Der Watchdog merkt sich die zurückgegebene `datenpunkt`-Kennung, für die
+   Gründe `migration-…` die in `vor_dem_update` (unten).
    `kopplung freigeben` hebt beim bestätigten Update oder nach beendetem
    Rückfall die Sperre auf und schließt das Update-Fenster (unten). Der Befehl
    öffnet selbst kein Funkfenster. Er liest dafür die Datenbankkonfiguration und
@@ -172,16 +173,18 @@ Stand (Wiederholung, verlorener Exitcode), endet er mit 0, ohne sie anzufassen.
 es noch läuft; alle Daten seit dem Datenpunkt gehen verloren (`verlustminuten`).
 
 Welcher Punkt der „von vor dem Update“ ist, hält `erstellen` in der Ablage fest
-(`update-fenster.json`): den ersten Punkt, den ein Code (`head`) aufnimmt, solange
-die DB noch nicht auf diesem `head` steht. Spätere Punkte lösen ihn nicht ab,
-auch nicht bei unverändertem Migrationsstand (auf MariaDB kann dahinter schon ein
-halb geändertes Schema liegen), und die Rotation löscht ihn nicht. Ein weiteres
-`erstellen` während des Updates (etwa nach einem Stromausfall) ist deshalb
-harmlos: `migration-nicht-rueckfallfaehig` lehnt den neuen Punkt mit Code 1 ab und
-nennt den richtigen. `migration-fehlgeschlagen` lehnt ebenso einen Punkt ab, der
-schon eine gekennzeichnete Migration enthält. Neu festgehalten wird erst nach
-`kopplung freigeben`, bei anderem `head` oder nachdem eine der beiden
-Migrations-Wiederherstellungen genau den festgehaltenen Punkt zurückgespielt hat.
+(`update-fenster.json`) und nennt ihn in der Ausgabe als `vor_dem_update` (sonst
+`null`): den ersten Punkt, den ein Code (`head`) aufnimmt, solange die DB noch
+nicht auf diesem `head` steht. **Diese Kennung merkt sich der Watchdog für beide
+Gründe `migration-…`.** Spätere Punkte lösen sie nicht ab, auch nicht bei
+unverändertem Migrationsstand (auf MariaDB kann dahinter schon ein halb
+geändertes Schema liegen), und die Rotation löscht den Punkt nicht. Beide Gründe
+lehnen jeden anderen Punkt mit Code 1 ab und nennen den richtigen. Ohne Wirkung
+auf die DB endet `migration-nicht-rueckfallfaehig` nur dann mit 0, wenn genau
+dieser Punkt schon zurückgespielt wurde; der unveränderte Migrationsstand allein
+genügt nicht. Neu festgehalten wird erst nach `kopplung freigeben`, bei anderem
+`head` oder nachdem eine der beiden Migrations-Wiederherstellungen genau den
+festgehaltenen Punkt zurückgespielt hat.
 
 Deshalb ruft der Watchdog `kopplung freigeben` **nach jeder Bestätigung und nach
 jedem abgeschlossenen Rückfall** auf, auch ohne Funkspeicher. Das schließt das

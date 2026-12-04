@@ -422,8 +422,8 @@ def _undo_needs_db(root: Path, url: URL, name: str, revision: object) -> bool:
     if _restore_interrupted(url):
         return True
     current = _revision(url)
-    if current == revision:
-        return False
+    if current == revision and window["zurueckgespielt"]:
+        return False  # a repeat; without a restore the stamp alone proves nothing
     if not _marked_migration_between(revision, current):
         raise DatenpunktFehler(
             "Seit dem Datenpunkt ist keine als nicht rückfallfähig gekennzeichnete Migration "
@@ -434,18 +434,13 @@ def _undo_needs_db(root: Path, url: URL, name: str, revision: object) -> bool:
     return True
 
 
-def _refuse_half_updated_point(root: Path, name: str, revision: object) -> None:
-    """A point past a marked migration would report success for the old release."""
+def _refuse_later_point(root: Path, name: str) -> None:
+    """A later point may hold a half changed schema and would still report success."""
     window = _window(root)
-    if (
-        window is None or window["code_head"] != _code_head() or window["datenpunkt"] == name
-        or not isinstance(revision, str)
-    ):
-        return
-    if _marked_migration_between(str(window["revision"]), revision):
+    if window and window["code_head"] == _code_head() and window["datenpunkt"] != name:
         raise DatenpunktFehler(
-            "Dieser Datenpunkt enthält schon eine nicht rückfallfähige Migration des laufenden "
-            f"Updates. Den Datenpunkt {window['datenpunkt']} von vor dem Update zurückspielen."
+            f"Zum laufenden Update nur den Datenpunkt {window['datenpunkt']} zurückspielen: Er "
+            "hält den Stand vor dem Update, spätere können schon geänderte Daten enthalten."
         )
 
 
@@ -571,7 +566,12 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
             shutil.rmtree(old)
     sync_path(root)
     discard_kept(root)
-    return {"datenpunkt": name, "gesichert": ["db", *radio]}
+    return {
+        "datenpunkt": name,
+        "gesichert": ["db", *radio],
+        # The one the `migration-…` reasons accept; may be an earlier point.
+        "vor_dem_update": window["datenpunkt"] if window and window["code_head"] == head else None,
+    }
 
 
 def release_update(root: Path, url: URL) -> None:
@@ -677,7 +677,7 @@ def restore_point(
             "nicht rückfallfähigen Migration: --grund migration-nicht-rueckfallfaehig."
         )
     elif reason == "migration-fehlgeschlagen":
-        _refuse_half_updated_point(root, name, manifest.get("revision"))
+        _refuse_later_point(root, name)
     if reason == "migration-nicht-rueckfallfaehig":
         db_requested = _undo_needs_db(root, url, name, manifest.get("revision"))
     elif reason == "db-beschaedigt" and _db_done_radio_open(url, radio, damaged):
@@ -710,6 +710,10 @@ def restore_point(
                 previous = None if mariadb_restore_pending(url) else _keep(root, root) / db_name
                 mariadb_restore(url, point / db_name, previous)
         restored.append("db")
+        window = _window(root) if reason.startswith("migration-") else None
+        if window and window["datenpunkt"] == name:
+            # Known clean again: a repeat succeeds, the next `erstellen` may start over.
+            write_own(root / WINDOW, json.dumps({**window, "zurueckgespielt": True}))
     for part in damaged:
         dest = radio[part]
         with _staging(dest.parent, _RESTORE_STAGING) as temp:
@@ -721,11 +725,6 @@ def restore_point(
                 marker=restore_marker(dest),
             )
         restored.append(part)
-    if reason.startswith("migration-"):
-        window = _window(root)
-        if window and window["datenpunkt"] == name:
-            # Known clean again: the next `erstellen` may record a newer state.
-            write_own(root / WINDOW, json.dumps({**window, "zurueckgespielt": True}))
     minutes, basis = _loss(manifest["zeit"])
     return {
         "wiederhergestellt": restored,
