@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Matter-Geräte direkt anlernen (Karte 0A9E8D1D):** Nur Entwurf,
+  [matter-anlernen.md](matter-anlernen.md); nichts gebaut. Als Nächstes: Entscheidungen E1–E6
+  durch den Projektinhaber, danach Schritt 2 im virtuellen Matter-Netz.
 - **`opentelemetry-api` auf <1.46 gepinnt (2026-12-04):** 1.46.0 bricht die eingebaute
   Telemetrie von FastAPI 0.165 (`get_logger`-Signatur); jede Anfrage endete in 500, der
   Docker-Smoke und die N−1-Prüfung wurden rot. Aufheben, sobald FastAPI angepasst ist

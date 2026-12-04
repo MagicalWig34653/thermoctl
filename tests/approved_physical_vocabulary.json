@@ -840,6 +840,23 @@
     ],
     "docs/entscheidungen.md": [
       "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert"
+    ],
+    "docs/matter-anlernen.md": [
+      "4. **Befehle:** Schalten und Sollwert kommen am Gerät an; retained und unbekannte",
+      "Betriebsart „selbstregelnd mit Istwertvorgabe“ gibt es für Matter-Ventile deshalb",
+      "Controller nicht um. Ob ein konkretes Ventil den Sollwert dann hält, ist je Modell",
+      "Ein Relais, das beim Ausfall eingeschaltet bleibt, heizt weiter. Beim Anlernen setzt",
+      "Schlafverhalten, herstellerspezifisches Ventilverhalten.",
+      "daraus `SystemMode = Heat` mit Notsollwert; geräteeigene Zeitpläne schaltet der",
+      "die Vorgängerversion sieht die Geräte, empfängt und schaltet sie aber nicht).",
+      "einen Aktor schalten. thermoctl behandelt das wie fremde Eingriffe bei Zigbee: Der",
+      "thermoctl schreibt `+/set`. Wer dort Zustände fälschen kann, steuert die Heizung.",
+      "| Aktor weg | Befehl scheitert → bestehende Meldung „Schaltbefehl gescheitert“; Wiederholung im nächsten Zyklus. Der Dienst **puffert keine** Befehle für später |",
+      "| E4 | Welche Geräte zuerst? | Fühler (Temperatur, Feuchte) und Kontakt; Schaltaktor und Ventil erst, wenn die Tests zu Befehlsfehlern grün sind. | alle vier Arten zugleich |",
+      "| E5 | Matter-Aktoren scharf schalten? | Erst nach Prüfung mit einem echten Gerät je Modellart; bis dahin Beta mit Hinweis in der Zuordnung. | ohne Sonderregel, nur die globale Scharfschaltung |",
+      "| On/Off Plug-in Unit oder Relais (`OnOff`) | `state` | Schaltaktor |",
+      "| Thermostat (`Thermostat`) | `local_temperature`, `occupied_heating_setpoint`, `system_mode`, `running_state`; `position`, falls gemeldet | Aktor (Thermostatventil), optional Fühler |",
+      "| thermoctl weg | Aktor behält seinen letzten Zustand (wie bei Zigbee heute) |"
     ]
   }
 }
