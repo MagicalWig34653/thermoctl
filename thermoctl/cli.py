@@ -14,8 +14,12 @@ def main() -> None:
     if sys.argv[1:2] == ["datenpunkt"]:
         run_datenpunkt(sys.argv[2:])
         return
+    if sys.argv[1:] and sys.argv[1:] != ["matter-zones"]:
+        # Never fall through to the service: after a slot rollback an unknown
+        # command would start the heating on the database that was to be replaced.
+        print(f"Unbekannter Befehl: {sys.argv[1]}", file=sys.stderr)
+        raise SystemExit(2)
     settings = get_settings()
-    # Unbekannte Argumente starten wie bisher den Dienst.
     if sys.argv[1:] == ["matter-zones"]:
         engine = create_engine_from_settings(settings)
         try:

@@ -9,7 +9,7 @@ import shutil
 import stat
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -33,6 +33,7 @@ from thermoctl.db.datenpunkt_db import (
     sqlite_restore_marker,
     sqlite_valid,
 )
+from thermoctl.db.migration_lock import sqlite_use_lock
 from thermoctl.db.schema_state import database_heads, migration_head
 
 POINT_NAME = re.compile(r"[0-9]{8}T[0-9]{6}\.[0-9]{6}Z-[0-9a-f]{12}")
@@ -45,6 +46,7 @@ KEPT = "vor-wiederherstellung.json"
 _KEPT_PREFIX = ".vor-wiederherstellung-"
 _STAGING = ".datenpunkt-"
 _RESTORE_STAGING = ".datenpunkt-restore-"
+_STAGING_MARK = ".thermoctl-staging"
 # Room the running service keeps for its own writes while a point is staged.
 _SPACE_MARGIN = 64 * 1024 * 1024
 _BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
@@ -150,10 +152,22 @@ def _sync_tree(path: Path) -> None:
         sync_path(entry)
 
 
+@contextmanager
+def _staging(parent: Path, prefix: str) -> Iterator[Path]:
+    """A temporary directory that says it is ours, so a later run may remove it."""
+    with TemporaryDirectory(prefix=prefix, dir=parent) as temporary:
+        (Path(temporary) / _STAGING_MARK).touch(mode=0o600)
+        yield Path(temporary)
+
+
 def _remove_staging(parent: Path, prefix: str) -> None:
-    """Remove staging directories a power cut left behind (under the store lock)."""
+    """Remove staging directories a power cut left behind (under the store lock).
+
+    The parents of the database and radio storage are not ours: the name alone
+    proves nothing, only the mark `_staging` wrote does.
+    """
     for path in parent.glob(f"{prefix}*"):
-        if path.is_dir() and not path.is_symlink():
+        if path.is_dir() and not path.is_symlink() and (path / _STAGING_MARK).is_file():
             shutil.rmtree(path)
 
 
@@ -311,8 +325,8 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
     created, boot = datetime.now(UTC), _boot_clock()
     name = f"{created:%Y%m%dT%H%M%S.%fZ}-{uuid4().hex[:12]}"
     # Close all files and sync the directory before making the point visible.
-    with TemporaryDirectory(prefix=_STAGING, dir=root) as temporary:
-        stage = Path(temporary) / name
+    with _staging(root, _STAGING) as temporary:
+        stage = temporary / name
         stage.mkdir(mode=0o700)
         with database_lock(url, require_innodb=True):
             if db_name == "thermoctl.sqlite":
@@ -373,7 +387,12 @@ def _publish_restore(
             sync_path(marker.parent)
         previous = keep()
         for old in old_files:
-            old.rename(previous / old.name)
+            if old == target and old.is_file():
+                # The database path never goes missing: a release that does not
+                # know the marker would create an empty database there.
+                os.link(old, previous / old.name)
+            else:
+                old.rename(previous / old.name)
         sync_path(previous)
         # This boundary ensures that WAL/journal files from the previous DB cannot
         # reappear alongside the replacement after a power interruption.
@@ -422,7 +441,8 @@ def restore_point(
 
     restored = []
     if db_requested:
-        with database_lock(url):
+        # Exclusive until the new files are in place: no service can open them meanwhile.
+        with database_lock(url), sqlite_use_lock(str(url), exclusive=True) or nullcontext():
             if db_name == "thermoctl.sqlite":
                 target = sqlite_path(url)
                 if (
@@ -431,8 +451,8 @@ def restore_point(
                 ):
                     raise DatenpunktFehler("SQLite-integrity_check meldet keine Beschädigung.")
                 # Copy to the target filesystem, then publish by rename.
-                with TemporaryDirectory(prefix=_RESTORE_STAGING, dir=target.parent) as temp:
-                    stage = Path(temp) / "db"
+                with _staging(target.parent, _RESTORE_STAGING) as temp:
+                    stage = temp / "db"
                     sqlite_backup(point / db_name, stage)
                     sync_path(stage)
                     # Last check before the rename: writes to the replaced file would be lost.
@@ -448,8 +468,8 @@ def restore_point(
         restored.append("db")
     for part in damaged:
         dest = radio[part]
-        with TemporaryDirectory(prefix=_RESTORE_STAGING, dir=dest.parent) as temp:
-            stage = Path(temp) / part
+        with _staging(dest.parent, _RESTORE_STAGING) as temp:
+            stage = temp / part
             shutil.copytree(point / part, stage)
             _sync_tree(stage)
             _publish_restore(stage, dest, partial(_keep, root, dest.parent))

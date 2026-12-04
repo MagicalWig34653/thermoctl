@@ -34,14 +34,21 @@ def _arguments(args: list[str]) -> argparse.Namespace:
     for command in (create, restore):
         command.add_argument("--z2m", type=Path, help="Lokales Zigbee2MQTT-Datenverzeichnis")
         command.add_argument("--matter", type=Path, help="Lokales Matter-Speicherverzeichnis")
-    create.add_argument("--funkspeicher-gestoppt", action="store_true")
+    create.add_argument(
+        "--funkspeicher-gestoppt", action="store_true",
+        help="Zusage: Zigbee2MQTT und Matter sind gestoppt (Pflicht mit --z2m/--matter).",
+    )
     restore.add_argument("datenpunkt")
     restore.add_argument(
         "--grund", choices=("rollback", "migration-fehlgeschlagen", "db-beschaedigt"),
         required=True,
     )
     restore.add_argument("--beschaedigt", choices=("z2m", "matter"), action="append", default=[])
-    restore.add_argument("--dienste-gestoppt", action="store_true")
+    restore.add_argument(
+        "--dienste-gestoppt", action="store_true",
+        help="Zusage: Webdienst, MCP-Server und die betroffenen Funkdienste sind gestoppt, "
+        "und bis zum Ende des Befehls gibt es keinen Neustart.",
+    )
     pair = sub.add_parser("kopplung")
     pair.add_argument("stellung", choices=("status", "sperren", "freigeben", "oeffnen"))
     pair.add_argument("--sekunden", type=int, default=60, choices=range(1, 255), metavar="1–254")
@@ -104,5 +111,9 @@ def run(args: list[str]) -> None:
         raise SystemExit(1) from None
     except (OSError, sqlite3.Error, SQLAlchemyError, ValueError) as error:
         # Never pass client errors, SQL statements or secrets into watchdog logs.
-        print(f"Datenpunkt fehlgeschlagen ({type(error).__name__}).", file=sys.stderr)
+        print(
+            f"Datenpunkt fehlgeschlagen ({type(error).__name__}). Ablage, Pfade und Rechte prüfen, "
+            "Dienste gestoppt lassen und denselben Aufruf wiederholen.",
+            file=sys.stderr,
+        )
         raise SystemExit(1) from None

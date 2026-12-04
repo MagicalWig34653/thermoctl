@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from logging.config import fileConfig
 
 from alembic import context
@@ -8,7 +9,7 @@ from thermoctl.config import get_settings
 from thermoctl.db.base import Base
 from thermoctl.db.datenpunkt_db import restore_pending
 from thermoctl.db import models  # noqa: F401 — lädt alle Modelle in die Metadaten
-from thermoctl.db.migration_lock import migration_lock
+from thermoctl.db.migration_lock import migration_lock, sqlite_use_lock
 
 config = context.config
 if config.config_file_name is not None:
@@ -35,7 +36,9 @@ def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-    with verbindungswerk.connect() as verbindung:
+    # Before connecting: no file handle on a database that a restore is replacing.
+    nutzung = sqlite_use_lock(config.get_main_option("sqlalchemy.url") or "")
+    with nutzung or nullcontext(), verbindungswerk.connect() as verbindung:
         # Verhindert, dass eine zweite, gleichzeitig gestartete Nachbildung
         # dieselbe Datenbank parallel migriert (docs/STATUS.md, offener Punkt).
         # Wirkt für jeden Alembic-Aufruf, auch von Hand -- nicht nur beim

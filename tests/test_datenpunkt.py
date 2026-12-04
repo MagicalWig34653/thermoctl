@@ -30,6 +30,7 @@ from thermoctl.db.datenpunkt_db import (
     sqlite_path,
     sqlite_valid,
 )
+from thermoctl.db.engine import create_engine_from_settings
 from thermoctl.db.migration_lock import migration_lock
 from thermoctl.db.schema_state import SchemaMismatch, check_schema, migration_head
 
@@ -622,12 +623,17 @@ def test_staging_left_by_a_power_cut_is_removed(gateway):
     db, store, cli = gateway
     _measurements(db, 1)
     cli("kopplung", "status")
-    (store / ".datenpunkt-abgebrochen" / "teil").mkdir(parents=True)
-    (db.parent / ".datenpunkt-restore-abgebrochen").mkdir()
+
+    def leftover(path):
+        path.mkdir(parents=True)
+        (path / ".thermoctl-staging").touch()  # written by every staging directory
+
+    leftover(store / ".datenpunkt-abgebrochen")
+    leftover(db.parent / ".datenpunkt-restore-abgebrochen")
     point = cli("erstellen")["datenpunkt"]
     assert not (store / ".datenpunkt-abgebrochen").exists()
     assert not (db.parent / ".datenpunkt-restore-abgebrochen").exists()
-    (db.parent / ".datenpunkt-restore-abgebrochen").mkdir()
+    leftover(db.parent / ".datenpunkt-restore-abgebrochen")
     cli("wiederherstellen", point, *FAILED)
     assert not (db.parent / ".datenpunkt-restore-abgebrochen").exists()
 
@@ -881,15 +887,15 @@ def test_unusable_time_in_the_manifest_does_not_fail_a_done_restore(gateway):
     assert read_rows(db) == [(1,)]
 
 
-# The service as it holds its database: its own engine (WAL), one pooled, idle connection.
+# A release without the use lock holding its database: WAL, one pooled, idle connection.
 _RUNNING_SERVICE = """
 import sys
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from thermoctl.config import get_settings
-from thermoctl.db.engine import create_engine_from_settings
 
-engine = create_engine_from_settings(get_settings())
+engine = create_engine(get_settings().database_url)
 with engine.connect() as conn:
+    conn.exec_driver_sql("PRAGMA journal_mode=WAL")
     conn.execute(text("SELECT count(*) FROM sqlite_master")).scalar()
 print("bereit", flush=True)
 sys.stdin.readline()
@@ -942,7 +948,10 @@ def test_interrupted_sqlite_restore_blocks_migration_and_start(gateway, monkeypa
         patch.setattr(Path, "rename", power_cut)
         with pytest.raises(SystemExit, match="1"):
             cli("wiederherstellen", point, *FAILED)
-    assert not db.exists()
+    # Never a missing file: a release without the marker check would create an empty one.
+    assert read_rows(db) == [(1,)]
+    with pytest.raises(DatenpunktFehler, match="unvollständig"):
+        create_engine_from_settings(get_settings())  # web, MCP and CLI all open it this way
     migrate = subprocess.run(  # noqa: S603 - own interpreter, fixed arguments
         [sys.executable, "-m", "alembic", "upgrade", "head"], capture_output=True, text=True,
     )
@@ -986,3 +995,158 @@ def test_recreated_database_gets_the_owner_of_its_directory(gateway, monkeypatch
     assert cli("wiederherstellen", point, *FAILED)["wiederhergestellt"] == ["db"]
     parent = db.parent.stat()
     assert owners and set(owners) == {(parent.st_uid, parent.st_gid)}
+
+
+# A service started while the files are being swapped: opens, writes one row, reports.
+_LATE_SERVICE = """
+from sqlalchemy import text
+from thermoctl.config import get_settings
+from thermoctl.db.engine import create_engine_from_settings
+
+print("start", flush=True)
+engine = create_engine_from_settings(get_settings())
+with engine.begin() as conn:
+    conn.execute(text("INSERT INTO measurements VALUES (42)"))
+print("geschrieben", flush=True)
+"""
+
+
+def _python(code):
+    return subprocess.Popen(  # noqa: S603 - own interpreter, fixed script
+        [sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    )
+
+
+def test_a_service_starting_during_the_swap_waits_and_loses_nothing(gateway, monkeypatch):
+    """B1: its writes must land in the restored database, never in the replaced file."""
+    from thermoctl.services import datenpunkt
+
+    db, _, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _measurements(db, 2)
+    publish = datenpunkt._publish_restore
+    late = []
+
+    def publish_with_late_start(*args, **kwargs):
+        late.append(_python(_LATE_SERVICE))
+        assert late[0].stdout.readline() == "start\n"
+        with pytest.raises(subprocess.TimeoutExpired):
+            late[0].wait(timeout=5)
+        publish(*args, **kwargs)
+
+    monkeypatch.setattr(datenpunkt, "_publish_restore", publish_with_late_start)
+    try:
+        assert cli("wiederherstellen", point, *FAILED)["wiederhergestellt"] == ["db"]
+        out, _ = late[0].communicate(timeout=30)
+    finally:
+        for process in late:
+            process.kill()
+    assert out == "geschrieben\n"
+    assert read_rows(db) == [(1,), (42,)]
+
+
+def test_restore_refuses_a_running_service_without_an_open_connection(gateway, capsys):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    service = _python(
+        "import sys\n"
+        "from thermoctl.config import get_settings\n"
+        "from thermoctl.db.engine import create_engine_from_settings\n"
+        "engine = create_engine_from_settings(get_settings())\n"
+        "print('bereit', flush=True)\n"
+        "sys.stdin.readline()\n"
+    )
+    try:
+        assert service.stdout.readline() == "bereit\n"
+        with pytest.raises(SystemExit, match="1"):
+            cli("wiederherstellen", point, *FAILED)
+        assert "Dienste stoppen" in capsys.readouterr().err
+    finally:
+        service.communicate("\n", timeout=30)
+    assert cli("wiederherstellen", point, *FAILED)["wiederhergestellt"] == ["db"]
+
+
+def test_migration_waits_for_a_running_restore_before_connecting(gateway, monkeypatch):
+    db, _, _ = gateway
+    monkeypatch.setenv("THERMOCTL_MIGRATION_LOCK_TIMEOUT_SECONDS", "1")
+    with open(f"{db}.use-lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        migrate = subprocess.run(  # noqa: S603 - own interpreter, fixed arguments
+            [sys.executable, "-m", "alembic", "upgrade", "head"], capture_output=True, text=True,
+        )
+    assert migrate.returncode != 0
+    assert not db.exists()  # not even connected: no file handle on a file being replaced
+
+
+def test_foreign_directories_with_the_staging_prefix_survive(gateway, tmp_path):
+    """B2: only directories this command created itself are cleaned up."""
+    db, store, cli = gateway
+    _measurements(db, 1)
+    matter = tmp_path / "funk" / "matter"
+    matter.mkdir(parents=True)
+    (matter / "instance.json").write_text("x")
+    point = cli("erstellen", "--matter", str(matter), "--funkspeicher-gestoppt")["datenpunkt"]
+    foreign = [
+        db.parent / ".datenpunkt-restore-fremd",
+        matter.parent / ".datenpunkt-restore-fremd",
+        store / ".datenpunkt-fremd",
+    ]
+    for path in foreign:
+        path.mkdir()
+        (path / "wichtig").write_text("behalten")
+    cli("wiederherstellen", point, *FAILED, "--matter", str(matter), "--beschaedigt", "matter")
+    cli("erstellen")
+    assert [(path / "wichtig").read_text() for path in foreign] == ["behalten"] * 3
+
+
+@pytest.mark.parametrize("kind", ["hardlink", "fifo"])
+def test_lock_file_must_be_a_plain_file_of_its_own(gateway, tmp_path, capsys, kind):
+    """B5: type and link count are checked on the opened descriptor."""
+    db, _, cli = gateway
+    _measurements(db, 1)
+    lock = Path(f"{db}.lock")
+    if kind == "hardlink":
+        victim = tmp_path / "opfer"
+        victim.write_text("wichtig")
+        os.link(victim, lock)
+    else:
+        os.mkfifo(lock)
+    with pytest.raises(SystemExit, match="1"):
+        cli("erstellen")
+    assert "Sperrdatei" in capsys.readouterr().err
+
+
+def test_unknown_arguments_never_start_the_service(gateway, monkeypatch, capsys):
+    """B3: a command a release does not know must fail, not start the heating service."""
+    monkeypatch.setattr(sys, "argv", ["thermoctl", "datenpunk", "wiederherstellen"])
+    with pytest.raises(SystemExit) as stop:
+        main()
+    assert stop.value.code == 2
+    assert "Unbekannter Befehl" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command, words", [
+    ("wiederherstellen", ("--dienste-gestoppt", "Neustart", "Webdienst")),
+    ("erstellen", ("--funkspeicher-gestoppt", "Zigbee2MQTT und Matter")),
+])
+def test_promise_options_explain_themselves(gateway, monkeypatch, capsys, command, words):
+    monkeypatch.setenv("COLUMNS", "200")
+    monkeypatch.setattr(
+        sys, "argv", ["thermoctl", "datenpunkt", "--ablage", "x", command, "--help"],
+    )
+    with pytest.raises(SystemExit):
+        main()
+    text = capsys.readouterr().out
+    assert all(word in text for word in words), text
+
+
+def test_unexpected_errors_name_the_next_step(gateway, capsys):
+    db, _, cli = gateway
+    _measurements(db, 1)
+    cli("erstellen")
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", "20260101T000000.000000Z-000000000000", *FAILED)
+    err = capsys.readouterr().err
+    assert "FileNotFoundError" in err and "Pfade und Rechte prüfen" in err

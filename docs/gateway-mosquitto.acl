@@ -1,0 +1,27 @@
+# Broker-Rechte für ein verwaltetes Gateway (Mosquitto `acl_file`), siehe datenpunkt.md.
+# Basis-Topic `zigbee2mqtt` und Kontonamen anpassen. Ein Konto ohne eigenen Block darf nichts.
+#
+# Das Kopplungsfenster ist nur so sicher wie diese zwei Regeln:
+#   nur `kopplung` schreibt .../bridge/request/permit_join,
+#   nur `zigbee2mqtt` schreibt .../bridge/response/permit_join.
+# `deny` sperrt Lesen und Schreiben und geht in Mosquitto allen Freigaben vor.
+
+# Konto von `thermoctl datenpunkt kopplung …` (eigenes Konto, nur für diesen Befehl)
+user kopplung
+topic write zigbee2mqtt/bridge/request/permit_join
+topic read zigbee2mqtt/bridge/response/permit_join
+
+user zigbee2mqtt
+topic readwrite zigbee2mqtt/#
+
+# Der laufende Heizungsdienst
+user thermoctl
+topic readwrite zigbee2mqtt/#
+topic deny zigbee2mqtt/bridge/request/permit_join
+topic deny zigbee2mqtt/bridge/response/permit_join
+
+# Jedes weitere Konto (Vorlage)
+user fremd
+topic readwrite zigbee2mqtt/#
+topic deny zigbee2mqtt/bridge/request/permit_join
+topic deny zigbee2mqtt/bridge/response/permit_join
