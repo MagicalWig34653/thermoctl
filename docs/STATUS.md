@@ -81,9 +81,11 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   jede Freigabe einen eigenen Alembic-Head trägt, denn die Basis erkennt Freigaben allein an
   ihrer Revision (v0.26.0 bis v0.28.0 teilen sich `a4d9c7e2b815`; ein Sprung über eine solche
   Freigabe begänne an der Basis und vermerkte einen Rückfall). Deshalb hält `docker.yml` bei
-  einem Tag `v*` vor Bau und Push an, wenn der Head gleich `ROLLBACK_BASE_REVISION` ist oder
-  es mehrere Heads gibt (`tools/freigabe_pruefung.py`); Abhilfe ist eine leere
-  Markierungsmigration vor dem Tag (`CLAUDE.md`, Release-Schritt 1). Eine unbekannte
+  einem Tag `v*` vor Bau und Push an (`tools/freigabe_pruefung.py`): Der Wächter liest den
+  Head des vorigen Freigabe-Tags selbst aus git und hält an, wenn der Head dieses Stands
+  derselbe ist (Abhilfe: leere Markierungsmigration vor dem Tag, `CLAUDE.md`,
+  Release-Schritt 1), wenn `ROLLBACK_BASE_REVISION` nicht dieser Head ist (Basis veraltet),
+  wenn ein Stand mehrere Heads hat oder kein voriger Tag zu finden ist. Eine unbekannte
   Revision oder eine Basis, die der Verlauf nicht kennt, ergibt ebenfalls keinen Vermerk.
   Belegt in `tests/test_schema_rollback.py` (Basis, Zwischenstand, Sprung über die Basis).
   **Release-Schritt:** Nach dem Tag `vX` `ROLLBACK_BASE_REVISION` auf den Head von `vX` setzen.
