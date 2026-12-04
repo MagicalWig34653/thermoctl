@@ -5,8 +5,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from thermoctl.auth.passwords import hash_password
-from thermoctl.auth.secrets import hash_secret, new_secret
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import SetupToken
 from thermoctl.db.models.identity import (
@@ -18,6 +16,8 @@ from thermoctl.db.models.identity import (
 from thermoctl.db.models.lookup import Permission
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import SetpointMode
+from thermoctl.domain.credentials.passwords import hash_password
+from thermoctl.domain.credentials.secrets import hash_secret, new_secret
 from thermoctl.domain.sensor_failure_policy import migration_default_profile_id
 from thermoctl.domain.ui_profile import DEFAULT_PROFILE, WebUiProfile
 

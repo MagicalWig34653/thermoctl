@@ -3,7 +3,7 @@
 A "public" dashboard would violate principle 4 (authentication is mandatory) -- the
 old system's unauthenticated heating control on the home network was an accepted
 property there, not here. Instead, a kiosk token is an ordinary `ApiToken` (see
-`thermoctl/auth/tokens.py`), scoped through the very same `ApiTokenPermission` /
+`thermoctl/domain/credentials/tokens.py`), scoped through the very same `ApiTokenPermission` /
 `Principal` machinery every other token and every group already uses -- nothing here
 bypasses `thermoctl/domain/authz.py`.
 
@@ -25,11 +25,11 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.lookup import Permission
 from thermoctl.domain.authz import Forbidden
+from thermoctl.domain.credentials.tokens import issue_token
 
 # The only permissions a kiosk token may ever carry. Nothing outside this pair plus
 # `zone.read` -- in particular nothing that would reach settings, users, devices, the

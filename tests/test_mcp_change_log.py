@@ -25,7 +25,6 @@ from tests.helpers import (
     user_with_permissions,
     zone_with_schedule,
 )
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.base import Base
 from thermoctl.db.models.change_log import ChangeLog
 from thermoctl.db.models.credential import ApiToken
@@ -35,6 +34,7 @@ from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.authz import Forbidden
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.plant_settings import arm
 from thermoctl.domain.sensor_failure_policy import ProfileValues, save_profile

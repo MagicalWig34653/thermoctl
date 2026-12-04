@@ -36,9 +36,6 @@ from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
-from thermoctl.auth.passwords import PasswordTooShort, verify_password
-from thermoctl.auth.sessions import COOKIE_NAME, resolve_session, revoke_all_sessions
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission, Session_
@@ -73,6 +70,9 @@ from thermoctl.domain.authz import (
     has_permission,
     principal_for_token,
 )
+from thermoctl.domain.credentials.passwords import PasswordTooShort, verify_password
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, resolve_session, revoke_all_sessions
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.dashboard_templates import apply_template
 from thermoctl.domain.kiosk import KioskError, issue_kiosk_token, kiosk_scope
 from thermoctl.domain.oauth import revoke_access_token as revoke_oauth_access_token

@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from tests.helpers import create_settings, source, user_with_permissions
-from thermoctl.auth.sessions import COOKIE_NAME
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 Client = Callable[[list[tuple[str, int | None]]], TestClient]
 

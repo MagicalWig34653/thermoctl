@@ -16,8 +16,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
 from thermoctl.db.engine import session_factory, session_scope
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 
 
 class _FakeApp:

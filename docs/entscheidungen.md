@@ -2,6 +2,20 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-04 · Anmeldemechanik liegt in `domain/credentials/`, `auth` ist nur noch der FastAPI-Teil
+
+Entscheidung: Passwort-Hashes, Geheimnisse, Sitzungen und API-Tokens (vorher
+`thermoctl/auth/{passwords,secrets,sessions,tokens}.py`) liegen unverändert in
+`thermoctl/domain/credentials/`. `thermoctl.auth` behält `dependencies`, `csrf` und das
+Kiosk-Cookie und importiert die Domäne. Die Domäne darf `thermoctl.auth` nicht mehr
+importieren; der Layering-Test kennt keine Ausnahme mehr. Keine Weiterleitungsmodule unter
+dem alten Pfad.
+Grund: `tokens` braucht die Rechtelogik `domain.authz`, Verwaltung, Kiosk und OAuth brauchen
+`tokens`; so war `domain` ↔ `auth` ein Kreis (Entflechten L3, B9). `authz` nach unten zu ziehen
+hätte die von allen Adaptern genutzte Rechtelogik aus der Domäne genommen; Weiterreichen per
+Parameter hätte drei Domänenfunktionen nur für die Schichtung umgebaut. Löst den Vorbehalt
+„Zielort eigene Entscheidung“ im Eintrag zu B8 unten auf.
+
 ## 2026-12-04 · Stellprobe: Ausgang im Sendeweg, Frist am Gerät, Recht `control.probe`
 
 Entscheidung: Die Stellprobe (Karte E5305D78, Entscheidung 10 im Konzept der Gateway-Updates)

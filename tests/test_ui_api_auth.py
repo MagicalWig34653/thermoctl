@@ -11,12 +11,12 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import create_user, source
 from tests.webauthn_device import WebAuthnDevice
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import SetupToken
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.operations import AuditEvent, Setting
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.passkey import begin_registration, finish_registration
 from thermoctl.setup import SETUP_TOKEN_LIFETIME, create_setup_token
 

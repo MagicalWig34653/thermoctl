@@ -4,7 +4,7 @@
 # perfektes Ergebnis. Vorher einen .venv-Symlink anlegen und hinterher prüfen,
 # dass kein test_outcome INCOMPETENT ist. Siehe CLAUDE.md.
 [cosmic-ray]
-module-path = "thermoctl/auth/tokens.py"
+module-path = "thermoctl/domain/credentials/tokens.py"
 timeout = 20.0
 excluded-modules = []
 test-command = ".venv/bin/python -m pytest --no-cov tests/test_tokens.py tests/test_kiosk.py tests/test_api.py tests/test_authz.py"

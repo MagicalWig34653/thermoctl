@@ -2,7 +2,7 @@
 
 A kiosk token travels in a URL once (`/kiosk/{token}`, meant to become a tablet's
 bookmark) and from then on in a cookie, exactly like a session secret does for a
-logged-in user (see `thermoctl/auth/sessions.py`) -- the cookie is what keeps the
+logged-in user (see `thermoctl/domain/credentials/sessions.py`) -- the cookie is what keeps the
 plaintext out of the address bar and the request log on every visit after the first.
 
 CSRF protection reuses the same HMAC scheme as the logged-in UI
@@ -15,9 +15,9 @@ from fastapi import HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from thermoctl.auth.csrf import CSRF_FIELD_NAME, CSRF_HEADER, check_csrf
-from thermoctl.auth.tokens import resolve_token
 from thermoctl.config import get_settings
 from thermoctl.db.models.credential import ApiToken
+from thermoctl.domain.credentials.tokens import resolve_token
 
 KIOSK_COOKIE_NAME = "thermoctl_kiosk"
 # Not httpOnly, for the same reason as `thermoctl_csrf`: the kiosk app needs to read it to send

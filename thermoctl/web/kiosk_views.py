@@ -23,9 +23,9 @@ from thermoctl.auth.kiosk import (
     KIOSK_CSRF_COOKIE_NAME,
     kiosk_csrf_protection,
 )
-from thermoctl.auth.tokens import resolve_token
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
+from thermoctl.domain.credentials.tokens import resolve_token
 from thermoctl.web import templates
 from thermoctl.web.urls import cookie_path, prefixed
 

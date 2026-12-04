@@ -11,7 +11,7 @@ from starlette.routing import Route
 from starlette.testclient import TestClient
 
 from tests.helpers import user_with_permissions
-from thermoctl.auth.tokens import issue_token, revoke_token
+from thermoctl.domain.credentials.tokens import issue_token, revoke_token
 from thermoctl.mcp import http_auth
 
 METADATA = "https://mcp.example.invalid/.well-known/oauth-protected-resource/mcp"

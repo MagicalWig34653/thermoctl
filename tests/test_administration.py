@@ -74,8 +74,8 @@ def test_a_duplicate_username_is_rejected(session: Session) -> None:
 def test_a_too_short_password_leaves_no_half_created_user(session: Session) -> None:
     """Exactly the bug that was in the setup form: the exception only came
     after the write had already happened."""
-    from thermoctl.auth.passwords import PasswordTooShort
     from thermoctl.db.models.identity import User
+    from thermoctl.domain.credentials.passwords import PasswordTooShort
 
     with pytest.raises(PasswordTooShort):
         domain_create_user(
@@ -212,7 +212,7 @@ def test_an_admin_group_can_be_deleted_when_no_administrator_exists_at_all(
 
 
 def test_setting_a_password_changes_the_hash_and_logs_it(session: Session) -> None:
-    from thermoctl.auth.passwords import verify_password
+    from thermoctl.domain.credentials.passwords import verify_password
 
     user = create_user(session, "wechsler")
     set_password(session, user, "ein-neues-langes-passwort", actor_id=None)

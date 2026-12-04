@@ -11,11 +11,11 @@ from sqlalchemy.orm import Session
 import thermoctl.web.shared.login
 from tests.helpers import create_settings
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME, CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
 from thermoctl.config import Settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import Session_
 from thermoctl.db.models.operations import AuditEvent
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 
 # Beim Import festgehalten, bevor die autouse-Fixture aus conftest.py die Wartezeit
 # für jeden Test durch eine Attrappe ersetzt. Ein Test, der die echte Wartezeit

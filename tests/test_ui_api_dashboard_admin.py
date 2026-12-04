@@ -62,7 +62,7 @@ def _create_user(
 
 
 def _login_as(client: TestClient, session: Session, username: str) -> None:
-    from thermoctl.auth.sessions import COOKIE_NAME, create_session
+    from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 
     user = session.scalar(select(User).where(User.username == username))
     assert user is not None

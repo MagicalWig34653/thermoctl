@@ -33,12 +33,12 @@ from tests.helpers import (
 from thermoctl.app import create_app
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
 from thermoctl.auth.kiosk import KIOSK_COOKIE_NAME, KIOSK_CSRF_COOKIE_NAME
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission
 from thermoctl.db.models.identity import GroupPermission
 from thermoctl.db.models.lookup import PERMISSIONS, Permission
 from thermoctl.db.models.zone import SetpointMode, Zone
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.kiosk import issue_kiosk_token
 from thermoctl.domain.ui_profile import WebUiProfile
 from thermoctl.web.navigation import NAVIGATION_ITEMS

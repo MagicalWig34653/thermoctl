@@ -10,9 +10,9 @@ from tests.helpers import (
     source,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.operations import AuditEvent
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 
 def _csrf(client: TestClient) -> dict[str, str]:

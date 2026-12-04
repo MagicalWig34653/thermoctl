@@ -8,8 +8,8 @@ from jinja2 import Environment, FileSystemLoader
 from jinja2.ext import Extension
 
 from thermoctl.auth.csrf import csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.web.assets import ASSET_VERSION
 from thermoctl.web.assets import STATIC_DIR as STATIC_DIR
 

@@ -29,7 +29,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from tests.helpers import user_with_permissions
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "thermoctl" / "web" / "templates"
 PREFIX = "/api/hassio_ingress/A1b2C3d4e5"

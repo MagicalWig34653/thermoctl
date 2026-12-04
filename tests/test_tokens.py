@@ -3,8 +3,8 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from tests.helpers import user_with_permissions
-from thermoctl.auth.tokens import issue_token, resolve_token, revoke_token
 from thermoctl.db.base import utcnow
+from thermoctl.domain.credentials.tokens import issue_token, resolve_token, revoke_token
 
 
 def test_resolving_a_token_with_invalid_format_returns_none(session: Session) -> None:
@@ -23,7 +23,7 @@ def test_resolving_an_expired_token_returns_none(session: Session) -> None:
 
 def test_a_token_expires_at_the_exact_boundary(session: Session, monkeypatch) -> None:
     boundary = utcnow().replace(microsecond=0)
-    monkeypatch.setattr("thermoctl.auth.tokens.utcnow", lambda: boundary)
+    monkeypatch.setattr("thermoctl.domain.credentials.tokens.utcnow", lambda: boundary)
     owner = user_with_permissions(session, "ablaufgrenze", [("zone.read", None)])
     _token, plaintext = issue_token(
         session, owner, "exakte-grenze", [("zone.read", None)], boundary
@@ -44,13 +44,13 @@ def test_revoking_a_token_sets_revoked_at(session: Session) -> None:
 
 
 def test_last_used_is_written_only_after_the_resolution(session: Session, monkeypatch) -> None:
-    from thermoctl.auth.tokens import LAST_USED_RESOLUTION
+    from thermoctl.domain.credentials.tokens import LAST_USED_RESOLUTION
 
     owner = user_with_permissions(session, "zuletzt", [("zone.read", None)])
     token, plaintext = issue_token(session, owner, "t", [("zone.read", None)], None)
     start = utcnow().replace(microsecond=0)
     clock = [start]
-    monkeypatch.setattr("thermoctl.auth.tokens.utcnow", lambda: clock[0])
+    monkeypatch.setattr("thermoctl.domain.credentials.tokens.utcnow", lambda: clock[0])
 
     resolve_token(session, plaintext)
     assert token.last_used_at == start  # first use is always written

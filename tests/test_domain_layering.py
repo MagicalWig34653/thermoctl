@@ -1,9 +1,10 @@
 """The domain does not reach back into the layers built on top of it (Entflechten L3, B8).
 
 `thermoctl/domain/__init__.py` states the rule for the adapters; this test holds it for
-every outer package, including the integrations (Meross, MQTT client, actuators) and the
-background services. Read from the source with `ast`, so a function-local import counts
-the same as one at the top of the file.
+every outer package, including the integrations (Meross, MQTT client, actuators), the
+background services and the FastAPI-bound part of `thermoctl.auth` (B9: the credential
+mechanics the domain needs live in `thermoctl.domain.credentials`). Read from the source
+with `ast`, so a function-local import counts the same as one at the top of the file.
 """
 
 import ast
@@ -16,6 +17,7 @@ FORBIDDEN = (
     "starlette",
     "thermoctl.api",
     "thermoctl.app",
+    "thermoctl.auth",
     "thermoctl.cli",
     "thermoctl.datenpunkt_cli",
     "thermoctl.integrations",
@@ -23,19 +25,6 @@ FORBIDDEN = (
     "thermoctl.services",
     "thermoctl.setup",
     "thermoctl.web",
-)
-
-# B9: credential mechanics the domain still uses directly. `thermoctl.auth.tokens` itself
-# imports `domain.authz`, so moving these is a decision of its own (Todolino subcard
-# "L3b: Anmeldemechanik und Domäne entflechten (B9)"), not part of this move. The
-# FastAPI-bound parts of `thermoctl.auth` (dependencies, csrf, kiosk cookie) stay forbidden.
-ALLOWED_AUTH = frozenset(
-    {
-        "thermoctl.auth.passwords",
-        "thermoctl.auth.secrets",
-        "thermoctl.auth.sessions",
-        "thermoctl.auth.tokens",
-    }
 )
 
 
@@ -51,8 +40,6 @@ def _imported_modules(path: Path) -> list[str]:
 
 
 def _violates(module: str) -> bool:
-    if module.startswith("thermoctl.auth"):
-        return module not in ALLOWED_AUTH
     return any(module == name or module.startswith(f"{name}.") for name in FORBIDDEN)
 
 
@@ -73,7 +60,9 @@ def test_rule_catches_what_it_is_meant_to_catch() -> None:
     assert _violates("thermoctl.services.cluster")
     assert _violates("thermoctl.auth.dependencies")
     assert _violates("fastapi")
-    assert not _violates("thermoctl.auth.tokens")
+    assert _violates("thermoctl.auth.tokens")
+    assert _violates("thermoctl.auth")
+    assert not _violates("thermoctl.domain.credentials.tokens")
     assert not _violates("thermoctl.config")
     assert not _violates("thermoctl.domain.modes")
     assert not _violates("thermoctl.db.models.zone")

@@ -23,8 +23,8 @@ from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.auth.dependencies import csrf_protection, get_session
-from thermoctl.auth.passwords import PasswordTooShort
 from thermoctl.config import get_settings
+from thermoctl.domain.credentials.passwords import PasswordTooShort
 from thermoctl.setup import InvalidTimezone, run_setup, setup_needed
 
 log = logging.getLogger(__name__)

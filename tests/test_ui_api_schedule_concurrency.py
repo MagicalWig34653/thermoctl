@@ -26,10 +26,10 @@ from tests.helpers import create_zone, source, user_with_permissions, zone_with_
 from thermoctl.app import create_app
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
 from thermoctl.auth.dependencies import get_session
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
 from thermoctl.config import get_settings
 from thermoctl.db.base import Base
 from thermoctl.db.models.zone import SetpointMode
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 from thermoctl.web import ui_api_schedule
 
 pytestmark = pytest.mark.skipif(

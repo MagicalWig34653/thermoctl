@@ -61,8 +61,8 @@ def test_valid_csrf_passes_under_ui_api(client_als: Als) -> None:
     token = client.cookies.get("thermoctl_csrf")
     if token is None:
         from thermoctl.auth.csrf import csrf_token
-        from thermoctl.auth.sessions import COOKIE_NAME
         from thermoctl.config import get_settings
+        from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
         token = csrf_token(
             client.cookies[COOKIE_NAME], get_settings().secret_key.get_secret_value()

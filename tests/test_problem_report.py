@@ -27,10 +27,10 @@ from tests.helpers import (
     source,
 )
 from thermoctl.auth.csrf import csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.db.models.zone import Zone, ZoneSetpoint
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.problem_report import NOTE_LIMIT, REPORT_KINDS, build_report
 

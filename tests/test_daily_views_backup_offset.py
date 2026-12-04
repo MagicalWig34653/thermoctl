@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import capability, create_device, create_settings, create_zone, role, source
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import DeviceCapabilityLink, ZoneDevice
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 
 class _Form(HTMLParser):

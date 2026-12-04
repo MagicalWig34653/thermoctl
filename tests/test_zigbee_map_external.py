@@ -20,10 +20,10 @@ from sqlalchemy.orm import Session
 from tests.helpers import create_device, create_settings, create_zone, role, source
 from thermoctl.app import _process_mqtt_message
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.models.device import Device, ZoneDevice
 from thermoctl.domain import zigbee_map as zm
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
 

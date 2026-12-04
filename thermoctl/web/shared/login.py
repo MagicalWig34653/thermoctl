@@ -15,12 +15,12 @@ from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME, csrf_token
-from thermoctl.auth.passwords import hash_password, verify_password
-from thermoctl.auth.sessions import COOKIE_NAME, create_session, session_lifetime_s
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.identity import User
 from thermoctl.domain.administration import is_collision
+from thermoctl.domain.credentials.passwords import hash_password, verify_password
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session, session_lifetime_s
 from thermoctl.web.urls import cookie_path
 
 # Failed attempts counted per username. Lives in process memory, not in the

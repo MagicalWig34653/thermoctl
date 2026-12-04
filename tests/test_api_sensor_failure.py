@@ -23,8 +23,8 @@ from tests.helpers import (
     source,
     user_with_permissions,
 )
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.device import DeviceCapabilityLink, ZoneDevice
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.sensor_failure_policy import ProfileValues, save_profile
 
 POINTS = (

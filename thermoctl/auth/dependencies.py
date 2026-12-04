@@ -6,12 +6,12 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl.auth.csrf import CSRF_FIELD_NAME, CSRF_HEADER, check_csrf
-from thermoctl.auth.sessions import COOKIE_NAME, resolve_session
 from thermoctl.config import get_settings
 from thermoctl.db.models.credential import Session_
 from thermoctl.db.models.identity import User
 from thermoctl.domain.administration import is_collision
 from thermoctl.domain.authz import principal_for_user
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, resolve_session
 from thermoctl.domain.principal import Principal
 
 _NICHT_ANGEMELDET = "Nicht angemeldet"

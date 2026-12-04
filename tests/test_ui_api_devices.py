@@ -31,7 +31,6 @@ from tests.helpers import (
     zone_mit_fuehler,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import (
     ControllerBinding,
@@ -51,6 +50,7 @@ from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.device_assignment import source_device_ids
 from thermoctl.domain.mapping_map import property_port_id, zone_port_id
 from thermoctl.domain.self_regulating import SETPOINT_PROPERTY

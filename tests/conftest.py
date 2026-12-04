@@ -10,13 +10,13 @@ from sqlalchemy.orm import Session
 from tests.helpers import source, user_with_permissions
 from thermoctl.app import create_app
 from thermoctl.auth.dependencies import get_session
-from thermoctl.auth.passwords import hash_password
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.base import Base
 from thermoctl.db.engine import create_engine_from_settings
 from thermoctl.db.models.identity import AccessGroup, User, UserAccessGroup
 from thermoctl.db.models.lookup import ACTOR_SOURCES, PERMISSIONS, ActorSource, Permission
+from thermoctl.domain.credentials.passwords import hash_password
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 from thermoctl.domain.ui_profile import WebUiProfile
 
 TEST_DATABASE_URL = os.environ.get("THERMOCTL_TEST_DATABASE_URL", "sqlite:///./test.db")

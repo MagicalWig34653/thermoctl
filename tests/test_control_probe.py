@@ -30,7 +30,6 @@ from tests.helpers import (
     user_with_permissions,
 )
 from tests.test_actuator_switches import Mitschrift, _actuator_zone, _thermostat_actuator_zone
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.control_probe import ControlProbe
 from thermoctl.db.models.device import Device, ZoneDevice
 from thermoctl.db.models.lookup import CommandOutcome
@@ -39,6 +38,7 @@ from thermoctl.db.models.sensor_failure import ZoneSensorFailureState
 from thermoctl.db.models.state import DeviceCommand, ShadowDecision
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import control_probe as domain
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.plant_settings import arm
 from thermoctl.services import control_probe
 from thermoctl.services.publishing import PublicationState, cycle
