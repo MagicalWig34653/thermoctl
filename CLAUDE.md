@@ -176,7 +176,9 @@ Ein Release ist deshalb erst abgeschlossen, wenn **beide** Repositories stehen:
 
 1. hier: `main` gemergt, `v*`-Tag gesetzt und gepusht, GitHub-Release erstellt, CI grün
    (der Tag löst `docker.yml` aus, das das Abbild samt `latest` nach ghcr.io schiebt —
-   das Add-on kann erst danach darauf zeigen);
+   das Add-on kann erst danach darauf zeigen); danach `ROLLBACK_BASE_REVISION` in
+   `thermoctl/db/schema_state.py` auf den Alembic-Head des neuen Tags setzen, sonst wird
+   der CI-Job `vorgaenger` beim nächsten Commit rot (`docs/STATUS.md`, Rückfall);
 2. dort: `version` in `thermoctl/config.yaml` auf dieselbe Nummer, ein Abschnitt im
    Add-on-`CHANGELOG.md` (was in der Anwendung neu ist, **und** was ein Betreiber beim
    Upgrade wissen muss), `DOCS.md` nachgezogen, falls eine Aussage darin falsch geworden

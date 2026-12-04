@@ -13,6 +13,7 @@ not. That is exactly where this case occurs.
 
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Column, Connection, Engine, String, Table, inspect, select, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,9 +21,20 @@ from sqlalchemy.exc import SQLAlchemyError
 from thermoctl.db.base import Base
 from thermoctl.db.datenpunkt_db import restore_pending
 
+if TYPE_CHECKING:
+    from alembic.script import ScriptDirectory
+
 log = logging.getLogger(__name__)
 
 COMMAND = "alembic upgrade head"
+
+# Alembic head of the last published release before this state (v0.29.0). Only an
+# upgrade starting at this revision or after it records a rollback: Expand/Contract
+# lets the release after next drop what this one still reads, unmarked. An image
+# older than the last release must therefore never start on the upgraded schema.
+# Release step: after tagging vX, set this to the head of vX. The CI job
+# `vorgaenger` turns red until it matches the head of the previous release image.
+ROLLBACK_BASE_REVISION = "5b71f2d0c9e4"
 
 # Written by Alembic after a completed upgrade. The pair is specific to the
 # schema that was installed before the upgrade and the stamp it left behind.
@@ -78,6 +90,25 @@ def database_state(engine: Engine) -> str | None:
     """The recorded revision for the startup check, or None without a stamp."""
     heads = database_heads(engine)
     return heads[0] if heads else None
+
+
+def may_record_rollback(
+    scripts: ScriptDirectory, previous: str, base: str = ROLLBACK_BASE_REVISION
+) -> bool:
+    """Whether a completed upgrade from ``previous`` may permit a rollback to it.
+
+    Only if ``previous`` is the base or one of its descendants (a state on main
+    between two releases). Before the base, unknown, or no base in this history:
+    in doubt, no rollback.
+    """
+    from alembic.script.revision import RevisionError
+
+    try:
+        return any(
+            revision.revision == base for revision in scripts.iterate_revisions(previous, "base")
+        )
+    except RevisionError:
+        return False
 
 
 def allows_schema_rollback(

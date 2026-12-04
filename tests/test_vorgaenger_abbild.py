@@ -7,7 +7,9 @@ Datenbank (SQLite-Datei bzw. eigener MariaDB-Container). Deshalb braucht der Tes
 und die Abbilder: ``THERMOCTL_N1_ABBILD`` ist die letzte Freigabe und
 ``THERMOCTL_N1_TESTABBILD`` ist das lokal gebaute Abbild des geprüften Stands.
 Letzteres spielt den Vorgänger für künstlich hinzugefügte Migrationen. Der CI-Job
-``vorgaenger`` setzt beide Variablen und wertet einen Skip als Fehler.
+``vorgaenger`` setzt beide Variablen und wertet einen Skip als Fehler. Gegen die letzte
+Freigabe verlangt das Werkzeug zuerst, dass ``ROLLBACK_BASE_REVISION`` deren Head ist;
+die Gegenproben mit dem Testabbild überspringen das (``--ohne-basisabgleich``).
 
 Lokal, mit der letzten Freigabe als Vorgänger::
 
@@ -139,7 +141,7 @@ def test_kompatible_neue_revision_bleibt_beim_rueckfall_erhalten(
 ) -> None:
     datei = additive_migration(tmp_path / "additive_migration.py", _kopf())
     lauf = _pruefung(
-        testabbild, "--ohne-rueckstempeln", "--datenbank", datenbank,
+        testabbild, "--ohne-rueckstempeln", "--ohne-basisabgleich", "--datenbank", datenbank,
         "--zusatzmigration", str(datei),
     )
 
@@ -155,7 +157,7 @@ def test_eine_umbenannte_spalte_macht_die_pruefung_rot(
     datenbank: str, testabbild: str, tmp_path: Path,
 ) -> None:
     lauf = _pruefung(
-        testabbild, "--ohne-rueckstempeln", "--datenbank", datenbank,
+        testabbild, "--ohne-rueckstempeln", "--ohne-basisabgleich", "--datenbank", datenbank,
         "--zusatzmigration", str(_umbenennende_migration(tmp_path)),
     )
 
@@ -173,6 +175,7 @@ def test_eine_gekennzeichnete_ausnahme_wird_gemeldet_statt_rot(
     lauf = _pruefung(
         testabbild,
         "--ohne-rueckstempeln",
+        "--ohne-basisabgleich",
         "--datenbank",
         "sqlite",
         "--zusatzmigration",
@@ -206,6 +209,7 @@ def test_eine_ausnahme_entschuldigt_auch_eine_weitere_ungekennzeichnete_migratio
     lauf = _pruefung(
         testabbild,
         "--ohne-rueckstempeln",
+        "--ohne-basisabgleich",
         "--datenbank",
         "sqlite",
         "--zusatzmigration",

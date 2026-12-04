@@ -15,7 +15,11 @@ from thermoctl.db.base import Base
 from thermoctl.db.datenpunkt_db import restore_pending
 from thermoctl.db import models  # noqa: F401 — lädt alle Modelle in die Metadaten
 from thermoctl.db.migration_lock import migration_lock, sqlite_use_lock
-from thermoctl.db.schema_state import allows_schema_rollback, rollback_compatibility
+from thermoctl.db.schema_state import (
+    allows_schema_rollback,
+    may_record_rollback,
+    rollback_compatibility,
+)
 
 config = context.config
 if config.config_file_name is not None:
@@ -136,7 +140,12 @@ def run_migrations_online() -> None:
             # bevor die Migration eine frische Transaktion beginnt.
             verbindung.commit()
 
-            kompatibel = len(vorher) == 1
+            # Rückfall nur auf die direkt vorige Freigabe (ROLLBACK_BASE_REVISION) oder
+            # einen Zwischenstand danach. Ein Upgrade über eine Freigabegrenze hinweg
+            # kann ungekennzeichnet verengt haben (Expand/Contract): kein Vermerk.
+            kompatibel = (
+                len(vorher) == 1 and bekannt and may_record_rollback(skripte, vorher[0])
+            )
 
             def nach_migrationsschritt(step: MigrationInfo, heads: set[str], **_unused) -> None:
                 nonlocal kompatibel

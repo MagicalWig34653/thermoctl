@@ -162,7 +162,8 @@ jobs:
           push: false
           tags: thermoctl-n1:ci
       # Ein Skip gilt als Fehler: Ohne Abbild oder Docker wäre der Lauf grün und bewiese
-      # nichts.
+      # nichts. Rot auch, wenn ROLLBACK_BASE_REVISION nicht der Head des Vorgängers ist
+      # (nach einer Freigabe nachziehen, docs/STATUS.md).
       - name: N−1-Prüfung samt Gegenprobe
         env:
           THERMOCTL_N1_TESTABBILD: thermoctl-n1:ci

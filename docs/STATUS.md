@@ -69,6 +69,23 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (neuere Version starten oder Datensicherung zurückspielen), ebenso `check_schema`.
   Die Gateway-Updateprüfung verlangt für die Bestätigung eines
   neuen Stands weiterhin dessen eigenen Head.
+  **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
+  Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
+  Alembic-Head der letzten Freigabe, derzeit `5b71f2d0c9e4` = v0.29.0) oder ein Nachfahre davon
+  ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
+  über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
+  Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
+  Abbild fände seine Spalte womöglich nicht mehr. Container-Start und `check_schema` verweigern
+  dann den Rückfall; Ausweg ist die Datensicherung von vor dem Upgrade. Eine unbekannte
+  Revision oder eine Basis, die der Verlauf nicht kennt, ergibt ebenfalls keinen Vermerk.
+  Belegt in `tests/test_schema_rollback.py` (Basis, Zwischenstand, Sprung über die Basis).
+  **Release-Schritt:** Nach dem Tag `vX` `ROLLBACK_BASE_REVISION` auf den Head von `vX` setzen.
+  Der Job `vorgaenger` vergleicht die Basis vor allem anderen mit dem Head des
+  Vorgänger-Abbilds und wird bei Abweichung rot („Nach der Freigabe … auf … setzen“); nur die
+  Gegenproben mit dem lokal gebauten Abbild (`THERMOCTL_N1_TESTABBILD`) überspringen den
+  Vergleich (`--ohne-basisabgleich`), denn dessen Head ist der geprüfte Stand selbst. Das
+  Ausnahme-Fenster berührt die Basis nicht: Eine gekennzeichnete Migration verhindert den
+  Vermerk ohnehin, die Basis wandert trotzdem mit jeder Freigabe.
   Freigaben bis 0.29.0 können die Rückfallfreigabe noch nicht lesen. Für diese Abbilder
   behält der CI-Job übergangsweise seinen bisherigen Schematest mit Rückstempeln, während
   der neue Test den vollständigen Rückfall im lokal gebauten Abbild belegt. Sobald ein

@@ -28,10 +28,18 @@ Der Datenpunkt ist dann der einzige Rückfallweg für diese Freigabe. Offengeleg
 auch jede weitere, ungekennzeichnete Migration; alle dem Vorgänger unbekannten Revisionen
 werden deshalb genannt.
 
+Vor allem anderen: ``ROLLBACK_BASE_REVISION`` (thermoctl/db/schema_state.py) muss der
+``head`` des Vorgänger-Abbilds sein. Nur ein Upgrade ab dieser Revision vermerkt eine
+Rückfallfreigabe; bleibt sie nach einer Freigabe stehen, gestattet der neue Stand den
+Rückfall auf ein Abbild, das älter ist als die letzte Freigabe. Weicht sie ab, endet die
+Prüfung sofort mit Code 1. Nur die Gegenproben mit dem Abbild dieses Stands, dessen
+``head`` naturgemäß nicht die Basis ist, schalten das mit ``--ohne-basisabgleich`` ab.
+
 Aufruf aus der Wurzel des Repositorys::
 
     python -m tools.vorgaenger_pruefung --abbild ghcr.io/<inhaber>/thermoctl:<version> \\
-        [--datenbank sqlite|mariadb] [--ohne-rueckstempeln] [--zusatzmigration <datei.py> ...]
+        [--datenbank sqlite|mariadb] [--ohne-rueckstempeln] [--ohne-basisabgleich] \\
+        [--zusatzmigration <datei.py> ...]
 
 Zugangsdaten entstehen zufällig zur Laufzeit und werden nicht ausgegeben.
 """
@@ -284,6 +292,19 @@ def _kopf_des_vorgaengers(abbild: str) -> str:
     return kopfe[0]
 
 
+def basisabgleich(abbild: str, vorgaenger_kopf: str) -> str | None:
+    """Die Meldung, wenn die Rückfallbasis nicht der ``head`` des Vorgängers ist."""
+    from thermoctl.db.schema_state import ROLLBACK_BASE_REVISION
+
+    if vorgaenger_kopf == ROLLBACK_BASE_REVISION:
+        return None
+    return (
+        f"Rückfallbasis veraltet: ROLLBACK_BASE_REVISION ist {ROLLBACK_BASE_REVISION}, "
+        f"der Vorgänger {abbild} steht auf {vorgaenger_kopf}. Nach der Freigabe {abbild} "
+        f"ROLLBACK_BASE_REVISION in thermoctl/db/schema_state.py auf {vorgaenger_kopf} setzen."
+    )
+
+
 def _unterstuetzt_rueckfall(abbild: str) -> bool:
     ausgabe = _docker(
         "run", "--rm", "--entrypoint", "python", abbild, "-c",
@@ -392,12 +413,20 @@ def _vorgaenger_pruefen(abbild: str, datenbank: Datenbank, name: str, passwort: 
 
 
 def pruefen(
-    abbild: str, datenbank_art: str, zusatz: list[Path], *, ohne_rueckstempeln: bool = False
+    abbild: str,
+    datenbank_art: str,
+    zusatz: list[Path],
+    *,
+    ohne_rueckstempeln: bool = False,
+    ohne_basisabgleich: bool = False,
 ) -> int:
     name = f"thermoctl-n1-{secrets.token_hex(4)}"
     passwort = _geheim(secrets.token_urlsafe(24))
     print(f"== N−1-Prüfung: {abbild} auf {datenbank_art}, migriert von diesem Stand")
     vorgaenger_kopf = _kopf_des_vorgaengers(abbild)
+    if not ohne_basisabgleich and (meldung := basisabgleich(abbild, vorgaenger_kopf)):
+        print(meldung)
+        return 1
     rueckfallfaehig = _unterstuetzt_rueckfall(abbild)
     if ohne_rueckstempeln and not rueckfallfaehig:
         raise RuntimeError(f"{abbild} unterstützt den Rückfall ohne Rückstempeln nicht")
@@ -476,6 +505,11 @@ def main(argumente: list[str] | None = None) -> int:
         help="Rückfall-Unterstützung im Abbild verlangen",
     )
     parser.add_argument(
+        "--ohne-basisabgleich",
+        action="store_true",
+        help="nur für die Gegenproben mit dem Abbild dieses Stands",
+    )
+    parser.add_argument(
         "--zusatzmigration",
         type=Path,
         action="append",
@@ -486,6 +520,7 @@ def main(argumente: list[str] | None = None) -> int:
     return pruefen(
         werte.abbild, werte.datenbank, werte.zusatzmigration,
         ohne_rueckstempeln=werte.ohne_rueckstempeln,
+        ohne_basisabgleich=werte.ohne_basisabgleich,
     )
 
 
