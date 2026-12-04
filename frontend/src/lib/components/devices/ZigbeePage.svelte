@@ -209,7 +209,7 @@
 
   const diagramLabel = $derived(
     map
-      ? `Netzdiagramm mit ${map.summary.nodes} Knoten und ${map.summary.links} Verbindungen, ${map.summary.weak_links} schwache Verbindungen, ${map.summary.weak_nodes} schwache Knoten. Alle Knoten stehen in der Liste darunter.`
+      ? `Netzdiagramm mit ${map.summary.nodes === 1 ? '1 Gerät' : `${map.summary.nodes} Geräten`} und ${map.summary.links} Verbindungen, ${map.summary.weak_links} schwache Verbindungen, ${map.summary.weak_nodes === 1 ? '1 schwaches Gerät' : `${map.summary.weak_nodes} schwache Geräte`}. Alle Geräte stehen in der Liste darunter.`
       : '',
   );
 
@@ -286,11 +286,11 @@
   {#if map.nodes.length && layout}
     <dl class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="zg-summary">
       {#each [
-        { label: 'Knoten', value: map.summary.nodes, warn: false },
+        { label: 'Geräte', value: map.summary.nodes, warn: false },
         { label: 'Router', value: map.summary.routers, warn: false },
         { label: 'Endgeräte', value: map.summary.end_devices, warn: false },
         { label: 'Schwache Verbindungen', value: map.summary.weak_links, warn: true },
-        { label: 'Schwache Knoten', value: map.summary.weak_nodes, warn: true },
+        { label: 'Schwache Geräte', value: map.summary.weak_nodes, warn: true },
       ] as s (s.label)}
         <div class="rounded-xl border bg-card p-3 {s.warn && s.value > 0 ? 'border-[var(--zg-weak)]' : ''}">
           <dt class="text-sm text-muted-foreground">{s.label}</dt>
@@ -465,7 +465,7 @@
             {#if !detail.lines.length}<li>Keine Verbindung gemeldet.</li>{/if}
           </ul>
         {:else}
-          <p class="m-0 text-muted-foreground">Knoten oder Verbindung antippen oder in der Liste wählen, um den LQI-Wert zu sehen.</p>
+          <p class="m-0 text-muted-foreground">Gerät oder Verbindung antippen oder in der Liste wählen, um den LQI-Wert zu sehen.</p>
         {/if}
       </div>
     </section>
@@ -479,8 +479,8 @@
           </Button>
         {/if}
       </div>
-      <p class="mb-3 text-sm text-muted-foreground">Abstand zum Koordinator in Funkstationen. „Kein Pfad“ bedeutet, dass die Karte keinen Weg zeigt; kein Pfad zählt als schwach (Kennzahl „Schwache Knoten“). Die letzte Gerätemeldung wird unabhängig davon erfasst.</p>
-      <div role="table" aria-label="Knoten des Zigbee-Netzes" class="w-full text-sm" data-testid="zg-table">
+      <p class="mb-3 text-sm text-muted-foreground">Abstand zum Koordinator in Funkstationen. „Kein Pfad“ bedeutet, dass die Karte keinen Weg zeigt; kein Pfad zählt als schwach (Kennzahl „Schwache Geräte“). Die letzte Gerätemeldung wird unabhängig davon erfasst.</p>
+      <div role="table" aria-label="Geräte des Zigbee-Netzes" class="w-full text-sm" data-testid="zg-table">
         <div role="rowgroup" class="max-lg:sr-only">
           <div role="row" class="grid grid-cols-[minmax(0,1.8fr)_5.5rem_minmax(0,1.2fr)_11rem_6rem_minmax(0,1fr)_minmax(0,1.2fr)] gap-x-3 border-b px-2 py-2 text-left font-medium text-muted-foreground">
             <span role="columnheader">Name</span><span role="columnheader">Art</span><span role="columnheader">Räume</span>

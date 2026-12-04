@@ -330,7 +330,7 @@ def test_map_shows_diagram_list_and_weak_spots(
         diagram = page.get_by_test_id("zg-diagram")
         expect(diagram).to_be_visible()
         assert diagram.get_attribute("role") == "img"
-        assert "12 Knoten" in (diagram.get_attribute("aria-label") or "")
+        assert "12 Geräte" in (diagram.get_attribute("aria-label") or "")
         assert page.locator("[data-node]").count() == 12
         assert page.locator("[data-node][data-weak=true]").count() == 2
         # Drei Strichstärken/-arten, nicht nur Farben.
@@ -363,6 +363,48 @@ def test_map_shows_diagram_list_and_weak_spots(
         # Für das Bild: Router mit der schwachen 58er-Verbindung wählen (lange Linie).
         page.locator("[data-row]").filter(has_text="Keller Repeater").get_by_role("button").click()
         expect(page.locator("[data-lqi-label]")).to_have_count(2)
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# Alle sichtbaren Texte und alle Namen für Hilfstechnik im Inhaltsbereich (aria-label, title,
+# SVG-<title>/<desc>), damit auch die Vorlese-Beschreibung des Diagramms erfasst ist.
+_PAGE_WORDING = """() => {
+    const main = document.querySelector('main');
+    const parts = [main.innerText];
+    for (const e of main.querySelectorAll('[aria-label], [title], [aria-description]')) {
+        for (const a of ['aria-label', 'title', 'aria-description']) {
+            if (e.getAttribute(a)) parts.push(e.getAttribute(a));
+        }
+    }
+    for (const e of main.querySelectorAll('svg title, svg desc')) parts.push(e.textContent);
+    return parts.join('\\n');
+}"""
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_page_says_device_not_node(browser: Browser, live_server: LiveServer, width: int) -> None:
+    """Abnahme Runde 6, Punkt 5: Wo die Seite ein Gerät meint, steht „Gerät“, nicht das Fachwort
+    „Knoten“ -- im Hinweis unter dem Diagramm, in den Kennzahlen, in der Liste und in dem, was
+    ein Bildschirmleser zum Diagramm und zur Tabelle vorliest."""
+    backend = Backend(fixture("ok"))
+    page, errors = _open(browser, live_server, "light", width, backend)
+    try:
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell")
+        expect(page.get_by_test_id("zg-detail")).to_contain_text(
+            "Gerät oder Verbindung antippen oder in der Liste wählen, um den LQI-Wert zu sehen."
+        )
+        summary = page.get_by_test_id("zg-summary")
+        expect(summary).to_contain_text("Geräte")
+        expect(summary).to_contain_text("Schwache Geräte")
+        label = page.get_by_test_id("zg-diagram").get_attribute("aria-label") or ""
+        assert "12 Geräte" in label and "Alle Geräte stehen in der Liste darunter." in label, label
+        assert page.get_by_test_id("zg-table").get_attribute("aria-label") == (
+            "Geräte des Zigbee-Netzes"
+        )
+        wording = page.evaluate(_PAGE_WORDING)
+        assert "Knoten" not in wording, [ln for ln in wording.splitlines() if "Knoten" in ln]
         assert errors == []
     finally:
         page.context.close()
@@ -1144,7 +1186,7 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
                 + (", hier an den linken Rand geschoben" if width < 500 else ", mittig")
                 + "; am Rand Abgeschnittenes erscheint beim Verschieben ganz."
                 if wide
-                else ". Alle 30 Knoten stehen samt Namen ganz im Rahmen, nichts ist angeschnitten "
+                else ". Alle 30 Geräte stehen samt Namen ganz im Rahmen, nichts ist angeschnitten "
                 "und es gibt nichts zu verschieben (kein Hinweis „seitlich verschiebbar“)."
             ),
             container,
