@@ -120,10 +120,6 @@ def build_message(
     return json.dumps(message), message_id
 
 
-def toggle_payload(channel: int, on: bool) -> dict[str, object]:
-    return {"togglex": {"channel": channel, "onoff": 1 if on else 0}}
-
-
 class MerossCommandTransport(Protocol):
     """One command to one device, answer included. Narrow, so tests stay offline."""
 

@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-04 · Reine Protokollfunktionen liegen in der Domäne, nicht in `integrations`
+
+Entscheidung: MQTT-Topics (`domain/mqtt_topics.py`) und Gerätepayloads
+(`domain/device_payloads.py`) liegen in der Domäne; `integrations` importiert sie von dort.
+Ein Test verbietet der Domäne Importe aus `integrations`, `services` und den Adaptern.
+Grund: Die Domäne zeigt den echten Draht (Homebridge-Seite, Datenfluss) ohne zweite Kopie und
+zieht trotzdem nicht MQTT-Client und Meross-Sitzung mit (Entflechten L3, B8). Die
+Anmeldemechanik (`auth.*`, B9) bleibt vorerst als benannte Ausnahme, weil ihr Zielort eine
+eigene Entscheidung ist.
+
 ## 2026-12-04 · `GET /api/v1/health` deckt den ganzen thermoctl-Teil eines Heartbeats ab
 
 Entscheidung: Batterie, Funk, stille Geräte und offene Störungen stehen mit in

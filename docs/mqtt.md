@@ -48,8 +48,8 @@ Benutzer würde diese Grenzen wieder zusammenlegen.
 
 Die folgende Aufstellung ist aus den Topic-Erzeugern in
 `thermoctl/integrations/mqtt/zigbee2mqtt.py`,
-`thermoctl/integrations/mqtt/commands.py` und
-`thermoctl/integrations/mqtt/publication.py` sowie den Veröffentlichungsstellen in
+`thermoctl/integrations/mqtt/commands.py`,
+`thermoctl/domain/mqtt_topics.py` und `thermoctl/integrations/mqtt/publication.py` sowie den Veröffentlichungsstellen in
 `thermoctl/services/publishing.py` und `thermoctl/integrations/actuators.py` abgeleitet.
 `<basis>` bedeutet `THERMOCTL_MQTT_BASE_TOPIC`, `<präfix>` bedeutet
 `THERMOCTL_MQTT_PREFIX`.
