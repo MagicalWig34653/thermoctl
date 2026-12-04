@@ -1251,11 +1251,144 @@ def test_only_the_newest_point_may_undo_a_migration(gateway, history, capsys):
     db, _, cli = gateway
     _stamp(db, "b2")
     older = cli("erstellen")["datenpunkt"]
-    cli("erstellen")
+    newest = cli("erstellen")["datenpunkt"]
     _stamp(db, "c3")
     with pytest.raises(SystemExit, match="1"):
         cli("wiederherstellen", older, *INCOMPATIBLE)
-    assert "jüngsten Datenpunkt" in capsys.readouterr().err
+    assert newest in capsys.readouterr().err
+
+
+def _refused(cli, capsys, *args):
+    capsys.readouterr()
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", *args)
+    return capsys.readouterr().err
+
+
+@pytest.mark.parametrize("seen_by_second_point", ["b2", "c3"])
+def test_a_second_point_during_the_update_never_reports_a_false_success(
+    gateway, history, capsys, seen_by_second_point,
+):
+    """Power cut, the watchdog repeats `erstellen`: the new point already holds the update."""
+    db, _, cli = gateway
+    _stamp(db, "a1")
+    _measurements(db, 1)
+    before = cli("erstellen")["datenpunkt"]
+    _stamp(db, seen_by_second_point)
+    _measurements(db, 2)
+    second = cli("erstellen")["datenpunkt"]
+    _stamp(db, "c3")
+    assert before in _refused(cli, capsys, second, *INCOMPATIBLE)
+    assert read_rows(db) == [(1,), (2,)]
+    cli("erstellen")  # a third one must not rotate the state before the update away
+    assert cli("wiederherstellen", before, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
+    assert read_rows(db) == [(1,)]
+
+
+def test_a_point_taken_only_after_the_migration_is_no_way_back(gateway, history, capsys):
+    db, _, cli = gateway
+    _stamp(db, "c3")
+    point = cli("erstellen")["datenpunkt"]
+    assert "vor dem Update" in _refused(cli, capsys, point, *INCOMPATIBLE)
+
+
+def test_a_confirmed_update_closes_the_way_back(gateway, history, capsys):
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _stamp(db, "c3")
+    _measurements(db, 2)
+    cli("kopplung", "freigeben")
+    assert "vor dem Update" in _refused(cli, capsys, point, *INCOMPATIBLE)
+    assert read_rows(db) == [(1,), (2,)]
+
+
+def test_failed_migration_reason_refuses_a_point_past_a_marked_migration(
+    gateway, history, capsys,
+):
+    """Restoring a half updated point would also report success for the old release."""
+    Path("versions/d4.py").write_text("revision = 'd4'\ndown_revision = 'c3'\n")
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    before = cli("erstellen")["datenpunkt"]
+    _stamp(db, "c3")
+    second = cli("erstellen")["datenpunkt"]
+    assert before in _refused(cli, capsys, second, *FAILED)
+    assert cli("wiederherstellen", before, *FAILED)["wiederhergestellt"] == ["db"]
+
+
+@pytest.fixture
+def mariadb_schema(gateway, monkeypatch, settings):
+    """A schema of its own on the real server; skipped without a MariaDB URL."""
+    test_url = os.environ.get("THERMOCTL_DATENPUNKT_TEST_MARIADB_URL", settings.database_url)
+    url = make_url(test_url)
+    if url.get_backend_name() == "sqlite":
+        pytest.skip("MariaDB-Test-URL fehlt")
+    schema = f"thermoctl_datenpunkt_{uuid4().hex[:12]}"
+    target = url.set(database=schema)
+    admin = create_engine(url._replace(database=None))
+    with admin.begin() as conn:
+        conn.exec_driver_sql(f"CREATE DATABASE `{schema}`")
+    engine = create_engine(target)
+    monkeypatch.setenv("THERMOCTL_DATABASE_URL", target.render_as_string(hide_password=False))
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+        with admin.begin() as conn:
+            conn.exec_driver_sql(f"DROP DATABASE `{schema}`")
+        admin.dispose()
+
+
+def _mariadb_stamp(engine, revision, row):
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) PRIMARY KEY)"
+        )
+        conn.exec_driver_sql("CREATE TABLE IF NOT EXISTS measurements (id INT PRIMARY KEY)")
+        conn.exec_driver_sql("DELETE FROM alembic_version")
+        conn.exec_driver_sql("INSERT INTO alembic_version VALUES (%s)", (revision,))
+        conn.exec_driver_sql("INSERT INTO measurements VALUES (%s)", (row,))
+
+
+def _mariadb_state(engine):
+    with engine.connect() as conn:
+        return (
+            conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar(),
+            conn.exec_driver_sql("SELECT id FROM measurements ORDER BY id").scalars().all(),
+        )
+
+
+def test_mariadb_incompatible_migration_can_be_undone_once(
+    gateway, mariadb_schema, history, capsys,
+):
+    _, _, cli = gateway
+    _mariadb_stamp(mariadb_schema, "b2", 1)
+    before = cli("erstellen")["datenpunkt"]
+    _mariadb_stamp(mariadb_schema, "c3", 2)
+    second = cli("erstellen")["datenpunkt"]
+    assert before in _refused(cli, capsys, second, *INCOMPATIBLE)
+    assert _mariadb_state(mariadb_schema) == ("c3", [1, 2])
+    assert cli("wiederherstellen", before, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
+    assert _mariadb_state(mariadb_schema) == ("b2", [1])
+    _mariadb_stamp(mariadb_schema, "b2", 3)  # the old release writes again
+    assert cli("wiederherstellen", before, *INCOMPATIBLE)["wiederhergestellt"] == []
+    assert _mariadb_state(mariadb_schema) == ("b2", [1, 3])
+
+
+def test_mariadb_release_keeps_the_dump_while_a_restore_is_unfinished(
+    gateway, mariadb_schema, history,
+):
+    _, _, cli = gateway
+    _mariadb_stamp(mariadb_schema, "b2", 1)
+    point = cli("erstellen")["datenpunkt"]
+    _mariadb_stamp(mariadb_schema, "c3", 2)
+    (kept,) = cli("wiederherstellen", point, *INCOMPATIBLE)["vorheriger_stand"]
+    with mariadb_schema.begin() as conn:
+        conn.exec_driver_sql(f"CREATE TABLE {RESTORE_MARKER} (id INT PRIMARY KEY)")
+    cli("kopplung", "freigeben")
+    assert (Path(kept) / "thermoctl.sql").is_file()
 
 
 def test_a_missing_database_is_not_created_by_the_check(gateway, history, capsys):
