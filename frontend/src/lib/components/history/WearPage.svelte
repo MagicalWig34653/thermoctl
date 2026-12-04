@@ -25,7 +25,7 @@
   const data = $derived(query.data);
   const nf = new Intl.NumberFormat('de-DE');
   const pf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
-  const tone = { ok: 'bg-muted', warn: 'bg-amber-500/20', high: 'bg-destructive/20 text-destructive' } as const;
+  const tone = { ok: 'bg-muted', warn: 'bg-amber-500/20', high: 'bg-destructive/20 text-destructive-ink' } as const;
 </script>
 
 <header class="mb-6">

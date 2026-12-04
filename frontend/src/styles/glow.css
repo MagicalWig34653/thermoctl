@@ -85,7 +85,7 @@
 /* 3: Texte und Diagramme */
 :root[data-glow='on'] h1,
 :root[data-glow='on'] .text-primary { text-shadow: 0 0 calc(var(--glow-radius) * 1.1) var(--glow-title); }
-:root[data-glow='on'] .text-destructive { text-shadow: 0 0 calc(var(--glow-radius) * 0.7) var(--glow-bad); }
+:root[data-glow='on'] :is(.text-destructive, .text-destructive-ink) { text-shadow: 0 0 calc(var(--glow-radius) * 0.7) var(--glow-bad); }
 :root[data-glow='on'] [class~='text-emerald-400'],
 :root[data-glow='on'] [class~='text-emerald-700'] { text-shadow: 0 0 calc(var(--glow-radius) * 0.7) var(--glow-ok); }
 :root[data-glow='on'] [class~='text-amber-400'],

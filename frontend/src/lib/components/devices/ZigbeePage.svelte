@@ -1,21 +1,24 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { MoveHorizontal, RefreshCw, TriangleAlert } from '@lucide/svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { toFailure } from '$lib/rooms/logic';
   import {
-    DIAGRAM_MIN_SCALE, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
+    initialAlignment, initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
-  import { LQI_LABEL, canvasMeasure, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode } from '$lib/devices/zigbee-layout';
+  import {
+    LQI_LABEL, NAME_SIZE, SMALL_SIZE, canvasMeasure, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode,
+  } from '$lib/devices/zigbee-layout';
   import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
+  import { appHref } from '$lib/paths';
 
   // Zigbee-Netz: Karte aus Zigbee2MQTT (`/ui-api/zigbee-map`). Empfangsstärke nur als LQI; RSSI liefert
   // Zigbee2MQTT in der Netzkarte nicht. Die Liste darunter ist die barrierefreie und mobile Darstellung.
-  const { api } = useApp();
+  const { api, prefix, session } = useApp();
   const client = createZigbeeClient(api);
 
   let map = $state<ZigbeeMap | null>(null);
@@ -80,7 +83,10 @@
   const remaining = $derived(map ? throttleRemainingS(map, now, localUntil) : 0);
   const refreshable = $derived(map ? canRefresh(map, now, localUntil, busy) : false);
   const badge = $derived(map ? stateBadge(map.state, map.request_timed_out) : null);
-  const info = $derived(map ? pageNotice(map, now) : null);
+  // Link auf „Verbindungen“ nur, wenn die Seite in der Navigation dieser Person steht (Darstellung;
+  // der Server prüft erneut). Sonst nennt der Hinweis den Weg in Worten.
+  const connections = $derived((session.bootstrap?.navigation ?? []).some((i) => i.path === '/interfaces'));
+  const info = $derived(map ? pageNotice(map, now, { connections }) : null);
   const waitShown = $derived(map ? waitHintVisible(map, remaining) : false);
   const stand = $derived(map ? relativeAge(map.taken_at, now) : null);
 
@@ -114,22 +120,62 @@
   });
   const groups = $derived(groupByRoom ? roomGroups : [['', rows] as const]);
 
-  // Große Netze: Das Diagramm wird nie so klein, dass Beschriftungen unter 11 px fallen; es steht
-  // dann in einem eigenen, seitlich verschiebbaren Bereich, anfangs auf den Koordinator zentriert.
+  // Große Netze: Das Diagramm wird bis `DIAGRAM_MIN_SCALE` verkleinert, nie so weit, dass eine
+  // Schrift unter 11 px fällt; passt es dann noch nicht, steht es in einem eigenen, seitlich
+  // verschiebbaren Bereich. Der erste Ausschnitt zeigt das Koordinatorsymbol ganz und so viele
+  // schwache Knoten wie möglich (`initialScrollLeft`). Gesetzt wird er einmal, sobald der Bereich
+  // erstmals verschiebbar ist, auch erst nach einer Größenänderung (`initialAlignment`); danach,
+  // und nachdem der Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen.
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollable = $state(false);
+  // Hat der Bereich den Fokus, bleibt er Tab-Halt, auch wenn er nach einer Größenänderung ganz
+  // hineinpasst: Verschwindet `tabindex` am fokussierten Element, nimmt Chromium ihm den Fokus,
+  // und er fiele auf `body`. Erst beim Verlassen (blur) entfallen Tab-Halt und Abschnitt.
+  let scrollFocused = $state(false);
+  const scrollStop = $derived(scrollable || scrollFocused);
+  let alignment = $state.raw<ReturnType<typeof initialAlignment> | null>(null);
+  const weakFirst = $derived(rows.filter((n) => n.weak).map((n) => n.id));
+  function firstView(el: HTMLDivElement): number {
+    // Lage im Inhalt (px) aus dem gezeichneten Diagramm: Symbol, Warnzeichen und Beschriftung.
+    const box = el.getBoundingClientRect();
+    const span = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      return { x0: r.left - box.left + el.scrollLeft, x1: r.right - box.left + el.scrollLeft };
+    };
+    const groups = new Map([...el.querySelectorAll<SVGGElement>('[data-node]')].map((g) => [g.dataset.node, g]));
+    const symbol = el.querySelector('[data-node][data-kind=coordinator] > rect');
+    const c = symbol ? span(symbol) : { x0: el.scrollWidth / 2, x1: el.scrollWidth / 2 };
+    const spans = untrack(() => weakFirst).flatMap((id) => {
+      const g = groups.get(id);
+      return g ? [span(g)] : [];
+    });
+    return initialScrollLeft(el.clientWidth, el.scrollWidth, c, spans);
+  }
   $effect(() => {
     const el = scroller;
-    const l = layout;
-    if (!el || !l) return;
-    const update = () => (scrollable = el.scrollWidth > el.clientWidth + 1);
-    update();
-    const svg = el.querySelector('svg');
-    // Der Ausschnitt ist waagerecht symmetrisch um den Koordinator: Mitte des Bereichs = Koordinator.
-    if (svg && scrollable) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-    const observer = new ResizeObserver(update);
+    if (!el) return;
+    const a = initialAlignment(el, () => firstView(el));
+    const check = () => (scrollable = a.measure());
+    // Bereich und Diagramm beobachten: Verschiebbar wird es, wenn der Bereich schmaler oder das
+    // Diagramm breiter wird.
+    const observer = new ResizeObserver(check);
     observer.observe(el);
-    return () => observer.disconnect();
+    const svg = el.querySelector('svg');
+    if (svg) observer.observe(svg);
+    const scrolled = () => a.userScrolled();
+    el.addEventListener('scroll', scrolled, { passive: true });
+    alignment = a;
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', scrolled);
+      alignment = null;
+    };
+  });
+  // Neue Karte: neu messen (Hinweis „verschiebbar“), den Ausschnitt nur setzen, wenn noch nie geschehen.
+  $effect(() => {
+    void layout;
+    const a = alignment;
+    if (a) scrollable = a.measure();
   });
 
   const nodeR = nodeRadius;
@@ -221,7 +267,13 @@
   </div>
 
   <div class="mb-4 grid gap-2" data-testid="zg-notices">
-    {#if info}<Notice tone={info.tone}>{info.text}</Notice>{/if}
+    {#if info}
+      <!-- Absatz, damit der Link Fließtext bleibt (touch.css nimmt `p a` von der 44-px-Mindesthöhe aus). -->
+      <Notice tone={info.tone}>
+        <p class="m-0">{info.text}{#if info.link}{' '}<a class="underline" href={appHref(prefix, info.link.to)}>{info.link.label}</a>{info.link.after}{/if}</p>
+        {#if info.detail}<p class="mt-1 mb-0 text-xs" data-testid="zg-notice-detail">{info.detail}</p>{/if}
+      </Notice>
+    {/if}
     {#if notice}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
     {#if loadError}<Notice tone="error">{loadError}</Notice>{/if}
   </div>
@@ -285,15 +337,20 @@
         </p>
       {/if}
       <!-- Per Tastatur erreichbar (WCAG 2.1.1): Pfeiltasten verschieben den Ausschnitt (Browser-Standard
-           für fokussierte Scrollbereiche). -->
+           für fokussierte Scrollbereiche). Nur wenn es etwas zu verschieben gibt (oder solange er den
+           Fokus hat, siehe `scrollFocused`), ist der Bereich ein eigener Abschnitt mit eigenem Namen und
+           ein Tab-Halt; sonst trüge er denselben Namen wie der
+           umgebende Abschnitt „Netzdiagramm“ (axe „landmark-unique“). -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
-        class="zg-scroll overflow-x-auto overscroll-x-contain rounded-lg"
+        class="zg-scroll -mx-3 overflow-x-auto overscroll-x-contain rounded-lg sm:-mx-4"
         data-testid="zg-scroll"
         bind:this={scroller}
-        tabindex="0"
-        role="region"
-        aria-label={scrollable ? 'Netzdiagramm, mit Pfeiltasten verschieben' : 'Netzdiagramm'}
+        tabindex={scrollStop ? 0 : undefined}
+        role={scrollStop ? 'region' : undefined}
+        aria-label={scrollStop ? 'Netzdiagramm, mit Pfeiltasten verschieben' : undefined}
+        onfocus={() => (scrollFocused = true)}
+        onblur={() => (scrollFocused = false)}
       >
       <!-- Das Diagramm ist ein Bild für Sehende; die Liste unten trägt dieselben Angaben und ist per Tastatur erreichbar. -->
       <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
@@ -353,14 +410,14 @@
               {/if}
               <!-- Ganzer Name, an Wortgrenzen umbrochen; auf der Seite des Symbols, die keine eigene Linie schneidet.
                    white-space: pre: Leerzeichenfolgen bleiben sichtbar („Router  Flur“ ist nicht „Router Flur“). -->
-              <text text-anchor={lb.anchor} font-size="13" font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" style="white-space: pre" data-label-side={lb.side}
+              <text text-anchor={lb.anchor} font-size={NAME_SIZE} font-weight={n.kind === 'end_device' ? 400 : 600} class="zg-halo fill-foreground" style="white-space: pre" data-label-side={lb.side}
                 >{#each lb.lines as line, i (i)}<tspan x={lb.x} y={lb.baselines[i]}>{line}</tspan>{/each}</text
               >
               {#if lb.room}
-                <text x={lb.x} y={lb.baselines[lb.lines.length]} text-anchor={lb.anchor} font-size="12" class="zg-halo fill-muted-foreground">{lb.room}</text>
+                <text x={lb.x} y={lb.baselines[lb.lines.length]} text-anchor={lb.anchor} font-size={SMALL_SIZE} class="zg-halo fill-muted-foreground">{lb.room}</text>
               {/if}
               {#if lb.hint}
-                <text x={lb.x} y={lb.baselines[lb.lines.length + (lb.room ? 1 : 0)]} text-anchor={lb.anchor} font-size="12" font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{lb.hint}</text>
+                <text x={lb.x} y={lb.baselines[lb.lines.length + (lb.room ? 1 : 0)]} text-anchor={lb.anchor} font-size={SMALL_SIZE} font-weight="700" class="zg-halo" style="fill: var(--zg-weak)">{lb.hint}</text>
               {/if}
             </g>
           {/each}
@@ -463,7 +520,7 @@
       </div>
     </section>
   {:else if map.taken_at}
-    <p class="mb-6 text-muted-foreground" data-testid="zg-empty">Die Karte enthält keine Knoten.</p>
+    <p class="mb-6 text-muted-foreground" data-testid="zg-empty">{EMPTY_MAP_TEXT}</p>
   {/if}
 
   <p class="text-sm text-muted-foreground" data-testid="zg-note">{LQI_NOTE}</p>

@@ -3,6 +3,7 @@
 import type { Api } from '../api';
 import { ApiError } from '../api';
 import { toFailure } from '../rooms/logic';
+import { AREAS, appPathOf } from '../navigation';
 import type { ZigbeeMap, ZigbeeMapSource, ZigbeeMapState, ZigbeeNode, ZigbeeQuality } from './zigbee-types';
 
 /** Schwellen wie im Server (LQI < 60 schwach, ab 130 gut). Die Klasse je Verbindung kommt vom
@@ -12,6 +13,10 @@ export const GOOD_FROM = 130;
 
 export const LQI_NOTE = 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.';
 export const POLL_INTERVAL_MS = 5000;
+/** Leere Karte (Zigbee2MQTT hat geantwortet, aber ohne Geräte): Grund und nächster Schritt. */
+export const EMPTY_MAP_TEXT =
+  'Zigbee2MQTT hat eine Karte ohne Geräte geliefert. Meist sind noch keine Geräte gekoppelt: '
+  + 'Geräte in Zigbee2MQTT koppeln und die Karte danach neu abrufen.';
 
 export function createZigbeeClient(api: Api) {
   return {
@@ -53,9 +58,62 @@ export function nodesWeakestFirst(nodes: ZigbeeNode[]): ZigbeeNode[] {
   });
 }
 
-/** Kleinster Maßstab des Diagramms: Die kleinste Beschriftung (12 Einheiten) bleibt damit bei
- *  mindestens 11 CSS-px. Passt das Diagramm so nicht ins Fenster, wird es seitlich verschiebbar. */
-export const DIAGRAM_MIN_SCALE = 11 / 12;
+/** Kleinster Maßstab des Diagramms: Die kleinste Schrift darin (13 Einheiten: Name, Raum, Hinweis,
+ *  LQI) bleibt damit bei mindestens 11 CSS-px. Bis dahin wird das Diagramm verkleinert, damit
+ *  größere Netze ohne Verschieben in den Rahmen passen; erst darunter wird es seitlich verschiebbar. */
+export const DIAGRAM_MIN_SCALE = 11 / 13;
+
+/** Waagrechte Lage im Inhalt eines Scrollbereichs (px), etwa ein Symbol samt Beschriftung. */
+export interface Span { x0: number; x1: number }
+
+/** Anfangsausschnitt eines seitlich verschiebbaren Diagramms (`scrollLeft`, alles in px des
+ *  Inhalts). Vorrang hat das Koordinatorsymbol (`coordinator`): Es steht ganz im Ausschnitt, wenn es
+ *  überhaupt hineinpasst. Dazu kommen die schwachen Knoten (`weak`, je Symbol samt Warnzeichen und
+ *  Beschriftung) in der Reihenfolge der Liste (schwächste zuerst); ein Knoten, der mit dem schon
+ *  Gezeigten nicht mehr in die Breite passt, wird übersprungen. Unter allen Lagen, die das erfüllen,
+ *  gilt die, die am wenigsten von der Mitte auf dem Koordinator abweicht. Ganzzahlig und zur sicheren
+ *  Seite gerundet: Ein bündig liegender Rand (etwa 30,6) wird nicht durch Runden angeschnitten. */
+export function initialScrollLeft(view: number, content: number, coordinator: Span, weak: Span[]): number {
+  const max = Math.max(0, Math.floor(content - view));
+  // Ganzzahlige Lagen, in denen [lo, hi] ganz im Ausschnitt [left, left + view] steht.
+  const range = (lo: number, hi: number) => [Math.max(0, Math.ceil(hi - view)), Math.min(max, Math.floor(lo))];
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const s of [coordinator, ...weak]) {
+    const [a, b] = range(Math.min(lo, s.x0), Math.max(hi, s.x1));
+    if (a > b) continue;
+    lo = Math.min(lo, s.x0);
+    hi = Math.max(hi, s.x1);
+  }
+  const [a, b] = range(lo, hi);
+  const centered = Math.round((coordinator.x0 + coordinator.x1) / 2 - view / 2);
+  return Math.min(b, Math.max(a, centered));
+}
+
+/** Ein Scrollbereich, wie ihn `initialAlignment` braucht (im Browser das Element selbst). */
+export interface ScrollArea { readonly clientWidth: number; readonly scrollWidth: number; scrollLeft: number }
+
+/** Setzt den Anfangsausschnitt eines Scrollbereichs genau einmal: bei der ersten Messung, in der
+ *  der Bereich eine Breite hat und seitlich verschiebbar ist — auch wenn das erst nach einer
+ *  Größenänderung so ist (erste Messung mit Breite 0, Fenster später schmaler). Danach, oder sobald
+ *  der Nutzer selbst verschoben hat (`userScrolled`), bleibt der Ausschnitt, wo er ist; auch eine
+ *  neu geladene Karte setzt ihn nicht zurück. `measure` meldet, ob der Bereich verschiebbar ist. */
+export function initialAlignment(el: ScrollArea, target: () => number) {
+  let done = false;
+  return {
+    measure(): boolean {
+      const wide = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
+      if (wide && !done) {
+        done = true;
+        el.scrollLeft = target();
+      }
+      return wide;
+    },
+    userScrolled() {
+      done = true;
+    },
+  };
+}
 
 /** Woher die Karte stammt (Kopf der Seite). Bei externer Quelle nur der Hostname, nie Zugangsdaten. */
 export function sourceText(source: ZigbeeMapSource): string {
@@ -148,11 +206,84 @@ export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: str
   }
 }
 
-export function pageNotice(map: ZigbeeMap, nowMs: number = Date.now()): { tone: 'info' | 'warn' | 'error'; text: string } | null {
+export interface PageNotice {
+  tone: 'info' | 'warn' | 'error';
+  text: string;
+  /** Verweis, der direkt hinter `text` steht (mit Leerzeichen davor), dann `after`. */
+  link?: { label: string; to: string; after: string } | null;
+  /** Zusatz in kleiner Schrift, etwa der Rohtext von Zigbee2MQTT. */
+  detail?: string | null;
+}
+
+const MQTT_MISSING =
+  'MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei Zigbee2MQTT anfragen.';
+const CONNECTIONS_PATH = appPathOf('/interfaces') ?? '/system/verbindungen';
+/** Menüweg zur Seite „Verbindungen“, so wie die Navigation ihn benennt („System & Betrieb › Verbindungen“). */
+const CONNECTIONS_LABEL = (() => {
+  const [areaId, pageId] = CONNECTIONS_PATH.slice(1).split('/');
+  const area = AREAS.find((a) => a.id === areaId);
+  const page = area?.pages.find((p) => p.id === pageId);
+  return `${area?.label ?? 'System & Betrieb'} › ${page?.label ?? 'Verbindungen'}`;
+})();
+
+const RETRY = 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von';
+/** Code von thermoctl, wenn es eine Antwort über einer Größengrenze verwirft (`TOO_LARGE_CODE`). */
+const TOO_LARGE = 'response_too_large';
+
+// Nur eindeutige Formen gelten als Ursache, sonst allgemein (keine Vermutung). Die Beispiele im
+// Repository sind nachgebildet, nicht aufgezeichnet (tests/fixtures/zigbee_networkmap/README.md):
+// „Coordinator busy“ wie in `fehler.json`. Zeitüberschreitung, sonst nichts:
+// - „timed out“ oder „did not respond“;
+// - die Wartezeit von zigbee-herdsman (z-stack, `znp.ts`): „SRSP - ZDO - mgmtLqiReq after 6000ms“,
+//   also Antworttyp SRSP oder AREQ und dahinter „after <Zahl>ms“; eine Zeitangabe ohne diese
+//   Beschreibung („disconnected after 1000ms“) zählt nicht;
+// - das Wort „Timeout“, wenn kein weiteres Wort folgt („Timeout“, „Timeout - …“, „timeout (10000ms)“);
+//   „Timeout setting is invalid“ oder „Invalid timeout setting“ zählen nicht.
+// Wer nicht geantwortet hat, nennt die Seite nicht: „Coordinator scan: Router 0x1234 did not respond“
+// nennt den Koordinator, gemeint ist aber ein Router. Der Rohtext steht im Detail.
+const COORDINATOR_BUSY = /\bcoordinator\s+(?:is\s+)?busy\b/i;
+const TIMED_OUT = /\btimed\s+out\b|\bdid\s+not\s+respond\b|\b(?:SRSP|AREQ)\b.*\bafter\s+\d+\s?ms\b|\btimeout\b(?!\s*\p{L})/iu;
+
+/** Deutscher Satz zum Fehler von Zigbee2MQTT: eindeutig erkannte Rohtexte (Koordinator beschäftigt,
+ *  Zeitüberschreitung) mit Ursache, sonst ohne Vermutung. Der Rohtext selbst bleibt nur als Detail. */
+function z2mErrorText(raw: string | null): string {
+  const head = 'Zigbee2MQTT konnte die Netzkarte nicht erstellen';
+  const way = `${RETRY} Zigbee2MQTT prüfen.`;
+  if (raw === null) return `${head} und hat keinen Grund genannt. ${way}`;
+  if (COORDINATOR_BUSY.test(raw)) return `${head}: Der Koordinator ist gerade beschäftigt. ${way}`;
+  if (TIMED_OUT.test(raw)) return `${head}: Bei der Abfrage kam eine Antwort nicht rechtzeitig. ${way}`;
+  return `${head}. ${way}`;
+}
+
+/** Deutscher Satz zu einem Fehler, den thermoctl selbst erzeugt hat (keine Meldung von Zigbee2MQTT). */
+function ownErrorText(code: string | null): string {
+  const way = `${RETRY} thermoctl prüfen.`;
+  if (code === TOO_LARGE) {
+    return 'thermoctl hat die Antwort von Zigbee2MQTT verworfen: Sie ist größer, als thermoctl für eine '
+      + 'Netzkarte zulässt (Datenmenge, Zahl der Geräte oder der Verbindungen). Eine gekürzte Karte sähe '
+      + `vollständig aus, deshalb übernimmt thermoctl sie nicht. ${way}`;
+  }
+  return `thermoctl hat die Antwort von Zigbee2MQTT nicht übernommen. ${way}`;
+}
+
+/** Hinweis über der Karte. `connections`: Die Person darf „Verbindungen“ öffnen (dann als
+ *  Link, sonst nur der Weg in Worten; ohne Angabe nie ein Link). */
+export function pageNotice(
+  map: ZigbeeMap,
+  nowMs: number = Date.now(),
+  { connections = false }: { connections?: boolean } = {},
+): PageNotice | null {
   if (!map.mqtt_enabled) {
+    if (connections) {
+      return {
+        tone: 'warn',
+        text: `${MQTT_MISSING} MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist und was fehlt, steht unter`,
+        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ' im Abschnitt „Zigbee2MQTT“.' },
+      };
+    }
     return {
       tone: 'warn',
-      text: 'MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei Zigbee2MQTT anfragen.',
+      text: `${MQTT_MISSING} Eingerichtet wird MQTT in den Einstellungen des Servers, unter ${CONNECTIONS_LABEL}; diese Seite öffnet nur die Person, die die Anlage verwaltet.`,
     };
   }
   if (map.request_timed_out) {
@@ -162,7 +293,13 @@ export function pageNotice(map: ZigbeeMap, nowMs: number = Date.now()): { tone: 
   }
   if (map.state === 'error') {
     const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
-    return { tone: 'error', text: `Zigbee2MQTT meldet einen Fehler: ${map.error ?? 'ohne Angabe'}.${older}` };
+    const raw = map.error?.trim() || null;
+    const own = map.error_source === 'thermoctl';
+    return {
+      tone: 'error',
+      text: `${own ? ownErrorText(map.error_code) : z2mErrorText(raw)}${older}`,
+      detail: raw ? `Meldung von ${own ? 'thermoctl' : 'Zigbee2MQTT'}: ${raw}` : null,
+    };
   }
   if (map.state === 'requested') {
     return { tone: 'info', text: 'Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab. Das kann einige Minuten dauern, die Seite lädt selbst nach.' };

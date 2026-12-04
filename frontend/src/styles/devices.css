@@ -405,8 +405,9 @@
 }
 
 /* Verschiebbarer Diagrammbereich: deutlicher Fokusring (Vordergrundfarbe, in hell und dunkel
-   mindestens 3:1 zum Grund) statt des blassen Standardrings. */
+   mindestens 3:1 zum Grund) statt des blassen Standardrings. Der Bereich reicht bis an den Rand der
+   Karte; der Ring liegt deshalb innen. */
 .zg-scroll:focus-visible {
   outline: 3px solid var(--foreground);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }

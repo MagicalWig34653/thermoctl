@@ -8,7 +8,7 @@
     id,
   }: { tone?: 'error' | 'success' | 'info' | 'warn'; children: Snippet; id?: string } = $props();
   const classes = {
-    error: 'border-destructive/40 bg-destructive/10 text-destructive',
+    error: 'border-destructive/40 bg-destructive/10 text-destructive-ink',
     success: 'border-border bg-muted text-foreground',
     info: 'border-border bg-muted text-foreground',
     warn: 'border-amber-500/50 bg-amber-500/10 text-foreground',

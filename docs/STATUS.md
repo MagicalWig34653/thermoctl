@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Gateway-Datenpunkt:** `thermoctl datenpunkt` erstellt eine geprüfte Online-Kopie der SQLite-DB
   oder einen transaktionalen MariaDB-Dump und hält die beiden jüngsten Datenpunkte vor. Optionale
@@ -13,16 +13,29 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `migration-fehlgeschlagen` prüft den Alembic-Stand. Eine SQLite-Wiederherstellung bricht ab,
   solange ein anderer Prozess die Datenbank offen hält. Bedienung und Voraussetzungen stehen im
   [Datenpunkt-Handbuch](datenpunkt.md).
+- **Zigbee-Netzkarte, Kreuzreview Runde 6 (Karte 1E9E3185, Zweig `fix/zigbee-runde6`):** Fehlertexte nennen eine
+  Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source`/`error_code` und
+  heißen so; der Fokus bleibt am Diagrammbereich, wenn das Fenster wächst; Kontrast 4,5:1 für die Vorschau beim
+  Ziehen und beim Speichern im Wochenplan und für Knöpfe „destructive“ beim Überfahren (dunkel). Einzelheiten in den Abschnitten
+  „Zigbee-Netzkarte“ und „Fehlertext auf getöntem Fehlergrund“.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
   ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
   und mit den Screenshot-Demodaten befüllt hat, gegen SQLite und MariaDB. Geprüft: `/healthz`,
   Anmeldung samt `/ui-api/bootstrap`, jedes Modell des Vorgängers vollständig über sein ORM.
   Gegenprobe im selben Job: Eine Migration, die `zone.display_name` umbenennt, macht die
-  Prüfung rot. Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
+  Prüfung rot, gegen SQLite und MariaDB. Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
   (ohne `THERMOCTL_N1_ABBILD` übersprungen; im Job gilt ein Skip als Fehler). Eine bewusst
   nicht rückfallfähige Migration trägt `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
-  dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt.
+  dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt. Die Regel steht
+  in `CLAUDE.md` (Grundsatz 3).
+  **Ausnahme-Fenster:** Liegt zwischen der letzten Freigabe und dem geprüften Stand eine
+  gekennzeichnete Migration, entschuldigt sie jeden Fehlschlag des Vorgängers. Bis zur
+  nächsten Freigabe ist der Job damit blind für weitere nicht rückfallfähige Migrationen:
+  Der Vorgänger scheitert schon an der gekennzeichneten, welche Revision sonst noch schuld
+  wäre, lässt sich so nicht trennen. Belegt durch
+  `test_eine_ausnahme_entschuldigt_auch_eine_weitere_ungekennzeichnete_migration`; der Job
+  nennt alle dem Vorgänger unbekannten Revisionen, sie sind in diesem Fenster von Hand zu prüfen.
   **Grenzen:** Befüllt wird nach der Migration mit dem Modell dieses Stands; ob eine Migration
   bestehende Daten verliert, prüft der Job nicht (das ist Sache der Migrationstests). Wird ein
   Freigabe-Tag gepusht, fehlt dessen Abbild, bis `docker.yml` fertig ist (7 bis 13 Minuten);
@@ -31,13 +44,18 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   unbekannten, neueren Revision (Entrypoint: `alembic upgrade head` scheitert; `check_schema`:
   Revision weicht ab). Ein echter Rückfall scheitert daran heute unabhängig vom Schema. Der Job
   stempelt deshalb die Revisionskennung vor dem Start auf den `head` des Vorgängers zurück und
-  prüft nur das Schema. Behebung und Umstellung des Jobs auf den Weg ohne Rückstempeln: Folgekarte.
+  prüft nur das Schema. Behebung und Umstellung des Jobs auf den Weg ohne Rückstempeln: Karte 30A309BF.
+  Dieselbe Prüfung für die Alembic-Migrationen von thermoctl-fleet: Karte 8A8DB16F.
   **Bisherige Ausnahmen**, ungekennzeichnet, weil vor dieser Regel entstanden (Migrationen,
-  die im `upgrade` Spalten entfernen, Rückfall auf die jeweils vorige Freigabe also nicht möglich): `d8e3a51c7f24` (0.16.0, `self_regulating`),
+  die im `upgrade` Spalten entfernen oder umbenennen, Rückfall auf die jeweils vorige Freigabe also nicht möglich):
+  `f2c6d90a41b8` (0.3.0, benennt `user_passkey.bezeichnung` in `label` und
+  `passkey_challenge.zeremonie` in `ceremony` um), `d8e3a51c7f24` (0.16.0, `self_regulating`),
   `c7e2a4f91d38` (0.22.0, `temperature_source_device_id`), `5b71f2d0c9e4` (0.29.0, vier Spalten
   des virtuellen Fensterkontakts). Ermittelt per Durchsicht aller 73 `upgrade()` auf
   `drop_column`/`drop_table`/Umbenennen/Verengen; Änderungen an Constraints und Daten fallen nur
-  auf, soweit Start, Anmeldung und ORM-Lesen des Vorgängers sie berühren. Die Pflichtprüfung im Branch-Schutz stellt der Projektinhaber ein.
+  auf, soweit Start, Anmeldung und ORM-Lesen des Vorgängers sie berühren.
+  **Vorschlag Pflichtprüfung:** Check `vorgaenger` (Workflow CI) im Branch-Schutz von `main`
+  als erforderlich eintragen; das stellt der Projektinhaber ein.
 - **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
   den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
   vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss
@@ -64,13 +82,52 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Seite eigene Linien laufen (Router mit Linien in alle Richtungen), kreuzt eine den Namen (Halo hält ihn
   lesbar). Beschriftungen überlappen nicht und haben einen Halo; Warnring und Warnzeichen schwacher Knoten
   berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol (samt
-  Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Beschriftungen werden nie kleiner als 11 px: Passt
-  das Diagramm nicht ins Fenster, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm
-  seitlich verschiebbar“. Der Ausschnitt ist waagerecht symmetrisch um den Koordinator, er steht anfangs
-  mittig. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Jeder Ring liegt so eng, wie die
+  Beschriftungen es zulassen (erster überlappungsfreier Radius in groben Schritten, per Bisektion auf etwa
+  einen Punkt verfeinert; nicht zwingend der kleinste überhaupt, weil Überlappung nicht monoton ist). Alle Schriften im Diagramm haben 13 Einheiten; es
+  wird bis 11/13 verkleinert, Schrift also nie unter 11 px (30 Geräte passen so bei 1280 px Fensterbreite
+  ohne Verschieben in den Rahmen; der Diagrammbereich reicht bis an den Kartenrand). Passt es auch dann
+  nicht, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm seitlich verschiebbar“
+  (nur dann). Der Ausschnitt ist waagerecht symmetrisch um den Koordinator. Der erste Ausschnitt steht auf
+  dem Koordinator, so wenig wie nötig verschoben, dass die schwachen Knoten (schwächste zuerst, solange
+  sie zusammen hineinpassen) samt Namen und „Repeater nötig?“ ganz zu sehen sind; das Koordinatorsymbol
+  bleibt dabei immer ganz sichtbar, gerundet wird zur sicheren Seite. Gesetzt wird er einmal, sobald der
+  Bereich erstmals verschiebbar ist (auch erst nach einer Größenänderung des Fensters); nachdem der
+  Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen der Karte. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
   Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
   nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
-  mit einem Nachbau. Der Kopf nennt die Quelle
+  mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher
+  Satz mit Weg („in ein paar Minuten erneut abrufen“, sonst Protokoll von Zigbee2MQTT prüfen); eine Ursache nennt er
+  nur bei eindeutigem Rohtext (Koordinator beschäftigt: „Coordinator busy“; Zeitüberschreitung: „timed out“, „did
+  not respond“, die Wartezeit von zigbee-herdsman „SRSP|AREQ … after <n>ms“ oder das Wort „Timeout“ ohne folgendes
+  Wort, dann immer neutral „Bei der Abfrage kam eine Antwort nicht rechtzeitig“, wer nicht geantwortet hat, wird
+  nicht geraten), sonst keine Vermutung („Router busy“, „Invalid timeout setting“, „Timeout setting is invalid“,
+  eine Zeitangabe ohne Anfragebeschreibung wie „disconnected after 1000ms“ gelten als allgemein). Der englische Rohtext steht nur klein als
+  „Meldung von Zigbee2MQTT: …“. Fehler, die thermoctl selbst erzeugt (Antwort über den Größengrenzen verworfen,
+  „Antwort zu groß“), trägt die API als `error_source: "thermoctl"` (sonst `"zigbee2mqtt"`, ohne Fehler `null`),
+  dazu den festen Code `error_code: "response_too_large"` (für alle drei Größengrenzen, sonst `null`); die Seite
+  erkennt den Fehler am Code, nicht am Wortlaut, und nennt thermoctl als Quelle samt Grund und Weg (Protokoll von
+  thermoctl). Sendet Zigbee2MQTT einen
+  Fehler ohne Text, bleibt `error` leer, statt dass thermoctl einen Rohtext erfindet.
+  Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
+  Person steht, sonst der Weg in Worten; der Link steht im Absatz und bleibt damit auch auf Touch-Geräten Fließtext
+  statt 44-px-Insel). Eine leere Karte sagt „Karte ohne Geräte“ samt Grund und nächstem Schritt.
+  Der Diagrammbereich ist nur dann eigener Abschnitt („Netzdiagramm, mit Pfeiltasten verschieben“) und Tab-Halt,
+  wenn er verschiebbar ist oder gerade den Fokus hat (wird das Fenster breiter, bis alles passt, bleibt der Fokus
+  dort statt auf `body` zu fallen; beim Verlassen entfallen Tab-Halt und Abschnitt); sonst gäbe es zwei Abschnitte „Netzdiagramm“ (axe „landmark-unique“, Browsertest prüft
+  Rolle und Namen aller Landmarken bei 390 und 1280 px).
+- **Fehlertext auf getöntem Fehlergrund (Abnahme Runde 6, axe „color-contrast“):** Token `--destructive-ink`
+  (hell dunkleres Rot, dunkel gleich `--destructive`) für Text auf `bg-destructive/10` bis `/30`: Hinweise
+  (`Notice`), Abzeichen, Knöpfe und Alert-Variante „destructive“, Raumstatus, Gerätebefunde, Wochenplan, Matter,
+  Verschleiß. Vorher hell 3,97:1, gefordert 4,5:1; der Zigbee-Browsertest misst den Kontrast aus den berechneten Stilen.
+  Knopfart „destructive“ beim Überfahren dunkel `bg-destructive/25` (mit `/30` 4,40:1, jetzt rund 4,9:1; Browsertest
+  `test_destructive_button_contrast.py`, hell und dunkel, in Ruhe und beim Überfahren). Die Vorschau beim Ziehen im
+  Wochenplan („Besetzt“, Uhrzeit) und der Ghost beim Speichern liegen halbdurchsichtig über farbigen Blöcken; ihre
+  Beschriftung trägt deshalb einen eigenen deckenden Grund (`bg-background`), 4,5:1 über jeder Blockfarbe. Beim
+  Speichern pulsiert nur die Fläche des Ghosts, nicht die Beschriftung (vorher hell über leerer Spur bei halber
+  Deckkraft 3,85:1). Browsertest `test_week_plan_contrast.py` misst über dem kältesten und dem wärmsten Block sowie
+  „Wird gespeichert“ über leerer Spur und kaltem Block über eine ganze Pulsperiode.
+  Der Kopf nennt die Quelle
   („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
   API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
   (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach,
