@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-04 · Vorschlag (nicht entschieden): Matter-Controller im Brücken-Dienst, Zigbee2MQTT-Format
+
+Vorschlag: thermoctl wird mit eigener Fabric Matter-Controller im bestehenden Dienst
+`matter-bridge/`, Verwaltung über dessen Control-Socket, Geräte per MQTT im
+Zigbee2MQTT-Format ([Entwurf](matter-anlernen.md), offene Punkte E1–E6 dort).
+Grund: Dienst, Verwaltung, Ingest und Aktoradapter gibt es schon; ein zweiter Weg entfiele.
+
 ## 2026-12-04 · Anzeigewerte (SNZB-02UL) laufen über den Schreibkanal des Bediengeräts
 
 Entscheidung: Eine Linie zu einer Anzeige-Eigenschaft (`remote_temperature`) speichert einen
