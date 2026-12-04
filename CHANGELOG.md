@@ -11,6 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Übersicht aufgeräumt:** Im Standardlayout füllt „Anlagenstatus“ die Zeile unter den
+  Kennzahlen (vorher halbe Breite mit leerem Platz daneben). Wer seine
+  Übersicht schon angepasst hat, behält sein Layout.
 - **Betriebszustand für die Fernüberwachung:** `GET /api/v1/health` liefert Betriebsart, letzte
   Regelentscheidung, Zonen ohne Messwert, Zigbee-Bridge, Batterie, Funk und offene Störungen, keine
   Temperaturen. Neues Recht `health.read`; Gruppen mit „Globale Einstellungen ändern“ erhalten es.

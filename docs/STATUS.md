@@ -2,6 +2,11 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Kleine UX-Befunde (Karten E412DA46, D7CFA93F):** Im Standardlayout der Übersicht
+  nimmt „Anlagenstatus“ die ganze Zeile unter den vier Kennzahlen, die drei Zustände stehen am
+  Schreibtisch nebeneinander (Browser-Test `test_dashboard_summary.py`, prüft auch die Symbole der
+  Kennzahlen). Der Link „Zeit per Formular anlegen“ unter dem Wochenplan war
+  schon vorhanden (`test_schedule_form_jump.py`).
 - **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
   `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
   Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in

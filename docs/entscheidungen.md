@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-04 · Anlagenstatus im Standardlayout ganze Breite
+
+Entscheidung: Im Standardlayout der Übersicht hat die Kachel „Anlagenstatus“ die Breite 12;
+ab etwa 670 px Kachelbreite stehen ihre drei Zustände nebeneinander. In der Galerie bleibt
+die Vorgabe halbe Breite.
+Grund: Die vier Kennzahlen füllen schon eine Zeile; halb breit stand die Kachel allein mit
+leerer Hälfte daneben (Karte E412DA46).
+
 ## 2026-12-04 · Reine Protokollfunktionen liegen in der Domäne, nicht in `integrations`
 
 Entscheidung: MQTT-Topics (`domain/mqtt_topics.py`) und Gerätepayloads

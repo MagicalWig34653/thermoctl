@@ -123,6 +123,10 @@ def test_default_layout_carries_the_system_tile_only_for_who_may_see_it(
     assert body["customized"] is False
     summary = body["sections"][0]["tiles"]
     assert [t["kind"] for t in summary][-1] == "system"
+    # Die vier Kennzahlen füllen eine Zeile; der Anlagenstatus steht allein darunter und
+    # nimmt deshalb die ganze Breite statt einer Hälfte mit leerem Platz daneben (Karte E412DA46).
+    assert sum(t["width"] for t in summary[:-1]) == 12
+    assert summary[-1]["width"] == 12
     # Das Profil sperrt nichts: auch ein Mieterprofil mit dem Recht bekommt die Kachel.
     _login(client, session, "mieter-hat-recht", EVERYTHING, WebUiProfile.TENANT)
     assert "system" in [t["kind"] for t in _tiles(_get(client))]
