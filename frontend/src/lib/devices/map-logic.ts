@@ -14,7 +14,10 @@ export function portIndex(map: DeviceMap): Map<string, MapPort> {
  *  oder `null`, wenn sie passen. */
 export function rejectionReason(map: DeviceMap, from: MapPort, to: MapPort): string | null {
   if (from.id === to.id) return 'Ein Anschluss kann nicht mit sich selbst verbunden werden.';
-  if (to.technical || from.technical) return map.technical_reason;
+  // Wie `can_connect`: der erste technische Anschluss entscheidet; trägt er eine eigene Sperre
+  // (übrige Felder eines Anzeigegeräts), steht dort der ehrliche Grund.
+  const technical = [from, to].find((p) => p.technical);
+  if (technical) return technical.blocked_reason ?? map.technical_reason;
   if (from.direction === to.direction) return map.same_side[from.direction];
   const row = map.rejections[from.id];
   const at = row ? row[to.id] : undefined;

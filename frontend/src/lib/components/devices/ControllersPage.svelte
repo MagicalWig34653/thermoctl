@@ -57,7 +57,7 @@
 
   // -- Kanäle ------------------------------------------------------------------------------
   const READ_KINDS = ['zone_setpoint', 'operating_mode'];
-  const WRITE_KINDS = ['sensor_temperature', 'zone_temperature', 'zone_setpoint', 'fixed'];
+  const WRITE_KINDS = ['sensor_temperature', 'sensor_humidity', 'zone_temperature', 'zone_setpoint', 'fixed'];
   let buttons = $state<Record<string, { command: string; step: string }>>({});
   const bkey = (d: Controller, action: string) => `${d.id}|${action}`;
   type Draft = { kind: string; zone: string; source: string; text: string; number: string };

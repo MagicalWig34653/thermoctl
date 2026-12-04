@@ -14,7 +14,10 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **E-Ink-Fühler als Anzeige (SONOFF SNZB-02UL):** In der Gerätekarte lässt sich ein Fühler oder die
   Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein
   (`remote_sensors_state`) und schickt den Wert erneut, wenn sich das schlafende Batteriegerät meldet.
-  Nur am eigenen Zigbee2MQTT.
+  Auch die Luftfeuchte eines Fühlers lässt sich an die Feuchte-Anzeige (`remote_humidity`) andocken;
+  die übrigen Felder des Geräts (Komfortgrenzen, Kalibrierung) sind als technisch markiert und mit
+  Begründung gesperrt. Nur am eigenen Zigbee2MQTT. **Beim Upgrade:** Eine Migration ergänzt die
+  Kanalart „Luftfeuchte eines Geräts“ (nur eine neue Zeile).
 - **Rechte „Betrieb der Anlage“:** Die Beschreibung sagt jetzt, dass das Recht für die
   Fernüberwachung nur liest und nichts ändert.
 - **Betriebszustand für die Fernüberwachung:** `GET /api/v1/health` liefert Betriebsart, letzte

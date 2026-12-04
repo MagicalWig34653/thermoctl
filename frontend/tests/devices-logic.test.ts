@@ -15,6 +15,15 @@ test('Ablehnung kommt aus den Tabellen des Servers, nichts wird errechnet', () =
   assert.match(rejectionReason(map, p.get('d1.temp')!, p.get('d1.temp')!)!, /mit sich selbst/);
 });
 
+test('ein technischer Eingang mit eigener Sperre nennt seinen Grund statt des allgemeinen (Anzeigegerät)', () => {
+  const p = portIndex(map);
+  const comfort = { ...p.get('d1.temp')!, id: 'd3.comfort', node_id: 'device:3', direction: 'in' as const, technical: true, blocked_reason: 'Kein Anzeigewert: thermoctl schreibt in dieses Feld nichts.' };
+  assert.equal(rejectionReason(map, p.get('d1.temp')!, comfort), comfort.blocked_reason);
+  assert.equal(rejectionReason(map, comfort, p.get('d1.temp')!), comfort.blocked_reason);
+  // Ohne eigene Sperre bleibt es beim allgemeinen Satz.
+  assert.equal(rejectionReason(map, p.get('d1.battery')!, comfort), map.technical_reason);
+});
+
 test('gezeichnet werden nur Linien mit beiden sichtbaren Anschlüssen', () => {
   const p = portIndex(map);
   const all = new Set(p.keys());

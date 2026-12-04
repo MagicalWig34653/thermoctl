@@ -12,8 +12,9 @@ nächsten Melden, wird erneut geschickt (höchstens alle 60 s, nur der Leader).
 Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert
 (`may_be_written`); eine zweite Schreiblogik wäre doppelt. Ein Schlafgerät verpasst den
 einmaligen Versand; Wiederholen beim Melden erreicht es, ohne Befehle aufzustauen.
-Nicht umgesetzt: `remote_humidity` (bräuchte eine Kanalart und Migration) und externes
-Zigbee2MQTT (nimmt von thermoctl bewusst nur Schaltbefehle an).
+Nicht umgesetzt: externes Zigbee2MQTT (nimmt von thermoctl bewusst nur Schaltbefehle an).
+Nachtrag Runde 2: `remote_humidity` ist angebunden (Kanalart `sensor_humidity`, ergänzende
+Migration); die übrigen Felder eines Anzeigegeräts sind technisch gesperrt statt verbindbar.
 
 ## 2026-12-04 · Reine Protokollfunktionen liegen in der Domäne, nicht in `integrations`
 

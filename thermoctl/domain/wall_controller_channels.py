@@ -15,13 +15,20 @@ from thermoctl.db.models.device import (
     DevicePropertyValue,
     ZoneDevice,
 )
-from thermoctl.db.models.lookup import ChannelKind, DeviceRole
+from thermoctl.db.models.lookup import ChannelKind, DeviceCapability, DeviceRole
+from thermoctl.db.models.measurement import Measurement
+from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.measurement_clock import not_in_future
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.remote_control import set_setpoint
+from thermoctl.domain.schedule import resolved_setpoint
 from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
 
-WRITE_KINDS = {"sensor_temperature", "zone_temperature", "zone_setpoint", "fixed"}
+# Kanalarten, deren Wert der letzte Messwert eines Quellgeräts ist -- mit der Fähigkeit, deren
+# Messwert gilt. `sensor_humidity` speist die Feuchte-Anzeige (`remote_humidity`, Karte 4214B981).
+SENSOR_KINDS = {"sensor_temperature": "temperature", "sensor_humidity": "humidity"}
+WRITE_KINDS = {*SENSOR_KINDS, "zone_temperature", "zone_setpoint", "fixed"}
 READ_KINDS = {"zone_setpoint", "operating_mode"}
 log = logging.getLogger(__name__)
 
@@ -31,6 +38,9 @@ log = logging.getLogger(__name__)
 # Anzeige mit dem Datum). Wer einen dieser Werte schreibt, will ihn sehen -- also geht der
 # Schalter mit, solange der Betreiber ihn nicht selbst über einen eigenen Kanal belegt hat.
 REMOTE_DISPLAY_PROPERTIES = frozenset({"remote_temperature", "remote_humidity", "remote_pressure"})
+# Welche dieser Anzeigen thermoctl in der Gerätekarte anbietet, mit ihrer Wertart.
+# `remote_pressure` (hPa) fehlt: thermoctl misst keinen Luftdruck.
+DISPLAY_KIND_BY_PROPERTY = {"remote_temperature": "temperature", "remote_humidity": "humidity"}
 REMOTE_DISPLAY_SWITCH = "remote_sensors_state"
 REMOTE_DISPLAY_SWITCH_ON = "enable"
 
@@ -157,7 +167,7 @@ def configure_channel(
         zone_id is None or session.get(Zone, zone_id) is None
     ):
         raise ControllerChannelError("Für diese Kanalart ist eine Zone erforderlich.")
-    if kind_code == "sensor_temperature" and (
+    if kind_code in SENSOR_KINDS and (
         source_device_id is None or session.get(Device, source_device_id) is None
     ):
         raise ControllerChannelError("Für diese Kanalart ist ein Quellgerät erforderlich.")
@@ -178,7 +188,7 @@ def configure_channel(
     # persisted state and the form that re-renders it agree.
     if kind_code not in {"zone_temperature", "zone_setpoint", "operating_mode"}:
         zone_id = None
-    if kind_code != "sensor_temperature":
+    if kind_code not in SENSOR_KINDS:
         source_device_id = None
     if kind_code != "fixed":
         fixed_text, fixed_number = None, None
@@ -203,6 +213,65 @@ def configure_channel(
             user_id=user_id, token_id=token_id,
         )
     return channel
+
+
+def channel_value(session: Session, channel: ControllerChannel, kind: ChannelKind, now: datetime) -> object | None:
+    """Der Wert, den dieser Schreibkanal jetzt schickt -- `None`, solange es keinen gibt.
+
+    Eine Stelle für Regeltakt, Nachsenden beim Melden und den Stand in der Gerätekarte.
+    """
+    if kind.code == "fixed":
+        return channel.fixed_number if channel.fixed_number is not None else channel.fixed_text
+    if kind.code in SENSOR_KINDS and channel.source_device_id is not None:
+        capability_id = session.scalar(
+            select(DeviceCapability.id).where(DeviceCapability.code == SENSOR_KINDS[kind.code])
+        )
+        return session.scalar(select(Measurement.value_numeric).where(
+            Measurement.device_id == channel.source_device_id,
+            Measurement.capability_id == capability_id,
+            Measurement.value_numeric.is_not(None),
+            not_in_future(now),
+        ).order_by(Measurement.measured_at.desc(), Measurement.id.desc()).limit(1))
+    if channel.zone_id is None:  # pragma: no cover - configure_channel demands a zone
+        # Guard, not a case: a zone kind without a zone is rejected at creation time.
+        # It stays because the alternative is `session.get(Zone, None)`, a lookup on a
+        # NULL primary key that SQLAlchemy rightly warns about.
+        return None
+    zone = session.get(Zone, channel.zone_id)
+    if zone is None:  # pragma: no cover - the foreign key prevents this
+        return None
+    if kind.code == "zone_temperature":
+        zone_state = session.get(ZoneState, zone.id)
+        return zone_state.temperature_c if zone_state is not None else None
+    if kind.code == "zone_setpoint":
+        return resolved_setpoint(session, zone, now).temperature_c
+    # pragma: no cover - every write kind is handled above; this catches a future one
+    # that someone adds to WRITE_KINDS without handling it here. Sending nothing is
+    # the safe direction: a display stays stale, no value is invented.
+    return None  # pragma: no cover
+
+
+# Abweichung, ab der ein zurückgemeldeter Zahlenwert nicht mehr als „angekommen“ gilt: für °C
+# ein Zwanzigstel Grad, für die Feuchte ein halbes Prozent (das Gerät zeigt ganze Prozent).
+ECHO_TOLERANCE = {"remote_humidity": Decimal("0.5")}
+DEFAULT_ECHO_TOLERANCE = Decimal("0.05")
+
+
+def echoed(session: Session, device_id: int, property_name: str, value: object) -> bool:
+    """Ob Zigbee2MQTT diesen Wert als Zustand des Geräts zurückgemeldet hat.
+
+    Die `remote_*`-Felder des SNZB-02UL sind nicht abfragbar; Zigbee2MQTT veröffentlicht den
+    gesetzten Wert aber im Zustand, sobald das Gerät ihn angenommen hat. `ingest` legt jeden
+    gemeldeten Eigenschaftswert in `DeviceProperty.last_value_*` ab -- das ist die Quittung.
+    """
+    prop = session.scalar(select(DeviceProperty).where(
+        DeviceProperty.device_id == device_id, DeviceProperty.name == property_name))
+    # Anzeigewerte sind Zahlen (`REMOTE_DISPLAY_PROPERTIES`). Im Zweifel gilt ein Wert als
+    # nicht angekommen: dann geht er bei der nächsten Meldung noch einmal hinaus, gedrosselt.
+    if prop is None or prop.last_value_at is None or prop.last_value_number is None:
+        return False
+    tolerance = ECHO_TOLERANCE.get(property_name, DEFAULT_ECHO_TOLERANCE)
+    return isinstance(value, Decimal) and abs(prop.last_value_number - value) <= tolerance
 
 
 def _channel_text(session: Session, channel: ControllerChannel) -> str:

@@ -599,3 +599,271 @@ async def test_the_mqtt_handler_sends_the_display_value_when_the_sleeping_device
     monkeypatch.setattr(cluster, "is_leader", lambda *_a, **_k: False)
     await _process_mqtt_message(app, settings, f"{base}/eink-bad", b'{"temperature":19.6,"battery":99}')  # type: ignore[arg-type]
     assert len(recorder.messages) == 1
+
+
+# ---- Runde 2, B1: Luftfeuchte als Anzeige, übrige Eingänge ehrlich gesperrt -----------------------
+
+NOT_SAVED = "Verbindungen zwischen Geräten werden nicht gespeichert."
+
+
+def _humidity(session: Session, device: Device, value: str, at: datetime) -> None:
+    """Ein Feuchtemesswert (das Gerät braucht die Fähigkeit `humidity`, siehe `_with`)."""
+    from tests.helpers import capability
+
+    session.add(
+        Measurement(
+            device_id=device.id, capability_id=capability(session, "humidity").id,
+            value_numeric=Decimal(value), measured_at=at, received_at=at,
+        )
+    )
+    session.flush()
+
+
+def _map(client: object) -> dict[str, object]:
+    return _call(client, "GET", "/ui-api/devices/map").json()  # type: ignore[arg-type,no-any-return]
+
+
+def _port(graph: dict[str, object], port_id: str) -> dict[str, object]:
+    return next(p for n in graph["nodes"] for p in n["ports"] if p["id"] == port_id)  # type: ignore[attr-defined,index]
+
+
+def test_a_sensor_humidity_feeds_the_humidity_display_and_is_stored_as_a_humidity_channel(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+    out_port = f"dev-{world.sensor.id}-humidity"
+    in_port = property_port_id(eink.id, "remote_humidity")
+
+    check = _call(client, "GET", "/ui-api/devices/map/check", params={"from_id": out_port, "to_id": in_port})
+    assert check.json()["ok"] is True, check.json()
+    response = _connect(client, out_port, in_port)
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("remote_humidity", "write", "sensor_humidity", None, world.sensor.id)]
+    assert _roles(session, eink) == {"controller"}
+    lines = [c for c in _map(client)["connections"] if c["in_port"] == in_port]  # type: ignore[attr-defined]
+    assert [(c["out_port"], c["editable"]) for c in lines] == [(out_port, True)]
+
+
+@pytest.mark.anyio
+async def test_the_humidity_display_value_is_sent_with_the_remote_display_switched_on(
+    session: Session, world: World
+) -> None:
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    _with(session, world.sensor, "humidity")
+    configure_channel(session, eink, "remote_humidity", "write", "sensor_humidity", source_device_id=world.sensor.id)
+    _humidity(session, world.sensor, "47.7", JETZT - timedelta(minutes=1))
+    recorder = Recorder()
+    await _send_controller_channels(session, recorder, PublicationState(), "zigbee2mqtt", JETZT)
+    assert recorder.messages == [
+        ("zigbee2mqtt/eink-bad/set", {"remote_humidity": 47.7, "remote_sensors_state": "enable"}, False)
+    ]
+
+
+def test_a_humidity_channel_needs_a_source_device(session: Session, world: World) -> None:
+    from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
+
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    with pytest.raises(ControllerChannelError, match="Quellgerät"):
+        configure_channel(session, eink, "remote_humidity", "write", "sensor_humidity")
+    # Eine Zone allein ist keine Quelle für Feuchte: sie wird verworfen, der Fühler bleibt.
+    channel = configure_channel(session, eink, "remote_humidity", "write", "sensor_humidity",
+                                zone_id=world.a.id, source_device_id=world.sensor.id)
+    assert (channel.zone_id, channel.source_device_id) == (None, world.sensor.id)
+
+
+@pytest.mark.anyio
+async def test_a_sleeping_display_gets_the_humidity_again_until_it_echoes_it_within_half_a_percent(
+    session: Session, world: World
+) -> None:
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    _with(session, world.sensor, "humidity")
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    configure_channel(session, eink, "remote_humidity", "write", "sensor_humidity", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=5))
+    _humidity(session, world.sensor, "47.7", JETZT - timedelta(minutes=5))
+    state, recorder = PublicationState(), Recorder()
+
+    # Das Gerät meldet sich, ohne Echo: beide Anzeigewerte in einer Nachricht.
+    _report(session, eink, {"temperature": 19.8, "humidity": 50}, JETZT)
+    assert await send_display_values_on_report(session, recorder, state, "zigbee2mqtt", eink.id, JETZT) == 1
+    assert recorder.messages[-1][1] == {"remote_humidity": 47.7, "remote_temperature": 21.4, "remote_sensors_state": "enable"}
+
+    # Echo der Temperatur stimmt, die Feuchte kommt gerundet auf ganze Prozent zurück (48): angekommen.
+    _report(session, eink, {"temperature": 19.8, "remote_temperature": 21.4, "remote_humidity": 48}, JETZT + timedelta(minutes=5))
+    assert await send_display_values_on_report(session, recorder, state, "zigbee2mqtt", eink.id, JETZT + timedelta(minutes=5)) == 0
+
+    # Die Quelle ändert sich um mehr als ein halbes Prozent: nur die Feuchte geht erneut hinaus.
+    _humidity(session, world.sensor, "52.0", JETZT + timedelta(minutes=6))
+    assert await send_display_values_on_report(session, recorder, state, "zigbee2mqtt", eink.id, JETZT + timedelta(minutes=10)) == 1
+    assert recorder.messages[-1][1] == {"remote_humidity": 52.0, "remote_sensors_state": "enable"}
+
+
+NOT_A_DISPLAY = "Kein Anzeigewert: thermoctl schreibt in dieses Feld nichts."
+
+
+def test_the_other_inputs_of_a_display_are_technical_and_honestly_blocked_before_and_after_docking(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    session.add(DeviceProperty(device_id=eink.id, name="temperature_calibration", value_type="numeric",
+                               unit="°C", is_readable=True, is_writable=True))
+    session.flush()
+    zone_mit_fuehler(session, world.a, eink)
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+    sensor_out = f"dev-{world.sensor.id}-temperature"
+
+    for docked in (False, True):
+        graph = _map(client)
+        for name in ("comfort_temperature_min", "temperature_calibration"):
+            port = _port(graph, property_port_id(eink.id, name))
+            assert port["technical"] is True, (docked, name)
+            assert str(port["blocked_reason"]).startswith(NOT_A_DISPLAY), (docked, port)
+            check = _call(client, "GET", "/ui-api/devices/map/check",
+                          params={"from_id": sensor_out, "to_id": property_port_id(eink.id, name)}).json()
+            assert check["ok"] is False and str(check["reason"]).startswith(NOT_A_DISPLAY), (docked, check)
+            refused = _fehler(_connect(client, sensor_out, property_port_id(eink.id, name)), 422, "connection_rejected")
+            assert refused["detail"].startswith(NOT_A_DISPLAY), (docked, refused)
+        # Die Anzeige-Eingänge sind offen: keine Aktor-Sperre an einem Gerät, das nirgends Aktor ist.
+        for name in ("remote_temperature", "remote_humidity"):
+            port = _port(graph, property_port_id(eink.id, name))
+            assert (port["technical"], port["blocked_reason"]) == (False, None), (docked, port)
+        if not docked:
+            assert _connect(client, sensor_out, property_port_id(eink.id, "remote_temperature")).status_code == 200  # type: ignore[attr-defined]
+    assert [c[0] for c in _channels(session, eink)] == ["remote_temperature"]
+
+
+def test_a_wall_controller_without_display_inputs_keeps_its_open_inputs(
+    client_als: Als, world: World, session: Session
+) -> None:
+    # Gegenprobe: Der Drehknopf hat keinen Anzeige-Eingang; sein °C-Feld bleibt ein normaler Eingang.
+    client = _manage(client_als, world.a)
+    port = _port(_map(client), property_port_id(world.ctrl.id, "external_temperature"))
+    assert (port["technical"], port["blocked_reason"]) == (False, None)
+
+
+def test_the_actuator_notice_at_a_display_appears_only_where_it_is_an_actuator(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _assign(session, world.b, eink, "actuator")
+    client = _manage(client_als, world.a)
+    graph = _map(client)
+    assert "nirgends Aktor" in str(_port(graph, property_port_id(eink.id, "remote_humidity"))["blocked_reason"])
+    assert str(_port(graph, property_port_id(eink.id, "comfort_temperature_min"))["blocked_reason"]).startswith(NOT_A_DISPLAY)
+
+
+def test_no_connection_to_a_display_ends_in_not_saved(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+    eink_inputs = [property_port_id(eink.id, n) for n in ("remote_temperature", "remote_humidity", "comfort_temperature_min")]
+    for docked in (False, True):
+        graph = _map(client)
+        outputs = [p["id"] for n in graph["nodes"] for p in n["ports"] if p["direction"] == "out"]  # type: ignore[attr-defined,index]
+        for out in outputs:
+            for inp in eink_inputs:
+                check = _call(client, "GET", "/ui-api/devices/map/check", params={"from_id": out, "to_id": inp}).json()
+                if check["ok"]:
+                    continue  # verbindbar: dann wird es auch gespeichert (oben geprüft)
+                refused = _call(client, "POST", "/ui-api/devices/map/connect", {"from_id": out, "to_id": inp})
+                assert refused.status_code in (404, 409, 422), (out, inp, refused.text)
+                assert refused.json()["detail"] != NOT_SAVED, (docked, out, inp)
+                assert check["reason"] != NOT_SAVED, (docked, out, inp)
+        if not docked:
+            assert _connect(client, f"dev-{world.sensor.id}-temperature", eink_inputs[0]).status_code == 200  # type: ignore[attr-defined]
+            assert _connect(client, f"dev-{world.sensor.id}-humidity", eink_inputs[1]).status_code == 200  # type: ignore[attr-defined]
+
+
+def test_humidity_into_the_temperature_display_is_refused_with_the_real_reason(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+    for out, inp, shows, delivers in (
+        (f"dev-{world.sensor.id}-humidity", "remote_temperature", "Temperatur", "Luftfeuchte"),
+        (f"dev-{world.sensor.id}-temperature", "remote_humidity", "Luftfeuchte", "Temperatur"),
+        (zone_port_id(world.a.id, "room_temperature"), "remote_humidity", "Luftfeuchte", "Temperatur"),
+    ):
+        refused = _fehler(_connect(client, out, property_port_id(eink.id, inp)), 422, "connection_rejected")
+        assert f"zeigt {shows}" in refused["detail"] and f"liefert {delivers}" in refused["detail"], refused
+    assert _channels(session, eink) == []
+
+
+def test_the_controllers_page_shows_and_saves_the_humidity_channel(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+    saved = _call(client, "POST", "/ui-api/controllers/channel", {
+        "device_id": eink.id, "property_name": "remote_humidity", "direction": "write",
+        "kind": "sensor_humidity", "source_device_id": world.sensor.id,
+    })
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    kinds = {k["code"]: k["label"] for k in body["kinds"]}
+    assert kinds["sensor_humidity"] == "Luftfeuchte eines Geräts"
+    shown = next(d for d in body["controllers"] if d["id"] == eink.id)
+    channel = next(c for c in shown["channels"] if c["property_name"] == "remote_humidity")
+    assert (channel["kind"], channel["source_device_id"]) == ("sensor_humidity", world.sensor.id)
+    missing = _fehler(_call(client, "POST", "/ui-api/controllers/channel", {
+        "device_id": eink.id, "property_name": "remote_humidity", "direction": "write", "kind": "sensor_humidity",
+    }), 422, "channel_invalid")
+    assert "Quellgerät" in missing["detail"]
+
+
+@pytest.mark.migration
+def test_the_humidity_channel_kind_migration_adds_only_and_goes_back(migrations_database_url: str) -> None:
+    """`b7e2d4a1c9f3`: ergänzt die Kanalart in einer bestehenden Anlage, genau einmal; zurück ohne Rest."""
+    from sqlalchemy import create_engine, text
+
+    from tests.test_migrations import _alembic
+
+    assert _alembic(migrations_database_url, "downgrade", "base").returncode == 0
+    up = _alembic(migrations_database_url, "upgrade", "f0a4c81d2b95")
+    assert up.returncode == 0, up.stderr
+    engine = create_engine(migrations_database_url)
+    try:
+        count = "SELECT COUNT(*) FROM channel_kind WHERE code = 'sensor_humidity'"
+        with engine.begin() as db:
+            # Eine Anlage von vor dieser Freigabe: die Art fehlt (`e4b8a21c7f10` las damals eine kürzere Liste).
+            db.execute(text("DELETE FROM channel_kind WHERE code = 'sensor_humidity'"))
+        head = _alembic(migrations_database_url, "upgrade", "head")
+        assert head.returncode == 0, head.stderr
+        with engine.begin() as db:
+            assert db.execute(text(count)).scalar() == 1
+            assert db.execute(text("SELECT label FROM channel_kind WHERE code = 'sensor_humidity'")).scalar() == "Luftfeuchte eines Geräts"
+            db.execute(text("INSERT INTO device (external_id, display_name, integration_id, is_enabled, is_group, is_external_zigbee) "
+                            "SELECT 'eink', 'eink', id, TRUE, FALSE, FALSE FROM integration WHERE code = 'zigbee2mqtt'"))
+            db.execute(text("INSERT INTO controller_channel (device_id, property_name, direction, kind_id) "
+                            "SELECT d.id, 'remote_humidity', 'write', k.id FROM device d, channel_kind k "
+                            "WHERE d.external_id = 'eink' AND k.code = 'sensor_humidity'"))
+        back = _alembic(migrations_database_url, "downgrade", "f0a4c81d2b95")
+        assert back.returncode == 0, back.stderr
+        with engine.begin() as db:
+            assert db.execute(text(count)).scalar() == 0
+            assert db.execute(text("SELECT COUNT(*) FROM controller_channel")).scalar() == 0
+        again = _alembic(migrations_database_url, "upgrade", "head")
+        assert again.returncode == 0, again.stderr
+        with engine.begin() as db:
+            assert db.execute(text(count)).scalar() == 1
+    finally:
+        engine.dispose()

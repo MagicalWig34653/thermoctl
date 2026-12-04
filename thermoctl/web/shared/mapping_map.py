@@ -297,7 +297,7 @@ def _connect_display(
         except HTTPException:
             return no_outcome("Quellgerät nicht gefunden.", "not_found", 404)
         zone = zones[candidates[0]]
-        kind, zone_id, source_id = DISPLAY_SOURCE_KIND, None, out.device_id
+        kind, zone_id, source_id = DISPLAY_SOURCE_KIND[str(inp.kind)], None, out.device_id
     controller = session.scalar(select(DeviceRole).where(DeviceRole.code == "controller"))
     if controller is None:  # pragma: no cover - die Rollen legt die Migration an
         return no_outcome("Diese Rolle gibt es in der Anlage nicht.", "role_missing")
