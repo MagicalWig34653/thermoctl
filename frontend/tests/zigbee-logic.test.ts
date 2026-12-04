@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
-  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, canRefresh, initialAlignment, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
+  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, canRefresh, diagramLabel, initialAlignment, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
@@ -464,4 +464,24 @@ test('Anfangsausschnitt (Codex-Kreuzreview Runde 7): 390 → 1280 → 390 setzt 
 test('Maßstab (Runde 5): die kleinste Schrift im Diagramm (13 Einheiten) bleibt bei mindestens 11 px', () => {
   assert.ok(13 * DIAGRAM_MIN_SCALE >= 11 - 1e-9);
   assert.ok(DIAGRAM_MIN_SCALE < 11 / 12, 'kleiner als zuvor: große Netze passen eher ohne Verschieben');
+});
+
+test('Vorlesetext des Diagramms (Codex-Kreuzreview Runde 7): Einzahl und Mehrzahl für Geräte und Verbindungen', () => {
+  const sum = (nodes: number, links: number, weak_links: number, weak_nodes: number) =>
+    ({ nodes, routers: 0, end_devices: 0, links, weak_links, weak_nodes });
+  assert.equal(
+    diagramLabel(sum(12, 14, 2, 2)),
+    'Netzdiagramm mit 12 Geräten und 14 Verbindungen, 2 schwache Verbindungen, 2 schwache Geräte. '
+      + 'Alle Geräte stehen in der Liste darunter.',
+  );
+  assert.equal(
+    diagramLabel(sum(2, 1, 1, 1)),
+    'Netzdiagramm mit 2 Geräten und 1 Verbindung, 1 schwache Verbindung, 1 schwaches Gerät. '
+      + 'Alle Geräte stehen in der Liste darunter.',
+  );
+  assert.equal(
+    diagramLabel(sum(1, 0, 0, 0)),
+    'Netzdiagramm mit 1 Gerät und 0 Verbindungen, 0 schwache Verbindungen, 0 schwache Geräte. '
+      + 'Alle Geräte stehen in der Liste darunter.',
+  );
 });

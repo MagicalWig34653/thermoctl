@@ -7,7 +7,7 @@
   import { toFailure } from '$lib/rooms/logic';
   import {
     DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    initialAlignment, initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    diagramLabel, initialAlignment, initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
   import {
@@ -208,11 +208,7 @@
     selected = selected?.kind === 'link' && selected.key === key ? null : { kind: 'link', key };
   };
 
-  const diagramLabel = $derived(
-    map
-      ? `Netzdiagramm mit ${map.summary.nodes === 1 ? '1 Gerät' : `${map.summary.nodes} Geräten`} und ${map.summary.links} Verbindungen, ${map.summary.weak_links} schwache Verbindungen, ${map.summary.weak_nodes === 1 ? '1 schwaches Gerät' : `${map.summary.weak_nodes} schwache Geräte`}. Alle Geräte stehen in der Liste darunter.`
-      : '',
-  );
+  const diagramText = $derived(map ? diagramLabel(map.summary) : '');
 
   const detail = $derived.by(() => {
     if (!map || !selected) return null;
@@ -365,7 +361,7 @@
         class="mx-auto block h-auto w-full select-none"
         style="max-width: {layout.bounds.width}px; min-width: {Math.ceil(layout.bounds.width * DIAGRAM_MIN_SCALE)}px"
         role="img"
-        aria-label={diagramLabel}
+        aria-label={diagramText}
         data-testid="zg-diagram"
       >
         <g aria-hidden="true">

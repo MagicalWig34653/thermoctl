@@ -4,7 +4,7 @@ import type { Api } from '../api';
 import { ApiError } from '../api';
 import { toFailure } from '../rooms/logic';
 import { AREAS, appPathOf } from '../navigation';
-import type { ZigbeeMap, ZigbeeMapSource, ZigbeeMapState, ZigbeeNode, ZigbeeQuality } from './zigbee-types';
+import type { ZigbeeMap, ZigbeeMapSource, ZigbeeMapState, ZigbeeNode, ZigbeeQuality, ZigbeeSummary } from './zigbee-types';
 
 /** Schwellen wie im Server (LQI < 60 schwach, ab 130 gut). Die Klasse je Verbindung kommt vom
  *  Server; diese Werte dienen nur den Knotenwerten und der Legende. */
@@ -119,6 +119,15 @@ export function initialAlignment(el: ScrollArea, target: () => number) {
       if (scrollableNow()) done = true;
     },
   };
+}
+
+/** Vorlesetext des Diagramms (`aria-label`): Zahlen mit Einzahl und Mehrzahl, „Gerät“ statt
+ *  „Knoten“ (Abnahme Runde 6, Codex-Kreuzreview Runde 7). */
+export function diagramLabel(s: ZigbeeSummary): string {
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  return `Netzdiagramm mit ${count(s.nodes, 'Gerät', 'Geräten')} und ${count(s.links, 'Verbindung', 'Verbindungen')}, `
+    + `${count(s.weak_links, 'schwache Verbindung', 'schwache Verbindungen')}, `
+    + `${count(s.weak_nodes, 'schwaches Gerät', 'schwache Geräte')}. Alle Geräte stehen in der Liste darunter.`;
 }
 
 /** Woher die Karte stammt (Kopf der Seite). Bei externer Quelle nur der Hostname, nie Zugangsdaten. */

@@ -2,11 +2,13 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Zigbee-Netzkarte, Abnahme Runde 6 nachgezogen (Karte 1E9E3185, Zweig `fix/zigbee-runde7`):** Der Hinweis bei
-  ausbleibender Antwort sagt, was passiert ist, mögliche Gründe und was zu tun ist, mit Weg zu Broker und Basis-Topic;
-  bei 30 Geräten auf 390 px stehen beide schwachen Geräte im ersten Ausschnitt; Beschriftungen liegen auf deckender
-  Fläche; „Karte neu abrufen“ steht bei 1280 px in jedem Zustand an derselben Stelle; die Seite sagt „Gerät“ statt
-  „Knoten“. Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
+- **Zigbee-Netzkarte, Abnahme Runde 6 und Codex-Kreuzreview Runde 7 nachgezogen (Karte 1E9E3185, Zweig
+  `fix/zigbee-runde7`):** Der Hinweis bei ausbleibender verwertbarer Antwort sagt kürzer, was passiert ist, mögliche
+  Gründe und was zu tun ist, mit Weg zu Broker und Basis-Topic; bei 30 Geräten auf 390 px stehen beide schwachen
+  Geräte im ersten Ausschnitt, mit derselben Anordnung wie bei 1280 px; nach 390 → 1280 → 390 px kommt der erste
+  Ausschnitt wieder; Beschriftungen liegen auf deckender Fläche; „Karte neu abrufen“ steht bei 1280 px in jedem
+  Zustand an derselben Stelle; die Seite sagt „Gerät“ statt „Knoten“, der Vorlesetext beugt Einzahl und Mehrzahl.
+  Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
   ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
@@ -58,7 +60,9 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das Diagramm ist ein
   radialer Baum: Jedes Gerät liegt genau auf dem Ring seines Abstands, Kinder beim Elterngerät,
   Geräte ohne Pfad auf dem äußersten Ring. Die Seite sagt durchgehend „Gerät“, nicht „Knoten“ (Kennzahlen, Hinweis
-  unter dem Diagramm, Vorlesetext von Diagramm und Tabelle; Browsertest prüft den ganzen Inhaltsbereich). Alle Knoten tragen ihren ganzen Namen (Leerzeichenfolgen bleiben erhalten und sichtbar,
+  unter dem Diagramm, Vorlesetext von Diagramm und Tabelle; Browsertest prüft den ganzen Inhaltsbereich). Der
+  Vorlesetext des Diagramms (`diagramLabel`) nennt Geräte, Verbindungen und schwache davon in Einzahl oder Mehrzahl
+  („1 Verbindung, 1 schwache Verbindung, 1 schwaches Gerät“). Alle Knoten tragen ihren ganzen Namen (Leerzeichenfolgen bleiben erhalten und sichtbar,
   „Router  Flur“ ist nicht „Router Flur“), lange Namen umbrochen
   an Wortgrenzen (Zeilen bis 150 px, ein überlanges Wort bleibt ganz, eine kurze Nummer am Ende nie
   allein). Die Breite misst der Browser (Canvas, Schrift der Seite); ohne Messung gilt eine vorsichtige
@@ -86,10 +90,15 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Geräte zusammen breiter als 420 Einheiten (356 px Telefonbereich bei Maßstab 11/13), legt das Layout schwache
   Kinder auf die Plätze nächst der Senkrechten durch den Koordinator und nimmt das nur, wenn es schmaler wird; so
   stehen im 30-Geräte-Netz bei 390 px „Verwaist Fühler“ und „Keller Heizung“ ganz im ersten Ausschnitt, kleinste
-  Schrift 11 px; das Koordinatorsymbol
-  bleibt dabei immer ganz sichtbar, gerundet wird zur sicheren Seite. Gesetzt wird er einmal, sobald der
-  Bereich erstmals verschiebbar ist (auch erst nach einer Größenänderung des Fensters); nachdem der
-  Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen der Karte. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  Schrift 11 px. Die 420 Einheiten sind ein fester Maßstab, nicht das Fenster: Ob die kompakte Anordnung greift,
+  hängt nur vom Netz ab, Telefon und Desktop zeigen dasselbe Bild (im 30-Geräte-Netz rückt „Keller Heizung“ also auch
+  bei 1280 px an die Senkrechte; Browsertest vergleicht die Lage jedes Geräts bei 390 und 1280 px). Das
+  Koordinatorsymbol bleibt dabei immer ganz sichtbar, gerundet wird zur sicheren Seite. Gesetzt wird der Ausschnitt,
+  sobald der Bereich verschiebbar wird (auch erst nach einer Größenänderung des Fensters); solange er verschiebbar
+  bleibt, springt er nicht mehr, auch nicht nach eigenem Verschieben oder beim Nachladen der Karte. Passt das
+  Diagramm zwischendurch ganz hinein (der Browser setzt den Ausschnitt dann auf 0), kommt der erste Ausschnitt beim
+  nächsten Schmalerwerden erneut (390 → 1280 → 390 px, Browsertest); ein Scrollen ohne Verschiebbares zählt nicht als
+  eigenes Verschieben. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
   Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
   nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
   mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher
@@ -105,8 +114,9 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   erkennt den Fehler am Code, nicht am Wortlaut, und nennt thermoctl als Quelle samt Grund und Weg (Protokoll von
   thermoctl). Sendet Zigbee2MQTT einen
   Fehler ohne Text, bleibt `error` leer, statt dass thermoctl einen Rohtext erfindet.
-  Kommt auf einen Abruf binnen 180 s keine Antwort, sagt der Hinweis, dass thermoctl die Anfrage über MQTT gesendet
-  hat und keine Antwort kam, nennt mögliche Gründe ohne einen als sicher hinzustellen (Zigbee2MQTT läuft nicht,
+  Kommt auf einen Abruf binnen 180 s keine verwertbare Antwort (weder Karte noch erkannter Fehler; auch eine
+  empfangene, aber unbrauchbare Antwort endet so), sagt der Hinweis, dass thermoctl die Anfrage über MQTT gesendet
+  hat und keine verwertbare Antwort kam, nennt mögliche Gründe ohne einen als sicher hinzustellen (Zigbee2MQTT läuft nicht,
   anderer Broker, anderes Basis-Topic, großes Netz braucht länger) und was zu tun ist; Broker und Basis-Topic stehen
   unter „System & Betrieb › Verbindungen“ im Abschnitt „Zigbee2MQTT“ bzw. „Zigbee2MQTT (extern)“ (Link wie unten nur
   mit Zugriff); „Stand der Karte“ und „Angezeigt wird die ältere Karte“ bleiben. Im Kopf steht „Karte neu abrufen“
