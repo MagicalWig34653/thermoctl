@@ -1197,6 +1197,20 @@ def test_without_a_marked_migration_since_the_point_the_db_stays(
     assert read_rows(db) == [(1,), (2,)]
 
 
+def test_point_without_a_recorded_revision_says_so(gateway, history, capsys):
+    db, store, cli = gateway
+    _stamp(db, "b2")
+    point = cli("erstellen")["datenpunkt"]
+    manifest = store / point / "manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    del data["revision"]
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    _stamp(db, "c3")
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", point, *INCOMPATIBLE)
+    assert "nennt keinen Migrationsstand" in capsys.readouterr().err
+
+
 def test_interrupted_undo_of_an_incompatible_migration_can_be_repeated(
     gateway, history, monkeypatch,
 ):

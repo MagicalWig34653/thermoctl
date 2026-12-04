@@ -409,7 +409,7 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
         if restore_marker(path).exists():
             raise DatenpunktFehler(
                 f"Die Wiederherstellung von {radio_name} ist unvollständig. Zuerst denselben "
-                "Aufruf `wiederherstellen` wiederholen."
+                "Aufruf „wiederherstellen“ wiederholen."
             )
     _remove_stale(root, url, radio)
     if db_name == "thermoctl.sql" and mariadb_restore_pending(url):
@@ -534,6 +534,11 @@ def restore_point(
             "Die Datenbank steht auf dem Migrationsstand des Codes; keine fehlgeschlagene "
             "Migration erkennbar. Scheitert die neue Version im Beobachtungsfenster nach einer "
             "nicht rückfallfähigen Migration: --grund migration-nicht-rueckfallfaehig."
+        )
+    if reason == "migration-nicht-rueckfallfaehig" and not manifest.get("revision"):
+        raise DatenpunktFehler(
+            "Der Datenpunkt nennt keinen Migrationsstand; ob seitdem eine nicht rückfallfähige "
+            "Migration lief, ist nicht prüfbar. Die Datenbank bleibt, wie sie ist."
         )
     if reason == "migration-nicht-rueckfallfaehig" and not _incompatible_migration_since(
         url, manifest.get("revision"),
