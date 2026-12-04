@@ -8,14 +8,16 @@ promise is kept narrow, and enforced here and in `services/publishing.py`, not b
 whoever asks for it:
 
 * **One ordinary on/off output, at most five minutes.** The probe only ever adds an
-  ON to that one output. It never switches anything off -- so frost protection, the
-  window rule, valve protection and every other heat demand of control stay exactly
-  what they are. Self-regulating valves and thermostats are no outputs here.
+  ON to that one output. It never switches anything off -- so frost protection, valve
+  protection and every other heat demand of control stay exactly what they are. It
+  does switch on against an OFF of control, whatever its reason (an open window, say):
+  that is the probe. Self-regulating valves and thermostats are no outputs here.
 * **The return is control's own.** After `PROBE_DURATION` the publication cycle simply
   carries control's decision to the output again. No call from outside is needed, a
   lost connection or a restart does not keep the output on.
 * **Minimum switching times stay.** Before the start the zone must have been off for
-  its minimum off time; the probe does not start when the zone's minimum on time is
+  its minimum off time, and so must the output since an earlier probe's switch-off
+  (control's history does not know it); the probe does not start when the zone's minimum on time is
   longer than the probe; after a switch-off at the return, the minimum off time holds
   a new ON back like after any other switch-off.
 * **Not in the dry run, not in emergency operation** (`Notbetrieb`; while a zone is in
@@ -59,12 +61,15 @@ class AdmissionSituation:
     the cluster leadership) and the one built at process start; "armed, restart
     missing" is still the dry run. `zone_heating`/`zone_held_s`: control's latest
     decision for the output's zone and how long it has held (`None`: no history).
+    `output_off_since`: when an earlier probe switched this output off again (`None`:
+    no such probe, or control kept it on).
     """
 
     switching_allowed: bool
     output_known: bool
     probe_running: bool
     last_probe_ended_at: datetime | None
+    output_off_since: datetime | None
     emergency: bool
     zone_heating: bool | None
     zone_held_s: int | None
@@ -95,6 +100,11 @@ def admission(situation: AdmissionSituation) -> str | None:
         # The output is on already; switching it on again would prove nothing.
         return REJECT_ALREADY_ON
     if situation.zone_held_s < situation.min_off_s:
+        return REJECT_MINIMUM_DURATION
+    if (
+        situation.output_off_since is not None
+        and situation.now < situation.output_off_since + timedelta(seconds=situation.min_off_s)
+    ):
         return REJECT_MINIMUM_DURATION
     if situation.min_on_s > PROBE_DURATION.total_seconds():
         return REJECT_MINIMUM_DURATION

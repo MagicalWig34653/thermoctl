@@ -1,3 +1,4 @@
+import threading
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
@@ -969,6 +970,10 @@ def health(
     )
 
 
+# Serializes probe starts within this process (see `control_probe_start`).
+_PROBE_START = threading.Lock()
+
+
 def _as_utc(value: datetime | None) -> datetime | None:
     # Stored naive in UTC; the fleet agent's protocol needs an explicit offset.
     return None if value is None else value.replace(tzinfo=UTC)
@@ -986,17 +991,22 @@ def control_probe_start(
     by the fleet agent's token; every rule is in `domain/control_probe.py`. A refusal
     is an answer (200, `accepted=false`), not an error: the caller passes it on."""
     _permission(principal, "control.probe")
-    result = control_probe.start_probe(
-        session,
-        output=data.output,
-        person=data.person,
-        grant_id=data.grant_id,
-        now=utcnow(),
-        # The bolt built at process start: "armed, restart missing" is still the dry run.
-        sending_allowed=bool(getattr(request.app.state, "sending_allowed", False)),
-        user_id=principal.user_id,
-        token_id=principal.token_id,
-    )
+    # Check, record and commit in one go: two callers at once would otherwise both see
+    # "no probe running". The settings row lock covers several processes on MariaDB;
+    # this lock covers the one process, and SQLite, which has no row lock.
+    with _PROBE_START:
+        result = control_probe.start_probe(
+            session,
+            output=data.output,
+            person=data.person,
+            grant_id=data.grant_id,
+            now=utcnow(),
+            # The bolt built at process start: "armed, restart missing" is still the dry run.
+            sending_allowed=bool(getattr(request.app.state, "sending_allowed", False)),
+            user_id=principal.user_id,
+            token_id=principal.token_id,
+        )
+        session.commit()
     return ControlProbeResponse(
         accepted=result.accepted, rejection=result.rejection, ends_at=_as_utc(result.ends_at)
     )

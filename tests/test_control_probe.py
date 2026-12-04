@@ -57,6 +57,7 @@ def _situation(**changes: object) -> domain.AdmissionSituation:
         "output_known": True,
         "probe_running": False,
         "last_probe_ended_at": None,
+        "output_off_since": None,
         "emergency": False,
         "zone_heating": False,
         "zone_held_s": 3600,
@@ -88,6 +89,9 @@ def test_a_probe_lasts_at_most_five_minutes() -> None:
         ({"zone_held_s": 299}, domain.REJECT_MINIMUM_DURATION),
         ({"zone_held_s": 300}, None),
         ({"min_on_s": 301}, domain.REJECT_MINIMUM_DURATION),
+        # The zone's history knows nothing of a probe's own switch-off.
+        ({"output_off_since": NOW - timedelta(seconds=299)}, domain.REJECT_MINIMUM_DURATION),
+        ({"output_off_since": NOW - timedelta(seconds=300)}, None),
     ],
 )
 def test_admission(changes: dict[str, object], expected: str | None) -> None:
@@ -289,6 +293,63 @@ def test_repetition_one_at_a_time_and_a_pause_between(
 
 
 @pytest.mark.anyio
+async def test_a_second_probe_on_the_same_output_waits_for_its_minimum_off_time(
+    session: Session, plant: tuple[Zone, Device], start: Start
+) -> None:
+    """Die Pause (10 Minuten) ist kürzer als eine lange Mindest-Ausschaltdauer. Die
+    Regelung hat die ganze Zeit „aus“ entschieden, ihr Verlauf kennt das Aus der Probe
+    nicht -- die Zulassung muss es trotzdem sehen."""
+    zone, device = plant
+    zone.min_off_seconds = 1800
+    session.flush()
+    assert start(device.id).accepted is True
+    client = Mitschrift()
+    state = PublicationState()
+    await cycle(session, client, state, "thermoctl", NOW + timedelta(seconds=30))
+    returned = NOW + domain.PROBE_DURATION + timedelta(seconds=30)
+    await cycle(session, client, state, "thermoctl", returned)
+    assert _switches(client) == ['{"state": "ON"}', '{"state": "OFF"}']
+
+    too_early = returned + domain.PROBE_PAUSE
+    assert start(device.id, too_early).rejection == domain.REJECT_MINIMUM_DURATION
+    assert start(device.id, returned + timedelta(seconds=1800)).accepted is True
+
+
+def test_concurrent_starts_are_serialized(
+    client, session: Session, plant: tuple[Zone, Device], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Zwei Starts zugleich (Agent und ein zweiter Aufrufer): Prüfen, Eintragen und
+    Festschreiben laufen unter einer Sperre, sonst sähen beide „keine Probe läuft“.
+    Ohne Threads geprüft: Der Testclient teilt auf MariaDB eine Verbindung."""
+    from thermoctl.api import routes
+
+    _zone, device = plant
+    client.app.state.sending_allowed = True
+    headers = _headers(session, "control.probe")
+    seen: list[str] = []
+    original = routes.control_probe.start_probe
+
+    def watched_start(*args: object, **kwargs: object) -> control_probe.ProbeStart:
+        seen.append("start gesperrt" if routes._PROBE_START.locked() else "start offen")
+        request_session = args[0]
+        assert isinstance(request_session, Session)
+        commit = request_session.commit
+
+        def watched_commit() -> None:
+            seen.append("commit gesperrt" if routes._PROBE_START.locked() else "commit offen")
+            commit()
+
+        monkeypatch.setattr(request_session, "commit", watched_commit)
+        return original(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(routes.control_probe, "start_probe", watched_start)
+    response = client.post(URL, json=_body(device.id), headers=headers)
+    assert response.status_code == 200, response.text
+    assert seen[:2] == ["start gesperrt", "commit gesperrt"]
+    assert not routes._PROBE_START.locked()
+
+
+@pytest.mark.anyio
 async def test_frost_protection_and_every_other_heat_demand_stay_untouched(
     session: Session, plant: tuple[Zone, Device], start: Start
 ) -> None:
@@ -454,9 +515,7 @@ def _body(output: int) -> dict[str, object]:
     return {"output": output, "person": PERSON, "grant_id": GRANT}
 
 
-def test_api_needs_its_own_permission(
-    client, session: Session, plant: tuple[Zone, Device]
-) -> None:
+def test_api_needs_its_own_permission(client, session: Session, plant: tuple[Zone, Device]) -> None:
     _zone, device = plant
     assert client.post(URL, json=_body(device.id)).status_code == 401
     for code in ("health.read", "control.arm", "setting.manage"):
@@ -497,9 +556,7 @@ def test_api_start_and_status_carry_no_readings(
     }
 
 
-def test_api_refuses_in_the_dry_run(
-    client, session: Session, plant: tuple[Zone, Device]
-) -> None:
+def test_api_refuses_in_the_dry_run(client, session: Session, plant: tuple[Zone, Device]) -> None:
     _zone, device = plant
     client.app.state.sending_allowed = False
     response = client.post(URL, json=_body(device.id), headers=_headers(session, "control.probe"))

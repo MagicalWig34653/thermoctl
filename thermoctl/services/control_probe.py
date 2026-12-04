@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.db.models.control_probe import ControlProbe
+from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.sensor_failure import ZoneSensorFailureState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import control_probe as rules
@@ -100,6 +101,9 @@ def start_probe(
 ) -> ProbeStart:
     """Checks and, if admitted, records one probe. Both outcomes go into the audit log,
     for the zone, so the tenant reads them in the log of their own rooms."""
+    # One start at a time across processes: the plant's single settings row stays
+    # locked until the caller commits (MariaDB; on SQLite see the route's lock).
+    session.execute(select(Setting.id).where(Setting.id == 1).with_for_update()).all()
     zone = probe_outputs(session).get(output)
     running = session.scalar(
         select(func.count()).select_from(ControlProbe).where(
@@ -109,6 +113,16 @@ def start_probe(
     last_end = session.scalar(
         select(func.max(ControlProbe.ends_at)).where(ControlProbe.ends_at <= now)
     )
+    previous_probe = session.scalars(
+        select(ControlProbe)
+        .where(ControlProbe.device_id == output, ControlProbe.ends_at <= now)
+        .order_by(ControlProbe.ends_at.desc(), ControlProbe.id.desc())
+        .limit(1)
+    ).first()
+    output_off_since = None
+    if previous_probe is not None and previous_probe.returned_heating is not True:
+        # Not returned yet (no cycle since the deadline): its OFF is still to come.
+        output_off_since = previous_probe.returned_at or previous_probe.ends_at
     zone_heating: bool | None = None
     held_s: int | None = None
     min_on_s = min_off_s = 0
@@ -121,6 +135,7 @@ def start_probe(
         output_known=zone is not None,
         probe_running=bool(running),
         last_probe_ended_at=last_end,
+        output_off_since=output_off_since,
         emergency=zone is not None and _emergency(session, zone),
         zone_heating=zone_heating,
         zone_held_s=held_s,
