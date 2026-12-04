@@ -21,13 +21,13 @@ from sqlalchemy.orm import Session
 import thermoctl
 from tests.helpers import capability, create_device, create_zone, role, source
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import Device, DeviceCapabilityLink, ZoneDevice
 from thermoctl.db.models.lookup import DeviceRole
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import device_assignment
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.device_assignment import (
     ActuatorInAnotherZone,
     AssignmentAlreadyExists,

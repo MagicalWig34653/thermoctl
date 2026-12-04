@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
-from thermoctl.auth.sessions import (
+from thermoctl.domain.credentials.sessions import (
     DEFAULT_SESSION_LIFETIME_S,
     create_session,
     resolve_session,
@@ -22,7 +22,7 @@ def test_a_session_expires_at_the_exact_boundary(
     _entry, secret = create_session(session, user, 60)
     _entry.expires_at = boundary
     session.flush()
-    monkeypatch.setattr("thermoctl.auth.sessions.utcnow", lambda: boundary)
+    monkeypatch.setattr("thermoctl.domain.credentials.sessions.utcnow", lambda: boundary)
 
     assert resolve_session(session, secret) is None
 
@@ -42,12 +42,12 @@ def test_last_seen_is_written_only_after_the_resolution(
 ) -> None:
     from datetime import timedelta
 
-    from thermoctl.auth.sessions import LAST_SEEN_RESOLUTION
+    from thermoctl.domain.credentials.sessions import LAST_SEEN_RESOLUTION
 
     entry, secret = create_session(session, user, 3600)
     start = entry.last_seen_at
     clock = [start + timedelta(seconds=30)]
-    monkeypatch.setattr("thermoctl.auth.sessions.utcnow", lambda: clock[0])
+    monkeypatch.setattr("thermoctl.domain.credentials.sessions.utcnow", lambda: clock[0])
 
     resolve_session(session, secret)
     assert entry.last_seen_at == start  # too soon: no write, no row contention

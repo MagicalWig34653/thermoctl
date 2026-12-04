@@ -23,13 +23,13 @@ from tests.helpers import (
 )
 from thermoctl import audit
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.change_log import ChangeLog
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.domain import change_log as cl
 from thermoctl.domain.change_log import Actor
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 Als = Callable[[list[tuple[str, int | None]]], TestClient]
 

@@ -23,8 +23,6 @@ from tests.helpers import (
     user_with_permissions,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.dashboard import DashboardTile
@@ -33,6 +31,8 @@ from thermoctl.db.models.sensor_failure import ActuatorDecision
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import dashboard_templates, pi_view
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.pi_control import (
     INTEGRATOR_CONTINUE,
     INTEGRATOR_HOLD,

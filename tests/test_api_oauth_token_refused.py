@@ -3,7 +3,7 @@
 from sqlalchemy.orm import Session
 
 from tests.helpers import user_with_permissions
-from thermoctl.auth.tokens import issue_token
+from thermoctl.domain.credentials.tokens import issue_token
 
 
 def _bearer(session: Session, name: str, source: str) -> dict[str, str]:

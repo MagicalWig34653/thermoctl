@@ -21,11 +21,11 @@ from tests.helpers import (
     user_with_permissions,
     zone_mit_fuehler,
 )
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.device import Device, DeviceCapabilityLink, ZoneDevice
 from thermoctl.db.models.lookup import DeviceCapability
 from thermoctl.db.models.state import DeviceCommand, ZoneState
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.credentials.tokens import issue_token
 
 
 def _assign_switch_actuator(session: Session, zone_id: int) -> None:

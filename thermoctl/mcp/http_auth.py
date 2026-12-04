@@ -23,8 +23,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from thermoctl.auth.tokens import resolve_token
 from thermoctl.db.engine import session_scope
+from thermoctl.domain.credentials.tokens import resolve_token
 
 log = logging.getLogger("thermoctl.mcp.http")
 

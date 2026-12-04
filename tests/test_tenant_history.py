@@ -26,9 +26,9 @@ from tests.helpers import (
     create_zone,
     user_with_permissions,
 )
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.ui_profile import WebUiProfile
 from thermoctl.domain.zone_history_chart import (
     DESKTOP,

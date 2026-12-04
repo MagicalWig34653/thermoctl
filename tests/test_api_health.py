@@ -27,12 +27,12 @@ from tests.helpers import (
     user_with_permissions,
     zone_mit_fuehler,
 )
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import Device, ZoneDevice
 from thermoctl.db.models.lookup import DeviceRole
 from thermoctl.db.models.measurement import DeviceHealth
 from thermoctl.domain.authz import PERMISSION_AREAS
+from thermoctl.domain.credentials.tokens import issue_token
 
 URL = "/api/v1/health"
 Issue = Callable[..., dict[str, str]]

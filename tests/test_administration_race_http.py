@@ -26,9 +26,6 @@ from sqlalchemy.orm import Session
 from tests.helpers import ensure_permission, source
 from thermoctl.app import create_app
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.passwords import hash_password
-from thermoctl.auth.secrets import hash_secret
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission, Session_
@@ -36,6 +33,9 @@ from thermoctl.db.models.identity import AccessGroup, GroupPermission, User, Use
 from thermoctl.db.models.lookup import Permission
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.passkey import UserPasskey
+from thermoctl.domain.credentials.passwords import hash_password
+from thermoctl.domain.credentials.secrets import hash_secret
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 
 UM = "user.manage"
 GM = "group.manage"

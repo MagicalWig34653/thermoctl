@@ -14,9 +14,9 @@ from tests.helpers import (
     role,
     user_with_permissions,
 )
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.device import DeviceCapabilityLink, ZoneDevice
 from thermoctl.domain.authz import Forbidden
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.sensor_failure_policy import PolicyError, ProfileValues, save_profile
 from thermoctl.mcp import server
 

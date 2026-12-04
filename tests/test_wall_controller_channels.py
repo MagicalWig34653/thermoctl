@@ -16,11 +16,11 @@ from tests.helpers import (
     zone_mit_fuehler,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import DeviceProperty, DevicePropertyValue, ZoneDevice
 from thermoctl.db.models.lookup import CHANNEL_KINDS, ChannelKind
 from thermoctl.db.models.zone import ZoneSetpoint
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.device_classes import properties_from_exposes
 from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
 from thermoctl.services.publishing import PublicationState, _send_controller_channels

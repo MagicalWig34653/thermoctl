@@ -27,12 +27,12 @@ from tests.helpers import (
     source,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import DeviceCapabilityLink, ZoneDevice
 from thermoctl.db.models.operations import AuditEvent, ClusterClaim, Setting
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.integrations import notification
 from thermoctl.services import cluster
 from thermoctl.web import ui_api_operations

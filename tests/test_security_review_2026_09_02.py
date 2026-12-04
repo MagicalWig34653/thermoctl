@@ -21,7 +21,6 @@ from tests.helpers import (
     user_with_permissions,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import (
     ControllerChannel,
@@ -29,6 +28,7 @@ from thermoctl.db.models.device import (
     ZoneDevice,
 )
 from thermoctl.db.models.lookup import ChannelKind
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.kiosk import issue_kiosk_token
 from thermoctl.integrations.notification import _NoRedirectHandler
 from thermoctl.mcp import server as mcp_server

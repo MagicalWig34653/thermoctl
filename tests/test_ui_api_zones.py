@@ -25,11 +25,11 @@ from tests.helpers import (
     zone_mit_fuehler,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.dashboard import DashboardSection, DashboardTile
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.zone import Zone, ZoneSetpoint
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.device_assignment import source_device_ids
 from thermoctl.domain.glossary import default_glossary
 from thermoctl.domain.problem_report import NOTE_LIMIT, REPORT_KINDS

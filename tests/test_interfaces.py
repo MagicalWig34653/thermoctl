@@ -11,9 +11,9 @@ import pytest
 from sqlalchemy.orm import Session
 
 from tests.helpers import integration, user_with_permissions
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import Settings
 from thermoctl.db.models.device import Device
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.interfaces import overview
 
 

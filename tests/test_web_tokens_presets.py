@@ -4,11 +4,11 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import token_with_permissions, user_with_permissions
 from thermoctl.auth.csrf import csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME, resolve_session
 from thermoctl.config import get_settings
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.lookup import Permission
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, resolve_session
 
 
 def _csrf(client):

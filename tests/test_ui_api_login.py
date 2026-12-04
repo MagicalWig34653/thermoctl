@@ -3,8 +3,8 @@
 from fastapi.testclient import TestClient
 
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.db.models.identity import User
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 
 def test_login_sets_both_cookies_and_opens_session(client: TestClient, user: User) -> None:

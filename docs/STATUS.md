@@ -28,13 +28,16 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_humidity`
   ist nicht angebunden (es gibt keine Kanalart für Feuchte). Test: `tests/test_display_channel_snzb02ul.py`,
   Browser `browser_tests/test_display_channel.py`.
-- **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
-  `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
+- **Entflechten L3 abgeschlossen (B8 Karte AE3F9417, B9 Karte 1475ECA9):** Die Domäne importiert
+  nichts mehr aus `integrations`, `services`, `auth` oder den Adaptern;
+  `tests/test_domain_layering.py` hält das ohne Ausnahme fest. Die Anmeldemechanik
+  (Passwort-Hashes, Geheimnisse, Sitzungen, API-Tokens) liegt in `domain/credentials/`;
+  `thermoctl.auth` enthält nur noch den FastAPI-Teil (`dependencies`, `csrf`, Kiosk-Cookie) und
+  baut darauf auf.
   Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
   `integrations/mqtt/publication.py`), die Gerätepayloads (Thermostat, Meross-Toggle) in
   `domain/device_payloads.py`, `meross_credentials_configured` in `config.py`. Reine Verschiebung.
-  Offen: B9 (Domäne nutzt `auth.passwords/secrets/sessions/tokens`, im Test als Ausnahme
-  benannt, Teilkarte „L3b“) und L4 (wartet auf Freigabe).
+  Offen: L4 (wartet auf Freigabe).
 - **Beschreibung des Rechtebereichs „Betrieb der Anlage“ (Karte 0DC50CB8):** nennt
   `health.read` als reines Leserecht (`domain/authz.py`).
 - **`GET /api/v1/health` mit Recht `health.read` (Karte 0DC50CB8):** Betriebszustand für den

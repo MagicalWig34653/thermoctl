@@ -3,8 +3,8 @@ import pytest
 from sqlalchemy.orm import Session
 
 from tests.helpers import create_zone, source, user_with_permissions
-from thermoctl.auth.tokens import issue_token
 from thermoctl.domain.authz import Forbidden
+from thermoctl.domain.credentials.tokens import issue_token
 
 
 def test_token_klartext_erscheint_genau_einmal(session: Session) -> None:
@@ -49,8 +49,8 @@ def _actor_source(session: Session) -> None:
 def _with_csrf(client, session):  # type: ignore[no-untyped-def]
     """Header with a valid CSRF token for mutating requests."""
     from thermoctl.auth.csrf import csrf_token
-    from thermoctl.auth.sessions import COOKIE_NAME
     from thermoctl.config import get_settings
+    from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
     secret = client.cookies[COOKIE_NAME]
     return {"X-CSRF-Token": csrf_token(secret, get_settings().secret_key.get_secret_value())}

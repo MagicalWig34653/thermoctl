@@ -265,7 +265,7 @@ def mit_passkeys(monkeypatch: pytest.MonkeyPatch, passkey_settings) -> None:  # 
 
 def _csrf(client: TestClient) -> dict[str, str]:
     from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-    from thermoctl.auth.sessions import COOKIE_NAME
+    from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
     secret = client.cookies[COOKIE_NAME]
     return {CSRF_HEADER: csrf_token(secret, get_settings().secret_key.get_secret_value())}
@@ -300,7 +300,7 @@ def test_logging_in_through_the_http_route(
     client: TestClient, session: Session, mit_passkeys: None
 ) -> None:
     """The whole path the way the browser takes it — up to the session cookie being set."""
-    from thermoctl.auth.sessions import COOKIE_NAME
+    from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
     user_record = create_user(session, "http-nutzer")
     device = WebAuthnDevice()
@@ -516,7 +516,7 @@ def test_registering_with_an_unreadable_body_says_so_plainly(
     """Registration may name the reason -- the caller is logged in and registering
     their own key. Only the *login* has to stay uniform."""
     from tests.helpers import user_with_permissions
-    from thermoctl.auth.sessions import COOKIE_NAME, create_session
+    from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 
     user_record = user_with_permissions(session, "registrierer", [])
     _http_session, secret = create_session(session, user_record, 3600)
@@ -537,7 +537,7 @@ def test_a_registration_the_domain_rejects_returns_the_reason(
 ) -> None:
     """The counterpart: a well-formed body that the verification refuses."""
     from tests.helpers import user_with_permissions
-    from thermoctl.auth.sessions import COOKIE_NAME, create_session
+    from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 
     user_record = user_with_permissions(session, "registrierer-zwei", [])
     _http_session, secret = create_session(session, user_record, 3600)

@@ -20,11 +20,11 @@ from sqlalchemy.orm import Session
 from tests.helpers import create_device, create_settings, create_zone, role, source
 from thermoctl.app import _process_mqtt_message
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.domain import zigbee_map as zm
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.integrations.mqtt.client import MqttClient
 
 FIXTURES = Path(__file__).parent / "fixtures" / "zigbee_networkmap"

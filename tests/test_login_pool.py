@@ -25,13 +25,13 @@ from sqlalchemy.orm import Session
 import thermoctl.db.engine as engine_module
 import thermoctl.web.shared.login as login
 from thermoctl.app import create_app
-from thermoctl.auth.passwords import hash_password
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.engine import session_factory
 from thermoctl.db.models.credential import Session_
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.passkey import PasskeyChallenge
+from thermoctl.domain.credentials.passwords import hash_password
 from thermoctl.web.shared.login import FEHLVERSUCHE, attempt_login
 
 FALSCH = "falsch-aber-lang"

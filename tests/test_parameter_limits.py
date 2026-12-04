@@ -23,9 +23,9 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import create_settings, create_zone, source, user_with_permissions
 from tests.test_ui_api_operations import ALLES, Als, _anlage, _call, _fehler
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import plant_settings
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.plant_settings import ControlError, check_number
 from thermoctl.domain.zone_settings import (
     BY_NAME,

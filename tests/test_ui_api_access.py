@@ -29,9 +29,6 @@ from tests.helpers import (
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
 from thermoctl.auth.kiosk import KIOSK_COOKIE_NAME
-from thermoctl.auth.passwords import hash_password, verify_password
-from thermoctl.auth.sessions import COOKIE_NAME, create_session, resolve_session
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission, Session_
@@ -40,6 +37,9 @@ from thermoctl.db.models.lookup import Permission
 from thermoctl.db.models.oauth import OAuthRefreshToken
 from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.db.models.passkey import UserPasskey
+from thermoctl.domain.credentials.passwords import hash_password, verify_password
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session, resolve_session
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.kiosk import issue_kiosk_token
 from thermoctl.domain.oauth import REFRESH_TTL, register_client
 

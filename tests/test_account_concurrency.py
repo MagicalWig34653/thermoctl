@@ -22,13 +22,13 @@ from sqlalchemy.orm import Session
 import thermoctl.web.ui_api_access as access
 from tests.helpers import create_all_permissions, create_settings, source
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken, Session_
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.passkey import UserPasskey
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.web.shared.login import attempt_login
 
 Als = Callable[[list[tuple[str, int | None]]], TestClient]
