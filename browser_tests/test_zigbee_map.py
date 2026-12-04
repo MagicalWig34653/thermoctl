@@ -475,33 +475,51 @@ def test_unanswered_request_is_not_shown_as_current(
     backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=None))
     page, errors = _open(browser, live_server, "light", 1100, backend)
     try:
-        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
+        expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte."
+            f"{TIMEOUT_DO} {TIMEOUT_OLDER_MAP}"
         )
+        _assert_red_like_the_badge(page)
         expect(page.get_by_test_id("zg-refresh")).to_be_enabled()
         expect(page.locator("[data-node]")).to_have_count(12)
+        # Review PR #24: Eine späte Karte nimmt der Server noch an. Die Seite lädt nach Ablauf
+        # seltener (15 s statt 5 s), aber weiter nach und zeigt sie von selbst, ohne Neuladen.
+        # Der Knopf dreht sich dabei nicht: Es läuft keine Anfrage mehr, nur das späte Nachladen.
+        expect(page.get_by_test_id("zg-refresh").locator("svg")).not_to_have_class(
+            re.compile(r"\banimate-spin\b")
+        )
         gets = backend.gets
-        page.wait_for_timeout(6500)  # länger als das Nachladeintervall: es wird nicht nachgeladen
-        assert backend.gets == gets
+        backend.get_queue = [fixture("ok", taken_ago_s=0, next_in_s=None)]
+        page.wait_for_timeout(6500)  # länger als das Intervall eines laufenden Abrufs
+        assert backend.gets == gets, "nach Ablauf nicht im 5-s-Takt"
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=12_000)
+        assert backend.gets == gets + 1
+        expect(page.get_by_test_id("zg-notices").get_by_role("alert")).to_have_count(0)
         assert errors == []
     finally:
         page.context.close()
 
 
-# Abruf ohne Ergebnis (Abnahme Runde 6, gekürzt im Codex-Kreuzreview Runde 7): was passiert ist
-# („keine verwertbare Antwort“: auch eine unbrauchbare Antwort endet so), mögliche Gründe, was zu
-# tun ist.
-TIMEOUT_HEAD = (
-    "Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, innerhalb von "
-    "drei Minuten kam keine verwertbare Antwort."
+# Abruf ohne Ergebnis (Abnahme Runde 8): kurz, die Handlung zuerst. Was passiert ist, in einem
+# Satz; dann, was zu prüfen ist und wo; zuletzt, welche Karte zu sehen ist. Keine Ursache wird
+# behauptet. Vorher waren es 509 bis 592 Zeichen, die Handlung am Ende.
+TIMEOUT_DO = (
+    "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und "
+    "dasselbe Basis-Topic nutzt wie thermoctl (System & Betrieb › Verbindungen, Abschnitt "
+    "„Zigbee2MQTT“), dann erneut abrufen. Kommt die Karte später, erscheint sie hier von selbst."
 )
-TIMEOUT_WHY = (
-    "Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes "
-    "Basis-Topic, oder ein großes Netz braucht länger. Broker und Basis-Topic von thermoctl "
-    "stehen unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“. Zigbee2MQTT muss "
-    "laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht."
-)
+# Wie bei „Fehler“ ohne Stand: den nennt die Zeile „Stand: …“ über dem Hinweis.
+TIMEOUT_OLDER_MAP = "Angezeigt wird die ältere Karte."
+
+
+def _assert_red_like_the_badge(page: Page) -> None:
+    """Abnahme Runde 8: Abzeichen und Hinweis der Zeitüberschreitung in derselben Signalfarbe wie
+    bei „Fehler“: das Abzeichen rot, der Hinweis ein roter Fehlerhinweis (`role=alert`), kein
+    gelber Warnhinweis daneben."""
+    expect(page.get_by_test_id("zg-state")).to_have_class(re.compile(r"\btext-destructive\b"))
+    notices = page.get_by_test_id("zg-notices")
+    expect(notices.get_by_role("alert")).to_have_count(1)
+    expect(notices.get_by_role("status")).to_have_count(0)
 
 
 def _assert_timeout_link_leads_to_broker_and_topic(page: Page, base_topic: str) -> None:
@@ -530,12 +548,12 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
     backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=120))
     page, errors = _open(browser, live_server, scheme, width, backend)
     try:
-        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
+        expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         notices = page.get_by_test_id("zg-notices")
         expect(notices).to_have_text(
-            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
-            f"{TIMEOUT_WHY}"
+            f"{TIMEOUT_DO} {TIMEOUT_OLDER_MAP}"
         )
+        _assert_red_like_the_badge(page)
         expect(page.get_by_test_id("zg-wait")).to_contain_text("Erneut abrufbar in")
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
         expect(page.locator("[data-node]")).to_have_count(12)
@@ -543,12 +561,12 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-aeltere-karte",
-            "Zigbee2MQTT hat nicht verwertbar geantwortet, eine ältere Karte gibt es: Der Hinweis "
-            "sagt, was passiert ist (Anfrage gesendet, innerhalb von drei Minuten keine "
-            "verwertbare Antwort), nennt den Stand der "
-            "angezeigten älteren Karte, mögliche Gründe (ohne einen als sicher hinzustellen) und "
-            "was zu tun ist; „System & Betrieb › Verbindungen“ ist ein Link. Daneben „Erneut "
-            "abrufbar in …“ beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
+            "Runde 8: Der Hinweis nennt die Handlung zuerst („Kein Ergebnis nach drei Minuten. "
+            "Prüfen, ob …, dann erneut abrufen.“), dann „Kommt die Karte später, erscheint sie "
+            "hier von selbst.“ (die Seite lädt weiter nach), zuletzt „Angezeigt wird die ältere "
+            "Karte.“ (der Stand steht darüber); „System & Betrieb › Verbindungen“ ist ein Link. "
+            "Abzeichen und Hinweis beide rot wie bei „Fehler“. Daneben „Erneut abrufbar in …“ "
+            "beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
             notices, block="center",
         )
         _assert_timeout_link_leads_to_broker_and_topic(page, "zigbee2mqtt")
@@ -712,6 +730,25 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
         broker.close()
 
 
+def _assert_cell_text(cell: Locator, text: str) -> None:
+    """Textinhalt einer Zelle der Geräteliste genau so, mit genau einem Leerzeichen nach der
+    Beschriftung („Raum: Keller“, nicht „Raum:Keller“ mit Abstand nur per CSS; Review PR #24).
+    Die Beschriftung ist breit ausgeblendet, steht aber im Text."""
+    expect(cell).to_contain_text(text.split(": ", 1)[1])
+    assert cell.evaluate("(e) => e.textContent") == text
+
+
+# Abnahme Runde 8: dieselbe Zeitangabe wie die feste Wartezeit des Servers (180 s).
+NO_MAP_NOTICE = (
+    "Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; thermoctl "
+    "wartet bis zu drei Minuten auf die Antwort."
+)
+REQUESTED_NOTICE = (
+    "Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab, thermoctl wartet bis zu drei Minuten. Die "
+    "Seite lädt selbst nach."
+)
+
+
 def _assert_only_the_request_was_written(broker: FakeBroker, count: int) -> None:
     ours = [t for t in broker.published_topics() if t.startswith(f"{BASE_TOPIC}/")]
     assert ours == [broker.request_topic] * count, f"unerwartet beschrieben: {ours}"
@@ -734,9 +771,13 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         expect(page.get_by_test_id("zg-state")).to_have_text("Keine Karte")
         expect(page.get_by_test_id("zg-stand")).to_have_text("Stand: noch keine Karte")
         expect(page.get_by_test_id("zg-source")).to_have_text("Quelle: Zigbee2MQTT dieser Anlage")
+        expect(page.get_by_test_id("zg-notices")).to_have_text(NO_MAP_NOTICE)
         _shot(
-            page, scheme, width, "keine-karte", "Ohne Karte zeigt die Seite nur den Abrufknopf.",
-            page.get_by_test_id("zg-head"),
+            page, scheme, width, "keine-karte",
+            "Runde 8: Der Hinweis sagt „thermoctl wartet bis zu drei Minuten auf die Antwort“ "
+            "(vorher „etwa eine Minute“), die feste Wartezeit von thermoctl, keine Zusage, wie "
+            "lange das Netz braucht. Ohne Karte zeigt die Seite nur den Abrufknopf.",
+            page.get_by_test_id("zg-notices"),
         )
         refresh = page.get_by_test_id("zg-refresh")
         expect(refresh).to_be_enabled()
@@ -744,9 +785,13 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         expect(page.get_by_test_id("zg-state")).to_have_text("Wird abgerufen")
         expect(refresh).to_be_disabled()
         assert broker.wait_for(lambda: len(broker.requests()) == 1)
+        expect(page.get_by_test_id("zg-notices")).to_have_text(REQUESTED_NOTICE)
         _shot(
-            page, scheme, width, "abruf-laeuft", "Der Zustand „Wird abgerufen“ ist erkennbar.",
-            page.get_by_test_id("zg-head"),
+            page, scheme, width, "abruf-laeuft",
+            "Runde 8: Der Hinweis sagt „thermoctl wartet bis zu drei Minuten“ (vorher „einige "
+            "Minuten“), die feste Wartezeit von thermoctl, keine Zusage, wie lange das Netz "
+            "braucht. Der Zustand „Wird abgerufen“ ist erkennbar.",
+            page.get_by_test_id("zg-notices"),
         )
         broker.gate.set()
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
@@ -759,14 +804,20 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         expect(diagram.locator("text", has_text="Repeater nötig?").first).to_be_visible()
         keller = page.locator("[data-row]").filter(has_text="Keller Heizung")
         # Raumname aus der Datenbank des Servers, nicht aus dem Knotennamen: Der Raum heißt
-        # „Keller“, der Knoten „Keller Heizung“ -- die Spalte „Räume“ trägt nur den Raum.
-        expect(keller.get_by_role("cell").nth(2)).to_have_text(re.compile(r"(Räume: )?Keller$"))
+        # „Keller“, der Knoten „Keller Heizung“ -- die Spalte „Räume“ trägt nur den Raum. Die
+        # Beschriftung in der schmalen Ansicht (breit ausgeblendet, im Text aber vorhanden) steht
+        # bei einem Raum in der Einzahl (Abnahme Runde 8).
+        _assert_cell_text(keller.get_by_role("cell").nth(2), "Raum: Keller")
+        _assert_cell_text(keller.get_by_role("cell").nth(1), "Art: Endgerät")
+        _assert_cell_text(keller.get_by_role("cell").nth(4), "Abstand: 2")
+        seen = keller.get_by_role("cell").nth(5).evaluate("(e) => e.textContent")
+        assert re.fullmatch(r"Zuletzt gesehen: (gerade eben|vor .+)", seen), seen
         expect(keller).to_contain_text("Repeater nötig?")
         rooms = lambda name: (  # noqa: E731
             page.locator("[data-row]").filter(has_text=name).get_by_role("cell").nth(2)
         )
-        expect(rooms("Küche Heizung")).to_have_text(re.compile(r"(Räume: )?Küche$"))
-        expect(rooms("Verwaist")).to_have_text(re.compile(r"—$"))
+        _assert_cell_text(rooms("Küche Heizung"), "Raum: Küche")
+        _assert_cell_text(rooms("Verwaist"), "Raum: —")
         expect(page.get_by_text("Die Karte erscheint", exact=False)).to_have_count(0)
         expect(page.get_by_text("Abstand zum Koordinator", exact=False).first).to_be_visible()
         expect(page.get_by_text("Keller Heizung", exact=True).first).to_be_visible()
@@ -783,10 +834,14 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         page.get_by_role("button", name="Nach Räumen gruppieren").click()
         room = page.locator("[data-room-group]").get_by_text("Keller", exact=True).first
         expect(room).to_be_visible()
+        if width < 1024:  # Beschriftung nur in der schmalen Ansicht sichtbar
+            expect(keller.get_by_text("Raum:", exact=True)).to_be_visible()
         _shot(
             page, scheme, width, "gruppiert",
-            "Die Liste ist nach Räumen gruppiert (Keller, Küche, Ohne Raum), "
-            "jede Gruppe mit eigener Überschrift.",
+            "Runde 8: In der schmalen Ansicht heißt die Beschriftung bei einem Raum „Raum:“ und "
+            "ohne Raum „Raum: —“; „Räume:“ nur bei mehreren (breit steht nur die "
+            "Spaltenüberschrift „Räume“). Die Liste ist nach Räumen gruppiert (Keller, Küche, "
+            "Ohne Raum), jede Gruppe mit eigener Überschrift.",
             page.get_by_test_id("zg-table"),
         )
         page.get_by_role("button", name="Schwächste zuerst").click()
@@ -900,23 +955,31 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
                     )
                     notices = timed_out.get_by_test_id("zg-notices")
                     expect(notices).to_have_text(
-                        f"{TIMEOUT_HEAD} Es liegt noch keine Karte vor. {TIMEOUT_WHY}"
+                        f"{TIMEOUT_DO} Es liegt noch keine Karte vor."
                     )
+                    _assert_red_like_the_badge(timed_out)
                     _no_horizontal_scroll(timed_out)
                     _shot(
                         timed_out, scheme, width, "zeitueberschreitung",
-                        "Keine verwertbare Antwort von Zigbee2MQTT (echter Ablauf: thermoctl "
-                        "hat 180 s gewartet). Oben „Abruf ohne Ergebnis“ in Rot; der Hinweis sagt, "
-                        "was passiert ist, dass noch keine Karte vorliegt, mögliche Gründe ohne "
-                        "einen als sicher hinzustellen und was zu tun ist; „System & Betrieb › "
-                        "Verbindungen“ ist ein Link. Daneben „Erneut abrufbar in …“ beim "
-                        "gesperrten Knopf.",
+                        "Runde 8: Der Hinweis nennt die Handlung zuerst („Kein Ergebnis nach drei "
+                        "Minuten. Prüfen, ob …, dann erneut abrufen.“), dann „Kommt die Karte "
+                        "später, erscheint sie hier von selbst.“, zuletzt „Es liegt noch keine "
+                        "Karte vor.“; „System & Betrieb › Verbindungen“ ist ein Link. Abzeichen "
+                        "und Hinweis beide rot wie bei „Fehler“ (echter Ablauf: thermoctl hat 180 "
+                        "s gewartet). Daneben „Erneut abrufbar in …“ beim gesperrten Knopf.",
                         notices, block="center",
                     )
                     _assert_timeout_link_leads_to_broker_and_topic(timed_out, BASE_TOPIC)
                     assert shot_errors == []
                 finally:
                     timed_out.context.close()
+            # Review PR #24: Die Karte kommt nach Ablauf doch noch. Der Server nimmt sie an, die
+            # offene Seite lädt seltener, aber weiter nach und zeigt sie ohne Neuladen.
+            expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
+            broker.answer_late("ok")
+            expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+            expect(page.locator("[data-node]")).to_have_count(5)
+            expect(page.get_by_test_id("zg-notices").get_by_role("alert")).to_have_count(0)
         assert errors == []
     finally:
         page.context.close()
@@ -1071,12 +1134,11 @@ def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
         page.context.close()
 
 
-TIMEOUT_WHY_WITHOUT_RIGHTS = (
-    "Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes "
-    "Basis-Topic, oder ein großes Netz braucht länger. Broker und Basis-Topic von thermoctl "
-    "stehen unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“ (öffnet nur, wer die "
-    "Anlage verwaltet). Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, "
-    "sobald der Knopf bereitsteht."
+TIMEOUT_DO_WITHOUT_RIGHTS = (
+    "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und "
+    "dasselbe Basis-Topic nutzt wie thermoctl (System & Betrieb › Verbindungen, Abschnitt "
+    "„Zigbee2MQTT“; öffnet nur, wer die Anlage verwaltet), dann erneut abrufen. Kommt die Karte "
+    "später, erscheint sie hier von selbst."
 )
 
 
@@ -1091,22 +1153,24 @@ def test_unanswered_request_tells_a_reader_the_way_without_link(
     backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=120))
     page, errors = _open(browser, live_server, scheme, width, backend, login=login)
     try:
-        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
+        expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         notices = page.get_by_test_id("zg-notices")
         expect(notices).to_have_text(
-            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
-            f"{TIMEOUT_WHY_WITHOUT_RIGHTS}"
+            f"{TIMEOUT_DO_WITHOUT_RIGHTS} {TIMEOUT_OLDER_MAP}"
         )
         _assert_way_as_text_without_link(page)
+        _assert_red_like_the_badge(page)
         expect(page.locator("[data-node]")).to_have_count(12)
         _no_horizontal_scroll(page)
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-ohne-rechte",
-            "Angemeldet ohne das Recht, die Anlage zu verwalten (nur Geräte lesen): Der Hinweis "
-            "zur ausgebliebenen verwertbaren Antwort nennt „System & Betrieb › Verbindungen“ als "
-            "Text, nicht als Link, mit „(öffnet nur, wer die Anlage verwaltet)“. Darunter die "
-            "ältere Karte. (Zustand aus der Fixture, nicht live.)",
+            "Runde 8: Der Hinweis nennt die Handlung zuerst („Prüfen, ob …, dann erneut "
+            "abrufen.“), dann „Kommt die Karte später, erscheint sie hier von selbst.“, zuletzt "
+            "„Angezeigt wird die ältere Karte.“ Angemeldet ohne das Recht, die Anlage zu "
+            "verwalten (nur Geräte lesen): „System & Betrieb › Verbindungen“ steht als Text, "
+            "nicht als Link, mit „öffnet nur, wer die Anlage verwaltet“. Abzeichen und Hinweis "
+            "beide rot wie bei „Fehler“. (Zustand aus der Fixture, nicht live.)",
             notices, block="center",
         )
         assert errors == []
@@ -2231,7 +2295,7 @@ def test_e2e_external_source_request_goes_to_the_external_broker_and_shows_the_m
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
         assert page.locator("[data-node]").count() == 5
         keller = page.locator("[data-row]").filter(has_text="Keller Heizung")
-        expect(keller.get_by_role("cell").nth(2)).to_have_text(re.compile(r"(Räume: )?Keller$"))
+        _assert_cell_text(keller.get_by_role("cell").nth(2), "Raum: Keller")
         _no_horizontal_scroll(page)
         ours = [t for t in broker.published_topics() if t.startswith(f"{EXTERNAL_BASE}/")]
         assert ours == [broker.request_topic]
