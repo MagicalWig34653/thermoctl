@@ -477,7 +477,7 @@ def test_unanswered_request_is_not_shown_as_current(
     try:
         expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte."
+            f"{TIMEOUT_DO} {TIMEOUT_OLDER_MAP}"
         )
         _assert_red_like_the_badge(page)
         expect(page.get_by_test_id("zg-refresh")).to_be_enabled()
@@ -490,19 +490,15 @@ def test_unanswered_request_is_not_shown_as_current(
         page.context.close()
 
 
-# Abruf ohne Ergebnis (Abnahme Runde 6, gekürzt im Codex-Kreuzreview Runde 7): was passiert ist
-# („keine verwertbare Antwort“: auch eine unbrauchbare Antwort endet so), mögliche Gründe, was zu
-# tun ist.
-TIMEOUT_HEAD = (
-    "Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, innerhalb von "
-    "drei Minuten kam keine verwertbare Antwort."
+# Abruf ohne Ergebnis (Abnahme Runde 8): kurz, die Handlung zuerst. Was passiert ist, in einem
+# Satz; dann, was zu prüfen ist und wo; zuletzt, welche Karte zu sehen ist. Keine Ursache wird
+# behauptet. Vorher waren es 509 bis 592 Zeichen, die Handlung am Ende.
+TIMEOUT_DO = (
+    "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und "
+    "dasselbe Basis-Topic nutzt wie thermoctl (System & Betrieb › Verbindungen, Abschnitt "
+    "„Zigbee2MQTT“), dann erneut abrufen."
 )
-TIMEOUT_WHY = (
-    "Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes "
-    "Basis-Topic, oder ein großes Netz braucht länger. Broker und Basis-Topic von thermoctl "
-    "stehen unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“. Zigbee2MQTT muss "
-    "laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht."
-)
+TIMEOUT_OLDER_MAP = "Angezeigt wird die ältere Karte (Stand: vor 15 Minuten)."
 
 
 def _assert_red_like_the_badge(page: Page) -> None:
@@ -544,8 +540,7 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         notices = page.get_by_test_id("zg-notices")
         expect(notices).to_have_text(
-            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
-            f"{TIMEOUT_WHY}"
+            f"{TIMEOUT_DO} {TIMEOUT_OLDER_MAP}"
         )
         _assert_red_like_the_badge(page)
         expect(page.get_by_test_id("zg-wait")).to_contain_text("Erneut abrufbar in")
@@ -555,14 +550,11 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-aeltere-karte",
-            "Runde 8: Abzeichen „Abruf ohne Ergebnis“ (ohne „Veraltet“, wie bei „Fehler“) und "
-            "Hinweis beide rot. Zigbee2MQTT hat nicht verwertbar geantwortet, eine ältere Karte "
-            "gibt es: Der Hinweis "
-            "sagt, was passiert ist (Anfrage gesendet, innerhalb von drei Minuten keine "
-            "verwertbare Antwort), nennt den Stand der "
-            "angezeigten älteren Karte, mögliche Gründe (ohne einen als sicher hinzustellen) und "
-            "was zu tun ist; „System & Betrieb › Verbindungen“ ist ein Link. Daneben „Erneut "
-            "abrufbar in …“ beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
+            "Runde 8: Der Hinweis ist kurz (265 statt 544 Zeichen) und nennt die Handlung "
+            "zuerst: „Kein Ergebnis nach drei Minuten. Prüfen, ob …, dann erneut abrufen.“, "
+            "zuletzt die ältere Karte mit Stand; „System & Betrieb › Verbindungen“ ist ein Link. "
+            "Abzeichen „Abruf ohne Ergebnis“ und Hinweis beide rot wie bei „Fehler“. Daneben "
+            "„Erneut abrufbar in …“ beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
             notices, block="center",
         )
         _assert_timeout_link_leads_to_broker_and_topic(page, "zigbee2mqtt")
@@ -933,19 +925,18 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
                     )
                     notices = timed_out.get_by_test_id("zg-notices")
                     expect(notices).to_have_text(
-                        f"{TIMEOUT_HEAD} Es liegt noch keine Karte vor. {TIMEOUT_WHY}"
+                        f"{TIMEOUT_DO} Es liegt noch keine Karte vor."
                     )
                     _assert_red_like_the_badge(timed_out)
                     _no_horizontal_scroll(timed_out)
                     _shot(
                         timed_out, scheme, width, "zeitueberschreitung",
-                        "Runde 8: Abzeichen und Hinweis beide rot wie bei „Fehler“. Keine "
-                        "verwertbare Antwort von Zigbee2MQTT (echter Ablauf: thermoctl hat 180 s "
-                        "gewartet). Oben „Abruf ohne Ergebnis“ in Rot; der Hinweis sagt, "
-                        "was passiert ist, dass noch keine Karte vorliegt, mögliche Gründe ohne "
-                        "einen als sicher hinzustellen und was zu tun ist; „System & Betrieb › "
-                        "Verbindungen“ ist ein Link. Daneben „Erneut abrufbar in …“ beim "
-                        "gesperrten Knopf.",
+                        "Runde 8: Der Hinweis ist kurz und nennt die Handlung zuerst: „Kein "
+                        "Ergebnis nach drei Minuten. Prüfen, ob …, dann erneut abrufen.“, "
+                        "zuletzt „Es liegt noch keine Karte vor.“; „System & Betrieb › "
+                        "Verbindungen“ ist ein Link. Abzeichen und Hinweis beide rot wie bei "
+                        "„Fehler“ (echter Ablauf: thermoctl hat 180 s gewartet). Daneben "
+                        "„Erneut abrufbar in …“ beim gesperrten Knopf.",
                         notices, block="center",
                     )
                     _assert_timeout_link_leads_to_broker_and_topic(timed_out, BASE_TOPIC)
@@ -1106,12 +1097,10 @@ def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
         page.context.close()
 
 
-TIMEOUT_WHY_WITHOUT_RIGHTS = (
-    "Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes "
-    "Basis-Topic, oder ein großes Netz braucht länger. Broker und Basis-Topic von thermoctl "
-    "stehen unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“ (öffnet nur, wer die "
-    "Anlage verwaltet). Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, "
-    "sobald der Knopf bereitsteht."
+TIMEOUT_DO_WITHOUT_RIGHTS = (
+    "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und "
+    "dasselbe Basis-Topic nutzt wie thermoctl (System & Betrieb › Verbindungen, Abschnitt "
+    "„Zigbee2MQTT“; öffnet nur, wer die Anlage verwaltet), dann erneut abrufen."
 )
 
 
@@ -1129,8 +1118,7 @@ def test_unanswered_request_tells_a_reader_the_way_without_link(
         expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         notices = page.get_by_test_id("zg-notices")
         expect(notices).to_have_text(
-            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
-            f"{TIMEOUT_WHY_WITHOUT_RIGHTS}"
+            f"{TIMEOUT_DO_WITHOUT_RIGHTS} {TIMEOUT_OLDER_MAP}"
         )
         _assert_way_as_text_without_link(page)
         _assert_red_like_the_badge(page)
@@ -1139,11 +1127,11 @@ def test_unanswered_request_tells_a_reader_the_way_without_link(
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-ohne-rechte",
-            "Runde 8: Abzeichen und Hinweis beide rot wie bei „Fehler“. Angemeldet ohne das "
-            "Recht, die Anlage zu verwalten (nur Geräte lesen): Der Hinweis "
-            "zur ausgebliebenen verwertbaren Antwort nennt „System & Betrieb › Verbindungen“ als "
-            "Text, nicht als Link, mit „(öffnet nur, wer die Anlage verwaltet)“. Darunter die "
-            "ältere Karte. (Zustand aus der Fixture, nicht live.)",
+            "Runde 8: Der Hinweis ist kurz und nennt die Handlung zuerst („Prüfen, ob …, dann "
+            "erneut abrufen.“), zuletzt die ältere Karte mit Stand. Angemeldet ohne das Recht, "
+            "die Anlage zu verwalten (nur Geräte lesen): „System & Betrieb › Verbindungen“ steht "
+            "als Text, nicht als Link, mit „öffnet nur, wer die Anlage verwaltet“. Abzeichen und "
+            "Hinweis beide rot wie bei „Fehler“. (Zustand aus der Fixture, nicht live.)",
             notices, block="center",
         )
         assert errors == []

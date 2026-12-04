@@ -6,6 +6,7 @@ import {
   DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, SCROLL_SLIDE_MS, USER_INPUT_WINDOW_MS, canRefresh, diagramLabel, initialAlignment, userScrollDetector, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
+import type { PageNotice } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
 
 const fixture = (name: string): ZigbeeMap =>
@@ -95,8 +96,8 @@ test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher H
   assert.equal(b.tone, 'error');
   const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
   assert.equal(n.tone, 'error');
-  assert.match(n.text, /innerhalb von drei Minuten kam keine verwertbare Antwort/);
-  assert.match(n.text, /Stand der Karte: vor 3 Minuten\. Angezeigt wird die ältere Karte\./);
+  assert.match(n.text, /^Kein Ergebnis nach drei Minuten\./);
+  assert.match(n.text, /Angezeigt wird die ältere Karte \(Stand: vor 3 Minuten\)\.$/);
   assert.equal(canRefresh(m, T(m.next_request_at!) + 1, null, false), true);
   assert.equal(canRefresh(m, T(m.next_request_at!) - 60_000, null, false), false, 'Drosselung gilt weiter');
   // Auch wenn der Server den Zustand noch auf „requested“ ließe, bleibt der Knopf nach Ablauf bedienbar.
@@ -105,49 +106,51 @@ test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher H
   assert.match(pageNotice({ ...m, taken_at: null }, 0)!.text, /Es liegt noch keine Karte vor/);
 });
 
-test('Abruf ohne Ergebnis (Abnahme Runde 6): was passiert ist, mögliche Gründe ohne Gewissheit, was zu tun ist', () => {
+test('Abruf ohne Ergebnis (Abnahme Runde 8): kurz, die Handlung zuerst, Weg und Karte bleiben', () => {
   const m = fixture('timeout');
   const now = T('2026-12-02T05:15:00Z');
-  // Codex-Kreuzreview Runde 7: „keine verwertbare Antwort“ -- auch eine empfangene, aber unbrauchbare
-  // Antwort endet nach 180 s so (`ZigbeeMapState.accept` verwirft sie). Kürzer, Gründe und Weg bleiben.
-  const HEAD = 'Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, '
-    + 'innerhalb von drei Minuten kam keine verwertbare Antwort.';
-  const WHY = 'Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes '
-    + 'Basis-Topic, oder ein großes Netz braucht länger.';
-  const CHECK = 'Broker und Basis-Topic von thermoctl stehen unter';
-  const AGAIN = 'Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht.';
-  // Mit Recht auf „Verbindungen“ und älterer Karte: Weg als Link, Stand und ältere Karte bleiben.
+  // Sicher ist nur: nach 180 s kein verwertbares Ergebnis. Der Hinweis behauptet keine Ursache,
+  // sondern sagt, was zu prüfen ist, und wo.
+  const HEAD = 'Kein Ergebnis nach drei Minuten.';
+  const DO = 'Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt wie thermoctl (';
+  const AGAIN = 'dann erneut abrufen.';
+  const OLDER = 'Angezeigt wird die ältere Karte (Stand: vor 15 Minuten).';
+  // Mit Recht auf „Verbindungen“: der Weg als Link in der Klammer.
   const admin = pageNotice(m, now, { connections: true })!;
-  assert.equal(admin.tone, 'error');
-  assert.equal(admin.text, `${HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. ${WHY} ${CHECK}`);
+  assert.equal(admin.text, `${HEAD} ${DO}`);
   assert.deepEqual(admin.link, {
-    label: 'System & Betrieb › Verbindungen', to: '/system/verbindungen', after: ` im Abschnitt „Zigbee2MQTT“. ${AGAIN}`,
+    label: 'System & Betrieb › Verbindungen', to: '/system/verbindungen', after: `, Abschnitt „Zigbee2MQTT“), ${AGAIN} ${OLDER}`,
   });
+  const shown = (n: PageNotice) => n.text + (n.link ? n.link.label + n.link.after : '');
   // Ohne Recht: derselbe Weg in Worten, kein Link, und wer die Seite öffnen kann.
   const reader = pageNotice(m, now, { connections: false })!;
   assert.equal(reader.link ?? null, null);
   assert.equal(
     reader.text,
-    `${HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. ${WHY} ${CHECK} `
-      + `System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“ (öffnet nur, wer die Anlage verwaltet). ${AGAIN}`,
+    `${HEAD} ${DO}System & Betrieb › Verbindungen, Abschnitt „Zigbee2MQTT“; öffnet nur, wer die Anlage verwaltet), ${AGAIN} ${OLDER}`,
   );
-  // Kürzer als in Runde 7 (dort 699 Zeichen ohne Rechte, mit älterer Karte).
-  assert.ok(reader.text.length <= 600, `${reader.text.length} Zeichen`);
   // Ohne ältere Karte (noch nie eine erhalten).
   const none = pageNotice({ ...m, state: 'none', taken_at: null, nodes: [], links: [] }, now, { connections: true })!;
-  assert.equal(none.text, `${HEAD} Es liegt noch keine Karte vor. ${WHY} ${CHECK}`);
+  assert.equal(shown(none), `${HEAD} ${DO}System & Betrieb › Verbindungen, Abschnitt „Zigbee2MQTT“), ${AGAIN} Es liegt noch keine Karte vor.`);
   // Ältere Karte ohne Geräte: der Stand, aber keine „ältere Karte“, die man sähe.
   const empty = pageNotice({ ...m, nodes: [], links: [] }, now, { connections: true })!;
-  assert.equal(empty.text, `${HEAD} Stand der Karte: vor 15 Minuten. ${WHY} ${CHECK}`);
-  // Keine Ursache als sicher behauptet.
-  for (const n of [admin, reader, none]) {
-    assert.doesNotMatch(n.text, /\bweil\b|\bliegt daran\b|\bist ausgefallen\b/);
-  }
+  assert.match(shown(empty), /erneut abrufen\. Stand der Karte: vor 15 Minuten\.$/);
   // Externe Quelle: der Abschnitt heißt dort „Zigbee2MQTT (extern)“.
-  const ext = pageNotice({ ...m, source: { kind: 'external', host: 'z2m.example.invalid' } }, now, { connections: true })!;
-  assert.equal(ext.link?.after, ` im Abschnitt „Zigbee2MQTT (extern)“. ${AGAIN}`);
-  const extReader = pageNotice({ ...m, source: { kind: 'external', host: 'z2m.example.invalid' } }, now)!;
-  assert.match(extReader.text, /im Abschnitt „Zigbee2MQTT \(extern\)“ \(öffnet nur/);
+  const external = { ...m, source: { kind: 'external' as const, host: 'z2m.example.invalid' } };
+  const ext = pageNotice(external, now, { connections: true })!;
+  assert.match(ext.link!.after, /^, Abschnitt „Zigbee2MQTT \(extern\)“\), /);
+  const extReader = pageNotice(external, now)!;
+  assert.match(extReader.text, /Abschnitt „Zigbee2MQTT \(extern\)“; öffnet nur, wer die Anlage verwaltet\)/);
+  // Handlung vor dem Zustand der Karte, Ursache nicht behauptet, nichts, was ein erneuter Abruf nicht ändert.
+  const all = [admin, reader, none, empty, ext, extReader].map(shown);
+  for (const t of all) {
+    assert.ok(t.indexOf('Prüfen, ob') < t.search(/Angezeigt wird|Es liegt noch|Stand der Karte/), t);
+    assert.doesNotMatch(t, /\bweil\b|\bliegt daran\b|\bist ausgefallen\b|großes Netz/);
+  }
+  // Kurz: mit Recht höchstens 300 Zeichen; ohne Recht kommt „öffnet nur, wer die Anlage verwaltet“
+  // dazu (längster Fall: externe Quelle mit älterer Karte, 312 Zeichen). Vorher 509 bis 592.
+  for (const t of [admin, none, empty, ext].map(shown)) assert.ok(t.length <= 300, `${t.length}: ${t}`);
+  for (const t of [reader, extReader].map(shown)) assert.ok(t.length <= 315, `${t.length}: ${t}`);
 });
 
 test('Signalfarbe (Abnahme Runde 8): Abzeichen und Hinweis haben in jedem Fehlerzustand denselben Ton', () => {
@@ -369,7 +372,7 @@ test('MQTT aus: nennt den Weg zu „Verbindungen“ als Link, wer dort nicht hin
     admin.text,
     'MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei '
       + 'Zigbee2MQTT anfragen. MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist '
-      + 'und was fehlt, steht unter',
+      + 'und was fehlt, steht unter ',
   );
   assert.deepEqual(admin.link, { label: 'System & Betrieb › Verbindungen', to: '/system/verbindungen', after: ' im Abschnitt „Zigbee2MQTT“.' });
   const reader = pageNotice(off, Date.now(), { connections: false })!;

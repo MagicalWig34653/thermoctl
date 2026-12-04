@@ -275,7 +275,8 @@ export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: str
 export interface PageNotice {
   tone: 'info' | 'warn' | 'error';
   text: string;
-  /** Verweis, der direkt hinter `text` steht (mit Leerzeichen davor), dann `after`. */
+  /** Verweis, der unmittelbar hinter `text` steht, dann `after`. Ein Leerzeichen davor trägt `text` selbst
+   *  (vor einer Klammer steht keins). */
   link?: { label: string; to: string; after: string } | null;
   /** Zusatz in kleiner Schrift, etwa der Rohtext von Zigbee2MQTT. */
   detail?: string | null;
@@ -293,19 +294,14 @@ const CONNECTIONS_LABEL = (() => {
 })();
 
 // Abruf ohne Ergebnis (`request_timed_out`). Sicher ist nur: thermoctl hat die Anfrage über MQTT
-// abgeschickt (sonst gäbe es keinen Zeitstempel der Anfrage, `request_map`), und nach
-// `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch erkannter Fehler. Eine empfangene, aber
-// unbrauchbare Antwort verwirft der Server und endet genauso, daher „keine verwertbare Antwort“.
-// Die Gründe sind nur mögliche; Broker und Basis-Topic, die thermoctl benutzt, zeigt „Verbindungen“ im Abschnitt
-// „Zigbee2MQTT“ (bzw. „Zigbee2MQTT (extern)“), nicht diese Seite.
-const TIMEOUT_HEAD =
-  'Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, '
-  + 'innerhalb von drei Minuten kam keine verwertbare Antwort.';
-const TIMEOUT_WHY =
-  'Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes '
-  + 'Basis-Topic, oder ein großes Netz braucht länger.';
-const TIMEOUT_CHECK = 'Broker und Basis-Topic von thermoctl stehen unter';
-const TIMEOUT_DO = 'Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht.';
+// abgeschickt, und nach `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch erkannter Fehler
+// (eine unbrauchbare Antwort verwirft der Server und endet genauso). Eine Ursache behauptet der
+// Hinweis deshalb nicht, er sagt, was zu prüfen ist: Broker und Basis-Topic, die thermoctl benutzt,
+// zeigt „Verbindungen“ im Abschnitt „Zigbee2MQTT“ (bzw. „Zigbee2MQTT (extern)“). Abnahme Runde 8:
+// kurz und die Handlung zuerst, welche Karte zu sehen ist, steht zuletzt.
+const TIMEOUT_HEAD = 'Kein Ergebnis nach drei Minuten.';
+const TIMEOUT_CHECK = 'Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt wie thermoctl (';
+const TIMEOUT_AGAIN = 'dann erneut abrufen.';
 
 const RETRY = 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von';
 /** Code von thermoctl, wenn es eine Antwort über einer Größengrenze verwirft (`TOO_LARGE_CODE`). */
@@ -358,7 +354,7 @@ export function pageNotice(
     if (connections) {
       return {
         tone: 'warn',
-        text: `${MQTT_MISSING} MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist und was fehlt, steht unter`,
+        text: `${MQTT_MISSING} MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist und was fehlt, steht unter `,
         link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ' im Abschnitt „Zigbee2MQTT“.' },
       };
     }
@@ -369,20 +365,21 @@ export function pageNotice(
   }
   if (map.request_timed_out) {
     const stand = relativeAge(map.taken_at, nowMs);
-    const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
-    const context = stand ? `Stand der Karte: ${stand}.${older}` : 'Es liegt noch keine Karte vor.';
+    const context = !stand
+      ? 'Es liegt noch keine Karte vor.'
+      : map.nodes.length ? `Angezeigt wird die ältere Karte (Stand: ${stand}).` : `Stand der Karte: ${stand}.`;
     const section = `„${map.source.kind === 'external' ? 'Zigbee2MQTT (extern)' : 'Zigbee2MQTT'}“`;
-    const text = `${TIMEOUT_HEAD} ${context} ${TIMEOUT_WHY} ${TIMEOUT_CHECK}`;
+    const head = `${TIMEOUT_HEAD} ${TIMEOUT_CHECK}`;
     // Rot wie das Abzeichen und wie „Fehler“: Der Abruf hat kein Ergebnis gebracht (Abnahme Runde 8).
     if (connections) {
       return {
-        tone: 'error', text,
-        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ` im Abschnitt ${section}. ${TIMEOUT_DO}` },
+        tone: 'error', text: head,
+        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: `, Abschnitt ${section}), ${TIMEOUT_AGAIN} ${context}` },
       };
     }
     return {
       tone: 'error',
-      text: `${text} ${CONNECTIONS_LABEL} im Abschnitt ${section} (öffnet nur, wer die Anlage verwaltet). ${TIMEOUT_DO}`,
+      text: `${head}${CONNECTIONS_LABEL}, Abschnitt ${section}; öffnet nur, wer die Anlage verwaltet), ${TIMEOUT_AGAIN} ${context}`,
     };
   }
   if (map.state === 'error') {
