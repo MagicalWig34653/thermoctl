@@ -730,6 +730,14 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
         broker.close()
 
 
+def _assert_cell_text(cell: Locator, text: str) -> None:
+    """Textinhalt einer Zelle der Geräteliste genau so, mit genau einem Leerzeichen nach der
+    Beschriftung („Raum: Keller“, nicht „Raum:Keller“ mit Abstand nur per CSS; Review PR #24).
+    Die Beschriftung ist breit ausgeblendet, steht aber im Text."""
+    expect(cell).to_contain_text(text.split(": ", 1)[1])
+    assert cell.evaluate("(e) => e.textContent") == text
+
+
 # Abnahme Runde 8: dieselbe Zeitangabe wie die feste Wartezeit des Servers (180 s).
 NO_MAP_NOTICE = (
     "Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; thermoctl "
@@ -799,13 +807,17 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         # „Keller“, der Knoten „Keller Heizung“ -- die Spalte „Räume“ trägt nur den Raum. Die
         # Beschriftung in der schmalen Ansicht (breit ausgeblendet, im Text aber vorhanden) steht
         # bei einem Raum in der Einzahl (Abnahme Runde 8).
-        expect(keller.get_by_role("cell").nth(2)).to_have_text(re.compile(r"^Raum:\s*Keller\s*$"))
+        _assert_cell_text(keller.get_by_role("cell").nth(2), "Raum: Keller")
+        _assert_cell_text(keller.get_by_role("cell").nth(1), "Art: Endgerät")
+        _assert_cell_text(keller.get_by_role("cell").nth(4), "Abstand: 2")
+        seen = keller.get_by_role("cell").nth(5).evaluate("(e) => e.textContent")
+        assert re.fullmatch(r"Zuletzt gesehen: (gerade eben|vor .+)", seen), seen
         expect(keller).to_contain_text("Repeater nötig?")
         rooms = lambda name: (  # noqa: E731
             page.locator("[data-row]").filter(has_text=name).get_by_role("cell").nth(2)
         )
-        expect(rooms("Küche Heizung")).to_have_text(re.compile(r"^Raum:\s*Küche\s*$"))
-        expect(rooms("Verwaist")).to_have_text(re.compile(r"—$"))
+        _assert_cell_text(rooms("Küche Heizung"), "Raum: Küche")
+        _assert_cell_text(rooms("Verwaist"), "Raum: —")
         expect(page.get_by_text("Die Karte erscheint", exact=False)).to_have_count(0)
         expect(page.get_by_text("Abstand zum Koordinator", exact=False).first).to_be_visible()
         expect(page.get_by_text("Keller Heizung", exact=True).first).to_be_visible()
@@ -2282,7 +2294,7 @@ def test_e2e_external_source_request_goes_to_the_external_broker_and_shows_the_m
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
         assert page.locator("[data-node]").count() == 5
         keller = page.locator("[data-row]").filter(has_text="Keller Heizung")
-        expect(keller.get_by_role("cell").nth(2)).to_have_text(re.compile(r"^Raum:\s*Keller\s*$"))
+        _assert_cell_text(keller.get_by_role("cell").nth(2), "Raum: Keller")
         _no_horizontal_scroll(page)
         ours = [t for t in broker.published_topics() if t.startswith(f"{EXTERNAL_BASE}/")]
         assert ours == [broker.request_topic]

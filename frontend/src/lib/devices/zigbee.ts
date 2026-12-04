@@ -49,10 +49,11 @@ export const KIND_LABEL: Record<ZigbeeNode['kind'], string> = {
   end_device: 'Endgerät',
 };
 
-/** Beschriftung der Raumspalte in der schmalen Ansicht: „Raum:“ bei genau einem Raum, sonst „Räume:“
- *  (ohne Raum folgt „—“, wie unter der Spaltenüberschrift „Räume“). Abnahme Runde 8. */
+/** Beschriftung der Raumspalte in der schmalen Ansicht: „Räume:“ nur bei mehreren Räumen, sonst „Raum:“,
+ *  auch ohne Raum („Raum: —“). Abnahme Runde 8, Review PR #24. Das Leerzeichen danach setzt die Seite
+ *  als Text (Svelte entfernt es am Ende eines Elements), damit es auch im Textinhalt steht. */
 export function roomsLabel(count: number): string {
-  return count === 1 ? 'Raum:' : 'Räume:';
+  return count > 1 ? 'Räume:' : 'Raum:';
 }
 
 /** Schwächste zuerst: ohne Verbindung ganz vorn, der Koordinator ganz hinten, sonst nach Name. */

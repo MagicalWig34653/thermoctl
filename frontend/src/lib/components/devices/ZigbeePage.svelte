@@ -537,8 +537,8 @@
               <span role="cell" class="min-w-0">
                 <button type="button" title={n.name} class="min-h-9 max-w-full truncate rounded px-1 text-left font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none" aria-pressed={selected?.kind === 'node' && selected.id === n.id} onclick={() => toggleNode(n.id)}>{n.name}</button>
               </span>
-              <span role="cell"><span class="mr-1 lg:hidden text-muted-foreground">Art: </span>{KIND_LABEL[n.kind]}</span>
-              <span role="cell" class="min-w-0 truncate"><span class="mr-1 lg:hidden text-muted-foreground">{roomsLabel(n.rooms.length)}</span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
+              <span role="cell"><span class="lg:hidden text-muted-foreground">{'Art: '}</span>{KIND_LABEL[n.kind]}</span>
+              <span role="cell" class="min-w-0 truncate"><span class="lg:hidden text-muted-foreground">{`${roomsLabel(n.rooms.length)} `}</span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
               <span role="cell" class="flex flex-wrap items-center gap-x-2">
                 <span class="lg:hidden text-muted-foreground">Bester LQI</span>
                 {#if n.kind === 'coordinator'}
@@ -551,8 +551,8 @@
                   {#if n.best_lqi !== null}<span class="whitespace-nowrap text-muted-foreground">({qualityLabel(q)})</span>{/if}
                 {/if}
               </span>
-              <span role="cell" class="tabular-nums"><span class="mr-1 lg:hidden text-muted-foreground">Abstand: </span>{n.depth ?? 'Kein Pfad'}</span>
-              <span role="cell" class="min-w-0"><span class="mr-1 lg:hidden text-muted-foreground">Zuletzt gesehen: </span>{relativeAge(n.last_seen, now) ?? '—'}</span>
+              <span role="cell" class="tabular-nums"><span class="lg:hidden text-muted-foreground">{'Abstand: '}</span>{n.depth ?? 'Kein Pfad'}</span>
+              <span role="cell" class="min-w-0"><span class="lg:hidden text-muted-foreground">{'Zuletzt gesehen: '}</span>{relativeAge(n.last_seen, now) ?? '—'}</span>
               <span role="cell" class="min-w-0">
                 {#if n.hint}
                   <span class="inline-flex items-center gap-1 font-semibold" style="color: var(--zg-weak)"><TriangleAlert size={16} aria-hidden="true" />{n.hint}</span>

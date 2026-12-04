@@ -763,12 +763,10 @@ test('Vorlesetext des Diagramms (Codex-Kreuzreview Runde 7): Einzahl und Mehrzah
   );
 });
 
-test('Raumbeschriftung in der Geräteliste (Abnahme Runde 8): „Raum:“ bei einem Raum, sonst „Räume:“', () => {
+test('Raumbeschriftung in der Geräteliste (Abnahme Runde 8, Review PR #24): „Räume:“ nur bei mehreren Räumen', () => {
   assert.equal(roomsLabel(1), 'Raum:');
   assert.equal(roomsLabel(2), 'Räume:');
-  assert.equal(roomsLabel(3), 'Räume:');
-  // Ohne Raum steht „—“ dahinter; „Räume: —“ wie die Spaltenüberschrift „Räume“.
-  assert.equal(roomsLabel(0), 'Räume:');
-  // Jeder Knoten der Fixtures bekommt die Form, die zu seiner Raumzahl passt.
-  for (const n of fixture('ok').nodes) assert.equal(roomsLabel(n.rooms.length), n.rooms.length === 1 ? 'Raum:' : 'Räume:');
+  assert.equal(roomsLabel(5), 'Räume:');
+  // Ohne Raum folgt „—“: „Raum: —“ (kein Raum), nicht „Räume: —“.
+  assert.equal(roomsLabel(0), 'Raum:');
 });
