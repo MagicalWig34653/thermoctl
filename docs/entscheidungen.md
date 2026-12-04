@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-04 · Ein SQLite-Profil für alle Dateidatenbanken, WAL-Grenze statt TRUNCATE-Takt
+
+Entscheidung: Das Gateway-Profil (`SQLITE_PROFILE` in `db/engine.py`: Seitengröße 4096, WAL,
+`synchronous=FULL`, `wal_autocheckpoint=1000`, `journal_size_limit` 4 MiB) gilt für jede
+SQLite-Datei, nicht nur auf dem Gateway; kein Schalter. Statt eines periodischen
+`wal_checkpoint(TRUNCATE)` begrenzt `journal_size_limit` die WAL-Datei nach jedem Checkpoint.
+`quick_check` läuft nur mit aktivem Prüfanschluss (dort gibt es einen Probestart), einmal je
+Start im Hintergrund; ein gesperrtes Ergebnis wird wiederholt, ein Befund nie bestätigt.
+Grund: Die Werte entsprechen der Bibliotheksvorgabe bis auf die WAL-Grenze, ein zweites Profil
+wäre ein toter Pfad. Die Grenze braucht keine eigene Aufgabe in der Schleife. 4096 ist die
+Schreibeinheit der eMMC und schon SQLite-Vorgabe, bestehende Dateien bleiben unverändert.
+
 ## 2026-12-04 · „Temperaturen je Modus“: ein Speichern für den Block, „Entfernen“ als Link
 
 Entscheidung: Die Karte auf der Raumseite hat einen Speichern-Knopf für alle Modi. Er prüft

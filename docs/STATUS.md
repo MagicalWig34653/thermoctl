@@ -2,6 +2,18 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **SQLite-Profil für das Gateway (Karte 4CAA4342):** Jede Verbindung zu einer SQLite-Datei
+  bekommt `SQLITE_PROFILE` aus `thermoctl/db/engine.py`: `page_size=4096` (vor WAL, wirkt nur auf
+  neue Dateien), `journal_mode=WAL`, `synchronous=FULL`, `wal_autocheckpoint=1000`,
+  `journal_size_limit=4194304` (WAL nach einem Checkpoint wieder auf 4 MiB). Der Prüfanschluss (R6)
+  führt einmal je Start `PRAGMA quick_check` aus; ein Befund hält `checks.integrity` auf `false`,
+  der Watchdog bestätigt dann nicht (MariaDB: immer `true`). `integrity_check` des Datenpunkts gab es
+  schon (`sqlite_backup`). Tests: `test_engine.py` (Profil, WAL-Grenze),
+  `test_gateway_health.py` (quick_check), `test_sqlite_stromausfall.py` (20 harte Abbrüche per
+  SIGKILL unter Schreiblast, danach `integrity_check` und alle bestätigten Transaktionen vollständig).
+  **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3; SIGKILL prüft
+  nicht, ob die eMMC `fsync` ehrlich beantwortet. Die Wiederherstellung bei Befund
+  (`datenpunkt wiederherstellen --grund db-beschaedigt`) löst der Watchdog im Fleet-Repository aus.
 - **Kleine UX-Befunde (Karten E412DA46, D7CFA93F, 9FE0676D):** Im Standardlayout der Übersicht
   nimmt „Anlagenstatus“ die ganze Zeile unter den vier Kennzahlen, die drei Zustände stehen am
   Schreibtisch nebeneinander (Browser-Test `test_dashboard_summary.py`, prüft auch die Symbole der
