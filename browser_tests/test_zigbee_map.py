@@ -44,6 +44,7 @@ from thermoctl.config import Settings
 from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.identity import User
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
+from thermoctl.web import legacy_redirects
 
 pytestmark = pytest.mark.browser
 Scheme = Literal["light", "dark"]
@@ -986,25 +987,128 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
 
 
 MQTT_READER = ("zigbee-nur-lesen", "Klein-Kennwort-123")
+# Alle Pfade, die auf „Verbindungen“ führen: die Seite selbst und jeder alte Pfad, den
+# `legacy_redirects` dorthin umleitet (aus den Tabellen gelesen, damit neue Aliase mitzählen).
+_CONNECTIONS_TARGET = "/system/verbindungen"
+CONNECTIONS_PATHS = sorted({
+    legacy_redirects.APP_ROOT + _CONNECTIONS_TARGET,
+    *(
+        old
+        for table in (legacy_redirects.EXACT_TARGETS, legacy_redirects.PARAM_TARGETS)
+        for old, target in table.items()
+        if target == _CONNECTIONS_TARGET
+    ),
+})
+# Ein Bereichs-Rückfall leitet auch jeden Unterpfad um.
+CONNECTIONS_PATH_PREFIXES = sorted(
+    f"{old}/" for old, target in legacy_redirects.SECTION_FALLBACKS.items()
+    if target == _CONNECTIONS_TARGET
+)
+_LINKS_TO = """([paths, prefixes]) => [...document.querySelectorAll('a[href]')]
+    .map((a) => ({ href: a.getAttribute('href'), url: new URL(a.href, location.href) }))
+    .filter(({ url }) => url.origin === location.origin)
+    .filter(({ url }) => {
+        const path = url.pathname.length > 1 ? url.pathname.replace(/\\/+$/, '') : url.pathname;
+        return paths.includes(path) || prefixes.some((p) => path.startsWith(p));
+    })
+    .map(({ href }) => href)"""
+WITHOUT_RIGHTS = [(scheme, width) for width in (390, 1280) for scheme in ("light", "dark")]
 
 
-def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
-    browser: Browser, live_server: LiveServer
-) -> None:
-    """Wer „Verbindungen“ nicht öffnen darf, bekommt keinen Link dorthin, sondern den Weg in
-    Worten und wer ihn gehen kann (wie die Seite „Nicht verfügbar“)."""
-    with live_server.session() as session:
+def _login_without_setting_manage(server: LiveServer) -> tuple[str, str]:
+    """Konto nur mit `device.read`, also ohne `setting.manage`: „Verbindungen“ (Navigation
+    `/interfaces`) darf es nicht öffnen."""
+    with server.session() as session:
         if session.query(User).filter_by(username=MQTT_READER[0]).first() is None:
             create_login_user(session, MQTT_READER[0], MQTT_READER[1], [("device.read", None)])
             session.commit()
-    page, errors = _open(browser, live_server, "light", 1100, login=MQTT_READER)
+    return MQTT_READER
+
+
+def _assert_way_as_text_without_link(page: Page) -> None:
+    """Der Weg steht als Text da: kein Link im Hinweis und nirgends auf der Seite ein `<a>` zu
+    „Verbindungen“ (auch nicht in der Navigation)."""
+    notices = page.get_by_test_id("zg-notices")
+    expect(notices).to_contain_text("System & Betrieb › Verbindungen")
+    expect(notices.get_by_role("link")).to_have_count(0)
+    expect(notices.locator("a")).to_have_count(0)
+    # Die Liste muss die Seite und den alten Pfad `/interfaces` enthalten, sonst prüft sie nichts.
+    assert {"/app/system/verbindungen", "/interfaces"} <= set(CONNECTIONS_PATHS), CONNECTIONS_PATHS
+    links = page.evaluate(_LINKS_TO, [CONNECTIONS_PATHS, CONNECTIONS_PATH_PREFIXES])
+    assert links == [], links
+
+
+@pytest.mark.parametrize(("scheme", "width"), WITHOUT_RIGHTS)
+def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
+    browser: Browser, live_server: LiveServer, scheme: Scheme, width: int
+) -> None:
+    """Wer „Verbindungen“ nicht öffnen darf (ohne `setting.manage`), bekommt keinen Link dorthin,
+    sondern den Weg in Worten und wer ihn gehen kann (wie die Seite „Nicht verfügbar“)."""
+    login = _login_without_setting_manage(live_server)
+    page, errors = _open(browser, live_server, scheme, width, login=login)
     try:
         notices = page.get_by_test_id("zg-notices")
-        expect(notices).to_contain_text(
-            "Eingerichtet wird MQTT in den Einstellungen des Servers, unter System & Betrieb › "
-            "Verbindungen; diese Seite öffnet nur die Person, die die Anlage verwaltet."
+        expect(notices).to_have_text(
+            "MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die "
+            "Netzkarte nicht bei Zigbee2MQTT anfragen. Eingerichtet wird MQTT in den "
+            "Einstellungen des Servers, unter System & Betrieb › Verbindungen; diese Seite öffnet "
+            "nur die Person, die die Anlage verwaltet."
         )
-        expect(notices.get_by_role("link")).to_have_count(0)
+        _assert_way_as_text_without_link(page)
+        expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
+        _no_horizontal_scroll(page)
+        _assert_readable(notices.locator("p").first)
+        _shot(
+            page, scheme, width, "mqtt-aus-ohne-rechte",
+            "Angemeldet ohne das Recht, die Anlage zu verwalten (nur Geräte lesen): Der Hinweis "
+            "nennt den Weg „System & Betrieb › Verbindungen“ als Text, nicht als Link, und sagt, "
+            "dass diese Seite nur die Person öffnet, die die Anlage verwaltet. „Karte neu "
+            "abrufen“ ist ausgegraut.",
+            notices,
+        )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+TIMEOUT_WHY_WITHOUT_RIGHTS = (
+    "Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes "
+    "Basis-Topic, oder ein großes Netz braucht länger. Broker und Basis-Topic von thermoctl "
+    "stehen unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“ (öffnet nur, wer die "
+    "Anlage verwaltet). Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, "
+    "sobald der Knopf bereitsteht."
+)
+
+
+@pytest.mark.parametrize(("scheme", "width"), WITHOUT_RIGHTS)
+def test_unanswered_request_tells_a_reader_the_way_without_link(
+    browser: Browser, live_server: LiveServer, scheme: Scheme, width: int
+) -> None:
+    """Zeitüberschreitung für ein Konto ohne `setting.manage`: derselbe Zustand wie im Bild
+    „zeitueberschreitung-aeltere-karte“ (aus der Fixture über `page.route`, nicht live), der Weg zu
+    Broker und Basis-Topic aber als Text mit „öffnet nur, wer die Anlage verwaltet“."""
+    login = _login_without_setting_manage(live_server)
+    backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=120))
+    page, errors = _open(browser, live_server, scheme, width, backend, login=login)
+    try:
+        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_have_text(
+            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
+            f"{TIMEOUT_WHY_WITHOUT_RIGHTS}"
+        )
+        _assert_way_as_text_without_link(page)
+        expect(page.locator("[data-node]")).to_have_count(12)
+        _no_horizontal_scroll(page)
+        _assert_readable(notices.locator("p").first)
+        _shot(
+            page, scheme, width, "zeitueberschreitung-ohne-rechte",
+            "Angemeldet ohne das Recht, die Anlage zu verwalten (nur Geräte lesen): Der Hinweis "
+            "zur ausgebliebenen verwertbaren Antwort nennt „System & Betrieb › Verbindungen“ als "
+            "Text, nicht als Link, mit „(öffnet nur, wer die Anlage verwaltet)“. Darunter die "
+            "ältere Karte. (Zustand aus der Fixture, nicht live.)",
+            notices, block="center",
+        )
         assert errors == []
     finally:
         page.context.close()
