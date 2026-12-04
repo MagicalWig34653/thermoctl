@@ -9,6 +9,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `domain/device_payloads.py`, `meross_credentials_configured` in `config.py`. Reine Verschiebung.
   Offen: B9 (Domäne nutzt `auth.passwords/secrets/sessions/tokens`, im Test als Ausnahme
   benannt, Teilkarte „L3b“) und L4 (wartet auf Freigabe).
+- **Beschreibung des Rechtebereichs „Betrieb der Anlage“ (Karte 0DC50CB8):** nennt
+  `health.read` als reines Leserecht (`domain/authz.py`).
 - **`GET /api/v1/health` mit Recht `health.read` (Karte 0DC50CB8):** Betriebszustand für den
   Fleet-Agenten (Betriebsart, letzte Regelentscheidung, Zonen ohne Messwert, Bridge, Batterie,
   Funk, stille Geräte, offene Störungen `sensor_fault`, `bridge_fault`, `command_failure`), keine

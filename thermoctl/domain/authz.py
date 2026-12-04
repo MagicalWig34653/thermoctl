@@ -139,7 +139,8 @@ PERMISSION_AREAS: list[tuple[str, str, list[str]]] = [
         "Betrieb der Anlage",
         "Globale Vorgaben und die gespeicherte Freigabe. Erst nach einem Neustart "
         "gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle "
-        "an gewöhnliche Aktoren.",
+        "an gewöhnliche Aktoren. Das Recht für die Fernüberwachung liest nur "
+        "den Betriebszustand und ändert nichts.",
         [
             "setting.manage", "control.arm", "control.disarm", "vacation.manage",
             "health.read",
