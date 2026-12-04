@@ -1197,6 +1197,21 @@ def test_without_a_marked_migration_since_the_point_the_db_stays(
     assert read_rows(db) == [(1,), (2,)]
 
 
+def test_a_database_without_a_stamp_is_not_replaced(gateway, history, capsys):
+    """Unknown current state is no proof of a marked migration: keep the data."""
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("DROP TABLE alembic_version")
+    _measurements(db, 2)
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", point, *INCOMPATIBLE)
+    assert "nicht rückfallfähig gekennzeichnete" in capsys.readouterr().err
+    assert read_rows(db) == [(1,), (2,)]
+
+
 def test_point_without_a_recorded_revision_says_so(gateway, history, capsys):
     db, store, cli = gateway
     _stamp(db, "b2")
