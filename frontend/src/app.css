@@ -32,6 +32,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-ink: var(--destructive-ink);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -63,6 +64,9 @@
   --input: oklch(0.92 0.004 286.32);
   --ring: oklch(0.705 0.015 286.067);
   --destructive: oklch(0.577 0.245 27.325);
+  /* Fehlertext auf getöntem Fehlergrund (`bg-destructive/10` bis `/30`): `--destructive` erreicht dort
+     hell nur rund 4:1, gefordert sind 4,5:1 (WCAG 1.4.3). Dunkler Rotton, dunkel unverändert. */
+  --destructive-ink: oklch(0.444 0.177 26.899);
   --chart-1: #2563eb;
   --chart-2: #f59e0b;
   --sidebar: #fafafa;
@@ -81,6 +85,7 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.552 0.016 285.938);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-ink: var(--destructive);
   --chart-1: #60a5fa;
   --sidebar: #18181b;
 }

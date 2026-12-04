@@ -269,6 +269,45 @@ def _shot(
 
 SCHEMES = [(scheme, width) for width in (390, 768, 1280) for scheme in ("light", "dark")]
 
+# WCAG-Kontrast eines Textelements aus den berechneten Stilen: Hintergründe aller Vorfahren (auch
+# halbdurchsichtige wie `bg-destructive/10`) werden auf einer Canvas übereinandergelegt, darauf die
+# Textfarbe; der Browser rechnet dabei oklch/color-mix selbst in sRGB um.
+_TEXT_CONTRAST = """(e) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const chain = [];
+    for (let n = e; n; n = n.parentElement) chain.unshift(n);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1, 1);
+    for (const n of chain) {
+        ctx.fillStyle = getComputedStyle(n).backgroundColor;
+        ctx.fillRect(0, 0, 1, 1);
+    }
+    const px = () => [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    const bg = px();
+    ctx.fillStyle = getComputedStyle(e).color;
+    ctx.fillRect(0, 0, 1, 1);
+    const fg = px();
+    const lum = (rgb) => {
+        const [r, g, b] = rgb.map((v) => v / 255)
+            .map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4));
+        return .2126 * r + .7152 * g + .0722 * b;
+    };
+    const a = lum(fg);
+    const b = lum(bg);
+    return {
+        contrast: (Math.max(a, b) + .05) / (Math.min(a, b) + .05),
+        fg: fg.join(','), bg: bg.join(','), size: getComputedStyle(e).fontSize,
+    };
+}"""
+
+
+def _assert_readable(target: Locator, minimum: float = 4.5) -> None:
+    """Text erfüllt WCAG 1.4.3 (AA, normaler Text: 4,5:1)."""
+    result = target.evaluate(_TEXT_CONTRAST)
+    assert result["contrast"] >= minimum, result
+
 
 @pytest.mark.parametrize(("scheme", "width"), SCHEMES)
 def test_map_shows_diagram_list_and_weak_spots(
@@ -378,6 +417,8 @@ def test_error_answer_keeps_the_older_map_visible(
             "Meldung von Zigbee2MQTT: Network map request failed: coordinator did not respond"
         )
         expect(page.get_by_test_id("zg-state")).to_have_text("Fehler")
+        _assert_readable(notices.locator("[role=alert] > div"))
+        _assert_readable(page.get_by_test_id("zg-notice-detail"))
         expect(page.locator("[data-node]")).to_have_count(12)  # ältere Karte bleibt sichtbar
         _no_horizontal_scroll(page)
         assert errors == []
@@ -656,6 +697,9 @@ def test_e2e_error_answer_from_z2m_is_shown_and_nothing_breaks(
             )
         )
         expect(notices).not_to_contain_text("ältere Karte")  # es gibt keine
+        # axe „color-contrast“ (Abnahme Runde 6): Fehlertext auf getöntem Grund, beide Schemata.
+        _assert_readable(notices.locator("[role=alert] > div"))
+        _assert_readable(detail)
         expect(page.locator("[data-node]")).to_have_count(0)
         _shot(
             page, scheme, width, "fehler",
@@ -1361,6 +1405,16 @@ def test_e2e_diagram_region_is_reachable_and_scrollable_by_keyboard(
         expect(page.locator("[data-node]")).to_have_count(30)
         assert page.evaluate(_SCROLLABLE_REGIONS_WITHOUT_KEYBOARD) == []
         container = page.get_by_test_id("zg-scroll")
+        scrollable = container.evaluate("(e) => e.scrollWidth > e.clientWidth + 1")
+        if not scrollable:
+            # Abnahme Runde 6 (axe „landmark-unique“): Passt das Diagramm ganz hinein, ist der
+            # Bereich kein eigener Abschnitt und kein Tab-Halt (es gibt nichts zu verschieben).
+            assert width > 500, "bei 390 px muss das Diagramm verschiebbar sein"
+            assert container.get_attribute("role") is None
+            assert container.get_attribute("tabindex") is None
+            assert container.get_attribute("aria-label") is None
+            assert errors == []
+            return
         expect(container).to_have_attribute("role", "region")
         expect(container).to_have_attribute("tabindex", "0")
         page.locator("body").focus()
@@ -1374,31 +1428,77 @@ def test_e2e_diagram_region_is_reachable_and_scrollable_by_keyboard(
         ring = container.evaluate(_FOCUS_RING)
         assert ring["style"] != "none" and ring["width"] >= 2, ring
         assert ring["contrast"] >= 3, ring
-        scrollable = container.evaluate("(e) => e.scrollWidth > e.clientWidth + 1")
-        if scrollable:
-            expect(container).to_have_attribute(
-                "aria-label", "Netzdiagramm, mit Pfeiltasten verschieben"
-            )
-            before = container.evaluate("(e) => e.scrollLeft")
-            for _ in range(3):
-                page.keyboard.press("ArrowRight")
-            page.wait_for_function(
-                "([e, x]) => e.scrollLeft > x", arg=[container.element_handle(), before]
-            )
-        else:
-            assert width > 500, "bei 390 px muss das Diagramm verschiebbar sein"
+        expect(container).to_have_attribute(
+            "aria-label", "Netzdiagramm, mit Pfeiltasten verschieben"
+        )
+        before = container.evaluate("(e) => e.scrollLeft")
+        for _ in range(3):
+            page.keyboard.press("ArrowRight")
+        page.wait_for_function(
+            "([e, x]) => e.scrollLeft > x", arg=[container.element_handle(), before]
+        )
         _shot(
             page, scheme, width, "tastatur",
-            "Der Diagrammbereich ist per Tab fokussiert und trägt einen sichtbaren Fokusring"
-            + (
-                "; nach dreimal Pfeil rechts ist der Ausschnitt nach rechts verschoben, der "
-                "Koordinator steht deshalb links der Mitte."
-                if scrollable
-                else "; das Diagramm passt hier ganz hinein, es gibt nichts zu verschieben."
-            ),
+            "Der Diagrammbereich ist per Tab fokussiert und trägt einen sichtbaren Fokusring; "
+            "nach dreimal Pfeil rechts ist der Ausschnitt nach rechts verschoben, der "
+            "Koordinator steht deshalb links der Mitte.",
             # Rahmen um den Abschnitt, nicht um den Bereich: dessen Fokusring soll zu sehen sein.
             page.locator("section[aria-labelledby=zg-diagram-title]"),
         )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+_LANDMARKS = """() => {
+    // Nachbau der axe-Regel „landmark-unique“: Rolle und zugänglicher Name jeder sichtbaren
+    // Landmarke (auch `section` mit Namen = region) sind zusammen eindeutig.
+    const implicit = { MAIN: 'main', NAV: 'navigation', ASIDE: 'complementary', HEADER: 'banner',
+        FOOTER: 'contentinfo', SECTION: 'region', FORM: 'form', SEARCH: 'search' };
+    const landmarks = ['banner', 'complementary', 'contentinfo', 'form', 'main', 'navigation',
+        'region', 'search'];
+    const name = (e) => {
+        const ids = e.getAttribute('aria-labelledby');
+        if (ids) {
+            return ids.split(/\\s+/)
+                .map((i) => document.getElementById(i)?.textContent.trim() ?? '').join(' ').trim();
+        }
+        return (e.getAttribute('aria-label') || e.getAttribute('title') || '').trim();
+    };
+    const found = [];
+    for (const e of document.querySelectorAll('body *')) {
+        if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+        if (e.closest('[aria-hidden=true], [hidden], [inert]')) continue;
+        const explicit = e.getAttribute('role');
+        const role = explicit || implicit[e.tagName];
+        if (!landmarks.includes(role)) continue;
+        const n = name(e);
+        if ((role === 'region' || role === 'form') && !n) continue;
+        if (!explicit && ['HEADER', 'FOOTER'].includes(e.tagName)
+            && e.parentElement.closest('main, article, aside, nav, section')) continue;
+        found.push(`${role}: ${n}`);
+    }
+    return found;
+}"""
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_landmarks_have_unique_names(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], width: int
+) -> None:
+    """Abnahme Runde 6 (axe „landmark-unique“): Bei 1280 px hießen Abschnitt und Diagrammbereich
+    beide „Netzdiagramm“. Jede Landmarke der Seite ist nach Rolle und Name eindeutig."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", width)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        found = page.evaluate(_LANDMARKS)
+        assert "region: Netzdiagramm" in found, found  # der Abschnitt selbst
+        duplicates = sorted({f for f in found if found.count(f) > 1})
+        assert duplicates == [], found
         assert errors == []
     finally:
         page.context.close()

@@ -331,15 +331,17 @@
         </p>
       {/if}
       <!-- Per Tastatur erreichbar (WCAG 2.1.1): Pfeiltasten verschieben den Ausschnitt (Browser-Standard
-           für fokussierte Scrollbereiche). -->
+           für fokussierte Scrollbereiche). Nur wenn es etwas zu verschieben gibt, ist der Bereich ein
+           eigener Abschnitt mit eigenem Namen und ein Tab-Halt; sonst trüge er denselben Namen wie der
+           umgebende Abschnitt „Netzdiagramm“ (axe „landmark-unique“). -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
         class="zg-scroll -mx-3 overflow-x-auto overscroll-x-contain rounded-lg sm:-mx-4"
         data-testid="zg-scroll"
         bind:this={scroller}
-        tabindex="0"
-        role="region"
-        aria-label={scrollable ? 'Netzdiagramm, mit Pfeiltasten verschieben' : 'Netzdiagramm'}
+        tabindex={scrollable ? 0 : undefined}
+        role={scrollable ? 'region' : undefined}
+        aria-label={scrollable ? 'Netzdiagramm, mit Pfeiltasten verschieben' : undefined}
       >
       <!-- Das Diagramm ist ein Bild für Sehende; die Liste unten trägt dieselben Angaben und ist per Tastatur erreichbar. -->
       <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->

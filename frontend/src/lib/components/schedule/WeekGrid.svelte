@@ -393,7 +393,7 @@
             <div
               class="pointer-events-none absolute inset-y-0.5 z-20 grid place-items-center overflow-hidden rounded-md border-2 border-dashed text-xs font-semibold {s.valid
                 ? 'border-foreground bg-foreground/15'
-                : 'border-destructive bg-destructive/20 text-destructive'}"
+                : 'border-destructive bg-destructive/20 text-destructive-ink'}"
               style={box(p.start, p.end)}
               data-testid="gesture-ghost"
               data-valid={s.valid}

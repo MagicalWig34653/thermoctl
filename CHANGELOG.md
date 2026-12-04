@@ -11,6 +11,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Lesbarere Fehlertexte:** Rote Hinweise, Abzeichen und Knöpfe auf rötlichem Grund haben im hellen Schema einen
+  dunkleren Rotton und erreichen damit den geforderten Kontrast (vorher knapp 4:1).
 - **Rückfallprüfung in der CI (N−1):** Jede Änderung wird darauf geprüft, ob die vorige Freigabe noch
   mit der Datenbank läuft, die der neue Stand migriert hat (SQLite und MariaDB). Eine Migration, die
   Spalten entfernt oder umbenennt, macht die CI rot, solange sie nicht als bewusste Ausnahme gekennzeichnet

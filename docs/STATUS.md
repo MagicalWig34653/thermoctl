@@ -85,6 +85,13 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   abrufen“, sonst Protokoll von Zigbee2MQTT prüfen), der englische Rohtext nur klein als „Meldung von Zigbee2MQTT: …“.
   Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
   Person steht, sonst der Weg in Worten). Eine leere Karte sagt „Karte ohne Geräte“ samt Grund und nächstem Schritt.
+  Der Diagrammbereich ist nur dann eigener Abschnitt („Netzdiagramm, mit Pfeiltasten verschieben“) und Tab-Halt,
+  wenn er verschiebbar ist; sonst gäbe es zwei Abschnitte „Netzdiagramm“ (axe „landmark-unique“, Browsertest prüft
+  Rolle und Namen aller Landmarken bei 390 und 1280 px).
+- **Fehlertext auf getöntem Fehlergrund (Abnahme Runde 6, axe „color-contrast“):** Token `--destructive-ink`
+  (hell dunkleres Rot, dunkel gleich `--destructive`) für Text auf `bg-destructive/10` bis `/30`: Hinweise
+  (`Notice`), Abzeichen, Knöpfe und Alert-Variante „destructive“, Raumstatus, Gerätebefunde, Wochenplan, Matter,
+  Verschleiß. Vorher hell 3,97:1, gefordert 4,5:1; der Zigbee-Browsertest misst den Kontrast aus den berechneten Stilen.
   Der Kopf nennt die Quelle
   („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
   API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen

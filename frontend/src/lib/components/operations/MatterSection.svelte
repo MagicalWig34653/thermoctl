@@ -108,7 +108,7 @@
     ok: 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300',
     neutral: '',
     warn: 'bg-amber-500/15 text-amber-900 dark:text-amber-200',
-    error: 'bg-destructive/15 text-destructive',
+    error: 'bg-destructive/15 text-destructive-ink',
   };
 
   let copied = $state<{ ok: boolean; text: string } | null>(null);
