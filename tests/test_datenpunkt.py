@@ -1417,6 +1417,58 @@ def test_create_names_the_point_from_before_the_update(gateway, history):
     assert cli("erstellen")["vor_dem_update"] is None
 
 
+def _fail_the_window_mark(patch):
+    """Abort between the replaced database and the note that it was restored."""
+    from thermoctl.services import datenpunkt
+
+    real = datenpunkt.write_own
+
+    def write(path, text):
+        if path.name == "update-fenster.json":
+            raise OSError("Stromausfall")
+        real(path, text)
+
+    patch.setattr(datenpunkt, "write_own", write)
+
+
+@pytest.mark.parametrize("reason", [INCOMPATIBLE, FAILED])
+def test_an_abort_before_the_window_mark_leaves_the_call_repeatable(
+    gateway, history, monkeypatch, reason,
+):
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _stamp(db, "c3")
+    _measurements(db, 2)
+    if reason == FAILED:
+        Path("versions/d4.py").write_text("revision = 'd4'\ndown_revision = 'c3'\n")
+        cli("kopplung", "freigeben")
+        _stamp(db, "b2")
+        point = cli("erstellen")["datenpunkt"]
+        _stamp(db, "c3")
+    with monkeypatch.context() as patch:
+        _fail_the_window_mark(patch)
+        with pytest.raises(SystemExit, match="1"):
+            cli("wiederherstellen", point, *reason)
+    assert cli("wiederherstellen", point, *reason)["wiederhergestellt"] == ["db"]
+
+
+def test_no_point_is_taken_while_the_sqlite_database_swap_is_unfinished(
+    gateway, history, capsys,
+):
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    first = cli("erstellen")["datenpunkt"]
+    Path(f"{db}.restore-pending").touch()
+    capsys.readouterr()
+    with pytest.raises(SystemExit, match="1"):
+        cli("erstellen")
+    assert "unvollständig" in capsys.readouterr().err
+    assert cli("kopplung", "status") == {"gesperrt": False}
+    assert first
+
+
 @pytest.fixture
 def mariadb_schema(gateway, monkeypatch, settings):
     """A schema of its own on the real server; skipped without a MariaDB URL."""
@@ -1752,3 +1804,18 @@ def test_an_unremovable_replaced_state_does_not_block_later_commands(gateway, mo
     monkeypatch.setattr("thermoctl.services.datenpunkt.shutil.rmtree", rmtree)
     cli("kopplung", "freigeben")
     assert not kept.exists()  # still recorded, removed once it can be
+
+
+def test_mariadb_abort_before_the_window_mark_leaves_the_call_repeatable(
+    gateway, mariadb_schema, history, monkeypatch,
+):
+    _, _, cli = gateway
+    _mariadb_stamp(mariadb_schema, "b2", 1)
+    point = cli("erstellen")["datenpunkt"]
+    _mariadb_stamp(mariadb_schema, "c3", 2)
+    with monkeypatch.context() as patch:
+        _fail_the_window_mark(patch)
+        with pytest.raises(SystemExit, match="1"):
+            cli("wiederherstellen", point, *INCOMPATIBLE)
+    assert cli("wiederherstellen", point, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
+    assert _mariadb_state(mariadb_schema) == ("b2", [1])
