@@ -538,7 +538,7 @@
       "switch"
     ],
     "thermoctl/domain/authz.py": [
-      "Globale Vorgaben und die gespeicherte Freigabe. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",
+      "Globale Vorgaben und die gespeicherte Freigabe. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren. Das Recht für die Fernüberwachung liest nur den Betriebszustand und ändert nichts.",
       "Sensoren, Ventile und ihre Zuordnung zu Zonen."
     ],
     "thermoctl/domain/change_log.py": [
