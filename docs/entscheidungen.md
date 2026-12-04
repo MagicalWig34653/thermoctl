@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-04 · „Temperaturen je Modus“: ein Speichern für den Block, „Entfernen“ als Link
+
+Entscheidung: Die Karte auf der Raumseite hat einen Speichern-Knopf für alle Modi. Er prüft
+zuerst alle geänderten Felder und sendet nichts, solange eines ungültig ist; danach gehen die
+geänderten Werte nacheinander über den bestehenden Endpunkt je Modus. „Entfernen“ wirkt
+weiter sofort je Modus, als Link-Knopf ohne Fläche.
+Grund: Vier gleichrangige Speichern-Knöpfe (deaktiviert grau) wirkten unruhig (Karte 9FE0676D,
+Linos Vorschlag). Kein Sammel-Endpunkt, damit Rechte und Prüfung je Modus an einer Stelle bleiben.
+
 ## 2026-12-04 · Anlagenstatus im Standardlayout ganze Breite
 
 Entscheidung: Im Standardlayout der Übersicht hat die Kachel „Anlagenstatus“ die Breite 12;

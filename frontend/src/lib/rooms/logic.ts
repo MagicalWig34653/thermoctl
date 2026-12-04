@@ -3,8 +3,8 @@
 
 import { ApiError } from '../api';
 import { roleLabel } from '../cluster-role';
-import { sameTemperature } from './decimal';
-import type { Actions, Actuation, DaySegment, Room, RoomDetail } from './types';
+import { parseTemperatureInput, sameTemperature } from './decimal';
+import type { Actions, Actuation, DaySegment, ModeSetpoint, Room, RoomDetail } from './types';
 
 // -- Zeit ----------------------------------------------------------------------------------
 
@@ -352,4 +352,32 @@ export function isTemperatureField(field: string | null): boolean {
 /** Fehler, bei denen die Seite neu gelesen werden sollte (der Zustand hat sich geändert). */
 export function shouldReload(failure: Failure): boolean {
   return failure.kind === 'conflict' || failure.kind === 'not_found' || failure.kind === 'forbidden';
+}
+
+// -- Temperaturen je Modus: ein Speichern für den ganzen Block ------------------------------
+
+export interface ModeSetpointPlan {
+  /** Zu sendende Werte (Punkt als Dezimaltrenner), in der Reihenfolge der Modi. */
+  changes: { modeId: number; value: string }[];
+  /** Felder mit ungültiger Eingabe; ist eines dabei, wird nichts gesendet. */
+  invalid: { modeId: number; message: string }[];
+}
+
+/** Sammelt die geänderten Felder des Blocks „Temperaturen je Modus“. Ein unverändert
+ *  zurückgetippter Wert wird nicht gesendet; bei einer ungültigen Eingabe bleibt `changes`
+ *  leer, damit nicht die Hälfte gespeichert wird (Karte 9FE0676D). */
+export function modeSetpointChanges(
+  modes: readonly ModeSetpoint[],
+  drafts: Readonly<Record<number, string | undefined>>,
+): ModeSetpointPlan {
+  const changes: ModeSetpointPlan['changes'] = [];
+  const invalid: ModeSetpointPlan['invalid'] = [];
+  for (const mode of modes) {
+    const draft = drafts[mode.mode_id];
+    if (draft === undefined) continue;
+    const parsed = parseTemperatureInput(draft);
+    if (!parsed.ok) invalid.push({ modeId: mode.mode_id, message: parsed.message });
+    else if (!sameTemperature(parsed.value, mode.temperature_c)) changes.push({ modeId: mode.mode_id, value: parsed.value });
+  }
+  return { changes: invalid.length ? [] : changes, invalid };
 }

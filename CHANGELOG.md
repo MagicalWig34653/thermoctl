@@ -11,8 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
-- **Übersicht aufgeräumt:** Im Standardlayout füllt „Anlagenstatus“ die Zeile unter den
-  Kennzahlen (vorher halbe Breite mit leerem Platz daneben). Wer seine
+- **Übersicht und Raumseite aufgeräumt:** Im Standardlayout füllt „Anlagenstatus“ die Zeile unter den
+  Kennzahlen (vorher halbe Breite mit leerem Platz daneben). „Temperaturen je Modus“ hat einen
+  Speichern-Knopf für alle Modi statt einem je Modus; „Entfernen“ ist ein schlichter Link. Wer seine
   Übersicht schon angepasst hat, behält sein Layout.
 - **Betriebszustand für die Fernüberwachung:** `GET /api/v1/health` liefert Betriebsart, letzte
   Regelentscheidung, Zonen ohne Messwert, Zigbee-Bridge, Batterie, Funk und offene Störungen, keine

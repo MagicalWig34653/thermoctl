@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { modeSetpointChanges } from '../src/lib/rooms/logic.ts';
+import type { ModeSetpoint } from '../src/lib/rooms/types.ts';
+
+// „Temperaturen je Modus“ hat einen Speichern-Knopf für den ganzen Block (Karte 9FE0676D):
+// der Helfer sammelt alle geänderten Felder und prüft sie vorab, damit nicht die Hälfte
+// gespeichert wird und die andere Hälfte an einer Tippfehler-Eingabe scheitert.
+
+const modes: ModeSetpoint[] = [
+  { mode_id: 1, code: 'tag', name: 'Tag', temperature_c: '21.00', is_current: true },
+  { mode_id: 2, code: 'nacht', name: 'Nacht', temperature_c: '17.00', is_current: false },
+  { mode_id: 3, code: 'abwesend', name: 'Abwesend', temperature_c: null, is_current: false },
+];
+
+test('ohne Entwurf gibt es nichts zu speichern', () => {
+  assert.deepEqual(modeSetpointChanges(modes, {}), { changes: [], invalid: [] });
+  assert.deepEqual(modeSetpointChanges(modes, { 1: undefined }), { changes: [], invalid: [] });
+});
+
+test('alle geänderten Felder werden in Reihenfolge der Modi gesammelt', () => {
+  const result = modeSetpointChanges(modes, { 3: '16', 1: ' 21,5 ' });
+  assert.deepEqual(result, {
+    changes: [
+      { modeId: 1, value: '21.5' },
+      { modeId: 3, value: '16' },
+    ],
+    invalid: [],
+  });
+});
+
+test('ein unverändert zurückgetippter Wert wird nicht erneut gesendet', () => {
+  assert.deepEqual(modeSetpointChanges(modes, { 1: '21,0', 2: '17' }), { changes: [], invalid: [] });
+});
+
+test('eine ungültige Eingabe sperrt das Speichern des ganzen Blocks und nennt das Feld', () => {
+  const result = modeSetpointChanges(modes, { 1: '22', 2: 'warm', 3: '' });
+  assert.deepEqual(result.changes, []);
+  assert.deepEqual(result.invalid, [
+    { modeId: 2, message: 'Bitte eine Temperatur wie 21,5 eingeben.' },
+    { modeId: 3, message: 'Bitte eine Temperatur eingeben.' },
+  ]);
+});
+
+test('Entwürfe zu Modi, die es nicht mehr gibt, werden übergangen', () => {
+  assert.deepEqual(modeSetpointChanges(modes, { 99: '20' }), { changes: [], invalid: [] });
+});
