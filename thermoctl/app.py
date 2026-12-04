@@ -306,7 +306,7 @@ async def _process_mqtt_message(
             app.state.bridge_reachable = reachable
             if reachable:
                 app.state.bridge_down_since = None
-            elif app.state.bridge_down_since is None:
+            elif getattr(app.state, "bridge_down_since", None) is None:
                 app.state.bridge_down_since = received_at
             if health is not None:
                 health.coordinator_changed(reachable)
