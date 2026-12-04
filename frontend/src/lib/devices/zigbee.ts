@@ -232,11 +232,14 @@ const TOO_LARGE = 'Antwort zu groß';
 
 // Nur eindeutige Formen gelten als Ursache, sonst allgemein (keine Vermutung). Die Beispiele im
 // Repository sind nachgebildet, nicht aufgezeichnet (tests/fixtures/zigbee_networkmap/README.md):
-// „Coordinator busy“ wie in `fehler.json`; Zeitüberschreitungen in den Formen von zigbee-herdsman
-// („Timeout - … after 10000ms“, „SRSP - ZDO - mgmtLqiReq after 6000ms“) und „timed out“/„did not
-// respond“. „Router busy“ oder „Invalid timeout setting“ fallen bewusst nicht darunter.
+// „Coordinator busy“ wie in `fehler.json`. Zeitüberschreitung: „timed out“, „did not respond“ oder
+// „Timeout“ als Wort am Anfang bzw. nach einem Doppelpunkt (Form von zigbee-herdsman „Timeout - …“).
+// Nicht darunter: „Router busy“, „Invalid timeout setting“, eine Zeitangabe allein („… after 1000ms“).
+// Wer bei einer Zeitüberschreitung nicht geantwortet hat, nennt die Seite nicht: „Coordinator scan:
+// Router 0x1234 did not respond“ nennt den Koordinator, gemeint ist aber ein Router. Der Rohtext steht
+// im Detail.
 const COORDINATOR_BUSY = /\bcoordinator\s+(?:is\s+)?busy\b/i;
-const TIMED_OUT = /(?:^|:\s*)timeout(?:$|\s+-|\s+after\b|:)|\btimed\s+out\b|\b(?:did\s+not|didn't)\s+respond\b|\bafter\s+\d+\s?ms$/i;
+const TIMED_OUT = /(?:^|:\s*)timeout\b|\btimed\s+out\b|\b(?:did\s+not|didn't)\s+respond\b/i;
 
 /** Deutscher Satz zum Fehler von Zigbee2MQTT: eindeutig erkannte Rohtexte (Koordinator beschäftigt,
  *  Zeitüberschreitung) mit Ursache, sonst ohne Vermutung. Der Rohtext selbst bleibt nur als Detail. */
@@ -245,11 +248,7 @@ function z2mErrorText(raw: string | null): string {
   const way = `${RETRY} Zigbee2MQTT prüfen.`;
   if (raw === null) return `${head} und hat keinen Grund genannt. ${way}`;
   if (COORDINATOR_BUSY.test(raw)) return `${head}: Der Koordinator ist gerade beschäftigt. ${way}`;
-  if (TIMED_OUT.test(raw)) {
-    return /\bcoordinator\b/i.test(raw)
-      ? `${head}: Der Koordinator hat nicht rechtzeitig geantwortet. ${way}`
-      : `${head}: Bei der Abfrage kam eine Antwort nicht rechtzeitig. ${way}`;
-  }
+  if (TIMED_OUT.test(raw)) return `${head}: Bei der Abfrage kam eine Antwort nicht rechtzeitig. ${way}`;
   return `${head}. ${way}`;
 }
 

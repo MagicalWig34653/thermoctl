@@ -156,24 +156,22 @@ test('Fehler von Zigbee2MQTT: deutscher Satz, Ursache nur bei eindeutigem Rohtex
   const base: ZigbeeMap = { ...fixture('error'), error_source: 'zigbee2mqtt' };
   const WAY = /In ein paar Minuten erneut abrufen\. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen\./;
   const head = 'Zigbee2MQTT konnte die Netzkarte nicht erstellen';
-  // Zeitüberschreitung, die den Koordinator nennt (Fixture), mit älterer Karte.
+  // Zeitüberschreitung: immer der neutrale Satz, auch wenn der Rohtext den Koordinator nennt (Fixture,
+  // mit älterer Karte). Wer nicht geantwortet hat, steht nur im Rohtext; die Seite rät es nicht.
+  const neutral = `${head}: Bei der Abfrage kam eine Antwort nicht rechtzeitig. In ein paar Minuten erneut abrufen. `
+    + 'Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.';
   const late = pageNotice(base)!;
-  assert.equal(
-    late.text,
-    `${head}: Der Koordinator hat nicht rechtzeitig geantwortet. In ein paar Minuten erneut abrufen. `
-      + 'Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen. Angezeigt wird die ältere Karte.',
-  );
-  assert.doesNotMatch(late.text, /coordinator|failed|request|Meist/i, 'kein Rohtext, keine erfundene Ursache');
+  assert.equal(late.text, `${neutral} Angezeigt wird die ältere Karte.`);
+  assert.doesNotMatch(late.text, /coordinator|failed|request|Meist|Koordinator/i, 'kein Rohtext, keine geratene Ursache');
   assert.equal(late.detail, 'Meldung von Zigbee2MQTT: Network map request failed: coordinator did not respond');
-  // Zeitüberschreitung ohne Absender (Formen aus zigbee-herdsman): keine Behauptung über den Koordinator.
-  for (const raw of ['Timeout - 0x1234 after 10000ms', 'Failed to execute networkmap: Timeout', 'networkmap timed out', 'SRSP - ZDO - mgmtLqiReq after 6000ms']) {
+  for (const raw of [
+    'Timeout - 0x1234 after 10000ms', 'Failed to execute networkmap: Timeout', 'networkmap timed out',
+    'Coordinator timed out',
+    // Kreuzreview: „Coordinator“ steht im Text, nicht geantwortet hat aber ein Router.
+    'Coordinator scan: Router 0x1234 did not respond',
+  ]) {
     const n = pageNotice({ ...base, nodes: [], error: raw })!;
-    assert.equal(
-      n.text,
-      `${head}: Bei der Abfrage kam eine Antwort nicht rechtzeitig. In ein paar Minuten erneut abrufen. `
-        + 'Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.',
-      raw,
-    );
+    assert.equal(n.text, neutral, raw);
     assert.equal(n.detail, `Meldung von Zigbee2MQTT: ${raw}`, raw);
   }
   // Der Koordinator ist beschäftigt, ohne ältere Karte: kein Hinweis auf eine ältere Karte.
@@ -189,7 +187,8 @@ test('Fehler von Zigbee2MQTT: deutscher Satz, Ursache nur bei eindeutigem Rohtex
   }
   // Ähnliche Wörter, aber keine dieser Ursachen: allgemeiner Satz ohne Vermutung, Rohtext als Detail.
   const general = `${head}. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.`;
-  for (const raw of ['Router busy', 'Invalid timeout setting', 'Something unexpected']) {
+  // Eine Zeitangabe allein ist keine Zeitüberschreitung („disconnected after 1000ms“, auch „… after 6000ms“).
+  for (const raw of ['Router busy', 'Invalid timeout setting', 'Something unexpected', 'disconnected after 1000ms', 'SRSP - ZDO - mgmtLqiReq after 6000ms']) {
     const other = pageNotice({ ...base, nodes: [], error: raw })!;
     assert.equal(other.text, general, raw);
     assert.doesNotMatch(other.text, /Koordinator|rechtzeitig|beschäftigt|Meist/, raw);

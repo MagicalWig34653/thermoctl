@@ -409,8 +409,8 @@ def test_error_answer_keeps_the_older_map_visible(
     try:
         notices = page.get_by_test_id("zg-notices")
         expect(notices).to_contain_text(
-            "Zigbee2MQTT konnte die Netzkarte nicht erstellen: Der Koordinator hat nicht "
-            "rechtzeitig geantwortet."
+            "Zigbee2MQTT konnte die Netzkarte nicht erstellen: Bei der Abfrage kam eine Antwort "
+            "nicht rechtzeitig."
         )
         expect(notices).to_contain_text("Angezeigt wird die ältere Karte.")
         expect(page.get_by_test_id("zg-notice-detail")).to_have_text(
