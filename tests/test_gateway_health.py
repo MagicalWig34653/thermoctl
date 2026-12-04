@@ -358,3 +358,15 @@ async def test_gateway_quick_check_blocks_confirmation_of_a_damaged_database(
     if case == "busy":
         assert len(calls) == 2
         assert caplog.text.count("nicht ausführbar") == 1
+
+
+@pytest.mark.anyio
+async def test_gateway_quick_check_is_sqlite_only() -> None:
+    """MariaDB has no quick_check here (InnoDB checks its pages itself): the check
+    must pass without touching the server, or a MariaDB gateway is never confirmed."""
+    from sqlalchemy import create_engine
+
+    health = GatewayHealth(1, require_coordinator=False)
+    # No server behind it: any connection attempt would raise.
+    await health._check_integrity(create_engine("mysql+pymysql://nobody@127.0.0.1:9/none"))
+    assert health._sample(0.0)[1]["integrity"] is True
