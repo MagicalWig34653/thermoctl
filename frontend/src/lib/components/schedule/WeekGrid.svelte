@@ -398,7 +398,9 @@
               data-testid="gesture-ghost"
               data-valid={s.valid}
             >
-              <span class="truncate px-1"
+              <!-- Die Vorschau liegt halbdurchsichtig über farbigen Blöcken; die Beschriftung trägt deshalb
+                   einen eigenen, deckenden Grund (Kontrast 4,5:1 über jeder Blockfarbe, hell und dunkel). -->
+              <span class="max-w-full truncate rounded-sm bg-background px-1"
                 >{s.valid ? `${s.copy ? 'Kopie · ' : ''}${range(s)}` : 'Besetzt'}</span
               >
             </div>
@@ -412,7 +414,7 @@
               style={box(p.start, p.end)}
               data-testid="pending-ghost"
             >
-              <span class="truncate px-1">{ghost.label}</span>
+              <span class="max-w-full truncate rounded-sm bg-background px-1">{ghost.label}</span>
             </div>
           {/each}
         {/if}
