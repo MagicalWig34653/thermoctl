@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **`opentelemetry-api` auf <1.46 gepinnt (2026-12-04):** 1.46.0 bricht die eingebaute
+  Telemetrie von FastAPI 0.165 (`get_logger`-Signatur); jede Anfrage endete in 500, der
+  Docker-Smoke und die N−1-Prüfung wurden rot. Aufheben, sobald FastAPI angepasst ist
+  (Kommentar in `pyproject.toml`).
 - **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981):** In der Gerätekarte lässt sich
   ein Fühler (Ausgang „Temperatur“) oder die Raumtemperatur/der Sollwert eines Raums an eine
   Anzeige-Eigenschaft (`remote_temperature`, allgemein `REMOTE_DISPLAY_PROPERTIES` in °C) eines
