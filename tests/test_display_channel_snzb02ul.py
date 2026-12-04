@@ -182,6 +182,88 @@ def test_the_zone_actual_temperature_can_be_docked_to_the_display(
     assert response.status_code == 200, response.text
     assert _channels(session, eink) == [("remote_temperature", "write", "zone_temperature", world.a.id, None)]
     assert _roles(session, eink) == {"controller"}
+    # Die Karte zeigt die Linie vom Zonen-Ausgang zur Anzeige, änderbar.
+    in_port = property_port_id(eink.id, "remote_temperature")
+    graph = _call(client, "GET", "/ui-api/devices/map").json()
+    lines = [c for c in graph["connections"] if c["in_port"] == in_port]
+    assert [(c["out_port"], c["editable"]) for c in lines] == [(zone_port_id(world.a.id, "room_temperature"), True)]
+
+
+def test_the_map_draws_only_display_lines_it_can_place(
+    client_als: Als, world: World, session: Session
+) -> None:
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    # Anzeige in einem Raum, den der Betrachter nicht sieht: keine Linie, kein fremder Raumname.
+    hidden = _snzb(session, "eink-b")
+    _assign(session, world.b, hidden, "controller")
+    configure_channel(session, hidden, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    # Fester Wert auf der Anzeige und ein Schreibkanal ohne Anzeige-Eingang: Seite „Bediengeräte".
+    shown = _snzb(session, "eink-a")
+    _assign(session, world.a, shown, "controller")
+    configure_channel(session, shown, "remote_temperature", "write", "fixed", fixed_number=Decimal("20"))
+    configure_channel(session, shown, "comfort_temperature_min", "write", "fixed", fixed_number=Decimal("18"))
+    client = _manage(client_als, world.a)
+    graph = _call(client, "GET", "/ui-api/devices/map").json()
+    assert not [c for c in graph["connections"] if c["in_port"].startswith((f"dev-{hidden.id}-", f"dev-{shown.id}-"))]
+    assert graph["connections"]  # die Messquelle des Wohnzimmers steht weiter da
+
+
+def test_a_zone_without_a_measurement_source_cannot_feed_the_display(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    client = _manage(client_als, world.a, world.b)  # Bad (b) hat keine Messquelle
+    refused = _fehler(
+        _connect(client, zone_port_id(world.b.id, "room_temperature"), property_port_id(eink.id, "remote_temperature")),
+        422, "connection_rejected",
+    )
+    assert "keine Messquelle" in refused["detail"]
+    assert _channels(session, eink) == []
+
+
+def test_a_setpoint_output_of_a_device_is_no_measured_temperature(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    knob = _with(session, create_device(session, "sollwertgeber"), "setpoint")
+    client = _manage(client_als, world.a)
+    refused = _fehler(
+        _connect(client, f"dev-{knob.id}-setpoint", property_port_id(eink.id, "remote_temperature")),
+        422, "connection_rejected",
+    )
+    assert "keine gemessene Temperatur" in refused["detail"]
+    assert _channels(session, eink) == []
+
+
+def test_a_display_that_is_an_actuator_elsewhere_gets_no_line(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _assign(session, world.b, eink, "actuator")  # Altbestand: irgendwo als Aktor eingetragen
+    client = _manage(client_als, world.a)
+    refused = _fehler(
+        _connect(client, f"dev-{world.sensor.id}-temperature", property_port_id(eink.id, "remote_temperature")),
+        422, "connection_rejected",
+    )
+    assert "nirgends Aktor" in refused["detail"]
+    assert _channels(session, eink) == []
+
+
+def test_a_source_the_viewer_may_not_read_is_not_found(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    client = _manage(client_als, world.a)  # fuehler-b hängt in keinem Raum des Betrachters
+    _fehler(
+        _connect(client, f"dev-{world.sensor2.id}-temperature", property_port_id(eink.id, "remote_temperature")),
+        404, "not_found",
+    )
+    assert _channels(session, eink) == []
 
 
 def test_disconnecting_the_display_line_removes_only_the_channel(
@@ -300,7 +382,7 @@ def test_a_display_fed_from_a_room_the_viewer_cannot_change_is_not_overwritten(
     configure_channel(session, eink, "remote_temperature", "write", "zone_temperature", zone_id=world.b.id)
     client = _manage(client_als, world.a)  # verwaltet nur Zone a
     refused = _fehler(
-        _connect(client, f"dev-{world.sensor.id}-temperature", property_port_id(eink.id, "remote_temperature")),  # type: ignore[arg-type]
+        _connect(client, f"dev-{world.sensor.id}-temperature", property_port_id(eink.id, "remote_temperature")),
         422, "connection_rejected",
     )
     assert "schon einen Wert" in refused["detail"]
@@ -347,6 +429,33 @@ async def test_an_own_channel_on_remote_sensors_state_wins_over_the_automatic_en
     await _send_controller_channels(session, recorder, PublicationState(), "zigbee2mqtt", JETZT)
     sent = {k: v for _, payload, _ in recorder.messages for k, v in payload.items()}
     assert sent == {"remote_temperature": 20.5, "remote_sensors_state": "disable"}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("switch", ["fehlt", "ohne enable"])
+async def test_no_display_switch_is_sent_where_the_device_cannot_take_enable(
+    session: Session, world: World, switch: str
+) -> None:
+    from thermoctl.db.models.device import DevicePropertyValue
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    prop = session.scalar(select(DeviceProperty).where(
+        DeviceProperty.device_id == eink.id, DeviceProperty.name == "remote_sensors_state"))
+    assert prop is not None
+    if switch == "fehlt":
+        session.delete(prop)
+    else:
+        session.add_all([DevicePropertyValue(property_id=prop.id, value=v, sort_order=i)
+                         for i, v in enumerate(("on", "off"))])
+    session.flush()
+    _assign(session, world.a, eink, "controller")
+    create_zone_state(session, world.a).temperature_c = Decimal("20.5")
+    session.flush()
+    configure_channel(session, eink, "remote_temperature", "write", "zone_temperature", zone_id=world.a.id)
+    recorder = Recorder()
+    await _send_controller_channels(session, recorder, PublicationState(), "zigbee2mqtt", JETZT)
+    assert [payload for _, payload, _ in recorder.messages] == [{"remote_temperature": 20.5}]
 
 
 # ---- Schlafendes Batteriegerät -------------------------------------------------------------------
@@ -453,7 +562,7 @@ async def test_a_report_from_a_device_without_display_channels_sends_nothing(
 
 @pytest.mark.anyio
 async def test_the_mqtt_handler_sends_the_display_value_when_the_sleeping_device_reports(
-    session: Session, world: World
+    session: Session, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Durch den echten Nachrichten-Handler: Meldung des Geräts -> Anzeigewert geht hinaus."""
     from types import SimpleNamespace
@@ -484,4 +593,9 @@ async def test_the_mqtt_handler_sends_the_display_value_when_the_sleeping_device
     ]
     # Ein Fühler ohne Anzeige meldet sich: nichts zu senden.
     await _process_mqtt_message(app, settings, f"{base}/fuehler-a", b'{"temperature":22.1}')  # type: ignore[arg-type]
+    # Eine Instanz, die nicht führt, sendet nicht (wie im Regeltakt), auch wenn das Gerät wach ist.
+    from thermoctl.services import cluster
+
+    monkeypatch.setattr(cluster, "is_leader", lambda *_a, **_k: False)
+    await _process_mqtt_message(app, settings, f"{base}/eink-bad", b'{"temperature":19.6,"battery":99}')  # type: ignore[arg-type]
     assert len(recorder.messages) == 1

@@ -317,7 +317,9 @@ def _connect_display(
         )
     except AssignmentAlreadyExists:  # pragma: no cover - gleichzeitige Anfrage, siehe connect_ports
         return no_outcome(STALE_NOTICE, "stale", 409)
-    except ControllerChannelError as exc:
+    # `can_connect` hat Merkmal, Aktor-Sperre und Quelle schon geprüft; hier landet nur, wer
+    # gleichzeitig mit einer anderen Anfrage das Gerät irgendwo zum Aktor macht.
+    except ControllerChannelError as exc:  # pragma: no cover - gleichzeitige Anfrage
         return no_outcome(str(exc), "channel_invalid")
     return MapOutcome(
         ok=True,

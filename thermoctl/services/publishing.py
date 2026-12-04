@@ -1884,11 +1884,11 @@ def _echoed(session: Session, device_id: int, property_name: str, value: object)
     """
     prop = session.scalar(select(DeviceProperty).where(
         DeviceProperty.device_id == device_id, DeviceProperty.name == property_name))
-    if prop is None or prop.last_value_at is None:
+    # Anzeigewerte sind Zahlen (`REMOTE_DISPLAY_PROPERTIES`, °C). Im Zweifel gilt ein Wert als
+    # nicht angekommen: dann geht er bei der nächsten Meldung noch einmal hinaus, gedrosselt.
+    if prop is None or prop.last_value_at is None or prop.last_value_number is None:
         return False
-    if isinstance(value, Decimal) and prop.last_value_number is not None:
-        return abs(prop.last_value_number - value) <= _ECHO_TOLERANCE
-    return prop.last_value_text is not None and prop.last_value_text == str(value)
+    return isinstance(value, Decimal) and abs(prop.last_value_number - value) <= _ECHO_TOLERANCE
 
 
 async def send_display_values_on_report(
