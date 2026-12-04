@@ -1,6 +1,7 @@
 from thermoctl.db.models import (
     absence,
     change_log,
+    control_probe,
     credential,
     dashboard,
     device,
@@ -23,6 +24,7 @@ from thermoctl.db.models import (
 __all__ = [
     "absence",
     "change_log",
+    "control_probe",
     "credential",
     "dashboard",
     "device",

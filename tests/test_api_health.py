@@ -263,8 +263,8 @@ def test_description_is_listed_for_token_and_group_pages() -> None:
     from thermoctl.db.models.lookup import PERMISSIONS
     from thermoctl.domain.authz import PERMISSION_AREAS
 
-    assert PERMISSIONS[-1][0] == "health.read"
-    assert PERMISSIONS[-1][2] is False
+    assert PERMISSIONS[-2][0] == "health.read"
+    assert PERMISSIONS[-2][2] is False
     assert any("health.read" in codes for _t, _h, codes in PERMISSION_AREAS)
 
 
