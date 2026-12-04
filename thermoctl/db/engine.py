@@ -1,10 +1,13 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, event, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from thermoctl.config import Settings
+from thermoctl.db.datenpunkt_db import DatenpunktFehler, sqlite_restore_marker
+from thermoctl.db.migration_lock import sqlite_use_lock
 
 
 def create_engine_from_settings(settings: Settings) -> Engine:
@@ -16,7 +19,18 @@ def create_engine_from_settings(settings: Settings) -> Engine:
             "pool_timeout": settings.db_pool_timeout,
             "pool_recycle": settings.db_pool_recycle,
         }
+    # Before the first connection, held as long as the engine lives (see sqlite_use_lock).
+    use = sqlite_use_lock(settings.database_url)
+    if use is not None:
+        database = make_url(settings.database_url).database
+        if database and sqlite_restore_marker(Path(database)).exists():
+            use.close()
+            raise DatenpunktFehler(
+                "Eine Datenpunkt-Wiederherstellung ist unvollständig. Sie mit derselben "
+                "Kennung wiederholen, bevor der Dienst startet."
+            )
     engine = create_engine(settings.database_url, pool_pre_ping=True, future=True, **pool_options)
+    engine._thermoctl_use_lock = use  # type: ignore[attr-defined]  # closed with the engine
     if engine.dialect.name == "sqlite":
         url = make_url(settings.database_url)
         # WAL needs a real file to put its `-wal`/`-shm` companions next to; an

@@ -96,8 +96,11 @@ jobs:
       # Der externe Zigbee2MQTT-Test startet zwei getrennte, authentifizierte MQTT-Broker.
       - run: npm ci --no-audit --no-fund
         working-directory: matter-bridge
+      - name: MariaDB-Client für den Datenpunkt installieren
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mariadb-client
       - name: Verbindungszeichenfolge setzen
         run: |
+          echo "THERMOCTL_DATENPUNKT_TEST_MARIADB_URL=mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test" >> "$GITHUB_ENV"
           if [ "${{ matrix.datenbank }}" = "sqlite" ]; then
             echo "THERMOCTL_TEST_DATABASE_URL=sqlite:///./test.db" >> "$GITHUB_ENV"
           else
