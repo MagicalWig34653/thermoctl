@@ -10,8 +10,8 @@ Datei bzw. des ersetzten Verzeichnisses. Darf das aufrufende Konto den
 Eigentümer nicht setzen, bricht sie vor dem Ersetzen ab. Im Container für
 den Einmalaufruf direkt `thermoctl` als Entrypoint verwenden, im
 Arbeitsverzeichnis `/app`, damit die reguläre Startmigration erst nach der
-Wiederherstellung läuft. Dort liegt auch `alembic.ini`, das der Grund
-`migration-fehlgeschlagen` braucht.
+Wiederherstellung läuft. Dort liegen auch `alembic.ini` und die Migrationen,
+die die beiden Gründe `migration-…` brauchen.
 
 ## Vor dem Update sichern
 
@@ -112,11 +112,18 @@ docker run --rm --volumes-from thermoctl --entrypoint thermoctl \
 `--network` braucht nur MariaDB (derselbe Server wie beim Dienst). Die alte
 Version startet der Watchdog **nur nach Exitcode 0**. Läuft der Einmal-Container
 als root, gehören die von ihm angelegten Dateien danach wieder dem Eigentümer
-der Ablage bzw. des Speichers. Bricht der Tausch eines Funkspeicherverzeichnisses
-ab, fehlt es kurz: den Funkdienst erst nach erfolgreichem Wiederholen starten.
+der Ablage bzw. des Speichers.
 
-Ab dieser Version endet ein unbekannter Unterbefehl mit Code 2, statt den Dienst zu
-starten.
+Bricht der Tausch eines Funkspeicherverzeichnisses ab, kann es fehlen und neben
+ihm bleibt `<verzeichnis>.restore-pending` liegen (der Tausch ist nicht atomar).
+Solange die Marke da ist, startet der Container die Matter-Bridge nicht, und
+`erstellen` sichert diesen Speicher nicht. Denselben Aufruf wiederholen. Ein
+**eigenständiges Zigbee2MQTT kennt die Marke nicht**: Der Watchdog startet es nur
+nach Exitcode 0, sonst legt es ein neues, leeres Netz an.
+
+Ab dieser Version startet der Dienst nur mit `thermoctl` oder `thermoctl serve`.
+Unbekannte Befehle, Optionen und zusätzliche Argumente (auch an `matter-zones`)
+enden mit Code 2.
 
 Bei einer nachgewiesenen DB-Beschädigung `--grund db-beschaedigt` verwenden.
 SQLite prüft die vorhandene Datei dabei erneut. Bei einem beschädigten
@@ -139,9 +146,17 @@ Beschädigung meldet oder ein MariaDB-Einspielen unvollständig geblieben ist
 (dessen Wiederholung lehnt der Befehl also nie ab, auch wenn die
 Versionstabelle schon wieder auf `head` steht).
 
-**Nicht abgedeckt:** Hat die neue Version eine Migration erfolgreich, aber nicht
-rückfallfähig (`n_minus_1_ausnahme`) ausgeführt und scheitert erst danach,
-steht die DB aus Sicht des neuen Abbilds auf `head`; der Befehl lehnt ab.
+### Gelungene, aber nicht rückfallfähige Migration
+
+Hat die neue Version eine mit `n_minus_1_ausnahme` gekennzeichnete Migration
+**erfolgreich** ausgeführt und scheitert der Probestart danach noch **im
+Beobachtungsfenster**, ruft der Watchdog denselben Einmal-Container mit
+`--grund migration-nicht-rueckfallfaehig` auf. Der Befehl spielt nur zurück,
+wenn zwischen dem Migrationsstand des Datenpunkts (Feld `revision` im Manifest)
+und dem der DB eine so gekennzeichnete Migration liegt oder ein früherer Versuch
+dieser Wiederherstellung unvollständig blieb. **Das Beobachtungsfenster prüft er
+nicht**: Wer den Grund angibt, sagt zu, dass es noch läuft; alle Daten seit dem
+Datenpunkt gehen verloren (`verlustminuten`).
 
 Liegt ein ersetzter Stand in einem Verzeichnis, in dem das Dienstkonto nicht
 löschen darf (etwa ein Funkspeicher eines root-Dienstes), bleibt er in

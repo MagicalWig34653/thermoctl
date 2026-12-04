@@ -16,6 +16,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from uuid import uuid4
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from alembic.script.revision import RevisionError
+from alembic.util import CommandError
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 
@@ -27,10 +31,10 @@ from thermoctl.db.datenpunkt_db import (
     mariadb_restore_pending,
     mariadb_size,
     mariadb_transfer,
+    restore_marker,
     sqlite_backup,
     sqlite_path,
     sqlite_require_closed,
-    sqlite_restore_marker,
     sqlite_valid,
 )
 from thermoctl.db.migration_lock import sqlite_use_lock
@@ -300,30 +304,66 @@ def _check_space(root: Path, url: URL, radio: dict[str, Path]) -> None:
         raise DatenpunktFehler("Zu wenig freier Platz in der Ablage für den Datenpunkt.")
 
 
+def _code_head() -> str:
+    head = migration_head()
+    if head is None:
+        raise DatenpunktFehler(
+            "Migrationsstand nicht prüfbar: alembic.ini fehlt im Arbeitsverzeichnis (Abbild: /app)."
+        )
+    return head
+
+
+def _restore_interrupted(url: URL) -> bool:
+    if url.get_backend_name() == "sqlite":
+        return restore_marker(sqlite_path(url)).exists()
+    # An interrupted load may already have restored the version table.
+    return mariadb_restore_pending(url)
+
+
+def _revision(url: URL) -> str | None:
+    """The single Alembic revision stamped in the database, if there is one."""
+    engine = create_engine(url)
+    try:
+        heads = database_heads(engine)
+    finally:
+        engine.dispose()
+    return heads[0] if len(heads) == 1 else None
+
+
+def _incompatible_migration_since(url: URL, revision: object) -> bool:
+    """Whether a migration marked `n_minus_1_ausnahme` ran since the data point.
+
+    Needs the migration directory of the image that ran it (see docs/datenpunkt.md).
+    """
+    _code_head()
+    if _restore_interrupted(url):
+        # The swap may already have put the old revision back; let the repeat finish.
+        return True
+    current = _revision(url)
+    if not isinstance(revision, str) or current is None:
+        return False
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    try:
+        applied = list(scripts.iterate_revisions(current, revision))
+    except (CommandError, RevisionError):
+        return False
+    return any(getattr(script.module, "n_minus_1_ausnahme", None) for script in applied)
+
+
 def _migration_failed(url: URL) -> bool:
     """Whether the database is off the head of the code running this command.
 
     The watchdog runs this from the image that created the point (see
     docs/datenpunkt.md): a migration that stopped half way is off its head.
     """
-    head = migration_head()
-    if head is None:
-        raise DatenpunktFehler(
-            "Migrationsstand nicht prüfbar: alembic.ini fehlt im Arbeitsverzeichnis (Abbild: /app)."
-        )
+    head = _code_head()
+    if _restore_interrupted(url):
+        return True
     if url.get_backend_name() == "sqlite":
         target = sqlite_path(url)
-        interrupted = sqlite_restore_marker(target).exists()
-        if interrupted or not target.exists() or not sqlite_valid(target):
+        if not target.exists() or not sqlite_valid(target):
             return True
-    elif mariadb_restore_pending(url):
-        # An interrupted load may already have restored the version table.
-        return True
-    engine = create_engine(url)
-    try:
-        return database_heads(engine) != (head,)
-    finally:
-        engine.dispose()
+    return _revision(url) != head
 
 
 def _copy_radio(name: str, source: Path, target: Path) -> None:
@@ -365,6 +405,12 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
         if not marker.is_file() or marker.read_text(encoding="utf-8") != PAIRING_CLOSED:
             raise DatenpunktFehler("Vor dem Zigbee-Datenpunkt die Kopplung sperren und schließen.")
     db_name = _db_name(url)
+    for radio_name, path in radio.items():
+        if restore_marker(path).exists():
+            raise DatenpunktFehler(
+                f"Die Wiederherstellung von {radio_name} ist unvollständig. Zuerst denselben "
+                "Aufruf `wiederherstellen` wiederholen."
+            )
     _remove_stale(root, url, radio)
     if db_name == "thermoctl.sql" and mariadb_restore_pending(url):
         raise DatenpunktFehler("Eine Datenpunkt-Wiederherstellung ist unvollständig.")
@@ -381,6 +427,8 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
                 sqlite_backup(sqlite_path(url), stage / db_name)
             else:
                 mariadb_transfer(url, stage / db_name, restore=False)
+            # After the copy: connecting first would create a missing SQLite file.
+            revision = _revision(url)
         for radio_name, path in radio.items():
             _copy_radio(radio_name, path, stage / radio_name)
         checksums = {part: _digest(stage / part) for part in (db_name, *radio)}
@@ -390,6 +438,7 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
             "folge": sequence,
             "zeit": {"uhr": created.isoformat(), "boot": list(boot) if boot else None},
             "mariadb_schema": url.database if db_name == "thermoctl.sql" else None,
+            "revision": revision,
             "sha256": checksums,
         }), encoding="utf-8")
         _sync_tree(stage)
@@ -482,8 +531,18 @@ def restore_point(
     _remove_stale(root, url, radio)
     if reason == "migration-fehlgeschlagen" and not _migration_failed(url):
         raise DatenpunktFehler(
-            "Die Datenbank steht auf dem Migrationsstand des Codes; "
-            "keine fehlgeschlagene Migration erkennbar."
+            "Die Datenbank steht auf dem Migrationsstand des Codes; keine fehlgeschlagene "
+            "Migration erkennbar. Scheitert die neue Version im Beobachtungsfenster nach einer "
+            "nicht rückfallfähigen Migration: --grund migration-nicht-rueckfallfaehig."
+        )
+    if reason == "migration-nicht-rueckfallfaehig" and not _incompatible_migration_since(
+        url, manifest.get("revision"),
+    ):
+        raise DatenpunktFehler(
+            "Seit dem Datenpunkt ist keine als nicht rückfallfähig gekennzeichnete Migration "
+            "erkennbar. Bei fehlgeschlagener Migration: --grund migration-fehlgeschlagen; bei "
+            "beschädigter Datei: --grund db-beschaedigt; sonst bleibt die Datenbank "
+            "(--grund rollback)."
         )
 
     restored = []
@@ -494,7 +553,7 @@ def restore_point(
                 target = sqlite_path(url)
                 if (
                     reason == "db-beschaedigt" and target.exists() and sqlite_valid(target)
-                    and not sqlite_restore_marker(target).exists()
+                    and not restore_marker(target).exists()
                 ):
                     raise DatenpunktFehler("SQLite-integrity_check meldet keine Beschädigung.")
                 # Copy to the target filesystem, then publish by rename.
@@ -506,7 +565,7 @@ def restore_point(
                     sqlite_require_closed(target)
                     _publish_restore(
                         stage, target, partial(_keep, root, target.parent), _SQLITE_SIDECARS,
-                        sqlite_restore_marker(target),
+                        restore_marker(target),
                     )
             else:
                 # After an interrupted load the first attempt already kept the state.
@@ -519,7 +578,10 @@ def restore_point(
             stage = temp / part
             shutil.copytree(point / part, stage)
             _sync_tree(stage)
-            _publish_restore(stage, dest, partial(_keep, root, dest.parent))
+            _publish_restore(
+                stage, dest, partial(_keep, root, dest.parent),
+                marker=restore_marker(dest),
+            )
         restored.append(part)
     minutes, basis = _loss(manifest["zeit"])
     return {

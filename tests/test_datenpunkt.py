@@ -1125,7 +1125,137 @@ def test_unknown_arguments_never_start_the_service(gateway, monkeypatch, capsys)
     with pytest.raises(SystemExit) as stop:
         main()
     assert stop.value.code == 2
-    assert "Unbekannter Befehl" in capsys.readouterr().err
+    assert "Erlaubt" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("argv", [
+    ["--irgendwas"], ["--irgendwas", "datenpunkt"], ["matter-zones", "--x"], ["serve", "--x"],
+])
+def test_extra_arguments_never_start_the_service(gateway, monkeypatch, capsys, argv):
+    """Neither a leading option nor a trailing word may start the heating service."""
+    monkeypatch.setattr(sys, "argv", ["thermoctl", *argv])
+    with pytest.raises(SystemExit) as stop:
+        main()
+    assert stop.value.code == 2
+    assert "Erlaubt" in capsys.readouterr().err
+
+
+INCOMPATIBLE = ("--grund", "migration-nicht-rueckfallfaehig", "--dienste-gestoppt")
+
+
+@pytest.fixture
+def history(tmp_path, monkeypatch):
+    """Own migration history: a1 <- b2 (compatible) <- c3 (marked as an exception)."""
+    versions = tmp_path / "history" / "versions"
+    versions.mkdir(parents=True)
+    (tmp_path / "history" / "alembic.ini").write_text("[alembic]\nscript_location = %(here)s\n")
+    for revision, down, extra in (
+        ("a1", None, ""), ("b2", "a1", ""), ("c3", "b2", 'n_minus_1_ausnahme = "Spalte weg"'),
+    ):
+        (versions / f"{revision}.py").write_text(
+            f"revision = {revision!r}\ndown_revision = {down!r}\n{extra}\n"
+        )
+    monkeypatch.chdir(tmp_path / "history")
+
+
+def _stamp(db, revision):
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32))")
+        conn.execute("DELETE FROM alembic_version")
+        conn.execute("INSERT INTO alembic_version VALUES (?)", (revision,))
+
+
+@pytest.mark.parametrize("before", ["a1", "b2"])
+def test_incompatible_migration_that_succeeded_can_be_undone(gateway, history, capsys, before):
+    """Concept "Datenkonsistenz": the probe start ran a marked migration and then failed."""
+    db, _, cli = gateway
+    _stamp(db, before)
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _stamp(db, "c3")
+    _measurements(db, 2)
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", point, *FAILED)
+    assert "--grund migration-nicht-rueckfallfaehig" in capsys.readouterr().err
+    assert cli("wiederherstellen", point, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
+    assert read_rows(db) == [(1,)]
+
+
+@pytest.mark.parametrize("before, after", [("a1", "b2"), ("c3", "c3"), ("a1", "fremd")])
+def test_without_a_marked_migration_since_the_point_the_db_stays(
+    gateway, history, capsys, before, after,
+):
+    db, _, cli = gateway
+    _stamp(db, before)
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _stamp(db, after)
+    _measurements(db, 2)
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", point, *INCOMPATIBLE)
+    assert "nicht rückfallfähig gekennzeichnete" in capsys.readouterr().err
+    assert read_rows(db) == [(1,), (2,)]
+
+
+def test_interrupted_undo_of_an_incompatible_migration_can_be_repeated(
+    gateway, history, monkeypatch,
+):
+    """After the swap the DB already carries the old revision; the retry must still run."""
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _stamp(db, "c3")
+    unlink = Path.unlink
+
+    def power_cut(self, missing_ok=False):
+        if self.name.endswith(".restore-pending"):
+            raise OSError("Stromausfall")
+        return unlink(self, missing_ok=missing_ok)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", power_cut)
+        with pytest.raises(SystemExit, match="1"):
+            cli("wiederherstellen", point, *INCOMPATIBLE)
+    assert cli("wiederherstellen", point, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
+    assert not Path(f"{db}.restore-pending").exists()
+
+
+def test_interrupted_radio_swap_is_marked_and_not_backed_up(
+    gateway, tmp_path, monkeypatch, capsys,
+):
+    """The directory is briefly gone: a point of an empty or new store must not rotate in."""
+    db, _, cli = gateway
+    _measurements(db, 1)
+    z2m = tmp_path / "z2m"
+    z2m.mkdir()
+    (z2m / "database.db").write_text("netz")
+    cli("kopplung", "sperren")
+    radio = ("--z2m", str(z2m))
+    point = cli("erstellen", *radio, "--funkspeicher-gestoppt")["datenpunkt"]
+    restore = ("wiederherstellen", point, "--grund", "rollback", "--beschaedigt", "z2m", *radio,
+               "--dienste-gestoppt")
+    rename = Path.rename
+
+    def power_cut(self, target):
+        if self.name == "z2m" and Path(target) == z2m:  # the staged replacement
+            raise OSError("Stromausfall")
+        return rename(self, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", power_cut)
+        with pytest.raises(SystemExit, match="1"):
+            cli(*restore)
+    marker = tmp_path / "z2m.restore-pending"
+    assert marker.exists()
+    z2m.mkdir()  # what a restarted radio service would leave behind
+    capsys.readouterr()
+    with pytest.raises(SystemExit, match="1"):
+        cli("erstellen", *radio, "--funkspeicher-gestoppt")
+    assert "unvollständig" in capsys.readouterr().err
+    assert cli(*restore)["wiederhergestellt"] == ["z2m"]
+    assert not marker.exists()
+    assert (z2m / "database.db").read_text() == "netz"
 
 
 @pytest.mark.parametrize("command, words", [
