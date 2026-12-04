@@ -85,7 +85,7 @@ test('Nachladen nur während „requested“ und höchstens drei Minuten', () =>
   assert.equal(pollingDue('error', false), false);
 });
 
-test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher Hinweis mit Stand, Knopf bedienbar', () => {
+test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher Hinweis, Knopf bedienbar', () => {
   const m = fixture('timeout');
   assert.equal(m.request_timed_out, true);
   assert.equal(m.state, 'ok');
@@ -97,7 +97,9 @@ test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher H
   const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
   assert.equal(n.tone, 'error');
   assert.match(n.text, /^Kein Ergebnis nach drei Minuten\./);
-  assert.match(n.text, /Angezeigt wird die ältere Karte \(Stand: vor 3 Minuten\)\.$/);
+  // Wie bei „Fehler“: nur „Angezeigt wird die ältere Karte.“; den Stand nennt die Zeile „Stand: …“ darüber.
+  assert.match(n.text, /Angezeigt wird die ältere Karte\.$/);
+  assert.doesNotMatch(n.text, /Stand|vor 3 Minuten/);
   assert.equal(canRefresh(m, T(m.next_request_at!) + 1, null, false), true);
   assert.equal(canRefresh(m, T(m.next_request_at!) - 60_000, null, false), false, 'Drosselung gilt weiter');
   // Auch wenn der Server den Zustand noch auf „requested“ ließe, bleibt der Knopf nach Ablauf bedienbar.
@@ -114,7 +116,7 @@ test('Abruf ohne Ergebnis (Abnahme Runde 8): kurz, die Handlung zuerst, Weg und 
   const HEAD = 'Kein Ergebnis nach drei Minuten.';
   const DO = 'Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt wie thermoctl (';
   const AGAIN = 'dann erneut abrufen.';
-  const OLDER = 'Angezeigt wird die ältere Karte (Stand: vor 15 Minuten).';
+  const OLDER = 'Angezeigt wird die ältere Karte.';
   // Mit Recht auf „Verbindungen“: der Weg als Link in der Klammer.
   const admin = pageNotice(m, now, { connections: true })!;
   assert.equal(admin.text, `${HEAD} ${DO}`);
@@ -132,9 +134,10 @@ test('Abruf ohne Ergebnis (Abnahme Runde 8): kurz, die Handlung zuerst, Weg und 
   // Ohne ältere Karte (noch nie eine erhalten).
   const none = pageNotice({ ...m, state: 'none', taken_at: null, nodes: [], links: [] }, now, { connections: true })!;
   assert.equal(shown(none), `${HEAD} ${DO}System & Betrieb › Verbindungen, Abschnitt „Zigbee2MQTT“), ${AGAIN} Es liegt noch keine Karte vor.`);
-  // Ältere Karte ohne Geräte: der Stand, aber keine „ältere Karte“, die man sähe.
+  // Ältere Karte ohne Geräte: wie bei „Fehler“ kein Satz zur Karte (zu sehen ist keine, den Stand
+  // nennt die Zeile darüber).
   const empty = pageNotice({ ...m, nodes: [], links: [] }, now, { connections: true })!;
-  assert.match(shown(empty), /erneut abrufen\. Stand der Karte: vor 15 Minuten\.$/);
+  assert.match(shown(empty), /erneut abrufen\.$/);
   // Externe Quelle: der Abschnitt heißt dort „Zigbee2MQTT (extern)“.
   const external = { ...m, source: { kind: 'external' as const, host: 'z2m.example.invalid' } };
   const ext = pageNotice(external, now, { connections: true })!;
@@ -144,11 +147,13 @@ test('Abruf ohne Ergebnis (Abnahme Runde 8): kurz, die Handlung zuerst, Weg und 
   // Handlung vor dem Zustand der Karte, Ursache nicht behauptet, nichts, was ein erneuter Abruf nicht ändert.
   const all = [admin, reader, none, empty, ext, extReader].map(shown);
   for (const t of all) {
-    assert.ok(t.indexOf('Prüfen, ob') < t.search(/Angezeigt wird|Es liegt noch|Stand der Karte/), t);
+    const map = t.search(/Angezeigt wird|Es liegt noch/);
+    assert.ok(map === -1 || t.indexOf('Prüfen, ob') < map, t);
+    assert.doesNotMatch(t, /Stand/, 'den Stand nennt die Zeile „Stand: …“ über dem Hinweis');
     assert.doesNotMatch(t, /\bweil\b|\bliegt daran\b|\bist ausgefallen\b|großes Netz/);
   }
   // Kurz: mit Recht höchstens 300 Zeichen; ohne Recht kommt „öffnet nur, wer die Anlage verwaltet“
-  // dazu (längster Fall: externe Quelle mit älterer Karte, 312 Zeichen). Vorher 509 bis 592.
+  // dazu (längster Fall: externe Quelle mit älterer Karte, 288 Zeichen). Vorher 509 bis 592.
   for (const t of [admin, none, empty, ext].map(shown)) assert.ok(t.length <= 300, `${t.length}: ${t}`);
   for (const t of [reader, extReader].map(shown)) assert.ok(t.length <= 315, `${t.length}: ${t}`);
 });

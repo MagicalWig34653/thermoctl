@@ -371,21 +371,20 @@ export function pageNotice(
   }
   if (map.request_timed_out) {
     const stand = relativeAge(map.taken_at, nowMs);
-    const context = !stand
-      ? 'Es liegt noch keine Karte vor.'
-      : map.nodes.length ? `Angezeigt wird die ältere Karte (Stand: ${stand}).` : `Stand der Karte: ${stand}.`;
+    // Wie bei „Fehler“: Den Stand nennt die Zeile „Stand: …“ darüber, eine leere ältere Karte keinen Satz.
+    const context = !stand ? ' Es liegt noch keine Karte vor.' : map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
     const section = `„${map.source.kind === 'external' ? 'Zigbee2MQTT (extern)' : 'Zigbee2MQTT'}“`;
     const head = `${TIMEOUT_HEAD} ${TIMEOUT_CHECK}`;
     // Rot wie das Abzeichen und wie „Fehler“: Der Abruf hat kein Ergebnis gebracht (Abnahme Runde 8).
     if (connections) {
       return {
         tone: 'error', text: head,
-        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: `, Abschnitt ${section}), ${TIMEOUT_AGAIN} ${context}` },
+        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: `, Abschnitt ${section}), ${TIMEOUT_AGAIN}${context}` },
       };
     }
     return {
       tone: 'error',
-      text: `${head}${CONNECTIONS_LABEL}, Abschnitt ${section}; öffnet nur, wer die Anlage verwaltet), ${TIMEOUT_AGAIN} ${context}`,
+      text: `${head}${CONNECTIONS_LABEL}, Abschnitt ${section}; öffnet nur, wer die Anlage verwaltet), ${TIMEOUT_AGAIN}${context}`,
     };
   }
   if (map.state === 'error') {

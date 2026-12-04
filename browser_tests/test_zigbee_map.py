@@ -498,7 +498,8 @@ TIMEOUT_DO = (
     "dasselbe Basis-Topic nutzt wie thermoctl (System & Betrieb › Verbindungen, Abschnitt "
     "„Zigbee2MQTT“), dann erneut abrufen."
 )
-TIMEOUT_OLDER_MAP = "Angezeigt wird die ältere Karte (Stand: vor 15 Minuten)."
+# Wie bei „Fehler“ ohne Stand: den nennt die Zeile „Stand: …“ über dem Hinweis.
+TIMEOUT_OLDER_MAP = "Angezeigt wird die ältere Karte."
 
 
 def _assert_red_like_the_badge(page: Page) -> None:
@@ -550,9 +551,10 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         _assert_readable(notices.locator("p").first)
         _shot(
             page, scheme, width, "zeitueberschreitung-aeltere-karte",
-            "Runde 8: Der Hinweis ist kurz (265 statt 544 Zeichen) und nennt die Handlung "
+            "Runde 8: Der Hinweis ist kurz (241 statt 544 Zeichen) und nennt die Handlung "
             "zuerst: „Kein Ergebnis nach drei Minuten. Prüfen, ob …, dann erneut abrufen.“, "
-            "zuletzt die ältere Karte mit Stand; „System & Betrieb › Verbindungen“ ist ein Link. "
+            "zuletzt „Angezeigt wird die ältere Karte.“ (der Stand steht darüber); „System & "
+            "Betrieb › Verbindungen“ ist ein Link. "
             "Abzeichen „Abruf ohne Ergebnis“ und Hinweis beide rot wie bei „Fehler“. Daneben "
             "„Erneut abrufbar in …“ beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
             notices, block="center",
@@ -1133,10 +1135,11 @@ def test_unanswered_request_tells_a_reader_the_way_without_link(
         _shot(
             page, scheme, width, "zeitueberschreitung-ohne-rechte",
             "Runde 8: Der Hinweis ist kurz und nennt die Handlung zuerst („Prüfen, ob …, dann "
-            "erneut abrufen.“), zuletzt die ältere Karte mit Stand. Angemeldet ohne das Recht, "
-            "die Anlage zu verwalten (nur Geräte lesen): „System & Betrieb › Verbindungen“ steht "
-            "als Text, nicht als Link, mit „öffnet nur, wer die Anlage verwaltet“. Abzeichen und "
-            "Hinweis beide rot wie bei „Fehler“. (Zustand aus der Fixture, nicht live.)",
+            "erneut abrufen.“), zuletzt „Angezeigt wird die ältere Karte.“ Angemeldet ohne das "
+            "Recht, die Anlage zu verwalten (nur Geräte lesen): „System & Betrieb › "
+            "Verbindungen“ steht als Text, nicht als Link, mit „öffnet nur, wer die Anlage "
+            "verwaltet“. Abzeichen und Hinweis beide rot wie bei „Fehler“. (Zustand aus der "
+            "Fixture, nicht live.)",
             notices, block="center",
         )
         assert errors == []
