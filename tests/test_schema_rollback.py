@@ -107,11 +107,11 @@ def test_older_app_starts_without_restamping_a_compatible_upgrade(
         assert restore.returncode == 0, restore.stderr
 
 
-@pytest.mark.migration
 def _zone_columns(engine: Engine) -> set[str]:
     return {column["name"] for column in inspect(engine).get_columns("zone")}
 
 
+@pytest.mark.migration
 def test_failed_upgrade_revokes_the_previous_rollback_record(
     migrations_database_url: str, tmp_path: Path,
 ) -> None:
