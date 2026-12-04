@@ -6,8 +6,8 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { toFailure } from '$lib/rooms/logic';
   import {
-    DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    diagramLabel, initialAlignment, initialScrollLeft, userScrollDetector, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
+    diagramLabel, initialAlignment, initialScrollLeft, userScrollDetector, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollIntervalMs, qualityLabel, qualityOfLqi, refreshFailure, relativeAge, roomsLabel,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
   import {
@@ -55,11 +55,14 @@
     };
   });
 
-  // Läuft eine Anfrage, wird alle paar Sekunden nachgeladen; der Server beendet das mit `request_timed_out`.
-  const polling = $derived(map ? pollingDue(map.state, map.request_timed_out) : false);
+  // Läuft eine Anfrage, wird alle 5 s nachgeladen; nach einem Abruf ohne Ergebnis alle 15 s, bis die
+  // späte Karte kommt oder neu abgerufen wird (`pollIntervalMs`).
+  const pollEvery = $derived(map ? pollIntervalMs(map.state, map.request_timed_out) : null);
+  // Der Knopf dreht sich nur, solange die Anfrage wirklich läuft, nicht beim späten Nachladen.
+  const running = $derived(map ? map.state === 'requested' && !map.request_timed_out : false);
   $effect(() => {
-    if (!polling) return;
-    const timer = setInterval(() => void load(), POLL_INTERVAL_MS);
+    if (pollEvery === null) return;
+    const timer = setInterval(() => void load(), pollEvery);
     return () => clearInterval(timer);
   });
 
@@ -294,7 +297,7 @@
         <span class="text-sm text-muted-foreground" id="zg-wait" data-testid="zg-wait">Erneut abrufbar in {formatRemaining(remaining)}</span>
       {/if}
       <Button disabled={!refreshable} onclick={refresh} aria-describedby={waitShown ? 'zg-wait' : undefined} data-testid="zg-refresh">
-        <RefreshCw size={16} aria-hidden="true" class={busy || polling ? 'animate-spin' : ''} />
+        <RefreshCw size={16} aria-hidden="true" class={busy || running ? 'animate-spin' : ''} />
         Karte neu abrufen
       </Button>
     </div>
@@ -304,7 +307,7 @@
     {#if info}
       <!-- Absatz, damit der Link Fließtext bleibt (touch.css nimmt `p a` von der 44-px-Mindesthöhe aus). -->
       <Notice tone={info.tone}>
-        <p class="m-0">{info.text}{#if info.link}{' '}<a class="underline" href={appHref(prefix, info.link.to)}>{info.link.label}</a>{info.link.after}{/if}</p>
+        <p class="m-0">{info.text}{#if info.link}<a class="underline" href={appHref(prefix, info.link.to)}>{info.link.label}</a>{info.link.after}{/if}</p>
         {#if info.detail}<p class="mt-1 mb-0 text-xs" data-testid="zg-notice-detail">{info.detail}</p>{/if}
       </Notice>
     {/if}
@@ -534,8 +537,8 @@
               <span role="cell" class="min-w-0">
                 <button type="button" title={n.name} class="min-h-9 max-w-full truncate rounded px-1 text-left font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none" aria-pressed={selected?.kind === 'node' && selected.id === n.id} onclick={() => toggleNode(n.id)}>{n.name}</button>
               </span>
-              <span role="cell"><span class="mr-1 lg:hidden text-muted-foreground">Art: </span>{KIND_LABEL[n.kind]}</span>
-              <span role="cell" class="min-w-0 truncate"><span class="mr-1 lg:hidden text-muted-foreground">Räume: </span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
+              <span role="cell"><span class="lg:hidden text-muted-foreground">{'Art: '}</span>{KIND_LABEL[n.kind]}</span>
+              <span role="cell" class="min-w-0 truncate"><span class="lg:hidden text-muted-foreground">{`${roomsLabel(n.rooms.length)} `}</span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
               <span role="cell" class="flex flex-wrap items-center gap-x-2">
                 <span class="lg:hidden text-muted-foreground">Bester LQI</span>
                 {#if n.kind === 'coordinator'}
@@ -548,8 +551,8 @@
                   {#if n.best_lqi !== null}<span class="whitespace-nowrap text-muted-foreground">({qualityLabel(q)})</span>{/if}
                 {/if}
               </span>
-              <span role="cell" class="tabular-nums"><span class="mr-1 lg:hidden text-muted-foreground">Abstand: </span>{n.depth ?? 'Kein Pfad'}</span>
-              <span role="cell" class="min-w-0"><span class="mr-1 lg:hidden text-muted-foreground">Zuletzt gesehen: </span>{relativeAge(n.last_seen, now) ?? '—'}</span>
+              <span role="cell" class="tabular-nums"><span class="lg:hidden text-muted-foreground">{'Abstand: '}</span>{n.depth ?? 'Kein Pfad'}</span>
+              <span role="cell" class="min-w-0"><span class="lg:hidden text-muted-foreground">{'Zuletzt gesehen: '}</span>{relativeAge(n.last_seen, now) ?? '—'}</span>
               <span role="cell" class="min-w-0">
                 {#if n.hint}
                   <span class="inline-flex items-center gap-1 font-semibold" style="color: var(--zg-weak)"><TriangleAlert size={16} aria-hidden="true" />{n.hint}</span>
