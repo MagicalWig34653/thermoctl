@@ -128,6 +128,11 @@
   // und nachdem der Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen.
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollable = $state(false);
+  // Hat der Bereich den Fokus, bleibt er Tab-Halt, auch wenn er nach einer Größenänderung ganz
+  // hineinpasst: Verschwindet `tabindex` am fokussierten Element, nimmt Chromium ihm den Fokus,
+  // und er fiele auf `body`. Erst beim Verlassen (blur) entfallen Tab-Halt und Abschnitt.
+  let scrollFocused = $state(false);
+  const scrollStop = $derived(scrollable || scrollFocused);
   let alignment = $state.raw<ReturnType<typeof initialAlignment> | null>(null);
   const weakFirst = $derived(rows.filter((n) => n.weak).map((n) => n.id));
   function firstView(el: HTMLDivElement): number {
@@ -332,17 +337,20 @@
         </p>
       {/if}
       <!-- Per Tastatur erreichbar (WCAG 2.1.1): Pfeiltasten verschieben den Ausschnitt (Browser-Standard
-           für fokussierte Scrollbereiche). Nur wenn es etwas zu verschieben gibt, ist der Bereich ein
-           eigener Abschnitt mit eigenem Namen und ein Tab-Halt; sonst trüge er denselben Namen wie der
+           für fokussierte Scrollbereiche). Nur wenn es etwas zu verschieben gibt (oder solange er den
+           Fokus hat, siehe `scrollFocused`), ist der Bereich ein eigener Abschnitt mit eigenem Namen und
+           ein Tab-Halt; sonst trüge er denselben Namen wie der
            umgebende Abschnitt „Netzdiagramm“ (axe „landmark-unique“). -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
         class="zg-scroll -mx-3 overflow-x-auto overscroll-x-contain rounded-lg sm:-mx-4"
         data-testid="zg-scroll"
         bind:this={scroller}
-        tabindex={scrollable ? 0 : undefined}
-        role={scrollable ? 'region' : undefined}
-        aria-label={scrollable ? 'Netzdiagramm, mit Pfeiltasten verschieben' : undefined}
+        tabindex={scrollStop ? 0 : undefined}
+        role={scrollStop ? 'region' : undefined}
+        aria-label={scrollStop ? 'Netzdiagramm, mit Pfeiltasten verschieben' : undefined}
+        onfocus={() => (scrollFocused = true)}
+        onblur={() => (scrollFocused = false)}
       >
       <!-- Das Diagramm ist ein Bild für Sehende; die Liste unten trägt dieselben Angaben und ist per Tastatur erreichbar. -->
       <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->

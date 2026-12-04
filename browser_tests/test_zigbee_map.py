@@ -1482,6 +1482,60 @@ def test_e2e_diagram_region_is_reachable_and_scrollable_by_keyboard(
         page.context.close()
 
 
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_focus_stays_on_the_diagram_when_the_window_grows_until_it_fits(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker]
+) -> None:
+    """Kreuzreview Runde 6, Befund 2: Der Diagrammbereich ist nur verschiebbar ein Tab-Halt. Hat
+    er den Fokus und wird das Fenster so breit, dass alles passt, darf der Fokus nicht auf `body`
+    fallen (Chromium nimmt ihn einem Element, dessen `tabindex` verschwindet). Er bleibt auf dem
+    Bereich; Tab führt von dort zum nächsten Bedienelement, danach ist der Bereich kein Tab-Halt
+    und kein eigener Abschnitt mehr."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        container = page.get_by_test_id("zg-scroll")
+        expect(container).to_have_attribute("tabindex", "0")
+        container.focus()
+        assert page.evaluate("document.activeElement?.dataset?.testid") == "zg-scroll"
+
+        page.set_viewport_size({"width": 1280, "height": 900})
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+        page.wait_for_timeout(300)
+        state = container.evaluate(_SCROLL_STATE)
+        assert state["scrollWidth"] <= state["clientWidth"] + 1, state
+        focused = page.evaluate(
+            "document.activeElement === document.body ? 'body'"
+            " : document.activeElement?.dataset?.testid ?? document.activeElement?.tagName"
+        )
+        assert focused == "zg-scroll", f"Fokus nach dem Vergrößern auf {focused!r}"
+
+        page.keyboard.press("Tab")
+        after = page.evaluate(
+            """(area) => {
+                const e = document.activeElement;
+                return {
+                    body: e === document.body || e === null,
+                    following: !!(area.compareDocumentPosition(e)
+                        & Node.DOCUMENT_POSITION_FOLLOWING),
+                    text: (e?.textContent || '').trim().slice(0, 40),
+                };
+            }""",
+            container.element_handle(),
+        )
+        assert not after["body"] and after["following"], after
+        # Ohne Fokus und ohne etwas zu verschieben: kein Tab-Halt, kein eigener Abschnitt.
+        assert container.get_attribute("tabindex") is None
+        assert container.get_attribute("role") is None
+        assert container.get_attribute("aria-label") is None
+        assert errors == []
+    finally:
+        page.context.close()
+
+
 _LANDMARKS = """() => {
     // Nachbau der axe-Regel „landmark-unique“: Rolle und zugänglicher Name jeder sichtbaren
     // Landmarke (auch `section` mit Namen = region) sind zusammen eindeutig.
