@@ -25,6 +25,19 @@ WRITE_KINDS = {"sensor_temperature", "zone_temperature", "zone_setpoint", "fixed
 READ_KINDS = {"zone_setpoint", "operating_mode"}
 log = logging.getLogger(__name__)
 
+# Fremdwert-Anzeige eines Fühlers mit E-Ink-Display (SONOFF SNZB-02UL, Karte 4214B981):
+# Zigbee2MQTT nimmt dort `remote_temperature`, `remote_humidity` und `remote_pressure` an,
+# angezeigt werden sie aber erst mit `remote_sensors_state: enable` (das Feld teilt sich die
+# Anzeige mit dem Datum). Wer einen dieser Werte schreibt, will ihn sehen -- also geht der
+# Schalter mit, solange der Betreiber ihn nicht selbst über einen eigenen Kanal belegt hat.
+REMOTE_DISPLAY_PROPERTIES = frozenset({"remote_temperature", "remote_humidity", "remote_pressure"})
+REMOTE_DISPLAY_SWITCH = "remote_sensors_state"
+REMOTE_DISPLAY_SWITCH_ON = "enable"
+
+# Fähigkeiten, die etwas bewegen. Ein Gerät mit einer davon bekommt in der Gerätekarte keine
+# Anzeigelinie: Ein Wert, den thermoctl dorthin schreibt, wäre mehr als eine Anzeige.
+MOVING_CAPABILITIES = frozenset({"switch", "thermostat"})
+
 
 class ControllerChannelError(ValueError):
     """A channel is invalid on domain grounds or could bypass an actuator."""
@@ -52,6 +65,61 @@ def may_be_written(session: Session, device: Device) -> bool:
     """
     return _has_role(session, device, "controller") and not _has_role(
         session, device, "actuator"
+    )
+
+
+def display_companions(session: Session, device: Device, property_names: set[str]) -> dict[str, object]:
+    """Was zusätzlich zu diesen Anzeigewerten mitgeht: `remote_sensors_state: enable`.
+
+    Nur wenn einer der Werte ein Fremdwert der Anzeige ist, das Gerät den Schalter als
+    beschreibbar meldet, er `enable` erlaubt (sofern Werte angegeben sind) und es keinen
+    eigenen Kanal dafür gibt -- ein eigener Kanal (zum Beispiel fest `disable`) gewinnt.
+    Mitgeschickt statt einmalig: Ein Batteriegerät, das schlief, hat auch den Schalter
+    verpasst, und ein zurückgesetztes Gerät hat ihn vergessen.
+    """
+    if not property_names & REMOTE_DISPLAY_PROPERTIES or REMOTE_DISPLAY_SWITCH in property_names:
+        return {}
+    switch = session.scalar(select(DeviceProperty).where(
+        DeviceProperty.device_id == device.id,
+        DeviceProperty.name == REMOTE_DISPLAY_SWITCH,
+        DeviceProperty.is_writable.is_(True),
+    ))
+    if switch is None:
+        return {}
+    own = session.scalar(select(ControllerChannel.id).where(
+        ControllerChannel.device_id == device.id,
+        ControllerChannel.property_name == REMOTE_DISPLAY_SWITCH,
+        ControllerChannel.direction == "write",
+    ))
+    if own is not None:
+        return {}
+    allowed = set(session.scalars(
+        select(DevicePropertyValue.value).where(DevicePropertyValue.property_id == switch.id)
+    ))
+    if allowed and REMOTE_DISPLAY_SWITCH_ON not in allowed:
+        return {}
+    return {REMOTE_DISPLAY_SWITCH: REMOTE_DISPLAY_SWITCH_ON}
+
+
+def remove_channel(
+    session: Session, channel: ControllerChannel, *, source: str,
+    user_id: int | None = None, token_id: int | None = None,
+) -> None:
+    """Löscht einen Kanal, mit Eintrag im Änderungsprotokoll (alter Kanal -> kein Kanal)."""
+    device = session.get(Device, channel.device_id)
+    text = _channel_text(session, channel)
+    channel_id = channel.id
+    session.delete(channel)
+    session.flush()
+    audit.record(
+        session, source=source, action="controller.channel_configured",
+        object_type="controller_channel", object_id=str(channel_id),
+        summary=(
+            f"Kanal '{channel.property_name}' von "
+            f"'{device.display_name if device is not None else channel.device_id}' "
+            f"konfiguriert: {text} -> kein Kanal"
+        ),
+        user_id=user_id, token_id=token_id,
     )
 
 

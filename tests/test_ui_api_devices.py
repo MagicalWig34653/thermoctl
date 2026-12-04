@@ -487,7 +487,7 @@ def test_connect_sets_source_window_and_actuator_and_disconnect_removes_them(cli
         return _call(client, "POST", "/ui-api/devices/map/connect", {"from_id": first, "to_id": second})
 
     # Messquelle der Zone b (eine Linie je Fühler) ...
-    assert connect(f"dev-{world.sensor2.id}-temperature", zone_port_id(world.b.id, "temperature_source")).json() == {"ok": True, "mode": None}
+    assert connect(f"dev-{world.sensor2.id}-temperature", zone_port_id(world.b.id, "temperature_source")).json() == {"ok": True, "mode": None, "message": None}
     session.expire_all()
     assert source_device_ids(session, world.b) == [world.sensor2.id]
     # ... Fensterkontakt (Zone zuerst, Reihenfolge egal) und Heizbefehl
@@ -530,7 +530,7 @@ def test_valve_lines_decide_the_mode_and_invalid_combinations_say_why(client_als
     refused = _fehler(connect(property_port_id(valve.id, SETPOINT_PROPERTY), z("setpoint")), 422, "connection_rejected")
     assert "zusammen mit der Raumtemperatur" in refused["detail"] and mode() is None
     # Raumtemperatur -> reading_only; plus Sollwert -> self_regulating
-    assert connect(z("room_temperature"), property_port_id(valve.id, ACTUAL)).json() == {"ok": True, "mode": MODE_READING_ONLY}
+    assert connect(z("room_temperature"), property_port_id(valve.id, ACTUAL)).json() == {"ok": True, "mode": MODE_READING_ONLY, "message": None}
     assert mode() == MODE_READING_ONLY
     assert connect(z("setpoint"), property_port_id(valve.id, SETPOINT_PROPERTY)).json()["mode"] == MODE_SELF_REGULATING
     assert mode() == MODE_SELF_REGULATING
@@ -1065,7 +1065,7 @@ def test_one_sensor_is_the_temperature_source_of_two_zones_and_both_zones_read_i
     out = f"dev-{shared.id}-temperature"
     for zone in (world.a, world.b):
         done = _call(client, "POST", "/ui-api/devices/map/connect", {"from_id": out, "to_id": zone_port_id(zone.id, "temperature_source")})
-        assert done.status_code == 200 and done.json() == {"ok": True, "mode": None}
+        assert done.status_code == 200 and done.json() == {"ok": True, "mode": None, "message": None}
     session.expire_all()
     assert source_device_ids(session, world.a) == [*own, shared.id]
     assert source_device_ids(session, world.b) == [shared.id]
@@ -1086,7 +1086,7 @@ def test_one_sensor_is_the_temperature_source_of_two_zones_and_both_zones_read_i
         assert state is not None and state.temperature_c == Decimal("21.50")
 
 
-def test_device_to_device_fan_out_is_judged_fit_but_never_stored(
+def test_device_to_device_fan_out_feeds_each_display_once(
     client_als: Als, world: World, session: Session
 ) -> None:
     displays = []
@@ -1106,10 +1106,18 @@ def test_device_to_device_fan_out_is_judged_fit_but_never_stored(
         # ... aber jeder Geräteeingang nimmt nur eine Verbindung an.
         assert ports[target]["single"] is True
     assert body["single_reason"] == "Dieser Eingang nimmt nur eine Verbindung an."
+    # Seit dem SNZB-02UL-Hotfix: Eine °C-Eigenschaft eines Bediengeräts ist eine Anzeige. Die Linie
+    # wird als Schreibkanal gespeichert (nicht als Rolle), je Anzeige genau eine Quelle.
     before = session.query(ZoneDevice).count()
+    for display in displays:
+        _call(client, "POST", "/ui-api/devices/map/connect", {"from_id": out, "to_id": property_port_id(display.id, "ext")})
+    session.expire_all()
+    channels = session.query(ControllerChannel).filter(ControllerChannel.device_id.in_([d.id for d in displays])).all()
+    kind = session.scalars(select(ChannelKind.id).where(ChannelKind.code == "sensor_temperature")).one()
+    assert sorted((c.kind_id, c.source_device_id) for c in channels) == [(kind, world.sensor.id)] * 2
+    assert session.query(ZoneDevice).count() == before
     refused = _fehler(
         _call(client, "POST", "/ui-api/devices/map/connect", {"from_id": out, "to_id": property_port_id(displays[0].id, "ext")}),
         422, "connection_rejected",
     )
-    assert "nicht gespeichert" in refused["detail"]
-    assert session.query(ZoneDevice).count() == before
+    assert "zeigt schon" in refused["detail"]

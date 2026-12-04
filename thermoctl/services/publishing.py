@@ -39,7 +39,7 @@ Assistant as a side effect. The gate is applied once, by the caller
 import json
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -94,7 +94,7 @@ from thermoctl.domain.self_regulating import (
     valve_commands,
 )
 from thermoctl.domain.switch_commands import switch_commands, thermostat_commands
-from thermoctl.domain.wall_controller_channels import may_be_written
+from thermoctl.domain.wall_controller_channels import display_companions, may_be_written
 from thermoctl.domain.zone_settings import PARAMETERS, ControlParameters, control_parameters
 from thermoctl.integrations.actuators import (
     Actuator,
@@ -183,6 +183,9 @@ class PublicationState:
     service_registered: bool = False
     external_zigbee_generation: int = 0
     controller_values: dict[int, object] = field(default_factory=dict)
+    # Je Gerät: wann ihm zuletzt Anzeigewerte geschickt wurden, weil es sich gerade meldete
+    # (`send_display_values_on_report`).
+    display_resent_at: dict[int, datetime] = field(default_factory=dict)
     # Per self-regulating valve, the (payload, armed, outcome) last **logged** --
     # sent, withheld, or attempted and failed. `outcome` had to join this key
     # because a matching (payload, armed) alone
@@ -1850,12 +1853,87 @@ async def _send_controller_channels(
         if value is None or state.controller_values.get(channel.id) == value:
             continue
         payload_value: object = float(value) if isinstance(value, Decimal) else value
-        payload = json.dumps({channel.property_name: payload_value}, ensure_ascii=False, separators=(",", ":"))
+        message = {channel.property_name: payload_value}
+        message.update(display_companions(session, device, {channel.property_name}))
+        payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
         if await client.publishing(f"{base.rstrip('/')}/{_zigbee_address(device)}/set", payload, switches=False):
             state.controller_values[channel.id] = value
             sent += 1
     return sent
+
+
+# Wie oft ein Anzeigewert einem Gerät, das sich gerade meldet, höchstens erneut geschickt
+# wird. Zigbee2MQTT meldet nach dem Setzen den Zustand des Geräts zurück; stimmt das Echo
+# nicht genau (Rundung), würde jede Rückmeldung sonst den nächsten Versand auslösen.
+DISPLAY_RESEND_MIN_INTERVAL = timedelta(seconds=60)
+# Abweichung, ab der ein zurückgemeldeter Zahlenwert nicht mehr als „angekommen“ gilt.
+_ECHO_TOLERANCE = Decimal("0.05")
+
+
+def _echoed(session: Session, device_id: int, property_name: str, value: object) -> bool:
+    """Ob Zigbee2MQTT diesen Wert als Zustand des Geräts zurückgemeldet hat.
+
+    Die `remote_*`-Felder des SNZB-02UL sind nicht abfragbar; Zigbee2MQTT veröffentlicht den
+    gesetzten Wert aber im Zustand, sobald das Gerät ihn angenommen hat. `ingest` legt jeden
+    gemeldeten Eigenschaftswert in `DeviceProperty.last_value_*` ab -- das ist die Quittung.
+    """
+    prop = session.scalar(select(DeviceProperty).where(
+        DeviceProperty.device_id == device_id, DeviceProperty.name == property_name))
+    if prop is None or prop.last_value_at is None:
+        return False
+    if isinstance(value, Decimal) and prop.last_value_number is not None:
+        return abs(prop.last_value_number - value) < _ECHO_TOLERANCE
+    return prop.last_value_text is not None and prop.last_value_text == str(value)
+
+
+async def send_display_values_on_report(
+    session: Session, client: MqttPublisher, state: PublicationState, base: str, device_id: int, now: datetime
+) -> int:
+    """Das Gerät hat sich gerade gemeldet, ist also wach: offene Anzeigewerte jetzt senden.
+
+    Für Batteriegeräte mit Anzeige (SONOFF SNZB-02UL, Karte 4214B981). Sie schlafen fast
+    immer; ein Wert, den der Regeltakt schickt, geht dann ins Leere, und Zigbee2MQTT sagt
+    thermoctl das nicht. Die Gelegenheit ist der Moment, in dem das Gerät selbst etwas
+    meldet. Gesendet wird, was das Gerät noch nicht zurückgemeldet hat (`_echoed`), in
+    einer Nachricht, höchstens einmal je `DISPLAY_RESEND_MIN_INTERVAL`.
+
+    **Kein Stau:** Es gibt keine Warteschlange und keinen Eintrag im Befehlsprotokoll.
+    Verpasst das Gerät auch diesen Versand, kommt die nächste Gelegenheit mit seiner
+    nächsten Meldung, mit dem dann aktuellen Wert. Dieselbe Sicherung wie im Regeltakt:
+    nur auf Geräten, die Bediengerät und nirgends Aktor sind, und nie schaltend.
+    """
+    device = session.get(Device, device_id)
+    if device is None or not may_be_written(session, device):
+        return 0
+    last = state.display_resent_at.get(device_id)
+    if last is not None and now - last < DISPLAY_RESEND_MIN_INTERVAL:
+        return 0
+    message: dict[str, object] = {}
+    values: dict[int, object] = {}
+    for channel, kind in session.execute(
+        select(ControllerChannel, ChannelKind)
+        .join(ChannelKind, ChannelKind.id == ControllerChannel.kind_id)
+        .where(ControllerChannel.device_id == device_id, ControllerChannel.direction == "write")
+        .order_by(ControllerChannel.property_name)
+    ):
+        value = _channel_value(session, channel, kind, now)
+        if value is None or _echoed(session, device_id, channel.property_name, value):
+            continue
+        message[channel.property_name] = float(value) if isinstance(value, Decimal) else value
+        values[channel.id] = value
+    if not message:
+        return 0
+    message.update(display_companions(session, device, set(message)))
+    payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
+    topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
+    _finish_database_work(session)
+    if not await client.publishing(topic, payload, switches=False):
+        return 0
+    state.display_resent_at[device_id] = now
+    state.controller_values.update(values)
+    log.info("Anzeigewerte an gerade gemeldetes Gerät gesendet", extra={"geraet": device.display_name, "werte": sorted(message)})
+    return 1
 
 
 def _last_switch(session: Session, zone_id: int) -> datetime | None:
