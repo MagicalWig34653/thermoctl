@@ -93,24 +93,30 @@ export function initialScrollLeft(view: number, content: number, coordinator: Sp
 /** Ein Scrollbereich, wie ihn `initialAlignment` braucht (im Browser das Element selbst). */
 export interface ScrollArea { readonly clientWidth: number; readonly scrollWidth: number; scrollLeft: number }
 
-/** Setzt den Anfangsausschnitt eines Scrollbereichs genau einmal: bei der ersten Messung, in der
- *  der Bereich eine Breite hat und seitlich verschiebbar ist — auch wenn das erst nach einer
- *  Größenänderung so ist (erste Messung mit Breite 0, Fenster später schmaler). Danach, oder sobald
- *  der Nutzer selbst verschoben hat (`userScrolled`), bleibt der Ausschnitt, wo er ist; auch eine
- *  neu geladene Karte setzt ihn nicht zurück. `measure` meldet, ob der Bereich verschiebbar ist. */
+/** Setzt den Anfangsausschnitt eines Scrollbereichs, sobald er verschiebbar wird: bei der ersten
+ *  Messung, in der der Bereich eine Breite hat und seitlich verschiebbar ist — auch wenn das erst
+ *  nach einer Größenänderung so ist (erste Messung mit Breite 0, Fenster später schmaler). Solange
+ *  er verschiebbar bleibt, wird er danach nicht mehr gesetzt, auch nicht, nachdem der Nutzer selbst
+ *  verschoben hat (`userScrolled`) oder eine neue Karte geladen ist. Passt das Diagramm zwischendurch
+ *  ganz hinein, setzt der Browser den Ausschnitt auf 0; wird der Bereich danach wieder verschiebbar
+ *  (390 → 1280 → 390 px), kommt deshalb der Anfangsausschnitt erneut (Codex-Kreuzreview Runde 7).
+ *  Ein Scrollen, während nichts zu verschieben ist, ist dieses Zurücksetzen des Browsers und zählt
+ *  nicht als eigenes Verschieben. `measure` meldet, ob der Bereich verschiebbar ist. */
 export function initialAlignment(el: ScrollArea, target: () => number) {
   let done = false;
+  const scrollableNow = () => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
   return {
     measure(): boolean {
-      const wide = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
-      if (wide && !done) {
+      const wide = scrollableNow();
+      if (!wide) done = false;
+      else if (!done) {
         done = true;
         el.scrollLeft = target();
       }
       return wide;
     },
     userScrolled() {
-      done = true;
+      if (scrollableNow()) done = true;
     },
   };
 }

@@ -424,13 +424,39 @@ test('Anfangsausschnitt (Codex-Review): nach eigenem Verschieben des Nutzers spr
   assert.equal(a.measure(), true);
   assert.equal(el.scrollLeft, 12);
   // Hat der Nutzer schon vor dem ersten Setzen verschoben, bleibt es ebenfalls dabei.
-  const el2 = area(0, 0);
+  // (Verschieben kann der Nutzer nur einen verschiebbaren Bereich, also schon mit Breite.)
+  const el2 = area(300, 600);
   const b = initialAlignment(el2, () => 260);
   b.userScrolled();
-  el2.clientWidth = 300;
-  el2.scrollWidth = 600;
   assert.equal(b.measure(), true);
   assert.equal(el2.sets, 0);
+});
+
+test('Anfangsausschnitt (Codex-Kreuzreview Runde 7): 390 → 1280 → 390 setzt den Anfangsausschnitt erneut', () => {
+  const el = area(300, 600);
+  const a = initialAlignment(el, () => 260);
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260);
+  el.scrollLeft = 40; // der Nutzer verschiebt, solange der Bereich verschiebbar ist
+  a.userScrolled();
+  // Fenster breit: alles passt, der Browser setzt scrollLeft auf 0 und meldet dabei ein Scrollen.
+  el.clientWidth = 934;
+  el.scrollWidth = 934;
+  assert.equal(a.measure(), false);
+  el.scrollLeft = 0;
+  a.userScrolled();
+  // Wieder schmal: Ohne neuen Anfangsausschnitt stünde der Bereich am linken Rand.
+  el.clientWidth = 300;
+  el.scrollWidth = 600;
+  const before = el.sets;
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260);
+  assert.equal(el.sets, before + 1);
+  // Danach gilt wieder: einmal gesetzt, eigenes Verschieben bleibt.
+  el.scrollLeft = 12;
+  a.userScrolled();
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 12);
 });
 
 test('Maßstab (Runde 5): die kleinste Schrift im Diagramm (13 Einheiten) bleibt bei mindestens 11 px', () => {

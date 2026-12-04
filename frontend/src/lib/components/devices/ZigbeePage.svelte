@@ -123,9 +123,10 @@
   // Große Netze: Das Diagramm wird bis `DIAGRAM_MIN_SCALE` verkleinert, nie so weit, dass eine
   // Schrift unter 11 px fällt; passt es dann noch nicht, steht es in einem eigenen, seitlich
   // verschiebbaren Bereich. Der erste Ausschnitt zeigt das Koordinatorsymbol ganz und so viele
-  // schwache Knoten wie möglich (`initialScrollLeft`). Gesetzt wird er einmal, sobald der Bereich
-  // erstmals verschiebbar ist, auch erst nach einer Größenänderung (`initialAlignment`); danach,
-  // und nachdem der Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen.
+  // schwache Geräte wie möglich (`initialScrollLeft`). Gesetzt wird er, sobald der Bereich
+  // verschiebbar wird, auch erst nach einer Größenänderung (`initialAlignment`); solange er
+  // verschiebbar bleibt, springt er nicht mehr, auch nicht nach eigenem Verschieben oder beim
+  // Nachladen. Passt das Diagramm zwischendurch ganz hinein, kommt er beim Schmalerwerden erneut.
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollable = $state(false);
   // Hat der Bereich den Fokus, bleibt er Tab-Halt, auch wenn er nach einer Größenänderung ganz

@@ -1706,6 +1706,48 @@ def test_e2e_first_view_is_set_when_the_area_becomes_scrollable_only_after_a_res
         page.context.close()
 
 
+@pytest.mark.parametrize(
+    ("zigbee_e2e", "count"), [("long", 11), ("many", 30)], indirect=["zigbee_e2e"]
+)
+def test_e2e_first_view_returns_after_the_window_was_wide_in_between(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], count: int
+) -> None:
+    """Codex-Kreuzreview Runde 7: 390 → 1280 → 390. Bei 1280 px passt das Diagramm, der Browser
+    setzt den Ausschnitt dabei auf 0. Wird das Fenster wieder schmal, steht der erste Ausschnitt
+    wieder da wie beim Öffnen auf 390 px (Koordinatorsymbol und alle schwachen Geräte ganz zu
+    sehen), statt am linken Rand."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(count)
+        container = page.get_by_test_id("zg-scroll")
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        page.wait_for_timeout(300)
+        wanted = container.evaluate(_SCROLL_STATE)["scrollLeft"]
+        assert wanted > 0
+
+        page.set_viewport_size({"width": 1280, "height": 900})
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == 0
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        assert _clipped(page, "[data-node][data-weak=true]") == []
+        assert errors == []
+    finally:
+        page.context.close()
+
+
 _SCROLLABLE_REGIONS_WITHOUT_KEYBOARD = """() => {
     // Nachbau der axe-Regel „scrollable-region-focusable“: Jeder Bereich, der sich verschieben
     // lässt, ist selbst fokussierbar oder enthält etwas Fokussierbares.
