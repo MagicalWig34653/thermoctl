@@ -1066,7 +1066,8 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
                 "„Diagramm seitlich verschiebbar“, die Raute des Koordinators ganz sichtbar, und "
                 "beide schwachen Geräte stehen samt Namen ganz im Bild: „Keller Heizung“ mit Raum "
                 "und „Repeater nötig?“ oben links, „Verwaist Fühler“ unten (je rot gestrichelter "
-                "Ring und Warndreieck). Keine Schrift ist kleiner als 11 px.",
+                "Ring und Warndreieck). Keine Schrift ist kleiner als 11 px. „Flur Router“ steht "
+                "auf einer Fläche im Seitengrund: Keine Linie des Fächers läuft durch den Namen.",
                 page.locator("section[aria-labelledby=zg-diagram-title]"),
             )
             # Runde 4, Punkt 5: wirklich verschiebbar, nicht nur breiter als der Bereich.
@@ -1104,6 +1105,101 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
             ),
             container,
         )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# Abnahme Runde 6: Jede Beschriftung liegt auf einer Fläche in der Farbe des Seitengrunds, die
+# Linien darunter abdeckt. Je Knoten: Fläche vorhanden, deckend, Farbe gleich dem Grund der Karte,
+# und sie umschließt alle Zeilen der Beschriftung.
+_LABEL_BACKGROUNDS = """(svg) => {
+    const found = [];
+    const paint = (c) => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        ctx.fillStyle = c;
+        return ctx.fillStyle;
+    };
+    const card = paint(getComputedStyle(svg.closest('section')).backgroundColor);
+    for (const g of svg.querySelectorAll('[data-node]')) {
+        const id = g.dataset.node;
+        const bg = svg.querySelector(`[data-label-bg="${CSS.escape(id)}"]`);
+        if (!bg) { found.push(`${id}: keine Fläche`); continue; }
+        const s = getComputedStyle(bg);
+        if (paint(s.fill) !== card || parseFloat(s.fillOpacity) < 1 || parseFloat(s.opacity) < 1) {
+            found.push(`${id}: Fläche ${s.fill} (${s.fillOpacity}) statt ${card}`);
+        }
+        const b = bg.getBoundingClientRect();
+        for (const t of g.querySelectorAll(':scope > text')) {
+            const r = t.getBoundingClientRect();
+            if (r.left < b.left - 0.5 || r.right > b.right + 0.5
+                || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) {
+                found.push(`${id}: „${t.textContent}“ ragt aus der Fläche`);
+            }
+        }
+    }
+    return found;
+}"""
+
+# Farbige (gesättigte) Bildpunkte in einem Bildausschnitt: Linien sind grün, orange oder rot,
+# Schrift und Grund sind grau, schwarz oder weiß.
+_COLOURED_PIXELS = """async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, img.width, img.height).data;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+        if (Math.max(r, g, b) - Math.min(r, g, b) > 60) n += 1;
+    }
+    return n;
+}"""
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_labels_stay_readable_over_the_fan_of_lines(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme
+) -> None:
+    """Abnahme Runde 6, Befund 3b: „Flur Router“ wurde vom Linienfächer seiner 27 Verbindungen
+    gekreuzt. Jede Beschriftung hat jetzt eine deckende Fläche im Seitengrund; im Ausschnitt des
+    Namens „Flur Router“ ist kein farbiger Bildpunkt einer Linie mehr zu sehen."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        diagram = page.get_by_test_id("zg-diagram")
+        assert diagram.evaluate(_LABEL_BACKGROUNDS) == []
+        report = diagram.evaluate(_LABEL_REPORT)
+        assert report["halo"], "Beschriftungen ohne Halo"
+        name = page.locator("[data-node][data-kind=router]").filter(has_text="Flur Router")
+        text = name.locator(":scope > text").first
+        text.scroll_into_view_if_needed()
+        page.mouse.move(0, 0)
+        # Fläche der Schrift selbst (`getBoundingClientRect`); Playwrights `bounding_box` zählt den
+        # Halo-Strich mit und ragt damit über die Fläche hinaus.
+        box = text.evaluate(
+            "(t) => { const r = t.getBoundingClientRect();"
+            " return { x: r.x, y: r.y, width: r.width, height: r.height }; }"
+        )
+        image = page.screenshot(clip=box)
+        sheet = page.context.new_page()
+        try:
+            sheet.set_content("<!doctype html><meta charset=utf-8>")
+            coloured = sheet.evaluate(
+                _COLOURED_PIXELS, "data:image/png;base64," + base64.b64encode(image).decode()
+            )
+        finally:
+            sheet.close()
+        assert coloured == 0, f"{coloured} farbige Bildpunkte im Namen „Flur Router“"
         assert errors == []
     finally:
         page.context.close()

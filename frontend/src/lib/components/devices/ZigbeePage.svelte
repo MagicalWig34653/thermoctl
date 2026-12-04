@@ -385,6 +385,16 @@
             ><title>{name(l.source)} – {name(l.target)}: LQI {l.lqi} ({qualityLabel(l.quality)})</title></path>
           {/each}
 
+          <!-- Fläche im Seitengrund unter jeder Beschriftung (Abnahme Runde 6): Linien, die durch die
+               Beschriftung liefen (etwa der Fächer am „Flur Router“), verschwinden dort. Eigene Ebene vor
+               allen Symbolen, damit keine Fläche ein fremdes Symbol verdeckt; nicht klickbar. Oben und unten
+               2 Einheiten mehr als `label.box`: Die Box beginnt 13 Einheiten über der Grundlinie, der Halo
+               der Großbuchstaben reicht etwas darüber. -->
+          {#each layout.nodes as p (p.id)}
+            {@const b = p.label.box}
+            <rect class="zg-label-bg" x={p.x + b.x0} y={p.y + b.y0 - 2} width={b.x1 - b.x0} height={b.y1 - b.y0 + 4} rx="4" data-label-bg={p.id} />
+          {/each}
+
           {#each layout.nodes as p (p.id)}
             {@const n = byId.get(p.id)!}
             {@const r = nodeR(n.kind)}
