@@ -17,18 +17,13 @@ from thermoctl.db.models.measurement import DeviceHealth
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.device_survey import (
-    MEROSS_SILENT_AFTER_SECONDS,
+    SILENT_WITHOUT_DEFAULTS_SECONDS,
     WITHOUT_CHIP,
     DeviceSurvey,
     findings,
+    liveness,
 )
 from thermoctl.services.meross_discovery import INTEGRATION_CODE as MEROSS_INTEGRATION_CODE
-
-# The threshold after which the device page considers a device silent when setup
-# hasn't created defaults yet. The page is reachable at exactly that point, and
-# without this fallback it would have no threshold at all -- a device would never be
-# silent, no matter how long it stayed quiet.
-SILENT_WITHOUT_DEFAULTS_SECONDS = 900
 
 
 def build_device_survey(session: Session) -> tuple[list[DeviceSurvey], Setting | None]:
@@ -81,22 +76,18 @@ def build_device_survey(session: Session) -> tuple[list[DeviceSurvey], Setting |
         # meant every Meross socket showed "hat sich noch nie gemeldet" forever, no
         # matter how often the reconciliation found it -- a wrong claim, not just an
         # unhelpful one: the device *was* reporting in, just not over MQTT.
+        # `domain.device_survey.liveness` says which timestamp and which threshold
+        # apply per integration -- the health report uses the same rule.
         is_meross = integration.code == MEROSS_INTEGRATION_CODE
-        last_heard = (
-            device.last_seen_at
-            if is_meross
-            else (state.last_payload_at if state else None)
+        last_heard, silent_after_for_device = liveness(
+            is_meross=is_meross,
+            last_seen_at=device.last_seen_at,
+            last_payload_at=state.last_payload_at if state else None,
+            sensor_timeout_seconds=silent_after,
         )
         last_heard_kind: Literal["gemeldet", "abgeglichen"] = (
             "abgeglichen" if is_meross else "gemeldet"
         )
-        # The sensor timeout fits a device that is expected to speak up on its own
-        # schedule. A Meross socket only ever gets fresher once an hour, at the
-        # reconciliation's pace -- judging it by the sensor timeout would flag every
-        # single one as silent between reconciliations. See
-        # `MEROSS_SILENT_AFTER_SECONDS` for the reasoning behind the number used
-        # instead.
-        silent_after_for_device = MEROSS_SILENT_AFTER_SECONDS if is_meross else silent_after
         survey.append(
             DeviceSurvey(
                 device_id=device.id,

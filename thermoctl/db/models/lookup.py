@@ -222,4 +222,7 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     # zu können; `force_dry_run` im MCP-Server prüft deshalb dieses Recht und nicht
     # `control.arm`. Angehängt, nicht einsortiert (siehe oben).
     ("control.disarm", "Die Regelung in den Trockenlauf zurücknehmen", False),
+    # Das einzige Recht, das der Fernüberwachungs-Agent braucht: `GET /api/v1/health`
+    # liest Betriebszustand, nie Temperaturen, Sollwerte oder Zeitpläne.
+    ("health.read", "Betriebszustand für die Fernüberwachung lesen", False),
 ]

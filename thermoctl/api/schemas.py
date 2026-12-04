@@ -170,6 +170,44 @@ class ControlParametersResponse(WriteControlParameters):
     pass
 
 
+class HealthControl(BaseModel):
+    last_decision: datetime | None
+    zones: int
+    zones_with_heat_demand: int
+    zones_without_reading: int
+
+
+class HealthPerDevice(BaseModel):
+    device_id: str
+    battery_percent: int | None
+    signal_quality: int | None
+
+
+class HealthDevices(BaseModel):
+    zigbee_bridge: str
+    weakest_battery_percent: int | None
+    worst_signal_quality: int | None
+    silent_devices: int
+    per_device: list[HealthPerDevice]
+
+
+class HealthFault(BaseModel):
+    kind: str
+    since: datetime
+    zone: str
+
+
+class HealthResponse(BaseModel):
+    """Operating state for remote monitoring -- no temperatures, setpoints,
+    schedules or device names."""
+
+    version: str
+    mode: str
+    control: HealthControl
+    devices: HealthDevices
+    open_faults: list[HealthFault]
+
+
 class DeviceResponse(BaseModel):
     id: int
     external_id: str

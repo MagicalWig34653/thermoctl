@@ -103,6 +103,30 @@ def _age_in_words(seconds: float) -> str:
     return f"{days} {'Tag' if days == 1 else 'Tagen'}"
 
 
+# The threshold for silence when setup hasn't created defaults yet. The device page
+# is reachable at exactly that point, and without this fallback it would have no
+# threshold at all -- a device would never be silent, no matter how long it stayed quiet.
+SILENT_WITHOUT_DEFAULTS_SECONDS = 900
+
+
+def liveness(
+    *,
+    is_meross: bool,
+    last_seen_at: datetime | None,
+    last_payload_at: datetime | None,
+    sensor_timeout_seconds: int,
+) -> tuple[datetime | None, int]:
+    """When a device was last heard, and after how long its silence counts.
+
+    A Meross socket never sends us anything on its own -- its only sign of life is
+    `device.last_seen_at`, written by the hourly cloud reconciliation, so it is
+    judged by that pace and not by the sensor timeout.
+    """
+    if is_meross:
+        return last_seen_at, MEROSS_SILENT_AFTER_SECONDS
+    return last_payload_at, sensor_timeout_seconds
+
+
 def findings(
     *,
     active: bool,

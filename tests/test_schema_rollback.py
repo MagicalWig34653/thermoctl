@@ -288,8 +288,9 @@ def test_offline_sql_revokes_the_rollback_record_before_its_first_change(
     assert revoke < forward.stdout.index("future_note")
 
     # Before the table exists, there is nothing to revoke -- and nothing may refer to it.
-    before = scripts.get_revision(head).down_revision
-    creating = _alembic(url, "upgrade", f"{before}:{head}", "--sql")
+    table_revision = "ee47c3bf319d"  # the step that creates it, not necessarily the head
+    before = scripts.get_revision(table_revision).down_revision
+    creating = _alembic(url, "upgrade", f"{before}:{table_revision}", "--sql")
     assert creating.returncode == 0, creating.stderr
     assert "DELETE FROM schema_rollback_compatibility" not in creating.stdout
 
