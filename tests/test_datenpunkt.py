@@ -1382,6 +1382,41 @@ def test_a_broken_window_file_is_named_and_a_release_removes_it(
     assert cli("wiederherstellen", point, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
 
 
+def test_failed_migration_reason_takes_only_the_point_from_before_the_update(
+    gateway, history, capsys,
+):
+    """MariaDB: aborted inside a revision, the later point holds the half changed schema."""
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    _measurements(db, 1)
+    first = cli("erstellen")["datenpunkt"]
+    _measurements(db, 2)  # stands for the half applied revision
+    second = cli("erstellen")["datenpunkt"]
+    assert first in _refused(cli, capsys, second, *FAILED)
+    assert cli("wiederherstellen", first, *FAILED)["wiederhergestellt"] == ["db"]
+    assert read_rows(db) == [(1,)]
+
+
+def test_an_unchanged_stamp_alone_is_no_finished_undo(gateway, history, capsys):
+    """Nothing was restored yet, so the wrong reason must not report success."""
+    db, store, cli = gateway
+    _stamp(db, "b2")
+    point = cli("erstellen")["datenpunkt"]
+    _refused(cli, capsys, point, *INCOMPATIBLE)
+    assert json.loads((store / "update-fenster.json").read_text())["zurueckgespielt"] is False
+
+
+def test_create_names_the_point_from_before_the_update(gateway, history):
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    first = cli("erstellen")
+    assert first["vor_dem_update"] == first["datenpunkt"]
+    _stamp(db, "c3")
+    assert cli("erstellen")["vor_dem_update"] == first["datenpunkt"]
+    cli("kopplung", "freigeben")
+    assert cli("erstellen")["vor_dem_update"] is None
+
+
 @pytest.fixture
 def mariadb_schema(gateway, monkeypatch, settings):
     """A schema of its own on the real server; skipped without a MariaDB URL."""
