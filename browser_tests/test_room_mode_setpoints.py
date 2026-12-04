@@ -80,9 +80,14 @@ def test_one_save_for_the_block_and_remove_as_link(
     tag.fill("22,5")
     nacht.fill("16,5")
     expect(save).to_be_enabled()
+    # Offene Felder sind am Feld und neben „Speichern“ zu erkennen (Abnahme B3).
+    expect(tag).to_have_attribute("data-changed", "true")
+    expect(card.get_by_test_id("modes-open")).to_have_text("2 Änderungen noch nicht gespeichert")
     save.click()
     expect(card.get_by_text("2 Temperaturen gespeichert.")).to_be_visible()
     expect(save).to_be_disabled()
+    expect(tag).to_have_attribute("data-changed", "false")
+    expect(card.get_by_test_id("modes-open")).to_have_count(0)
 
     admin_page.reload()
     card = _modes_card(admin_page)
@@ -117,3 +122,18 @@ def test_remove_clears_one_mode(admin_page: Page, room_id: int) -> None:
     admin_page.reload()
     card = _modes_card(admin_page)
     expect(card.get_by_label("Tag", exact=False).first).to_have_value("")
+
+
+def test_retyping_the_stored_value_leaves_nothing_open(admin_page: Page, room_id: int) -> None:
+    admin_page.set_viewport_size({"width": 1280, "height": 900})
+    admin_page.goto(f"/app/raeume/{room_id}")
+    card = _modes_card(admin_page)
+    tag = card.get_by_label("Tag", exact=False).first
+    save = card.get_by_role("button", name="Speichern")
+    tag.fill("22")
+    expect(tag).to_have_attribute("data-changed", "true")
+    expect(card.get_by_test_id("modes-open")).to_have_text("1 Änderung noch nicht gespeichert")
+    tag.fill("21,0")  # gespeicherter Wert: nichts mehr offen
+    expect(tag).to_have_attribute("data-changed", "false")
+    expect(card.get_by_test_id("modes-open")).to_have_count(0)
+    expect(save).to_be_disabled()

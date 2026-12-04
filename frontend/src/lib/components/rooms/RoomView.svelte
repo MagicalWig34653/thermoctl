@@ -10,6 +10,7 @@
     formatAge,
     formatInstant,
     isTemperatureField,
+    modeDraftChanged,
     modeSetpointChanges,
     measurementLine,
     plannedDiffers,
@@ -148,7 +149,10 @@
   // Modus-Sollwerte: ein Speichern für den ganzen Block, „Entfernen“ je Modus sofort
   let drafts = $state<Record<number, string | undefined>>({});
   const modeText = (modeId: number, stored: string | null) => drafts[modeId] ?? (stored === null ? '' : formatTemperature(stored));
-  const modesDirty = $derived(Object.values(drafts).some((d) => d !== undefined));
+  // Offen ist, was vom gespeicherten Wert abweicht; daran hängen die Markierung am Feld,
+  // der Hinweis neben „Speichern“ und ob der Knopf frei ist.
+  const openModes = $derived(room ? room.modes.filter((m) => modeDraftChanged(m.temperature_c, drafts[m.mode_id])).length : 0);
+  const modesDirty = $derived(openModes > 0);
   const modeSetpoint = (modeId: number, value: string | null) =>
     api.put<RoomDetail>(`${base}/modes/${modeId}/setpoint`, { temperature_c: value });
 
@@ -539,12 +543,13 @@
                   {#if ui.modeSetpoints.show}
                     <input
                       id={`m-${mode.mode_id}`}
-                      class="h-10 w-24 rounded-lg border bg-background px-3 text-sm aria-[invalid=true]:border-destructive"
+                      class="h-10 w-24 rounded-lg border bg-background px-3 text-sm data-[changed=true]:border-2 data-[changed=true]:border-brand-ink aria-[invalid=true]:border-destructive"
+                      data-changed={modeDraftChanged(mode.temperature_c, drafts[mode.mode_id])}
                       inputmode="decimal"
                       autocomplete="off"
                       placeholder="—"
                       value={modeText(mode.mode_id, mode.temperature_c)}
-                      oninput={(e) => (drafts[mode.mode_id] = e.currentTarget.value)}
+                      oninput={(e) => { drafts[mode.mode_id] = e.currentTarget.value; done['modes'] = undefined; }}
                       aria-invalid={fieldInvalid(scope, 'temperature_c')}
                     />
                     <span class="text-sm text-muted-foreground">°C</span>
@@ -565,7 +570,8 @@
           </ul>
           {#if ui.modeSetpoints.show}
             <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
-              {#if done['modes']}<div class="mr-auto"><Notice tone="success">{done['modes']}</Notice></div>{/if}
+              {#if done['modes']}<div class="mr-auto"><Notice tone="success">{done['modes']}</Notice></div>
+              {:else if openModes}<p class="m-0 mr-auto text-sm text-muted-foreground" data-testid="modes-open">{openModes === 1 ? '1 Änderung noch nicht gespeichert' : `${openModes} Änderungen noch nicht gespeichert`}</p>{/if}
               <Button type="submit" size="sm" class="min-h-9" disabled={busy !== null || !modesDirty}>Speichern</Button>
             </div>
           {/if}
