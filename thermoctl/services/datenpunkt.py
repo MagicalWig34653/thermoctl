@@ -253,6 +253,10 @@ def discard_kept(root: Path) -> None:
     remaining = []
     for path in _kept(root):
         if path.name.startswith(_KEPT_PREFIX) and path.is_dir() and not path.is_symlink():
+            if any(path.parent.glob("*.restore-pending")):
+                # A restore beside it is unfinished: this may be the only original.
+                remaining.append(path)
+                continue
             try:
                 shutil.rmtree(path)
             except PermissionError:
@@ -322,6 +326,8 @@ def _restore_interrupted(url: URL) -> bool:
 
 def _revision(url: URL) -> str | None:
     """The single Alembic revision stamped in the database, if there is one."""
+    if url.get_backend_name() == "sqlite" and not sqlite_path(url).exists():
+        return None  # connecting would create an empty file
     engine = create_engine(url)
     try:
         heads = database_heads(engine)
@@ -330,17 +336,12 @@ def _revision(url: URL) -> str | None:
     return heads[0] if len(heads) == 1 else None
 
 
-def _incompatible_migration_since(url: URL, revision: object) -> bool:
-    """Whether a migration marked `n_minus_1_ausnahme` ran since the data point.
+def _marked_migration_between(revision: str, current: str | None) -> bool:
+    """Whether a migration marked `n_minus_1_ausnahme` lies between two revisions.
 
     Needs the migration directory of the image that ran it (see docs/datenpunkt.md).
     """
-    _code_head()
-    if _restore_interrupted(url):
-        # The swap may already have put the old revision back; let the repeat finish.
-        return True
-    current = _revision(url)
-    if not isinstance(revision, str) or current is None:
+    if current is None:
         return False
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     try:
@@ -348,6 +349,50 @@ def _incompatible_migration_since(url: URL, revision: object) -> bool:
     except (CommandError, RevisionError):
         return False
     return any(getattr(script.module, "n_minus_1_ausnahme", None) for script in applied)
+
+
+def _undo_needs_db(root: Path, url: URL, name: str, revision: object) -> bool:
+    """Whether `migration-nicht-rueckfallfaehig` still has to replace the database.
+
+    False means it already is at the point's revision, so a repeat (lost exit code,
+    unfinished radio part) ends successfully without touching newer data.
+    """
+    _code_head()
+    if name != max(_points(root), key=_sequence).name:
+        raise DatenpunktFehler(
+            "Mit diesem Grund nur den jüngsten Datenpunkt zurückspielen: Ein älterer verwirft "
+            "auch Daten aus bereits bestätigten Updates."
+        )
+    if _restore_interrupted(url):
+        return True
+    if not isinstance(revision, str):
+        raise DatenpunktFehler(
+            "Der Datenpunkt nennt keinen Migrationsstand; ob seitdem eine nicht rückfallfähige "
+            "Migration lief, ist nicht prüfbar. Die Datenbank bleibt, wie sie ist."
+        )
+    current = _revision(url)
+    if current == revision:
+        return False
+    if not _marked_migration_between(revision, current):
+        raise DatenpunktFehler(
+            "Seit dem Datenpunkt ist keine als nicht rückfallfähig gekennzeichnete Migration "
+            "erkennbar. Bei fehlgeschlagener Migration: --grund migration-fehlgeschlagen; bei "
+            "beschädigter Datei: --grund db-beschaedigt; sonst bleibt die Datenbank "
+            "(--grund rollback)."
+        )
+    return True
+
+
+def _db_done_radio_open(url: URL, radio: dict[str, Path], damaged: list[str]) -> bool:
+    """A repeat of `db-beschaedigt` whose SQLite part succeeded before a radio part broke."""
+    if url.get_backend_name() != "sqlite":
+        return False
+    target = sqlite_path(url)
+    return (
+        any(restore_marker(radio[part]).exists() for part in damaged)
+        and not restore_marker(target).exists()
+        and target.exists() and sqlite_valid(target)
+    )
 
 
 def _migration_failed(url: URL) -> bool:
@@ -476,19 +521,28 @@ def _publish_restore(
         raise DatenpunktFehler(
             "Wiederherstellung unter dem Konto ausführen, dem der Speicher gehört."
         ) from error
+    fresh = marker is not None and not marker.exists()
     if marker:
         # Until the new file is in place, nothing may start on an empty database.
         write_own(marker, "")
     if old_files:
-        staged.chmod(stat.S_IMODE(owner.st_mode))
-        previous = keep()
-        for old in old_files:
-            if old == target and old.is_file():
-                # The database path never goes missing: a release that does not
-                # know the marker would create an empty database there.
-                os.link(old, previous / old.name)
-            else:
-                old.rename(previous / old.name)
+        moved = False
+        try:
+            staged.chmod(stat.S_IMODE(owner.st_mode))
+            previous = keep()
+            for old in old_files:
+                if old == target and old.is_file():
+                    # The database path never goes missing: a release that does not
+                    # know the marker would create an empty database there.
+                    os.link(old, previous / old.name)
+                else:
+                    old.rename(previous / old.name)
+                    moved = True
+        except OSError:
+            # Nothing is gone (e.g. a storage that is a mount point): do not block it.
+            if marker and fresh and not moved:
+                marker.unlink(missing_ok=True)
+            raise
         sync_path(previous)
         # This boundary ensures that WAL/journal files from the previous DB cannot
         # reappear alongside the replacement after a power interruption.
@@ -535,20 +589,10 @@ def restore_point(
             "Migration erkennbar. Scheitert die neue Version im Beobachtungsfenster nach einer "
             "nicht rückfallfähigen Migration: --grund migration-nicht-rueckfallfaehig."
         )
-    if reason == "migration-nicht-rueckfallfaehig" and not manifest.get("revision"):
-        raise DatenpunktFehler(
-            "Der Datenpunkt nennt keinen Migrationsstand; ob seitdem eine nicht rückfallfähige "
-            "Migration lief, ist nicht prüfbar. Die Datenbank bleibt, wie sie ist."
-        )
-    if reason == "migration-nicht-rueckfallfaehig" and not _incompatible_migration_since(
-        url, manifest.get("revision"),
-    ):
-        raise DatenpunktFehler(
-            "Seit dem Datenpunkt ist keine als nicht rückfallfähig gekennzeichnete Migration "
-            "erkennbar. Bei fehlgeschlagener Migration: --grund migration-fehlgeschlagen; bei "
-            "beschädigter Datei: --grund db-beschaedigt; sonst bleibt die Datenbank "
-            "(--grund rollback)."
-        )
+    if reason == "migration-nicht-rueckfallfaehig":
+        db_requested = _undo_needs_db(root, url, name, manifest.get("revision"))
+    elif reason == "db-beschaedigt" and _db_done_radio_open(url, radio, damaged):
+        db_requested = False
 
     restored = []
     if db_requested:

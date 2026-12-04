@@ -117,7 +117,10 @@ der Ablage bzw. des Speichers.
 Bricht der Tausch eines Funkspeicherverzeichnisses ab, kann es fehlen und neben
 ihm bleibt `<verzeichnis>.restore-pending` liegen (der Tausch ist nicht atomar).
 Solange die Marke da ist, startet der Container die Matter-Bridge nicht, und
-`erstellen` sichert diesen Speicher nicht. Denselben Aufruf wiederholen. Ein
+`erstellen` sichert diesen Speicher nicht; der ersetzte Stand daneben wird auch
+bei `kopplung freigeben` nicht verworfen. Denselben Aufruf wiederholen. War das
+Verzeichnis dabei schon weg, gehört das neue danach dem Eigentümer des
+übergeordneten Verzeichnisses: bei eigenem Dienstkonto Eigentümer prüfen. Ein
 **eigenständiges Zigbee2MQTT kennt die Marke nicht**: Der Watchdog startet es nur
 nach Exitcode 0, sonst legt es ein neues, leeres Netz an.
 
@@ -154,7 +157,9 @@ Beobachtungsfenster**, ruft der Watchdog denselben Einmal-Container mit
 `--grund migration-nicht-rueckfallfaehig` auf. Der Befehl spielt nur zurück,
 wenn zwischen dem Migrationsstand des Datenpunkts (Feld `revision` im Manifest)
 und dem der DB eine so gekennzeichnete Migration liegt oder ein früherer Versuch
-dieser Wiederherstellung unvollständig blieb. **Das Beobachtungsfenster prüft er
+dieser Wiederherstellung unvollständig blieb. Er nimmt dafür nur den jüngsten
+Datenpunkt. Steht die DB schon wieder auf dessen Migrationsstand (Wiederholung,
+verlorener Exitcode), endet er mit 0, ohne sie anzufassen. **Das Beobachtungsfenster prüft er
 nicht**: Wer den Grund angibt, sagt zu, dass es noch läuft; alle Daten seit dem
 Datenpunkt gehen verloren (`verlustminuten`).
 

@@ -1181,7 +1181,7 @@ def test_incompatible_migration_that_succeeded_can_be_undone(gateway, history, c
     assert read_rows(db) == [(1,)]
 
 
-@pytest.mark.parametrize("before, after", [("a1", "b2"), ("c3", "c3"), ("a1", "fremd")])
+@pytest.mark.parametrize("before, after", [("a1", "b2"), ("a1", "fremd")])
 def test_without_a_marked_migration_since_the_point_the_db_stays(
     gateway, history, capsys, before, after,
 ):
@@ -1195,6 +1195,132 @@ def test_without_a_marked_migration_since_the_point_the_db_stays(
         cli("wiederherstellen", point, *INCOMPATIBLE)
     assert "nicht rückfallfähig gekennzeichnete" in capsys.readouterr().err
     assert read_rows(db) == [(1,), (2,)]
+
+
+def test_repeating_a_finished_undo_succeeds_and_keeps_newer_data(gateway, history):
+    """The watchdog may lose the exit code: the repeat must end with 0 and change nothing."""
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    _stamp(db, "c3")
+    assert cli("wiederherstellen", point, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
+    _measurements(db, 3)  # written by the old release afterwards
+    assert cli("wiederherstellen", point, *INCOMPATIBLE)["wiederhergestellt"] == []
+    assert read_rows(db) == [(1,), (3,)]
+
+
+@pytest.mark.parametrize("reason", [
+    "migration-nicht-rueckfallfaehig", "db-beschaedigt",
+])
+def test_radio_part_interrupted_after_the_db_can_be_repeated(
+    gateway, history, tmp_path, monkeypatch, reason,
+):
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    _measurements(db, 1)
+    matter = tmp_path / "matter"
+    matter.mkdir()
+    (matter / "storage.json").write_text("fabric")
+    radio = ("--matter", str(matter))
+    point = cli("erstellen", *radio, "--funkspeicher-gestoppt")["datenpunkt"]
+    if reason == "db-beschaedigt":
+        db.write_bytes(b"kaputt" * 200)
+    else:
+        _stamp(db, "c3")
+    restore = ("wiederherstellen", point, "--grund", reason, "--beschaedigt", "matter", *radio,
+               "--dienste-gestoppt")
+    rename = Path.rename
+
+    def power_cut(self, target):
+        if self.name == "matter" and Path(target) == matter:
+            raise OSError("Stromausfall")
+        return rename(self, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", power_cut)
+        with pytest.raises(SystemExit, match="1"):
+            cli(*restore)
+    assert cli(*restore)["wiederhergestellt"] == ["matter"]
+    assert read_rows(db) == [(1,)]
+    assert not Path(f"{matter}.restore-pending").exists()
+
+
+def test_only_the_newest_point_may_undo_a_migration(gateway, history, capsys):
+    """An older point would also discard data from long confirmed updates."""
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    older = cli("erstellen")["datenpunkt"]
+    cli("erstellen")
+    _stamp(db, "c3")
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", older, *INCOMPATIBLE)
+    assert "jüngsten Datenpunkt" in capsys.readouterr().err
+
+
+def test_a_missing_database_is_not_created_by_the_check(gateway, history, capsys):
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    point = cli("erstellen")["datenpunkt"]
+    db.unlink()
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", point, *INCOMPATIBLE)
+    assert not db.exists()
+
+
+def _radio_point(tmp_path, cli):
+    matter = tmp_path / "matter"
+    matter.mkdir()
+    (matter / "storage.json").write_text("fabric")
+    radio = ("--matter", str(matter))
+    point = cli("erstellen", *radio, "--funkspeicher-gestoppt")["datenpunkt"]
+    return matter, ("wiederherstellen", point, "--grund", "rollback", "--beschaedigt", "matter",
+                    *radio, "--dienste-gestoppt")
+
+
+@pytest.mark.parametrize("cleanup", [("kopplung", "freigeben"), ("erstellen",)])
+def test_replaced_state_stays_while_a_restore_is_unfinished(
+    gateway, tmp_path, monkeypatch, cleanup,
+):
+    """It is the only copy of the replaced radio keys until the repeat has run."""
+    db, _, cli = gateway
+    _measurements(db, 1)
+    matter, restore = _radio_point(tmp_path, cli)
+    rename = Path.rename
+
+    def power_cut(self, target):
+        if self.name == "matter" and Path(target) == matter:
+            raise OSError("Stromausfall")
+        return rename(self, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", power_cut)
+        with pytest.raises(SystemExit, match="1"):
+            cli(*restore)
+    kept = list(tmp_path.glob(".vor-wiederherstellung-*"))
+    assert kept
+    cli(*cleanup)
+    assert all(path.exists() for path in kept)
+
+
+def test_no_marker_stays_when_nothing_was_moved(gateway, tmp_path, monkeypatch):
+    """A storage that cannot be renamed (mount point) is untouched: do not block it."""
+    db, _, cli = gateway
+    _measurements(db, 1)
+    matter, restore = _radio_point(tmp_path, cli)
+    rename = Path.rename
+
+    def busy(self, target):
+        if self == matter:
+            raise OSError("Device or resource busy")
+        return rename(self, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", busy)
+        with pytest.raises(SystemExit, match="1"):
+            cli(*restore)
+    assert (matter / "storage.json").read_text() == "fabric"
+    assert not Path(f"{matter}.restore-pending").exists()
 
 
 def test_a_database_without_a_stamp_is_not_replaced(gateway, history, capsys):
