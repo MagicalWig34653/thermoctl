@@ -1817,6 +1817,45 @@ def test_e2e_first_view_returns_when_the_reset_scroll_comes_after_the_shrink(
         page.context.close()
 
 
+@pytest.mark.parametrize("key", ["ArrowDown", "ArrowRight"])
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_first_view_returns_when_the_area_is_resized_right_after_a_key(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], key: str
+) -> None:
+    """Codex-Nachprüfung zu 69407f26: Eine Taste kurz vor einem schnellen Breit–Schmal-Wechsel
+    macht das Zurücksetzen des Browsers nicht zu eigenem Verschieben. ArrowDown verschiebt
+    seitlich gar nicht; ArrowRight verschiebt, doch eine Größenänderung ist nie Verschieben durch
+    den Nutzer. Danach steht wieder der erste Ausschnitt da."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        container = page.get_by_test_id("zg-scroll")
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        page.wait_for_timeout(300)
+        wanted = container.evaluate(_SCROLL_STATE)["scrollLeft"]
+        assert wanted > 0
+
+        container.focus()
+        page.keyboard.press(key)
+        page.wait_for_timeout(300)  # noch innerhalb einer Sekunde nach der Taste
+        moved = container.evaluate(_SCROLL_STATE)["scrollLeft"]
+        assert (moved == wanted) == (key == "ArrowDown"), moved
+        result = container.evaluate(_CLAMP_SCROLL_AFTER_THE_SHRINK)
+        assert result["clamps"] >= 1, result  # das Zurücksetzen fand wirklich statt
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        assert _clipped(page, "[data-node][data-weak=true]") == []
+        assert errors == []
+    finally:
+        page.context.close()
+
+
 _SCROLLABLE_REGIONS_WITHOUT_KEYBOARD = """() => {
     // Nachbau der axe-Regel „scrollable-region-focusable“: Jeder Bereich, der sich verschieben
     // lässt, ist selbst fokussierbar oder enthält etwas Fokussierbares.

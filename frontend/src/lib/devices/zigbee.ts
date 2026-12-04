@@ -123,16 +123,19 @@ export function initialAlignment(el: ScrollArea, target: () => number) {
   };
 }
 
-const SCROLL_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
+// Nur Tasten, die seitlich verschieben (können); Pfeil hoch/runter verschieben das Diagramm nicht.
+const SCROLL_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
 /** So lange nach Mausrad, Taste oder Loslassen des Zeigers gilt ein Scroll-Ereignis als Folge davon. */
 export const USER_INPUT_WINDOW_MS = 1000;
 
 /** Erkennt eigenes Verschieben am Scrollbereich an echter Eingabe statt am Scroll-Ereignis allein:
  *  Ein Scroll-Ereignis zählt (`onUser`), solange ein Zeiger auf dem Bereich gedrückt ist (Ziehen an
- *  der Leiste, Wischen) oder bis `USER_INPUT_WINDOW_MS` nach Mausrad, einer Verschiebetaste im
- *  Bereich (Pfeile, Bild auf/ab, Pos1/Ende) oder dem Loslassen des Zeigers (Nachlaufen beim
- *  Wischen). Ein Scrollen durch die Seite selbst oder das Zurücksetzen durch den Browser zählt nie
- *  (Codex-Nachprüfung Runde 7). */
+ *  der Leiste, Wischen) oder bis `USER_INPUT_WINDOW_MS` nach Mausrad, einer seitlichen
+ *  Verschiebetaste im Bereich (Pfeil links/rechts, Bild auf/ab, Pos1/Ende) oder dem Loslassen des
+ *  Zeigers (Nachlaufen beim Wischen). Eine Größenänderung des Bereichs (`resized`) schließt dieses
+ *  Fenster sofort: Ein Zurücksetzen durch den Browser kurz nach einer Eingabe ist kein Verschieben
+ *  durch den Nutzer. Ein Scrollen durch die Seite selbst oder das Zurücksetzen durch den Browser
+ *  zählt nie (Codex-Nachprüfung Runde 7 und zu 69407f26). */
 export function userScrollDetector(onUser: () => void, now: () => number = () => performance.now()) {
   let pointerDown = false;
   let inputAt = -Infinity;
@@ -147,6 +150,9 @@ export function userScrollDetector(onUser: () => void, now: () => number = () =>
       if (!down && !pointerDown) return;
       pointerDown = down;
       if (!down) inputAt = now();
+    },
+    resized() {
+      inputAt = -Infinity;
     },
     scroll() {
       if (pointerDown || now() - inputAt <= USER_INPUT_WINDOW_MS) onUser();

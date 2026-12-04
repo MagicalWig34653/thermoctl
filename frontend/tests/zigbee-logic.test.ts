@@ -497,41 +497,85 @@ test('Eigenes Verschieben (Codex-Nachprüfung Runde 7): nur nach echter Eingabe 
   const d = userScrollDetector(() => { user += 1; }, () => clock.t);
   d.scroll(); // gesetzt vom Programm oder vom Browser zurückgesetzt
   assert.equal(user, 0);
-  d.key('a'); // Taste, die nicht verschiebt
-  d.scroll();
-  assert.equal(user, 0);
-  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']) {
+  for (const key of ['a', 'ArrowUp', 'ArrowDown', 'Tab']) { // verschieben nicht seitlich
+    d.key(key);
+    d.scroll();
+    assert.equal(user, 0, key);
+  }
+  for (const key of ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']) {
     const n = user;
     d.key(key);
     d.scroll();
     assert.equal(user, n + 1, key);
+    clock.t += USER_INPUT_WINDOW_MS + 1;
   }
-  assert.equal(user, 8);
+  assert.equal(user, 6);
   // Rad: das folgende Scrollen zählt, eines lange danach nicht mehr (etwa Zurücksetzen nach Resize).
   d.wheel();
   clock.t += USER_INPUT_WINDOW_MS;
   d.scroll();
-  assert.equal(user, 9);
+  assert.equal(user, 7);
   clock.t += 1;
   d.scroll();
-  assert.equal(user, 9);
+  assert.equal(user, 7);
   // Loslassen eines Zeigers, der nicht auf dem Bereich gedrückt wurde (Klick anderswo), zählt nicht.
   clock.t += 60_000;
   d.pointer(false);
   d.scroll();
-  assert.equal(user, 9);
+  assert.equal(user, 7);
   // Zeiger (Ziehen am Balken, Wischen): solange gedrückt, zählt jedes Scrollen; kurz danach noch
   // (Nachlauf beim Wischen), später nicht mehr.
   d.pointer(true);
   clock.t += 30_000;
   d.scroll();
-  assert.equal(user, 10);
+  assert.equal(user, 8);
   d.pointer(false);
   d.scroll();
-  assert.equal(user, 11);
+  assert.equal(user, 9);
   clock.t += USER_INPUT_WINDOW_MS + 1;
   d.scroll();
-  assert.equal(user, 11);
+  assert.equal(user, 9);
+});
+
+test('Eigenes Verschieben (Codex-Nachprüfung zu 69407f26): eine Größenänderung schließt das Eingabefenster', () => {
+  // Taste, dann sofort schnelles Breit–Schmal: Das Zurücksetzen des Browsers fällt in die Sekunde
+  // nach der Taste, ist aber kein Verschieben durch den Nutzer.
+  for (const input of ['ArrowRight', 'wheel', 'pointer'] as const) {
+    let user = 0;
+    const clock = { t: 10_000 };
+    const d = userScrollDetector(() => { user += 1; }, () => clock.t);
+    if (input === 'wheel') d.wheel();
+    else if (input === 'pointer') { d.pointer(true); d.pointer(false); }
+    else d.key(input);
+    clock.t += 300;
+    d.resized();
+    d.scroll();
+    assert.equal(user, 0, input);
+    // Neue Eingabe danach zählt wieder.
+    d.wheel();
+    d.scroll();
+    assert.equal(user, 1, input);
+  }
+});
+
+test('Anfangsausschnitt (Codex-Nachprüfung zu 69407f26): ArrowDown, dann schnelles Breit–Schmal, der Ausschnitt kommt wieder', () => {
+  const el = area(300, 600);
+  const { a, d, clock } = wired(el);
+  a.measure();
+  clock.t += 5_000;
+  d.key('ArrowDown');
+  clock.t += 300;
+  el.clientWidth = 934; // breit: alles passt
+  el.scrollWidth = 934;
+  d.resized();
+  assert.equal(a.measure(), false);
+  el.clientWidth = 300; // schon wieder schmal ...
+  el.scrollWidth = 600;
+  el.scrollLeft = 0; // ... und jetzt erst das Zurücksetzen des Browsers
+  d.scroll();
+  d.resized();
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260);
 });
 
 test('Anfangsausschnitt (Codex-Nachprüfung Runde 7): schon 1 px Überstand ist verschiebbar, eigenes Verschieben bleibt', () => {

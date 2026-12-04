@@ -158,14 +158,19 @@
     const el = scroller;
     if (!el) return;
     const a = initialAlignment(el, () => firstView(el));
-    const check = () => (scrollable = a.measure());
+    const d = userScrollDetector(() => a.userScrolled());
+    const check = () => {
+      // Eine Größenänderung ist nie eigenes Verschieben: Ein Zurücksetzen durch den Browser kurz
+      // nach einer Taste zählt so nicht (Codex-Nachprüfung zu 69407f26).
+      d.resized();
+      scrollable = a.measure();
+    };
     // Bereich und Diagramm beobachten: Verschiebbar wird es, wenn der Bereich schmaler oder das
     // Diagramm breiter wird.
     const observer = new ResizeObserver(check);
     observer.observe(el);
     const svg = el.querySelector('svg');
     if (svg) observer.observe(svg);
-    const d = userScrollDetector(() => a.userScrolled());
     const scrolled = () => d.scroll();
     const wheel = () => d.wheel();
     const key = (e: KeyboardEvent) => d.key(e.key);
