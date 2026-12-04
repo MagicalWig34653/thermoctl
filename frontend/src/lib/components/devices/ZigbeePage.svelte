@@ -7,7 +7,7 @@
   import { toFailure } from '$lib/rooms/logic';
   import {
     DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    diagramLabel, initialAlignment, initialScrollLeft, userScrollDetector, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    diagramLabel, initialAlignment, initialScrollLeft, userScrollDetector, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge, roomsLabel,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
   import {
@@ -535,7 +535,7 @@
                 <button type="button" title={n.name} class="min-h-9 max-w-full truncate rounded px-1 text-left font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none" aria-pressed={selected?.kind === 'node' && selected.id === n.id} onclick={() => toggleNode(n.id)}>{n.name}</button>
               </span>
               <span role="cell"><span class="mr-1 lg:hidden text-muted-foreground">Art: </span>{KIND_LABEL[n.kind]}</span>
-              <span role="cell" class="min-w-0 truncate"><span class="mr-1 lg:hidden text-muted-foreground">Räume: </span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
+              <span role="cell" class="min-w-0 truncate"><span class="mr-1 lg:hidden text-muted-foreground">{roomsLabel(n.rooms.length)}</span>{n.rooms.length ? n.rooms.join(', ') : '—'}</span>
               <span role="cell" class="flex flex-wrap items-center gap-x-2">
                 <span class="lg:hidden text-muted-foreground">Bester LQI</span>
                 {#if n.kind === 'coordinator'}

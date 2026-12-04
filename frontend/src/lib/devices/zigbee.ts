@@ -47,6 +47,12 @@ export const KIND_LABEL: Record<ZigbeeNode['kind'], string> = {
   end_device: 'Endgerät',
 };
 
+/** Beschriftung der Raumspalte in der schmalen Ansicht: „Raum:“ bei genau einem Raum, sonst „Räume:“
+ *  (ohne Raum folgt „—“, wie unter der Spaltenüberschrift „Räume“). Abnahme Runde 8. */
+export function roomsLabel(count: number): string {
+  return count === 1 ? 'Raum:' : 'Räume:';
+}
+
 /** Schwächste zuerst: ohne Verbindung ganz vorn, der Koordinator ganz hinten, sonst nach Name. */
 export function nodesWeakestFirst(nodes: ZigbeeNode[]): ZigbeeNode[] {
   const key = (n: ZigbeeNode) => (n.kind === 'coordinator' ? Infinity : (n.best_lqi ?? -1));

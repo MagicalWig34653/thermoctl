@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
   DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, SCROLL_SLIDE_MS, USER_INPUT_WINDOW_MS, canRefresh, diagramLabel, initialAlignment, userScrollDetector, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
-  qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
+  qualityLabel, qualityOfLqi, refreshFailure, roomsLabel, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { PageNotice } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
@@ -735,4 +735,14 @@ test('Vorlesetext des Diagramms (Codex-Kreuzreview Runde 7): Einzahl und Mehrzah
     'Netzdiagramm mit 1 Gerät und 0 Verbindungen, 0 schwache Verbindungen, 0 schwache Geräte. '
       + 'Alle Geräte stehen in der Liste darunter.',
   );
+});
+
+test('Raumbeschriftung in der Geräteliste (Abnahme Runde 8): „Raum:“ bei einem Raum, sonst „Räume:“', () => {
+  assert.equal(roomsLabel(1), 'Raum:');
+  assert.equal(roomsLabel(2), 'Räume:');
+  assert.equal(roomsLabel(3), 'Räume:');
+  // Ohne Raum steht „—“ dahinter; „Räume: —“ wie die Spaltenüberschrift „Räume“.
+  assert.equal(roomsLabel(0), 'Räume:');
+  // Jeder Knoten der Fixtures bekommt die Form, die zu seiner Raumzahl passt.
+  for (const n of fixture('ok').nodes) assert.equal(roomsLabel(n.rooms.length), n.rooms.length === 1 ? 'Raum:' : 'Räume:');
 });

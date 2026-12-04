@@ -784,13 +784,15 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         expect(diagram.locator("text", has_text="Repeater nötig?").first).to_be_visible()
         keller = page.locator("[data-row]").filter(has_text="Keller Heizung")
         # Raumname aus der Datenbank des Servers, nicht aus dem Knotennamen: Der Raum heißt
-        # „Keller“, der Knoten „Keller Heizung“ -- die Spalte „Räume“ trägt nur den Raum.
-        expect(keller.get_by_role("cell").nth(2)).to_have_text(re.compile(r"(Räume: )?Keller$"))
+        # „Keller“, der Knoten „Keller Heizung“ -- die Spalte „Räume“ trägt nur den Raum. Die
+        # Beschriftung in der schmalen Ansicht (breit ausgeblendet, im Text aber vorhanden) steht
+        # bei einem Raum in der Einzahl (Abnahme Runde 8).
+        expect(keller.get_by_role("cell").nth(2)).to_have_text(re.compile(r"^Raum:\s*Keller\s*$"))
         expect(keller).to_contain_text("Repeater nötig?")
         rooms = lambda name: (  # noqa: E731
             page.locator("[data-row]").filter(has_text=name).get_by_role("cell").nth(2)
         )
-        expect(rooms("Küche Heizung")).to_have_text(re.compile(r"(Räume: )?Küche$"))
+        expect(rooms("Küche Heizung")).to_have_text(re.compile(r"^Raum:\s*Küche\s*$"))
         expect(rooms("Verwaist")).to_have_text(re.compile(r"—$"))
         expect(page.get_by_text("Die Karte erscheint", exact=False)).to_have_count(0)
         expect(page.get_by_text("Abstand zum Koordinator", exact=False).first).to_be_visible()
@@ -808,10 +810,13 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         page.get_by_role("button", name="Nach Räumen gruppieren").click()
         room = page.locator("[data-room-group]").get_by_text("Keller", exact=True).first
         expect(room).to_be_visible()
+        if width < 1024:  # Beschriftung nur in der schmalen Ansicht sichtbar
+            expect(keller.get_by_text("Raum:", exact=True)).to_be_visible()
         _shot(
             page, scheme, width, "gruppiert",
-            "Die Liste ist nach Räumen gruppiert (Keller, Küche, Ohne Raum), "
-            "jede Gruppe mit eigener Überschrift.",
+            "Runde 8: Bei einem Raum heißt die Beschriftung in der schmalen Ansicht „Raum:“, nicht "
+            "„Räume:“ (breit steht nur die Spaltenüberschrift „Räume“). Die Liste ist nach Räumen "
+            "gruppiert (Keller, Küche, Ohne Raum), jede Gruppe mit eigener Überschrift.",
             page.get_by_test_id("zg-table"),
         )
         page.get_by_role("button", name="Schwächste zuerst").click()
@@ -2256,7 +2261,7 @@ def test_e2e_external_source_request_goes_to_the_external_broker_and_shows_the_m
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
         assert page.locator("[data-node]").count() == 5
         keller = page.locator("[data-row]").filter(has_text="Keller Heizung")
-        expect(keller.get_by_role("cell").nth(2)).to_have_text(re.compile(r"(Räume: )?Keller$"))
+        expect(keller.get_by_role("cell").nth(2)).to_have_text(re.compile(r"^Raum:\s*Keller\s*$"))
         _no_horizontal_scroll(page)
         ours = [t for t in broker.published_topics() if t.startswith(f"{EXTERNAL_BASE}/")]
         assert ours == [broker.request_topic]
