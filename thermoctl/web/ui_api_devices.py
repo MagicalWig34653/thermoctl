@@ -307,6 +307,7 @@ def _zigbee_map_body(request: Request, session: Session) -> Json:
         "next_request_at": _utc(state.next_request_at),
         "min_interval_s": zmap.MIN_INTERVAL_S,
         "error": state.error,
+        "error_source": state.error_source,
         "summary": asdict(summary),
         "nodes": [
             {

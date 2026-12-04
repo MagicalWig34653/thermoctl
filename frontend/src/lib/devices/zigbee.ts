@@ -226,19 +226,42 @@ const CONNECTIONS_LABEL = (() => {
   return `${area?.label ?? 'System & Betrieb'} › ${page?.label ?? 'Verbindungen'}`;
 })();
 
-const RETRY_WAY = 'in ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.';
+const RETRY = 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von';
+/** Rohtext von thermoctl selbst, wenn es eine Antwort über den Grenzen verwirft (`TOO_LARGE_MESSAGE`). */
+const TOO_LARGE = 'Antwort zu groß';
 
-/** Deutscher Satz zum Fehler von Zigbee2MQTT: bekannte Rohtexte (beschäftigt, keine Antwort)
- *  mit eigener Ursache, sonst allgemein. Der Rohtext selbst bleibt nur als Detail. */
+// Nur eindeutige Formen gelten als Ursache, sonst allgemein (keine Vermutung). Die Beispiele im
+// Repository sind nachgebildet, nicht aufgezeichnet (tests/fixtures/zigbee_networkmap/README.md):
+// „Coordinator busy“ wie in `fehler.json`; Zeitüberschreitungen in den Formen von zigbee-herdsman
+// („Timeout - … after 10000ms“, „SRSP - ZDO - mgmtLqiReq after 6000ms“) und „timed out“/„did not
+// respond“. „Router busy“ oder „Invalid timeout setting“ fallen bewusst nicht darunter.
+const COORDINATOR_BUSY = /\bcoordinator\s+(?:is\s+)?busy\b/i;
+const TIMED_OUT = /(?:^|:\s*)timeout(?:$|\s+-|\s+after\b|:)|\btimed\s+out\b|\b(?:did\s+not|didn't)\s+respond\b|\bafter\s+\d+\s?ms$/i;
+
+/** Deutscher Satz zum Fehler von Zigbee2MQTT: eindeutig erkannte Rohtexte (Koordinator beschäftigt,
+ *  Zeitüberschreitung) mit Ursache, sonst ohne Vermutung. Der Rohtext selbst bleibt nur als Detail. */
 function z2mErrorText(raw: string | null): string {
   const head = 'Zigbee2MQTT konnte die Netzkarte nicht erstellen';
-  if (raw && /\bbusy\b/i.test(raw)) {
-    return `${head}: Der Koordinator ist gerade beschäftigt. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.`;
+  const way = `${RETRY} Zigbee2MQTT prüfen.`;
+  if (raw === null) return `${head} und hat keinen Grund genannt. ${way}`;
+  if (COORDINATOR_BUSY.test(raw)) return `${head}: Der Koordinator ist gerade beschäftigt. ${way}`;
+  if (TIMED_OUT.test(raw)) {
+    return /\bcoordinator\b/i.test(raw)
+      ? `${head}: Der Koordinator hat nicht rechtzeitig geantwortet. ${way}`
+      : `${head}: Bei der Abfrage kam eine Antwort nicht rechtzeitig. ${way}`;
   }
-  if (raw && /time[ds]?[ -]?out|did not respond|no response|not responding/i.test(raw)) {
-    return `${head}: Der Koordinator hat nicht rechtzeitig geantwortet. Meist ist er gerade ausgelastet; ${RETRY_WAY}`;
+  return `${head}. ${way}`;
+}
+
+/** Deutscher Satz zu einem Fehler, den thermoctl selbst erzeugt hat (keine Meldung von Zigbee2MQTT). */
+function ownErrorText(raw: string | null): string {
+  const way = `${RETRY} thermoctl prüfen.`;
+  if (raw === TOO_LARGE) {
+    return 'thermoctl hat die Antwort von Zigbee2MQTT verworfen: Sie ist größer, als thermoctl für eine '
+      + 'Netzkarte zulässt (Datenmenge, Zahl der Geräte oder der Verbindungen). Eine gekürzte Karte sähe '
+      + `vollständig aus, deshalb übernimmt thermoctl sie nicht. ${way}`;
   }
-  return `${head}. Meist ist der Koordinator gerade beschäftigt; ${RETRY_WAY}`;
+  return `thermoctl hat die Antwort von Zigbee2MQTT nicht übernommen. ${way}`;
 }
 
 /** Hinweis über der Karte. `connections`: Die Person darf „Verbindungen“ öffnen (dann als
@@ -269,10 +292,11 @@ export function pageNotice(
   if (map.state === 'error') {
     const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
     const raw = map.error?.trim() || null;
+    const own = map.error_source === 'thermoctl';
     return {
       tone: 'error',
-      text: `${z2mErrorText(raw)}${older}`,
-      detail: raw ? `Meldung von Zigbee2MQTT: ${raw}` : null,
+      text: `${own ? ownErrorText(raw) : z2mErrorText(raw)}${older}`,
+      detail: raw ? `Meldung von ${own ? 'thermoctl' : 'Zigbee2MQTT'}: ${raw}` : null,
     };
   }
   if (map.state === 'requested') {

@@ -152,43 +152,81 @@ test('Statusabzeichen und Hinweise für alle vier Zustände', () => {
   assert.equal(LQI_NOTE, 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.');
 });
 
-test('Fehler von Zigbee2MQTT: deutscher Satz mit Ursache und Weg, der Rohtext nur als Detail', () => {
-  const base = fixture('error');
-  const WAY = /in ein paar Minuten erneut abrufen\. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen\./i;
-  // Zeitüberschreitung („did not respond“, „timed out“, „Timeout“), mit älterer Karte.
+test('Fehler von Zigbee2MQTT: deutscher Satz, Ursache nur bei eindeutigem Rohtext, der Rohtext nur als Detail', () => {
+  const base: ZigbeeMap = { ...fixture('error'), error_source: 'zigbee2mqtt' };
+  const WAY = /In ein paar Minuten erneut abrufen\. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen\./;
+  const head = 'Zigbee2MQTT konnte die Netzkarte nicht erstellen';
+  // Zeitüberschreitung, die den Koordinator nennt (Fixture), mit älterer Karte.
   const late = pageNotice(base)!;
   assert.equal(
     late.text,
-    'Zigbee2MQTT konnte die Netzkarte nicht erstellen: Der Koordinator hat nicht rechtzeitig geantwortet. '
-      + 'Meist ist er gerade ausgelastet; in ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll '
+    `${head}: Der Koordinator hat nicht rechtzeitig geantwortet. In ein paar Minuten erneut abrufen. `
+      + 'Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen. Angezeigt wird die ältere Karte.',
+  );
+  assert.doesNotMatch(late.text, /coordinator|failed|request|Meist/i, 'kein Rohtext, keine erfundene Ursache');
+  assert.equal(late.detail, 'Meldung von Zigbee2MQTT: Network map request failed: coordinator did not respond');
+  // Zeitüberschreitung ohne Absender (Formen aus zigbee-herdsman): keine Behauptung über den Koordinator.
+  for (const raw of ['Timeout - 0x1234 after 10000ms', 'Failed to execute networkmap: Timeout', 'networkmap timed out', 'SRSP - ZDO - mgmtLqiReq after 6000ms']) {
+    const n = pageNotice({ ...base, nodes: [], error: raw })!;
+    assert.equal(
+      n.text,
+      `${head}: Bei der Abfrage kam eine Antwort nicht rechtzeitig. In ein paar Minuten erneut abrufen. `
+        + 'Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.',
+      raw,
+    );
+    assert.equal(n.detail, `Meldung von Zigbee2MQTT: ${raw}`, raw);
+  }
+  // Der Koordinator ist beschäftigt, ohne ältere Karte: kein Hinweis auf eine ältere Karte.
+  for (const raw of ['Failed to execute networkmap: Coordinator busy', 'Coordinator is busy']) {
+    const busy = pageNotice({ ...base, nodes: [], links: [], error: raw })!;
+    assert.equal(
+      busy.text,
+      `${head}: Der Koordinator ist gerade beschäftigt. In ein paar Minuten erneut abrufen. `
+        + 'Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.',
+      raw,
+    );
+    assert.equal(busy.detail, `Meldung von Zigbee2MQTT: ${raw}`);
+  }
+  // Ähnliche Wörter, aber keine dieser Ursachen: allgemeiner Satz ohne Vermutung, Rohtext als Detail.
+  const general = `${head}. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.`;
+  for (const raw of ['Router busy', 'Invalid timeout setting', 'Something unexpected']) {
+    const other = pageNotice({ ...base, nodes: [], error: raw })!;
+    assert.equal(other.text, general, raw);
+    assert.doesNotMatch(other.text, /Koordinator|rechtzeitig|beschäftigt|Meist/, raw);
+    assert.equal(other.detail, `Meldung von Zigbee2MQTT: ${raw}`);
+  }
+  // Ohne Rohtext: sagt, dass kein Grund genannt wurde, und kein Detail (kein „ohne Angabe“, kein „null“).
+  const bare = pageNotice({ ...base, error: null })!;
+  assert.equal(
+    bare.text,
+    `${head} und hat keinen Grund genannt. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll `
       + 'von Zigbee2MQTT prüfen. Angezeigt wird die ältere Karte.',
   );
-  assert.doesNotMatch(late.text, /coordinator|failed|request/i, 'kein englischer Rohtext in der Hauptaussage');
-  assert.equal(late.detail, 'Meldung von Zigbee2MQTT: Network map request failed: coordinator did not respond');
-  for (const raw of ['Timeout - 0x1234 after 10000ms', 'networkmap timed out']) {
-    assert.match(pageNotice({ ...base, error: raw })!.text, /nicht rechtzeitig geantwortet/, raw);
-  }
-  // Beschäftigt, ohne ältere Karte: kein Hinweis auf eine ältere Karte.
-  const busy = pageNotice({ ...base, nodes: [], links: [], error: 'Failed to execute networkmap: Coordinator busy' })!;
+  assert.equal(bare.detail ?? null, null);
+  for (const n of [late, bare]) assert.match(n.text, WAY);
+});
+
+test('Eigener Fehler von thermoctl (Antwort zu groß): thermoctl als Quelle, Grund und Weg, nicht als Meldung von Zigbee2MQTT', () => {
+  const base: ZigbeeMap = { ...fixture('error'), error: 'Antwort zu groß', error_source: 'thermoctl' };
+  const big = pageNotice(base)!;
+  assert.equal(big.tone, 'error');
   assert.equal(
-    busy.text,
-    'Zigbee2MQTT konnte die Netzkarte nicht erstellen: Der Koordinator ist gerade beschäftigt. '
-      + 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.',
+    big.text,
+    'thermoctl hat die Antwort von Zigbee2MQTT verworfen: Sie ist größer, als thermoctl für eine Netzkarte '
+      + 'zulässt (Datenmenge, Zahl der Geräte oder der Verbindungen). Eine gekürzte Karte sähe vollständig aus, '
+      + 'deshalb übernimmt thermoctl sie nicht. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das '
+      + 'Protokoll von thermoctl prüfen. Angezeigt wird die ältere Karte.',
   );
-  assert.equal(busy.detail, 'Meldung von Zigbee2MQTT: Failed to execute networkmap: Coordinator busy');
-  // Unbekannter Rohtext: allgemeiner Satz, Rohtext als Detail.
-  const other = pageNotice({ ...base, nodes: [], error: 'Something unexpected' })!;
+  assert.equal(big.detail, 'Meldung von thermoctl: Antwort zu groß');
+  assert.doesNotMatch(`${big.text} ${big.detail}`, /Meldung von Zigbee2MQTT|Zigbee2MQTT konnte/);
+  // Ein anderer eigener Fehler: ebenfalls thermoctl als Quelle, ohne erfundene Ursache.
+  const other = pageNotice({ ...base, nodes: [], error: 'Unbekannt' })!;
   assert.equal(
     other.text,
-    'Zigbee2MQTT konnte die Netzkarte nicht erstellen. Meist ist der Koordinator gerade beschäftigt; '
-      + 'in ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.',
+    'thermoctl hat die Antwort von Zigbee2MQTT nicht übernommen. In ein paar Minuten erneut abrufen. '
+      + 'Bleibt der Fehler, das Protokoll von thermoctl prüfen.',
   );
-  assert.equal(other.detail, 'Meldung von Zigbee2MQTT: Something unexpected');
-  // Ohne Rohtext gibt es kein Detail (kein „ohne Angabe“, kein „null“).
-  const bare = pageNotice({ ...base, error: null })!;
-  assert.match(bare.text, WAY);
-  assert.equal(bare.detail ?? null, null);
-  for (const n of [late, busy, other, bare]) assert.match(n.text, WAY);
+  assert.equal(other.detail, 'Meldung von thermoctl: Unbekannt');
 });
 
 test('MQTT aus: nennt den Weg zu „Verbindungen“ als Link, wer dort nicht hindarf, bekommt den Weg in Worten', () => {

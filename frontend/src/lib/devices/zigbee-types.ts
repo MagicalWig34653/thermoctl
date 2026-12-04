@@ -54,6 +54,9 @@ export interface ZigbeeMap {
   next_request_at: string | null;
   min_interval_s: number;
   error: string | null;
+  /** Wer `error` erzeugt hat: Zigbee2MQTT (Rohtext, kann fehlen) oder thermoctl selbst (etwa
+   *  „Antwort zu groß“: die Antwort wurde verworfen); `null` ohne Fehler. */
+  error_source: 'zigbee2mqtt' | 'thermoctl' | null;
   /** true: Anfrage älter als 180 s ohne neuere Antwort; `state` bleibt dann `ok`, die Karte ist die alte. */
   request_timed_out: boolean;
   summary: ZigbeeSummary;

@@ -12,6 +12,9 @@ error`. After `REQUEST_WINDOW_S` without an answer a request no longer counts as
 `requested`; with an old map `state` is then `ok` again. `request_timed_out` (bool) is true
 exactly while `requested_at` is set, older than `REQUEST_WINDOW_S` and no answer (map or
 error) arrived since -- so the UI can tell "old map, refresh failed" from "old map, fine".
+`error_source` says who produced `error`: `zigbee2mqtt` (its raw text, `error` may be null when
+it sent none) or `thermoctl` (thermoctl discarded the answer itself, e.g. `TOO_LARGE_MESSAGE`);
+null without an error. The UI must not present thermoctl's own text as a Zigbee2MQTT message.
 """
 
 import json
@@ -45,6 +48,7 @@ REQUEST_PAYLOAD = '{"type":"raw","routes":false}'
 Kind = Literal["coordinator", "router", "end_device"]
 Quality = Literal["good", "fair", "weak"]
 Status = Literal["none", "requested", "ok", "error"]
+ErrorSource = Literal["zigbee2mqtt", "thermoctl"]
 
 _KINDS: dict[str, Kind] = {"Coordinator": "coordinator", "Router": "router"}
 
@@ -94,7 +98,9 @@ class NetworkMap:
 
 @dataclass(frozen=True)
 class ZigbeeMapError:
-    message: str
+    # Raw text of Zigbee2MQTT (None if it sent none) or thermoctl's own (`source="thermoctl"`).
+    message: str | None
+    source: ErrorSource = "zigbee2mqtt"
 
 
 @dataclass(frozen=True)
@@ -173,7 +179,7 @@ def parse_response(payload: bytes) -> NetworkMap | ZigbeeMapError | None:
     `RecursionError` inside `json.loads` (bounded by the 1 MiB cap) and counts as unusable.
     """
     if len(payload) > MAX_PAYLOAD_BYTES:
-        return ZigbeeMapError(TOO_LARGE_MESSAGE)
+        return ZigbeeMapError(TOO_LARGE_MESSAGE, source="thermoctl")
     try:
         data = json.loads(payload)
     except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
@@ -181,7 +187,7 @@ def parse_response(payload: bytes) -> NetworkMap | ZigbeeMapError | None:
     if not isinstance(data, dict):
         return None
     if data.get("status") == "error":
-        return ZigbeeMapError(_text(data.get("error")) or "Zigbee2MQTT meldet einen Fehler")
+        return ZigbeeMapError(_text(data.get("error")))
     value = data.get("data")
     value = value.get("value") if isinstance(value, dict) else None
     if not isinstance(value, dict) or not isinstance(value.get("nodes"), list):
@@ -190,7 +196,7 @@ def parse_response(payload: bytes) -> NetworkMap | ZigbeeMapError | None:
     if len(value["nodes"]) > MAX_NODES or (
         isinstance(raw_links, list) and len(raw_links) > MAX_LINKS
     ):
-        return ZigbeeMapError(TOO_LARGE_MESSAGE)
+        return ZigbeeMapError(TOO_LARGE_MESSAGE, source="thermoctl")
     return _evaluate(value["nodes"], raw_links if isinstance(raw_links, list) else [])
 
 
@@ -280,6 +286,7 @@ class ZigbeeMapState:
         self.taken_at: datetime | None = None
         self.requested_at: datetime | None = None
         self.error: str | None = None
+        self.error_source: ErrorSource | None = None  # set exactly while there is an error
         self._error_at: datetime | None = None
 
     def mark_requested(self) -> datetime | None:
@@ -298,15 +305,15 @@ class ZigbeeMapState:
         now = self._clock()
         if isinstance(parsed, NetworkMap):
             self.snapshot, self.taken_at = parsed, now
-            self.error = self._error_at = None
+            self.error = self.error_source = self._error_at = None
             return True
         if isinstance(parsed, ZigbeeMapError):
-            if parsed.message == TOO_LARGE_MESSAGE:
+            if parsed.source == "thermoctl":
                 log.warning(
                     "Zigbee-Netzkarte: Antwort über den Grenzen, verworfen",
                     extra={"bytes": len(payload)},
                 )
-            self.error, self._error_at = parsed.message, now
+            self.error, self.error_source, self._error_at = parsed.message, parsed.source, now
             return True
         return False
 
@@ -348,7 +355,7 @@ class ZigbeeMapState:
             and self._unanswered(asked)
         ):
             return "requested"
-        if self.error is not None:
+        if self.error_source is not None:
             return "error"
         return "ok" if self.snapshot is not None else "none"
 

@@ -10,6 +10,7 @@
   "next_request_at": "2026-12-02T05:04:52Z",
   "min_interval_s": 300,
   "error": null,
+  "error_source": null,
   "summary": {
     "nodes": 12,
     "routers": 4,

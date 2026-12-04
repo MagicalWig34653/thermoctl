@@ -10,6 +10,7 @@
   "next_request_at": null,
   "min_interval_s": 300,
   "error": null,
+  "error_source": null,
   "summary": {
     "nodes": 0,
     "routers": 0,

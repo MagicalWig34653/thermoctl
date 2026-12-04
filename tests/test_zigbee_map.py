@@ -112,11 +112,27 @@ def test_weak_end_device_and_orphan_are_flagged() -> None:
 
 def test_error_response_is_recognised() -> None:
     parsed = zm.parse_response(fixture("fehler.json"))
-    assert parsed == zm.ZigbeeMapError("Failed to execute networkmap: Coordinator busy")
+    assert parsed == zm.ZigbeeMapError(
+        "Failed to execute networkmap: Coordinator busy", source="zigbee2mqtt"
+    )
 
 
-def test_error_without_text_still_is_an_error() -> None:
-    assert isinstance(zm.parse_response(b'{"status":"error","data":{}}'), zm.ZigbeeMapError)
+def test_error_without_text_still_is_an_error_but_gets_no_invented_text() -> None:
+    """Ohne Rohtext erfindet thermoctl keinen: Die Oberfläche zeigt sonst einen Satz von
+    thermoctl als „Meldung von Zigbee2MQTT“ an."""
+    parsed = zm.parse_response(b'{"status":"error","data":{}}')
+    assert parsed == zm.ZigbeeMapError(None, source="zigbee2mqtt")
+    state = zm.ZigbeeMapState(clock=Clock())
+    assert state.accept(b'{"status":"error","data":{}}') is True
+    assert state.status() == "error"
+    assert state.error is None and state.error_source == "zigbee2mqtt"
+
+
+def test_own_errors_name_thermoctl_as_source() -> None:
+    """Grenzen überschritten: Den Fehler erzeugt thermoctl selbst, nicht Zigbee2MQTT."""
+    too_big = zm.parse_response(b" " * (zm.MAX_PAYLOAD_BYTES + 1))
+    assert too_big == zm.ZigbeeMapError(zm.TOO_LARGE_MESSAGE, source="thermoctl")
+    # Zahl der Knoten und Verbindungen: `test_node_count_limit`, `test_link_count_limit`.
 
 
 def test_defective_fields_are_skipped_not_fatal() -> None:
@@ -290,11 +306,12 @@ def test_error_keeps_the_older_valid_map() -> None:
     assert state.accept(fixture("fehler.json")) is True
     assert state.status() == "error"
     assert state.error == "Failed to execute networkmap: Coordinator busy"
+    assert state.error_source == "zigbee2mqtt"
     assert state.snapshot is not None and state.taken_at == taken
     clock.advance(400)
     state.mark_requested()
     state.accept(fixture("schwach_und_verwaist.json"))
-    assert state.status() == "ok" and state.error is None
+    assert state.status() == "ok" and state.error is None and state.error_source is None
 
 
 def test_broken_payload_destroys_nothing() -> None:
@@ -362,6 +379,7 @@ def test_oversized_payload_is_an_error_and_keeps_the_old_map(
     padding = b" " * (zm.MAX_PAYLOAD_BYTES + 1)
     assert state.accept(fixture("gesund.json") + padding) is True
     assert state.error == zm.TOO_LARGE_MESSAGE == "Antwort zu groß"
+    assert state.error_source == "thermoctl"
     assert state.status() == "error"
     assert state.snapshot is not None and state.snapshot.summary.nodes == 7
     assert "über den Grenzen" in caplog.text
@@ -377,7 +395,7 @@ def test_node_count_limit() -> None:
     ok = zm.parse_response(_answer([_node(n) for n in range(zm.MAX_NODES)]))
     assert isinstance(ok, zm.NetworkMap) and ok.summary.nodes == zm.MAX_NODES
     too_many = zm.parse_response(_answer([_node(n) for n in range(zm.MAX_NODES + 1)]))
-    assert too_many == zm.ZigbeeMapError(zm.TOO_LARGE_MESSAGE)
+    assert too_many == zm.ZigbeeMapError(zm.TOO_LARGE_MESSAGE, source="thermoctl")
 
 
 def test_link_count_limit() -> None:
@@ -390,7 +408,7 @@ def test_link_count_limit() -> None:
     ok = zm.parse_response(_answer(nodes, [link] * zm.MAX_LINKS))
     assert isinstance(ok, zm.NetworkMap) and ok.summary.links == 1
     too_many = zm.parse_response(_answer(nodes, [link] * (zm.MAX_LINKS + 1)))
-    assert too_many == zm.ZigbeeMapError(zm.TOO_LARGE_MESSAGE)
+    assert too_many == zm.ZigbeeMapError(zm.TOO_LARGE_MESSAGE, source="thermoctl")
 
 
 def test_long_strings_are_truncated_and_foreign_types_ignored() -> None:
