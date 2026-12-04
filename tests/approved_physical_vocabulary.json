@@ -139,7 +139,8 @@
       "- **Behoben: Matter „Heizen“ nach „Aus“:** Kam die Bestätigung des vorherigen „Aus“ erst nach dem",
       "nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde",
       "vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.",
-      "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die"
+      "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die",
+      "Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein"
     ],
     "README.md": [
       "(Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung, Meross-Steckdosen).",
@@ -181,7 +182,8 @@
       "Ein/Aus-Aktoren schaltet ein offenes Fenster wie bisher nicht ab (die PWA sagt das dort). Er schließt, sobald ein beteiligter Fühler eine anhaltende Erholung um mindestens 0,3 K bestätigt,",
       "Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert",
       "nicht mehr). Ein verspäteter Zustand von vor dem „Aus“ verwirft einen nach „Heizen“ angenommenen Sollwert",
-      "- **Matter-Bridge (unveröffentlicht, Karte A5D2FCA5):** Meldet thermoctl innerhalb der 500 ms nach „Heizen“ ein"
+      "- **Matter-Bridge (unveröffentlicht, Karte A5D2FCA5):** Meldet thermoctl innerhalb der 500 ms nach „Heizen“ ein",
+      "Geräts ohne Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit andocken; Kalibrierung"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
@@ -562,7 +564,8 @@
     ],
     "thermoctl/domain/wall_controller_channels.py": [
       "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind.",
-      "actuator"
+      "actuator",
+      "switch"
     ],
     "thermoctl/domain/data_flow.py": [
       "Ein/Aus: keine Schaltfähigkeit (switch/thermostat) erfasst",
@@ -651,7 +654,9 @@
       "des Ventils. thermoctl beschreibt ihn über die Zone.",
       "switch",
       "switch",
-      "verbunden. 'Heizbefehl' (thermoctl entscheidet Ein/Aus) schließt 'Sollwert' und 'Raumtemperatur' (das Ventil regelt selbst) aus. Lösen Sie die vorhandene Linie zuerst."
+      "verbunden. 'Heizbefehl' (thermoctl entscheidet Ein/Aus) schließt 'Sollwert' und 'Raumtemperatur' (das Ventil regelt selbst) aus. Lösen Sie die vorhandene Linie zuerst.",
+      "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind.",
+      "actuator"
     ],
     "thermoctl/domain/pi_control.py": [
       "Ein Aktor ohne die Fähigkeit 'switch' ist der Zone zugeordnet.",
@@ -832,6 +837,9 @@
     ],
     "thermoctl/web/ui_api_rooms.py": [
       "warmth"
+    ],
+    "docs/entscheidungen.md": [
+      "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert"
     ]
   }
 }
