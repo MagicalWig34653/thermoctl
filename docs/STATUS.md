@@ -84,7 +84,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Satz mit Ursache und Weg (beschäftigt, keine rechtzeitige Antwort, sonst allgemein; „in ein paar Minuten erneut
   abrufen“, sonst Protokoll von Zigbee2MQTT prüfen), der englische Rohtext nur klein als „Meldung von Zigbee2MQTT: …“.
   Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
-  Person steht, sonst der Weg in Worten). Eine leere Karte sagt „Karte ohne Geräte“ samt Grund und nächstem Schritt.
+  Person steht, sonst der Weg in Worten; der Link steht im Absatz und bleibt damit auch auf Touch-Geräten Fließtext
+  statt 44-px-Insel). Eine leere Karte sagt „Karte ohne Geräte“ samt Grund und nächstem Schritt.
   Der Diagrammbereich ist nur dann eigener Abschnitt („Netzdiagramm, mit Pfeiltasten verschieben“) und Tab-Halt,
   wenn er verschiebbar ist; sonst gäbe es zwei Abschnitte „Netzdiagramm“ (axe „landmark-unique“, Browsertest prüft
   Rolle und Namen aller Landmarken bei 390 und 1280 px).

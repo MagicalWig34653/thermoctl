@@ -794,6 +794,9 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
         )
         link = notices.get_by_role("link", name="System & Betrieb › Verbindungen")
         expect(link).to_have_attribute("href", "/app/system/verbindungen")
+        # Der Link steht im Fließtext (auch auf Touch-Geräten keine 44-px-Insel mit Leerraum).
+        rects = link.evaluate("(e) => [...e.getClientRects()].map((r) => r.height)")
+        assert rects and all(h < 30 for h in rects), rects
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
         _shot(
             page, scheme, width, "mqtt-aus",
@@ -965,14 +968,26 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
             if SHOT_DIR:
                 page.set_viewport_size({"width": width, "height": 1250})  # ganzes Diagramm
             assert container.evaluate("(e) => e.scrollLeft") == start
+            # Was die Bildunterschrift behauptet, wird hier gemessen: Koordinator ganz im
+            # Ausschnitt; jeder schwache Knoten ganz im Bild oder zusammen mit dem Koordinator
+            # breiter als der Ausschnitt (passt dann gar nicht mit hinein).
+            view = container.evaluate(_INITIAL_VIEW)
+            assert view["coordinator"], view
+            shown = [w["name"] for w in view["weak"] if w["inside"]]
+            assert "Verwaist Fühler" in shown, view
+            assert all(w["inside"] or w["span"] > view["width"] for w in view["weak"]), view
+            cut = [w["name"] for w in view["weak"] if not w["inside"]]
+            assert cut == ["Keller Heizung"], view
             _shot(
                 page, scheme, width, "viele-knoten-start",
-                "So öffnet sich die Karte auf dem Telefon, ohne Verschieben: Der Ausschnitt steht "
-                "auf dem Koordinator (Raute ganz sichtbar), die schwachen Geräte (rot gestrichelter "
-                "Ring) stehen samt Namen und „Repeater nötig?“ ganz im Bild, darüber der Hinweis "
-                "„Diagramm seitlich verschiebbar“. Am Rand Angeschnittenes erscheint beim "
-                "Verschieben.",
-                container,
+                "So öffnet sich die Karte auf dem Telefon, ohne Verschieben: oben der Hinweis "
+                "„Diagramm seitlich verschiebbar“, der Ausschnitt steht auf dem Koordinator "
+                "(Raute ganz sichtbar), der schwächste Knoten „Verwaist Fühler“ (rot "
+                "gestrichelter Ring, Warndreieck) steht samt Namen ganz im Bild. „Keller "
+                "Heizung“ am Ende der roten gepunkteten Linie links ist angeschnitten: Er liegt "
+                "zu weit vom Koordinator, um mit ihm zusammen in 390 px zu passen; er erscheint "
+                "beim Verschieben nach links.",
+                page.locator("section[aria-labelledby=zg-diagram-title]"),
             )
             # Runde 4, Punkt 5: wirklich verschiebbar, nicht nur breiter als der Bereich.
             state = container.evaluate(_SCROLL_STATE)
@@ -1015,6 +1030,23 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
 
 
 # -- Runde 4: ganze Namen, echte Breiten, alle Verbindungen, Mitte, Tastatur ----------------------
+
+# Anfangsausschnitt: Koordinatorsymbol und jeder schwache Knoten (Gruppe samt Name und Hinweis)
+# ganz im sichtbaren Bereich? `span`: Breite von Koordinator bis Knoten zusammen.
+_INITIAL_VIEW = """(e) => {
+    const box = e.getBoundingClientRect();
+    const inside = (r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
+    const c = e.querySelector('[data-node][data-kind=coordinator] > rect').getBoundingClientRect();
+    const weak = [...e.querySelectorAll('[data-node][data-weak=true]')].map((g) => {
+        const r = g.getBoundingClientRect();
+        return {
+            name: g.querySelector(':scope > title').textContent.split(' · ')[0],
+            inside: inside(r),
+            span: Math.max(r.right, c.right) - Math.min(r.left, c.left),
+        };
+    });
+    return { width: box.width, coordinator: inside(c), weak };
+}"""
 
 _SCROLL_STATE = """(e) => ({
     overflowX: getComputedStyle(e).overflowX, scrollWidth: e.scrollWidth,

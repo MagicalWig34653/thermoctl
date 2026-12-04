@@ -263,9 +263,10 @@
 
   <div class="mb-4 grid gap-2" data-testid="zg-notices">
     {#if info}
+      <!-- Absatz, damit der Link Fließtext bleibt (touch.css nimmt `p a` von der 44-px-Mindesthöhe aus). -->
       <Notice tone={info.tone}>
-        {info.text}{#if info.link}{' '}<a class="underline" href={appHref(prefix, info.link.to)}>{info.link.label}</a>{info.link.after}{/if}
-        {#if info.detail}<span class="mt-1 block text-xs" data-testid="zg-notice-detail">{info.detail}</span>{/if}
+        <p class="m-0">{info.text}{#if info.link}{' '}<a class="underline" href={appHref(prefix, info.link.to)}>{info.link.label}</a>{info.link.after}{/if}</p>
+        {#if info.detail}<p class="mt-1 mb-0 text-xs" data-testid="zg-notice-detail">{info.detail}</p>{/if}
       </Notice>
     {/if}
     {#if notice}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
