@@ -89,12 +89,30 @@ def sync_path(path: Path) -> None:
         os.close(fd)
 
 
+def write_own(path: Path, text: str) -> None:
+    """Write through a fresh file and rename: never through a link planted at `path`.
+
+    The service account can write the store and the storage directories, while a
+    restore may run as root.
+    """
+    temp = path.with_name(f"{path.name}.neu")
+    temp.unlink(missing_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    with os.fdopen(os.open(temp, flags, 0o644), "w", encoding="utf-8") as file:
+        file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
+    temp.replace(path)
+    sync_path(path.parent)
+
+
 @contextmanager
 def locked_store(root: Path) -> Iterator[None]:
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if root.is_symlink() or root.stat().st_mode & 0o077:
         raise DatenpunktFehler("Die Datenpunkt-Ablage muss ein privates Verzeichnis (0700) sein.")
-    with (root / ".lock").open("a") as lock:
+    flags = os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW
+    with os.fdopen(os.open(root / ".lock", flags, 0o600), "rb") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
@@ -216,11 +234,7 @@ def _kept(root: Path) -> list[Path]:
 
 
 def _write_kept(root: Path, kept: list[Path]) -> None:
-    temp = root / f"{KEPT}.neu"
-    temp.write_text(json.dumps([str(path) for path in kept]), encoding="utf-8")
-    sync_path(temp)
-    temp.replace(root / KEPT)
-    sync_path(root)
+    write_own(root / KEPT, json.dumps([str(path) for path in kept]))
 
 
 def _keep(root: Path, parent: Path) -> Path:
@@ -232,11 +246,20 @@ def _keep(root: Path, parent: Path) -> Path:
 
 
 def discard_kept(root: Path) -> None:
+    remaining = []
     for path in _kept(root):
         if path.name.startswith(_KEPT_PREFIX) and path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path)
-    (root / KEPT).unlink(missing_ok=True)
-    sync_path(root)
+            try:
+                shutil.rmtree(path)
+            except PermissionError:
+                # In a directory of another account: keep it listed, never block
+                # the next point or the pairing release over leftover files.
+                remaining.append(path)
+    if remaining:
+        _write_kept(root, remaining)
+    else:
+        (root / KEPT).unlink(missing_ok=True)
+        sync_path(root)
 
 
 def _points(root: Path) -> list[Path]:
@@ -406,8 +429,7 @@ def _publish_restore(
         ) from error
     if marker:
         # Until the new file is in place, nothing may start on an empty database.
-        marker.touch(mode=0o644)
-        sync_path(marker.parent)
+        write_own(marker, "")
     if old_files:
         staged.chmod(stat.S_IMODE(owner.st_mode))
         previous = keep()

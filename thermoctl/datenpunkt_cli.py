@@ -22,6 +22,7 @@ from thermoctl.services.datenpunkt import (
     locked_store,
     restore_point,
     sync_path,
+    write_own,
 )
 
 
@@ -58,15 +59,11 @@ def _arguments(args: list[str]) -> argparse.Namespace:
 def _pairing(root: Path, args: argparse.Namespace) -> dict[str, bool]:
     marker = root / PAIRING_LOCK
     if args.stellung == "sperren":
-        marker.touch(mode=0o600)
-        marker.write_text("", encoding="utf-8")
-        sync_path(marker)
-        sync_path(root)
+        write_own(marker, "")
         settings = get_settings()
         if settings.mqtt_host:
             asyncio.run(permit_join(settings, 0))
-        marker.write_text(PAIRING_CLOSED, encoding="utf-8")
-        sync_path(marker)
+        write_own(marker, PAIRING_CLOSED)
     elif args.stellung == "freigeben":
         marker.unlink(missing_ok=True)
         sync_path(root)

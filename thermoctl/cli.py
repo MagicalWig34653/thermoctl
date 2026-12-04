@@ -14,9 +14,11 @@ def main() -> None:
     if sys.argv[1:2] == ["datenpunkt"]:
         run_datenpunkt(sys.argv[2:])
         return
-    if sys.argv[1:] and sys.argv[1:] != ["matter-zones"]:
+    command = sys.argv[1] if sys.argv[1:] else "-"
+    if not command.startswith("-") and command not in ("serve", "matter-zones"):
         # Never fall through to the service: after a slot rollback an unknown
-        # command would start the heating on the database that was to be replaced.
+        # subcommand would start the heating on the database that was to be replaced.
+        # Options and `serve` keep starting it, as they always have.
         print(f"Unbekannter Befehl: {sys.argv[1]}", file=sys.stderr)
         raise SystemExit(2)
     settings = get_settings()

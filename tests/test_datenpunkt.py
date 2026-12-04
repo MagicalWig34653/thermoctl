@@ -1192,3 +1192,46 @@ def test_interrupted_restore_of_a_missing_database_still_blocks_the_start(gatewa
         create_engine_from_settings(get_settings())
     assert cli("wiederherstellen", point, *FAILED)["wiederhergestellt"] == ["db"]
     assert read_rows(db) == [(1,)]
+
+
+@pytest.mark.parametrize(
+    "planted", ["kopplung.gesperrt", "vor-wiederherstellung.json.neu", ".lock"],
+)
+def test_a_root_run_never_writes_through_a_planted_link(gateway, tmp_path, planted):
+    """N8: the service account can write the store; a later root run must not follow it."""
+    db, store, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    victim = tmp_path / "opfer"
+    victim.write_text("wichtig")
+    (store / planted).unlink(missing_ok=True)
+    (store / planted).symlink_to(victim)
+    for command in (("kopplung", "sperren"), ("wiederherstellen", point, *FAILED)):
+        try:
+            cli(*command)
+        except SystemExit:
+            pass
+    assert victim.read_text() == "wichtig"
+
+
+def test_an_unremovable_replaced_state_does_not_block_later_commands(gateway, monkeypatch):
+    """N7: left in a root-owned directory, the service account cannot delete it."""
+    db, store, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    cli("wiederherstellen", point, *FAILED)
+    kept = next(db.parent.glob(".vor-wiederherstellung-*"))
+    rmtree = shutil.rmtree
+
+    def refuse(path, *args, **kwargs):
+        if Path(path) == kept:
+            raise PermissionError(13, "fremder Ordner")
+        rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr("thermoctl.services.datenpunkt.shutil.rmtree", refuse)
+    second = cli("erstellen")["datenpunkt"]
+    assert cli("kopplung", "freigeben") == {"gesperrt": False}
+    assert kept.exists() and (store / point).exists() and (store / second).exists()
+    monkeypatch.setattr("thermoctl.services.datenpunkt.shutil.rmtree", rmtree)
+    cli("kopplung", "freigeben")
+    assert not kept.exists()  # still recorded, removed once it can be

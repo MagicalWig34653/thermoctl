@@ -103,7 +103,7 @@ startet erst danach die alte Version:
 
 ```sh
 docker run --rm --volumes-from thermoctl --entrypoint thermoctl \
-  --network "$NETZ_DES_DIENSTES" \
+  ${NETZ_DES_DIENSTES:+--network "$NETZ_DES_DIENSTES"} \
   -e THERMOCTL_DATABASE_URL -e THERMOCTL_SECRET_KEY "$NEUES_ABBILD" \
   datenpunkt --ablage /data/datenpunkte wiederherstellen KENNUNG \
   --grund migration-fehlgeschlagen --dienste-gestoppt
@@ -115,7 +115,7 @@ als root, gehören die von ihm angelegten Dateien danach wieder dem Eigentümer
 der Ablage bzw. des Speichers. Bricht der Tausch eines Funkspeicherverzeichnisses
 ab, fehlt es kurz: den Funkdienst erst nach erfolgreichem Wiederholen starten.
 
-Ab dieser Version endet ein unbekannter Befehl mit Code 2, statt den Dienst zu
+Ab dieser Version endet ein unbekannter Unterbefehl mit Code 2, statt den Dienst zu
 starten.
 
 Bei einer nachgewiesenen DB-Beschädigung `--grund db-beschaedigt` verwenden.
@@ -142,6 +142,10 @@ Versionstabelle schon wieder auf `head` steht).
 **Nicht abgedeckt:** Hat die neue Version eine Migration erfolgreich, aber nicht
 rückfallfähig (`n_minus_1_ausnahme`) ausgeführt und scheitert erst danach,
 steht die DB aus Sicht des neuen Abbilds auf `head`; der Befehl lehnt ab.
+
+Liegt ein ersetzter Stand in einem Verzeichnis, in dem das Dienstkonto nicht
+löschen darf (etwa ein Funkspeicher eines root-Dienstes), bleibt er in
+`vorheriger_stand` stehen, bis ein Lauf mit den Rechten ihn entfernt.
 
 Der ersetzte Stand geht nicht verloren. SQLite-Datei und Funkspeicher wandern
 in ein Verzeichnis `.vor-wiederherstellung-*` neben dem Ziel, bei MariaDB
