@@ -42,6 +42,7 @@ from browser_tests.seed import create_login_user, create_schedule_zone
 from tests.helpers import create_device, role
 from thermoctl.config import Settings
 from thermoctl.db.models.device import ZoneDevice
+from thermoctl.db.models.identity import User
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
 
 pytestmark = pytest.mark.browser
@@ -367,8 +368,14 @@ def test_error_answer_keeps_the_older_map_visible(
     backend = Backend(fixture("error", taken_ago_s=600))
     page, errors = _open(browser, live_server, scheme, 390, backend)
     try:
-        expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "Zigbee2MQTT meldet einen Fehler: Network map request failed"
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_contain_text(
+            "Zigbee2MQTT konnte die Netzkarte nicht erstellen: Der Koordinator hat nicht "
+            "rechtzeitig geantwortet."
+        )
+        expect(notices).to_contain_text("Angezeigt wird die ältere Karte.")
+        expect(page.get_by_test_id("zg-notice-detail")).to_have_text(
+            "Meldung von Zigbee2MQTT: Network map request failed: coordinator did not respond"
         )
         expect(page.get_by_test_id("zg-state")).to_have_text("Fehler")
         expect(page.locator("[data-node]")).to_have_count(12)  # ältere Karte bleibt sichtbar
@@ -632,12 +639,30 @@ def test_e2e_error_answer_from_z2m_is_shown_and_nothing_breaks(
     try:
         page.get_by_test_id("zg-refresh").click()
         expect(page.get_by_test_id("zg-state")).to_have_text("Fehler", timeout=20_000)
-        expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "Zigbee2MQTT meldet einen Fehler: Failed to execute networkmap: Coordinator busy"
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_contain_text(
+            "Zigbee2MQTT konnte die Netzkarte nicht erstellen: Der Koordinator ist gerade "
+            "beschäftigt. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll "
+            "von Zigbee2MQTT prüfen."
         )
+        # Der englische Rohtext steht nur noch als kleines Detail, nicht als einzige Aussage.
+        detail = page.get_by_test_id("zg-notice-detail")
+        expect(detail).to_have_text(
+            "Meldung von Zigbee2MQTT: Failed to execute networkmap: Coordinator busy"
+        )
+        assert float(detail.evaluate("(e) => parseFloat(getComputedStyle(e).fontSize)")) < float(
+            notices.locator("[role=alert]").evaluate(
+                "(e) => parseFloat(getComputedStyle(e).fontSize)"
+            )
+        )
+        expect(notices).not_to_contain_text("ältere Karte")  # es gibt keine
         expect(page.locator("[data-node]")).to_have_count(0)
         _shot(
-            page, scheme, width, "fehler", "Die Fehlermeldung von Zigbee2MQTT ist lesbar.",
+            page, scheme, width, "fehler",
+            "Der rote Hinweis sagt auf Deutsch, dass Zigbee2MQTT die Netzkarte nicht erstellen "
+            "konnte, weil der Koordinator gerade beschäftigt ist, und was zu tun ist (in ein paar "
+            "Minuten erneut abrufen, sonst das Protokoll von Zigbee2MQTT prüfen). Der englische "
+            "Rohtext steht nur klein darunter als „Meldung von Zigbee2MQTT: …“.",
             page.get_by_test_id("zg-notices"),
         )
         _no_horizontal_scroll(page)
@@ -716,14 +741,54 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
 ) -> None:
     page, errors = _open(browser, live_server, scheme, width)  # `live_server`: MQTT aus
     try:
-        expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "MQTT ist nicht eingerichtet oder nicht verbunden"
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_contain_text(
+            "MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die "
+            "Netzkarte nicht bei Zigbee2MQTT anfragen. MQTT wird in den Einstellungen des Servers "
+            "eingetragen; was eingeschaltet ist und was fehlt, steht unter System & Betrieb › "
+            "Verbindungen im Abschnitt „Zigbee2MQTT“."
         )
+        link = notices.get_by_role("link", name="System & Betrieb › Verbindungen")
+        expect(link).to_have_attribute("href", "/app/system/verbindungen")
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
         _shot(
-            page, scheme, width, "mqtt-aus", "Der Hinweis erklärt, dass MQTT fehlt.",
+            page, scheme, width, "mqtt-aus",
+            "Der Hinweis sagt, dass MQTT fehlt und deshalb keine Netzkarte abgerufen werden kann, "
+            "und nennt den Weg: „System & Betrieb › Verbindungen“ ist ein unterstrichener Link, "
+            "dort steht im Abschnitt „Zigbee2MQTT“, was eingeschaltet ist und was fehlt. "
+            "„Karte neu abrufen“ ist ausgegraut.",
             page.get_by_test_id("zg-notices"),
         )
+        # Der Link führt wirklich auf die Seite, und dort steht der genannte Abschnitt.
+        link.click()
+        expect(page.get_by_role("heading", name="Verbindungen", level=1)).to_be_visible()
+        expect(page.get_by_test_id("interface-mqtt")).to_contain_text("Zigbee2MQTT")
+        expect(page.get_by_test_id("interface-mqtt")).to_contain_text("Abgeschaltet.")
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+MQTT_READER = ("zigbee-nur-lesen", "Klein-Kennwort-123")
+
+
+def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    """Wer „Verbindungen“ nicht öffnen darf, bekommt keinen Link dorthin, sondern den Weg in
+    Worten und wer ihn gehen kann (wie die Seite „Nicht verfügbar“)."""
+    with live_server.session() as session:
+        if session.query(User).filter_by(username=MQTT_READER[0]).first() is None:
+            create_login_user(session, MQTT_READER[0], MQTT_READER[1], [("device.read", None)])
+            session.commit()
+    page, errors = _open(browser, live_server, "light", 1100, login=MQTT_READER)
+    try:
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_contain_text(
+            "Eingerichtet wird MQTT in den Einstellungen des Servers, unter System & Betrieb › "
+            "Verbindungen; diese Seite öffnet nur die Person, die die Anlage verwaltet."
+        )
+        expect(notices.get_by_role("link")).to_have_count(0)
         assert errors == []
     finally:
         page.context.close()
@@ -748,11 +813,17 @@ def test_e2e_handles_empty_and_large_networks(
                 "Temperaturfühler im Nebengebäude, Gerät 1", exact=True
             )).to_be_visible()
         else:
-            expect(page.get_by_test_id("zg-empty")).to_contain_text("keine Knoten")
+            expect(page.get_by_test_id("zg-empty")).to_have_text(
+                "Zigbee2MQTT hat eine Karte ohne Geräte geliefert. Meist sind noch keine Geräte "
+                "gekoppelt: Geräte in Zigbee2MQTT koppeln und die Karte danach neu abrufen."
+            )
         _no_horizontal_scroll(page)
         if not count:
             _shot(
-                page, scheme, width, state, "Eine leere Karte sagt „keine Knoten“.",
+                page, scheme, width, state,
+                "Unter dem Kopf steht statt eines Diagramms ein Satz ohne Fachwort „Knoten“: "
+                "Zigbee2MQTT hat eine Karte ohne Geräte geliefert, vermutlich sind noch keine "
+                "Geräte gekoppelt; nächster Schritt: in Zigbee2MQTT koppeln und neu abrufen.",
                 page.get_by_test_id("zg-empty"),
             )
         assert errors == []
@@ -845,6 +916,20 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
         # Runde 4, Punkt 4: anfangs auf den Koordinator zentriert, in jeder Breite.
         assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
         if width < 500:
+            # Abnahme Runde 5: der Anfangsausschnitt, so wie er sich öffnet (nicht verschoben).
+            start = container.evaluate("(e) => e.scrollLeft")
+            if SHOT_DIR:
+                page.set_viewport_size({"width": width, "height": 1250})  # ganzes Diagramm
+            assert container.evaluate("(e) => e.scrollLeft") == start
+            _shot(
+                page, scheme, width, "viele-knoten-start",
+                "So öffnet sich die Karte auf dem Telefon, ohne Verschieben: Der Ausschnitt steht "
+                "auf dem Koordinator (Raute ganz sichtbar), die schwachen Geräte (rot gestrichelter "
+                "Ring) stehen samt Namen und „Repeater nötig?“ ganz im Bild, darüber der Hinweis "
+                "„Diagramm seitlich verschiebbar“. Am Rand Angeschnittenes erscheint beim "
+                "Verschieben.",
+                container,
+            )
             # Runde 4, Punkt 5: wirklich verschiebbar, nicht nur breiter als der Bereich.
             state = container.evaluate(_SCROLL_STATE)
             assert state["overflowX"] in ("auto", "scroll"), state

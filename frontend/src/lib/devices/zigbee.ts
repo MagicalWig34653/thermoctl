@@ -3,6 +3,7 @@
 import type { Api } from '../api';
 import { ApiError } from '../api';
 import { toFailure } from '../rooms/logic';
+import { AREAS, appPathOf } from '../navigation';
 import type { ZigbeeMap, ZigbeeMapSource, ZigbeeMapState, ZigbeeNode, ZigbeeQuality } from './zigbee-types';
 
 /** Schwellen wie im Server (LQI < 60 schwach, ab 130 gut). Die Klasse je Verbindung kommt vom
@@ -12,6 +13,10 @@ export const GOOD_FROM = 130;
 
 export const LQI_NOTE = 'Zigbee2MQTT liefert für die Netzkarte LQI, aber keinen RSSI-Wert.';
 export const POLL_INTERVAL_MS = 5000;
+/** Leere Karte (Zigbee2MQTT hat geantwortet, aber ohne Geräte): Grund und nächster Schritt. */
+export const EMPTY_MAP_TEXT =
+  'Zigbee2MQTT hat eine Karte ohne Geräte geliefert. Meist sind noch keine Geräte gekoppelt: '
+  + 'Geräte in Zigbee2MQTT koppeln und die Karte danach neu abrufen.';
 
 export function createZigbeeClient(api: Api) {
   return {
@@ -201,11 +206,59 @@ export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: str
   }
 }
 
-export function pageNotice(map: ZigbeeMap, nowMs: number = Date.now()): { tone: 'info' | 'warn' | 'error'; text: string } | null {
+export interface PageNotice {
+  tone: 'info' | 'warn' | 'error';
+  text: string;
+  /** Verweis, der direkt hinter `text` steht (mit Leerzeichen davor), dann `after`. */
+  link?: { label: string; to: string; after: string } | null;
+  /** Zusatz in kleiner Schrift, etwa der Rohtext von Zigbee2MQTT. */
+  detail?: string | null;
+}
+
+const MQTT_MISSING =
+  'MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei Zigbee2MQTT anfragen.';
+const CONNECTIONS_PATH = appPathOf('/interfaces') ?? '/system/verbindungen';
+/** Menüweg zur Seite „Verbindungen“, so wie die Navigation ihn benennt („System & Betrieb › Verbindungen“). */
+const CONNECTIONS_LABEL = (() => {
+  const [areaId, pageId] = CONNECTIONS_PATH.slice(1).split('/');
+  const area = AREAS.find((a) => a.id === areaId);
+  const page = area?.pages.find((p) => p.id === pageId);
+  return `${area?.label ?? 'System & Betrieb'} › ${page?.label ?? 'Verbindungen'}`;
+})();
+
+const RETRY_WAY = 'in ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.';
+
+/** Deutscher Satz zum Fehler von Zigbee2MQTT: bekannte Rohtexte (beschäftigt, keine Antwort)
+ *  mit eigener Ursache, sonst allgemein. Der Rohtext selbst bleibt nur als Detail. */
+function z2mErrorText(raw: string | null): string {
+  const head = 'Zigbee2MQTT konnte die Netzkarte nicht erstellen';
+  if (raw && /\bbusy\b/i.test(raw)) {
+    return `${head}: Der Koordinator ist gerade beschäftigt. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.`;
+  }
+  if (raw && /time[ds]?[ -]?out|did not respond|no response|not responding/i.test(raw)) {
+    return `${head}: Der Koordinator hat nicht rechtzeitig geantwortet. Meist ist er gerade ausgelastet; ${RETRY_WAY}`;
+  }
+  return `${head}. Meist ist der Koordinator gerade beschäftigt; ${RETRY_WAY}`;
+}
+
+/** Hinweis über der Karte. `connections`: Die Person darf „Verbindungen“ öffnen (dann als
+ *  Link, sonst nur der Weg in Worten; ohne Angabe nie ein Link). */
+export function pageNotice(
+  map: ZigbeeMap,
+  nowMs: number = Date.now(),
+  { connections = false }: { connections?: boolean } = {},
+): PageNotice | null {
   if (!map.mqtt_enabled) {
+    if (connections) {
+      return {
+        tone: 'warn',
+        text: `${MQTT_MISSING} MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist und was fehlt, steht unter`,
+        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ' im Abschnitt „Zigbee2MQTT“.' },
+      };
+    }
     return {
       tone: 'warn',
-      text: 'MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei Zigbee2MQTT anfragen.',
+      text: `${MQTT_MISSING} Eingerichtet wird MQTT in den Einstellungen des Servers, unter ${CONNECTIONS_LABEL}; diese Seite öffnet nur die Person, die die Anlage verwaltet.`,
     };
   }
   if (map.request_timed_out) {
@@ -215,7 +268,12 @@ export function pageNotice(map: ZigbeeMap, nowMs: number = Date.now()): { tone: 
   }
   if (map.state === 'error') {
     const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
-    return { tone: 'error', text: `Zigbee2MQTT meldet einen Fehler: ${map.error ?? 'ohne Angabe'}.${older}` };
+    const raw = map.error?.trim() || null;
+    return {
+      tone: 'error',
+      text: `${z2mErrorText(raw)}${older}`,
+      detail: raw ? `Meldung von Zigbee2MQTT: ${raw}` : null,
+    };
   }
   if (map.state === 'requested') {
     return { tone: 'info', text: 'Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab. Das kann einige Minuten dauern, die Seite lädt selbst nach.' };

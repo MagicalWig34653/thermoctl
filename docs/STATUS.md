@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
@@ -80,7 +80,12 @@ Letzte Aktualisierung: 2026-12-03. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Nutzer selbst verschoben hat, springt er nicht mehr, auch nicht beim Nachladen der Karte. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
   Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
   nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
-  mit einem Nachbau. Der Kopf nennt die Quelle
+  mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher
+  Satz mit Ursache und Weg (beschäftigt, keine rechtzeitige Antwort, sonst allgemein; „in ein paar Minuten erneut
+  abrufen“, sonst Protokoll von Zigbee2MQTT prüfen), der englische Rohtext nur klein als „Meldung von Zigbee2MQTT: …“.
+  Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
+  Person steht, sonst der Weg in Worten). Eine leere Karte sagt „Karte ohne Geräte“ samt Grund und nächstem Schritt.
+  Der Kopf nennt die Quelle
   („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
   API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
   (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach,

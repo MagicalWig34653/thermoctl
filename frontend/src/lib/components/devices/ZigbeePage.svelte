@@ -6,7 +6,7 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { toFailure } from '$lib/rooms/logic';
   import {
-    DIAGRAM_MIN_SCALE, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
+    DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
     initialAlignment, initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
@@ -14,10 +14,11 @@
     LQI_LABEL, NAME_SIZE, SMALL_SIZE, canvasMeasure, labelObstacles, layoutZigbeeMap, lqiLabelAt, nodeRadius, type PlacedNode,
   } from '$lib/devices/zigbee-layout';
   import type { ZigbeeLink, ZigbeeMap, ZigbeeNode } from '$lib/devices/zigbee-types';
+  import { appHref } from '$lib/paths';
 
   // Zigbee-Netz: Karte aus Zigbee2MQTT (`/ui-api/zigbee-map`). Empfangsstärke nur als LQI; RSSI liefert
   // Zigbee2MQTT in der Netzkarte nicht. Die Liste darunter ist die barrierefreie und mobile Darstellung.
-  const { api } = useApp();
+  const { api, prefix, session } = useApp();
   const client = createZigbeeClient(api);
 
   let map = $state<ZigbeeMap | null>(null);
@@ -82,7 +83,10 @@
   const remaining = $derived(map ? throttleRemainingS(map, now, localUntil) : 0);
   const refreshable = $derived(map ? canRefresh(map, now, localUntil, busy) : false);
   const badge = $derived(map ? stateBadge(map.state, map.request_timed_out) : null);
-  const info = $derived(map ? pageNotice(map, now) : null);
+  // Link auf „Verbindungen“ nur, wenn die Seite in der Navigation dieser Person steht (Darstellung;
+  // der Server prüft erneut). Sonst nennt der Hinweis den Weg in Worten.
+  const connections = $derived((session.bootstrap?.navigation ?? []).some((i) => i.path === '/interfaces'));
+  const info = $derived(map ? pageNotice(map, now, { connections }) : null);
   const waitShown = $derived(map ? waitHintVisible(map, remaining) : false);
   const stand = $derived(map ? relativeAge(map.taken_at, now) : null);
 
@@ -258,7 +262,12 @@
   </div>
 
   <div class="mb-4 grid gap-2" data-testid="zg-notices">
-    {#if info}<Notice tone={info.tone}>{info.text}</Notice>{/if}
+    {#if info}
+      <Notice tone={info.tone}>
+        {info.text}{#if info.link}{' '}<a class="underline" href={appHref(prefix, info.link.to)}>{info.link.label}</a>{info.link.after}{/if}
+        {#if info.detail}<span class="mt-1 block text-xs" data-testid="zg-notice-detail">{info.detail}</span>{/if}
+      </Notice>
+    {/if}
     {#if notice}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
     {#if loadError}<Notice tone="error">{loadError}</Notice>{/if}
   </div>
@@ -500,7 +509,7 @@
       </div>
     </section>
   {:else if map.taken_at}
-    <p class="mb-6 text-muted-foreground" data-testid="zg-empty">Die Karte enthält keine Knoten.</p>
+    <p class="mb-6 text-muted-foreground" data-testid="zg-empty">{EMPTY_MAP_TEXT}</p>
   {/if}
 
   <p class="text-sm text-muted-foreground" data-testid="zg-note">{LQI_NOTE}</p>
