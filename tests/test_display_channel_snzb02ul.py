@@ -626,7 +626,7 @@ def _map(client: object) -> dict[str, object]:
 
 
 def _port(graph: dict[str, object], port_id: str) -> dict[str, object]:
-    return next(p for n in graph["nodes"] for p in n["ports"] if p["id"] == port_id)  # type: ignore[attr-defined,index]
+    return next(p for n in graph["nodes"] for p in n["ports"] if p["id"] == port_id)  # type: ignore[attr-defined]
 
 
 def test_a_sensor_humidity_feeds_the_humidity_display_and_is_stored_as_a_humidity_channel(
@@ -776,7 +776,7 @@ def test_no_connection_to_a_display_ends_in_not_saved(
     eink_inputs = [property_port_id(eink.id, n) for n in ("remote_temperature", "remote_humidity", "comfort_temperature_min")]
     for docked in (False, True):
         graph = _map(client)
-        outputs = [p["id"] for n in graph["nodes"] for p in n["ports"] if p["direction"] == "out"]  # type: ignore[attr-defined,index]
+        outputs = [p["id"] for n in graph["nodes"] for p in n["ports"] if p["direction"] == "out"]  # type: ignore[attr-defined]
         for out in outputs:
             for inp in eink_inputs:
                 check = _call(client, "GET", "/ui-api/devices/map/check", params={"from_id": out, "to_id": inp}).json()
@@ -924,7 +924,7 @@ def test_the_success_message_and_the_connection_row_name_the_source_alike(
 
 
 def _line(client: object, in_port: str) -> dict[str, object]:
-    return next(c for c in _map(client)["connections"] if c["in_port"] == in_port)  # type: ignore[attr-defined,no-any-return]
+    return next(c for c in _map(client)["connections"] if c["in_port"] == in_port)  # type: ignore[attr-defined]
 
 
 def _echo(session: Session, device: Device, name: str, value: str, at: datetime) -> None:
