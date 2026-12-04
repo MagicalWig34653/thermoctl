@@ -8,7 +8,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Kennzahlen). „Temperaturen je Modus“ auf der Raumseite hat einen Speichern-Knopf für den Block
   (prüft alle Felder vorab, sendet nur Geänderte), „Entfernen“ ist ein Link-Knopf
   (`test_room_mode_setpoints.py`). Der Link „Zeit per Formular anlegen“ unter dem Wochenplan war
-  schon vorhanden (`test_schedule_form_jump.py`).
+  schon vorhanden; er trägt jetzt die Akzent-Tinte und ist auch dunkel lesbar (≥ 4,5:1,
+  `test_schedule_form_jump.py`).
 - **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
   `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
   Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
