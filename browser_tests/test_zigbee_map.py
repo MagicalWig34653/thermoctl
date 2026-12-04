@@ -838,9 +838,10 @@ def test_e2e_request_shows_the_real_map_then_throttles(
             expect(keller.get_by_text("Raum:", exact=True)).to_be_visible()
         _shot(
             page, scheme, width, "gruppiert",
-            "Runde 8: Bei einem Raum heißt die Beschriftung in der schmalen Ansicht „Raum:“, nicht "
-            "„Räume:“ (breit steht nur die Spaltenüberschrift „Räume“). Die Liste ist nach Räumen "
-            "gruppiert (Keller, Küche, Ohne Raum), jede Gruppe mit eigener Überschrift.",
+            "Runde 8: In der schmalen Ansicht heißt die Beschriftung bei einem Raum „Raum:“ und "
+            "ohne Raum „Raum: —“; „Räume:“ nur bei mehreren (breit steht nur die "
+            "Spaltenüberschrift „Räume“). Die Liste ist nach Räumen gruppiert (Keller, Küche, "
+            "Ohne Raum), jede Gruppe mit eigener Überschrift.",
             page.get_by_test_id("zg-table"),
         )
         page.get_by_role("button", name="Schwächste zuerst").click()

@@ -2,13 +2,15 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Zigbee-Netzkarte, Abnahme Runde 8 nachgezogen (Karte 1E9E3185, Zweig `fix/zigbee-runde8`):** „Abruf ohne
-  Ergebnis“ ist ein Fehlerzustand: Abzeichen und Hinweis rot wie bei „Fehler“, auch mit älterer Karte ohne Zusatz
-  „Veraltet“. Alle Zeitangaben der Seite sagen „bis zu drei Minuten“, passend zur Wartezeit des Servers
-  (`REQUEST_WINDOW_S`, 180 s; ein Test liest sie aus dem Server und prüft, dass kein Text weniger verspricht). Der
-  Hinweis zur Zeitüberschreitung ist kurz (239 bis 312 Zeichen statt 509 bis 592) und nennt die Handlung zuerst. In
-  der schmalen Geräteliste heißt die Beschriftung bei einem Raum „Raum:“, sonst „Räume:“. Einzelheiten im Abschnitt
-  „Zigbee-Netzkarte“.
+- **Zigbee-Netzkarte, Abnahme Runde 8 und Review von PR #24 nachgezogen (Karte 1E9E3185, Zweig
+  `fix/zigbee-runde8`):** „Abruf ohne Ergebnis“ ist ein Fehlerzustand: Abzeichen und Hinweis rot wie bei „Fehler“,
+  auch mit älterer Karte ohne Zusatz „Veraltet“. Die Angaben zur Wartezeit eines Abrufs („Keine Karte“, „Abruf
+  läuft“) sagen „thermoctl wartet bis zu drei Minuten“, passend zu `REQUEST_WINDOW_S` (180 s; ein Test liest den Wert
+  aus dem Server). Der Hinweis zur Zeitüberschreitung ist kurz (263 bis 343 Zeichen statt 509 bis 592) und nennt
+  die Handlung zuerst. Eine Karte, die nach Ablauf doch noch kommt, nimmt der Server an, und die Seite zeigt sie
+  von selbst: Nach der Zeitüberschreitung lädt sie alle 15 s weiter nach (während des Abrufs alle 5 s). In der
+  schmalen Geräteliste steht „Räume:“ nur bei mehreren Räumen, sonst „Raum:“ (auch „Raum: —“); nach jeder
+  Beschriftung steht ein echtes Leerzeichen. Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
   ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
@@ -122,12 +124,15 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Kommt auf einen Abruf binnen 180 s keine verwertbare Antwort (weder Karte noch erkannter Fehler; auch eine
   empfangene, aber unbrauchbare Antwort endet so), steht oben rot „Abruf ohne Ergebnis“, und der rote Hinweis sagt
   „Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt
-  wie thermoctl (System & Betrieb › Verbindungen, Abschnitt „Zigbee2MQTT“), dann erneut abrufen.“, bei externer
-  Quelle „Zigbee2MQTT (extern)“; der Weg ist ein Link nur mit Zugriff, sonst Text mit „öffnet nur, wer die Anlage
-  verwaltet“. Zuletzt steht, welche Karte zu sehen ist („Angezeigt wird die ältere Karte (Stand: …)“, ohne Geräte
-  „Stand der Karte: …“, sonst „Es liegt noch keine Karte vor.“). Läuft ein Abruf oder gibt es noch keine Karte, sagt
-  der Hinweis „bis zu drei Minuten“. In der Geräteliste steht in der schmalen Ansicht „Raum:“ bei einem Raum, sonst
-  „Räume:“ (andere Seiten mit derselben Beschriftung sind davon nicht erfasst). Im Kopf steht „Karte neu abrufen“
+  wie thermoctl (System & Betrieb › Verbindungen, Abschnitt „Zigbee2MQTT“), dann erneut abrufen. Kommt die Karte
+  später, erscheint sie hier von selbst.“, bei externer Quelle „Zigbee2MQTT (extern)“; der Weg ist ein Link nur mit
+  Zugriff, sonst Text mit „öffnet nur, wer die Anlage verwaltet“. Zuletzt steht wie bei „Fehler“ „Angezeigt wird die
+  ältere Karte.“ bzw. „Es liegt noch keine Karte vor.“ (den Stand nennt die Zeile „Stand: …“ darüber). Der Server
+  nimmt eine späte Karte an; die Seite lädt nach der Zeitüberschreitung alle 15 s nach, solange der Zustand anhält
+  (`pollIntervalMs`), der Abrufknopf dreht sich dabei nicht. Läuft ein Abruf oder gibt es noch keine Karte, sagt
+  der Hinweis „thermoctl wartet bis zu drei Minuten“; „In ein paar Minuten erneut abrufen“ bei „Fehler“ ist ein Rat
+  zum nächsten Versuch und bleibt so. In der Geräteliste steht in der schmalen Ansicht „Räume:“ nur bei mehreren
+  Räumen, sonst „Raum:“ (andere Seiten mit derselben Beschriftung sind davon nicht erfasst). Im Kopf steht „Karte neu abrufen“
   ab `sm` in einer eigenen rechten Spalte, bei 1280 px in jedem Zustand an derselben Stelle (Browsertest).
   Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
   Person steht, sonst der Weg in Worten; der Link steht im Absatz und bleibt damit auch auf Touch-Geräten Fließtext

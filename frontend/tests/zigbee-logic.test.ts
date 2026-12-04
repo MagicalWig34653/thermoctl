@@ -223,7 +223,9 @@ function durations(text: string): number[] {
   return found;
 }
 
-test('Zeitangaben (Abnahme Runde 8): kein Hinweis verspricht weniger als die Wartezeit des Servers', () => {
+// Nur die Angaben zur Wartezeit eines Abrufs; „In ein paar Minuten erneut abrufen“ bei „Fehler“ ist ein
+// Rat zum nächsten Versuch, keine Wartezeit, und bleibt unbestimmt.
+test('Zeitangaben (Abnahme Runde 8): die Angaben zur Wartezeit eines Abrufs nennen die Wartezeit des Servers, nicht weniger', () => {
   assert.equal(REQUEST_WINDOW_S, 180);
   const now = T('2026-12-02T05:15:00Z');
   const timeout = fixture('timeout');
