@@ -225,4 +225,8 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     # Das einzige Recht, das der Fernüberwachungs-Agent braucht: `GET /api/v1/health`
     # liest Betriebszustand, nie Temperaturen, Sollwerte oder Zeitpläne.
     ("health.read", "Betriebszustand für die Fernüberwachung lesen", False),
+    # Stellprobe aus der Ferne (Karte E5305D78): ein Ausgang, höchstens 5 Minuten, für
+    # das Token des Fleet-Agenten. Liest keine Messwerte; jede Regel steht in
+    # `domain/control_probe.py`. Angehängt, nicht einsortiert (siehe oben).
+    ("control.probe", "Stellprobe: einen Ausgang höchstens 5 Minuten einschalten", False),
 ]

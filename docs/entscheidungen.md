@@ -16,6 +16,29 @@ hätte die von allen Adaptern genutzte Rechtelogik aus der Domäne genommen; Wei
 Parameter hätte drei Domänenfunktionen nur für die Schichtung umgebaut. Löst den Vorbehalt
 „Zielort eigene Entscheidung“ im Eintrag zu B8 unten auf.
 
+## 2026-12-04 · Stellprobe: Ausgang im Sendeweg, Frist am Gerät, Recht `control.probe`
+
+Entscheidung: Die Stellprobe (Karte E5305D78, Entscheidung 10 im Konzept der Gateway-Updates)
+ist kein Wunsch an `decide()`, sondern ein Zusatz-EIN für genau einen gewöhnlichen
+Ein/Aus-Ausgang im Sendeweg (`publishing._send_actuator_switches`), höchstens 5 Minuten. Frist,
+Rückkehr und Schaltergebnis stehen in der Tabelle `control_probe` am Gerät. Zugelassen nur
+scharf (beide Riegel), außerhalb des Notbetriebs, nach Mindest-Ausschaltdauer, bei Mindest-
+Einschaltdauer ≤ 5 Minuten, eine Probe je Gateway, 10 Minuten Pause. Neues anlagenweites
+Recht `control.probe` (in keinem Preset), das das Token des Fleet-Agenten zusätzlich zu
+`health.read` trägt.
+Grund: Ein Wunsch an die Regelentscheidung hätte die ganze Zone getroffen, nicht „einen
+Ausgang“. Weil die Probe nur ein EIN hinzufügt, bleiben Frostschutz und alle anderen
+Wärmeanforderungen unverändert; gegen ein AUS der Regelung (auch wegen eines offenen
+Fensters) setzt sie sich für ihre 5 Minuten durch, das ist die Probe. Die Rückkehr hängt an der Uhr der Regelschleife,
+nicht an einem zweiten Aufruf: Verbindungsabbruch und Neustart lassen den Ausgang nicht an.
+Bekannt: Hält die Mindest-Ausschaltdauer nach der Rückkehr, kann ein Frost-EIN bis zu dieser
+Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).
+Nachtrag (Kreuzreview): Die Zulassung zählt auch das AUS einer früheren Probe auf demselben
+Ausgang gegen die Mindest-Ausschaltdauer (der Regelverlauf kennt es nicht; die Pause von
+10 Minuten allein reichte bei längerer Dauer nicht). Starts laufen nacheinander: Sperre der
+Einstellungszeile (`FOR UPDATE`, mehrere Prozesse auf MariaDB) und eine Prozesssperre um
+Prüfen, Eintragen und Festschreiben (SQLite kennt keine Zeilensperre).
+
 ## 2026-12-04 · „Temperaturen je Modus“: ein Speichern für den Block, „Entfernen“ als Link
 
 Entscheidung: Die Karte auf der Raumseite hat einen Speichern-Knopf für alle Modi. Er prüft

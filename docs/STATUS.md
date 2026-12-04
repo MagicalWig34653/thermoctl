@@ -2,6 +2,16 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Stellprobe aus der Ferne (Karte E5305D78):** `POST`/`GET /api/v1/control-probe`
+  (Recht `control.probe`, anlagenweit, in keinem Preset; das Token des Fleet-Agenten braucht es
+  zusätzlich zu `health.read`). Ein gewöhnlicher Ein/Aus-Ausgang (Zigbee2MQTT/Meross, kein
+  Thermostat, kein selbstregelndes Ventil, kein Gerät in zwei Zonen) bekommt im Sendezyklus
+  höchstens 5 Minuten EIN; die Frist steht in `control_probe`, die Rückkehr braucht keinen
+  Aufruf. Abgelehnt im Trockenlauf (auch „scharf, Neustart fehlt“), im Notbetrieb, während
+  einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der
+  Mindest-Ausschaltdauer und bei Mindest-Einschaltdauer > 5 Minuten. Nach einem Ausschalten bei
+  der Rückkehr hält die Mindest-Ausschaltdauer. Audit je Zone. Test: `tests/test_control_probe.py`.
+  Offen: zwei gleichzeitige Starts sind nicht per Sperre getrennt (nur der Agent hält das Recht).
 - **Kleine UX-Befunde (Karten E412DA46, D7CFA93F, 9FE0676D):** Im Standardlayout der Übersicht
   nimmt „Anlagenstatus“ die ganze Zeile unter den vier Kennzahlen, die drei Zustände stehen am
   Schreibtisch nebeneinander (Browser-Test `test_dashboard_summary.py`, prüft auch die Symbole der
