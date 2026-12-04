@@ -15,6 +15,10 @@ die die beiden Gründe `migration-…` brauchen.
 
 ## Vor dem Update sichern
 
+**`erstellen` läuft aus dem neuen Abbild**, bevor dessen Migration startet. Aus
+dem alten Abbild entsteht zwar ein gültiger Datenpunkt, aber kein Update-Fenster:
+`--grund migration-nicht-rueckfallfaehig` lehnt ihn später ab.
+
 1. `kopplung sperren` setzt den persistenten Schalter. Bei konfiguriertem
    `THERMOCTL_MQTT_HOST` schließt der Befehl ein offenes Zigbee2MQTT-Kopplungsfenster
    und wartet auf die Bestätigung. Bei fehlender Bestätigung bleibt die Sperre
@@ -167,23 +171,28 @@ Stand (Wiederholung, verlorener Exitcode), endet er mit 0, ohne sie anzufassen.
 **Das Beobachtungsfenster prüft er nicht**: Wer den Grund angibt, sagt zu, dass
 es noch läuft; alle Daten seit dem Datenpunkt gehen verloren (`verlustminuten`).
 
-Welcher Punkt der „von vor dem Update“ ist, bestimmt der Befehl selbst: Zum
-Fenster gehören die Punkte, die derselbe Code (Feld `code_head`) seit dem letzten
-`kopplung freigeben` aufgenommen hat, als die DB noch nicht auf seinem `head`
-stand. Der erste nennt den Stand vor dem Update; von den Punkten mit diesem Stand
-gilt der jüngste. Ein weiteres `erstellen` während des Updates (etwa nach einem
-Stromausfall) ändert daran nichts: Der neue Punkt wird mit Code 1 abgelehnt, die
-Meldung nennt den richtigen, und die Rotation behält diesen neben dem neuen. Das
-gilt auch für `migration-fehlgeschlagen` mit einem Punkt, der schon eine
-gekennzeichnete Migration enthält.
+Welcher Punkt der „von vor dem Update“ ist, hält `erstellen` in der Ablage fest
+(`update-fenster.json`): den ersten Punkt, den ein Code (`head`) aufnimmt, solange
+die DB noch nicht auf diesem `head` steht. Spätere Punkte lösen ihn nicht ab,
+auch nicht bei unverändertem Migrationsstand (auf MariaDB kann dahinter schon ein
+halb geändertes Schema liegen), und die Rotation löscht ihn nicht. Ein weiteres
+`erstellen` während des Updates (etwa nach einem Stromausfall) ist deshalb
+harmlos: `migration-nicht-rueckfallfaehig` lehnt den neuen Punkt mit Code 1 ab und
+nennt den richtigen. `migration-fehlgeschlagen` lehnt ebenso einen Punkt ab, der
+schon eine gekennzeichnete Migration enthält. Neu festgehalten wird erst nach
+`kopplung freigeben`, bei anderem `head` oder nachdem eine der beiden
+Migrations-Wiederherstellungen genau den festgehaltenen Punkt zurückgespielt hat.
 
 Deshalb ruft der Watchdog `kopplung freigeben` **nach jeder Bestätigung und nach
 jedem abgeschlossenen Rückfall** auf, auch ohne Funkspeicher. Das schließt das
 Fenster; danach lehnt der Grund ab. Solange eine Wiederherstellung unvollständig
 ist, gibt der Befehl nur die Kopplung frei: Das Fenster bleibt offen, und der
-ersetzte Stand (bei MariaDB der Dump) bleibt erhalten. Unterbleibt der Aufruf,
-gilt bei gleichem `code_head` weiter der ältere Punkt; ein neuerer wird
-abgelehnt, nie still zurückgespielt.
+ersetzte Stand (bei MariaDB der Dump) bleibt erhalten. Unterbleibt der Aufruf
+nach einem Rückfall ohne Wiederherstellung, gilt bei gleichem `head` weiter der
+ältere Punkt; ein neuerer wird abgelehnt, nie still zurückgespielt. Ist
+`update-fenster.json` beschädigt, enden `erstellen` und beide
+Migrations-Gründe mit Code 1; `kopplung freigeben` verwirft die Datei. Welcher
+Punkt vor dem Update lag, ist dann von Hand zu entscheiden.
 
 Bekannte Grenze: Wird `db-beschaedigt` nach vollem Erfolg wiederholt, endet der
 Befehl mit Code 1 („keine Beschädigung“), die Datenbank bleibt unversehrt.

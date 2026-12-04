@@ -47,8 +47,8 @@ _SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
 MANIFEST_VERSION = 2
 # Replaced states, kept until the next successful point or `kopplung freigeben`.
 KEPT = "vor-wiederherstellung.json"
-# Highest point sequence whose update window `kopplung freigeben` has closed.
-CONFIRMED = "bestaetigt.json"
+# Which point holds the state from before the running update, until `kopplung freigeben`.
+WINDOW = "update-fenster.json"
 _KEPT_PREFIX = ".vor-wiederherstellung-"
 _STAGING = ".datenpunkt-"
 _RESTORE_STAGING = ".datenpunkt-restore-"
@@ -280,49 +280,56 @@ def _points(root: Path) -> list[Path]:
     ]
 
 
-def _manifest(point: Path) -> dict[str, object]:
-    """The manifest of a stored point, empty if it cannot be read."""
-    manifest = point / "manifest.json"
-    try:
-        value = None if manifest.is_symlink() else json.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return value if isinstance(value, dict) else {}
-
-
 def _sequence(point: Path) -> int:
     """Creation order from the manifest; never from the wall-clock name."""
-    value = _manifest(point).get("folge")
+    manifest = point / "manifest.json"
+    try:
+        value = None if manifest.is_symlink() else json.loads(
+            manifest.read_text(encoding="utf-8")
+        ).get("folge")
+    except (OSError, ValueError, AttributeError):
+        return -1
     return value if isinstance(value, int) else -1
 
 
-def _confirmed(root: Path) -> int:
-    try:
-        return int((root / CONFIRMED).read_text(encoding="ascii"))
-    except FileNotFoundError:
-        return -1
+def _window(root: Path) -> dict[str, object] | None:
+    """The open update window: written once, never derived from the surviving points.
 
-
-def _before_update(root: Path, head: str) -> Path | None:
-    """The point holding the state from before the running update, if there is one.
-
-    The window is every point this code (`head`) took since the last
-    `kopplung freigeben` while the database was not yet on `head`. Its first point
-    names the revision before the update; of the points on that revision the newest
-    one wins. A point taken during or after the migration is thus never chosen.
+    `datenpunkt` and `revision` name the state before the update of the code
+    `code_head`; `zurueckgespielt` says that exactly this state has been restored.
     """
-    closed = _confirmed(root)
-    window = []
-    for point in sorted(_points(root), key=_sequence):
-        manifest = _manifest(point)
-        revision = manifest.get("revision")
-        if (
-            _sequence(point) > closed and manifest.get("code_head") == head
-            and isinstance(revision, str) and revision != head
-        ):
-            window.append((point, revision))
-    before = [point for point, revision in window if revision == window[0][1]]
-    return before[-1] if before else None
+    try:
+        data = json.loads((root / WINDOW).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except ValueError:
+        data = None
+    if not (
+        isinstance(data, dict)
+        and all(isinstance(data.get(key), str) for key in ("code_head", "revision", "datenpunkt"))
+        and isinstance(data.get("zurueckgespielt"), bool)
+    ):
+        raise DatenpunktFehler(
+            f"{WINDOW} in der Ablage ist beschädigt; „kopplung freigeben“ verwirft sie. Der Stand "
+            "vor dem Update ist dann nicht mehr bekannt: vorher von Hand entscheiden."
+        )
+    return data
+
+
+def _open_window(root: Path, name: str, revision: str | None, head: str | None) -> None:
+    """Record a new point as the state before an update, if none is recorded yet.
+
+    A later point never takes over: during an update even an unchanged revision may
+    sit on a changed schema (MariaDB DDL). Only a different code, or a restore of
+    the recorded state, starts over.
+    """
+    if head is None or revision is None or revision == head:
+        return
+    window = _window(root)
+    if window is None or window["code_head"] != head or window["zurueckgespielt"]:
+        write_own(root / WINDOW, json.dumps({
+            "code_head": head, "revision": revision, "datenpunkt": name, "zurueckgespielt": False,
+        }))
 
 
 def _size(path: Path) -> int:
@@ -400,17 +407,17 @@ def _undo_needs_db(root: Path, url: URL, name: str, revision: object) -> bool:
             "Der Datenpunkt nennt keinen Migrationsstand; ob seitdem eine nicht rückfallfähige "
             "Migration lief, ist nicht prüfbar. Die Datenbank bleibt, wie sie ist."
         )
-    before = _before_update(root, head)
-    if before is None:
+    window = _window(root)
+    if window is None or window["code_head"] != head:
         raise DatenpunktFehler(
             "Zum laufenden Update gibt es keinen Datenpunkt von vor dem Update (nach der "
             "Migration erstellt oder schon mit „kopplung freigeben“ abgeschlossen). Die "
             "Datenbank bleibt, wie sie ist."
         )
-    if name != before.name:
+    if name != window["datenpunkt"]:
         raise DatenpunktFehler(
-            f"Mit diesem Grund nur den Datenpunkt {before.name} zurückspielen: Er hält den "
-            "Stand vor dem Update."
+            f"Mit diesem Grund nur den Datenpunkt {window['datenpunkt']} zurückspielen: Er hält "
+            "den Stand vor dem Update."
         )
     if _restore_interrupted(url):
         return True
@@ -429,13 +436,16 @@ def _undo_needs_db(root: Path, url: URL, name: str, revision: object) -> bool:
 
 def _refuse_half_updated_point(root: Path, name: str, revision: object) -> None:
     """A point past a marked migration would report success for the old release."""
-    before = _before_update(root, _code_head())
-    if before is None or before.name == name or not isinstance(revision, str):
+    window = _window(root)
+    if (
+        window is None or window["code_head"] != _code_head() or window["datenpunkt"] == name
+        or not isinstance(revision, str)
+    ):
         return
-    if _marked_migration_between(str(_manifest(before)["revision"]), revision):
+    if _marked_migration_between(str(window["revision"]), revision):
         raise DatenpunktFehler(
             "Dieser Datenpunkt enthält schon eine nicht rückfallfähige Migration des laufenden "
-            f"Updates. Den Datenpunkt {before.name} von vor dem Update zurückspielen."
+            f"Updates. Den Datenpunkt {window['datenpunkt']} von vor dem Update zurückspielen."
         )
 
 
@@ -515,8 +525,9 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
     if db_name == "thermoctl.sql" and mariadb_restore_pending(url):
         raise DatenpunktFehler("Eine Datenpunkt-Wiederherstellung ist unvollständig.")
     _check_space(root, url, radio)
-    sequence = max([_confirmed(root), *(_sequence(point) for point in _points(root))]) + 1
+    sequence = max((_sequence(point) for point in _points(root)), default=-1) + 1
     head = migration_head()
+    _window(root)  # a broken window file stops here, before anything is written
     created, boot = datetime.now(UTC), _boot_clock()
     name = f"{created:%Y%m%dT%H%M%S.%fZ}-{uuid4().hex[:12]}"
     # Close all files and sync the directory before making the point visible.
@@ -540,19 +551,20 @@ def create_point(root: Path, url: URL, radio: dict[str, Path]) -> dict[str, obje
             "zeit": {"uhr": created.isoformat(), "boot": list(boot) if boot else None},
             "mariadb_schema": url.database if db_name == "thermoctl.sql" else None,
             "revision": revision,
-            "code_head": head,
             "sha256": checksums,
         }), encoding="utf-8")
         _sync_tree(stage)
         stage.rename(root / name)
         sync_path(root)
 
+    _open_window(root, name, revision, head)
     # The new point always stays, whatever the clock says. Beside it stays the state
-    # from before the running update, else the most recently created other point.
+    # from before an open update, else the most recently created other point.
     others = sorted(
         (point for point in _points(root) if point.name != name), key=_sequence, reverse=True,
     )
-    before = _before_update(root, head) if head else None
+    window = _window(root)
+    before = root / str(window["datenpunkt"]) if window else None
     second = before if before in others else next(iter(others), None)
     for old in others:
         if old != second:
@@ -572,8 +584,8 @@ def release_update(root: Path, url: URL) -> None:
     if not pending and not any(
         any(path.parent.glob("*.restore-pending")) for path in _kept(root)
     ):
-        newest = max((_sequence(point) for point in _points(root)), default=-1)
-        write_own(root / CONFIRMED, str(max(newest, _confirmed(root))))
+        (root / WINDOW).unlink(missing_ok=True)  # unread: this also removes a broken one
+        sync_path(root)
     discard_kept(root, keep_dumps=pending and url.get_backend_name() != "sqlite")
 
 
@@ -709,6 +721,11 @@ def restore_point(
                 marker=restore_marker(dest),
             )
         restored.append(part)
+    if reason.startswith("migration-"):
+        window = _window(root)
+        if window and window["datenpunkt"] == name:
+            # Known clean again: the next `erstellen` may record a newer state.
+            write_own(root / WINDOW, json.dumps({**window, "zurueckgespielt": True}))
     minutes, basis = _loss(manifest["zeit"])
     return {
         "wiederhergestellt": restored,
