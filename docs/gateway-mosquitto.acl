@@ -14,8 +14,11 @@ topic read zigbee2mqtt/bridge/response/permit_join
 user zigbee2mqtt
 topic readwrite zigbee2mqtt/#
 
-# Der laufende Heizungsdienst
+# Der laufende Heizungsdienst (und die Matter-Bridge, wenn sie dieses Konto nutzt).
+# `thermoctl/#` ist THERMOCTL_MQTT_PREFIX, `homeassistant/#` die Discovery.
 user thermoctl
+topic readwrite thermoctl/#
+topic readwrite homeassistant/#
 topic readwrite zigbee2mqtt/#
 topic deny zigbee2mqtt/bridge/request/permit_join
 topic deny zigbee2mqtt/bridge/response/permit_join

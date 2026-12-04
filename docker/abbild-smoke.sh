@@ -137,6 +137,12 @@ THERMOCTL_SECRET_KEY="$schluessel" docker run --rm --platform "$plattform" \
     ' sh "$punkt"
 docker start "$kennung" >/dev/null
 warte "thermoctl antwortet nach der Wiederherstellung" gesund
+# Nach der Wiederherstellung als root muss das Dienstkonto weiter sichern und freigeben können.
+docker exec --user "$benutzer" "$kennung" sh -ec '
+    thermoctl datenpunkt --ablage /data/smoke-datenpunkte erstellen
+    thermoctl datenpunkt --ablage /data/smoke-datenpunkte kopplung freigeben
+    [ -z "$(find /data -maxdepth 1 -name ".vor-wiederherstellung-*")" ]
+'
 
 echo "-- 5. Add-on-Start mit und ohne Matter-Bridge"
 docker rm -f -v "$compose" >/dev/null

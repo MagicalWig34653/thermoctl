@@ -990,7 +990,8 @@ def test_recreated_database_gets_the_owner_of_its_directory(gateway, monkeypatch
     db.unlink()
     owners = []
     monkeypatch.setattr(
-        "thermoctl.services.datenpunkt.os.chown", lambda path, uid, gid: owners.append((uid, gid)),
+        "thermoctl.services.datenpunkt.os.chown",
+        lambda path, uid, gid, **_: owners.append((uid, gid)),
     )
     assert cli("wiederherstellen", point, *FAILED)["wiederhergestellt"] == ["db"]
     parent = db.parent.stat()
@@ -1150,3 +1151,44 @@ def test_unexpected_errors_name_the_next_step(gateway, capsys):
         cli("wiederherstellen", "20260101T000000.000000Z-000000000000", *FAILED)
     err = capsys.readouterr().err
     assert "FileNotFoundError" in err and "Pfade und Rechte prüfen" in err
+
+
+def test_a_restore_as_root_hands_its_files_back_to_the_store_owner(gateway, monkeypatch):
+    """N1: root-owned leftovers would block every later command of the service account."""
+    db, store, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    chown = os.chown
+    adopted = set()
+
+    def record(path, uid, gid, **kwargs):
+        adopted.add(Path(path).name)
+        chown(path, uid, gid, **kwargs)
+
+    monkeypatch.setattr("thermoctl.services.datenpunkt.os.chown", record)
+    cli("wiederherstellen", point, *FAILED)
+    kept = next(db.parent.glob(".vor-wiederherstellung-*"))
+    assert {kept.name, "vor-wiederherstellung.json", ".lock"} <= adopted
+
+
+def test_interrupted_restore_of_a_missing_database_still_blocks_the_start(gateway, monkeypatch):
+    """N4: also without a previous file nothing may start on an empty database."""
+    db, _, cli = gateway
+    _measurements(db, 1)
+    point = cli("erstellen")["datenpunkt"]
+    db.unlink()
+    rename = Path.rename
+
+    def power_cut(self, target):
+        if self.name == "db":
+            raise OSError("Stromausfall")
+        return rename(self, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", power_cut)
+        with pytest.raises(SystemExit, match="1"):
+            cli("wiederherstellen", point, *FAILED)
+    with pytest.raises(DatenpunktFehler, match="unvollständig"):
+        create_engine_from_settings(get_settings())
+    assert cli("wiederherstellen", point, *FAILED)["wiederhergestellt"] == ["db"]
+    assert read_rows(db) == [(1,)]

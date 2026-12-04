@@ -9,7 +9,7 @@ import shutil
 import stat
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -99,7 +99,32 @@ def locked_store(root: Path) -> Iterator[None]:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise DatenpunktFehler("Ein anderer Datenpunkt-Befehl läuft bereits.") from error
-        yield
+        try:
+            yield
+        finally:
+            _hand_back(root)
+
+
+def _hand_back(root: Path) -> None:
+    """Give what this command created to the owner of the storage it lies in.
+
+    A restore may run as root; the next command runs as the service account and
+    must be able to read the store and to remove the replaced states. Works on
+    directory descriptors and never follows links: the account can write here.
+    """
+    owner = root.stat()
+    with suppress(PermissionError):  # not root: everything is our own already
+        for _, directories, files, descriptor in os.fwalk(root):
+            for name in (*directories, *files):
+                os.chown(
+                    name, owner.st_uid, owner.st_gid,
+                    dir_fd=descriptor, follow_symlinks=False,
+                )
+    for kept in _kept(root):
+        if kept.name.startswith(_KEPT_PREFIX) and kept.exists():
+            parent = kept.parent.stat()
+            with suppress(PermissionError):
+                os.chown(kept, parent.st_uid, parent.st_gid, follow_symlinks=False)
 
 
 def _db_name(url: URL) -> str:
@@ -379,12 +404,12 @@ def _publish_restore(
         raise DatenpunktFehler(
             "Wiederherstellung unter dem Konto ausführen, dem der Speicher gehört."
         ) from error
+    if marker:
+        # Until the new file is in place, nothing may start on an empty database.
+        marker.touch(mode=0o644)
+        sync_path(marker.parent)
     if old_files:
         staged.chmod(stat.S_IMODE(owner.st_mode))
-        if marker:
-            # Until the new file is in place, nothing may create an empty one.
-            marker.touch(mode=0o644)
-            sync_path(marker.parent)
         previous = keep()
         for old in old_files:
             if old == target and old.is_file():

@@ -117,3 +117,16 @@ def test_a_forger_who_knows_the_transaction_is_still_refused(broker):
                     await anext(aiter(watcher.messages))
 
     asyncio.run(forge())
+
+
+@pytest.mark.parametrize("topic", ["thermoctl/zone/1/state", "homeassistant/climate/a/config"])
+def test_the_heating_service_keeps_its_own_topics(broker, topic):
+    """N3: the template must not cut thermoctl off from its own and discovery topics."""
+    async def roundtrip():
+        async with _client(broker, "thermoctl") as client:
+            await client.subscribe(topic, qos=1)
+            await client.publish(topic, "x", qos=1)
+            async with asyncio.timeout(5):
+                assert (await anext(aiter(client.messages))).payload == b"x"
+
+    asyncio.run(roundtrip())

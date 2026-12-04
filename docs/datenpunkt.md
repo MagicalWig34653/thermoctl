@@ -103,10 +103,17 @@ startet erst danach die alte Version:
 
 ```sh
 docker run --rm --volumes-from thermoctl --entrypoint thermoctl \
+  --network "$NETZ_DES_DIENSTES" \
   -e THERMOCTL_DATABASE_URL -e THERMOCTL_SECRET_KEY "$NEUES_ABBILD" \
   datenpunkt --ablage /data/datenpunkte wiederherstellen KENNUNG \
   --grund migration-fehlgeschlagen --dienste-gestoppt
 ```
+
+`--network` braucht nur MariaDB (derselbe Server wie beim Dienst). Die alte
+Version startet der Watchdog **nur nach Exitcode 0**. Läuft der Einmal-Container
+als root, gehören die von ihm angelegten Dateien danach wieder dem Eigentümer
+der Ablage bzw. des Speichers. Bricht der Tausch eines Funkspeicherverzeichnisses
+ab, fehlt es kurz: den Funkdienst erst nach erfolgreichem Wiederholen starten.
 
 Ab dieser Version endet ein unbekannter Befehl mit Code 2, statt den Dienst zu
 starten.
@@ -130,9 +137,11 @@ NTP die Uhr nach dem Sichern vorgestellt hat) oder `unbekannt`. Bei
 dem Migrationsstand (`head`) des aufrufenden Codes steht, SQLite eine
 Beschädigung meldet oder ein MariaDB-Einspielen unvollständig geblieben ist
 (dessen Wiederholung lehnt der Befehl also nie ab, auch wenn die
-Versionstabelle schon wieder auf `head` steht). Nach einem Rückfall auf den alten Slot gilt das auch für
-eine Migration, die die neue Version erfolgreich, aber nicht rückfallfähig
-ausgeführt hat: Der alte Code kennt ihren Stand nicht.
+Versionstabelle schon wieder auf `head` steht).
+
+**Nicht abgedeckt:** Hat die neue Version eine Migration erfolgreich, aber nicht
+rückfallfähig (`n_minus_1_ausnahme`) ausgeführt und scheitert erst danach,
+steht die DB aus Sicht des neuen Abbilds auf `head`; der Befehl lehnt ab.
 
 Der ersetzte Stand geht nicht verloren. SQLite-Datei und Funkspeicher wandern
 in ein Verzeichnis `.vor-wiederherstellung-*` neben dem Ziel, bei MariaDB
