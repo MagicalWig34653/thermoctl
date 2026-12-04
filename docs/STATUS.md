@@ -88,9 +88,10 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher
   Satz mit Weg („in ein paar Minuten erneut abrufen“, sonst Protokoll von Zigbee2MQTT prüfen); eine Ursache nennt er
   nur bei eindeutigem Rohtext (Koordinator beschäftigt: „Coordinator busy“; Zeitüberschreitung: „timed out“, „did
-  not respond“ oder „Timeout“ am Anfang bzw. nach einem Doppelpunkt, dann immer neutral „Bei der Abfrage kam eine
-  Antwort nicht rechtzeitig“, wer nicht geantwortet hat, wird nicht geraten), sonst keine Vermutung („Router busy“,
-  „Invalid timeout setting“, eine Zeitangabe allein wie „disconnected after 1000ms“ gelten als allgemein). Der englische Rohtext steht nur klein als
+  not respond“, die Wartezeit von zigbee-herdsman „SRSP|AREQ … after <n>ms“ oder das Wort „Timeout“ ohne folgendes
+  Wort, dann immer neutral „Bei der Abfrage kam eine Antwort nicht rechtzeitig“, wer nicht geantwortet hat, wird
+  nicht geraten), sonst keine Vermutung („Router busy“, „Invalid timeout setting“, „Timeout setting is invalid“,
+  eine Zeitangabe ohne Anfragebeschreibung wie „disconnected after 1000ms“ gelten als allgemein). Der englische Rohtext steht nur klein als
   „Meldung von Zigbee2MQTT: …“. Fehler, die thermoctl selbst erzeugt (Antwort über den Größengrenzen verworfen,
   „Antwort zu groß“), trägt die API als `error_source: "thermoctl"` (sonst `"zigbee2mqtt"`, ohne Fehler `null`),
   dazu den festen Code `error_code: "response_too_large"` (für alle drei Größengrenzen, sonst `null`); die Seite

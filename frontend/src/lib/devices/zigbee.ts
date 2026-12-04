@@ -232,14 +232,17 @@ const TOO_LARGE = 'response_too_large';
 
 // Nur eindeutige Formen gelten als Ursache, sonst allgemein (keine Vermutung). Die Beispiele im
 // Repository sind nachgebildet, nicht aufgezeichnet (tests/fixtures/zigbee_networkmap/README.md):
-// „Coordinator busy“ wie in `fehler.json`. Zeitüberschreitung: „timed out“, „did not respond“ oder
-// „Timeout“ als Wort am Anfang bzw. nach einem Doppelpunkt (Form von zigbee-herdsman „Timeout - …“).
-// Nicht darunter: „Router busy“, „Invalid timeout setting“, eine Zeitangabe allein („… after 1000ms“).
-// Wer bei einer Zeitüberschreitung nicht geantwortet hat, nennt die Seite nicht: „Coordinator scan:
-// Router 0x1234 did not respond“ nennt den Koordinator, gemeint ist aber ein Router. Der Rohtext steht
-// im Detail.
+// „Coordinator busy“ wie in `fehler.json`. Zeitüberschreitung, sonst nichts:
+// - „timed out“ oder „did not respond“;
+// - die Wartezeit von zigbee-herdsman (z-stack, `znp.ts`): „SRSP - ZDO - mgmtLqiReq after 6000ms“,
+//   also Antworttyp SRSP oder AREQ und dahinter „after <Zahl>ms“; eine Zeitangabe ohne diese
+//   Beschreibung („disconnected after 1000ms“) zählt nicht;
+// - das Wort „Timeout“, wenn kein weiteres Wort folgt („Timeout“, „Timeout - …“, „timeout (10000ms)“);
+//   „Timeout setting is invalid“ oder „Invalid timeout setting“ zählen nicht.
+// Wer nicht geantwortet hat, nennt die Seite nicht: „Coordinator scan: Router 0x1234 did not respond“
+// nennt den Koordinator, gemeint ist aber ein Router. Der Rohtext steht im Detail.
 const COORDINATOR_BUSY = /\bcoordinator\s+(?:is\s+)?busy\b/i;
-const TIMED_OUT = /(?:^|:\s*)timeout\b|\btimed\s+out\b|\b(?:did\s+not|didn't)\s+respond\b/i;
+const TIMED_OUT = /\btimed\s+out\b|\bdid\s+not\s+respond\b|\b(?:SRSP|AREQ)\b.*\bafter\s+\d+\s?ms\b|\btimeout\b(?!\s*\p{L})/iu;
 
 /** Deutscher Satz zum Fehler von Zigbee2MQTT: eindeutig erkannte Rohtexte (Koordinator beschäftigt,
  *  Zeitüberschreitung) mit Ursache, sonst ohne Vermutung. Der Rohtext selbst bleibt nur als Detail. */

@@ -166,7 +166,9 @@ test('Fehler von Zigbee2MQTT: deutscher Satz, Ursache nur bei eindeutigem Rohtex
   assert.equal(late.detail, 'Meldung von Zigbee2MQTT: Network map request failed: coordinator did not respond');
   for (const raw of [
     'Timeout - 0x1234 after 10000ms', 'Failed to execute networkmap: Timeout', 'networkmap timed out',
-    'Coordinator timed out',
+    'Coordinator timed out', 'timeout (10000ms)', 'Failed to execute networkmap: Timeout.',
+    // Wartezeit von zigbee-herdsman (z-stack, znp.ts): „<Typ> - <Subsystem> - <Befehl> after <n>ms“.
+    'SRSP - ZDO - mgmtLqiReq after 6000ms', 'AREQ - ZDO - mgmtLqiRsp after 10000ms',
     // Kreuzreview: „Coordinator“ steht im Text, nicht geantwortet hat aber ein Router.
     'Coordinator scan: Router 0x1234 did not respond',
   ]) {
@@ -187,8 +189,12 @@ test('Fehler von Zigbee2MQTT: deutscher Satz, Ursache nur bei eindeutigem Rohtex
   }
   // Ähnliche Wörter, aber keine dieser Ursachen: allgemeiner Satz ohne Vermutung, Rohtext als Detail.
   const general = `${head}. In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von Zigbee2MQTT prüfen.`;
-  // Eine Zeitangabe allein ist keine Zeitüberschreitung („disconnected after 1000ms“, auch „… after 6000ms“).
-  for (const raw of ['Router busy', 'Invalid timeout setting', 'Something unexpected', 'disconnected after 1000ms', 'SRSP - ZDO - mgmtLqiReq after 6000ms']) {
+  // Eine Zeitangabe ohne Anfragebeschreibung ist keine Zeitüberschreitung; „Timeout“, auf das ein Wort
+  // folgt, auch nicht („Timeout setting …“).
+  for (const raw of [
+    'Router busy', 'Invalid timeout setting', 'Something unexpected', 'disconnected after 1000ms',
+    'Failed to execute networkmap: Timeout setting is invalid',
+  ]) {
     const other = pageNotice({ ...base, nodes: [], error: raw })!;
     assert.equal(other.text, general, raw);
     assert.doesNotMatch(other.text, /Koordinator|rechtzeitig|beschäftigt|Meist/, raw);
