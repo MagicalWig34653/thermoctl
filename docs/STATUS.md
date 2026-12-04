@@ -2,6 +2,12 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **`GET /api/v1/health` mit Recht `health.read` (Karte 0DC50CB8):** Betriebszustand für den
+  Fleet-Agenten (Betriebsart, letzte Regelentscheidung, Zonen ohne Messwert, Bridge, Batterie,
+  Funk, stille Geräte, offene Störungen `sensor_fault`, `bridge_fault`, `command_failure`), keine
+  Temperaturen. Migration `f0a4c81d2b95` legt das Recht an und gibt es Gruppen mit
+  `setting.manage`. Nicht gemeldet: hängender Messwert, Fensteralarm, Mietermeldung.
+  Vertrag: `docs/api.md`.
 - **Zigbee-Netzkarte, Abnahme Runde 6, Codex-Kreuzreview und -Nachprüfung Runde 7 nachgezogen (Karte 1E9E3185,
   Zweig `fix/zigbee-runde7`):** Der Hinweis bei ausbleibender verwertbarer Antwort („Abruf ohne Ergebnis“) sagt
   kürzer, was passiert ist, mögliche Gründe und was zu tun ist, mit Weg zu Broker und Basis-Topic; bei 30 Geräten auf

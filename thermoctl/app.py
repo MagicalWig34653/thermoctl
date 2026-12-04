@@ -304,6 +304,10 @@ async def _process_mqtt_message(
         if reachable is not None:
             notice = bridge_notice(app.state.bridge_reachable, reachable)
             app.state.bridge_reachable = reachable
+            if reachable:
+                app.state.bridge_down_since = None
+            elif app.state.bridge_down_since is None:
+                app.state.bridge_down_since = received_at
             if health is not None:
                 health.coordinator_changed(reachable)
     setting_row: Setting | None = None
@@ -401,6 +405,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.gateway_health = health
     app.state.bridge_reachable = None
+    app.state.bridge_down_since = None
     app.state.publisher = None
     app.state.external_zigbee = None
     app.state.publication_state = PublicationState()
@@ -456,6 +461,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.z2m_external_host is not None:
         def reset_bridge_reachability() -> None:
             app.state.bridge_reachable = None
+            app.state.bridge_down_since = None
             if health is not None:
                 health.broker_disconnected(carries_coordinator=True)
 
