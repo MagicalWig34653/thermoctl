@@ -83,7 +83,7 @@ def test_a_protected_page_for_an_inactive_user_is_401(
     assert client.get("/ui-api/bootstrap").status_code == 401
 
 
-@pytest.mark.parametrize("argumente", [[], ["serve", "--irgendwas"]])
+@pytest.mark.parametrize("argumente", [[], ["serve", "--irgendwas"], ["--irgendwas"]])
 def test_cli_passes_the_settings_through_to_uvicorn(
     monkeypatch: pytest.MonkeyPatch, argumente: list[str],
 ) -> None:

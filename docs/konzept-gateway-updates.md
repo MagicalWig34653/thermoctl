@@ -211,7 +211,7 @@ Es gibt drei Wege, das Problem zu lösen:
 
 **CI-Test für die Regel (neu):** Ein Job migriert eine DB mit dem Stand N und startet danach das Abbild des Vorgängers (N−1) mit Rauchtest. Bricht das, ist die Migration nicht rückfallfähig und muss in zwei Releases aufgeteilt oder als bewusste Ausnahme gekennzeichnet werden. Das ist ein E2E-Test im Sinne der Projektregeln, kein Einheitstest. Umgesetzt als CI-Job `vorgaenger` ([tools/vorgaenger_pruefung.py](../tools/vorgaenger_pruefung.py)); die Kennzeichnung einer bewussten Ausnahme ist `n_minus_1_ausnahme = "Begründung"` in der Migration.
 
-**Datenpunkt der DB:** SQLite-eigene konsistente Kopie bei laufendem Betrieb (Online-Backup oder `VACUUM INTO`), nicht ein Datei-Kopieren der Datenbank samt `-wal`/`-shm`. Aufbewahrung: die beiden jüngsten Datenpunkte (Größe der DB mal zwei, ein Posten im Platzplan). Wie die Kopie technisch gezogen wird (CLI-Befehl in thermoctl oder Watchdog-Aufruf), entscheidet die Umsetzung. Vorhanden ist heute **kein** solcher Befehl.
+**Datenpunkt der DB:** SQLite-eigene konsistente Kopie bei laufendem Betrieb (Online-Backup oder `VACUUM INTO`), nicht ein Datei-Kopieren der Datenbank samt `-wal`/`-shm`. Aufbewahrung: die beiden jüngsten Datenpunkte. Platzplan: bis zu dreimal die Größe der DB, weil beim Erstellen kurz drei Kopien liegen. Dazu kommt nach einer Wiederherstellung der ersetzte Stand, bis der nächste Datenpunkt gelingt oder die Kopplung freigegeben wird. Der Befehl prüft den freien Platz vorher. Der [Datenpunkt-Befehl](datenpunkt.md) verwendet das SQLite-Online-Backup und prüft die Kopie mit `integrity_check`. Für MariaDB zieht er einen konsistenten nativen Dump.
 
 **Entscheidung, wann der Datenpunkt zurückgespielt wird:** nur bei fehlgeschlagener Migration (DB nicht auf `head`, Integritätsprüfung schlägt an) oder wenn der Probestart eine Migration mit dem Merkmal „nicht rückwärtskompatibel“ ausgeführt hat und noch innerhalb des Beobachtungsfensters scheitert. Danach meldet der Watchdog, wie viele Minuten Daten verloren gingen. Außerhalb dieser Fälle bleibt die DB, wie sie ist.
 
@@ -466,7 +466,7 @@ Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). D
 1. **Spike R1** (Labor, auf dem gelieferten CM5102064: `tryboot` bestätigen oder auf U-Boot ausweichen, Lebensdauerwerte und `fsync` prüfen) und Festlegung des Bootloader-Pfads. Karte BAC55EB3.
 2. **Lokaler Gesundheitszustand** in thermoctl (R6) implementiert und Ende zu Ende getestet. Sicherheitsreview in der Hauptsession. Karte 076F2F26.
 3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen. Karte 59CE18DD. **Umgesetzt:** CI-Job `vorgaenger`, Ausnahmen und die Lücke beim Start auf unbekannter Revision stehen in [STATUS.md](STATUS.md).
-4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken. Karte 0C0A328C.
+4. **Datenpunkt** (DB, z2m, Matter) als [Befehl](datenpunkt.md) samt Wiederherstellung und Test mit beiden Datenbanken umgesetzt. Karte 0C0A328C.
 5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit. Karte 3593BA93.
 6. **RAUC-Bundle-Erzeugung und Fleet-Auslieferung**, lokal per Konsole/USB zuerst. Karte 862A5E97.
 7. **Verschleiß-Telemetrie:** Agent liest die Werte, Fleet zeigt sie an (Protokollerweiterung, Anzeige, Posteingangseintrag), mit Test und Anzeigebild hell und dunkel. Karte 027AE586.
