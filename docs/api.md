@@ -155,6 +155,35 @@ zeigt eine Verschiebung statt eines Löschens mit anschließendem Anlegen.
 
 Ein bereits belegter Zeitpunkt wird mit `422` abgelehnt.
 
+### `GET /api/v1/health` — Betriebszustand (`health.read`)
+
+Für eine Fernüberwachung (der Fleet-Agent). `health.read` ist anlagenweit und das einzige
+Recht, das ein solches Token braucht; es öffnet nichts anderes. `/healthz` bleibt die
+anonyme Lebensprüfung.
+
+```json
+{
+  "version": "0.29.0",
+  "mode": "armed",
+  "control": {"last_decision": "2026-12-04T07:29:00Z", "zones": 6,
+              "zones_with_heat_demand": 2, "zones_without_reading": 0},
+  "devices": {"zigbee_bridge": "connected", "weakest_battery_percent": 62,
+              "worst_signal_quality": 47, "silent_devices": 0,
+              "per_device": [{"device_id": "0x00124b0012345678",
+                              "battery_percent": 62, "signal_quality": 47}]},
+  "open_faults": [{"kind": "sensor_fault", "since": "2026-12-03T06:12:00Z", "zone": "Bad"}]
+}
+```
+
+- `mode`: `armed` oder `dry_run`.
+- Unbekanntes ist `null` (`last_decision` ohne Entscheidung, Batterie und Funk ohne Gerät).
+- `zigbee_bridge`: `connected`, `disconnected`, `unknown`.
+- `worst_signal_quality`: LQI (0–255) auf 0–100 umgerechnet. `per_device` nennt nur
+  Zigbee-Adressen, nie Gerätenamen.
+- `open_faults`: `sensor_fault` (veralteter Messwert), `bridge_fault` (`zone` leer),
+  `command_failure`. Hängender Messwert, Fensteralarm und Mietermeldung werden nicht gemeldet.
+- Keine Temperaturen, Sollwerte, Zeitpläne.
+
 ### Steuerung
 
 `GET /api/v1/control` (`zone.read`) liefert den Betriebszustand der Anlage und die

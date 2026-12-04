@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,6 +21,7 @@ from thermoctl.api.schemas import (
     DeviceCommandResponse,
     DeviceResponse,
     EmergencyStateResponse,
+    HealthResponse,
     ModeResponse,
     MoveSchedulePoint,
     OverrideResponse,
@@ -130,6 +131,7 @@ from thermoctl.domain.zone_settings import (
 )
 from thermoctl.domain.zones import ZoneNameTaken, create_zone, delete_zone, update_zone
 from thermoctl.services.emergency_state import zone_emergency_view
+from thermoctl.services.health_report import health_report
 
 router = APIRouter(prefix="/api/v1")
 
@@ -944,6 +946,22 @@ def _control_response(session: Session) -> ControlResponse:
         solar_forecast_latitude=row.solar_forecast_latitude,
         solar_forecast_longitude=row.solar_forecast_longitude,
         **{field: getattr(row, field) for field in LIMITS},
+    )
+
+
+@router.get("/health", response_model=HealthResponse)
+def health(
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> object:
+    # Its own plant-wide permission, so the monitoring agent needs no `zone.read`.
+    _permission(principal, "health.read")
+    state = request.app.state
+    return health_report(
+        session,
+        bridge_reachable=getattr(state, "bridge_reachable", None),
+        bridge_down_since=getattr(state, "bridge_down_since", None),
     )
 
 
