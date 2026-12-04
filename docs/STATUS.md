@@ -146,7 +146,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   wie thermoctl (System & Betrieb › Verbindungen, Abschnitt „Zigbee2MQTT“), dann erneut abrufen. Kommt die Karte
   später, erscheint sie hier von selbst.“, bei externer Quelle „Zigbee2MQTT (extern)“; der Weg ist ein Link nur mit
   Zugriff, sonst Text mit „öffnet nur, wer die Anlage verwaltet“. Zuletzt steht wie bei „Fehler“ „Angezeigt wird die
-  ältere Karte.“ bzw. „Es liegt noch keine Karte vor.“ (den Stand nennt die Zeile „Stand: …“ darüber). Der Server
+  ältere Karte.“ bzw. „Es liegt noch keine Karte vor.“, bei einer älteren Karte ohne Geräte keiner der beiden Sätze
+  (den Stand nennt die Zeile „Stand: …“ darüber). Der Server
   nimmt eine späte Karte an; die Seite lädt nach der Zeitüberschreitung alle 15 s nach, solange der Zustand anhält
   (`pollIntervalMs`), der Abrufknopf dreht sich dabei nicht. Läuft ein Abruf oder gibt es noch keine Karte, sagt
   der Hinweis „thermoctl wartet bis zu drei Minuten“; „In ein paar Minuten erneut abrufen“ bei „Fehler“ ist ein Rat
