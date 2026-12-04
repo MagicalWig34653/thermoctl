@@ -14,12 +14,23 @@ not. That is exactly where this case occurs.
 import logging
 from pathlib import Path
 
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Column, Connection, Engine, String, Table, inspect, select, text
 from sqlalchemy.exc import SQLAlchemyError
+
+from thermoctl.db.base import Base
 
 log = logging.getLogger(__name__)
 
 COMMAND = "alembic upgrade head"
+
+# Written by Alembic after a completed upgrade. The pair is specific to the
+# schema that was installed before the upgrade and the stamp it left behind.
+rollback_compatibility = Table(
+    "schema_rollback_compatibility",
+    Base.metadata,
+    Column("revision", String(32), primary_key=True),
+    Column("previous_revision", String(32), nullable=False),
+)
 
 
 class SchemaMismatch(RuntimeError):
@@ -68,14 +79,26 @@ def database_state(engine: Engine) -> str | None:
     return heads[0] if heads else None
 
 
+def allows_schema_rollback(
+    connection: Connection, heads: tuple[str, ...], local_head: str
+) -> bool:
+    if len(heads) != 1 or not inspect(connection).has_table(rollback_compatibility.name):
+        return False
+    return connection.scalar(
+        select(rollback_compatibility.c.previous_revision).where(
+            rollback_compatibility.c.revision == heads[0]
+        )
+    ) == local_head
+
+
 def check_schema(engine: Engine) -> None:
-    """Aborts startup if the schema is missing or lags behind the code.
+    """Require the current schema or a newer one permitting this rollback.
 
     If the head cannot be determined, only the absence of the schema is checked --
     better one check fewer than one that blocks at the wrong moment.
     """
-    state = database_state(engine)
-    if state is None:
+    heads = database_heads(engine)
+    if not heads:
         if not inspect(engine).has_table("user"):
             raise SchemaMismatch(
                 f"Die Datenbank hat kein Schema. Vor dem ersten Start einmal '{COMMAND}' "
@@ -93,8 +116,13 @@ def check_schema(engine: Engine) -> None:
     if head is None:
         log.debug("Migrationsverzeichnis nicht gefunden, Versionsvergleich entfällt")
         return
-    if state != head:
-        raise SchemaMismatch(
-            f"Das Datenbankschema steht auf {state}, der Code erwartet {head}. "
-            f"'{COMMAND}' ausführen."
-        )
+    if heads == (head,):
+        return
+    with engine.connect() as connection:
+        if allows_schema_rollback(connection, heads, head):
+            log.warning("N−1-Rückfall: Code %s läuft mit Datenbankschema %s", head, heads[0])
+            return
+    raise SchemaMismatch(
+        f"Das Datenbankschema steht auf {', '.join(heads)}, der Code erwartet {head}. "
+        f"'{COMMAND}' ausführen."
+    )

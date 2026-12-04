@@ -4,13 +4,15 @@ Rollback“, Risiko R8).
 
 Ende-zu-Ende: echtes Vorgänger-Abbild aus der Registry, echter Entrypoint, echte
 Datenbank (SQLite-Datei bzw. eigener MariaDB-Container). Deshalb braucht der Test Docker
-und den Namen des Vorgänger-Abbilds in ``THERMOCTL_N1_ABBILD``; ohne beides wird er
-übersprungen. Der CI-Job ``vorgaenger`` setzt die Variable und wertet einen Skip als
-Fehler -- ohne Abbild wäre der Lauf grün und bewiese nichts.
+und die Abbilder: ``THERMOCTL_N1_ABBILD`` ist die letzte Freigabe und
+``THERMOCTL_N1_TESTABBILD`` ist das lokal gebaute Abbild des geprüften Stands.
+Letzteres spielt den Vorgänger für künstlich hinzugefügte Migrationen. Der CI-Job
+``vorgaenger`` setzt beide Variablen und wertet einen Skip als Fehler.
 
 Lokal, mit der letzten Freigabe als Vorgänger::
 
     THERMOCTL_N1_ABBILD=ghcr.io/magicalwig34653/thermoctl:0.29.0 \\
+        THERMOCTL_N1_TESTABBILD=thermoctl-n1:ci \\
         .venv/bin/python -m pytest tests/test_vorgaenger_abbild.py --no-cov
 """
 
@@ -25,18 +27,25 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from tests.test_schema_rollback import FUTURE, additive_migration
+
 WURZEL = Path(__file__).resolve().parent.parent
 ABBILD = os.environ.get("THERMOCTL_N1_ABBILD", "")
+TESTABBILD = os.environ.get("THERMOCTL_N1_TESTABBILD", "")
 
-pytestmark = [
-    pytest.mark.skipif(not ABBILD, reason="THERMOCTL_N1_ABBILD ist nicht gesetzt"),
-    pytest.mark.skipif(shutil.which("docker") is None, reason="docker fehlt"),
-]
+pytestmark = pytest.mark.skipif(shutil.which("docker") is None, reason="docker fehlt")
 
 
-def _pruefung(*argumente: str) -> subprocess.CompletedProcess[str]:
+@pytest.fixture
+def testabbild() -> str:
+    if not TESTABBILD:
+        pytest.skip("THERMOCTL_N1_TESTABBILD ist nicht gesetzt")
+    return TESTABBILD
+
+
+def _pruefung(abbild: str, *argumente: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603 -- fester Befehl, kein Fremdeingang
-        [sys.executable, "-m", "tools.vorgaenger_pruefung", "--abbild", ABBILD, *argumente],
+        [sys.executable, "-m", "tools.vorgaenger_pruefung", "--abbild", abbild, *argumente],
         cwd=WURZEL,
         capture_output=True,
         text=True,
@@ -94,10 +103,11 @@ def _umbenennende_migration(
 
 
 @pytest.mark.parametrize("datenbank", ["sqlite", "mariadb"])
+@pytest.mark.skipif(not ABBILD, reason="THERMOCTL_N1_ABBILD ist nicht gesetzt")
 def test_vorgaenger_laeuft_auf_der_vom_aktuellen_stand_migrierten_datenbank(
     datenbank: str,
 ) -> None:
-    lauf = _pruefung("--datenbank", datenbank)
+    lauf = _pruefung(ABBILD, "--datenbank", datenbank)
 
     ausgabe = _ausgabe(lauf)
     assert lauf.returncode == 0, ausgabe
@@ -124,9 +134,29 @@ SPALTE_FEHLT = {
 
 
 @pytest.mark.parametrize("datenbank", ["sqlite", "mariadb"])
-def test_eine_umbenannte_spalte_macht_die_pruefung_rot(datenbank: str, tmp_path: Path) -> None:
+def test_kompatible_neue_revision_bleibt_beim_rueckfall_erhalten(
+    datenbank: str, testabbild: str, tmp_path: Path,
+) -> None:
+    datei = additive_migration(tmp_path / "additive_migration.py", _kopf())
     lauf = _pruefung(
-        "--datenbank", datenbank, "--zusatzmigration", str(_umbenennende_migration(tmp_path))
+        testabbild, "--ohne-rueckstempeln", "--datenbank", datenbank,
+        "--zusatzmigration", str(datei),
+    )
+
+    ausgabe = _ausgabe(lauf)
+    assert lauf.returncode == 0, ausgabe
+    assert f"Revisionskennung beim Start unverändert: {FUTURE}" in ausgabe
+    assert "Anmeldung und /ui-api/bootstrap als Vorgänger: 200" in ausgabe
+    assert "Zeilen über das Modell des Vorgängers gelesen" in ausgabe
+
+
+@pytest.mark.parametrize("datenbank", ["sqlite", "mariadb"])
+def test_eine_umbenannte_spalte_macht_die_pruefung_rot(
+    datenbank: str, testabbild: str, tmp_path: Path,
+) -> None:
+    lauf = _pruefung(
+        testabbild, "--ohne-rueckstempeln", "--datenbank", datenbank,
+        "--zusatzmigration", str(_umbenennende_migration(tmp_path)),
     )
 
     ausgabe = _ausgabe(lauf)
@@ -136,9 +166,13 @@ def test_eine_umbenannte_spalte_macht_die_pruefung_rot(datenbank: str, tmp_path:
     assert "ffff00000001" in ausgabe
 
 
-def test_eine_gekennzeichnete_ausnahme_wird_gemeldet_statt_rot(tmp_path: Path) -> None:
+def test_eine_gekennzeichnete_ausnahme_wird_gemeldet_statt_rot(
+    testabbild: str, tmp_path: Path,
+) -> None:
     grund = "Contract-Release, Vorgänger bestätigt"
     lauf = _pruefung(
+        testabbild,
+        "--ohne-rueckstempeln",
         "--datenbank",
         "sqlite",
         "--zusatzmigration",
@@ -148,13 +182,13 @@ def test_eine_gekennzeichnete_ausnahme_wird_gemeldet_statt_rot(tmp_path: Path) -
     ausgabe = _ausgabe(lauf)
     assert lauf.returncode == 0, ausgabe
     assert "N−1-Prüfung fehlgeschlagen" in ausgabe
-    assert "no such column: zone.display_name" in ausgabe
+    assert "Can't locate revision identified by 'ffff00000001'" in ausgabe
     assert f"bewusste Ausnahme: ffff00000001 ({grund})" in ausgabe
     assert "== N−1-Prüfung: bewusste Ausnahme" in ausgabe
 
 
 def test_eine_ausnahme_entschuldigt_auch_eine_weitere_ungekennzeichnete_migration(
-    tmp_path: Path,
+    testabbild: str, tmp_path: Path,
 ) -> None:
     """Offengelegte Grenze (docs/STATUS.md): Steht im Fenster seit der letzten Freigabe
     eine gekennzeichnete Ausnahme, ist der Job bis zur nächsten Freigabe blind für weitere
@@ -170,6 +204,8 @@ def test_eine_ausnahme_entschuldigt_auch_eine_weitere_ungekennzeichnete_migratio
         spalte=("sort_order", "reihenfolge", "sa.Integer()"),
     )
     lauf = _pruefung(
+        testabbild,
+        "--ohne-rueckstempeln",
         "--datenbank",
         "sqlite",
         "--zusatzmigration",

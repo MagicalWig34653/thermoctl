@@ -12,17 +12,13 @@ from starlette.testclient import TestClient
 from tests.test_migrations import _alembic
 from thermoctl.app import create_app
 from thermoctl.config import get_settings
-from thermoctl.db.schema_state import database_heads
+from thermoctl.db.schema_state import SchemaMismatch, database_heads
 
 FUTURE = "fffabc123456"
 
 
-def _future_config(tmp_path: Path) -> Path:
-    config = Path("alembic.ini")
-    (head,) = ScriptDirectory.from_config(Config(str(config))).get_heads()
-    scripts = tmp_path / "migrations"
-    shutil.copytree("migrations", scripts)
-    (scripts / "versions" / f"{FUTURE}_add_column.py").write_text(
+def additive_migration(path: Path, head: str) -> Path:
+    path.write_text(
         "import sqlalchemy as sa\n"
         "from alembic import op\n"
         f"revision = {FUTURE!r}\n"
@@ -32,6 +28,15 @@ def _future_config(tmp_path: Path) -> Path:
         "def downgrade():\n"
         "    op.drop_column('zone', 'future_note')\n"
     )
+    return path
+
+
+def _future_config(tmp_path: Path) -> Path:
+    config = Path("alembic.ini")
+    (head,) = ScriptDirectory.from_config(Config(str(config))).get_heads()
+    scripts = tmp_path / "migrations"
+    shutil.copytree("migrations", scripts)
+    additive_migration(scripts / "versions" / f"{FUTURE}_add_column.py", head)
     future_config = tmp_path / config.name
     future_config.write_text(
         config.read_text().replace("script_location = migrations", f"script_location = {scripts}")
@@ -55,6 +60,12 @@ def test_older_app_starts_without_restamping_a_compatible_upgrade(
         assert upgrade.returncode == 0, upgrade.stderr
         assert database_heads(engine) == (FUTURE,)
 
+        start = _alembic(url, "-x", "container_start=1", "upgrade", "head")
+        assert start.returncode == 0, start.stderr
+        manual = _alembic(url, "upgrade", "head")
+        assert manual.returncode != 0
+        assert f"Can't locate revision identified by '{FUTURE}'" in manual.stderr
+
         with monkeypatch.context() as environment:
             environment.setenv("THERMOCTL_DATABASE_URL", url)
             get_settings.cache_clear()
@@ -64,8 +75,21 @@ def test_older_app_starts_without_restamping_a_compatible_upgrade(
         assert database_heads(engine) == (FUTURE,)
         with engine.connect() as connection:
             connection.execute(text("SELECT future_note FROM zone"))
+
+        # A manual stamp to the same revision discards the proof. Matching
+        # columns and a revision identifier alone cannot authorize rollback.
+        stamp = _alembic(url, "-c", str(future_config), "stamp", "--purge", "head")
+        assert stamp.returncode == 0, stamp.stderr
+        blocked = _alembic(url, "-x", "container_start=1", "upgrade", "head")
+        assert blocked.returncode != 0
+        assert f"Can't locate revision identified by '{FUTURE}'" in blocked.stderr
+        with monkeypatch.context() as environment:
+            environment.setenv("THERMOCTL_DATABASE_URL", url)
+            get_settings.cache_clear()
+            with pytest.raises(SchemaMismatch, match=FUTURE), TestClient(create_app()):
+                pytest.fail("An unproven revision must not start")
     finally:
         get_settings.cache_clear()
-        restore = _alembic(url, "-c", str(future_config), "downgrade", "-1")
+        restore = _alembic(url, "-c", str(future_config), "downgrade", "base")
         engine.dispose()
         assert restore.returncode == 0, restore.stderr

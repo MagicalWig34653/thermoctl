@@ -8,21 +8,20 @@ schon migrierte Datenbank vor und muss mit ihr laufen.
 
 Ablauf, Ende zu Ende:
 
-1. Leere Datenbank (SQLite-Datei oder eigener MariaDB-Container) mit den Migrationen
-   *dieses* Stands auf ``head`` bringen, optional plus Zusatzmigrationen (Gegenprobe).
+1. Leere Datenbank (SQLite-Datei oder eigener MariaDB-Container) zunächst auf die
+   Revision des Vorgängers bringen, dann mit den Migrationen *dieses* Stands auf
+   ``head`` migrieren. Damit kennt Alembic die tatsächlich vorher installierte Revision.
 2. Mit dem Code dieses Stands Demodaten anlegen (dieselben wie für die Screenshots) und
    eine anmeldefähige Verwaltung.
-3. Die Revisionskennung auf den ``head`` des Vorgängers zurückstempeln. Begründung: Jede
-   Version bis heute verweigert eine Datenbank mit einer ihr unbekannten, neueren Revision
-   -- der Entrypoint scheitert an ``alembic upgrade head``, ``check_schema`` an der
-   abweichenden Revision. Das ist eine eigene, offengelegte Lücke (docs/STATUS.md). Hier
-   wird geprüft, ob das *Schema* rückfallfähig ist; das Schema bleibt unverändert, nur die
-   Kennung wird gesetzt.
-4. Das Vorgänger-Abbild mit seinem echten Entrypoint starten und als Vorgänger prüfen:
+3. Das Vorgänger-Abbild mit seinem echten Entrypoint und der unveränderten neueren
+   Revisionskennung starten. Als Vorgänger prüfen:
    ``/healthz``, Anmeldung samt ``/ui-api/bootstrap``, und jedes Modell, das der Vorgänger
    kennt, vollständig über sein ORM lesen.
 
-Scheitert Schritt 4 und liegt zwischen Vorgänger und diesem Stand eine Migration mit
+Nur für bereits veröffentlichte Abbilder ohne Rückfall-Unterstützung bleibt vorübergehend
+der bisherige reine Schematest mit Rückstempeln erhalten (docs/STATUS.md).
+
+Scheitert Schritt 3 und liegt zwischen Vorgänger und diesem Stand eine Migration mit
 ``n_minus_1_ausnahme = "Begründung"``, gilt das als bewusste Ausnahme: gemeldet, Code 0.
 Der Datenpunkt ist dann der einzige Rückfallweg für diese Freigabe. Offengelegte Grenze
 (docs/STATUS.md, „Ausnahme-Fenster“): Bis zur nächsten Freigabe entschuldigt die Ausnahme
@@ -32,7 +31,7 @@ werden deshalb genannt.
 Aufruf aus der Wurzel des Repositorys::
 
     python -m tools.vorgaenger_pruefung --abbild ghcr.io/<inhaber>/thermoctl:<version> \\
-        [--datenbank sqlite|mariadb] [--zusatzmigration <datei.py> ...]
+        [--datenbank sqlite|mariadb] [--ohne-rueckstempeln] [--zusatzmigration <datei.py> ...]
 
 Zugangsdaten entstehen zufällig zur Laufzeit und werden nicht ausgegeben.
 """
@@ -232,7 +231,7 @@ def _migrationen(arbeitsordner: Path) -> Path:
 
 
 def _migrieren_und_befuellen(
-    datenbank: Datenbank, migrationen: Path, passwort: str, zusatz: list[Path]
+    datenbank: Datenbank, migrationen: Path, vorgaenger: str, passwort: str, zusatz: list[Path]
 ) -> str:
     """Schritte 1 und 2 mit dem Code dieses Stands; gibt den erreichten ``head`` zurück.
 
@@ -249,7 +248,9 @@ def _migrieren_und_befuellen(
     from thermoctl.setup import create_setup_token, run_setup
     from tools.screenshot_seed import seed_demo
 
-    command.upgrade(_alembic(migrationen), "head")
+    konfiguration = _alembic(migrationen)
+    command.upgrade(konfiguration, vorgaenger)
+    command.upgrade(konfiguration, "head")
     engine = create_engine(datenbank.url_hier)
     try:
         with Session(engine) as session:
@@ -270,8 +271,8 @@ def _migrieren_und_befuellen(
     if zusatz:
         for datei in zusatz:
             shutil.copy(datei, migrationen / "versions" / datei.name)
-        command.upgrade(_alembic(migrationen), "head")
-    (kopf,) = ScriptDirectory.from_config(_alembic(migrationen)).get_heads()
+        command.upgrade(konfiguration, "head")
+    (kopf,) = ScriptDirectory.from_config(konfiguration).get_heads()
     return kopf
 
 
@@ -281,6 +282,26 @@ def _kopf_des_vorgaengers(abbild: str) -> str:
     if len(kopfe) != 1:
         raise RuntimeError(f"{abbild}: genau ein Alembic-head erwartet, gefunden {kopfe}")
     return kopfe[0]
+
+
+def _unterstuetzt_rueckfall(abbild: str) -> bool:
+    ausgabe = _docker(
+        "run", "--rm", "--entrypoint", "python", abbild, "-c",
+        "import thermoctl.db.schema_state as s; print(hasattr(s, 'allows_schema_rollback'))",
+    ).stdout
+    return ausgabe.strip() == "True"
+
+
+def _revisionskennung(datenbank: Datenbank) -> tuple[str, ...]:
+    from sqlalchemy import create_engine
+
+    from thermoctl.db.schema_state import database_heads
+
+    engine = create_engine(datenbank.url_hier)
+    try:
+        return database_heads(engine)
+    finally:
+        engine.dispose()
 
 
 def _neue_revisionen(migrationen: Path, kopf: str, vorgaenger: str) -> list[tuple[str, str | None]]:
@@ -297,7 +318,7 @@ def _neue_revisionen(migrationen: Path, kopf: str, vorgaenger: str) -> list[tupl
 
 
 def _vorgaenger_pruefen(abbild: str, datenbank: Datenbank, name: str, passwort: str) -> list[str]:
-    """Schritt 4. Gibt die Belegzeilen zurück, wirft ``Fehlschlag`` mit Log-Auszug."""
+    """Gibt die Belegzeilen zurück, wirft ``Fehlschlag`` mit Log-Auszug."""
     container = f"{name}-vorgaenger"
     umgebung = {
         "THERMOCTL_SECRET_KEY": _geheim(secrets.token_hex(32)),
@@ -370,27 +391,38 @@ def _vorgaenger_pruefen(abbild: str, datenbank: Datenbank, name: str, passwort: 
             print(f"Warnung: Container {container} nicht entfernt: {weg.stderr.strip()}")
 
 
-def pruefen(abbild: str, datenbank_art: str, zusatz: list[Path]) -> int:
+def pruefen(
+    abbild: str, datenbank_art: str, zusatz: list[Path], *, ohne_rueckstempeln: bool = False
+) -> int:
     name = f"thermoctl-n1-{secrets.token_hex(4)}"
     passwort = _geheim(secrets.token_urlsafe(24))
     print(f"== N−1-Prüfung: {abbild} auf {datenbank_art}, migriert von diesem Stand")
     vorgaenger_kopf = _kopf_des_vorgaengers(abbild)
+    rueckfallfaehig = _unterstuetzt_rueckfall(abbild)
+    if ohne_rueckstempeln and not rueckfallfaehig:
+        raise RuntimeError(f"{abbild} unterstützt den Rückfall ohne Rückstempeln nicht")
     with tempfile.TemporaryDirectory(prefix="thermoctl-n1-") as ordner:
         # resolve(): Docker Desktop (macOS) kennt /var/folders nur als /private/var/folders.
         arbeitsordner = Path(ordner).resolve()
         quelle = _sqlite(arbeitsordner) if datenbank_art == "sqlite" else _mariadb(name)
         with quelle as datenbank:
             migrationen = _migrationen(arbeitsordner)
-            kopf = _migrieren_und_befuellen(datenbank, migrationen, passwort, zusatz)
+            kopf = _migrieren_und_befuellen(
+                datenbank, migrationen, vorgaenger_kopf, passwort, zusatz
+            )
             neu = _neue_revisionen(migrationen, kopf, vorgaenger_kopf)
             print(f"-- Vorgänger kennt {vorgaenger_kopf}, dieser Stand steht auf {kopf}")
             print(f"-- dem Vorgänger unbekannte Revisionen: {[r for r, _ in neu] or 'keine'}")
-            if neu:
-                # Schritt 3, siehe Moduldoku: nur die Kennung, das Schema bleibt.
+            erwartete_revision = kopf
+            if neu and not rueckfallfaehig:
+                # Nur für die bereits veröffentlichten Abbilder ohne Rückfall-Pfad.
                 from alembic import command
 
                 command.stamp(_alembic(migrationen), vorgaenger_kopf, purge=True)
-                print(f"-- Revisionskennung für den Start auf {vorgaenger_kopf} gesetzt")
+                erwartete_revision = vorgaenger_kopf
+                print(f"-- Nur Schematest: Revisionskennung für {abbild} zurückgestempelt")
+            if _revisionskennung(datenbank) != (erwartete_revision,):
+                raise RuntimeError(f"Vor dem Start wurde Revision {erwartete_revision} erwartet")
             # Datenbank und Migrationssperre (`*.lock`) gehören dem Aufrufer; der
             # unprivilegierte Benutzer des Abbilds muss beide öffnen können.
             for datei in (arbeitsordner / "daten").glob("*"):
@@ -418,8 +450,12 @@ def pruefen(abbild: str, datenbank_art: str, zusatz: list[Path]) -> int:
                     'Release später) oder mit n_minus_1_ausnahme = "Begründung" kennzeichnen.'
                 )
                 return 1
+            finally:
+                if _revisionskennung(datenbank) != (erwartete_revision,):
+                    raise RuntimeError("Das Starten des Vorgängers hat die Revision verändert")
             for beleg in belege:
                 print(f"-- {beleg}")
+            print(f"-- Revisionskennung beim Start unverändert: {erwartete_revision}")
     print(f"== N−1-Prüfung bestanden: {abbild} ({datenbank_art})")
     return 0
 
@@ -429,6 +465,11 @@ def main(argumente: list[str] | None = None) -> int:
     parser.add_argument("--abbild", required=True, help="Vorgänger-Abbild, z. B. …:0.29.0")
     parser.add_argument("--datenbank", choices=["sqlite", "mariadb"], default="sqlite")
     parser.add_argument(
+        "--ohne-rueckstempeln",
+        action="store_true",
+        help="Rückfall-Unterstützung im Abbild verlangen",
+    )
+    parser.add_argument(
         "--zusatzmigration",
         type=Path,
         action="append",
@@ -436,7 +477,10 @@ def main(argumente: list[str] | None = None) -> int:
         help="nur für die Gegenprobe; mehrfach angebbar, in Kettenreihenfolge",
     )
     werte = parser.parse_args(argumente)
-    return pruefen(werte.abbild, werte.datenbank, werte.zusatzmigration)
+    return pruefen(
+        werte.abbild, werte.datenbank, werte.zusatzmigration,
+        ohne_rueckstempeln=werte.ohne_rueckstempeln,
+    )
 
 
 if __name__ == "__main__":

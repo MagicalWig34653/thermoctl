@@ -67,7 +67,7 @@ if [ "$(id -u)" = "0" ] && [ -z "${THERMOCTL_ENTRYPOINT_UNPRIVILEGED:-}" ]; then
     exec setpriv --reuid=thermoctl --regid=thermoctl --init-groups "$0"
 fi
 
-alembic upgrade head
+alembic -x container_start=1 upgrade head
 
 # Matter-Bridge (optional, experimentell): läuft als zusätzlicher Prozess neben thermoctl,
 # im selben Abbild und unter demselben unprivilegierten Benutzer. Sie spricht nur per MQTT

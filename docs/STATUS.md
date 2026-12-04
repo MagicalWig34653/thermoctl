@@ -12,9 +12,11 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
   und mit den Screenshot-Demodaten befüllt hat, gegen SQLite und MariaDB. Geprüft: `/healthz`,
   Anmeldung samt `/ui-api/bootstrap`, jedes Modell des Vorgängers vollständig über sein ORM.
-  Gegenprobe im selben Job: Eine Migration, die `zone.display_name` umbenennt, macht die
-  Prüfung rot, gegen SQLite und MariaDB. Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
-  (ohne `THERMOCTL_N1_ABBILD` übersprungen; im Job gilt ein Skip als Fehler). Eine bewusst
+  Der Job baut zusätzlich ein Abbild aus dem geprüften Stand. Darauf prüft er den Rückfall
+  nach einer additiven Migration ohne Rückstempeln und als Gegenprobe die Umbenennung von
+  `zone.display_name` mit erwartetem Fehlschlag, gegen SQLite und MariaDB.
+  Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
+  (Abbilder über `THERMOCTL_N1_ABBILD` und `THERMOCTL_N1_TESTABBILD`; im Job gilt ein Skip als Fehler). Eine bewusst
   nicht rückfallfähige Migration trägt `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
   dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt. Die Regel steht
   in `CLAUDE.md` (Grundsatz 3).
@@ -29,11 +31,17 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   bestehende Daten verliert, prüft der Job nicht (das ist Sache der Migrationstests). Wird ein
   Freigabe-Tag gepusht, fehlt dessen Abbild, bis `docker.yml` fertig ist (7 bis 13 Minuten);
   ein Lauf auf `main` in diesem Fenster scheitert am Abruf und ist zu wiederholen.
-  **Offengelegte Lücke:** Jede Freigabe bis 0.29.0 verweigert eine Datenbank mit einer ihr
-  unbekannten, neueren Revision (Entrypoint: `alembic upgrade head` scheitert; `check_schema`:
-  Revision weicht ab). Ein echter Rückfall scheitert daran heute unabhängig vom Schema. Der Job
-  stempelt deshalb die Revisionskennung vor dem Start auf den `head` des Vorgängers zurück und
-  prüft nur das Schema. Behebung und Umstellung des Jobs auf den Weg ohne Rückstempeln: Karte 30A309BF.
+  **Rückfall auf unbekannte Revision (Karte 30A309BF):** Das Online-Upgrade zum Alembic-Head
+  vermerkt zusammen mit dem neuen Stand die zuvor installierte Revision, sofern der Lauf
+  keine N−1-Ausnahme enthält. Der Container und die App gestatten den Rückfall nur, wenn beide
+  Revisionen exakt passen. Die Revisionskennung und das Schema bleiben dabei erhalten.
+  Manuelle Alembic-Aufrufe bleiben strikt. Ein Stamp mit Revisionswechsel oder ein Downgrade
+  verwirft die Rückfallfreigabe. Die Gateway-Updateprüfung verlangt für die Bestätigung eines
+  neuen Stands weiterhin dessen eigenen Head.
+  Freigaben bis 0.29.0 können die Rückfallfreigabe noch nicht lesen. Für diese Abbilder
+  behält der CI-Job übergangsweise seinen bisherigen Schematest mit Rückstempeln, während
+  der neue Test den vollständigen Rückfall im lokal gebauten Abbild belegt. Sobald ein
+  unterstützendes Abbild der Vorgänger ist, prüft der Job auch dieses ohne Rückstempeln.
   Dieselbe Prüfung für die Alembic-Migrationen von thermoctl-fleet: Karte 8A8DB16F.
   **Bisherige Ausnahmen**, ungekennzeichnet, weil vor dieser Regel entstanden (Migrationen,
   die im `upgrade` Spalten entfernen oder umbenennen, Rückfall auf die jeweils vorige Freigabe also nicht möglich):

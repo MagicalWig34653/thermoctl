@@ -1,6 +1,6 @@
 """One migration run at a time, against the same database.
 
-`docker/entrypoint.sh` runs ``alembic upgrade head`` unconditionally on every
+`docker/entrypoint.sh` invokes Alembic on every
 container start. Under an orchestrator, two replicas easily run it at the same
 moment: Swarm's `docker stack deploy` ignores `depends_on`, and a Kubernetes
 rolling update briefly runs the old and the new replica side by side. MariaDB

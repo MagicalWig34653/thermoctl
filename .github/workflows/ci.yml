@@ -116,8 +116,9 @@ jobs:
 
   # N−1-Prüfung (docs/konzept-gateway-updates.md, R8): Das Abbild der letzten Freigabe
   # vor diesem Stand startet mit seinem echten Entrypoint auf einer Datenbank, die dieser
-  # Stand migriert und befüllt hat -- SQLite und MariaDB. Dazu die Gegenprobe: Eine
-  # Migration, die eine Spalte umbenennt, muss die Prüfung rot machen. Scheitert der Job,
+  # Stand migriert und befüllt hat -- SQLite und MariaDB. Das lokal gebaute Abbild
+  # startet zusätzlich auf einer künstlich erweiterten DB mit unbekannter Revision.
+  # Eine Migration, die eine Spalte umbenennt, muss die Prüfung rot machen. Scheitert der Job,
   # ist eine Migration nicht rückfallfähig: in zwei Freigaben aufteilen (Expand/Contract)
   # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/vorgaenger_pruefung.py).
   vorgaenger:
@@ -149,9 +150,19 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          load: true
+          push: false
+          tags: thermoctl-n1:ci
       # Ein Skip gilt als Fehler: Ohne Abbild oder Docker wäre der Lauf grün und bewiese
       # nichts.
       - name: N−1-Prüfung samt Gegenprobe
+        env:
+          THERMOCTL_N1_TESTABBILD: thermoctl-n1:ci
         run: |
           set -o pipefail
           pytest tests/test_vorgaenger_abbild.py --no-cov -v -rsP | tee vorgaenger.log
