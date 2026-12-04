@@ -423,16 +423,16 @@ def pruefen(
                 print(f"-- Nur Schematest: Revisionskennung für {abbild} zurückgestempelt")
             if _revisionskennung(datenbank) != (erwartete_revision,):
                 raise RuntimeError(f"Vor dem Start wurde Revision {erwartete_revision} erwartet")
-            # Datenbank und Migrationssperre (`*.lock`) gehören dem Aufrufer; der
-            # unprivilegierte Benutzer des Abbilds muss beide öffnen können.
+            # Die Datenbank gehört dem Aufrufer; der unprivilegierte Benutzer des
+            # Abbilds muss sie öffnen können. Die Sperrdateien des Aufrufers
+            # (`*.lock`, `*.use-lock`) hält niemand mehr: weg damit. Eine fremde
+            # Sperrdatei verweigert das Abbild zu Recht (nicht root, nicht der
+            # Dienst); im Betrieb legt sie nur der Dienst oder root an.
             for datei in (arbeitsordner / "daten").glob("*"):
-                if datei.name.endswith(".use-lock"):
-                    # Die Nutzungssperre des Aufrufers hält niemand mehr. Eine fremde
-                    # Sperrdatei verweigert das Abbild zu Recht (nicht root, nicht der
-                    # Dienst); im Betrieb legt sie nur der Dienst oder root an.
+                if datei.name.endswith((".lock", ".use-lock")):
                     datei.unlink()
-                    continue
-                datei.chmod(0o666)
+                else:
+                    datei.chmod(0o666)
             try:
                 belege = _vorgaenger_pruefen(abbild, datenbank, name, passwort)
             except Fehlschlag as fehler:
