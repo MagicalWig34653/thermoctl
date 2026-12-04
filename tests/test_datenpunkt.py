@@ -1246,16 +1246,16 @@ def test_radio_part_interrupted_after_the_db_can_be_repeated(
     assert not Path(f"{matter}.restore-pending").exists()
 
 
-def test_only_the_newest_point_may_undo_a_migration(gateway, history, capsys):
-    """An older point would also discard data from long confirmed updates."""
+def test_only_the_point_from_before_the_update_may_undo_a_migration(gateway, history, capsys):
+    """A confirmed update's point would also discard data from long confirmed updates."""
     db, _, cli = gateway
     _stamp(db, "b2")
-    older = cli("erstellen")["datenpunkt"]
-    newest = cli("erstellen")["datenpunkt"]
+    before = cli("erstellen")["datenpunkt"]
+    later = cli("erstellen")["datenpunkt"]
     _stamp(db, "c3")
     with pytest.raises(SystemExit, match="1"):
-        cli("wiederherstellen", older, *INCOMPATIBLE)
-    assert newest in capsys.readouterr().err
+        cli("wiederherstellen", later, *INCOMPATIBLE)
+    assert before in capsys.readouterr().err
 
 
 def _refused(cli, capsys, *args):
@@ -1316,6 +1316,70 @@ def test_failed_migration_reason_refuses_a_point_past_a_marked_migration(
     second = cli("erstellen")["datenpunkt"]
     assert before in _refused(cli, capsys, second, *FAILED)
     assert cli("wiederherstellen", before, *FAILED)["wiederhergestellt"] == ["db"]
+
+
+def test_a_second_attempt_never_promotes_a_half_migrated_point(gateway, history, capsys):
+    """Review: the rotation dropped the state before the update, a middle one moved up."""
+    Path("versions/d4.py").write_text("revision = 'd4'\ndown_revision = 'c3'\n")
+    db, _, cli = gateway
+    _stamp(db, "a1")
+    _measurements(db, 1)
+    first = cli("erstellen")["datenpunkt"]
+    _stamp(db, "b2")
+    half = cli("erstellen")["datenpunkt"]
+    assert cli("wiederherstellen", first, *FAILED)["wiederhergestellt"] == ["db"]
+    _measurements(db, 3)  # the old release writes again, nobody closed the window
+    retry = cli("erstellen")["datenpunkt"]
+    _stamp(db, "d4")
+    capsys.readouterr()
+    with pytest.raises(SystemExit, match="1"):
+        cli("wiederherstellen", half, *INCOMPATIBLE)
+    assert cli("wiederherstellen", retry, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
+    assert read_rows(db) == [(1,), (3,)]
+
+
+def test_later_points_never_displace_the_one_from_before_the_update(gateway, history, capsys):
+    """MariaDB DDL is not transactional: the stamp can still say old on a changed schema."""
+    db, _, cli = gateway
+    _stamp(db, "b2")
+    _measurements(db, 1)
+    first = cli("erstellen")["datenpunkt"]
+    _measurements(db, 2)  # stands for the half applied migration
+    cli("erstellen")
+    last = cli("erstellen")["datenpunkt"]
+    _stamp(db, "c3")
+    assert first in _refused(cli, capsys, last, *INCOMPATIBLE)
+    assert cli("wiederherstellen", first, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
+    assert read_rows(db) == [(1,)]
+
+
+def test_an_unreadable_first_manifest_promotes_no_other_point(gateway, history, capsys):
+    db, store, cli = gateway
+    _stamp(db, "a1")
+    first = cli("erstellen")["datenpunkt"]
+    _stamp(db, "b2")
+    half = cli("erstellen")["datenpunkt"]
+    (store / first / "manifest.json").write_bytes(bytes(16))
+    _stamp(db, "c3")
+    assert first in _refused(cli, capsys, half, *INCOMPATIBLE)
+
+
+@pytest.mark.parametrize("content", [b"", b"x", b"\xff", b"{}"])
+def test_a_broken_window_file_is_named_and_a_release_removes_it(
+    gateway, history, capsys, content,
+):
+    db, store, cli = gateway
+    _stamp(db, "b2")
+    cli("erstellen")
+    (store / "update-fenster.json").write_bytes(content)
+    capsys.readouterr()
+    with pytest.raises(SystemExit, match="1"):
+        cli("erstellen")
+    assert "update-fenster.json" in capsys.readouterr().err
+    cli("kopplung", "freigeben")
+    point = cli("erstellen")["datenpunkt"]
+    _stamp(db, "c3")
+    assert cli("wiederherstellen", point, *INCOMPATIBLE)["wiederhergestellt"] == ["db"]
 
 
 @pytest.fixture
