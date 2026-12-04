@@ -4,7 +4,7 @@ import type { Api } from '../api';
 import { ApiError } from '../api';
 import { toFailure } from '../rooms/logic';
 import { AREAS, appPathOf } from '../navigation';
-import type { ZigbeeMap, ZigbeeMapSource, ZigbeeMapState, ZigbeeNode, ZigbeeQuality } from './zigbee-types';
+import type { ZigbeeMap, ZigbeeMapSource, ZigbeeMapState, ZigbeeNode, ZigbeeQuality, ZigbeeSummary } from './zigbee-types';
 
 /** Schwellen wie im Server (LQI < 60 schwach, ab 130 gut). Die Klasse je Verbindung kommt vom
  *  Server; diese Werte dienen nur den Knotenwerten und der Legende. */
@@ -93,17 +93,25 @@ export function initialScrollLeft(view: number, content: number, coordinator: Sp
 /** Ein Scrollbereich, wie ihn `initialAlignment` braucht (im Browser das Element selbst). */
 export interface ScrollArea { readonly clientWidth: number; readonly scrollWidth: number; scrollLeft: number }
 
-/** Setzt den Anfangsausschnitt eines Scrollbereichs genau einmal: bei der ersten Messung, in der
- *  der Bereich eine Breite hat und seitlich verschiebbar ist — auch wenn das erst nach einer
- *  Größenänderung so ist (erste Messung mit Breite 0, Fenster später schmaler). Danach, oder sobald
- *  der Nutzer selbst verschoben hat (`userScrolled`), bleibt der Ausschnitt, wo er ist; auch eine
- *  neu geladene Karte setzt ihn nicht zurück. `measure` meldet, ob der Bereich verschiebbar ist. */
+/** Setzt den Anfangsausschnitt eines Scrollbereichs, sobald er verschiebbar wird: bei der ersten
+ *  Messung, in der der Bereich eine Breite hat und seitlich verschiebbar ist — auch wenn das erst
+ *  nach einer Größenänderung so ist (erste Messung mit Breite 0, Fenster später schmaler). Schon
+ *  1 px Überstand zählt als verschiebbar. Solange er verschiebbar bleibt, wird er danach nicht mehr
+ *  gesetzt, auch nicht, nachdem der Nutzer selbst verschoben hat (`userScrolled`) oder eine neue
+ *  Karte geladen ist. Passt das Diagramm zwischendurch ganz hinein, setzt der Browser den Ausschnitt
+ *  auf 0; wird der Bereich danach wieder verschiebbar (390 → 1280 → 390 px), kommt deshalb der
+ *  Anfangsausschnitt erneut (Codex-Kreuzreview Runde 7). `userScrolled` meldet nur echtes
+ *  Verschieben durch den Nutzer (`userScrollDetector`), nie ein Scroll-Ereignis allein: Das
+ *  Zurücksetzen des Browsers kann erst nach dem erneuten Schmalerwerden ankommen und sähe dann wie
+ *  eigenes Verschieben aus (Codex-Nachprüfung Runde 7). `measure` meldet, ob der Bereich
+ *  verschiebbar ist. */
 export function initialAlignment(el: ScrollArea, target: () => number) {
   let done = false;
   return {
     measure(): boolean {
-      const wide = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
-      if (wide && !done) {
+      const wide = el.clientWidth > 0 && el.scrollWidth > el.clientWidth;
+      if (!wide) done = false;
+      else if (!done) {
         done = true;
         el.scrollLeft = target();
       }
@@ -113,6 +121,64 @@ export function initialAlignment(el: ScrollArea, target: () => number) {
       done = true;
     },
   };
+}
+
+// Nur Tasten, die seitlich verschieben (können); Pfeil hoch/runter verschieben das Diagramm nicht.
+const SCROLL_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
+/** So lange nach Mausrad, Taste oder Loslassen (Zeiger, Finger) gilt ein Scroll-Ereignis als Folge davon. */
+export const USER_INPUT_WINDOW_MS = 1000;
+/** Um so viel verlängert jedes gezählte Scroll-Ereignis das Fenster (Nachlauf beim Wischen). */
+export const SCROLL_SLIDE_MS = 300;
+
+/** Erkennt eigenes Verschieben am Scrollbereich an echter Eingabe statt am Scroll-Ereignis allein:
+ *  Ein Scroll-Ereignis zählt (`onUser`), solange ein Zeiger auf dem Bereich gedrückt ist (Ziehen an
+ *  der Leiste) oder ein Finger ihn berührt (`touch`, von touchstart bis touchend: Chromium meldet
+ *  pointercancel schon zu Beginn des Wischens), oder bis `USER_INPUT_WINDOW_MS` nach Mausrad, einer
+ *  seitlichen Verschiebetaste im Bereich (Pfeil links/rechts, Bild auf/ab, Pos1/Ende) oder dem
+ *  Loslassen. Jedes gezählte Scroll-Ereignis hält das Fenster noch `SCROLL_SLIDE_MS` offen, so
+ *  zählt ein Nachlauf, solange er anhält. Eine Größenänderung des Bereichs (`resized`) schließt
+ *  das Fenster sofort: Ein Zurücksetzen durch den Browser kurz nach einer Eingabe ist kein
+ *  Verschieben durch den Nutzer. Ein Scrollen durch die Seite selbst oder das Zurücksetzen durch
+ *  den Browser zählt nie (Codex-Nachprüfung Runde 7 und zu 69407f26). */
+export function userScrollDetector(onUser: () => void, now: () => number = () => performance.now()) {
+  let pointerDown = false;
+  let touching = false;
+  let openUntil = -Infinity;
+  const open = () => { openUntil = now() + USER_INPUT_WINDOW_MS; };
+  return {
+    wheel: open,
+    key(key: string) {
+      if (SCROLL_KEYS.has(key)) open();
+    },
+    pointer(down: boolean) {
+      if (!down && !pointerDown) return;
+      pointerDown = down;
+      if (!down) open();
+    },
+    touch(active: boolean) {
+      if (!active && !touching) return;
+      touching = active;
+      if (!active) open();
+    },
+    resized() {
+      openUntil = -Infinity;
+    },
+    scroll() {
+      const t = now();
+      if (!pointerDown && !touching && t > openUntil) return;
+      openUntil = Math.max(openUntil, t + SCROLL_SLIDE_MS);
+      onUser();
+    },
+  };
+}
+
+/** Vorlesetext des Diagramms (`aria-label`): Zahlen mit Einzahl und Mehrzahl, „Gerät“ statt
+ *  „Knoten“ (Abnahme Runde 6, Codex-Kreuzreview Runde 7). */
+export function diagramLabel(s: ZigbeeSummary): string {
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  return `Netzdiagramm mit ${count(s.nodes, 'Gerät', 'Geräten')} und ${count(s.links, 'Verbindung', 'Verbindungen')}, `
+    + `${count(s.weak_links, 'schwache Verbindung', 'schwache Verbindungen')}, `
+    + `${count(s.weak_nodes, 'schwaches Gerät', 'schwache Geräte')}. Alle Geräte stehen in der Liste darunter.`;
 }
 
 /** Woher die Karte stammt (Kopf der Seite). Bei externer Quelle nur der Hostname, nie Zugangsdaten. */
@@ -196,7 +262,7 @@ export type Tone = 'ok' | 'neutral' | 'error';
 
 export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: string; tone: Tone } {
   if (timedOut) {
-    return { text: state === 'none' ? 'Abruf ohne Antwort' : 'Veraltet – Abruf ohne Antwort', tone: 'error' };
+    return { text: state === 'none' ? 'Abruf ohne Ergebnis' : 'Veraltet – Abruf ohne Ergebnis', tone: 'error' };
   }
   switch (state) {
     case 'ok': return { text: 'Aktuell', tone: 'ok' };
@@ -225,6 +291,21 @@ const CONNECTIONS_LABEL = (() => {
   const page = area?.pages.find((p) => p.id === pageId);
   return `${area?.label ?? 'System & Betrieb'} › ${page?.label ?? 'Verbindungen'}`;
 })();
+
+// Abruf ohne Ergebnis (`request_timed_out`). Sicher ist nur: thermoctl hat die Anfrage über MQTT
+// abgeschickt (sonst gäbe es keinen Zeitstempel der Anfrage, `request_map`), und nach
+// `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch erkannter Fehler. Eine empfangene, aber
+// unbrauchbare Antwort verwirft der Server und endet genauso, daher „keine verwertbare Antwort“.
+// Die Gründe sind nur mögliche; Broker und Basis-Topic, die thermoctl benutzt, zeigt „Verbindungen“ im Abschnitt
+// „Zigbee2MQTT“ (bzw. „Zigbee2MQTT (extern)“), nicht diese Seite.
+const TIMEOUT_HEAD =
+  'Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, '
+  + 'innerhalb von drei Minuten kam keine verwertbare Antwort.';
+const TIMEOUT_WHY =
+  'Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes '
+  + 'Basis-Topic, oder ein großes Netz braucht länger.';
+const TIMEOUT_CHECK = 'Broker und Basis-Topic von thermoctl stehen unter';
+const TIMEOUT_DO = 'Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht.';
 
 const RETRY = 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von';
 /** Code von thermoctl, wenn es eine Antwort über einer Größengrenze verwirft (`TOO_LARGE_CODE`). */
@@ -288,8 +369,20 @@ export function pageNotice(
   }
   if (map.request_timed_out) {
     const stand = relativeAge(map.taken_at, nowMs);
-    const context = stand ? `Stand der Karte: ${stand}.` : 'Es liegt noch keine Karte vor.';
-    return { tone: 'warn', text: `Zigbee2MQTT hat auf den Abruf nicht geantwortet. ${context}` };
+    const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
+    const context = stand ? `Stand der Karte: ${stand}.${older}` : 'Es liegt noch keine Karte vor.';
+    const section = `„${map.source.kind === 'external' ? 'Zigbee2MQTT (extern)' : 'Zigbee2MQTT'}“`;
+    const text = `${TIMEOUT_HEAD} ${context} ${TIMEOUT_WHY} ${TIMEOUT_CHECK}`;
+    if (connections) {
+      return {
+        tone: 'warn', text,
+        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ` im Abschnitt ${section}. ${TIMEOUT_DO}` },
+      };
+    }
+    return {
+      tone: 'warn',
+      text: `${text} ${CONNECTIONS_LABEL} im Abschnitt ${section} (öffnet nur, wer die Anlage verwaltet). ${TIMEOUT_DO}`,
+    };
   }
   if (map.state === 'error') {
     const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';

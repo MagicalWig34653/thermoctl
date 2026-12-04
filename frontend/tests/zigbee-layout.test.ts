@@ -846,3 +846,54 @@ test('Ringe (Runde 5): jeder Ring liegt so eng, wie die Beschriftungen es zulass
     for (const measure of [Z.estimateTextWidth, wider]) assert.deepEqual(loosePlacedRings(nodes, links, measure), [], name);
   }
 });
+
+/** Waagrechte Ausdehnung (Diagrammeinheiten) von Koordinatorsymbol und allen schwachen Knoten samt
+ *  Warnzeichen und Beschriftung: So breit muss ein Ausschnitt sein, der alle zusammen zeigt. */
+function weakSpan(nodes: ZigbeeNode[], links: ZigbeeLink[], measure: Z.Measure): { span: number; weak: string[] } {
+  const l = layoutZigbeeMap(nodes, links, measure);
+  const info = new Map(nodes.map((n) => [n.id, n]));
+  const c = l.nodes.find((p) => p.kind === 'coordinator')!;
+  let x0 = c.x - nodeRadius('coordinator');
+  let x1 = c.x + nodeRadius('coordinator');
+  const weak = l.nodes.filter((p) => p.weak);
+  for (const p of weak) {
+    const f = nodeFootprint(info.get(p.id)!, { label: p.label });
+    x0 = Math.min(x0, p.x + f.x0);
+    x1 = Math.max(x1, p.x + f.x1);
+  }
+  return { span: x1 - x0, weak: weak.map((p) => p.name) };
+}
+
+test('Anfangsausschnitt (Abnahme Runde 6): schwache Knoten liegen nah an der Senkrechten durch den Koordinator', () => {
+  // Der Diagrammbereich ist auf 390 px etwa 356 px breit (im Browser gemessen), beim kleinsten
+  // Maßstab (11/13, Schrift 11 px) also 420 Einheiten. Koordinator und alle schwachen Knoten des
+  // Abnahmenetzes (30 Geräte) passen zusammen hinein, mit geschätzter und mit breiterer Messung.
+  const VIEW_390 = 356 / (11 / 13);
+  for (const [name, net] of [['Abnahmenetz', acceptanceMany()], ['30 Knoten', manyNodes()]] as const) {
+    for (const measure of [Z.estimateTextWidth, wider]) {
+      const { span, weak } = weakSpan(net.nodes, net.links, measure);
+      assert.deepEqual(weak.sort(), ['Keller Heizung', 'Verwaist Fühler'], name);
+      assert.ok(span <= VIEW_390, `${name}: ${span.toFixed(0)} > ${VIEW_390.toFixed(0)} Einheiten`);
+    }
+  }
+  // Unter den Kindern eines Routers steht das schwache dem Koordinator waagrecht am nächsten.
+  const { nodes, links } = acceptanceMany();
+  const l = layoutZigbeeMap(nodes, links);
+  const c = l.nodes.find((p) => p.kind === 'coordinator')!;
+  const keller = l.nodes.find((p) => p.name === 'Keller Heizung')!;
+  for (const p of l.nodes.filter((q) => q.parent === keller.parent && q.id !== keller.id)) {
+    assert.ok(Math.abs(keller.x - c.x) <= Math.abs(p.x - c.x), `${p.name} liegt näher an der Mitte als Keller Heizung`);
+  }
+});
+
+test('Layout (Abnahme Runde 6): ohne schwache Knoten bleibt die Reihenfolge der Kinder wie bisher (nach Kennung)', () => {
+  const { nodes, links } = synthetic(1, 6);
+  const l = layoutZigbeeMap(nodes, links);
+  const kids = l.nodes.filter((p) => p.ring === 2);
+  const angle = (p: PlacedNode) => Math.atan2(p.y - l.height / 2, p.x - l.width / 2);
+  const byAngle = [...kids].sort((a, b) => angle(a) - angle(b)).map((p) => p.id);
+  const byId = [...kids].map((p) => p.id).sort();
+  // Im Uhrzeigersinn (SVG: y nach unten) nach Kennung, ab dem Anfang des Winkelbereichs.
+  const start = byAngle.indexOf(byId[0]);
+  assert.deepEqual([...byAngle.slice(start), ...byAngle.slice(0, start)], byId);
+});

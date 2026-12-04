@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
-  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, canRefresh, initialAlignment, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
+  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, SCROLL_SLIDE_MS, USER_INPUT_WINDOW_MS, canRefresh, diagramLabel, initialAlignment, userScrollDetector, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
@@ -84,23 +84,69 @@ test('Nachladen nur während „requested“ und höchstens drei Minuten', () =>
   assert.equal(pollingDue('error', false), false);
 });
 
-test('Abruf ohne Antwort (request_timed_out): nicht „Aktuell“, deutlicher Hinweis mit Stand, Knopf bedienbar', () => {
+test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher Hinweis mit Stand, Knopf bedienbar', () => {
   const m = fixture('timeout');
   assert.equal(m.request_timed_out, true);
   assert.equal(m.state, 'ok');
   const b = stateBadge(m.state, m.request_timed_out);
   assert.notEqual(b.text, 'Aktuell');
-  assert.equal(b.text, 'Veraltet – Abruf ohne Antwort');
+  assert.equal(b.text, 'Veraltet – Abruf ohne Ergebnis');
   assert.equal(b.tone, 'error');
   const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
   assert.equal(n.tone, 'warn');
-  assert.match(n.text, /Zigbee2MQTT hat auf den Abruf nicht geantwortet\. Stand der Karte: vor 3 Minuten/);
+  assert.match(n.text, /innerhalb von drei Minuten kam keine verwertbare Antwort/);
+  assert.match(n.text, /Stand der Karte: vor 3 Minuten\. Angezeigt wird die ältere Karte\./);
   assert.equal(canRefresh(m, T(m.next_request_at!) + 1, null, false), true);
   assert.equal(canRefresh(m, T(m.next_request_at!) - 60_000, null, false), false, 'Drosselung gilt weiter');
   // Auch wenn der Server den Zustand noch auf „requested“ ließe, bleibt der Knopf nach Ablauf bedienbar.
   assert.equal(canRefresh({ ...m, state: 'requested' }, T(m.next_request_at!) + 1, null, false), true);
   // Ohne Zeitstempel der Karte.
   assert.match(pageNotice({ ...m, taken_at: null }, 0)!.text, /Es liegt noch keine Karte vor/);
+});
+
+test('Abruf ohne Ergebnis (Abnahme Runde 6): was passiert ist, mögliche Gründe ohne Gewissheit, was zu tun ist', () => {
+  const m = fixture('timeout');
+  const now = T('2026-12-02T05:15:00Z');
+  // Codex-Kreuzreview Runde 7: „keine verwertbare Antwort“ -- auch eine empfangene, aber unbrauchbare
+  // Antwort endet nach 180 s so (`ZigbeeMapState.accept` verwirft sie). Kürzer, Gründe und Weg bleiben.
+  const HEAD = 'Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, '
+    + 'innerhalb von drei Minuten kam keine verwertbare Antwort.';
+  const WHY = 'Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes '
+    + 'Basis-Topic, oder ein großes Netz braucht länger.';
+  const CHECK = 'Broker und Basis-Topic von thermoctl stehen unter';
+  const AGAIN = 'Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht.';
+  // Mit Recht auf „Verbindungen“ und älterer Karte: Weg als Link, Stand und ältere Karte bleiben.
+  const admin = pageNotice(m, now, { connections: true })!;
+  assert.equal(admin.tone, 'warn');
+  assert.equal(admin.text, `${HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. ${WHY} ${CHECK}`);
+  assert.deepEqual(admin.link, {
+    label: 'System & Betrieb › Verbindungen', to: '/system/verbindungen', after: ` im Abschnitt „Zigbee2MQTT“. ${AGAIN}`,
+  });
+  // Ohne Recht: derselbe Weg in Worten, kein Link, und wer die Seite öffnen kann.
+  const reader = pageNotice(m, now, { connections: false })!;
+  assert.equal(reader.link ?? null, null);
+  assert.equal(
+    reader.text,
+    `${HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. ${WHY} ${CHECK} `
+      + `System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“ (öffnet nur, wer die Anlage verwaltet). ${AGAIN}`,
+  );
+  // Kürzer als in Runde 7 (dort 699 Zeichen ohne Rechte, mit älterer Karte).
+  assert.ok(reader.text.length <= 600, `${reader.text.length} Zeichen`);
+  // Ohne ältere Karte (noch nie eine erhalten).
+  const none = pageNotice({ ...m, state: 'none', taken_at: null, nodes: [], links: [] }, now, { connections: true })!;
+  assert.equal(none.text, `${HEAD} Es liegt noch keine Karte vor. ${WHY} ${CHECK}`);
+  // Ältere Karte ohne Geräte: der Stand, aber keine „ältere Karte“, die man sähe.
+  const empty = pageNotice({ ...m, nodes: [], links: [] }, now, { connections: true })!;
+  assert.equal(empty.text, `${HEAD} Stand der Karte: vor 15 Minuten. ${WHY} ${CHECK}`);
+  // Keine Ursache als sicher behauptet.
+  for (const n of [admin, reader, none]) {
+    assert.doesNotMatch(n.text, /\bweil\b|\bliegt daran\b|\bist ausgefallen\b/);
+  }
+  // Externe Quelle: der Abschnitt heißt dort „Zigbee2MQTT (extern)“.
+  const ext = pageNotice({ ...m, source: { kind: 'external', host: 'z2m.example.invalid' } }, now, { connections: true })!;
+  assert.equal(ext.link?.after, ` im Abschnitt „Zigbee2MQTT (extern)“. ${AGAIN}`);
+  const extReader = pageNotice({ ...m, source: { kind: 'external', host: 'z2m.example.invalid' } }, now)!;
+  assert.match(extReader.text, /im Abschnitt „Zigbee2MQTT \(extern\)“ \(öffnet nur/);
 });
 
 test('Hinweis „Nächster Abruf in …“ und aria-describedby des Knopfes hängen an derselben Bedingung', () => {
@@ -135,7 +181,7 @@ test('Fehler beim Abruf: 429 nennt die Restzeit, 503 den Grund, beides aus dem v
 
 test('Statusabzeichen und Hinweise für alle vier Zustände', () => {
   assert.equal(stateBadge('none').text, 'Keine Karte');
-  assert.equal(stateBadge('none', true).text, 'Abruf ohne Antwort');
+  assert.equal(stateBadge('none', true).text, 'Abruf ohne Ergebnis');
   assert.equal(stateBadge('requested').text, 'Wird abgerufen');
   assert.equal(stateBadge('ok').text, 'Aktuell');
   assert.equal(stateBadge('error').text, 'Fehler');
@@ -380,16 +426,236 @@ test('Anfangsausschnitt (Codex-Review): nach eigenem Verschieben des Nutzers spr
   assert.equal(a.measure(), true);
   assert.equal(el.scrollLeft, 12);
   // Hat der Nutzer schon vor dem ersten Setzen verschoben, bleibt es ebenfalls dabei.
-  const el2 = area(0, 0);
+  // (Verschieben kann der Nutzer nur einen verschiebbaren Bereich, also schon mit Breite.)
+  const el2 = area(300, 600);
   const b = initialAlignment(el2, () => 260);
   b.userScrolled();
-  el2.clientWidth = 300;
-  el2.scrollWidth = 600;
   assert.equal(b.measure(), true);
   assert.equal(el2.sets, 0);
+});
+
+/** Verdrahtung wie in ZigbeePage.svelte: Scroll-Ereignisse gehen an den Erkenner, nur echte
+ *  Eingaben (Rad, Zeiger, Tasten) machen daraus eigenes Verschieben. Uhr von außen gestellt. */
+function wired(el: ReturnType<typeof area>, target = 260) {
+  const clock = { t: 0 };
+  const a = initialAlignment(el, () => target);
+  const d = userScrollDetector(() => a.userScrolled(), () => clock.t);
+  return { a, d, clock };
+}
+
+test('Anfangsausschnitt (Codex-Kreuzreview Runde 7): 390 → 1280 → 390 setzt den Anfangsausschnitt erneut', () => {
+  const el = area(300, 600);
+  const { a, d, clock } = wired(el);
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260);
+  d.wheel(); // der Nutzer verschiebt per Rad, solange der Bereich verschiebbar ist
+  el.scrollLeft = 40;
+  d.scroll();
+  // Fenster breit: alles passt, der Browser setzt scrollLeft auf 0 und meldet dabei ein Scrollen.
+  clock.t += 5_000;
+  el.clientWidth = 934;
+  el.scrollWidth = 934;
+  assert.equal(a.measure(), false);
+  el.scrollLeft = 0;
+  d.scroll();
+  // Wieder schmal: Ohne neuen Anfangsausschnitt stünde der Bereich am linken Rand.
+  el.clientWidth = 300;
+  el.scrollWidth = 600;
+  const before = el.sets;
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260);
+  assert.equal(el.sets, before + 1);
+  // Danach gilt wieder: einmal gesetzt, eigenes Verschieben bleibt.
+  d.key('ArrowLeft');
+  el.scrollLeft = 12;
+  d.scroll();
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 12);
+});
+
+test('Anfangsausschnitt (Codex-Nachprüfung Runde 7): das Zurücksetzen des Browsers kommt erst nach dem erneuten Verkleinern', () => {
+  // Reihenfolge in Chromium bei schnellem 390 → breit → 390: Messung (passt), Fenster wieder schmal,
+  // DANN erst das Scroll-Ereignis des Zurücksetzens auf 0, dann die nächste Messung.
+  const el = area(300, 600);
+  const { a, d, clock } = wired(el);
+  a.measure();
+  clock.t += 5_000;
+  el.clientWidth = 934;
+  el.scrollWidth = 934;
+  assert.equal(a.measure(), false);
+  el.clientWidth = 300; // schon wieder schmal, also verschiebbar ...
+  el.scrollWidth = 600;
+  el.scrollLeft = 0; // ... und jetzt erst meldet der Browser sein Zurücksetzen
+  d.scroll();
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260, 'kein eigenes Verschieben: der Anfangsausschnitt kommt');
+});
+
+test('Eigenes Verschieben (Codex-Nachprüfung Runde 7): nur nach echter Eingabe am Bereich', () => {
+  let user = 0;
+  const clock = { t: 10_000 };
+  const d = userScrollDetector(() => { user += 1; }, () => clock.t);
+  d.scroll(); // gesetzt vom Programm oder vom Browser zurückgesetzt
+  assert.equal(user, 0);
+  for (const key of ['a', 'ArrowUp', 'ArrowDown', 'Tab']) { // verschieben nicht seitlich
+    d.key(key);
+    d.scroll();
+    assert.equal(user, 0, key);
+  }
+  for (const key of ['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']) {
+    const n = user;
+    d.key(key);
+    d.scroll();
+    assert.equal(user, n + 1, key);
+    clock.t += USER_INPUT_WINDOW_MS + 1;
+  }
+  assert.equal(user, 6);
+  // Rad: das folgende Scrollen zählt, eines lange danach nicht mehr (etwa Zurücksetzen nach Resize).
+  d.wheel();
+  clock.t += USER_INPUT_WINDOW_MS;
+  d.scroll();
+  assert.equal(user, 7);
+  // Jedes gezählte Scrollen hält das Fenster noch SCROLL_SLIDE_MS offen (Nachlauf), danach ist es zu.
+  clock.t += SCROLL_SLIDE_MS + 1;
+  d.scroll();
+  assert.equal(user, 7);
+  // Loslassen eines Zeigers, der nicht auf dem Bereich gedrückt wurde (Klick anderswo), zählt nicht.
+  clock.t += 60_000;
+  d.pointer(false);
+  d.scroll();
+  assert.equal(user, 7);
+  // Zeiger (Ziehen am Balken, Wischen): solange gedrückt, zählt jedes Scrollen; kurz danach noch
+  // (Nachlauf beim Wischen), später nicht mehr.
+  d.pointer(true);
+  clock.t += 30_000;
+  d.scroll();
+  assert.equal(user, 8);
+  d.pointer(false);
+  d.scroll();
+  assert.equal(user, 9);
+  clock.t += USER_INPUT_WINDOW_MS + 1;
+  d.scroll();
+  assert.equal(user, 9);
+});
+
+test('Eigenes Verschieben (Codex-Nachprüfung zu 69407f26): eine Größenänderung schließt das Eingabefenster', () => {
+  // Taste, dann sofort schnelles Breit–Schmal: Das Zurücksetzen des Browsers fällt in die Sekunde
+  // nach der Taste, ist aber kein Verschieben durch den Nutzer.
+  for (const input of ['ArrowRight', 'wheel', 'pointer'] as const) {
+    let user = 0;
+    const clock = { t: 10_000 };
+    const d = userScrollDetector(() => { user += 1; }, () => clock.t);
+    if (input === 'wheel') d.wheel();
+    else if (input === 'pointer') { d.pointer(true); d.pointer(false); }
+    else d.key(input);
+    clock.t += 300;
+    d.resized();
+    d.scroll();
+    assert.equal(user, 0, input);
+    // Neue Eingabe danach zählt wieder.
+    d.wheel();
+    d.scroll();
+    assert.equal(user, 1, input);
+  }
+});
+
+test('Eigenes Verschieben (Codex-Nachprüfung zu 69407f26): Wischen zählt von touchstart bis zum Ende des Nachlaufs', () => {
+  // Reihenfolge in Chromium: touchstart, pointerdown, kurz darauf pointercancel (der Browser
+  // übernimmt das Wischen), Scrollen, erst etwa 1,5 s später touchend, danach Nachlauf.
+  let user = 0;
+  const clock = { t: 10_000 };
+  const d = userScrollDetector(() => { user += 1; }, () => clock.t);
+  d.touch(true);
+  d.pointer(true);
+  clock.t += 50;
+  d.pointer(false); // pointercancel
+  let expected = 0;
+  for (let i = 0; i < 100; i += 1) { // 1,6 s Wischen mit dem Finger auf dem Bereich
+    clock.t += 16;
+    d.scroll();
+    expected += 1;
+  }
+  assert.equal(user, expected, 'auch mehr als eine Sekunde nach pointercancel');
+  d.touch(false); // touchend
+  for (let i = 0; i < 125; i += 1) { // 2 s Nachlauf, ein Scroll-Ereignis je Bild
+    clock.t += 16;
+    d.scroll();
+    expected += 1;
+  }
+  assert.equal(user, expected, 'Nachlauf länger als eine Sekunde zählt, solange er anhält');
+  clock.t += SCROLL_SLIDE_MS + 1; // Nachlauf vorbei, danach kommt nichts mehr von selbst
+  d.scroll();
+  assert.equal(user, expected);
+  // touchend ohne Berührung des Bereichs (anderswo gewischt) öffnet nichts.
+  clock.t += 60_000;
+  d.touch(false);
+  d.scroll();
+  assert.equal(user, expected);
+  // Eine Größenänderung während des Nachlaufs schließt das Fenster (Zurücksetzen des Browsers).
+  d.touch(true);
+  d.touch(false);
+  d.scroll();
+  assert.equal(user, expected + 1);
+  d.resized();
+  d.scroll();
+  assert.equal(user, expected + 1);
+});
+
+test('Anfangsausschnitt (Codex-Nachprüfung zu 69407f26): ArrowDown, dann schnelles Breit–Schmal, der Ausschnitt kommt wieder', () => {
+  const el = area(300, 600);
+  const { a, d, clock } = wired(el);
+  a.measure();
+  clock.t += 5_000;
+  d.key('ArrowDown');
+  clock.t += 300;
+  el.clientWidth = 934; // breit: alles passt
+  el.scrollWidth = 934;
+  d.resized();
+  assert.equal(a.measure(), false);
+  el.clientWidth = 300; // schon wieder schmal ...
+  el.scrollWidth = 600;
+  el.scrollLeft = 0; // ... und jetzt erst das Zurücksetzen des Browsers
+  d.scroll();
+  d.resized();
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260);
+});
+
+test('Anfangsausschnitt (Codex-Nachprüfung Runde 7): schon 1 px Überstand ist verschiebbar, eigenes Verschieben bleibt', () => {
+  const el = area(300, 301);
+  const { a, d } = wired(el, 1);
+  assert.equal(a.measure(), true, '1 px Überstand ist verschiebbar');
+  assert.equal(el.scrollLeft, 1);
+  d.wheel();
+  el.scrollLeft = 0; // Nutzer von 1 auf 0
+  d.scroll();
+  el.clientWidth = 280; // Fenster weiter schmaler
+  el.scrollWidth = 301;
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 0, 'die Lage des Nutzers wird nicht überschrieben');
 });
 
 test('Maßstab (Runde 5): die kleinste Schrift im Diagramm (13 Einheiten) bleibt bei mindestens 11 px', () => {
   assert.ok(13 * DIAGRAM_MIN_SCALE >= 11 - 1e-9);
   assert.ok(DIAGRAM_MIN_SCALE < 11 / 12, 'kleiner als zuvor: große Netze passen eher ohne Verschieben');
+});
+
+test('Vorlesetext des Diagramms (Codex-Kreuzreview Runde 7): Einzahl und Mehrzahl für Geräte und Verbindungen', () => {
+  const sum = (nodes: number, links: number, weak_links: number, weak_nodes: number) =>
+    ({ nodes, routers: 0, end_devices: 0, links, weak_links, weak_nodes });
+  assert.equal(
+    diagramLabel(sum(12, 14, 2, 2)),
+    'Netzdiagramm mit 12 Geräten und 14 Verbindungen, 2 schwache Verbindungen, 2 schwache Geräte. '
+      + 'Alle Geräte stehen in der Liste darunter.',
+  );
+  assert.equal(
+    diagramLabel(sum(2, 1, 1, 1)),
+    'Netzdiagramm mit 2 Geräten und 1 Verbindung, 1 schwache Verbindung, 1 schwaches Gerät. '
+      + 'Alle Geräte stehen in der Liste darunter.',
+  );
+  assert.equal(
+    diagramLabel(sum(1, 0, 0, 0)),
+    'Netzdiagramm mit 1 Gerät und 0 Verbindungen, 0 schwache Verbindungen, 0 schwache Geräte. '
+      + 'Alle Geräte stehen in der Liste darunter.',
+  );
 });

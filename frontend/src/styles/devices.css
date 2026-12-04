@@ -390,6 +390,11 @@
   stroke-width: 4px;
   stroke-linejoin: round;
 }
+/* Deckende Fläche unter einer Beschriftung, in der Farbe des Seitengrunds (hell und dunkel). */
+.zg-label-bg {
+  fill: var(--background);
+  pointer-events: none;
+}
 .zg-link-hit {
   stroke: transparent;
   stroke-width: 22px;

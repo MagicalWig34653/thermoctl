@@ -44,6 +44,7 @@ from thermoctl.config import Settings
 from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.identity import User
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
+from thermoctl.web import legacy_redirects
 
 pytestmark = pytest.mark.browser
 Scheme = Literal["light", "dark"]
@@ -330,7 +331,7 @@ def test_map_shows_diagram_list_and_weak_spots(
         diagram = page.get_by_test_id("zg-diagram")
         expect(diagram).to_be_visible()
         assert diagram.get_attribute("role") == "img"
-        assert "12 Knoten" in (diagram.get_attribute("aria-label") or "")
+        assert "12 Geräte" in (diagram.get_attribute("aria-label") or "")
         assert page.locator("[data-node]").count() == 12
         assert page.locator("[data-node][data-weak=true]").count() == 2
         # Drei Strichstärken/-arten, nicht nur Farben.
@@ -363,6 +364,48 @@ def test_map_shows_diagram_list_and_weak_spots(
         # Für das Bild: Router mit der schwachen 58er-Verbindung wählen (lange Linie).
         page.locator("[data-row]").filter(has_text="Keller Repeater").get_by_role("button").click()
         expect(page.locator("[data-lqi-label]")).to_have_count(2)
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# Alle sichtbaren Texte und alle Namen für Hilfstechnik im Inhaltsbereich (aria-label, title,
+# SVG-<title>/<desc>), damit auch die Vorlese-Beschreibung des Diagramms erfasst ist.
+_PAGE_WORDING = """() => {
+    const main = document.querySelector('main');
+    const parts = [main.innerText];
+    for (const e of main.querySelectorAll('[aria-label], [title], [aria-description]')) {
+        for (const a of ['aria-label', 'title', 'aria-description']) {
+            if (e.getAttribute(a)) parts.push(e.getAttribute(a));
+        }
+    }
+    for (const e of main.querySelectorAll('svg title, svg desc')) parts.push(e.textContent);
+    return parts.join('\\n');
+}"""
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_page_says_device_not_node(browser: Browser, live_server: LiveServer, width: int) -> None:
+    """Abnahme Runde 6, Punkt 5: Wo die Seite ein Gerät meint, steht „Gerät“, nicht das Fachwort
+    „Knoten“ -- im Hinweis unter dem Diagramm, in den Kennzahlen, in der Liste und in dem, was
+    ein Bildschirmleser zum Diagramm und zur Tabelle vorliest."""
+    backend = Backend(fixture("ok"))
+    page, errors = _open(browser, live_server, "light", width, backend)
+    try:
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell")
+        expect(page.get_by_test_id("zg-detail")).to_contain_text(
+            "Gerät oder Verbindung antippen oder in der Liste wählen, um den LQI-Wert zu sehen."
+        )
+        summary = page.get_by_test_id("zg-summary")
+        expect(summary).to_contain_text("Geräte")
+        expect(summary).to_contain_text("Schwache Geräte")
+        label = page.get_by_test_id("zg-diagram").get_attribute("aria-label") or ""
+        assert "12 Geräte" in label and "Alle Geräte stehen in der Liste darunter." in label, label
+        assert page.get_by_test_id("zg-table").get_attribute("aria-label") == (
+            "Geräte des Zigbee-Netzes"
+        )
+        wording = page.evaluate(_PAGE_WORDING)
+        assert "Knoten" not in wording, [ln for ln in wording.splitlines() if "Knoten" in ln]
         assert errors == []
     finally:
         page.context.close()
@@ -432,9 +475,9 @@ def test_unanswered_request_is_not_shown_as_current(
     backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=None))
     page, errors = _open(browser, live_server, "light", 1100, backend)
     try:
-        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Antwort")
+        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
         expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "Zigbee2MQTT hat auf den Abruf nicht geantwortet. Stand der Karte: vor 15 Minuten."
+            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte."
         )
         expect(page.get_by_test_id("zg-refresh")).to_be_enabled()
         expect(page.locator("[data-node]")).to_have_count(12)
@@ -444,6 +487,118 @@ def test_unanswered_request_is_not_shown_as_current(
         assert errors == []
     finally:
         page.context.close()
+
+
+# Abruf ohne Ergebnis (Abnahme Runde 6, gekürzt im Codex-Kreuzreview Runde 7): was passiert ist
+# („keine verwertbare Antwort“: auch eine unbrauchbare Antwort endet so), mögliche Gründe, was zu
+# tun ist.
+TIMEOUT_HEAD = (
+    "Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, innerhalb von "
+    "drei Minuten kam keine verwertbare Antwort."
+)
+TIMEOUT_WHY = (
+    "Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes "
+    "Basis-Topic, oder ein großes Netz braucht länger. Broker und Basis-Topic von thermoctl "
+    "stehen unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“. Zigbee2MQTT muss "
+    "laufen und dieselben nutzen. Danach erneut abrufen, sobald der Knopf bereitsteht."
+)
+
+
+def _assert_timeout_link_leads_to_broker_and_topic(page: Page, base_topic: str) -> None:
+    """Der Link im Hinweis führt zu „Verbindungen“, und dort stehen Broker und Basis-Topic."""
+    link = page.get_by_test_id("zg-notices").get_by_role(
+        "link", name="System & Betrieb › Verbindungen"
+    )
+    expect(link).to_have_attribute("href", "/app/system/verbindungen")
+    link.click()
+    section = page.get_by_test_id("interface-mqtt")
+    expect(section.get_by_role("heading", name="Zigbee2MQTT", exact=True)).to_be_visible()
+    expect(section).to_contain_text("Verbindung")
+    expect(section).to_contain_text("Basis-Topic")
+    expect(section).to_contain_text(base_topic)
+
+
+@pytest.mark.parametrize(("scheme", "width"), [
+    (scheme, width) for width in (390, 1280) for scheme in ("light", "dark")
+])
+def test_unanswered_request_says_why_it_may_be_and_what_to_do(
+    browser: Browser, live_server: LiveServer, scheme: Scheme, width: int
+) -> None:
+    """Zeitüberschreitung neben einer älteren Karte, wie sie 180 s nach dem Abruf aussieht: Der
+    Abruf ist noch 120 s gedrosselt. Die Antworten kommen aus der Fixture (`page.route`): Ein echter
+    Ablauf bräuchte eine erste Karte und danach 300 s Drosselung plus 180 s Wartezeit."""
+    backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=120))
+    page, errors = _open(browser, live_server, scheme, width, backend)
+    try:
+        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_have_text(
+            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
+            f"{TIMEOUT_WHY}"
+        )
+        expect(page.get_by_test_id("zg-wait")).to_contain_text("Erneut abrufbar in")
+        expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
+        expect(page.locator("[data-node]")).to_have_count(12)
+        _no_horizontal_scroll(page)
+        _assert_readable(notices.locator("p").first)
+        _shot(
+            page, scheme, width, "zeitueberschreitung-aeltere-karte",
+            "Zigbee2MQTT hat nicht verwertbar geantwortet, eine ältere Karte gibt es: Der Hinweis "
+            "sagt, was passiert ist (Anfrage gesendet, innerhalb von drei Minuten keine "
+            "verwertbare Antwort), nennt den Stand der "
+            "angezeigten älteren Karte, mögliche Gründe (ohne einen als sicher hinzustellen) und "
+            "was zu tun ist; „System & Betrieb › Verbindungen“ ist ein Link. Daneben „Erneut "
+            "abrufbar in …“ beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
+            notices, block="center",
+        )
+        _assert_timeout_link_leads_to_broker_and_topic(page, "zigbee2mqtt")
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+_REFRESH_OFFSET = """(head) => {
+    const h = head.getBoundingClientRect();
+    const b = head.querySelector('[data-testid=zg-refresh]').getBoundingClientRect();
+    return { top: Math.round(b.top - h.top), right: Math.round(h.right - b.right) };
+}"""
+
+
+def _empty_map() -> dict[str, Any]:
+    data = fixture("ok", taken_ago_s=180)
+    data["nodes"], data["links"] = [], []
+    data["summary"] = {k: 0 for k in data["summary"]}
+    return data
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_refresh_button_keeps_its_place_in_every_state(
+    browser: Browser, live_server: LiveServer, scheme: Scheme
+) -> None:
+    """Abnahme Runde 6, Befund 6: Bei 1280 px steht „Karte neu abrufen“ (samt „Erneut abrufbar
+    in …“) in jedem Zustand an derselben Stelle des Kopfes, auch wenn der Stand mit Datum lang
+    ist (leere Karte, Aktuell) oder kurz („noch keine Karte“)."""
+    states = {
+        "Fehler": fixture("error", taken_ago_s=None),
+        "MQTT aus": fixture("mqtt-off", next_in_s=None),
+        "leer": _empty_map(),
+        "Aktuell": fixture("ok"),
+        "Zeitüberschreitung": fixture("timeout", taken_ago_s=900),
+    }
+    offsets: dict[str, dict[str, int]] = {}
+    for state, body in states.items():
+        page, errors = _open(browser, live_server, scheme, 1280, Backend(body))
+        try:
+            head = page.get_by_test_id("zg-head")
+            expect(head.get_by_test_id("zg-refresh")).to_be_visible()
+            offsets[state] = head.evaluate(_REFRESH_OFFSET)
+            assert errors == []
+        finally:
+            page.context.close()
+    assert len({(o["top"], o["right"]) for o in offsets.values()}) == 1, offsets
+    # Oben rechts im Kopf, nicht in einer eigenen Zeile darunter.
+    assert offsets["Aktuell"]["right"] == 0, offsets
+    assert offsets["Aktuell"]["top"] <= 4, offsets
 
 
 def test_refresh_button_points_only_to_an_existing_wait_hint(
@@ -731,20 +886,35 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
         _assert_only_the_request_was_written(broker, 1)
         if os.environ.get("THERMOCTL_CAPTURE_ZIGBEE_TIMEOUT"):
+            # Echte Zeitüberschreitung: Der Server wartet fest 180 s (`REQUEST_WINDOW_S`), es gibt
+            # keine Einstellung dafür. Deshalb nur auf Wunsch (Abnahmebilder), sonst übernimmt der
+            # Fixture-Test oben den Text.
             expect(page.get_by_test_id("zg-state")).to_have_text(
-                "Abruf ohne Antwort", timeout=195_000,
+                "Abruf ohne Ergebnis", timeout=195_000,
             )
             for scheme, width in SCHEMES:
-                timed_out, _ = _open(browser, server, scheme, width)
+                timed_out, shot_errors = _open(browser, server, scheme, width)
                 try:
                     expect(timed_out.get_by_test_id("zg-state")).to_have_text(
-                        "Abruf ohne Antwort"
+                        "Abruf ohne Ergebnis"
                     )
+                    notices = timed_out.get_by_test_id("zg-notices")
+                    expect(notices).to_have_text(
+                        f"{TIMEOUT_HEAD} Es liegt noch keine Karte vor. {TIMEOUT_WHY}"
+                    )
+                    _no_horizontal_scroll(timed_out)
                     _shot(
                         timed_out, scheme, width, "zeitueberschreitung",
-                        "„Abruf ohne Antwort“ ist als Fehler markiert.",
-                        timed_out.get_by_test_id("zg-head"),
+                        "Keine verwertbare Antwort von Zigbee2MQTT (echter Ablauf: thermoctl "
+                        "hat 180 s gewartet). Oben „Abruf ohne Ergebnis“ in Rot; der Hinweis sagt, "
+                        "was passiert ist, dass noch keine Karte vorliegt, mögliche Gründe ohne "
+                        "einen als sicher hinzustellen und was zu tun ist; „System & Betrieb › "
+                        "Verbindungen“ ist ein Link. Daneben „Erneut abrufbar in …“ beim "
+                        "gesperrten Knopf.",
+                        notices, block="center",
                     )
+                    _assert_timeout_link_leads_to_broker_and_topic(timed_out, BASE_TOPIC)
+                    assert shot_errors == []
                 finally:
                     timed_out.context.close()
         assert errors == []
@@ -817,25 +987,128 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
 
 
 MQTT_READER = ("zigbee-nur-lesen", "Klein-Kennwort-123")
+# Alle Pfade, die auf „Verbindungen“ führen: die Seite selbst und jeder alte Pfad, den
+# `legacy_redirects` dorthin umleitet (aus den Tabellen gelesen, damit neue Aliase mitzählen).
+_CONNECTIONS_TARGET = "/system/verbindungen"
+CONNECTIONS_PATHS = sorted({
+    legacy_redirects.APP_ROOT + _CONNECTIONS_TARGET,
+    *(
+        old
+        for table in (legacy_redirects.EXACT_TARGETS, legacy_redirects.PARAM_TARGETS)
+        for old, target in table.items()
+        if target == _CONNECTIONS_TARGET
+    ),
+})
+# Ein Bereichs-Rückfall leitet auch jeden Unterpfad um.
+CONNECTIONS_PATH_PREFIXES = sorted(
+    f"{old}/" for old, target in legacy_redirects.SECTION_FALLBACKS.items()
+    if target == _CONNECTIONS_TARGET
+)
+_LINKS_TO = """([paths, prefixes]) => [...document.querySelectorAll('a[href]')]
+    .map((a) => ({ href: a.getAttribute('href'), url: new URL(a.href, location.href) }))
+    .filter(({ url }) => url.origin === location.origin)
+    .filter(({ url }) => {
+        const path = url.pathname.length > 1 ? url.pathname.replace(/\\/+$/, '') : url.pathname;
+        return paths.includes(path) || prefixes.some((p) => path.startsWith(p));
+    })
+    .map(({ href }) => href)"""
+WITHOUT_RIGHTS = [(scheme, width) for width in (390, 1280) for scheme in ("light", "dark")]
 
 
-def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
-    browser: Browser, live_server: LiveServer
-) -> None:
-    """Wer „Verbindungen“ nicht öffnen darf, bekommt keinen Link dorthin, sondern den Weg in
-    Worten und wer ihn gehen kann (wie die Seite „Nicht verfügbar“)."""
-    with live_server.session() as session:
+def _login_without_setting_manage(server: LiveServer) -> tuple[str, str]:
+    """Konto nur mit `device.read`, also ohne `setting.manage`: „Verbindungen“ (Navigation
+    `/interfaces`) darf es nicht öffnen."""
+    with server.session() as session:
         if session.query(User).filter_by(username=MQTT_READER[0]).first() is None:
             create_login_user(session, MQTT_READER[0], MQTT_READER[1], [("device.read", None)])
             session.commit()
-    page, errors = _open(browser, live_server, "light", 1100, login=MQTT_READER)
+    return MQTT_READER
+
+
+def _assert_way_as_text_without_link(page: Page) -> None:
+    """Der Weg steht als Text da: kein Link im Hinweis und nirgends auf der Seite ein `<a>` zu
+    „Verbindungen“ (auch nicht in der Navigation)."""
+    notices = page.get_by_test_id("zg-notices")
+    expect(notices).to_contain_text("System & Betrieb › Verbindungen")
+    expect(notices.get_by_role("link")).to_have_count(0)
+    expect(notices.locator("a")).to_have_count(0)
+    # Die Liste muss die Seite und den alten Pfad `/interfaces` enthalten, sonst prüft sie nichts.
+    assert {"/app/system/verbindungen", "/interfaces"} <= set(CONNECTIONS_PATHS), CONNECTIONS_PATHS
+    links = page.evaluate(_LINKS_TO, [CONNECTIONS_PATHS, CONNECTIONS_PATH_PREFIXES])
+    assert links == [], links
+
+
+@pytest.mark.parametrize(("scheme", "width"), WITHOUT_RIGHTS)
+def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
+    browser: Browser, live_server: LiveServer, scheme: Scheme, width: int
+) -> None:
+    """Wer „Verbindungen“ nicht öffnen darf (ohne `setting.manage`), bekommt keinen Link dorthin,
+    sondern den Weg in Worten und wer ihn gehen kann (wie die Seite „Nicht verfügbar“)."""
+    login = _login_without_setting_manage(live_server)
+    page, errors = _open(browser, live_server, scheme, width, login=login)
     try:
         notices = page.get_by_test_id("zg-notices")
-        expect(notices).to_contain_text(
-            "Eingerichtet wird MQTT in den Einstellungen des Servers, unter System & Betrieb › "
-            "Verbindungen; diese Seite öffnet nur die Person, die die Anlage verwaltet."
+        expect(notices).to_have_text(
+            "MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die "
+            "Netzkarte nicht bei Zigbee2MQTT anfragen. Eingerichtet wird MQTT in den "
+            "Einstellungen des Servers, unter System & Betrieb › Verbindungen; diese Seite öffnet "
+            "nur die Person, die die Anlage verwaltet."
         )
-        expect(notices.get_by_role("link")).to_have_count(0)
+        _assert_way_as_text_without_link(page)
+        expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
+        _no_horizontal_scroll(page)
+        _assert_readable(notices.locator("p").first)
+        _shot(
+            page, scheme, width, "mqtt-aus-ohne-rechte",
+            "Angemeldet ohne das Recht, die Anlage zu verwalten (nur Geräte lesen): Der Hinweis "
+            "nennt den Weg „System & Betrieb › Verbindungen“ als Text, nicht als Link, und sagt, "
+            "dass diese Seite nur die Person öffnet, die die Anlage verwaltet. „Karte neu "
+            "abrufen“ ist ausgegraut.",
+            notices,
+        )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+TIMEOUT_WHY_WITHOUT_RIGHTS = (
+    "Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes "
+    "Basis-Topic, oder ein großes Netz braucht länger. Broker und Basis-Topic von thermoctl "
+    "stehen unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“ (öffnet nur, wer die "
+    "Anlage verwaltet). Zigbee2MQTT muss laufen und dieselben nutzen. Danach erneut abrufen, "
+    "sobald der Knopf bereitsteht."
+)
+
+
+@pytest.mark.parametrize(("scheme", "width"), WITHOUT_RIGHTS)
+def test_unanswered_request_tells_a_reader_the_way_without_link(
+    browser: Browser, live_server: LiveServer, scheme: Scheme, width: int
+) -> None:
+    """Zeitüberschreitung für ein Konto ohne `setting.manage`: derselbe Zustand wie im Bild
+    „zeitueberschreitung-aeltere-karte“ (aus der Fixture über `page.route`, nicht live), der Weg zu
+    Broker und Basis-Topic aber als Text mit „öffnet nur, wer die Anlage verwaltet“."""
+    login = _login_without_setting_manage(live_server)
+    backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=120))
+    page, errors = _open(browser, live_server, scheme, width, backend, login=login)
+    try:
+        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_have_text(
+            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
+            f"{TIMEOUT_WHY_WITHOUT_RIGHTS}"
+        )
+        _assert_way_as_text_without_link(page)
+        expect(page.locator("[data-node]")).to_have_count(12)
+        _no_horizontal_scroll(page)
+        _assert_readable(notices.locator("p").first)
+        _shot(
+            page, scheme, width, "zeitueberschreitung-ohne-rechte",
+            "Angemeldet ohne das Recht, die Anlage zu verwalten (nur Geräte lesen): Der Hinweis "
+            "zur ausgebliebenen verwertbaren Antwort nennt „System & Betrieb › Verbindungen“ als "
+            "Text, nicht als Link, mit „(öffnet nur, wer die Anlage verwaltet)“. Darunter die "
+            "ältere Karte. (Zustand aus der Fixture, nicht live.)",
+            notices, block="center",
+        )
         assert errors == []
     finally:
         page.context.close()
@@ -960,8 +1233,11 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
         assert shown.count("Temperaturfühler im Nebengebäude, Gerät 17") == 1, shown
         _no_horizontal_scroll(page)
         container = page.get_by_test_id("zg-scroll")
-        # Runde 4, Punkt 4: anfangs auf den Koordinator zentriert, in jeder Breite.
-        assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
+        # Runde 4, Punkt 4: anfangs auf den Koordinator zentriert. Auf dem Telefon gehen seit
+        # Runde 5 die schwachen Geräte vor (`initialScrollLeft`): Der Ausschnitt rückt so wenig
+        # wie nötig von der Mitte ab, damit sie ganz zu sehen sind; die Raute bleibt ganz im Bild.
+        if width >= 500:
+            assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
         if width < 500:
             # Abnahme Runde 5: der Anfangsausschnitt, so wie er sich öffnet (nicht verschoben).
             start = container.evaluate("(e) => e.scrollLeft")
@@ -974,19 +1250,16 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
             view = container.evaluate(_INITIAL_VIEW)
             assert view["coordinator"], view
             shown = [w["name"] for w in view["weak"] if w["inside"]]
-            assert "Verwaist Fühler" in shown, view
-            assert all(w["inside"] or w["span"] > view["width"] for w in view["weak"]), view
-            cut = [w["name"] for w in view["weak"] if not w["inside"]]
-            assert cut == ["Keller Heizung"], view
+            # Abnahme Runde 6: beide schwachen Geräte samt Namen, ohne Verschieben.
+            assert sorted(shown) == ["Keller Heizung", "Verwaist Fühler"], view
             _shot(
                 page, scheme, width, "viele-knoten-start",
                 "So öffnet sich die Karte auf dem Telefon, ohne Verschieben: oben der Hinweis "
-                "„Diagramm seitlich verschiebbar“, der Ausschnitt steht auf dem Koordinator "
-                "(Raute ganz sichtbar), der schwächste Knoten „Verwaist Fühler“ (rot "
-                "gestrichelter Ring, Warndreieck) steht samt Namen ganz im Bild. „Keller "
-                "Heizung“ am Ende der roten gepunkteten Linie links ist angeschnitten: Er liegt "
-                "zu weit vom Koordinator, um mit ihm zusammen in 390 px zu passen; er erscheint "
-                "beim Verschieben nach links.",
+                "„Diagramm seitlich verschiebbar“, die Raute des Koordinators ganz sichtbar, und "
+                "beide schwachen Geräte stehen samt Namen ganz im Bild: „Keller Heizung“ mit Raum "
+                "und „Repeater nötig?“ oben links, „Verwaist Fühler“ unten (je rot gestrichelter "
+                "Ring und Warndreieck). Keine Schrift ist kleiner als 11 px. „Flur Router“ steht "
+                "auf einer Fläche im Seitengrund: Keine Linie des Fächers läuft durch den Namen.",
                 page.locator("section[aria-labelledby=zg-diagram-title]"),
             )
             # Runde 4, Punkt 5: wirklich verschiebbar, nicht nur breiter als der Bereich.
@@ -1019,11 +1292,106 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
                 + (", hier an den linken Rand geschoben" if width < 500 else ", mittig")
                 + "; am Rand Abgeschnittenes erscheint beim Verschieben ganz."
                 if wide
-                else ". Alle 30 Knoten stehen samt Namen ganz im Rahmen, nichts ist angeschnitten "
+                else ". Alle 30 Geräte stehen samt Namen ganz im Rahmen, nichts ist angeschnitten "
                 "und es gibt nichts zu verschieben (kein Hinweis „seitlich verschiebbar“)."
             ),
             container,
         )
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# Abnahme Runde 6: Jede Beschriftung liegt auf einer Fläche in der Farbe des Seitengrunds, die
+# Linien darunter abdeckt. Je Knoten: Fläche vorhanden, deckend, Farbe gleich dem Grund der Karte,
+# und sie umschließt alle Zeilen der Beschriftung.
+_LABEL_BACKGROUNDS = """(svg) => {
+    const found = [];
+    const paint = (c) => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        ctx.fillStyle = c;
+        return ctx.fillStyle;
+    };
+    const card = paint(getComputedStyle(svg.closest('section')).backgroundColor);
+    for (const g of svg.querySelectorAll('[data-node]')) {
+        const id = g.dataset.node;
+        const bg = svg.querySelector(`[data-label-bg="${CSS.escape(id)}"]`);
+        if (!bg) { found.push(`${id}: keine Fläche`); continue; }
+        const s = getComputedStyle(bg);
+        if (paint(s.fill) !== card || parseFloat(s.fillOpacity) < 1 || parseFloat(s.opacity) < 1) {
+            found.push(`${id}: Fläche ${s.fill} (${s.fillOpacity}) statt ${card}`);
+        }
+        const b = bg.getBoundingClientRect();
+        for (const t of g.querySelectorAll(':scope > text')) {
+            const r = t.getBoundingClientRect();
+            if (r.left < b.left - 0.5 || r.right > b.right + 0.5
+                || r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) {
+                found.push(`${id}: „${t.textContent}“ ragt aus der Fläche`);
+            }
+        }
+    }
+    return found;
+}"""
+
+# Farbige (gesättigte) Bildpunkte in einem Bildausschnitt: Linien sind grün, orange oder rot,
+# Schrift und Grund sind grau, schwarz oder weiß.
+_COLOURED_PIXELS = """async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, img.width, img.height).data;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+        if (Math.max(r, g, b) - Math.min(r, g, b) > 60) n += 1;
+    }
+    return n;
+}"""
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_labels_stay_readable_over_the_fan_of_lines(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme
+) -> None:
+    """Abnahme Runde 6, Befund 3b: „Flur Router“ wurde vom Linienfächer seiner 27 Verbindungen
+    gekreuzt. Jede Beschriftung hat jetzt eine deckende Fläche im Seitengrund; im Ausschnitt des
+    Namens „Flur Router“ ist kein farbiger Bildpunkt einer Linie mehr zu sehen."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, scheme, 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        diagram = page.get_by_test_id("zg-diagram")
+        assert diagram.evaluate(_LABEL_BACKGROUNDS) == []
+        report = diagram.evaluate(_LABEL_REPORT)
+        assert report["halo"], "Beschriftungen ohne Halo"
+        name = page.locator("[data-node][data-kind=router]").filter(has_text="Flur Router")
+        text = name.locator(":scope > text").first
+        text.scroll_into_view_if_needed()
+        page.mouse.move(0, 0)
+        # Fläche der Schrift selbst (`getBoundingClientRect`); Playwrights `bounding_box` zählt den
+        # Halo-Strich mit und ragt damit über die Fläche hinaus.
+        box = text.evaluate(
+            "(t) => { const r = t.getBoundingClientRect();"
+            " return { x: r.x, y: r.y, width: r.width, height: r.height }; }"
+        )
+        image = page.screenshot(clip=box)
+        sheet = page.context.new_page()
+        try:
+            sheet.set_content("<!doctype html><meta charset=utf-8>")
+            coloured = sheet.evaluate(
+                _COLOURED_PIXELS, "data:image/png;base64," + base64.b64encode(image).decode()
+            )
+        finally:
+            sheet.close()
+        assert coloured == 0, f"{coloured} farbige Bildpunkte im Namen „Flur Router“"
         assert errors == []
     finally:
         page.context.close()
@@ -1253,8 +1621,12 @@ _CLIPPED = """(e, [selector, withText]) => {
         const name = g.querySelector(':scope > title').textContent.split(' · ')[0];
         const shape = [...g.querySelectorAll(':scope > rect, :scope > circle')]
             .find((s) => s.getAttribute('fill') !== 'none');
-        const parts = [['Symbol', shape], ...(withText ? [...g.querySelectorAll(':scope > text')]
-            .map((t) => [`„${t.textContent}“`, t]) : [])];
+        // Schwache Knoten: Warnring und Warndreieck gehören zum Symbol.
+        const warn = [['Warnring', g.querySelector(':scope > [data-warn-ring]')],
+            ['Warndreieck', g.querySelector(':scope > g > polygon')]].filter(([, el]) => el);
+        const texts = withText ? [...g.querySelectorAll(':scope > text')]
+            .map((t) => [`„${t.textContent}“`, t]) : [];
+        const parts = [['Symbol', shape], ...warn, ...texts];
         for (const [what, el] of parts) {
             const r = el.getBoundingClientRect();
             if (r.left < view.left - 0.5 || r.right > view.right + 0.5
@@ -1300,22 +1672,33 @@ def test_e2e_many_nodes_fit_the_frame_at_1280_without_scrolling(
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("zigbee_e2e", ["long"], indirect=True)
+@pytest.mark.parametrize(
+    ("zigbee_e2e", "count"), [("long", 11), ("many", 30)], indirect=["zigbee_e2e"]
+)
 def test_e2e_first_view_on_a_phone_shows_the_weak_devices_whole(
-    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme, count: int
 ) -> None:
-    """Runde 5, Befund 1: Auf 390 px zeigt der erste Ausschnitt jedes schwache Gerät ganz, mit
-    Symbol, Namen und „Repeater nötig?“; verschieben lässt sich weiterhin."""
+    """Runde 5, Befund 1, und Abnahme Runde 6 (30 Geräte): Auf 390 px zeigt der erste Ausschnitt,
+    ohne Verschieben, jedes schwache Gerät ganz, mit Symbol, Warnring, Warndreieck, Namen und
+    „Repeater nötig?“, dazu das Koordinatorsymbol; keine Schrift unter 11 px. Verschieben lässt
+    sich weiterhin."""
     server, _ = zigbee_e2e
     page, errors = _open(browser, server, scheme, 390)
     try:
         page.get_by_test_id("zg-refresh").click()
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
-        expect(page.locator("[data-node]")).to_have_count(11)
+        expect(page.locator("[data-node]")).to_have_count(count)
         weak = page.locator("[data-node][data-weak=true]")
         expect(weak).to_have_count(2)
         expect(weak.get_by_text("Repeater nötig?", exact=True)).to_have_count(1)
+        if count == 30:
+            expect(weak.filter(has_text="Keller Heizung")).to_have_count(1)
+            expect(weak.filter(has_text="Verwaist Fühler")).to_have_count(1)
         assert _clipped(page, "[data-node][data-weak=true]") == []
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        report = page.get_by_test_id("zg-diagram").evaluate(_LABEL_REPORT)
+        assert report["smallest"] >= 11, report["smallest"]
+        assert report["small"] == [], report["small"]
         container = page.get_by_test_id("zg-scroll")
         state = container.evaluate(_SCROLL_STATE)
         if state["scrollWidth"] > state["clientWidth"] + 1:
@@ -1327,6 +1710,52 @@ def test_e2e_first_view_on_a_phone_shows_the_weak_devices_whole(
         assert errors == []
     finally:
         page.context.close()
+
+
+# Lage jedes Geräts im Diagramm (SVG-Einheiten, aus `transform` der Gruppe), Art, schwach, und
+# waagrechte Ausdehnung der Gruppe samt Beschriftung und Warnzeichen.
+_NODE_POSITIONS = r"""(svg) => Object.fromEntries(
+    [...svg.querySelectorAll('[data-node]')].map((g) => {
+    const m = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(g.getAttribute('transform'));
+    const b = g.getBBox();
+    return [g.dataset.node, [Number(m[1]), Number(m[2]), g.dataset.kind, g.dataset.weak,
+        Number(m[1]) + b.x, Number(m[1]) + b.x + b.width]];
+}))"""
+
+
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_layout_is_the_same_at_390_and_1280(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker]
+) -> None:
+    """Codex-Kreuzreview Runde 7: Die Anordnung hängt nicht von der Fensterbreite ab. Ob die
+    schwachen Geräte an die Senkrechte durch den Koordinator rücken, entscheidet das Layout an
+    der Breite der schwachen Geräte selbst, gemessen an der Telefonbreite -- bei 390 und 1280 px
+    also gleich. Im Netz mit 30 Geräten ist diese kompakte Anordnung aktiv: Koordinator und
+    schwache Geräte liegen zusammen in 420 Einheiten (`PHONE_VIEW_UNITS`, 356 px bei 11/13)."""
+    server, _ = zigbee_e2e
+    seen: dict[int, dict[str, list]] = {}
+    for width in (390, 1280):
+        page, errors = _open(browser, server, "light", width)
+        try:
+            if width == 390:
+                page.get_by_test_id("zg-refresh").click()
+            expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+            expect(page.locator("[data-node]")).to_have_count(30)
+            seen[width] = page.get_by_test_id("zg-diagram").evaluate(_NODE_POSITIONS)
+            assert errors == []
+        finally:
+            page.context.close()
+    # Gleiche Lage, Art und Schwäche je Gerät. Die gemessene Textbreite (getBBox) weicht je nach
+    # Maßstab der Darstellung um Hundertstel ab und gehört deshalb nicht in den Vergleich.
+    assert {k: v[:4] for k, v in seen[390].items()} == {k: v[:4] for k, v in seen[1280].items()}
+    nodes = list(seen[390].values())
+    coordinator = next(n for n in nodes if n[2] == "coordinator")
+    weak = [n for n in nodes if n[3] == "true"]
+    assert len(weak) == 2
+    # Symbol des Koordinators: Radius 21 Einheiten (`nodeRadius('coordinator')`).
+    left = min([coordinator[0] - 21] + [n[4] for n in weak])
+    right = max([coordinator[0] + 21] + [n[5] for n in weak])
+    assert right - left <= 420, (left, right, weak)
 
 
 @pytest.mark.parametrize(
@@ -1369,8 +1798,7 @@ def test_e2e_first_view_is_set_when_the_area_becomes_scrollable_only_after_a_res
         page.wait_for_timeout(300)
         assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
         assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
-        if count == 11:
-            assert _clipped(page, "[data-node][data-weak=true]") == []
+        assert _clipped(page, "[data-node][data-weak=true]") == []
 
         # Der Nutzer verschiebt selbst; weitere Größenänderungen setzen den Ausschnitt nicht neu.
         target = 0 if wanted > 0 else 40
@@ -1379,6 +1807,154 @@ def test_e2e_first_view_is_set_when_the_area_becomes_scrollable_only_after_a_res
         page.set_viewport_size({"width": 380, "height": 844})
         page.wait_for_timeout(300)
         assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == target
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("fast", [False, True], ids=["mit-pause", "ohne-pause"])
+@pytest.mark.parametrize(
+    ("zigbee_e2e", "count"), [("long", 11), ("many", 30)], indirect=["zigbee_e2e"]
+)
+def test_e2e_first_view_returns_after_the_window_was_wide_in_between(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], count: int, fast: bool
+) -> None:
+    """Codex-Kreuzreview Runde 7: 390 → 1280 → 390. Bei 1280 px passt das Diagramm, der Browser
+    setzt den Ausschnitt dabei auf 0. Wird das Fenster wieder schmal, steht der erste Ausschnitt
+    wieder da wie beim Öffnen auf 390 px (Koordinatorsymbol und alle schwachen Geräte ganz zu
+    sehen), statt am linken Rand. `ohne-pause` (Codex-Nachprüfung): beide Größenänderungen
+    unmittelbar nacheinander; das Scroll-Ereignis des Zurücksetzens kann dann erst nach dem
+    erneuten Verkleinern kommen und darf nicht als eigenes Verschieben zählen."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(count)
+        container = page.get_by_test_id("zg-scroll")
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        page.wait_for_timeout(300)
+        wanted = container.evaluate(_SCROLL_STATE)["scrollLeft"]
+        assert wanted > 0
+
+        page.set_viewport_size({"width": 1280, "height": 900})
+        if fast:
+            # Ein Bild abwarten, damit die Messung „passt“ überhaupt stattfindet, sonst nichts.
+            page.evaluate("() => new Promise((r) => requestAnimationFrame(() => r(null)))")
+        else:
+            expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+            page.wait_for_timeout(300)
+            assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == 0
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        assert _clipped(page, "[data-node][data-weak=true]") == []
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# Erzwingt die Reihenfolge, die Chromium bei schnellem 390 → breit → 390 liefern kann (Codex-
+# Nachprüfung Runde 7): Im requestAnimationFrame von Bild N (nach dessen Scroll-Schritt) wird der
+# Bereich so breit, dass alles passt; das erzwungene Layout setzt scrollLeft auf 0, das
+# Scroll-Ereignis dazu kommt erst in Bild N+1. Die Seite misst in Bild N „passt“. Unser
+# ResizeObserver entsteht nach dem der Seite und läuft nach ihr; per setTimeout, also zwischen den
+# Bildern, wird der Bereich wieder schmal. In Bild N+1 kommt dann zuerst das Scroll-Ereignis (der
+# Bereich ist schon wieder verschiebbar), danach die Messung.
+_CLAMP_SCROLL_AFTER_THE_SHRINK = """async (el) => {
+    const svg = el.querySelector('svg');
+    const wide = parseFloat(getComputedStyle(svg).minWidth) + 80;
+    let clamps = 0;
+    el.addEventListener('scroll', () => { if (el.scrollLeft === 0) clamps += 1; });
+    await new Promise((resolve) => {
+        const ro = new ResizeObserver(() => {
+            ro.disconnect();
+            setTimeout(() => { el.style.width = ''; resolve(null); });
+        });
+        requestAnimationFrame(() => {
+            el.style.width = `${wide}px`;
+            void el.scrollLeft;  // Layout jetzt: Zurücksetzen auf 0, Ereignis erst im nächsten Bild
+            ro.observe(el);
+        });
+    });
+    for (let i = 0; i < 3; i += 1) await new Promise((r) => requestAnimationFrame(r));
+    return { clamps, scrollLeft: el.scrollLeft };
+}"""
+
+
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_first_view_returns_when_the_reset_scroll_comes_after_the_shrink(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker]
+) -> None:
+    """Codex-Nachprüfung Runde 7: Kommt das Scroll-Ereignis des Zurücksetzens auf 0 erst, wenn
+    der Bereich schon wieder verschiebbar ist, zählt es trotzdem nicht als eigenes Verschieben:
+    Der erste Ausschnitt steht wieder da (Koordinatorsymbol und schwache Geräte ganz zu sehen)."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        container = page.get_by_test_id("zg-scroll")
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        page.wait_for_timeout(300)
+        wanted = container.evaluate(_SCROLL_STATE)["scrollLeft"]
+        assert wanted > 0
+
+        result = container.evaluate(_CLAMP_SCROLL_AFTER_THE_SHRINK)
+        assert result["clamps"] >= 1, result  # das Zurücksetzen fand wirklich statt
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        assert _clipped(page, "[data-node][data-weak=true]") == []
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("key", ["ArrowDown", "ArrowRight"])
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_first_view_returns_when_the_area_is_resized_right_after_a_key(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], key: str
+) -> None:
+    """Codex-Nachprüfung zu 69407f26: Eine Taste kurz vor einem schnellen Breit–Schmal-Wechsel
+    macht das Zurücksetzen des Browsers nicht zu eigenem Verschieben. ArrowDown verschiebt
+    seitlich gar nicht; ArrowRight verschiebt, doch eine Größenänderung ist nie Verschieben durch
+    den Nutzer. Danach steht wieder der erste Ausschnitt da."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        container = page.get_by_test_id("zg-scroll")
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        page.wait_for_timeout(300)
+        wanted = container.evaluate(_SCROLL_STATE)["scrollLeft"]
+        assert wanted > 0
+
+        container.focus()
+        page.keyboard.press(key)
+        page.wait_for_timeout(300)  # noch innerhalb einer Sekunde nach der Taste
+        moved = container.evaluate(_SCROLL_STATE)["scrollLeft"]
+        assert (moved == wanted) == (key == "ArrowDown"), moved
+        result = container.evaluate(_CLAMP_SCROLL_AFTER_THE_SHRINK)
+        assert result["clamps"] >= 1, result  # das Zurücksetzen fand wirklich statt
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        assert _clipped(page, "[data-node][data-weak=true]") == []
         assert errors == []
     finally:
         page.context.close()
