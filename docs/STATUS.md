@@ -4,12 +4,15 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981):** In der Gerätekarte lässt sich
   ein Fühler (Ausgang „Temperatur“) oder die Raumtemperatur/der Sollwert eines Raums an eine
-  beschreibbare °C-Eigenschaft eines Geräts ohne Schalt- oder Thermostatfähigkeit andocken (etwa
-  `remote_temperature`). Gespeichert wird ein Schreibkanal des Bediengeräts (Rolle `controller`
+  Anzeige-Eigenschaft (`remote_temperature`, allgemein `REMOTE_DISPLAY_PROPERTIES` in °C) eines
+  Geräts ohne Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit andocken; Kalibrierung
+  und Komfortgrenzen bleiben gesperrt. Ein vorhandener Kanal (auch einer fremden Zone) wird nie
+  still überschrieben. Gespeichert wird ein Schreibkanal des Bediengeräts (Rolle `controller`
   kommt automatisch dazu, nie `actuator`); je Anzeige genau eine Quelle. Mit dem Wert geht
   `remote_sensors_state: enable` mit, außer ein eigener Kanal setzt den Schalter. Schlafende
   Batteriegeräte: Meldet sich das Gerät und sein Zustand zeigt den geschickten Wert noch nicht, schickt
-  thermoctl ihn erneut, höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne Warteschlange.
+  thermoctl ihn erneut (nur Anzeigewerte), höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne
+  Warteschlange.
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_humidity`
   ist nicht angebunden (es gibt keine Kanalart für Feuchte). Test: `tests/test_display_channel_snzb02ul.py`,
   Browser `browser_tests/test_display_channel.py`.
