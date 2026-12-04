@@ -385,11 +385,10 @@ def _undo_needs_db(root: Path, url: URL, name: str, revision: object) -> bool:
 
 def _db_done_radio_open(url: URL, radio: dict[str, Path], damaged: list[str]) -> bool:
     """A repeat of `db-beschaedigt` whose SQLite part succeeded before a radio part broke."""
-    if url.get_backend_name() != "sqlite":
-        return False
-    target = sqlite_path(url)
+    target = sqlite_path(url) if url.get_backend_name() == "sqlite" else None
     return (
-        any(restore_marker(radio[part]).exists() for part in damaged)
+        target is not None
+        and any(restore_marker(radio[part]).exists() for part in damaged)
         and not restore_marker(target).exists()
         and target.exists() and sqlite_valid(target)
     )
