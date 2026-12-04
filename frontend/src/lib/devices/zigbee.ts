@@ -282,7 +282,7 @@ const CONNECTIONS_LABEL = (() => {
 // „Zigbee2MQTT“ (bzw. „Zigbee2MQTT (extern)“), nicht diese Seite.
 const TIMEOUT_HEAD =
   'Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, '
-  + 'nach drei Minuten Warten kam keine verwertbare Antwort.';
+  + 'innerhalb von drei Minuten kam keine verwertbare Antwort.';
 const TIMEOUT_WHY =
   'Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes '
   + 'Basis-Topic, oder ein großes Netz braucht länger.';

@@ -94,7 +94,7 @@ test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher H
   assert.equal(b.tone, 'error');
   const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
   assert.equal(n.tone, 'warn');
-  assert.match(n.text, /nach drei Minuten Warten kam keine verwertbare Antwort/);
+  assert.match(n.text, /innerhalb von drei Minuten kam keine verwertbare Antwort/);
   assert.match(n.text, /Stand der Karte: vor 3 Minuten\. Angezeigt wird die ältere Karte\./);
   assert.equal(canRefresh(m, T(m.next_request_at!) + 1, null, false), true);
   assert.equal(canRefresh(m, T(m.next_request_at!) - 60_000, null, false), false, 'Drosselung gilt weiter');
@@ -110,7 +110,7 @@ test('Abruf ohne Ergebnis (Abnahme Runde 6): was passiert ist, mögliche Gründe
   // Codex-Kreuzreview Runde 7: „keine verwertbare Antwort“ -- auch eine empfangene, aber unbrauchbare
   // Antwort endet nach 180 s so (`ZigbeeMapState.accept` verwirft sie). Kürzer, Gründe und Weg bleiben.
   const HEAD = 'Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, '
-    + 'nach drei Minuten Warten kam keine verwertbare Antwort.';
+    + 'innerhalb von drei Minuten kam keine verwertbare Antwort.';
   const WHY = 'Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes '
     + 'Basis-Topic, oder ein großes Netz braucht länger.';
   const CHECK = 'Broker und Basis-Topic von thermoctl stehen unter';

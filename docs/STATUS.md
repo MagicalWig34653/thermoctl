@@ -2,11 +2,12 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Zigbee-Netzkarte, Abnahme Runde 6 und Codex-Kreuzreview Runde 7 nachgezogen (Karte 1E9E3185, Zweig
-  `fix/zigbee-runde7`):** Der Hinweis bei ausbleibender verwertbarer Antwort sagt kürzer, was passiert ist, mögliche
-  Gründe und was zu tun ist, mit Weg zu Broker und Basis-Topic; bei 30 Geräten auf 390 px stehen beide schwachen
-  Geräte im ersten Ausschnitt, mit derselben Anordnung wie bei 1280 px; nach 390 → 1280 → 390 px kommt der erste
-  Ausschnitt wieder; Beschriftungen liegen auf deckender Fläche; „Karte neu abrufen“ steht bei 1280 px in jedem
+- **Zigbee-Netzkarte, Abnahme Runde 6, Codex-Kreuzreview und -Nachprüfung Runde 7 nachgezogen (Karte 1E9E3185,
+  Zweig `fix/zigbee-runde7`):** Der Hinweis bei ausbleibender verwertbarer Antwort („Abruf ohne Ergebnis“) sagt
+  kürzer, was passiert ist, mögliche Gründe und was zu tun ist, mit Weg zu Broker und Basis-Topic; bei 30 Geräten auf
+  390 px stehen beide schwachen Geräte im ersten Ausschnitt, mit derselben Anordnung wie bei 1280 px; nach
+  390 → 1280 → 390 px kommt der erste Ausschnitt wieder, auch bei schnellem Wechsel, denn eigenes Verschieben zählt
+  nur nach echter Eingabe am Bereich; Beschriftungen liegen auf deckender Fläche; „Karte neu abrufen“ steht bei 1280 px in jedem
   Zustand an derselben Stelle; die Seite sagt „Gerät“ statt „Knoten“, der Vorlesetext beugt Einzahl und Mehrzahl.
   Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
@@ -97,8 +98,10 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   sobald der Bereich verschiebbar wird (auch erst nach einer Größenänderung des Fensters); solange er verschiebbar
   bleibt, springt er nicht mehr, auch nicht nach eigenem Verschieben oder beim Nachladen der Karte. Passt das
   Diagramm zwischendurch ganz hinein (der Browser setzt den Ausschnitt dann auf 0), kommt der erste Ausschnitt beim
-  nächsten Schmalerwerden erneut (390 → 1280 → 390 px, Browsertest); ein Scrollen ohne Verschiebbares zählt nicht als
-  eigenes Verschieben. Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  nächsten Schmalerwerden erneut (390 → 1280 → 390 px, Browsertest). Schon 1 px Überstand zählt als verschiebbar.
+  Als eigenes Verschieben zählt ein Scrollen nur nach echter Eingabe am Bereich (Mausrad, gedrückter Zeiger,
+  Pfeil-, Bild- und Pos1/Ende-Tasten; bis 1 s danach), nie das Zurücksetzen durch den Browser, auch wenn es erst nach
+  dem erneuten Schmalerwerden ankommt (Browsertest erzwingt diese Reihenfolge). Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
   Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
   nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
   mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher
@@ -115,8 +118,9 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   thermoctl). Sendet Zigbee2MQTT einen
   Fehler ohne Text, bleibt `error` leer, statt dass thermoctl einen Rohtext erfindet.
   Kommt auf einen Abruf binnen 180 s keine verwertbare Antwort (weder Karte noch erkannter Fehler; auch eine
-  empfangene, aber unbrauchbare Antwort endet so), sagt der Hinweis, dass thermoctl die Anfrage über MQTT gesendet
-  hat und keine verwertbare Antwort kam, nennt mögliche Gründe ohne einen als sicher hinzustellen (Zigbee2MQTT läuft nicht,
+  empfangene, aber unbrauchbare Antwort endet so), steht oben „Abruf ohne Ergebnis“ (mit älterer Karte „Veraltet –
+  Abruf ohne Ergebnis“), und der Hinweis sagt, dass thermoctl die Anfrage über MQTT gesendet hat und innerhalb von
+  drei Minuten keine verwertbare Antwort kam, nennt mögliche Gründe ohne einen als sicher hinzustellen (Zigbee2MQTT läuft nicht,
   anderer Broker, anderes Basis-Topic, großes Netz braucht länger) und was zu tun ist; Broker und Basis-Topic stehen
   unter „System & Betrieb › Verbindungen“ im Abschnitt „Zigbee2MQTT“ bzw. „Zigbee2MQTT (extern)“ (Link wie unten nur
   mit Zugriff); „Stand der Karte“ und „Angezeigt wird die ältere Karte“ bleiben. Im Kopf steht „Karte neu abrufen“

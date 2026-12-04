@@ -492,8 +492,8 @@ def test_unanswered_request_is_not_shown_as_current(
 # („keine verwertbare Antwort“: auch eine unbrauchbare Antwort endet so), mögliche Gründe, was zu
 # tun ist.
 TIMEOUT_HEAD = (
-    "Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, nach drei "
-    "Minuten Warten kam keine verwertbare Antwort."
+    "Kein Ergebnis: thermoctl hat die Anfrage über MQTT an Zigbee2MQTT gesendet, innerhalb von "
+    "drei Minuten kam keine verwertbare Antwort."
 )
 TIMEOUT_WHY = (
     "Mögliche Gründe: Zigbee2MQTT läuft nicht, nutzt einen anderen Broker oder ein anderes "
@@ -543,8 +543,8 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         _shot(
             page, scheme, width, "zeitueberschreitung-aeltere-karte",
             "Zigbee2MQTT hat nicht verwertbar geantwortet, eine ältere Karte gibt es: Der Hinweis "
-            "sagt, was passiert ist (Anfrage gesendet, nach drei Minuten keine verwertbare "
-            "Antwort), nennt den Stand der "
+            "sagt, was passiert ist (Anfrage gesendet, innerhalb von drei Minuten keine "
+            "verwertbare Antwort), nennt den Stand der "
             "angezeigten älteren Karte, mögliche Gründe (ohne einen als sicher hinzustellen) und "
             "was zu tun ist; „System & Betrieb › Verbindungen“ ist ein Link. Daneben „Erneut "
             "abrufbar in …“ beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
