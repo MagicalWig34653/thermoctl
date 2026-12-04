@@ -94,13 +94,57 @@ test('Abruf ohne Antwort (request_timed_out): nicht „Aktuell“, deutlicher Hi
   assert.equal(b.tone, 'error');
   const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
   assert.equal(n.tone, 'warn');
-  assert.match(n.text, /Zigbee2MQTT hat auf den Abruf nicht geantwortet\. Stand der Karte: vor 3 Minuten/);
+  assert.match(n.text, /Zigbee2MQTT hat auf den Abruf nicht geantwortet/);
+  assert.match(n.text, /Stand der Karte: vor 3 Minuten\. Angezeigt wird die ältere Karte\./);
   assert.equal(canRefresh(m, T(m.next_request_at!) + 1, null, false), true);
   assert.equal(canRefresh(m, T(m.next_request_at!) - 60_000, null, false), false, 'Drosselung gilt weiter');
   // Auch wenn der Server den Zustand noch auf „requested“ ließe, bleibt der Knopf nach Ablauf bedienbar.
   assert.equal(canRefresh({ ...m, state: 'requested' }, T(m.next_request_at!) + 1, null, false), true);
   // Ohne Zeitstempel der Karte.
   assert.match(pageNotice({ ...m, taken_at: null }, 0)!.text, /Es liegt noch keine Karte vor/);
+});
+
+test('Abruf ohne Antwort (Abnahme Runde 6): was passiert ist, mögliche Gründe ohne Gewissheit, was zu tun ist', () => {
+  const m = fixture('timeout');
+  const now = T('2026-12-02T05:15:00Z');
+  const HEAD = 'Zigbee2MQTT hat auf den Abruf nicht geantwortet: thermoctl hat die Anfrage über MQTT gesendet, '
+    + 'nach drei Minuten Warten kam keine Antwort.';
+  const WHY = 'Mögliche Gründe: Zigbee2MQTT läuft nicht, ist mit einem anderen MQTT-Broker verbunden oder nutzt '
+    + 'ein anderes Basis-Topic als thermoctl, oder es braucht bei einem großen Netz länger.';
+  const CHECK = 'In Zigbee2MQTT prüfen, ob es läuft und mit demselben Broker verbunden ist; Broker und Basis-Topic '
+    + 'von thermoctl stehen unter';
+  const AGAIN = 'Danach die Karte neu abrufen, sobald der Knopf wieder bereitsteht.';
+  // Mit Recht auf „Verbindungen“ und älterer Karte: Weg als Link, Stand und ältere Karte bleiben.
+  const admin = pageNotice(m, now, { connections: true })!;
+  assert.equal(admin.tone, 'warn');
+  assert.equal(admin.text, `${HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. ${WHY} ${CHECK}`);
+  assert.deepEqual(admin.link, {
+    label: 'System & Betrieb › Verbindungen', to: '/system/verbindungen', after: ` im Abschnitt „Zigbee2MQTT“. ${AGAIN}`,
+  });
+  // Ohne Recht: derselbe Weg in Worten, kein Link, und wer die Seite öffnen kann.
+  const reader = pageNotice(m, now, { connections: false })!;
+  assert.equal(reader.link ?? null, null);
+  assert.equal(
+    reader.text,
+    `${HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. ${WHY} ${CHECK} `
+      + 'System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“; diese Seite öffnet nur die Person, die die '
+      + `Anlage verwaltet. ${AGAIN}`,
+  );
+  // Ohne ältere Karte (noch nie eine erhalten).
+  const none = pageNotice({ ...m, state: 'none', taken_at: null, nodes: [], links: [] }, now, { connections: true })!;
+  assert.equal(none.text, `${HEAD} Es liegt noch keine Karte vor. ${WHY} ${CHECK}`);
+  // Ältere Karte ohne Geräte: der Stand, aber keine „ältere Karte“, die man sähe.
+  const empty = pageNotice({ ...m, nodes: [], links: [] }, now, { connections: true })!;
+  assert.equal(empty.text, `${HEAD} Stand der Karte: vor 15 Minuten. ${WHY} ${CHECK}`);
+  // Keine Ursache als sicher behauptet.
+  for (const n of [admin, reader, none]) {
+    assert.doesNotMatch(n.text, /\bweil\b|\bliegt daran\b|\bist ausgefallen\b/);
+  }
+  // Externe Quelle: der Abschnitt heißt dort „Zigbee2MQTT (extern)“.
+  const ext = pageNotice({ ...m, source: { kind: 'external', host: 'z2m.example.invalid' } }, now, { connections: true })!;
+  assert.equal(ext.link?.after, ` im Abschnitt „Zigbee2MQTT (extern)“. ${AGAIN}`);
+  const extReader = pageNotice({ ...m, source: { kind: 'external', host: 'z2m.example.invalid' } }, now)!;
+  assert.match(extReader.text, /im Abschnitt „Zigbee2MQTT \(extern\)“; diese Seite öffnet nur/);
 });
 
 test('Hinweis „Nächster Abruf in …“ und aria-describedby des Knopfes hängen an derselben Bedingung', () => {

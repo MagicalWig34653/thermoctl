@@ -434,13 +434,79 @@ def test_unanswered_request_is_not_shown_as_current(
     try:
         expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Antwort")
         expect(page.get_by_test_id("zg-notices")).to_contain_text(
-            "Zigbee2MQTT hat auf den Abruf nicht geantwortet. Stand der Karte: vor 15 Minuten."
+            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte."
         )
         expect(page.get_by_test_id("zg-refresh")).to_be_enabled()
         expect(page.locator("[data-node]")).to_have_count(12)
         gets = backend.gets
         page.wait_for_timeout(6500)  # länger als das Nachladeintervall: es wird nicht nachgeladen
         assert backend.gets == gets
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# Abruf ohne Antwort (Abnahme Runde 6): was passiert ist, mögliche Gründe, was zu tun ist.
+TIMEOUT_HEAD = (
+    "Zigbee2MQTT hat auf den Abruf nicht geantwortet: thermoctl hat die Anfrage über MQTT "
+    "gesendet, nach drei Minuten Warten kam keine Antwort."
+)
+TIMEOUT_WHY = (
+    "Mögliche Gründe: Zigbee2MQTT läuft nicht, ist mit einem anderen MQTT-Broker verbunden oder "
+    "nutzt ein anderes Basis-Topic als thermoctl, oder es braucht bei einem großen Netz länger. "
+    "In Zigbee2MQTT prüfen, ob es läuft und mit demselben Broker verbunden ist; Broker und "
+    "Basis-Topic von thermoctl stehen unter System & Betrieb › Verbindungen im Abschnitt "
+    "„Zigbee2MQTT“. Danach die Karte neu abrufen, sobald der Knopf wieder bereitsteht."
+)
+
+
+def _assert_timeout_link_leads_to_broker_and_topic(page: Page, base_topic: str) -> None:
+    """Der Link im Hinweis führt zu „Verbindungen“, und dort stehen Broker und Basis-Topic."""
+    link = page.get_by_test_id("zg-notices").get_by_role(
+        "link", name="System & Betrieb › Verbindungen"
+    )
+    expect(link).to_have_attribute("href", "/app/system/verbindungen")
+    link.click()
+    section = page.get_by_test_id("interface-mqtt")
+    expect(section.get_by_role("heading", name="Zigbee2MQTT", exact=True)).to_be_visible()
+    expect(section).to_contain_text("Verbindung")
+    expect(section).to_contain_text("Basis-Topic")
+    expect(section).to_contain_text(base_topic)
+
+
+@pytest.mark.parametrize(("scheme", "width"), [
+    (scheme, width) for width in (390, 1280) for scheme in ("light", "dark")
+])
+def test_unanswered_request_says_why_it_may_be_and_what_to_do(
+    browser: Browser, live_server: LiveServer, scheme: Scheme, width: int
+) -> None:
+    """Zeitüberschreitung neben einer älteren Karte, wie sie 180 s nach dem Abruf aussieht: Der
+    Abruf ist noch 120 s gedrosselt. Die Antworten kommen aus der Fixture (`page.route`): Ein echter
+    Ablauf bräuchte eine erste Karte und danach 300 s Drosselung plus 180 s Wartezeit."""
+    backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=120))
+    page, errors = _open(browser, live_server, scheme, width, backend)
+    try:
+        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Antwort")
+        notices = page.get_by_test_id("zg-notices")
+        expect(notices).to_have_text(
+            f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
+            f"{TIMEOUT_WHY}"
+        )
+        expect(page.get_by_test_id("zg-wait")).to_contain_text("Erneut abrufbar in")
+        expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
+        expect(page.locator("[data-node]")).to_have_count(12)
+        _no_horizontal_scroll(page)
+        _assert_readable(notices.locator("p").first)
+        _shot(
+            page, scheme, width, "zeitueberschreitung-aeltere-karte",
+            "Zigbee2MQTT hat nicht geantwortet, eine ältere Karte gibt es: Der Hinweis sagt, was "
+            "passiert ist (Anfrage gesendet, nach drei Minuten keine Antwort), nennt den Stand der "
+            "angezeigten älteren Karte, mögliche Gründe (ohne einen als sicher hinzustellen) und "
+            "was zu tun ist; „System & Betrieb › Verbindungen“ ist ein Link. Daneben „Erneut "
+            "abrufbar in …“ beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
+            notices, block="center",
+        )
+        _assert_timeout_link_leads_to_broker_and_topic(page, "zigbee2mqtt")
         assert errors == []
     finally:
         page.context.close()
@@ -731,20 +797,35 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
         _assert_only_the_request_was_written(broker, 1)
         if os.environ.get("THERMOCTL_CAPTURE_ZIGBEE_TIMEOUT"):
+            # Echte Zeitüberschreitung: Der Server wartet fest 180 s (`REQUEST_WINDOW_S`), es gibt
+            # keine Einstellung dafür. Deshalb nur auf Wunsch (Abnahmebilder), sonst übernimmt der
+            # Fixture-Test oben den Text.
             expect(page.get_by_test_id("zg-state")).to_have_text(
                 "Abruf ohne Antwort", timeout=195_000,
             )
             for scheme, width in SCHEMES:
-                timed_out, _ = _open(browser, server, scheme, width)
+                timed_out, shot_errors = _open(browser, server, scheme, width)
                 try:
                     expect(timed_out.get_by_test_id("zg-state")).to_have_text(
                         "Abruf ohne Antwort"
                     )
+                    notices = timed_out.get_by_test_id("zg-notices")
+                    expect(notices).to_have_text(
+                        f"{TIMEOUT_HEAD} Es liegt noch keine Karte vor. {TIMEOUT_WHY}"
+                    )
+                    _no_horizontal_scroll(timed_out)
                     _shot(
                         timed_out, scheme, width, "zeitueberschreitung",
-                        "„Abruf ohne Antwort“ ist als Fehler markiert.",
-                        timed_out.get_by_test_id("zg-head"),
+                        "Zigbee2MQTT hat auf den Abruf nicht geantwortet (echter Ablauf: thermoctl "
+                        "hat 180 s gewartet). Oben „Abruf ohne Antwort“ in Rot; der Hinweis sagt, "
+                        "was passiert ist, dass noch keine Karte vorliegt, mögliche Gründe ohne "
+                        "einen als sicher hinzustellen und was zu tun ist; „System & Betrieb › "
+                        "Verbindungen“ ist ein Link. Daneben „Erneut abrufbar in …“ beim "
+                        "gesperrten Knopf.",
+                        notices, block="center",
                     )
+                    _assert_timeout_link_leads_to_broker_and_topic(timed_out, BASE_TOPIC)
+                    assert shot_errors == []
                 finally:
                     timed_out.context.close()
         assert errors == []

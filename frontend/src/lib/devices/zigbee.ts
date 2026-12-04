@@ -226,6 +226,22 @@ const CONNECTIONS_LABEL = (() => {
   return `${area?.label ?? 'System & Betrieb'} › ${page?.label ?? 'Verbindungen'}`;
 })();
 
+// Abruf ohne Antwort (`request_timed_out`). Sicher ist nur: thermoctl hat die Anfrage über MQTT
+// abgeschickt (sonst gäbe es keinen Zeitstempel der Anfrage, `request_map`), und nach
+// `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch Fehler. Die Gründe sind deshalb nur
+// mögliche; Broker und Basis-Topic, die thermoctl benutzt, zeigt „Verbindungen“ im Abschnitt
+// „Zigbee2MQTT“ (bzw. „Zigbee2MQTT (extern)“), nicht diese Seite.
+const TIMEOUT_HEAD =
+  'Zigbee2MQTT hat auf den Abruf nicht geantwortet: thermoctl hat die Anfrage über MQTT gesendet, '
+  + 'nach drei Minuten Warten kam keine Antwort.';
+const TIMEOUT_WHY =
+  'Mögliche Gründe: Zigbee2MQTT läuft nicht, ist mit einem anderen MQTT-Broker verbunden oder nutzt '
+  + 'ein anderes Basis-Topic als thermoctl, oder es braucht bei einem großen Netz länger.';
+const TIMEOUT_CHECK =
+  'In Zigbee2MQTT prüfen, ob es läuft und mit demselben Broker verbunden ist; Broker und Basis-Topic '
+  + 'von thermoctl stehen unter';
+const TIMEOUT_AGAIN = 'Danach die Karte neu abrufen, sobald der Knopf wieder bereitsteht.';
+
 const RETRY = 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von';
 /** Code von thermoctl, wenn es eine Antwort über einer Größengrenze verwirft (`TOO_LARGE_CODE`). */
 const TOO_LARGE = 'response_too_large';
@@ -288,8 +304,20 @@ export function pageNotice(
   }
   if (map.request_timed_out) {
     const stand = relativeAge(map.taken_at, nowMs);
-    const context = stand ? `Stand der Karte: ${stand}.` : 'Es liegt noch keine Karte vor.';
-    return { tone: 'warn', text: `Zigbee2MQTT hat auf den Abruf nicht geantwortet. ${context}` };
+    const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
+    const context = stand ? `Stand der Karte: ${stand}.${older}` : 'Es liegt noch keine Karte vor.';
+    const section = `„${map.source.kind === 'external' ? 'Zigbee2MQTT (extern)' : 'Zigbee2MQTT'}“`;
+    const text = `${TIMEOUT_HEAD} ${context} ${TIMEOUT_WHY} ${TIMEOUT_CHECK}`;
+    if (connections) {
+      return {
+        tone: 'warn', text,
+        link: { label: CONNECTIONS_LABEL, to: CONNECTIONS_PATH, after: ` im Abschnitt ${section}. ${TIMEOUT_AGAIN}` },
+      };
+    }
+    return {
+      tone: 'warn',
+      text: `${text} ${CONNECTIONS_LABEL} im Abschnitt ${section}; diese Seite öffnet nur die Person, die die Anlage verwaltet. ${TIMEOUT_AGAIN}`,
+    };
   }
   if (map.state === 'error') {
     const older = map.nodes.length ? ' Angezeigt wird die ältere Karte.' : '';
