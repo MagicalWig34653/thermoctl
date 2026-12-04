@@ -39,6 +39,11 @@ export interface DrawnLine {
   kind: string | null;
 }
 
+/** Stand einer Anzeigelinie (angezeigt, gesendet, kein Wert) -- `null` bei allen anderen Linien. */
+export function connectionStatus(c: MapConnection): string | null {
+  return c.display_status?.text ?? null;
+}
+
 export function drawnLines(map: DeviceMap, visible: ReadonlySet<string>, ports: Map<string, MapPort>): DrawnLine[] {
   const lines: DrawnLine[] = [];
   for (const c of map.connections) {
@@ -48,7 +53,7 @@ export function drawnLines(map: DeviceMap, visible: ReadonlySet<string>, ports: 
       id: c.id,
       out: c.out_port,
       in: c.in_port,
-      title: c.title,
+      title: c.display_status ? `${c.title} – ${c.display_status.text}` : c.title,
       editable: c.editable,
       kind: ports.get(c.out_port)?.kind ?? null,
     });

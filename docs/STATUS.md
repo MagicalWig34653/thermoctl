@@ -29,6 +29,11 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne Warteschlange. Echo-Toleranz 0,05 °C,
   Feuchte 0,5 % (`ECHO_TOLERANCE`); Wert und Echo kommen aus `domain/wall_controller_channels.py`
   (`channel_value`, `echoed`).
+  Jede Anzeigelinie der Karte zeigt ihren Stand (`display_state`, dieselben zwei Prüfungen, Feld
+  `display_status` in `/ui-api/devices/map`, eigene Zeile in der Liste, Tooltip der Linie):
+  „Angezeigt: 21,4 °C (Rückmeldung 08:05)“, „Gesendet: …, vom Gerät noch nicht bestätigt …“,
+  „Noch kein Wert der Quelle.“ oder, an einem externen Zigbee2MQTT, „Nicht gesendet: …“.
+  Kein Abfragen im Hintergrund: der Stand gilt beim Laden der Karte.
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`
   ist nicht angebunden (thermoctl misst keinen Luftdruck). Test:
   `tests/test_display_channel_snzb02ul.py`, Browser `browser_tests/test_display_channel.py`.

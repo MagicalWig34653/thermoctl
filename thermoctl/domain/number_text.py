@@ -20,3 +20,8 @@ def difference_text(value: Decimal, *, places: int = 2) -> str:
 
 def percent_text(value: Decimal) -> str:
     return _physical_text(value, 1, "%")
+
+
+def humidity_text(value: Decimal) -> str:
+    """Relative Feuchte in ganzen Prozent -- so zeigt sie eine Anzeige wie der SNZB-02UL."""
+    return _physical_text(value, 0, "%")

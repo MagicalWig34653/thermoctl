@@ -559,7 +559,7 @@
                 d={curvePath(a, b)}
                 onclick={() => { selectedLine = line.id; confirmDisconnect = false; }}
                 onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectedLine = line.id; confirmDisconnect = false; } }}
-              />
+              ><title>{line.title}</title></path>
             </g>
           {/if}
         {/each}
@@ -655,6 +655,9 @@
     <div class="grid gap-2 rounded-xl border bg-card p-3 sm:flex sm:items-center sm:justify-between" data-testid="line-panel">
       <div class="min-w-0">
         <p class="m-0 font-medium">{selected.title}</p>
+        {#if selected.display_status}
+          <p class="m-0 text-sm" data-testid="line-display-status" data-state={selected.display_status.state}>{selected.display_status.text}</p>
+        {/if}
         <p class="m-0 text-sm text-muted-foreground">
           {selected.editable ? 'Beim Lösen kann sich die Betriebsart eines Ventils ändern; der Server meldet das Ergebnis.' : 'Diese Verbindung kannst du nicht ändern.'}
         </p>

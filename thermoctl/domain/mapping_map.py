@@ -39,11 +39,13 @@ feinere, anschlussgenaue Vorprüfung. Dieses Modul schreibt selbst nichts.
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import (
     ControllerChannel,
     Device,
@@ -72,6 +74,8 @@ from thermoctl.domain.wall_controller_channels import (
     DISPLAY_KIND_BY_PROPERTY,
     MOVING_CAPABILITIES,
     SENSOR_KINDS,
+    DisplayState,
+    display_state,
     may_be_written,
 )
 
@@ -288,6 +292,8 @@ class Connection:
     # die Beschriftung ihres Eingangs („Anzeige: Temperatur“).
     property_name: str | None = None
     in_label: str | None = None
+    # Nur Anzeigelinien: ob der Wert angekommen ist (`display_state`).
+    display_status: DisplayState | None = None
 
 
 @dataclass(frozen=True)
@@ -495,11 +501,19 @@ def _slot_labels(session: Session) -> dict[str, str]:
     return labels
 
 
-def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: set[int]) -> MappingMap:
+def build_mapping_map(
+    session: Session,
+    zones: list[Zone],
+    editable_zone_ids: set[int],
+    *,
+    now: datetime | None = None,
+    timezone_name: str | None = None,
+) -> MappingMap:
     """Baut Knoten, vorhandene Verbindungen und die Ablehnungstabelle.
 
     `zones` sind die Zonen, die der Betrachter sehen darf; `editable_zone_ids` die, in denen er
-    auch ändern darf (die Seite blendet die übrigen Anschlüsse als nur lesend ein).
+    auch ändern darf (die Seite blendet die übrigen Anschlüsse als nur lesend ein). `now` und
+    `timezone_name` braucht nur der Stand der Anzeigelinien (Uhrzeit der Rückmeldung).
     """
     devices = list(session.scalars(select(Device).order_by(Device.display_name, Device.id)))
     capability_labels = {code: label for code, label in session.execute(select(DeviceCapability.code, DeviceCapability.label))}
@@ -714,7 +728,9 @@ def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: se
             by_device[port.device_id].append(port)
     connections = tuple(
         _connections(session, zones, editable_zone_ids, by_device, slot_labels)
-        + _display_connections(session, zones, editable_zone_ids, all_ports)
+        + _display_connections(
+            session, zones, editable_zone_ids, all_ports, now or utcnow(), timezone_name
+        )
     )
 
     reason_index: dict[str, int] = {}
@@ -867,7 +883,12 @@ def display_zone_candidates(session: Session, device_id: int) -> list[int]:
 
 
 def _display_connections(
-    session: Session, zones: list[Zone], editable_zone_ids: set[int], ports: list[Port]
+    session: Session,
+    zones: list[Zone],
+    editable_zone_ids: set[int],
+    ports: list[Port],
+    now: datetime,
+    timezone_name: str | None,
 ) -> list[Connection]:
     """Die gespeicherten Anzeigelinien: Schreibkanäle auf einen Anzeige-Eingang der Karte."""
     display_ports = {
@@ -926,6 +947,7 @@ def _display_connections(
                 from_zone=True,
                 property_name=channel.property_name,
                 in_label=port.label,
+                display_status=display_state(session, channel, kind, now, timezone_name),
             )
         )
     return result

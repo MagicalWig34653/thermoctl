@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApiError } from '../src/lib/api.ts';
 import { deviceFailure, failureText } from '../src/lib/devices/errors.ts';
-import { drawnLines, modeLabel, nodeDeviceId, portIndex, portLabel, rejectionReason, undrawnConnections, valvesOfDevice } from '../src/lib/devices/map-logic.ts';
+import { connectionStatus, drawnLines, modeLabel, nodeDeviceId, portIndex, portLabel, rejectionReason, undrawnConnections, valvesOfDevice } from '../src/lib/devices/map-logic.ts';
 import { EMPTY_PREFS, STORAGE_KEY, loadPrefs, parsePrefs, savePrefs } from '../src/lib/devices/storage.ts';
 import { map, sensor } from './devices-fixture.ts';
 
@@ -39,6 +39,18 @@ test('gezeichnet werden nur Linien mit beiden sichtbaren Anschlüssen', () => {
   assert.equal(drawnLines(map, all, p).length, 1);
   assert.equal(drawnLines(map, new Set(['d1.temp']), p).length, 0);
   assert.deepEqual(undrawnConnections(map).map((c) => c.id), ['c2']);
+});
+
+test('eine Anzeigelinie trägt ihren Stand in Titel und Vorlesetext der Karte', () => {
+  const p = portIndex(map);
+  const status = { state: 'pending' as const, text: 'Gesendet: 21,4 °C, vom Gerät noch nicht bestätigt.' };
+  const shown = { ...map, connections: [{ ...map.connections[0], slot: 'display', display_status: status }] };
+  const [line] = drawnLines(shown, new Set(p.keys()), p);
+  assert.equal(line.title, 'Fühler Wohnzimmer → Messquelle – Gesendet: 21,4 °C, vom Gerät noch nicht bestätigt.');
+  // Linien ohne Anzeige bleiben, wie sie sind.
+  assert.equal(drawnLines(map, new Set(p.keys()), p)[0].title, 'Fühler Wohnzimmer → Messquelle');
+  assert.equal(connectionStatus(shown.connections[0]), status.text);
+  assert.equal(connectionStatus(map.connections[0]), null);
 });
 
 test('Betriebsart und Ventile stammen aus den Serverdaten', () => {

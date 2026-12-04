@@ -79,6 +79,13 @@ export interface MapConnection {
   title: string;
   /** Nur Anzeigelinien: Rohname des beschriebenen Felds (sichtbar mit „technische Werte zeigen“). */
   property_name: string | null;
+  /** Nur Anzeigelinien: ob der Wert angekommen ist (vom Server formuliert, Zahlen mit Komma). */
+  display_status: DisplayStatus | null;
+}
+
+export interface DisplayStatus {
+  state: 'shown' | 'pending' | 'no_value' | 'not_sent';
+  text: string;
 }
 
 export interface ValveMode {

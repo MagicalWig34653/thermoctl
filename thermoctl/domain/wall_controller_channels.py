@@ -1,8 +1,10 @@
 # ruff: noqa: E501
 """Configurable values exchanged between thermoctl and controllers."""
 import logging
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,8 +23,10 @@ from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.measurement_clock import not_in_future
 from thermoctl.domain.modes import DomainError
+from thermoctl.domain.number_text import humidity_text, temperature_text
 from thermoctl.domain.remote_control import set_setpoint
 from thermoctl.domain.schedule import resolved_setpoint
+from thermoctl.domain.time import local_time
 from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
 
 # Kanalarten, deren Wert der letzte Messwert eines Quellgeräts ist -- mit der Fähigkeit, deren
@@ -272,6 +276,62 @@ def echoed(session: Session, device_id: int, property_name: str, value: object) 
         return False
     tolerance = ECHO_TOLERANCE.get(property_name, DEFAULT_ECHO_TOLERANCE)
     return isinstance(value, Decimal) and abs(prop.last_value_number - value) <= tolerance
+
+
+NOT_SENT_EXTERNAL = (
+    "Nicht gesendet: ein externes Zigbee2MQTT nimmt von thermoctl nur Schaltbefehle an, "
+    "keine Anzeigewerte."
+)
+PENDING_NOTE = (
+    "vom Gerät noch nicht bestätigt – ein Batteriegerät übernimmt den Wert, "
+    "wenn es sich das nächste Mal meldet."
+)
+NO_SOURCE_VALUE = "Noch kein Wert der Quelle."
+
+
+@dataclass(frozen=True)
+class DisplayState:
+    """Ob ein Anzeigewert angekommen ist, in einem Satz für die Gerätekarte."""
+
+    state: Literal["shown", "pending", "no_value", "not_sent"]
+    text: str
+
+
+def _display_value_text(property_name: str, value: object) -> str:
+    if not isinstance(value, Decimal):  # pragma: no cover - fixed text on a display input
+        # Eine Anzeige nimmt nur Zahlen an (`REMOTE_DISPLAY_PROPERTIES`); ein fester Text
+        # dort wäre ein Konfigurationsfehler, der hier nicht noch umformatiert wird.
+        return str(value)
+    if DISPLAY_KIND_BY_PROPERTY.get(property_name) == "humidity":
+        return humidity_text(value)
+    return temperature_text(value)
+
+
+def display_state(
+    session: Session, channel: ControllerChannel, kind: ChannelKind, now: datetime, timezone_name: str | None
+) -> DisplayState:
+    """Stand einer Anzeige-Verbindung: angezeigt, gesendet aber unbestätigt, oder nichts.
+
+    Dieselben zwei Prüfungen wie beim Senden (`channel_value`) und Nachsenden (`echoed`):
+    Was hier „angezeigt“ heißt, schickt thermoctl auch nicht noch einmal.
+    """
+    device = session.get(Device, channel.device_id)
+    if device is not None and device.is_external_zigbee:
+        return DisplayState("not_sent", NOT_SENT_EXTERNAL)
+    value = channel_value(session, channel, kind, now)
+    if value is None:
+        return DisplayState("no_value", NO_SOURCE_VALUE)
+    if echoed(session, channel.device_id, channel.property_name, value):
+        prop = session.scalar(select(DeviceProperty).where(
+            DeviceProperty.device_id == channel.device_id, DeviceProperty.name == channel.property_name))
+        assert prop is not None and prop.last_value_at is not None and prop.last_value_number is not None
+        moment = local_time(prop.last_value_at, timezone_name)
+        today = local_time(now, timezone_name).date()
+        clock = moment.strftime("%H:%M") if moment.date() == today else moment.strftime("%d.%m. %H:%M")
+        # Angezeigt ist, was das Gerät zurückgemeldet hat -- nicht, was gesendet wurde.
+        shown = _display_value_text(channel.property_name, prop.last_value_number)
+        return DisplayState("shown", f"Angezeigt: {shown} (Rückmeldung {clock})")
+    return DisplayState("pending", f"Gesendet: {_display_value_text(channel.property_name, value)}, {PENDING_NOTE}")
 
 
 def _channel_text(session: Session, channel: ControllerChannel) -> str:

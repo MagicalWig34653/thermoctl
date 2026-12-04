@@ -61,7 +61,7 @@
       <ul class="m-0 mt-2 grid list-none gap-2 p-0">
         {#each map.connections as c (c.id)}
           <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2" data-testid="connection-row">
-            <span class="min-w-0">{c.title}{#if technical && c.property_name}<span class="text-sm text-muted-foreground" data-testid="raw-name"> · {c.property_name}</span>{/if}{#if !c.out_port || !c.in_port}<span class="text-sm text-muted-foreground"> (auf der Karte nicht gezeichnet)</span>{/if}</span>
+            <span class="min-w-0 break-words">{c.title}{#if technical && c.property_name}<span class="text-sm text-muted-foreground" data-testid="raw-name"> · {c.property_name}</span>{/if}{#if !c.out_port || !c.in_port}<span class="text-sm text-muted-foreground"> (auf der Karte nicht gezeichnet)</span>{/if}{#if c.display_status}<span class="block text-sm text-muted-foreground" data-testid="display-status" data-state={c.display_status.state}>{c.display_status.text}</span>{/if}</span>
             {#if c.editable && map.may_edit}
               <Button variant={confirming === c.id ? 'destructive' : 'outline'} size="sm" disabled={actions.busy} onclick={() => remove(c.id)}>
                 {confirming === c.id ? 'Wirklich trennen' : 'Trennen'}

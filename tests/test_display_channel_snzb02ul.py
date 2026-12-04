@@ -918,3 +918,89 @@ def test_the_success_message_and_the_connection_row_name_the_source_alike(
         c["id"] for c in _map(client)["connections"] if c["in_port"] == property_port_id(eink2.id, "remote_temperature")  # type: ignore[attr-defined]
     )})
     assert gone.json()["message"].startswith("Verbindung gelöst: Wohnen: Raumtemperatur → eink-flur (Anzeige: Temperatur).")
+
+
+# ---- Runde 2, B3: Stand je Anzeige-Linie (angekommen oder nicht) ----------------------------------
+
+
+def _line(client: object, in_port: str) -> dict[str, object]:
+    return next(c for c in _map(client)["connections"] if c["in_port"] == in_port)  # type: ignore[attr-defined,no-any-return]
+
+
+def _echo(session: Session, device: Device, name: str, value: str, at: datetime) -> None:
+    prop = session.scalar(select(DeviceProperty).where(DeviceProperty.device_id == device.id, DeviceProperty.name == name))
+    assert prop is not None
+    prop.last_value_number, prop.last_value_at = Decimal(value), at
+    session.flush()
+
+
+def test_each_display_line_tells_whether_the_value_arrived(
+    client_als: Als, world: World, session: Session
+) -> None:
+    from thermoctl.db.base import utcnow
+    from thermoctl.domain.time import local_time
+
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+    temp_in, hum_in = (property_port_id(eink.id, n) for n in ("remote_temperature", "remote_humidity"))
+    _connect(client, f"dev-{world.sensor.id}-temperature", temp_in)
+    _connect(client, f"dev-{world.sensor.id}-humidity", hum_in)
+
+    # 1. Die Quelle hat noch nichts gemessen.
+    assert _line(client, temp_in)["display_status"] == {"state": "no_value", "text": "Noch kein Wert der Quelle."}
+
+    # 2. Gemessen und gesendet, das schlafende Gerät hat es nicht zurückgemeldet (auch kein falsches Echo).
+    now = utcnow()
+    _reading(session, world.sensor, "21.4", now - timedelta(minutes=3))
+    _humidity(session, world.sensor, "47.7", now - timedelta(minutes=3))
+    _echo(session, eink, "remote_temperature", "20.0", now - timedelta(minutes=20))
+    pending = _line(client, temp_in)["display_status"]
+    assert pending == {
+        "state": "pending",
+        "text": "Gesendet: 21,4 °C, vom Gerät noch nicht bestätigt – ein Batteriegerät übernimmt den Wert, "
+                "wenn es sich das nächste Mal meldet.",
+    }
+    assert _line(client, hum_in)["display_status"]["text"].startswith("Gesendet: 48 %, ")  # type: ignore[index]
+
+    # 3. Das Echo stimmt mit dem aktuellen Quellwert überein (dieselbe Prüfung wie beim Nachsenden).
+    echo_at = now - timedelta(minutes=1)
+    _echo(session, eink, "remote_temperature", "21.4", echo_at)
+    _echo(session, eink, "remote_humidity", "48", echo_at)
+    clock = local_time(echo_at, "Europe/Berlin").strftime("%H:%M")
+    assert _line(client, temp_in)["display_status"] == {"state": "shown", "text": f"Angezeigt: 21,4 °C (Rückmeldung {clock})"}
+    assert _line(client, hum_in)["display_status"] == {"state": "shown", "text": f"Angezeigt: 48 % (Rückmeldung {clock})"}
+
+    # Linien ohne Anzeige tragen keinen Stand.
+    others = [c for c in _map(client)["connections"] if c["slot"] != "display"]  # type: ignore[attr-defined]
+    assert others and all(c["display_status"] is None for c in others)
+
+
+def test_an_older_echo_names_its_day(session: Session, world: World) -> None:
+    from thermoctl.domain.wall_controller_channels import configure_channel, display_state
+
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    channel = configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(days=2))
+    _echo(session, eink, "remote_temperature", "21.4", datetime(2026, 12, 2, 7, 5))
+    kind = session.get(ChannelKind, channel.kind_id)
+    assert kind is not None
+    assert display_state(session, channel, kind, JETZT, "Europe/Berlin").text == "Angezeigt: 21,4 °C (Rückmeldung 02.12. 08:05)"
+
+
+def test_a_display_at_an_external_zigbee2mqtt_says_nothing_was_sent(session: Session, world: World) -> None:
+    # Ein externes Zigbee2MQTT nimmt von thermoctl nur Schaltbefehle an (`MqttClient.publishing`):
+    # „Gesendet“ wäre dort falsch.
+    from thermoctl.domain.wall_controller_channels import configure_channel, display_state
+
+    eink = _snzb(session)
+    eink.is_external_zigbee = True
+    _assign(session, world.a, eink, "controller")
+    channel = configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=1))
+    kind = session.get(ChannelKind, channel.kind_id)
+    assert kind is not None
+    state = display_state(session, channel, kind, JETZT, None)
+    assert state.state == "not_sent" and state.text.startswith("Nicht gesendet: "), state
