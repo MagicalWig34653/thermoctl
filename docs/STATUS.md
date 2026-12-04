@@ -301,7 +301,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Gateways, Stellprobe aus der Ferne mit einem Ausgang für höchstens 5 Minuten, Reparaturwerkzeuge
   schon im Pilot). Damit überholte Stellen im Fleet-Bestand nennt das Konzept; vor dem Pilot steht
   die Datenschutzprüfung aus.
-- **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
+- **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md) (überholt seit 4.12.2026,
+  gültig ist `docs/konzept-wohnungs-gateway.md` im Repository thermoctl-fleet, Karte 4366C90C),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich
   begrenzte WireGuard-Konfiguration über den Fleet-Hub, offene Fleet-Fragen gesammelt für ein Meeting im Chat.
