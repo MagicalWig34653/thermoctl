@@ -7,7 +7,7 @@
   import { toFailure } from '$lib/rooms/logic';
   import {
     DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, POLL_INTERVAL_MS, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
-    diagramLabel, initialAlignment, initialScrollLeft, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
+    diagramLabel, initialAlignment, initialScrollLeft, userScrollDetector, linkStroke, lqiPercent, nodesWeakestFirst, pageNotice, pollingDue, qualityLabel, qualityOfLqi, refreshFailure, relativeAge,
     sourceText, stateBadge, throttleRemainingS, waitHintVisible,
   } from '$lib/devices/zigbee';
   import {
@@ -127,6 +127,8 @@
   // verschiebbar wird, auch erst nach einer Größenänderung (`initialAlignment`); solange er
   // verschiebbar bleibt, springt er nicht mehr, auch nicht nach eigenem Verschieben oder beim
   // Nachladen. Passt das Diagramm zwischendurch ganz hinein, kommt er beim Schmalerwerden erneut.
+  // Eigenes Verschieben erkennt `userScrollDetector` an echter Eingabe am Bereich (Mausrad, Zeiger,
+  // Tasten), nicht am Scroll-Ereignis allein: Das Zurücksetzen durch den Browser zählt nie.
   let scroller = $state<HTMLDivElement | null>(null);
   let scrollable = $state(false);
   // Hat der Bereich den Fokus, bleibt er Tab-Halt, auch wenn er nach einer Größenänderung ganz
@@ -163,12 +165,29 @@
     observer.observe(el);
     const svg = el.querySelector('svg');
     if (svg) observer.observe(svg);
-    const scrolled = () => a.userScrolled();
+    const d = userScrollDetector(() => a.userScrolled());
+    const scrolled = () => d.scroll();
+    const wheel = () => d.wheel();
+    const key = (e: KeyboardEvent) => d.key(e.key);
+    const down = () => d.pointer(true);
+    const up = () => d.pointer(false);
     el.addEventListener('scroll', scrolled, { passive: true });
+    el.addEventListener('wheel', wheel, { passive: true });
+    el.addEventListener('keydown', key);
+    el.addEventListener('pointerdown', down);
+    // Losgelassen wird oft außerhalb des Bereichs (Ziehen an der Leiste); Wischen endet in Chromium
+    // mit pointercancel.
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
     alignment = a;
     return () => {
       observer.disconnect();
       el.removeEventListener('scroll', scrolled);
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('keydown', key);
+      el.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       alignment = null;
     };
   });

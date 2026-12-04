@@ -1708,16 +1708,19 @@ def test_e2e_first_view_is_set_when_the_area_becomes_scrollable_only_after_a_res
         page.context.close()
 
 
+@pytest.mark.parametrize("fast", [False, True], ids=["mit-pause", "ohne-pause"])
 @pytest.mark.parametrize(
     ("zigbee_e2e", "count"), [("long", 11), ("many", 30)], indirect=["zigbee_e2e"]
 )
 def test_e2e_first_view_returns_after_the_window_was_wide_in_between(
-    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], count: int
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], count: int, fast: bool
 ) -> None:
     """Codex-Kreuzreview Runde 7: 390 → 1280 → 390. Bei 1280 px passt das Diagramm, der Browser
     setzt den Ausschnitt dabei auf 0. Wird das Fenster wieder schmal, steht der erste Ausschnitt
     wieder da wie beim Öffnen auf 390 px (Koordinatorsymbol und alle schwachen Geräte ganz zu
-    sehen), statt am linken Rand."""
+    sehen), statt am linken Rand. `ohne-pause` (Codex-Nachprüfung): beide Größenänderungen
+    unmittelbar nacheinander; das Scroll-Ereignis des Zurücksetzens kann dann erst nach dem
+    erneuten Verkleinern kommen und darf nicht als eigenes Verschieben zählen."""
     server, _ = zigbee_e2e
     page, errors = _open(browser, server, "light", 390)
     try:
@@ -1733,14 +1736,78 @@ def test_e2e_first_view_returns_after_the_window_was_wide_in_between(
         assert wanted > 0
 
         page.set_viewport_size({"width": 1280, "height": 900})
-        expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
-        page.wait_for_timeout(300)
-        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == 0
+        if fast:
+            # Ein Bild abwarten, damit die Messung „passt“ überhaupt stattfindet, sonst nichts.
+            page.evaluate("() => new Promise((r) => requestAnimationFrame(() => r(null)))")
+        else:
+            expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
+            page.wait_for_timeout(300)
+            assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == 0
 
         page.set_viewport_size({"width": 390, "height": 844})
         expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
             "Diagramm seitlich verschiebbar"
         )
+        page.wait_for_timeout(300)
+        assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        assert _clipped(page, "[data-node][data-weak=true]") == []
+        assert errors == []
+    finally:
+        page.context.close()
+
+
+# Erzwingt die Reihenfolge, die Chromium bei schnellem 390 → breit → 390 liefern kann (Codex-
+# Nachprüfung Runde 7): Im requestAnimationFrame von Bild N (nach dessen Scroll-Schritt) wird der
+# Bereich so breit, dass alles passt; das erzwungene Layout setzt scrollLeft auf 0, das
+# Scroll-Ereignis dazu kommt erst in Bild N+1. Die Seite misst in Bild N „passt“. Unser
+# ResizeObserver entsteht nach dem der Seite und läuft nach ihr; per setTimeout, also zwischen den
+# Bildern, wird der Bereich wieder schmal. In Bild N+1 kommt dann zuerst das Scroll-Ereignis (der
+# Bereich ist schon wieder verschiebbar), danach die Messung.
+_CLAMP_SCROLL_AFTER_THE_SHRINK = """async (el) => {
+    const svg = el.querySelector('svg');
+    const wide = parseFloat(getComputedStyle(svg).minWidth) + 80;
+    let clamps = 0;
+    el.addEventListener('scroll', () => { if (el.scrollLeft === 0) clamps += 1; });
+    await new Promise((resolve) => {
+        const ro = new ResizeObserver(() => {
+            ro.disconnect();
+            setTimeout(() => { el.style.width = ''; resolve(null); });
+        });
+        requestAnimationFrame(() => {
+            el.style.width = `${wide}px`;
+            void el.scrollLeft;  // Layout jetzt: Zurücksetzen auf 0, Ereignis erst im nächsten Bild
+            ro.observe(el);
+        });
+    });
+    for (let i = 0; i < 3; i += 1) await new Promise((r) => requestAnimationFrame(r));
+    return { clamps, scrollLeft: el.scrollLeft };
+}"""
+
+
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_first_view_returns_when_the_reset_scroll_comes_after_the_shrink(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker]
+) -> None:
+    """Codex-Nachprüfung Runde 7: Kommt das Scroll-Ereignis des Zurücksetzens auf 0 erst, wenn
+    der Bereich schon wieder verschiebbar ist, zählt es trotzdem nicht als eigenes Verschieben:
+    Der erste Ausschnitt steht wieder da (Koordinatorsymbol und schwache Geräte ganz zu sehen)."""
+    server, _ = zigbee_e2e
+    page, errors = _open(browser, server, "light", 390)
+    try:
+        page.get_by_test_id("zg-refresh").click()
+        expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+        expect(page.locator("[data-node]")).to_have_count(30)
+        container = page.get_by_test_id("zg-scroll")
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
+            "Diagramm seitlich verschiebbar"
+        )
+        page.wait_for_timeout(300)
+        wanted = container.evaluate(_SCROLL_STATE)["scrollLeft"]
+        assert wanted > 0
+
+        result = container.evaluate(_CLAMP_SCROLL_AFTER_THE_SHRINK)
+        assert result["clamps"] >= 1, result  # das Zurücksetzen fand wirklich statt
         page.wait_for_timeout(300)
         assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
         assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []

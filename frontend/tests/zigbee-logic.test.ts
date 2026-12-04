@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
-  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, canRefresh, diagramLabel, initialAlignment, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
+  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, USER_INPUT_WINDOW_MS, canRefresh, diagramLabel, initialAlignment, userScrollDetector, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
@@ -434,19 +434,30 @@ test('Anfangsausschnitt (Codex-Review): nach eigenem Verschieben des Nutzers spr
   assert.equal(el2.sets, 0);
 });
 
+/** Verdrahtung wie in ZigbeePage.svelte: Scroll-Ereignisse gehen an den Erkenner, nur echte
+ *  Eingaben (Rad, Zeiger, Tasten) machen daraus eigenes Verschieben. Uhr von außen gestellt. */
+function wired(el: ReturnType<typeof area>, target = 260) {
+  const clock = { t: 0 };
+  const a = initialAlignment(el, () => target);
+  const d = userScrollDetector(() => a.userScrolled(), () => clock.t);
+  return { a, d, clock };
+}
+
 test('Anfangsausschnitt (Codex-Kreuzreview Runde 7): 390 → 1280 → 390 setzt den Anfangsausschnitt erneut', () => {
   const el = area(300, 600);
-  const a = initialAlignment(el, () => 260);
+  const { a, d, clock } = wired(el);
   assert.equal(a.measure(), true);
   assert.equal(el.scrollLeft, 260);
-  el.scrollLeft = 40; // der Nutzer verschiebt, solange der Bereich verschiebbar ist
-  a.userScrolled();
+  d.wheel(); // der Nutzer verschiebt per Rad, solange der Bereich verschiebbar ist
+  el.scrollLeft = 40;
+  d.scroll();
   // Fenster breit: alles passt, der Browser setzt scrollLeft auf 0 und meldet dabei ein Scrollen.
+  clock.t += 5_000;
   el.clientWidth = 934;
   el.scrollWidth = 934;
   assert.equal(a.measure(), false);
   el.scrollLeft = 0;
-  a.userScrolled();
+  d.scroll();
   // Wieder schmal: Ohne neuen Anfangsausschnitt stünde der Bereich am linken Rand.
   el.clientWidth = 300;
   el.scrollWidth = 600;
@@ -455,10 +466,72 @@ test('Anfangsausschnitt (Codex-Kreuzreview Runde 7): 390 → 1280 → 390 setzt 
   assert.equal(el.scrollLeft, 260);
   assert.equal(el.sets, before + 1);
   // Danach gilt wieder: einmal gesetzt, eigenes Verschieben bleibt.
+  d.key('ArrowLeft');
   el.scrollLeft = 12;
-  a.userScrolled();
+  d.scroll();
   assert.equal(a.measure(), true);
   assert.equal(el.scrollLeft, 12);
+});
+
+test('Anfangsausschnitt (Codex-Nachprüfung Runde 7): das Zurücksetzen des Browsers kommt erst nach dem erneuten Verkleinern', () => {
+  // Reihenfolge in Chromium bei schnellem 390 → breit → 390: Messung (passt), Fenster wieder schmal,
+  // DANN erst das Scroll-Ereignis des Zurücksetzens auf 0, dann die nächste Messung.
+  const el = area(300, 600);
+  const { a, d, clock } = wired(el);
+  a.measure();
+  clock.t += 5_000;
+  el.clientWidth = 934;
+  el.scrollWidth = 934;
+  assert.equal(a.measure(), false);
+  el.clientWidth = 300; // schon wieder schmal, also verschiebbar ...
+  el.scrollWidth = 600;
+  el.scrollLeft = 0; // ... und jetzt erst meldet der Browser sein Zurücksetzen
+  d.scroll();
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 260, 'kein eigenes Verschieben: der Anfangsausschnitt kommt');
+});
+
+test('Eigenes Verschieben (Codex-Nachprüfung Runde 7): nur nach echter Eingabe am Bereich', () => {
+  let user = 0;
+  const clock = { t: 10_000 };
+  const d = userScrollDetector(() => { user += 1; }, () => clock.t);
+  d.scroll(); // gesetzt vom Programm oder vom Browser zurückgesetzt
+  assert.equal(user, 0);
+  d.key('a'); // Taste, die nicht verschiebt
+  d.scroll();
+  assert.equal(user, 0);
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']) {
+    const n = user;
+    d.key(key);
+    d.scroll();
+    assert.equal(user, n + 1, key);
+  }
+  assert.equal(user, 8);
+  // Rad: das folgende Scrollen zählt, eines lange danach nicht mehr (etwa Zurücksetzen nach Resize).
+  d.wheel();
+  clock.t += USER_INPUT_WINDOW_MS;
+  d.scroll();
+  assert.equal(user, 9);
+  clock.t += 1;
+  d.scroll();
+  assert.equal(user, 9);
+  // Loslassen eines Zeigers, der nicht auf dem Bereich gedrückt wurde (Klick anderswo), zählt nicht.
+  clock.t += 60_000;
+  d.pointer(false);
+  d.scroll();
+  assert.equal(user, 9);
+  // Zeiger (Ziehen am Balken, Wischen): solange gedrückt, zählt jedes Scrollen; kurz danach noch
+  // (Nachlauf beim Wischen), später nicht mehr.
+  d.pointer(true);
+  clock.t += 30_000;
+  d.scroll();
+  assert.equal(user, 10);
+  d.pointer(false);
+  d.scroll();
+  assert.equal(user, 11);
+  clock.t += USER_INPUT_WINDOW_MS + 1;
+  d.scroll();
+  assert.equal(user, 11);
 });
 
 test('Maßstab (Runde 5): die kleinste Schrift im Diagramm (13 Einheiten) bleibt bei mindestens 11 px', () => {

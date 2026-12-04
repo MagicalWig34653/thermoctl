@@ -96,18 +96,19 @@ export interface ScrollArea { readonly clientWidth: number; readonly scrollWidth
 /** Setzt den Anfangsausschnitt eines Scrollbereichs, sobald er verschiebbar wird: bei der ersten
  *  Messung, in der der Bereich eine Breite hat und seitlich verschiebbar ist — auch wenn das erst
  *  nach einer Größenänderung so ist (erste Messung mit Breite 0, Fenster später schmaler). Solange
- *  er verschiebbar bleibt, wird er danach nicht mehr gesetzt, auch nicht, nachdem der Nutzer selbst
- *  verschoben hat (`userScrolled`) oder eine neue Karte geladen ist. Passt das Diagramm zwischendurch
- *  ganz hinein, setzt der Browser den Ausschnitt auf 0; wird der Bereich danach wieder verschiebbar
- *  (390 → 1280 → 390 px), kommt deshalb der Anfangsausschnitt erneut (Codex-Kreuzreview Runde 7).
- *  Ein Scrollen, während nichts zu verschieben ist, ist dieses Zurücksetzen des Browsers und zählt
- *  nicht als eigenes Verschieben. `measure` meldet, ob der Bereich verschiebbar ist. */
+ *  er verschiebbar bleibt, wird er danach nicht mehr gesetzt, auch nicht, nachdem der Nutzer selbst verschoben hat (`userScrolled`) oder eine neue
+ *  Karte geladen ist. Passt das Diagramm zwischendurch ganz hinein, setzt der Browser den Ausschnitt
+ *  auf 0; wird der Bereich danach wieder verschiebbar (390 → 1280 → 390 px), kommt deshalb der
+ *  Anfangsausschnitt erneut (Codex-Kreuzreview Runde 7). `userScrolled` meldet nur echtes
+ *  Verschieben durch den Nutzer (`userScrollDetector`), nie ein Scroll-Ereignis allein: Das
+ *  Zurücksetzen des Browsers kann erst nach dem erneuten Schmalerwerden ankommen und sähe dann wie
+ *  eigenes Verschieben aus (Codex-Nachprüfung Runde 7). `measure` meldet, ob der Bereich
+ *  verschiebbar ist. */
 export function initialAlignment(el: ScrollArea, target: () => number) {
   let done = false;
-  const scrollableNow = () => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
   return {
     measure(): boolean {
-      const wide = scrollableNow();
+      const wide = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
       if (!wide) done = false;
       else if (!done) {
         done = true;
@@ -116,7 +117,38 @@ export function initialAlignment(el: ScrollArea, target: () => number) {
       return wide;
     },
     userScrolled() {
-      if (scrollableNow()) done = true;
+      done = true;
+    },
+  };
+}
+
+const SCROLL_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
+/** So lange nach Mausrad, Taste oder Loslassen des Zeigers gilt ein Scroll-Ereignis als Folge davon. */
+export const USER_INPUT_WINDOW_MS = 1000;
+
+/** Erkennt eigenes Verschieben am Scrollbereich an echter Eingabe statt am Scroll-Ereignis allein:
+ *  Ein Scroll-Ereignis zählt (`onUser`), solange ein Zeiger auf dem Bereich gedrückt ist (Ziehen an
+ *  der Leiste, Wischen) oder bis `USER_INPUT_WINDOW_MS` nach Mausrad, einer Verschiebetaste im
+ *  Bereich (Pfeile, Bild auf/ab, Pos1/Ende) oder dem Loslassen des Zeigers (Nachlaufen beim
+ *  Wischen). Ein Scrollen durch die Seite selbst oder das Zurücksetzen durch den Browser zählt nie
+ *  (Codex-Nachprüfung Runde 7). */
+export function userScrollDetector(onUser: () => void, now: () => number = () => performance.now()) {
+  let pointerDown = false;
+  let inputAt = -Infinity;
+  return {
+    wheel() {
+      inputAt = now();
+    },
+    key(key: string) {
+      if (SCROLL_KEYS.has(key)) inputAt = now();
+    },
+    pointer(down: boolean) {
+      if (!down && !pointerDown) return;
+      pointerDown = down;
+      if (!down) inputAt = now();
+    },
+    scroll() {
+      if (pointerDown || now() - inputAt <= USER_INPUT_WINDOW_MS) onUser();
     },
   };
 }
