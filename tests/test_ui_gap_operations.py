@@ -35,7 +35,7 @@ from thermoctl.db.models.sensor_failure import (
 from thermoctl.db.models.state import ShadowDecision
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import emergency_operation
-from thermoctl.integrations.mqtt.publication import alle_topics, command_topics, states_topics
+from thermoctl.domain.mqtt_topics import alle_topics, command_topics, states_topics
 from thermoctl.web import ui_api_operations
 
 Als = Callable[[list[tuple[str, int | None]]], TestClient]

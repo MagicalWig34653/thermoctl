@@ -243,7 +243,7 @@ async def ensure_transport(
     `UrllibJsonTransport`, 20 seconds). `None` means no attempt should be made this
     cycle: no account is configured, or the cloud refused the sign-in.
     """
-    # Written as an explicit narrowing check, not `credentials_configured(settings)`:
+    # Written as an explicit narrowing check, not `meross_credentials_configured(settings)`:
     # mypy cannot follow a boolean helper's implication that both fields below are
     # set, and `sign_in` needs both narrowed to `str`, not `str | None` (the same
     # reasoning as `services/meross_discovery.py::fetch_devices`).

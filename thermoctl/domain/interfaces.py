@@ -22,14 +22,13 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from thermoctl.config import Settings
+from thermoctl.config import Settings, meross_credentials_configured
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.device import Device
 from thermoctl.db.models.lookup import Integration
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import matter_bridge
-from thermoctl.integrations.meross import credentials_configured
-from thermoctl.integrations.mqtt.publication import command_topics, states_topics
+from thermoctl.domain.mqtt_topics import command_topics, states_topics
 
 
 @dataclass(frozen=True)
@@ -60,7 +59,7 @@ class HomebridgeZone:
 
     Everything but the placeholders (broker credentials) is built from what the
     production MQTT client actually uses -- the zone's real topics from
-    `integrations/mqtt/publication.py` and, when configured, the real broker address.
+    `domain/mqtt_topics.py` and, when configured, the real broker address.
     See `docs/homebridge.md` for why the configuration looks exactly like this.
     """
 
@@ -399,7 +398,7 @@ def overview(
     # `hat_meross` braucht E-Mail **und** Passwort -- der Abgleich (services/
     # meross_discovery.py) kann sich mit nur der Hälfte gar nicht erst anmelden.
     email_hinterlegt = settings.meross_email is not None
-    hat_meross = credentials_configured(settings)
+    hat_meross = meross_credentials_configured(settings)
     meross_integration = session.scalar(
         select(Integration).where(Integration.code == "meross")
     )

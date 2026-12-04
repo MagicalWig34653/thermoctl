@@ -591,6 +591,9 @@
       "actuator",
       "switch"
     ],
+    "thermoctl/domain/device_payloads.py": [
+      "heat"
+    ],
     "thermoctl/domain/device_classes.py": [
       "switch",
       "switch"
@@ -723,8 +726,7 @@
       "switch"
     ],
     "thermoctl/integrations/actuators.py": [
-      "Zigbee2MQTT-Ventil",
-      "heat"
+      "Zigbee2MQTT-Ventil"
     ],
     "thermoctl/integrations/mqtt/publication.py": [
       "heat",

@@ -76,6 +76,7 @@ Gebrauchte Namen (Topics, Thermostat-Payload, Meross-Konfig-Prüfung) als schmal
 `interfaces.py`/`data_flow.py` bekommen die Werte hereingereicht. Auth-Hilfen (`auth.*`) entweder in die Domäne ziehen oder per Parameter.
 Import-Test (`domain` importiert weder `integrations` noch `web/api/mcp`) sichert es dauerhaft.
 - Nutzen: mittel (Testbarkeit, klare Schichten). Risiko: **mittel**. Tests: `test_data_flow*`, `test_interfaces*`, Auth-/OAuth-Tests. Sichtbar: nein.
+- B8 umgesetzt (`domain/mqtt_topics.py`, `domain/device_payloads.py`, Import-Test `tests/test_domain_layering.py`). B9 offen: die vier `auth`-Module stehen im Test als benannte Ausnahme.
 
 ### L4 – Regelzyklus aus `shadow_run.py` herauslösen und benennen (B10, B11)
 

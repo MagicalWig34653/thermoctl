@@ -7,24 +7,27 @@ from typing import Any
 import pytest
 from aiomqtt import Topic
 
-from thermoctl.integrations.mqtt import publication
-from thermoctl.integrations.mqtt.publication import (
+from thermoctl.domain import mqtt_topics
+from thermoctl.domain.mqtt_topics import (
     CommandTopics,
-    DiscoveryMessage,
     StateTopics,
     alle_topics,
     availability_topic,
     command_topics,
+    fault_notice_topics,
+    outdoor_topic,
+    states_topics,
+    window_alarm_topics,
+)
+from thermoctl.integrations.mqtt import publication
+from thermoctl.integrations.mqtt.publication import (
+    DiscoveryMessage,
     discovery_config_topic,
     discovery_payload,
     discovery_removal,
     fault_notice_discovery,
-    fault_notice_topics,
     outdoor_discovery,
-    outdoor_topic,
-    states_topics,
     window_alarm_discovery,
-    window_alarm_topics,
     zone_discovery,
 )
 
@@ -273,9 +276,9 @@ def test_invalid_discovery_inputs_are_rejected() -> None:
 @pytest.mark.parametrize(
     ("call", "arguments"),
     [
-        (publication.mode_topics, (17, 0)),
-        (publication.parameter_topics, (17, "Hysterese")),
-        (publication.parameter_topics, (17, "hysterese/../ganz-woanders")),
+        (mqtt_topics.mode_topics, (17, 0)),
+        (mqtt_topics.parameter_topics, (17, "Hysterese")),
+        (mqtt_topics.parameter_topics, (17, "hysterese/../ganz-woanders")),
         (publication.timestamp_discovery, (17, "Bad", "irgendwas", "Irgendwas")),
     ],
 )

@@ -323,7 +323,7 @@ def test_mqtt_documentation_names_every_command_and_state_topic_of_the_contract(
     leave the contract undocumented -- and a bridge author reading the page would never
     learn it exists. The topics are built by the production functions, with the zone id
     written the way the page writes it (`<id>`)."""
-    from thermoctl.integrations.mqtt.publication import command_topics, states_topics
+    from thermoctl.domain.mqtt_topics import command_topics, states_topics
 
     text = (ROOT / "docs" / "mqtt.md").read_text(encoding="utf-8")
     topics = [
@@ -344,7 +344,7 @@ def test_homebridge_documentation_topics_match_the_code() -> None:
     builds the same topics the production code builds -- not a copy of the string --
     and requires every one of them to appear in the documentation text.
     """
-    from thermoctl.integrations.mqtt.publication import command_topics, states_topics
+    from thermoctl.domain.mqtt_topics import command_topics, states_topics
 
     text = (ROOT / "docs" / "homebridge.md").read_text(encoding="utf-8")
     state = states_topics(1, "thermoctl")
