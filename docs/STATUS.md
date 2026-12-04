@@ -10,6 +10,25 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   nur nach echter Eingabe am Bereich; Beschriftungen liegen auf deckender Fläche; „Karte neu abrufen“ steht bei 1280 px in jedem
   Zustand an derselben Stelle; die Seite sagt „Gerät“ statt „Knoten“, der Vorlesetext beugt Einzahl und Mehrzahl.
   Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
+- **Gateway-Datenpunkt:** `thermoctl datenpunkt` erstellt eine geprüfte Online-Kopie der SQLite-DB
+  oder einen transaktionalen MariaDB-Dump und hält die beiden jüngsten Datenpunkte vor. Optionale
+  Zigbee2MQTT- und Matter-Speicher dienen der Notfallwiederherstellung. Der Watchdog kann die
+  Zigbee-Kopplung sperren und den Ausfallgrund für eine gezielte Wiederherstellung übergeben.
+  SQLite-Alembic-Migrationen führen auch Batch-DDL in einer Transaktion aus. Nach der
+  Gegenlese (Karte 0C0A328C): Rotation über einen Zähler statt der Uhrzeit, Verlustminuten über
+  die Boot-Laufzeit oder `null`, der ersetzte Stand bleibt bis zum nächsten Datenpunkt erhalten,
+  ein abgebrochenes MariaDB-Einspielen sperrt Migration und Start per Markertabelle, und
+  `migration-fehlgeschlagen` prüft den Alembic-Stand. Eine SQLite-Wiederherstellung bricht ab,
+  solange ein anderer Prozess die Datenbank nutzt; jeder thermoctl-Prozess hält dafür
+  `<db>.use-lock`, ein während des Tauschs startender wartet. Wiederherstellung nach einem
+  Rückfall immer aus dem neuen Abbild (ältere Freigaben haben den Befehl nicht); unbekannte
+  Befehle enden mit Code 2. Broker-Vorlage `docs/gateway-mosquitto.acl`. Bedienung und Voraussetzungen stehen im
+  [Datenpunkt-Handbuch](datenpunkt.md).
+- **Zigbee-Netzkarte, Kreuzreview Runde 6 (Karte 1E9E3185, Zweig `fix/zigbee-runde6`):** Fehlertexte nennen eine
+  Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source`/`error_code` und
+  heißen so; der Fokus bleibt am Diagrammbereich, wenn das Fenster wächst; Kontrast 4,5:1 für die Vorschau beim
+  Ziehen und beim Speichern im Wochenplan und für Knöpfe „destructive“ beim Überfahren (dunkel). Einzelheiten in den Abschnitten
+  „Zigbee-Netzkarte“ und „Fehlertext auf getöntem Fehlergrund“.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
   startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
   ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
@@ -42,8 +61,10 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   verwirft die Rückfallfreigabe. Jeder Lauf, der die Revision wechseln kann (auch relative oder
   abgekürzte Ziele, auch erzeugtes Offline-SQL), widerruft sie dauerhaft vor seiner ersten
   Schemaänderung; erst ein vollständig abgeschlossenes Upgrade vermerkt sie neu. Ein
-  abgebrochenes Upgrade hinterlässt deshalb keine Freigabe, obwohl SQLite und MariaDB das
-  bereits ausgeführte DDL behalten. Ein Lauf ohne Revisionswechsel (Neustart der neueren
+  abgebrochenes Upgrade hinterlässt deshalb keine Freigabe, obwohl MariaDB das bereits
+  ausgeführte DDL behält (SQLite rollt den Lauf seit dem Gateway-Datenpunkt als Ganzes
+  zurück; widerrufen wird dort trotzdem). Vor allem anderen bricht die Migration ab, solange
+  eine Datenpunkt-Wiederherstellung unvollständig ist. Ein Lauf ohne Revisionswechsel (Neustart der neueren
   Version) lässt sie stehen. Verweigert der Container den Rückfall, nennt er Grund und Ausweg
   (neuere Version starten oder Datensicherung zurückspielen), ebenso `check_schema`.
   Die Gateway-Updateprüfung verlangt für die Bestätigung eines

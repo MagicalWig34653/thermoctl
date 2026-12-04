@@ -1,16 +1,20 @@
 import logging
+from contextlib import nullcontext
 from logging.config import fileConfig
+from typing import Any
 
 from alembic import context
 from alembic.runtime.migration import MigrationContext, MigrationInfo
 from alembic.script import ScriptDirectory
 from alembic.script.revision import ResolutionError
 from sqlalchemy import engine_from_config, inspect, pool
+from sqlalchemy.engine import Connection
 
 from thermoctl.config import get_settings
 from thermoctl.db.base import Base
+from thermoctl.db.datenpunkt_db import restore_pending
 from thermoctl.db import models  # noqa: F401 — lädt alle Modelle in die Metadaten
-from thermoctl.db.migration_lock import migration_lock
+from thermoctl.db.migration_lock import migration_lock, sqlite_use_lock
 from thermoctl.db.schema_state import allows_schema_rollback, rollback_compatibility
 
 config = context.config
@@ -72,12 +76,21 @@ def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-    with verbindungswerk.connect() as verbindung:
+    # Before connecting: no file handle on a database that a restore is replacing.
+    nutzung = sqlite_use_lock(config.get_main_option("sqlalchemy.url") or "")
+    with nutzung or nullcontext(), verbindungswerk.connect() as verbindung:
         # Verhindert, dass eine zweite, gleichzeitig gestartete Nachbildung
         # dieselbe Datenbank parallel migriert (docs/STATUS.md, offener Punkt).
         # Wirkt für jeden Alembic-Aufruf, auch von Hand -- nicht nur beim
         # Containerstart -- weil sie hier sitzt und nicht im Entrypoint.
         with migration_lock(verbindung, config.get_main_option("sqlalchemy.url")):
+            if restore_pending(verbindung):
+                # Nach einem abgebrochenen MariaDB-Einspielen nie auf ein leeres
+                # oder halbes Schema migrieren -- die Heizung liefe ohne Zonen.
+                raise RuntimeError(
+                    "Datenpunkt-Wiederherstellung unvollständig; mit derselben Kennung "
+                    "wiederholen, bevor migriert wird."
+                )
             skripte = ScriptDirectory.from_config(config)
             vorher = MigrationContext.configure(verbindung).get_current_heads()
             bekannt = _bekannt(skripte, vorher)
@@ -109,14 +122,19 @@ def run_migrations_online() -> None:
                 and _wechselt_revision(vorher)
                 and inspect(verbindung).has_table(rollback_compatibility.name)
             ):
-                # SQLite und MariaDB behalten DDL trotz Migrationsfehler, die
-                # Revisionskennung bleibt dann stehen. Deshalb vor der ersten
-                # Änderung dauerhaft widerrufen; ein erfolgreicher Lauf vermerkt
-                # die Freigabe danach neu. Eine unbekannte Revision lässt Alembic
-                # ohnehin scheitern -- dann darf ein altes Abbild den Nachweis der
-                # neueren Version nicht löschen.
+                # MariaDB behält DDL trotz Migrationsfehler (kein transaktionales
+                # DDL), die Revisionskennung bleibt dann stehen. Deshalb vor der
+                # ersten Änderung dauerhaft widerrufen; ein erfolgreicher Lauf
+                # vermerkt die Freigabe danach neu. SQLite rollt den Lauf zwar als
+                # Ganzes zurück, widerrufen wird dort trotzdem: im Zweifel ohne
+                # Freigabe, und das Rückfallziel eines gescheiterten Upgrades ist
+                # die Version, die gerade lief -- sie braucht keine. Eine unbekannte
+                # Revision lässt Alembic ohnehin scheitern -- dann darf ein altes
+                # Abbild den Nachweis der neueren Version nicht löschen.
                 verbindung.execute(rollback_compatibility.delete())
-            verbindung.commit()  # SELECT vor Alembics eigenem Transaktionsrahmen
+            # Beendet die Transaktion der Prüfungen; der Widerruf ist damit dauerhaft,
+            # bevor die Migration eine frische Transaktion beginnt.
+            verbindung.commit()
 
             kompatibel = len(vorher) == 1
 
@@ -140,16 +158,29 @@ def run_migrations_online() -> None:
                         )
                     )
 
-            context.configure(
-                connection=verbindung,
-                target_metadata=target_metadata,
-                # Pflicht für SQLite: dort gibt es kein ALTER TABLE für Constraints,
-                # Alembic baut die Tabelle stattdessen neu auf.
-                render_as_batch=True,
-                on_version_apply=nach_migrationsschritt,
-            )
-            with context.begin_transaction():
-                context.run_migrations()
+            if verbindung.dialect.name == "sqlite":
+                # pysqlite beginnt im Standardmodus bei DDL keine Transaktion.
+                # Auch CREATE TABLE der Batch-Kopie und Versionszeile müssen
+                # gemeinsam zurückrollen, wenn eine spätere Revision fehlschlägt.
+                with verbindung.begin():
+                    verbindung.exec_driver_sql("BEGIN IMMEDIATE")
+                    _migrate(verbindung, nach_migrationsschritt, transactional_ddl=True)
+            else:
+                _migrate(verbindung, nach_migrationsschritt, transactional_ddl=False)
+
+
+def _migrate(connection: Connection, on_version_apply: Any, *, transactional_ddl: bool) -> None:
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        # Pflicht für SQLite: dort gibt es kein ALTER TABLE für Constraints,
+        # Alembic baut die Tabelle stattdessen neu auf.
+        render_as_batch=True,
+        transactional_ddl=transactional_ddl,
+        on_version_apply=on_version_apply,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
 
 
 if context.is_offline_mode():

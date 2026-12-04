@@ -18,6 +18,7 @@ from sqlalchemy import Column, Connection, Engine, String, Table, inspect, selec
 from sqlalchemy.exc import SQLAlchemyError
 
 from thermoctl.db.base import Base
+from thermoctl.db.datenpunkt_db import restore_pending
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +98,13 @@ def check_schema(engine: Engine) -> None:
     If the head cannot be determined, only the absence of the schema is checked --
     better one check fewer than one that blocks at the wrong moment.
     """
+    with engine.connect() as connection:
+        pending = restore_pending(connection)
+    if pending:
+        raise SchemaMismatch(
+            "Eine Datenpunkt-Wiederherstellung ist unvollständig. Sie mit derselben "
+            "Kennung wiederholen, bevor der Dienst startet."
+        )
     heads = database_heads(engine)
     if not heads:
         if not inspect(engine).has_table("user"):

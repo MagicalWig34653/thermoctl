@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, inspect, text
 from starlette.testclient import TestClient
 
 from tests.test_migrations import _alembic
@@ -108,6 +108,10 @@ def test_older_app_starts_without_restamping_a_compatible_upgrade(
 
 
 @pytest.mark.migration
+def _zone_columns(engine: Engine) -> set[str]:
+    return {column["name"] for column in inspect(engine).get_columns("zone")}
+
+
 def test_failed_upgrade_revokes_the_previous_rollback_record(
     migrations_database_url: str, tmp_path: Path,
 ) -> None:
@@ -136,8 +140,10 @@ def test_failed_upgrade_revokes_the_previous_rollback_record(
         assert failed.returncode != 0
         assert "interrupted after DDL" in failed.stderr
         assert database_heads(engine) == (FUTURE,)
-        with engine.connect() as connection:
-            connection.execute(text("SELECT interrupted FROM zone"))
+        # MariaDB behält das DDL des abgebrochenen Schritts, SQLite rollt den ganzen
+        # Lauf zurück. Widerrufen sein muss die Freigabe in beiden Fällen.
+        ddl_behalten = engine.dialect.name != "sqlite"
+        assert ("interrupted" in _zone_columns(engine)) == ddl_behalten
         try:
             start = _alembic(url, "-x", "container_start=1", "upgrade", "head")
             assert start.returncode != 0
@@ -145,8 +151,9 @@ def test_failed_upgrade_revokes_the_previous_rollback_record(
             with pytest.raises(SchemaMismatch, match=FUTURE):
                 check_schema(engine)
         finally:
-            with engine.begin() as connection:
-                connection.execute(text("ALTER TABLE zone DROP COLUMN interrupted"))
+            if ddl_behalten:
+                with engine.begin() as connection:
+                    connection.execute(text("ALTER TABLE zone DROP COLUMN interrupted"))
     finally:
         broken.unlink(missing_ok=True)
         restore = _alembic(url, "-c", str(future_config), "downgrade", "base")

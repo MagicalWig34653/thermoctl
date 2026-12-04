@@ -53,9 +53,11 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import stat
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import IO
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -116,7 +118,7 @@ def migration_lock(connection: Connection, url: str) -> Iterator[None]:
     """
     backend = _make_url(url).get_backend_name()
     if backend == "sqlite":
-        with _sqlite_file_lock(url, _timeout_seconds()):
+        with sqlite_migration_lock(url):
             yield
     else:
         with _mariadb_named_lock(connection, _timeout_seconds()):
@@ -148,10 +150,85 @@ def _mariadb_named_lock(connection: Connection, timeout: int) -> Iterator[None]:
         connection.commit()
 
 
-@contextlib.contextmanager
-def _sqlite_file_lock(url: str, timeout: int) -> Iterator[None]:
+def _open_lock_file(path: Path) -> IO[bytes]:
+    """Opens (or creates) a lock file without trusting what lies at its path.
+
+    Restores also run as root in a directory the service account can write to:
+    never follow a link, never truncate, and check the opened descriptor. A
+    read-only descriptor is enough for `flock`, whoever created the file.
+    """
+    flags = os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
+    try:
+        descriptor = os.open(path, flags, 0o644)
+    except OSError as error:
+        raise MigrationLockTimeout(
+            f"Sperrdatei {path} nicht nutzbar ({type(error).__name__}); Pfad und Rechte prüfen."
+        ) from error
+    info = os.fstat(descriptor)
+    owners = {0, os.geteuid(), path.parent.stat().st_uid}
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid not in owners:
+        os.close(descriptor)
+        raise MigrationLockTimeout(
+            f"Sperrdatei {path} ist keine eigene reguläre Datei des Dienstes; "
+            "prüfen und entfernen, solange alle Dienste gestoppt sind."
+        )
+    if info.st_uid == os.geteuid():
+        os.fchmod(descriptor, 0o644)  # the service must be able to open a root-made one
+    return os.fdopen(descriptor, "rb")
+
+
+def _flock(handle: IO[bytes], mode: int, timeout: float) -> bool:
     import fcntl
 
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            fcntl.flock(handle.fileno(), mode | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.1)
+
+
+def sqlite_use_lock(url: str, *, exclusive: bool = False) -> IO[bytes] | None:
+    """Who has this SQLite database in use. Take it before the first connection.
+
+    Every thermoctl process holds it shared as long as it may open the file
+    (`create_engine_from_settings`, Alembic); a restore holds it exclusively
+    while it swaps the files. A service starting meanwhile waits and then opens
+    the restored database. Closing the returned file releases it; None for
+    databases without a plain file.
+    """
+    import fcntl
+
+    parsed = _make_url(url)
+    database = parsed.database
+    if parsed.get_backend_name() != "sqlite" or not database:
+        return None
+    if database == ":memory:" or database.startswith("file:"):
+        return None
+    path = Path(f"{database}.use-lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = _open_lock_file(path)
+    mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
+    # A restore never waits for a running service: the caller has to stop it.
+    if not _flock(handle, mode, 0 if exclusive else _timeout_seconds()):
+        handle.close()
+        raise MigrationLockTimeout(
+            f"Die SQLite-Datenbank {database} ist in Benutzung; zuerst alle Dienste stoppen."
+            if exclusive else
+            f"Die SQLite-Datenbank {database} wird gerade wiederhergestellt; "
+            "Start abgebrochen, danach erneut versuchen."
+        )
+    return handle
+
+
+@contextlib.contextmanager
+def sqlite_migration_lock(url: str) -> Iterator[None]:
+    import fcntl
+
+    timeout = _timeout_seconds()
     database = _make_url(url).database
     if not database or database == ":memory:":
         # Belongs to exactly one process by construction -- nothing to
@@ -161,23 +238,16 @@ def _sqlite_file_lock(url: str, timeout: int) -> Iterator[None]:
 
     lock_path = Path(f"{database}.lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    handle = lock_path.open("w")
+    handle = _open_lock_file(lock_path)
     try:
-        deadline = time.monotonic() + timeout
-        while True:
-            try:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() >= deadline:
-                    raise MigrationLockTimeout(
-                        f"Konnte die Migrationssperre fuer {database} nicht "
-                        f"innerhalb von {timeout}s erhalten -- vermutlich migriert "
-                        "ein anderer Prozess gerade dieselbe Datenbank. Abbruch, "
-                        "damit ein Orchestrierer neu startet, statt endlos zu "
-                        "warten."
-                    ) from None
-                time.sleep(0.1)
+        if not _flock(handle, fcntl.LOCK_EX, timeout):
+            raise MigrationLockTimeout(
+                f"Konnte die Migrationssperre fuer {database} nicht "
+                f"innerhalb von {timeout}s erhalten -- vermutlich migriert "
+                "ein anderer Prozess gerade dieselbe Datenbank. Abbruch, "
+                "damit ein Orchestrierer neu startet, statt endlos zu "
+                "warten."
+            )
         log.info(
             "Migrationssperre erhalten (SQLite-Dateisperre %s, Frist %ss)",
             lock_path,
