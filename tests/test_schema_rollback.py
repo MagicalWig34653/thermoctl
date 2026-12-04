@@ -105,3 +105,50 @@ def test_older_app_starts_without_restamping_a_compatible_upgrade(
         restore = _alembic(url, "-c", str(future_config), "downgrade", "base")
         engine.dispose()
         assert restore.returncode == 0, restore.stderr
+
+
+@pytest.mark.migration
+def test_failed_upgrade_revokes_the_previous_rollback_record(
+    migrations_database_url: str, tmp_path: Path,
+) -> None:
+    url = migrations_database_url
+    future_config = _future_config(tmp_path)
+    engine = create_engine(url)
+    broken = tmp_path / "migrations" / "versions" / "failed_upgrade.py"
+    try:
+        for args in (("downgrade", "base"), ("upgrade", "head")):
+            result = _alembic(url, *args)
+            assert result.returncode == 0, result.stderr
+        upgrade = _alembic(url, "-c", str(future_config), "upgrade", "head")
+        assert upgrade.returncode == 0, upgrade.stderr
+        check_schema(engine)
+
+        broken.write_text(
+            "import sqlalchemy as sa\n"
+            "from alembic import op\n"
+            "revision = 'badabc123456'\n"
+            f"down_revision = {FUTURE!r}\n"
+            "def upgrade():\n"
+            "    op.add_column('zone', sa.Column('interrupted', sa.String(50)))\n"
+            "    raise RuntimeError('interrupted after DDL')\n"
+        )
+        failed = _alembic(url, "-c", str(future_config), "upgrade", "head")
+        assert failed.returncode != 0
+        assert "interrupted after DDL" in failed.stderr
+        assert database_heads(engine) == (FUTURE,)
+        with engine.connect() as connection:
+            connection.execute(text("SELECT interrupted FROM zone"))
+        try:
+            start = _alembic(url, "-x", "container_start=1", "upgrade", "head")
+            assert start.returncode != 0
+            assert f"Can't locate revision identified by '{FUTURE}'" in start.stderr
+            with pytest.raises(SchemaMismatch, match=FUTURE):
+                check_schema(engine)
+        finally:
+            with engine.begin() as connection:
+                connection.execute(text("ALTER TABLE zone DROP COLUMN interrupted"))
+    finally:
+        broken.unlink(missing_ok=True)
+        restore = _alembic(url, "-c", str(future_config), "downgrade", "base")
+        engine.dispose()
+        assert restore.returncode == 0, restore.stderr
