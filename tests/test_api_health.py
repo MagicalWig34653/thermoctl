@@ -32,6 +32,7 @@ from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import Device, ZoneDevice
 from thermoctl.db.models.lookup import DeviceRole
 from thermoctl.db.models.measurement import DeviceHealth
+from thermoctl.domain.authz import PERMISSION_AREAS
 
 URL = "/api/v1/health"
 Issue = Callable[..., dict[str, str]]
@@ -265,3 +266,12 @@ def test_description_is_listed_for_token_and_group_pages() -> None:
     assert PERMISSIONS[-1][0] == "health.read"
     assert PERMISSIONS[-1][2] is False
     assert any("health.read" in codes for _t, _h, codes in PERMISSION_AREAS)
+
+
+def test_the_rights_area_of_health_read_says_that_it_only_reads() -> None:
+    """The area's description is what the group and token pages show above the
+    right; it must not read as if `health.read` switched anything."""
+    description = next(d for _, d, codes in PERMISSION_AREAS if "health.read" in codes)
+
+    assert "Fernüberwachung" in description
+    assert "ändert nichts" in description

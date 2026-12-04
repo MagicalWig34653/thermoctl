@@ -15,6 +15,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   Kennzahlen (vorher halbe Breite mit leerem Platz daneben). „Temperaturen je Modus“ hat einen
   Speichern-Knopf für alle Modi statt einem je Modus; „Entfernen“ ist ein schlichter Link. Wer seine
   Übersicht schon angepasst hat, behält sein Layout.
+- **Rechte „Betrieb der Anlage“:** Die Beschreibung sagt jetzt, dass das Recht für die
+  Fernüberwachung nur liest und nichts ändert.
 - **Betriebszustand für die Fernüberwachung:** `GET /api/v1/health` liefert Betriebsart, letzte
   Regelentscheidung, Zonen ohne Messwert, Zigbee-Bridge, Batterie, Funk und offene Störungen, keine
   Temperaturen. Neues Recht `health.read`; Gruppen mit „Globale Einstellungen ändern“ erhalten es.
