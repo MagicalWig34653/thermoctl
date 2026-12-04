@@ -10,6 +10,7 @@
     formatAge,
     formatInstant,
     isTemperatureField,
+    modeSetpointChanges,
     measurementLine,
     plannedDiffers,
     roomActionsUi,
@@ -144,21 +145,55 @@
     if (ok) askReplace = false;
   }
 
-  // Modus-Sollwerte
+  // Modus-Sollwerte: ein Speichern für den ganzen Block, „Entfernen“ je Modus sofort
   let drafts = $state<Record<number, string | undefined>>({});
   const modeText = (modeId: number, stored: string | null) => drafts[modeId] ?? (stored === null ? '' : formatTemperature(stored));
-  async function saveMode(modeId: number, remove: boolean) {
-    const scope = `mode-${modeId}`;
-    let value: string | null = null;
-    if (!remove) {
-      const parsed = parseTemperatureInput(drafts[modeId] ?? '');
-      if (!parsed.ok) {
-        errors[scope] = { kind: 'validation', message: parsed.message, field: 'temperature_c', code: null };
-        return;
-      }
-      value = parsed.value;
+  const modesDirty = $derived(Object.values(drafts).some((d) => d !== undefined));
+  const modeSetpoint = (modeId: number, value: string | null) =>
+    api.put<RoomDetail>(`${base}/modes/${modeId}/setpoint`, { temperature_c: value });
+
+  async function saveModes(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy !== null || !room) return;
+    clear('modes');
+    for (const mode of room.modes) clear(`mode-${mode.mode_id}`);
+    const plan = modeSetpointChanges(room.modes, drafts);
+    for (const bad of plan.invalid) {
+      errors[`mode-${bad.modeId}`] = { kind: 'validation', message: bad.message, field: 'temperature_c', code: null };
     }
-    const ok = await run(scope, () => api.put<RoomDetail>(`${base}/modes/${modeId}/setpoint`, { temperature_c: value }), remove ? 'Temperatur entfernt.' : 'Gespeichert.');
+    if (plan.invalid.length) return;
+    if (!plan.changes.length) {
+      drafts = {};
+      return;
+    }
+    // Nacheinander (SQLite, siehe loadPage); beim ersten Fehler bleibt der Rest als Entwurf stehen.
+    busy = 'modes';
+    let saved = 0;
+    try {
+      for (const change of plan.changes) {
+        try {
+          const detail = await modeSetpoint(change.modeId, change.value);
+          if (page.data) page.adopt({ ...page.data, detail });
+          drafts[change.modeId] = undefined;
+          saved += 1;
+        } catch (error) {
+          const failure = toFailure(error);
+          errors[`mode-${change.modeId}`] = failure;
+          if (shouldReload(failure)) void page.refresh();
+          break;
+        }
+      }
+    } finally {
+      busy = null;
+    }
+    // Unverändert zurückgetippte Felder zählen nicht als offen.
+    if (saved === plan.changes.length) drafts = {};
+    if (saved) done['modes'] = saved === 1 ? 'Temperatur gespeichert.' : `${saved} Temperaturen gespeichert.`;
+  }
+
+  async function removeMode(modeId: number) {
+    clear('modes');
+    const ok = await run(`mode-${modeId}`, () => modeSetpoint(modeId, null), 'Temperatur entfernt.');
     if (ok) drafts[modeId] = undefined;
   }
 
@@ -494,46 +529,47 @@
 
       <details class={card} open>
         <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Temperaturen je Modus<HelpTip term="mode_setpoints" /></summary>
-        <ul class="mt-3 mb-0 list-none space-y-3 p-0">
-          {#each room.modes as mode (mode.mode_id)}
-            {@const scope = `mode-${mode.mode_id}`}
-            <li>
-              <form
-                class="flex flex-wrap items-center gap-2"
-                onsubmit={(e) => {
-                  e.preventDefault();
-                  void saveMode(mode.mode_id, false);
-                }}
-                novalidate
-              >
-                <label for={`m-${mode.mode_id}`} class="min-w-20 flex-1 text-sm {mode.is_current ? 'font-semibold' : ''}">{mode.name}{mode.is_current ? ' (aktiv)' : ''}</label>
-                {#if ui.modeSetpoints.show}
-                  <input
-                    id={`m-${mode.mode_id}`}
-                    class="h-10 w-24 rounded-lg border bg-background px-3 text-sm aria-[invalid=true]:border-destructive"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    placeholder="—"
-                    value={modeText(mode.mode_id, mode.temperature_c)}
-                    oninput={(e) => (drafts[mode.mode_id] = e.currentTarget.value)}
-                    aria-invalid={fieldInvalid(scope, 'temperature_c')}
-                  />
-                  <span class="text-sm text-muted-foreground">°C</span>
-                  <span class="flex w-[11.5rem] gap-1">
-                    <Button type="submit" size="sm" class="min-h-9" disabled={busy !== null || drafts[mode.mode_id] === undefined}>Speichern</Button>
-                    {#if mode.temperature_c !== null}
-                      <Button type="button" size="sm" variant="ghost" class="min-h-9" disabled={busy !== null} onclick={() => saveMode(mode.mode_id, true)}>Entfernen</Button>
-                    {/if}
-                  </span>
-                {:else}
-                  <span id={`m-${mode.mode_id}`} class="text-sm tabular-nums">{formatCelsius(mode.temperature_c)}</span>
-                {/if}
-              </form>
-              {#if errors[scope]}<div class="mt-2"><Notice tone="error">{errors[scope]!.message}</Notice></div>{/if}
-              {#if done[scope]}<div class="mt-2"><Notice tone="success">{done[scope]}</Notice></div>{/if}
-            </li>
-          {/each}
-        </ul>
+        <form class="mt-3" onsubmit={saveModes} novalidate>
+          <ul class="m-0 list-none space-y-3 p-0">
+            {#each room.modes as mode (mode.mode_id)}
+              {@const scope = `mode-${mode.mode_id}`}
+              <li>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for={`m-${mode.mode_id}`} class="min-w-20 flex-1 text-sm {mode.is_current ? 'font-semibold' : ''}">{mode.name}{mode.is_current ? ' (aktiv)' : ''}</label>
+                  {#if ui.modeSetpoints.show}
+                    <input
+                      id={`m-${mode.mode_id}`}
+                      class="h-10 w-24 rounded-lg border bg-background px-3 text-sm aria-[invalid=true]:border-destructive"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      placeholder="—"
+                      value={modeText(mode.mode_id, mode.temperature_c)}
+                      oninput={(e) => (drafts[mode.mode_id] = e.currentTarget.value)}
+                      aria-invalid={fieldInvalid(scope, 'temperature_c')}
+                    />
+                    <span class="text-sm text-muted-foreground">°C</span>
+                    <!-- Feste Breite: die Eingabefelder stehen untereinander, auch ohne „Entfernen“. -->
+                    <span class="flex w-20 justify-start">
+                      {#if mode.temperature_c !== null}
+                        <Button type="button" size="sm" variant="link" class="min-h-9 px-1 text-brand-ink" disabled={busy !== null} aria-label={`Temperatur für ${mode.name} entfernen`} onclick={() => removeMode(mode.mode_id)}>Entfernen</Button>
+                      {/if}
+                    </span>
+                  {:else}
+                    <span id={`m-${mode.mode_id}`} class="text-sm tabular-nums">{formatCelsius(mode.temperature_c)}</span>
+                  {/if}
+                </div>
+                {#if errors[scope]}<div class="mt-2"><Notice tone="error">{errors[scope]!.message}</Notice></div>{/if}
+                {#if done[scope]}<div class="mt-2"><Notice tone="success">{done[scope]}</Notice></div>{/if}
+              </li>
+            {/each}
+          </ul>
+          {#if ui.modeSetpoints.show}
+            <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+              {#if done['modes']}<div class="mr-auto"><Notice tone="success">{done['modes']}</Notice></div>{/if}
+              <Button type="submit" size="sm" class="min-h-9" disabled={busy !== null || !modesDirty}>Speichern</Button>
+            </div>
+          {/if}
+        </form>
       </details>
 
       <RoomTechnik zoneId={room.id} />

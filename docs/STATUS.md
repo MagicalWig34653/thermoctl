@@ -5,6 +5,14 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
   antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
   Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
+- **Kleine UX-Befunde (Karten E412DA46, D7CFA93F, 9FE0676D):** Im Standardlayout der Übersicht
+  nimmt „Anlagenstatus“ die ganze Zeile unter den vier Kennzahlen, die drei Zustände stehen am
+  Schreibtisch nebeneinander (Browser-Test `test_dashboard_summary.py`, prüft auch die Symbole der
+  Kennzahlen). „Temperaturen je Modus“ auf der Raumseite hat einen Speichern-Knopf für den Block
+  (prüft alle Felder vorab, sendet nur Geänderte), „Entfernen“ ist ein Link-Knopf
+  (`test_room_mode_setpoints.py`). Der Link „Zeit per Formular anlegen“ unter dem Wochenplan war
+  schon vorhanden; er trägt jetzt die Akzent-Tinte und ist auch dunkel lesbar (≥ 4,5:1,
+  `test_schedule_form_jump.py`).
 - **`opentelemetry-api` auf <1.46 gepinnt (2026-12-04):** 1.46.0 bricht die eingebaute
   Telemetrie von FastAPI 0.165 (`get_logger`-Signatur); jede Anfrage endete in 500, der
   Docker-Smoke und die N−1-Prüfung wurden rot. Aufheben, sobald FastAPI angepasst ist
