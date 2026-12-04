@@ -227,8 +227,8 @@ const CONNECTIONS_LABEL = (() => {
 })();
 
 const RETRY = 'In ein paar Minuten erneut abrufen. Bleibt der Fehler, das Protokoll von';
-/** Rohtext von thermoctl selbst, wenn es eine Antwort über den Grenzen verwirft (`TOO_LARGE_MESSAGE`). */
-const TOO_LARGE = 'Antwort zu groß';
+/** Code von thermoctl, wenn es eine Antwort über einer Größengrenze verwirft (`TOO_LARGE_CODE`). */
+const TOO_LARGE = 'response_too_large';
 
 // Nur eindeutige Formen gelten als Ursache, sonst allgemein (keine Vermutung). Die Beispiele im
 // Repository sind nachgebildet, nicht aufgezeichnet (tests/fixtures/zigbee_networkmap/README.md):
@@ -253,9 +253,9 @@ function z2mErrorText(raw: string | null): string {
 }
 
 /** Deutscher Satz zu einem Fehler, den thermoctl selbst erzeugt hat (keine Meldung von Zigbee2MQTT). */
-function ownErrorText(raw: string | null): string {
+function ownErrorText(code: string | null): string {
   const way = `${RETRY} thermoctl prüfen.`;
-  if (raw === TOO_LARGE) {
+  if (code === TOO_LARGE) {
     return 'thermoctl hat die Antwort von Zigbee2MQTT verworfen: Sie ist größer, als thermoctl für eine '
       + 'Netzkarte zulässt (Datenmenge, Zahl der Geräte oder der Verbindungen). Eine gekürzte Karte sähe '
       + `vollständig aus, deshalb übernimmt thermoctl sie nicht. ${way}`;
@@ -294,7 +294,7 @@ export function pageNotice(
     const own = map.error_source === 'thermoctl';
     return {
       tone: 'error',
-      text: `${own ? ownErrorText(raw) : z2mErrorText(raw)}${older}`,
+      text: `${own ? ownErrorText(map.error_code) : z2mErrorText(raw)}${older}`,
       detail: raw ? `Meldung von ${own ? 'thermoctl' : 'Zigbee2MQTT'}: ${raw}` : null,
     };
   }

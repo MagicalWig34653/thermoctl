@@ -160,7 +160,7 @@ async def test_state_walks_none_requested_ok_through_the_real_handler(
     assert body["state"] == "none" and body["nodes"] == [] and body["links"] == []
     assert body["taken_at"] is None and body["requested_at"] is None
     assert body["next_request_at"] is None and body["error"] is None
-    assert body["error_source"] is None
+    assert body["error_source"] is None and body["error_code"] is None
     assert body["min_interval_s"] == 300
     assert body["summary"] == {"nodes": 0, "routers": 0, "end_devices": 0, "links": 0, "weak_links": 0, "weak_nodes": 0}
 
@@ -196,7 +196,7 @@ async def test_error_answer_keeps_the_older_map(client_als: Als, spy: Spy) -> No
     await _deliver(client, "fehler.json")
     body = client.get("/ui-api/zigbee-map").json()
     assert body["state"] == "error" and "Coordinator busy" in body["error"]
-    assert body["error_source"] == "zigbee2mqtt"
+    assert body["error_source"] == "zigbee2mqtt" and body["error_code"] is None
     assert len(body["nodes"]) == 7
 
 
@@ -445,6 +445,7 @@ async def test_oversized_answer_through_the_handler_sets_error_and_keeps_the_map
     body = client.get("/ui-api/zigbee-map").json()
     assert body["state"] == "error" and body["error"] == "Antwort zu groß"
     assert body["error_source"] == "thermoctl"  # eigener Fehler, keine Meldung von Zigbee2MQTT
+    assert body["error_code"] == "response_too_large"  # die Oberfläche prüft den Code, nicht den Text
     assert body["summary"]["nodes"] == 7
 
 

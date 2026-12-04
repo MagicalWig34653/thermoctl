@@ -206,7 +206,9 @@ test('Fehler von Zigbee2MQTT: deutscher Satz, Ursache nur bei eindeutigem Rohtex
 });
 
 test('Eigener Fehler von thermoctl (Antwort zu groß): thermoctl als Quelle, Grund und Weg, nicht als Meldung von Zigbee2MQTT', () => {
-  const base: ZigbeeMap = { ...fixture('error'), error: 'Antwort zu groß', error_source: 'thermoctl' };
+  const base: ZigbeeMap = {
+    ...fixture('error'), error: 'Antwort zu groß', error_source: 'thermoctl', error_code: 'response_too_large',
+  };
   const big = pageNotice(base)!;
   assert.equal(big.tone, 'error');
   assert.equal(
@@ -218,14 +220,19 @@ test('Eigener Fehler von thermoctl (Antwort zu groß): thermoctl als Quelle, Gru
   );
   assert.equal(big.detail, 'Meldung von thermoctl: Antwort zu groß');
   assert.doesNotMatch(`${big.text} ${big.detail}`, /Meldung von Zigbee2MQTT|Zigbee2MQTT konnte/);
+  // Erkannt wird am Code, nicht am Wortlaut: anderer Text, derselbe Code, dieselbe Erklärung.
+  const reworded = pageNotice({ ...base, error: 'Response too large' })!;
+  assert.equal(reworded.text, big.text);
+  assert.equal(reworded.detail, 'Meldung von thermoctl: Response too large');
   // Ein anderer eigener Fehler: ebenfalls thermoctl als Quelle, ohne erfundene Ursache.
-  const other = pageNotice({ ...base, nodes: [], error: 'Unbekannt' })!;
+  // Derselbe Wortlaut ohne den Code gilt nicht als Größenfehler.
+  const other = pageNotice({ ...base, nodes: [], error: 'Antwort zu groß', error_code: null })!;
   assert.equal(
     other.text,
     'thermoctl hat die Antwort von Zigbee2MQTT nicht übernommen. In ein paar Minuten erneut abrufen. '
       + 'Bleibt der Fehler, das Protokoll von thermoctl prüfen.',
   );
-  assert.equal(other.detail, 'Meldung von thermoctl: Unbekannt');
+  assert.equal(other.detail, 'Meldung von thermoctl: Antwort zu groß');
 });
 
 test('MQTT aus: nennt den Weg zu „Verbindungen“ als Link, wer dort nicht hindarf, bekommt den Weg in Worten', () => {

@@ -11,6 +11,7 @@
   "min_interval_s": 300,
   "error": "Network map request failed: coordinator did not respond",
   "error_source": "zigbee2mqtt",
+  "error_code": null,
   "summary": {
     "nodes": 12,
     "routers": 4,

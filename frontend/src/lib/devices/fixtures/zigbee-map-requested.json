@@ -11,6 +11,7 @@
   "min_interval_s": 300,
   "error": null,
   "error_source": null,
+  "error_code": null,
   "summary": {
     "nodes": 12,
     "routers": 4,
