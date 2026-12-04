@@ -1086,7 +1086,7 @@ def test_one_sensor_is_the_temperature_source_of_two_zones_and_both_zones_read_i
         assert state is not None and state.temperature_c == Decimal("21.50")
 
 
-def test_device_to_device_fan_out_feeds_each_display_once(
+def test_device_to_device_fan_out_is_judged_fit_but_never_stored(
     client_als: Als, world: World, session: Session
 ) -> None:
     displays = []
@@ -1106,18 +1106,10 @@ def test_device_to_device_fan_out_feeds_each_display_once(
         # ... aber jeder Geräteeingang nimmt nur eine Verbindung an.
         assert ports[target]["single"] is True
     assert body["single_reason"] == "Dieser Eingang nimmt nur eine Verbindung an."
-    # Seit dem SNZB-02UL-Hotfix: Eine °C-Eigenschaft eines Bediengeräts ist eine Anzeige. Die Linie
-    # wird als Schreibkanal gespeichert (nicht als Rolle), je Anzeige genau eine Quelle.
     before = session.query(ZoneDevice).count()
-    for display in displays:
-        _call(client, "POST", "/ui-api/devices/map/connect", {"from_id": out, "to_id": property_port_id(display.id, "ext")})
-    session.expire_all()
-    channels = session.query(ControllerChannel).filter(ControllerChannel.device_id.in_([d.id for d in displays])).all()
-    kind = session.scalars(select(ChannelKind.id).where(ChannelKind.code == "sensor_temperature")).one()
-    assert sorted((c.kind_id, c.source_device_id) for c in channels) == [(kind, world.sensor.id)] * 2
-    assert session.query(ZoneDevice).count() == before
     refused = _fehler(
         _call(client, "POST", "/ui-api/devices/map/connect", {"from_id": out, "to_id": property_port_id(displays[0].id, "ext")}),
         422, "connection_rejected",
     )
-    assert "zeigt schon" in refused["detail"]
+    assert "nicht gespeichert" in refused["detail"]
+    assert session.query(ZoneDevice).count() == before
