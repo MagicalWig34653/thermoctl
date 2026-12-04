@@ -512,6 +512,50 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         page.context.close()
 
 
+_REFRESH_OFFSET = """(head) => {
+    const h = head.getBoundingClientRect();
+    const b = head.querySelector('[data-testid=zg-refresh]').getBoundingClientRect();
+    return { top: Math.round(b.top - h.top), right: Math.round(h.right - b.right) };
+}"""
+
+
+def _empty_map() -> dict[str, Any]:
+    data = fixture("ok", taken_ago_s=180)
+    data["nodes"], data["links"] = [], []
+    data["summary"] = {k: 0 for k in data["summary"]}
+    return data
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_refresh_button_keeps_its_place_in_every_state(
+    browser: Browser, live_server: LiveServer, scheme: Scheme
+) -> None:
+    """Abnahme Runde 6, Befund 6: Bei 1280 px steht „Karte neu abrufen“ (samt „Erneut abrufbar
+    in …“) in jedem Zustand an derselben Stelle des Kopfes, auch wenn der Stand mit Datum lang
+    ist (leere Karte, Aktuell) oder kurz („noch keine Karte“)."""
+    states = {
+        "Fehler": fixture("error", taken_ago_s=None),
+        "MQTT aus": fixture("mqtt-off", next_in_s=None),
+        "leer": _empty_map(),
+        "Aktuell": fixture("ok"),
+        "Zeitüberschreitung": fixture("timeout", taken_ago_s=900),
+    }
+    offsets: dict[str, dict[str, int]] = {}
+    for state, body in states.items():
+        page, errors = _open(browser, live_server, scheme, 1280, Backend(body))
+        try:
+            head = page.get_by_test_id("zg-head")
+            expect(head.get_by_test_id("zg-refresh")).to_be_visible()
+            offsets[state] = head.evaluate(_REFRESH_OFFSET)
+            assert errors == []
+        finally:
+            page.context.close()
+    assert len({(o["top"], o["right"]) for o in offsets.values()}) == 1, offsets
+    # Oben rechts im Kopf, nicht in einer eigenen Zeile darunter.
+    assert offsets["Aktuell"]["right"] == 0, offsets
+    assert offsets["Aktuell"]["top"] <= 4, offsets
+
+
 def test_refresh_button_points_only_to_an_existing_wait_hint(
     browser: Browser, live_server: LiveServer
 ) -> None:

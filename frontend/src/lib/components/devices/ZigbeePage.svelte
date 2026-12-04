@@ -240,22 +240,27 @@
 {:else if !map}
   <p class="text-muted-foreground" role="status">Wird geladen …</p>
 {:else}
-  <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="zg-head">
-    <span
-      class="inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium {badge?.tone === 'error'
-        ? 'border-destructive text-destructive'
-        : ''}"
-      data-testid="zg-state"
-      data-state={map.state}>{badge?.text}</span>
-    <p class="m-0 text-sm" data-testid="zg-source">{sourceText(map.source)}</p>
-    <p class="m-0 text-sm" data-testid="zg-stand">
-      {#if map.taken_at}
-        Stand: {stand} <span class="text-muted-foreground">(<time datetime={map.taken_at}>{absoluteTime(map.taken_at)}</time>)</span>
-      {:else}
-        Stand: noch keine Karte
-      {/if}
-    </p>
-    <div class="flex flex-wrap items-center gap-3 sm:ml-auto">
+  <!-- Zwei Spalten ab sm: links Zustand, Quelle und Stand (umbrechen in ihrer Spalte), rechts oben
+       „Karte neu abrufen“. So steht der Knopf in jedem Zustand an derselben Stelle, auch wenn der
+       Stand mit Datum lang ist (Abnahme Runde 6). -->
+  <div class="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start" data-testid="zg-head">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <span
+        class="inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium {badge?.tone === 'error'
+          ? 'border-destructive text-destructive'
+          : ''}"
+        data-testid="zg-state"
+        data-state={map.state}>{badge?.text}</span>
+      <p class="m-0 text-sm" data-testid="zg-source">{sourceText(map.source)}</p>
+      <p class="m-0 text-sm" data-testid="zg-stand">
+        {#if map.taken_at}
+          Stand: {stand} <span class="text-muted-foreground">(<time datetime={map.taken_at}>{absoluteTime(map.taken_at)}</time>)</span>
+        {:else}
+          Stand: noch keine Karte
+        {/if}
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 sm:justify-end">
       {#if waitShown}
         <span class="text-sm text-muted-foreground" id="zg-wait" data-testid="zg-wait">Erneut abrufbar in {formatRemaining(remaining)}</span>
       {/if}
