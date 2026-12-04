@@ -95,8 +95,9 @@ export interface ScrollArea { readonly clientWidth: number; readonly scrollWidth
 
 /** Setzt den Anfangsausschnitt eines Scrollbereichs, sobald er verschiebbar wird: bei der ersten
  *  Messung, in der der Bereich eine Breite hat und seitlich verschiebbar ist — auch wenn das erst
- *  nach einer Größenänderung so ist (erste Messung mit Breite 0, Fenster später schmaler). Solange
- *  er verschiebbar bleibt, wird er danach nicht mehr gesetzt, auch nicht, nachdem der Nutzer selbst verschoben hat (`userScrolled`) oder eine neue
+ *  nach einer Größenänderung so ist (erste Messung mit Breite 0, Fenster später schmaler). Schon
+ *  1 px Überstand zählt als verschiebbar. Solange er verschiebbar bleibt, wird er danach nicht mehr
+ *  gesetzt, auch nicht, nachdem der Nutzer selbst verschoben hat (`userScrolled`) oder eine neue
  *  Karte geladen ist. Passt das Diagramm zwischendurch ganz hinein, setzt der Browser den Ausschnitt
  *  auf 0; wird der Bereich danach wieder verschiebbar (390 → 1280 → 390 px), kommt deshalb der
  *  Anfangsausschnitt erneut (Codex-Kreuzreview Runde 7). `userScrolled` meldet nur echtes
@@ -108,7 +109,7 @@ export function initialAlignment(el: ScrollArea, target: () => number) {
   let done = false;
   return {
     measure(): boolean {
-      const wide = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
+      const wide = el.clientWidth > 0 && el.scrollWidth > el.clientWidth;
       if (!wide) done = false;
       else if (!done) {
         done = true;

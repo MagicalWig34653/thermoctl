@@ -534,6 +534,20 @@ test('Eigenes Verschieben (Codex-Nachprüfung Runde 7): nur nach echter Eingabe 
   assert.equal(user, 11);
 });
 
+test('Anfangsausschnitt (Codex-Nachprüfung Runde 7): schon 1 px Überstand ist verschiebbar, eigenes Verschieben bleibt', () => {
+  const el = area(300, 301);
+  const { a, d } = wired(el, 1);
+  assert.equal(a.measure(), true, '1 px Überstand ist verschiebbar');
+  assert.equal(el.scrollLeft, 1);
+  d.wheel();
+  el.scrollLeft = 0; // Nutzer von 1 auf 0
+  d.scroll();
+  el.clientWidth = 280; // Fenster weiter schmaler
+  el.scrollWidth = 301;
+  assert.equal(a.measure(), true);
+  assert.equal(el.scrollLeft, 0, 'die Lage des Nutzers wird nicht überschrieben');
+});
+
 test('Maßstab (Runde 5): die kleinste Schrift im Diagramm (13 Einheiten) bleibt bei mindestens 11 px', () => {
   assert.ok(13 * DIAGRAM_MIN_SCALE >= 11 - 1e-9);
   assert.ok(DIAGRAM_MIN_SCALE < 11 / 12, 'kleiner als zuvor: große Netze passen eher ohne Verschieben');
