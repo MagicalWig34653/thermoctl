@@ -89,9 +89,9 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   sie zusammen hineinpassen) samt Namen und „Repeater nötig?“ ganz zu sehen sind. Wären Koordinator und schwache
   Geräte zusammen breiter als 420 Einheiten (356 px Telefonbereich bei Maßstab 11/13), legt das Layout schwache
   Kinder auf die Plätze nächst der Senkrechten durch den Koordinator und nimmt das nur, wenn es schmaler wird; so
-  stehen im 30-Geräte-Netz bei 390 px „Verwaist Fühler“ und „Keller Heizung“ ganz im ersten Ausschnitt, kleinste
+  stehen im 30-Geräte-Testnetz bei 390 px beide schwachen Testgeräte ganz im ersten Ausschnitt, kleinste
   Schrift 11 px. Die 420 Einheiten sind ein fester Maßstab, nicht das Fenster: Ob die kompakte Anordnung greift,
-  hängt nur vom Netz ab, Telefon und Desktop zeigen dasselbe Bild (im 30-Geräte-Netz rückt „Keller Heizung“ also auch
+  hängt nur vom Netz ab, Telefon und Desktop zeigen dasselbe Bild (im 30-Geräte-Testnetz rückt das weit links liegende schwache Testgerät also auch
   bei 1280 px an die Senkrechte; Browsertest vergleicht die Lage jedes Geräts bei 390 und 1280 px). Das
   Koordinatorsymbol bleibt dabei immer ganz sichtbar, gerundet wird zur sicheren Seite. Gesetzt wird der Ausschnitt,
   sobald der Bereich verschiebbar wird (auch erst nach einer Größenänderung des Fensters); solange er verschiebbar
