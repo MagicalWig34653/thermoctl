@@ -1041,8 +1041,11 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
         assert shown.count("Temperaturfühler im Nebengebäude, Gerät 17") == 1, shown
         _no_horizontal_scroll(page)
         container = page.get_by_test_id("zg-scroll")
-        # Runde 4, Punkt 4: anfangs auf den Koordinator zentriert, in jeder Breite.
-        assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
+        # Runde 4, Punkt 4: anfangs auf den Koordinator zentriert. Auf dem Telefon gehen seit
+        # Runde 5 die schwachen Geräte vor (`initialScrollLeft`): Der Ausschnitt rückt so wenig
+        # wie nötig von der Mitte ab, damit sie ganz zu sehen sind; die Raute bleibt ganz im Bild.
+        if width >= 500:
+            assert abs(_coordinator_offset(page)) <= 8, _coordinator_offset(page)
         if width < 500:
             # Abnahme Runde 5: der Anfangsausschnitt, so wie er sich öffnet (nicht verschoben).
             start = container.evaluate("(e) => e.scrollLeft")
@@ -1055,19 +1058,15 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
             view = container.evaluate(_INITIAL_VIEW)
             assert view["coordinator"], view
             shown = [w["name"] for w in view["weak"] if w["inside"]]
-            assert "Verwaist Fühler" in shown, view
-            assert all(w["inside"] or w["span"] > view["width"] for w in view["weak"]), view
-            cut = [w["name"] for w in view["weak"] if not w["inside"]]
-            assert cut == ["Keller Heizung"], view
+            # Abnahme Runde 6: beide schwachen Geräte samt Namen, ohne Verschieben.
+            assert sorted(shown) == ["Keller Heizung", "Verwaist Fühler"], view
             _shot(
                 page, scheme, width, "viele-knoten-start",
                 "So öffnet sich die Karte auf dem Telefon, ohne Verschieben: oben der Hinweis "
-                "„Diagramm seitlich verschiebbar“, der Ausschnitt steht auf dem Koordinator "
-                "(Raute ganz sichtbar), der schwächste Knoten „Verwaist Fühler“ (rot "
-                "gestrichelter Ring, Warndreieck) steht samt Namen ganz im Bild. „Keller "
-                "Heizung“ am Ende der roten gepunkteten Linie links ist angeschnitten: Er liegt "
-                "zu weit vom Koordinator, um mit ihm zusammen in 390 px zu passen; er erscheint "
-                "beim Verschieben nach links.",
+                "„Diagramm seitlich verschiebbar“, die Raute des Koordinators ganz sichtbar, und "
+                "beide schwachen Geräte stehen samt Namen ganz im Bild: „Keller Heizung“ mit Raum "
+                "und „Repeater nötig?“ oben links, „Verwaist Fühler“ unten (je rot gestrichelter "
+                "Ring und Warndreieck). Keine Schrift ist kleiner als 11 px.",
                 page.locator("section[aria-labelledby=zg-diagram-title]"),
             )
             # Runde 4, Punkt 5: wirklich verschiebbar, nicht nur breiter als der Bereich.
@@ -1334,8 +1333,12 @@ _CLIPPED = """(e, [selector, withText]) => {
         const name = g.querySelector(':scope > title').textContent.split(' · ')[0];
         const shape = [...g.querySelectorAll(':scope > rect, :scope > circle')]
             .find((s) => s.getAttribute('fill') !== 'none');
-        const parts = [['Symbol', shape], ...(withText ? [...g.querySelectorAll(':scope > text')]
-            .map((t) => [`„${t.textContent}“`, t]) : [])];
+        // Schwache Knoten: Warnring und Warndreieck gehören zum Symbol.
+        const warn = [['Warnring', g.querySelector(':scope > [data-warn-ring]')],
+            ['Warndreieck', g.querySelector(':scope > g > polygon')]].filter(([, el]) => el);
+        const texts = withText ? [...g.querySelectorAll(':scope > text')]
+            .map((t) => [`„${t.textContent}“`, t]) : [];
+        const parts = [['Symbol', shape], ...warn, ...texts];
         for (const [what, el] of parts) {
             const r = el.getBoundingClientRect();
             if (r.left < view.left - 0.5 || r.right > view.right + 0.5
@@ -1381,22 +1384,33 @@ def test_e2e_many_nodes_fit_the_frame_at_1280_without_scrolling(
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("zigbee_e2e", ["long"], indirect=True)
+@pytest.mark.parametrize(
+    ("zigbee_e2e", "count"), [("long", 11), ("many", 30)], indirect=["zigbee_e2e"]
+)
 def test_e2e_first_view_on_a_phone_shows_the_weak_devices_whole(
-    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker], scheme: Scheme, count: int
 ) -> None:
-    """Runde 5, Befund 1: Auf 390 px zeigt der erste Ausschnitt jedes schwache Gerät ganz, mit
-    Symbol, Namen und „Repeater nötig?“; verschieben lässt sich weiterhin."""
+    """Runde 5, Befund 1, und Abnahme Runde 6 (30 Geräte): Auf 390 px zeigt der erste Ausschnitt,
+    ohne Verschieben, jedes schwache Gerät ganz, mit Symbol, Warnring, Warndreieck, Namen und
+    „Repeater nötig?“, dazu das Koordinatorsymbol; keine Schrift unter 11 px. Verschieben lässt
+    sich weiterhin."""
     server, _ = zigbee_e2e
     page, errors = _open(browser, server, scheme, 390)
     try:
         page.get_by_test_id("zg-refresh").click()
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
-        expect(page.locator("[data-node]")).to_have_count(11)
+        expect(page.locator("[data-node]")).to_have_count(count)
         weak = page.locator("[data-node][data-weak=true]")
         expect(weak).to_have_count(2)
         expect(weak.get_by_text("Repeater nötig?", exact=True)).to_have_count(1)
+        if count == 30:
+            expect(weak.filter(has_text="Keller Heizung")).to_have_count(1)
+            expect(weak.filter(has_text="Verwaist Fühler")).to_have_count(1)
         assert _clipped(page, "[data-node][data-weak=true]") == []
+        assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
+        report = page.get_by_test_id("zg-diagram").evaluate(_LABEL_REPORT)
+        assert report["smallest"] >= 11, report["smallest"]
+        assert report["small"] == [], report["small"]
         container = page.get_by_test_id("zg-scroll")
         state = container.evaluate(_SCROLL_STATE)
         if state["scrollWidth"] > state["clientWidth"] + 1:
@@ -1450,8 +1464,7 @@ def test_e2e_first_view_is_set_when_the_area_becomes_scrollable_only_after_a_res
         page.wait_for_timeout(300)
         assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
         assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
-        if count == 11:
-            assert _clipped(page, "[data-node][data-weak=true]") == []
+        assert _clipped(page, "[data-node][data-weak=true]") == []
 
         # Der Nutzer verschiebt selbst; weitere Größenänderungen setzen den Ausschnitt nicht neu.
         target = 0 if wanted > 0 else 40
