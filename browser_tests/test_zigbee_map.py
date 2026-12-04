@@ -44,6 +44,7 @@ from thermoctl.config import Settings
 from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.identity import User
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
+from thermoctl.web import legacy_redirects
 
 pytestmark = pytest.mark.browser
 Scheme = Literal["light", "dark"]
@@ -986,7 +987,31 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
 
 
 MQTT_READER = ("zigbee-nur-lesen", "Klein-Kennwort-123")
-CONNECTIONS_HREF = "/app/system/verbindungen"
+# Alle Pfade, die auf „Verbindungen“ führen: die Seite selbst und jeder alte Pfad, den
+# `legacy_redirects` dorthin umleitet (aus den Tabellen gelesen, damit neue Aliase mitzählen).
+_CONNECTIONS_TARGET = "/system/verbindungen"
+CONNECTIONS_PATHS = sorted({
+    legacy_redirects.APP_ROOT + _CONNECTIONS_TARGET,
+    *(
+        old
+        for table in (legacy_redirects.EXACT_TARGETS, legacy_redirects.PARAM_TARGETS)
+        for old, target in table.items()
+        if target == _CONNECTIONS_TARGET
+    ),
+})
+# Ein Bereichs-Rückfall leitet auch jeden Unterpfad um.
+CONNECTIONS_PATH_PREFIXES = sorted(
+    f"{old}/" for old, target in legacy_redirects.SECTION_FALLBACKS.items()
+    if target == _CONNECTIONS_TARGET
+)
+_LINKS_TO = """([paths, prefixes]) => [...document.querySelectorAll('a[href]')]
+    .map((a) => ({ href: a.getAttribute('href'), url: new URL(a.href, location.href) }))
+    .filter(({ url }) => url.origin === location.origin)
+    .filter(({ url }) => {
+        const path = url.pathname.length > 1 ? url.pathname.replace(/\\/+$/, '') : url.pathname;
+        return paths.includes(path) || prefixes.some((p) => path.startsWith(p));
+    })
+    .map(({ href }) => href)"""
 WITHOUT_RIGHTS = [(scheme, width) for width in (390, 1280) for scheme in ("light", "dark")]
 
 
@@ -1007,8 +1032,10 @@ def _assert_way_as_text_without_link(page: Page) -> None:
     expect(notices).to_contain_text("System & Betrieb › Verbindungen")
     expect(notices.get_by_role("link")).to_have_count(0)
     expect(notices.locator("a")).to_have_count(0)
-    expect(page.locator(f'a[href="{CONNECTIONS_HREF}"]')).to_have_count(0)
-    expect(page.locator('a[href*="verbindungen"]')).to_have_count(0)
+    # Die Liste muss die Seite und den alten Pfad `/interfaces` enthalten, sonst prüft sie nichts.
+    assert {"/app/system/verbindungen", "/interfaces"} <= set(CONNECTIONS_PATHS), CONNECTIONS_PATHS
+    links = page.evaluate(_LINKS_TO, [CONNECTIONS_PATHS, CONNECTIONS_PATH_PREFIXES])
+    assert links == [], links
 
 
 @pytest.mark.parametrize(("scheme", "width"), WITHOUT_RIGHTS)
