@@ -124,5 +124,9 @@ def check_schema(engine: Engine) -> None:
             return
     raise SchemaMismatch(
         f"Das Datenbankschema steht auf {', '.join(heads)}, der Code erwartet {head}. "
-        f"'{COMMAND}' ausführen."
+        f"Ist die Datenbank älter: '{COMMAND}' ausführen. Ist sie neuer (Rückfall auf "
+        "eine ältere Version), fehlt eine gültige Rückfallfreigabe: Sie entsteht nur durch "
+        "ein vollständig abgeschlossenes Upgrade ohne N−1-Ausnahme und verfällt bei Stamp, "
+        "Downgrade oder einem abgebrochenen Upgrade. Dann die neuere Version wieder starten "
+        "oder die Datensicherung von vor dem Upgrade zurückspielen."
     )

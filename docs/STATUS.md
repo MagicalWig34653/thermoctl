@@ -39,7 +39,14 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   keine N−1-Ausnahme enthält. Der Container und die App gestatten den Rückfall nur, wenn beide
   Revisionen exakt passen. Die Revisionskennung und das Schema bleiben dabei erhalten.
   Manuelle Alembic-Aufrufe bleiben strikt. Ein Stamp mit Revisionswechsel oder ein Downgrade
-  verwirft die Rückfallfreigabe. Die Gateway-Updateprüfung verlangt für die Bestätigung eines
+  verwirft die Rückfallfreigabe. Jeder Lauf, der die Revision wechseln kann (auch relative oder
+  abgekürzte Ziele, auch erzeugtes Offline-SQL), widerruft sie dauerhaft vor seiner ersten
+  Schemaänderung; erst ein vollständig abgeschlossenes Upgrade vermerkt sie neu. Ein
+  abgebrochenes Upgrade hinterlässt deshalb keine Freigabe, obwohl SQLite und MariaDB das
+  bereits ausgeführte DDL behalten. Ein Lauf ohne Revisionswechsel (Neustart der neueren
+  Version) lässt sie stehen. Verweigert der Container den Rückfall, nennt er Grund und Ausweg
+  (neuere Version starten oder Datensicherung zurückspielen), ebenso `check_schema`.
+  Die Gateway-Updateprüfung verlangt für die Bestätigung eines
   neuen Stands weiterhin dessen eigenen Head.
   Freigaben bis 0.29.0 können die Rückfallfreigabe noch nicht lesen. Für diese Abbilder
   behält der CI-Job übergangsweise seinen bisherigen Schematest mit Rückstempeln, während

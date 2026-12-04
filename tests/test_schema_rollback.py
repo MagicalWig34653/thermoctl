@@ -152,3 +152,115 @@ def test_failed_upgrade_revokes_the_previous_rollback_record(
         restore = _alembic(url, "-c", str(future_config), "downgrade", "base")
         engine.dispose()
         assert restore.returncode == 0, restore.stderr
+
+
+@pytest.mark.migration
+def test_restarting_the_newer_version_keeps_the_rollback_record(
+    migrations_database_url: str, tmp_path: Path,
+) -> None:
+    """The revocation before a run must not hit runs that change nothing.
+
+    Otherwise every restart of the newer container would discard the record,
+    and the rollback it was written for would fail in exactly the normal case.
+    """
+    url = migrations_database_url
+    future_config = _future_config(tmp_path)
+    try:
+        for args in (("downgrade", "base"), ("upgrade", "head")):
+            result = _alembic(url, *args)
+            assert result.returncode == 0, result.stderr
+        upgrade = _alembic(url, "-c", str(future_config), "upgrade", "head")
+        assert upgrade.returncode == 0, upgrade.stderr
+
+        for args in (("-x", "container_start=1", "upgrade", "head"), ("upgrade", "head")):
+            restart = _alembic(url, "-c", str(future_config), *args)
+            assert restart.returncode == 0, restart.stderr
+
+        start = _alembic(url, "-x", "container_start=1", "upgrade", "head")
+        assert start.returncode == 0, start.stderr
+        assert "Rückfall verweigert" not in start.stderr
+    finally:
+        restore = _alembic(url, "-c", str(future_config), "downgrade", "base")
+        assert restore.returncode == 0, restore.stderr
+
+
+@pytest.mark.migration
+def test_a_refused_rollback_says_why_and_what_to_do(
+    migrations_database_url: str, tmp_path: Path,
+) -> None:
+    url = migrations_database_url
+    future_config = _future_config(tmp_path)
+    engine = create_engine(url)
+    try:
+        for args in (("downgrade", "base"), ("upgrade", "head")):
+            result = _alembic(url, *args)
+            assert result.returncode == 0, result.stderr
+        for args in (("upgrade", "head"), ("stamp", "--purge", "head")):
+            result = _alembic(url, "-c", str(future_config), *args)
+            assert result.returncode == 0, result.stderr
+
+        start = _alembic(url, "-x", "container_start=1", "upgrade", "head")
+        assert start.returncode != 0
+        assert f"Rückfall verweigert: Die Datenbank steht auf {FUTURE}" in start.stderr
+        assert "Datensicherung von vor dem Upgrade" in start.stderr
+        assert f"Can't locate revision identified by '{FUTURE}'" in start.stderr
+        with pytest.raises(SchemaMismatch) as refused:
+            check_schema(engine)
+        assert "Rückfallfreigabe" in str(refused.value)
+        assert "Datensicherung von vor dem Upgrade" in str(refused.value)
+    finally:
+        engine.dispose()
+        restore = _alembic(url, "-c", str(future_config), "downgrade", "base")
+        assert restore.returncode == 0, restore.stderr
+
+
+@pytest.mark.migration
+def test_container_start_with_several_heads_stops_before_any_change(
+    migrations_database_url: str, tmp_path: Path,
+) -> None:
+    url = migrations_database_url
+    future_config = _future_config(tmp_path)
+    (head,) = ScriptDirectory.from_config(Config("alembic.ini")).get_heads()
+    (tmp_path / "migrations" / "versions" / "second_head.py").write_text(
+        "revision = 'eeeabc123456'\n"
+        f"down_revision = {head!r}\n"
+        "def upgrade():\n"
+        "    pass\n"
+    )
+    engine = create_engine(url)
+    try:
+        for args in (("downgrade", "base"), ("upgrade", "head")):
+            result = _alembic(url, *args)
+            assert result.returncode == 0, result.stderr
+
+        start = _alembic(
+            url, "-c", str(future_config), "-x", "container_start=1", "upgrade", "head"
+        )
+        assert start.returncode != 0
+        assert "Multiple head revisions" in start.stderr
+        assert database_heads(engine) == (head,)
+    finally:
+        engine.dispose()
+        restore = _alembic(url, "downgrade", "base")
+        assert restore.returncode == 0, restore.stderr
+
+
+@pytest.mark.migration
+def test_offline_sql_revokes_the_rollback_record_before_its_first_change(
+    migrations_database_url: str, tmp_path: Path,
+) -> None:
+    url = migrations_database_url
+    future_config = _future_config(tmp_path)
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    (head,) = scripts.get_heads()
+
+    forward = _alembic(url, "-c", str(future_config), "upgrade", f"{head}:{FUTURE}", "--sql")
+    assert forward.returncode == 0, forward.stderr
+    revoke = forward.stdout.index("DELETE FROM schema_rollback_compatibility")
+    assert revoke < forward.stdout.index("future_note")
+
+    # Before the table exists, there is nothing to revoke -- and nothing may refer to it.
+    before = scripts.get_revision(head).down_revision
+    creating = _alembic(url, "upgrade", f"{before}:{head}", "--sql")
+    assert creating.returncode == 0, creating.stderr
+    assert "DELETE FROM schema_rollback_compatibility" not in creating.stdout
