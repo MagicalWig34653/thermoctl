@@ -41,18 +41,22 @@ Wiederherstellung läuft. Dort liegt auch `alembic.ini`, das der Grund
    gerade erstellte Datenpunkt wird trotzdem nie wegrotiert. Vorab prüft der
    Befehl den freien Platz in der Ablage (Größe von DB und Funkspeichern plus
    64 MiB Reserve für den laufenden Dienst). Nach einem Stromausfall übrig
-   gebliebene Staging-Verzeichnisse (`.datenpunkt-*`) räumt jeder Lauf unter
-   der Ablagesperre weg. MariaDB-Dumps gelten erst mit ihrer Endzeile
+   gebliebene Staging-Verzeichnisse (`.datenpunkt-*` mit der Herkunftsmarke
+   `.thermoctl-staging`) räumt jeder Lauf weg; andere Verzeichnisse bleiben. MariaDB-Dumps gelten erst mit ihrer Endzeile
    `-- Dump completed` als vollständig.
 3. Der Watchdog merkt sich die zurückgegebene `datenpunkt`-Kennung.
    `kopplung freigeben` hebt beim bestätigten Update oder nach beendetem
    Rückfall die Sperre auf. Der Befehl öffnet selbst kein Funkfenster.
 
 Auf einem verwalteten Gateway nutzen alle Anlernaufrufe
-`kopplung oeffnen --sekunden 60` mit derselben Ablage. Das Gateway muss
-die Zigbee2MQTT-Weboberfläche deaktivieren und den MQTT-Schreibzugriff auf
-`<basis>/bridge/request/permit_join` auf das Dienstkonto dieses Befehls
-begrenzen. Beide direkten Zugänge umgehen sonst die Kopplungssperre.
+`kopplung oeffnen --sekunden 60` mit derselben Ablage. Das Gateway muss die
+Zigbee2MQTT-Weboberfläche deaktivieren und im Broker **Anfrage und Antwort**
+begrenzen: Nur das Konto dieses Befehls schreibt
+`<basis>/bridge/request/permit_join`, nur Zigbee2MQTT schreibt
+`<basis>/bridge/response/permit_join`. Sonst umgehen andere Konten die Sperre
+oder bestätigen ein Schließen, das nie stattfand. Eine geprüfte Vorlage für
+Mosquitto liegt in [gateway-mosquitto.acl](gateway-mosquitto.acl); der Befehl
+bekommt sein eigenes Konto über `THERMOCTL_MQTT_USERNAME`/`_PASSWORD`.
 `kopplung status` meldet den lokalen Zustand als JSON.
 
 ## Nur im Fehlerfall wiederherstellen
@@ -67,18 +71,45 @@ thermoctl datenpunkt --ablage /data/datenpunkte wiederherstellen KENNUNG \
   --grund migration-fehlgeschlagen --dienste-gestoppt
 ```
 
-`--dienste-gestoppt` ist eine Zusage des Aufrufers. Bei SQLite prüft der Befehl
-sie zusätzlich: Hält ein anderer Prozess die Datenbank noch offen (auch ohne
-laufende Anfrage), bricht er ab, bevor etwas ersetzt wird. Grenzen: Die Prüfung
-sieht Verbindungen im WAL-Modus (so arbeitet thermoctl) auf demselben Kernel,
-nicht über ein Netzdateisystem, und nicht die Funkdienste oder MariaDB. Ein Dienst,
-der erst während des Dateitauschs startet, wird nicht erkannt: Der Aufrufer muss
-Neustarts bis zum Ende des Befehls verhindern.
+`--dienste-gestoppt` ist eine Zusage des Aufrufers: Webdienst, MCP-Server und
+die betroffenen Funkdienste sind gestoppt. Bei SQLite prüft der Befehl sie
+zusätzlich und bricht ab, bevor etwas ersetzt wird:
+
+- Jeder Prozess dieser Version hält `<datei>.use-lock`, solange er die Datenbank
+  öffnen kann. Läuft noch einer, verweigert die Wiederherstellung. Startet einer
+  währenddessen (Dienst, MCP oder `alembic`), wartet er und öffnet danach die
+  wiederhergestellte Datei; nach 60 s
+  (`THERMOCTL_MIGRATION_LOCK_TIMEOUT_SECONDS`) bricht er ab.
+- Ältere Versionen ohne diese Sperre erkennt der Befehl, wenn sie die Datei
+  bereits offen haben (WAL-Modus, derselbe Kernel, kein Netzdateisystem). Ihr
+  Containerstart wartet an der Migrationssperre. Einen direkt gestarteten alten
+  Prozess **während** des Befehls erkennt er nicht: Das muss der Aufrufer
+  verhindern.
+
+Für die Funkdienste und MariaDB gilt allein die Zusage.
 
 Bricht eine SQLite-Wiederherstellung mitten im Dateitausch ab, bleibt neben der
-Datenbank `<datei>.restore-pending` liegen. Migration und Dienststart verweigern
-dann; denselben Aufruf wiederholen. Eine ältere Version ohne diese Prüfung kennt
-die Datei nicht.
+Datenbank `<datei>.restore-pending` liegen und die bisherige Datei an ihrem
+Platz. Migration und jeder Start dieser Version verweigern dann; denselben
+Aufruf wiederholen. Ältere Versionen kennen die Markierung nicht.
+
+### Nach einem Rückfall auf die vorherige Version
+
+Freigaben vor der Einführung dieses Befehls haben ihn nicht (und starten bei
+unbekannten Argumenten den Dienst). Der Watchdog ruft die Wiederherstellung
+deshalb **immer aus dem Abbild auf, das den Datenpunkt erstellt hat** (der neue
+Slot), als Einmal-Container ohne Entrypoint, während alle Dienste stehen, und
+startet erst danach die alte Version:
+
+```sh
+docker run --rm --volumes-from thermoctl --entrypoint thermoctl \
+  -e THERMOCTL_DATABASE_URL -e THERMOCTL_SECRET_KEY "$NEUES_ABBILD" \
+  datenpunkt --ablage /data/datenpunkte wiederherstellen KENNUNG \
+  --grund migration-fehlgeschlagen --dienste-gestoppt
+```
+
+Ab dieser Version endet ein unbekannter Befehl mit Code 2, statt den Dienst zu
+starten.
 
 Bei einer nachgewiesenen DB-Beschädigung `--grund db-beschaedigt` verwenden.
 SQLite prüft die vorhandene Datei dabei erneut. Bei einem beschädigten

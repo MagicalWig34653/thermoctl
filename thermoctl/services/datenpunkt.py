@@ -255,8 +255,8 @@ def _check_space(root: Path, url: URL, radio: dict[str, Path]) -> None:
 def _migration_failed(url: URL) -> bool:
     """Whether the database is off the head of the code running this command.
 
-    After a slot fallback the old code runs this command; a schema migrated by
-    the newer version is then off its head as well.
+    The watchdog runs this from the image that created the point (see
+    docs/datenpunkt.md): a migration that stopped half way is off its head.
     """
     head = migration_head()
     if head is None:

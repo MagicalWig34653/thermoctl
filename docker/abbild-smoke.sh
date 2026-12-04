@@ -115,11 +115,28 @@ docker logs "$kennung" 2>&1 | grep -q "thermoctl läuft weiter" \
 gesund || { echo "FEHLER: /healthz antwortet nach dem Ende der Bridge nicht" >&2; exit 1; }
 
 # Die CLI muss im gebauten Wheel und die MariaDB-Clients im Laufzeitabbild stecken.
-docker exec --user "$benutzer" "$kennung" sh -ec '
-    command -v mariadb
-    command -v mariadb-dump
-    thermoctl datenpunkt --ablage /data/smoke-datenpunkte erstellen
-'
+docker exec --user "$benutzer" "$kennung" sh -ec 'command -v mariadb; command -v mariadb-dump'
+punkt="$(docker exec --user "$benutzer" "$kennung" \
+    thermoctl datenpunkt --ablage /data/smoke-datenpunkte erstellen \
+    | sed -n 's/.*"datenpunkt": "\([^"]*\)".*/\1/p')"
+[ -n "$punkt" ] || { echo "FEHLER: erstellen nannte keine Kennung" >&2; exit 1; }
+
+# Rückfallweg des Watchdogs: Dienst stoppen, aus dem Abbild mit dem Befehl als Einmal-Container
+# wiederherstellen (ohne Entrypoint, also ohne Migration), danach startet der Dienst wieder.
+docker stop "$kennung" >/dev/null
+THERMOCTL_SECRET_KEY="$schluessel" docker run --rm --platform "$plattform" \
+    --volumes-from "$kennung" --network none \
+    -e THERMOCTL_SECRET_KEY -e THERMOCTL_DATABASE_URL=sqlite:////data/smoke.db \
+    --entrypoint sh "$abbild" -ec '
+        besitzer="$(stat -c %u /data/smoke.db)"
+        printf "defekt%.0s" $(seq 40) | dd of=/data/smoke.db conv=notrunc 2>/dev/null
+        thermoctl datenpunkt --ablage /data/smoke-datenpunkte wiederherstellen "$1" \
+            --grund db-beschaedigt --dienste-gestoppt
+        [ "$(stat -c %u /data/smoke.db)" = "$besitzer" ]
+        [ ! -e /data/smoke.db.restore-pending ]
+    ' sh "$punkt"
+docker start "$kennung" >/dev/null
+warte "thermoctl antwortet nach der Wiederherstellung" gesund
 
 echo "-- 5. Add-on-Start mit und ohne Matter-Bridge"
 docker rm -f -v "$compose" >/dev/null

@@ -11,7 +11,10 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   die Boot-Laufzeit oder `null`, der ersetzte Stand bleibt bis zum nächsten Datenpunkt erhalten,
   ein abgebrochenes MariaDB-Einspielen sperrt Migration und Start per Markertabelle, und
   `migration-fehlgeschlagen` prüft den Alembic-Stand. Eine SQLite-Wiederherstellung bricht ab,
-  solange ein anderer Prozess die Datenbank offen hält. Bedienung und Voraussetzungen stehen im
+  solange ein anderer Prozess die Datenbank nutzt; jeder thermoctl-Prozess hält dafür
+  `<db>.use-lock`, ein während des Tauschs startender wartet. Wiederherstellung nach einem
+  Rückfall immer aus dem neuen Abbild (ältere Freigaben haben den Befehl nicht); unbekannte
+  Befehle enden mit Code 2. Broker-Vorlage `docs/gateway-mosquitto.acl`. Bedienung und Voraussetzungen stehen im
   [Datenpunkt-Handbuch](datenpunkt.md).
 - **Zigbee-Netzkarte, Kreuzreview Runde 6 (Karte 1E9E3185, Zweig `fix/zigbee-runde6`):** Fehlertexte nennen eine
   Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source`/`error_code` und
