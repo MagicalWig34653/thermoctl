@@ -248,7 +248,10 @@ export function weakSpan(layout: ZigbeeLayout, nodes: ZigbeeNode[]): number {
  *  Telefons (`PHONE_VIEW_UNITS`), wird ein zweites Layout mit den schwachen Knoten an der Senkrechten
  *  durch den Koordinator gerechnet (`weakTowardsAxis`) und genommen, wenn es schmaler ist (Abnahme
  *  Runde 6: auf 390 px lag „Keller Heizung“ im Netz mit 30 Geräten außerhalb des ersten Ausschnitts).
- *  Netze, in denen sie schon passen, bleiben wie sie sind. */
+ *  Netze, in denen sie schon passen, bleiben wie sie sind. Die Telefonbreite ist hier ein fester
+ *  Maßstab, nicht das Fenster: Die Entscheidung hängt nur vom Netz ab, Telefon und Desktop zeigen
+ *  dasselbe Bild (bei 1280 px rückt „Keller Heizung“ im 30-Geräte-Netz also ebenfalls an die
+ *  Senkrechte; Browsertest `test_e2e_layout_is_the_same_at_390_and_1280`). */
 export function layoutZigbeeMap(inputNodes: ZigbeeNode[], inputLinks: ZigbeeLink[], measure: Measure = estimateTextWidth): ZigbeeLayout {
   const plain = layoutWith(inputNodes, inputLinks, measure, false);
   const before = weakSpan(plain, inputNodes);

@@ -1606,6 +1606,52 @@ def test_e2e_first_view_on_a_phone_shows_the_weak_devices_whole(
         page.context.close()
 
 
+# Lage jedes Geräts im Diagramm (SVG-Einheiten, aus `transform` der Gruppe), Art, schwach, und
+# waagrechte Ausdehnung der Gruppe samt Beschriftung und Warnzeichen.
+_NODE_POSITIONS = r"""(svg) => Object.fromEntries(
+    [...svg.querySelectorAll('[data-node]')].map((g) => {
+    const m = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(g.getAttribute('transform'));
+    const b = g.getBBox();
+    return [g.dataset.node, [Number(m[1]), Number(m[2]), g.dataset.kind, g.dataset.weak,
+        Number(m[1]) + b.x, Number(m[1]) + b.x + b.width]];
+}))"""
+
+
+@pytest.mark.parametrize("zigbee_e2e", ["many"], indirect=True)
+def test_e2e_layout_is_the_same_at_390_and_1280(
+    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker]
+) -> None:
+    """Codex-Kreuzreview Runde 7: Die Anordnung hängt nicht von der Fensterbreite ab. Ob die
+    schwachen Geräte an die Senkrechte durch den Koordinator rücken, entscheidet das Layout an
+    der Breite der schwachen Geräte selbst, gemessen an der Telefonbreite -- bei 390 und 1280 px
+    also gleich. Im Netz mit 30 Geräten ist diese kompakte Anordnung aktiv: Koordinator und
+    schwache Geräte liegen zusammen in 420 Einheiten (`PHONE_VIEW_UNITS`, 356 px bei 11/13)."""
+    server, _ = zigbee_e2e
+    seen: dict[int, dict[str, list]] = {}
+    for width in (390, 1280):
+        page, errors = _open(browser, server, "light", width)
+        try:
+            if width == 390:
+                page.get_by_test_id("zg-refresh").click()
+            expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
+            expect(page.locator("[data-node]")).to_have_count(30)
+            seen[width] = page.get_by_test_id("zg-diagram").evaluate(_NODE_POSITIONS)
+            assert errors == []
+        finally:
+            page.context.close()
+    # Gleiche Lage, Art und Schwäche je Gerät. Die gemessene Textbreite (getBBox) weicht je nach
+    # Maßstab der Darstellung um Hundertstel ab und gehört deshalb nicht in den Vergleich.
+    assert {k: v[:4] for k, v in seen[390].items()} == {k: v[:4] for k, v in seen[1280].items()}
+    nodes = list(seen[390].values())
+    coordinator = next(n for n in nodes if n[2] == "coordinator")
+    weak = [n for n in nodes if n[3] == "true"]
+    assert len(weak) == 2
+    # Symbol des Koordinators: Radius 21 Einheiten (`nodeRadius('coordinator')`).
+    left = min([coordinator[0] - 21] + [n[4] for n in weak])
+    right = max([coordinator[0] + 21] + [n[5] for n in weak])
+    assert right - left <= 420, (left, right, weak)
+
+
 @pytest.mark.parametrize(
     ("zigbee_e2e", "count"), [("long", 11), ("many", 30)], indirect=["zigbee_e2e"]
 )
