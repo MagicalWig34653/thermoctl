@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 import thermoctl
 from thermoctl.db.base import utcnow
-from thermoctl.db.models.device import Device, ZoneTemperatureSource
+from thermoctl.db.models.device import Device, ZoneDevice, ZoneTemperatureSource
 from thermoctl.db.models.lookup import CommandOutcome, Integration, SensorStatus
 from thermoctl.db.models.measurement import DeviceHealth
 from thermoctl.db.models.operations import Setting
@@ -156,6 +156,8 @@ def _command_failures(session: Session) -> list[dict[str, Any]]:
     """Devices whose latest sent command failed: since the first failure of that run.
 
     Suppressed (dry run) entries neither start nor end a run -- nothing was sent.
+    A disabled device or one no zone uses any more gets no further command, so its
+    run could never end; it is not reported.
     """
     executed = (
         select(DeviceCommand.device_id, func.max(DeviceCommand.sent_at).label("at"))
@@ -170,7 +172,11 @@ def _command_failures(session: Session) -> list[dict[str, Any]]:
         .outerjoin(executed, executed.c.device_id == DeviceCommand.device_id)
         .where(
             CommandOutcome.code == FAILED,
-            DeviceCommand.device_id.is_not(None),
+            DeviceCommand.device_id.in_(
+                select(ZoneDevice.device_id)
+                .join(Device, Device.id == ZoneDevice.device_id)
+                .where(Device.is_enabled)
+            ),
             or_(executed.c.at.is_(None), DeviceCommand.sent_at > executed.c.at),
         )
         .order_by(DeviceCommand.sent_at, DeviceCommand.id)

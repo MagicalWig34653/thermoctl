@@ -10,6 +10,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import thermoctl
@@ -28,7 +29,8 @@ from tests.helpers import (
 )
 from thermoctl.auth.tokens import issue_token
 from thermoctl.db.base import utcnow
-from thermoctl.db.models.device import Device
+from thermoctl.db.models.device import Device, ZoneDevice
+from thermoctl.db.models.lookup import DeviceRole
 from thermoctl.db.models.measurement import DeviceHealth
 
 URL = "/api/v1/health"
@@ -56,6 +58,16 @@ def _fetch(client, issue: Issue) -> dict:
     response = client.get(URL, headers=issue(("health.read", None)))
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def _assign(session: Session, zone, device: Device) -> None:
+    role = session.scalars(select(DeviceRole)).first()
+    if role is None:
+        role = DeviceRole(code="actuator", label="Aktor")
+        session.add(role)
+        session.flush()
+    session.add(ZoneDevice(zone_id=zone.id, device_id=device.id, device_role_id=role.id))
+    session.flush()
 
 
 def _zigbee(session: Session, external_id: str, battery: str | None, lqi: int | None) -> Device:
@@ -213,6 +225,11 @@ def test_command_failure_since_first_failure_of_the_running_streak(
     zone = create_zone(session, "flur")
     broken = create_device(session, "relais-a")
     fixed = create_device(session, "relais-b")
+    disabled = create_device(session, "relais-c")
+    unassigned = create_device(session, "relais-d")
+    for device in (broken, fixed, disabled):
+        _assign(session, zone, device)
+    disabled.is_enabled = False
     base = utcnow().replace(microsecond=0) - timedelta(hours=6)
     for minute, device, outcome in (
         (0, broken, "failed"),
@@ -222,6 +239,9 @@ def test_command_failure_since_first_failure_of_the_running_streak(
         (4, broken, "suppressed"),
         (0, fixed, "failed"),
         (5, fixed, "executed"),
+        # No further command will ever end these runs, so they are not open faults.
+        (0, disabled, "failed"),
+        (0, unassigned, "failed"),
     ):
         create_device_command(
             session, zone, device, at=base + timedelta(minutes=minute), outcome_code=outcome
