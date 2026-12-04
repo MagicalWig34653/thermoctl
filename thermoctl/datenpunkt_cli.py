@@ -41,8 +41,12 @@ def _arguments(args: list[str]) -> argparse.Namespace:
     )
     restore.add_argument("datenpunkt")
     restore.add_argument(
-        "--grund", choices=("rollback", "migration-fehlgeschlagen", "db-beschaedigt"),
-        required=True,
+        "--grund", required=True, choices=(
+            "rollback", "migration-fehlgeschlagen", "migration-nicht-rueckfallfaehig",
+            "db-beschaedigt",
+        ),
+        help="migration-nicht-rueckfallfaehig nur, wenn die neue Version im "
+        "Beobachtungsfenster scheitert (Datenverlust seit dem Datenpunkt).",
     )
     restore.add_argument("--beschaedigt", choices=("z2m", "matter"), action="append", default=[])
     restore.add_argument(

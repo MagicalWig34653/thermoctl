@@ -23,7 +23,12 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   solange ein anderer Prozess die Datenbank nutzt; jeder thermoctl-Prozess hält dafür
   `<db>.use-lock`, ein während des Tauschs startender wartet. Wiederherstellung nach einem
   Rückfall immer aus dem neuen Abbild (ältere Freigaben haben den Befehl nicht); unbekannte
-  Befehle enden mit Code 2. Broker-Vorlage `docs/gateway-mosquitto.acl`. Bedienung und Voraussetzungen stehen im
+  Befehle, Optionen und zusätzliche Argumente enden mit Code 2, der Dienst startet nur mit
+  `thermoctl` oder `thermoctl serve`. Eine gelungene, mit `n_minus_1_ausnahme` gekennzeichnete
+  Migration nimmt `--grund migration-nicht-rueckfallfaehig` im Beobachtungsfenster zurück. Dafür gilt nur der
+  jüngste Datenpunkt; die Wiederholung nach Erfolg oder nach abgebrochenem Funkteil endet mit 0. Ein
+  abgebrochener Funkspeicher-Tausch hinterlässt `<verzeichnis>.restore-pending`: Matter-Bridge
+  und `erstellen` verweigern dann, ein eigenständiges Zigbee2MQTT nicht. Broker-Vorlage `docs/gateway-mosquitto.acl`. Bedienung und Voraussetzungen stehen im
   [Datenpunkt-Handbuch](datenpunkt.md).
 - **Zigbee-Netzkarte, Kreuzreview Runde 6 (Karte 1E9E3185, Zweig `fix/zigbee-runde6`):** Fehlertexte nennen eine
   Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source`/`error_code` und

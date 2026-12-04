@@ -6,7 +6,7 @@ from sqlalchemy import Engine, create_engine, event, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from thermoctl.config import Settings
-from thermoctl.db.datenpunkt_db import DatenpunktFehler, sqlite_restore_marker
+from thermoctl.db.datenpunkt_db import DatenpunktFehler, restore_marker
 from thermoctl.db.migration_lock import sqlite_use_lock
 
 
@@ -23,7 +23,7 @@ def create_engine_from_settings(settings: Settings) -> Engine:
     use = sqlite_use_lock(settings.database_url)
     if use is not None:
         database = make_url(settings.database_url).database
-        if database and sqlite_restore_marker(Path(database)).exists():
+        if database and restore_marker(Path(database)).exists():
             use.close()
             raise DatenpunktFehler(
                 "Eine Datenpunkt-Wiederherstellung ist unvollständig. Sie mit derselben "
