@@ -14,6 +14,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **Betriebszustand für die Fernüberwachung:** `GET /api/v1/health` liefert Betriebsart, letzte
   Regelentscheidung, Zonen ohne Messwert, Zigbee-Bridge, Batterie, Funk und offene Störungen, keine
   Temperaturen. Neues Recht `health.read`; Gruppen mit „Globale Einstellungen ändern“ erhalten es.
+- **Gateway-Datenpunkt** (`thermoctl datenpunkt`): Sicherung und Wiederherstellung rund um Updates,
+  Bedienung in `docs/datenpunkt.md`. **Beim Upgrade zu beachten:** `thermoctl` startet den Dienst nur noch
+  ohne Argumente oder mit `serve`; unbekannte Befehle, Optionen und zusätzliche Argumente enden mit Code 2.
 - **Lesbarere Fehlertexte:** Rote Hinweise, Abzeichen und Knöpfe auf rötlichem Grund haben im hellen Schema einen
   dunkleren Rotton und erreichen damit den geforderten Kontrast (vorher knapp 4:1).
 - **Rückfallprüfung in der CI (N−1):** Jede Änderung wird darauf geprüft, ob die vorige Freigabe noch

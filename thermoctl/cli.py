@@ -14,12 +14,15 @@ def main() -> None:
     if sys.argv[1:2] == ["datenpunkt"]:
         run_datenpunkt(sys.argv[2:])
         return
-    command = sys.argv[1] if sys.argv[1:] else "-"
-    if not command.startswith("-") and command not in ("serve", "matter-zones"):
-        # Never fall through to the service: after a slot rollback an unknown
-        # subcommand would start the heating on the database that was to be replaced.
-        # Options and `serve` keep starting it, as they always have.
-        print(f"Unbekannter Befehl: {sys.argv[1]}", file=sys.stderr)
+    if sys.argv[1:] not in ([], ["serve"], ["matter-zones"]):
+        # Never fall through to the service: after a slot rollback a command this
+        # release does not know would start the heating on the database that was to
+        # be replaced.
+        print(
+            "Unbekannter Befehl oder zusätzliche Argumente. Erlaubt: thermoctl, "
+            "thermoctl serve, thermoctl matter-zones, thermoctl datenpunkt …",
+            file=sys.stderr,
+        )
         raise SystemExit(2)
     settings = get_settings()
     if sys.argv[1:] == ["matter-zones"]:

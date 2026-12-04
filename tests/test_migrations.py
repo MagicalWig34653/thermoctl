@@ -1282,6 +1282,7 @@ def test_sensor_failure_upgrade_preserves_installation(
     # `1df5e47b73ac` (vorheriger bekannter Fensteralarm, `zone_state`), dann
     # `2d9bf13ae586` (SQLite-Raum-IDs, Tabellenumbau von `zone`), dann
     # `e7c1b65a3f29` (lokale und externe Zigbee-Geräte getrennt), dann
+    # `ee47c3bf319d` (separate Tabelle für die N−1-Rückfallfreigabe), dann
     # `f0a4c81d2b95` (Recht `health.read`). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of

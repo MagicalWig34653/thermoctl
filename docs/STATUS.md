@@ -38,7 +38,12 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   solange ein anderer Prozess die Datenbank nutzt; jeder thermoctl-Prozess hält dafür
   `<db>.use-lock`, ein während des Tauschs startender wartet. Wiederherstellung nach einem
   Rückfall immer aus dem neuen Abbild (ältere Freigaben haben den Befehl nicht); unbekannte
-  Befehle enden mit Code 2. Broker-Vorlage `docs/gateway-mosquitto.acl`. Bedienung und Voraussetzungen stehen im
+  Befehle, Optionen und zusätzliche Argumente enden mit Code 2, der Dienst startet nur mit
+  `thermoctl` oder `thermoctl serve`. Eine gelungene, mit `n_minus_1_ausnahme` gekennzeichnete
+  Migration nimmt `--grund migration-nicht-rueckfallfaehig` im Beobachtungsfenster zurück. Dafür gilt nur der
+  jüngste Datenpunkt; die Wiederholung nach Erfolg oder nach abgebrochenem Funkteil endet mit 0. Ein
+  abgebrochener Funkspeicher-Tausch hinterlässt `<verzeichnis>.restore-pending`: Matter-Bridge
+  und `erstellen` verweigern dann, ein eigenständiges Zigbee2MQTT nicht. Broker-Vorlage `docs/gateway-mosquitto.acl`. Bedienung und Voraussetzungen stehen im
   [Datenpunkt-Handbuch](datenpunkt.md).
 - **Zigbee-Netzkarte, Kreuzreview Runde 6 (Karte 1E9E3185, Zweig `fix/zigbee-runde6`):** Fehlertexte nennen eine
   Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source`/`error_code` und
@@ -50,9 +55,11 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
   und mit den Screenshot-Demodaten befüllt hat, gegen SQLite und MariaDB. Geprüft: `/healthz`,
   Anmeldung samt `/ui-api/bootstrap`, jedes Modell des Vorgängers vollständig über sein ORM.
-  Gegenprobe im selben Job: Eine Migration, die `zone.display_name` umbenennt, macht die
-  Prüfung rot, gegen SQLite und MariaDB. Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
-  (ohne `THERMOCTL_N1_ABBILD` übersprungen; im Job gilt ein Skip als Fehler). Eine bewusst
+  Der Job baut zusätzlich ein Abbild aus dem geprüften Stand. Darauf prüft er den Rückfall
+  nach einer additiven Migration ohne Rückstempeln und als Gegenprobe die Umbenennung von
+  `zone.display_name` mit erwartetem Fehlschlag, gegen SQLite und MariaDB.
+  Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
+  (Abbilder über `THERMOCTL_N1_ABBILD` und `THERMOCTL_N1_TESTABBILD`; im Job gilt ein Skip als Fehler). Eine bewusst
   nicht rückfallfähige Migration trägt `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
   dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt. Die Regel steht
   in `CLAUDE.md` (Grundsatz 3).
@@ -67,11 +74,51 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   bestehende Daten verliert, prüft der Job nicht (das ist Sache der Migrationstests). Wird ein
   Freigabe-Tag gepusht, fehlt dessen Abbild, bis `docker.yml` fertig ist (7 bis 13 Minuten);
   ein Lauf auf `main` in diesem Fenster scheitert am Abruf und ist zu wiederholen.
-  **Offengelegte Lücke:** Jede Freigabe bis 0.29.0 verweigert eine Datenbank mit einer ihr
-  unbekannten, neueren Revision (Entrypoint: `alembic upgrade head` scheitert; `check_schema`:
-  Revision weicht ab). Ein echter Rückfall scheitert daran heute unabhängig vom Schema. Der Job
-  stempelt deshalb die Revisionskennung vor dem Start auf den `head` des Vorgängers zurück und
-  prüft nur das Schema. Behebung und Umstellung des Jobs auf den Weg ohne Rückstempeln: Karte 30A309BF.
+  **Rückfall auf unbekannte Revision (Karte 30A309BF):** Das Online-Upgrade zum Alembic-Head
+  vermerkt zusammen mit dem neuen Stand die zuvor installierte Revision, sofern der Lauf
+  keine N−1-Ausnahme enthält. Der Container und die App gestatten den Rückfall nur, wenn beide
+  Revisionen exakt passen. Die Revisionskennung und das Schema bleiben dabei erhalten.
+  Manuelle Alembic-Aufrufe bleiben strikt. Ein Stamp mit Revisionswechsel oder ein Downgrade
+  verwirft die Rückfallfreigabe. Jeder Lauf, der die Revision wechseln kann (auch relative oder
+  abgekürzte Ziele, auch erzeugtes Offline-SQL), widerruft sie dauerhaft vor seiner ersten
+  Schemaänderung; erst ein vollständig abgeschlossenes Upgrade vermerkt sie neu. Ein
+  abgebrochenes Upgrade hinterlässt deshalb keine Freigabe, obwohl MariaDB das bereits
+  ausgeführte DDL behält (SQLite rollt den Lauf seit dem Gateway-Datenpunkt als Ganzes
+  zurück; widerrufen wird dort trotzdem). Vor allem anderen bricht die Migration ab, solange
+  eine Datenpunkt-Wiederherstellung unvollständig ist. Ein Lauf ohne Revisionswechsel (Neustart der neueren
+  Version) lässt sie stehen. Verweigert der Container den Rückfall, nennt er Grund und Ausweg
+  (neuere Version starten oder Datensicherung zurückspielen), ebenso `check_schema`.
+  Die Gateway-Updateprüfung verlangt für die Bestätigung eines
+  neuen Stands weiterhin dessen eigenen Head.
+  **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
+  Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
+  Alembic-Head der letzten Freigabe, derzeit `5b71f2d0c9e4` = v0.29.0) oder ein Nachfahre davon
+  ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
+  über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
+  Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
+  Abbild fände seine Spalte womöglich nicht mehr. Container-Start und `check_schema` verweigern
+  dann den Rückfall; Ausweg ist die Datensicherung von vor dem Upgrade. Das gilt nur, solange
+  jede Freigabe einen eigenen Alembic-Head trägt, denn die Basis erkennt Freigaben allein an
+  ihrer Revision (v0.26.0 bis v0.28.0 teilen sich `a4d9c7e2b815`; ein Sprung über eine solche
+  Freigabe begänne an der Basis und vermerkte einen Rückfall). Deshalb hält `docker.yml` bei
+  einem Tag `v*` vor Bau und Push an (`tools/freigabe_pruefung.py`): Der Wächter liest den
+  Head des vorigen Freigabe-Tags selbst aus git und hält an, wenn der Head dieses Stands
+  derselbe ist (Abhilfe: leere Markierungsmigration vor dem Tag, `CLAUDE.md`,
+  Release-Schritt 1), wenn `ROLLBACK_BASE_REVISION` nicht dieser Head ist (Basis veraltet),
+  wenn ein Stand mehrere Heads hat oder kein voriger Tag zu finden ist. Eine unbekannte
+  Revision oder eine Basis, die der Verlauf nicht kennt, ergibt ebenfalls keinen Vermerk.
+  Belegt in `tests/test_schema_rollback.py` (Basis, Zwischenstand, Sprung über die Basis).
+  **Release-Schritt:** Nach dem Tag `vX` `ROLLBACK_BASE_REVISION` auf den Head von `vX` setzen.
+  Der Job `vorgaenger` vergleicht die Basis vor allem anderen mit dem Head des
+  Vorgänger-Abbilds und wird bei Abweichung rot („Nach der Freigabe … auf … setzen“); nur die
+  Gegenproben mit dem lokal gebauten Abbild (`THERMOCTL_N1_TESTABBILD`) überspringen den
+  Vergleich (`--ohne-basisabgleich`), denn dessen Head ist der geprüfte Stand selbst. Das
+  Ausnahme-Fenster berührt die Basis nicht: Eine gekennzeichnete Migration verhindert den
+  Vermerk ohnehin, die Basis wandert trotzdem mit jeder Freigabe.
+  Freigaben bis 0.29.0 können die Rückfallfreigabe noch nicht lesen. Für diese Abbilder
+  behält der CI-Job übergangsweise seinen bisherigen Schematest mit Rückstempeln, während
+  der neue Test den vollständigen Rückfall im lokal gebauten Abbild belegt. Sobald ein
+  unterstützendes Abbild der Vorgänger ist, prüft der Job auch dieses ohne Rückstempeln.
   Dieselbe Prüfung für die Alembic-Migrationen von thermoctl-fleet: Karte 8A8DB16F.
   **Bisherige Ausnahmen**, ungekennzeichnet, weil vor dieser Regel entstanden (Migrationen,
   die im `upgrade` Spalten entfernen oder umbenennen, Rückfall auf die jeweils vorige Freigabe also nicht möglich):
