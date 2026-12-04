@@ -395,13 +395,16 @@ export function pageNotice(
       detail: raw ? `Meldung von ${own ? 'thermoctl' : 'Zigbee2MQTT'}: ${raw}` : null,
     };
   }
+  // Zeitangaben: „bis zu drei Minuten“ ist die feste Wartezeit des Servers (`REQUEST_WINDOW_S`, 180 s),
+  // danach meldet die Seite „Abruf ohne Ergebnis“. Keine kürzere Angabe, sonst hält man zwei Minuten
+  // Warten schon für einen Fehler (Abnahme Runde 8).
   if (map.state === 'requested') {
-    return { tone: 'info', text: 'Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab. Das kann einige Minuten dauern, die Seite lädt selbst nach.' };
+    return { tone: 'info', text: 'Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab. Das kann bis zu drei Minuten dauern, die Seite lädt selbst nach.' };
   }
   if (map.state === 'none') {
     return {
       tone: 'info',
-      text: 'Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; das dauert je nach Netz etwa eine Minute.',
+      text: 'Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; das dauert je nach Netz bis zu drei Minuten.',
     };
   }
   return null;

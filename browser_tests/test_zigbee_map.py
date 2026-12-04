@@ -726,6 +726,17 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
         broker.close()
 
 
+# Abnahme Runde 8: dieselbe Zeitangabe wie die feste Wartezeit des Servers (180 s).
+NO_MAP_NOTICE = (
+    "Es gibt noch keine Netzkarte. „Karte neu abrufen“ fragt sie bei Zigbee2MQTT an; das dauert je "
+    "nach Netz bis zu drei Minuten."
+)
+REQUESTED_NOTICE = (
+    "Die Anfrage läuft: Zigbee2MQTT fragt das Netz ab. Das kann bis zu drei Minuten dauern, die "
+    "Seite lädt selbst nach."
+)
+
+
 def _assert_only_the_request_was_written(broker: FakeBroker, count: int) -> None:
     ours = [t for t in broker.published_topics() if t.startswith(f"{BASE_TOPIC}/")]
     assert ours == [broker.request_topic] * count, f"unerwartet beschrieben: {ours}"
@@ -748,9 +759,13 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         expect(page.get_by_test_id("zg-state")).to_have_text("Keine Karte")
         expect(page.get_by_test_id("zg-stand")).to_have_text("Stand: noch keine Karte")
         expect(page.get_by_test_id("zg-source")).to_have_text("Quelle: Zigbee2MQTT dieser Anlage")
+        expect(page.get_by_test_id("zg-notices")).to_have_text(NO_MAP_NOTICE)
         _shot(
-            page, scheme, width, "keine-karte", "Ohne Karte zeigt die Seite nur den Abrufknopf.",
-            page.get_by_test_id("zg-head"),
+            page, scheme, width, "keine-karte",
+            "Runde 8: Der Hinweis sagt „bis zu drei Minuten“ (vorher „etwa eine Minute“), so lange "
+            "wie thermoctl höchstens auf die Karte wartet. Ohne Karte zeigt die Seite nur den "
+            "Abrufknopf.",
+            page.get_by_test_id("zg-notices"),
         )
         refresh = page.get_by_test_id("zg-refresh")
         expect(refresh).to_be_enabled()
@@ -758,9 +773,13 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         expect(page.get_by_test_id("zg-state")).to_have_text("Wird abgerufen")
         expect(refresh).to_be_disabled()
         assert broker.wait_for(lambda: len(broker.requests()) == 1)
+        expect(page.get_by_test_id("zg-notices")).to_have_text(REQUESTED_NOTICE)
         _shot(
-            page, scheme, width, "abruf-laeuft", "Der Zustand „Wird abgerufen“ ist erkennbar.",
-            page.get_by_test_id("zg-head"),
+            page, scheme, width, "abruf-laeuft",
+            "Runde 8: Der Hinweis sagt „bis zu drei Minuten“ (vorher „einige Minuten“), so lange "
+            "wie thermoctl höchstens auf die Karte wartet. Der Zustand „Wird abgerufen“ ist "
+            "erkennbar.",
+            page.get_by_test_id("zg-notices"),
         )
         broker.gate.set()
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)

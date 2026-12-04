@@ -180,6 +180,49 @@ test('Signalfarbe (Abnahme Runde 8): Abzeichen und Hinweis haben in jedem Fehler
   assert.equal(stateBadge('error').text, 'Fehler');
 });
 
+// Fest im Server: so lange wartet thermoctl auf die Karte, dann gilt der Abruf als ohne Ergebnis.
+const REQUEST_WINDOW_S = Number(
+  /^REQUEST_WINDOW_S = (\d+)$/m.exec(
+    readFileSync(new URL('../../thermoctl/domain/zigbee_map.py', import.meta.url), 'utf8'),
+  )![1],
+);
+const NUMBER_WORDS: Record<string, number> = { ein: 1, eine: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, zehn: 10 };
+/** Alle Zeitangaben eines Textes in Sekunden; eine unbestimmte („einige“, „ein paar“, „wenige“) ergibt NaN. */
+function durations(text: string): number[] {
+  const found: number[] = [];
+  for (const m of text.matchAll(/(\d+|[a-zäöü]+(?: paar)?)\s+(Sekunden?|Minuten?|Stunden?)\b/gi)) {
+    const word = m[1].toLowerCase();
+    const n = /^\d+$/.test(word) ? Number(word) : (NUMBER_WORDS[word] ?? Number.NaN);
+    const unit = m[2].toLowerCase().startsWith('sekunde') ? 1 : m[2].toLowerCase().startsWith('minute') ? 60 : 3600;
+    found.push(n * unit);
+  }
+  return found;
+}
+
+test('Zeitangaben (Abnahme Runde 8): kein Hinweis verspricht weniger als die Wartezeit des Servers', () => {
+  assert.equal(REQUEST_WINDOW_S, 180);
+  const now = T('2026-12-02T05:15:00Z');
+  const timeout = fixture('timeout');
+  const texts: [string, string][] = [
+    ['keine Karte', pageNotice(fixture('none'), now)!.text],
+    ['Abruf läuft', pageNotice(fixture('requested'), now)!.text],
+    ['Zeitüberschreitung ohne Karte', pageNotice({ ...timeout, state: 'none', taken_at: null, nodes: [], links: [] }, now)!.text],
+    ['Zeitüberschreitung mit Recht', pageNotice({ ...timeout, taken_at: null }, now, { connections: true })!.text],
+  ];
+  for (const [name, text] of texts) {
+    const ds = durations(text);
+    assert.ok(ds.length > 0, `${name}: nennt eine Zeit („${text}“)`);
+    for (const d of ds) {
+      assert.ok(!Number.isNaN(d), `${name}: unbestimmte Zeitangabe („${text}“)`);
+      assert.ok(d >= REQUEST_WINDOW_S, `${name}: ${d} s ist weniger als ${REQUEST_WINDOW_S} s („${text}“)`);
+    }
+  }
+  // Der Prüfer selbst: erkennt die alten Angaben als zu kurz bzw. unbestimmt.
+  assert.deepEqual(durations('das dauert je nach Netz etwa eine Minute'), [60]);
+  assert.ok(Number.isNaN(durations('Das kann einige Minuten dauern')[0]));
+  assert.deepEqual(durations('bis zu drei Minuten'), [180]);
+});
+
 test('Hinweis „Nächster Abruf in …“ und aria-describedby des Knopfes hängen an derselben Bedingung', () => {
   const ok = fixture('ok');
   const req = fixture('requested');
