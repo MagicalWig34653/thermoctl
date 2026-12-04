@@ -12,7 +12,7 @@ from starlette.testclient import TestClient
 from tests.test_migrations import _alembic
 from thermoctl.app import create_app
 from thermoctl.config import get_settings
-from thermoctl.db.schema_state import SchemaMismatch, database_heads
+from thermoctl.db.schema_state import SchemaMismatch, check_schema, database_heads
 
 FUTURE = "fffabc123456"
 
@@ -75,6 +75,18 @@ def test_older_app_starts_without_restamping_a_compatible_upgrade(
         assert database_heads(engine) == (FUTURE,)
         with engine.connect() as connection:
             connection.execute(text("SELECT future_note FROM zone"))
+
+        # A valid rollback record covers exactly one database head.
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO alembic_version VALUES ('another_head')"))
+        try:
+            with pytest.raises(SchemaMismatch, match="another_head"):
+                check_schema(engine)
+        finally:
+            with engine.begin() as connection:
+                connection.execute(
+                    text("DELETE FROM alembic_version WHERE version_num = 'another_head'")
+                )
 
         # A manual stamp to the same revision discards the proof. Matching
         # columns and a revision identifier alone cannot authorize rollback.
