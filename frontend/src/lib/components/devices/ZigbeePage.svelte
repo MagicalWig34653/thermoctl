@@ -176,14 +176,19 @@
     const key = (e: KeyboardEvent) => d.key(e.key);
     const down = () => d.pointer(true);
     const up = () => d.pointer(false);
+    const touchStart = () => d.touch(true);
+    const touchEnd = () => d.touch(false);
     el.addEventListener('scroll', scrolled, { passive: true });
     el.addEventListener('wheel', wheel, { passive: true });
     el.addEventListener('keydown', key);
     el.addEventListener('pointerdown', down);
-    // Losgelassen wird oft außerhalb des Bereichs (Ziehen an der Leiste); Wischen endet in Chromium
-    // mit pointercancel.
+    el.addEventListener('touchstart', touchStart, { passive: true });
+    // Losgelassen wird oft außerhalb des Bereichs (Ziehen an der Leiste). Beim Wischen meldet
+    // Chromium pointercancel schon zu Beginn; bis touchend gilt die Berührung als Eingabe.
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
+    window.addEventListener('touchend', touchEnd);
+    window.addEventListener('touchcancel', touchEnd);
     alignment = a;
     return () => {
       observer.disconnect();
@@ -193,6 +198,9 @@
       el.removeEventListener('pointerdown', down);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
+      el.removeEventListener('touchstart', touchStart);
+      window.removeEventListener('touchend', touchEnd);
+      window.removeEventListener('touchcancel', touchEnd);
       alignment = null;
     };
   });

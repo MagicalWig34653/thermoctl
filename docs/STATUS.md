@@ -99,9 +99,12 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   bleibt, springt er nicht mehr, auch nicht nach eigenem Verschieben oder beim Nachladen der Karte. Passt das
   Diagramm zwischendurch ganz hinein (der Browser setzt den Ausschnitt dann auf 0), kommt der erste Ausschnitt beim
   nächsten Schmalerwerden erneut (390 → 1280 → 390 px, Browsertest). Schon 1 px Überstand zählt als verschiebbar.
-  Als eigenes Verschieben zählt ein Scrollen nur nach echter Eingabe am Bereich (Mausrad, gedrückter Zeiger,
-  Pfeil-, Bild- und Pos1/Ende-Tasten; bis 1 s danach), nie das Zurücksetzen durch den Browser, auch wenn es erst nach
-  dem erneuten Schmalerwerden ankommt (Browsertest erzwingt diese Reihenfolge). Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  Als eigenes Verschieben zählt ein Scrollen nur nach echter Eingabe am Bereich: solange ein Zeiger gedrückt ist oder
+  ein Finger den Bereich berührt (touchstart bis touchend), sonst bis 1 s nach Mausrad, Pfeil links/rechts, Bild
+  auf/ab, Pos1/Ende oder dem Loslassen; jedes gezählte Scrollen hält das Fenster 300 ms länger offen (Nachlauf beim
+  Wischen). Eine Größenänderung des Bereichs schließt das Fenster sofort. Das Zurücksetzen durch den Browser zählt
+  so nie, auch wenn es erst nach dem erneuten Schmalerwerden und kurz nach einer Taste ankommt (Browsertests
+  erzwingen beide Reihenfolgen). Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
   Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
   nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
   mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher

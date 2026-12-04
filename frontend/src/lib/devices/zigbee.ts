@@ -125,37 +125,49 @@ export function initialAlignment(el: ScrollArea, target: () => number) {
 
 // Nur Tasten, die seitlich verschieben (können); Pfeil hoch/runter verschieben das Diagramm nicht.
 const SCROLL_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
-/** So lange nach Mausrad, Taste oder Loslassen des Zeigers gilt ein Scroll-Ereignis als Folge davon. */
+/** So lange nach Mausrad, Taste oder Loslassen (Zeiger, Finger) gilt ein Scroll-Ereignis als Folge davon. */
 export const USER_INPUT_WINDOW_MS = 1000;
+/** Um so viel verlängert jedes gezählte Scroll-Ereignis das Fenster (Nachlauf beim Wischen). */
+export const SCROLL_SLIDE_MS = 300;
 
 /** Erkennt eigenes Verschieben am Scrollbereich an echter Eingabe statt am Scroll-Ereignis allein:
  *  Ein Scroll-Ereignis zählt (`onUser`), solange ein Zeiger auf dem Bereich gedrückt ist (Ziehen an
- *  der Leiste, Wischen) oder bis `USER_INPUT_WINDOW_MS` nach Mausrad, einer seitlichen
- *  Verschiebetaste im Bereich (Pfeil links/rechts, Bild auf/ab, Pos1/Ende) oder dem Loslassen des
- *  Zeigers (Nachlaufen beim Wischen). Eine Größenänderung des Bereichs (`resized`) schließt dieses
- *  Fenster sofort: Ein Zurücksetzen durch den Browser kurz nach einer Eingabe ist kein Verschieben
- *  durch den Nutzer. Ein Scrollen durch die Seite selbst oder das Zurücksetzen durch den Browser
- *  zählt nie (Codex-Nachprüfung Runde 7 und zu 69407f26). */
+ *  der Leiste) oder ein Finger ihn berührt (`touch`, von touchstart bis touchend: Chromium meldet
+ *  pointercancel schon zu Beginn des Wischens), oder bis `USER_INPUT_WINDOW_MS` nach Mausrad, einer
+ *  seitlichen Verschiebetaste im Bereich (Pfeil links/rechts, Bild auf/ab, Pos1/Ende) oder dem
+ *  Loslassen. Jedes gezählte Scroll-Ereignis hält das Fenster noch `SCROLL_SLIDE_MS` offen, so
+ *  zählt ein Nachlauf, solange er anhält. Eine Größenänderung des Bereichs (`resized`) schließt
+ *  das Fenster sofort: Ein Zurücksetzen durch den Browser kurz nach einer Eingabe ist kein
+ *  Verschieben durch den Nutzer. Ein Scrollen durch die Seite selbst oder das Zurücksetzen durch
+ *  den Browser zählt nie (Codex-Nachprüfung Runde 7 und zu 69407f26). */
 export function userScrollDetector(onUser: () => void, now: () => number = () => performance.now()) {
   let pointerDown = false;
-  let inputAt = -Infinity;
+  let touching = false;
+  let openUntil = -Infinity;
+  const open = () => { openUntil = now() + USER_INPUT_WINDOW_MS; };
   return {
-    wheel() {
-      inputAt = now();
-    },
+    wheel: open,
     key(key: string) {
-      if (SCROLL_KEYS.has(key)) inputAt = now();
+      if (SCROLL_KEYS.has(key)) open();
     },
     pointer(down: boolean) {
       if (!down && !pointerDown) return;
       pointerDown = down;
-      if (!down) inputAt = now();
+      if (!down) open();
+    },
+    touch(active: boolean) {
+      if (!active && !touching) return;
+      touching = active;
+      if (!active) open();
     },
     resized() {
-      inputAt = -Infinity;
+      openUntil = -Infinity;
     },
     scroll() {
-      if (pointerDown || now() - inputAt <= USER_INPUT_WINDOW_MS) onUser();
+      const t = now();
+      if (!pointerDown && !touching && t > openUntil) return;
+      openUntil = Math.max(openUntil, t + SCROLL_SLIDE_MS);
+      onUser();
     },
   };
 }

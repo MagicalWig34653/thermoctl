@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ApiError } from '../src/lib/api.ts';
 import {
-  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, USER_INPUT_WINDOW_MS, canRefresh, diagramLabel, initialAlignment, userScrollDetector, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
+  DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, LQI_NOTE, SCROLL_SLIDE_MS, USER_INPUT_WINDOW_MS, canRefresh, diagramLabel, initialAlignment, userScrollDetector, initialScrollLeft, formatRemaining, linkStroke, nodesWeakestFirst, pageNotice, pollingDue, sourceText,
   qualityLabel, qualityOfLqi, refreshFailure, stateBadge, throttleRemainingS, waitHintVisible, WEAK_BELOW, GOOD_FROM,
 } from '../src/lib/devices/zigbee.ts';
 import type { ZigbeeMap } from '../src/lib/devices/zigbee-types.ts';
@@ -515,7 +515,8 @@ test('Eigenes Verschieben (Codex-Nachprüfung Runde 7): nur nach echter Eingabe 
   clock.t += USER_INPUT_WINDOW_MS;
   d.scroll();
   assert.equal(user, 7);
-  clock.t += 1;
+  // Jedes gezählte Scrollen hält das Fenster noch SCROLL_SLIDE_MS offen (Nachlauf), danach ist es zu.
+  clock.t += SCROLL_SLIDE_MS + 1;
   d.scroll();
   assert.equal(user, 7);
   // Loslassen eines Zeigers, der nicht auf dem Bereich gedrückt wurde (Klick anderswo), zählt nicht.
@@ -556,6 +557,48 @@ test('Eigenes Verschieben (Codex-Nachprüfung zu 69407f26): eine Größenänderu
     d.scroll();
     assert.equal(user, 1, input);
   }
+});
+
+test('Eigenes Verschieben (Codex-Nachprüfung zu 69407f26): Wischen zählt von touchstart bis zum Ende des Nachlaufs', () => {
+  // Reihenfolge in Chromium: touchstart, pointerdown, kurz darauf pointercancel (der Browser
+  // übernimmt das Wischen), Scrollen, erst etwa 1,5 s später touchend, danach Nachlauf.
+  let user = 0;
+  const clock = { t: 10_000 };
+  const d = userScrollDetector(() => { user += 1; }, () => clock.t);
+  d.touch(true);
+  d.pointer(true);
+  clock.t += 50;
+  d.pointer(false); // pointercancel
+  let expected = 0;
+  for (let i = 0; i < 100; i += 1) { // 1,6 s Wischen mit dem Finger auf dem Bereich
+    clock.t += 16;
+    d.scroll();
+    expected += 1;
+  }
+  assert.equal(user, expected, 'auch mehr als eine Sekunde nach pointercancel');
+  d.touch(false); // touchend
+  for (let i = 0; i < 125; i += 1) { // 2 s Nachlauf, ein Scroll-Ereignis je Bild
+    clock.t += 16;
+    d.scroll();
+    expected += 1;
+  }
+  assert.equal(user, expected, 'Nachlauf länger als eine Sekunde zählt, solange er anhält');
+  clock.t += SCROLL_SLIDE_MS + 1; // Nachlauf vorbei, danach kommt nichts mehr von selbst
+  d.scroll();
+  assert.equal(user, expected);
+  // touchend ohne Berührung des Bereichs (anderswo gewischt) öffnet nichts.
+  clock.t += 60_000;
+  d.touch(false);
+  d.scroll();
+  assert.equal(user, expected);
+  // Eine Größenänderung während des Nachlaufs schließt das Fenster (Zurücksetzen des Browsers).
+  d.touch(true);
+  d.touch(false);
+  d.scroll();
+  assert.equal(user, expected + 1);
+  d.resized();
+  d.scroll();
+  assert.equal(user, expected + 1);
 });
 
 test('Anfangsausschnitt (Codex-Nachprüfung zu 69407f26): ArrowDown, dann schnelles Breit–Schmal, der Ausschnitt kommt wieder', () => {
