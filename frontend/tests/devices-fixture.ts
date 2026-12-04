@@ -33,8 +33,8 @@ export const map: DeviceMap = {
   may_edit: true,
   nodes: [sensor, zone, valve],
   connections: [
-    { id: 'c1', out_port: 'd1.temp', in_port: 'z7.source', zone_port: 'z7.source', device_id: 1, device_name: 'Fühler Wohnzimmer', text: 'Messquelle', zone_id: 7, slot: 'temperature_source', editable: true, from_zone: false, title: 'Fühler Wohnzimmer → Messquelle' },
-    { id: 'c2', out_port: null, in_port: null, zone_port: 'z7.heat', device_id: 2, device_name: 'Ventil', text: 'Heizbefehl', zone_id: 7, slot: 'actuator', editable: true, from_zone: true, title: 'Heizbefehl → Ventil' },
+    { id: 'c1', out_port: 'd1.temp', in_port: 'z7.source', zone_port: 'z7.source', device_id: 1, device_name: 'Fühler Wohnzimmer', text: 'Messquelle', zone_id: 7, slot: 'temperature_source', editable: true, from_zone: false, title: 'Fühler Wohnzimmer → Messquelle', property_name: null },
+    { id: 'c2', out_port: null, in_port: null, zone_port: 'z7.heat', device_id: 2, device_name: 'Ventil', text: 'Heizbefehl', zone_id: 7, slot: 'actuator', editable: true, from_zone: true, title: 'Heizbefehl → Ventil', property_name: null },
   ],
   reasons: ['Falsche Wertart.'],
   rejections: { 'd1.hum': { 'z7.source': 0 } },

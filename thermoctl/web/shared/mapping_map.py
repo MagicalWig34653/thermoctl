@@ -47,10 +47,19 @@ from thermoctl.domain.wall_controller_channels import (
 from thermoctl.web.shared.controllers import require_readable_device
 
 
+def display_title(source: str, device_name: str, display_label: str | None) -> str:
+    """Eine Anzeigelinie, gleich in Erfolgsmeldung und Verbindungszeile.
+
+    `source` ist „Gerät: Ausgang“ bzw. „Raum: Ausgang“ mit dem Wort, das der Ausgang in Liste
+    und Karte trägt; `display_label` die Beschriftung des Eingangs („Anzeige: Temperatur“).
+    """
+    return f"{source} → {device_name} ({display_label})"
+
+
 def connection_title(c: Connection) -> str:
     """Lesbarer Name einer Verbindung in Richtung des Datenflusses (Ausgang → Eingang)."""
     if c.slot == DISPLAY_SLOT:
-        return f"{c.text} → {c.device_name} (Anzeige {c.property_name})"
+        return display_title(c.text, c.device_name, c.in_label)
     if c.from_zone:
         return f"{c.text} → {c.device_name}"
     return f"{c.device_name} → {c.text}"
@@ -266,7 +275,7 @@ def _connect_display(
         )
     ) is not None:
         return no_outcome(
-            f"'{device.display_name}' zeigt über {inp.property_name} schon einen Wert an. Lösen "
+            f"'{device.display_name}' zeigt über '{inp.label}' schon einen Wert an. Lösen "
             "Sie die vorhandene Verbindung zuerst; ist sie hier nicht zu sehen, gehört sie zu "
             "einem Raum, den Sie nicht ändern dürfen.",
             "connection_rejected",
@@ -323,8 +332,9 @@ def _connect_display(
         return no_outcome(str(exc), "channel_invalid")
     return MapOutcome(
         ok=True,
-        message=f"Verbunden: {out.node_name} ({out.label}) → {device.display_name} "
-        f"(Anzeige {inp.property_name}).{DISPLAY_CONNECTED_NOTE}",
+        message=f"Verbunden: "
+        f"{display_title(f'{out.node_name}: {out.label}', device.display_name, inp.label)}."
+        f"{DISPLAY_CONNECTED_NOTE}",
     )
 
 

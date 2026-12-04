@@ -183,7 +183,8 @@
       "Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert",
       "nicht mehr). Ein verspäteter Zustand von vor dem „Aus“ verwirft einen nach „Heizen“ angenommenen Sollwert",
       "- **Matter-Bridge (unveröffentlicht, Karte A5D2FCA5):** Meldet thermoctl innerhalb der 500 ms nach „Heizen“ ein",
-      "Geräts ohne Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit andocken; Kalibrierung"
+      "keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.",
+      "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchte an der"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",

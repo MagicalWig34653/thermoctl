@@ -167,7 +167,9 @@ def test_a_sensor_can_be_docked_to_the_display_in_the_device_map(
     assert len(lines) == 1
     assert lines[0]["out_port"] == out_port
     assert lines[0]["editable"] is True
-    assert "remote_temperature" in lines[0]["title"]
+    # Runde 2, B2: Alltagssprache statt Rohname.
+    word = _port(graph, out_port)["label"]
+    assert lines[0]["title"] == f"fuehler-a: {word} → eink-bad (Anzeige: Temperatur)"
 
 
 def test_the_zone_actual_temperature_can_be_docked_to_the_display(
@@ -867,3 +869,52 @@ def test_the_humidity_channel_kind_migration_adds_only_and_goes_back(migrations_
             assert db.execute(text(count)).scalar() == 1
     finally:
         engine.dispose()
+
+
+# ---- Runde 2, B2: Beschriftungen in Alltagssprache, eine Quelle trägt einen Namen ------------------
+
+
+def test_display_inputs_carry_everyday_labels_and_the_raw_name_only_in_the_tooltip(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    graph = _map(_manage(client_als, world.a))
+    for name, label in (("remote_temperature", "Anzeige: Temperatur"), ("remote_humidity", "Anzeige: Luftfeuchte")):
+        port = _port(graph, property_port_id(eink.id, name))
+        assert (port["label"], port["property_name"]) == (label, name)
+        assert f"({name})" in str(port["tooltip"]), port["tooltip"]
+    # Die übrigen Felder behalten ihren Rohnamen: sie erscheinen nur hinter „technische Werte zeigen“.
+    assert _port(graph, property_port_id(eink.id, "comfort_temperature_min"))["label"] == "comfort_temperature_min"
+
+
+def test_the_success_message_and_the_connection_row_name_the_source_alike(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+    graph = _map(client)
+    for capability_code, name, display in (
+        ("temperature", "remote_temperature", "Anzeige: Temperatur"),
+        ("humidity", "remote_humidity", "Anzeige: Luftfeuchte"),
+    ):
+        out_port = f"dev-{world.sensor.id}-{capability_code}"
+        word = _port(graph, out_port)["label"]  # so heißt der Ausgang in Liste und Karte
+        title = f"fuehler-a: {word} → eink-bad ({display})"
+        response = _connect(client, out_port, property_port_id(eink.id, name))
+        assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+        assert response.json()["message"].startswith(f"Verbunden: {title}."), response.json()  # type: ignore[attr-defined]
+        row = next(c for c in _map(client)["connections"] if c["in_port"] == property_port_id(eink.id, name))  # type: ignore[attr-defined]
+        assert (row["title"], row["property_name"]) == (title, name)
+    # Eine Zone als Quelle: dasselbe Muster, das Wort ist der Name des Zonen-Ausgangs.
+    _call(client, "POST", "/ui-api/devices/map/disconnect", {"connection_id": row["id"]})
+    eink2 = _snzb(session, "eink-flur")
+    zone_mit_fuehler(session, world.a, eink2)
+    response = _connect(client, zone_port_id(world.a.id, "room_temperature"), property_port_id(eink2.id, "remote_temperature"))
+    assert response.json()["message"].startswith("Verbunden: Wohnen: Raumtemperatur → eink-flur (Anzeige: Temperatur).")  # type: ignore[attr-defined]
+    gone = _call(client, "POST", "/ui-api/devices/map/disconnect", {"connection_id": next(
+        c["id"] for c in _map(client)["connections"] if c["in_port"] == property_port_id(eink2.id, "remote_temperature")  # type: ignore[attr-defined]
+    )})
+    assert gone.json()["message"].startswith("Verbindung gelöst: Wohnen: Raumtemperatur → eink-flur (Anzeige: Temperatur).")

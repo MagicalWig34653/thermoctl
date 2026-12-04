@@ -12,6 +12,11 @@ export function portIndex(map: DeviceMap): Map<string, MapPort> {
 
 /** Warum `from` nicht mit `to` verbunden werden darf -- aus den Tabellen des Servers --,
  *  oder `null`, wenn sie passen. */
+/** Beschriftung eines Anschlusses; mit „technische Werte zeigen“ dazu der Rohname des Felds. */
+export function portLabel(p: MapPort, technical: boolean): string {
+  return technical && p.property_name && p.property_name !== p.label ? `${p.label} (${p.property_name})` : p.label;
+}
+
 export function rejectionReason(map: DeviceMap, from: MapPort, to: MapPort): string | null {
   if (from.id === to.id) return 'Ein Anschluss kann nicht mit sich selbst verbunden werden.';
   // Wie `can_connect`: der erste technische Anschluss entscheidet; trägt er eine eigene Sperre

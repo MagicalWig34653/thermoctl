@@ -9,7 +9,7 @@
     foldAll, matchesSearch, nodeHeight, nodeRects, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
     type Placement, type Point, type View,
   } from '$lib/devices/geometry';
-  import { drawnLines, nodeDeviceId, portIndex, rejectionReason, valvesOfDevice, zoneName } from '$lib/devices/map-logic';
+  import { drawnLines, nodeDeviceId, portIndex, portLabel, rejectionReason, valvesOfDevice, zoneName } from '$lib/devices/map-logic';
   import type { DevicesClient } from '$lib/devices/client';
   import { LayoutSync, type SyncState } from '$lib/devices/layout';
   import { loadPrefs, savePrefs, type MapPrefs } from '$lib/devices/storage';
@@ -600,7 +600,7 @@
               {#each list as port, i (port.id)}
                 {@const state = portState(port)}
                 <div class="dm-row" data-dir={port.direction} data-technical={port.technical} style:top={`${HEAD_H + i * ROW_H}px`}>
-                  <span class="dm-label" title={port.tooltip || port.label}>{port.label}</span>
+                  <span class="dm-label" title={port.tooltip || port.label}>{portLabel(port, technical)}</span>
                   <button
                     type="button"
                     class="dm-port {kindClass(port.kind)}"

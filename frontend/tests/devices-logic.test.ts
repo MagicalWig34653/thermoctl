@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApiError } from '../src/lib/api.ts';
 import { deviceFailure, failureText } from '../src/lib/devices/errors.ts';
-import { drawnLines, modeLabel, nodeDeviceId, portIndex, rejectionReason, undrawnConnections, valvesOfDevice } from '../src/lib/devices/map-logic.ts';
+import { drawnLines, modeLabel, nodeDeviceId, portIndex, portLabel, rejectionReason, undrawnConnections, valvesOfDevice } from '../src/lib/devices/map-logic.ts';
 import { EMPTY_PREFS, STORAGE_KEY, loadPrefs, parsePrefs, savePrefs } from '../src/lib/devices/storage.ts';
 import { map, sensor } from './devices-fixture.ts';
 
@@ -22,6 +22,15 @@ test('ein technischer Eingang mit eigener Sperre nennt seinen Grund statt des al
   assert.equal(rejectionReason(map, comfort, p.get('d1.temp')!), comfort.blocked_reason);
   // Ohne eigene Sperre bleibt es beim allgemeinen Satz.
   assert.equal(rejectionReason(map, p.get('d1.battery')!, comfort), map.technical_reason);
+});
+
+test('ein Anzeige-Eingang heißt in Alltagssprache, der Rohname nur mit „technische Werte zeigen“', () => {
+  const display = { ...portIndex(map).get('d1.temp')!, label: 'Anzeige: Temperatur', property_name: 'remote_temperature' };
+  assert.equal(portLabel(display, false), 'Anzeige: Temperatur');
+  assert.equal(portLabel(display, true), 'Anzeige: Temperatur (remote_temperature)');
+  // Ein Feld, das schon so heißt, bekommt den Namen nicht doppelt.
+  const raw = { ...display, label: 'comfort_temperature_min', property_name: 'comfort_temperature_min' };
+  assert.equal(portLabel(raw, true), 'comfort_temperature_min');
 });
 
 test('gezeichnet werden nur Linien mit beiden sichtbaren Anschlüssen', () => {

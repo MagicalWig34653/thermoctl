@@ -6,26 +6,32 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Telemetrie von FastAPI 0.165 (`get_logger`-Signatur); jede Anfrage endete in 500, der
   Docker-Smoke und die N−1-Prüfung wurden rot. Aufheben, sobald FastAPI angepasst ist
   (Kommentar in `pyproject.toml`).
-- **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981):** In der Gerätekarte lässt sich
-  ein Fühler (Ausgang „Temperatur“) oder die Raumtemperatur/der Sollwert eines Raums an die
-  Temperatur-Anzeige (`remote_temperature`, °C) und die Luftfeuchte eines Fühlers an die
-  Feuchte-Anzeige (`remote_humidity`, %, Kanalart `sensor_humidity`, Migration `b7e2d4a1c9f3`)
-  eines Geräts ohne Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit andocken
-  (`DISPLAY_KIND_BY_PROPERTY`). Alle übrigen beschreibbaren Felder eines solchen Anzeigegeräts
-  (Kalibrierung, Komfortgrenzen, …) sind technisch und mit „Kein Anzeigewert …“ gesperrt, vor und
-  nach dem Andocken gleich; die Aktor-Sperre erscheint dort nur, wenn das Gerät wirklich irgendwo
-  Aktor ist. Kein Weg zu einem Anzeigegerät endet mehr in „nicht gespeichert“. Ein vorhandener Kanal (auch einer fremden Zone) wird nie
-  still überschrieben. Gespeichert wird ein Schreibkanal des Bediengeräts (Rolle `controller`
-  kommt automatisch dazu, nie `actuator`); je Anzeige genau eine Quelle. Mit dem Wert geht
-  `remote_sensors_state: enable` mit, außer ein eigener Kanal setzt den Schalter. Schlafende
-  Batteriegeräte: Meldet sich das Gerät und sein Zustand zeigt den geschickten Wert noch nicht, schickt
-  thermoctl ihn erneut (nur Anzeigewerte), höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne
-  Warteschlange.
-  Echo-Toleranz: 0,05 °C, Feuchte 0,5 % (`ECHO_TOLERANCE`); Wert und Echo kommen aus
-  `domain/wall_controller_channels.py` (`channel_value`, `echoed`).
+- **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981, Runde 2):** In der Gerätekarte
+  lässt sich ein Fühler oder die Raumtemperatur/der Sollwert eines Raums an die Temperatur-Anzeige
+  (`remote_temperature`, °C) und die Luftfeuchte eines Fühlers an die Feuchte-Anzeige
+  (`remote_humidity`, %, Kanalart `sensor_humidity`, Migration `b7e2d4a1c9f3`) andocken
+  (`DISPLAY_KIND_BY_PROPERTY`). Anzeigegerät heißt: mindestens ein solcher Eingang, und
+  keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.
+  Alle übrigen beschreibbaren Felder eines Anzeigegeräts (Kalibrierung, Komfortgrenzen, …) sind
+  technisch und mit „Kein Anzeigewert …“ gesperrt, vor und nach dem Andocken gleich. Die
+  Sperre für Schreibkanäle erscheint dort nur, wenn das Gerät wirklich irgendwo
+  Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchte an der
+  Temperatur-Anzeige wird mit „Passt nicht: … zeigt Temperatur, … liefert Luftfeuchte“ abgelehnt.
+  Beschriftung: „Anzeige: Temperatur“/„Anzeige: Luftfeuchte“, der Rohname steht im Tooltip und
+  hinter „technische Werte zeigen“ (Karte und Liste, ein gemeinsamer Schalter im Browser).
+  Erfolgsmeldung und Verbindungszeile nennen die Quelle gleich, mit dem Wort ihres Ausgangs
+  („Fühler: Temperaturmessung → E-Ink (Anzeige: Temperatur)“).
+  Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
+  ein Schreibkanal des Bediengeräts (Rolle `controller` kommt automatisch dazu, nie `actuator`);
+  je Anzeige genau eine Quelle. Mit dem Wert geht `remote_sensors_state: enable` mit, außer ein
+  eigener Kanal setzt den Schalter. Schlafende Batteriegeräte: Meldet sich das Gerät und sein
+  Zustand zeigt den geschickten Wert noch nicht, schickt thermoctl ihn erneut (nur Anzeigewerte),
+  höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne Warteschlange. Echo-Toleranz 0,05 °C,
+  Feuchte 0,5 % (`ECHO_TOLERANCE`); Wert und Echo kommen aus `domain/wall_controller_channels.py`
+  (`channel_value`, `echoed`).
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`
-  ist nicht angebunden (thermoctl misst keinen Luftdruck). Test: `tests/test_display_channel_snzb02ul.py`,
-  Browser `browser_tests/test_display_channel.py`.
+  ist nicht angebunden (thermoctl misst keinen Luftdruck). Test:
+  `tests/test_display_channel_snzb02ul.py`, Browser `browser_tests/test_display_channel.py`.
 - **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
   `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
   Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in

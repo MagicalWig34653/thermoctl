@@ -16,7 +16,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   (`remote_sensors_state`) und schickt den Wert erneut, wenn sich das schlafende Batteriegerät meldet.
   Auch die Luftfeuchte eines Fühlers lässt sich an die Feuchte-Anzeige (`remote_humidity`) andocken;
   die übrigen Felder des Geräts (Komfortgrenzen, Kalibrierung) sind als technisch markiert und mit
-  Begründung gesperrt. Nur am eigenen Zigbee2MQTT. **Beim Upgrade:** Eine Migration ergänzt die
+  Begründung gesperrt. Die Eingänge heißen „Anzeige: Temperatur“ und „Anzeige: Luftfeuchte“ (der
+  Feldname nur noch mit „technische Werte zeigen“, jetzt auch in der Liste). Nur am eigenen Zigbee2MQTT. **Beim Upgrade:** Eine Migration ergänzt die
   Kanalart „Luftfeuchte eines Geräts“ (nur eine neue Zeile).
 - **Rechte „Betrieb der Anlage“:** Die Beschreibung sagt jetzt, dass das Recht für die
   Fernüberwachung nur liest und nichts ändert.

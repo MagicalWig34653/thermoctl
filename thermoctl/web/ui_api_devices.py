@@ -545,6 +545,8 @@ def _map_json(session: Session, graph: MappingMap, zones: list[Zone], editable: 
                 "editable": c.editable,
                 "from_zone": c.from_zone,
                 "title": connection_title(c),
+                # Nur Anzeigelinien: der Rohname des beschriebenen Felds (für „technische Werte“).
+                "property_name": c.property_name,
             }
             for c in graph.connections
         ],

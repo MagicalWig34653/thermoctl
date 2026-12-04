@@ -77,6 +77,8 @@ export interface MapConnection {
   editable: boolean;
   from_zone: boolean;
   title: string;
+  /** Nur Anzeigelinien: Rohname des beschriebenen Felds (sichtbar mit „technische Werte zeigen“). */
+  property_name: string | null;
 }
 
 export interface ValveMode {

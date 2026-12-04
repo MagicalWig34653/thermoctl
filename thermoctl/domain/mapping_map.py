@@ -284,8 +284,10 @@ class Connection:
     editable: bool
     # Läuft von der Zone zum Gerät (Heizbefehl, Sollwert, Raumtemperatur) statt vom Gerät zur Zone.
     from_zone: bool = False
-    # Nur Anzeigelinien (`slot == DISPLAY_SLOT`): die beschriebene Eigenschaft des Geräts.
+    # Nur Anzeigelinien (`slot == DISPLAY_SLOT`): die beschriebene Eigenschaft des Geräts und
+    # die Beschriftung ihres Eingangs („Anzeige: Temperatur“).
     property_name: str | None = None
+    in_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -614,15 +616,19 @@ def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: se
             tooltip = _tooltip("in", kind, prop.name)
             display = is_display(device.id, prop)
             technical = False
+            label = prop.name
             if display:
                 # Kein Bediengerät nötig: Verbinden macht das Gerät dazu (Rolle, nie Aktor).
                 blocked = DISPLAY_ACTUATOR_REASON if device.id in actuator_anywhere else None
+                # Alltagssprache in Liste und Karte; der Rohname steht im Tooltip (und hinter
+                # „technische Werte zeigen“, das macht die Seite).
+                label = f"Anzeige: {KIND_LABELS[kind]}"
                 tooltip = (
-                    "Eingang: Anzeige. thermoctl schickt hierhin die Temperatur eines Fühlers oder "
-                    "die Ist-Temperatur oder den Sollwert einer Zone -- nur zum Ablesen."
+                    f"Eingang: Anzeige ({prop.name}). thermoctl schickt hierhin die Temperatur eines "
+                    "Fühlers oder die Ist-Temperatur oder den Sollwert einer Zone -- nur zum Ablesen."
                     if kind == "temperature"
-                    else "Eingang: Anzeige. thermoctl schickt hierhin die Luftfeuchte eines Fühlers "
-                    "-- nur zum Ablesen."
+                    else f"Eingang: Anzeige ({prop.name}). thermoctl schickt hierhin die Luftfeuchte "
+                    "eines Fühlers -- nur zum Ablesen."
                 )
             elif device.id in display_devices:
                 technical, blocked = True, NOT_A_DISPLAY_REASON
@@ -642,7 +648,7 @@ def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: se
                     node_name=device.display_name,
                     direction="in",
                     kind=kind,
-                    label=prop.name,
+                    label=label,
                     tooltip=tooltip,
                     capability=None,
                     device_id=device.id,
@@ -867,7 +873,7 @@ def _display_connections(
     display_ports = {
         (p.device_id, p.property_name): p for p in ports if p.display and p.device_id is not None
     }
-    port_ids = {p.id for p in ports}
+    port_by_id = {p.id: p for p in ports}
     zone_by_id = {zone.id: zone for zone in zones}
     names = {i: n for i, n in session.execute(select(Device.id, Device.display_name))}
     zone_slot = {kind: slot for slot, kind in DISPLAY_KIND_BY_ZONE_SLOT.items()}
@@ -899,13 +905,16 @@ def _display_connections(
             source_capability = SENSOR_KINDS[kind.code]
             out_id = _device_port_id(channel.source_device_id, source_capability)
             source_name = names.get(channel.source_device_id, str(channel.source_device_id))
-            text = f"{source_name}: {KIND_LABELS[source_capability]}"
+            # Dasselbe Wort wie am Ausgang in Liste und Karte (und in der Erfolgsmeldung).
+            source_port = port_by_id.get(out_id)
+            word = source_port.label if source_port is not None else KIND_LABELS[source_capability]
+            text = f"{source_name}: {word}"
         else:
             continue  # feste Werte und Sollwert-Kanäle ohne Anzeige-Eingang: Seite „Bediengeräte"
         result.append(
             Connection(
                 id=f"chan-{channel.id}",
-                out_port_id=out_id if out_id in port_ids else None,
+                out_port_id=out_id if out_id in port_by_id else None,
                 in_port_id=port.id,
                 zone_port_id=zone_port_id(zone.id, DISPLAY_SLOT),
                 device_id=channel.device_id,
@@ -916,6 +925,7 @@ def _display_connections(
                 editable=zone.id in editable_zone_ids,
                 from_zone=True,
                 property_name=channel.property_name,
+                in_label=port.label,
             )
         )
     return result
