@@ -34,8 +34,9 @@ die die beiden Gründe `migration-…` brauchen.
    SQLite nutzt seine Online-Backup-API und prüft die eigenständige Kopie mit
    `PRAGMA integrity_check`. MariaDB nutzt `mariadb-dump --single-transaction`
    für das InnoDB-Anwendungsschema. Beide sichern unter der Migrationssperre.
-   Der Datenpunkt ist erst nach vollständiger Prüfung und Ablage sichtbar. Die
-   zwei zuletzt erstellten Datenpunkte bleiben erhalten. Die Reihenfolge
+   Der Datenpunkt ist erst nach vollständiger Prüfung und Ablage sichtbar. Zwei
+   Datenpunkte bleiben erhalten: der neue und der von vor dem laufenden Update
+   (siehe unten), sonst der zuletzt davor erstellte. Die Reihenfolge
    kommt aus einem Zähler im Manifest, nicht aus der Uhrzeit im Namen: Ein
    Gateway ohne RTC kann vor dem NTP-Abgleich eine zu frühe Zeit haben, der
    gerade erstellte Datenpunkt wird trotzdem nie wegrotiert. Vorab prüft der
@@ -46,7 +47,10 @@ die die beiden Gründe `migration-…` brauchen.
    `-- Dump completed` als vollständig.
 3. Der Watchdog merkt sich die zurückgegebene `datenpunkt`-Kennung.
    `kopplung freigeben` hebt beim bestätigten Update oder nach beendetem
-   Rückfall die Sperre auf. Der Befehl öffnet selbst kein Funkfenster.
+   Rückfall die Sperre auf und schließt das Update-Fenster (unten). Der Befehl
+   öffnet selbst kein Funkfenster. Er liest dafür die Datenbankkonfiguration und
+   endet bei MariaDB mit Code 1, solange der Server nicht erreichbar ist (die
+   Sperre ist dann schon aufgehoben; Aufruf wiederholen).
 
 Auf einem verwalteten Gateway nutzen alle Anlernaufrufe
 `kopplung oeffnen --sekunden 60` mit derselben Ablage. Das Gateway muss die
@@ -154,24 +158,35 @@ Versionstabelle schon wieder auf `head` steht).
 Hat die neue Version eine mit `n_minus_1_ausnahme` gekennzeichnete Migration
 **erfolgreich** ausgeführt und scheitert der Probestart danach noch **im
 Beobachtungsfenster**, ruft der Watchdog denselben Einmal-Container mit
-`--grund migration-nicht-rueckfallfaehig` auf. Der Befehl spielt nur zurück,
-wenn zwischen dem Migrationsstand des Datenpunkts (Feld `revision` im Manifest)
-und dem der DB eine so gekennzeichnete Migration liegt oder ein früherer Versuch
-dieser Wiederherstellung unvollständig blieb. Er nimmt dafür nur den jüngsten
-Datenpunkt. Steht die DB schon wieder auf dessen Migrationsstand (Wiederholung,
-verlorener Exitcode), endet er mit 0, ohne sie anzufassen. **Das Beobachtungsfenster prüft er
-nicht**: Wer den Grund angibt, sagt zu, dass es noch läuft; alle Daten seit dem
-Datenpunkt gehen verloren (`verlustminuten`).
+`--grund migration-nicht-rueckfallfaehig` auf. Der Befehl nimmt dafür **nur den
+Datenpunkt von vor dem Update** und spielt ihn nur zurück, wenn zwischen dessen
+Migrationsstand (Feld `revision` im Manifest) und dem der DB eine so
+gekennzeichnete Migration liegt oder ein früherer Versuch dieser
+Wiederherstellung unvollständig blieb. Steht die DB schon wieder auf diesem
+Stand (Wiederholung, verlorener Exitcode), endet er mit 0, ohne sie anzufassen.
+**Das Beobachtungsfenster prüft er nicht**: Wer den Grund angibt, sagt zu, dass
+es noch läuft; alle Daten seit dem Datenpunkt gehen verloren (`verlustminuten`).
 
-Zwischen dem Datenpunkt eines Updates und dessen Bestätigung oder Rückfall läuft
-**kein weiteres `erstellen`** (auch nicht, wenn der Watchdog nach einem
-Stromausfall Schritte wiederholt): Der neue Punkt trüge schon den migrierten
-Stand.
+Welcher Punkt der „von vor dem Update“ ist, bestimmt der Befehl selbst: Zum
+Fenster gehören die Punkte, die derselbe Code (Feld `code_head`) seit dem letzten
+`kopplung freigeben` aufgenommen hat, als die DB noch nicht auf seinem `head`
+stand. Der erste nennt den Stand vor dem Update; von den Punkten mit diesem Stand
+gilt der jüngste. Ein weiteres `erstellen` während des Updates (etwa nach einem
+Stromausfall) ändert daran nichts: Der neue Punkt wird mit Code 1 abgelehnt, die
+Meldung nennt den richtigen, und die Rotation behält diesen neben dem neuen. Das
+gilt auch für `migration-fehlgeschlagen` mit einem Punkt, der schon eine
+gekennzeichnete Migration enthält.
 
-Bekannte Grenzen: Bei MariaDB verwirft `kopplung freigeben` den Dump des
-ersetzten Stands auch bei offener Wiederherstellung (der Datenpunkt bleibt). Wird
-`db-beschaedigt` nach vollem Erfolg wiederholt, endet der Befehl mit Code 1
-(„keine Beschädigung“), die Datenbank bleibt unversehrt.
+Deshalb ruft der Watchdog `kopplung freigeben` **nach jeder Bestätigung und nach
+jedem abgeschlossenen Rückfall** auf, auch ohne Funkspeicher. Das schließt das
+Fenster; danach lehnt der Grund ab. Solange eine Wiederherstellung unvollständig
+ist, gibt der Befehl nur die Kopplung frei: Das Fenster bleibt offen, und der
+ersetzte Stand (bei MariaDB der Dump) bleibt erhalten. Unterbleibt der Aufruf,
+gilt bei gleichem `code_head` weiter der ältere Punkt; ein neuerer wird
+abgelehnt, nie still zurückgespielt.
+
+Bekannte Grenze: Wird `db-beschaedigt` nach vollem Erfolg wiederholt, endet der
+Befehl mit Code 1 („keine Beschädigung“), die Datenbank bleibt unversehrt.
 
 Liegt ein ersetzter Stand in einem Verzeichnis, in dem das Dienstkonto nicht
 löschen darf (etwa ein Funkspeicher eines root-Dienstes), bleibt er in
@@ -181,7 +196,8 @@ Der ersetzte Stand geht nicht verloren. SQLite-Datei und Funkspeicher wandern
 in ein Verzeichnis `.vor-wiederherstellung-*` neben dem Ziel, bei MariaDB
 entsteht vorher ein Dump in der Ablage. Die Ausgabe nennt diese Orte in
 `vorheriger_stand`. Sie werden beim nächsten erfolgreichen `erstellen` oder
-bei `kopplung freigeben` verworfen. Bis dahin lässt sich eine fälschlich
+bei `kopplung freigeben` verworfen (nicht bei unvollständiger
+Wiederherstellung). Bis dahin lässt sich eine fälschlich
 ausgelöste Wiederherstellung von Hand zurücknehmen.
 
 MariaDB benötigt die Clients `mariadb-dump` und `mariadb` (im thermoctl-Abbild
