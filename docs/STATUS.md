@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
+  antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
+  Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
 - **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
   `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
   Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
