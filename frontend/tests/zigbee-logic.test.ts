@@ -84,13 +84,13 @@ test('Nachladen nur während „requested“ und höchstens drei Minuten', () =>
   assert.equal(pollingDue('error', false), false);
 });
 
-test('Abruf ohne Antwort (request_timed_out): nicht „Aktuell“, deutlicher Hinweis mit Stand, Knopf bedienbar', () => {
+test('Abruf ohne Ergebnis (request_timed_out): nicht „Aktuell“, deutlicher Hinweis mit Stand, Knopf bedienbar', () => {
   const m = fixture('timeout');
   assert.equal(m.request_timed_out, true);
   assert.equal(m.state, 'ok');
   const b = stateBadge(m.state, m.request_timed_out);
   assert.notEqual(b.text, 'Aktuell');
-  assert.equal(b.text, 'Veraltet – Abruf ohne Antwort');
+  assert.equal(b.text, 'Veraltet – Abruf ohne Ergebnis');
   assert.equal(b.tone, 'error');
   const n = pageNotice(m, T('2026-12-02T05:03:00Z'))!;
   assert.equal(n.tone, 'warn');
@@ -104,7 +104,7 @@ test('Abruf ohne Antwort (request_timed_out): nicht „Aktuell“, deutlicher Hi
   assert.match(pageNotice({ ...m, taken_at: null }, 0)!.text, /Es liegt noch keine Karte vor/);
 });
 
-test('Abruf ohne Antwort (Abnahme Runde 6): was passiert ist, mögliche Gründe ohne Gewissheit, was zu tun ist', () => {
+test('Abruf ohne Ergebnis (Abnahme Runde 6): was passiert ist, mögliche Gründe ohne Gewissheit, was zu tun ist', () => {
   const m = fixture('timeout');
   const now = T('2026-12-02T05:15:00Z');
   // Codex-Kreuzreview Runde 7: „keine verwertbare Antwort“ -- auch eine empfangene, aber unbrauchbare
@@ -181,7 +181,7 @@ test('Fehler beim Abruf: 429 nennt die Restzeit, 503 den Grund, beides aus dem v
 
 test('Statusabzeichen und Hinweise für alle vier Zustände', () => {
   assert.equal(stateBadge('none').text, 'Keine Karte');
-  assert.equal(stateBadge('none', true).text, 'Abruf ohne Antwort');
+  assert.equal(stateBadge('none', true).text, 'Abruf ohne Ergebnis');
   assert.equal(stateBadge('requested').text, 'Wird abgerufen');
   assert.equal(stateBadge('ok').text, 'Aktuell');
   assert.equal(stateBadge('error').text, 'Fehler');

@@ -244,7 +244,7 @@ export type Tone = 'ok' | 'neutral' | 'error';
 
 export function stateBadge(state: ZigbeeMapState, timedOut = false): { text: string; tone: Tone } {
   if (timedOut) {
-    return { text: state === 'none' ? 'Abruf ohne Antwort' : 'Veraltet – Abruf ohne Antwort', tone: 'error' };
+    return { text: state === 'none' ? 'Abruf ohne Ergebnis' : 'Veraltet – Abruf ohne Ergebnis', tone: 'error' };
   }
   switch (state) {
     case 'ok': return { text: 'Aktuell', tone: 'ok' };
@@ -274,7 +274,7 @@ const CONNECTIONS_LABEL = (() => {
   return `${area?.label ?? 'System & Betrieb'} › ${page?.label ?? 'Verbindungen'}`;
 })();
 
-// Abruf ohne Antwort (`request_timed_out`). Sicher ist nur: thermoctl hat die Anfrage über MQTT
+// Abruf ohne Ergebnis (`request_timed_out`). Sicher ist nur: thermoctl hat die Anfrage über MQTT
 // abgeschickt (sonst gäbe es keinen Zeitstempel der Anfrage, `request_map`), und nach
 // `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch erkannter Fehler. Eine empfangene, aber
 // unbrauchbare Antwort verwirft der Server und endet genauso, daher „keine verwertbare Antwort“.

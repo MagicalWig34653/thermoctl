@@ -474,7 +474,7 @@ def test_unanswered_request_is_not_shown_as_current(
     backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=None))
     page, errors = _open(browser, live_server, "light", 1100, backend)
     try:
-        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Antwort")
+        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
         expect(page.get_by_test_id("zg-notices")).to_contain_text(
             f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte."
         )
@@ -488,7 +488,7 @@ def test_unanswered_request_is_not_shown_as_current(
         page.context.close()
 
 
-# Abruf ohne Antwort (Abnahme Runde 6, gekürzt im Codex-Kreuzreview Runde 7): was passiert ist
+# Abruf ohne Ergebnis (Abnahme Runde 6, gekürzt im Codex-Kreuzreview Runde 7): was passiert ist
 # („keine verwertbare Antwort“: auch eine unbrauchbare Antwort endet so), mögliche Gründe, was zu
 # tun ist.
 TIMEOUT_HEAD = (
@@ -529,7 +529,7 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
     backend = Backend(fixture("timeout", taken_ago_s=900, next_in_s=120))
     page, errors = _open(browser, live_server, scheme, width, backend)
     try:
-        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Antwort")
+        expect(page.get_by_test_id("zg-state")).to_have_text("Veraltet – Abruf ohne Ergebnis")
         notices = page.get_by_test_id("zg-notices")
         expect(notices).to_have_text(
             f"{TIMEOUT_HEAD} Stand der Karte: vor 15 Minuten. Angezeigt wird die ältere Karte. "
@@ -889,13 +889,13 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
             # keine Einstellung dafür. Deshalb nur auf Wunsch (Abnahmebilder), sonst übernimmt der
             # Fixture-Test oben den Text.
             expect(page.get_by_test_id("zg-state")).to_have_text(
-                "Abruf ohne Antwort", timeout=195_000,
+                "Abruf ohne Ergebnis", timeout=195_000,
             )
             for scheme, width in SCHEMES:
                 timed_out, shot_errors = _open(browser, server, scheme, width)
                 try:
                     expect(timed_out.get_by_test_id("zg-state")).to_have_text(
-                        "Abruf ohne Antwort"
+                        "Abruf ohne Ergebnis"
                     )
                     notices = timed_out.get_by_test_id("zg-notices")
                     expect(notices).to_have_text(
@@ -905,7 +905,7 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
                     _shot(
                         timed_out, scheme, width, "zeitueberschreitung",
                         "Keine verwertbare Antwort von Zigbee2MQTT (echter Ablauf: thermoctl "
-                        "hat 180 s gewartet). Oben „Abruf ohne Antwort“ in Rot; der Hinweis sagt, "
+                        "hat 180 s gewartet). Oben „Abruf ohne Ergebnis“ in Rot; der Hinweis sagt, "
                         "was passiert ist, dass noch keine Karte vorliegt, mögliche Gründe ohne "
                         "einen als sicher hinzustellen und was zu tun ist; „System & Betrieb › "
                         "Verbindungen“ ist ein Link. Daneben „Erneut abrufbar in …“ beim "
