@@ -8,11 +8,14 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Reichweite: `docs/session-commit-reichweite.md`, Entscheidung: `docs/entscheidungen.md`. Test:
   `tests/test_session_commit_before_response.py` (prüft auch, dass neue Routen den Scope setzen).
 
+- **Konzept Wand-Panel mit eigenem Display im WLAN des Dongle Max (Karte 5E4E7658, Fassung 4b vom 5.12.2026, nur Konzept, Variante vom Projektinhaber in Frage 76556C5D gewählt: Dongle-AP, Zigbee über Ethernet, USB für Strom und Rückfall):** [konzept-wandtablet.md](konzept-wandtablet.md). Hauptweg Sonoff NSPanel EU mit offener Firmware (ESPHome) über die vorhandene MQTT-Schnittstelle, zum Vergleich NSPanel Pro und Shelly Wall Display X2i (Android, Kiosk-Ansicht im Browser) und ein ESP32-S3-Panel 480 × 480 als Bankmuster; die Tablett-Linie bleibt Rückfall. **Netz (neu, Entscheidung des Projektinhabers im Review 26FC3E4D):** Die Panels kommen ins WLAN des Sonoff Dongle Max (Dauer-AP der Werksfirmware, ein Passwort je Wohnung, „Internet Connection“), der Dongle hängt per Ethernet (Zigbee über TCP, Panel-Netz) und USB-C (Strom, Zigbee-Rückfall) am CM5 (Fassung 4b nach der Notiz des Projektinhabers zu Review 4574EB2B), beide Netze Klasse B (Strecke `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/16`), ob der Dongle-AP zum Gateway routet, ist offen (M4), der Techniker erreicht über WireGuard und ein `/24`-Fenster je Gateway die Konsole des Dongles und nur bei Routing die Panels (M10), ein Neustart des Dongle-ESP32 unterbricht mit dem Panel-WLAN auch Zigbee (M6), das CM5-WLAN ist nur Client im Mieter-WLAN, Thread entfällt. Der zweite USB-WLAN-Stick entfällt und bleibt Rückfall: Vor dem ersten Panel müssen die Labormessungen M4, M5 und M6 (Weiterleitung NAT oder Routing, Erreichbarkeit samt Web-Konsole des Dongles, Zigbee über Ethernet neben dem AP) bestanden sein; fällt M4 oder M5 durch, gilt der Stick, fällt M6 über Ethernet durch, läuft Zigbee über USB. M7 und M8 laufen im Pilot. Weil sich die Panels einer Wohnung ein WLAN-Passwort teilen, empfiehlt das Konzept TLS für MQTT-Listener und Kiosk-Port. Neu zu bauen wären Panel-Konten am Broker, Konfigurationsnachricht, Seite „Wand-Panels“, Panel-Netz am Gateway (Firewall, DNS, TLS). Nichts davon ist umgesetzt, bestellt oder im Labor geprüft. Offen sind vier Fragen des Projektinhabers (Netzwerkkabel am Einbauort, Pilotgerät, offene Firmware, Neutralleiter); die Frage nach dem zweiten Stick ist beantwortet. Bewertung und Messplan im Gateway-Konzept, Abschnitt Dongle Max (Branch `docs/dongle-max-konzept`, Karte 71B7A377).
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
   stehen mit Grund auf „Bediengeräte“, Kanäle ohne Gerät oder Feld dort gesammelt; Entfernen von
   Hand (`POST /ui-api/controllers/channel/remove`). Fester Wert und Lesekanäle unverändert.
+  „Quelle“ bietet nur an, was das Feld annimmt; „Kanal entfernen“ fragt nach; Ungespeichertes
+  bleibt am Feld kenntlich; Hinweise nennen den nächsten Schritt.
   Test: `tests/test_controller_channel_targets.py`, Browser
   `browser_tests/test_controller_channel_targets.py`.
 
@@ -20,12 +23,14 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `frontend/src/lib/status-words.ts` (Notfallstufe, Fühler, Fenster offen/vergessen/vermutlich
   offen, Betriebsart Aus, Noch nicht entschieden, Heizanforderung, Im Ziel, Keine
   Heizanforderung). `/ui-api/rooms` liefert dazu `emergency.stage_label`, `/kiosk-api`
-  `window_open_by_temperature` und `window_alarm` (nur ergänzt).
-- **Konzept ESP32-Wandpanel direkt an thermoctl (5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
-  PDF `docs/konzept-esp32-panel.pdf`, Mockups 480 × 480 und 720 × 720 unter `docs/bilder/esp32-panel/`. Nur Konzept,
-  nichts gebaut oder bestellt. Empfehlung: Weg B direkt per MQTT (Befehle unter `thermoctl/panel/<kennung>/…`,
-  Rechte wie Kiosk-Token), Kopplungscode, ESPHome/LVGL, Pilot Waveshare ESP32-P4-86 an 24 V plus Guition als
-  Bankmuster. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf; fünf Fragen an den Projektinhaber offen.
+  `window_open_by_temperature` und `window_alarm` (nur ergänzt). Der Fenster-Alarm heißt auch in der
+  Fensterzeile der Raumseite „vergessen“; die Raumkarte wiederholt das Kennzeichen im Notbetrieb nicht (Notsollwert und Fußbodentakt bleiben).
+- **Konzept ESP32-Wandpanel direkt an thermoctl (Fassung 2, 5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
+  PDF `docs/konzept-esp32-panel.pdf`, 27 Mockups 480 × 480 und 720 × 720 (dazu 2 Skizzen) unter `docs/bilder/esp32-panel/`. Nur Konzept,
+  nichts gebaut oder bestellt, **nichts entschieden**: sechs offene Fragen an den Projektinhaber (u. a. Befehle je Panel,
+  Sollwert in Schritten, Pilotgerät gegen das Preisziel unter 30 €, fühlbare Tasten über GPIO). Unter 30 € je Panel
+  kommt nur ein Guition aufputz mit Steckernetzteil; das vorgeschlagene Wandgerät P4-86 an 24 V liegt bei ≈ 74–86 €.
+  Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
   Offen: U4 bis U9 im Bericht.
