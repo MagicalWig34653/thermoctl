@@ -63,9 +63,9 @@ export function agendaItems(data: Rooms, limit = 6): AgendaItem[] {
   const warn: AgendaItem[] = [];
   const info: AgendaItem[] = [];
   for (const room of data.rooms) {
-    const status = roomStatus(room);
-    // Notbetrieb: unten steht die ausführlichere Überschrift, nicht beides.
-    if (status.attention && status.kind !== 'emergency') warn.push({ roomId: room.id, roomName: room.name, text: status.label, tone: 'warn' });
+    // Ohne Notfallstufe gelesen: Die steht darunter mit ihrer Überschrift, Fenster und Fühler bleiben.
+    const status = roomStatus({ ...room, emergency: null });
+    if (status.attention) warn.push({ roomId: room.id, roomName: room.name, text: status.label, tone: 'warn' });
     if (room.emergency) warn.push({ roomId: room.id, roomName: room.name, text: room.emergency.headline, tone: 'warn' });
     if (room.override) {
       const until = room.override.ends_at ? `bis ${formatInstant(room.override.ends_at, data.timezone)}` : 'ohne Ende';

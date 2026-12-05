@@ -22,7 +22,8 @@ import {
   virtualWindowNotice,
   windowStatusLabel,
 } from '../src/lib/rooms/logic.ts';
-import type { Room } from '../src/lib/rooms/types.ts';
+import type { Room, Rooms } from '../src/lib/rooms/types.ts';
+import { agendaItems } from '../src/lib/dashboard/tiles.ts';
 
 function room(patch: Partial<Room> = {}): Room {
   return {
@@ -267,4 +268,12 @@ test('nowPercent: der Server liefert Prozent, nicht einen Bruchteil', () => {
   assert.equal(nowPercent(-1), 0);
   assert.equal(nowPercent(140), 100);
   assert.equal(nowPercent(Number.NaN), 0);
+});
+
+test('Notbetrieb verdrängt weder den Filter „Heizt“ noch den Fensterhinweis der Startseite', () => {
+  const emergency = { stage: 'ersatzquelle', stage_label: 'Fühler ohne Wert, Ersatz misst', headline: 'Kopf', detail: '' };
+  assert.equal(filterRooms([room({ emergency })], '', 'heating').length, 1);
+  const open = room({ emergency, sensor: { ...room().sensor, window_open: true } });
+  const items = agendaItems({ rooms: [open], timezone: 'Europe/Berlin' } as unknown as Rooms);
+  assert.deepEqual(items.map((i) => i.text), ['Fenster offen', 'Kopf']);
 });

@@ -25,7 +25,7 @@ export interface KioskRoom {
   window_open_by_temperature: boolean;
   window_alarm: boolean;
   override: { ends_at: string | null; temperature: string | null } | null;
-  /** `stage_label`: kurzes Wort der Stufe für die Kachel („Notbetrieb“, „Ersatzquelle“ …). */
+  /** `stage_label`: kurzes Wort der Stufe für die Kachel (`RESIDENT_STAGE_LABELS`: „Notbetrieb“, „Fühler ohne Wert, Ersatz misst“ …). */
   emergency: { stage_label: string; headline: string; detail: string } | null;
   actions: KioskActions;
 }

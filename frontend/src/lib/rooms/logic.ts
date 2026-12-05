@@ -158,7 +158,8 @@ export function filterRooms(rooms: readonly Room[], query: string, filter: RoomF
     const status = roomStatus(room);
     switch (filter) {
       case 'heating':
-        return status.kind === 'heating';
+        // Ohne Notfallstufe gelesen: Ein Raum auf Ersatzfühler heizt weiter.
+        return roomStatus({ ...room, emergency: null }).kind === 'heating';
       case 'override':
         return room.override !== null;
       case 'attention':

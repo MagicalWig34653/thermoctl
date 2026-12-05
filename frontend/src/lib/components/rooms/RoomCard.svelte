@@ -6,12 +6,17 @@
   import { formatCelsius, formatTemperature } from '$lib/rooms/decimal';
   import { formatInstant, measurementLine, plannedDiffers, roomStatus } from '$lib/rooms/logic';
   import type { Room } from '$lib/rooms/types';
+  import { windowWord } from '$lib/status-words';
   import DayTrack from './DayTrack.svelte';
 
   let { room, timezone, nowFraction, heading }: { room: Room; timezone: string; nowFraction: number; heading?: string } = $props();
   const { prefix, session } = useApp();
   const tenant = $derived(session.bootstrap?.ui_profile === 'tenant');
   const status = $derived(roomStatus(room, tenant));
+  // Im Notbetrieb nennt das Kennzeichen die Stufe; das Fenster steht dann darunter (wie im Kiosk).
+  const windowText = $derived(
+    windowWord({ windowOpen: room.sensor.window_open === true, windowByTemperature: room.sensor.window_open_by_temperature, windowAlarm: room.sensor.window_alarm }),
+  );
   const line = $derived(measurementLine(room, tenant));
   const differs = $derived(plannedDiffers(room));
 </script>
@@ -58,6 +63,10 @@
   </div>
 
   <DayTrack segments={room.day_track} {nowFraction} compact />
+
+  {#if room.emergency && windowText}
+    <div class="flex items-center gap-1.5 text-xs text-destructive"><Wind size={14} aria-hidden="true" />{windowText}</div>
+  {/if}
 
   {#if room.emergency}
     <div class="flex items-center gap-1.5 text-xs text-destructive">

@@ -339,7 +339,8 @@ def test_home_puts_emergency_operation_before_everything_else(
     home = tenant_client([("zone.read", None)]).get("/ui-api/rooms").json()["home"]
     assert home["calm"] is False
     assert home["notice"]["kind"] == "notbetrieb"
-    assert home["notice"]["stage_label"] and home["notice"]["detail"]
+    assert home["notice"]["stage_label"] == "Fühler ohne Wert, Ersatz misst"
+    assert home["notice"]["detail"]
     assert home["notice"]["measured_age_seconds"] is None
 
 
