@@ -1063,6 +1063,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                     {
                         "id": prop.id,
                         "name": prop.name,
+                        "label": field_label(prop.name),
                         "value_type": prop.value_type,
                         "unit": prop.unit,
                         "min_value": _num(prop.min_value),
