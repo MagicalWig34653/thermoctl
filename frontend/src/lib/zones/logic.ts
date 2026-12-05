@@ -80,14 +80,17 @@ export interface ImpactLine {
 
 /** Was mit dem Raum verschwindet, nur die Posten mit Inhalt. */
 export function impactLines(impact: DeleteImpact): ImpactLine[] {
-  const all: ImpactLine[] = [
-    { label: 'Schaltpunkte im Wochenplan', count: impact.schedule_points },
-    { label: 'Zuordnungen von Geräten', count: impact.devices },
-    { label: 'Temperaturen je Modus', count: impact.setpoints },
-    { label: 'Übersteuerungen', count: impact.overrides },
-    { label: 'Aufgezeichnete Regelentscheidungen', count: impact.shadow_decisions },
+  // [Anzahl, Einzahl, Mehrzahl]
+  const all: [number, string, string][] = [
+    [impact.schedule_points, 'Schaltpunkt im Wochenplan', 'Schaltpunkte im Wochenplan'],
+    [impact.devices, 'Gerätezuordnung', 'Gerätezuordnungen'],
+    [impact.setpoints, 'Temperatur je Modus', 'Temperaturen je Modus'],
+    [impact.overrides, 'Übersteuerung', 'Übersteuerungen'],
+    [impact.shadow_decisions, 'Aufgezeichnete Regelentscheidung', 'Aufgezeichnete Regelentscheidungen'],
   ];
-  return all.filter((line) => line.count > 0);
+  return all
+    .filter(([count]) => count > 0)
+    .map(([count, one, many]) => ({ label: count === 1 ? one : many, count }));
 }
 
 export function impactTotal(impact: DeleteImpact): number {

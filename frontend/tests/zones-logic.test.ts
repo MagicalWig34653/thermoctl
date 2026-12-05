@@ -101,6 +101,27 @@ test('impactLines: nur Posten mit Inhalt, impactTotal zählt sie zusammen', () =
   assert.equal(impactTotal(empty), 0);
 });
 
+test('impactLines: bei genau einem Posten steht die Einzahl', () => {
+  const one: DeleteImpact = {
+    ...impact,
+    schedule_points: 1,
+    devices: 1,
+    setpoints: 1,
+    overrides: 1,
+    shadow_decisions: 1,
+  };
+  assert.deepEqual(
+    impactLines(one).map((l) => [l.count, l.label]),
+    [
+      [1, 'Schaltpunkt im Wochenplan'],
+      [1, 'Gerätezuordnung'],
+      [1, 'Temperatur je Modus'],
+      [1, 'Übersteuerung'],
+      [1, 'Aufgezeichnete Regelentscheidung'],
+    ],
+  );
+});
+
 test('noteRemaining: zählt Zeichen, nicht Bytes, und wird nie negativ', () => {
   assert.equal(noteRemaining('', 200), 200);
   assert.equal(noteRemaining('äöü😀', 200), 196);
