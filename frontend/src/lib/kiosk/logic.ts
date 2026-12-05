@@ -1,5 +1,6 @@
 // Reine Logik der Kioskansicht (ohne Svelte, mit node:test prüfbar).
 
+import { formatTemperature } from '../rooms/decimal';
 import { formatInstant } from '../rooms/logic';
 import { KioskError } from './client';
 import type { KioskRoom } from './types';
@@ -142,6 +143,24 @@ export function kioskStatus(room: KioskRoom): RoomStatus {
     modeLabel: room.mode_label,
     wouldHeat: room.would_heat,
   });
+}
+
+/** Punkt der Kachel; `null` = keiner. Bei „Betriebsart Aus“ ohne Heizanforderung passte der leere
+ *  Kreis zu keinem Wort der Legende (Karte E755E4A2). */
+export function tileDot(room: KioskRoom): 'on' | 'off' | 'unknown' | null {
+  if (room.would_heat) return 'on';
+  if (room.mode_code === 'off') return null;
+  return room.would_heat === null ? 'unknown' : 'off';
+}
+
+/** Zeile unter dem Frostschutzwert (Betriebsart Aus). Ohne verlässlichen Messwert keine Zusage. */
+export function frostLine(room: KioskRoom): string {
+  const value = `${formatTemperature(room.setpoint.temperature)} °C`;
+  if (room.temperature === null || room.sensor !== null || room.emergency !== null) {
+    return `Betriebsart Aus, Frostschutz ab ${value} eingestellt`;
+  }
+  const said = kioskStatus(room).kind === 'off';
+  return `Frostschutz hält den Raum auf mindestens ${value}${said ? '' : ' (Betriebsart Aus)'}`;
 }
 
 export function isKioskActionable(room: KioskRoom): boolean {

@@ -9,7 +9,7 @@
   import { OFFLINE_HINT, bannerTextSince } from '$lib/connection';
   import { createKioskClient } from './client';
   import { createKiosk } from './controller.svelte';
-  import { ageText, clockText, heatText, INVALID_TEXT, kioskStatus, overrideText } from './logic';
+  import { ageText, clockText, heatText, INVALID_TEXT, kioskStatus, tileDot, frostLine, overrideText } from './logic';
   import { windowWord } from '../status-words';
   import type { KioskRoom, KioskState } from './types';
   import {
@@ -143,6 +143,9 @@
   {@const error = kiosk.errorFor(room.id)}
   {@const ov = overrideText(room.override, snapshot.timezone, snapshot.now)}
   {@const status = kioskStatus(room)}
+  <!-- Betriebsart Aus: die Regelung nimmt immer den Frostschutz; Sollwert, Vorziehen und
+       Übersteuerung wirken dann nicht (`domain/schedule.py`). -->
+  {@const off = room.mode_code === 'off'}
   {@const sensorChip = room.sensor !== null && status.kind !== 'sensor'}
   {@const windowChip = (room.window_open || room.window_open_by_temperature || room.window_alarm) && status.kind !== 'window'}
     <section
@@ -150,7 +153,7 @@
       aria-labelledby={`kiosk-room-${room.id}`}
       aria-busy={busy}
     >
-      <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <div class="flex flex-col items-start gap-2">
         <h2 id={`kiosk-room-${room.id}`} class="text-xl font-semibold leading-tight">{room.name}</h2>
         <span
           class="kiosk-chip"
@@ -186,7 +189,7 @@
       {/if}
 
       <div class="flex items-center justify-between gap-3">
-        {#if room.actions.setpoint}
+        {#if room.actions.setpoint && !off}
           <button
             type="button"
             class="kiosk-step kiosk-btn"
@@ -196,10 +199,10 @@
           >
         {/if}
         <div class="min-w-0 flex-1 text-center">
-          <p class="text-xs uppercase tracking-wide text-muted-foreground">Soll</p>
+          <p class="text-xs uppercase tracking-wide text-muted-foreground">{off ? 'Frostschutz' : 'Soll'}</p>
           <p class="kiosk-setpoint tabular-nums">{formatTemperature(room.setpoint.temperature)} °C</p>
         </div>
-        {#if room.actions.setpoint}
+        {#if room.actions.setpoint && !off}
           <button
             type="button"
             class="kiosk-step kiosk-btn"
@@ -209,18 +212,18 @@
           >
         {/if}
       </div>
-      <!-- „Betriebsart Aus“ nur einmal: Kennzeichen, sonst der Sollwertgrund, der es schon nennt. -->
+      <!-- „Betriebsart Aus“ nur einmal (Kennzeichen); hier steht, was stattdessen gilt. -->
       <p class="-mt-2 text-center text-sm text-muted-foreground">
-        {#if status.kind === 'off'}
-          Frostschutz
+        {#if off}
+          {frostLine(room)}
         {:else}
-          {room.setpoint.reason}{room.mode_code === 'off' ? '' : ` · ${room.mode_label}`}
+          {room.setpoint.reason} · {room.mode_label}
         {/if}
       </p>
 
-      {#if ov}<p class="rounded-xl bg-muted px-3 py-2 text-center text-sm font-medium">{ov}</p>{/if}
+      {#if ov && !off}<p class="rounded-xl bg-muted px-3 py-2 text-center text-sm font-medium">{ov}</p>{/if}
 
-      {#if room.actions.boost || room.actions.cancel_override}
+      {#if !off && (room.actions.boost || room.actions.cancel_override)}
         <div class="mt-auto flex flex-col gap-2">
           {#if room.actions.boost}
             <button type="button" class="kiosk-touch kiosk-btn px-4" disabled={busy || kiosk.offline} onclick={() => kiosk.boost(room)}>
@@ -370,23 +373,23 @@
         <ul class="kiosk-grid kiosk-tiles mx-auto grid max-w-[110rem] gap-3 px-4 pb-10 sm:px-6" aria-label="Räume" data-testid="kiosk-tiles">
           {#each data.rooms as room (room.id)}
             {@const status = kioskStatus(room)}
-            {@const heat = room.would_heat === null ? 'unknown' : room.would_heat ? 'on' : 'off'}
+            {@const heat = tileDot(room)}
             <li>
               <button
                 type="button"
                 class="kiosk-tile kiosk-btn flex h-full w-full flex-col items-stretch gap-1.5 p-4 text-left"
-                data-heat={heat}
+                data-heat={heat ?? 'off'}
                 data-attention={status.attention}
-                aria-label={`${room.name}: ${formatTemperature(room.temperature)} Grad, Soll ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${status.kind === 'heating' || status.kind === 'idle' || room.would_heat === null ? '' : `, ${heatText(room.would_heat)}`}. Öffnen.`}
+                aria-label={`${room.name}: ${formatTemperature(room.temperature)} Grad, Soll ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${status.kind === 'heating' || status.kind === 'idle' || heat === null || heat === 'unknown' ? '' : `, ${heatText(room.would_heat)}`}. Öffnen.`}
                 onclick={(e) => openRoom(room.id, e.currentTarget)}
               >
                 <span class="flex items-start justify-between gap-2">
                   <span class="min-w-0 text-lg leading-tight font-semibold break-words">{room.name}</span>
-                  <span class="kiosk-dot" data-heat={heat} aria-hidden="true"></span>
+                  {#if heat}<span class="kiosk-dot" data-heat={heat} aria-hidden="true"></span>{/if}
                 </span>
                 <span class="kiosk-tile-temp tabular-nums">{formatTemperature(room.temperature)}<span class="kiosk-unit"> °C</span></span>
                 <!-- Auf der Kachelfläche (--secondary) erreicht muted-foreground hell nur 4,39:1; 70 % Vordergrund 7,4:1. -->
-                <span class="text-sm text-foreground/70">Soll {formatTemperature(room.setpoint.temperature)} °C</span>
+                <span class="text-sm text-foreground/70">{room.mode_code === 'off' ? 'Frostschutz' : 'Soll'} {formatTemperature(room.setpoint.temperature)} °C</span>
                 <span class="kiosk-tile-status inline-flex items-start gap-1.5 text-sm font-medium" data-attention={status.attention}>
                   {#if status.attention}<TriangleAlertIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{/if}
                   {status.label}

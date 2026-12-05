@@ -519,7 +519,9 @@ Oben wählt man die Ansicht — **Automatisch** (nach Bildschirmbreite), **Panel
 Kacheln, Antippen öffnet den Raum) oder **Tafel** (alle Räume als Karten) — und die
 Darstellung (System, Hell, Dunkel). Am Panel und auf schmalen Bildschirmen liegen diese
 Umschalter hinter der Schaltfläche **Anzeige**, damit die Räume den Platz bekommen. Die
-Schaltflächen − und + am Sollwert erscheinen nur, wo die Aktion erlaubt ist.
+Schaltflächen − und + am Sollwert erscheinen nur, wo die Aktion erlaubt ist. Bei
+**Betriebsart Aus** steht statt „Soll“ **Frostschutz**; − und +, Vorziehen und Übersteuerung
+fehlen dort, weil sie nicht wirken.
 
 Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),
 **Im Ziel** (Messwert hat den Sollwert erreicht), **Keine Heizanforderung** (darunter, etwa
@@ -531,7 +533,8 @@ vergessen** (Fenster-Alarm) oder **Fenster vermutlich offen (Temperaturverlauf)*
 Hauptoberfläche und die Fensterzeile der Raumseite benutzen dieselben Wörter. Hinweise
 stehen schon auf der Kachel der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel
 erklärt eine Legende über den Kacheln den Punkt mit denselben Wörtern: gefüllt Heizanforderung,
-leer Im Ziel / Keine Heizanforderung, gestrichelt Noch nicht entschieden.
+leer Im Ziel / Keine Heizanforderung, gestrichelt Noch nicht entschieden. Räume in Betriebsart
+Aus haben ohne Heizanforderung keinen Punkt.
 
 ![Kiosk-Panel auf 480×480 Pixeln mit Raumkacheln, Ist- und Sollwert](bilder/kiosk-panel-uebersicht.png)
 

@@ -9,6 +9,8 @@ import {
   heatText,
   isKioskActionable,
   kioskStatus,
+  tileDot,
+  frostLine,
   overrideText,
   replaceRoom,
 } from '../src/lib/kiosk/logic.ts';
@@ -128,7 +130,7 @@ test('Verweise der Hauptanwendung führen nie ohne Neuladen in den Kiosk', () =>
 });
 
 test('kioskStatus: Klartext statt „Aus“, Hinweise vor der Heizanforderung (Karte A9957BC1)', () => {
-  const notbetrieb = { stage_label: 'Notbetrieb', headline: 'Notbetrieb: Fußboden taktet 10/30 min', detail: 'x' };
+  const notbetrieb = { stage_label: 'Notbetrieb', headline: 'Notbetrieb: Fußboden 10 Min. an, 30 Min. aus', detail: 'x' };
   // Reihenfolge wie die Startseite: Notbetrieb vor Fühler vor Fenster.
   assert.deepEqual(
     kioskStatus(room(1, { emergency: notbetrieb, sensor: { code: 'stale', label: 'Veraltet' }, window_open: true })),
@@ -173,4 +175,25 @@ test('kioskStatus: Klartext statt „Aus“, Hinweise vor der Heizanforderung (K
   for (const r of [room(1, { would_heat: false }), room(1, { mode_code: 'off', mode_label: 'Aus' })]) {
     assert.notEqual(kioskStatus(r).label, 'Aus');
   }
+});
+
+test('tileDot: kein leerer Kreis neben „Betriebsart Aus“ (Karte E755E4A2, N3)', () => {
+  const off = { mode_code: 'off' };
+  assert.equal(tileDot(room(1, { ...off, would_heat: false })), null);
+  assert.equal(tileDot(room(1, { ...off, would_heat: null })), null);
+  // Heizt der Frostschutz, bleibt der gefüllte Punkt.
+  assert.equal(tileDot(room(1, { ...off, would_heat: true })), 'on');
+  assert.equal(tileDot(room(1, { would_heat: false })), 'off');
+  assert.equal(tileDot(room(1, { would_heat: null })), 'unknown');
+});
+
+test('frostLine: Zusage nur mit verlässlichem Messwert (Karte E755E4A2, N1)', () => {
+  const setpoint = { temperature: '16.0', reason: 'x' };
+  const off = { mode_code: 'off', setpoint };
+  assert.equal(frostLine(room(1, off)), 'Frostschutz hält den Raum auf mindestens 16,0 °C');
+  assert.equal(frostLine(room(1, { ...off, window_open: true })), 'Frostschutz hält den Raum auf mindestens 16,0 °C (Betriebsart Aus)');
+  const unsure = 'Betriebsart Aus, Frostschutz ab 16,0 °C eingestellt';
+  assert.equal(frostLine(room(1, { ...off, temperature: null })), unsure);
+  assert.equal(frostLine(room(1, { ...off, sensor: { code: 'stale', label: 'Veraltet' } })), unsure);
+  assert.equal(frostLine(room(1, { ...off, emergency: { stage_label: 'Notbetrieb', headline: 'h', detail: 'd' } })), unsure);
 });

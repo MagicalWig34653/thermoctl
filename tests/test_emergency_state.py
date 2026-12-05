@@ -119,7 +119,7 @@ def test_notbetrieb_view_includes_the_switch_actuators_cycle_state(session: Sess
     assert actuator.handover_attempted is False
     assert actuator.handover_status_text == "nicht versucht"
     assert view.banner is not None
-    assert "10/20 min" in view.banner.headline
+    assert "10 Min. an, 20 Min. aus" in view.banner.headline
 
     text = entered_notice_text(view)
     assert "10/20 min" in text
@@ -419,7 +419,7 @@ def test_mixed_zone_banner_names_thermostat_and_floor_in_either_order(
     view = zone_emergency_view(session, zone, NOW, settings)
 
     assert view.banner is not None
-    assert view.banner.headline == "Thermostat regelt selbst; Fußboden taktet 10/20 min"
+    assert view.banner.headline == "Thermostat regelt selbst; Fußboden 10 Min. an, 20 Min. aus"
     assert "Fußboden" in view.banner.detail
     assert "10 Min. an" in view.banner.detail
     for forbidden in ("Kennlinie", "Festtakt", "°C"):
