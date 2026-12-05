@@ -138,6 +138,9 @@ CHANNEL_KINDS = [
     ("zone_setpoint", "Sollwert der Zone"),
     ("fixed", "Fester Wert"),
     ("operating_mode", "Betriebsart der Zone"),
+    # Karte 4214B981, Runde 2: Luftfeuchtigkeit eines Fühlers für die Fremdwert-Anzeige
+    # (`remote_humidity`); Migration `b7e2d4a1c9f3` ergänzt die Zeile in bestehenden Anlagen.
+    ("sensor_humidity", "Luftfeuchtigkeit eines Geräts"),
 ]
 ACTOR_SOURCES = [
     ("web", "Weboberfläche"),

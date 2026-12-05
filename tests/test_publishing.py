@@ -1211,7 +1211,7 @@ def test_a_channel_value_ignores_a_stored_future_temperature(session: Session) -
 
     from tests.helpers import capability, create_device
     from thermoctl.db.models.measurement import Measurement
-    from thermoctl.services.publishing import _channel_value
+    from thermoctl.domain.wall_controller_channels import channel_value as _channel_value
 
     device = create_device(session, "kanal-fuehler")
     temperature = capability(session, "temperature")

@@ -545,6 +545,13 @@ def _map_json(session: Session, graph: MappingMap, zones: list[Zone], editable: 
                 "editable": c.editable,
                 "from_zone": c.from_zone,
                 "title": connection_title(c),
+                # Nur Anzeigelinien: der Rohname des beschriebenen Felds (für „technische Werte“).
+                "property_name": c.property_name,
+                # Nur Anzeigelinien: angezeigt, gesendet aber unbestätigt, oder noch kein Wert.
+                "display_status": (
+                    {"state": c.display_status.state, "text": c.display_status.text}
+                    if c.display_status is not None else None
+                ),
             }
             for c in graph.connections
         ],
@@ -626,7 +633,9 @@ def show_map(
     """Die Zuordnungskarte als Modell: Knoten, Anschlüsse, Linien, Gründe der Ablehnung."""
     zones = _need_zones(session, principal, "device.read")
     editable = {z.id for z in zones if has_permission(principal, "device.manage", z.id)}
-    graph = build_mapping_map(session, zones, editable)
+    graph = build_mapping_map(
+        session, zones, editable, now=utcnow(), timezone_name=_timezone(session)[0]
+    )
     return _without_hidden(
         _map_json(session, graph, zones, editable), _hidden_device_ids(session, principal)
     )
