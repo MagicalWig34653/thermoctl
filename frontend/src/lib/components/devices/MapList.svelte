@@ -86,12 +86,12 @@
       </label>
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="grid gap-1 text-sm"><span>Erster Anschluss</span>
-          <select class="h-11 rounded-lg border bg-background px-3" bind:value={from} required>
+          <select class="h-11 w-full rounded-lg border bg-background px-3" bind:value={from} required>
             <option value="">Bitte wählen</option>
             {#each usable as n (n.id)}<optgroup label={n.name}>{#each n.ports as p (p.id)}<option value={p.id}>{describe(p)}</option>{/each}</optgroup>{/each}
           </select></label>
         <label class="grid gap-1 text-sm"><span>Zweiter Anschluss</span>
-          <select class="h-11 rounded-lg border bg-background px-3" bind:value={to} required>
+          <select class="h-11 w-full rounded-lg border bg-background px-3" bind:value={to} required>
             <option value="">Bitte wählen</option>
             {#each usable as n (n.id)}<optgroup label={n.name}>{#each n.ports as p (p.id)}<option value={p.id}>{describe(p)}{first !== null && first.id !== p.id && rejectionReason(map, first, p) !== null ? ' – passt nicht' : ''}</option>{/each}</optgroup>{/each}
           </select></label>
