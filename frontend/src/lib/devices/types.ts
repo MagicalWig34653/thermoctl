@@ -250,6 +250,14 @@ export interface ControllerProperty {
   last_value: string | null;
   last_value_at: string | null;
   last_value_age_seconds: number | null;
+  /** Alltagsname eines Anzeige-Eingangs („Anzeige: Temperatur“), wie in der Gerätekarte; sonst `null`. */
+  display_label: string | null;
+  /** Erlaubte Schreib-Kanalarten (Regel des Servers, alphabetisch); leer, wo nichts geschrieben werden darf. */
+  write_kinds: string[];
+  /** Hinweis zur Einschränkung (etwa „Einstellung des Geräts …“) oder `null`. */
+  write_hint: string | null;
+  /** Wertebereich in Worten („5 bis 95 %“) oder `null`. */
+  range_text: string | null;
 }
 
 export interface ControllerChannel {
@@ -260,6 +268,8 @@ export interface ControllerChannel {
   source_device_id: number | null;
   fixed_text: string | null;
   fixed_number: string | null;
+  /** Nur Schreibkanal auf einem Anzeige-Eingang: ob der Wert angekommen ist (wie in der Gerätekarte). */
+  display_state: DisplayStatus | null;
 }
 
 export interface Controller {

@@ -1,9 +1,10 @@
-// Entwurf eines Kanals auf der Seite „Bediengeräte“: was das Formular vorbelegt und wann es
-// gespeichert werden darf.
-import type { ControllerChannel } from './types';
+// Entwurf eines Kanals auf der Seite „Bediengeräte“: was das Formular vorbelegt, welche Felder
+// es zeigt und wann es gespeichert werden darf. Welche Quelle an welches Feld darf, entscheidet
+// der Server (`write_kinds` je Merkmal, dieselbe Regel wie die Gerätekarte) -- hier steht keine
+// eigene Liste der Schreib-Kanalarten mehr.
+import type { ControllerChannel, ControllerProperty } from './types';
 
 export const READ_KINDS = ['zone_setpoint', 'operating_mode'];
-export const WRITE_KINDS = ['sensor_temperature', 'sensor_humidity', 'zone_temperature', 'zone_setpoint', 'fixed'];
 
 export type ChannelDraft = { kind: string; zone: string; source: string; text: string; number: string };
 
@@ -20,7 +21,63 @@ export function channelDraft(c: ControllerChannel | undefined, dir: 'read' | 'wr
   };
 }
 
-/** Lesend braucht es einen Raum, schreibend eine gewählte Quelle. */
-export function canSaveChannel(d: ChannelDraft, dir: 'read' | 'write'): boolean {
-  return dir === 'read' ? d.zone !== '' : d.kind !== '';
+/** Lesend braucht es einen Raum, schreibend eine gewählte Quelle -- und, wenn der Server die
+ * erlaubten Arten nennt, eine davon (eine nicht mehr erlaubte gespeicherte lehnte er ab). */
+export function canSaveChannel(d: ChannelDraft, dir: 'read' | 'write', allowed?: readonly string[]): boolean {
+  if (dir === 'read') return d.zone !== '';
+  return d.kind !== '' && (allowed === undefined || allowed.includes(d.kind));
 }
+
+const ZONE_KINDS = new Set(['zone_temperature', 'zone_setpoint', 'operating_mode']);
+const SOURCE_KINDS = new Set(['sensor_temperature', 'sensor_humidity']);
+
+/** Welche Eingabefelder zur gewählten Quelle gehören: Raum nur bei Zonenwerten, Quellgerät nur
+ * bei Messwerten eines Geräts, Fester Text/Feste Zahl nur bei „Fester Wert“. */
+export function sourceFields(kind: string): { zone: boolean; source: boolean; fixed: boolean } {
+  return { zone: ZONE_KINDS.has(kind), source: SOURCE_KINDS.has(kind), fixed: kind === 'fixed' };
+}
+
+/** Was gespeichert wird: nur die Felder der gewählten Quelle. Ausgeblendete Reste (etwa ein Raum
+ * aus einer früheren Wahl) gehen nicht mit. */
+export function channelPayload(d: ChannelDraft, dir: 'read' | 'write') {
+  const show = dir === 'read' ? { zone: true, source: false, fixed: false } : sourceFields(d.kind);
+  return {
+    kind: d.kind,
+    zone_id: show.zone && d.zone ? Number(d.zone) : null,
+    source_device_id: show.source && d.source ? Number(d.source) : null,
+    fixed_text: show.fixed && d.text.trim() ? d.text.trim() : null,
+    fixed_number: show.fixed && d.number.trim() ? d.number.trim() : null,
+  };
+}
+
+/** Feldtitel: derselbe Alltagsname wie in der Gerätekarte („Anzeige: Temperatur“), sonst der
+ * Name des Merkmals. */
+export function propertyTitle(p: ControllerProperty): string {
+  return p.display_label ?? p.name;
+}
+
+/** Was das Feld annimmt, in Worten: die Auswahlwerte oder der Bereich des Servers („5 bis 95 %“);
+ * sonst nichts -- nie der technische Typ („enum“) oder vierstellige Grenzen. */
+export function rangeLine(p: ControllerProperty): string | null {
+  if (p.values.length) return p.values.join(', ');
+  return p.range_text;
+}
+
+/** Nur Reihenfolge der Anzeige, keine Regel: Welche Arten erlaubt sind, sagt `write_kinds`. */
+const SHOW_ORDER = ['sensor_temperature', 'sensor_humidity', 'zone_temperature', 'zone_setpoint', 'fixed'];
+
+/** Angebot der Quellen-Auswahl: die erlaubten Arten des Servers; eine gespeicherte, nicht mehr
+ * erlaubte Art bleibt sichtbar (sonst zeigte die Auswahl etwas anderes, als gespeichert ist). */
+export function writeKindOptions(
+  p: ControllerProperty,
+  saved: ControllerChannel | undefined,
+): { code: string; allowed: boolean }[] {
+  // Der Server liefert alphabetisch; gezeigt wird in fester Reihenfolge (Messwert, Zone, fest).
+  const rank = (code: string) => (SHOW_ORDER.includes(code) ? SHOW_ORDER.indexOf(code) : SHOW_ORDER.length);
+  const options = [...p.write_kinds].sort((a, b) => rank(a) - rank(b)).map((code) => ({ code, allowed: true }));
+  if (saved && !p.write_kinds.includes(saved.kind)) options.push({ code: saved.kind, allowed: false });
+  return options;
+}
+
+export const NOT_ALLOWED_ANY_MORE =
+  'Diese Quelle ist hier nicht mehr erlaubt. Der gespeicherte Kanal bleibt bestehen, bis Sie eine erlaubte Quelle wählen und speichern.';

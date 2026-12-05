@@ -7,7 +7,18 @@
   import { deviceFailure, failureText } from '$lib/devices/errors';
   import type { Controller, ControllerChannel, Controllers } from '$lib/devices/types';
   import { lastValueLine } from '$lib/devices/last-value';
-  import { READ_KINDS, WRITE_KINDS, canSaveChannel, channelDraft, type ChannelDraft } from '$lib/devices/channel-draft';
+  import {
+    NOT_ALLOWED_ANY_MORE,
+    READ_KINDS,
+    canSaveChannel,
+    channelDraft,
+    channelPayload,
+    propertyTitle,
+    rangeLine,
+    sourceFields,
+    writeKindOptions,
+    type ChannelDraft,
+  } from '$lib/devices/channel-draft';
   import { formatInstant } from '$lib/rooms/logic';
 
   const { api } = useApp();
@@ -91,13 +102,7 @@
     return run(
       key(d, prop, dir),
       () =>
-        client.channel({
-          device_id: d.id, property_name: prop, direction: dir, kind: v.kind,
-          zone_id: v.zone ? Number(v.zone) : null,
-          source_device_id: dir === 'write' && v.source ? Number(v.source) : null,
-          fixed_text: dir === 'write' && v.text.trim() ? v.text.trim() : null,
-          fixed_number: dir === 'write' && v.number.trim() ? v.number.trim() : null,
-        }),
+        client.channel({ device_id: d.id, property_name: prop, direction: dir, ...channelPayload(v, dir) }),
       'Gespeichert.',
     );
   }
@@ -138,7 +143,8 @@
           {#each d.properties.filter((p) => p.readable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'read')}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read">
-              <div class="font-medium">{p.name}<span class="text-sm font-normal text-muted-foreground"> · {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
+              <div class="font-medium">{propertyTitle(p)}{' '}<span class="text-sm font-normal text-muted-foreground">· {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
+              {#if p.display_label}<div class="text-xs text-muted-foreground" data-testid="raw-name">technisch: {p.name}</div>{/if}
               <div class="text-sm" data-testid="last-value"><span class="mr-1 text-muted-foreground">Letzter Wert:</span>{lastValueLine(p, data.timezone)}</div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -162,26 +168,44 @@
           <h3 class="m-0 text-base">Was hingeschickt wird</h3>
           {#each d.properties.filter((p) => p.writable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'write')}
-            <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-write">
-              <div class="font-medium">{p.name}
-                <span class="text-sm font-normal text-muted-foreground"> · erlaubt: {p.values.length ? p.values.join(', ') : p.min_value !== null || p.max_value !== null ? `${p.min_value ?? '…'} bis ${p.max_value ?? '…'} ${p.unit ?? ''}` : p.value_type}</span></div>
+            {@const saved = channelOf(d, p.name, 'write')}
+            {@const options = writeKindOptions(p, saved)}
+            {@const show = sourceFields(v.kind)}
+            {@const range = rangeLine(p)}
+            {@const stale = saved !== undefined && !p.write_kinds.includes(saved.kind)}
+            <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-write" data-property={p.name}>
+              <div>
+                <div class="font-medium" data-testid="field-title">{propertyTitle(p)}</div>
+                <!-- Ein Ding, ein Name: der Alltagsname wie in der Gerätekarte, der Rohname nur klein. -->
+                <div class="text-xs text-muted-foreground">{#if p.display_label}<span data-testid="raw-name">technisch: {p.name}</span>{/if}{#if p.display_label && range}{' · '}{/if}{#if range}<span data-testid="range">erlaubt: {range}</span>{/if}</div>
+              </div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-2">
                   <label class="grid gap-1 text-sm"><span>Quelle</span>
-                    <select class={input} bind:value={v.kind}>{#if !channelOf(d, p.name, 'write')}<option value="">Nicht belegt</option>{/if}{#each WRITE_KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}</select></label>
-                  <label class="grid gap-1 text-sm"><span>Raum</span>
-                    <select class={input} bind:value={v.zone}><option value="">Kein Raum</option>{#each manageableZones as z (z.id)}<option value={String(z.id)}>{z.name}</option>{/each}</select></label>
-                  <label class="grid gap-1 text-sm"><span>Quellgerät</span>
-                    <select class={input} bind:value={v.source}><option value="">Kein Gerät</option>{#each data.source_devices as s (s.id)}<option value={String(s.id)}>{s.name}</option>{/each}</select></label>
-                  <div class="grid grid-cols-2 gap-2">
-                    <label class="grid gap-1 text-sm"><span>Fester Text</span><input class={input} bind:value={v.text} /></label>
-                    <label class="grid gap-1 text-sm"><span>Feste Zahl</span><input class={input} inputmode="decimal" bind:value={v.number} /></label>
-                  </div>
+                    <select class={input} bind:value={v.kind}>{#if !saved}<option value="">Nicht belegt</option>{/if}{#each options as o (o.code)}<option value={o.code}>{kindLabel(o.code)}{o.allowed ? '' : ' (nicht mehr erlaubt)'}</option>{/each}</select></label>
+                  {#if show.zone}
+                    <label class="grid gap-1 text-sm"><span>Raum</span>
+                      <select class={input} bind:value={v.zone}><option value="">Bitte wählen</option>{#each manageableZones as z (z.id)}<option value={String(z.id)}>{z.name}</option>{/each}</select></label>
+                  {/if}
+                  {#if show.source}
+                    <label class="grid gap-1 text-sm"><span>Quellgerät</span>
+                      <select class={input} bind:value={v.source}><option value="">Bitte wählen</option>{#each data.source_devices as s (s.id)}<option value={String(s.id)}>{s.name}</option>{/each}</select></label>
+                  {/if}
+                  {#if show.fixed}
+                    <div class="grid grid-cols-2 gap-2">
+                      <label class="grid gap-1 text-sm"><span>Fester Text</span><input class={input} bind:value={v.text} /></label>
+                      <label class="grid gap-1 text-sm"><span>Feste Zahl</span><input class={input} inputmode="decimal" bind:value={v.number} /></label>
+                    </div>
+                  {/if}
                 </div>
-                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write')} onclick={() => saveChannel(d, p.name, 'write')}>Speichern</Button></div>
+                {#if p.write_hint}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}
+                {#if stale}<p class="m-0 text-sm text-destructive" data-testid="stale-kind">{NOT_ALLOWED_ANY_MORE}</p>{/if}
+                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write', p.write_kinds)} onclick={() => saveChannel(d, p.name, 'write')}>Speichern</Button></div>
               {:else}
-                <div class="text-sm">{channelOf(d, p.name, 'write') ? kindLabel(channelOf(d, p.name, 'write')!.kind) : 'Nicht belegt'}</div>
+                <div class="text-sm">{saved ? kindLabel(saved.kind) : 'Nicht belegt'}</div>
+                {#if p.write_hint}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}
               {/if}
+              {#if saved?.display_state}<p class="m-0 text-sm text-muted-foreground" data-testid="display-status" data-state={saved.display_state.state}>{saved.display_state.text}</p>{/if}
               {#if notice?.where === key(d, p.name, 'write')}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
             </div>
           {:else}

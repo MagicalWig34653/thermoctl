@@ -5,7 +5,7 @@ import type { ControllerChannel } from '../src/lib/devices/types';
 
 const saved: ControllerChannel = {
   property_name: 'remote_humidity', direction: 'write', kind: 'sensor_humidity',
-  zone_id: null, source_device_id: 7, fixed_text: null, fixed_number: null,
+  zone_id: null, source_device_id: 7, fixed_text: null, fixed_number: null, display_state: null,
 };
 
 test('ein unbelegtes Feld steht auf „Nicht belegt“ statt auf einer vorgewählten Quelle', () => {
@@ -32,4 +32,85 @@ test('was ankommt, braucht wie bisher einen Raum', () => {
   assert.equal(canSaveChannel(draft, 'read'), false);
   draft.zone = '3';
   assert.equal(canSaveChannel(draft, 'read'), true);
+});
+
+// -- Runde 3 (Karte 4214B981, B2): eine Regel, ein Name -------------------------------------
+
+import {
+  channelPayload,
+  propertyTitle,
+  rangeLine,
+  sourceFields,
+  writeKindOptions,
+} from '../src/lib/devices/channel-draft';
+import type { ControllerProperty } from '../src/lib/devices/types';
+
+function prop(over: Partial<ControllerProperty>): ControllerProperty {
+  return {
+    id: 1, name: 'remote_temperature', value_type: 'numeric', unit: '°C', min_value: '-10.0000',
+    max_value: '60.0000', readable: false, writable: true, values: [], last_value: null,
+    last_value_at: null, last_value_age_seconds: null, display_label: null, write_kinds: [],
+    write_hint: null, range_text: null, ...over,
+  };
+}
+
+test('der Feldtitel ist der Alltagsname der Gerätekarte, der Rohname nur, wo es keinen gibt', () => {
+  assert.equal(propertyTitle(prop({ display_label: 'Anzeige: Temperatur' })), 'Anzeige: Temperatur');
+  assert.equal(propertyTitle(prop({ name: 'comfort_temperature_min' })), 'comfort_temperature_min');
+});
+
+test('der Wertebereich kommt als Text vom Server, nie als vierstellige Grenze oder „enum“', () => {
+  assert.equal(rangeLine(prop({ range_text: '5 bis 95 %', min_value: '5.0000', max_value: '95.0000' })), '5 bis 95 %');
+  assert.equal(rangeLine(prop({ value_type: 'enum', values: ['enable', 'disable'], min_value: null, max_value: null })), 'enable, disable');
+  assert.equal(rangeLine(prop({ value_type: 'enum', min_value: null, max_value: null })), null);
+  assert.equal(rangeLine(prop({ range_text: null })), null);
+});
+
+test('die Quellen-Auswahl kommt aus write_kinds des Servers', () => {
+  const options = writeKindOptions(prop({ write_kinds: ['fixed'] }), undefined);
+  assert.deepEqual(options, [{ code: 'fixed', allowed: true }]);
+});
+
+test('die Temperatur-Anzeige zeigt Messwert vor Zonenwerten, nicht alphabetisch', () => {
+  const options = writeKindOptions(prop({ write_kinds: ['sensor_temperature', 'zone_setpoint', 'zone_temperature'] }), undefined);
+  assert.deepEqual(options.map((o) => o.code), ['sensor_temperature', 'zone_temperature', 'zone_setpoint']);
+});
+
+test('ein gespeicherter Kanal mit nicht mehr erlaubter Art bleibt sichtbar, als nicht erlaubt markiert', () => {
+  const channel: ControllerChannel = { ...saved, property_name: 'comfort_temperature_min', kind: 'sensor_temperature' };
+  const options = writeKindOptions(prop({ name: 'comfort_temperature_min', write_kinds: ['fixed'] }), channel);
+  assert.deepEqual(options, [
+    { code: 'fixed', allowed: true },
+    { code: 'sensor_temperature', allowed: false },
+  ]);
+  // Ohne neue Wahl lässt sich die alte Art nicht erneut speichern -- der Server lehnte sie ab.
+  const draft = channelDraft(channel, 'write');
+  assert.equal(canSaveChannel(draft, 'write', ['fixed']), false);
+  draft.kind = 'fixed';
+  assert.equal(canSaveChannel(draft, 'write', ['fixed']), true);
+});
+
+test('nur die Felder der gewählten Quelle erscheinen', () => {
+  assert.deepEqual(sourceFields(''), { zone: false, source: false, fixed: false });
+  assert.deepEqual(sourceFields('sensor_temperature'), { zone: false, source: true, fixed: false });
+  assert.deepEqual(sourceFields('sensor_humidity'), { zone: false, source: true, fixed: false });
+  assert.deepEqual(sourceFields('zone_temperature'), { zone: true, source: false, fixed: false });
+  assert.deepEqual(sourceFields('zone_setpoint'), { zone: true, source: false, fixed: false });
+  assert.deepEqual(sourceFields('fixed'), { zone: false, source: false, fixed: true });
+});
+
+test('gespeichert wird nur, was zur gewählten Quelle gehört -- ausgeblendete Reste fallen weg', () => {
+  const draft = { kind: 'fixed', zone: '3', source: '7', text: ' Bad ', number: ' 19,5 ' };
+  assert.deepEqual(channelPayload(draft, 'write'), {
+    kind: 'fixed', zone_id: null, source_device_id: null, fixed_text: 'Bad', fixed_number: '19,5',
+  });
+  assert.deepEqual(channelPayload({ ...draft, kind: 'sensor_humidity' }, 'write'), {
+    kind: 'sensor_humidity', zone_id: null, source_device_id: 7, fixed_text: null, fixed_number: null,
+  });
+  assert.deepEqual(channelPayload({ ...draft, kind: 'zone_setpoint' }, 'write'), {
+    kind: 'zone_setpoint', zone_id: 3, source_device_id: null, fixed_text: null, fixed_number: null,
+  });
+  assert.deepEqual(channelPayload({ ...draft, kind: 'zone_setpoint' }, 'read'), {
+    kind: 'zone_setpoint', zone_id: 3, source_device_id: null, fixed_text: null, fixed_number: null,
+  });
 });
