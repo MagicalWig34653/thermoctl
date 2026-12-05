@@ -2,6 +2,8 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
+  `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
   (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
   entschieden). Notfallstufen, Fühler, fehlender Messwert und offenes Fenster stehen mit
