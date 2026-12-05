@@ -43,6 +43,7 @@ class Seeded:
     server: LiveServer
     sensor_id: int
     eink_id: int
+    other_zone_id: int
 
 
 @pytest.fixture(scope="module")
@@ -60,8 +61,9 @@ def seeded() -> Iterator[Seeded]:
             ))
             eink = _snzb(db, "E-Ink Bad")
             zone_mit_fuehler(db, zone, eink)
+            other = create_schedule_zone(db, "Keller")
             db.commit()
-            yield Seeded(server, sensor.id, eink.id)
+            yield Seeded(server, sensor.id, eink.id, other.id)
 
 
 def _open(browser: Browser, server: LiveServer, scheme: Scheme, width: int) -> Page:
@@ -80,9 +82,13 @@ def _open(browser: Browser, server: LiveServer, scheme: Scheme, width: int) -> P
 
 
 def _reset(server: LiveServer, eink_id: int) -> None:
-    """Jeder Durchlauf beginnt ohne Anzeigekanal und ohne Rückmeldung des Geräts."""
+    """Jeder Durchlauf beginnt ohne Anzeigekanal, ohne Rückmeldung und ohne Aktor-Rolle."""
     with server.session() as db:
         db.execute(delete(ControllerChannel).where(ControllerChannel.device_id == eink_id))
+        actuator = db.scalar(select(DeviceRole.id).where(DeviceRole.code == "actuator"))
+        db.execute(delete(ZoneDevice).where(
+            ZoneDevice.device_id == eink_id, ZoneDevice.device_role_id == actuator
+        ))
         for prop in db.scalars(select(DeviceProperty).where(DeviceProperty.device_id == eink_id)):
             prop.last_value_number, prop.last_value_at = None, None
         db.commit()
@@ -109,17 +115,17 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     comfort_in = property_port_id(seeded.eink_id, "comfort_temperature_min")
 
     # (a) Karte: der E-Ink-Knoten mit seinen Anzeige-Eingängen in Alltagssprache.
-    if width > 600:
-        page.goto("/app/geraete/karte?tab=karte")
-        node = page.locator('[data-testid="map-node"]').filter(has_text="E-Ink Bad").first
-        expect(node).to_contain_text("Anzeige: Temperatur")
-        expect(node).to_contain_text("Anzeige: Luftfeuchtigkeit")
-        expect(node).not_to_contain_text("remote_temperature")
-        _shot(
-            page, scheme, width, "snzb02ul-r2-a-karte",
-            "E-Ink „E-Ink Bad“ zeigt die Eingänge „Anzeige: Temperatur“ und "
-            "„Anzeige: Luftfeuchtigkeit“, ohne Rohnamen", node, block="center",
-        )
+    page.goto("/app/geraete/karte?tab=karte")
+    node = page.locator('[data-testid="map-node"]').filter(has_text="E-Ink Bad").first
+    expect(node).to_contain_text("Anzeige: Temperatur")
+    expect(node).to_contain_text("Anzeige: Luftfeuchtigkeit")
+    expect(node).not_to_contain_text("remote_temperature")
+    _no_sideways_scroll(page)
+    _shot(
+        page, scheme, width, "snzb02ul-r2-a-karte",
+        "E-Ink „E-Ink Bad“ zeigt die Eingänge „Anzeige: Temperatur“ und "
+        "„Anzeige: Luftfeuchtigkeit“, ohne Rohnamen", node, block="center",
+    )
 
     page.goto("/app/geraete/karte?tab=liste")
     form = page.locator("form").filter(has_text="Verbindung anlegen")
@@ -136,13 +142,12 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     second.select_option(hum_in)
     expect(hint).to_have_count(0)
     _no_sideways_scroll(page)
-    if width < 600:
-        _shot(
-            page, scheme, width, "snzb02ul-r2-a-liste",
-            "Luftfeuchtigkeit des Fühlers gewählt, "
-            "Ziel „Eingang: Anzeige: Luftfeuchtigkeit“ ohne Sperre",
-            form, block="center",
-        )
+    _shot(
+        page, scheme, width, "snzb02ul-r2-a-liste",
+        "Luftfeuchtigkeit des Fühlers gewählt, "
+        "Ziel „Eingang: Anzeige: Luftfeuchtigkeit“ ohne Sperre",
+        form, block="center",
+    )
 
     # (b) Ehrliche Ablehnungen: Luftfeuchtigkeit an die Temperatur-Anzeige ...
     second.select_option(temp_in)
@@ -281,4 +286,27 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         "„Bediengeräte“: remote_humidity des E-Ink steht auf „Luftfeuchtigkeit eines Geräts“, "
         "Quellgerät Thermometer Flur", humidity, block="center",
     )
+
+    # (c) Nicht gesendet: Wird das E-Ink an anderer Stelle Aktor, verwirft der Versand jeden
+    # Anzeigewert -- die Standzeile sagt das, statt „Gesendet“ zu behaupten.
+    with server.session() as db:
+        db.add(ZoneDevice(
+            zone_id=seeded.other_zone_id, device_id=seeded.eink_id,
+            device_role_id=db.scalar(select(DeviceRole.id).where(DeviceRole.code == "actuator")),
+        ))
+        db.commit()
+    page.goto("/app/geraete/karte?tab=liste")
+    temp_row = page.get_by_test_id("connection-row").filter(has_text="Anzeige: Temperatur")
+    expect(temp_row.get_by_test_id("display-status")).to_have_text(
+        "Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor "
+        "schreibt thermoctl keine Anzeigewerte."
+    )
+    expect(temp_row.get_by_test_id("display-status")).to_have_attribute("data-state", "not_sent")
+    _no_sideways_scroll(page)
+    _shot(
+        page, scheme, width, "snzb02ul-r2-c-stand-nicht-gesendet",
+        "E-Ink an anderer Stelle als Aktor eingetragen: „Nicht gesendet: …“ mit Grund statt "
+        "„Gesendet“", page.locator("section[aria-labelledby=conn-title]"),
+    )
     page.context.close()
+    _reset(server, seeded.eink_id)
