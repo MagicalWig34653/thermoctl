@@ -1182,3 +1182,17 @@ def test_display_state_names_why_nothing_is_sent(session: Session, world: World)
     eink.is_external_zigbee = True
     session.flush()
     assert display_state(session, channel, kind, JETZT, None).text == NOT_SENT_ACTUATOR
+
+
+def test_saving_a_write_field_without_a_chosen_source_creates_no_channel(
+    client_als: Als, world: World, session: Session
+) -> None:
+    # Nachbesserung W2: Die Seite Bediengeräte belegt ein unbelegtes Feld mit „Nicht belegt“ vor;
+    # kommt trotzdem eine leere Wahl an, legt der Server nichts an.
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    client = _manage(client_als, world.a)
+    _fehler(_call(client, "POST", "/ui-api/controllers/channel", {
+        "device_id": eink.id, "property_name": "comfort_temperature_min", "direction": "write", "kind": "",
+    }), 422, "channel_invalid")
+    assert _channels(session, eink) == []

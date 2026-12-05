@@ -269,6 +269,12 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     humidity = controller.get_by_test_id("channel-write").filter(has_text="remote_humidity")
     source = humidity.get_by_role("combobox", name="Quelle", exact=True)
     expect(source.locator("option:checked")).to_have_text("Luftfeuchtigkeit eines Geräts")
+    # Ein unbelegtes Feld steht auf „Nicht belegt“; ohne Wahl gibt es nichts zu speichern.
+    writes = controller.get_by_test_id("channel-write")
+    unassigned = writes.filter(has_text="comfort_temperature_min")
+    unassigned_source = unassigned.get_by_role("combobox", name="Quelle", exact=True)
+    expect(unassigned_source.locator("option:checked")).to_have_text("Nicht belegt")
+    expect(unassigned.get_by_role("button", name="Speichern", exact=True)).to_be_disabled()
     _no_sideways_scroll(page)
     _shot(
         page, scheme, width, "snzb02ul-r2-d-bediengeraete",
