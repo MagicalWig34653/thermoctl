@@ -1037,14 +1037,17 @@ def test_a_sensor_channel_is_refused_where_the_field_expects_another_unit(sessio
         assert str(refused.value) == WRONG_UNIT[(kind, unit)], prop
     assert _channels(session, eink) == []
     # Passende Einheit geht weiterhin; ein Feld ohne Einheit prüft niemand gegen eine Einheit.
+    # Eine Luftfeuchtigkeit geht trotzdem nur an die Feuchte-Anzeige (Nachbesserung S1b).
     session.add(DeviceProperty(device_id=eink.id, name="display_value", value_type="numeric",
                                is_readable=True, is_writable=True))
     session.flush()
+    with pytest.raises(ControllerChannelError, match="Anzeige-Eingang für die Luftfeuchtigkeit"):
+        configure_channel(session, eink, "display_value", "write", "sensor_humidity", source_device_id=world.sensor.id)
     configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
     configure_channel(session, eink, "remote_humidity", "write", "sensor_humidity", source_device_id=world.sensor.id)
-    configure_channel(session, eink, "display_value", "write", "sensor_humidity", source_device_id=world.sensor.id)
+    configure_channel(session, eink, "display_value", "write", "sensor_temperature", source_device_id=world.sensor.id)
     assert [(c[0], c[2]) for c in _channels(session, eink)] == [
-        ("display_value", "sensor_humidity"),
+        ("display_value", "sensor_temperature"),
         ("remote_humidity", "sensor_humidity"),
         ("remote_temperature", "sensor_temperature"),
     ]
@@ -1202,12 +1205,55 @@ def test_saving_a_write_field_without_a_chosen_source_creates_no_channel(
 def test_only_a_remote_field_with_its_own_unit_is_a_display_input() -> None:
     # Nachbesserung N3: Ohne bekannte Wertart darf „keine Wertart == keine Einheit“ nicht als
     # Treffer zählen -- sonst wäre jedes Feld ohne Einheit ein Anzeige-Eingang.
-    from thermoctl.domain.mapping_map import display_kind
+    # S1b: dieselbe Regel gilt für Karte und Bediengeräte, samt „Gerät bewegt nichts“.
+    from thermoctl.domain.wall_controller_channels import display_input_kind
 
-    assert display_kind("remote_temperature", "°C") == "temperature"
-    assert display_kind("remote_humidity", "%") == "humidity"
-    assert display_kind("remote_temperature", "%") is None
-    assert display_kind("remote_humidity", None) is None
-    assert display_kind("backlight", None) is None
-    assert display_kind("backlight", "lqi") is None
-    assert display_kind("comfort_temperature_min", "°C") is None
+    assert display_input_kind("remote_temperature", "°C", ()) == "temperature"
+    assert display_input_kind("remote_humidity", "%", ("temperature", "humidity")) == "humidity"
+    assert display_input_kind("remote_temperature", "%", ()) is None
+    assert display_input_kind("remote_humidity", None, ()) is None
+    assert display_input_kind("backlight", None, ()) is None
+    assert display_input_kind("backlight", "lqi", ()) is None
+    assert display_input_kind("comfort_temperature_min", "°C", ()) is None
+    for moving in ("switch", "thermostat", "setpoint", "valve_position"):
+        assert display_input_kind("remote_humidity", "%", ("humidity", moving)) is None, moving
+
+
+HUMIDITY_ONLY_TO_DISPLAY = "Luftfeuchtigkeit eines Geräts lässt sich nur an einen Anzeige-Eingang für die Luftfeuchtigkeit schicken."
+
+
+def test_the_controllers_page_sends_a_humidity_only_to_a_humidity_display(
+    client_als: Als, world: World, session: Session
+) -> None:
+    # Nachbesserung S1b (Grundsatz 7): Die Einheitenprüfung allein ließe `sensor_humidity` an jedes
+    # beschreibbare %-Feld -- etwa die Ventilöffnung eines Thermostats, das nur als Bediengerät
+    # eingetragen ist. 55 % Luftfeuchtigkeit würden das Ventil dann auf 55 % öffnen.
+    valve = _with(session, create_device(session, "ventil-bad"), "thermostat", "valve_position")
+    for name in ("valve_opening", "remote_humidity"):
+        session.add(DeviceProperty(device_id=valve.id, name=name, value_type="numeric", unit="%",
+                                   min_value=Decimal("0"), max_value=Decimal("100"),
+                                   is_readable=True, is_writable=True))
+    eink = _snzb(session)
+    session.add(DeviceProperty(device_id=eink.id, name="display_brightness", value_type="numeric", unit="%",
+                               is_readable=True, is_writable=True))
+    session.flush()
+    _assign(session, world.a, valve, "controller")
+    _assign(session, world.a, eink, "controller")
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+
+    def humidity_to(device: Device, prop: str) -> object:
+        return _call(client, "POST", "/ui-api/controllers/channel", {
+            "device_id": device.id, "property_name": prop, "direction": "write",
+            "kind": "sensor_humidity", "source_device_id": world.sensor.id,
+        })
+
+    # Ventilöffnung; ein `remote_humidity` an einem Gerät, das etwas bewegt; ein %-Feld, das keine Anzeige ist.
+    for device, prop in ((valve, "valve_opening"), (valve, "remote_humidity"), (eink, "display_brightness")):
+        refused = _fehler(humidity_to(device, prop), 422, "channel_invalid")
+        assert refused["detail"] == HUMIDITY_ONLY_TO_DISPLAY, prop
+    assert _channels(session, valve) == [] and _channels(session, eink) == []
+    # Die Feuchte-Anzeige des E-Ink-Fühlers nimmt den Wert weiterhin.
+    saved = humidity_to(eink, "remote_humidity")
+    assert saved.status_code == 200, saved.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("remote_humidity", "write", "sensor_humidity", None, world.sensor.id)]

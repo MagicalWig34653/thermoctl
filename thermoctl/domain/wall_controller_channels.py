@@ -1,6 +1,7 @@
 # ruff: noqa: E501
 """Configurable values exchanged between thermoctl and controllers."""
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -13,6 +14,7 @@ from thermoctl import audit
 from thermoctl.db.models.device import (
     ControllerChannel,
     Device,
+    DeviceCapabilityLink,
     DeviceProperty,
     DevicePropertyValue,
     ZoneDevice,
@@ -61,6 +63,22 @@ REMOTE_DISPLAY_SWITCH_ON = "enable"
 # Anzeige. `setpoint`/`valve_position` decken Ventile ab, die `_is_thermostat` nicht erkennt
 # (etwa nur `current_heating_setpoint`).
 MOVING_CAPABILITIES = frozenset({"switch", "thermostat", "setpoint", "valve_position"})
+# Einheit eines Anzeige-Eingangs je Wertart -- dieselbe, die ein Fühlerkanal dieser Wertart liefert.
+DISPLAY_UNIT = {SENSOR_KINDS[code]: unit for code, (unit, _) in SENSOR_UNITS.items()}
+
+
+def display_input_kind(property_name: str, unit: str | None, capability_codes: Iterable[str]) -> str | None:
+    """Wertart eines Anzeige-Eingangs, sonst None -- eine Regel für Gerätekarte und Bediengeräte.
+
+    Ein Anzeige-Eingang ist ein Feld aus `DISPLAY_KIND_BY_PROPERTY` mit der Einheit seiner Wertart
+    an einem Gerät ohne Fähigkeit aus `MOVING_CAPABILITIES`. Beide Seiten brauchen eine Wertart:
+    Ein beliebiges Feld ohne Einheit hätte links wie rechts „keine“, und „keine == keine“ macht
+    noch keinen Anzeige-Eingang.
+    """
+    kind = DISPLAY_KIND_BY_PROPERTY.get(property_name)
+    if kind is None or unit != DISPLAY_UNIT[kind] or MOVING_CAPABILITIES & set(capability_codes):
+        return None
+    return kind
 
 
 class ControllerChannelError(ValueError):
@@ -72,6 +90,14 @@ def _has_role(session: Session, device: Device, code: str) -> bool:
         select(ZoneDevice.id).join(DeviceRole, DeviceRole.id == ZoneDevice.device_role_id)
         .where(ZoneDevice.device_id == device.id, DeviceRole.code == code).limit(1)
     ) is not None
+
+
+def _capability_codes(session: Session, device: Device) -> list[str]:
+    return list(session.scalars(
+        select(DeviceCapability.code)
+        .join(DeviceCapabilityLink, DeviceCapabilityLink.capability_id == DeviceCapability.id)
+        .where(DeviceCapabilityLink.device_id == device.id)
+    ))
 
 
 def may_be_written(session: Session, device: Device) -> bool:
@@ -186,6 +212,17 @@ def configure_channel(
                 f"Das passt nicht zusammen: Die Quelle liefert {delivers} in {unit}, "
                 f"dieses Feld erwartet aber einen Wert in {property_model.unit}."
             )
+    # Grundsatz 7 (Nachbesserung S1b): Eine Luftfeuchtigkeit hat nur an der Feuchte-Anzeige
+    # einen Sinn. Ohne diese Prüfung ginge sie an jedes beschreibbare %-Feld -- 55 % Feuchte
+    # öffneten das Ventil eines Thermostats, das nur als Bediengerät eingetragen ist, auf 55 %.
+    # `sensor_temperature` bleibt bewusst unverändert (ausgeliefertes Verhalten).
+    if kind_code == "sensor_humidity" and display_input_kind(
+        property_name, property_model.unit, _capability_codes(session, device)
+    ) != "humidity":
+        raise ControllerChannelError(
+            "Luftfeuchtigkeit eines Geräts lässt sich nur an einen Anzeige-Eingang "
+            "für die Luftfeuchtigkeit schicken."
+        )
     if kind_code in SENSOR_KINDS and (
         source_device_id is None or session.get(Device, source_device_id) is None
     ):

@@ -44,8 +44,11 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   („Fühler: Temperaturmessung → E-Ink (Anzeige: Temperatur)“).
   Auch die Seite Bediengeräte nimmt einen Fühlerkanal nur an einem Feld passender Einheit an
   (`SENSOR_UNITS` in `configure_channel`: Temperatur nur an °C, Luftfeuchtigkeit nur an %,
-  sofern das Feld eine Einheit meldet), mit dem Grund im Klartext; schon gespeicherte Kanäle
-  bleiben, die Prüfung greift beim Anlegen und Ändern. Ein unbelegtes Schreibfeld steht dort auf
+  sofern das Feld eine Einheit meldet), mit dem Grund im Klartext. Luftfeuchtigkeit geht dort
+  zusätzlich nur an einen Anzeige-Eingang (`display_input_kind`, dieselbe Regel wie die Karte:
+  `remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil
+  eines nur als Bediengerät eingetragenen Thermostats; Temperatur bleibt wie ausgeliefert. Schon
+  gespeicherte Kanäle bleiben, die Prüfung greift beim Anlegen und Ändern. Ein unbelegtes Schreibfeld steht dort auf
   „Nicht belegt“; ohne gewählte Quelle bleibt Speichern gesperrt (`frontend/src/lib/devices/channel-draft.ts`).
   Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
   ein Schreibkanal des Bediengeräts (Rolle `controller` kommt automatisch dazu, nie `actuator`);

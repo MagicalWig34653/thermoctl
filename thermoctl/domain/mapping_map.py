@@ -71,10 +71,9 @@ from thermoctl.domain.thermostat_mode import (
     writes_setpoint,
 )
 from thermoctl.domain.wall_controller_channels import (
-    DISPLAY_KIND_BY_PROPERTY,
-    MOVING_CAPABILITIES,
     SENSOR_KINDS,
     DisplayState,
+    display_input_kind,
     display_state,
     may_be_written,
 )
@@ -163,16 +162,6 @@ DISPLAY_KIND_BY_ZONE_SLOT = {"room_temperature": "zone_temperature", "setpoint":
 DISPLAY_SOURCE_KIND = {capability: kind for kind, capability in SENSOR_KINDS.items()}
 DISPLAY_SLOT = "display"
 DISPLAY_ACTUATOR_REASON = "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind."
-
-
-def display_kind(property_name: str, unit: str | None) -> str | None:
-    """Wertart eines Anzeige-Eingangs (`DISPLAY_KIND_BY_PROPERTY`), wenn die Einheit dazu passt.
-
-    Beide Seiten brauchen eine Wertart: Ein beliebiges Feld ohne Einheit hätte links wie rechts
-    „keine“, und „keine == keine“ macht noch keinen Anzeige-Eingang.
-    """
-    kind = DISPLAY_KIND_BY_PROPERTY.get(property_name)
-    return kind if kind is not None and kind == KIND_BY_UNIT.get(unit or "") else None
 
 
 # Die übrigen beschreibbaren Felder eines Anzeigegeräts (Komfortgrenzen, Kalibrierung, …): Sie
@@ -599,8 +588,7 @@ def build_mapping_map(
         """Ein Anzeige-Eingang: `remote_*` mit passender Einheit an einem Gerät, das nichts bewegt."""
         return (
             prop.name not in valve_properties.get(device_id, {})
-            and display_kind(prop.name, prop.unit) is not None
-            and not MOVING_CAPABILITIES & set(codes_by_device.get(device_id, ()))
+            and display_input_kind(prop.name, prop.unit, codes_by_device.get(device_id, ())) is not None
         )
 
     display_devices = {
