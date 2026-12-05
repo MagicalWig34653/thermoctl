@@ -3,7 +3,7 @@
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
-  Eingerichtet, Ausgeschaltet, Nicht verbunden, Startet, Gestoppt, Fehler (`connectionState()`),
+  Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender

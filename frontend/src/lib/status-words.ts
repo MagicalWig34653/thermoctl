@@ -59,8 +59,9 @@ const CONNECTION_STATES: Record<string, { text: string; tone: ConnectionTone }> 
   running: { text: 'Läuft', tone: 'ok' },
   configured: { text: 'Eingerichtet', tone: 'neutral' },
   off: { text: 'Ausgeschaltet', tone: 'neutral' },
-  // Auch „nur halb eingerichtet“: so oder so kommt keine Verbindung zustande.
-  missing: { text: 'Nicht verbunden', tone: 'warn' },
+  // Adresse oder Zugangsdaten fehlen, oder die Gegenstelle antwortet nicht. Bewusst nicht „Nicht
+  // verbunden“: der Befund daneben kann „Verbunden, aber …“ heißen.
+  missing: { text: 'Nicht bereit', tone: 'warn' },
   starting: { text: 'Startet', tone: 'neutral' },
   stopped: { text: 'Gestoppt', tone: 'warn' },
   error: { text: 'Fehler', tone: 'error' },

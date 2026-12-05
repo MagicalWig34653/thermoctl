@@ -35,10 +35,11 @@ einer der Ansichten (gemessen: `scrollWidth` ≤ Fensterbreite).
 - U3: `browser_tests/test_ux_mobile.py::test_switches_keep_their_shape_on_touch_devices`.
   Die 44-px-Trefferfläche bleibt über das `::after` erhalten (`styles/touch.css`).
 - U5: Wortliste `connectionState()` in `frontend/src/lib/status-words.ts` (aus dem Matter-Abschnitt
-  dorthin verlegt); `browser_tests/test_ux_texts.py::test_connection_badges_are_german`.
+  dorthin verlegt); `browser_tests/test_ux_texts.py::test_connection_badges_are_german`, Wort und Farbe je Zustand in
+  `::test_connection_states_show_word_and_colour`.
 - U6: `formatIsoDay` (bisher `formatWearDay`);
   `browser_tests/test_ux_texts.py::test_vacation_dates_are_german`.
-- Bilder U5/U6: `u5-verbindungen-*` und `u6-urlaub-*` (vorher/nachher, 390 und 1280 px, hell und dunkel).
+- Bilder U5/U6: `u5-verbindungen-*` und `u6-urlaub-*` (je Bild vorher neben nachher, 390 und 1280 px, hell und dunkel).
 
 ## Nebenbefund (kein UX-Befund)
 

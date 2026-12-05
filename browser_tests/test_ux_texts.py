@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 
+from browser_tests._connection_states import state_server
 from browser_tests.conftest import LiveServer
 
 pytestmark = pytest.mark.browser
@@ -25,7 +27,7 @@ def test_connection_badges_are_german(page: Page, live_server: LiveServer) -> No
     page.goto("/app/system/verbindungen")
     badges = page.get_by_test_id("interface-state")
     expect(badges.first).to_be_visible()
-    words = {"Läuft", "Eingerichtet", "Ausgeschaltet", "Nicht verbunden", "Startet",
+    words = {"Läuft", "Eingerichtet", "Ausgeschaltet", "Nicht bereit", "Startet",
              "Gestoppt", "Fehler"}
     assert {t.strip() for t in badges.all_inner_texts()} <= words
 
@@ -42,3 +44,22 @@ def test_vacation_dates_are_german(page: Page, live_server: LiveServer) -> None:
         expect(panel).not_to_contain_text(re.compile(r"\d{4}-\d{2}-\d{2}"))
     finally:
         panel.get_by_role("button", name="Urlaub beenden").click()
+
+
+def test_connection_states_show_word_and_colour(browser: Browser, tmp_path: Path) -> None:
+    """Grün, Gelb und Rot in einer echten Instanz: REST mit Token läuft, MQTT ist ohne
+    Broker-Adresse eingeschaltet, die Matter-Bridge ist beim Start gescheitert."""
+    with state_server(tmp_path) as server:
+        context = browser.new_context(base_url=server.base_url)
+        page = context.new_page()
+        _login(page, server)
+        page.goto("/app/system/verbindungen")
+        for key, word, colour in (
+            ("rest", "Läuft", "emerald"),
+            ("mqtt", "Nicht bereit", "amber"),
+            ("matter", "Fehler", "destructive"),
+        ):
+            badge = page.get_by_test_id(f"interface-{key}").get_by_test_id("interface-state")
+            expect(badge).to_have_text(word)
+            expect(badge).to_have_class(re.compile(colour))
+        context.close()

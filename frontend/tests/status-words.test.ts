@@ -74,7 +74,7 @@ test('Raumkarte und Kiosk: eine Notfallstufe steht vor allem anderen, mit dem Wo
 test('Verbindungen: jeder Zustand des Servers hat ein deutsches Wort (Karte 4FD7E1C2)', () => {
   assert.deepEqual(
     ['running', 'configured', 'off', 'missing', 'starting', 'stopped', 'error'].map((s) => connectionState(s).text),
-    ['Läuft', 'Eingerichtet', 'Ausgeschaltet', 'Nicht verbunden', 'Startet', 'Gestoppt', 'Fehler'],
+    ['Läuft', 'Eingerichtet', 'Ausgeschaltet', 'Nicht bereit', 'Startet', 'Gestoppt', 'Fehler'],
   );
   assert.deepEqual(connectionState('kaputt'), { text: 'kaputt', tone: 'warn' });
 });
