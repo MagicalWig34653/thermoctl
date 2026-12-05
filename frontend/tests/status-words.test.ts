@@ -62,3 +62,10 @@ for (const c of CASES) {
     assert.equal(kioskStatus(kiosk).label, c.expected);
   });
 }
+
+test('Raumkarte und Kiosk: eine Notfallstufe steht vor allem anderen, mit dem Wort des Servers', () => {
+  const emergency = { stage_label: 'Fühler ohne Wert, Ersatz misst', headline: 'Kopf', detail: '' };
+  const expected = { kind: 'emergency', label: emergency.stage_label, attention: true };
+  assert.deepEqual(roomStatus({ emergency } as unknown as Room), expected);
+  assert.deepEqual(kioskStatus({ emergency } as unknown as KioskRoom), expected);
+});

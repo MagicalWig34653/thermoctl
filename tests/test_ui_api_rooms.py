@@ -353,6 +353,25 @@ def test_home_never_names_a_foreign_room(tenant_client: Als, session: Session) -
     assert "Fremd" not in str(body)
 
 
+def test_the_room_card_names_the_emergency_stage_in_residents_words(
+    client_als: Als, session: Session
+) -> None:
+    """Raumkarte und Kiosk benutzen dasselbe Stufenwort (Karte 7F06CDBB)."""
+    zone = _raum(session)
+    create_zone_state(session, zone)
+    device = create_device(session, "ersatz")
+    session.add(
+        ZoneSensorFailureState(
+            zone_id=zone.id,
+            stage=emergency_operation.STAGE_ERSATZQUELLE,
+            active_source_device_id=device.id,
+        )
+    )
+    session.flush()
+    (room,) = client_als(ALLES).get("/ui-api/rooms").json()["rooms"]
+    assert room["emergency"]["stage_label"] == "Fühler ohne Wert, Ersatz misst"
+
+
 def test_list_shows_only_visible_zones(client_als: Als, session: Session) -> None:
     mine = _raum(session)
     create_zone(session, "fremd")
