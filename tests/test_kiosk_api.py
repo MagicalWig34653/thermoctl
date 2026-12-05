@@ -273,6 +273,36 @@ def test_a_failing_sensor_and_an_emergency_banner_are_reported(
     assert room["window_open"] is False
 
 
+@pytest.mark.parametrize(
+    ("stage", "label"),
+    [
+        ("ersatzquelle", "Fühler ohne Wert, Ersatz misst"),
+        ("rueckkehrpruefung", "Fühler wieder da, wird geprüft"),
+        ("notbetrieb", "Notbetrieb"),
+    ],
+)
+def test_the_emergency_stage_is_named_in_residents_words(
+    client: TestClient,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    stage: str,
+    label: str,
+) -> None:
+    """Abnahme A9957BC1 (B2): Die Kachel nennt die Stufe in Worten für Mitbewohner, nicht
+    als Fachwort („Ersatzquelle“, „Rückkehrprüfung“); die Erklärung bleibt im Raum."""
+    zone, _admin_user, _token, plaintext = _setup(session)
+    create_zone_state(session, zone)
+    session.flush()
+    banner = SimpleNamespace(stage=stage, headline="Kopf", detail="Erklärung.")
+    monkeypatch.setattr(
+        "thermoctl.web.kiosk_api.zone_emergency_view",
+        lambda *_a, **_k: SimpleNamespace(banner=banner),
+    )
+    _cookie(client, plaintext)
+    room = client.get("/kiosk-api/state").json()["rooms"][0]
+    assert room["emergency"]["stage_label"] == label
+
+
 def test_an_open_window_is_reported_for_the_overview(
     client: TestClient, session: Session
 ) -> None:

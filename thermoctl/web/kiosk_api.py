@@ -43,7 +43,7 @@ from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.authz import has_permission, principal_for_token, visible_zones
-from thermoctl.domain.emergency_display import STAGE_LABELS
+from thermoctl.domain.emergency_display import RESIDENT_STAGE_LABELS, STAGE_LABELS
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.remote_control import RemoteControlError, set_setpoint
@@ -243,7 +243,9 @@ def _rooms(
                 ),
                 emergency=(
                     EmergencyOut(
-                        stage_label=STAGE_LABELS.get(banner.stage, banner.stage),
+                        stage_label=RESIDENT_STAGE_LABELS.get(
+                            banner.stage, STAGE_LABELS.get(banner.stage, banner.stage)
+                        ),
                         headline=banner.headline,
                         detail=banner.detail,
                     )

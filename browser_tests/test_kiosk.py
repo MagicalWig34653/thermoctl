@@ -135,13 +135,16 @@ def test_the_panel_explains_its_status_and_leaves_room_for_the_rooms(
     expect(tiles.get_by_text("Aus", exact=True)).to_have_count(0)
     # Hinweise stehen auf der Kachel, nicht erst im geöffneten Raum.
     expect(fenster).to_contain_text("Fenster offen")
-    expect(ersatz).to_contain_text("Ersatzquelle")
+    # Die Notfallstufe in Worten für Mitbewohner, nicht als Fachwort (Abnahme B2).
+    expect(ersatz).to_contain_text("Fühler ohne Wert, Ersatz misst")
+    expect(tiles.get_by_text("Ersatzquelle", exact=True)).to_have_count(0)
     # Die Legende erklärt Punkt und Warnsymbol.
     legend = page.get_by_test_id("kiosk-legend")
     expect(legend).to_contain_text("Heizanforderung")
-    expect(legend).to_contain_text("keine Heizanforderung")
-    expect(legend).to_contain_text("noch offen")
-    expect(legend).to_contain_text("Hinweis")
+    # Dieselben Wörter wie der Status der Kacheln (Abnahme B4).
+    expect(legend).to_contain_text("Im Ziel / Keine Heizanforderung")
+    expect(legend).to_contain_text("Noch nicht entschieden")
+    expect(legend).to_contain_text("Hinweis: Raum antippen")
 
     # Die Umschalter sind eingeklappt; die erste Kachel beginnt weit oben.
     toggle = page.get_by_role("button", name="Anzeige")
