@@ -2,6 +2,17 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
+
+Entscheidung: `ci.yml` bei Push nur auf `main`, Zweige laufen über `pull_request`; Entwurfs-PRs
+überspringen alle Jobs („Ready for review“ stößt sie an). `ci.yml` gruppiert wie
+thermoctl-fleet je PR (außerhalb eines PR je Lauf), `docker.yml` je Ref, beide mit
+`cancel-in-progress: true`; `pages.yml` bleibt ohne Abbruch. Statt der im Auftrag genannten
+Gruppe je Ref behält so jeder main-Commit sein eigenes CI-Ergebnis.
+Grund: Actions-Budget bei 90 %, jeder Push auf einen PR-Zweig lief doppelt (Karte 94D12E76).
+Ein abgebrochenes Pages-Veröffentlichen kann die Seite halb ausgerollt lassen. Folge: Zweige
+ohne Pull Request bekommen keine CI.
+
 ## 2026-12-05 · Kiosk: Status in Klartext, Hinweise auf der Kachel, Umschalter eingeklappt
 
 Entscheidung: Chip (Tafel) und Kachel (Panel) zeigen einen Status aus `kioskStatus()`

@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main`, sonst über den Pull Request;
+  Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).
+  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), `docker.yml` einen
+  überholten main-Bau; `pages.yml` behält seine Warteschlange ohne Abbruch. Keine Zeitpläne, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
   (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
   entschieden); Notbetrieb-Stufe, Fühler, fehlender Messwert und offenes Fenster stehen mit
