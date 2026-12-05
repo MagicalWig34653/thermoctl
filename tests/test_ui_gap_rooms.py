@@ -286,7 +286,7 @@ def test_the_ersatzquelle_banner_reaches_the_rooms_of_an_administrator(
 
     banner = rooms[broken.id]["emergency"]
     assert banner["stage"] == emergency_operation.STAGE_ERSATZQUELLE
-    assert banner["headline"] == "Ersatzquelle aktiv: Thermostat Küche"
+    assert banner["headline"] == "Fühler ohne Wert, Thermostat Küche misst"
     assert banner["detail"]
     assert rooms[fine.id]["emergency"] is None
 
@@ -300,7 +300,7 @@ def test_the_ersatzquelle_banner_reaches_the_rooms_of_a_tenant(
 
     (room,) = tenant_client([("zone.read", zone.id)]).get("/ui-api/rooms").json()["rooms"]
 
-    assert room["emergency"]["headline"] == "Ersatzquelle aktiv: Thermostat Flur"
+    assert room["emergency"]["headline"] == "Fühler ohne Wert, Thermostat Flur misst"
     assert room["emergency"]["stage"] == emergency_operation.STAGE_ERSATZQUELLE
 
 
@@ -327,7 +327,7 @@ def test_the_kiosk_state_carries_the_ersatzquelle_banner_of_the_real_state(
 
     rooms = {r["id"]: r for r in client.get("/kiosk-api/state").json()["rooms"]}
 
-    assert rooms[zone.id]["emergency"]["headline"] == "Ersatzquelle aktiv: Thermostat Bad"
+    assert rooms[zone.id]["emergency"]["headline"] == "Fühler ohne Wert, Thermostat Bad misst"
     assert rooms[zone.id]["emergency"]["detail"]
     assert rooms[other.id]["emergency"] is None
 
