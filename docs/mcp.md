@@ -356,7 +356,7 @@ Die PI-Parameter stehen mit Grenzen und Wert in `read_control_parameters` und la
 Schwingneigung, ab 1,0 wird eine Nachstellzeit von mindestens 180 Minuten empfohlen; über MCP
 erscheint keine Warnung),
 `pi_surplus_decay_factor`, `pi_integral_separation_k`, `pi_feedforward_enabled`,
-`pi_feedforward_gain` und `pi_feedforward_smoothing_hours` (Bedeutung und Bereiche:
+`pi_feedforward_gain`, `pi_feedforward_smoothing_hours` und `pi_pulse_guard_enabled` (Bedeutung und Bereiche:
 [REST-Referenz](api.md#regelparameter)). `shadow_decisions` nennt je Entscheidung außerdem
 den gewünschten und wirksamen Regler, den Integralanteil vor und nach dem Zyklus, den Tastgrad
 (roh und eingefroren) und den Anteil der Vorsteuerung, jeweils als Anteil von 0 bis 1.

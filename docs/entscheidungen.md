@@ -2,6 +2,20 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · PI-Impulsschutz: ein Zonenschalter, Standard an, B als Duty-Kredit
+
+Entscheidung: Die Regeln C (kein Impuls ab Ist ≥ Soll + 0,1 K), A (Tastgrad je Zyklus statt
+am Fensteranfang eingefroren) und B (Impulsstart erst, wenn die geschuldete Heizzeit die
+PI-Mindest-Einschaltdauer deckt) hängen an einem Schalter `zone.pi_pulse_guard_enabled`,
+Vorgabe an; einzeln schaltbar nur im Domänenaufruf (`PiCycleInput`). B ist als Kredit auf dem
+Fensterrest gebaut, nicht als feste Schwelle am Tastgrad. Die Migration fügt die Spalte ohne
+`batch_alter_table` an.
+Grund: Karte 87E5B330 (Antwort auf B2A6861C: zuerst C + A + B). Ein Schalter hält die
+Bedienfläche klein; alle drei beheben denselben Befund. Eine feste Tastgrad-Schwelle ließe
+kleinen Heizbedarf ganz liegen, bis das Integral ihn hochtreibt; der Kredit verschiebt den
+Impuls nur und hält den Mittelwert. Der Batch-Modus baut `zone` unter SQLite neu auf und
+verlöre den AUTOINCREMENT-Zähler.
+
 ## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
 
 Entscheidung: `ci.yml` bei Push nur auf `main`, Zweige laufen über `pull_request`; Entwurfs-PRs

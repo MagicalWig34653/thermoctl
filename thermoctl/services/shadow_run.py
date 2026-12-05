@@ -54,6 +54,7 @@ from thermoctl.domain.pi_control import (
     INTEGRATOR_HOLD,
     INTEGRATOR_RESET,
     INTEGRATOR_SET,
+    PULSE_GUARD_SURPLUS_K,
     RESET_REASON_ARMING,
     RESET_REASON_FROST,
     RESET_REASON_INVALID_STATE,
@@ -1882,6 +1883,11 @@ def _pi_outcome_core(
             feedforward_duty=_zone_feedforward_duty(
                 session, settings, parameter, setpoint.temperature_c, now
             ),
+            surplus_block_k=(
+                PULSE_GUARD_SURPLUS_K if parameter.pi_pulse_guard_enabled else None
+            ),
+            live_duty=parameter.pi_pulse_guard_enabled,
+            pulse_credit=parameter.pi_pulse_guard_enabled,
         ),
     )
     _write_pi_state(state, output, now)

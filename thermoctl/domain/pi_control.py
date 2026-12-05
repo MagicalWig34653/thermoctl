@@ -47,6 +47,9 @@ REMAINDER_LIMIT_S = Decimal(900)
 # Regelzyklus höchstens 60 Sekunden ... ist."
 MAX_CONTROL_CYCLE_SECONDS = 60
 
+# Impulsschutz C (Karte 87E5B330): ab so viel über dem Soll startet kein Impuls mehr.
+PULSE_GUARD_SURPLUS_K = Decimal("0.1")
+
 # --- Reset reasons -- one per row of section 4's table that resets PI state, plus
 # the two housekeeping cases from section 2 (context change, time gap) and the
 # arming/invalid-state case from section 4's closing paragraph. Whoever persists

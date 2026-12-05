@@ -48,6 +48,7 @@ class ControlParameters:
     pi_feedforward_enabled: bool = False
     pi_feedforward_gain: Decimal = Decimal("0.020")
     pi_feedforward_smoothing_hours: int = 3
+    pi_pulse_guard_enabled: bool = True
 
 
 def on_off_actuators_only(session: Session, zone: Zone) -> bool:
@@ -115,6 +116,7 @@ def control_parameters(session: Session, zone: Zone) -> ControlParameters:
         pi_feedforward_enabled=zone.pi_feedforward_enabled,
         pi_feedforward_gain=zone.pi_feedforward_gain,
         pi_feedforward_smoothing_hours=zone.pi_feedforward_smoothing_hours,
+        pi_pulse_guard_enabled=zone.pi_pulse_guard_enabled,
     )
 
 
@@ -507,6 +509,11 @@ PARAMETERS: tuple[ParameterDescription, ...] = (
     ),
     ParameterDescription(
         "pi_feedforward_enabled", "PI-Vorsteuerung Außentemperatur (Beta) eingeschaltet", None,
+        Decimal(0), Decimal(1), Decimal(1),
+        group=GROUP_FLAG,
+    ),
+    ParameterDescription(
+        "pi_pulse_guard_enabled", "PI-Impulsschutz eingeschaltet", None,
         Decimal(0), Decimal(1), Decimal(1),
         group=GROUP_FLAG,
     ),

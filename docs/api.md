@@ -366,7 +366,7 @@ Weboberfläche (`/ui-api/history.csv`) trägt in der Anlagensicht die Spalte `pi
  "pi_min_on_seconds": 60, "pi_min_off_seconds": 60,
  "pi_surplus_decay_factor": "1.00", "pi_integral_separation_k": "0.0",
  "pi_feedforward_enabled": false, "pi_feedforward_gain": "0.020",
- "pi_feedforward_smoothing_hours": 3}
+ "pi_feedforward_smoothing_hours": 3, "pi_pulse_guard_enabled": true}
 ```
 
 Die `pi_*`-Werte gehören zur **PI-Regelung (Beta)**, seit 0.5.0. `pi_enabled` ist je
@@ -401,6 +401,7 @@ Fünf weitere Werte sind Beta-Erweiterungen, deren Vorgaben das bisherige Verhal
 | `pi_feedforward_enabled` | an/aus | aus | Vorsteuerung mit der Außentemperatur. |
 | `pi_feedforward_gain` | 0,005 bis 0,050 je K, Schritt 0,001 | 0,020 | Vorsteuerung = dieser Wert mal (Plan-Sollwert minus geglättete Außentemperatur), begrenzt auf 0 bis 1. |
 | `pi_feedforward_smoothing_hours` | 1 bis 12 h, ganzzahlig | 3 | Fenster des gleitenden Mittels der Außentemperatur. |
+| `pi_pulse_guard_enabled` | an/aus | **an** | Impulsschutz: ab 0,1 K über dem Sollwert startet kein Heizimpuls, der Tastgrad gilt je Zyklus statt je Viertelstunde, und ein Impuls startet erst, wenn die geschuldete Heizzeit die Mindest-Einschaltdauer deckt. Aus = bisheriges Verhalten. |
 
 Die Vorsteuerung liest die Außentemperatur der anlagenweiten Außenfühler-Quelle
 (Einstellung „Außenfühler“). Der Plan-Sollwert ist der Sollwert vor der Sonnenabsenkung,

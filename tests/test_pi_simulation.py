@@ -202,3 +202,38 @@ class TestRulesOffIsTheOldLoop:
         assert _run(sunny_day(), PLANT_FAST, explicit, 24) == _run(
             sunny_day(), PLANT_FAST, TODAY, 24
         )
+
+
+# --------------------------------------------------------------------------- #
+# Impulsschutz (Karte 87E5B330): keine Impulse über dem Soll, Band nicht schlechter.
+# --------------------------------------------------------------------------- #
+
+WOHNZIMMER = Config(kp=Decimal("0.5"), ti_minutes=Decimal(90), feedforward_gain=Decimal("0.02"))
+WOHNZIMMER_GUARD = Config(
+    kp=Decimal("0.5"), ti_minutes=Decimal(90), feedforward_gain=Decimal("0.02"), pulse_guard=True
+)
+
+
+def _starts_above(history: list[Sample], margin: float = 0.1) -> int:
+    starts, previous = 0, False
+    for sample in history:
+        above = sample.measured >= sample.setpoint + margin - TOLERANCE
+        if sample.heating and not previous and above:
+            starts += 1
+        previous = sample.heating
+    return starts
+
+
+@pytest.mark.parametrize("plant", PLANTS)
+@pytest.mark.parametrize(
+    "scenario",
+    [pytest.param(sunny_day, id="sonnentag"), pytest.param(approach_from_below, id="anfahren")],
+)
+def test_pulse_guard_stops_pulses_above_the_setpoint(plant: Plant, scenario) -> None:  # type: ignore[no-untyped-def]
+    without = _run(scenario(), plant, WOHNZIMMER)
+    with_guard = _run(scenario(), plant, WOHNZIMMER_GUARD)
+
+    assert _starts_above(without) > 0  # das Fehlverhalten ist im Modell sichtbar
+    assert _starts_above(with_guard) == 0
+    assert band_share(with_guard, 0, 48) >= band_share(without, 0, 48)
+    assert min_deviation(with_guard, 0, 48) >= min_deviation(without, 0, 48) - TOLERANCE

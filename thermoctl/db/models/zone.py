@@ -204,6 +204,12 @@ class Zone(TimestampMixin, Base):
     pi_feedforward_smoothing_hours: Mapped[int] = mapped_column(
         Integer, default=3, server_default=text("3"), nullable=False
     )
+    # Impulsschutz (Karte 87E5B330): kein Impuls ab Ist >= Soll + 0,1 K, aktueller
+    # Tastgrad statt des eingefrorenen, Impulsstart erst bei gedeckter Mindestlänge.
+    # Anders als die Erweiterungen oben standardmäßig an -- abschaltbar je Zone.
+    pi_pulse_guard_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
 
 
 class ZoneSetpoint(Base):

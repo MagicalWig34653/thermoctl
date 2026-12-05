@@ -2,14 +2,17 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **PI-Impulsschutz (Karte 87E5B330, Branch `k6/pi-impulse`, noch nicht in `main` verdrahtet):**
-  `domain/pi_control.py` kennt Regel C (`surplus_block_k`): ab Ist ≥ Soll + k startet kein
+- **PI-Impulsschutz (Karte 87E5B330):** Zonenschalter `pi_pulse_guard_enabled` (Vorgabe **an**,
+  Migration `c4d8e2f6a1b3`, REST/MCP wie die übrigen PI-Parameter; die Oberfläche zeigt ihn noch
+  nicht) schaltet im Schattenlauf C, A und B gemeinsam. `domain/pi_control.py` kennt Regel C (`surplus_block_k`): ab Ist ≥ Soll + k startet kein
   Impuls, ein laufender endet nach seiner Mindestdauer, ein positiver Fensterrest verfällt,
   Grund `pi_ueber_soll`. Regel A (`live_duty`): der Modulator rechnet mit dem Tastgrad des
   Zyklus statt mit dem am Fensteranfang eingefrorenen (`pi_frozen_duty` zeigt dann den
   aktuellen). Regel B (`pulse_credit`): ein neuer Impuls startet erst, wenn der Fensterrest die
-  Mindest-Impulslänge deckt (Mittelwert bleibt). Im Domänenaufruf Standard aus.
-  Test: `tests/test_pi_pulse_guard.py`.
+  Mindest-Impulslänge deckt (Mittelwert bleibt). Im Domänenaufruf Standard aus. Tests:
+  `tests/test_pi_pulse_guard.py`, `tests/test_shadow_run_pi_pulse_guard.py`, Simulation
+  `tests/test_pi_simulation.py` (keine Impulse über Soll + 0,1 K, Band nicht schlechter).
+  D (Vorsteuerung über Soll ausblenden) und E (nur Schattenbetrieb) offen.
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
