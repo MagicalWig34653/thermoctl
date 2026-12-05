@@ -275,7 +275,7 @@ def _connect_display(
         )
     ) is not None:
         return no_outcome(
-            f"'{device.display_name}' zeigt über '{inp.label}' schon einen Wert an. Lösen "
+            f"„{device.display_name}“ zeigt über „{inp.label}“ schon einen Wert an. Lösen "
             "Sie die vorhandene Verbindung zuerst; ist sie hier nicht zu sehen, gehört sie zu "
             "einem Raum, den Sie nicht ändern dürfen.",
             "connection_rejected",
@@ -294,7 +294,7 @@ def _connect_display(
             candidates = [z for z in display_zone_candidates(session, out.device_id) if z in zones]
         if not candidates:
             return no_outcome(
-                f"'{device.display_name}' hängt in keinem Raum, den Sie ändern dürfen. Ordnen Sie "
+                f"„{device.display_name}“ hängt in keinem Raum, den Sie ändern dürfen. Ordnen Sie "
                 "das Gerät zuerst einem Raum zu (zum Beispiel als Messquelle) oder ziehen Sie die "
                 "Linie von der Ist-Temperatur eines Raums.",
                 "connection_rejected",
