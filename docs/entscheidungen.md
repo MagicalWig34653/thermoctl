@@ -62,8 +62,10 @@ einmaligen Versand; Wiederholen beim Melden erreicht es, ohne Befehle aufzustaue
 Nicht umgesetzt: externes Zigbee2MQTT (nimmt von thermoctl bewusst nur Schaltbefehle an).
 Nachtrag Runde 2: `remote_humidity` ist angebunden (Kanalart `sensor_humidity`, ergänzende
 Migration); die übrigen Felder eines Anzeigegeräts sind technisch gesperrt statt verbindbar.
-Der Stand je Anzeigelinie hat einen vierten Fall „Nicht gesendet“ für Geräte an einem externen
-Zigbee2MQTT: Dorthin schickt thermoctl nur Schaltbefehle; „Gesendet“ wäre dort unwahr. Der
+Der Stand je Anzeigelinie hat einen vierten Fall „Nicht gesendet“: für ein Gerät, das irgendwo
+Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,
+geprüft vor allem anderen), und für Geräte an einem externen Zigbee2MQTT (dorthin schickt
+thermoctl nur Schaltbefehle). „Gesendet“ wäre in allen drei Fällen unwahr. Der
 Stand wird beim Laden der Karte berechnet, nicht nachgeladen (keine Abfrage im Hintergrund).
 
 ## 2026-12-04 · Reine Protokollfunktionen liegen in der Domäne, nicht in `integrations`

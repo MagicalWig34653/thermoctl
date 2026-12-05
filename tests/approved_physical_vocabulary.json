@@ -188,7 +188,8 @@
       "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchte an der",
       "Mindest-Ausschaltdauer und bei Mindest-Einschaltdauer > 5 Minuten. Nach einem Ausschalten bei",
       "Thermostat, kein selbstregelndes Ventil, kein Gerät in zwei Zonen) bekommt im Sendezyklus",
-      "einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der"
+      "einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der",
+      "Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
@@ -572,7 +573,9 @@
     "thermoctl/domain/wall_controller_channels.py": [
       "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind.",
       "actuator",
-      "switch"
+      "switch",
+      "Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte.",
+      "actuator"
     ],
     "thermoctl/domain/data_flow.py": [
       "Ein/Aus: keine Schaltfähigkeit (switch/thermostat) erfasst",
@@ -847,7 +850,8 @@
     ],
     "docs/entscheidungen.md": [
       "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert",
-      "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz)."
+      "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).",
+      "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,"
     ]
   }
 }

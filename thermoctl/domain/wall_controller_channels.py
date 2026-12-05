@@ -293,6 +293,14 @@ def echoed(session: Session, device_id: int, property_name: str, value: object) 
     return isinstance(value, Decimal) and abs(prop.last_value_number - value) <= tolerance
 
 
+NOT_SENT_ACTUATOR = (
+    "Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor "
+    "schreibt thermoctl keine Anzeigewerte."
+)
+NOT_SENT_NO_CONTROLLER = (
+    "Nicht gesendet: Das Gerät ist kein Bediengerät mehr – thermoctl schreibt nur "
+    "Bediengeräten Anzeigewerte."
+)
 NOT_SENT_EXTERNAL = (
     "Nicht gesendet: ein externes Zigbee2MQTT nimmt von thermoctl nur Schaltbefehle an, "
     "keine Anzeigewerte."
@@ -325,13 +333,22 @@ def _display_value_text(property_name: str, value: object) -> str:
 def display_state(
     session: Session, channel: ControllerChannel, kind: ChannelKind, now: datetime, timezone_name: str | None
 ) -> DisplayState:
-    """Stand einer Anzeige-Verbindung: angezeigt, gesendet aber unbestätigt, oder nichts.
+    """Stand einer Anzeige-Verbindung: angezeigt, gesendet aber unbestätigt, nichts zu senden
+    oder nicht gesendet (Gerät ist Aktor, kein Bediengerät mehr, oder an einem externen
+    Zigbee2MQTT).
 
     Dieselben zwei Prüfungen wie beim Senden (`channel_value`) und Nachsenden (`echoed`):
     Was hier „angezeigt“ heißt, schickt thermoctl auch nicht noch einmal.
     """
     device = session.get(Device, channel.device_id)
-    if device is not None and device.is_external_zigbee:
+    if device is None:  # pragma: no cover - the foreign key (ON DELETE CASCADE) prevents this
+        return DisplayState("not_sent", NOT_SENT_NO_CONTROLLER)
+    # The send path asks `may_be_written` again before every send and drops the value
+    # otherwise -- "Gesendet" would then be a claim the plant never made good on.
+    if not may_be_written(session, device):
+        reason = NOT_SENT_ACTUATOR if _has_role(session, device, "actuator") else NOT_SENT_NO_CONTROLLER
+        return DisplayState("not_sent", reason)
+    if device.is_external_zigbee:
         return DisplayState("not_sent", NOT_SENT_EXTERNAL)
     value = channel_value(session, channel, kind, now)
     if value is None:

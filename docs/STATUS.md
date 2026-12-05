@@ -57,7 +57,9 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Jede Anzeigelinie der Karte zeigt ihren Stand (`display_state`, dieselben zwei Prüfungen, Feld
   `display_status` in `/ui-api/devices/map`, eigene Zeile in der Liste, Tooltip der Linie):
   „Angezeigt: 21,4 °C (Rückmeldung 08:05)“, „Gesendet: …, vom Gerät noch nicht bestätigt …“,
-  „Noch kein Wert der Quelle.“ oder, an einem externen Zigbee2MQTT, „Nicht gesendet: …“.
+  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist an anderer
+  Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
+  oder hängt an einem externen Zigbee2MQTT.
   Kein Abfragen im Hintergrund: der Stand gilt beim Laden der Karte.
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`
   ist nicht angebunden (thermoctl misst keinen Luftdruck). Test:

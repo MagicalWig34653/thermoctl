@@ -1085,3 +1085,96 @@ def test_the_controllers_page_refuses_humidity_on_a_temperature_field_with_the_r
         }), 422, "channel_invalid")
         assert refused["detail"] == WRONG_UNIT[(kind, unit)], refused
     assert _channels(session, eink) == []
+
+
+# ---- Nachbesserung S2: „Gesendet“ nur, wo das Senden den Wert nicht verwirft -----------------------
+
+NOT_SENT_ACTUATOR = ("Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor "
+                     "schreibt thermoctl keine Anzeigewerte.")
+NOT_SENT_NO_CONTROLLER = ("Nicht gesendet: Das Gerät ist kein Bediengerät mehr – thermoctl schreibt nur "
+                          "Bediengeräten Anzeigewerte.")
+
+
+def test_a_display_that_became_an_actuator_says_not_sent_in_the_map(
+    client_als: Als, world: World, session: Session
+) -> None:
+    # Der Versand fragt `may_be_written` vor jedem Senden erneut und verwirft den Wert;
+    # die Karte darf dann nicht „Gesendet“ behaupten.
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    client = _manage(client_als, world.a)
+    temp_in = property_port_id(eink.id, "remote_temperature")
+    assert _connect(client, zone_port_id(world.a.id, "room_temperature"), temp_in).status_code == 200  # type: ignore[attr-defined]
+    create_zone_state(session, world.a).temperature_c = Decimal("21.4")
+    session.flush()
+    assert _line(client, temp_in)["display_status"]["state"] == "pending"  # type: ignore[index]
+    _assign(session, world.b, eink, "actuator")  # später an anderer Stelle als Aktor eingetragen
+    assert _line(client, temp_in)["display_status"] == {"state": "not_sent", "text": NOT_SENT_ACTUATOR}
+
+
+def test_a_display_that_is_no_controller_anymore_says_not_sent(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    client = _manage(client_als, world.a)
+    temp_in = property_port_id(eink.id, "remote_temperature")
+    assert _connect(client, zone_port_id(world.a.id, "room_temperature"), temp_in).status_code == 200  # type: ignore[attr-defined]
+    create_zone_state(session, world.a).temperature_c = Decimal("21.4")
+    for row in session.scalars(select(ZoneDevice).where(ZoneDevice.device_id == eink.id)):
+        session.delete(row)  # die Bediengeräte-Zuordnung ist weg, der Kanal blieb stehen
+    session.flush()
+    assert _line(client, temp_in)["display_status"] == {"state": "not_sent", "text": NOT_SENT_NO_CONTROLLER}
+
+
+def test_a_line_from_the_zone_temperature_or_setpoint_tells_its_state(
+    client_als: Als, world: World, session: Session
+) -> None:
+    from thermoctl.db.models.operations import Setting
+    from thermoctl.db.models.zone import ZoneSetpoint
+
+    shows_room, shows_target = _snzb(session, "eink-ist"), _snzb(session, "eink-soll")
+    zone_mit_fuehler(session, world.a, shows_room)
+    client = _manage(client_als, world.a)
+    room_in = property_port_id(shows_room.id, "remote_temperature")
+    target_in = property_port_id(shows_target.id, "remote_temperature")
+    assert _connect(client, zone_port_id(world.a.id, "room_temperature"), room_in).status_code == 200  # type: ignore[attr-defined]
+    assert _connect(client, zone_port_id(world.a.id, "setpoint"), target_in).status_code == 200  # type: ignore[attr-defined]
+
+    # Noch keine Isttemperatur der Zone: nichts zu senden.
+    assert _line(client, room_in)["display_status"] == {"state": "no_value", "text": "Noch kein Wert der Quelle."}
+    # Der Sollwert gilt immer (ohne Plan der Frostschutz des Raums, hier 7,5 °C).
+    settings = session.get(Setting, 1)
+    assert settings is not None
+    session.add(ZoneSetpoint(zone_id=world.a.id, setpoint_mode_id=settings.frost_protection_mode_id,
+                                temperature_c=Decimal("7.5")))
+    create_zone_state(session, world.a).temperature_c = Decimal("19.8")
+    session.flush()
+    assert _line(client, room_in)["display_status"]["text"].startswith("Gesendet: 19,8 °C, ")  # type: ignore[index]
+    assert _line(client, target_in)["display_status"]["text"].startswith("Gesendet: 7,5 °C, ")  # type: ignore[index]
+
+    _echo(session, shows_room, "remote_temperature", "19.8", JETZT)
+    _echo(session, shows_target, "remote_temperature", "7.5", JETZT)
+    assert _line(client, room_in)["display_status"]["state"] == "shown"  # type: ignore[index]
+    assert _line(client, target_in)["display_status"]["text"].startswith("Angezeigt: 7,5 °C (Rückmeldung ")  # type: ignore[index]
+
+
+def test_display_state_names_why_nothing_is_sent(session: Session, world: World) -> None:
+    from thermoctl.domain.wall_controller_channels import configure_channel, display_state
+
+    eink = _snzb(session)
+    controller = _assign(session, world.a, eink, "controller")
+    channel = configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=1))
+    kind = session.get(ChannelKind, channel.kind_id)
+    assert kind is not None
+    assert display_state(session, channel, kind, JETZT, None).state == "pending"
+    session.delete(controller)
+    session.flush()
+    assert display_state(session, channel, kind, JETZT, None).text == NOT_SENT_NO_CONTROLLER
+    _assign(session, world.b, eink, "actuator")
+    assert display_state(session, channel, kind, JETZT, None).text == NOT_SENT_ACTUATOR
+    # Aktor wiegt schwerer als ein externes Zigbee2MQTT: das ist der Grund, der bleibt.
+    eink.is_external_zigbee = True
+    session.flush()
+    assert display_state(session, channel, kind, JETZT, None).text == NOT_SENT_ACTUATOR
