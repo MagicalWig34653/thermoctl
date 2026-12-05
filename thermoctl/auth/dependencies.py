@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl.auth.csrf import CSRF_FIELD_NAME, CSRF_HEADER, check_csrf
@@ -34,12 +34,27 @@ def get_session(request: Request) -> Iterator[Session]:
 
     Committed if the request runs through without error, otherwise rolled back. The
     session factory sits on ``app.state`` — ``create_app()`` sets it up on startup.
+
+    Every use declares ``scope="function"``: the commit then runs before the response is
+    sent, so a write that does not reach the database is not reported as 200 (FastAPI
+    would otherwise run it afterwards, where an error is lost). A failing commit that is
+    the loser of a concurrent change (deadlock, lock timeout) answers 409 like the
+    endpoints' own collision handling; any other failure is a 500.
     """
     factory = request.app.state.session_factory
     http_session = factory()
     try:
         yield http_session
-        http_session.commit()
+        try:
+            http_session.commit()
+        except DBAPIError as exc:
+            if is_collision(exc):
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    "Gleichzeitig wurde etwas geändert. Es wurde nichts gespeichert -- "
+                    "bitte neu laden und erneut versuchen.",
+                ) from exc
+            raise
     except Exception:
         http_session.rollback()
         raise

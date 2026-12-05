@@ -142,7 +142,8 @@ def test_the_write_is_committed_before_the_response_goes_out(
     assert wire == [200]
     assert answer.json()["name"] == "neu"  # die Antwort entsteht aus einem festgeschriebenen Objekt
     assert _stored_name(engine, zone_id) == "neu"  # Nachladen liest den neuen Stand
-    assert events.index("commit") < events.index("response"), events
+    # Mindestens ein Commit, und nach dem Senden des Kopfes keiner mehr.
+    assert events.count("commit") >= 1 and events[-1] == "response", events
 
 
 def test_a_failing_commit_is_not_reported_as_success(
@@ -161,6 +162,27 @@ def test_a_failing_commit_is_not_reported_as_success(
     finally:
         event.remove(app.state.session_factory, "before_commit", refuse)
     assert wire and wire[0] >= 500, wire
+    assert _stored_name(engine, zone_id) == "bad"
+
+
+def test_a_collision_at_commit_answers_409(
+    live: tuple[FastAPI, dict[str, str], int], engine: Engine
+) -> None:
+    """Verlierer eines gleichzeitigen Schreibens (MariaDB 1213) bekommt 409, nicht 500."""
+    app, headers, zone_id = live
+
+    def deadlock(_session: Session) -> None:
+        if _session.in_nested_transaction():
+            return
+        raise OperationalError("COMMIT", {}, Exception(1213, "Deadlock found"))
+
+    event.listen(app.state.session_factory, "before_commit", deadlock)
+    try:
+        wire, answer = _put(app, headers, zone_id, "kollision", [])
+    finally:
+        event.remove(app.state.session_factory, "before_commit", deadlock)
+    assert wire == [409]
+    assert "nichts gespeichert" in answer.json()["detail"]
     assert _stored_name(engine, zone_id) == "bad"
 
 
