@@ -515,7 +515,8 @@ Umschalter hinter der Schaltfläche **Anzeige**, damit die Räume den Platz beko
 Schaltflächen − und + am Sollwert erscheinen nur, wo die Aktion erlaubt ist.
 
 Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),
-**Im Ziel** (keine Heizanforderung), **Betriebsart Aus**, **Noch nicht entschieden** oder
+**Im Ziel** (Messwert hat den Sollwert erreicht), **Keine Heizanforderung** (darunter, etwa
+in der Hysterese), **Betriebsart Aus**, **Noch nicht entschieden** oder
 ein Hinweis mit Warnsymbol — **Notbetrieb** (bzw. Ersatzquelle, Rückkehrprüfung),
 **Fühler: …**, **Kein Messwert** oder **Fenster offen**. Hinweise stehen schon auf der Kachel
 der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel erklärt eine Legende über den

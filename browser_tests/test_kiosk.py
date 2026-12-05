@@ -76,7 +76,7 @@ def _issue_panel_rooms(live_server: LiveServer, suffix: str) -> str:
             session.add(
                 ZoneState(
                     zone_id=zone.id,
-                    temperature_c=Decimal("21.4"),
+                    temperature_c=Decimal("25.0"),  # über jedem üblichen Sollwert: „Im Ziel“
                     measured_at=now,
                     sensor_status_id=ok,
                     window_open=window,
@@ -147,8 +147,10 @@ def test_the_panel_explains_its_status_and_leaves_room_for_the_rooms(
     toggle = page.get_by_role("button", name="Anzeige")
     expect(toggle).to_have_attribute("aria-expanded", "false")
     expect(page.get_by_role("button", name="Tafel", exact=True)).to_be_hidden()
-    box = ruhig.bounding_box()
-    assert box is not None and box["y"] < 130, box
+    # Vorher lag die erste Kachel unter Titel und vier Umschaltern; jetzt steht über ihr nur
+    # noch Kopf und Legende (zweizeilig bei 480 px). Die Kacheln sind nach Namen sortiert.
+    box = tiles.get_by_role("button").first.bounding_box()
+    assert box is not None and box["y"] < 150, box
     toggle.click()
     expect(toggle).to_have_attribute("aria-expanded", "true")
     # Escape klappt wieder ein; der Fokus landet auf „Anzeige“, nicht im Nichts.

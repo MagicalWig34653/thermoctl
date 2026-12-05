@@ -152,7 +152,23 @@ test('kioskStatus: Klartext statt „Aus“, Hinweise vor der Heizanforderung (K
     attention: false,
   });
   assert.deepEqual(kioskStatus(room(1, { would_heat: true })), { kind: 'heating', label: 'Heizanforderung', attention: false });
-  assert.deepEqual(kioskStatus(room(1, { would_heat: false })), { kind: 'idle', label: 'Im Ziel', attention: false });
+  // „Im Ziel“ nur, wenn der Messwert den Sollwert erreicht; darunter (Hysterese, Mindestdauer)
+  // sagt die Kachel wörtlich, was gilt (Kreuzreview A9957BC1: „Soll 22, Ist 21,3, Im Ziel“).
+  assert.deepEqual(kioskStatus(room(1, { would_heat: false, temperature: '21.0' })), {
+    kind: 'idle',
+    label: 'Im Ziel',
+    attention: false,
+  });
+  assert.deepEqual(kioskStatus(room(1, { would_heat: false, temperature: '22.40' })), {
+    kind: 'idle',
+    label: 'Im Ziel',
+    attention: false,
+  });
+  assert.deepEqual(kioskStatus(room(1, { would_heat: false })), {
+    kind: 'idle',
+    label: 'Keine Heizanforderung',
+    attention: false,
+  });
   assert.deepEqual(kioskStatus(room(1)), { kind: 'unknown', label: 'Noch nicht entschieden', attention: false });
   for (const r of [room(1, { would_heat: false }), room(1, { mode_code: 'off', mode_label: 'Aus' })]) {
     assert.notEqual(kioskStatus(r).label, 'Aus');

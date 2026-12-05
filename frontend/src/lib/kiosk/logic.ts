@@ -2,6 +2,7 @@
 
 import { KioskError } from './client';
 import type { KioskRoom } from './types';
+import { compareDecimal } from '$lib/rooms/decimal';
 
 /** Takt des Nachladens. Wie der HTML-Kiosk: alle 20 Sekunden. */
 export const POLL_INTERVAL_MS = 20_000;
@@ -137,7 +138,8 @@ export interface KioskStatus {
 /** Ein Status in Klartext für Chip und Kachel (Karte A9957BC1: „Aus“ war mehrdeutig).
  *  Reihenfolge wie der Hinweis der Startseite (Notbetrieb vor Fühler vor Fenster), danach wie
  *  die Raumkarte der Hauptoberfläche: Betriebsart „Aus“, offene Entscheidung, Heizanforderung,
- *  „Im Ziel“. */
+ *  „Im Ziel“. „Im Ziel“ nur, wenn der Messwert den Sollwert erreicht; ohne Heizanforderung
+ *  darunter (Hysterese, Mindestdauer) heißt es wörtlich „Keine Heizanforderung“. */
 export function kioskStatus(room: KioskRoom): KioskStatus {
   if (room.emergency !== null) return { kind: 'emergency', label: room.emergency.stage_label, attention: true };
   if (room.sensor !== null) return { kind: 'sensor', label: `Fühler: ${room.sensor.label}`, attention: true };
@@ -147,7 +149,11 @@ export function kioskStatus(room: KioskRoom): KioskStatus {
   if (room.would_heat === null) return { kind: 'unknown', label: 'Noch nicht entschieden', attention: false };
   return room.would_heat
     ? { kind: 'heating', label: 'Heizanforderung', attention: false }
-    : { kind: 'idle', label: 'Im Ziel', attention: false };
+    : {
+        kind: 'idle',
+        label: (compareDecimal(room.temperature, room.setpoint.temperature) ?? -1) >= 0 ? 'Im Ziel' : 'Keine Heizanforderung',
+        attention: false,
+      };
 }
 
 export function isKioskActionable(room: KioskRoom): boolean {

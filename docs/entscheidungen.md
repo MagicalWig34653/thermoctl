@@ -7,7 +7,8 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 Entscheidung: Chip (Tafel) und Kachel (Panel) zeigen einen Status aus `kioskStatus()`
 (`frontend/src/lib/kiosk/logic.ts`): Notbetrieb-Stufe vor Fühler vor Fenster (wie der Hinweis
 der Startseite, `home_notice`), danach in der Reihenfolge der Raumkarte der Hauptoberfläche
-„Betriebsart Aus“, „Noch nicht entschieden“, „Heizanforderung“, „Im Ziel“. Hinweise tragen ein
+„Betriebsart Aus“, „Noch nicht entschieden“, „Heizanforderung“, „Im Ziel“ (nur ab Sollwert, darunter
+„Keine Heizanforderung“). Hinweise tragen ein
 Warnsymbol. Der Punkt der Kachel bleibt die Heizanforderung (gefüllt/leer, gestrichelt = offen) und ist in
 einer Legende erklärt. `/kiosk-api` liefert dafür zusätzlich `mode_code`, `window_open`
 (wirksamer Zustand, unbekannt = zu) und `emergency.stage_label`. Am Panel und unter 600 px

@@ -3,8 +3,9 @@
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
-  (Heizanforderung, Im Ziel, Betriebsart Aus, Noch nicht entschieden); Notbetrieb-Stufe, Fühler,
-  fehlender Messwert und offenes Fenster stehen mit Warnsymbol schon auf der Kachel der Übersicht.
+  (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
+  entschieden); Notbetrieb-Stufe, Fühler, fehlender Messwert und offenes Fenster stehen mit
+  Warnsymbol schon auf der Kachel der Übersicht.
   Eine Legende erklärt den Punkt der Kachel. Am Panel und unter 600 px liegen Ansicht und
   Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit. `/kiosk-api` liefert
   dazu `mode_code`, `window_open` und `emergency.stage_label` (nur ergänzt). Test:
