@@ -142,6 +142,7 @@
       "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die",
       "Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein",
       "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für",
+      "Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in",
       "„Ausgeschaltet“ oder „Nicht verbunden“ statt `running`/`off`, und der Anlagenurlaub zeigt"
     ],
     "README.md": [
@@ -192,6 +193,7 @@
       "Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)",
       "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der",
       "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil",
+      "Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender",
       "Eingerichtet, Ausgeschaltet, Nicht verbunden, Startet, Gestoppt, Fehler (`connectionState()`),"
     ],
     "docs/api.md": [
@@ -232,7 +234,8 @@
       "sie braucht mindestens zwei Zeilen und genau einen oberen Punkt, ab dem nicht mehr eingeschaltet",
       "von welchem Gerät kommt und was `thermoctl` an welchen Aktor schreiben würde, je nach",
       "wird er nach mehr als 24 Stunden ohne Wärmeanforderung. Wird der PI-Regler ausgeschaltet",
-      "Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),"
+      "Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),",
+      "Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder"
     ],
     "docs/docker-swarm.md": [
       "# Der Aktiv-Bereitschafts-Verbund unter Docker Swarm",
@@ -579,7 +582,8 @@
       "actuator",
       "switch",
       "Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte.",
-      "actuator"
+      "actuator",
+      "Das Gerät hat ein Ventil, einen Stellantrieb oder ein Relais – Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte, die nichts bewegen."
     ],
     "thermoctl/domain/data_flow.py": [
       "Ein/Aus: keine Schaltfähigkeit (switch/thermostat) erfasst",
@@ -858,6 +862,8 @@
       "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).",
       "Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah",
       "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,",
+      "Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,",
+      "Stellantrieb)“; Karte 1EBA8B21): `sensor_temperature`, `sensor_humidity`, `zone_temperature` und",
       "„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht"
     ],
     "docs/konzept-esp32-panel.md": [
