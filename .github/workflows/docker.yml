@@ -4,6 +4,11 @@ on:
     branches: [main]
     tags: ["v*"]
 
+# Ein neuerer Push auf main ersetzt den laufenden Bau; Tags sind eigene Refs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   bauen:
     runs-on: ubuntu-latest
