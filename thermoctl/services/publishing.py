@@ -50,8 +50,7 @@ from sqlalchemy.orm import Session
 from thermoctl import audit
 from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, get_settings
 from thermoctl.db.models.device import ControllerChannel, Device, DeviceProperty
-from thermoctl.db.models.lookup import ChannelKind, DeviceCapability, Integration, SensorStatus
-from thermoctl.db.models.measurement import Measurement
+from thermoctl.db.models.lookup import ChannelKind, Integration, SensorStatus
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.sensor_failure import (
     ActuatorDecision,
@@ -73,7 +72,6 @@ from thermoctl.domain.fault_notice import (
     FaultNotice,
     command_failure_notice,
 )
-from thermoctl.domain.measurement_clock import not_in_future
 from thermoctl.domain.mqtt_topics import (
     FaultNoticeTopics,
     armed_topic,
@@ -96,7 +94,9 @@ from thermoctl.domain.self_regulating import (
 from thermoctl.domain.switch_commands import switch_commands, thermostat_commands
 from thermoctl.domain.wall_controller_channels import (
     REMOTE_DISPLAY_PROPERTIES,
+    channel_value,
     display_companions,
+    echoed,
     may_be_written,
 )
 from thermoctl.domain.zone_settings import PARAMETERS, ControlParameters, control_parameters
@@ -1813,36 +1813,6 @@ async def _deregister_deleted(
     return sent_count
 
 
-def _channel_value(session: Session, channel: ControllerChannel, kind: ChannelKind, now: datetime) -> object | None:
-    if kind.code == "fixed":
-        return channel.fixed_number if channel.fixed_number is not None else channel.fixed_text
-    if kind.code == "sensor_temperature" and channel.source_device_id is not None:
-        capability_id = session.scalar(select(DeviceCapability.id).where(DeviceCapability.code == "temperature"))
-        return session.scalar(select(Measurement.value_numeric).where(
-            Measurement.device_id == channel.source_device_id,
-            Measurement.capability_id == capability_id,
-            Measurement.value_numeric.is_not(None),
-            not_in_future(now),
-        ).order_by(Measurement.measured_at.desc(), Measurement.id.desc()).limit(1))
-    if channel.zone_id is None:  # pragma: no cover - configure_channel demands a zone
-        # Guard, not a case: a zone kind without a zone is rejected at creation time.
-        # It stays because the alternative is `session.get(Zone, None)`, a lookup on a
-        # NULL primary key that SQLAlchemy rightly warns about.
-        return None
-    zone = session.get(Zone, channel.zone_id)
-    if zone is None:  # pragma: no cover - the foreign key prevents this
-        return None
-    if kind.code == "zone_temperature":
-        zone_state = session.get(ZoneState, zone.id)
-        return zone_state.temperature_c if zone_state is not None else None
-    if kind.code == "zone_setpoint":
-        return resolved_setpoint(session, zone, now).temperature_c
-    # pragma: no cover - every write kind is handled above; this catches a future one
-    # that someone adds to WRITE_KINDS without handling it here. Sending nothing is
-    # the safe direction: a display stays stale, no value is invented.
-    return None  # pragma: no cover
-
-
 async def _send_controller_channels(
     session: Session, client: MqttPublisher, state: PublicationState, base: str, now: datetime
 ) -> int:
@@ -1860,7 +1830,7 @@ async def _send_controller_channels(
         if not may_be_written(session, device):
             log.error("Unsicherer Schreibkanal wird nicht gesendet", extra={"geraet": device.display_name})
             continue
-        value = _channel_value(session, channel, kind, now)
+        value = channel_value(session, channel, kind, now)
         if value is None or state.controller_values.get(channel.id) == value:
             continue
         payload_value: object = float(value) if isinstance(value, Decimal) else value
@@ -1878,24 +1848,6 @@ async def _send_controller_channels(
 # wird. Zigbee2MQTT meldet nach dem Setzen den Zustand des Geräts zurück; stimmt das Echo
 # nicht genau (Rundung), würde jede Rückmeldung sonst den nächsten Versand auslösen.
 DISPLAY_RESEND_MIN_INTERVAL = timedelta(seconds=60)
-# Abweichung, ab der ein zurückgemeldeter Zahlenwert nicht mehr als „angekommen“ gilt.
-_ECHO_TOLERANCE = Decimal("0.05")
-
-
-def _echoed(session: Session, device_id: int, property_name: str, value: object) -> bool:
-    """Ob Zigbee2MQTT diesen Wert als Zustand des Geräts zurückgemeldet hat.
-
-    Die `remote_*`-Felder des SNZB-02UL sind nicht abfragbar; Zigbee2MQTT veröffentlicht den
-    gesetzten Wert aber im Zustand, sobald das Gerät ihn angenommen hat. `ingest` legt jeden
-    gemeldeten Eigenschaftswert in `DeviceProperty.last_value_*` ab -- das ist die Quittung.
-    """
-    prop = session.scalar(select(DeviceProperty).where(
-        DeviceProperty.device_id == device_id, DeviceProperty.name == property_name))
-    # Anzeigewerte sind Zahlen (`REMOTE_DISPLAY_PROPERTIES`, °C). Im Zweifel gilt ein Wert als
-    # nicht angekommen: dann geht er bei der nächsten Meldung noch einmal hinaus, gedrosselt.
-    if prop is None or prop.last_value_at is None or prop.last_value_number is None:
-        return False
-    return isinstance(value, Decimal) and abs(prop.last_value_number - value) <= _ECHO_TOLERANCE
 
 
 async def send_display_values_on_report(
@@ -1906,7 +1858,7 @@ async def send_display_values_on_report(
     Für Batteriegeräte mit Anzeige (SONOFF SNZB-02UL, Karte 4214B981). Sie schlafen fast
     immer; ein Wert, den der Regeltakt schickt, geht dann ins Leere, und Zigbee2MQTT sagt
     thermoctl das nicht. Die Gelegenheit ist der Moment, in dem das Gerät selbst etwas
-    meldet. Gesendet wird, was das Gerät noch nicht zurückgemeldet hat (`_echoed`), in
+    meldet. Gesendet wird, was das Gerät noch nicht zurückgemeldet hat (`echoed`), in
     einer Nachricht, höchstens einmal je `DISPLAY_RESEND_MIN_INTERVAL`.
 
     **Kein Stau:** Es gibt keine Warteschlange und keinen Eintrag im Befehlsprotokoll.
@@ -1934,8 +1886,8 @@ async def send_display_values_on_report(
         )
         .order_by(ControllerChannel.property_name)
     ):
-        value = _channel_value(session, channel, kind, now)
-        if value is None or _echoed(session, device_id, channel.property_name, value):
+        value = channel_value(session, channel, kind, now)
+        if value is None or echoed(session, device_id, channel.property_name, value):
             continue
         message[channel.property_name] = float(value) if isinstance(value, Decimal) else value
         values[channel.id] = value

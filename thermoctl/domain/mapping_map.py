@@ -4,7 +4,7 @@
 Ein Wert fließt immer von einem **Ausgang** (liefert einen Wert) zu einem **Eingang** (nimmt einen
 Wert oder Befehl an). Die Karte kennt zwei Arten von Knoten:
 
-* **Gerät** -- Ausgänge: was es misst oder meldet (Temperatur, Luftfeuchte, Kontakt, Anwesenheit);
+* **Gerät** -- Ausgänge: was es misst oder meldet (Temperatur, Luftfeuchtigkeit, Kontakt, Anwesenheit);
   Eingänge: was es annimmt (Schaltbefehle, Thermostat-Sollwert, beschreibbare Eigenschaften).
 * **Zone** -- Eingänge: Messquelle (Temperatur) und Fensterkontakt; Ausgang: der Heizbefehl.
 
@@ -20,7 +20,7 @@ Daraus folgt die Richtung der gespeicherten Zuordnungen: Messwerte laufen **Ger�
 (Messquelle, Fensterkontakt), der Heizbefehl läuft **Zone → Gerät** (Aktor). Ein Schaltaktor ist
 darum nie eine Quelle, die man auf eine Zonenstelle „Aktor" zieht -- die Zone speist ihn.
 
-* **Wertart** (`Port.kind`) -- was fließt: Temperatur, Luftfeuchte, Kontakt, Anwesenheit, Schaltbefehl.
+* **Wertart** (`Port.kind`) -- was fließt: Temperatur, Luftfeuchtigkeit, Kontakt, Anwesenheit, Schaltbefehl.
 * **Verbindungen** (`Connection`) -- was in der Datenbank tatsächlich steht: die Rollenzuordnungen
   (`ZoneDevice`) und die Messquelle einer Zone. Zwischen zwei Geräten ist nur ein Entwurf möglich.
 
@@ -39,11 +39,13 @@ feinere, anschlussgenaue Vorprüfung. Dieses Modul schreibt selbst nichts.
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import (
     ControllerChannel,
     Device,
@@ -69,8 +71,10 @@ from thermoctl.domain.thermostat_mode import (
     writes_setpoint,
 )
 from thermoctl.domain.wall_controller_channels import (
-    MOVING_CAPABILITIES,
-    REMOTE_DISPLAY_PROPERTIES,
+    SENSOR_KINDS,
+    DisplayState,
+    display_input_kind,
+    display_state,
     may_be_written,
 )
 
@@ -104,7 +108,7 @@ KIND_BY_UNIT = {"°C": "temperature", "%": "humidity"}
 
 KIND_LABELS = {
     "temperature": "Temperatur",
-    "humidity": "Luftfeuchte",
+    "humidity": "Luftfeuchtigkeit",
     "contact": "Kontakt",
     "presence": "Anwesenheit",
     "command": "Schalten",
@@ -112,14 +116,14 @@ KIND_LABELS = {
 # Satzteile für die Hinweise an den Anschlüssen: „liefert …" / „nimmt … an".
 _OUT_PHRASE = {
     "temperature": "Temperatur",
-    "humidity": "Luftfeuchte",
+    "humidity": "Luftfeuchtigkeit",
     "contact": "Kontaktmeldungen",
     "presence": "Anwesenheitsmeldungen",
     "command": "Heizbefehle",
 }
 _IN_PHRASE = {
     "temperature": "Temperatur",
-    "humidity": "Luftfeuchte",
+    "humidity": "Luftfeuchtigkeit",
     "contact": "Kontaktmeldungen",
     "presence": "Anwesenheitsmeldungen",
     "command": "Schaltbefehle",
@@ -146,16 +150,27 @@ SLOT_TOOLTIP = {
     "room_temperature": "Messwert der Messquelle dieser Zone, wird als Istwert ans Ventil geschrieben.",
 }
 NO_SOURCE_REASON = "Diese Zone hat keine Messquelle -- ohne Messwert gibt es keine Raumtemperatur, die ans Ventil geschrieben werden könnte. Verbinden Sie zuerst eine Messquelle."
-# Anzeige (Karte 4214B981, SONOFF SNZB-02UL): ein beschreibbarer Anzeige-Temperaturwert
-# (`REMOTE_DISPLAY_PROPERTIES`, etwa `remote_temperature`; nie Kalibrierung oder Komfortgrenzen,
-# die eine Messung oder Regelung verändern würden) eines Geräts, das nichts bewegt (keine Fähigkeit aus `MOVING_CAPABILITIES`). thermoctl schreibt dorthin über
+# Anzeige (Karte 4214B981, SONOFF SNZB-02UL): ein beschreibbarer Anzeigewert
+# (`DISPLAY_KIND_BY_PROPERTY`: `remote_temperature` in °C, `remote_humidity` in %; nie Kalibrierung
+# oder Komfortgrenzen, die eine Messung oder Regelung verändern würden) eines Geräts, das nichts
+# bewegt (keine Fähigkeit aus `MOVING_CAPABILITIES`). thermoctl schreibt dorthin über
 # einen Bediengeräte-Kanal (`domain/wall_controller_channels.py`) einen Wert zum Ablesen: die
-# Temperatur eines Fühlers, die Ist-Temperatur oder den Sollwert einer Zone. Welche Zonen-Ausgänge
-# dafür taugen und welche Kanalart daraus wird, steht hier und nirgends sonst.
+# Temperatur oder Luftfeuchtigkeit eines Fühlers, die Ist-Temperatur oder den Sollwert einer Zone.
+# Welche Zonen-Ausgänge dafür taugen und welche Kanalart daraus wird, steht hier und nirgends sonst.
 DISPLAY_KIND_BY_ZONE_SLOT = {"room_temperature": "zone_temperature", "setpoint": "zone_setpoint"}
-DISPLAY_SOURCE_KIND = "sensor_temperature"
+# Kanalart je Wertart der Anzeige, wenn die Quelle ein Fühler ist (Fähigkeit = Wertart).
+DISPLAY_SOURCE_KIND = {capability: kind for kind, capability in SENSOR_KINDS.items()}
 DISPLAY_SLOT = "display"
 DISPLAY_ACTUATOR_REASON = "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind."
+
+
+# Die übrigen beschreibbaren Felder eines Anzeigegeräts (Komfortgrenzen, Kalibrierung, …): Sie
+# sehen aus wie Eingänge, thermoctl beschreibt sie aber nie. Darum technisch und gesperrt -- vor
+# und nach dem ersten Andocken gleich, statt erst nach dem Andocken offen zu wirken.
+NOT_A_DISPLAY_REASON = (
+    "Kein Anzeigewert: thermoctl schreibt in dieses Feld nichts. An diesem Gerät lassen sich nur "
+    "die Anzeige-Eingänge verbinden."
+)
 VIA_ZONE_REASON = "Diesen Eingang beschreibt thermoctl über die Zone: Verbinden Sie den Sensor mit der Messquelle der Zone und danach den Zonen-Ausgang 'Raumtemperatur' mit diesem Eingang."
 
 
@@ -274,8 +289,12 @@ class Connection:
     editable: bool
     # Läuft von der Zone zum Gerät (Heizbefehl, Sollwert, Raumtemperatur) statt vom Gerät zur Zone.
     from_zone: bool = False
-    # Nur Anzeigelinien (`slot == DISPLAY_SLOT`): die beschriebene Eigenschaft des Geräts.
+    # Nur Anzeigelinien (`slot == DISPLAY_SLOT`): die beschriebene Eigenschaft des Geräts und
+    # die Beschriftung ihres Eingangs („Anzeige: Temperatur“).
     property_name: str | None = None
+    in_label: str | None = None
+    # Nur Anzeigelinien: ob der Wert angekommen ist (`display_state`).
+    display_status: DisplayState | None = None
 
 
 @dataclass(frozen=True)
@@ -327,7 +346,8 @@ def can_connect(a: Port, b: Port, existing: Sequence[Connection] = ()) -> Verdic
     """
     for port in (a, b):
         if port.technical:
-            return Verdict(False, TECHNICAL_REASON)
+            # Ein technischer Eingang mit eigener Sperre nennt seinen Grund (Anzeigegerät).
+            return Verdict(False, port.blocked_reason or TECHNICAL_REASON)
     if a.node_id == b.node_id:
         return Verdict(False, "Ein Gerät kann nicht mit sich selbst verbunden werden." if a.node_kind == "device" else "Eine Zone kann nicht mit sich selbst verbunden werden.")
     if a.node_kind == "zone" and b.node_kind == "zone":
@@ -339,6 +359,12 @@ def can_connect(a: Port, b: Port, existing: Sequence[Connection] = ()) -> Verdic
         unknown = out if out.kind is None else inp
         return Verdict(False, f"Die Wertart von '{unknown.label}' ist unbekannt.")
     if out.kind != inp.kind:
+        if inp.display:
+            return Verdict(
+                False,
+                f"Passt nicht: '{inp.label}' von '{inp.node_name}' zeigt {KIND_LABELS[inp.kind]}, "
+                f"'{out.label}' von '{out.node_name}' liefert {_OUT_PHRASE[out.kind]}.",
+            )
         return Verdict(
             False,
             f"'{out.label}' liefert {_OUT_PHRASE[out.kind]}, '{inp.label}' nimmt "
@@ -431,7 +457,8 @@ def _can_connect_display(out: Port, inp: Port, existing: Sequence[Connection]) -
             return Verdict(False, f"'{out.label}' ist kein Wert für eine Anzeige.")
         if out.blocked_reason is not None:
             return Verdict(False, out.blocked_reason)
-    elif out.capability != "temperature":
+    elif out.capability != inp.kind:
+        # Erreichbar nur bei Temperatur: Luftfeuchtigkeit liefert allein die Fähigkeit `humidity`.
         return Verdict(
             False,
             f"'{out.label}' von '{out.node_name}' ist keine gemessene Temperatur. Eine Anzeige "
@@ -475,11 +502,19 @@ def _slot_labels(session: Session) -> dict[str, str]:
     return labels
 
 
-def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: set[int]) -> MappingMap:
+def build_mapping_map(
+    session: Session,
+    zones: list[Zone],
+    editable_zone_ids: set[int],
+    *,
+    now: datetime | None = None,
+    timezone_name: str | None = None,
+) -> MappingMap:
     """Baut Knoten, vorhandene Verbindungen und die Ablehnungstabelle.
 
     `zones` sind die Zonen, die der Betrachter sehen darf; `editable_zone_ids` die, in denen er
-    auch ändern darf (die Seite blendet die übrigen Anschlüsse als nur lesend ein).
+    auch ändern darf (die Seite blendet die übrigen Anschlüsse als nur lesend ein). `now` und
+    `timezone_name` braucht nur der Stand der Anzeigelinien (Uhrzeit der Rückmeldung).
     """
     devices = list(session.scalars(select(Device).order_by(Device.display_name, Device.id)))
     capability_labels = {code: label for code, label in session.execute(select(DeviceCapability.code, DeviceCapability.label))}
@@ -549,6 +584,19 @@ def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: se
         )
     actuator_codes = REQUIRED_CAPABILITY["actuator"][0]
 
+    def is_display(device_id: int, prop: DeviceProperty) -> bool:
+        """Ein Anzeige-Eingang: `remote_*` mit passender Einheit an einem Gerät, das nichts bewegt."""
+        return (
+            prop.name not in valve_properties.get(device_id, {})
+            and display_input_kind(prop.name, prop.unit, codes_by_device.get(device_id, ())) is not None
+        )
+
+    display_devices = {
+        device_id
+        for device_id, props in properties.items()
+        if any(is_display(device_id, prop) for prop in props)
+    }
+
     nodes: list[Node] = []
     for device in devices:
         ports: list[Port] = []
@@ -580,19 +628,25 @@ def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: se
             kind = "temperature" if channel is not None else KIND_BY_UNIT[prop.unit or ""]
             blocked = blocked_by_device.get(device.id)
             tooltip = _tooltip("in", kind, prop.name)
-            display = (
-                channel is None
-                and kind == "temperature"
-                and prop.name in REMOTE_DISPLAY_PROPERTIES
-                and not MOVING_CAPABILITIES & set(codes_by_device.get(device.id, ()))
-            )
+            display = is_display(device.id, prop)
+            technical = False
+            label = prop.name
             if display:
                 # Kein Bediengerät nötig: Verbinden macht das Gerät dazu (Rolle, nie Aktor).
                 blocked = DISPLAY_ACTUATOR_REASON if device.id in actuator_anywhere else None
+                # Alltagssprache in Liste und Karte; der Rohname steht im Tooltip (und hinter
+                # „technische Werte zeigen“, das macht die Seite).
+                label = f"Anzeige: {KIND_LABELS[kind]}"
                 tooltip = (
-                    "Eingang: Anzeige. thermoctl schickt hierhin die Temperatur eines Fühlers oder "
-                    "die Ist-Temperatur oder den Sollwert einer Zone -- nur zum Ablesen."
+                    f"Eingang: Anzeige ({prop.name}). thermoctl schickt hierhin die Temperatur eines "
+                    "Fühlers oder die Ist-Temperatur oder den Sollwert einer Zone -- nur zum Ablesen."
+                    if kind == "temperature"
+                    else f"Eingang: Anzeige ({prop.name}). thermoctl schickt hierhin die Luftfeuchtigkeit "
+                    "eines Fühlers -- nur zum Ablesen."
                 )
+            elif device.id in display_devices:
+                technical, blocked = True, NOT_A_DISPLAY_REASON
+                tooltip = f"Eingang: {prop.name}. {NOT_A_DISPLAY_REASON}"
             if channel is not None:
                 tooltip = (
                     f"Eingang: {'Sollwert' if channel == 'setpoint' else 'Istwert (Raumtemperatur)'} "
@@ -608,11 +662,12 @@ def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: se
                     node_name=device.display_name,
                     direction="in",
                     kind=kind,
-                    label=prop.name,
+                    label=label,
                     tooltip=tooltip,
                     capability=None,
                     device_id=device.id,
                     property_name=prop.name,
+                    technical=technical,
                     single=True,
                     blocked_reason=blocked,
                     valve_channel=channel,
@@ -673,7 +728,9 @@ def build_mapping_map(session: Session, zones: list[Zone], editable_zone_ids: se
             by_device[port.device_id].append(port)
     connections = tuple(
         _connections(session, zones, editable_zone_ids, by_device, slot_labels)
-        + _display_connections(session, zones, editable_zone_ids, all_ports)
+        + _display_connections(
+            session, zones, editable_zone_ids, all_ports, now or utcnow(), timezone_name
+        )
     )
 
     reason_index: dict[str, int] = {}
@@ -826,13 +883,18 @@ def display_zone_candidates(session: Session, device_id: int) -> list[int]:
 
 
 def _display_connections(
-    session: Session, zones: list[Zone], editable_zone_ids: set[int], ports: list[Port]
+    session: Session,
+    zones: list[Zone],
+    editable_zone_ids: set[int],
+    ports: list[Port],
+    now: datetime,
+    timezone_name: str | None,
 ) -> list[Connection]:
     """Die gespeicherten Anzeigelinien: Schreibkanäle auf einen Anzeige-Eingang der Karte."""
     display_ports = {
         (p.device_id, p.property_name): p for p in ports if p.display and p.device_id is not None
     }
-    port_ids = {p.id for p in ports}
+    port_by_id = {p.id: p for p in ports}
     zone_by_id = {zone.id: zone for zone in zones}
     names = {i: n for i, n in session.execute(select(Device.id, Device.display_name))}
     zone_slot = {kind: slot for slot, kind in DISPLAY_KIND_BY_ZONE_SLOT.items()}
@@ -853,7 +915,7 @@ def _display_connections(
             slot = zone_slot[kind.code]
             out_id: str | None = zone_port_id(zone.id, slot)
             text = f"{zone.display_name}: {SLOT_LABEL[slot]}"
-        elif kind.code == DISPLAY_SOURCE_KIND and channel.source_device_id is not None:
+        elif kind.code in SENSOR_KINDS and channel.source_device_id is not None:
             anchor = next(
                 (z for z in display_zone_candidates(session, channel.device_id) if z in zone_by_id),
                 None,
@@ -861,15 +923,19 @@ def _display_connections(
             if anchor is None:
                 continue
             zone = zone_by_id[anchor]
-            out_id = _device_port_id(channel.source_device_id, "temperature")
+            source_capability = SENSOR_KINDS[kind.code]
+            out_id = _device_port_id(channel.source_device_id, source_capability)
             source_name = names.get(channel.source_device_id, str(channel.source_device_id))
-            text = f"{source_name}: Temperatur"
+            # Dasselbe Wort wie am Ausgang in Liste und Karte (und in der Erfolgsmeldung).
+            source_port = port_by_id.get(out_id)
+            word = source_port.label if source_port is not None else KIND_LABELS[source_capability]
+            text = f"{source_name}: {word}"
         else:
             continue  # feste Werte und Sollwert-Kanäle ohne Anzeige-Eingang: Seite „Bediengeräte"
         result.append(
             Connection(
                 id=f"chan-{channel.id}",
-                out_port_id=out_id if out_id in port_ids else None,
+                out_port_id=out_id if out_id in port_by_id else None,
                 in_port_id=port.id,
                 zone_port_id=zone_port_id(zone.id, DISPLAY_SLOT),
                 device_id=channel.device_id,
@@ -880,6 +946,8 @@ def _display_connections(
                 editable=zone.id in editable_zone_ids,
                 from_zone=True,
                 property_name=channel.property_name,
+                in_label=port.label,
+                display_status=display_state(session, channel, kind, now, timezone_name),
             )
         )
     return result

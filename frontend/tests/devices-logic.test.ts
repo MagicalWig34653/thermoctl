@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApiError } from '../src/lib/api.ts';
 import { deviceFailure, failureText } from '../src/lib/devices/errors.ts';
-import { drawnLines, modeLabel, nodeDeviceId, portIndex, rejectionReason, undrawnConnections, valvesOfDevice } from '../src/lib/devices/map-logic.ts';
+import { connectionStatus, drawnLines, modeLabel, nodeDeviceId, portIndex, portLabel, rejectionReason, undrawnConnections, valvesOfDevice } from '../src/lib/devices/map-logic.ts';
 import { EMPTY_PREFS, STORAGE_KEY, loadPrefs, parsePrefs, savePrefs } from '../src/lib/devices/storage.ts';
 import { map, sensor } from './devices-fixture.ts';
 
@@ -15,12 +15,42 @@ test('Ablehnung kommt aus den Tabellen des Servers, nichts wird errechnet', () =
   assert.match(rejectionReason(map, p.get('d1.temp')!, p.get('d1.temp')!)!, /mit sich selbst/);
 });
 
+test('ein technischer Eingang mit eigener Sperre nennt seinen Grund statt des allgemeinen (Anzeigegerät)', () => {
+  const p = portIndex(map);
+  const comfort = { ...p.get('d1.temp')!, id: 'd3.comfort', node_id: 'device:3', direction: 'in' as const, technical: true, blocked_reason: 'Kein Anzeigewert: thermoctl schreibt in dieses Feld nichts.' };
+  assert.equal(rejectionReason(map, p.get('d1.temp')!, comfort), comfort.blocked_reason);
+  assert.equal(rejectionReason(map, comfort, p.get('d1.temp')!), comfort.blocked_reason);
+  // Ohne eigene Sperre bleibt es beim allgemeinen Satz.
+  assert.equal(rejectionReason(map, p.get('d1.battery')!, comfort), map.technical_reason);
+});
+
+test('ein Anzeige-Eingang heißt in Alltagssprache, der Rohname nur mit „technische Werte zeigen“', () => {
+  const display = { ...portIndex(map).get('d1.temp')!, label: 'Anzeige: Temperatur', property_name: 'remote_temperature' };
+  assert.equal(portLabel(display, false), 'Anzeige: Temperatur');
+  assert.equal(portLabel(display, true), 'Anzeige: Temperatur (remote_temperature)');
+  // Ein Feld, das schon so heißt, bekommt den Namen nicht doppelt.
+  const raw = { ...display, label: 'comfort_temperature_min', property_name: 'comfort_temperature_min' };
+  assert.equal(portLabel(raw, true), 'comfort_temperature_min');
+});
+
 test('gezeichnet werden nur Linien mit beiden sichtbaren Anschlüssen', () => {
   const p = portIndex(map);
   const all = new Set(p.keys());
   assert.equal(drawnLines(map, all, p).length, 1);
   assert.equal(drawnLines(map, new Set(['d1.temp']), p).length, 0);
   assert.deepEqual(undrawnConnections(map).map((c) => c.id), ['c2']);
+});
+
+test('eine Anzeigelinie trägt ihren Stand in Titel und Vorlesetext der Karte', () => {
+  const p = portIndex(map);
+  const status = { state: 'pending' as const, text: 'Gesendet: 21,4 °C, vom Gerät noch nicht bestätigt.' };
+  const shown = { ...map, connections: [{ ...map.connections[0], slot: 'display', display_status: status }] };
+  const [line] = drawnLines(shown, new Set(p.keys()), p);
+  assert.equal(line.title, 'Fühler Wohnzimmer → Messquelle – Gesendet: 21,4 °C, vom Gerät noch nicht bestätigt.');
+  // Linien ohne Anzeige bleiben, wie sie sind.
+  assert.equal(drawnLines(map, new Set(p.keys()), p)[0].title, 'Fühler Wohnzimmer → Messquelle');
+  assert.equal(connectionStatus(shown.connections[0]), status.text);
+  assert.equal(connectionStatus(map.connections[0]), null);
 });
 
 test('Betriebsart und Ventile stammen aus den Serverdaten', () => {

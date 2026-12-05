@@ -27,20 +27,47 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Telemetrie von FastAPI 0.165 (`get_logger`-Signatur); jede Anfrage endete in 500, der
   Docker-Smoke und die N−1-Prüfung wurden rot. Aufheben, sobald FastAPI angepasst ist
   (Kommentar in `pyproject.toml`).
-- **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981):** In der Gerätekarte lässt sich
-  ein Fühler (Ausgang „Temperatur“) oder die Raumtemperatur/der Sollwert eines Raums an eine
-  Anzeige-Eigenschaft (`remote_temperature`, allgemein `REMOTE_DISPLAY_PROPERTIES` in °C) eines
-  Geräts ohne Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit andocken; Kalibrierung
-  und Komfortgrenzen bleiben gesperrt. Ein vorhandener Kanal (auch einer fremden Zone) wird nie
-  still überschrieben. Gespeichert wird ein Schreibkanal des Bediengeräts (Rolle `controller`
-  kommt automatisch dazu, nie `actuator`); je Anzeige genau eine Quelle. Mit dem Wert geht
-  `remote_sensors_state: enable` mit, außer ein eigener Kanal setzt den Schalter. Schlafende
-  Batteriegeräte: Meldet sich das Gerät und sein Zustand zeigt den geschickten Wert noch nicht, schickt
-  thermoctl ihn erneut (nur Anzeigewerte), höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne
-  Warteschlange.
-  Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_humidity`
-  ist nicht angebunden (es gibt keine Kanalart für Feuchte). Test: `tests/test_display_channel_snzb02ul.py`,
-  Browser `browser_tests/test_display_channel.py`.
+- **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981, Runde 2):** In der Gerätekarte
+  lässt sich ein Fühler oder die Raumtemperatur/der Sollwert eines Raums an die Temperatur-Anzeige
+  (`remote_temperature`, °C) und die Luftfeuchtigkeit eines Fühlers an die Feuchte-Anzeige
+  (`remote_humidity`, %, Kanalart `sensor_humidity`, Migration `b7e2d4a1c9f3`) andocken
+  (`DISPLAY_KIND_BY_PROPERTY`). Anzeigegerät heißt: mindestens ein solcher Eingang, und
+  keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.
+  Alle übrigen beschreibbaren Felder eines Anzeigegeräts (Kalibrierung, Komfortgrenzen, …) sind
+  technisch und mit „Kein Anzeigewert …“ gesperrt, vor und nach dem Andocken gleich. Die
+  Sperre für Schreibkanäle erscheint dort nur, wenn das Gerät wirklich irgendwo
+  Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der
+  Temperatur-Anzeige wird mit „Passt nicht: … zeigt Temperatur, … liefert Luftfeuchtigkeit“ abgelehnt.
+  Beschriftung: „Anzeige: Temperatur“/„Anzeige: Luftfeuchtigkeit“, der Rohname steht im Tooltip und
+  hinter „technische Werte zeigen“ (Karte und Liste, ein gemeinsamer Schalter im Browser).
+  Erfolgsmeldung und Verbindungszeile nennen die Quelle gleich, mit dem Wort ihres Ausgangs
+  („Fühler: Temperaturmessung → E-Ink (Anzeige: Temperatur)“).
+  Auch die Seite Bediengeräte nimmt einen Fühlerkanal nur an einem Feld passender Einheit an
+  (`SENSOR_UNITS` in `configure_channel`: Temperatur nur an °C, Luftfeuchtigkeit nur an %,
+  sofern das Feld eine Einheit meldet), mit dem Grund im Klartext. Luftfeuchtigkeit geht dort
+  zusätzlich nur an einen Anzeige-Eingang (`display_input_kind`, dieselbe Regel wie die Karte:
+  `remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil
+  eines nur als Bediengerät eingetragenen Thermostats; Temperatur bleibt wie ausgeliefert. Schon
+  gespeicherte Kanäle bleiben, die Prüfung greift beim Anlegen und Ändern. Ein unbelegtes Schreibfeld steht dort auf
+  „Nicht belegt“; ohne gewählte Quelle bleibt Speichern gesperrt (`frontend/src/lib/devices/channel-draft.ts`).
+  Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
+  ein Schreibkanal des Bediengeräts (Rolle `controller` kommt automatisch dazu, nie `actuator`);
+  je Anzeige genau eine Quelle. Mit dem Wert geht `remote_sensors_state: enable` mit, außer ein
+  eigener Kanal setzt den Schalter. Schlafende Batteriegeräte: Meldet sich das Gerät und sein
+  Zustand zeigt den geschickten Wert noch nicht, schickt thermoctl ihn erneut (nur Anzeigewerte),
+  höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne Warteschlange. Echo-Toleranz 0,05 °C,
+  Feuchte 0,5 % (`ECHO_TOLERANCE`); Wert und Echo kommen aus `domain/wall_controller_channels.py`
+  (`channel_value`, `echoed`).
+  Jede Anzeigelinie der Karte zeigt ihren Stand (`display_state`, dieselben zwei Prüfungen, Feld
+  `display_status` in `/ui-api/devices/map`, eigene Zeile in der Liste, Tooltip der Linie):
+  „Angezeigt: 21,4 °C (Rückmeldung 08:05)“, „Gesendet: …, vom Gerät noch nicht bestätigt …“,
+  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist an anderer
+  Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
+  oder hängt an einem externen Zigbee2MQTT.
+  Kein Abfragen im Hintergrund: der Stand gilt beim Laden der Karte.
+  Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`
+  ist nicht angebunden (thermoctl misst keinen Luftdruck). Test:
+  `tests/test_display_channel_snzb02ul.py`, Browser `browser_tests/test_display_channel.py`.
 - **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
   `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
   Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
