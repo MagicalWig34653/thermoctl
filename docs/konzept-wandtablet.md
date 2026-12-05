@@ -51,7 +51,7 @@ Planungsstand 5.12.2026, Fassung 4b (Karte 5E4E7658). **Fassung 4b** setzt die N
 | Internet für Panels | Weiterleitung vom Gateway nach LTE oder Mieter-WLAN je Wohnung einstellbar, **Vorgabe aus** | ESPHome-Panels brauchen kein Internet; ein NSPanel Pro vielleicht für Updates. Bei NAT gilt die Einstellung für alle Panels der Wohnung gemeinsam. |
 | Zeitgesteuert | AP aus, solange die Wohnung kein Panel hat | Ohne Panel strahlt der Dongle kein Panel-WLAN aus. |
 
-Das Gateway überwacht die Strecke zum Dongle wie jeden Dienst; Modus und Firmwarestand des Dongles meldet der Agent an Fleet. Fällt das Panel-WLAN aus, zeigen die Panels den Zustand „keine Verbindung“; die Regelung ist davon nicht betroffen, Zigbee läuft seriell über USB weiter.
+Das Gateway überwacht die Strecke zum Dongle wie jeden Dienst; Modus und Firmwarestand des Dongles meldet der Agent an Fleet. Fällt nur das Panel-WLAN aus, zeigen die Panels den Zustand „keine Verbindung“, und die Regelung läuft weiter. Anders, wenn der ESP32 des Dongles neu startet oder abstürzt oder das Patchkabel ausfällt: Dann ist mit dem Panel-WLAN auch Zigbee unterbrochen, weil Zigbee seit Fassung 4b über dieselbe Ethernet-Strecke läuft. Zigbee2MQTT verbindet sich neu; bis dahin gilt die Sensorausfall-Regel, und der Agent meldet die Unterbrechung an Fleet. Ob das in unter einer Minute und ohne Messwertverlust über einen Regelzyklus hinaus gelingt, prüft M6; fällt M6 durch, läuft Zigbee über USB und ist vom Panel-WLAN wieder getrennt (Gateway-Konzept, „Zigbee über Ethernet, USB als Rückfall“).
 
 ### Mieter-WLAN und Panel-Netz
 
@@ -108,7 +108,7 @@ Frage des Projektinhabers im Review der Fassung 2 (2.12.2026): „Könnte das WL
 | Anschluss | USB-C und Ethernet zugleich ist ein beschriebener Aufbau; Ethernet hat Vorrang vor WLAN als Uplink. | belegt (Hersteller) |
 | Kanal | Am Ethernet wählt der Dongle den WLAN-Kanal selbst abseits von Zigbee. | belegt (Hersteller); Wirkung im Kasten **offen**, M7 |
 | Nicht dokumentiert | WPA-Stufe, Teilnehmerzahl, Sendeleistung, Adressbereich des Dongle-WLANs, ob die Konsole aus dem AP erreichbar bleibt | Messungen M4, M5 |
-| Zigbee-Modus | Der MG24 bleibt im offiziellen Zigbee-Koordinator-Modus, seriell über USB an Zigbee2MQTT. Thread und MultiPAN entfallen. | Entscheidung, Gateway-Konzept |
+| Zigbee-Modus | Der MG24 bleibt im offiziellen Zigbee-Koordinator-Modus. Zigbee2MQTT erreicht ihn über Ethernet per TCP (Port 6638, über den ESP32); seriell über USB nur als Rückfall. Thread und MultiPAN entfallen. | Entscheidung, Gateway-Konzept; Notiz des Projektinhabers zu Review 4574EB2B |
 
 ### Varianten für das Panel-Netz
 
@@ -125,8 +125,13 @@ Frage des Projektinhabers im Review der Fassung 2 (2.12.2026): „Könnte das WL
 Der Projektinhaber möchte über den WireGuard-Tunnel des Technikers das Netz zwischen Dongle und Gateway erreichen, wenn möglich auch das zwischen Dongle und Panel. Der Vorschlag steht vollständig im Gateway-Konzept (Abschnitt „Technikerzugang über WireGuard“) und in der Fleet-Spezifikation, hier die Folgen für die Panels:
 
 - **Strecke Gateway–Dongle: geht.** Während einer Freigabe leitet das Gateway Verbindungen des Technikers auf die Strecke weiter, etwa zur Web-Konsole des Dongles. Den Zigbee-Port leitet es nie weiter, weil der Dongle dort nur eine Verbindung annimmt.
-- **Panel-Netz: nur bei echtem Routing (M4).** Routet der Dongle, erreicht der Techniker die Panels, etwa die ESPHome-Seite eines NSPanel EU oder die Fernwartung eines NSPanel Pro. Setzt der Dongle Adressen um, ist das Panel-Netz vom Gateway aus nicht erreichbar; dann helfen nur die Protokolle von Listener und Kiosk am Gateway und der Werktisch.
-- **Grenzen:** nur während einer Freigabe mit Grund und Frist, je Gateway ein eigenes Adressfenster, weil jede Wohnung dieselben Bereiche nutzt, und erst nach der Labormessung M10.
+- **Panel-Netz: nur bei echtem Routing (M4).** Routet der Dongle, erreicht der Techniker die Panels, etwa die ESPHome-Seite eines NSPanel EU; für das NSPanel Pro wird erst ein Port freigegeben, wenn feststeht, welchen seine Fernwartung braucht. Setzt der Dongle Adressen um, ist das Panel-Netz vom Gateway aus nicht erreichbar; dann helfen nur die Protokolle von Listener und Kiosk am Gateway und der Werktisch.
+- **Grenzen:** nur während einer Freigabe mit Grund und Frist und erst nach der Labormessung M10. Weil jede Wohnung dieselben Bereiche nutzt, vergibt Fleet jedem Gateway ein eigenes `/24`-Technikerfenster `T`; abgebildet werden nur die wenigen belegten Adressen, nicht die ganzen `/16`-Netze:
+  - `T.2` → Dongle `172.16.0.2`, nur dessen Web-Konsole (Port 80), nie Port 6638;
+  - `T.128` bis `T.254` → Panels `172.20.0.128` bis `172.20.0.254` (1:1), nur deren Diagnose-Ports (ESPHome-Webseite 80, ESPHome-API 6053; beim NSPanel Pro zunächst keiner), nur bei echtem Routing und nur, wenn der DHCP-Bereich des Dongles in dieser `/25` liegt (M4);
+  - alle übrigen Adressen im Fenster erreichen nichts; das Gateway selbst bleibt über seine Tunneladresse erreichbar.
+
+  Die genaue Abbildung steht im Gateway-Konzept, Abschnitt „Technikerzugang über WireGuard“.
 
 **Matter-Weg für Wand-Panels, ungeprüft.** Einige Panels sind Matter-Controller (das Shelly Wall Display X2i laut Shelly: Controller und Gerät). Matter läuft künftig über das Mieter-WLAN am CM5, nicht über das Panel-Netz (dort wahrscheinlich NAT, kein mDNS). Ein Panel als Matter-Controller gehört damit ins Mieter-WLAN und ist ein anderer Anbindungsweg als MQTT oder Kiosk; er ist **nicht untersucht** und hier nicht geraten.
 
@@ -211,7 +216,7 @@ Aus der ersten Fassung bleiben als Rückfall, falls kein Panel überzeugt: ein *
 | ESP32-S3-Panel 480 × 480 (Guition 4848S040), Bankmuster | 1 | 25 € | [ESPHome-Geräteverzeichnis](https://devices.esphome.io/devices/Guition-ESP32-S3-4848S040), 20–28 USD Straßenpreis, Versand und Zoll extra |
 | USB-UART-Adapter 3,3 V zum Flashen des NSPanel, Prüfkabel | 1 | 8 € | Schätzung |
 | Patchkabel Gateway–Dongle Max, kurz | 1 | 3 € | Schätzung; der Dongle Max ist schon bestellt (Karte 4366C90C) |
-| **Summe Stufe 1** | | **ca. 80 €** | ohne Versand, Netzteil und Einbau; der USB-WLAN-Stick (Rückfall (a)) wird nur gekauft, wenn eine der Messungen M4, M5 oder M6 durchfällt |
+| **Summe Stufe 1** | | **ca. 80 €** | ohne Versand, Netzteil und Einbau; der USB-WLAN-Stick (Rückfall (a)) wird nur gekauft, wenn M4 oder M5 durchfällt oder M6 auch mit Zigbee am USB |
 
 **Zum Vergleich dazu (Stufe 1b):** ein NSPanel Pro für 106–143 € (Summe dann ca. 190–225 €), optional ein Shelly Wall Display X2i für 157–200 € (Summe dann ca. 345–425 €). Die Android-Panels beantworten die Frage nach dem Kiosk-Browser und der Cloud-Einrichtung; sie sind kein Muss.
 
