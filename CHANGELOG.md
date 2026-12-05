@@ -11,6 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Temperaturen je Modus:** Scheitert das Speichern teilweise, steht jetzt da, welcher Modus
+  gespeichert wurde und welcher nicht; das ungültige Feld ist kräftiger umrandet. Serverfehler ohne
+  Meldung heißen nirgends mehr „Internal Server Error“.
 - **Bediengeräte, Verhalten ändert sich:** Werte aus Fühlern und Räumen (auch Ist- und
   Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in
   Felder passender Einheit. Bestehende solche Kanäle werden nicht mehr gesendet, bleiben aber

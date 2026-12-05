@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Rohe 5xx-Statuszeilen werden im API-Client ersetzt
+
+Entscheidung: Antwortet der Server mit 5xx ohne JSON-Meldung, setzt `fallbackDetail` in
+`frontend/src/lib/api.ts` „Der Server meldet einen Fehler (500).“; Meldungen des Servers bleiben.
+Beim Teilfehler im Block „Temperaturen je Modus“ gilt ein Wert ohne Antwort (Netz) als „unklar“,
+nicht als „nicht gespeichert“.
+Grund: Eine Stelle statt je Ansicht; „nicht“ wäre bei fehlender Antwort eine unbelegte Aussage
+(Karte D783E1E4).
+
 ## 2026-12-05 · Fenster-Alarm heißt „vergessen“; eine Notbetriebs-Aussage je Raumkarte
 
 Entscheidung: Der Fenster-Alarm heißt überall „vergessen“, auch in der Fensterzeile der Raumseite und
