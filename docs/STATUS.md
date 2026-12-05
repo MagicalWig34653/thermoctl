@@ -6,7 +6,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `frontend/src/lib/status-words.ts` (Notfallstufe, Fühler, Fenster offen/vergessen/vermutlich
   offen, Betriebsart Aus, Noch nicht entschieden, Heizanforderung, Im Ziel, Keine
   Heizanforderung). `/ui-api/rooms` liefert dazu `emergency.stage_label`, `/kiosk-api`
-  `window_open_by_temperature` und `window_alarm` (nur ergänzt).
+  `window_open_by_temperature` und `window_alarm` (nur ergänzt). Der Fenster-Alarm heißt auch in der
+  Fensterzeile der Raumseite „vergessen“; die Raumkarte nennt den Notbetrieb nur im Kennzeichen.
 - **Konzept ESP32-Wandpanel direkt an thermoctl (5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
   PDF `docs/konzept-esp32-panel.pdf`, Mockups 480 × 480 und 720 × 720 unter `docs/bilder/esp32-panel/`. Nur Konzept,
   nichts gebaut oder bestellt. Empfehlung: Weg B direkt per MQTT (Befehle unter `thermoctl/panel/<kennung>/…`,

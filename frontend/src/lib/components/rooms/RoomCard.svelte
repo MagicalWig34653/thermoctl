@@ -56,7 +56,8 @@
       <span class="inline-flex items-center gap-1 font-medium text-foreground"><Clock size={14} aria-hidden="true" />Übersteuert</span>
       {room.override.ends_at ? `bis ${formatInstant(room.override.ends_at, timezone)}` : 'ohne Ende'}
     {:else if room.operating_mode.code !== 'auto'}
-      {room.operating_mode.label}
+      <!-- Sagt das Kennzeichen schon „Betriebsart Aus“, nicht noch einmal „Aus“. -->
+      {status.kind === 'off' ? '' : room.operating_mode.label}
     {:else}
       {room.setpoint.mode_name ?? room.setpoint.reason}
     {/if}
@@ -68,9 +69,4 @@
     <div class="flex items-center gap-1.5 text-xs text-destructive"><Wind size={14} aria-hidden="true" />{windowText}</div>
   {/if}
 
-  {#if room.emergency}
-    <div class="flex items-center gap-1.5 text-xs text-destructive">
-      <TriangleAlert size={14} aria-hidden="true" />{room.emergency.headline}
-    </div>
-  {/if}
 </a>

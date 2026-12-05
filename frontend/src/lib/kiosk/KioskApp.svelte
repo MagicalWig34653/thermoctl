@@ -209,9 +209,12 @@
           >
         {/if}
       </div>
-      <p class="-mt-2 text-center text-sm text-muted-foreground">
-        {room.setpoint.reason} · {room.mode_label}
-      </p>
+      <!-- „Betriebsart Aus“ nur einmal: Kennzeichen, sonst der Sollwertgrund, der es schon nennt. -->
+      {#if status.kind !== 'off'}
+        <p class="-mt-2 text-center text-sm text-muted-foreground">
+          {room.setpoint.reason}{room.mode_code === 'off' ? '' : ` · ${room.mode_label}`}
+        </p>
+      {/if}
 
       {#if ov}<p class="rounded-xl bg-muted px-3 py-2 text-center text-sm font-medium">{ov}</p>{/if}
 
