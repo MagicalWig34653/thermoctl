@@ -33,6 +33,7 @@ from thermoctl.db.models.device import (
 )
 from thermoctl.db.models.lookup import ChannelKind
 from thermoctl.domain.wall_controller_channels import (
+    NOT_SENT_EXTERNAL,
     ControllerChannelError,
     configure_channel,
     display_state,
@@ -286,3 +287,16 @@ def test_a_room_where_the_device_only_measures_cannot_remove_its_channel(
     for channel in (listed, gone):
         _fehler(_call(only_b, "POST", "/ui-api/controllers/channel/remove", {"channel_id": channel.id}), 404, "not_found")
     assert session.query(ControllerChannel).count() == 2
+
+
+def test_the_page_says_that_nothing_is_published_to_an_external_device(
+    client_als: Als, world: World, session: Session
+) -> None:
+    display = _controller(session, world, "fremde-anzeige")
+    display.is_external_zigbee = True
+    _field(session, display, "display_value")
+    _stored(session, display, "display_value", "zone_temperature", world)
+    body = _page(_manage(client_als, world.a))
+    (controller,) = [c for c in body["controllers"] if c["id"] == display.id]
+    (channel,) = controller["channels"]
+    assert channel["note"] == NOT_SENT_EXTERNAL
