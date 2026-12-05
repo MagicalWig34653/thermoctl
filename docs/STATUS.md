@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **PI-Impulsschutz (Karte 87E5B330, Branch `k6/pi-impulse`, noch nicht in `main` verdrahtet):**
+  `domain/pi_control.py` kennt Regel C (`surplus_block_k`): ab Ist ≥ Soll + k startet kein
+  Impuls, ein laufender endet nach seiner Mindestdauer, ein positiver Fensterrest verfällt,
+  Grund `pi_ueber_soll`. Im Domänenaufruf Standard aus. Test: `tests/test_pi_pulse_guard.py`.
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten

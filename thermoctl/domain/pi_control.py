@@ -86,6 +86,8 @@ INTEGRATOR_SET = "gesetzt"
 MODULATOR_REASON_REGULAR = "regulaer"
 MODULATOR_REASON_HELD = "gehalten_mindestdauer"
 MODULATOR_REASON_TASTGRAD_VORRANG = "pi_tastgrad_vorrang"
+# Impulsschutz C (Karte 87E5B330): Raum mindestens `surplus_block_k` über dem Soll.
+MODULATOR_REASON_SURPLUS_BLOCK = "pi_ueber_soll"
 
 
 def _clamp01(value: Decimal) -> Decimal:
@@ -234,6 +236,8 @@ def window_modulate(
     dt_seconds: Decimal,
     pi_min_on_seconds: int,
     pi_min_off_seconds: int,
+    error_k: Decimal | None = None,
+    surplus_block_k: Decimal | None = None,
 ) -> ModulatorResult:
     """One regular modulator cycle (section 3).
 
@@ -256,6 +260,12 @@ def window_modulate(
     favours on, non-positive favours off (the spec's explicit tie-break, "bei
     gleichem Betrag gewinnt Aus"). That is a regular switch, not a `pi_tastgrad_vorrang`
     one -- the minimum duration was never in the way.
+
+    Impulsschutz C (`surplus_block_k`, `None` = aus): liegt der Raum mindestens so
+    viel über dem Soll (`error_k <= -surplus_block_k`), startet kein Impuls, ein
+    laufender endet nach seiner Mindestdauer, und ein positiver Fensterrest verfällt
+    -- sonst käme der Vorschuss später als Nachhol-Impuls heraus. `u = 1` bleibt
+    absolut (die Schutzregel oben geht vor).
     """
     if not Decimal(0) <= u_raw <= Decimal(1):
         raise ValueError("u_raw muss zwischen 0 und 1 liegen.")
@@ -273,10 +283,12 @@ def window_modulate(
     required_min = pi_min_on_seconds if working.on else pi_min_off_seconds
     below_min = working.held_for_s is not None and working.held_for_s < required_min
 
-    def settle(on: bool, *, reason: str) -> ModulatorResult:
+    def settle(on: bool, *, reason: str, forgive_credit: bool = False) -> ModulatorResult:
         switched = on != working.on
         on_seconds = dt_seconds if on else Decimal(0)
         remainder = _clamp_remainder(working.remainder_s + duty * dt_seconds - on_seconds)
+        if forgive_credit:
+            remainder = min(remainder, Decimal(0))
         held = int(dt_seconds) if switched else _held_after(working.held_for_s, dt_seconds)
         new_state = ModulatorState(
             on=on,
@@ -308,6 +320,14 @@ def window_modulate(
         else:
             reason = MODULATOR_REASON_REGULAR
         return settle(target, reason=reason)
+
+    surplus = (
+        surplus_block_k is not None
+        and error_k is not None
+        and error_k <= -surplus_block_k
+    )
+    if surplus and not (working.on and below_min):
+        return settle(False, reason=MODULATOR_REASON_SURPLUS_BLOCK, forgive_credit=True)
 
     if below_min:
         on_seconds = dt_seconds if working.on else Decimal(0)
@@ -441,6 +461,8 @@ class PiCycleInput:
     surplus_decay_factor: Decimal = Decimal(1)
     integral_separation_k: Decimal = Decimal(0)
     feedforward_duty: Decimal = Decimal(0)
+    # Impulsschutz (Karte 87E5B330), `None`/`False` = aus: siehe `window_modulate()`.
+    surplus_block_k: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -543,6 +565,8 @@ def pi_cycle(state: PiState, cycle: PiCycleInput) -> PiCycleOutput:
         dt_seconds=dt,
         pi_min_on_seconds=cycle.pi_min_on_seconds,
         pi_min_off_seconds=cycle.pi_min_off_seconds,
+        error_k=cycle.error_k,
+        surplus_block_k=cycle.surplus_block_k,
     )
     integral_for_state = (
         base.integral
