@@ -519,7 +519,7 @@ Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung wil
 ein Hinweis mit Warnsymbol — **Notbetrieb** (bzw. Ersatzquelle, Rückkehrprüfung),
 **Fühler: …**, **Kein Messwert** oder **Fenster offen**. Hinweise stehen schon auf der Kachel
 der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel erklärt eine Legende über den
-Kacheln den Punkt: gefüllt heißt Heizanforderung, leer keine.
+Kacheln den Punkt: gefüllt heißt Heizanforderung, leer keine, gestrichelt noch offen.
 
 ![Kiosk-Panel auf 480×480 Pixeln mit Raumkacheln, Ist- und Sollwert](bilder/kiosk-panel-uebersicht.png)
 

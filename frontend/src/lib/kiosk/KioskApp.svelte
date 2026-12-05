@@ -73,10 +73,17 @@
   // belegten Titel und vier Umschalter rund 160 von 480 px (Karte A9957BC1).
   const compact = $derived(resolved === 'panel' || width <= PANEL_MAX_WIDTH);
   let optionsOpen = $state(false);
+  let optionsButton = $state<HTMLButtonElement | null>(null);
+  // Beim Einklappen verschwindet der fokussierte Umschalter; der Fokus geht zurück auf „Anzeige“.
+  function closeOptions() {
+    if (!optionsOpen) return;
+    optionsOpen = false;
+    void tick().then(() => optionsButton?.focus());
+  }
   function chooseView(next: KioskView) {
     view = normalizeView(next);
     remember(view);
-    optionsOpen = false;
+    closeOptions();
     closeRoom();
   }
 
@@ -123,7 +130,12 @@
 </script>
 
 <svelte:document onvisibilitychange={() => kiosk.visibilityChanged()} />
-<svelte:window bind:innerWidth={width} />
+<svelte:window
+  bind:innerWidth={width}
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && compact) closeOptions();
+  }}
+/>
 
 {#snippet roomCard(room: KioskRoom, snapshot: KioskState)}
   {@const busy = kiosk.pendingFor(room.id) !== undefined}
@@ -258,13 +270,19 @@
         class="kiosk-touch inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium"
         aria-expanded={optionsOpen}
         aria-controls="kiosk-options"
+        bind:this={optionsButton}
         onclick={() => (optionsOpen = !optionsOpen)}
       >
         <SlidersHorizontalIcon class="size-4" aria-hidden="true" />
         Anzeige
       </button>
     {/if}
-    <div id="kiosk-options" class="flex flex-wrap items-center gap-2" class:w-full={compact} hidden={compact && !optionsOpen}>
+    <div
+      id="kiosk-options"
+      class="flex flex-wrap items-center gap-2"
+      class:w-full={compact}
+      hidden={compact && !optionsOpen}
+    >
     <div class="flex gap-1" role="group" aria-label="Ansicht">
       {#each KIOSK_VIEWS as v (v.id)}
         <button
@@ -337,6 +355,7 @@
         >
           <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="on" aria-hidden="true"></span>Heizanforderung</span>
           <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="off" aria-hidden="true"></span>keine Heizanforderung</span>
+          <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="unknown" aria-hidden="true"></span>noch offen</span>
           <span class="inline-flex items-center gap-1.5"
             ><TriangleAlertIcon class="kiosk-warn size-3.5" aria-hidden="true" />Hinweis, Raum antippen</span
           >
@@ -351,7 +370,7 @@
                 class="kiosk-tile kiosk-btn flex h-full w-full flex-col items-stretch gap-1.5 p-4 text-left"
                 data-heat={heat}
                 data-attention={status.attention}
-                aria-label={`${room.name}: ${formatTemperature(room.temperature)} Grad, Soll ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${status.kind === 'heating' || status.kind === 'idle' ? '' : `, ${heatText(room.would_heat)}`}. Öffnen.`}
+                aria-label={`${room.name}: ${formatTemperature(room.temperature)} Grad, Soll ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${status.kind === 'heating' || status.kind === 'idle' || room.would_heat === null ? '' : `, ${heatText(room.would_heat)}`}. Öffnen.`}
                 onclick={(e) => openRoom(room.id, e.currentTarget)}
               >
                 <span class="flex items-start justify-between gap-2">

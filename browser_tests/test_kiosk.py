@@ -73,19 +73,35 @@ def _issue_panel_rooms(live_server: LiveServer, suffix: str) -> str:
         ersatz = seed.create_emergency_zone(session, f"Ersatz-{suffix}", f"Ersatzfühler {suffix}")
         ok = sensor_status_of(session).id
         for zone, window in ((ruhig, False), (fenster, True), (ersatz, False)):
-            session.add(ZoneState(
-                zone_id=zone.id, temperature_c=Decimal("21.4"), measured_at=now,
-                sensor_status_id=ok, window_open=window, updated_at=now,
-            ))
-            session.add(ShadowDecision(
-                decided_at=now, zone_id=zone.id, setpoint_reason="Zeitplan",
-                would_heat=False, outcome_code="aus", reason="Sollwert ist erreicht.",
-            ))
+            session.add(
+                ZoneState(
+                    zone_id=zone.id,
+                    temperature_c=Decimal("21.4"),
+                    measured_at=now,
+                    sensor_status_id=ok,
+                    window_open=window,
+                    updated_at=now,
+                )
+            )
+            session.add(
+                ShadowDecision(
+                    decided_at=now,
+                    zone_id=zone.id,
+                    setpoint_reason="Zeitplan",
+                    would_heat=False,
+                    outcome_code="aus",
+                    reason="Sollwert ist erreicht.",
+                )
+            )
         admin = session.scalar(select(User).where(User.username == live_server.admin_username))
         assert admin is not None
         _token, plaintext = issue_kiosk_token(
-            session, admin, f"Browsertest-Panel {suffix}", [ruhig.id, fenster.id, ersatz.id],
-            control_allowed=True, expires_at=None,
+            session,
+            admin,
+            f"Browsertest-Panel {suffix}",
+            [ruhig.id, fenster.id, ersatz.id],
+            control_allowed=True,
+            expires_at=None,
         )
         session.commit()
     return plaintext
@@ -99,8 +115,10 @@ def test_the_panel_explains_its_status_and_leaves_room_for_the_rooms(
     Hinweise (Fenster, Notbetrieb) auf der Übersicht, Anzeige-Umschalter eingeklappt."""
     plaintext = _issue_panel_rooms(live_server, scheme)
     context = browser.new_context(
-        base_url=live_server.base_url, viewport={"width": 480, "height": 480},
-        has_touch=True, color_scheme=scheme,
+        base_url=live_server.base_url,
+        viewport={"width": 480, "height": 480},
+        has_touch=True,
+        color_scheme=scheme,
     )
     errors: list[str] = []
     page = context.new_page()
@@ -122,6 +140,7 @@ def test_the_panel_explains_its_status_and_leaves_room_for_the_rooms(
     legend = page.get_by_test_id("kiosk-legend")
     expect(legend).to_contain_text("Heizanforderung")
     expect(legend).to_contain_text("keine Heizanforderung")
+    expect(legend).to_contain_text("noch offen")
     expect(legend).to_contain_text("Hinweis")
 
     # Die Umschalter sind eingeklappt; die erste Kachel beginnt weit oben.
@@ -132,11 +151,20 @@ def test_the_panel_explains_its_status_and_leaves_room_for_the_rooms(
     assert box is not None and box["y"] < 130, box
     toggle.click()
     expect(toggle).to_have_attribute("aria-expanded", "true")
+    # Escape klappt wieder ein; der Fokus landet auf „Anzeige“, nicht im Nichts.
+    page.get_by_role("button", name="Panel", exact=True).focus()
+    page.keyboard.press("Escape")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(toggle).to_be_focused()
+    toggle.click()
     page.get_by_role("button", name="Tafel", exact=True).click()
+    expect(page.get_by_role("button", name="Anzeige")).to_be_focused()
 
     # Die Tafel zeigt denselben Klartext im Chip.
     card = page.locator("section", has=page.get_by_role("heading", name=f"Fenster-{scheme}"))
     expect(card.get_by_test_id("kiosk-status")).to_have_text("Fenster offen")
-    expect(page.get_by_test_id("kiosk-status").filter(has_text=re.compile("^Aus$"))).to_have_count(0)
+    expect(page.get_by_test_id("kiosk-status").filter(has_text=re.compile("^Aus$"))).to_have_count(
+        0
+    )
     context.close()
     assert not errors, errors
