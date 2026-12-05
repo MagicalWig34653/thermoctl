@@ -43,6 +43,7 @@ from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.authz import has_permission, principal_for_token, visible_zones
+from thermoctl.domain.emergency_display import STAGE_LABELS
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.remote_control import RemoteControlError, set_setpoint
@@ -141,6 +142,9 @@ class OverrideOut(BaseModel):
 
 
 class EmergencyOut(BaseModel):
+    # Kurzes Wort der Stufe ("Notbetrieb", "Ersatzquelle", "Rückkehrprüfung") für die
+    # Kachel der Übersicht; Überschrift und Erklärung stehen im geöffneten Raum.
+    stage_label: str
     headline: str
     detail: str
 
@@ -155,12 +159,15 @@ class RoomOut(BaseModel):
     id: int
     name: str
     mode_label: str
+    mode_code: str
     temperature: str | None
     measured_at: str | None
     sensor: SensorOut | None
     sensor_stuck: bool
     setpoint: SetpointOut
     would_heat: bool | None
+    # Wirksamer Fensterzustand der Regelung (`ZoneState.window_open`); unbekannt gilt als zu.
+    window_open: bool
     override: OverrideOut | None
     emergency: EmergencyOut | None
     actions: ActionsOut
@@ -212,6 +219,7 @@ def _rooms(
                 id=zone.id,
                 name=zone.display_name,
                 mode_label=zone.operating_mode.label,
+                mode_code=zone.operating_mode.code,
                 temperature=_dec(state.temperature_c) if state is not None else None,
                 measured_at=_iso(state.measured_at) if state is not None else None,
                 # Nur der Zustand, der nicht "ok" ist, wie in der HTML-Ansicht.
@@ -225,6 +233,7 @@ def _rooms(
                     temperature=format(setpoint.temperature_c, "f"), reason=setpoint.reason
                 ),
                 would_heat=decision.would_heat if decision is not None else None,
+                window_open=bool(state is not None and state.window_open),
                 override=(
                     OverrideOut(
                         ends_at=_iso(running.ends_at), temperature=_dec(running.temperature_c)
@@ -233,7 +242,11 @@ def _rooms(
                     else None
                 ),
                 emergency=(
-                    EmergencyOut(headline=banner.headline, detail=banner.detail)
+                    EmergencyOut(
+                        stage_label=STAGE_LABELS.get(banner.stage, banner.stage),
+                        headline=banner.headline,
+                        detail=banner.detail,
+                    )
                     if banner is not None
                     else None
                 ),
