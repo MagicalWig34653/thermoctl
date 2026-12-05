@@ -14,6 +14,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **Anlagenbild am Handy:** Fühler, Raum und Aktor stehen bei schmaler Fläche untereinander statt
   rechts außer Sicht. Der Brückenstatus ist ein Hinweis statt einer Pille, und die gewählte
   Darstellung (Diagramm/Liste) trägt Haken und Rand.
+- **Bediengeräte, Verhalten ändert sich:** Werte aus Fühlern und Räumen (auch Ist- und
+  Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in
+  Felder passender Einheit. Bestehende solche Kanäle werden nicht mehr gesendet, bleiben aber
+  gespeichert und sind auf „Bediengeräte“ gemeldet; dort stehen jetzt auch Kanäle ohne Gerät oder
+  Feld. Bitte nach dem Update einmal ansehen.
 - **Oberfläche am Handy und am Kiosk:** Schalter haben auf Touch-Geräten wieder ihre liegende Form,
   die Reiter unter „Personen & Rechte“ überlappen bei 390 px nicht mehr, und der Kiosk nennt bei einer
   Übersteuerung über den Tag hinaus auch den Tag („bis Di., 08.12., 07:37 Uhr“).
