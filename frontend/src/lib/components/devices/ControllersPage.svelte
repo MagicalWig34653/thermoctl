@@ -7,7 +7,8 @@
   import { deviceFailure, failureText } from '$lib/devices/errors';
   import type { Controller, ControllerChannel, Controllers } from '$lib/devices/types';
   import { lastValueLine } from '$lib/devices/last-value';
-  import { READ_KINDS, WRITE_KINDS, canSaveChannel, channelDraft, type ChannelDraft } from '$lib/devices/channel-draft';
+  import { READ_KINDS, WRITE_KINDS, canSaveChannel, channelDraft, draftChanged, type ChannelDraft } from '$lib/devices/channel-draft';
+  import ConfirmDialog from '$lib/components/access/ConfirmDialog.svelte';
   import { formatInstant } from '$lib/rooms/logic';
 
   const { api } = useApp();
@@ -37,13 +38,17 @@
     return () => (generation += 1);
   });
 
-  async function run(where: string, action: () => Promise<Controllers>, ok: string) {
+  // `forget`: Entwurf, der aus dem neuen Serverstand neu entsteht (sonst gälte „1“ ≠ „1.00“
+  // bzw. stünde die entfernte Belegung weiter im Formular).
+  async function run(where: string, action: () => Promise<Controllers>, ok: string, forget?: string) {
     if (busy) return;
     busy = true;
     notice = null;
     try {
       generation += 1;
       const next = await action();
+      // Ohne `await` dazwischen: Die Seite zeichnet nie ein Feld ohne Entwurf.
+      if (forget) delete drafts[forget];
       seed(next);
       data = next;
       notice = { tone: 'success', text: ok, where };
@@ -99,19 +104,28 @@
           fixed_number: dir === 'write' && v.number.trim() ? v.number.trim() : null,
         }),
       'Gespeichert.',
+      key(d, prop, dir),
     );
   }
 
-  function removeChannel(where: string, id: number) {
-    return run(
+  // Entfernen fragt nach wie die übrigen Löschaktionen der App.
+  let removal = $state<{ where: string; id: number; title: string; text: string } | null>(null);
+  let removalOpen = $state(false);
+  function askRemoval(where: string, id: number, device: string, kind: string, dir: string) {
+    removal = {
       where,
-      async () => {
-        const next = await client.removeChannel(id);
-        delete drafts[where]; // sonst stünde die entfernte Belegung weiter im Formular
-        return next;
-      },
-      'Kanal entfernt.',
-    );
+      id,
+      title: `Kanal an „${device}“ entfernen?`,
+      text:
+        dir === 'read'
+          ? `thermoctl übernimmt „${kindLabel(kind)}“ dann nicht mehr von diesem Gerät, auch wenn es den Wert wieder meldet. Das lässt sich nicht rückgängig machen.`
+          : `Die gespeicherte Belegung „${kindLabel(kind)}“ wird gelöscht. Das lässt sich nicht rückgängig machen; eine gesperrte Belegung kannst du nicht neu anlegen.`,
+    };
+    removalOpen = true;
+  }
+
+  function removeChannel(where: string, id: number) {
+    return run(where, () => client.removeChannel(id), 'Kanal entfernt.', where);
   }
 
   // -- Tasten ------------------------------------------------------------------------------
@@ -134,9 +148,20 @@
     <div class="grid justify-items-start gap-2" data-testid="channel-note">
       <Notice tone="warn">Gespeichert: {kindLabel(c.kind)}. {c.note}</Notice>
       {#if c.removable}
-        <Button variant="outline" disabled={busy} onclick={() => removeChannel(key(d, prop, dir), c.id)}>Kanal entfernen</Button>
+        <Button variant="outline" disabled={busy} onclick={() => askRemoval(key(d, prop, dir), c.id, d.name, c.kind, dir)}>Kanal entfernen</Button>
       {/if}
     </div>
+  {/if}
+{/snippet}
+
+{#snippet rawName(p: { name: string })}
+  <div class="text-xs wrap-anywhere text-muted-foreground">Feldname am Gerät: {p.name}</div>
+{/snippet}
+
+{#snippet unsaved(d: Controller, prop: string, dir: 'read' | 'write')}
+  {@const c = channelOf(d, prop, dir)}
+  {#if draftChanged(draftOf(d, prop, dir), c, dir)}
+    <p class="m-0 text-sm font-medium" data-testid="unsaved">Noch nicht gespeichert. Gespeichert ist: {c ? kindLabel(c.kind) : 'Nicht belegt'}.</p>
   {/if}
 {/snippet}
 
@@ -152,16 +177,17 @@
   {#if notice?.where === 'orphaned'}<div class="mb-3"><Notice tone={notice.tone}>{notice.text}</Notice></div>{/if}
   {#if data.orphaned.length}
     <section class="mb-6 grid gap-2 rounded-xl border bg-card p-4" aria-labelledby="orphaned-title" data-testid="orphaned">
-      <h2 id="orphaned-title" class="m-0">Kanäle ohne Platz auf dieser Seite</h2>
+      <h2 id="orphaned-title" class="m-0">Gespeicherte Kanäle ohne passendes Gerätefeld</h2>
       <p class="m-0 text-sm text-muted-foreground">Noch gespeichert, aber das Gerät ist kein Bediengerät mehr oder meldet das Feld nicht mehr. thermoctl löscht sie nicht von selbst.</p>
       {#each data.orphaned as o (o.id)}
         <div class="grid justify-items-start gap-2 rounded-lg border p-3" data-testid="orphan">
-          <div class="min-w-0 font-medium wrap-anywhere">{o.device_name} · {o.property_name}
+          <div class="min-w-0 font-medium wrap-anywhere">{o.device_name} · {o.field_label}
             <div class="text-sm font-normal text-muted-foreground">{o.direction === 'write' ? 'Hingeschickt' : 'Kommt an'}: {kindLabel(o.kind)}</div>
+            <div class="text-xs font-normal wrap-anywhere text-muted-foreground">Feldname am Gerät: {o.property_name}</div>
           </div>
           <Notice tone="warn">{o.note}</Notice>
           {#if o.manageable}
-            <Button variant="outline" disabled={busy} onclick={() => removeChannel('orphaned', o.id)}>Kanal entfernen</Button>
+            <Button variant="outline" disabled={busy} onclick={() => askRemoval('orphaned', o.id, o.device_name, o.kind, o.direction)}>Kanal entfernen</Button>
           {:else}
             <p class="m-0 text-sm text-muted-foreground">Nur Ansicht – zum Entfernen fehlt das Recht, Geräte zu verwalten.</p>
           {/if}
@@ -174,7 +200,7 @@
       <section class="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby={`ctl-${d.id}`} data-testid="controller">
         <div>
           <h2 id={`ctl-${d.id}`} class="m-0">{d.name}</h2>
-          <p class="m-0 text-sm text-muted-foreground">Räume: {d.zones.length ? d.zones.map((z) => z.name).join(', ') : '—'}{#if !d.manageable} · nur Ansicht{/if}</p>
+          <p class="m-0 text-sm text-muted-foreground">Räume: {d.zones.length ? d.zones.map((z) => z.name).join(', ') : '—'}{d.manageable ? '' : ' · nur Ansicht'}</p>
         </div>
 
         <div>
@@ -182,7 +208,8 @@
           {#each d.properties.filter((p) => p.readable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'read')}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read">
-              <div class="font-medium">{p.name}<span class="text-sm font-normal text-muted-foreground"> · {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
+              <div class="font-medium wrap-anywhere">{p.label}<span class="text-sm font-normal text-muted-foreground"> · {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
+              {@render rawName(p)}
               <div class="text-sm" data-testid="last-value"><span class="mr-1 text-muted-foreground">Letzter Wert:</span>{lastValueLine(p, data.timezone)}</div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -190,8 +217,9 @@
                     <select class={input} bind:value={v.kind}>{#each READ_KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}</select></label>
                   <label class="grid gap-1 text-sm"><span>Raum</span>
                     <select class={input} bind:value={v.zone}><option value="">Bitte wählen</option>{#each manageableZones as z (z.id)}<option value={String(z.id)}>{z.name}</option>{/each}</select></label>
-                  <Button variant="outline" disabled={busy || !canSaveChannel(v, 'read')} onclick={() => saveChannel(d, p.name, 'read')}>Speichern</Button>
+                  <Button variant="outline" disabled={busy || !canSaveChannel(v, 'read') || !draftChanged(v, channelOf(d, p.name, 'read'), 'read')} onclick={() => saveChannel(d, p.name, 'read')}>Speichern</Button>
                 </div>
+                {@render unsaved(d, p.name, 'read')}
               {:else}
                 <div class="text-sm">{channelOf(d, p.name, 'read') ? kindLabel(channelOf(d, p.name, 'read')!.kind) : 'Nicht belegt'}</div>
               {/if}
@@ -208,12 +236,13 @@
           {#each d.properties.filter((p) => p.writable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'write')}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-write">
-              <div class="font-medium">{p.name}
+              <div class="font-medium wrap-anywhere">{p.label}
                 <span class="text-sm font-normal text-muted-foreground"> · erlaubt: {p.values.length ? p.values.join(', ') : p.min_value !== null || p.max_value !== null ? `${p.min_value ?? '…'} bis ${p.max_value ?? '…'} ${p.unit ?? ''}` : p.value_type}</span></div>
+              {@render rawName(p)}
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-2">
                   <label class="grid gap-1 text-sm"><span>Quelle</span>
-                    <select class={input} bind:value={v.kind}>{#if !channelOf(d, p.name, 'write')}<option value="">Nicht belegt</option>{/if}{#each WRITE_KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}</select></label>
+                    <select class={input} bind:value={v.kind}>{#if !channelOf(d, p.name, 'write')}<option value="">Nicht belegt</option>{/if}{#each WRITE_KINDS as k (k)}{#if p.write_kinds.includes(k)}<option value={k}>{kindLabel(k)}</option>{:else if channelOf(d, p.name, 'write')?.kind === k}<option value={k} disabled>{kindLabel(k)} (gesperrt)</option>{/if}{/each}</select></label>
                   <label class="grid gap-1 text-sm"><span>Raum</span>
                     <select class={input} bind:value={v.zone}><option value="">Kein Raum</option>{#each manageableZones as z (z.id)}<option value={String(z.id)}>{z.name}</option>{/each}</select></label>
                   <label class="grid gap-1 text-sm"><span>Quellgerät</span>
@@ -223,7 +252,9 @@
                     <label class="grid gap-1 text-sm"><span>Feste Zahl</span><input class={input} inputmode="decimal" bind:value={v.number} /></label>
                   </div>
                 </div>
-                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write')} onclick={() => saveChannel(d, p.name, 'write')}>Speichern</Button></div>
+                {#if p.write_hint && !channelOf(d, p.name, 'write')?.note}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}
+                {@render unsaved(d, p.name, 'write')}
+                <div><Button variant="outline" disabled={busy || !p.write_kinds.includes(v.kind) || !draftChanged(v, channelOf(d, p.name, 'write'), 'write')} onclick={() => saveChannel(d, p.name, 'write')}>Speichern</Button></div>
               {:else}
                 <div class="text-sm">{channelOf(d, p.name, 'write') ? kindLabel(channelOf(d, p.name, 'write')!.kind) : 'Nicht belegt'}</div>
               {/if}
@@ -262,3 +293,14 @@
     {/each}
   </div>
 {/if}
+
+<ConfirmDialog
+  bind:open={removalOpen}
+  title={removal?.title ?? ''}
+  description={removal?.text ?? ''}
+  confirmLabel="Kanal entfernen"
+  {busy}
+  onconfirm={async () => {
+    if (removal) await removeChannel(removal.where, removal.id);
+  }}
+/>

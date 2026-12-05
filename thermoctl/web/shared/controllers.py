@@ -19,6 +19,9 @@ from thermoctl.domain.principal import Principal
 from thermoctl.domain.wall_controller import seen_actions
 from thermoctl.domain.wall_controller_channels import (
     NOT_SENT_EXTERNAL,
+    may_be_written,
+    offered_kinds,
+    source_problem,
     write_block,
 )
 
@@ -135,14 +138,70 @@ def managed_device(session: Session, principal: Principal, device_id: int) -> De
     return device
 
 
-def channel_note(session: Session, channel: ControllerChannel, device: Device, kind_code: str) -> str | None:
+def channel_note(
+    session: Session, principal: Principal, channel: ControllerChannel, device: Device, kind_code: str
+) -> str | None:
     """Der Hinweis an einem gespeicherten Kanal, wenn er nicht tut, was er verspricht."""
     if channel.direction != "write":
         return None
     blocked = write_block(session, device, channel.property_name, kind_code)
-    if blocked is None and device.is_external_zigbee:
-        return NOT_SENT_EXTERNAL
-    return blocked
+    if blocked is None:
+        return NOT_SENT_EXTERNAL if device.is_external_zigbee else None
+    return f"{blocked} {_next_step(session, device, principal)}"
+
+
+ASSIGNMENT_PAGE = "„Geräte → Geräte & Zuordnung“, „Zuordnung je Raum“"
+
+
+def _next_step(session: Session, device: Device, principal: Principal) -> str:
+    """Was man gegen die Sperre tun kann, und wo. Raumnamen nur, wo `principal` lesen darf."""
+    rooms = session.execute(
+        select(Zone.id, Zone.display_name)
+        .join(ZoneDevice, ZoneDevice.zone_id == Zone.id)
+        .join(DeviceRole, DeviceRole.id == ZoneDevice.device_role_id)
+        .where(ZoneDevice.device_id == device.id, DeviceRole.code == "actuator")
+        .order_by(Zone.display_name)
+    ).all()
+    if rooms:
+        names = ", ".join(
+            f"„{name}“" for zone_id, name in rooms
+            if has_permission(principal, "device.read", zone_id)
+        )
+        where = f" beim Raum {names}" if names else ""
+        return f"Ändern: unter {ASSIGNMENT_PAGE}{where} die Zuordnung als Aktor lösen."
+    if not may_be_written(session, device):
+        return f"Ändern: unter {ASSIGNMENT_PAGE} das Gerät wieder als Bediengerät zuordnen."
+    return "Wird das Feld so nicht mehr gebraucht, den Kanal entfernen."
+
+
+def write_options(
+    session: Session, principal: Principal, device: Device, prop: DeviceProperty
+) -> tuple[list[str], str | None]:
+    """Die angebotenen Quellen eines Schreibfelds und, wenn welche fehlen, der Grund."""
+    kinds = offered_kinds(session, device, prop)
+    if not kinds:
+        # Gesperrt ist dann schon der feste Wert: das Gerät selbst darf nichts bekommen.
+        blocked = write_block(session, device, prop.name, "fixed") or ""
+        return kinds, f"{blocked} {_next_step(session, device, principal)}"
+    if set(kinds) - {"fixed"}:
+        return kinds, None
+    # Nur noch der feste Wert: Eine Temperatur steht für alle Fühler- und Raumwerte.
+    problem = source_problem(session, device, prop, "zone_temperature")
+    return kinds, f"{problem} Möglich bleibt „Fester Wert“."
+
+
+FIELD_LABELS = {
+    "remote_temperature": "Anzeige: Temperatur",
+    "remote_humidity": "Anzeige: Luftfeuchtigkeit",
+    "external_temperature_input": "Raumtemperatur von außen",
+    "external_temperature": "Raumtemperatur von außen",
+    "external_measured_room_sensor": "Raumtemperatur von außen",
+    "occupied_heating_setpoint": "Heiz-Sollwert",
+}
+
+
+def field_label(property_name: str) -> str:
+    return FIELD_LABELS.get(property_name, f"Gerätefeld „{property_name}“")
 
 
 def _device_zone_ids(session: Session, device_id: int) -> set[int]:
@@ -201,9 +260,12 @@ def orphaned_channels(session: Session, principal: Principal) -> list[tuple[Cont
             continue
         if channel.direction == "read":
             # `apply_read_channels` fragt nicht nach der Rolle: Der Kanal ist nicht tot.
-            note = "Er wirkt weiter, sobald das Gerät diesen Wert meldet."
+            note = (
+                "Dieser Kanal wirkt wieder, sobald das Gerät den Wert erneut meldet. "
+                "Ist das nicht gewünscht, den Kanal entfernen."
+            )
         else:
             # Nie leer: Ein Schreibkanal ohne Platz ist immer gesperrt (`write_block`).
-            note = channel_note(session, channel, device, kind_code) or ""
+            note = channel_note(session, principal, channel, device, kind_code) or ""
         found.append((channel, device, kind_code, note))
     return found

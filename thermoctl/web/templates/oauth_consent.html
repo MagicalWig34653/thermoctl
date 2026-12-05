@@ -11,6 +11,7 @@
 {% elif redirect_kind == "loopback" %}
 <p class="text-muted">Der Client läuft auf diesem Rechner.</p>
 {% endif %}
+<p><strong>Der Dienst erhält die Daten, die er abfragt</strong>, etwa Räume, Temperaturen, Zeitpläne und Urlaub. Ob er das darf, entscheiden Sie für Ihre eigenen Daten.</p>
 {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
 <form method="get" action="{{ url_prefix }}/oauth/consent">
     <input type="hidden" name="request" value="{{ request_id }}">
@@ -18,6 +19,7 @@
     <select id="preset" name="preset">
         <option value="read_only"{{ " selected" if preset == "read_only" }}>Read-only</option>
         <option value="read_write"{{ " selected" if preset == "read_write" }}>Read-write</option>
+        <option value="tenant"{{ " selected" if preset == "tenant" }}>Mieter</option>
     </select>
     <button class="btn" type="submit">Vorauswahl übernehmen</button>
 </form>

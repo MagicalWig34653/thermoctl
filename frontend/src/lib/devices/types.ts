@@ -237,8 +237,13 @@ export interface Binding {
 }
 
 export interface ControllerProperty {
+  /** Quellen, die der Server an diesem Feld annimmt, und warum welche fehlen. */
+  write_kinds: string[];
+  write_hint: string | null;
   id: number;
   name: string;
+  /** Derselbe Name wie in der Liste ohne Gerätefeld. */
+  label: string;
   value_type: string;
   unit: string | null;
   min_value: string | null;
@@ -278,6 +283,8 @@ export interface Controller {
 
 /** Gespeicherter Kanal, dessen Gerät oder Feld die Seite nicht (mehr) führt. */
 export interface OrphanedChannel {
+  /** Name des Felds wie im Gerätebereich; der Rohname steht klein darunter. */
+  field_label: string;
   id: number;
   device_name: string;
   property_name: string;
