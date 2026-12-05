@@ -2,6 +2,33 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
+
+Entscheidung: `ci.yml` bei Push nur auf `main`, Zweige laufen über `pull_request`; Entwurfs-PRs
+überspringen alle Jobs („Ready for review“ stößt sie an). `ci.yml` gruppiert wie
+thermoctl-fleet je PR (außerhalb eines PR je Lauf), `docker.yml` je Ref, beide mit
+`cancel-in-progress: true`; `pages.yml` bleibt ohne Abbruch. Statt der im Auftrag genannten
+Gruppe je Ref behält so jeder main-Commit sein eigenes CI-Ergebnis.
+Grund: Actions-Budget bei 90 %, jeder Push auf einen PR-Zweig lief doppelt (Karte 94D12E76).
+Ein abgebrochenes Pages-Veröffentlichen kann die Seite halb ausgerollt lassen. Folge: Zweige
+ohne Pull Request bekommen keine CI.
+
+## 2026-12-05 · Kiosk: Status in Klartext, Hinweise auf der Kachel, Umschalter eingeklappt
+
+Entscheidung: Chip (Tafel) und Kachel (Panel) zeigen einen Status aus `kioskStatus()`
+(`frontend/src/lib/kiosk/logic.ts`): Notbetrieb-Stufe vor Fühler vor Fenster (wie der Hinweis
+der Startseite, `home_notice`), danach in der Reihenfolge der Raumkarte der Hauptoberfläche
+„Betriebsart Aus“, „Noch nicht entschieden“, „Heizanforderung“, „Im Ziel“ (nur ab Sollwert, darunter
+„Keine Heizanforderung“). Hinweise tragen ein
+Warnsymbol. Der Punkt der Kachel bleibt die Heizanforderung (gefüllt/leer, gestrichelt = offen) und ist in
+einer Legende erklärt. `/kiosk-api` liefert dafür zusätzlich `mode_code`, `window_open`
+(wirksamer Zustand, unbekannt = zu) und `emergency.stage_label`. Am Panel und unter 600 px
+liegen Ansicht und Darstellung hinter „Anzeige“; die Kacheln stehen ab 2 × 13rem zu zweit.
+Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah
+man erst im geöffneten Raum, und Titel plus vier Umschalter belegten am 480-px-Panel rund ein
+Drittel der Höhe (Karte A9957BC1). Die Raumkarte der Hauptoberfläche sagt an zwei Stellen noch
+anders („Aus“, „Keine Entscheidung“) und kennt zusätzlich das virtuelle Fenster; angleichen ist offen.
+
 ## 2026-12-04 · Erreichbarkeit der MariaDB prüft der Datenpunkt einmal vorab mit Lesefrist
 
 Entscheidung: `mariadb_restore_pending` (erster Datenbankkontakt) liest mit 10 s Frist;
@@ -59,8 +86,14 @@ nächsten Melden, wird erneut geschickt (höchstens alle 60 s, nur der Leader).
 Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert
 (`may_be_written`); eine zweite Schreiblogik wäre doppelt. Ein Schlafgerät verpasst den
 einmaligen Versand; Wiederholen beim Melden erreicht es, ohne Befehle aufzustauen.
-Nicht umgesetzt: `remote_humidity` (bräuchte eine Kanalart und Migration) und externes
-Zigbee2MQTT (nimmt von thermoctl bewusst nur Schaltbefehle an).
+Nicht umgesetzt: externes Zigbee2MQTT (nimmt von thermoctl bewusst nur Schaltbefehle an).
+Nachtrag Runde 2: `remote_humidity` ist angebunden (Kanalart `sensor_humidity`, ergänzende
+Migration); die übrigen Felder eines Anzeigegeräts sind technisch gesperrt statt verbindbar.
+Der Stand je Anzeigelinie hat einen vierten Fall „Nicht gesendet“: für ein Gerät, das irgendwo
+Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,
+geprüft vor allem anderen), und für Geräte an einem externen Zigbee2MQTT (dorthin schickt
+thermoctl nur Schaltbefehle). „Gesendet“ wäre in allen drei Fällen unwahr. Der
+Stand wird beim Laden der Karte berechnet, nicht nachgeladen (keine Abfrage im Hintergrund).
 
 ## 2026-12-04 · Reine Protokollfunktionen liegen in der Domäne, nicht in `integrations`
 

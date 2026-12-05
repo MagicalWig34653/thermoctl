@@ -1,6 +1,6 @@
 # UX-Prüfung der Oberfläche, 2026-12-05 (Karte 6172FE77)
 
-Stand `5121d516`. Geprüft mit einer Wegwerf-Instanz und erfundenen Demodaten (`tools/screenshot_seed.py`),
+Stand `5121d516` (vor den Kiosk-Änderungen aus Karte A9957BC1; U1 galt danach unverändert). Geprüft mit einer Wegwerf-Instanz und erfundenen Demodaten (`tools/screenshot_seed.py`),
 nichts an der echten Anlage. 29 Ansichten der Verwaltungssicht, Anmeldung, Kiosk und Kiosk-Panel, je
 1280×800 und 390×844 (grober Zeiger), hell und dunkel.
 
