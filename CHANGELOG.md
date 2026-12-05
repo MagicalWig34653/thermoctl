@@ -18,7 +18,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   erhalten es. Neue Tabelle `control_probe` (Migration nur ergänzend).
 - **Übersicht und Raumseite aufgeräumt:** Im Standardlayout füllt „Anlagenstatus“ die Zeile unter den
   Kennzahlen (vorher halbe Breite mit leerem Platz daneben). „Temperaturen je Modus“ hat einen
-  Speichern-Knopf für alle Modi statt einem je Modus; „Entfernen“ ist ein schlichter Link. Wer seine
+  Speichern-Knopf für alle Modi statt einem je Modus; geänderte, noch nicht gespeicherte Felder sind
+  markiert (ein ungültiges Feld bleibt rot umrandet); „Entfernen“ ist ein schlichter Link. Wer seine
   Übersicht schon angepasst hat, behält sein Layout.
 - **E-Ink-Fühler als Anzeige (SONOFF SNZB-02UL):** In der Gerätekarte lässt sich ein Fühler oder die
   Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein

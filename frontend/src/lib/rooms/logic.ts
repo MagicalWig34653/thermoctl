@@ -363,6 +363,16 @@ export interface ModeSetpointPlan {
   invalid: { modeId: number; message: string }[];
 }
 
+/** Weicht der Entwurf eines Felds in „Temperaturen je Modus“ vom gespeicherten Wert ab?
+ *  Ungültige Eingaben zählen als Änderung (sie sind offen), ein leeres Feld ohne
+ *  gespeicherten Wert nicht. Daran hängt die Markierung offener Felder (Abnahme B3). */
+export function modeDraftChanged(stored: string | null, draft: string | undefined): boolean {
+  if (draft === undefined) return false;
+  if (draft.trim() === '') return stored !== null;
+  const parsed = parseTemperatureInput(draft);
+  return !parsed.ok || !sameTemperature(parsed.value, stored);
+}
+
 /** Sammelt die geänderten Felder des Blocks „Temperaturen je Modus“. Ein unverändert
  *  zurückgetippter Wert wird nicht gesendet; bei einer ungültigen Eingabe bleibt `changes`
  *  leer, damit nicht die Hälfte gespeichert wird (Karte 9FE0676D). */
