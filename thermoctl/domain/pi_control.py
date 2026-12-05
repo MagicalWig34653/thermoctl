@@ -238,6 +238,7 @@ def window_modulate(
     pi_min_off_seconds: int,
     error_k: Decimal | None = None,
     surplus_block_k: Decimal | None = None,
+    live_duty: bool = False,
 ) -> ModulatorResult:
     """One regular modulator cycle (section 3).
 
@@ -266,6 +267,11 @@ def window_modulate(
     laufender endet nach seiner Mindestdauer, und ein positiver Fensterrest verfällt
     -- sonst käme der Vorschuss später als Nachhol-Impuls heraus. `u = 1` bleibt
     absolut (die Schutzregel oben geht vor).
+
+    Impulsschutz A (`live_duty`, Standard aus): statt des am Fensteranfang
+    eingefrorenen Tastgrads gilt der dieses Zyklus; `frozen_duty` trägt dann den
+    aktuellen Wert. Ohne die Regel heizt ein Fenster, das kalt begann, mit seinem
+    Anfangswert weiter, obwohl der Raum inzwischen warm ist.
     """
     if not Decimal(0) <= u_raw <= Decimal(1):
         raise ValueError("u_raw muss zwischen 0 und 1 liegen.")
@@ -273,7 +279,7 @@ def window_modulate(
         raise ValueError("dt_seconds muss positiv sein.")
 
     boundary = window_start_for(now)
-    if state.window_start != boundary or state.frozen_duty is None:
+    if live_duty or state.window_start != boundary or state.frozen_duty is None:
         working = replace(state, window_start=boundary, frozen_duty=u_raw)
     else:
         working = state
@@ -463,6 +469,7 @@ class PiCycleInput:
     feedforward_duty: Decimal = Decimal(0)
     # Impulsschutz (Karte 87E5B330), `None`/`False` = aus: siehe `window_modulate()`.
     surplus_block_k: Decimal | None = None
+    live_duty: bool = False
 
 
 @dataclass(frozen=True)
@@ -567,6 +574,7 @@ def pi_cycle(state: PiState, cycle: PiCycleInput) -> PiCycleOutput:
         pi_min_off_seconds=cycle.pi_min_off_seconds,
         error_k=cycle.error_k,
         surplus_block_k=cycle.surplus_block_k,
+        live_duty=cycle.live_duty,
     )
     integral_for_state = (
         base.integral

@@ -191,3 +191,73 @@ def test_pi_cycle_pulses_above_setpoint_without_the_rule() -> None:
 
 def test_pi_cycle_never_starts_a_pulse_above_setpoint_with_the_rule() -> None:
     assert _run_hour("-0.2", surplus_block_k=GUARD) == 0
+
+
+# --------------------------------------------------------------------------- #
+# A -- aktueller Tastgrad statt des am Fensteranfang eingefrorenen
+# --------------------------------------------------------------------------- #
+
+
+def _starts_after_duty_drop(**rules: Any) -> int:
+    """Fenster beginnt mit u = 0,6 (Raum kalt), dann fällt u auf 0,02 (Raum warm).
+
+    Zählt die Impulsstarts in den folgenden zehn Zyklen (5 min) desselben Fensters.
+    """
+    state = replace(
+        NEUTRAL_MODULATOR_STATE,
+        on=False,
+        held_for_s=600,
+        remainder_s=Decimal(-20),
+        window_start=T0,
+        frozen_duty=Decimal("0.6"),
+    )
+    starts = 0
+    for step in range(1, 11):
+        result = window_modulate(
+            state,
+            now=T0 + timedelta(seconds=30 * step),
+            u_raw=Decimal("0.02"),
+            dt_seconds=DT,
+            pi_min_on_seconds=180,
+            pi_min_off_seconds=60,
+            **rules,
+        )
+        if result.switched and result.on:
+            starts += 1
+        state = result.state
+    return starts
+
+
+class TestLiveDuty:
+    def test_without_the_rule_the_latched_duty_keeps_pulsing(self) -> None:
+        assert _starts_after_duty_drop() >= 1
+
+    def test_with_the_rule_the_current_duty_decides(self) -> None:
+        assert _starts_after_duty_drop(live_duty=True) == 0
+
+    def test_the_stored_duty_is_the_current_one(self) -> None:
+        result = window_modulate(
+            _off_with_credit(duty="0.6"),
+            now=T0 + timedelta(seconds=30),
+            u_raw=Decimal("0.25"),
+            dt_seconds=DT,
+            pi_min_on_seconds=180,
+            pi_min_off_seconds=60,
+            live_duty=True,
+        )
+        assert result.state.frozen_duty == Decimal("0.25")
+        # Fensterrest wächst mit dem aktuellen Tastgrad: 120 + 0,25 * 30 - 30 (Impuls).
+        assert result.on is True
+        assert result.state.remainder_s == Decimal("97.5")
+
+    def test_pi_cycle_passes_the_rule_through(self) -> None:
+        state = PiState(
+            integral=Decimal("0.1"),
+            last_evaluated_at=T0,
+            setpoint_context_key="tag",
+            modulator=_off_with_credit(duty="0.6"),
+            awaiting_boundary_until=None,
+            last_reset_reason=None,
+        )
+        out = pi_cycle(state, _cycle(T0 + timedelta(seconds=30), "0", live_duty=True))
+        assert out.state.modulator.frozen_duty == out.duty_raw
