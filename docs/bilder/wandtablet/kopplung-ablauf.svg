@@ -18,15 +18,15 @@
   </g>
   <g fill="#0f172a">
     <text x="150" y="80"><tspan font-weight="700">1</tspan> „Android-Wand-Panel koppeln“ (angemeldet, Recht zum Ausstellen)</text>
-    <text x="150" y="118" fill="#334155">Gateway erzeugt Gerätekennung, Schlüssel (nur für dieses Gerät)</text>
-    <text x="150" y="136" fill="#334155">und Kiosk-Token (nur Räume, Sollwert, Boost). Fenster: 10 Minuten.</text>
-    <text x="150" y="158"><tspan font-weight="700">2</tspan> zwei QR-Codes: ① WLAN, ② Kiosk-Adresse (beide einmalig)</text>
-    <text x="490" y="218"><tspan font-weight="700">3</tspan> Panel scannt ①, verbindet sich (WPA3-SAE)</text>
-    <text x="490" y="248" fill="#334155">Gateway bindet den Schlüssel an die MAC-Adresse des Panels</text>
-    <text x="490" y="266" fill="#334155">und nimmt sie in die Allowlist auf</text>
-    <text x="490" y="282"><tspan font-weight="700">4</tspan> DHCP: 10.42.0.2, nur Zugriff auf den Kiosk-Listener</text>
+    <text x="150" y="118" fill="#334155">Gateway zeigt das WLAN-Passwort des Dongle Max (gilt je Wohnung)</text>
+    <text x="150" y="136" fill="#334155">und erzeugt ein Kiosk-Token (nur Räume, Sollwert, Boost). Fenster: 10 Min.</text>
+    <text x="150" y="158"><tspan font-weight="700">2</tspan> zwei QR-Codes: ① WLAN des Dongles, ② Kiosk-Adresse (einmalig)</text>
+    <text x="490" y="218"><tspan font-weight="700">3</tspan> Panel scannt ①, verbindet sich mit dem Dongle-WLAN</text>
+    <text x="490" y="248" fill="#334155">Dongle leitet per Ethernet zum Gateway weiter;</text>
+    <text x="490" y="266" fill="#334155">Firewall dort: nur Kiosk und MQTT-Listener</text>
+    <text x="490" y="282"><tspan font-weight="700">4</tspan> Kiosk erreichbar unter https://10.250.0.1:8443</text>
     <text x="490" y="328"><tspan font-weight="700">5</tspan> Panel scannt ②, Kiosk-Browser löst Token ein (Cookie)</text>
     <text x="150" y="398"><tspan font-weight="700">6</tspan> „Gekoppelt“: Gerät erscheint in der Liste, Fenster schließt</text>
-    <text x="150" y="430" fill="#334155">Widerruf jederzeit: Schlüssel, Allowlist-Eintrag und Token fallen gemeinsam weg.</text>
+    <text x="150" y="430" fill="#334155">Widerruf jederzeit: Token fällt weg; geht ein Panel verloren, neues WLAN-Passwort.</text>
   </g>
 </svg>

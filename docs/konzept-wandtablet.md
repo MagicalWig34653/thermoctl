@@ -72,7 +72,7 @@ Das Gateway überwacht die Strecke zum Dongle wie jeden Dienst; Modus und Firmwa
 | ![Beispiel-QR für das WLAN](bilder/wandtablet/qr-beispiel-wlan.svg) | ![Beispiel-QR für die Kiosk-Adresse](bilder/wandtablet/qr-beispiel-kiosk.svg) |
 | `WIFI:T:WPA;S:…;P:…;H:true;;` mit dem Passwort des Dongle-WLANs. Android 10 und neuer lesen es mit der Kamera. | `https://10.250.0.1:8443/kiosk/<token>`, die Adresse des Gateways auf der Strecke zum Dongle. |
 
-Beide Codes sind Beispiele ohne Gültigkeit; die Abbildungen zeigen noch die Codes der Fassung 3. Das WLAN-Passwort gilt für die ganze Wohnung und wird darum nicht wie ein Geräteschlüssel neu erzeugt, sondern im Kopplungsfenster (10 Minuten) einmal angezeigt. Das Kiosk-Token erscheint wie heute **genau einmal** und ist das, was ein Panel von einem anderen unterscheidet. Ob der Kiosk-Browser des Android-Panels der eigenen Zertifizierungsstelle vertraut, prüft der Labortest; Rückfall ist der Kiosk-Port ohne TLS wie in Fassung 3.
+Beide Codes sind Beispiele ohne Gültigkeit und nur als Muster gemeint. Das WLAN-Passwort gilt für die ganze Wohnung und wird darum nicht wie ein Geräteschlüssel neu erzeugt, sondern im Kopplungsfenster (10 Minuten) einmal angezeigt. Das Kiosk-Token erscheint wie heute **genau einmal** und ist das, was ein Panel von einem anderen unterscheidet. Ob der Kiosk-Browser des Android-Panels der eigenen Zertifizierungsstelle vertraut, prüft der Labortest; Rückfall ist der Kiosk-Port ohne TLS wie in Fassung 3.
 
 ### Sicherheit
 
