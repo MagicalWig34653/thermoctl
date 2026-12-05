@@ -125,7 +125,7 @@ def test_invalid_entry_saves_nothing_and_marks_the_field(admin_page: Page, room_
 def test_partial_failure_names_saved_and_unsaved_modes(
     admin_page: Page, room_id: int, scheme: str, width: int
 ) -> None:
-    """Karte D783E1E4, B8: Der erste Wert kommt an, beim zweiten antwortet der Server roh mit 500."""
+    """Karte D783E1E4, B8: Der erste Wert kommt an, der zweite endet roh mit 500."""
     admin_page.emulate_media(color_scheme=scheme)  # type: ignore[arg-type]
     admin_page.set_viewport_size({"width": width, "height": 900})
     admin_page.goto(f"/app/raeume/{room_id}")
