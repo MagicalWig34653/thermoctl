@@ -283,7 +283,7 @@ test('Raumkarte: zweite Notbetriebs-Zeile nur, wo sie Neues sagt (Notsollwert, T
   const emergency = (stage: string, headline: string) => ({ stage, stage_label: 'x', headline, detail: '' });
   assert.equal(cardEmergencyLine(null), null);
   assert.equal(cardEmergencyLine(emergency('ersatzquelle', 'Fühler ohne Wert, Ersatzfuehler misst')), null);
-  assert.equal(cardEmergencyLine(emergency('rueckkehrpruefung', 'Fühler wieder da, wird geprüft (1/2)')), null);
+  assert.equal(cardEmergencyLine(emergency('rueckkehrpruefung', 'Fühler wieder da, wird geprüft (1 von 2 Messwerten)')), null);
   assert.equal(cardEmergencyLine(emergency('notbetrieb', 'Notbetrieb aktiv')), null);
   assert.equal(
     cardEmergencyLine(emergency('notbetrieb', 'Thermostat regelt selbst (Notsollwert 20 °C)')),
