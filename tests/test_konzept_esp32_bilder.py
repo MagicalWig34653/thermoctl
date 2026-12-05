@@ -15,9 +15,9 @@ BILDER = DOCS / "bilder" / "esp32-panel"
 KONZEPT = DOCS / "konzept-esp32-panel.md"
 NS = "{http://www.w3.org/2000/svg}"
 
-# Schrift auf der blauen Nummernmarke der Tastenbelegung ist Beschriftung des Entwurfs, kein Panel-Text.
+# Schrift auf der blauen Nummernmarke der Tastenbelegung: Beschriftung, kein Panel-Text.
 AUSNAHMEN_FARBE = {"#2f6fde"}
-# Inaktive Bedienelemente (grau) sind nach WCAG 1.4.3 vom Kontrast ausgenommen. Das ist hier die einzige
+# Inaktive Bedienelemente (grau): nach WCAG 1.4.3 vom Kontrast ausgenommen. Einzige
 # Ausnahme; jede Schrift mit Aussage („wird gesendet“, Hinweise, Zustand) muss 4,5 : 1 erreichen.
 INAKTIV = {("#5b6573", "#2c3540"), ("#a3acb7", "#e3e7ec")}
 
@@ -34,12 +34,12 @@ def kontrast(a: str, b: str) -> float:
     return (hell + 0.05) / (dunkel + 0.05)
 
 
-def _texte_mit_grund(svg: Path):
+def _texte_mit_grund(svg: Path) -> list[tuple[str, str, str, float]]:
     """Je Text: (Text, Schriftfarbe, Hintergrundfarbe an seiner Position, Größe)."""
     flaechen: list[tuple[float, float, float, float, str]] = []
-    ergebnis = []
+    ergebnis: list[tuple[str, str, str, float]] = []
 
-    def gehe(el, dx, dy):
+    def gehe(el: ET.Element, dx: float, dy: float) -> None:
         for kind in el:
             tag = kind.tag.replace(NS, "")
             a = kind.attrib
@@ -61,25 +61,28 @@ def _texte_mit_grund(svg: Path):
                 if grund and a.get("fill", "").startswith("#"):
                     ergebnis.append(("".join(kind.itertext()).strip(), a["fill"], grund, size))
 
-    gehe(ET.parse(svg).getroot(), 0.0, 0.0)
+    gehe(ET.parse(svg).getroot(), 0.0, 0.0)  # noqa: S314 - eigene Dateien im Repo
     return ergebnis
 
 
-def _alle_svg():
+def _alle_svg() -> list[Path]:
     return sorted(BILDER.glob("*.svg"))
 
 
 @pytest.mark.parametrize("svg", _alle_svg(), ids=lambda p: p.name)
-def test_schrift_in_entwuerfen_hat_mindestens_4_5_zu_1(svg):
+def test_schrift_in_entwuerfen_hat_mindestens_4_5_zu_1(svg: Path) -> None:
     zu_schwach = [
         (t, f, g, round(kontrast(f, g), 2))
         for t, f, g, _ in _texte_mit_grund(svg)
-        if g.lower() not in AUSNAHMEN_FARBE and (f.lower(), g.lower()) not in INAKTIV and t and kontrast(f, g) < 4.5
+        if g.lower() not in AUSNAHMEN_FARBE
+        and (f.lower(), g.lower()) not in INAKTIV
+        and t
+        and kontrast(f, g) < 4.5
     ]
     assert not zu_schwach, f"{svg.name}: {zu_schwach}"
 
 
-def test_neu_koppeln_ist_lesbar():
+def test_neu_koppeln_ist_lesbar() -> None:
     treffer = [
         kontrast(f, g)
         for t, f, g, _ in _texte_mit_grund(BILDER / "480-entkoppelt-dunkel.svg")
@@ -88,15 +91,13 @@ def test_neu_koppeln_ist_lesbar():
     assert treffer and min(treffer) >= 4.5
 
 
-def test_jedes_eingebundene_bild_existiert():
+def test_jedes_eingebundene_bild_existiert() -> None:
     text = KONZEPT.read_text(encoding="utf-8")
-    fehlend = [
-        p for p in re.findall(r"\]\((bilder/[^)]+)\)", text) if not (DOCS / p).is_file()
-    ]
+    fehlend = [p for p in re.findall(r"\]\((bilder/[^)]+)\)", text) if not (DOCS / p).is_file()]
     assert not fehlend
 
 
-def test_neue_zustandsbilder_sind_eingebunden():
+def test_neue_zustandsbilder_sind_eingebunden() -> None:
     text = KONZEPT.read_text(encoding="utf-8")
     for name in (
         "480-raum-aus-dunkel.svg",
@@ -108,33 +109,38 @@ def test_neue_zustandsbilder_sind_eingebunden():
         assert f"bilder/esp32-panel/{name}" in text, name
 
 
-def test_raumbild_nennt_betriebsart_und_naechste_schaltung():
-    for name in ("480-raum-dunkel.svg", "480-raum-hell.svg", "720-raum-dunkel.svg", "720-raum-hell.svg"):
+def test_raumbild_nennt_betriebsart_und_naechste_schaltung() -> None:
+    for name in (
+        "480-raum-dunkel.svg",
+        "480-raum-hell.svg",
+        "720-raum-dunkel.svg",
+        "720-raum-hell.svg",
+    ):
         inhalt = (BILDER / name).read_text(encoding="utf-8")
         assert "Automatik" in inhalt, name
         assert "Nächste Schaltung 22:00" in inhalt, name
 
 
-def test_zu_viele_eingaben_ohne_unklaren_satz():
+def test_zu_viele_eingaben_ohne_unklaren_satz() -> None:
     inhalt = (BILDER / "480-raum-zu-viele-hell.svg").read_text(encoding="utf-8")
     assert "Gezählt hat" not in inhalt
     assert "Es gilt 21,5 °C" in inhalt
     assert "Gezählt hat" not in KONZEPT.read_text(encoding="utf-8")
 
 
-def test_abgelehnt_zeigt_keine_betriebsart_aus_neben_heizanforderung():
+def test_abgelehnt_zeigt_keine_betriebsart_aus_neben_heizanforderung() -> None:
     inhalt = (BILDER / "480-raum-abgelehnt-hell.svg").read_text(encoding="utf-8")
     assert not ("Betriebsart steht auf Aus" in inhalt and "Heizanforderung" in inhalt)
 
 
-def test_erststart_erklaert_hotspot_passwort_und_meint_das_panel_netz():
+def test_erststart_erklaert_hotspot_passwort_und_meint_das_panel_netz() -> None:
     inhalt = (BILDER / "480-erststart-dunkel.svg").read_text(encoding="utf-8")
     assert "Passwort aus thermoctl" not in inhalt
     assert "Panel-WLAN eingeben" not in inhalt
     assert "Passwort steht auf diesem Bildschirm" in inhalt or "Passwort:" in inhalt
 
 
-def test_tasterpruefung_gehoert_zu_geraeten_der_bestellliste():
+def test_tasterpruefung_gehoert_zu_geraeten_der_bestellliste() -> None:
     text = KONZEPT.read_text(encoding="utf-8")
     bestell = text.split("### Bestellliste für den Pilot", 1)[1].split("### Messplan", 1)[0]
     e10 = next(z for z in text.splitlines() if z.startswith("| E10 |"))
@@ -142,7 +148,7 @@ def test_tasterpruefung_gehoert_zu_geraeten_der_bestellliste():
     assert "WIFI6-Touch-LCD-4B" in bestell
 
 
-def test_web_bluetooth_ist_mit_quelle_vermerkt():
+def test_web_bluetooth_ist_mit_quelle_vermerkt() -> None:
     text = KONZEPT.read_text(encoding="utf-8")
     assert "not on your iOS device" in text
     assert "https://www.improv-wifi.com/" in text
