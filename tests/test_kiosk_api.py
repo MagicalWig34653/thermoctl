@@ -256,7 +256,9 @@ def test_a_failing_sensor_and_an_emergency_banner_are_reported(
     stale = sensor_status_of(session, "stale")
     state.sensor_status_id = stale.id
     session.flush()
-    banner = SimpleNamespace(headline="Notbetrieb aktiv", detail="Ersatz läuft.")
+    banner = SimpleNamespace(
+        stage="notbetrieb", headline="Notbetrieb aktiv", detail="Ersatz läuft."
+    )
     monkeypatch.setattr(
         "thermoctl.web.kiosk_api.zone_emergency_view",
         lambda *_a, **_k: SimpleNamespace(banner=banner),
@@ -264,7 +266,30 @@ def test_a_failing_sensor_and_an_emergency_banner_are_reported(
     _cookie(client, plaintext)
     room = client.get("/kiosk-api/state").json()["rooms"][0]
     assert room["sensor"] == {"code": "stale", "label": "stale"}
-    assert room["emergency"] == {"headline": "Notbetrieb aktiv", "detail": "Ersatz läuft."}
+    # Die Stufe als kurzes Wort für die Kachel der Übersicht (Karte A9957BC1).
+    assert room["emergency"] == {
+        "stage_label": "Notbetrieb", "headline": "Notbetrieb aktiv", "detail": "Ersatz läuft.",
+    }
+    assert room["window_open"] is False
+
+
+def test_an_open_window_is_reported_for_the_overview(
+    client: TestClient, session: Session
+) -> None:
+    """Der wirksame Fensterzustand (`window_open`), wie der Hinweis der Startseite."""
+    zone, _admin_user, _token, plaintext = _setup(session)
+    state = create_zone_state(session, zone)
+    state.window_open = True
+    session.flush()
+    _cookie(client, plaintext)
+    room = client.get("/kiosk-api/state").json()["rooms"][0]
+    assert room["window_open"] is True
+    # Die Betriebsart als Code: "Aus" der Betriebsart ist nicht "keine Heizanforderung".
+    assert room["mode_code"] == zone.operating_mode.code
+    # Unbekannt (None) ist kein offenes Fenster.
+    state.window_open = None
+    session.flush()
+    assert client.get("/kiosk-api/state").json()["rooms"][0]["window_open"] is False
 
 
 def test_a_running_override_is_reported_and_cancellable(

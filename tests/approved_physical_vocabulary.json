@@ -226,7 +226,8 @@
       "schaltet. Das hängt von **drei getrennten Riegeln** ab, die nebeneinander stehen und nicht",
       "sie braucht mindestens zwei Zeilen und genau einen oberen Punkt, ab dem nicht mehr eingeschaltet",
       "von welchem Gerät kommt und was `thermoctl` an welchen Aktor schreiben würde, je nach",
-      "wird er nach mehr als 24 Stunden ohne Wärmeanforderung. Wird der PI-Regler ausgeschaltet"
+      "wird er nach mehr als 24 Stunden ohne Wärmeanforderung. Wird der PI-Regler ausgeschaltet",
+      "Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),"
     ],
     "docs/docker-swarm.md": [
       "# Der Aktiv-Bereitschafts-Verbund unter Docker Swarm",
@@ -846,7 +847,8 @@
     ],
     "docs/entscheidungen.md": [
       "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert",
-      "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz)."
+      "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).",
+      "Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah"
     ]
   }
 }

@@ -8,6 +8,7 @@ import {
   describeFailure,
   heatText,
   isKioskActionable,
+  kioskStatus,
   overrideText,
   replaceRoom,
 } from '../src/lib/kiosk/logic.ts';
@@ -17,13 +18,15 @@ import { appHref, internalTarget, isKioskPath } from '../src/lib/paths.ts';
 const room = (id: number, extra: Partial<KioskRoom> = {}): KioskRoom => ({
   id,
   name: `Raum ${id}`,
-  mode_label: 'auto',
+  mode_label: 'Automatik',
+  mode_code: 'auto',
   temperature: '20.50',
   measured_at: null,
   sensor: null,
   sensor_stuck: false,
   setpoint: { temperature: '21.0', reason: 'Zeitplan' },
   would_heat: null,
+  window_open: false,
   override: null,
   emergency: null,
   actions: { setpoint: false, boost: false, cancel_override: false },
@@ -100,8 +103,9 @@ test('overrideText', () => {
 
 test('heatText und isKioskActionable', () => {
   assert.equal(heatText(true), 'Heizanforderung');
-  assert.equal(heatText(false), 'Aus');
-  assert.equal(heatText(null), 'Noch nicht entschieden');
+  // Nicht mehr „Aus“: das las sich wie Heizung, Betriebsart oder Trockenlauf (Karte A9957BC1).
+  assert.equal(heatText(false), 'keine Heizanforderung');
+  assert.equal(heatText(null), 'noch nicht entschieden');
   assert.equal(isKioskActionable(room(1)), false);
   assert.equal(isKioskActionable(room(1, { actions: { setpoint: false, boost: true, cancel_override: false } })), true);
 });
@@ -121,4 +125,36 @@ test('Verweise der Hauptanwendung führen nie ohne Neuladen in den Kiosk', () =>
   assert.equal(internalTarget('https://h.example/app/kiosk', '', 'https://h.example'), null);
   assert.equal(internalTarget('https://h.example/app/raeume/3', '', 'https://h.example'), '/raeume/3');
   assert.equal(appHref('', '/kiosk'), '/app/kiosk');
+});
+
+test('kioskStatus: Klartext statt „Aus“, Hinweise vor der Heizanforderung (Karte A9957BC1)', () => {
+  const notbetrieb = { stage_label: 'Notbetrieb', headline: 'Notbetrieb: Fußboden taktet 10/30 min', detail: 'x' };
+  // Reihenfolge wie die Startseite: Notbetrieb vor Fühler vor Fenster.
+  assert.deepEqual(
+    kioskStatus(room(1, { emergency: notbetrieb, sensor: { code: 'stale', label: 'Veraltet' }, window_open: true })),
+    { kind: 'emergency', label: 'Notbetrieb', attention: true },
+  );
+  assert.deepEqual(kioskStatus(room(1, { sensor: { code: 'stale', label: 'Veraltet' }, window_open: true })), {
+    kind: 'sensor',
+    label: 'Fühler: Veraltet',
+    attention: true,
+  });
+  assert.deepEqual(kioskStatus(room(1, { temperature: null })), { kind: 'sensor', label: 'Kein Messwert', attention: true });
+  assert.deepEqual(kioskStatus(room(1, { window_open: true, would_heat: true })), {
+    kind: 'window',
+    label: 'Fenster offen',
+    attention: true,
+  });
+  // Die Betriebsart „Aus“ heißt so und ist kein Hinweis.
+  assert.deepEqual(kioskStatus(room(1, { mode_code: 'off', mode_label: 'Aus', would_heat: false })), {
+    kind: 'off',
+    label: 'Betriebsart Aus',
+    attention: false,
+  });
+  assert.deepEqual(kioskStatus(room(1, { would_heat: true })), { kind: 'heating', label: 'Heizanforderung', attention: false });
+  assert.deepEqual(kioskStatus(room(1, { would_heat: false })), { kind: 'idle', label: 'Im Ziel', attention: false });
+  assert.deepEqual(kioskStatus(room(1)), { kind: 'unknown', label: 'Noch nicht entschieden', attention: false });
+  for (const r of [room(1, { would_heat: false }), room(1, { mode_code: 'off', mode_label: 'Aus' })]) {
+    assert.notEqual(kioskStatus(r).label, 'Aus');
+  }
 });

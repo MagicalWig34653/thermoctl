@@ -117,11 +117,37 @@ export function overrideText(override: KioskRoom['override'], timezone: string):
   return until === '' ? 'Übersteuert' : `Übersteuert bis ${until}`;
 }
 
-/** Zustand der Heizanforderung als Text (nie nur als Farbe). */
+/** Bedeutung des Punkts auf der Kachel (gefüllt, leer, gestrichelt) als Text, nie nur als Form.
+ *  „Heizanforderung“ ist die Entscheidung der Regelung, kein gemeldeter Schaltzustand. */
 export function heatText(wouldHeat: boolean | null): string {
   if (wouldHeat === true) return 'Heizanforderung';
-  if (wouldHeat === false) return 'Aus';
-  return 'Noch nicht entschieden';
+  if (wouldHeat === false) return 'keine Heizanforderung';
+  return 'noch nicht entschieden';
+}
+
+export type KioskStatusKind = 'emergency' | 'sensor' | 'window' | 'off' | 'unknown' | 'heating' | 'idle';
+
+export interface KioskStatus {
+  kind: KioskStatusKind;
+  label: string;
+  /** Hinweis, der ein Warnsymbol bekommt (Notbetrieb, Fühler, Fenster). */
+  attention: boolean;
+}
+
+/** Ein Status in Klartext für Chip und Kachel (Karte A9957BC1: „Aus“ war mehrdeutig).
+ *  Reihenfolge wie der Hinweis der Startseite (Notbetrieb vor Fühler vor Fenster), danach wie
+ *  die Raumkarte der Hauptoberfläche: Betriebsart „Aus“, offene Entscheidung, Heizanforderung,
+ *  „Im Ziel“. */
+export function kioskStatus(room: KioskRoom): KioskStatus {
+  if (room.emergency !== null) return { kind: 'emergency', label: room.emergency.stage_label, attention: true };
+  if (room.sensor !== null) return { kind: 'sensor', label: `Fühler: ${room.sensor.label}`, attention: true };
+  if (room.temperature === null) return { kind: 'sensor', label: 'Kein Messwert', attention: true };
+  if (room.window_open) return { kind: 'window', label: 'Fenster offen', attention: true };
+  if (room.mode_code === 'off') return { kind: 'off', label: `Betriebsart ${room.mode_label}`, attention: false };
+  if (room.would_heat === null) return { kind: 'unknown', label: 'Noch nicht entschieden', attention: false };
+  return room.would_heat
+    ? { kind: 'heating', label: 'Heizanforderung', attention: false }
+    : { kind: 'idle', label: 'Im Ziel', attention: false };
 }
 
 export function isKioskActionable(room: KioskRoom): boolean {

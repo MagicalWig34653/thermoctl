@@ -2,6 +2,20 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Kiosk: Status in Klartext, Hinweise auf der Kachel, Umschalter eingeklappt
+
+Entscheidung: Chip (Tafel) und Kachel (Panel) zeigen einen Status aus `kioskStatus()`
+(`frontend/src/lib/kiosk/logic.ts`): Notbetrieb-Stufe vor Fühler vor Fenster (wie der Hinweis
+der Startseite, `home_notice`), danach wie die Raumkarte der Hauptoberfläche „Betriebsart Aus“,
+„Noch nicht entschieden“, „Heizanforderung“, „Im Ziel“. Hinweise tragen ein Warnsymbol. Der
+Punkt der Kachel bleibt die Heizanforderung (gefüllt/leer, gestrichelt = offen) und ist in
+einer Legende erklärt. `/kiosk-api` liefert dafür zusätzlich `mode_code`, `window_open`
+(wirksamer Zustand, unbekannt = zu) und `emergency.stage_label`. Am Panel und unter 600 px
+liegen Ansicht und Darstellung hinter „Anzeige“; die Kacheln stehen ab 2 × 13rem zu zweit.
+Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah
+man erst im geöffneten Raum, und Titel plus vier Umschalter belegten am 480-px-Panel rund ein
+Drittel der Höhe (Karte A9957BC1). Wörter wie in der Hauptoberfläche, damit ein Ding ein Wort hat.
+
 ## 2026-12-04 · Stellprobe: Ausgang im Sendeweg, Frist am Gerät, Recht `control.probe`
 
 Entscheidung: Die Stellprobe (Karte E5305D78, Entscheidung 10 im Konzept der Gateway-Updates)

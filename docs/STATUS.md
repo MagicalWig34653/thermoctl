@@ -1,7 +1,14 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
+  (Heizanforderung, Im Ziel, Betriebsart Aus, Noch nicht entschieden); Notbetrieb-Stufe, Fühler,
+  fehlender Messwert und offenes Fenster stehen mit Warnsymbol schon auf der Kachel der Übersicht.
+  Eine Legende erklärt den Punkt der Kachel. Am Panel und unter 600 px liegen Ansicht und
+  Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit. `/kiosk-api` liefert
+  dazu `mode_code`, `window_open` und `emergency.stage_label` (nur ergänzt). Test:
+  `tests/test_kiosk_api.py`, `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
 - **Stellprobe aus der Ferne (Karte E5305D78):** `POST`/`GET /api/v1/control-probe`
   (Recht `control.probe`, anlagenweit, in keinem Preset; das Token des Fleet-Agenten braucht es
   zusätzlich zu `health.read`). Ein gewöhnlicher Ein/Aus-Ausgang (Zigbee2MQTT/Meross, kein
