@@ -48,7 +48,7 @@ class ControlParameters:
     pi_feedforward_enabled: bool = False
     pi_feedforward_gain: Decimal = Decimal("0.020")
     pi_feedforward_smoothing_hours: int = 3
-    pi_pulse_guard_enabled: bool = True
+    pi_pulse_guard_enabled: bool = False
 
 
 def on_off_actuators_only(session: Session, zone: Zone) -> bool:

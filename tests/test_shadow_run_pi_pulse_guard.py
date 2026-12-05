@@ -36,12 +36,13 @@ def _warm_zone_with_credit(session: Session, name: str) -> Zone:
     return zone
 
 
-def test_new_zones_have_the_guard_switched_on(session: Session) -> None:
+def test_new_zones_keep_the_previous_behaviour(session: Session) -> None:
+    """Ab Werk aus (Karte: bestehende Vorgaben bleiben); eingeschaltet wird je Zone."""
     _ensure_settings(session)
     zone = create_zone(session, "schutz-vorgabe")
     session.expire(zone)
-    assert zone.pi_pulse_guard_enabled is True
-    assert control_parameters(session, zone).pi_pulse_guard_enabled is True
+    assert zone.pi_pulse_guard_enabled is False
+    assert control_parameters(session, zone).pi_pulse_guard_enabled is False
 
 
 def test_with_the_guard_no_pulse_starts_above_the_setpoint(session: Session) -> None:

@@ -206,9 +206,9 @@ class Zone(TimestampMixin, Base):
     )
     # Impulsschutz (Karte 87E5B330): kein Impuls ab Ist >= Soll + 0,1 K, aktueller
     # Tastgrad statt des eingefrorenen, Impulsstart erst bei gedeckter Mindestlänge.
-    # Anders als die Erweiterungen oben standardmäßig an -- abschaltbar je Zone.
+    # Ab Werk aus wie die Erweiterungen oben (bisheriges Verhalten); je Zone einschaltbar.
     pi_pulse_guard_enabled: Mapped[bool] = mapped_column(
-        Boolean, default=True, server_default=text("true"), nullable=False
+        Boolean, default=False, server_default=text("false"), nullable=False
     )
 
 
