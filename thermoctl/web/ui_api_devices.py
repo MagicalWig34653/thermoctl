@@ -105,11 +105,13 @@ from thermoctl.services.zigbee_snapshot import request_map
 from thermoctl.web.shared.controllers import (
     channel_note,
     controllers_context,
+    field_label,
     managed_device,
     may_remove_channel,
     orphaned_channels,
     require_manageable_zone,
     require_readable_device,
+    write_options,
 )
 from thermoctl.web.shared.device_assignment import assignment_context
 from thermoctl.web.shared.device_commands import ENTRIES_PER_PAGE, SETBACK_OUTCOME_LABELS
@@ -1074,6 +1076,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "last_value": _last_value(prop),
                         "last_value_at": _iso(prop.last_value_at),
                         "last_value_age_seconds": _age_seconds(prop.last_value_at, now),
+                        **_write_options_json(session, principal, device, prop),
                     }
                     for prop in properties.get(device.id, [])  # type: ignore[attr-defined]
                 ],
@@ -1081,7 +1084,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                     {
                         "id": channel.id,
                         "note": channel_note(
-                            session, channel, device, kinds[channel.kind_id].code  # type: ignore[index]
+                            session, principal, channel, device, kinds[channel.kind_id].code  # type: ignore[index]
                         ),
                         "removable": may_remove_channel(session, principal, channel),
                         "property_name": channel.property_name,
@@ -1105,6 +1108,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                 "id": channel.id,
                 "device_name": device.display_name,
                 "property_name": channel.property_name,
+                "field_label": field_label(channel.property_name),
                 "direction": channel.direction,
                 "kind": kind_code,
                 "note": note,
@@ -1125,6 +1129,15 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
         "kinds": [_named(kind) for kind in kinds.values()],  # type: ignore[attr-defined]
         "commands": [_named(c) for c in context["commands"]],  # type: ignore[attr-defined]
     }
+
+
+def _write_options_json(
+    session: Session, principal: Principal, device: Device, prop: DeviceProperty
+) -> Json:
+    kinds, hint = (
+        write_options(session, principal, device, prop) if prop.is_writable else ([], None)
+    )
+    return {"write_kinds": kinds, "write_hint": hint}
 
 
 def _num(value: Decimal | None) -> str | None:

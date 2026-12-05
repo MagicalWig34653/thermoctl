@@ -277,9 +277,11 @@ wird, und die Tastenbelegung.
 
 Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder
 Relais und nur in ein Feld mit passender Einheit. Ein früher angelegter Kanal, der das nicht
-erfüllt, bleibt stehen, wird aber nicht gesendet; am Feld steht der Grund und **Kanal entfernen**.
+erfüllt, bleibt stehen, wird aber nicht gesendet; am Feld steht der Grund, was sich wo ändern lässt, und **Kanal entfernen** (mit Rückfrage).
+Die Auswahl **Quelle** bietet nur an, was das Feld annimmt. Solange das Formular vom
+gespeicherten Stand abweicht, steht dort „Noch nicht gespeichert“.
 Kanäle, deren Gerät kein Bediengerät mehr ist oder das Feld nicht mehr meldet, stehen oben unter
-**Kanäle ohne Platz auf dieser Seite**.
+**Gespeicherte Kanäle ohne passendes Gerätefeld**.
 
 ## Heizung & Regelung
 

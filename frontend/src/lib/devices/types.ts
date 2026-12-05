@@ -237,6 +237,9 @@ export interface Binding {
 }
 
 export interface ControllerProperty {
+  /** Quellen, die der Server an diesem Feld annimmt, und warum welche fehlen. */
+  write_kinds: string[];
+  write_hint: string | null;
   id: number;
   name: string;
   value_type: string;
@@ -278,6 +281,8 @@ export interface Controller {
 
 /** Gespeicherter Kanal, dessen Gerät oder Feld die Seite nicht (mehr) führt. */
 export interface OrphanedChannel {
+  /** Deutscher Name des Felds; der Rohname steht klein darunter. */
+  field_label: string;
   id: number;
   device_name: string;
   property_name: string;
