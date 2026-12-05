@@ -17,6 +17,16 @@ verdeckt Fehler). Ein Commit, der an einer Kollision scheitert (MariaDB 1213/102
 sind Klartext-500 ohne `{detail, code}`; `_KioskRoute` verschluckt Fehler und lässt so den Commit
 vorangegangener Änderungen zu (schon vorher so). Folge: Der Pool wird früher zurückgegeben.
 
+## 2026-12-05 · Kiosk bei „Betriebsart Aus“: Frostschutz nennen, Wirkungsloses ausblenden
+
+Entscheidung: Kachel und Tafel nennen den Wert „Frostschutz“ statt „Soll“; die Tafel sagt
+„Frostschutz hält den Raum auf mindestens … °C“ (ohne verlässlichen Messwert nur „Frostschutz ab … eingestellt“). Plus/Minus, Vorziehen, Übersteuerung und ihr Aufheben
+fehlen dort, weil `domain/schedule.py` bei Betriebsart Aus immer den Frostschutz nimmt. Die
+Kachel hat ohne Heizanforderung keinen Punkt (`tileDot()`). Die Notbetriebs-Überschriften sagen
+„Fußboden 10 Min. an, 30 Min. aus“ und „(1 von 2 Messwerten)“; Betriebsseite und Meldungen
+behalten die Fachwörter. Der Status-Chip der Tafel steht immer unter dem Raumnamen.
+Grund: Dreimal „Aus“ neben bedienbaren Knöpfen ließ offen, was gilt (Karte E755E4A2).
+
 ## 2026-12-05 · Konzeptbilder tragen „Hier prüfen“ im SVG selbst
 
 Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
