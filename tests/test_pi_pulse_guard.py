@@ -261,3 +261,84 @@ class TestLiveDuty:
         )
         out = pi_cycle(state, _cycle(T0 + timedelta(seconds=30), "0", live_duty=True))
         assert out.state.modulator.frozen_duty == out.duty_raw
+
+
+# --------------------------------------------------------------------------- #
+# B -- Impulsstart erst, wenn die geschuldete Heizzeit den Mindestimpuls deckt
+# --------------------------------------------------------------------------- #
+
+
+def _decide(remainder: str, duty: str = "0.1", **rules: Any) -> bool:
+    return window_modulate(
+        _off_with_credit(remainder=remainder, duty=duty),
+        now=T0 + timedelta(seconds=30),
+        u_raw=Decimal(duty),
+        dt_seconds=DT,
+        pi_min_on_seconds=180,
+        pi_min_off_seconds=60,
+        **rules,
+    ).on
+
+
+class TestPulseCredit:
+    def test_without_the_rule_any_positive_remainder_starts_a_full_pulse(self) -> None:
+        """3 s geschuldet, 180 s geheizt -- das Fehlverhalten bei kleinem Tastgrad."""
+        assert _decide("3") is True
+
+    def test_with_the_rule_a_pulse_waits_for_its_minimum_length(self) -> None:
+        assert _decide("3", pulse_credit=True) is False
+        assert _decide("179.9", pulse_credit=True) is False
+        assert _decide("180", pulse_credit=True) is True
+
+    def test_a_running_pulse_is_not_cut_by_the_rule(self) -> None:
+        running = replace(
+            _off_with_credit(remainder="20", duty="0.4"), on=True, held_for_s=240
+        )
+        result = window_modulate(
+            running,
+            now=T0 + timedelta(seconds=30),
+            u_raw=Decimal("0.4"),
+            dt_seconds=DT,
+            pi_min_on_seconds=180,
+            pi_min_off_seconds=60,
+            pulse_credit=True,
+        )
+        assert result.on is True
+
+    def test_average_heating_time_is_kept(self) -> None:
+        """Kein Heizbedarf geht verloren: über 3 h bleibt die Einschaltzeit bei u * t."""
+
+        def on_seconds(**rules: Any) -> int:
+            state = NEUTRAL_MODULATOR_STATE
+            total = 0
+            for step in range(1, 361):
+                result = window_modulate(
+                    state,
+                    now=T0 + timedelta(seconds=30 * step),
+                    u_raw=Decimal("0.1"),
+                    dt_seconds=DT,
+                    pi_min_on_seconds=180,
+                    pi_min_off_seconds=60,
+                    **rules,
+                )
+                total += 30 if result.on else 0
+                state = result.state
+            return total
+
+        expected = 0.1 * 3 * 3600
+        assert abs(on_seconds(pulse_credit=True) - expected) <= 180
+        assert abs(on_seconds() - expected) <= 180
+
+    def test_pi_cycle_passes_the_rule_through(self) -> None:
+        state = PiState(
+            integral=Decimal("0.1"),
+            last_evaluated_at=T0,
+            setpoint_context_key="tag",
+            modulator=_off_with_credit(remainder="3", duty="0.1"),
+            awaiting_boundary_until=None,
+            last_reset_reason=None,
+        )
+        without = pi_cycle(state, _cycle(T0 + timedelta(seconds=30), "0"))
+        with_rule = pi_cycle(state, _cycle(T0 + timedelta(seconds=30), "0", pulse_credit=True))
+        assert without.heating is True
+        assert with_rule.heating is False

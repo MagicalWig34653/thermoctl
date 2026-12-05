@@ -239,6 +239,7 @@ def window_modulate(
     error_k: Decimal | None = None,
     surplus_block_k: Decimal | None = None,
     live_duty: bool = False,
+    pulse_credit: bool = False,
 ) -> ModulatorResult:
     """One regular modulator cycle (section 3).
 
@@ -272,6 +273,13 @@ def window_modulate(
     eingefrorenen Tastgrads gilt der dieses Zyklus; `frozen_duty` trägt dann den
     aktuellen Wert. Ohne die Regel heizt ein Fenster, das kalt begann, mit seinem
     Anfangswert weiter, obwohl der Raum inzwischen warm ist.
+
+    Impulsschutz B (`pulse_credit`, Standard aus): ein *neuer* Impuls startet erst,
+    wenn der Fensterrest -- die geschuldete Heizzeit -- die Mindest-Impulslänge deckt
+    (höchstens die Restgrenze von 900 s). Ohne die Regel startet schon ein Rest von
+    wenigen Sekunden einen ganzen Mindestimpuls; bei kleinem Tastgrad heizt der Regler
+    so Zeit vor, die der Raum noch gar nicht verlangt hat. Der Mittelwert bleibt gleich
+    (der Impuls kommt später, nicht seltener), ein laufender Impuls wird nicht gekürzt.
     """
     if not Decimal(0) <= u_raw <= Decimal(1):
         raise ValueError("u_raw muss zwischen 0 und 1 liegen.")
@@ -342,7 +350,10 @@ def window_modulate(
             return settle(not working.on, reason=MODULATOR_REASON_TASTGRAD_VORRANG)
         return settle(working.on, reason=MODULATOR_REASON_HELD)
 
-    wants_on = working.remainder_s > 0
+    if pulse_credit and not working.on:
+        wants_on = working.remainder_s >= min(Decimal(pi_min_on_seconds), REMAINDER_LIMIT_S)
+    else:
+        wants_on = working.remainder_s > 0
     return settle(wants_on, reason=MODULATOR_REASON_REGULAR)
 
 
@@ -470,6 +481,7 @@ class PiCycleInput:
     # Impulsschutz (Karte 87E5B330), `None`/`False` = aus: siehe `window_modulate()`.
     surplus_block_k: Decimal | None = None
     live_duty: bool = False
+    pulse_credit: bool = False
 
 
 @dataclass(frozen=True)
@@ -575,6 +587,7 @@ def pi_cycle(state: PiState, cycle: PiCycleInput) -> PiCycleOutput:
         error_k=cycle.error_k,
         surplus_block_k=cycle.surplus_block_k,
         live_duty=cycle.live_duty,
+        pulse_credit=cycle.pulse_credit,
     )
     integral_for_state = (
         base.integral
