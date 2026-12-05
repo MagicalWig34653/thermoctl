@@ -4,7 +4,7 @@
 Ein Wert fließt immer von einem **Ausgang** (liefert einen Wert) zu einem **Eingang** (nimmt einen
 Wert oder Befehl an). Die Karte kennt zwei Arten von Knoten:
 
-* **Gerät** -- Ausgänge: was es misst oder meldet (Temperatur, Luftfeuchte, Kontakt, Anwesenheit);
+* **Gerät** -- Ausgänge: was es misst oder meldet (Temperatur, Luftfeuchtigkeit, Kontakt, Anwesenheit);
   Eingänge: was es annimmt (Schaltbefehle, Thermostat-Sollwert, beschreibbare Eigenschaften).
 * **Zone** -- Eingänge: Messquelle (Temperatur) und Fensterkontakt; Ausgang: der Heizbefehl.
 
@@ -20,7 +20,7 @@ Daraus folgt die Richtung der gespeicherten Zuordnungen: Messwerte laufen **Ger�
 (Messquelle, Fensterkontakt), der Heizbefehl läuft **Zone → Gerät** (Aktor). Ein Schaltaktor ist
 darum nie eine Quelle, die man auf eine Zonenstelle „Aktor" zieht -- die Zone speist ihn.
 
-* **Wertart** (`Port.kind`) -- was fließt: Temperatur, Luftfeuchte, Kontakt, Anwesenheit, Schaltbefehl.
+* **Wertart** (`Port.kind`) -- was fließt: Temperatur, Luftfeuchtigkeit, Kontakt, Anwesenheit, Schaltbefehl.
 * **Verbindungen** (`Connection`) -- was in der Datenbank tatsächlich steht: die Rollenzuordnungen
   (`ZoneDevice`) und die Messquelle einer Zone. Zwischen zwei Geräten ist nur ein Entwurf möglich.
 
@@ -109,7 +109,7 @@ KIND_BY_UNIT = {"°C": "temperature", "%": "humidity"}
 
 KIND_LABELS = {
     "temperature": "Temperatur",
-    "humidity": "Luftfeuchte",
+    "humidity": "Luftfeuchtigkeit",
     "contact": "Kontakt",
     "presence": "Anwesenheit",
     "command": "Schalten",
@@ -117,14 +117,14 @@ KIND_LABELS = {
 # Satzteile für die Hinweise an den Anschlüssen: „liefert …" / „nimmt … an".
 _OUT_PHRASE = {
     "temperature": "Temperatur",
-    "humidity": "Luftfeuchte",
+    "humidity": "Luftfeuchtigkeit",
     "contact": "Kontaktmeldungen",
     "presence": "Anwesenheitsmeldungen",
     "command": "Heizbefehle",
 }
 _IN_PHRASE = {
     "temperature": "Temperatur",
-    "humidity": "Luftfeuchte",
+    "humidity": "Luftfeuchtigkeit",
     "contact": "Kontaktmeldungen",
     "presence": "Anwesenheitsmeldungen",
     "command": "Schaltbefehle",
@@ -156,7 +156,7 @@ NO_SOURCE_REASON = "Diese Zone hat keine Messquelle -- ohne Messwert gibt es kei
 # oder Komfortgrenzen, die eine Messung oder Regelung verändern würden) eines Geräts, das nichts
 # bewegt (keine Fähigkeit aus `MOVING_CAPABILITIES`). thermoctl schreibt dorthin über
 # einen Bediengeräte-Kanal (`domain/wall_controller_channels.py`) einen Wert zum Ablesen: die
-# Temperatur oder Luftfeuchte eines Fühlers, die Ist-Temperatur oder den Sollwert einer Zone.
+# Temperatur oder Luftfeuchtigkeit eines Fühlers, die Ist-Temperatur oder den Sollwert einer Zone.
 # Welche Zonen-Ausgänge dafür taugen und welche Kanalart daraus wird, steht hier und nirgends sonst.
 DISPLAY_KIND_BY_ZONE_SLOT = {"room_temperature": "zone_temperature", "setpoint": "zone_setpoint"}
 # Kanalart je Wertart der Anzeige, wenn die Quelle ein Fühler ist (Fähigkeit = Wertart).
@@ -457,7 +457,7 @@ def _can_connect_display(out: Port, inp: Port, existing: Sequence[Connection]) -
         if out.blocked_reason is not None:
             return Verdict(False, out.blocked_reason)
     elif out.capability != inp.kind:
-        # Erreichbar nur bei Temperatur: Luftfeuchte liefert allein die Fähigkeit `humidity`.
+        # Erreichbar nur bei Temperatur: Luftfeuchtigkeit liefert allein die Fähigkeit `humidity`.
         return Verdict(
             False,
             f"'{out.label}' von '{out.node_name}' ist keine gemessene Temperatur. Eine Anzeige "
@@ -641,7 +641,7 @@ def build_mapping_map(
                     f"Eingang: Anzeige ({prop.name}). thermoctl schickt hierhin die Temperatur eines "
                     "Fühlers oder die Ist-Temperatur oder den Sollwert einer Zone -- nur zum Ablesen."
                     if kind == "temperature"
-                    else f"Eingang: Anzeige ({prop.name}). thermoctl schickt hierhin die Luftfeuchte "
+                    else f"Eingang: Anzeige ({prop.name}). thermoctl schickt hierhin die Luftfeuchtigkeit "
                     "eines Fühlers -- nur zum Ablesen."
                 )
             elif device.id in display_devices:

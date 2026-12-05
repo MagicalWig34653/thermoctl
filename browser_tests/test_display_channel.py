@@ -4,7 +4,7 @@ Karte 4214B981. Ende zu Ende im echten Browser: Anmeldung, Gerätekarte (Liste u
 `check` und `connect` kommen echt vom Live-Server; gespeichert werden Schreibkanäle
 `remote_temperature` und `remote_humidity` am E-Ink, keine Rolle als Aktor.
 Runde 2: Alltagsnamen der Anzeige-Eingänge, ehrliche Ablehnungen (technisches Feld,
-Luftfeuchte an der Temperatur-Anzeige), Stand je Anzeigelinie, Seite „Bediengeräte“.
+Luftfeuchtigkeit an der Temperatur-Anzeige), Stand je Anzeigelinie, Seite „Bediengeräte“.
 Bilder entstehen nur mit `THERMOCTL_SHOT_DIR` (Leiste „Hier prüfen: …“, Ziel gerahmt).
 
 Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_display_channel.py`.
@@ -51,7 +51,7 @@ def seeded() -> Iterator[Seeded]:
         with server.session() as db:
             zone = create_schedule_zone(db, "Bad")
             sensor = create_temperature_device(db, "Thermometer Flur")
-            _with(db, sensor, "humidity")  # liefert auch Luftfeuchte, bisher ohne Messwert
+            _with(db, sensor, "humidity")  # liefert auch Luftfeuchtigkeit, bisher ohne Messwert
             zone_mit_fuehler(db, zone, sensor)
             now = utcnow() - timedelta(minutes=2)
             db.add(Measurement(
@@ -113,12 +113,12 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         page.goto("/app/geraete/karte?tab=karte")
         node = page.locator('[data-testid="map-node"]').filter(has_text="E-Ink Bad").first
         expect(node).to_contain_text("Anzeige: Temperatur")
-        expect(node).to_contain_text("Anzeige: Luftfeuchte")
+        expect(node).to_contain_text("Anzeige: Luftfeuchtigkeit")
         expect(node).not_to_contain_text("remote_temperature")
         _shot(
             page, scheme, width, "snzb02ul-r2-a-karte",
             "E-Ink „E-Ink Bad“ zeigt die Eingänge „Anzeige: Temperatur“ und "
-            "„Anzeige: Luftfeuchte“, ohne Rohnamen", node, block="center",
+            "„Anzeige: Luftfeuchtigkeit“, ohne Rohnamen", node, block="center",
         )
 
     page.goto("/app/geraete/karte?tab=liste")
@@ -130,7 +130,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     # (a) Liste: Fühler gewählt, die Anzeige-Eingänge heißen wie im Alltag und passen.
     first.select_option(hum_out)
     expect(second.locator(f'option[value="{hum_in}"]')).to_have_text(
-        "Eingang: Anzeige: Luftfeuchte"
+        "Eingang: Anzeige: Luftfeuchtigkeit"
     )
     expect(second.locator(f'option[value="{temp_in}"]')).to_contain_text("– passt nicht")
     second.select_option(hum_in)
@@ -139,20 +139,21 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     if width < 600:
         _shot(
             page, scheme, width, "snzb02ul-r2-a-liste",
-            "Luftfeuchte des Fühlers gewählt, Ziel „Eingang: Anzeige: Luftfeuchte“ ohne Sperre",
+            "Luftfeuchtigkeit des Fühlers gewählt, "
+            "Ziel „Eingang: Anzeige: Luftfeuchtigkeit“ ohne Sperre",
             form, block="center",
         )
 
-    # (b) Ehrliche Ablehnungen: Luftfeuchte an die Temperatur-Anzeige ...
+    # (b) Ehrliche Ablehnungen: Luftfeuchtigkeit an die Temperatur-Anzeige ...
     second.select_option(temp_in)
     expect(hint).to_contain_text("zeigt Temperatur")
-    expect(hint).to_contain_text("liefert Luftfeuchte")
+    expect(hint).to_contain_text("liefert Luftfeuchtigkeit")
     expect(hint).not_to_contain_text("nicht gespeichert")
     _no_sideways_scroll(page)
     _shot(
         page, scheme, width, "snzb02ul-r2-b-feuchte-an-temperatur",
-        "Luftfeuchte an „Anzeige: Temperatur“ wird mit dem echten Grund abgelehnt "
-        "(zeigt Temperatur, liefert Luftfeuchte)", form, block="center",
+        "Luftfeuchtigkeit an „Anzeige: Temperatur“ wird mit dem echten Grund abgelehnt "
+        "(zeigt Temperatur, liefert Luftfeuchtigkeit)", form, block="center",
     )
     # ... und Temperatur an ein technisches Feld (nur mit „technische Werte zeigen“ wählbar).
     expect(second.locator(f'option[value="{comfort_in}"]')).to_have_count(0)
@@ -176,7 +177,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     # (c) Beide Anzeigen verbinden; der Stand steht in einer eigenen Zeile.
     button = form.get_by_role("button", name="Prüfen und verbinden")
     for out_port, in_port, label in (
-        (temp_out, temp_in, "Anzeige: Temperatur"), (hum_out, hum_in, "Anzeige: Luftfeuchte"),
+        (temp_out, temp_in, "Anzeige: Temperatur"), (hum_out, hum_in, "Anzeige: Luftfeuchtigkeit"),
     ):
         first.select_option(out_port)
         second.select_option(in_port)
@@ -188,7 +189,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         # Die Karte ist neu geladen, bevor die nächste Verbindung gewählt wird.
         expect(page.get_by_test_id("connection-row").filter(has_text=label)).to_be_visible()
     temp_row = page.get_by_test_id("connection-row").filter(has_text="Anzeige: Temperatur")
-    hum_row = page.get_by_test_id("connection-row").filter(has_text="Anzeige: Luftfeuchte")
+    hum_row = page.get_by_test_id("connection-row").filter(has_text="Anzeige: Luftfeuchtigkeit")
     expect(temp_row).to_contain_text("Thermometer Flur")
     expect(temp_row.get_by_test_id("display-status")).to_have_text(
         "Gesendet: 21,4 °C, vom Gerät noch nicht bestätigt – ein Batteriegerät übernimmt den Wert, "
@@ -200,7 +201,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     _shot(
         page, scheme, width, "snzb02ul-r2-c-stand-gesendet",
         "Je Anzeigelinie eine Standzeile: Temperatur „Gesendet … noch nicht bestätigt“, "
-        "Luftfeuchte „Noch kein Wert der Quelle“", connections,
+        "Luftfeuchtigkeit „Noch kein Wert der Quelle“", connections,
     )
 
     # Gespeichert sind zwei Schreibkanäle; das E-Ink ist Bediengerät, nie Aktor.
@@ -245,13 +246,13 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         hit = page.locator('path.dm-wire-hit[aria-label*="Anzeige: Temperatur"]')
         expect(hit).to_have_attribute("aria-label", re.compile(r"– Angezeigt: 21,4 °C"))
         expect(hit.locator("title")).to_have_text(re.compile(r"– Angezeigt: 21,4 °C"))
-        hum_hit = page.locator('path.dm-wire-hit[aria-label*="Anzeige: Luftfeuchte"]')
+        hum_hit = page.locator('path.dm-wire-hit[aria-label*="Anzeige: Luftfeuchtigkeit"]')
         expect(hum_hit).to_have_attribute(
             "aria-label", re.compile(r"– Noch kein Wert der Quelle\.$")
         )
 
     # (d) Seite „Bediengeräte“: das angedockte E-Ink; je beschreibbarem Feld ein Block, die
-    # beiden Anzeigen stehen auf ihrer Quelle (Temperatur bzw. Luftfeuchte des Fühlers).
+    # beiden Anzeigen stehen auf ihrer Quelle (Temperatur bzw. Luftfeuchtigkeit des Fühlers).
     page.goto("/app/geraete/bediengeraete")
     # Über die Überschrift: „E-Ink Bad“ steht als Quellgerät auch in jedem anderen Abschnitt.
     controller = page.get_by_test_id("controller").filter(
@@ -267,11 +268,11 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         )
     humidity = controller.get_by_test_id("channel-write").filter(has_text="remote_humidity")
     source = humidity.get_by_role("combobox", name="Quelle", exact=True)
-    expect(source.locator("option:checked")).to_have_text("Luftfeuchte eines Geräts")
+    expect(source.locator("option:checked")).to_have_text("Luftfeuchtigkeit eines Geräts")
     _no_sideways_scroll(page)
     _shot(
         page, scheme, width, "snzb02ul-r2-d-bediengeraete",
-        "„Bediengeräte“: remote_humidity des E-Ink steht auf „Luftfeuchte eines Geräts“, "
+        "„Bediengeräte“: remote_humidity des E-Ink steht auf „Luftfeuchtigkeit eines Geräts“, "
         "Quellgerät Thermometer Flur", humidity, block="center",
     )
     page.context.close()

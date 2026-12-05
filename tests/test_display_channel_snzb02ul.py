@@ -603,7 +603,7 @@ async def test_the_mqtt_handler_sends_the_display_value_when_the_sleeping_device
     assert len(recorder.messages) == 1
 
 
-# ---- Runde 2, B1: Luftfeuchte als Anzeige, übrige Eingänge ehrlich gesperrt -----------------------
+# ---- Runde 2, B1: Luftfeuchtigkeit als Anzeige, übrige Eingänge ehrlich gesperrt -----------------------
 
 NOT_SAVED = "Verbindungen zwischen Geräten werden nicht gespeichert."
 
@@ -799,9 +799,9 @@ def test_humidity_into_the_temperature_display_is_refused_with_the_real_reason(
     _with(session, world.sensor, "humidity")
     client = _manage(client_als, world.a)
     for out, inp, shows, delivers in (
-        (f"dev-{world.sensor.id}-humidity", "remote_temperature", "Temperatur", "Luftfeuchte"),
-        (f"dev-{world.sensor.id}-temperature", "remote_humidity", "Luftfeuchte", "Temperatur"),
-        (zone_port_id(world.a.id, "room_temperature"), "remote_humidity", "Luftfeuchte", "Temperatur"),
+        (f"dev-{world.sensor.id}-humidity", "remote_temperature", "Temperatur", "Luftfeuchtigkeit"),
+        (f"dev-{world.sensor.id}-temperature", "remote_humidity", "Luftfeuchtigkeit", "Temperatur"),
+        (zone_port_id(world.a.id, "room_temperature"), "remote_humidity", "Luftfeuchtigkeit", "Temperatur"),
     ):
         refused = _fehler(_connect(client, out, property_port_id(eink.id, inp)), 422, "connection_rejected")
         assert f"zeigt {shows}" in refused["detail"] and f"liefert {delivers}" in refused["detail"], refused
@@ -822,7 +822,7 @@ def test_the_controllers_page_shows_and_saves_the_humidity_channel(
     assert saved.status_code == 200, saved.text
     body = saved.json()
     kinds = {k["code"]: k["label"] for k in body["kinds"]}
-    assert kinds["sensor_humidity"] == "Luftfeuchte eines Geräts"
+    assert kinds["sensor_humidity"] == "Luftfeuchtigkeit eines Geräts"
     shown = next(d for d in body["controllers"] if d["id"] == eink.id)
     channel = next(c for c in shown["channels"] if c["property_name"] == "remote_humidity")
     assert (channel["kind"], channel["source_device_id"]) == ("sensor_humidity", world.sensor.id)
@@ -852,7 +852,7 @@ def test_the_humidity_channel_kind_migration_adds_only_and_goes_back(migrations_
         assert head.returncode == 0, head.stderr
         with engine.begin() as db:
             assert db.execute(text(count)).scalar() == 1
-            assert db.execute(text("SELECT label FROM channel_kind WHERE code = 'sensor_humidity'")).scalar() == "Luftfeuchte eines Geräts"
+            assert db.execute(text("SELECT label FROM channel_kind WHERE code = 'sensor_humidity'")).scalar() == "Luftfeuchtigkeit eines Geräts"
             db.execute(text("INSERT INTO device (external_id, display_name, integration_id, is_enabled, is_group, is_external_zigbee) "
                             "SELECT 'eink', 'eink', id, TRUE, FALSE, FALSE FROM integration WHERE code = 'zigbee2mqtt'"))
             db.execute(text("INSERT INTO controller_channel (device_id, property_name, direction, kind_id) "
@@ -880,10 +880,14 @@ def test_display_inputs_carry_everyday_labels_and_the_raw_name_only_in_the_toolt
     eink = _snzb(session)
     zone_mit_fuehler(session, world.a, eink)
     graph = _map(_manage(client_als, world.a))
-    for name, label in (("remote_temperature", "Anzeige: Temperatur"), ("remote_humidity", "Anzeige: Luftfeuchte")):
+    for name, label in (("remote_temperature", "Anzeige: Temperatur"), ("remote_humidity", "Anzeige: Luftfeuchtigkeit")):
         port = _port(graph, property_port_id(eink.id, name))
         assert (port["label"], port["property_name"]) == (label, name)
         assert f"({name})" in str(port["tooltip"]), port["tooltip"]
+    # Ein Wort für die Feuchte, überall gleich: auch im Tooltip und in den Hinweisen.
+    humidity_port = _port(graph, property_port_id(eink.id, "remote_humidity"))
+    assert "die Luftfeuchtigkeit eines Fühlers" in str(humidity_port["tooltip"]), humidity_port["tooltip"]
+    assert "Luftfeuchte" not in json.dumps(graph, ensure_ascii=False)
     # Die übrigen Felder behalten ihren Rohnamen: sie erscheinen nur hinter „technische Werte zeigen“.
     assert _port(graph, property_port_id(eink.id, "comfort_temperature_min"))["label"] == "comfort_temperature_min"
 
@@ -898,7 +902,7 @@ def test_the_success_message_and_the_connection_row_name_the_source_alike(
     graph = _map(client)
     for capability_code, name, display in (
         ("temperature", "remote_temperature", "Anzeige: Temperatur"),
-        ("humidity", "remote_humidity", "Anzeige: Luftfeuchte"),
+        ("humidity", "remote_humidity", "Anzeige: Luftfeuchtigkeit"),
     ):
         out_port = f"dev-{world.sensor.id}-{capability_code}"
         word = _port(graph, out_port)["label"]  # so heißt der Ausgang in Liste und Karte

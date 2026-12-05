@@ -29,16 +29,16 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (Kommentar in `pyproject.toml`).
 - **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981, Runde 2):** In der Gerätekarte
   lässt sich ein Fühler oder die Raumtemperatur/der Sollwert eines Raums an die Temperatur-Anzeige
-  (`remote_temperature`, °C) und die Luftfeuchte eines Fühlers an die Feuchte-Anzeige
+  (`remote_temperature`, °C) und die Luftfeuchtigkeit eines Fühlers an die Feuchte-Anzeige
   (`remote_humidity`, %, Kanalart `sensor_humidity`, Migration `b7e2d4a1c9f3`) andocken
   (`DISPLAY_KIND_BY_PROPERTY`). Anzeigegerät heißt: mindestens ein solcher Eingang, und
   keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.
   Alle übrigen beschreibbaren Felder eines Anzeigegeräts (Kalibrierung, Komfortgrenzen, …) sind
   technisch und mit „Kein Anzeigewert …“ gesperrt, vor und nach dem Andocken gleich. Die
   Sperre für Schreibkanäle erscheint dort nur, wenn das Gerät wirklich irgendwo
-  Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchte an der
-  Temperatur-Anzeige wird mit „Passt nicht: … zeigt Temperatur, … liefert Luftfeuchte“ abgelehnt.
-  Beschriftung: „Anzeige: Temperatur“/„Anzeige: Luftfeuchte“, der Rohname steht im Tooltip und
+  Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der
+  Temperatur-Anzeige wird mit „Passt nicht: … zeigt Temperatur, … liefert Luftfeuchtigkeit“ abgelehnt.
+  Beschriftung: „Anzeige: Temperatur“/„Anzeige: Luftfeuchtigkeit“, der Rohname steht im Tooltip und
   hinter „technische Werte zeigen“ (Karte und Liste, ein gemeinsamer Schalter im Browser).
   Erfolgsmeldung und Verbindungszeile nennen die Quelle gleich, mit dem Wort ihres Ausgangs
   („Fühler: Temperaturmessung → E-Ink (Anzeige: Temperatur)“).

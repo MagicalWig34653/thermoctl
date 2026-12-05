@@ -1,4 +1,4 @@
-"""Kanalart `sensor_humidity`: Luftfeuchte eines Fühlers als Anzeigewert
+"""Kanalart `sensor_humidity`: Luftfeuchtigkeit eines Fühlers als Anzeigewert
 
 Der SONOFF SNZB-02UL (E-Ink) nimmt neben `remote_temperature` auch `remote_humidity` zur
 Anzeige an (Karte 4214B981, Runde 2). Die Quelle ist der Feuchtemesswert eines Fühlers; dafür
@@ -25,7 +25,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 CODE = "sensor_humidity"
-LABEL = "Luftfeuchte eines Geräts"
+LABEL = "Luftfeuchtigkeit eines Geräts"
 
 
 def _ausfuehren(sql: str, **werte: str) -> None:
