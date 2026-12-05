@@ -5,18 +5,23 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
   Offen: U4 bis U9 im Bericht.
+- **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
+  `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
+- **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
+  (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
+  entschieden). Notfallstufen, Fühler, fehlender Messwert und offenes Fenster stehen mit
+  Warnsymbol schon auf der Kachel; die Stufen in Worten für Mitbewohner („Fühler ohne Wert,
+  Ersatz misst“, „Fühler wieder da, wird geprüft“, `RESIDENT_STAGE_LABELS`), nicht als Fachwort.
+  Die Legende erklärt den Punkt mit denselben Wörtern wie der Status. Am Panel und unter 600 px
+  liegen Ansicht und Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit;
+  die Zeile „Soll …“ auf der Kachel hat 7,4:1 Kontrast. `/kiosk-api` liefert dazu `mode_code`,
+  `window_open` und `emergency.stage_label` (nur ergänzt). Die Raumkarte der Hauptoberfläche
+  sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte). Test: `tests/test_kiosk_api.py`,
+  `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
 - **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main`, sonst über den Pull Request;
   Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).
   `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), `docker.yml` einen
   überholten main-Bau; `pages.yml` behält seine Warteschlange ohne Abbruch. Keine Zeitpläne, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
-- **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
-  (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
-  entschieden); Notbetrieb-Stufe, Fühler, fehlender Messwert und offenes Fenster stehen mit
-  Warnsymbol schon auf der Kachel der Übersicht.
-  Eine Legende erklärt den Punkt der Kachel. Am Panel und unter 600 px liegen Ansicht und
-  Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit. `/kiosk-api` liefert
-  dazu `mode_code`, `window_open` und `emergency.stage_label` (nur ergänzt). Test:
-  `tests/test_kiosk_api.py`, `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
 - **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
   antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
   Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
@@ -34,7 +39,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   nimmt „Anlagenstatus“ die ganze Zeile unter den vier Kennzahlen, die drei Zustände stehen am
   Schreibtisch nebeneinander (Browser-Test `test_dashboard_summary.py`, prüft auch die Symbole der
   Kennzahlen). „Temperaturen je Modus“ auf der Raumseite hat einen Speichern-Knopf für den Block
-  (prüft alle Felder vorab, sendet nur Geänderte), „Entfernen“ ist ein Link-Knopf
+  (prüft alle Felder vorab, sendet nur Geänderte; offene Felder sind kräftig umrandet, ein ungültiges
+  Feld behält dabei den roten Fehlerrahmen; daneben steht „n Änderungen noch nicht gespeichert“), „Entfernen“ ist ein Link-Knopf
   (`test_room_mode_setpoints.py`). Der Link „Zeit per Formular anlegen“ unter dem Wochenplan war
   schon vorhanden; er trägt jetzt die Akzent-Tinte und ist auch dunkel lesbar (≥ 4,5:1,
   `test_schedule_form_jump.py`).
