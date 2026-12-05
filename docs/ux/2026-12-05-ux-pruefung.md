@@ -22,7 +22,7 @@ Bilder liegen in `docs/ux/bilder/`.
 | U6 | Mittel | Urlaub & Abwesenheit | Datum als Rohwert („2026-12-12 bis 2026-12-18“), sonst überall deutsch. | `u6-urlaub.png` | offen |
 | U7 | Mittel | Bediengeräte | Technische Namen als Überschrift („occupied_heating_setpoint · numeric“), Grenzen als „5.0000 bis 30.0000“. | `u7-bediengeraete.png` | offen |
 | U8 | Nit | Räume | „Sortierwert 0 ·Automatik“: Leerzeichen fehlt; „Sortierwert“ hilft in der Liste niemandem. | `u8-raeume.png` | offen |
-| U9 | Nit | 1280 px, Wochenpläne | Kurze Abschnitte zeigen nur „N..“ statt Modus oder Temperatur. | `u9-wochenplan.png` | offen |
+| U9 | Nit | 1280 px, Wochenpläne | Kurze Abschnitte zeigen nur „N..“ statt Modus oder Temperatur. | `u9-wochenplan.png`, `u9-1280-hell.png`, `u9-1280-dunkel.png`, `u9-390-hell.png`, `u9-390-dunkel.png` | behoben |
 
 Hell/dunkel: keine eigenen Befunde in den angesehenen Blättern. Kein waagerechtes Scrollen der Seite in
 einer der Ansichten (gemessen: `scrollWidth` ≤ Fensterbreite).
@@ -34,6 +34,8 @@ einer der Ansichten (gemessen: `scrollWidth` ≤ Fensterbreite).
 - U2: `browser_tests/test_ux_mobile.py::test_people_tabs_do_not_overlap_on_a_phone`.
 - U3: `browser_tests/test_ux_mobile.py::test_switches_keep_their_shape_on_touch_devices`.
   Die 44-px-Trefferfläche bleibt über das `::after` erhalten (`styles/touch.css`).
+
+- U9: `browser_tests/test_week_plan_short_labels.py` (390 und 1280 px, hell und dunkel).
 
 ## Nebenbefund (kein UX-Befund)
 

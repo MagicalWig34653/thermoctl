@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Kurze Abschnitte im Wochenplan (U9, Karte 24BC4191):** Jeder Zeitbereich zeigt die längste Beschriftung, die
+  ganz hineinpasst (Name + Temperatur, dann Temperatur, dann „17°“, sonst nur Farbe), nie abgeschnitten
+  (`frontend/src/lib/schedule/fit.ts`). Zeit, Modus und Temperatur stehen im Tooltip; Antippen öffnet die Details.
+  Test `browser_tests/test_week_plan_short_labels.py` (nur lokal).
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
@@ -23,7 +27,7 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
-  Offen: U4 bis U9 im Bericht.
+  Offen: U4 bis U8 im Bericht.
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten

@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Wochenplan: Beschriftung gemessen statt gekürzt
+
+Entscheidung: Ein Zeitbereich wählt die längste Stufe, die ganz passt (Name + Temperatur, Temperatur, „17°“
+bzw. Anfangsbuchstabe ohne Temperatur, nur Farbe), über `fitLabel` mit `ResizeObserver`. Keine Auslassungspunkte,
+keine Minutenschwellen. Wird es eng, weicht zuerst der Name: Die Farbe nennt den Modus schon, Details stehen im
+Tooltip und beim Antippen.
+Grund: Modusnamen sind frei wählbar, feste Schwellen schneiden ab (Karte 24BC4191, U9).
+
 ## 2026-12-05 · Fühler- und Raumwerte nur an Geräte, die nichts bewegen; Altbestand wird gemeldet
 
 Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,
