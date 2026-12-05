@@ -11,6 +11,25 @@ nicht als „nicht gespeichert“.
 Grund: Eine Stelle statt je Ansicht; „nicht“ wäre bei fehlender Antwort eine unbelegte Aussage
 (Karte D783E1E4).
 
+## 2026-12-05 · Mieterwechsel heißt Konto sperren; Sperren widerruft Token dauerhaft
+
+Entscheidung (Auftrag, Karte C6CECDCD): Kein eigener „Mieterwechsel“-Vorgang. Das Sperren
+eines Kontos (`set_user_active(False)` → `oauth.revoke_account_access`) widerruft alle seine
+API-/MCP-Token, OAuth-Refresh-Familien und offenen Codes, für jedes Konto. Kiosk-Token bleiben
+(kein MCP-Zugang, eigene Verwaltung).
+Grund: Es ist die vorhandene Handlung beim Auszug; vorher waren Token nur für die Dauer der
+Sperre wirkungslos und lebten beim Aktivieren wieder auf. Folge: Auch ein vorübergehend
+gesperrtes Konto muss seine Token neu ausstellen.
+
+## 2026-12-05 · Vorauswahl „Mieter“ hakt auch raumbezogene Rechte an
+
+Entscheidung: „Mieter“ (`token_presets.TENANT`) nimmt raumbezogene Grants mit; Read-only und
+Read-write bleiben bei anlagenweiten. Der MCP-Server beantwortet `revert_change` für Räume, an
+denen das Token weder Lese- noch Schreibrecht hat, wie eine unbekannte Nummer.
+Grund: Ein raumbeschränktes Konto bekäme sonst ein leeres Token; die Rechtemeldung verriet
+Raumnummer und Art fremder Änderungen. Offen: Der Zugang von außen (Identitätsnachweis am
+Proxy) ist nicht entschieden ([MCP-Server](mcp.md), „Mieterzugang“).
+
 ## 2026-12-05 · Fenster-Alarm heißt „vergessen“; eine Notbetriebs-Aussage je Raumkarte
 
 Entscheidung: Der Fenster-Alarm heißt überall „vergessen“, auch in der Fensterzeile der Raumseite und
