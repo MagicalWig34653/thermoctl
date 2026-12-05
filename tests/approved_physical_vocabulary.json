@@ -141,7 +141,8 @@
       "vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.",
       "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die",
       "Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein",
-      "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für"
+      "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für",
+      "„Ausgeschaltet“ oder „Nicht verbunden“ statt `running`/`off`, und der Anlagenurlaub zeigt"
     ],
     "README.md": [
       "(Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung, Meross-Steckdosen).",
@@ -190,7 +191,8 @@
       "einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der",
       "Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)",
       "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der",
-      "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil"
+      "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil",
+      "Eingerichtet, Ausgeschaltet, Nicht verbunden, Startet, Gestoppt, Fehler (`connectionState()`),"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
@@ -640,7 +642,8 @@
       "Lesen und schalten",
       "Läuft und nimmt Befehle entgegen — auch im Trockenlauf. Eine Zustandsmeldung bewegt nichts, und eine Anbindung, die man erst nach dem Scharfschalten ausprobieren kann, ließe sich genau dann nicht mehr gefahrlos prüfen, wenn ein Fehler noch folgenlos wäre. Die Entität „Regelung scharf“ zeigt nur den gespeicherten ersten Riegel. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",
       "Schaltsteckdosen als zweiter Aktortyp neben den Zigbee-Ventilen.",
-      "Scharf schalten kann der MCP-Server bewusst nicht — nur zurücknehmen."
+      "Scharf schalten kann der MCP-Server bewusst nicht — nur zurücknehmen.",
+      "Ausgeschaltet. Ohne sie kommen keine Messwerte an und die Anlage regelt nichts."
     ],
     "thermoctl/domain/legacy_system.py": [
       "heizung"
@@ -854,7 +857,14 @@
       "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert",
       "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).",
       "Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah",
-      "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,"
+      "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,",
+      "„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht"
+    ],
+    "docs/konzept-esp32-panel.md": [
+      "- **Installiert wird nur nachts** (Fenster aus der Konfigurationsnachricht) und nur, wenn keine Übersteuerung vom Panel aus läuft; Bildschirm „Wird aktualisiert, bitte nicht ausschalten“.",
+      "Die Wörter sind die des Kiosks („Heizanforderung“, „Im Ziel“, „Keine Heizanforderung“, Notbetrieb in Worten, Entscheidung 2026-12-05 in [entscheidungen.md](entscheidungen.md)); der Punkt rechts oben in der Kachel ist wie dort die Heizanforderung (gefüllt = heizt).",
+      "Wichtig für den Betrieb: Die Regelung hängt **nie** am Panel. Ein Panel ohne Verbindung ändert nichts an der Heizung, und ein Befehl, der nicht ankam, wird nicht später ausgeführt, weil ein später ankommendes „wärmer“ zur falschen Zeit wirken würde.",
+      "| Broker nicht erreichbar (Gateway neu gestartet, Panel-WLAN weg, Dongle startet neu) | MQTT getrennt | letzte Werte grau mit „Stand 14:02“, Hinweis „Keine Verbindung zu thermoctl. Die Heizung regelt weiter.“ ([Mockup](#mockups)) | Plus, Minus und Knöpfe aus; **nichts wird gepuffert** und später nachgeschickt |"
     ]
   }
 }

@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Zustandswörter der Schnittstellen und reine Datumsangaben
+
+Entscheidung: `connectionState()` in `status-words.ts` ist die eine Wortliste für die Abzeichen auf
+„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht
+verbunden (`missing`), Startet, Gestoppt, Fehler. Der Server liefert weiter die Codes. Reine Daten
+(`2026-12-12`) formatiert `formatIsoDay` (`rooms/logic.ts`).
+Grund: Ein Ding, ein Wort (Karten 4FD7E1C2, 997F798B). „Nicht verbunden“ trifft alle Fälle von
+`missing` (Adresse oder halbe Zugangsdaten fehlen, Broker oder Brücke antworten nicht).
+
 ## 2026-12-05 · Eine Wortquelle für Raumkarte und Kiosk
 
 Entscheidung: `statusOf()` in `frontend/src/lib/status-words.ts` ist die einzige Quelle der

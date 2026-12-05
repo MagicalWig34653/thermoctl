@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { kioskStatus } from '../src/lib/kiosk/logic.ts';
 import type { KioskRoom } from '../src/lib/kiosk/types.ts';
+import { connectionState } from '../src/lib/status-words.ts';
 import { roomStatus } from '../src/lib/rooms/logic.ts';
 import type { Room } from '../src/lib/rooms/types.ts';
 
@@ -68,4 +69,12 @@ test('Raumkarte und Kiosk: eine Notfallstufe steht vor allem anderen, mit dem Wo
   const expected = { kind: 'emergency', label: emergency.stage_label, attention: true };
   assert.deepEqual(roomStatus({ emergency } as unknown as Room), expected);
   assert.deepEqual(kioskStatus({ emergency } as unknown as KioskRoom), expected);
+});
+
+test('Verbindungen: jeder Zustand des Servers hat ein deutsches Wort (Karte 4FD7E1C2)', () => {
+  assert.deepEqual(
+    ['running', 'configured', 'off', 'missing', 'starting', 'stopped', 'error'].map((s) => connectionState(s).text),
+    ['Läuft', 'Eingerichtet', 'Ausgeschaltet', 'Nicht verbunden', 'Startet', 'Gestoppt', 'Fehler'],
+  );
+  assert.deepEqual(connectionState('kaputt'), { text: 'kaputt', tone: 'warn' });
 });
