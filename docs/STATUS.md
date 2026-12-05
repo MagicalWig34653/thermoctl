@@ -19,12 +19,14 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Heizanforderung). `/ui-api/rooms` liefert dazu `emergency.stage_label`, `/kiosk-api`
   `window_open_by_temperature` und `window_alarm` (nur ergänzt). Der Fenster-Alarm heißt auch in der
   Fensterzeile der Raumseite „vergessen“; die Raumkarte wiederholt das Kennzeichen im Notbetrieb nicht (Notsollwert und Fußbodentakt bleiben).
-- **Konzept ESP32-Wandpanel direkt an thermoctl (Fassung 2, 5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
-  PDF `docs/konzept-esp32-panel.pdf`, 27 Mockups 480 × 480 und 720 × 720 (dazu 2 Skizzen) unter `docs/bilder/esp32-panel/`. Nur Konzept,
-  nichts gebaut oder bestellt, **nichts entschieden**: sechs offene Fragen an den Projektinhaber (u. a. Befehle je Panel,
-  Sollwert in Schritten, Pilotgerät gegen das Preisziel unter 30 €, fühlbare Tasten über GPIO). Unter 30 € je Panel
-  kommt nur ein Guition aufputz mit Steckernetzteil; das vorgeschlagene Wandgerät P4-86 an 24 V liegt bei ≈ 74–86 €.
-  Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
+- **Konzept ESP32-Wandpanel direkt an thermoctl (Fassung 3, 5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
+  PDF `docs/konzept-esp32-panel.pdf`, 29 Mockups 480 × 480 und 720 × 720, dazu das Entwurfsbild der Seite „Wand-Panels“
+  (hell und dunkel) und 2 Skizzen unter `docs/bilder/esp32-panel/`. Nur Konzept, nichts gebaut oder bestellt, **nichts entschieden**:
+  sieben offene Fragen an den Projektinhaber (u. a. Befehle je Panel, Pilotgerät gegen das Preisziel unter 30 €, fühlbare Tasten,
+  Aus und Notbetrieb grau oder drückbar). Unter 30 € je Panel kommt nur ein Guition aufputz mit Steckernetzteil; das
+  vorgeschlagene Wandgerät P4-86 an 24 V liegt bei ≈ 74–86 €. Weg 1 der WLAN-Einrichtung (Improv per Bluetooth) geht nicht mit dem iPhone
+  (Quelle improv-wifi.com). Die freien GPIOs der ETH-2RO sind nicht dokumentiert. `tests/test_konzept_esp32_bilder.py` prüft Kontrast
+  und Widersprüche. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
   Offen: U4 bis U9 im Bericht.

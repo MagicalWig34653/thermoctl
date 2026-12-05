@@ -14,7 +14,7 @@
 <line x1="766" y1="340" x2="454" y2="340"/>
 <line x1="766" y1="385" x2="134" y2="385"/></g>
 <g font-size="13" fill="#14181d" text-anchor="middle">
-<text x="290" y="102">① WLAN-Passwort per Improv (Bluetooth) oder Einrichtungs-Hotspot</text>
+<text x="290" y="102">① Panel-Netz einrichten: Improv (Bluetooth) oder Einrichtungs-WLAN des Panels</text>
 <text x="450" y="157">② Seite „Wand-Panels“: Name, Räume, „darf bedienen“</text>
 <text x="450" y="197">③ 8-stelliger Code, 10 Minuten gültig, einmal angezeigt</text>
 <text x="290" y="242">④ Code am Ziffernfeld eintippen</text>
