@@ -187,7 +187,7 @@ def test_room_card_and_kiosk_use_the_same_status_words(
     page = context.new_page()
     page.on("console", lambda message: _record_console_error(errors, message))
     sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
-    page.goto("/app/raeume")
+    page.goto("/app/")
     words = {
         "Ruhig": "Im Ziel",
         "Fenster": "Fenster offen",
