@@ -11,14 +11,18 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pytest
 from playwright.sync_api import Browser, expect
 from sqlalchemy import delete, select
 
 from browser_tests.live_server import LiveServer, _live_server
-from browser_tests.seed import create_schedule_zone, create_temperature_device
+from browser_tests.seed import (
+    create_login_user,
+    create_schedule_zone,
+    create_temperature_device,
+)
 from browser_tests.test_display_channel import _no_sideways_scroll, _open
 from browser_tests.test_zigbee_map import Scheme, _shot
 from tests.helpers import create_device, role, zone_mit_fuehler
@@ -27,6 +31,9 @@ from thermoctl.db.models.device import ControllerChannel, DeviceProperty, ZoneDe
 from thermoctl.db.models.lookup import ChannelKind
 
 pytestmark = pytest.mark.browser
+
+
+READER = ("leserin", "nur-lesen-im-browsertest")
 
 
 @dataclass(frozen=True)
@@ -54,6 +61,7 @@ def seeded() -> Iterator[Seeded]:
                 ))
             for device, code in ((valve, "controller"), (former, "actuator")):
                 db.add(ZoneDevice(zone_id=zone.id, device_id=device.id, device_role_id=role(db, code).id))
+            create_login_user(db, READER[0], READER[1], [("device.read", None)])
             db.commit()
             yield Seeded(server, zone.id, sensor.id, valve.id, former.id)
 
@@ -119,4 +127,24 @@ def test_wrong_channels_are_refused_reported_and_removable(
     expect(page.get_by_test_id("orphaned")).to_have_count(0)
     with seeded.server.session() as db:
         assert db.scalar(select(ControllerChannel.id)) is None
+    page.context.close()
+
+
+@pytest.mark.parametrize(
+    ("scheme", "width"), [("light", 1280), ("dark", 1280), ("light", 390), ("dark", 390)]
+)
+def test_without_the_right_to_manage_the_page_says_why_nothing_can_be_removed(
+    browser: Browser, seeded: Seeded, scheme: Scheme, width: int
+) -> None:
+    _reset(seeded)
+    reader = replace(seeded.server, admin_username=READER[0], admin_password=READER[1])
+    page = _open(browser, reader, scheme, width)
+    page.goto("/app/geraete/bediengeraete")
+
+    orphaned = page.get_by_test_id("orphaned")
+    expect(orphaned).to_contain_text("Nur Ansicht – zum Entfernen fehlt das Recht")
+    expect(page.get_by_role("button", name="Kanal entfernen")).to_have_count(0)
+    _no_sideways_scroll(page)
+    _shot(page, scheme, width, "ohne-recht",
+          "Konto ohne „Geräte verwalten“ – Kanal ohne Platz wird gezeigt, statt des Knopfs steht der Grund.", orphaned)
     page.context.close()

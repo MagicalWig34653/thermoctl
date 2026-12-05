@@ -162,6 +162,8 @@
           <Notice tone="warn">{o.note}</Notice>
           {#if o.manageable}
             <Button variant="outline" disabled={busy} onclick={() => removeChannel('orphaned', o.id)}>Kanal entfernen</Button>
+          {:else}
+            <p class="m-0 text-sm text-muted-foreground">Nur Ansicht – zum Entfernen fehlt das Recht, Geräte zu verwalten.</p>
           {/if}
         </div>
       {/each}
