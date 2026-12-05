@@ -184,6 +184,36 @@ anonyme Lebensprüfung.
   `command_failure`. Hängender Messwert, Fensteralarm und Mietermeldung werden nicht gemeldet.
 - Keine Temperaturen, Sollwerte, Zeitpläne.
 
+### `POST /api/v1/control-probe`, `GET /api/v1/control-probe` — Stellprobe (`control.probe`)
+
+Für die Wartung aus der Ferne (der Fleet-Agent, Werkzeug `control_probe` von
+thermoctl-fleet-mcp). Schaltet **einen** gewöhnlichen Ein/Aus-Ausgang für höchstens
+5 Minuten ein; danach entscheidet die Regelung wieder — ohne weiteren Aufruf, auch nach einem
+Neustart. Der Befehl selbst geht im gewöhnlichen Sendezyklus hinaus, mit denselben Riegeln
+und im Schaltprotokoll.
+
+```json
+{"output": 17, "person": "Techniker A", "grant_id": "0123456789abcdef0123456789abcdef"}
+```
+
+Antwort immer `200` (auch bei Ablehnung), ohne Messwerte und ohne Namen:
+
+```json
+{"accepted": true, "rejection": null, "ends_at": "2026-12-04T07:35:00Z"}
+```
+
+- `output`: Nummer des Ausgangs (Geräte-Id), wie sie `GET` unter `outputs` nennt.
+- `rejection`: `trockenlauf`, `unbekannter_ausgang`, `probe_laeuft`, `pause` (10 Minuten
+  nach dem Ende der letzten Probe), `notbetrieb`, `keine_entscheidung`, `bereits_an`,
+  `mindestdauer` (Mindest-Ausschaltdauer noch nicht um oder Mindest-Einschaltdauer länger
+  als die Probe).
+- Start und Ablehnung stehen im Audit-Protokoll der Zone (für den Mieter lesbar), mit
+  Person, Freigabe und Ausgangsnummer.
+
+`GET` liefert `{"outputs": [17, 23], "active_output": 17, "active_until": "…",
+"last_switch": "executed"}`; `last_switch` ist das Ergebnis des EIN der letzten Probe
+(`executed`, `failed`, `suppressed`, `pending`).
+
 ### Steuerung
 
 `GET /api/v1/control` (`zone.read`) liefert den Betriebszustand der Anlage und die
