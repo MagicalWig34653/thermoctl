@@ -12,13 +12,39 @@ bleibt eine Einzelentscheidung), `user.manage`, `group.manage`, `token.manage`,
 `set_sensor_failure_policy` Ersatzversätze setzen will, braucht ihn zusätzlich).
 """
 
+from collections.abc import Iterable
+
 READ_ONLY: frozenset[str] = frozenset({"zone.read", "device.read", "audit.read"})
 READ_WRITE: frozenset[str] = READ_ONLY | frozenset({
     "override.create", "override.cancel", "vacation.manage", "zone.manage",
     "schedule.manage", "setting.manage", "control.disarm",
 })
 
-PRESETS: dict[str, frozenset[str]] = {"read_only": READ_ONLY, "read_write": READ_WRITE}
+# „Die eigene Wohnung bedienen und verstehen“ (Konzept „Zwei MCP-Server“). Ohne
+# `zone.manage`, `setting.manage`, `control.disarm` und `audit.read`. Die Grenze bleibt
+# das Konto; die OAuth-Zustimmung braucht zusätzlich `token.self` am Konto.
+TENANT: frozenset[str] = frozenset({
+    "zone.read", "device.read", "override.create", "override.cancel", "vacation.manage",
+    "schedule.manage",
+})
+
+PRESETS: dict[str, frozenset[str]] = {
+    "read_only": READ_ONLY, "read_write": READ_WRITE, "tenant": TENANT,
+}
+
+
+# Diese Vorauswahl hakt auch raumbezogen gehaltene Rechte an (ein Mieterkonto ist meist auf
+# seine Räume beschränkt). Die anderen bleiben bei anlagenweit gehaltenen Rechten.
+ROOM_BOUND_PRESETS: frozenset[str] = frozenset({"tenant"})
+
+
+def preset_grants(name: str, held: Iterable[tuple[str, int | None]]) -> set[tuple[str, int | None]]:
+    """Die Rechte aus `held`, die das Preset `name` anhakt (`KeyError` bei Unbekanntem)."""
+    return {
+        (code, zone_id)
+        for code, zone_id in held
+        if code in PRESETS[name] and (zone_id is None or name in ROOM_BOUND_PRESETS)
+    }
 
 
 def preset_permissions(name: str) -> list[tuple[str, None]]:
