@@ -7,6 +7,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
   stehen mit Grund auf „Bediengeräte“, Kanäle ohne Gerät oder Feld dort gesammelt; Entfernen von
   Hand (`POST /ui-api/controllers/channel/remove`). Fester Wert und Lesekanäle unverändert.
+  „Quelle“ bietet nur an, was das Feld annimmt; „Kanal entfernen“ fragt nach; Ungespeichertes
+  bleibt am Feld kenntlich; Hinweise nennen den nächsten Schritt.
   Test: `tests/test_controller_channel_targets.py`, Browser
   `browser_tests/test_controller_channel_targets.py`.
 
