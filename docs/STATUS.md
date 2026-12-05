@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Temperaturen je Modus, Fehlerfälle (Karte D783E1E4):** Das ungültige Feld ist 2 px rot
+  umrandet. Kommt beim Speichern nur ein Teil an, steht unten statt der Erfolgsmeldung z. B.
+  „Tag gespeichert, Nacht nicht.“ (ohne Antwort des Servers: „… unklar“). Ein 5xx ohne eigene
+  Meldung heißt in der ganzen Oberfläche „Der Server meldet einen Fehler (500).“
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und

@@ -359,6 +359,19 @@ export function modeDraftChanged(stored: string | null, draft: string | undefine
   return !parsed.ok || !sameTemperature(parsed.value, stored);
 }
 
+const listNames = (names: readonly string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : (names[0] ?? '');
+
+/** Teilfehler beim Speichern des Blocks: welche Modi ankamen und welche nicht. `unsaved` beginnt
+ *  mit dem fehlgeschlagenen; blieb dessen Antwort aus (`unclear`), ist sein Stand unbekannt. */
+export function partialSaveMessage(saved: readonly string[], unsaved: readonly string[], unclear: boolean): string {
+  const open = unclear ? unsaved.slice(1) : unsaved;
+  const parts = [`${listNames(saved)} gespeichert`];
+  if (unclear) parts.push(`${unsaved[0]} unklar`);
+  if (open.length) parts.push(`${listNames(open)} nicht`);
+  return `${parts.join(', ')}.`;
+}
+
 /** Sammelt die geänderten Felder des Blocks „Temperaturen je Modus“. Ein unverändert
  *  zurückgetippter Wert wird nicht gesendet; bei einer ungültigen Eingabe bleibt `changes`
  *  leer, damit nicht die Hälfte gespeichert wird (Karte 9FE0676D). */
