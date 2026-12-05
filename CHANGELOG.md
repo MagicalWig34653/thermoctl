@@ -11,6 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Anlagenbild am Handy:** Fühler, Raum und Aktor stehen bei schmaler Fläche untereinander statt
+  rechts außer Sicht. Der Brückenstatus ist ein Hinweis statt einer Pille, und die gewählte
+  Darstellung (Diagramm/Liste) trägt Haken und Rand.
 - **Oberfläche am Handy und am Kiosk:** Schalter haben auf Touch-Geräten wieder ihre liegende Form,
   die Reiter unter „Personen & Rechte“ überlappen bei 390 px nicht mehr, und der Kiosk nennt bei einer
   Übersteuerung über den Tag hinaus auch den Tag („bis Di., 08.12., 07:37 Uhr“).

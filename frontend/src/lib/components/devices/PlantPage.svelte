@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { Check } from '@lucide/svelte';
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
@@ -36,19 +37,21 @@
 {:else if !query.data}
   <p class="text-muted-foreground" role="status">Wird geladen …</p>
 {:else}
-  <div class="mb-4 flex flex-wrap items-center gap-3">
-    <span
-      class="inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium {bridge === false ? 'border-destructive text-destructive' : ''}"
-      data-testid="bridge"
-    >{bridgeText}</span>
-    <p class="m-0 text-sm text-muted-foreground max-sm:basis-full">
+  <!-- Zustand als Hinweis, nicht als Pille: Eine umrandete Pille sieht aus wie ein Knopf. -->
+  <div class="mb-4" data-testid="bridge">
+    <Notice tone={bridge === false ? 'warn' : bridge === true ? 'success' : 'info'}>
+      <strong class="font-medium">{bridgeText}</strong>
       Alle Geräte hängen an der Zigbee2MQTT-Brücke. Meldet sie sich nicht, kommt von keinem etwas an.
-    </p>
+    </Notice>
   </div>
 
+  <!-- Die Wahl zeigt Haken und kräftigen Rand, nicht nur die Füllung. -->
   <div class="mb-4 flex flex-wrap gap-1" role="group" aria-label="Darstellung">
-    <Button variant={mode === 'diagramm' ? 'secondary' : 'outline'} aria-pressed={mode === 'diagramm'} onclick={() => (mode = 'diagramm')}>Diagramm</Button>
-    <Button variant={mode === 'liste' ? 'secondary' : 'outline'} aria-pressed={mode === 'liste'} onclick={() => (mode = 'liste')}>Liste</Button>
+    {#each [['diagramm', 'Diagramm'], ['liste', 'Liste']] as const as [key, label] (key)}
+      <Button variant={mode === key ? 'secondary' : 'outline'} class="aria-pressed:border-foreground" aria-pressed={mode === key} onclick={() => (mode = key)}>
+        {#if mode === key}<Check aria-hidden="true" />{/if}{label}
+      </Button>
+    {/each}
     <Button variant="ghost" disabled={query.loading} onclick={() => query.load()}>Neu laden</Button>
   </div>
   {#if query.failure}<div class="mb-3"><Notice tone="error">{query.failure.message}</Notice></div>{/if}
@@ -65,7 +68,7 @@
           <a class="inline-flex min-h-10 items-center text-sm underline underline-offset-2" href={appHref(prefix, '/geraete/liste')}>Zuordnung ändern</a>
         </div>
         {#if mode === 'diagramm'}
-          <FlowDiagram {diagram} title={z.name} />
+          <FlowDiagram {diagram} title={z.name} fit />
         {:else}
           <ul class="m-0 grid list-none gap-1 p-0 text-sm" aria-label={`Verbindungen von ${z.name}`}>
             {#each diagram.edges as e, i (i)}

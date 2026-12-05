@@ -22,10 +22,16 @@ from tests.helpers import (
     create_device,
     create_device_command,
     create_zone,
+    role,
     user_with_permissions,
 )
 from thermoctl.auth.passwords import hash_password
-from thermoctl.db.models.device import Device, DeviceCapabilityLink
+from thermoctl.db.models.device import (
+    Device,
+    DeviceCapabilityLink,
+    ZoneDevice,
+    ZoneTemperatureSource,
+)
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.schedule import SchedulePoint
@@ -323,3 +329,20 @@ def create_command_log(session: Session, zone_name: str, device_name: str) -> Zo
     session.flush()
     return zone
 
+
+
+def create_plant_zone(session: Session, name: str) -> Zone:
+    """A zone with one temperature source, one window contact and one actuator.
+
+    The smallest set that makes all three stages of the plant diagram appear.
+    """
+    zone = create_zone(session, name)
+    source = create_temperature_device(session, f"{name}-fuehler")
+    session.add(ZoneTemperatureSource(zone_id=zone.id, device_id=source.id))
+    for suffix, code in (("fensterkontakt", "window_contact"), ("ventil", "actuator")):
+        device = create_device(session, f"{name}-{suffix}")
+        session.add(
+            ZoneDevice(zone_id=zone.id, device_id=device.id, device_role_id=role(session, code).id)
+        )
+    session.flush()
+    return zone

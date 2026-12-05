@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assignColumns, clip, COLUMN_GAP, edgeSentence, flowDiagram, layoutDiagram, MARGIN, NODE_WIDTH, plantDiagram, summary, toneOf } from '../src/lib/devices/diagram.ts';
+import { assignColumns, clip, COLUMN_GAP, edgeSentence, fitDiagram, flowDiagram, MIN_COLUMN_GAP, layoutDiagram, MARGIN, NODE_WIDTH, NODE_HEIGHT, plantDiagram, stackDiagram, summary, toneOf } from '../src/lib/devices/diagram.ts';
 import { bindableControllers, buttonBody, draftChanged, draftKey, draftOf } from '../src/lib/devices/buttons.ts';
 import type { FlowZone, PlantDevice, PlantZone } from '../src/lib/devices/types.ts';
 
@@ -127,4 +127,47 @@ test('Datenfluss: Trockenlauf-Hinweis im Alt-Wortlaut, ohne Übergabe zu behaupt
   const { readFileSync } = await import('node:fs');
   const panel = readFileSync(new URL('../src/lib/components/devices/DataFlowPanel.svelte', import.meta.url), 'utf8');
   assert.match(panel, /\{FLOW_NOTE\}/);
+});
+
+test('Gestapelt (schmal): alles untereinander in Stufenfolge, ein Pfeil je Stufe, nichts überdeckt sich', () => {
+  const layout = stackDiagram(plantDiagram(full));
+  assert.equal(layout.width, NODE_WIDTH + 2 * MARGIN);
+  assert.ok(layout.nodes.every((n) => n.x === MARGIN && n.y + n.height <= layout.height - MARGIN));
+  assert.deepEqual(
+    [...layout.nodes].sort((a, b) => a.y - b.y).map((n) => n.id),
+    ['source:1', 'window:2', 'zone:7', 'actuator:3', 'actuator:4', 'controller:5'],
+  );
+  const sorted = [...layout.nodes].sort((a, b) => a.y - b.y);
+  sorted.slice(1).forEach((n, i) => assert.ok(n.y >= sorted[i].y + sorted[i].height));
+  assert.deepEqual(layout.edges.map((e) => e.label), ['Messwert · Fensterzustand', 'Heizbefehl']);
+  // Der Pfeil steht zwischen den Stufen, nicht quer durch einen Kasten.
+  const node = (id: string) => layout.nodes.find((n) => n.id === id)!;
+  const x = MARGIN + 16;
+  assert.equal(layout.edges[0].path, `M ${x} ${node('window:2').y + NODE_HEIGHT} L ${x} ${node('zone:7').y}`);
+  assert.equal(layout.edges[1].path, `M ${x} ${node('zone:7').y + NODE_HEIGHT} L ${x} ${node('actuator:3').y}`);
+});
+
+test('Gestapelt: gestrichelt nur, wenn jede Verbindung der Stufe fehlt', () => {
+  const none = stackDiagram(plantDiagram({ ...full, temperature_sources: [], window_contacts: [], actuators: [], controllers: [] }));
+  assert.deepEqual(none.edges.map((e) => [e.label, e.dashed]), [['Messwert fehlt', true], ['Heizbefehl fehlt', true]]);
+  assert.deepEqual(stackDiagram(plantDiagram(full)).edges.map((e) => e.dashed), [false, false]);
+});
+
+test('Breit, aber knapp: engere Spaltenabstände statt abgeschnitten; Schrift und Kästen bleiben', () => {
+  const d = plantDiagram(full);
+  const roomy = layoutDiagram(d);
+  assert.deepEqual(fitDiagram(d, 2000), roomy);
+  assert.deepEqual(fitDiagram(d, 0), roomy); // noch nicht gemessen
+  const tight = fitDiagram(d, 932);
+  assert.equal(tight.width, 932);
+  assert.ok(tight.nodes.every((n) => n.width === NODE_WIDTH));
+  assert.equal(new Set(tight.nodes.map((n) => n.x)).size, 3);
+  assert.equal(fitDiagram(d, 2 * MARGIN + 3 * NODE_WIDTH + 2 * MIN_COLUMN_GAP - 1).width, NODE_WIDTH + 2 * MARGIN);
+});
+
+test('Gestapelt: ein Gerät ohne Verbindung sagt das selbst, sonst liest es sich wie ein weiterer Aktor', () => {
+  const quiet = { ...full, controllers: [dev(5, 'Taster', { capabilities: [] })] };
+  const detail = (id: string) => stackDiagram(plantDiagram(quiet)).nodes.find((n) => n.id === id)!.detail;
+  assert.equal(detail('controller:5'), 'zeigt an, steuert nichts');
+  assert.equal(detail('actuator:3'), 'temperature');
 });

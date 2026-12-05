@@ -2,6 +2,17 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Anlagenbild: schmal gestapelt statt verkleinert
+
+Entscheidung: Passt die dreispaltige Zeichnung nicht in ihre Fläche, rücken erst die Spalten
+zusammen (bei 1280 px nötig); reicht das nicht, stehen die Stufen
+untereinander (`fitDiagram`, ein beschrifteter Pfeil je Stufe); gemessen wird die Breite der
+Fläche, nicht des Fensters. Nicht verkleinert und nicht als zweite HTML-Darstellung. Der
+Datenfluss behält das seitliche Rollen, weil dort die einzelne Verbindung zählt. Zustände stehen
+als `Notice`, nie als umrandete Pille; die gewählte Darstellung trägt Haken und
+`aria-pressed:border-foreground` (wie im Wochenplan).
+Grund: Verkleinert auf 390 px wäre die Schrift etwa 4 px groß gewesen (Karten 074D1B41, 01A55B92).
+
 ## 2026-12-05 · Eine Wortquelle für Raumkarte und Kiosk
 
 Entscheidung: `statusOf()` in `frontend/src/lib/status-words.ts` ist die einzige Quelle der
