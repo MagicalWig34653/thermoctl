@@ -893,7 +893,7 @@ def test_rooms_router_carries_csrf_protection() -> None:
 
 
 def _vor_dem_schreiben(
-    session: Session, zone_id: int, mode_id: int, sql: str
+    session: Session, zone_id: int, mode_id: int, sql: str, ausloeser: str = ""
 ) -> Callable[[], None]:
     """Lässt eine zweite Anfrage genau zwischen Lesen und Schreiben dazwischenfunken.
 
@@ -908,9 +908,14 @@ def _vor_dem_schreiben(
     def hook(conn: Any, cursor: Any, statement: str, params: Any, context: Any, many: Any) -> None:
         text = " ".join(statement.split()).upper()
         schreibt = text.startswith(
-            ("INSERT INTO ZONE_SETPOINT", "UPDATE ZONE_SETPOINT", "DELETE FROM ZONE_SETPOINT")
+            (
+                "INSERT INTO ZONE_SETPOINT",
+                "UPDATE ZONE_SETPOINT",
+                "DELETE FROM ZONE_SETPOINT",
+                "SAVEPOINT",
+            )
         )
-        if fired or not schreibt:
+        if fired or not schreibt or not text.startswith(ausloeser):
             return
         fired.append(True)
         conn.exec_driver_sql(sql, (zone_id, mode_id))
@@ -920,23 +925,35 @@ def _vor_dem_schreiben(
 
 
 @pytest.mark.parametrize(
-    ("vorher", "dazwischen", "wert", "erwartet"),
+    ("vorher", "dazwischen", "wert", "erwartet", "ausloeser"),
     [
         # Die Zeile fehlt beim Lesen; eine gleichzeitige Anfrage legt sie an -> Primärschlüssel.
         (None, "INSERT INTO zone_setpoint (zone_id, setpoint_mode_id, temperature_c) "
-               "VALUES (?, ?, 19.0)", "22.5", "22.5"),
+               "VALUES (?, ?, 19.0)", "22.5", "22.5", ""),
+        # Dasselbe, aber die andere Anfrage kommt erst vor dem INSERT -> der INSERT scheitert,
+        # das UPDATE wird wiederholt (die Zeile entsteht vor dem Savepoint).
+        (None, "INSERT INTO zone_setpoint (zone_id, setpoint_mode_id, temperature_c) "
+               "VALUES (?, ?, 19.0)", "22.5", "22.5", "SAVEPOINT"),
         # Die Zeile ist beim Lesen da; eine gleichzeitige Anfrage löscht sie -> Ändern ins Leere.
         ("21.0", "DELETE FROM zone_setpoint WHERE zone_id = ? AND setpoint_mode_id = ?",
-         "22.5", "22.5"),
+         "22.5", "22.5", ""),
         # Dasselbe beim Löschen: zwei Löschungen derselben Zeile.
         ("21.0", "DELETE FROM zone_setpoint WHERE zone_id = ? AND setpoint_mode_id = ?",
-         None, None),
+         None, None, ""),
+        # Gleicher Wert wie gespeichert: nichts zu schreiben.
+        ("22.5", "SELECT ?, ?", "22.5", "22.5", "UPDATE ZONE_SETPOINT"),
     ],
-    ids=["gleichzeitig-angelegt", "gleichzeitig-geloescht-dann-gesetzt", "doppelt-geloescht"],
+    ids=[
+        "gleichzeitig-angelegt",
+        "insert-verliert",
+        "gleichzeitig-geloescht-dann-gesetzt",
+        "doppelt-geloescht",
+        "unveraendert",
+    ],
 )
 def test_set_mode_setpoint_concurrent_write_is_never_500(
     client_als: Als, session: Session, vorher: str | None, dazwischen: str,
-    wert: str | None, erwartet: str | None,
+    wert: str | None, erwartet: str | None, ausloeser: str,
 ) -> None:
     zone = _raum(session)
     mode = _mode(session, "tag")
@@ -948,7 +965,7 @@ def test_set_mode_setpoint_concurrent_write_is_never_500(
     client = client_als(ALLES)
     if "sqlite" not in session.get_bind().dialect.name:
         dazwischen = dazwischen.replace("?", "%s")
-    weg = _vor_dem_schreiben(session, zone.id, mode.id, dazwischen)
+    weg = _vor_dem_schreiben(session, zone.id, mode.id, dazwischen, ausloeser)
     try:
         response = _call(client, "PUT", f"/ui-api/rooms/{zone.id}/modes/{mode.id}/setpoint",
                          {"temperature_c": wert})
