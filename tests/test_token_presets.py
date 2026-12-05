@@ -7,6 +7,7 @@ from thermoctl.domain.token_presets import (
     PRESETS,
     READ_ONLY,
     READ_WRITE,
+    TENANT,
     preset_permissions,
 )
 
@@ -25,8 +26,8 @@ def test_read_write_is_read_only_plus_the_writing_mcp_permissions() -> None:
     }
 
 
-def test_the_preset_table_names_both_presets() -> None:
-    assert PRESETS == {"read_only": READ_ONLY, "read_write": READ_WRITE}
+def test_the_preset_table_names_all_presets() -> None:
+    assert PRESETS == {"read_only": READ_ONLY, "read_write": READ_WRITE, "tenant": TENANT}
 
 
 @pytest.mark.parametrize(

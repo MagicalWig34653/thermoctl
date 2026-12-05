@@ -13,6 +13,7 @@ from thermoctl.auth.tokens import resolve_token
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.engine import create_engine_from_settings, session_factory, session_scope
+from thermoctl.db.models.change_log import ChangeLog
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.device import Device, DeviceCapabilityLink
 from thermoctl.db.models.lookup import DeviceCapability, Integration, SensorStatus
@@ -1100,6 +1101,15 @@ def revert_change(
     and the entry is marked as settled (an exception would roll that marking back).
     """
     token, principal = _log_in(session, plaintext)
+    # Ein Eintrag zu einem Raum, den das Token nicht sieht, ist wie keiner: Sonst verriete
+    # die Rechtemeldung der Domäne Raumnummer und Art einer fremden Änderung.
+    entry = session.get(ChangeLog, change_id)
+    if (
+        entry is not None
+        and entry.zone_id is not None
+        and not has_permission(principal, "zone.read", entry.zone_id)
+    ):
+        raise change_log_domain.ChangeNotFound(f"Die Änderung {change_id} gibt es nicht.")
     try:
         view = change_log_domain.revert_change(
             session, principal, change_id, force=force, actor=_actor(principal, token)

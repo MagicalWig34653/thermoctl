@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **thermoctl-mcp für Mieter (Karte C6CECDCD):** Vorauswahl „Mieter“, alle 31 Werkzeuge mit
+  Mieterkonto geprüft (`tests/test_mcp_tenant.py`), Sperren eines Kontos widerruft Token und
+  OAuth, Hinweis bei der Zustimmung ([MCP-Server](mcp.md), „Mieterzugang“). **Offen:** Zugang
+  von außen (Identitätsnachweis am Proxy).
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
@@ -954,7 +958,7 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
 
 ### REST, MCP und OAuth
 
-- **REST** `/api/v1/...` mit Bearer-Token (Presets Read-only/Read-write, `control.arm` in keinem, `control.disarm` für
+- **REST** `/api/v1/...` mit Bearer-Token (Presets Read-only/Read-write/Mieter, `control.arm` in keinem, `control.disarm` für
   `force_dry_run`); jeder Endpunkt steht in `docs/api.md` (Wächtertest). **MCP** (Werkzeuge in `docs/mcp.md`, Zahl per
   Test geprüft) per stdio oder HTTP (`THERMOCTL_MCP_MODE` = `off` Vorgabe / `path` / `port`, `MCP_PATH`, `MCP_PORT`,
   `PUBLIC_URL`, `MCP_PUBLIC_URL`; Start bricht bei Fehlkonfiguration ab).
