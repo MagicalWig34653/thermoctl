@@ -106,6 +106,10 @@ def test_invalid_entry_saves_nothing_and_marks_the_field(admin_page: Page, room_
     card.get_by_role("button", name="Speichern").click()
     expect(card.get_by_text("Bitte eine Temperatur wie 21,5 eingeben.")).to_be_visible()
     expect(nacht).to_have_attribute("aria-invalid", "true")
+    # Der Fehlerrahmen gewinnt gegen die Markierung „geändert“: „Nacht“ ist ungültig und
+    # darf nicht denselben Rahmen tragen wie das nur geänderte, gültige „Tag“.
+    border = "el => getComputedStyle(el).borderTopColor"
+    assert nacht.evaluate(border) != tag.evaluate(border)
 
     admin_page.reload()
     card = _modes_card(admin_page)

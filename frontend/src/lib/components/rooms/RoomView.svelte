@@ -541,10 +541,11 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <label for={`m-${mode.mode_id}`} class="min-w-20 flex-1 text-sm {mode.is_current ? 'font-semibold' : ''}">{mode.name}{mode.is_current ? ' (aktiv)' : ''}</label>
                   {#if ui.modeSetpoints.show}
+                    <!-- Ein Fehler hat Vorrang: ein ungültiges Feld trägt den roten Rahmen, nicht die Markierung „geändert“. -->
                     <input
                       id={`m-${mode.mode_id}`}
                       class="h-10 w-24 rounded-lg border bg-background px-3 text-sm data-[changed=true]:border-2 data-[changed=true]:border-brand-ink aria-[invalid=true]:border-destructive"
-                      data-changed={modeDraftChanged(mode.temperature_c, drafts[mode.mode_id])}
+                      data-changed={!fieldInvalid(scope, 'temperature_c') && modeDraftChanged(mode.temperature_c, drafts[mode.mode_id])}
                       inputmode="decimal"
                       autocomplete="off"
                       placeholder="—"
