@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { modeSetpointChanges } from '../src/lib/rooms/logic.ts';
+import { modeDraftChanged, modeSetpointChanges } from '../src/lib/rooms/logic.ts';
 import type { ModeSetpoint } from '../src/lib/rooms/types.ts';
 
 // „Temperaturen je Modus“ hat einen Speichern-Knopf für den ganzen Block (Karte 9FE0676D):
@@ -44,4 +44,21 @@ test('eine ungültige Eingabe sperrt das Speichern des ganzen Blocks und nennt d
 
 test('Entwürfe zu Modi, die es nicht mehr gibt, werden übergangen', () => {
   assert.deepEqual(modeSetpointChanges(modes, { 99: '20' }), { changes: [], invalid: [] });
+});
+
+// Offene Änderungen sind am Feld zu sehen (Abnahme f-7137afa3, B3): markiert wird nur, was
+// sich vom gespeicherten Wert unterscheidet oder ungültig ist.
+test('ein Feld ohne Entwurf oder mit gleichem Wert gilt nicht als geändert', () => {
+  assert.equal(modeDraftChanged('21.00', undefined), false);
+  assert.equal(modeDraftChanged('21.00', '21,0'), false);
+  assert.equal(modeDraftChanged('21.00', ' 21 '), false);
+  assert.equal(modeDraftChanged(null, ''), false);
+  assert.equal(modeDraftChanged(null, '  '), false);
+});
+
+test('ein anderer, ungültiger oder geleerter Wert gilt als geändert', () => {
+  assert.equal(modeDraftChanged('21.00', '21,5'), true);
+  assert.equal(modeDraftChanged('21.00', 'warm'), true);
+  assert.equal(modeDraftChanged('21.00', ''), true);
+  assert.equal(modeDraftChanged(null, '16'), true);
 });
