@@ -20,11 +20,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tests.helpers import create_settings, create_zone, sensor_status_of, source
-from thermoctl import app as app_modul
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.sensor_failure import SensorFailureEpisode, ZoneSensorFailureState
 from thermoctl.db.models.state import ZoneState
 from thermoctl.domain import emergency_operation
+from thermoctl.services import fault_dispatch
 
 NOW = datetime(2026, 10, 2, 12, 0, 0)
 
@@ -93,13 +93,13 @@ def test_sensor_notices_skip_a_zone_with_sensor_failure_enabled(session: Session
         )
     )
     session.flush()
-    previous = app_modul._sensor_states(session)
+    previous = fault_dispatch._sensor_states(session)
     for zone in (plain_zone, nb_zone):
         state = session.get(ZoneState, zone.id)
         assert state is not None
         state.sensor_status_id = sensor_status_of(session, "veraltet").id
 
-    notices = app_modul._sensor_notices(session, previous, setting_row)
+    notices = fault_dispatch._sensor_notices(session, previous, setting_row)
 
     assert len(notices) == 1
     assert notices[0].key == f"sensor:{plain_zone.id}"
@@ -113,7 +113,7 @@ def test_emergency_notices_entered_marks_melden_laeuft_and_plans_one_notice(
     zone = create_zone(session, "Flur")
     episode = _episode(session, zone)
 
-    notices = app_modul._emergency_notices(session, NOW, setting_row)
+    notices = fault_dispatch._emergency_notices(session, NOW, setting_row)
 
     assert len(notices) == 1
     assert notices[0].notice.key == f"notbetrieb:{episode.id}"
@@ -137,7 +137,7 @@ def test_emergency_notices_resolved_plans_one_entwarnung(session: Session) -> No
         ended_reason_code=emergency_operation.REASON_RUECKKEHR_ABGESCHLOSSEN,
     )
 
-    notices = app_modul._emergency_notices(session, NOW, setting_row)
+    notices = fault_dispatch._emergency_notices(session, NOW, setting_row)
 
     assert len(notices) == 1
     assert notices[0].notice.severity == "entwarnung"
@@ -159,13 +159,13 @@ def test_emergency_notices_deactivation_sends_no_entwarnung_but_closes_the_episo
         ended_reason_code=emergency_operation.REASON_DEAKTIVIERT,
     )
 
-    notices = app_modul._emergency_notices(session, NOW, setting_row)
+    notices = fault_dispatch._emergency_notices(session, NOW, setting_row)
 
     assert notices == []
     assert episode.notification_state == "entwarnung_gesendet"
 
     # A later, unrelated cycle must never retroactively send an Entwarnung.
-    again = app_modul._emergency_notices(session, NOW, setting_row)
+    again = fault_dispatch._emergency_notices(session, NOW, setting_row)
     assert again == []
 
 
@@ -175,7 +175,7 @@ def test_emergency_entered_notice_gets_an_audit_entry(session: Session) -> None:
     zone = create_zone(session, "Flur")
     episode = _episode(session, zone)
 
-    app_modul._emergency_notices(session, NOW, setting_row)
+    fault_dispatch._emergency_notices(session, NOW, setting_row)
 
     entry = session.scalar(select(AuditEvent))
     assert entry is not None

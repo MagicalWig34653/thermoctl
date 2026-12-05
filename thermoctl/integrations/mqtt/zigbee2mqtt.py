@@ -67,6 +67,14 @@ def request_topic(base: str) -> str:
     return f"{base.strip('/')}/bridge/request/networkmap"
 
 
+def health_request_topic(base: str) -> str:
+    return f"{base.strip('/')}/bridge/request/health_check"
+
+
+def health_response_topic(base: str) -> str:
+    return f"{base.strip('/')}/bridge/response/health_check"
+
+
 def bridge_reachable(payload: bytes) -> bool | None:
     """Tolerantly reads the known text and object forms of `bridge/state`."""
     try:

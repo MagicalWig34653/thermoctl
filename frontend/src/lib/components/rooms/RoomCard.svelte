@@ -4,14 +4,20 @@
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
   import { formatCelsius, formatTemperature } from '$lib/rooms/decimal';
-  import { formatInstant, measurementLine, plannedDiffers, roomStatus } from '$lib/rooms/logic';
+  import { cardEmergencyLine, formatInstant, measurementLine, plannedDiffers, roomStatus } from '$lib/rooms/logic';
   import type { Room } from '$lib/rooms/types';
+  import { windowWord } from '$lib/status-words';
   import DayTrack from './DayTrack.svelte';
 
   let { room, timezone, nowFraction, heading }: { room: Room; timezone: string; nowFraction: number; heading?: string } = $props();
   const { prefix, session } = useApp();
   const tenant = $derived(session.bootstrap?.ui_profile === 'tenant');
   const status = $derived(roomStatus(room, tenant));
+  const emergencyLine = $derived(cardEmergencyLine(room.emergency));
+  // Im Notbetrieb nennt das Kennzeichen die Stufe; das Fenster steht dann darunter (wie im Kiosk).
+  const windowText = $derived(
+    windowWord({ windowOpen: room.sensor.window_open === true, windowByTemperature: room.sensor.window_open_by_temperature, windowAlarm: room.sensor.window_alarm }),
+  );
   const line = $derived(measurementLine(room, tenant));
   const differs = $derived(plannedDiffers(room));
 </script>
@@ -24,7 +30,7 @@
 >
   <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
     <h3 class="max-w-full min-w-0 truncate text-base" title={heading ?? room.name}>{heading ?? room.name}</h3>
-    <Badge variant={status.attention ? 'destructive' : status.kind === 'heating' ? 'default' : 'secondary'} class="h-6 gap-1">
+    <Badge variant={status.attention ? 'destructive' : status.kind === 'heating' ? 'default' : 'secondary'} class="h-auto min-h-6 max-w-full shrink justify-start gap-1 text-left whitespace-normal">
       {#if status.kind === 'heating'}<Flame aria-hidden="true" />{:else if status.kind === 'window'}<Wind aria-hidden="true" />{:else if status.attention}<TriangleAlert aria-hidden="true" />{/if}
       {status.label}
     </Badge>
@@ -51,7 +57,8 @@
       <span class="inline-flex items-center gap-1 font-medium text-foreground"><Clock size={14} aria-hidden="true" />Übersteuert</span>
       {room.override.ends_at ? `bis ${formatInstant(room.override.ends_at, timezone)}` : 'ohne Ende'}
     {:else if room.operating_mode.code !== 'auto'}
-      {room.operating_mode.label}
+      <!-- Sagt das Kennzeichen schon „Betriebsart Aus“, nicht noch einmal „Aus“. -->
+      {status.kind === 'off' ? 'Frostschutz' : room.operating_mode.label}
     {:else}
       {room.setpoint.mode_name ?? room.setpoint.reason}
     {/if}
@@ -59,9 +66,13 @@
 
   <DayTrack segments={room.day_track} {nowFraction} compact />
 
-  {#if room.emergency}
+  {#if room.emergency && windowText}
+    <div class="flex items-center gap-1.5 text-xs text-destructive"><Wind size={14} aria-hidden="true" />{windowText}</div>
+  {/if}
+
+  {#if emergencyLine}
     <div class="flex items-center gap-1.5 text-xs text-destructive">
-      <TriangleAlert size={14} aria-hidden="true" />{room.emergency.headline}
+      <TriangleAlert size={14} aria-hidden="true" />{emergencyLine}
     </div>
   {/if}
 </a>

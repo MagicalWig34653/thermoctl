@@ -67,7 +67,7 @@ if [ "$(id -u)" = "0" ] && [ -z "${THERMOCTL_ENTRYPOINT_UNPRIVILEGED:-}" ]; then
     exec setpriv --reuid=thermoctl --regid=thermoctl --init-groups "$0"
 fi
 
-alembic upgrade head
+alembic -x container_start=1 upgrade head
 
 # Matter-Bridge (optional, experimentell): läuft als zusätzlicher Prozess neben thermoctl,
 # im selben Abbild und unter demselben unprivilegierten Benutzer. Sie spricht nur per MQTT
@@ -106,6 +106,13 @@ matter_bridge_starten() {
     # Der Speicher enthält die Schlüssel der gekoppelten Controller: Modus 700. Ein vom
     # Betreiber gesetztes MATTER_BRIDGE_STORAGE_DIR bleibt unangetastet.
     bridge_speicher="${MATTER_BRIDGE_STORAGE_DIR:-}"
+    speicher_ziel="${bridge_speicher:-$datenverzeichnis/matter-bridge}"
+    # Ein abgebrochenes `thermoctl datenpunkt wiederherstellen`: ein fehlender oder neu
+    # angelegter Speicher hieße eine neue Matter-Fabric.
+    if [ -e "${speicher_ziel%/}.restore-pending" ]; then
+        echo "thermoctl: Matter-Bridge nicht gestartet: Wiederherstellung ihres Speichers ist unvollständig. Denselben Aufruf 'thermoctl datenpunkt wiederherstellen' wiederholen. thermoctl läuft weiter." >&2
+        return 0
+    fi
     if [ -z "$bridge_speicher" ]; then
         bridge_speicher="$datenverzeichnis/matter-bridge"
         if ! { mkdir -p "$bridge_speicher" && chmod 700 "$bridge_speicher"; }; then

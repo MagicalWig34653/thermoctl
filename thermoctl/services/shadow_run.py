@@ -7,7 +7,7 @@ exact rows later become the basis for comparison against the old system (subproj
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -2296,12 +2296,15 @@ def cycle(
     session: Session,
     now: datetime,
     forecast: list[HourlyForecast] | None = None,
+    *,
+    on_zone_failure: Callable[[], None] | None = None,
 ) -> list[ShadowDecision]:
     """One shadow cycle over all zones — writes, but switches nothing.
 
     A zone whose processing fails does not hold up the others: each zone runs in its
     own savepoint, whose rollback on an exception only undoes its own incomplete
     changes — not the zones already processed successfully within the same call.
+    The optional observer records that the pass did not complete for every zone.
 
     `forecast` is fetched once, outside this function (`integrations.forecast`), and
     handed to every zone unchanged -- there is exactly one installation-wide location,
@@ -2317,6 +2320,8 @@ def cycle(
                 "Schattenzyklus für eine Zone gescheitert — übrige Zonen laufen weiter",
                 extra={"zone_id": zone.id},
             )
+            if on_zone_failure is not None:
+                on_zone_failure()
             continue
         results.append(row)
     return results

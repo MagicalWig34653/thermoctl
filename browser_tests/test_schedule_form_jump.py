@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from browser_tests.conftest import LiveServer
+from browser_tests.contrast import TEXT_CONTRAST
 from browser_tests.live_server import _live_server
 from browser_tests.seed import create_schedule_zone
 
@@ -78,3 +79,17 @@ def test_form_link_on_desktop(admin_page: Page, live_server: LiveServer) -> None
     expect(admin_page.get_by_role("heading", name="Neue Zeit anlegen")).to_be_focused()
     _shot(admin_page, "desktop-formular.png")
     assert re.search(r"/app/", admin_page.url)
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_form_link_is_legible_in_light_and_dark(
+    admin_page: Page, live_server: LiveServer, scheme: str
+) -> None:
+    """Der Link steht in Akzentfarbe; im Dunkeln lag Türkis auf fast Schwarz bei 3,6:1."""
+    admin_page.emulate_media(color_scheme=scheme)  # type: ignore[arg-type]
+    admin_page.set_viewport_size(PHONE)
+    _open_plan(admin_page, live_server, f"Kontrast-Raum {scheme}")
+    link = admin_page.get_by_test_id("new-time-jump")
+    expect(link).to_be_visible()
+    ratio = link.evaluate(TEXT_CONTRAST)
+    assert ratio >= 4.5, f"Link „Zeit per Formular anlegen“ ({scheme}): {ratio:.2f}:1"

@@ -8,7 +8,7 @@ Two conditions, both anlagenweit configurable, both have to hold at once:
   ("unter", not "höchstens").
 
 This module only ever answers the question "should an alarm be raised right now" --
-`state.py`/`app.py::_window_alarm_notices` turns the answer into the same
+`state.py`/`services/fault_dispatch.py::_window_alarm_notices` turns the answer into the same
 "only the transition, with an all-clear" notice shape every other fault kind in this
 codebase already uses (see `domain.fault_notice.stuck_sensor_notice`).
 

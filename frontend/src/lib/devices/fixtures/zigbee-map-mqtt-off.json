@@ -1,11 +1,17 @@
 {
   "mqtt_enabled": false,
+  "source": {
+    "kind": "local",
+    "host": null
+  },
   "state": "none",
   "taken_at": null,
   "requested_at": null,
   "next_request_at": null,
   "min_interval_s": 300,
   "error": null,
+  "error_source": null,
+  "error_code": null,
   "summary": {
     "nodes": 0,
     "routers": 0,

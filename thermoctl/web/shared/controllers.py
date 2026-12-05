@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Steuergeraete-Seite: Zonen-/Geraeteauswahl und Rechtepruefung -- geteilt von den /ui-api-Endpunkten."""
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from thermoctl.db.models.device import (
@@ -14,9 +14,13 @@ from thermoctl.db.models.device import (
 )
 from thermoctl.db.models.lookup import ChannelKind, ControllerCommand, DeviceRole
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain.authz import require, visible_zones
+from thermoctl.domain.authz import has_permission, require, visible_zones
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.wall_controller import seen_actions
+from thermoctl.domain.wall_controller_channels import (
+    NOT_SENT_EXTERNAL,
+    write_block,
+)
 
 
 def zones_with_permission(session: Session, principal: Principal, permission: str) -> list[Zone]:
@@ -129,3 +133,77 @@ def managed_device(session: Session, principal: Principal, device_id: int) -> De
     if device is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Bediengerät nicht gefunden")
     return device
+
+
+def channel_note(session: Session, channel: ControllerChannel, device: Device, kind_code: str) -> str | None:
+    """Der Hinweis an einem gespeicherten Kanal, wenn er nicht tut, was er verspricht."""
+    if channel.direction != "write":
+        return None
+    blocked = write_block(session, device, channel.property_name, kind_code)
+    if blocked is None and device.is_external_zigbee:
+        return NOT_SENT_EXTERNAL
+    return blocked
+
+
+def _device_zone_ids(session: Session, device_id: int) -> set[int]:
+    return set(session.scalars(
+        select(ZoneDevice.zone_id).where(ZoneDevice.device_id == device_id).union(
+            select(ZoneTemperatureSource.zone_id).where(ZoneTemperatureSource.device_id == device_id))
+    ))
+
+
+def _channel_access(session: Session, principal: Principal, channel: ControllerChannel, permission: str) -> bool:
+    """Ein Bediengerät: das Recht in einem seiner Bediengeräte-Räume (wie `managed_device`) --
+    ein Raum, in dem es nur misst, genügt nicht. Sonst in einem seiner Räume, ohne Raum
+    anlagenweit."""
+    zone_ids = set(session.scalars(
+        select(ZoneDevice.zone_id).join(DeviceRole).where(
+            ZoneDevice.device_id == channel.device_id, DeviceRole.code == "controller")
+    )) or _device_zone_ids(session, channel.device_id)
+    if not zone_ids:
+        return has_permission(principal, permission)
+    return any(has_permission(principal, permission, zone_id) for zone_id in zone_ids)
+
+
+def may_remove_channel(session: Session, principal: Principal, channel: ControllerChannel) -> bool:
+    """`device.manage` am Gerät, und am Zielraum, falls der Kanal einen nennt."""
+    return _channel_access(session, principal, channel, "device.manage") and (
+        channel.zone_id is None or has_permission(principal, "device.manage", channel.zone_id)
+    )
+
+
+def orphaned_channels(session: Session, principal: Principal) -> list[tuple[ControllerChannel, Device, str, str]]:
+    """Gespeicherte Kanäle, die die Seite an keinem Feld zeigt: (Kanal, Gerät, Art, Hinweis).
+
+    Entweder ist das Gerät nirgends mehr Bediengerät, oder es meldet das Feld nicht mehr
+    (bzw. nicht mehr in dieser Richtung). Melden statt löschen -- entfernt wird von Hand.
+    """
+    controller_ids = set(session.scalars(
+        select(ZoneDevice.device_id).join(DeviceRole).where(DeviceRole.code == "controller")))
+    listed = {
+        (prop.device_id, prop.name, direction)
+        for prop in session.scalars(select(DeviceProperty).where(
+            or_(DeviceProperty.is_readable.is_(True), DeviceProperty.is_writable.is_(True))))
+        for direction, ok in (("read", prop.is_readable), ("write", prop.is_writable))
+        if ok and prop.device_id in controller_ids
+    }
+    rows = session.execute(
+        select(ControllerChannel, Device, ChannelKind.code)
+        .join(Device, Device.id == ControllerChannel.device_id)
+        .join(ChannelKind, ChannelKind.id == ControllerChannel.kind_id)
+        .order_by(Device.display_name, ControllerChannel.property_name)
+    )
+    found = []
+    for channel, device, kind_code in rows:
+        if (device.id, channel.property_name, channel.direction) in listed:
+            continue
+        if not _channel_access(session, principal, channel, "device.read"):
+            continue
+        if channel.direction == "read":
+            # `apply_read_channels` fragt nicht nach der Rolle: Der Kanal ist nicht tot.
+            note = "Er wirkt weiter, sobald das Gerät diesen Wert meldet."
+        else:
+            # Nie leer: Ein Schreibkanal ohne Platz ist immer gesperrt (`write_block`).
+            note = channel_note(session, channel, device, kind_code) or ""
+        found.append((channel, device, kind_code, note))
+    return found

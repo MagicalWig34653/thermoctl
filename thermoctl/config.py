@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     secret_key: SecretStr = Field(min_length=32)
     bind_host: str = "0.0.0.0"  # noqa: S104 — intentional in the container
     bind_port: int = 8000
+    gateway_health_port: int | None = Field(default=None, ge=1, le=65535)
+    gateway_health_window_seconds: int = Field(default=600, ge=1)
+    # A primary broker without Zigbee2MQTT can still carry HA or Matter traffic.
+    gateway_health_require_local_zigbee: bool = True
     # Path prefix the interface is served under -- e.g. behind a reverse proxy that
     # publishes it below a path instead of at the domain root. The motivating case is
     # running as a Home Assistant add-on: Home Assistant's Ingress proxies the
@@ -114,6 +118,7 @@ class Settings(BaseSettings):
     z2m_external_base_topic: str = "zigbee2mqtt"
     z2m_external_devices: tuple[str, ...] = ()
     z2m_external_allow_switching: bool = False
+    fleet_zigbee_snapshot: Path | None = None
 
     matter_bridge: str = "off"
     matter_bridge_storage_dir: Path | None = None
@@ -332,6 +337,20 @@ class Settings(BaseSettings):
         user = f"{self.mqtt_username}@" if self.mqtt_username else ""
         host = self.mqtt_host or "<nicht konfiguriert>"
         return f"{log}://{user}{host}:{self.mqtt_port}"
+
+
+def meross_credentials_configured(settings: Settings) -> bool:
+    """Whether a Meross account is set up at all -- email **and** password.
+
+    The single place both `services/shadow_loop.py` (whether the loop is needed) and
+    `domain/interfaces.py` (whether the interfaces page may call the reconciliation
+    "running") ask this question, so they cannot drift apart on what "configured"
+    means. An email without a password, or the reverse, cannot sign in -- reporting
+    such a half-entered account as configured would be wrong in both places. Lives
+    here rather than in `integrations/meross.py` so the domain need not import the
+    integration (Entflechten L3, B8).
+    """
+    return settings.meross_email is not None and settings.meross_password is not None
 
 
 @lru_cache

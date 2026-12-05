@@ -48,8 +48,8 @@ Benutzer würde diese Grenzen wieder zusammenlegen.
 
 Die folgende Aufstellung ist aus den Topic-Erzeugern in
 `thermoctl/integrations/mqtt/zigbee2mqtt.py`,
-`thermoctl/integrations/mqtt/commands.py` und
-`thermoctl/integrations/mqtt/publication.py` sowie den Veröffentlichungsstellen in
+`thermoctl/integrations/mqtt/commands.py`,
+`thermoctl/domain/mqtt_topics.py` und `thermoctl/integrations/mqtt/publication.py` sowie den Veröffentlichungsstellen in
 `thermoctl/services/publishing.py` und `thermoctl/integrations/actuators.py` abgeleitet.
 `<basis>` bedeutet `THERMOCTL_MQTT_BASE_TOPIC`, `<präfix>` bedeutet
 `THERMOCTL_MQTT_PREFIX`.
@@ -57,6 +57,8 @@ Die folgende Aufstellung ist aus den Topic-Erzeugern in
 | Zugang | Operation | Topics, die der aktuelle Code tatsächlich braucht |
 |---|---|---|
 | thermoctl | abonnieren | `<basis>/bridge/devices`, `<basis>/bridge/state`, `<basis>/+`, `<basis>/+/availability`, `<basis>/bridge/response/networkmap` |
+| thermoctl (Gateway-Updateprüfung für Zigbee) | abonnieren | `<basis>/bridge/response/health_check` |
+| thermoctl (Gateway-Updateprüfung für Zigbee) | veröffentlichen | `<basis>/bridge/request/health_check` |
 | thermoctl | abonnieren | `<präfix>/zones/+/command/+`, `<präfix>/zones/+/command/+/+` |
 | thermoctl | veröffentlichen | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#`, `<präfix>/matter/config` (welche Funktionen die Matter-Bridge anbietet, retained; die Bridge muss es abonnieren dürfen) |
 | thermoctl | veröffentlichen | `<basis>/+/set` für Anzeige-, Sollwert- und Schaltbefehle an Zigbee2MQTT-Geräte |
@@ -166,7 +168,9 @@ Start des thermoctl-Containers wirksam.
 
 Der externe Broker ist eine Vertrauensgrenze. Das thermoctl-Konto erhält Leserechte nur für
 `<basis>/bridge/devices`, `<basis>/bridge/state`, die ausgewählten `<basis>/<gerät>` und
-deren `/availability`. Für Schaltbetrieb erhält es zusätzlich Schreibrechte auf
+deren `/availability`. Bei aktivierter Gateway-Updateprüfung kommen die beiden
+Health-Topics aus der Tabelle hinzu, mit Schreibrecht für thermoctl auf der Anfrage und
+für Zigbee2MQTT auf der Antwort. Für Schaltbetrieb erhält thermoctl zusätzlich Schreibrechte auf
 `<basis>/<aktor>/set` der ausgewählten Aktoren. Nur Zigbee2MQTT darf die Gerätezustände und
 Brückenmeldungen schreiben. Die Zertifikatsprüfung erwartet, dass der konfigurierte DNS-Name
 bzw. die IP im Zertifikat eingetragen ist.
@@ -521,3 +525,21 @@ Eine gelöschte Zone bekommt die leere Nutzlast auf ihrem Config-Topic. Der Wech
 in den Trockenlauf meldet dagegen **nicht** ab — er benennt nur um. Abmelden und
 Neuanmelden bei jedem Umschalten ließe die Entität in Home Assistant kurz verschwinden, und
 Verlaufsdaten und Automatisierungen liefen dort ins Leere.
+
+
+## Zigbee-Netzkarte für Fleet
+
+Auf einem registrierten Fleet-Gateway kann thermoctl die zuletzt empfangene Zigbee-Topologie
+für den lokalen Gateway-Agenten ablegen. Setze dazu `THERMOCTL_FLEET_ZIGBEE_SNAPSHOT` auf eine
+Datei im bereits gemeinsam eingebundenen Datenverzeichnis. Ist das Hostverzeichnis
+`/var/lib/thermoctl` in thermoctl unter `/data` eingehängt, trägt die Variable den Wert
+`/data/zigbee-topology.json`. Der Gateway-Agent liest dieselbe Datei standardmäßig unter
+`/var/lib/thermoctl/zigbee-topology.json`. thermoctl benötigt Schreibrechte, der Agent Lese-
+und Zugriffsrechte auf das Verzeichnis.
+
+Mit dieser Einstellung fragt thermoctl das Netz stündlich beim konfigurierten Zigbee2MQTT ab.
+Der automatische und der manuelle Abruf verwenden dieselbe Sperre von 300 Sekunden je Prozess.
+Bei Ausfall des Brokers bleibt der Zeitpunkt des letzten erfolgreichen Abrufs sichtbar.
+Der Agent überträgt die anonymen Rollen, Entfernungen und LQI-Werte sowie die Verbindungen per
+bestehender Gateway-Authentifizierung. Die Nummer eines Geräts ist nur innerhalb einer Karte
+gültig. Namen, Adressen, Modelle, Räume und letzte Gerätemeldungen bleiben in thermoctl.

@@ -10,6 +10,8 @@ import aiomqtt
 
 from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, Settings
 from thermoctl.integrations.mqtt.zigbee2mqtt import (
+    health_request_topic,
+    health_response_topic,
     namespaced_device_id,
     request_topic,
     subscriptions,
@@ -57,6 +59,7 @@ class MqttClient:
         extra_subscriptions: list[str] | None = None,
         external: bool = False,
         on_disconnect: Callable[[], None] | None = None,
+        check_coordinator: bool = False,
     ) -> None:
         """`switching_allowed` is the hard limit of the dry run -- for switching.
 
@@ -76,6 +79,9 @@ class MqttClient:
         self._settings = settings
         self._external = external
         self._on_disconnect = on_disconnect
+        base = settings.z2m_external_base_topic if external else settings.mqtt_base_topic
+        self._health_request_topic = health_request_topic(base) if check_coordinator else None
+        self._health_subscriptions = [health_response_topic(base)] if check_coordinator else []
         self._host = settings.z2m_external_host if external else settings.mqtt_host
         self._port = settings.z2m_external_port if external else settings.mqtt_port
         self._client_id = (
@@ -145,12 +151,17 @@ class MqttClient:
                 f"{base}/bridge/state",
                 # Answer to our own network-map request (`request_topic`), nothing else.
                 f"{base}/bridge/response/networkmap",
+                *self._health_subscriptions,
                 *(f"{base}/{name}" for name in settings.z2m_external_devices),
                 *(f"{base}/{name}/availability" for name in settings.z2m_external_devices),
             ]
         if settings.z2m_external_host is not None:
             return self._extra_subscriptions
-        return [*subscriptions(settings.mqtt_base_topic), *self._extra_subscriptions]
+        return [
+            *subscriptions(settings.mqtt_base_topic),
+            *self._extra_subscriptions,
+            *self._health_subscriptions,
+        ]
 
     async def run(self) -> None:
         """Receives messages and reconnects indefinitely after errors."""
@@ -239,9 +250,10 @@ class MqttClient:
         under the same lock as the valve command.
         """
         if self._external:
-            if topic == request_topic(self._settings.z2m_external_base_topic):
-                # The network-map request is a plain read request, no command: it needs
-                # neither switching rights nor an allowlisted device.
+            if topic in (
+                request_topic(self._settings.z2m_external_base_topic), self._health_request_topic
+            ):
+                # These reads require neither switching rights nor an allowlisted device.
                 if switches or retained:
                     return False
             else:

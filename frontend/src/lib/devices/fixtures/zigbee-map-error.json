@@ -1,11 +1,17 @@
 {
   "mqtt_enabled": true,
+  "source": {
+    "kind": "local",
+    "host": null
+  },
   "state": "error",
   "taken_at": "2026-12-02T05:00:00Z",
   "requested_at": "2026-12-02T05:06:00Z",
   "next_request_at": "2026-12-02T05:11:00Z",
   "min_interval_s": 300,
   "error": "Network map request failed: coordinator did not respond",
+  "error_source": "zigbee2mqtt",
+  "error_code": null,
   "summary": {
     "nodes": 12,
     "routers": 4,

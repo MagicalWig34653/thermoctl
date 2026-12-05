@@ -393,12 +393,14 @@
             <div
               class="pointer-events-none absolute inset-y-0.5 z-20 grid place-items-center overflow-hidden rounded-md border-2 border-dashed text-xs font-semibold {s.valid
                 ? 'border-foreground bg-foreground/15'
-                : 'border-destructive bg-destructive/20 text-destructive'}"
+                : 'border-destructive bg-destructive/20 text-destructive-ink'}"
               style={box(p.start, p.end)}
               data-testid="gesture-ghost"
               data-valid={s.valid}
             >
-              <span class="truncate px-1"
+              <!-- Die Vorschau liegt halbdurchsichtig über farbigen Blöcken; die Beschriftung trägt deshalb
+                   einen eigenen, deckenden Grund (Kontrast 4,5:1 über jeder Blockfarbe, hell und dunkel). -->
+              <span class="max-w-full truncate rounded-sm bg-background px-1"
                 >{s.valid ? `${s.copy ? 'Kopie · ' : ''}${range(s)}` : 'Besetzt'}</span
               >
             </div>
@@ -407,12 +409,15 @@
 
         {#if ghost}
           {#each onDay(ghostPieces, weekday) as p (p.start)}
+            <!-- Nur die Fläche pulsiert, nicht die Beschriftung: Bei halber Deckkraft fiele „Wird
+                 gespeichert“ über einer leeren hellen Spur auf rund 3,8:1. -->
             <div
-              class="pointer-events-none absolute inset-y-0.5 z-20 grid place-items-center overflow-hidden rounded-md border-2 border-dashed border-foreground bg-foreground/10 text-xs font-semibold motion-safe:animate-pulse"
+              class="pointer-events-none absolute inset-y-0.5 z-20 grid place-items-center overflow-hidden rounded-md border-2 border-dashed border-foreground text-xs font-semibold"
               style={box(p.start, p.end)}
               data-testid="pending-ghost"
             >
-              <span class="truncate px-1">{ghost.label}</span>
+              <span class="absolute inset-0 bg-foreground/10 motion-safe:animate-pulse" aria-hidden="true"></span>
+              <span class="relative max-w-full truncate rounded-sm bg-background px-1">{ghost.label}</span>
             </div>
           {/each}
         {/if}

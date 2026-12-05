@@ -86,17 +86,21 @@
 {:else if tile.kind === 'system'}
   {@const rows = actuationRows(data.actuation)}
   {@const headline = actuationHeadline(data.actuation)}
-  <TileCard {title} subtitle={headline.text} icon={ShieldCheck} testid="tile-system">
-    <dl class="m-0 grid gap-2">
-      {#each rows as row (row.id)}
-        <div class="rounded-lg bg-muted/60 px-3 py-2" data-testid={`tile-system-${row.id}`}>
-          <dt class="flex items-center gap-1 text-xs text-muted-foreground">{row.title}<HelpTip term={row.help} /></dt>
-          <dd class="m-0 flex items-center gap-2 text-sm font-medium"><span class="size-2 shrink-0 rounded-full {dot[row.tone]}" aria-hidden="true"></span>{row.value}</dd>
-        </div>
-      {/each}
-    </dl>
-    <Button href={appHref(prefix, DESTINATION_PATHS.operation)} variant="outline" class="mt-auto w-full">Betrieb öffnen</Button>
-  </TileCard>
+  <!-- Breit (ganze Zeile im Standardlayout): die drei Zustände nebeneinander, der Knopf
+       nur so breit wie seine Beschriftung; schmal wie bisher untereinander. -->
+  <div class="@container h-full">
+    <TileCard {title} subtitle={headline.text} icon={ShieldCheck} testid="tile-system">
+      <dl class="m-0 grid gap-2 @2xl:grid-cols-3">
+        {#each rows as row (row.id)}
+          <div class="rounded-lg bg-muted/60 px-3 py-2" data-testid={`tile-system-${row.id}`}>
+            <dt class="flex items-center gap-1 text-xs text-muted-foreground">{row.title}<HelpTip term={row.help} /></dt>
+            <dd class="m-0 flex items-center gap-2 text-sm font-medium"><span class="size-2 shrink-0 rounded-full {dot[row.tone]}" aria-hidden="true"></span>{row.value}</dd>
+          </div>
+        {/each}
+      </dl>
+      <Button href={appHref(prefix, DESTINATION_PATHS.operation)} variant="outline" class="mt-auto w-full @2xl:w-auto @2xl:self-end">Betrieb öffnen</Button>
+    </TileCard>
+  </div>
 {:else if tile.kind === 'controller'}
   <ControllerTile rooms={data.rooms} timezone={data.timezone} {title} />
 {:else if tile.kind === 'note'}

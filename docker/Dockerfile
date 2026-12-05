@@ -40,7 +40,11 @@ RUN pip install --no-cache-dir --prefix=/install ".[mcp]"
 
 FROM python:3.14-slim
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
-RUN useradd --system --create-home --uid 10001 thermoctl
+# Native Clients für konsistente MariaDB-Datenpunkte und deren Wiederherstellung.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends mariadb-client \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --create-home --uid 10001 thermoctl
 COPY --from=build /install /usr/local
 # Node-Laufzeit und Matter-Bridge, nur für die Bridge (THERMOCTL_MATTER_BRIDGE=on in
 # docker/entrypoint.sh). Beides gehört root und ist für den Dienstbenutzer nur lesbar.

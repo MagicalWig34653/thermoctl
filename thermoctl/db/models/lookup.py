@@ -138,6 +138,9 @@ CHANNEL_KINDS = [
     ("zone_setpoint", "Sollwert der Zone"),
     ("fixed", "Fester Wert"),
     ("operating_mode", "Betriebsart der Zone"),
+    # Karte 4214B981, Runde 2: Luftfeuchtigkeit eines Fühlers für die Fremdwert-Anzeige
+    # (`remote_humidity`); Migration `b7e2d4a1c9f3` ergänzt die Zeile in bestehenden Anlagen.
+    ("sensor_humidity", "Luftfeuchtigkeit eines Geräts"),
 ]
 ACTOR_SOURCES = [
     ("web", "Weboberfläche"),
@@ -222,4 +225,11 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     # zu können; `force_dry_run` im MCP-Server prüft deshalb dieses Recht und nicht
     # `control.arm`. Angehängt, nicht einsortiert (siehe oben).
     ("control.disarm", "Die Regelung in den Trockenlauf zurücknehmen", False),
+    # Das einzige Recht, das der Fernüberwachungs-Agent braucht: `GET /api/v1/health`
+    # liest Betriebszustand, nie Temperaturen, Sollwerte oder Zeitpläne.
+    ("health.read", "Betriebszustand für die Fernüberwachung lesen", False),
+    # Stellprobe aus der Ferne (Karte E5305D78): ein Ausgang, höchstens 5 Minuten, für
+    # das Token des Fleet-Agenten. Liest keine Messwerte; jede Regel steht in
+    # `domain/control_probe.py`. Angehängt, nicht einsortiert (siehe oben).
+    ("control.probe", "Stellprobe: einen Ausgang höchstens 5 Minuten einschalten", False),
 ]

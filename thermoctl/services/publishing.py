@@ -33,13 +33,13 @@ notice_enabled`.** That switch governs the generic delivery path (log and webhoo
 own visibility into the plant regardless of whether the operator also wants a
 webhook call for the same event, and turning the webhook off must not blind Home
 Assistant as a side effect. The gate is applied once, by the caller
-(`app.py::_shadow_loop`), only in front of the webhook path.
+(`services/shadow_loop.py::_shadow_loop`), only in front of the webhook path.
 """
 
 import json
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -50,8 +50,7 @@ from sqlalchemy.orm import Session
 from thermoctl import audit
 from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, get_settings
 from thermoctl.db.models.device import ControllerChannel, Device, DeviceProperty
-from thermoctl.db.models.lookup import ChannelKind, DeviceCapability, Integration, SensorStatus
-from thermoctl.db.models.measurement import Measurement
+from thermoctl.db.models.lookup import ChannelKind, Integration, SensorStatus
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.sensor_failure import (
     ActuatorDecision,
@@ -66,13 +65,24 @@ from thermoctl.domain import (
     integration_functions,
     sensor_failure_policy,
 )
+from thermoctl.domain.device_payloads import thermostat_payload, toggle_payload
 from thermoctl.domain.emergency_operation import STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG
 from thermoctl.domain.fault import OK
 from thermoctl.domain.fault_notice import (
     FaultNotice,
     command_failure_notice,
 )
-from thermoctl.domain.measurement_clock import not_in_future
+from thermoctl.domain.mqtt_topics import (
+    FaultNoticeTopics,
+    armed_topic,
+    availability_topic,
+    fault_notice_topics,
+    mode_topics,
+    outdoor_topic,
+    parameter_topics,
+    states_topics,
+    window_alarm_topics,
+)
 from thermoctl.domain.outdoor import outdoor_reading
 from thermoctl.domain.schedule import end_of_next_switch, resolved_setpoint, running_override
 from thermoctl.domain.self_regulating import (
@@ -82,7 +92,14 @@ from thermoctl.domain.self_regulating import (
     valve_commands,
 )
 from thermoctl.domain.switch_commands import switch_commands, thermostat_commands
-from thermoctl.domain.wall_controller_channels import may_be_written
+from thermoctl.domain.wall_controller_channels import (
+    REMOTE_DISPLAY_PROPERTIES,
+    channel_value,
+    display_companions,
+    echoed,
+    may_be_written,
+    write_block,
+)
 from thermoctl.domain.zone_settings import PARAMETERS, ControlParameters, control_parameters
 from thermoctl.integrations.actuators import (
     Actuator,
@@ -96,35 +113,25 @@ from thermoctl.integrations.actuators import (
     send_emergency_handover,
     send_emergency_restore,
     switching_allowed,
-    thermostat_payload,
 )
-from thermoctl.integrations.meross_mqtt import MerossCommandTransport, toggle_payload
+from thermoctl.integrations.meross_mqtt import MerossCommandTransport
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.mqtt.publication import (
     DiscoveryMessage,
-    FaultNoticeTopics,
     armed_discovery,
-    armed_topic,
-    availability_topic,
     boost_discovery,
     cancel_override_discovery,
     fault_notice_discovery,
-    fault_notice_topics,
     mode_discovery,
-    mode_topics,
     outdoor_discovery,
-    outdoor_topic,
     override_active_discovery,
     parameter_discovery,
-    parameter_topics,
-    states_topics,
     timestamp_discovery,
     window_alarm_discovery,
-    window_alarm_topics,
     window_temperature_detected_discovery,
     zone_discovery,
 )
-from thermoctl.services import cluster
+from thermoctl.services import cluster, control_probe
 from thermoctl.services.device_commands import (
     EXECUTED,
     FAILED,
@@ -181,6 +188,9 @@ class PublicationState:
     service_registered: bool = False
     external_zigbee_generation: int = 0
     controller_values: dict[int, object] = field(default_factory=dict)
+    # Je Gerät: wann ihm zuletzt Anzeigewerte geschickt wurden, weil es sich gerade meldete
+    # (`send_display_values_on_report`).
+    display_resent_at: dict[int, datetime] = field(default_factory=dict)
     # Per self-regulating valve, the (payload, armed, outcome) last **logged** --
     # sent, withheld, or attempted and failed. `outcome` had to join this key
     # because a matching (payload, armed) alone
@@ -346,7 +356,7 @@ async def send_window_alarm_notice(
     they are unrelated conditions and must never share one Home Assistant entity.
     The key carries a `fenster:` prefix instead of `sensor:` for exactly that
     reason; see `domain.fault_notice.window_alarm_notice` and
-    `app.py::_window_alarm_notices`.
+    `services/fault_dispatch.py::_window_alarm_notices`.
     """
     try:
         zone_id = int(notice.key.removeprefix("fenster:"))
@@ -461,7 +471,7 @@ async def cycle(
     `notices` collects any "Schaltbefehl gescheitert" transition raised this
     cycle -- appended to in place, the same object the caller passed in, so the
     return type stays `int` for every existing caller that does not care.
-    `app.py::_shadow_loop` passes its own list and dispatches what lands in it
+    `services/shadow_loop.py::_shadow_loop` passes its own list and dispatches what lands in it
     after this whole cycle's `session_scope` has closed, exactly like the sensor
     and bridge notices it already collects the same way.
 
@@ -1450,7 +1460,7 @@ def _latest_decision(session: Session, zone_id: int) -> tuple[bool, str] | None:
     """The most recent `heating`/`reason` this zone's control loop decided on.
 
     Not passed in: `shadow_run.cycle()` and this publication cycle are two separate
-    calls (see `app.py::_shadow_loop`), the same reason `_would_heat` above reads it
+    calls (see `services/shadow_loop.py::_shadow_loop`), the same reason `_would_heat` above reads it
     back from the database rather than taking it as a parameter. `None` when no
     decision has ever been logged for this zone -- a zone the control loop has never
     run for has nothing here to act on, and inventing a state (heating or not) would
@@ -1535,12 +1545,16 @@ async def _send_actuator_switches(
 
     for command in switch_commands(session, zone):
         device = command.device
+        # Stellprobe aus der Ferne (Karte E5305D78): only ever an additional ON for
+        # this one output, ended by time here -- see `domain/control_probe.py`.
+        output = control_probe.output_decision(session, zone, device.id, heating, reason, now)
+        output_heating, output_reason = output.heating, output.reason
         last_entry = state.switch_commands.get(device.id)
 
         if command.integration_code not in _WIRED_INTEGRATIONS:
             outcome = SUPPRESSED if not armed else FAILED
             _note_command_outcome(state, notices, session, device, outcome, setting_row)
-            new_entry = (heating, armed, outcome)
+            new_entry = (output_heating, armed, outcome)
             if new_entry == last_entry:
                 continue
             state.switch_commands[device.id] = new_entry
@@ -1559,7 +1573,7 @@ async def _send_actuator_switches(
                 zone=zone,
                 device=device,
                 command="switch",
-                payload=json.dumps({"state": "ON" if heating else "OFF"}),
+                payload=json.dumps({"state": "ON" if output_heating else "OFF"}),
                 outcome=outcome,
                 error=(
                     None
@@ -1569,17 +1583,17 @@ async def _send_actuator_switches(
                         "in dieser Fassung nicht verdrahtet"
                     )
                 ),
-                reason=reason,
+                reason=output_reason,
             )
             continue
 
-        if last_entry == (heating, armed, EXECUTED):
+        if last_entry == (output_heating, armed, EXECUTED):
             continue
 
         actuator: Actuator
         if command.integration_code == "zigbee2mqtt":
             actuator = Zigbee2MqttValve(session, client, base, _zigbee_address(device))
-            payload = json.dumps({"state": "ON" if heating else "OFF"})
+            payload = json.dumps({"state": "ON" if output_heating else "OFF"})
         else:
             # The only other member of `_WIRED_INTEGRATIONS`. `meross_transport` is
             # `None` when no account is configured, a backoff from an earlier
@@ -1600,11 +1614,14 @@ async def _send_actuator_switches(
                     else None
                 ),
             )
-            payload = json.dumps(toggle_payload(0, heating))
+            payload = json.dumps(toggle_payload(0, output_heating))
 
         _finish_database_work(session)
-        result = await actuator.switching(heating)
+        result = await actuator.switching(output_heating)
         outcome = _outcome_of(result)
+        if output.probe is not None:
+            # The answer to "did the output take the command?" (status endpoint).
+            output.probe.switch_outcome = outcome
         if (
             command.integration_code == "meross"
             and not result.executed
@@ -1623,7 +1640,7 @@ async def _send_actuator_switches(
             # session it triggered a re-sign-in for.
             invalidate_meross_session(meross_session_cache)
         _note_command_outcome(state, notices, session, device, outcome, setting_row)
-        new_entry = (heating, armed, outcome)
+        new_entry = (output_heating, armed, outcome)
         if new_entry == last_entry:
             # Same outcome already on record for this decision -- the attempt above
             # still happened (the retry that fixes finding A), but logging it again
@@ -1639,7 +1656,7 @@ async def _send_actuator_switches(
             command_name="switch",
             payload=payload,
             result=result,
-            reason=reason,
+            reason=output_reason,
         ):
             sent += 1
             log.info(
@@ -1647,8 +1664,8 @@ async def _send_actuator_switches(
                 extra={
                     "zone_id": zone.id,
                     "geraet": device.display_name,
-                    "zustand": "an" if heating else "aus",
-                    "begründung": reason,
+                    "zustand": "an" if output_heating else "aus",
+                    "begründung": output_reason,
                 },
             )
 
@@ -1797,36 +1814,6 @@ async def _deregister_deleted(
     return sent_count
 
 
-def _channel_value(session: Session, channel: ControllerChannel, kind: ChannelKind, now: datetime) -> object | None:
-    if kind.code == "fixed":
-        return channel.fixed_number if channel.fixed_number is not None else channel.fixed_text
-    if kind.code == "sensor_temperature" and channel.source_device_id is not None:
-        capability_id = session.scalar(select(DeviceCapability.id).where(DeviceCapability.code == "temperature"))
-        return session.scalar(select(Measurement.value_numeric).where(
-            Measurement.device_id == channel.source_device_id,
-            Measurement.capability_id == capability_id,
-            Measurement.value_numeric.is_not(None),
-            not_in_future(now),
-        ).order_by(Measurement.measured_at.desc(), Measurement.id.desc()).limit(1))
-    if channel.zone_id is None:  # pragma: no cover - configure_channel demands a zone
-        # Guard, not a case: a zone kind without a zone is rejected at creation time.
-        # It stays because the alternative is `session.get(Zone, None)`, a lookup on a
-        # NULL primary key that SQLAlchemy rightly warns about.
-        return None
-    zone = session.get(Zone, channel.zone_id)
-    if zone is None:  # pragma: no cover - the foreign key prevents this
-        return None
-    if kind.code == "zone_temperature":
-        zone_state = session.get(ZoneState, zone.id)
-        return zone_state.temperature_c if zone_state is not None else None
-    if kind.code == "zone_setpoint":
-        return resolved_setpoint(session, zone, now).temperature_c
-    # pragma: no cover - every write kind is handled above; this catches a future one
-    # that someone adds to WRITE_KINDS without handling it here. Sending nothing is
-    # the safe direction: a display stays stale, no value is invented.
-    return None  # pragma: no cover
-
-
 async def _send_controller_channels(
     session: Session, client: MqttPublisher, state: PublicationState, base: str, now: datetime
 ) -> int:
@@ -1841,19 +1828,85 @@ async def _send_controller_channels(
     for channel, kind, device in rows:
         # Second check, deliberately the same function as at creation time: a role
         # can change after the channel has been set up.
-        if not may_be_written(session, device):
-            log.error("Unsicherer Schreibkanal wird nicht gesendet", extra={"geraet": device.display_name})
+        blocked = write_block(session, device, channel.property_name, kind.code)
+        if blocked is not None:
+            log.error("Unsicherer Schreibkanal wird nicht gesendet", extra={"geraet": device.display_name, "merkmal": channel.property_name, "grund": blocked})
             continue
-        value = _channel_value(session, channel, kind, now)
+        value = channel_value(session, channel, kind, now)
         if value is None or state.controller_values.get(channel.id) == value:
             continue
         payload_value: object = float(value) if isinstance(value, Decimal) else value
-        payload = json.dumps({channel.property_name: payload_value}, ensure_ascii=False, separators=(",", ":"))
+        message = {channel.property_name: payload_value}
+        message.update(display_companions(session, device, {channel.property_name}))
+        payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
         if await client.publishing(f"{base.rstrip('/')}/{_zigbee_address(device)}/set", payload, switches=False):
             state.controller_values[channel.id] = value
             sent += 1
     return sent
+
+
+# Wie oft ein Anzeigewert einem Gerät, das sich gerade meldet, höchstens erneut geschickt
+# wird. Zigbee2MQTT meldet nach dem Setzen den Zustand des Geräts zurück; stimmt das Echo
+# nicht genau (Rundung), würde jede Rückmeldung sonst den nächsten Versand auslösen.
+DISPLAY_RESEND_MIN_INTERVAL = timedelta(seconds=60)
+
+
+async def send_display_values_on_report(
+    session: Session, client: MqttPublisher, state: PublicationState, base: str, device_id: int, now: datetime
+) -> int:
+    """Das Gerät hat sich gerade gemeldet, ist also wach: offene Anzeigewerte jetzt senden.
+
+    Für Batteriegeräte mit Anzeige (SONOFF SNZB-02UL, Karte 4214B981). Sie schlafen fast
+    immer; ein Wert, den der Regeltakt schickt, geht dann ins Leere, und Zigbee2MQTT sagt
+    thermoctl das nicht. Die Gelegenheit ist der Moment, in dem das Gerät selbst etwas
+    meldet. Gesendet wird, was das Gerät noch nicht zurückgemeldet hat (`echoed`), in
+    einer Nachricht, höchstens einmal je `DISPLAY_RESEND_MIN_INTERVAL`.
+
+    **Kein Stau:** Es gibt keine Warteschlange und keinen Eintrag im Befehlsprotokoll.
+    Verpasst das Gerät auch diesen Versand, kommt die nächste Gelegenheit mit seiner
+    nächsten Meldung, mit dem dann aktuellen Wert. Dieselbe Sicherung wie im Regeltakt:
+    nur auf Geräten, die Bediengerät und nirgends Aktor sind, und nie schaltend.
+    """
+    device = session.get(Device, device_id)
+    if device is None or not may_be_written(session, device):
+        return 0
+    last = state.display_resent_at.get(device_id)
+    if last is not None and now - last < DISPLAY_RESEND_MIN_INTERVAL:
+        return 0
+    message: dict[str, object] = {}
+    values: dict[int, object] = {}
+    for channel, kind in session.execute(
+        select(ControllerChannel, ChannelKind)
+        .join(ChannelKind, ChannelKind.id == ControllerChannel.kind_id)
+        .where(
+            ControllerChannel.device_id == device_id,
+            ControllerChannel.direction == "write",
+            # Nur Anzeigewerte: Ein Wandregler, an dem jemand dreht, soll nicht bei jeder
+            # Meldung zurückgesetzt werden; seine übrigen Kanäle schickt der Regeltakt.
+            ControllerChannel.property_name.in_(REMOTE_DISPLAY_PROPERTIES),
+        )
+        .order_by(ControllerChannel.property_name)
+    ):
+        if write_block(session, device, channel.property_name, kind.code) is not None:
+            continue
+        value = channel_value(session, channel, kind, now)
+        if value is None or echoed(session, device_id, channel.property_name, value):
+            continue
+        message[channel.property_name] = float(value) if isinstance(value, Decimal) else value
+        values[channel.id] = value
+    if not message:
+        return 0
+    message.update(display_companions(session, device, set(message)))
+    payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
+    topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
+    _finish_database_work(session)
+    if not await client.publishing(topic, payload, switches=False):
+        return 0
+    state.display_resent_at[device_id] = now
+    state.controller_values.update(values)
+    log.info("Anzeigewerte an gerade gemeldetes Gerät gesendet", extra={"geraet": device.display_name, "werte": sorted(message)})
+    return 1
 
 
 def _last_switch(session: Session, zone_id: int) -> datetime | None:

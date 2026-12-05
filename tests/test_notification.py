@@ -19,13 +19,13 @@ from tests.helpers import (
     sensor_status_of,
     source,
 )
-from thermoctl import app as app_modul
 from thermoctl.config import Settings
 from thermoctl.db.base import Base
 from thermoctl.db.engine import session_factory
 from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.domain.fault_notice import NOTICE_KIND_SENSOR_FAULT, FaultNotice
 from thermoctl.integrations import notification
+from thermoctl.services import fault_dispatch
 
 
 class _Response:
@@ -275,10 +275,10 @@ def test_a_sensor_notice_gets_an_audit_entry_with_source_system(
     source(session, "system")
     zone = create_zone(session, "Meldezone")
     state = create_zone_state(session, zone)
-    previous = app_modul._sensor_states(session)
+    previous = fault_dispatch._sensor_states(session)
     state.sensor_status_id = sensor_status_of(session, "veraltet").id
 
-    notices = app_modul._sensor_notices(session, previous, setting_row)
+    notices = fault_dispatch._sensor_notices(session, previous, setting_row)
 
     entry = session.scalar(select(AuditEvent))
     assert len(notices) == 1

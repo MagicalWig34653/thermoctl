@@ -102,7 +102,7 @@ def test_weak_end_device_and_orphan_are_flagged() -> None:
     assert nodes[ieee(4)].hint == zm.REPEATER_HINT == "Repeater nötig?"
     orphan = nodes[ieee(5)]
     assert (orphan.best_lqi, orphan.depth, orphan.weak, orphan.hint) == (
-        None, None, True, "Repeater nötig?",
+        None, None, True, None,
     )
     assert not nodes[ieee(1)].weak and nodes[ieee(1)].hint is None
     assert not nodes[ieee(2)].weak and not nodes[ieee(3)].weak
@@ -112,11 +112,30 @@ def test_weak_end_device_and_orphan_are_flagged() -> None:
 
 def test_error_response_is_recognised() -> None:
     parsed = zm.parse_response(fixture("fehler.json"))
-    assert parsed == zm.ZigbeeMapError("Failed to execute networkmap: Coordinator busy")
+    assert parsed == zm.ZigbeeMapError(
+        "Failed to execute networkmap: Coordinator busy", source="zigbee2mqtt"
+    )
 
 
-def test_error_without_text_still_is_an_error() -> None:
-    assert isinstance(zm.parse_response(b'{"status":"error","data":{}}'), zm.ZigbeeMapError)
+def test_error_without_text_still_is_an_error_but_gets_no_invented_text() -> None:
+    """Ohne Rohtext erfindet thermoctl keinen: Die Oberfläche zeigt sonst einen Satz von
+    thermoctl als „Meldung von Zigbee2MQTT“ an."""
+    parsed = zm.parse_response(b'{"status":"error","data":{}}')
+    assert parsed == zm.ZigbeeMapError(None, source="zigbee2mqtt")
+    state = zm.ZigbeeMapState(clock=Clock())
+    assert state.accept(b'{"status":"error","data":{}}') is True
+    assert state.status() == "error"
+    assert state.error is None and state.error_source == "zigbee2mqtt"
+
+
+def test_own_errors_name_thermoctl_as_source() -> None:
+    """Grenzen überschritten: Den Fehler erzeugt thermoctl selbst, nicht Zigbee2MQTT."""
+    too_big = zm.parse_response(b" " * (zm.MAX_PAYLOAD_BYTES + 1))
+    assert too_big == zm.ZigbeeMapError(
+        zm.TOO_LARGE_MESSAGE, source="thermoctl", code=zm.TOO_LARGE_CODE
+    )
+    assert zm.TOO_LARGE_CODE == "response_too_large"  # fester Code für die Oberfläche
+    # Zahl der Knoten und Verbindungen: `test_node_count_limit`, `test_link_count_limit`.
 
 
 def test_defective_fields_are_skipped_not_fatal() -> None:
@@ -182,8 +201,9 @@ def test_quality_thresholds_at_the_boundaries(lqi: int, quality: str) -> None:
 @pytest.mark.parametrize(("best", "weak"), [(None, True), (59, True), (60, False), (130, False)])
 def test_node_weakness_boundary_and_hint(best: int | None, weak: bool) -> None:
     assert zm.is_weak("router", best) is weak
-    assert zm.hint_for("router", best) == ("Repeater nötig?" if weak else None)
-    assert zm.hint_for("end_device", best) == ("Repeater nötig?" if weak else None)
+    hint = "Repeater nötig?" if weak and best is not None else None
+    assert zm.hint_for("router", best) == hint
+    assert zm.hint_for("end_device", best) == hint
 
 
 def test_coordinator_is_never_weak() -> None:
@@ -200,6 +220,29 @@ def test_node_weak_when_best_link_is_the_boundary_59() -> None:
         parsed = zm.parse_response(json.dumps(body).encode())
         assert isinstance(parsed, zm.NetworkMap)
         assert {n.id: n.weak for n in parsed.nodes}[ieee(2)] is weak
+
+
+def test_device_without_path_to_the_coordinator_is_weak_whatever_its_lqi() -> None:
+    # Ein getrenntes Paar: nur untereinander verbunden (LQI 150), kein Weg zum Koordinator.
+    # Die Legende sagt „kein Pfad zählt als schwach“; Fleet zählt es ebenso.
+    nodes = [
+        {"ieeeAddr": ieee(1), "type": "Coordinator"},
+        {"ieeeAddr": ieee(2), "type": "Router"},
+        {"ieeeAddr": ieee(3), "type": "Router"},
+        {"ieeeAddr": ieee(4), "type": "EndDevice"},
+    ]
+    links = [
+        {"sourceIeeeAddr": ieee(2), "targetIeeeAddr": ieee(1), "linkquality": 150},
+        {"sourceIeeeAddr": ieee(4), "targetIeeeAddr": ieee(3), "linkquality": 150},
+    ]
+    body = {"status": "ok", "data": {"value": {"nodes": nodes, "links": links}}}
+    parsed = zm.parse_response(json.dumps(body).encode())
+    assert isinstance(parsed, zm.NetworkMap)
+    by_id = {n.id: n for n in parsed.nodes}
+    for ident in (ieee(3), ieee(4)):
+        assert (by_id[ident].depth, by_id[ident].best_lqi, by_id[ident].weak) == (None, 150, True)
+    assert not by_id[ieee(2)].weak and not by_id[ieee(1)].weak
+    assert parsed.summary.weak_nodes == 2
 
 
 # -- Zustand ------------------------------------------------------------------------------
@@ -255,6 +298,20 @@ def test_throttle_is_300_seconds() -> None:
     assert state.retry_after_s() == 0
 
 
+@pytest.mark.parametrize("then", ["fehler.json", "gesund.json"])
+def test_error_code_of_a_size_error_is_reset_by_the_next_answer(then: str) -> None:
+    """Der Code `response_too_large` gilt nur, solange der Größenfehler der letzte Stand ist: Eine
+    folgende Fehlerantwort von Zigbee2MQTT oder eine gültige Karte setzt ihn zurück (sonst erklärte
+    die Seite den Broker-Fehler als zu große Antwort)."""
+    state = zm.ZigbeeMapState(clock=Clock())
+    assert state.accept(b" " * (zm.MAX_PAYLOAD_BYTES + 1)) is True
+    assert state.error_code == zm.TOO_LARGE_CODE
+    assert state.accept(fixture(then)) is True
+    assert state.error_code is None
+    expected = ("zigbee2mqtt", "error") if then == "fehler.json" else (None, "ok")
+    assert (state.error_source, state.status()) == expected
+
+
 def test_error_keeps_the_older_valid_map() -> None:
     clock = Clock()
     state = zm.ZigbeeMapState(clock=clock)
@@ -266,11 +323,13 @@ def test_error_keeps_the_older_valid_map() -> None:
     assert state.accept(fixture("fehler.json")) is True
     assert state.status() == "error"
     assert state.error == "Failed to execute networkmap: Coordinator busy"
+    assert state.error_source == "zigbee2mqtt" and state.error_code is None
     assert state.snapshot is not None and state.taken_at == taken
     clock.advance(400)
     state.mark_requested()
     state.accept(fixture("schwach_und_verwaist.json"))
-    assert state.status() == "ok" and state.error is None
+    assert state.status() == "ok" and state.error is None and state.error_source is None
+    assert state.error_code is None
 
 
 def test_broken_payload_destroys_nothing() -> None:
@@ -338,6 +397,8 @@ def test_oversized_payload_is_an_error_and_keeps_the_old_map(
     padding = b" " * (zm.MAX_PAYLOAD_BYTES + 1)
     assert state.accept(fixture("gesund.json") + padding) is True
     assert state.error == zm.TOO_LARGE_MESSAGE == "Antwort zu groß"
+    assert state.error_source == "thermoctl"
+    assert state.error_code == "response_too_large"
     assert state.status() == "error"
     assert state.snapshot is not None and state.snapshot.summary.nodes == 7
     assert "über den Grenzen" in caplog.text
@@ -353,7 +414,9 @@ def test_node_count_limit() -> None:
     ok = zm.parse_response(_answer([_node(n) for n in range(zm.MAX_NODES)]))
     assert isinstance(ok, zm.NetworkMap) and ok.summary.nodes == zm.MAX_NODES
     too_many = zm.parse_response(_answer([_node(n) for n in range(zm.MAX_NODES + 1)]))
-    assert too_many == zm.ZigbeeMapError(zm.TOO_LARGE_MESSAGE)
+    assert too_many == zm.ZigbeeMapError(
+        zm.TOO_LARGE_MESSAGE, source="thermoctl", code=zm.TOO_LARGE_CODE
+    )
 
 
 def test_link_count_limit() -> None:
@@ -366,7 +429,9 @@ def test_link_count_limit() -> None:
     ok = zm.parse_response(_answer(nodes, [link] * zm.MAX_LINKS))
     assert isinstance(ok, zm.NetworkMap) and ok.summary.links == 1
     too_many = zm.parse_response(_answer(nodes, [link] * (zm.MAX_LINKS + 1)))
-    assert too_many == zm.ZigbeeMapError(zm.TOO_LARGE_MESSAGE)
+    assert too_many == zm.ZigbeeMapError(
+        zm.TOO_LARGE_MESSAGE, source="thermoctl", code=zm.TOO_LARGE_CODE
+    )
 
 
 def test_long_strings_are_truncated_and_foreign_types_ignored() -> None:

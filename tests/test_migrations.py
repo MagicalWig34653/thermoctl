@@ -12,6 +12,7 @@ from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 import thermoctl.app as app_module
+import thermoctl.services.shadow_loop as loop_module
 from thermoctl.config import get_settings
 from thermoctl.db.models.lookup import PERMISSIONS
 from thermoctl.db.models.operations import ClusterClaim, Setting
@@ -131,7 +132,7 @@ async def test_migrated_cluster_claim_does_not_freeze_the_startup_bolt_closed(
         monkeypatch.setenv("THERMOCTL_SECRET_KEY", "t" * 32)
         get_settings.cache_clear()
         monkeypatch.setattr(app_module, "_shadow_loop_needed", lambda settings: True)
-        monkeypatch.setattr(app_module, "_start_meross_refresh", lambda app, now: None)
+        monkeypatch.setattr(loop_module, "_start_meross_refresh", lambda app, now: None)
 
         first_pass_finished = asyncio.Event()
         hold_second_pass = asyncio.Event()
@@ -162,8 +163,8 @@ async def test_migrated_cluster_claim_does_not_freeze_the_startup_bolt_closed(
             return 0
 
         monkeypatch.setattr(cluster, "try_become_leader", observed_try_become_leader)
-        monkeypatch.setattr(app_module, "cycle", observed_cycle)
-        monkeypatch.setattr(app_module, "_shadow_interval_s", immediate_first_interval)
+        monkeypatch.setattr(loop_module, "cycle", observed_cycle)
+        monkeypatch.setattr(loop_module, "_shadow_interval_s", immediate_first_interval)
 
         app = app_module.create_app()
         async with app_module._lifespan(app):
@@ -1280,11 +1281,15 @@ def test_sensor_failure_upgrade_preserves_installation(
     # `5b71f2d0c9e4` (virtueller Fensterkontakt, `setting` und `zone_state`), dann
     # `1df5e47b73ac` (vorheriger bekannter Fensteralarm, `zone_state`), dann
     # `2d9bf13ae586` (SQLite-Raum-IDs, Tabellenumbau von `zone`), dann
-    # `e7c1b65a3f29` (lokale und externe Zigbee-Geräte getrennt). Every time the
+    # `e7c1b65a3f29` (lokale und externe Zigbee-Geräte getrennt), dann
+    # `ee47c3bf319d` (separate Tabelle für die N−1-Rückfallfreigabe), dann
+    # `f0a4c81d2b95` (Recht `health.read`), dann
+    # `a3e5c7d9f1b2` (Stellprobe: Tabelle und Recht `control.probe`), dann
+    # `b7e2d4a1c9f3` (Kanalart `sensor_humidity`, nur eine Lookup-Zeile). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["e7c1b65a3f29"]
+    assert scripts.get_heads() == ["b7e2d4a1c9f3"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr

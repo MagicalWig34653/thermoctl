@@ -1,10 +1,11 @@
 """Zuordnungskarte: Verbinden und Loesen von Anschluessen -- für /ui-api."""
 from dataclasses import dataclass
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from thermoctl.db.models.device import Device, ZoneDevice
+from thermoctl.db.models.device import ControllerChannel, Device, ZoneDevice
 from thermoctl.db.models.lookup import DeviceRole
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.authz import visible_zones
@@ -22,24 +23,55 @@ from thermoctl.domain.device_assignment import (
 )
 from thermoctl.domain.mapping_map import (
     CHANNEL_BY_SLOT,
+    DISPLAY_KIND_BY_ZONE_SLOT,
+    DISPLAY_SLOT,
+    DISPLAY_SOURCE_KIND,
     VALVE_SLOTS,
     Connection,
     MappingMap,
+    Port,
     build_mapping_map,
     can_connect,
+    display_zone_candidates,
     lines_for_mode,
     mode_for_lines,
     role_for_slot,
 )
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.thermostat_mode import MODE_LABELS, MODE_READING_ONLY, MODE_SELF_REGULATING
+from thermoctl.domain.wall_controller_channels import (
+    ControllerChannelError,
+    configure_channel,
+    remove_channel,
+)
+from thermoctl.web.shared.controllers import require_readable_device
+
+
+def display_title(source: str, device_name: str, display_label: str | None) -> str:
+    """Eine Anzeigelinie, gleich in Erfolgsmeldung und Verbindungszeile.
+
+    `source` ist „Gerät: Ausgang“ bzw. „Raum: Ausgang“ mit dem Wort, das der Ausgang in Liste
+    und Karte trägt; `display_label` die Beschriftung des Eingangs („Anzeige: Temperatur“).
+    """
+    return f"{source} → {device_name} ({display_label})"
 
 
 def connection_title(c: Connection) -> str:
     """Lesbarer Name einer Verbindung in Richtung des Datenflusses (Ausgang → Eingang)."""
+    if c.slot == DISPLAY_SLOT:
+        return display_title(c.text, c.device_name, c.in_label)
     if c.from_zone:
         return f"{c.text} → {c.device_name}"
     return f"{c.device_name} → {c.text}"
+
+
+# Eine Anzeige schläft meist (Batteriegerät): Der Wert kommt an, sobald sie sich das nächste Mal
+# meldet (`services/publishing.py::send_display_values_on_report`).
+DISPLAY_CONNECTED_NOTE = (
+    " thermoctl schickt den Wert bei jeder Änderung; ein Batteriegerät bekommt ihn, sobald es "
+    "sich das nächste Mal meldet."
+)
+DISPLAY_DETACHED_NOTE = " Die Anzeige am Gerät behält den zuletzt geschickten Wert."
 
 
 # Nach dem Lösen eines Aktors: thermoctl schickt dem Gerät keinen Ausschaltbefehl (`detach_device`
@@ -130,6 +162,10 @@ def connect_ports(
     second = ports.get(to_id)
     if first is None or second is None:
         return no_outcome("Anschluss nicht gefunden.", "not_found", 404)
+    display = can_connect(first, second, graph.connections)
+    out, inp = display.output, display.input
+    if display.ok and out is not None and inp is not None and inp.display:
+        return _connect_display(session, principal, zones, out, inp)
     zone_port = next((p for p in (first, second) if p.node_kind == "zone"), None)
     if zone_port is None:
         # Erst die Regeln: Unsinn wird als Unsinn begründet, nicht als „nicht gespeichert".
@@ -217,6 +253,91 @@ def connect_ports(
     return MapOutcome(ok=True, mode=applied_mode)
 
 
+def _connect_display(
+    session: Session, principal: Principal, zones: dict[int, Zone], out: Port, inp: Port
+) -> MapOutcome:
+    """Eine Quelle an eine Anzeige: gespeichert als Bediengeräte-Kanal, nie als Aktor.
+
+    Die Anzeige wird dafür Bediengerät einer Zone, die der Betrachter verwalten darf
+    (`display_zone_candidates`, beim Zonen-Ausgang dessen Zone). `configure_channel` prüft
+    danach selbst noch einmal, dass das Gerät nirgends Aktor ist (`may_be_written`).
+    """
+    device = session.get(Device, inp.device_id)
+    # Der Anschluss stammt aus derselben Sitzung.
+    if device is None or inp.property_name is None:  # pragma: no cover
+        return no_outcome("Gerät nicht gefunden.", "not_found", 404)
+    # Auch ein Kanal, den der Betrachter nicht sieht (Zone ohne Recht, fester Wert), bleibt
+    # unangetastet: `configure_channel` würde ihn sonst still überschreiben.
+    if session.scalar(
+        select(ControllerChannel.id).where(
+            ControllerChannel.device_id == device.id,
+            ControllerChannel.property_name == inp.property_name,
+        )
+    ) is not None:
+        return no_outcome(
+            f"'{device.display_name}' zeigt über '{inp.label}' schon einen Wert an. Lösen "
+            "Sie die vorhandene Verbindung zuerst; ist sie hier nicht zu sehen, gehört sie zu "
+            "einem Raum, den Sie nicht ändern dürfen.",
+            "connection_rejected",
+        )
+    if out.node_kind == "zone":
+        # Der Graph ist aus genau diesen Zonen gebaut.
+        if out.zone_id not in zones or out.slot is None:  # pragma: no cover
+            return no_outcome("Anschluss nicht gefunden.", "not_found", 404)
+        zone = zones[out.zone_id]
+        kind, zone_id, source_id = DISPLAY_KIND_BY_ZONE_SLOT[out.slot], zone.id, None
+    else:
+        candidates = [z for z in display_zone_candidates(session, device.id) if z in zones]
+        if not candidates and out.device_id is not None:
+            # Die Anzeige hängt in keinem Raum, den der Betrachter ändern darf: dorthin, wo
+            # der Fühler misst (dieselbe Rechteprüfung wie jede Zuordnung).
+            candidates = [z for z in display_zone_candidates(session, out.device_id) if z in zones]
+        if not candidates:
+            return no_outcome(
+                f"'{device.display_name}' hängt in keinem Raum, den Sie ändern dürfen. Ordnen Sie "
+                "das Gerät zuerst einem Raum zu (zum Beispiel als Messquelle) oder ziehen Sie die "
+                "Linie von der Ist-Temperatur eines Raums.",
+                "connection_rejected",
+            )
+        if out.device_id is None:  # pragma: no cover - ein Geräte-Ausgang trägt sein Gerät
+            return no_outcome("Gerät nicht gefunden.", "not_found", 404)
+        try:
+            require_readable_device(session, principal, out.device_id)
+        except HTTPException:
+            return no_outcome("Quellgerät nicht gefunden.", "not_found", 404)
+        zone = zones[candidates[0]]
+        kind, zone_id, source_id = DISPLAY_SOURCE_KIND[str(inp.kind)], None, out.device_id
+    controller = session.scalar(select(DeviceRole).where(DeviceRole.code == "controller"))
+    if controller is None:  # pragma: no cover - die Rollen legt die Migration an
+        return no_outcome("Diese Rolle gibt es in der Anlage nicht.", "role_missing")
+    try:
+        if session.scalar(
+            select(ZoneDevice.id).where(
+                ZoneDevice.zone_id == zone.id,
+                ZoneDevice.device_id == device.id,
+                ZoneDevice.device_role_id == controller.id,
+            )
+        ) is None:
+            assign_device(session, zone, device, controller, actor_id=principal.user_id)
+        configure_channel(
+            session, device, inp.property_name, "write", kind,
+            zone_id=zone_id, source_device_id=source_id,
+            source="web", user_id=principal.user_id, token_id=principal.token_id,
+        )
+    except AssignmentAlreadyExists:  # pragma: no cover - gleichzeitige Anfrage, siehe connect_ports
+        return no_outcome(STALE_NOTICE, "stale", 409)
+    # `can_connect` hat Merkmal, Aktor-Sperre und Quelle schon geprüft; hier landet nur, wer
+    # gleichzeitig mit einer anderen Anfrage das Gerät irgendwo zum Aktor macht.
+    except ControllerChannelError as exc:  # pragma: no cover - gleichzeitige Anfrage
+        return no_outcome(str(exc), "channel_invalid")
+    return MapOutcome(
+        ok=True,
+        message=f"Verbunden: "
+        f"{display_title(f'{out.node_name}: {out.label}', device.display_name, inp.label)}."
+        f"{DISPLAY_CONNECTED_NOTE}",
+    )
+
+
 def disconnect_connection(
     session: Session, principal: Principal, connection_id: str
 ) -> MapOutcome:
@@ -226,6 +347,17 @@ def disconnect_connection(
     if connection is None or connection.zone_id not in zones:
         return no_outcome("Verbindung nicht gefunden.", "not_found", 404)
     zone = zones[connection.zone_id]
+    if connection.slot == DISPLAY_SLOT:
+        channel = session.get(ControllerChannel, int(connection.id.removeprefix("chan-")))
+        if channel is None:  # pragma: no cover - die Verbindung stammt aus derselben Sitzung
+            return no_outcome("Verbindung nicht gefunden.", "not_found", 404)
+        remove_channel(
+            session, channel, source="web", user_id=principal.user_id, token_id=principal.token_id
+        )
+        return MapOutcome(
+            ok=True,
+            message=f"Verbindung gelöst: {connection_title(connection)}.{DISPLAY_DETACHED_NOTE}",
+        )
     if connection.slot == TEMPERATURE_SOURCE:
         device = session.get(Device, connection.device_id)
         if device is None:  # pragma: no cover - die Verbindung stammt aus derselben Sitzung

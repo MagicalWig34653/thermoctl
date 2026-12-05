@@ -1,6 +1,6 @@
 # Konzept für rollback-fähige Gateway-Updates
 
-Planungsstand 2.12.2026 (Karte 0B05D15A). **Lino hat am 2.12.2026 alle vier Entscheidungen der Vorlage wie empfohlen getroffen** (Abschnitt „Entscheidungen“) und drei Punkte ergänzt, die hier neu bewertet sind: den befristeten MCP-Zugang je Gateway für die Wartung, die Wahl der Datenbank für Edge-Geräte und eMMC-Verschleißwerte als Telemetrie in Fleet. Es gibt kein Deploy, keine Bestellung und keine Änderung am Gateway. Das Dokument vergleicht drei Wege, Updates auf dem Wohnungs-Gateway zurückzurollen, und empfiehlt einen. Die Umsetzung beginnt erst nach der Hardware-Entscheidung (Karte 4366C90C). Hardware, Mobilfunk und Fleet stehen in [Hardware](konzept-hardware.md) und [Fleet](konzept-fleet.md), der Watchdog in [Rust-Konzept](konzept-rust.md).
+Planungsstand 3.12.2026 (Karte 0B05D15A). **Lino hat am 2.12.2026 alle vier Entscheidungen der Vorlage wie empfohlen getroffen** (Abschnitt „Entscheidungen“) und drei Punkte ergänzt: MCP für die Wartung, die Wahl der Datenbank für Edge-Geräte und eMMC-Verschleißwerte als Telemetrie in Fleet. **Auch die Fragen 5 bis 8 (Frage 3E1EBC05) und 9 bis 11 (Review 53967C93, 3.12.2026) sind entschieden.** Für Lino ist nichts mehr offen, vor dem Pilot steht noch die Datenschutzprüfung. **Die Pilothardware ist bestellt (Karte 4366C90C): ein Raspberry Pi Compute Module 5 mit 64 GB eMMC.** Das Dokument ist auf dieses Modul umgestellt, die frühere Frage „CM4 oder CM5“ ist beantwortet. Es gibt in diesem Dokument kein Deploy und keine Änderung an einem Gerät. Es vergleicht drei Wege, Updates auf dem Wohnungs-Gateway zurückzurollen, und empfiehlt einen. Die Umsetzung beginnt mit dem Spike auf dem gelieferten Muster (Karte BAC55EB3). Hardware, Mobilfunk und Fleet stehen in [Hardware](konzept-hardware.md) und [Fleet](konzept-fleet.md), der Watchdog in [Rust-Konzept](konzept-rust.md).
 
 ## Kurzfassung und Empfehlung
 
@@ -12,11 +12,22 @@ Planungsstand 2.12.2026 (Karte 0B05D15A). **Lino hat am 2.12.2026 alle vier Ents
 
 btrfs/ZFS-Snapshots und ein reines „read-only plus Datenpartition“ ohne zweiten Slot erfüllen die Anforderungen nicht (Begründung unten). Das Schreibschutz-und-Datenpartition-Prinzip bleibt trotzdem Baustein der Empfehlung.
 
-**Entschieden (2.12.2026): 64 GB eMMC für den Pilot.** Für A/B reichen 16 GB nur knapp, 32 GB waren die Mindestempfehlung der Rechnung unten. Die 64 GB geben zusätzlich Reserve für den Flash-Controller (mehr freie Blöcke senken die Schreibverstärkung, das ist eine allgemeine Eigenschaft von Flash und beim konkreten Modul nicht gemessen). Das Hardware-Konzept nennt 32 GB als Referenz bei A/B. Der Pilot weicht davon bewusst nach oben ab.
+**Entschieden und bestellt (2.12.2026): Compute Module 5 mit 64 GB eMMC (Artikel CM5102064, 2 GB RAM, WLAN) auf dem Trägerboard CM5-IO-WIRELESS-BASE.** Dazu bestellt: Sonoff Dongle Max als Zigbee-Koordinator, CR1220 für die Echtzeituhr, 12-V-Hutschienen-Netzteil, aktive Kühlung, zwei Antennen (WS-18574, RPICM4-A) und ein ESP32-LoRa-Entwicklungsboard für den wM-Bus-Test. **Ein LTE-Modul ist bewusst nicht bestellt.** Der Pilot hängt zunächst an Ethernet oder WLAN. Alles, was dieses Dokument zu LTE sagt (Datenvolumen, Fernzugang über Mobilfunk), gilt erst, wenn ein Modem hinzukommt.
 
-**Offene Punkte, die ein Spike klären muss, bevor die Empfehlung final gilt:** RAUC mit `tryboot` auf dem **CM4** ist in den gefundenen Quellen nur für Pi 5 und CM5 belegt (Abschnitt „Risiken und Spikes“). Welches Modul der Pilot bekommt, entscheidet die Hardware-Karte 4366C90C. Lino tendiert dort zu einer CM5-Variante (noch nicht endgültig), für die der belegte `tryboot`-Weg gilt.
+Für A/B reichen 16 GB nur knapp, 32 GB waren die Mindestempfehlung der Rechnung unten. Die 64 GB geben zusätzlich Reserve für den Flash-Controller (mehr freie Blöcke senken die Schreibverstärkung, das ist eine allgemeine Eigenschaft von Flash und beim gelieferten Modul nicht gemessen). Das Hardware-Konzept nennt 32 GB als Referenz bei A/B. Der Pilot weicht davon bewusst nach oben ab.
 
-**Neu aufgenommen (Abschnitte weiter unten):** ein zeitlich befristeter, in Fleet freigegebener MCP-Zugang je Gateway für die Wartung (Empfehlung: ja, mit enger Vorgabe), **SQLite bleibt die Datenbank des Gateways** (mit festgelegter Härtung, kein Wechsel) und **eMMC-Verschleißwerte gehören in die Telemetrie und in die Fleet-Anzeige**.
+**Bootloader-Pfad: RAUC mit `tryboot` auf dem CM5.** Belegt ist dieser Weg in den gefundenen Quellen für Pi 5 und CM5 (Bootlin, Community-Projekt, siehe Quellen). Das CM5 gehört zur selben Familie wie der Pi 5, **am gelieferten Modul ist er trotzdem nicht erprobt.** Der Spike auf dem Muster (Risiko R1) bestätigt ihn oder führt auf den Ausweichweg U-Boot. Ein CM4-Zweig wird nicht weiterverfolgt.
+
+**Offene Punkte für den Spike am Muster:** Stand des Bootloaders (EEPROM) auf dem gelieferten Modul, Verhalten von `tryboot` bei Kaltstart und Stromunterbrechung, die Lebensdauerwerte der eMMC und das Verhalten von `fsync` (R9). Bis dahin ist die Empfehlung eine begründete Annahme, keine Messung.
+
+**Weiter entschieden (Abschnitte weiter unten):**
+
+- **Zwei getrennte MCP-Server.** `thermoctl-mcp` auf dem Gateway für Mieter und andere Konten, mit den eigenen Daten. `thermoctl-fleet-mcp` für die Wartung, befristet freigegeben, ohne sensible Daten und mit allem, was ein Techniker zum Reparieren braucht.
+- **SQLite bleibt die Datenbank des Gateways**, mit festgelegter Härtung.
+- **eMMC-Verschleißwerte gehören in die Telemetrie** und in die Fleet-Anzeige.
+- **Eingeschränkte Shell über MCP auf allen Gateways** (Frage 9): ohne Root, eigene Freigabe, höchstens 1 Stunde. Damit gilt „SSH nur über USB-C“ (763F0B77) nicht mehr ausschließlich.
+- **Stellprobe aus der Ferne** (Frage 10): ein Ausgang, höchstens 5 Minuten, die einzige Ausnahme von „keine Eingriffe in die Regelung über Fleet“.
+- **Reparaturwerkzeuge schon im Pilot** (Frage 11), nicht erst nach einer Heizperiode.
 
 ## Anforderungen
 
@@ -41,14 +52,14 @@ Zwei Root-Dateisysteme (und zwei kleine Boot-Partitionen), eine gemeinsame Daten
 
 | Werkzeug | Einordnung für thermoctl |
 | --- | --- |
-| **RAUC** (LGPL-2.1) | Reiner Update-Client mit signierten Bundles, Slot-Verwaltung und Bootloader-Anbindung. **Kein eigener Server**, Fleet bleibt der Orchestrator. Bootloader über Rückfallweg `custom`, U-Boot oder GRUB. Für Raspberry Pi gibt es eine belegte Lösung ohne U-Boot über `tryboot` (Bootlin, Pi 5/CM5). |
+| **RAUC** (LGPL-2.1) | Reiner Update-Client mit signierten Bundles, Slot-Verwaltung und Bootloader-Anbindung. **Kein eigener Server**, Fleet bleibt der Orchestrator. Bootloader über Rückfallweg `custom`, U-Boot oder GRUB. Für Raspberry Pi 5 und CM5 gibt es eine belegte Lösung ohne U-Boot über `tryboot` (Bootlin, Community-Projekt). Sie ist der gewählte Pfad für das CM5 des Piloten, am Muster zu bestätigen. |
 | **Mender** (Client Apache-2.0) | Vollständiger Client-Server-Stack mit eigener Geräteverwaltung. Das **doppelt Fleet** (Registrierung, Inventory, Rollouts). Starke Yocto-Anbindung, weniger frei bei eigenem Partitionsschema. |
 | **SWUpdate** (GPLv2, Bibliothek LGPLv2.1) | Sehr flexibel (Handler, Skripte, hawkBit-Anbindung), aber mehr Eigenbau. Sinnvoll, wenn Updatelogik stark von RAUCs Modell abweicht, was hier nicht der Fall ist. |
 
 Lizenzangaben stammen aus Sekundärquellen und sind vor einer Festlegung an den Repositories zu prüfen.
 
 **Stärken:** Der Rückfall braucht keine Hilfe des kaputten Systems (der Bootloader entscheidet). Ein Stromausfall beim Schreiben berührt den aktiven Slot nicht. Kernel, Module und Firmware wechseln zusammen. Signierte Bundles sind der Standard.
-**Schwächen:** Doppelter Platz für das System. Die Datenpartition wird **nicht** mit zurückgerollt (das ist hier gewollt, verlangt aber die Datenregel). Der Bootloader-Pfad ist auf dem CM4 zu belegen.
+**Schwächen:** Doppelter Platz für das System. Die Datenpartition wird **nicht** mit zurückgerollt (das ist hier gewollt, verlangt aber die Datenregel). Der Bootloader-Pfad (`tryboot`) ist auf dem gelieferten CM5 zu bestätigen.
 
 ### Variante 2: Snapshot-Dateisystem (btrfs/ZFS) mit Boot in Snapshot
 
@@ -103,7 +114,7 @@ Der Nutzen der Trennung: Häufige Updates belasten weder den Slot-Mechanismus no
 | `root-a`, `root-b` (ext4, schreibgeschützt) | System | je 2 GiB |
 | `data` (ext4) | DB, Zigbee-/Matter-Speicher, Container-Abbilder, Datenpunkte, Staging, begrenztes Log | Rest (> 50 GiB, davon bewusst ein Teil unbelegt) |
 
-Die Zuteilung ist wie im Hardware-Konzept eine **Hypothese ohne Messung der Abbildgrößen**. Rechnung für 16 GB (≈ 14,9 GiB nutzbar): 2 × 0,25 + 2 × 2 = 4,5 GiB für Slots bleiben ≈ 10,4 GiB für Daten. Davon zwei Anwendungsstände (≈ 4 GiB), Datenbank mit Retention und Zigbee/Matter (≈ 3 GiB), Staging (≈ 2 GiB) ergeben ≈ 9 GiB, **Reserve ≈ 1,4 GiB**. Das geht auf dem Papier, lässt aber keinen Raum für größere Systeme, Datenpunkte oder wachsende Historie. Daraus folgten 32 GB als Mindestempfehlung. Mit den **64 GB des Pilots** bleiben rund 55 GiB für `data`. Der Plan sieht vor, davon nur einen kleineren Teil zu belegen und den Rest freizulassen: Das hält den Spielraum für größere Systeme und Datenpunkte offen und lässt dem Flash-Controller freie Blöcke. Ob eine nicht zugeteilte Zone auf dem gewählten Modul messbar länger hält, zeigt erst die Verschleißtelemetrie (siehe unten).
+Die Zuteilung ist wie im Hardware-Konzept eine **Hypothese ohne Messung der Abbildgrößen**. Rechnung zum Vergleich für 16 GB (≈ 14,9 GiB nutzbar): 2 × 0,25 + 2 × 2 = 4,5 GiB für Slots bleiben ≈ 10,4 GiB für Daten. Davon zwei Anwendungsstände (≈ 4 GiB), Datenbank mit Retention und Zigbee/Matter (≈ 3 GiB), Staging (≈ 2 GiB) ergeben ≈ 9 GiB, **Reserve ≈ 1,4 GiB**. Das geht auf dem Papier, lässt aber keinen Raum für größere Systeme, Datenpunkte oder wachsende Historie. Daraus folgten 32 GB als Mindestempfehlung. Mit den **64 GB des bestellten CM5** bleiben rund 55 GiB für `data`. Der Plan sieht vor, davon nur einen kleineren Teil zu belegen und den Rest freizulassen: Das hält den Spielraum für größere Systeme und Datenpunkte offen und lässt dem Flash-Controller freie Blöcke. Ob eine nicht zugeteilte Zone auf dem gewählten Modul messbar länger hält, zeigt erst die Verschleißtelemetrie (siehe unten).
 
 Containerlaufzeit-Daten liegen auf `data`. Ein Rollback der Laufzeit (anderer Slot, älterer Docker/containerd) trifft dann ein Speicherformat, das ein neueres System angelegt hat. **Das ist ein eigener Prüfpunkt** (siehe Risiken).
 
@@ -120,21 +131,58 @@ Beim lokalen Update (Konsole, USB-Stick) entfallen Schritt 2 und der Fleet-Teil 
 
 ### Gesundheitsprüfung und Rückfall
 
-Der heutige `/healthz` ([thermoctl/app.py:1601](../thermoctl/app.py)) liefert nur `status: ok` und die Version. Das beweist, dass der Webserver antwortet, **nicht dass geregelt wird**. Für diesen Zweck ist er zu schwach.
+Der heutige `/healthz` ([thermoctl/app.py](../thermoctl/app.py)) liefert nur `status: ok` und die Version. Das beweist, dass der Webserver antwortet, **nicht dass geregelt wird**. Für diesen Zweck ist er zu schwach.
 
-**Vorgeschlagen:** ein zweiter, lokaler Gesundheitszustand (nur 127.0.0.1, kein neuer öffentlicher Pfad), der folgendes prüft:
+Der zweite, lokale Gesundheitszustand (nur `127.0.0.1`) prüft folgende Kriterien:
 
 | Kriterium | Gilt als gut, wenn | Warum |
 | --- | --- | --- |
 | Prozess und DB | Dienst läuft, DB auf erwartetem Alembic-Stand, Migration abgeschlossen | Migration kann fehlgeschlagen sein, während der Webserver schon antwortet. |
 | Regelzyklus | Mindestens zwei vollständige Zyklen nach dem Start abgeschlossen, letzter Zyklus jünger als die Zyklusfrist | Beweist die Regelung, nicht nur das HTTP. |
 | Zigbee/MQTT | Verbindung zu Broker und Koordinator steht, sofern konfiguriert | Ein Stand, der den Dongle nicht öffnet, regelt blind. |
-| Matter-Bridge | läuft oder ist nicht aktiviert. **Absturz der Bridge allein löst keinen Rollback aus**, wie im Entrypoint festgelegt | Die Bridge ist optional und darf thermoctl nicht stoppen. |
+| Matter-Bridge | Der Zustand der optionalen Bridge beeinflusst die Bestätigung nicht. | Ein Bridge-Absturz darf thermoctl nicht stoppen. |
 | Dauer | Alles oben besteht durchgehend über ein Beobachtungsfenster (Richtwert 10 min) | Fängt Abstürze nach dem Start und Neustartschleifen. |
 
 Zusätzlich ein **weiches Kriterium: Fernzugang**. Ein neuer Kernel kann Modem- oder WLAN-Treiber brechen, während die Regelung lokal tadellos läuft. Dann ist das Gerät nicht mehr wartbar. War vor dem Update ein Uplink vorhanden, **muss** der neue Stand innerhalb eines längeren Fensters (Richtwert 30 min) einen Heartbeat an Fleet schicken, sonst Rückfall. War das Gerät schon vorher offline, entfällt das Kriterium, und der Slot wird erst nach dem lokalen Fenster bestätigt (und bei der nächsten Verbindung gemeldet). Ein falscher Rückfall wegen eines Providerausfalls ist unschädlich, weil er auf den bewährten Stand zurückführt.
 
 **Zeiten bis zum Rückfall:** Bootzähler im Bootloader (z. B. drei Startversuche) deckt den Startfehler und Kernelabstürze ab. Der Hardware-Watchdog des SoC (über systemd) startet bei einem Hänger neu, und der Probestart fällt danach zurück. Der Beobachtungsfenster-Rückfall (10 min) deckt den Rest ab. Damit liegt die Rückfallzeit im Bereich der Anforderung A2 (≤ 15 min), sofern der weiche Fernzugang-Rückfall (30 min) als **Ausnahme** gilt und so benannt wird. Das ist ein offener Entscheidungspunkt (Frage 3).
+
+#### Lokaler Prüfanschluss (R6)
+
+`THERMOCTL_GATEWAY_HEALTH_PORT` aktiviert einen eigenen TCP-Listener, fest gebunden an
+`127.0.0.1`. Standardmäßig ist er deaktiviert. Der Watchdog öffnet für jede Abfrage
+eine neue Verbindung im Netzwerk-Namensraum des Dienstes, z. B. aus dem Container, und
+liest mit kurzem Zeitlimit eine UTF-8-JSON-Zeile. Der Dienst sendet die Zeile unmittelbar
+nach Verbindungsaufbau und schließt die Verbindung. Das Beispiel zeigt den Zustand nach Ablauf des Fensters.
+
+```json
+{"status":"healthy","checks":{"database":true,"cycles":true,"broker":true,"coordinator":true}}
+```
+
+Der Watchdog bestätigt ausschließlich bei `healthy`. `observing` bedeutet, dass die
+Kriterien derzeit erfüllt sind und das Beobachtungsfenster noch läuft. `unhealthy`,
+ein Verbindungsfehler, eine Zeitüberschreitung und ein unbekannter Status erlauben keine
+Bestätigung. Der öffentliche HTTP-Check `/healthz` behält seinen bisherigen Vertrag.
+
+- Das monotone Beobachtungsfenster startet nach Erfüllung aller Kriterien und beginnt
+  nach einer erkannten Unterbrechung neu. `THERMOCTL_GATEWAY_HEALTH_WINDOW_SECONDS`
+  legt die Dauer fest (Standard 600 s). Bei Neustart beginnt die Messung wieder bei null.
+- Die Zyklusfrist beträgt das Doppelte des Intervalls des zuletzt abgeschlossenen
+  Zyklus. Die Regelschleife wartet ein Intervall zwischen den Durchläufen. Nur vollständig
+  abgeschlossene Durchläufe der aktiven Instanz zählen, einschließlich Datenbank-Commit.
+  Der aktivierte Prüfanschluss lässt die Regelschleife auch ohne MQTT oder Meross laufen.
+- Die Datenbankrevision wird einmal pro Sekunde geprüft. Ein Ergebnis verfällt drei
+  Sekunden nach Beginn seiner Abfrage. Auch fehlende Migrationsdateien, ein fehlender
+  Versionsstempel oder mehrere Stempel verhindern die Bestätigung.
+- Jede konfigurierte MQTT-Verbindung zählt. Auf der ausgewählten Zigbee2MQTT-Quelle
+  braucht es eine Online-Meldung auf `bridge/state` und eine frische, zur Transaktions-ID
+  passende Antwort auf `health_check`. Der Dienst fragt alle zehn Sekunden an, eine
+  erfolgreiche Antwort gilt 25 Sekunden. Eine Offline-Meldung oder der Abbruch der
+  Verbindung zur Quelle entwertet beide Signale. Das prüft die von Zigbee2MQTT gemeldete
+  Koordinator-Verfügbarkeit. Die [MQTT-Rechtematrix](mqtt.md) nennt beide Health-Topics.
+  Externe Zigbee2MQTT-Quellen zählen immer. Wenn der primäre Broker ausschließlich für
+  Home Assistant oder Matter verwendet wird, lässt sich die lokale Zigbee-Prüfung mit
+  `THERMOCTL_GATEWAY_HEALTH_REQUIRE_LOCAL_ZIGBEE=false` deaktivieren.
 
 ### Manueller Rollback (Konsole, Fleet)
 
@@ -161,9 +209,9 @@ Es gibt drei Wege, das Problem zu lösen:
 
 **Regel:** Eine Migration darf nur ergänzen (neue Tabellen, neue Spalten mit Default, neue Indizes). Entfernen, Umbenennen und Verengen folgt **frühestens ein Release später**, nachdem der Vorgänger bestätigt ist und kein Rollback auf einen älteren Stand mehr vorgesehen ist (Contract-Release). Der Datenpunkt ist die zweite Verteidigungslinie für den Fall, dass eine Migration selbst scheitert, nicht der normale Rollbackweg.
 
-**CI-Test für die Regel (neu):** Ein Job migriert eine DB mit dem Stand N und startet danach das Abbild des Vorgängers (N−1) mit Rauchtest. Bricht das, ist die Migration nicht rückfallfähig und muss in zwei Releases aufgeteilt oder als bewusste Ausnahme gekennzeichnet werden. Das ist ein E2E-Test im Sinne der Projektregeln, kein Einheitstest.
+**CI-Test für die Regel (neu):** Ein Job migriert eine DB mit dem Stand N und startet danach das Abbild des Vorgängers (N−1) mit Rauchtest. Bricht das, ist die Migration nicht rückfallfähig und muss in zwei Releases aufgeteilt oder als bewusste Ausnahme gekennzeichnet werden. Das ist ein E2E-Test im Sinne der Projektregeln, kein Einheitstest. Umgesetzt als CI-Job `vorgaenger` ([tools/vorgaenger_pruefung.py](../tools/vorgaenger_pruefung.py)); die Kennzeichnung einer bewussten Ausnahme ist `n_minus_1_ausnahme = "Begründung"` in der Migration.
 
-**Datenpunkt der DB:** SQLite-eigene konsistente Kopie bei laufendem Betrieb (Online-Backup oder `VACUUM INTO`), nicht ein Datei-Kopieren der Datenbank samt `-wal`/`-shm`. Aufbewahrung: die beiden jüngsten Datenpunkte (Größe der DB mal zwei, ein Posten im Platzplan). Wie die Kopie technisch gezogen wird (CLI-Befehl in thermoctl oder Watchdog-Aufruf), entscheidet die Umsetzung. Vorhanden ist heute **kein** solcher Befehl.
+**Datenpunkt der DB:** SQLite-eigene konsistente Kopie bei laufendem Betrieb (Online-Backup oder `VACUUM INTO`), nicht ein Datei-Kopieren der Datenbank samt `-wal`/`-shm`. Aufbewahrung: die beiden jüngsten Datenpunkte. Platzplan: bis zu dreimal die Größe der DB, weil beim Erstellen kurz drei Kopien liegen. Dazu kommt nach einer Wiederherstellung der ersetzte Stand, bis der nächste Datenpunkt gelingt oder die Kopplung freigegeben wird. Der Befehl prüft den freien Platz vorher. Der [Datenpunkt-Befehl](datenpunkt.md) verwendet das SQLite-Online-Backup und prüft die Kopie mit `integrity_check`. Für MariaDB zieht er einen konsistenten nativen Dump.
 
 **Entscheidung, wann der Datenpunkt zurückgespielt wird:** nur bei fehlgeschlagener Migration (DB nicht auf `head`, Integritätsprüfung schlägt an) oder wenn der Probestart eine Migration mit dem Merkmal „nicht rückwärtskompatibel“ ausgeführt hat und noch innerhalb des Beobachtungsfensters scheitert. Danach meldet der Watchdog, wie viele Minuten Daten verloren gingen. Außerhalb dieser Fälle bleibt die DB, wie sie ist.
 
@@ -197,7 +245,7 @@ Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`
 ## eMMC-Verschleiß
 
 - **Updates sind nicht der Verschleißtreiber.** Ein Systemupdate schreibt den inaktiven Slot einmal (rund 2 GiB), bei vierteljährlichen Updates etwa 8 GiB im Jahr, dazu das Staging-Bundle. Das ist gegenüber den Dauerschreibern (DB, Protokolle, z2m, Container-Logs) klein. Die Zahl hängt von Planwerten ab und ist **nicht gemessen**.
-- **Die eMMC-Haltbarkeit (Schreibzyklen, pSLC-Modus) steht nicht im Repo** und kommt aus dem Datenblatt des konkret bestellten Moduls. Bis dahin ist jede Lebensdauerrechnung eine Annahme.
+- **Die eMMC-Haltbarkeit (Schreibzyklen, pSLC-Modus) steht nicht im Repo** und kommt aus dem Datenblatt des bestellten CM5 (CM5102064). Bis das vorliegt und am Muster ausgelesen ist, ist jede Lebensdauerrechnung eine Annahme.
 - **Maßnahmen, die der Schreibschutz ohnehin bringt:** Root schreibgeschützt, `/var/log` und `/tmp` auf tmpfs, journald flüchtig mit **begrenztem** persistenten Ring auf `data` (kleine feste Obergrenze), Container-Logs begrenzt (Größe/Anzahl), SQLite im WAL-Modus (bereits Stand) mit begrenztem Checkpoint-Takt, Retention der Historie begrenzt (bestehende Retention, vgl. [Hardware-Konzept](konzept-hardware.md)).
 - **Messen statt schätzen:** Beim Pilotmuster Schreibvolumen pro Tag (Kernel-Zähler der eMMC, `/proc/diskstats`) über mehrere Tage protokollieren und gegen das Datenblatt halten. Das ist Teil der Abnahme (unten).
 
@@ -217,7 +265,7 @@ Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`
 
 **Anzeige in Fleet:** Spalte und Detailansicht je Gateway mit Ampel (grün, gelb ab Stufe 70 % bzw. Warnung, rot ab 90 % bzw. „dringend“), Verlauf des Tagesvolumens und Hochrechnung bis zur Stufe 80 % (nur als Schätzung gekennzeichnet). Gelb erzeugt einen Eintrag im Aufgaben-Posteingang, ausdrücklich ohne automatische Wirkung am Gerät. Die Schwellen sind Vorschläge und gehören nach der Pilotmessung festgezogen.
 
-**Lieferantenvorgabe für die Hardware-Karte:** Das bestellte Modul muss die Lebensdauerwerte tatsächlich melden. Ohne diese Werte bleibt nur das Schreibvolumen, und die Lebensdauer wäre eine Rechnung aus dem Datenblatt. Das gehört als Kriterium in die Bestellung des Pilotmusters (Karte 4366C90C).
+**Prüfung am gelieferten Modul:** Das bestellte CM5 muss die Lebensdauerwerte tatsächlich melden. Ob es das tut, war vor der Bestellung nicht geklärt und wird beim Auspacken ausgelesen (Risiko R9). Ohne diese Werte bleibt nur das Schreibvolumen, und die Lebensdauer wäre eine Rechnung aus dem Datenblatt. Dann ist für spätere Geräte ein Modul mit meldenden Werten zu wählen, das Pilotmuster bleibt Testgerät.
 
 ## Stromausfall
 
@@ -226,57 +274,141 @@ Die Matter-Bridge speichert Fabric-Zugangsdaten und Betriebszustand unter `data`
 | Download nach `data/staging` | Staging unvollständig, System unberührt, Download wird fortgesetzt oder verworfen | Hashprüfung vor dem Schreiben. |
 | Schreiben in den inaktiven Slot | Aktiver Slot unberührt, Gerät startet im alten Stand. Der halb beschriebene Slot gilt als ungültig | RAUC trägt den neuen Slot erst nach vollständiger Installation als Startziel ein. |
 | Wechsel der Boot-Reihenfolge | Alter oder neuer Slot, aber nie ein halber Zustand | Muss im Spike nachgewiesen werden. `autoboot.txt` ist klein (Grenze 512 Byte). Schreibreihenfolge und Sync prüfen. |
-| Probestart | **Rückfall auf den alten Slot.** Ein Kaltstart löscht das `tryboot`-Flag (Quelle: CM5-Projekt) | Sicher, aber das Update gilt als gescheitert und die DB kann schon migriert sein. Deshalb N−1. Der Watchdog zählt Fehlversuche und stoppt Wiederholungen. |
+| Probestart | **Rückfall auf den alten Slot.** Ein Kaltstart löscht das `tryboot`-Flag (Quelle: CM5-Projekt, am Muster zu bestätigen) | Sicher, aber das Update gilt als gescheitert und die DB kann schon migriert sein. Deshalb N−1. Der Watchdog zählt Fehlversuche und stoppt Wiederholungen. |
 | Bestätigung | Nach der Bestätigung gilt der neue Stand | Das Umschreiben des Standardslots muss atomar genug sein, im Spike mit Unterbrechungen zu belegen. |
 | Migration der DB | SQLite hält die Transaktion. Bei Abbruch greift die Wiederherstellung aus dem Datenpunkt | Ob die Alembic-Batch-Migrationen auf SQLite vollständig in einer Transaktion laufen, ist **zu prüfen**. |
 
 Das Hardware-Konzept verlangt ohnehin einen Test von Stromausfall und Wiederanlauf mit echter USB-Last. Dieser Test wird um definierte Unterbrechungspunkte der Update-Phasen erweitert (Abnahme).
 
-## Wartungszugang per MCP je Gateway (neu, Wunsch von Lino)
+## Zwei MCP-Server: thermoctl-mcp und thermoctl-fleet-mcp
 
-**Wunsch:** Jedes Gateway bekommt über Fleet einen MCP-Zugang für die Wartung, damit Claude ein Gateway schnell erreicht. **Nur, wenn Fleet ihn für einen bestimmten Zeitraum freigegeben hat.**
+**Entschieden von Lino am 2.12.2026 (Frage 3E1EBC05):** Der Wartungszugang per MCP wird nicht künstlich beschränkt, er soll das können, was ein Techniker braucht, gegebenenfalls bis hin zu SSH über MCP. Sensible Daten gehören nicht in den Wartungs-MCP. Mieter nutzen ebenfalls MCP, deshalb sind es zwei klar getrennte Dinge.
 
-**Empfehlung: ja, als dritter Weg neben der Shell des Technikers, nach demselben Muster und mit enger Vorgabe.** Das [Fleet-Konzept](konzept-fleet.md) kennt bereits die befristete Technikerfreigabe (eigene WireGuard-Konfiguration, Vorschlag 8 h, höchstens 24 h, vorzeitig beendbar, ein Gateway, Audit ohne Sitzungstext). Der MCP-Zugang erbt dieses Gerüst und fügt ein Werkzeugmodell hinzu. Er ersetzt weder die Shell noch das Audit.
+| | **thermoctl-mcp** | **thermoctl-fleet-mcp** |
+| --- | --- | --- |
+| Zweck | Die eigene Wohnung bedienen und verstehen | Gateways warten und Fehler beheben |
+| Wer | Mieter und andere Personen mit Konto auf diesem Gateway | Techniker mit Wartungsrecht in Fleet |
+| Wo er läuft | Im thermoctl-Repository, auf dem Gateway (Bestand, [MCP-Server](mcp.md)) | Neu, im Fleet-Repository. Ein Endpunkt in Fleet, ausgeführt wird auf dem Gateway durch den Agenten |
+| Anmeldung | Konto und Token des Gateways (OAuth oder API-Token) | Persönliches Fleet-Konto **und** eine befristete Freigabe je Gateway |
+| Daten | Die eigenen: Räume, Temperaturen, Sollwerte, Zeitpläne, Urlaub | Nur technische Zustände, **keine sensiblen Daten** |
+| Dauer | Solange das Token gilt, vom Nutzer widerrufbar | Nur im freigegebenen Zeitraum |
+| Rechte | Rechte des Kontos, höchstens die des Tokens, je Zone | Werkzeugliste des Agenten und Freigabe |
 
-### Vorgesehener Ablauf
+**Trennregeln:** Eigener Servername, eigene Adresse, eigene Anmeldung. Ein Token des einen wird vom anderen abgewiesen. thermoctl-fleet-mcp ruft thermoctl-mcp nicht auf und reicht nichts an ihn durch. Wer als Vermieter oder Techniker wartet, hat dadurch **kein** Konto auf dem Gateway eines Mieters.
 
-1. **Freigabe in Fleet.** Eine Person mit Wartungsrecht beantragt für **genau ein Gateway** einen MCP-Zugang mit Grund, Dauer und Stufe. Die Freigabe ist ein eigener Fleet-Vorgang, getrennt von der Shell-Freigabe.
-2. **Kurzlebiger Zugangsnachweis.** Fleet stellt ein signiertes, kurzlebiges Token aus (Ziel-Gateway, Stufe, Beginn, Ablauf, ausstellende Person, Freigabekennung). Das Gateway prüft die Signatur lokal mit dem Fleet-Schlüssel und lehnt es ab, wenn die lokale Uhr unplausibel ist. **Der Ablauf wirkt dadurch auch ohne Verbindung zu Fleet.**
-3. **Eigener Listener, standardmäßig zu.** Der MCP-Endpunkt des Gateways horcht nur auf der Tunneladresse, nur während einer gültigen Freigabe, und gibt sonst keine Antwort. Er ist ein **eigener Listener** mit eigener Werkzeugliste, nicht der MCP-Server der Mieteroberfläche.
-4. **Sitzung.** Der Client (Claude oder ein Techniker-Client) verbindet sich über den Hub mit dem Token. Das Gateway protokolliert jeden Aufruf.
-5. **Ende.** Mit Fristablauf verwirft das Gateway das Token und schließt die Sitzung. Bei Widerruf in Fleet kappt der Hub den Tunnelpeer sofort und schickt den Widerruf zusätzlich beim nächsten Kontakt an das Gateway.
+### thermoctl-mcp für Mieter
 
-### Stufen und Werkzeuge
+Der Server besteht bereits mit 31 Werkzeugen, Rechten je Zone, OAuth und Bearer-Token. Vorgabe ist **aus** (`THERMOCTL_MCP_MODE=off`). Für Mieter fehlt Folgendes:
 
-| Stufe | Inhalt | Beispiele | Freigabe |
-| --- | --- | --- | --- |
-| **1 Lesen** (Standard) | nur lesende Diagnose | Gesundheitszustand, Version, Slotzustand, Rückfallverlauf, Verschleißwerte, Zähler, begrenzte Logs, Uplink- und Tunnelzustand | eine Freigabe, Höchstdauer 4 h (Vorschlag) |
-| **2 Diagnose** | vordefinierte, ungefährliche Aktionen | Selbsttest anstoßen, Diagnosepaket erzeugen, Datenpunkt anlegen, Verbindung neu aufbauen | eine Freigabe, Höchstdauer 4 h, jeder Aufruf mit Grund im Audit |
-| **3 Eingriff** | wirkt auf das Gerät | Rollback anwenden oder System-Rollback, Dienst neu starten, Update-Auftrag anstoßen | **zusätzliche Bestätigung je Aktion** durch eine zweite Person oder durch die freigebende Person in Fleet (Vorschlag), nie im selben Aufruf |
+1. **Eine Vorauswahl „Mieter“.** Die heutige Vorauswahl „Read-write“ ist dafür zu weit, sie enthält `zone.manage`, `setting.manage` und `control.disarm`. Vorschlag: `zone.read`, `device.read`, `override.create`, `override.cancel`, `vacation.manage`, `schedule.manage`. Die Grenze bleibt das Konto des Mieters, die Vorauswahl setzt nur die Haken. Für die OAuth-Zustimmung braucht das Konto zusätzlich `token.self`.
+2. **Eine Prüfung aller 31 Werkzeuge mit einem Mieterkonto:** was sichtbar ist, was abgelehnt wird, und dass anlagenweite Angaben nichts verraten, was nicht in diese Wohnung gehört.
+3. **Der Weg von außen.** Im eigenen Netz geht es heute. Von außen läuft MCP über den Mieter-Fernzugang des [Fleet-Konzepts](konzept-fleet.md) (eigene Origin, dieselben Bedingungen wie die Weboberfläche), nicht über den Wartungsweg. Wie ein MCP-Client den dort verlangten Identitätsnachweis erbringt, ist **offen** und wird im Auftrag entworfen. Der Proxy sieht beim TLS-Terminieren die Inhalte im Klartext, wie bei der Weboberfläche.
+4. **Mieterwechsel:** Alle MCP-Token und OAuth-Zugänge des alten Mieters werden widerrufen.
+5. **Hinweis bei der Zustimmung:** Der gewählte KI-Dienst bekommt die Daten, die er abfragt. Das entscheidet der Mieter für seine eigenen Daten.
 
-**Ausdrücklich nicht vorgesehen:** eine freie Shell über MCP (dafür gibt es SSH mit eigenem Schlüssel und eigener Freigabe), Änderungen an Sollwerten, Zeitplänen oder Regelparametern am laufenden Gerät, das Setzen von Geräteschlüsseln, das Lesen von Geheimnissen oder Zugangsdaten und jede Umgehung der Regelschicht. Die Regelung bleibt Hoheit der lokalen Regellogik (Grundsatz 7). Ein MCP-Werkzeug ruft **dieselbe Domänenlogik** auf wie Oberfläche und API (Grundsatz 6), mit denselben Prüfungen, und hat keinen eigenen Weg zu den Ausgängen.
+### thermoctl-fleet-mcp: was ein Techniker wirklich braucht
 
-### Sicherheit
+Aus der Sicht eines Technikers, der ein Gerät in einer fremden Wohnung aus der Ferne reparieren soll. Typische Fälle: Gateway meldet sich nicht, Update ist zurückgerollt, Zigbee-Netz ist instabil, Speicher läuft voll, „ein Raum bleibt kalt“.
+
+| Klasse | Werkzeuge | Bestätigung |
+| --- | --- | --- |
+| **Sehen** | Gesundheitszustand der Regelung; Versionen und Abbild-Prüfsummen; Slot und Rückfallverlauf; Zustand und Neustarts der Dienste; gefilterte Logs; Netz (Schnittstellen, Route, DNS, Alter des letzten WireGuard-Kontakts, Signalstärke ohne Netzname, später LTE); Speicher und eMMC-Verschleiß; Temperatur, Arbeitsspeicher, Unterspannung; Uhr und RTC; Zigbee (Koordinator, anonyme Netzkarte, Verbindungsgüte, Anzahl stummer Geräte und schwacher Batterien); Matter-Bridge; Datenbank (Größe, Schema-Stand, `quick_check`); Konfiguration ohne Geheimnisse; Kernel- und I/O-Fehlerzähler | keine über die Freigabe hinaus |
+| **Prüfen** | Verbindungstest zu festen Zielen (Hub, DNS, TLS); Selbsttest; Heartbeat sofort; Sicherung anstoßen; Datenpunkt anlegen; Diagnosepaket erzeugen (verschlüsselt an den Vermieter, der MCP erfährt nur Erfolg und Größe); Debug-Protokoll befristet erhöhen; Zigbee-Netzkarte neu erheben | keine über die Freigabe hinaus |
+| **Beheben** (umkehrbar) | Einzelne Dienste neu starten (thermoctl, Zigbee2MQTT, Mosquitto, Matter-Bridge, Agent); Gerät neu starten; Anwendungs- oder System-Rollback; Update auf eine benannte Version mit Prüfsumme; WireGuard neu aufbauen; letzte funktionierende Netzkonfiguration zurückholen; Platz freiräumen (nie die Vorgängerversion oder Datenpunkte); Zeit abgleichen; Zigbee-Anlernen befristet öffnen (Gerätetausch) | keine über die Freigabe hinaus, jeder Aufruf mit Grund im Audit |
+| **Beheben** (nicht umkehrbar oder mit Datenverlust) | Datenpunkt zurückspielen; WireGuard-Schlüssel erneuern; Zigbee-Koordinator zurücksetzen | **einmal in Fleet bestätigen, außerhalb der MCP-Sitzung** |
+
+Die letzte Zeile ist die einzige zusätzliche Hürde. Grund: Ein Modell, das fremden Gerätetext liest, soll nicht allein etwas auslösen können, das sich nicht zurücknehmen lässt.
+
+#### Stellprobe (Entscheidung 10)
+
+Für den Fall „ein Raum bleibt kalt“: Lässt sich ein einzelner Ausgang stellen, und kommt am Raum etwas an? Das Werkzeug gehört zur Klasse Beheben (umkehrbar) und ist die **einzige** Ausnahme von „keine Eingriffe in die Regelung über Fleet“.
+
+- **Ein Ausgang, höchstens 5 Minuten**, danach von selbst zurück in den Regelbetrieb. Die Rückkehr setzt die Regellogik am Gerät durch, nicht Fleet; sie wirkt auch, wenn die Verbindung abreißt.
+- **Durch die Domänenlogik** von thermoctl (Grundsatz 6), mit unverändertem Frostschutz, Notbetrieb und Mindestschaltdauer. Ein eigener Weg zu den Ausgängen entsteht nicht.
+- **Nur im Regelbetrieb und nicht im Trockenlauf.** Ein Gerät, das noch nicht scharf ist, lehnt ab, statt die Probe nur vorzutäuschen.
+- **Höchstens eine Probe zur Zeit je Gateway**, mit Pause zwischen zwei Proben, damit wiederholte Aufrufe keinen Dauerbetrieb ergeben.
+- **Sichtbar:** im Protokoll des Gateways (für den Mieter lesbar) und im Audit von Fleet, mit Person, Freigabe und Ausgang (nur als Nummer).
+- **Antwort ohne Messwerte:** Ob der Ausgang den Befehl angenommen hat, ja. Raumtemperaturen bleiben außen vor (Entscheidung 6). Den Raum beurteilt der Mieter oder der Techniker vor Ort.
+- Weil sie physisch wirkt, ist sie **sicherheitsrelevant** (Grundsatz 7): eigener Auftrag in thermoctl, Gegenlesen in der Hauptsession.
+
+**Nicht in thermoctl-fleet-mcp**, jeweils mit Grund:
+
+| Fehlt | Grund | Weg stattdessen |
+| --- | --- | --- |
+| Raum- und Gerätenamen, Temperaturen, Verläufe, Sollwerte, Zeitpläne, Urlaub, Mieterdaten | Entscheidung 6, dazu Abschnitt 6 der Fleet-Spezifikation (Anwesenheitsprofil) | Mieter schildert das Problem oder zeigt es über sein eigenes Konto |
+| Lesen oder Setzen von Geheimnissen (WLAN-Passwort, Schlüssel, Token) | würden im Verlauf der Sitzung und beim KI-Dienst landen | Neuen WLAN-Einrichtungslink aus Fleet verschicken, Schlüssel entstehen am Gerät |
+| Konten, Rechte | Mieterhoheit | Oberfläche des Gateways |
+| Sollwerte, Pläne, Frostschutz, Übersteuern, Scharfschalten | „Nie, in keiner Stufe“ (Fleet-Spezifikation, Abschnitt 7), Grundsatz 7 | Einzige Ausnahme: die Stellprobe (unten, Entscheidung 10) |
+| Werksreset | zerstört den Fernweg selbst | Konsole vor Ort (Karte 14C1F65B) |
+
+#### Freigabe und Ablauf
+
+1. **Freigabe in Fleet** für genau ein Gateway, mit Grund und Dauer. Vorschlag wie bei der Technikerfreigabe: 8 Stunden, höchstens 24 Stunden, vorzeitig beendbar. Sie umfasst die Werkzeugklassen Sehen, Prüfen und Beheben.
+2. **Ein Endpunkt in Fleet** statt eines Listeners je Gateway: Der Techniker richtet seinen Client einmal ein, jedes Werkzeug nennt das Gateway. Ohne gültige Freigabe antwortet es für dieses Gateway nicht.
+3. **Der Agent entscheidet.** Jeder Auftrag trägt die signierte Freigabe (Gateway, Klassen, Ablauf, Person, Kennung). Der Agent prüft Signatur, Ziel und Ablauf lokal, kennt eine geschlossene Werkzeugliste und lehnt alles andere ab. Der Signaturschlüssel liegt nicht beim Fleet-Webdienst.
+4. **Transport** über die ausgehende Verbindung des Agenten (Befehlskanal, für zügige Sitzungen über den WireGuard-Tunnel). Das Gateway öffnet dafür keinen eingehenden Port ins Wohnungsnetz.
+5. **Ende** mit Fristablauf oder Widerruf. Der Ablauf wirkt am Gateway auch ohne Verbindung zu Fleet, dafür braucht es eine plausible Uhr (R4). Ein Gateway ohne Uplink ist so nicht erreichbar, dann bleibt die Konsole vor Ort.
+6. **Wirkung** läuft durch dieselbe Domänenlogik und dieselben Prüfungen wie Oberfläche und Konsole (Grundsatz 6). Nach jedem Eingriff gilt die Gesundheitsprüfung des Updatekonzepts.
+
+#### Sicherheit
 
 | Gefahr | Gegenmaßnahme |
 | --- | --- |
-| Zugang bleibt länger offen als gewollt | Ablauf im Token, auf dem Gateway lokal durchgesetzt, dazu Peer-Entzug am Hub. Hartes Maximum je Stufe. Keine stillschweigende Verlängerung, eine Verlängerung ist eine neue Freigabe. |
-| Gestohlenes Token | kurze Laufzeit, an Gateway und Stufe gebunden, an die Tunneladresse des freigegebenen Peers gebunden. Widerruf wirkt sofort am Hub. |
-| **Eingeschleuste Anweisungen über Gerätedaten** (Prompt-Injection: Logs, Gerätenamen und Meldungen sind Fremdtext) | Werkzeuge liefern **strukturierte, begrenzte Felder** statt freier Logtexte, Fremdtext nur in gekennzeichneten Feldern und gekürzt. Stufe 3 verlangt die Bestätigung durch einen Menschen **außerhalb** der Sitzung. Der Client wird angewiesen, Gerätetext nie als Anweisung zu behandeln. |
-| Datenschutz: Wartung sieht Räume, Namen, Verläufe der Mieter | Werkzeuge liefern standardmäßig **keine** Raum- und Gerätenamen und keine Messreihen, nur technische Zustände. Die Fleet-Regel „kein Gerätename, kein Raum“ (Spezifikation, Abschnitt 6) gilt auch hier. Eine Ausnahme braucht eine eigene Stufe mit Begründung. **Offen für Lino und die Datenschutzprüfung:** ob die Wartungsfreigabe eine Einwilligung oder Vertragsgrundlage des Mieters braucht. |
-| Zugang als Einstieg ins Mieter-LAN | Der Listener ist an den Tunnel gebunden und hat keinen Weg ins Wohnungsnetz. Die Hub-Firewall lässt nur den freigegebenen Peer zum MCP-Port dieses einen Gateways. |
-| Wartungswerkzeug als Hintertür der Regelung | Keine Werkzeuge, die Sollwerte oder Pläne ändern (siehe oben). Jeder Eingriff läuft durch die Gesundheitsprüfung des Updatekonzepts. |
-| Audit lässt sich nicht nachvollziehen | Gateway **und** Hub protokollieren je Aufruf: Person, ausgestellt von, Freigabekennung, Werkzeug, Stufe, Parameter (ohne Geheimnisse), Ergebnis (nur Status), Zeit. Kein Sitzungstext. Das Protokoll geht beim nächsten Kontakt an Fleet. Ein Gateway ohne Möglichkeit zu protokollieren, lehnt Stufe 2 und 3 ab. |
+| Zugang bleibt länger offen als gewollt | Ablauf in der Freigabe, am Gerät durchgesetzt. Keine stillschweigende Verlängerung. |
+| Gestohlener Zugang oder übernommenes Fleet | Persönliche Anmeldung mit 2FA, getrennter Signaturschlüssel, geschlossene Werkzeugliste am Agenten. Ein vollständig übernommenes Fleet samt Signaturschlüssel könnte alle Werkzeuge der Liste auslösen. Deshalb enthält sie keine Eingriffe in Sollwerte und Pläne. |
+| Eingeschleuste Anweisungen über Gerätetexte (Prompt-Injection) | Strukturierte, begrenzte Felder, Logs durch den Erlaubnisfilter des Agenten, nicht Umkehrbares nur mit Bestätigung außerhalb der Sitzung. |
+| Sensible Daten rutschen in eine Antwort | Filterung **auf dem Gerät**, nach Erlaubnisliste. Test je Werkzeug mit eingesäten Kennwörtern, Raum- und Gerätenamen und Messwerten: Nichts davon darf in irgendeiner Antwort stehen. Geräte erscheinen nur mit je Sitzung vergebenen Nummern, ohne MAC- oder IEEE-Adresse. |
+| Audit lässt sich nicht nachvollziehen | Gateway **und** Fleet protokollieren je Aufruf Person, Freigabe, Werkzeug, Parameter ohne Geheimnisse, Ergebnisstatus und Zeit. Ohne lokales Protokoll lehnt das Gateway Prüfen und Beheben ab. |
 
-### Grenzen und offene Punkte
+**Offen vor dem Pilot (Datenschutzprüfung):** ob die Wartung ohne sensible Daten trotzdem eine Zustimmung oder vertragliche Grundlage der Mieter braucht.
 
-- **Ein Gateway ohne Uplink bekommt keine Freigabe.** Sie reist per Heartbeat oder Server-Ereignis. Bei Daueraufbau des Tunnels (Empfehlung im Fleet-Konzept) ist die Verzögerung kurz, sonst höchstens ein Heartbeat-Intervall.
-- **Zeit:** Das Gateway braucht eine plausible Uhr (RTC, siehe Risiko R4), sonst lehnt es das Token ab.
-- **Welcher Client?** Claude verbindet sich als Client des Wartenden, nicht als eigene Identität mit Dauerrecht. Wer die Freigabe erteilt, verantwortet die Sitzung im Audit.
-- **Kein neuer öffentlicher Pfad:** Der Zugang läuft über den vorhandenen Hub. Eine eigene öffentliche MCP-Adresse je Gateway gibt es nicht.
-- Das Fleet-Repository braucht dafür: Freigabevorgang, Tokenausgabe, Widerruf, Audit-Spiegel und eine eigene Rolle. Das ist **Umsetzung nach der Hardware-Entscheidung**, hier nur das Konzept.
+#### Verhältnis zur Fleet-Regel „geschlossene Befehlsliste“
 
-## Datenbank auf dem Gateway (neu, Frage von Lino)
+Das Fleet-Repository kennt heute fünf Befehle (`report_now`, `fetch_logs`, `backup_now`, `agent_restart`, `diagnostic_bundle`). Neue Befehle brauchen nach seiner Arbeitsanweisung die ausdrückliche Freigabe des Projektinhabers, weiterreichende (Stufe 2) erst nach einer Heizperiode Betriebserfahrung. **Diese Freigabe hat Lino mit den Entscheidungen 5, 10 und 11 erteilt:** die Werkzeugliste oben samt Stellprobe, ab dem Pilot. Die Liste bleibt geschlossen, sie wird nur länger: Der Agent kennt jedes Werkzeug einzeln und lehnt alles andere ab. Arbeitsanweisung und Spezifikation des Fleet-Repositories werden im Auftrag 727E6FCC nachgezogen (siehe „Widersprüche im Fleet-Bestand“).
+
+### SSH über MCP: Bewertung
+
+**Was es wäre:** ein weiteres Werkzeug in thermoctl-fleet-mcp, das einen Befehl auf dem Gateway ausführt und die Ausgabe zurückgibt.
+
+**Nutzen:** Der unvorhergesehene Fehler. Kein Werkzeugkatalog deckt alles ab, und ein Techniker mit Shell kommt weiter, wo ein fester Katalog endet.
+
+**Risiken:**
+
+1. **Prompt-Injection wird zur Befehlsausführung.** Ein Text in einem Log oder Gerätenamen kann das Modell zu Befehlen verleiten.
+2. **Entscheidung 6 ist nicht mehr durch die Bauart gesichert.** Eine Shell liest, was die Dateirechte erlauben. Mit Root sind das Datenbank, WLAN-Passwort und private Schlüssel, und die Ausgabe landet beim KI-Dienst.
+3. **Ein übernommener Zugang reicht in die Wohnung**, nicht nur an eine Werkzeugliste.
+4. **Mit Root lassen sich Regelung, Audit und Rückfall verändern.**
+5. **Es widerspricht bisherigen Festlegungen.** Das heutige Image nimmt SSH nur über USB-C an (Entscheidung vom 1.12.2026, Karte 763F0B77, Fleet-Repository). Die Fleet-Spezifikation (21.4) erlaubt einen ausgehenden Fernkanal nur auf Pilotgeräten (`pilot_mode`), höchstens 60 Minuten. Das [Fleet-Konzept](konzept-fleet.md) beschreibt dagegen einen Technikerzugang per WireGuard mit sudo. Aufgelöst durch Entscheidung 9, siehe „Widersprüche im Fleet-Bestand“.
+
+**Entschieden (Lino, 3.12.2026, Frage 9): eingeschränkte Shell ohne Root, für alle Gateways**, nicht nur für Pilotgeräte. Absicherung:
+
+- Eigene Freigabe, getrennt von der Wartungsfreigabe, höchstens 1 Stunde.
+- Auf allen Gateways verfügbar. Die bisherige Sperre über `pilot_mode` entfällt für diesen Zugang.
+- Eigenes Benutzerkonto ohne Root, nicht in den Gruppen `docker`, `adm` oder `systemd-journal`, ohne Leserecht auf Mieterdaten und Geheimnisse. Erhöhte Rechte nur für feste Hilfsbefehle, dieselben wie die Werkzeuge.
+- Ausgehender Kanal, der von selbst endet. Kein eingehender Port, kein Weg ins Mieter-LAN. Ausgabe begrenzt.
+- Jeder Befehl und Rückgabewert im Protokoll von Gateway und Fleet, die Ausgabe selbst wird nicht gespeichert.
+- Die Freigabe ist mit einem Schlüssel signiert, der nicht beim Fleet-Webdienst liegt. Der Agent prüft sie am Gerät.
+- Test: Mit diesem Konto Datenbank, Schlüssel, WLAN-Profil und Journal lesen wollen, jeder Versuch muss scheitern.
+
+**Was die Ausweitung auf alle Geräte kostet:** Die Fleet-Spezifikation (21.4) beschränkte den Fernkanal auf Pilotgeräte, damit ein übernommenes Fleet in bewohnten Wohnungen keine Sitzung öffnen kann. Diese Zusage gilt nicht mehr. Was bleibt: Ein Angreifer braucht zusätzlich den getrennten Signaturschlüssel, landet in einem Konto ohne Root und ohne Leserecht auf Mieterdaten, und jede Sitzung steht im Protokoll des Gateways. Im bewohnten Gerät ist jede Sitzung ein Zugriff auf ein Gerät in fremder Wohnung, das gehört in die Datenschutzhinweise (Datenschutzprüfung vor dem Pilot).
+
+**Ehrliche Grenze:** Auch so gilt „keine sensiblen Daten“ nur so gut wie die Dateirechte. Eine übersehene, allgemein lesbare Datei fällt durch. Die Rückfrage im MCP-Client vor jedem Befehl hilft, das Gerät kann sie aber nicht erzwingen.
+
+**SSH vor Ort bleibt:** USB-C und serielle Konsole bleiben der Weg für den Techniker am Gerät, so wie das Image sie festlegt. Ethernet nimmt weiterhin nichts eingehend an. Der Fernweg ist ausgehend und kommt **zusätzlich** hinzu.
+
+### Widersprüche im Fleet-Bestand
+
+Mit den Entscheidungen 9 bis 11 sind diese Stellen im Bestand überholt. Sie werden im jeweiligen Auftrag angepasst, nicht in diesem Dokument:
+
+| Stelle | Steht dort | Gilt jetzt |
+| --- | --- | --- |
+| Fleet-Repository, `image/common/technician/README.md` (Entscheidung 763F0B77) | Techniker nur lokal über USB-C oder serielle Konsole | Lokal unverändert. Zusätzlich die eingeschränkte Shell über den ausgehenden Kanal des Agenten, auf allen Gateways. |
+| Fleet-Spezifikation 21.4 | Fernkanal nur mit `pilot_mode`, 60 Minuten, SSH-Zertifikat für eine Stunde | Auf allen Gateways, höchstens 1 Stunde, Konto ohne Root |
+| Fleet-Spezifikation 7 und Arbeitsanweisung (geschlossene Liste, Stufe 2 erst nach einer Heizperiode) | Fünf Befehle, weitere erst nach Betriebserfahrung | Werkzeugliste von thermoctl-fleet-mcp ab dem Pilot, weiterhin einzeln am Agenten geprüft |
+| Fleet-Spezifikation 1 und 7 („Nie, in keiner Stufe“: Übersteuern) | Kein Eingriff in die Regelung über Fleet | Einzige Ausnahme: Stellprobe, ein Ausgang, höchstens 5 Minuten |
+| [Fleet-Konzept](konzept-fleet.md), Abschnitt „Warten“ | WireGuard-Zugang zum SSH des Gateways, Shell mit vollem sudo | Fernzugang nur als eingeschränkte Shell ohne Root. Dort vermerkt. |
+
+## Datenbank auf dem Gateway (Frage von Lino, entschieden)
 
 **Frage:** Gibt es eine Datenbank, die für solche IoT-Geräte gebaut ist? MariaDB wäre Overkill, SQLite wirkt wie ein Dev-Test.
 
@@ -315,32 +447,36 @@ Es gibt **keine** „IoT-Datenbank“, die besser passt: Die Speziallösungen si
 
 | # | Risiko | Spike / Maßnahme | Nachweis |
 | --- | --- | --- | --- |
-| R1 | **RAUC mit `tryboot` auf dem CM4 ist hier nicht belegt.** Belege gibt es für Pi 5 und CM5 (Bootlin, Community-Projekt). Der Bootloader (EEPROM) muss neu genug sein (Bootlin nennt die Ausgabe 2025-03-10 für `[boot_partition=N]` in `config.txt`). | Laborspike mit dem gewählten Modul: A/B-Image bauen, 3 Rückfallpfade (Bootfehler, Hänger, Kaltstart im Probestart), mindestens 50 Stromunterbrechungen. Ausweichen auf U-Boot (RAUC-Standardpfad), wenn `tryboot` auf dem CM4 nicht trägt. | Messprotokoll, Rückfallzeiten |
+| R1 | **RAUC mit `tryboot` ist für das CM5 belegt, aber am gelieferten Modul nicht erprobt.** Belege gibt es für Pi 5 und CM5 (Bootlin, Community-Projekt). Der Bootloader (EEPROM) muss neu genug sein (Bootlin nennt die Ausgabe 2025-03-10 für `[boot_partition=N]` in `config.txt`). Die Anbindung an RAUC läuft über einen eigenen Bootloader-Pfad (`custom`), den es für das CM5 nur als Community-Arbeit gibt. | Laborspike auf dem CM5102064: EEPROM-Stand prüfen und bei Bedarf aktualisieren, A/B-Image bauen, 3 Rückfallpfade (Bootfehler, Hänger, Kaltstart im Probestart), mindestens 50 Stromunterbrechungen. Ausweichen auf U-Boot (RAUC-Standardpfad), wenn `tryboot` nicht trägt. | Messprotokoll, Rückfallzeiten |
 | R2 | Systemabbild und Baupfad (Yocto, Buildroot oder Debian-/Raspberry-Pi-OS-Basis) sind nicht festgelegt. Schreibschutz und A/B sind mit Yocto/Buildroot einfacher als mit Debian. | Entscheidung im Gateway-Image-Plan, außerhalb dieses Dokuments. | |
 | R3 | Container-Laufzeitdaten auf `data` und Rollback der Laufzeit (älteres Docker/containerd liest neueres Speicherformat?). | Test: System-Rollback nach Containerstart und Abbildzug, dann Start aller Container. Alternative: Abbild-Speicher je Slot oder Laufzeit-Version nur mit Kompatibilitätsmatrix ändern. | Testprotokoll |
 | R4 | Signaturgültigkeit hängt an der Uhr (RTC, Hardware-Konzept). Abgelaufenes Zertifikat oder falsche Uhr verhindert die Installation oder erlaubt Replay alter Bundles. | Zertifikatslaufzeit, Uhr-Plausibilität als Vorbedingung, Schlüsselrotation im Fleet-Konzept ergänzen. | |
 | R5 | Rückfallverhalten der Matter-Bridge gegenüber echten Controllern (Abschnitt Matter). | Test mit Apple Home und Home Assistant: Bridge-Slot-Wechsel, Speicher bleibt, Controller verbindet sich wieder? | Testprotokoll |
 | R6 | `/healthz` zeigt heute keine Regelung. Ohne besseren Zustand bestätigt der Watchdog einen Stand, der nicht regelt. | Lokalen Gesundheitszustand in thermoctl ergänzen (sicherheitsrelevant, Hauptsession gegenlesen). | Test: Zyklus bleibt stehen → ungesund |
-| R7 | LTE-Volumen eines Systembundles. Das Fleet-Konzept rechnet nur mit Anwendungsupdates. | Bundlegröße messen, Delta-Updates (RAUC „adaptive“) als Option prüfen, Quartalsvolumen in die Tarifrechnung aufnehmen. | Messung |
+| R7 | LTE-Volumen eines Systembundles. Das Fleet-Konzept rechnet nur mit Anwendungsupdates. **Für den Pilot ohne Gewicht, weil kein LTE-Modul bestellt ist** (Ethernet oder WLAN). Gilt, sobald ein Modem hinzukommt. | Bundlegröße messen, Delta-Updates (RAUC „adaptive“) als Option prüfen, Quartalsvolumen in die Tarifrechnung aufnehmen, sobald LTE dazukommt. | Messung |
 | R8 | Datenpunkt und N−1 sind neue Pflichten für jede Migration. Ohne Durchsetzung verfällt die Regel. | CI-Job „Vorgänger gegen migrierte DB“ als Pflichtprüfung. | roter Test zuerst (Regel der Projektinhaber), dann CI |
-| R9 | **Das gewählte eMMC-Modul meldet keine Lebensdauerwerte** oder hält `fsync`-Zusagen nicht. | Beim Pilotmuster Register und Kernel-Werte auslesen, Stromunterbrechungstest mit `integrity_check`. Modul ersetzen, wenn eines von beiden fehlt. Als Kriterium in die Bestellung (Karte 4366C90C). | Auslesen, Messprotokoll |
-| R10 | MCP-Wartungszugang: Rechte, Datenschutz und Prompt-Injection über Gerätedaten (Abschnitt „Wartungszugang per MCP“). | Stufenmodell, befristetes Token, strukturierte Antworten, Bestätigung für Eingriffe außerhalb der Sitzung, Datenschutzprüfung vor dem Pilot. | Test: Ablauf ohne Fleet-Verbindung, Widerruf, fremdes Gateway, Zugriff nach Fristende |
+| R9 | **Die eMMC des bestellten CM5 meldet keine Lebensdauerwerte** oder hält `fsync`-Zusagen nicht. Das Kriterium konnte der Bestellung nicht mehr vorangestellt werden, es ist jetzt eine Prüfung am gelieferten Modul. | Beim Pilotmuster Register und Kernel-Werte auslesen, Stromunterbrechungstest mit `integrity_check`. Fehlt eines von beiden, bleibt das Muster Testgerät, und für spätere Geräte wird ein anderes Modul gewählt (nicht eine andere Datenbank). | Auslesen, Messprotokoll |
+| R10 | Wartungs-MCP: sensible Daten in Antworten, Prompt-Injection über Gerätetexte, übernommenes Fleet (mit Shell auf allen Gateways und Stellprobe größer als zuvor). Mieter-MCP: zu weite Rechte (Abschnitt „Zwei MCP-Server“). | Filterung am Gerät nach Erlaubnisliste, geschlossene Werkzeugliste am Agenten, Bestätigung für nicht Umkehrbares, Mieter-Vorauswahl, Datenschutzprüfung vor dem Pilot. | Test: eingesäte Namen und Werte tauchen nirgends auf, Ablauf ohne Fleet-Verbindung, Widerruf, fremdes Gateway, Mieterkonto an allen Werkzeugen |
 | R11 | Heartbeat-Erweiterung für Verschleißwerte (`storage`) ändert das Fleet-Protokoll. | Versionierung im Fleet-Repository, ältere Agenten ohne das Feld bleiben gültig. | Test im Fleet-Repository |
 
 ## Umsetzung nach der Hardware-Entscheidung (Vorschlag, keine Zusage)
 
-Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit eigenem Review.
+Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). Die Schritte unten sind als Karten im Gateway-Image-Plan angelegt (Kartenkennung am Ende jedes Schritts). Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit eigenem Review.
 
-1. **Spike R1** (Labor, Hardware-Entscheidung vorausgesetzt) und Festlegung des Bootloader-Pfads.
-2. **Lokaler Gesundheitszustand** in thermoctl (R6) mit Test, der erst rot ist. Sicherheitsrelevant, daher Hauptsession.
-3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen.
-4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken.
-5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit.
-6. **RAUC-Bundle-Erzeugung und Fleet-Auslieferung**, lokal per Konsole/USB zuerst.
-7. **Verschleiß-Telemetrie:** Agent liest die Werte, Fleet zeigt sie an (Protokollerweiterung, Anzeige, Posteingangseintrag), mit Test und Anzeigebild hell und dunkel.
-8. **Befristeter MCP-Wartungszugang:** Freigabe, Token, Listener, Audit, nach der Datenschutzprüfung. Zuerst Stufe 1 (Lesen).
-9. **Gateway-Profil für SQLite** festschreiben und mit der Stromausfall-Prüfung abnehmen.
-10. **Abnahme am echten Muster** (nächster Abschnitt) und erst danach eine Pilotwohnung.
+1. **Spike R1** (Labor, auf dem gelieferten CM5102064: `tryboot` bestätigen oder auf U-Boot ausweichen, Lebensdauerwerte und `fsync` prüfen) und Festlegung des Bootloader-Pfads. Karte BAC55EB3.
+2. **Lokaler Gesundheitszustand** in thermoctl (R6) implementiert und Ende zu Ende getestet. Sicherheitsreview in der Hauptsession. Karte 076F2F26.
+3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen. Karte 59CE18DD. **Umgesetzt:** CI-Job `vorgaenger`, Ausnahmen und die Lücke beim Start auf unbekannter Revision stehen in [STATUS.md](STATUS.md).
+4. **Datenpunkt** (DB, z2m, Matter) als [Befehl](datenpunkt.md) samt Wiederherstellung und Test mit beiden Datenbanken umgesetzt. Karte 0C0A328C.
+5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit. Karte 3593BA93.
+6. **RAUC-Bundle-Erzeugung und Fleet-Auslieferung**, lokal per Konsole/USB zuerst. Karte 862A5E97.
+7. **Verschleiß-Telemetrie:** Agent liest die Werte, Fleet zeigt sie an (Protokollerweiterung, Anzeige, Posteingangseintrag), mit Test und Anzeigebild hell und dunkel. Karte 027AE586.
+8. **MCP, zwei getrennte Aufträge:**
+   - **thermoctl-fleet-mcp:** Freigabe, Endpunkt, Werkzeuge am Agenten, Audit, nach der Datenschutzprüfung. Reihenfolge Sehen, Prüfen, Beheben. Karte 727E6FCC.
+   - **thermoctl-mcp für Mieter:** Vorauswahl, Prüfung aller Werkzeuge mit Mieterkonto, Weg von außen. Karte C6CECDCD.
+   - **Eingeschränkte Shell über MCP** auf allen Gateways (Entscheidung 9). Karte 068303EB.
+   - **Stellprobe** als Domänenfunktion in thermoctl, sicherheitsrelevant. Karte E5305D78.
+9. **Gateway-Profil für SQLite** festschreiben und mit der Stromausfall-Prüfung abnehmen. Karte 4CAA4342.
+10. **Abnahme am echten Muster** (nächster Abschnitt) und erst danach eine Pilotwohnung. Karte F89D4434.
 
 ## Abnahme (muss jemand ansehen, Tests allein reichen nicht)
 
@@ -352,25 +488,32 @@ Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit ei
 - Schreibvolumen der eMMC über mehrere Tage und Hochrechnung gegen das Datenblatt.
 - Verschleißwerte des Pilotmoduls (Lebensdauer A/B, Vorlaufwert) liegen in Fleet an und ändern sich plausibel mit dem Schreibvolumen.
 - Stromunterbrechungen unter Schreiblast: danach `integrity_check` ohne Befund, `synchronous`-Einstellung als `FULL` ausgelesen.
-- MCP-Wartungszugang: ohne Freigabe keine Antwort am Listener, mit Freigabe nur das eine Gateway und nur die Werkzeuge der Stufe, nach Fristablauf (auch bei getrennter Fleet-Verbindung) und nach Widerruf kein Zugriff, Audit auf Gateway und Hub stimmt überein.
+- thermoctl-fleet-mcp: ohne Freigabe keine Auskunft, mit Freigabe nur das eine Gateway, nach Fristablauf (auch bei getrennter Fleet-Verbindung) und nach Widerruf kein Zugriff, Audit auf Gateway und Fleet stimmt überein.
+- thermoctl-fleet-mcp: Eine Person liest die Antworten aller Werkzeuge an einem Gerät mit echten Raum- und Gerätenamen und findet keine davon, auch nicht in Logs.
+- Trennung: Ein Token von thermoctl-mcp wird von thermoctl-fleet-mcp abgewiesen und umgekehrt.
+- thermoctl-mcp: Ein Mieterkonto kann bedienen und lesen, aber weder Regelparameter ändern noch die Anlage umbauen.
+- Eingeschränkte Shell: endet nach spätestens 1 Stunde von selbst; Datenbank, Schlüssel, WLAN-Profil und Journal sind mit dem Konto nicht lesbar; Befehle stehen im Protokoll von Gateway und Fleet.
+- Stellprobe am Muster: ein Ausgang, Rückkehr spätestens nach 5 Minuten, auch wenn die Verbindung während der Probe abreißt; im Trockenlauf abgelehnt; Eintrag im Protokoll des Gateways.
 
 ## Entscheidungen
 
-**Entschieden von Lino am 2.12.2026 (Review 089BE52E): alle vier Entscheidungen der Vorlage wie empfohlen.**
+**Entschieden von Lino am 2.12.2026 (Review 089BE52E): alle vier Entscheidungen der Vorlage wie empfohlen.** Mit der Bestellung der Pilothardware am 2.12.2026 (Karte 4366C90C) ist auch die Frage „welches Modul“ beantwortet: **CM5 mit 64 GB eMMC**, kein CM4.
 
 | # | Frage | Entscheidung |
 | --- | --- | --- |
 | 1 | A/B mit RAUC (zweistufig) oder nur Anwendungsrollback mit Vor-Ort-Systemupdates? | **A/B mit RAUC, zweistufig** (Empfehlung) |
-| 2 | eMMC-Größe für den Pilot | **64 GB** (Lino kauft ein Modul mit 64 GB; die Vorlage empfahl mindestens 32 GB, siehe Einfluss auf Karte 4366C90C) |
+| 2 | eMMC-Größe für den Pilot | **64 GB**, bestellt als CM5102064 (die Vorlage empfahl mindestens 32 GB) |
 | 3 | Rückfallzeit bei fehlendem Fernzugang länger als 15 min? | **Ja, 30 min als benannte Ausnahme** (Empfehlung) |
 | 4 | Verlust von höchstens dem Beobachtungsfenster an Historie bei fehlgeschlagener Migration? | **Ja, bis 10 min, mit Meldung** (Empfehlung) |
+| 5 | Wartungs-MCP: wie weit? | **Nicht künstlich beschränken**, vom Bedarf des Technikers her, gegebenenfalls auch SSH über MCP (Lino, abweichend von der engeren Empfehlung) |
+| 6 | Datenschutz der Wartung | **Keine sensiblen Daten im Wartungs-MCP.** Mieter nutzen MCP auch, deshalb `thermoctl-fleet-mcp` und `thermoctl-mcp` klar getrennt. Die Prüfung der Rechtsgrundlage vor dem Pilot bleibt offen. |
+| 7 | Datenbank des Gateways | **SQLite**, mit festgeschriebenem Profil (Empfehlung) |
+| 8 | Verschleißwerte in Fleet | **Ja**, Ampel und Hochrechnung (Empfehlung) |
+| 9 | SSH über MCP? | **Eingeschränkte Shell ohne Root, eigene Freigabe (1 h), für alle Gateways** (Lino 3.12.2026, Review 53967C93; die Empfehlung sah nur Pilotgeräte vor). „SSH nur über USB-C“ (763F0B77) gilt damit nur noch für den Zugang vor Ort. |
+| 10 | Stellprobe aus der Ferne? | **Ja**, ein Ausgang, höchstens 5 Minuten, einzige Ausnahme (Empfehlung) |
+| 11 | Neue Wartungsbefehle schon im Pilot? | **Ja**, ab dem Pilot statt nach einer Heizperiode; die Fleet-Spezifikation wird nachgezogen (Empfehlung) |
 
-**Neu zu entscheiden (aus den Ergänzungen vom 2.12.2026, Empfehlung jeweils zuerst):**
-
-5. **MCP-Wartungszugang einführen?** Ja, nach dem Muster der befristeten Technikerfreigabe: eigener Listener, Token mit Ablauf, drei Stufen (Lesen, Diagnose, Eingriff), Standardstufe Lesen mit höchstens 4 h, Eingriffe nur mit zusätzlicher Bestätigung außerhalb der Sitzung, keine Änderung von Sollwerten, Plänen oder Regelparametern. Alternative: nur SSH wie im Fleet-Konzept.
-6. **Datenschutz der Wartung:** Standardmäßig keine Raum- und Gerätenamen und keine Messreihen in den MCP-Antworten. Ob dafür zusätzlich eine Einwilligung oder vertragliche Grundlage der Mieter nötig ist, klären Lino und die Datenschutzprüfung vor dem Pilot.
-7. **Datenbank:** SQLite bleibt für das Gateway (mit festgeschriebenem Profil und Stromausfall-Prüfung), MariaDB bleibt Wahlmöglichkeit für große Anlagen. Alternative: ein Wechsel nur, falls der Spike zeigt, dass das gewählte Modul `fsync`-Zusagen nicht hält. Dann ersetzt man das Modul, nicht die Datenbank.
-8. **Verschleißwerte in Fleet:** Anzeige je Gateway mit Ampel und Hochrechnung, Eintrag im Posteingang ab gelb, Schwellen nach der Pilotmessung festziehen. Das bestellte Modul muss die Lebensdauerwerte melden (Kriterium der Bestellung).
+Für Lino ist in diesem Dokument nichts mehr offen. **Vor dem Pilot bleibt die Datenschutzprüfung:** ob Wartung, Shell und Stellprobe in bewohnten Wohnungen eine Zustimmung oder vertragliche Grundlage der Mieter brauchen, und was in die Datenschutzhinweise gehört.
 
 ## Quellen
 
@@ -385,5 +528,6 @@ Reihenfolge nach Nutzen und Risiko. Jeder Schritt ist ein eigener Auftrag mit ei
 - SQLite, [Write-Ahead Logging](https://www.sqlite.org/wal.html), [Atomic Commit](https://www.sqlite.org/atomiccommit.html) und [PRAGMA synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous) (Garantien bei Stromverlust, Abhängigkeit von `fsync`).
 - JEDEC eMMC 5.1 (JESD84-B51), Register `DEVICE_LIFE_TIME_EST_TYP_A/B` und `PRE_EOL_INFO`; Linux-Kernel, [`drivers/mmc/core/mmc.c`](https://github.com/torvalds/linux/blob/master/drivers/mmc/core/mmc.c) (sysfs-Attribute `life_time`, zwei Werte, und `pre_eol_info`; im Quelltext am 2.12.2026 gesehen, die ABI-Dokumentation nennt sie nicht).
 - [Model Context Protocol, Spezifikation zu Autorisierung und Sicherheit](https://modelcontextprotocol.io/specification) (Rechtemodell, Eingaben aus Fremdtext).
+- Fleet-Repository (nicht öffentlich), Stand 2.12.2026 gelesen: Spezifikation Abschnitte 6, 7, 21.4 und 21.5, `protocol/commands.py`, `image/common/technician/README.md`.
 
-Die Quellen wurden am 2.12.2026 gesucht, nicht im Einzelnen geprüft. Die Aussage, dass `tryboot` und RAUC auf dem **CM4** funktionieren, ist durch sie **nicht** belegt.
+Die Quellen wurden am 2.12.2026 gesucht, nicht im Einzelnen geprüft. Die Quellen belegen `tryboot` mit RAUC für Pi 5 und CM5, nicht für das konkret gelieferte Modul. Das bestätigt erst der Spike (R1). Für das CM4 gibt es keine Quelle, es wird nicht weiterverfolgt.

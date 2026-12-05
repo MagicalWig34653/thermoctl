@@ -17,6 +17,11 @@ Gerät, das jetzt die Heizung steuert, und was das für den Raum bedeutet.
 `zone_banner`'s Text ist bewusst nicht alarmistisch (kein "Störung", kein
 "Fehler", kein Ausrufezeichen): die Heizung tut in jeder Stufe etwas
 Sinnvolles, es ist nur nicht mehr die normale Wandfühlerregelung.
+
+Die Überschrift benutzt dieselben Wörter wie die Kiosk-Kachel (`RESIDENT_STAGE_LABELS`):
+"Fühler ohne Wert, … misst" statt des Fachworts "Ersatzquelle", "Fühler wieder da, wird
+geprüft" statt "Rückkehrprüfung" (Abnahme Karte A9957BC1). Die Betriebsseite behält die
+Fachwörter über `STAGE_LABELS`.
 """
 
 from __future__ import annotations
@@ -90,7 +95,7 @@ def zone_banner(
         name = source_device_name or "ein anderes Thermostat"
         return ZoneEmergencyBanner(
             stage=stage,
-            headline=f"Ersatzquelle aktiv: {name}",
+            headline=f"Fühler ohne Wert, {name} misst",
             detail=(
                 f"Die übliche Temperaturmessung dieses Raums liefert gerade keinen "
                 f"aktuellen Wert. {name} übernimmt sie, bis sie sich wieder meldet."
@@ -105,7 +110,7 @@ def zone_banner(
         )
         return ZoneEmergencyBanner(
             stage=stage,
-            headline=f"Rückkehrprüfung läuft ({recovery_sample_count}/{samples})",
+            headline=f"Fühler wieder da, wird geprüft ({recovery_sample_count}/{samples})",
             detail=(
                 f"{subject} liefert wieder Werte. Sobald sich das eine Weile "
                 "bestätigt, übernimmt die normale Regelung wieder."
@@ -167,6 +172,20 @@ STAGE_LABELS: dict[str, str] = {
     emergency_operation.STAGE_NOTBETRIEB: "Notbetrieb",
     emergency_operation.STAGE_RUECKKEHRPRUEFUNG: "Rückkehrprüfung",
 }
+
+# Dieselben Stufen in Worten für Mitbewohner, für Kiosk und Raumkarte: was los ist, ohne
+# Fachwort. Die Erklärung (`ZoneEmergencyBanner.detail`) zeigt der geöffnete Raum.
+# Abnahme Karte A9957BC1: „Ersatzquelle“ allein war so rätselhaft wie vorher „Aus“.
+RESIDENT_STAGE_LABELS: dict[str, str] = {
+    emergency_operation.STAGE_ERSATZQUELLE: "Fühler ohne Wert, Ersatz misst",
+    emergency_operation.STAGE_NOTBETRIEB: "Notbetrieb",
+    emergency_operation.STAGE_RUECKKEHRPRUEFUNG: "Fühler wieder da, wird geprüft",
+}
+
+
+def resident_stage_label(stage: str) -> str:
+    """Stufenwort für Kiosk und Raumkarte; unbekannte Codes bleiben sichtbar."""
+    return RESIDENT_STAGE_LABELS.get(stage, STAGE_LABELS.get(stage, stage))
 
 
 def handover_status_text(

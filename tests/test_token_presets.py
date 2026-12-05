@@ -63,7 +63,7 @@ def test_control_disarm_is_a_plant_wide_permission_in_the_list() -> None:
     assert len(entry) == 1
     assert entry[0][2] is False
     # Neue Rechte stehen am Ende der Liste (siehe Kommentar in lookup.py).
-    assert PERMISSIONS[-1][0] == "control.disarm"
+    assert PERMISSIONS[-3][0] == "control.disarm"
 
 
 def test_control_disarm_sits_in_the_plant_operation_area() -> None:

@@ -321,7 +321,11 @@
         <span class="hidden sm:inline">thermoctl</span>
         {#if crumb}
           <ChevronRight size={14} class="hidden sm:inline" aria-hidden="true" />
-          <span class="truncate">{crumb}</span>
+          <span class="shrink-0">{crumb}</span>
+          {#if route.kind === 'page' && route.pageId === 'zigbee'}
+            <span aria-hidden="true">›</span>
+            <span class="truncate" aria-current="page">{title}</span>
+          {/if}
         {/if}
       </nav>
     </div>

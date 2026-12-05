@@ -1,8 +1,9 @@
-from datetime import datetime, timedelta
+import threading
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +13,9 @@ from thermoctl.api.schemas import (
     BackupOffsetResponse,
     BoostResponse,
     ControlParametersResponse,
+    ControlProbeRequest,
+    ControlProbeResponse,
+    ControlProbeStatusResponse,
     ControlResponse,
     CreateMode,
     CreateOverride,
@@ -21,6 +25,7 @@ from thermoctl.api.schemas import (
     DeviceCommandResponse,
     DeviceResponse,
     EmergencyStateResponse,
+    HealthResponse,
     ModeResponse,
     MoveSchedulePoint,
     OverrideResponse,
@@ -129,7 +134,9 @@ from thermoctl.domain.zone_settings import (
     set_parameter,
 )
 from thermoctl.domain.zones import ZoneNameTaken, create_zone, delete_zone, update_zone
+from thermoctl.services import control_probe
 from thermoctl.services.emergency_state import zone_emergency_view
+from thermoctl.services.health_report import health_report
 
 router = APIRouter(prefix="/api/v1")
 
@@ -944,6 +951,79 @@ def _control_response(session: Session) -> ControlResponse:
         solar_forecast_latitude=row.solar_forecast_latitude,
         solar_forecast_longitude=row.solar_forecast_longitude,
         **{field: getattr(row, field) for field in LIMITS},
+    )
+
+
+@router.get("/health", response_model=HealthResponse)
+def health(
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> object:
+    # Its own plant-wide permission, so the monitoring agent needs no `zone.read`.
+    _permission(principal, "health.read")
+    state = request.app.state
+    return health_report(
+        session,
+        bridge_reachable=getattr(state, "bridge_reachable", None),
+        bridge_down_since=getattr(state, "bridge_down_since", None),
+    )
+
+
+# Serializes probe starts within this process (see `control_probe_start`).
+_PROBE_START = threading.Lock()
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    # Stored naive in UTC; the fleet agent's protocol needs an explicit offset.
+    return None if value is None else value.replace(tzinfo=UTC)
+
+
+@router.post("/control-probe", response_model=ControlProbeResponse)
+def control_probe_start(
+    data: ControlProbeRequest,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> ControlProbeResponse:
+    """Stellprobe aus der Ferne (Karte E5305D78): one output on for at most five
+    minutes, then back to control. Its own plant-wide permission `control.probe`, held
+    by the fleet agent's token; every rule is in `domain/control_probe.py`. A refusal
+    is an answer (200, `accepted=false`), not an error: the caller passes it on."""
+    _permission(principal, "control.probe")
+    # Check, record and commit in one go: two callers at once would otherwise both see
+    # "no probe running". The settings row lock covers several processes on MariaDB;
+    # this lock covers the one process, and SQLite, which has no row lock.
+    with _PROBE_START:
+        result = control_probe.start_probe(
+            session,
+            output=data.output,
+            person=data.person,
+            grant_id=data.grant_id,
+            now=utcnow(),
+            # The bolt built at process start: "armed, restart missing" is still the dry run.
+            sending_allowed=bool(getattr(request.app.state, "sending_allowed", False)),
+            user_id=principal.user_id,
+            token_id=principal.token_id,
+        )
+        session.commit()
+    return ControlProbeResponse(
+        accepted=result.accepted, rejection=result.rejection, ends_at=_as_utc(result.ends_at)
+    )
+
+
+@router.get("/control-probe", response_model=ControlProbeStatusResponse)
+def control_probe_state(
+    session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> ControlProbeStatusResponse:
+    _permission(principal, "control.probe")
+    status_now = control_probe.probe_status(session, utcnow())
+    return ControlProbeStatusResponse(
+        outputs=status_now.outputs,
+        active_output=status_now.active_output,
+        active_until=_as_utc(status_now.active_until),
+        last_switch=status_now.last_switch,
     )
 
 

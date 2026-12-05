@@ -39,14 +39,27 @@ export interface ZigbeeSummary {
   weak_nodes: number;
 }
 
+/** Quelle der Karte: Zigbee2MQTT dieser Anlage oder ein externer Broker (nur Hostname). */
+export interface ZigbeeMapSource {
+  kind: 'local' | 'external';
+  host: string | null;
+}
+
 export interface ZigbeeMap {
   mqtt_enabled: boolean;
+  source: ZigbeeMapSource;
   state: ZigbeeMapState;
   taken_at: string | null;
   requested_at: string | null;
   next_request_at: string | null;
   min_interval_s: number;
   error: string | null;
+  /** Wer `error` erzeugt hat: Zigbee2MQTT (Rohtext, kann fehlen) oder thermoctl selbst (etwa
+   *  „Antwort zu groß“: die Antwort wurde verworfen); `null` ohne Fehler. */
+  error_source: 'zigbee2mqtt' | 'thermoctl' | null;
+  /** Fester Code eigener Fehler von thermoctl (`response_too_large`: eine Größengrenze überschritten);
+   *  die Seite erkennt den Fehler daran, nie am Wortlaut von `error`. Sonst `null`. */
+  error_code: string | null;
   /** true: Anfrage älter als 180 s ohne neuere Antwort; `state` bleibt dann `ok`, die Karte ist die alte. */
   request_timed_out: boolean;
   summary: ZigbeeSummary;

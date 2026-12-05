@@ -90,7 +90,10 @@ Verlauf. Je nach Recht gibt es darin:
 - **Betriebsart** (Anlagenprofil, `zone.manage`): z. B. den Raum ausschalten — er hält dann
   nur noch den Frostschutz.
 - **Temperaturen je Modus** (Anlagenprofil, `setpoint.write`): Komfort, Tag, Nacht,
-  Frostschutz. **Entfernen** löscht den Wert; der Raum erbt dann den anlagenweiten Vorgabewert.
+  Frostschutz. Geänderte, noch nicht gespeicherte Felder sind kräftig umrandet, neben dem Knopf steht
+  die Zahl der offenen Änderungen. Ein **Speichern** unter der Liste übernimmt alle geänderten Felder auf einmal;
+  ist eine Eingabe ungültig, wird nichts gespeichert und das Feld markiert. **Entfernen** löscht
+  den Wert sofort; der Raum erbt dann den anlagenweiten Vorgabewert.
 - **Raumtechnik** (Regelparameter dieses Raums, auch der Notbetrieb, siehe unten) und
   **Problem melden** an die Verwaltung, wenn das Recht dafür da ist.
 
@@ -271,6 +274,12 @@ nennt Geräte ohne Raum.
 
 **Bediengeräte** zeigt für Fernbedienungen und Taster, was ankommt und was hingeschickt
 wird, und die Tastenbelegung.
+
+Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder
+Relais und nur in ein Feld mit passender Einheit. Ein früher angelegter Kanal, der das nicht
+erfüllt, bleibt stehen, wird aber nicht gesendet; am Feld steht der Grund und **Kanal entfernen**.
+Kanäle, deren Gerät kein Bediengerät mehr ist oder das Feld nicht mehr meldet, stehen oben unter
+**Kanäle ohne Platz auf dieser Seite**.
 
 ## Heizung & Regelung
 
@@ -508,8 +517,21 @@ lässt sich jederzeit widerrufen; das Tablet zeigt dann nichts mehr an.
 Die Kioskansicht ist eine eigene Seite **mit JavaScript** (die frühere Kioskseite lief ohne).
 Oben wählt man die Ansicht — **Automatisch** (nach Bildschirmbreite), **Panel** (kompakte
 Kacheln, Antippen öffnet den Raum) oder **Tafel** (alle Räume als Karten) — und die
-Darstellung (System, Hell, Dunkel). Die Schaltflächen − und + am Sollwert erscheinen nur,
-wo die Aktion erlaubt ist.
+Darstellung (System, Hell, Dunkel). Am Panel und auf schmalen Bildschirmen liegen diese
+Umschalter hinter der Schaltfläche **Anzeige**, damit die Räume den Platz bekommen. Die
+Schaltflächen − und + am Sollwert erscheinen nur, wo die Aktion erlaubt ist.
+
+Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),
+**Im Ziel** (Messwert hat den Sollwert erreicht), **Keine Heizanforderung** (darunter, etwa
+in der Hysterese), **Betriebsart Aus**, **Noch nicht entschieden** oder
+ein Hinweis mit Warnsymbol — **Notbetrieb**, **Fühler ohne Wert, Ersatz misst**, **Fühler
+wieder da, wird geprüft**, **Fühler: …**, **Kein Messwert**, **Fenster offen**, **Fenster
+vergessen** (Fenster-Alarm) oder **Fenster vermutlich offen (Temperaturverlauf)**, mit Alarm
+**Fenster vergessen · vermutlich offen (Temperaturverlauf)**. Die Raumkarten der
+Hauptoberfläche und die Fensterzeile der Raumseite benutzen dieselben Wörter. Hinweise
+stehen schon auf der Kachel der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel
+erklärt eine Legende über den Kacheln den Punkt mit denselben Wörtern: gefüllt Heizanforderung,
+leer Im Ziel / Keine Heizanforderung, gestrichelt Noch nicht entschieden.
 
 ![Kiosk-Panel auf 480×480 Pixeln mit Raumkacheln, Ist- und Sollwert](bilder/kiosk-panel-uebersicht.png)
 

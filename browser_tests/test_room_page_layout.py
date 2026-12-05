@@ -112,7 +112,7 @@ def test_emergency_notice_does_not_overflow(
 ) -> None:
     with _open_room(browser, live_server, width, room_id) as page:
         _to_technik(page, width)
-        notice = page.get_by_role("status").filter(has_text="Ersatzquelle aktiv")
+        notice = page.get_by_role("status").filter(has_text="Fühler ohne Wert")
         expect(notice).to_be_visible()
         notice.scroll_into_view_if_needed()
         _shot(page, f"notbetrieb-{width}")

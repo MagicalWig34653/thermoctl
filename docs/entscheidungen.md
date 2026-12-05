@@ -1,0 +1,159 @@
+# Entscheidungen
+
+Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
+
+## 2026-12-05 · Fenster-Alarm heißt „vergessen“; eine Notbetriebs-Aussage je Raumkarte
+
+Entscheidung: Der Fenster-Alarm heißt überall „vergessen“, auch in der Fensterzeile der Raumseite und
+neben dem virtuellen Fenster (`windowValue()` in `status-words.ts`). Die zweite Notbetriebs-Zeile der
+Raumkarte entfällt, wo sie das Kennzeichen wiederholt (Ersatzfühler, Rückkehrprüfung, „Notbetrieb aktiv“);
+Notsollwert und Fußbodentakt bleiben sichtbar (`cardEmergencyLine()`). Sagt das Kennzeichen „Betriebsart
+Aus“, steht auf Raumkarte und Kiosk-Tafel darunter „Frostschutz“ statt noch einmal „Aus“.
+Grund: Ein Ding, ein Wort, einmal (Abnahme f-88225706, Befunde B3, B4, N1).
+
+## 2026-12-05 · Fühler- und Raumwerte nur an Geräte, die nichts bewegen; Altbestand wird gemeldet
+
+Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,
+Stellantrieb)“; Karte 1EBA8B21): `sensor_temperature`, `sensor_humidity`, `zone_temperature` und
+`zone_setpoint` gehen als Schreibkanal nie an ein Gerät mit `MOVING_CAPABILITIES` und nur in ein
+Feld mit der Einheit der Quelle; ein Feld ohne Einheit nimmt keine. Eine Prüfung
+(`source_problem`/`write_block`) für Anlegen, beide Sendewege, den Anzeigestand und die Seite.
+Früher angelegte Kanäle bleiben gespeichert, werden aber nicht gesendet und stehen mit Grund auf
+„Bediengeräte“; Kanäle ohne Gerät oder Feld auf der Seite stehen dort gesammelt. Entfernt wird nur
+von Hand. `fixed` und Lesekanäle sind unverändert (ein Drehrad zu lesen bewegt nichts).
+Grund: Grundsatz 7. Nicht senden ist die sichere Richtung und entspricht „Nicht gesendet“ vom
+2026-12-04; stilles Löschen nähme dem Betreiber die Information, was eingestellt war.
+Folge: Ein Wandregler, der selbst `setpoint` oder `switch` meldet, bekommt den Raumsollwert nicht
+mehr angezeigt.
+
+## 2026-12-05 · Eine Wortquelle für Raumkarte und Kiosk
+
+Entscheidung: `statusOf()` in `frontend/src/lib/status-words.ts` ist die einzige Quelle der
+Statuswörter; Raumkarte, Raumseite, Startseiten-Kacheln und Kiosk rufen sie auf. Die Raumkarte
+zeigt die Notfallstufe mit den Mitbewohner-Wörtern (`resident_stage_label`) in beiden Profilen,
+die Fachwörter bleiben auf der Betriebsseite. Fühlerstörung heißt überall „Fühler: …“.
+Grund: Ein Ding, ein Wort (Karte 7F06CDBB). Erledigt den offenen Punkt „angleichen“ im
+Kiosk-Eintrag unten.
+
+## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
+
+Entscheidung: `ci.yml` bei Push nur auf `main`, Zweige laufen über `pull_request`; Entwurfs-PRs
+überspringen alle Jobs („Ready for review“ stößt sie an). `ci.yml` gruppiert wie
+thermoctl-fleet je PR (außerhalb eines PR je Lauf), `docker.yml` je Ref, beide mit
+`cancel-in-progress: true`; `pages.yml` bleibt ohne Abbruch. Statt der im Auftrag genannten
+Gruppe je Ref behält so jeder main-Commit sein eigenes CI-Ergebnis.
+Grund: Actions-Budget bei 90 %, jeder Push auf einen PR-Zweig lief doppelt (Karte 94D12E76).
+Ein abgebrochenes Pages-Veröffentlichen kann die Seite halb ausgerollt lassen. Folge: Zweige
+ohne Pull Request bekommen keine CI.
+
+## 2026-12-05 · Kiosk: Status in Klartext, Hinweise auf der Kachel, Umschalter eingeklappt
+
+Entscheidung: Chip (Tafel) und Kachel (Panel) zeigen einen Status aus `kioskStatus()`
+(`frontend/src/lib/kiosk/logic.ts`): Notbetrieb-Stufe vor Fühler vor Fenster (wie der Hinweis
+der Startseite, `home_notice`), danach in der Reihenfolge der Raumkarte der Hauptoberfläche
+„Betriebsart Aus“, „Noch nicht entschieden“, „Heizanforderung“, „Im Ziel“ (nur ab Sollwert, darunter
+„Keine Heizanforderung“). Hinweise tragen ein
+Warnsymbol. Der Punkt der Kachel bleibt die Heizanforderung (gefüllt/leer, gestrichelt = offen) und ist in
+einer Legende erklärt. `/kiosk-api` liefert dafür zusätzlich `mode_code`, `window_open`
+(wirksamer Zustand, unbekannt = zu) und `emergency.stage_label`. Am Panel und unter 600 px
+liegen Ansicht und Darstellung hinter „Anzeige“; die Kacheln stehen ab 2 × 13rem zu zweit.
+Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah
+man erst im geöffneten Raum, und Titel plus vier Umschalter belegten am 480-px-Panel rund ein
+Drittel der Höhe (Karte A9957BC1). Die Raumkarte der Hauptoberfläche sagt an zwei Stellen noch
+anders („Aus“, „Keine Entscheidung“) und kennt zusätzlich das virtuelle Fenster; angleichen ist offen.
+Nachtrag (Abnahme): Auf der Kachel stehen die Notfallstufen in Worten für Mitbewohner
+(`RESIDENT_STAGE_LABELS`), weil „Ersatzquelle“ allein so rätselhaft war wie „Aus“; die
+Legende benutzt dieselben Wörter wie der Status. Die Überschrift des Notbetriebs-Hinweises
+(`zone_banner`) folgt denselben Wörtern statt „Ersatzquelle aktiv“ / „Rückkehrprüfung läuft“;
+die Betriebsseite und die Gründe im Schattenbetrieb behalten die Fachwörter, weil dort
+Betreiber lesen.
+
+## 2026-12-04 · Erreichbarkeit der MariaDB prüft der Datenpunkt einmal vorab mit Lesefrist
+
+Entscheidung: `mariadb_restore_pending` (erster Datenbankkontakt) liest mit 10 s Frist;
+`database_lock` ruft es vor dem Sperren auf. Keine Lesefrist für Sperre, Dump und Einspielen.
+Grund: `GET_LOCK` und große Ladevorgänge warten absichtlich länger. Ein Server, der erst
+danach verstummt, bleibt damit unbegrenzt.
+
+## 2026-12-04 · Stellprobe: Ausgang im Sendeweg, Frist am Gerät, Recht `control.probe`
+
+Entscheidung: Die Stellprobe (Karte E5305D78, Entscheidung 10 im Konzept der Gateway-Updates)
+ist kein Wunsch an `decide()`, sondern ein Zusatz-EIN für genau einen gewöhnlichen
+Ein/Aus-Ausgang im Sendeweg (`publishing._send_actuator_switches`), höchstens 5 Minuten. Frist,
+Rückkehr und Schaltergebnis stehen in der Tabelle `control_probe` am Gerät. Zugelassen nur
+scharf (beide Riegel), außerhalb des Notbetriebs, nach Mindest-Ausschaltdauer, bei Mindest-
+Einschaltdauer ≤ 5 Minuten, eine Probe je Gateway, 10 Minuten Pause. Neues anlagenweites
+Recht `control.probe` (in keinem Preset), das das Token des Fleet-Agenten zusätzlich zu
+`health.read` trägt.
+Grund: Ein Wunsch an die Regelentscheidung hätte die ganze Zone getroffen, nicht „einen
+Ausgang“. Weil die Probe nur ein EIN hinzufügt, bleiben Frostschutz und alle anderen
+Wärmeanforderungen unverändert; gegen ein AUS der Regelung (auch wegen eines offenen
+Fensters) setzt sie sich für ihre 5 Minuten durch, das ist die Probe. Die Rückkehr hängt an der Uhr der Regelschleife,
+nicht an einem zweiten Aufruf: Verbindungsabbruch und Neustart lassen den Ausgang nicht an.
+Bekannt: Hält die Mindest-Ausschaltdauer nach der Rückkehr, kann ein Frost-EIN bis zu dieser
+Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).
+Nachtrag (Kreuzreview): Die Zulassung zählt auch das AUS einer früheren Probe auf demselben
+Ausgang gegen die Mindest-Ausschaltdauer (der Regelverlauf kennt es nicht; die Pause von
+10 Minuten allein reichte bei längerer Dauer nicht). Starts laufen nacheinander: Sperre der
+Einstellungszeile (`FOR UPDATE`, mehrere Prozesse auf MariaDB) und eine Prozesssperre um
+Prüfen, Eintragen und Festschreiben (SQLite kennt keine Zeilensperre).
+
+## 2026-12-04 · „Temperaturen je Modus“: ein Speichern für den Block, „Entfernen“ als Link
+
+Entscheidung: Die Karte auf der Raumseite hat einen Speichern-Knopf für alle Modi. Er prüft
+zuerst alle geänderten Felder und sendet nichts, solange eines ungültig ist; danach gehen die
+geänderten Werte nacheinander über den bestehenden Endpunkt je Modus. „Entfernen“ wirkt
+weiter sofort je Modus, als Link-Knopf ohne Fläche.
+Grund: Vier gleichrangige Speichern-Knöpfe (deaktiviert grau) wirkten unruhig (Karte 9FE0676D,
+Linos Vorschlag). Kein Sammel-Endpunkt, damit Rechte und Prüfung je Modus an einer Stelle bleiben.
+
+## 2026-12-04 · Anlagenstatus im Standardlayout ganze Breite
+
+Entscheidung: Im Standardlayout der Übersicht hat die Kachel „Anlagenstatus“ die Breite 12;
+ab etwa 670 px Kachelbreite stehen ihre drei Zustände nebeneinander. In der Galerie bleibt
+die Vorgabe halbe Breite.
+Grund: Die vier Kennzahlen füllen schon eine Zeile; halb breit stand die Kachel allein mit
+leerer Hälfte daneben (Karte E412DA46).
+
+## 2026-12-04 · Anzeigewerte (SNZB-02UL) laufen über den Schreibkanal des Bediengeräts
+
+Entscheidung: Eine Linie zu einer Anzeige-Eigenschaft (`remote_temperature`) speichert einen
+`ControllerChannel` (write) und gibt dem Gerät bei Bedarf die Rolle `controller`; kein neuer
+Datentyp, keine Migration. `remote_sensors_state: enable` geht mit jedem Wert mit, sofern kein
+eigener Kanal den Schalter setzt. Als Quittung gilt das Echo im Gerätezustand; fehlt es beim
+nächsten Melden, wird erneut geschickt (höchstens alle 60 s, nur der Leader).
+Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert
+(`may_be_written`); eine zweite Schreiblogik wäre doppelt. Ein Schlafgerät verpasst den
+einmaligen Versand; Wiederholen beim Melden erreicht es, ohne Befehle aufzustauen.
+Nicht umgesetzt: externes Zigbee2MQTT (nimmt von thermoctl bewusst nur Schaltbefehle an).
+Nachtrag Runde 2: `remote_humidity` ist angebunden (Kanalart `sensor_humidity`, ergänzende
+Migration); die übrigen Felder eines Anzeigegeräts sind technisch gesperrt statt verbindbar.
+Der Stand je Anzeigelinie hat einen vierten Fall „Nicht gesendet“: für ein Gerät, das irgendwo
+Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,
+geprüft vor allem anderen), und für Geräte an einem externen Zigbee2MQTT (dorthin schickt
+thermoctl nur Schaltbefehle). „Gesendet“ wäre in allen drei Fällen unwahr. Der
+Stand wird beim Laden der Karte berechnet, nicht nachgeladen (keine Abfrage im Hintergrund).
+
+## 2026-12-04 · Reine Protokollfunktionen liegen in der Domäne, nicht in `integrations`
+
+Entscheidung: MQTT-Topics (`domain/mqtt_topics.py`) und Gerätepayloads
+(`domain/device_payloads.py`) liegen in der Domäne; `integrations` importiert sie von dort.
+Ein Test verbietet der Domäne Importe aus `integrations`, `services` und den Adaptern.
+Grund: Die Domäne zeigt den echten Draht (Homebridge-Seite, Datenfluss) ohne zweite Kopie und
+zieht trotzdem nicht MQTT-Client und Meross-Sitzung mit (Entflechten L3, B8). Die
+Anmeldemechanik (`auth.*`, B9) bleibt vorerst als benannte Ausnahme, weil ihr Zielort eine
+eigene Entscheidung ist.
+
+## 2026-12-04 · `GET /api/v1/health` deckt den ganzen thermoctl-Teil eines Heartbeats ab
+
+Entscheidung: Batterie, Funk, stille Geräte und offene Störungen stehen mit in
+`/api/v1/health`; der Agent braucht nur `health.read`, nicht `device.read` oder `zone.read`.
+Grund: Fleet-Spezifikation Abschnitt 10 sah dafür die vorhandenen Endpunkte vor; die
+brauchen aber `device.read` und geben Gerätenamen und Räume mit aus.
+
+## 2026-12-04 · `health.read` ist anlagenweit und in keinem Token-Preset
+
+Entscheidung: neues Recht, an Gruppen mit anlagenweitem `setting.manage` vergeben; die
+Presets Read-only und Read-write bleiben unverändert.
+Grund: Das Überwachungs-Token soll genau dieses eine Recht tragen und bewusst
+zusammengestellt werden.

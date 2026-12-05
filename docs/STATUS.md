@@ -2,24 +2,378 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Konzept Wand-Panel mit eigenem Display im WLAN des Dongle Max (Karte 5E4E7658, Fassung 4b vom 5.12.2026, nur Konzept):** [konzept-wandtablet.md](konzept-wandtablet.md). Hauptweg Sonoff NSPanel EU mit offener Firmware (ESPHome) über die vorhandene MQTT-Schnittstelle, zum Vergleich NSPanel Pro und Shelly Wall Display X2i (Android, Kiosk-Ansicht im Browser) und ein ESP32-S3-Panel 480 × 480 als Bankmuster; die Tablett-Linie bleibt Rückfall. **Netz (neu, Entscheidung des Projektinhabers im Review 26FC3E4D):** Die Panels kommen ins WLAN des Sonoff Dongle Max (Dauer-AP der Werksfirmware, ein Passwort je Wohnung, „Internet Connection“), der Dongle hängt per Ethernet (Zigbee über TCP, Panel-Netz) und USB-C (Strom, Zigbee-Rückfall) am CM5 (Fassung 4b nach der Notiz des Projektinhabers zu Review 4574EB2B), beide Netze Klasse B (Strecke `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/16`), ob der Dongle-AP zum Gateway routet, ist offen (M4), der Techniker erreicht über WireGuard und ein `/24`-Fenster je Gateway die Konsole des Dongles und nur bei Routing die Panels (M10), ein Neustart des Dongle-ESP32 unterbricht mit dem Panel-WLAN auch Zigbee (M6), das CM5-WLAN ist nur Client im Mieter-WLAN, Thread entfällt. Der zweite USB-WLAN-Stick entfällt und bleibt Rückfall: Vor dem ersten Panel müssen die Labormessungen M4, M5 und M6 (Weiterleitung NAT oder Routing, Erreichbarkeit samt Web-Konsole des Dongles, Zigbee über Ethernet neben dem AP) bestanden sein; fällt M4 oder M5 durch, gilt der Stick, fällt M6 über Ethernet durch, läuft Zigbee über USB. M7 und M8 laufen im Pilot. Weil sich die Panels einer Wohnung ein WLAN-Passwort teilen, empfiehlt das Konzept TLS für MQTT-Listener und Kiosk-Port. Neu zu bauen wären Panel-Konten am Broker, Konfigurationsnachricht, Seite „Wand-Panels“, Panel-Netz am Gateway (Firewall, DNS, TLS). Nichts davon ist umgesetzt, bestellt oder im Labor geprüft. Offen sind vier Fragen des Projektinhabers (Netzwerkkabel am Einbauort, Pilotgerät, offene Firmware, Neutralleiter); die Frage nach dem zweiten Stick ist beantwortet. Bewertung und Messplan im Gateway-Konzept, Abschnitt Dongle Max (Branch `docs/dongle-max-konzept`, Karte 71B7A377).
-- **Zigbee-Netzkarte (Karte 1E9E3185, Zweig `feat/zigbee-netzkarte`, nicht in `main`, nicht freigegeben):** Seite
-  `/app/geraete/zigbee` („Zigbee-Netz", System → Geräte) zeigt die z2m-Netzkarte (`bridge/request/networkmap`, Typ `raw`,
-  Antwort auf `bridge/response/networkmap`) als SVG-Diagramm (Koordinator mittig, Router auf Ringen nach Tiefe) und als
-  Liste, schwächste zuerst; Verbindungen nach LQI gefärbt und zusätzlich nach Strichart (schwach < 60, mittel 60–129,
-  gut ab 130), schwache Knoten mit „Repeater nötig?", Räume aus der Gerätezuordnung. **Empfangsstärke nur als LQI,
-  RSSI liefert Zigbee2MQTT in der Netzkarte nicht.** `GET /ui-api/zigbee-map` (`device.read`, Anlagensicht) und
-  `POST /ui-api/zigbee-map/refresh` (`device.manage` **und** `device.read`, Anlagensicht): Mindestabstand 300 s, die
-  Sperre gilt **je Prozess** (mehrere Replikate am selben Broker können je einen Scan auslösen; Neustart setzt sie
-  zurück), Anfrage mit `switches=False`, Zustand im Prozessspeicher, kein Schema. Antwort über 1 MiB, über 500 Knoten
-  oder 5000 Verbindungen wird verworfen (Zustand `error`, alte Karte bleibt); `request_timed_out` meldet einen
-  unbeantworteten Abruf nach 180 s. Fixtures sind nach dem z2m-Format **nachgebildet**, keine Aufzeichnung aus einer
-  echten Anlage; **nicht gegen echtes Zigbee2MQTT geprüft.** Browsertest `test_zigbee_map.py` läuft über einen
-  Mini-MQTT-Broker mit z2m-Nachbau (`browser_tests/fake_mqtt.py`), hell/dunkel, 1100/390 px; Bilder in
-  `docs/bilder/zigbee-netz-*.png`. Das Frontend blendet den Abruf-Knopf ohne `device.manage` nicht aus (Server
-  antwortet 403, Seite zeigt es). **Externe Zigbee2MQTT-Quelle:** Mit `THERMOCTL_Z2M_EXTERNAL_HOST` geht die Anfrage über den externen
-  Client an dessen Basis-Topic (nie ersatzweise an den primären Broker), der externe Client abonniert dort die Antwort, und die
-  Raumzuordnung gilt nur den externen, namensraumgetrennten Geräten (`tests/test_zigbee_map_external.py`). Die Anfrage geht auch ohne Schreibfreigabe der externen Quelle und im Trockenlauf (Leseanfrage, löst im echten Netz einen Funkscan aus; durch die 300 s begrenzt). Eine externe Quelle zählt als MQTT-Verbindung (`mqtt_enabled`), auch ohne primären Broker; Browsertest über den Mini-Broker als externe Quelle. Gegenstück in Fleet: Zweig `feat/schwache-funkwohnungen` (Seite „Funkempfang").
+- **Konzept Wand-Panel mit eigenem Display im WLAN des Dongle Max (Karte 5E4E7658, Fassung 4b vom 5.12.2026, nur Konzept, Variante vom Projektinhaber in Frage 76556C5D gewählt: Dongle-AP, Zigbee über Ethernet, USB für Strom und Rückfall):** [konzept-wandtablet.md](konzept-wandtablet.md). Hauptweg Sonoff NSPanel EU mit offener Firmware (ESPHome) über die vorhandene MQTT-Schnittstelle, zum Vergleich NSPanel Pro und Shelly Wall Display X2i (Android, Kiosk-Ansicht im Browser) und ein ESP32-S3-Panel 480 × 480 als Bankmuster; die Tablett-Linie bleibt Rückfall. **Netz (neu, Entscheidung des Projektinhabers im Review 26FC3E4D):** Die Panels kommen ins WLAN des Sonoff Dongle Max (Dauer-AP der Werksfirmware, ein Passwort je Wohnung, „Internet Connection“), der Dongle hängt per Ethernet (Zigbee über TCP, Panel-Netz) und USB-C (Strom, Zigbee-Rückfall) am CM5 (Fassung 4b nach der Notiz des Projektinhabers zu Review 4574EB2B), beide Netze Klasse B (Strecke `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/16`), ob der Dongle-AP zum Gateway routet, ist offen (M4), der Techniker erreicht über WireGuard und ein `/24`-Fenster je Gateway die Konsole des Dongles und nur bei Routing die Panels (M10), ein Neustart des Dongle-ESP32 unterbricht mit dem Panel-WLAN auch Zigbee (M6), das CM5-WLAN ist nur Client im Mieter-WLAN, Thread entfällt. Der zweite USB-WLAN-Stick entfällt und bleibt Rückfall: Vor dem ersten Panel müssen die Labormessungen M4, M5 und M6 (Weiterleitung NAT oder Routing, Erreichbarkeit samt Web-Konsole des Dongles, Zigbee über Ethernet neben dem AP) bestanden sein; fällt M4 oder M5 durch, gilt der Stick, fällt M6 über Ethernet durch, läuft Zigbee über USB. M7 und M8 laufen im Pilot. Weil sich die Panels einer Wohnung ein WLAN-Passwort teilen, empfiehlt das Konzept TLS für MQTT-Listener und Kiosk-Port. Neu zu bauen wären Panel-Konten am Broker, Konfigurationsnachricht, Seite „Wand-Panels“, Panel-Netz am Gateway (Firewall, DNS, TLS). Nichts davon ist umgesetzt, bestellt oder im Labor geprüft. Offen sind vier Fragen des Projektinhabers (Netzwerkkabel am Einbauort, Pilotgerät, offene Firmware, Neutralleiter); die Frage nach dem zweiten Stick ist beantwortet. Bewertung und Messplan im Gateway-Konzept, Abschnitt Dongle Max (Branch `docs/dongle-max-konzept`, Karte 71B7A377).
+- **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
+  Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
+  Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
+  stehen mit Grund auf „Bediengeräte“, Kanäle ohne Gerät oder Feld dort gesammelt; Entfernen von
+  Hand (`POST /ui-api/controllers/channel/remove`). Fester Wert und Lesekanäle unverändert.
+  Test: `tests/test_controller_channel_targets.py`, Browser
+  `browser_tests/test_controller_channel_targets.py`.
+
+- **Raumkarte spricht wie der Kiosk (Karte 7F06CDBB):** Beide nehmen ihre Statuswörter aus
+  `frontend/src/lib/status-words.ts` (Notfallstufe, Fühler, Fenster offen/vergessen/vermutlich
+  offen, Betriebsart Aus, Noch nicht entschieden, Heizanforderung, Im Ziel, Keine
+  Heizanforderung). `/ui-api/rooms` liefert dazu `emergency.stage_label`, `/kiosk-api`
+  `window_open_by_temperature` und `window_alarm` (nur ergänzt). Der Fenster-Alarm heißt auch in der
+  Fensterzeile der Raumseite „vergessen“; die Raumkarte wiederholt das Kennzeichen im Notbetrieb nicht (Notsollwert und Fußbodentakt bleiben).
+- **Konzept ESP32-Wandpanel direkt an thermoctl (Fassung 2, 5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
+  PDF `docs/konzept-esp32-panel.pdf`, 27 Mockups 480 × 480 und 720 × 720 (dazu 2 Skizzen) unter `docs/bilder/esp32-panel/`. Nur Konzept,
+  nichts gebaut oder bestellt, **nichts entschieden**: sechs offene Fragen an den Projektinhaber (u. a. Befehle je Panel,
+  Sollwert in Schritten, Pilotgerät gegen das Preisziel unter 30 €, fühlbare Tasten über GPIO). Unter 30 € je Panel
+  kommt nur ein Guition aufputz mit Steckernetzteil; das vorgeschlagene Wandgerät P4-86 an 24 V liegt bei ≈ 74–86 €.
+  Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
+- **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
+  auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
+  Offen: U4 bis U9 im Bericht.
+- **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
+  `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
+- **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
+  (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
+  entschieden). Notfallstufen, Fühler, fehlender Messwert und offenes Fenster stehen mit
+  Warnsymbol schon auf der Kachel; die Stufen in Worten für Mitbewohner („Fühler ohne Wert,
+  Ersatz misst“, „Fühler wieder da, wird geprüft“, `RESIDENT_STAGE_LABELS`), nicht als Fachwort.
+  Auch die Überschrift im geöffneten Raum (`zone_banner`, gilt ebenso für Start- und
+  Raumseite) sagt „Fühler ohne Wert, … misst“ / „Fühler wieder da, wird geprüft (n/m)“;
+  nur die Betriebsseite behält die Fachwörter. Die Demodaten der Bilder zeigen im
+  Notbetrieb den letzten Messwert von vor dem Ausfall (`tests/test_screenshot_seed.py`).
+  Die Legende erklärt den Punkt mit denselben Wörtern wie der Status. Am Panel und unter 600 px
+  liegen Ansicht und Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit;
+  die Zeile „Soll …“ auf der Kachel hat 7,4:1 Kontrast. `/kiosk-api` liefert dazu `mode_code`,
+  `window_open` und `emergency.stage_label` (nur ergänzt). Test: `tests/test_kiosk_api.py`,
+  `window_open` und `emergency.stage_label` (nur ergänzt). Die Raumkarte der Hauptoberfläche
+  sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte 7F06CDBB). Test: `tests/test_kiosk_api.py`,
+  `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
+- **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main`, sonst über den Pull Request;
+  Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).
+  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), `docker.yml` einen
+  überholten main-Bau; `pages.yml` behält seine Warteschlange ohne Abbruch. Keine Zeitpläne, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
+- **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
+  antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
+  Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
+- **Stellprobe aus der Ferne (Karte E5305D78):** `POST`/`GET /api/v1/control-probe`
+  (Recht `control.probe`, anlagenweit, in keinem Preset; das Token des Fleet-Agenten braucht es
+  zusätzlich zu `health.read`). Ein gewöhnlicher Ein/Aus-Ausgang (Zigbee2MQTT/Meross, kein
+  Thermostat, kein selbstregelndes Ventil, kein Gerät in zwei Zonen) bekommt im Sendezyklus
+  höchstens 5 Minuten EIN; die Frist steht in `control_probe`, die Rückkehr braucht keinen
+  Aufruf. Abgelehnt im Trockenlauf (auch „scharf, Neustart fehlt“), im Notbetrieb, während
+  einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der
+  Mindest-Ausschaltdauer und bei Mindest-Einschaltdauer > 5 Minuten. Nach einem Ausschalten bei
+  der Rückkehr hält die Mindest-Ausschaltdauer. Audit je Zone. Test: `tests/test_control_probe.py`.
+  Offen: zwei gleichzeitige Starts sind nicht per Sperre getrennt (nur der Agent hält das Recht).
+- **Kleine UX-Befunde (Karten E412DA46, D7CFA93F, 9FE0676D):** Im Standardlayout der Übersicht
+  nimmt „Anlagenstatus“ die ganze Zeile unter den vier Kennzahlen, die drei Zustände stehen am
+  Schreibtisch nebeneinander (Browser-Test `test_dashboard_summary.py`, prüft auch die Symbole der
+  Kennzahlen). „Temperaturen je Modus“ auf der Raumseite hat einen Speichern-Knopf für den Block
+  (prüft alle Felder vorab, sendet nur Geänderte; offene Felder sind kräftig umrandet, ein ungültiges
+  Feld behält dabei den roten Fehlerrahmen; daneben steht „n Änderungen noch nicht gespeichert“), „Entfernen“ ist ein Link-Knopf
+  (`test_room_mode_setpoints.py`). Der Link „Zeit per Formular anlegen“ unter dem Wochenplan war
+  schon vorhanden; er trägt jetzt die Akzent-Tinte und ist auch dunkel lesbar (≥ 4,5:1,
+  `test_schedule_form_jump.py`).
+- **`opentelemetry-api` auf <1.46 gepinnt (2026-12-04):** 1.46.0 bricht die eingebaute
+  Telemetrie von FastAPI 0.165 (`get_logger`-Signatur); jede Anfrage endete in 500, der
+  Docker-Smoke und die N−1-Prüfung wurden rot. Aufheben, sobald FastAPI angepasst ist
+  (Kommentar in `pyproject.toml`).
+- **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981, Runde 2):** In der Gerätekarte
+  lässt sich ein Fühler oder die Raumtemperatur/der Sollwert eines Raums an die Temperatur-Anzeige
+  (`remote_temperature`, °C) und die Luftfeuchtigkeit eines Fühlers an die Feuchte-Anzeige
+  (`remote_humidity`, %, Kanalart `sensor_humidity`, Migration `b7e2d4a1c9f3`) andocken
+  (`DISPLAY_KIND_BY_PROPERTY`). Anzeigegerät heißt: mindestens ein solcher Eingang, und
+  keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.
+  Alle übrigen beschreibbaren Felder eines Anzeigegeräts (Kalibrierung, Komfortgrenzen, …) sind
+  technisch und mit „Kein Anzeigewert …“ gesperrt, vor und nach dem Andocken gleich. Die
+  Sperre für Schreibkanäle erscheint dort nur, wenn das Gerät wirklich irgendwo
+  Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der
+  Temperatur-Anzeige wird mit „Passt nicht: … zeigt Temperatur, … liefert Luftfeuchtigkeit“ abgelehnt.
+  Beschriftung: „Anzeige: Temperatur“/„Anzeige: Luftfeuchtigkeit“, der Rohname steht im Tooltip und
+  hinter „technische Werte zeigen“ (Karte und Liste, ein gemeinsamer Schalter im Browser).
+  Erfolgsmeldung und Verbindungszeile nennen die Quelle gleich, mit dem Wort ihres Ausgangs
+  („Fühler: Temperaturmessung → E-Ink (Anzeige: Temperatur)“).
+  Auch die Seite Bediengeräte nimmt einen Fühlerkanal nur an einem Feld passender Einheit an
+  (`SENSOR_UNITS` in `configure_channel`: Temperatur nur an °C, Luftfeuchtigkeit nur an %,
+  sofern das Feld eine Einheit meldet), mit dem Grund im Klartext. Luftfeuchtigkeit geht dort
+  zusätzlich nur an einen Anzeige-Eingang (`display_input_kind`, dieselbe Regel wie die Karte:
+  `remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil
+  eines nur als Bediengerät eingetragenen Thermostats. Ein unbelegtes Schreibfeld steht dort auf
+  „Nicht belegt“; ohne gewählte Quelle bleibt Speichern gesperrt (`frontend/src/lib/devices/channel-draft.ts`).
+  Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
+  ein Schreibkanal des Bediengeräts (Rolle `controller` kommt automatisch dazu, nie `actuator`);
+  je Anzeige genau eine Quelle. Mit dem Wert geht `remote_sensors_state: enable` mit, außer ein
+  eigener Kanal setzt den Schalter. Schlafende Batteriegeräte: Meldet sich das Gerät und sein
+  Zustand zeigt den geschickten Wert noch nicht, schickt thermoctl ihn erneut (nur Anzeigewerte),
+  höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne Warteschlange. Echo-Toleranz 0,05 °C,
+  Feuchte 0,5 % (`ECHO_TOLERANCE`); Wert und Echo kommen aus `domain/wall_controller_channels.py`
+  (`channel_value`, `echoed`).
+  Jede Anzeigelinie der Karte zeigt ihren Stand (`display_state`, dieselben zwei Prüfungen, Feld
+  `display_status` in `/ui-api/devices/map`, eigene Zeile in der Liste, Tooltip der Linie):
+  „Angezeigt: 21,4 °C (Rückmeldung 08:05)“, „Gesendet: …, vom Gerät noch nicht bestätigt …“,
+  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist an anderer
+  Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
+  oder hängt an einem externen Zigbee2MQTT.
+  Kein Abfragen im Hintergrund: der Stand gilt beim Laden der Karte.
+  Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`
+  ist nicht angebunden (thermoctl misst keinen Luftdruck). Test:
+  `tests/test_display_channel_snzb02ul.py`, Browser `browser_tests/test_display_channel.py`.
+- **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
+  `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
+  Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
+  `integrations/mqtt/publication.py`), die Gerätepayloads (Thermostat, Meross-Toggle) in
+  `domain/device_payloads.py`, `meross_credentials_configured` in `config.py`. Reine Verschiebung.
+  Offen: B9 (Domäne nutzt `auth.passwords/secrets/sessions/tokens`, im Test als Ausnahme
+  benannt, Teilkarte „L3b“) und L4 (wartet auf Freigabe).
+- **Beschreibung des Rechtebereichs „Betrieb der Anlage“ (Karte 0DC50CB8):** nennt
+  `health.read` als reines Leserecht (`domain/authz.py`).
+- **`GET /api/v1/health` mit Recht `health.read` (Karte 0DC50CB8):** Betriebszustand für den
+  Fleet-Agenten (Betriebsart, letzte Regelentscheidung, Zonen ohne Messwert, Bridge, Batterie,
+  Funk, stille Geräte, offene Störungen `sensor_fault`, `bridge_fault`, `command_failure`), keine
+  Temperaturen. Migration `f0a4c81d2b95` legt das Recht an und gibt es Gruppen mit
+  `setting.manage`. Nicht gemeldet: hängender Messwert, Fensteralarm, Mietermeldung.
+  Vertrag: `docs/api.md`.
+- **Zigbee-Netzkarte, Abnahme Runde 6, Codex-Kreuzreview und -Nachprüfung Runde 7 nachgezogen (Karte 1E9E3185,
+  Zweig `fix/zigbee-runde7`):** Der Hinweis bei ausbleibender verwertbarer Antwort („Abruf ohne Ergebnis“) sagt
+  kürzer, was passiert ist, mögliche Gründe und was zu tun ist, mit Weg zu Broker und Basis-Topic; bei 30 Geräten auf
+  390 px stehen beide schwachen Geräte im ersten Ausschnitt, mit derselben Anordnung wie bei 1280 px; nach
+  390 → 1280 → 390 px kommt der erste Ausschnitt wieder, auch bei schnellem Wechsel, denn eigenes Verschieben zählt
+  nur nach echter Eingabe am Bereich; Beschriftungen liegen auf deckender Fläche; „Karte neu abrufen“ steht bei 1280 px in jedem
+  Zustand an derselben Stelle; die Seite sagt „Gerät“ statt „Knoten“, der Vorlesetext beugt Einzahl und Mehrzahl.
+  Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
+
+- **Zigbee-Netzkarte, Abnahme Runde 8 und Review von PR #24 nachgezogen (Karte 1E9E3185, Zweig
+  `fix/zigbee-runde8`):** „Abruf ohne Ergebnis“ ist ein Fehlerzustand: Abzeichen und Hinweis rot wie bei „Fehler“,
+  auch mit älterer Karte ohne Zusatz „Veraltet“. Die Angaben zur Wartezeit eines Abrufs („Keine Karte“, „Abruf
+  läuft“) sagen „thermoctl wartet bis zu drei Minuten“, passend zu `REQUEST_WINDOW_S` (180 s; ein Test liest den Wert
+  aus dem Server). Der Hinweis zur Zeitüberschreitung ist kurz (263 bis 343 Zeichen statt 509 bis 592) und nennt
+  die Handlung zuerst. Eine Karte, die nach Ablauf doch noch kommt, nimmt der Server an, und die Seite zeigt sie
+  von selbst: Nach der Zeitüberschreitung lädt sie alle 15 s weiter nach (während des Abrufs alle 5 s). In der
+  schmalen Geräteliste steht „Räume:“ nur bei mehreren Räumen, sonst „Raum:“ (auch „Raum: —“); nach jeder
+  Beschriftung steht ein echtes Leerzeichen. Einzelheiten im Abschnitt „Zigbee-Netzkarte“.
+- **Gateway-Datenpunkt:** `thermoctl datenpunkt` erstellt eine geprüfte Online-Kopie der SQLite-DB
+  oder einen transaktionalen MariaDB-Dump und hält zwei Datenpunkte vor (den neuen und den von vor dem
+  laufenden Update, sonst den zweitjüngsten). Optionale
+  Zigbee2MQTT- und Matter-Speicher dienen der Notfallwiederherstellung. Der Watchdog kann die
+  Zigbee-Kopplung sperren und den Ausfallgrund für eine gezielte Wiederherstellung übergeben.
+  SQLite-Alembic-Migrationen führen auch Batch-DDL in einer Transaktion aus. Nach der
+  Gegenlese (Karte 0C0A328C): Rotation über einen Zähler statt der Uhrzeit, Verlustminuten über
+  die Boot-Laufzeit oder `null`, der ersetzte Stand bleibt bis zum nächsten Datenpunkt erhalten,
+  ein abgebrochenes MariaDB-Einspielen sperrt Migration und Start per Markertabelle, und
+  `migration-fehlgeschlagen` prüft den Alembic-Stand. Eine SQLite-Wiederherstellung bricht ab,
+  solange ein anderer Prozess die Datenbank nutzt; jeder thermoctl-Prozess hält dafür
+  `<db>.use-lock`, ein während des Tauschs startender wartet. Wiederherstellung nach einem
+  Rückfall immer aus dem neuen Abbild (ältere Freigaben haben den Befehl nicht); unbekannte
+  Befehle, Optionen und zusätzliche Argumente enden mit Code 2, der Dienst startet nur mit
+  `thermoctl` oder `thermoctl serve`. Eine gelungene, mit `n_minus_1_ausnahme` gekennzeichnete
+  Migration nimmt `--grund migration-nicht-rueckfallfaehig` im Beobachtungsfenster zurück. Dafür gilt nur der
+  Datenpunkt von vor dem Update (`erstellen` hält ihn in `update-fenster.json` fest, bis `kopplung freigeben`; beide
+  `migration-…`-Gründe lehnen spätere Punkte ab, `erstellen` nennt die Kennung als `vor_dem_update`); die Wiederholung nach Erfolg oder nach abgebrochenem Funkteil endet mit 0. Ein
+  abgebrochener Funkspeicher-Tausch hinterlässt `<verzeichnis>.restore-pending`: Matter-Bridge
+  und `erstellen` verweigern dann, ein eigenständiges Zigbee2MQTT nicht. Broker-Vorlage `docs/gateway-mosquitto.acl`. Bedienung und Voraussetzungen stehen im
+  [Datenpunkt-Handbuch](datenpunkt.md).
+- **Zigbee-Netzkarte, Kreuzreview Runde 6 (Karte 1E9E3185, Zweig `fix/zigbee-runde6`):** Fehlertexte nennen eine
+  Ursache nur bei eindeutigem Rohtext, eigene Fehler von thermoctl kommen über `error_source`/`error_code` und
+  heißen so; der Fokus bleibt am Diagrammbereich, wenn das Fenster wächst; Kontrast 4,5:1 für die Vorschau beim
+  Ziehen und beim Speichern im Wochenplan und für Knöpfe „destructive“ beim Überfahren (dunkel). Einzelheiten in den Abschnitten
+  „Zigbee-Netzkarte“ und „Fehlertext auf getöntem Fehlergrund“.
+- **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
+  startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
+  ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
+  und mit den Screenshot-Demodaten befüllt hat, gegen SQLite und MariaDB. Geprüft: `/healthz`,
+  Anmeldung samt `/ui-api/bootstrap`, jedes Modell des Vorgängers vollständig über sein ORM.
+  Der Job baut zusätzlich ein Abbild aus dem geprüften Stand. Darauf prüft er den Rückfall
+  nach einer additiven Migration ohne Rückstempeln und als Gegenprobe die Umbenennung von
+  `zone.display_name` mit erwartetem Fehlschlag, gegen SQLite und MariaDB.
+  Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
+  (Abbilder über `THERMOCTL_N1_ABBILD` und `THERMOCTL_N1_TESTABBILD`; im Job gilt ein Skip als Fehler). Eine bewusst
+  nicht rückfallfähige Migration trägt `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
+  dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt. Die Regel steht
+  in `CLAUDE.md` (Grundsatz 3).
+  **Ausnahme-Fenster:** Liegt zwischen der letzten Freigabe und dem geprüften Stand eine
+  gekennzeichnete Migration, entschuldigt sie jeden Fehlschlag des Vorgängers. Bis zur
+  nächsten Freigabe ist der Job damit blind für weitere nicht rückfallfähige Migrationen:
+  Der Vorgänger scheitert schon an der gekennzeichneten, welche Revision sonst noch schuld
+  wäre, lässt sich so nicht trennen. Belegt durch
+  `test_eine_ausnahme_entschuldigt_auch_eine_weitere_ungekennzeichnete_migration`; der Job
+  nennt alle dem Vorgänger unbekannten Revisionen, sie sind in diesem Fenster von Hand zu prüfen.
+  **Grenzen:** Befüllt wird nach der Migration mit dem Modell dieses Stands; ob eine Migration
+  bestehende Daten verliert, prüft der Job nicht (das ist Sache der Migrationstests). Wird ein
+  Freigabe-Tag gepusht, fehlt dessen Abbild, bis `docker.yml` fertig ist (7 bis 13 Minuten);
+  ein Lauf auf `main` in diesem Fenster scheitert am Abruf und ist zu wiederholen.
+  **Rückfall auf unbekannte Revision (Karte 30A309BF):** Das Online-Upgrade zum Alembic-Head
+  vermerkt zusammen mit dem neuen Stand die zuvor installierte Revision, sofern der Lauf
+  keine N−1-Ausnahme enthält. Der Container und die App gestatten den Rückfall nur, wenn beide
+  Revisionen exakt passen. Die Revisionskennung und das Schema bleiben dabei erhalten.
+  Manuelle Alembic-Aufrufe bleiben strikt. Ein Stamp mit Revisionswechsel oder ein Downgrade
+  verwirft die Rückfallfreigabe. Jeder Lauf, der die Revision wechseln kann (auch relative oder
+  abgekürzte Ziele, auch erzeugtes Offline-SQL), widerruft sie dauerhaft vor seiner ersten
+  Schemaänderung; erst ein vollständig abgeschlossenes Upgrade vermerkt sie neu. Ein
+  abgebrochenes Upgrade hinterlässt deshalb keine Freigabe, obwohl MariaDB das bereits
+  ausgeführte DDL behält (SQLite rollt den Lauf seit dem Gateway-Datenpunkt als Ganzes
+  zurück; widerrufen wird dort trotzdem). Vor allem anderen bricht die Migration ab, solange
+  eine Datenpunkt-Wiederherstellung unvollständig ist. Ein Lauf ohne Revisionswechsel (Neustart der neueren
+  Version) lässt sie stehen. Verweigert der Container den Rückfall, nennt er Grund und Ausweg
+  (neuere Version starten oder Datensicherung zurückspielen), ebenso `check_schema`.
+  Die Gateway-Updateprüfung verlangt für die Bestätigung eines
+  neuen Stands weiterhin dessen eigenen Head.
+  **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
+  Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
+  Alembic-Head der letzten Freigabe, derzeit `5b71f2d0c9e4` = v0.29.0) oder ein Nachfahre davon
+  ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
+  über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
+  Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
+  Abbild fände seine Spalte womöglich nicht mehr. Container-Start und `check_schema` verweigern
+  dann den Rückfall; Ausweg ist die Datensicherung von vor dem Upgrade. Das gilt nur, solange
+  jede Freigabe einen eigenen Alembic-Head trägt, denn die Basis erkennt Freigaben allein an
+  ihrer Revision (v0.26.0 bis v0.28.0 teilen sich `a4d9c7e2b815`; ein Sprung über eine solche
+  Freigabe begänne an der Basis und vermerkte einen Rückfall). Deshalb hält `docker.yml` bei
+  einem Tag `v*` vor Bau und Push an (`tools/freigabe_pruefung.py`): Der Wächter liest den
+  Head des vorigen Freigabe-Tags selbst aus git und hält an, wenn der Head dieses Stands
+  derselbe ist (Abhilfe: leere Markierungsmigration vor dem Tag, `CLAUDE.md`,
+  Release-Schritt 1), wenn `ROLLBACK_BASE_REVISION` nicht dieser Head ist (Basis veraltet),
+  wenn ein Stand mehrere Heads hat oder kein voriger Tag zu finden ist. Eine unbekannte
+  Revision oder eine Basis, die der Verlauf nicht kennt, ergibt ebenfalls keinen Vermerk.
+  Belegt in `tests/test_schema_rollback.py` (Basis, Zwischenstand, Sprung über die Basis).
+  **Release-Schritt:** Nach dem Tag `vX` `ROLLBACK_BASE_REVISION` auf den Head von `vX` setzen.
+  Der Job `vorgaenger` vergleicht die Basis vor allem anderen mit dem Head des
+  Vorgänger-Abbilds und wird bei Abweichung rot („Nach der Freigabe … auf … setzen“); nur die
+  Gegenproben mit dem lokal gebauten Abbild (`THERMOCTL_N1_TESTABBILD`) überspringen den
+  Vergleich (`--ohne-basisabgleich`), denn dessen Head ist der geprüfte Stand selbst. Das
+  Ausnahme-Fenster berührt die Basis nicht: Eine gekennzeichnete Migration verhindert den
+  Vermerk ohnehin, die Basis wandert trotzdem mit jeder Freigabe.
+  Freigaben bis 0.29.0 können die Rückfallfreigabe noch nicht lesen. Für diese Abbilder
+  behält der CI-Job übergangsweise seinen bisherigen Schematest mit Rückstempeln, während
+  der neue Test den vollständigen Rückfall im lokal gebauten Abbild belegt. Sobald ein
+  unterstützendes Abbild der Vorgänger ist, prüft der Job auch dieses ohne Rückstempeln.
+  Dieselbe Prüfung für die Alembic-Migrationen von thermoctl-fleet: Karte 8A8DB16F.
+  **Bisherige Ausnahmen**, ungekennzeichnet, weil vor dieser Regel entstanden (Migrationen,
+  die im `upgrade` Spalten entfernen oder umbenennen, Rückfall auf die jeweils vorige Freigabe also nicht möglich):
+  `f2c6d90a41b8` (0.3.0, benennt `user_passkey.bezeichnung` in `label` und
+  `passkey_challenge.zeremonie` in `ceremony` um), `d8e3a51c7f24` (0.16.0, `self_regulating`),
+  `c7e2a4f91d38` (0.22.0, `temperature_source_device_id`), `5b71f2d0c9e4` (0.29.0, vier Spalten
+  des virtuellen Fensterkontakts). Ermittelt per Durchsicht aller 73 `upgrade()` auf
+  `drop_column`/`drop_table`/Umbenennen/Verengen; Änderungen an Constraints und Daten fallen nur
+  auf, soweit Start, Anmeldung und ORM-Lesen des Vorgängers sie berühren.
+  **Vorschlag Pflichtprüfung:** Check `vorgaenger` (Workflow CI) im Branch-Schutz von `main`
+  als erforderlich eintragen; das stellt der Projektinhaber ein.
+- **Gateway-Updateprüfung (R6).** Mit `THERMOCTL_GATEWAY_HEALTH_PORT` bietet der Dienst
+  den lokalen TCP-Prüfzustand auf `127.0.0.1` an. Er beobachtet DB-Revision,
+  vollständige Regelzyklen und konfigurierte MQTT-/Zigbee-Verbindungen. Bei Zigbee muss
+  eine aktuelle Health-Antwort zur Anfrage passen. Der Watchdog kann
+  nach dem durchgängigen Beobachtungsfenster (Standard 600 s) den Probestart bestätigen.
+  [Konfiguration und Protokoll](konzept-gateway-updates.md#lokaler-prüfanschluss-r6).
+  Lässt sich der Prüfport nicht öffnen (belegt), startet der Dienst samt Regelung trotzdem, protokolliert den
+  Fehler und bietet keinen Prüfzustand an; der Watchdog kann dann nicht bestätigen (Gegenlesen 2026-12-02).
+- **Entflechten L5 (Karte AC64B0A3, Zweig `refactor/entflechten-l5`):** `app.py` ist nur noch Zusammenbau (Lebenszyklus, Middleware, MQTT-Befehle). Die Schattenschleife liegt in `services/shadow_loop.py`, Meldungsbildner und Notbetrieb-Dispatch in `services/fault_dispatch.py`, der Meross-Abgleich in `services/meross_refresh.py`. Reine Verschiebung ohne Verhaltensänderung, Regelkette unberührt. Jedes `except Exception` dieser Schleifen ist einzeln begründet (Kommentar an der Stelle). Tests patchen jetzt die neuen Modulpfade.
+- **Zigbee-Netzkarte (Karte 1E9E3185):** „Geräte › Zigbee-Netz“ unter
+  `/app/geraete/zigbee` zeigt die Zigbee2MQTT-Topologie und die Geräteliste. Das Diagramm ist ein
+  radialer Baum: Jedes Gerät liegt genau auf dem Ring seines Abstands, Kinder beim Elterngerät,
+  Geräte ohne Pfad auf dem äußersten Ring. Die Seite sagt durchgehend „Gerät“, nicht „Knoten“ (Kennzahlen, Hinweis
+  unter dem Diagramm, Vorlesetext von Diagramm und Tabelle; Browsertest prüft den ganzen Inhaltsbereich). Der
+  Vorlesetext des Diagramms (`diagramLabel`) nennt Geräte, Verbindungen und schwache davon in Einzahl oder Mehrzahl
+  („1 Verbindung, 1 schwache Verbindung, 1 schwaches Gerät“). Alle Knoten tragen ihren ganzen Namen (Leerzeichenfolgen bleiben erhalten und sichtbar,
+  „Router  Flur“ ist nicht „Router Flur“), lange Namen umbrochen
+  an Wortgrenzen (Zeilen bis 150 px, ein überlanges Wort bleibt ganz, eine kurze Nummer am Ende nie
+  allein). Die Breite misst der Browser (Canvas, Schrift der Seite); ohne Messung gilt eine vorsichtige
+  Schätzung (Vollbreite/CJK samt Ebene 2/3 eine Schriftgröße je Zeichen). Die Seite der Beschriftung (oben, unten,
+  links, rechts) wird geometrisch gewählt: die Seite, deren Fläche keine eigene gezeichnete Verbindung
+  (Gerade oder Bogen) schneidet; erst bei Gleichstand zählen die Linienrichtungen, dann außen. Nach jedem
+  Seitenwechsel wird neu platziert und an der neuen Lage erneut geprüft (höchstens 8 Runden; pendeln
+  die Seiten, bleibt die Lage und jeder Knoten nimmt die Seite mit den wenigsten eigenen Linien, sofern
+  dort nichts überlappt). Das gilt
+  auch für den Koordinator; mittig steht sein Symbol, sein Name kann daneben stehen. Nur wo auf jeder
+  Seite eigene Linien laufen (Router mit Linien in alle Richtungen), läuft eine unter dem Namen durch. Jede
+  Beschriftung liegt auf einer deckenden Fläche in der Farbe des Seitengrunds (`.zg-label-bg`, unter allen Symbolen,
+  nicht klickbar), dazu ein Halo; der Browsertest findet hell und dunkel kein farbiges Pixel einer Linie im Namen
+  „Flur Router“. Beschriftungen überlappen nicht; Warnring und Warnzeichen schwacher Knoten
+  berühren sie nicht. Verbindungen sind gerade, außer sie liefen durch ein fremdes Knotensymbol (samt
+  Warnring und Warndreieck); dann laufen sie als Bogen darum (auch Router↔Router). Jeder Ring liegt so eng, wie die
+  Beschriftungen es zulassen (erster überlappungsfreier Radius in groben Schritten, per Bisektion auf etwa
+  einen Punkt verfeinert; nicht zwingend der kleinste überhaupt, weil Überlappung nicht monoton ist). Alle Schriften im Diagramm haben 13 Einheiten; es
+  wird bis 11/13 verkleinert, Schrift also nie unter 11 px (30 Geräte passen so bei 1280 px Fensterbreite
+  ohne Verschieben in den Rahmen; der Diagrammbereich reicht bis an den Kartenrand). Passt es auch dann
+  nicht, steht es in einem seitlich verschiebbaren Bereich, mit Hinweis „Diagramm seitlich verschiebbar“
+  (nur dann). Der Ausschnitt ist waagerecht symmetrisch um den Koordinator. Der erste Ausschnitt steht auf
+  dem Koordinator, so wenig wie nötig verschoben, dass die schwachen Knoten (schwächste zuerst, solange
+  sie zusammen hineinpassen) samt Namen und „Repeater nötig?“ ganz zu sehen sind. Wären Koordinator und schwache
+  Geräte zusammen breiter als 420 Einheiten (356 px Telefonbereich bei Maßstab 11/13), legt das Layout schwache
+  Kinder auf die Plätze nächst der Senkrechten durch den Koordinator und nimmt das nur, wenn es schmaler wird; so
+  stehen im 30-Geräte-Testnetz bei 390 px beide schwachen Testgeräte ganz im ersten Ausschnitt, kleinste
+  Schrift 11 px. Die 420 Einheiten sind ein fester Maßstab, nicht das Fenster: Ob die kompakte Anordnung greift,
+  hängt nur vom Netz ab, Telefon und Desktop zeigen dasselbe Bild (im 30-Geräte-Testnetz rückt das weit links liegende schwache Testgerät also auch
+  bei 1280 px an die Senkrechte; Browsertest vergleicht die Lage jedes Geräts bei 390 und 1280 px). Das
+  Koordinatorsymbol bleibt dabei immer ganz sichtbar, gerundet wird zur sicheren Seite. Gesetzt wird der Ausschnitt,
+  sobald der Bereich verschiebbar wird (auch erst nach einer Größenänderung des Fensters); solange er verschiebbar
+  bleibt, springt er nicht mehr, auch nicht nach eigenem Verschieben oder beim Nachladen der Karte. Passt das
+  Diagramm zwischendurch ganz hinein (der Browser setzt den Ausschnitt dann auf 0), kommt der erste Ausschnitt beim
+  nächsten Schmalerwerden erneut (390 → 1280 → 390 px, Browsertest). Schon 1 px Überstand zählt als verschiebbar.
+  Als eigenes Verschieben zählt ein Scrollen nur nach echter Eingabe am Bereich: solange ein Zeiger gedrückt ist oder
+  ein Finger den Bereich berührt (touchstart bis touchend), sonst bis 1 s nach Mausrad, Pfeil links/rechts, Bild
+  auf/ab, Pos1/Ende oder dem Loslassen; jedes gezählte Scrollen hält das Fenster 300 ms länger offen (Nachlauf beim
+  Wischen). Eine Größenänderung des Bereichs schließt das Fenster sofort. Das Zurücksetzen durch den Browser zählt
+  so nie, auch wenn es erst nach dem erneuten Schmalerwerden und kurz nach einer Taste ankommt (Browsertests
+  erzwingen beide Reihenfolgen). Der Bereich ist per Tab erreichbar (Region „Netzdiagramm, mit Pfeiltasten verschieben“,
+  Fokusring in Vordergrundfarbe) und lässt sich mit den Pfeiltasten verschieben. Eine axe-Prüfung gibt es
+  nicht (axe-core ist keine Abhängigkeit); der Browsertest prüft die Regel „scrollable-region-focusable“
+  mit einem Nachbau. Hinweise der Seite (Abnahme Runde 6): Ein Fehler von Zigbee2MQTT erscheint als deutscher
+  Satz mit Weg („in ein paar Minuten erneut abrufen“, sonst Protokoll von Zigbee2MQTT prüfen); eine Ursache nennt er
+  nur bei eindeutigem Rohtext (Koordinator beschäftigt: „Coordinator busy“; Zeitüberschreitung: „timed out“, „did
+  not respond“, die Wartezeit von zigbee-herdsman „SRSP|AREQ … after <n>ms“ oder das Wort „Timeout“ ohne folgendes
+  Wort, dann immer neutral „Bei der Abfrage kam eine Antwort nicht rechtzeitig“, wer nicht geantwortet hat, wird
+  nicht geraten), sonst keine Vermutung („Router busy“, „Invalid timeout setting“, „Timeout setting is invalid“,
+  eine Zeitangabe ohne Anfragebeschreibung wie „disconnected after 1000ms“ gelten als allgemein). Der englische Rohtext steht nur klein als
+  „Meldung von Zigbee2MQTT: …“. Fehler, die thermoctl selbst erzeugt (Antwort über den Größengrenzen verworfen,
+  „Antwort zu groß“), trägt die API als `error_source: "thermoctl"` (sonst `"zigbee2mqtt"`, ohne Fehler `null`),
+  dazu den festen Code `error_code: "response_too_large"` (für alle drei Größengrenzen, sonst `null`); die Seite
+  erkennt den Fehler am Code, nicht am Wortlaut, und nennt thermoctl als Quelle samt Grund und Weg (Protokoll von
+  thermoctl). Sendet Zigbee2MQTT einen
+  Fehler ohne Text, bleibt `error` leer, statt dass thermoctl einen Rohtext erfindet.
+  Kommt auf einen Abruf binnen 180 s keine verwertbare Antwort (weder Karte noch erkannter Fehler; auch eine
+  empfangene, aber unbrauchbare Antwort endet so), steht oben rot „Abruf ohne Ergebnis“, und der rote Hinweis sagt
+  „Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt
+  wie thermoctl (System & Betrieb › Verbindungen, Abschnitt „Zigbee2MQTT“), dann erneut abrufen. Kommt die Karte
+  später, erscheint sie hier von selbst.“, bei externer Quelle „Zigbee2MQTT (extern)“; der Weg ist ein Link nur mit
+  Zugriff, sonst Text mit „öffnet nur, wer die Anlage verwaltet“. Zuletzt steht wie bei „Fehler“ „Angezeigt wird die
+  ältere Karte.“ bzw. „Es liegt noch keine Karte vor.“, bei einer älteren Karte ohne Geräte keiner der beiden Sätze
+  (den Stand nennt die Zeile „Stand: …“ darüber). Der Server
+  nimmt eine späte Karte an; die Seite lädt nach der Zeitüberschreitung alle 15 s nach, solange der Zustand anhält
+  (`pollIntervalMs`), der Abrufknopf dreht sich dabei nicht. Läuft ein Abruf oder gibt es noch keine Karte, sagt
+  der Hinweis „thermoctl wartet bis zu drei Minuten“; „In ein paar Minuten erneut abrufen“ bei „Fehler“ ist ein Rat
+  zum nächsten Versuch und bleibt so. In der Geräteliste steht in der schmalen Ansicht „Räume:“ nur bei mehreren
+  Räumen, sonst „Raum:“ (andere Seiten mit derselben Beschriftung sind davon nicht erfasst). Im Kopf steht „Karte neu abrufen“
+  ab `sm` in einer eigenen rechten Spalte, bei 1280 px in jedem Zustand an derselben Stelle (Browsertest).
+  Ohne MQTT verweist der Hinweis auf „System & Betrieb › Verbindungen“ (Link nur, wenn die Seite in der Navigation der
+  Person steht, sonst der Weg in Worten; der Link steht im Absatz und bleibt damit auch auf Touch-Geräten Fließtext
+  statt 44-px-Insel). Eine leere Karte sagt „Karte ohne Geräte“ samt Grund und nächstem Schritt.
+  Der Diagrammbereich ist nur dann eigener Abschnitt („Netzdiagramm, mit Pfeiltasten verschieben“) und Tab-Halt,
+  wenn er verschiebbar ist oder gerade den Fokus hat (wird das Fenster breiter, bis alles passt, bleibt der Fokus
+  dort statt auf `body` zu fallen; beim Verlassen entfallen Tab-Halt und Abschnitt); sonst gäbe es zwei Abschnitte „Netzdiagramm“ (axe „landmark-unique“, Browsertest prüft
+  Rolle und Namen aller Landmarken bei 390 und 1280 px).
+- **Fehlertext auf getöntem Fehlergrund (Abnahme Runde 6, axe „color-contrast“):** Token `--destructive-ink`
+  (hell dunkleres Rot, dunkel gleich `--destructive`) für Text auf `bg-destructive/10` bis `/30`: Hinweise
+  (`Notice`), Abzeichen, Knöpfe und Alert-Variante „destructive“, Raumstatus, Gerätebefunde, Wochenplan, Matter,
+  Verschleiß. Vorher hell 3,97:1, gefordert 4,5:1; der Zigbee-Browsertest misst den Kontrast aus den berechneten Stilen.
+  Knopfart „destructive“ beim Überfahren dunkel `bg-destructive/25` (mit `/30` 4,40:1, jetzt rund 4,9:1; Browsertest
+  `test_destructive_button_contrast.py`, hell und dunkel, in Ruhe und beim Überfahren). Die Vorschau beim Ziehen im
+  Wochenplan („Besetzt“, Uhrzeit) und der Ghost beim Speichern liegen halbdurchsichtig über farbigen Blöcken; ihre
+  Beschriftung trägt deshalb einen eigenen deckenden Grund (`bg-background`), 4,5:1 über jeder Blockfarbe. Beim
+  Speichern pulsiert nur die Fläche des Ghosts, nicht die Beschriftung (vorher hell über leerer Spur bei halber
+  Deckkraft 3,85:1). Browsertest `test_week_plan_contrast.py` misst über dem kältesten und dem wärmsten Block sowie
+  „Wird gespeichert“ über leerer Spur und kaltem Block über eine ganze Pulsperiode.
+  Der Kopf nennt die Quelle
+  („Quelle: Zigbee2MQTT dieser Anlage“ bzw. „Quelle: externes Zigbee2MQTT (Host)“, Feld `source` der
+  API, nur Hostname). Die Liste lässt sich nach Räumen gruppieren. Schwache gemessene Verbindungen
+  (LQI < 60) und Geräte ohne Pfad zum Koordinator haben eigene Hinweise; kein Pfad zählt als schwach,
+  auch bei gutem LQI eines getrennten Gerätepaars (Kennzahl „Schwache Geräte“, Referenz für Fleet). LQI läuft von 0 bis 255,
+  mittel ist 60–129, gut ab 130. Zigbee2MQTT liefert keinen RSSI für die Karte.
+  `GET /ui-api/zigbee-map` benötigt anlagenweites `device.read`, der manuelle Abruf zusätzlich
+  `device.manage`. Die Sperre beträgt 300 s je Prozess, die Wartezeit auf eine Antwort 180 s.
+  Die Anfrage geht an die konfigurierte Zigbee2MQTT-Quelle, auch bei externem Broker und im Trockenlauf.
+  Antworten über 1 MiB, 500 Knoten oder 5000 Verbindungen werden mit Fehlerstatus verworfen.
+  Mit `THERMOCTL_FLEET_ZIGBEE_SNAPSHOT` erstellt thermoctl auf einem Gateway stündlich
+  eine anonyme Momentaufnahme für den Fleet-Agenten. Die Datei enthält Rollen, Abstände und LQI,
+  Verbindungen über laufende Nummern und den Zeitpunkt. Siehe [MQTT-Dokumentation](mqtt.md#zigbee-netzkarte-für-fleet).
+  Browser-E2E nutzt einen lokalen MQTT-Nachbau für das Zigbee2MQTT-Protokoll und prüft
+  hell/dunkel mit 390, 768 und 1280 px.
+  Ein Brokerfehler beim Veröffentlichen beendet den stündlichen Abruf nicht (Kreuzreview 2026-12-02): Fehler wird
+  protokolliert, nach 10 s folgt der nächste Versuch, die gescheiterte Anfrage drosselt nicht.
 - **Bekannter Fehler seit 0.27.0 (Karte C0EEF971):** Unter SQLite bekommt ein neuer Raum die Nummer des zuvor
   gelöschten höchsten Raums; Matter-Geräte und Automationen des alten Raums wirken dann auf den neuen. 0.29.0
   erscheint mit Warnhinweis (Entscheidung des Projektinhabers, Frage 2C2C5D33). Behebung liegt auf dem Zweig
@@ -46,12 +400,21 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Entrypoint (seit 0.29.0, Karten 1B735268, 55BBF5A2):** Im MCP-Portmodus bleibt die Ende-FIFO auf
   fd 3 offen; enden Web und MCP gleichzeitig, kann die zweite Meldung nicht mehr blockieren und den Container
   hängen lassen (Ursache der CI-Zeitüberschreitungen im Absturztest unter dash).
-- **Rollback-fähige Gateway-Updates (Konzept, 2.12.2026, Karte 0B05D15A):**
+- **Rollback-fähige Gateway-Updates (Konzept, 3.12.2026, Karte 0B05D15A):**
   [Entscheidungsvorlage](konzept-gateway-updates.md). Empfehlung: Anwendungsupdates per Container-Austausch im Watchdog,
-  Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`), 32 GB eMMC; Daten nach der Regel
-  „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Nichts umgesetzt;
-  offen: Spike RAUC mit `tryboot` auf dem CM4 und vier Entscheidungen am Dokumentende.
-- **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
+  Systemupdates als A/B mit RAUC (schreibgeschütztes Root, gemeinsame `/data`); Daten nach der Regel
+  „N−1-kompatibel plus Datenpunkt“. btrfs/ZFS-Snapshots und Ein-Slot-System scheiden aus. Entschieden (Lino,
+  2.12.2026): die vier Fragen der Vorlage wie empfohlen; Pilot-Hardware bestellt (CM5 mit 64 GB eMMC,
+  CM5102064, ohne LTE-Modul), das Konzept ist auf das CM5 umgestellt. Ausstehend sind die Watchdog-Anbindung und der RAUC-Spike mit
+  `tryboot` am gelieferten CM5 (Karte BAC55EB3, Ausweichweg U-Boot) ferner
+  zwei getrennte MCP-Server: `thermoctl-mcp` (Gateway, auch für Mieter) und das noch nicht gebaute
+  `thermoctl-fleet-mcp` (befristete Wartung ohne sensible Daten). Alle elf Fragen sind entschieden
+  (SQLite, Verschleißwerte in Fleet; 3.12.2026: eingeschränkte Shell ohne Root über MCP auf allen
+  Gateways, Stellprobe aus der Ferne mit einem Ausgang für höchstens 5 Minuten, Reparaturwerkzeuge
+  schon im Pilot). Damit überholte Stellen im Fleet-Bestand nennt das Konzept; vor dem Pilot steht
+  die Datenschutzprüfung aus.
+- **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md) (überholt seit 4.12.2026,
+  gültig ist `docs/konzept-wohnungs-gateway.md` im Repository thermoctl-fleet, Karte 4366C90C),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich
   begrenzte WireGuard-Konfiguration über den Fleet-Hub, offene Fleet-Fragen gesammelt für ein Meeting im Chat.
@@ -227,7 +590,7 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   gehen ins Log (`thermoctl/observability.py`); der DB-Pool ist über `THERMOCTL_DB_POOL_*` einstellbar, das Frontend bricht Anfragen nach
   30 s ab. Die Schleifenwarnung hat die Ursache sichtbar gemacht (siehe Antwortzeit oben).
 - **Bekannte Folgearbeiten (Antwortzeit), nicht begonnen:** Regelschleife, MQTT-Ingest und Aufräumlauf laufen weiter als synchrone DB-Arbeit
-  in `async def` (`app.py`) und blockieren die Ereignisschleife, solange sie arbeiten; per `asyncio.to_thread` auszulagern ist
+  in `async def` (`services/shadow_loop.py`, `app.py`) und blockieren die Ereignisschleife, solange sie arbeiten; per `asyncio.to_thread` auszulagern ist
   sicherheitsrelevant (Regelkette) und braucht eigene Tests samt Gegenlesen. Dazu: `PUT /ui-api/devices/map/layout` je Verschiebung
   entprellen, die rund 50-60 Asset-Dateien beim Kaltstart bündeln, Statistik-Abfragen in SQL aggregieren, Index auf der Aktion von
   `audit_event`, `/device-commands` (DISTINCT über Raumnamen).

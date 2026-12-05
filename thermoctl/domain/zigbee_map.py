@@ -12,6 +12,11 @@ error`. After `REQUEST_WINDOW_S` without an answer a request no longer counts as
 `requested`; with an old map `state` is then `ok` again. `request_timed_out` (bool) is true
 exactly while `requested_at` is set, older than `REQUEST_WINDOW_S` and no answer (map or
 error) arrived since -- so the UI can tell "old map, refresh failed" from "old map, fine".
+`error_source` says who produced `error`: `zigbee2mqtt` (its raw text, `error` may be null when
+it sent none) or `thermoctl` (thermoctl discarded the answer itself, e.g. `TOO_LARGE_MESSAGE`);
+null without an error. The UI must not present thermoctl's own text as a Zigbee2MQTT message.
+`error_code` is a stable machine code for thermoctl's own errors (`TOO_LARGE_CODE` for every size
+limit), null otherwise; clients switch on it, never on the wording of `error`.
 """
 
 import json
@@ -22,6 +27,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from thermoctl.config import Settings
 from thermoctl.db.base import utcnow
 
 log = logging.getLogger(__name__)
@@ -39,11 +45,13 @@ MAX_NODES = 500  # Zigbee networks rarely exceed a few hundred devices
 MAX_LINKS = 5000  # raw links, both directions counted
 MAX_TEXT_LENGTH = 191  # friendlyName, manufacturer, model, IEEE address: longer is cut
 TOO_LARGE_MESSAGE = "Antwort zu groß"
+TOO_LARGE_CODE = "response_too_large"  # stable code for clients; the text may change
 REQUEST_PAYLOAD = '{"type":"raw","routes":false}'
 
 Kind = Literal["coordinator", "router", "end_device"]
 Quality = Literal["good", "fair", "weak"]
 Status = Literal["none", "requested", "ok", "error"]
+ErrorSource = Literal["zigbee2mqtt", "thermoctl"]
 
 _KINDS: dict[str, Kind] = {"Coordinator": "coordinator", "Router": "router"}
 
@@ -93,7 +101,26 @@ class NetworkMap:
 
 @dataclass(frozen=True)
 class ZigbeeMapError:
-    message: str
+    # Raw text of Zigbee2MQTT (None if it sent none) or thermoctl's own (`source="thermoctl"`).
+    message: str | None
+    source: ErrorSource = "zigbee2mqtt"
+    code: str | None = None  # stable code of thermoctl's own errors, e.g. `TOO_LARGE_CODE`
+
+
+@dataclass(frozen=True)
+class MapSource:
+    """Where the map comes from: the Zigbee2MQTT of this installation (primary broker) or an
+    external one. Only the host name of an external broker, never port, user or password."""
+
+    kind: Literal["local", "external"]
+    host: str | None
+
+
+def map_source(settings: Settings) -> MapSource:
+    """The source `request_map` asks: an external Zigbee2MQTT replaces the local one."""
+    if settings.z2m_external_host is not None:
+        return MapSource("external", settings.z2m_external_host)
+    return MapSource("local", None)
 
 
 def quality_of(lqi: int) -> Quality:
@@ -107,7 +134,7 @@ def is_weak(kind: Kind, best_lqi: int | None) -> bool:
 
 
 def hint_for(kind: Kind, best_lqi: int | None) -> str | None:
-    return REPEATER_HINT if is_weak(kind, best_lqi) else None
+    return REPEATER_HINT if best_lqi is not None and is_weak(kind, best_lqi) else None
 
 
 def _text(value: object) -> str | None:
@@ -149,6 +176,11 @@ def _last_seen(value: object) -> datetime | None:
         return None
 
 
+def _too_large() -> ZigbeeMapError:
+    """One of the size limits (`MAX_*`) is exceeded; thermoctl discards the whole answer."""
+    return ZigbeeMapError(TOO_LARGE_MESSAGE, source="thermoctl", code=TOO_LARGE_CODE)
+
+
 def parse_response(payload: bytes) -> NetworkMap | ZigbeeMapError | None:
     """Reads an answer; `None` if it is unusable (no valid JSON or no node list).
 
@@ -156,7 +188,7 @@ def parse_response(payload: bytes) -> NetworkMap | ZigbeeMapError | None:
     `RecursionError` inside `json.loads` (bounded by the 1 MiB cap) and counts as unusable.
     """
     if len(payload) > MAX_PAYLOAD_BYTES:
-        return ZigbeeMapError(TOO_LARGE_MESSAGE)
+        return _too_large()
     try:
         data = json.loads(payload)
     except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
@@ -164,7 +196,7 @@ def parse_response(payload: bytes) -> NetworkMap | ZigbeeMapError | None:
     if not isinstance(data, dict):
         return None
     if data.get("status") == "error":
-        return ZigbeeMapError(_text(data.get("error")) or "Zigbee2MQTT meldet einen Fehler")
+        return ZigbeeMapError(_text(data.get("error")))
     value = data.get("data")
     value = value.get("value") if isinstance(value, dict) else None
     if not isinstance(value, dict) or not isinstance(value.get("nodes"), list):
@@ -173,7 +205,7 @@ def parse_response(payload: bytes) -> NetworkMap | ZigbeeMapError | None:
     if len(value["nodes"]) > MAX_NODES or (
         isinstance(raw_links, list) and len(raw_links) > MAX_LINKS
     ):
-        return ZigbeeMapError(TOO_LARGE_MESSAGE)
+        return _too_large()
     return _evaluate(value["nodes"], raw_links if isinstance(raw_links, list) else [])
 
 
@@ -221,7 +253,9 @@ def _evaluate(raw_nodes: list[Any], raw_links: list[Any]) -> NetworkMap:
             network_address=_int(raw.get("networkAddress")),
             manufacturer=_text(raw.get("manufacturerName")), model=_text(raw.get("modelID")),
             last_seen=_last_seen(raw.get("lastSeen")), depth=depth.get(ident),
-            best_lqi=best.get(ident), weak=is_weak(kind, best.get(ident)),
+            best_lqi=best.get(ident),
+            # Ohne Pfad zum Koordinator ist ein Gerät schwach, egal welcher LQI (Legende, Fleet).
+            weak=is_weak(kind, best.get(ident)) or (kind != "coordinator" and ident not in depth),
             hint=hint_for(kind, best.get(ident)),
         )
         for ident, (name, kind, raw) in heads.items()
@@ -261,6 +295,8 @@ class ZigbeeMapState:
         self.taken_at: datetime | None = None
         self.requested_at: datetime | None = None
         self.error: str | None = None
+        self.error_source: ErrorSource | None = None  # set exactly while there is an error
+        self.error_code: str | None = None
         self._error_at: datetime | None = None
 
     def mark_requested(self) -> datetime | None:
@@ -279,15 +315,16 @@ class ZigbeeMapState:
         now = self._clock()
         if isinstance(parsed, NetworkMap):
             self.snapshot, self.taken_at = parsed, now
-            self.error = self._error_at = None
+            self.error = self.error_source = self.error_code = self._error_at = None
             return True
         if isinstance(parsed, ZigbeeMapError):
-            if parsed.message == TOO_LARGE_MESSAGE:
+            if parsed.source == "thermoctl":
                 log.warning(
                     "Zigbee-Netzkarte: Antwort über den Grenzen, verworfen",
                     extra={"bytes": len(payload)},
                 )
-            self.error, self._error_at = parsed.message, now
+            self.error, self.error_source = parsed.message, parsed.source
+            self.error_code, self._error_at = parsed.code, now
             return True
         return False
 
@@ -329,7 +366,7 @@ class ZigbeeMapState:
             and self._unanswered(asked)
         ):
             return "requested"
-        if self.error is not None:
+        if self.error_source is not None:
             return "error"
         return "ok" if self.snapshot is not None else "none"
 

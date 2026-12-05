@@ -176,7 +176,7 @@
         <p class="mt-2 mb-0 text-sm">
           <button
             type="button"
-            class="min-h-11 rounded-md px-1 text-primary underline underline-offset-4"
+            class="min-h-11 rounded-md px-1 text-brand-ink underline underline-offset-4"
             data-testid="new-time-jump"
             onclick={() => jumpToNewTimeForm((id) => document.getElementById(id))}
           >

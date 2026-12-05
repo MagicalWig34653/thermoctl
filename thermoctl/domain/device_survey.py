@@ -25,9 +25,9 @@ from typing import Literal
 # get hold of a replacement cell.
 BATTERY_LOW_PERCENT = Decimal(20)
 
-# How often the Meross cloud is reconciled (`app.py::MEROSS_REFRESH_S`, defined here
+# How often the Meross cloud is reconciled (`meross_refresh::MEROSS_REFRESH_S`, defined here
 # instead so both places share one number instead of two that can drift apart --
-# `app.py` imports this constant rather than declaring its own).
+# `services/meross_refresh.py` imports this constant rather than declaring its own).
 MEROSS_RECONCILE_INTERVAL_SECONDS = 3600
 
 # The threshold after which a Meross device counts as silent. Not the sensor timeout
@@ -101,6 +101,30 @@ def _age_in_words(seconds: float) -> str:
         return f"{int(seconds // 3600)} Stunden"
     days = int(seconds // 86400)
     return f"{days} {'Tag' if days == 1 else 'Tagen'}"
+
+
+# The threshold for silence when setup hasn't created defaults yet. The device page
+# is reachable at exactly that point, and without this fallback it would have no
+# threshold at all -- a device would never be silent, no matter how long it stayed quiet.
+SILENT_WITHOUT_DEFAULTS_SECONDS = 900
+
+
+def liveness(
+    *,
+    is_meross: bool,
+    last_seen_at: datetime | None,
+    last_payload_at: datetime | None,
+    sensor_timeout_seconds: int,
+) -> tuple[datetime | None, int]:
+    """When a device was last heard, and after how long its silence counts.
+
+    A Meross socket never sends us anything on its own -- its only sign of life is
+    `device.last_seen_at`, written by the hourly cloud reconciliation, so it is
+    judged by that pace and not by the sensor timeout.
+    """
+    if is_meross:
+        return last_seen_at, MEROSS_SILENT_AFTER_SECONDS
+    return last_payload_at, sensor_timeout_seconds
 
 
 def findings(

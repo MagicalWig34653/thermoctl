@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Literal
 
 import pytest
 from playwright.sync_api import Browser, expect
 from sqlalchemy import select
 
 from browser_tests import seed
-from browser_tests.conftest import LiveServer, _record_console_error
+from browser_tests.conftest import LiveServer, _record_console_error, sign_in
+from tests.helpers import sensor_status_of
 from thermoctl.db.models.identity import User
+from thermoctl.db.models.lookup import OperatingMode
+from thermoctl.db.models.state import ShadowDecision, ZoneState
+from thermoctl.db.models.zone import Zone
 from thermoctl.domain.kiosk import issue_kiosk_token
 
 pytestmark = pytest.mark.browser
@@ -53,4 +60,227 @@ def test_an_invalid_kiosk_link_shows_the_plain_notice(
     response = page.goto("/kiosk/gibt-es-nicht")
     assert response is not None and response.status == 401
     expect(page.get_by_text("Dieser Zugang ist nicht mehr gültig")).to_be_visible()
+    context.close()
+
+
+def _issue_panel_rooms(live_server: LiveServer, suffix: str) -> str:
+    """Drei Räume: im Ziel, Fenster offen, Ersatzquelle (Notbetrieb-Banner).
+
+    Namen klein nach dem Bindestrich: `create_zone` setzt `display_name` per `capitalize()`.
+    """
+    now = datetime.now(UTC).replace(tzinfo=None, second=0, microsecond=0)
+    with live_server.session() as session:
+        ruhig = seed.create_constant_schedule_zone(session, f"Ruhig-{suffix}")
+        fenster = seed.create_constant_schedule_zone(session, f"Fenster-{suffix}")
+        ersatz = seed.create_emergency_zone(session, f"Ersatz-{suffix}", f"Ersatzfühler {suffix}")
+        ok = sensor_status_of(session).id
+        for zone, window in ((ruhig, False), (fenster, True), (ersatz, False)):
+            session.add(
+                ZoneState(
+                    zone_id=zone.id,
+                    temperature_c=Decimal("25.0"),  # über jedem üblichen Sollwert: „Im Ziel“
+                    measured_at=now,
+                    sensor_status_id=ok,
+                    window_open=window,
+                    updated_at=now,
+                )
+            )
+            session.add(
+                ShadowDecision(
+                    decided_at=now,
+                    zone_id=zone.id,
+                    setpoint_reason="Zeitplan",
+                    would_heat=False,
+                    outcome_code="aus",
+                    reason="Sollwert ist erreicht.",
+                )
+            )
+        admin = session.scalar(select(User).where(User.username == live_server.admin_username))
+        assert admin is not None
+        _token, plaintext = issue_kiosk_token(
+            session,
+            admin,
+            f"Browsertest-Panel {suffix}",
+            [ruhig.id, fenster.id, ersatz.id],
+            control_allowed=True,
+            expires_at=None,
+        )
+        session.commit()
+    return plaintext
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_panel_explains_its_status_and_leaves_room_for_the_rooms(
+    browser: Browser, live_server: LiveServer, scheme: Literal["light", "dark"]
+) -> None:
+    """Karte A9957BC1 am 480x480-Panel: Klartext statt „Aus“, Legende zum Punkt,
+    Hinweise (Fenster, Notbetrieb) auf der Übersicht, Anzeige-Umschalter eingeklappt."""
+    plaintext = _issue_panel_rooms(live_server, scheme)
+    context = browser.new_context(
+        base_url=live_server.base_url,
+        viewport={"width": 480, "height": 480},
+        has_touch=True,
+        color_scheme=scheme,
+    )
+    errors: list[str] = []
+    page = context.new_page()
+    page.on("console", lambda message: _record_console_error(errors, message))
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    tiles = page.get_by_test_id("kiosk-tiles")
+    ruhig = tiles.get_by_role("button", name=re.compile(f"^Ruhig-{scheme}:"))
+    fenster = tiles.get_by_role("button", name=re.compile(f"^Fenster-{scheme}:"))
+    ersatz = tiles.get_by_role("button", name=re.compile(f"^Ersatz-{scheme}:"))
+
+    # Klartext statt des mehrdeutigen „Aus“.
+    expect(ruhig).to_contain_text("Im Ziel")
+    expect(tiles.get_by_text("Aus", exact=True)).to_have_count(0)
+    # Hinweise stehen auf der Kachel, nicht erst im geöffneten Raum.
+    expect(fenster).to_contain_text("Fenster offen")
+    # Die Notfallstufe in Worten für Mitbewohner, nicht als Fachwort (Abnahme B2).
+    expect(ersatz).to_contain_text("Fühler ohne Wert, Ersatz misst")
+    expect(tiles.get_by_text("Ersatzquelle", exact=True)).to_have_count(0)
+    # Die Legende erklärt Punkt und Warnsymbol.
+    legend = page.get_by_test_id("kiosk-legend")
+    expect(legend).to_contain_text("Heizanforderung")
+    # Dieselben Wörter wie der Status der Kacheln (Abnahme B4).
+    expect(legend).to_contain_text("Im Ziel / Keine Heizanforderung")
+    expect(legend).to_contain_text("Noch nicht entschieden")
+    expect(legend).to_contain_text("Hinweis: Raum antippen")
+
+    # Die Umschalter sind eingeklappt; die erste Kachel beginnt weit oben.
+    toggle = page.get_by_role("button", name="Anzeige")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(page.get_by_role("button", name="Tafel", exact=True)).to_be_hidden()
+    # Vorher lag die erste Kachel unter Titel und vier Umschaltern; jetzt steht über ihr nur
+    # noch Kopf und Legende (zweizeilig bei 480 px). Die Kacheln sind nach Namen sortiert.
+    box = tiles.get_by_role("button").first.bounding_box()
+    assert box is not None and box["y"] < 150, box
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    # Escape klappt wieder ein; der Fokus landet auf „Anzeige“, nicht im Nichts.
+    page.get_by_role("button", name="Panel", exact=True).focus()
+    page.keyboard.press("Escape")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(toggle).to_be_focused()
+    toggle.click()
+    page.get_by_role("button", name="Tafel", exact=True).click()
+    expect(page.get_by_role("button", name="Anzeige")).to_be_focused()
+
+    # Die Tafel zeigt denselben Klartext im Chip.
+    card = page.locator("section", has=page.get_by_role("heading", name=f"Fenster-{scheme}"))
+    expect(card.get_by_test_id("kiosk-status")).to_have_text("Fenster offen")
+    expect(page.get_by_test_id("kiosk-status").filter(has_text=re.compile("^Aus$"))).to_have_count(
+        0
+    )
+    context.close()
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_room_card_and_kiosk_use_the_same_status_words(
+    browser: Browser, live_server: LiveServer, scheme: Literal["light", "dark"]
+) -> None:
+    """Karte 7F06CDBB: derselbe Raum heißt auf der Raumkarte wie auf der Kiosk-Kachel."""
+    suffix = f"woerter-{scheme}"
+    plaintext = _issue_panel_rooms(live_server, suffix)
+    context = browser.new_context(base_url=live_server.base_url, color_scheme=scheme)
+    errors: list[str] = []
+    page = context.new_page()
+    page.on("console", lambda message: _record_console_error(errors, message))
+    sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
+    page.goto("/app/")
+    words = {
+        "Ruhig": "Im Ziel",
+        "Fenster": "Fenster offen",
+        "Ersatz": "Fühler ohne Wert, Ersatz misst",
+    }
+    for room, word in words.items():
+        card = page.get_by_role("link", name=f"{room}-{suffix}, Details öffnen")
+        expect(card).to_contain_text(word)
+    # Im Notbetrieb eine Aussage auf der Karte, nicht Kennzeichen plus fast gleiche Zeile.
+    ersatz = page.get_by_role("link", name=f"Ersatz-{suffix}, Details öffnen")
+    expect(ersatz.get_by_text(re.compile("misst"))).to_have_count(1)
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    tiles = page.get_by_test_id("kiosk-tiles")
+    for room, word in words.items():
+        tile = tiles.get_by_role("button", name=re.compile(f"^{room}-{suffix}:"))
+        expect(tile).to_contain_text(word)
+    context.close()
+    assert not errors, errors
+
+
+def test_operating_mode_off_is_said_only_once(browser: Browser, live_server: LiveServer) -> None:
+    """Karte 7F06CDBB, Nit: unter „Betriebsart Aus“ nicht noch einmal „Aus“."""
+    plaintext = _issue(live_server, "Auszustand")
+    with live_server.session() as session:
+        zone = session.scalar(select(Zone).where(Zone.name == "Auszustand"))
+        assert zone is not None
+        zone.operating_mode = session.scalar(
+            select(OperatingMode).where(OperatingMode.code == "off")
+        )
+        now = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+        session.add(
+            ZoneState(
+                zone_id=zone.id,
+                temperature_c=Decimal("20.0"),
+                measured_at=now,
+                sensor_status_id=sensor_status_of(session).id,
+                updated_at=now,
+            )
+        )
+        session.commit()
+    context = browser.new_context(base_url=live_server.base_url)
+    page = context.new_page()
+    sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
+    page.goto("/app/")
+    card = page.get_by_role("link", name="Auszustand, Details öffnen")
+    expect(card).to_contain_text("Betriebsart Aus")
+    expect(card.get_by_text("Aus", exact=True)).to_have_count(0)
+    expect(card.get_by_text("Frostschutz", exact=True)).to_be_visible()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=tafel")
+    section = page.locator("section", has=page.get_by_role("heading", name="Auszustand"))
+    expect(section.get_by_test_id("kiosk-status")).to_have_text("Betriebsart Aus")
+    expect(section.get_by_text(re.compile(r"· Aus$"))).to_have_count(0)
+    expect(section.get_by_text("Frostschutz", exact=True)).to_be_visible()
+    context.close()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_long_window_badge_is_not_cut_off(
+    browser: Browser, live_server: LiveServer, width: int
+) -> None:
+    """Das längste Fensterwort bricht auf der Raumkarte um, statt abgeschnitten zu werden."""
+    name = f"Langwort-{width}"
+    with live_server.session() as session:
+        zone = seed.create_constant_schedule_zone(session, name)
+        now = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+        session.add(
+            ZoneState(
+                zone_id=zone.id,
+                temperature_c=Decimal("18.0"),
+                measured_at=now,
+                sensor_status_id=sensor_status_of(session).id,
+                window_open=True,
+                window_open_by_temperature=True,
+                window_alarm=True,
+                updated_at=now,
+            )
+        )
+        session.commit()
+    context = browser.new_context(base_url=live_server.base_url)
+    page = context.new_page()
+    sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto("/app/")
+    card = page.get_by_role("link", name=f"{name}, Details öffnen")
+    badge = card.get_by_text("Fenster vergessen · vermutlich offen (Temperaturverlauf)")
+    expect(badge).to_be_visible()
+    assert badge.evaluate(
+        "e => { const b = e.closest('[data-slot=badge]') ?? e;"
+        " const c = e.closest('a').getBoundingClientRect();"
+        " return b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= c.right }"
+    )
     context.close()

@@ -25,7 +25,7 @@ from thermoctl.domain.interfaces import (
     homebridge_broker_url,
     homebridge_zone_configs,
 )
-from thermoctl.integrations.mqtt.publication import states_topics
+from thermoctl.domain.mqtt_topics import states_topics
 
 
 def _settings(**overrides: object) -> Settings:

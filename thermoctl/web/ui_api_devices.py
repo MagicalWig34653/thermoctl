@@ -33,6 +33,7 @@ from thermoctl.auth.dependencies import csrf_protection, current_principal, get_
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import (
+    ControllerChannel,
     Device,
     DeviceCapabilityLink,
     DeviceProperty,
@@ -94,18 +95,31 @@ from thermoctl.domain.solar_setback_log import setback_zone_names
 from thermoctl.domain.thermostat_mode import MODE_DESCRIPTIONS, MODE_LABELS, MODES
 from thermoctl.domain.time import local_day_start_utc
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
-from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
-from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id, request_topic
+from thermoctl.domain.wall_controller_channels import (
+    ControllerChannelError,
+    configure_channel,
+    remove_channel,
+)
+from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
+from thermoctl.services.zigbee_snapshot import request_map
 from thermoctl.web.shared.controllers import (
+    channel_note,
     controllers_context,
     managed_device,
+    may_remove_channel,
+    orphaned_channels,
     require_manageable_zone,
     require_readable_device,
 )
 from thermoctl.web.shared.device_assignment import assignment_context
 from thermoctl.web.shared.device_commands import ENTRIES_PER_PAGE, SETBACK_OUTCOME_LABELS
 from thermoctl.web.shared.device_survey import build_device_survey
-from thermoctl.web.shared.mapping_map import MapOutcome, connect_ports, disconnect_connection
+from thermoctl.web.shared.mapping_map import (
+    MapOutcome,
+    connect_ports,
+    connection_title,
+    disconnect_connection,
+)
 from thermoctl.web.ui_api_reports import _day, _invalid, _page, _timezone
 from thermoctl.web.ui_api_rooms import (
     RoomApiError,
@@ -298,6 +312,7 @@ def _zigbee_map_body(request: Request, session: Session) -> Json:
     return {
         # An external Zigbee2MQTT source is an MQTT connection of its own.
         "mqtt_enabled": settings.mqtt_enabled or settings.z2m_external_host is not None,
+        "source": asdict(zmap.map_source(settings)),
         "state": state.status(),
         "request_timed_out": state.request_timed_out(),
         "taken_at": _utc(state.taken_at),
@@ -305,11 +320,15 @@ def _zigbee_map_body(request: Request, session: Session) -> Json:
         "next_request_at": _utc(state.next_request_at),
         "min_interval_s": zmap.MIN_INTERVAL_S,
         "error": state.error,
+        "error_source": state.error_source,
+        "error_code": state.error_code,
         "summary": asdict(summary),
         "nodes": [
             {
                 "id": n.id,
-                "name": n.name,
+                "name": (
+                    "Koordinator" if n.kind == "coordinator" and n.name == "Coordinator" else n.name
+                ),
                 "kind": n.kind,
                 "network_address": n.network_address,
                 "manufacturer": n.manufacturer,
@@ -376,11 +395,6 @@ async def refresh_zigbee_map(
             headers={"Retry-After": str(wait), "Cache-Control": "no-store"},
         )
     settings = get_settings()
-    # With an external Zigbee2MQTT the map lives on that broker: ask there, never as a
-    # fallback on the primary one (whose Zigbee2MQTT topics are not subscribed then).
-    external = settings.z2m_external_host is not None
-    publisher = getattr(request.app.state, "external_zigbee" if external else "publisher", None)
-    base = settings.z2m_external_base_topic if external else settings.mqtt_base_topic
     unavailable = HTTPException(
         503,
         detail={
@@ -389,18 +403,7 @@ async def refresh_zigbee_map(
         },
         headers={"Cache-Control": "no-store"},
     )
-    if publisher is None:
-        raise unavailable
-    previous = state.mark_requested()
-    try:
-        sent = await publisher.publishing(
-            request_topic(base), zmap.REQUEST_PAYLOAD, switches=False
-        )
-    except Exception:
-        state.restore_request(previous)
-        raise
-    if not sent:
-        state.restore_request(previous)
+    if not await request_map(request.app, settings):
         raise unavailable
     audit.record(
         session, source="web", action="zigbee_map.requested", object_type="zigbee_map",
@@ -549,9 +552,14 @@ def _map_json(session: Session, graph: MappingMap, zones: list[Zone], editable: 
                 "slot": c.slot,
                 "editable": c.editable,
                 "from_zone": c.from_zone,
-                "title": f"{c.text} → {c.device_name}"
-                if c.from_zone
-                else f"{c.device_name} → {c.text}",
+                "title": connection_title(c),
+                # Nur Anzeigelinien: der Rohname des beschriebenen Felds (für „technische Werte“).
+                "property_name": c.property_name,
+                # Nur Anzeigelinien: angezeigt, gesendet aber unbestätigt, oder noch kein Wert.
+                "display_status": (
+                    {"state": c.display_status.state, "text": c.display_status.text}
+                    if c.display_status is not None else None
+                ),
             }
             for c in graph.connections
         ],
@@ -591,7 +599,17 @@ def _without_hidden(model: Json, hidden: set[int]) -> Json:
     hidden_nodes = {f"dev-{device_id}" for device_id in hidden}
     nodes = [n for n in model["nodes"] if n["id"] not in hidden_nodes]
     port_ids = {p["id"] for n in nodes for p in n["ports"]}
-    connections = [c for c in model["connections"] if c["device_id"] not in hidden]
+    # Auch die Quelle zählt: Eine Anzeigelinie gehört zur Anzeige (`device_id`), beginnt aber
+    # an einem Fühler, der verborgen sein kann.
+    connections = [
+        c
+        for c in model["connections"]
+        if c["device_id"] not in hidden
+        and all(
+            end is None or end in port_ids or not end.startswith("dev-")
+            for end in (c["out_port"], c["in_port"])
+        )
+    ]
     old_reasons: list[str] = model["reasons"]
     kept: dict[int, int] = {}
     rejections: dict[str, dict[str, int]] = {}
@@ -623,7 +641,9 @@ def show_map(
     """Die Zuordnungskarte als Modell: Knoten, Anschlüsse, Linien, Gründe der Ablehnung."""
     zones = _need_zones(session, principal, "device.read")
     editable = {z.id for z in zones if has_permission(principal, "device.manage", z.id)}
-    graph = build_mapping_map(session, zones, editable)
+    graph = build_mapping_map(
+        session, zones, editable, now=utcnow(), timezone_name=_timezone(session)[0]
+    )
     return _without_hidden(
         _map_json(session, graph, zones, editable), _hidden_device_ids(session, principal)
     )
@@ -677,7 +697,7 @@ def connect(
     outcome = connect_ports(session, principal, body.from_id, body.to_id)
     if not outcome.ok:
         raise _fail(outcome)
-    return {"ok": True, "mode": outcome.mode}
+    return {"ok": True, "mode": outcome.mode, "message": outcome.message}
 
 
 @router.post("/devices/map/disconnect")
@@ -1059,6 +1079,11 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                 ],
                 "channels": [
                     {
+                        "id": channel.id,
+                        "note": channel_note(
+                            session, channel, device, kinds[channel.kind_id].code  # type: ignore[index]
+                        ),
+                        "removable": may_remove_channel(session, principal, channel),
                         "property_name": channel.property_name,
                         "direction": channel.direction,
                         "kind": kinds[channel.kind_id].code,  # type: ignore[index]
@@ -1075,6 +1100,18 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
         )
     return {
         "controllers": out,
+        "orphaned": [
+            {
+                "id": channel.id,
+                "device_name": device.display_name,
+                "property_name": channel.property_name,
+                "direction": channel.direction,
+                "kind": kind_code,
+                "note": note,
+                "manageable": may_remove_channel(session, principal, channel),
+            }
+            for channel, device, kind_code, note in orphaned_channels(session, principal)
+        ],
         "timezone": _timezone(session)[0],
         "zones": [
             {"id": z.id, "name": z.display_name, "manageable": z.id in manageable}
@@ -1172,6 +1209,27 @@ def set_channel(
         )
     except ControllerChannelError as exc:
         raise RoomApiError(422, str(exc), "channel_invalid") from None
+    return _controllers_json(session, principal)
+
+
+class ChannelRemoveIn(BaseModel):
+    channel_id: int
+
+
+@router.post("/controllers/channel/remove")
+def remove_stored_channel(
+    body: ChannelRemoveIn,
+    principal: Annotated[Principal, Depends(current_principal)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Json:
+    """Einen gespeicherten Kanal von Hand entfernen (Fehlgriff oder ohne Platz auf der Seite)."""
+    _need_zones(session, principal, "device.read")
+    channel = session.get(ControllerChannel, body.channel_id)
+    if channel is None or not may_remove_channel(session, principal, channel):
+        raise _not_found("Kanal")
+    remove_channel(
+        session, channel, source="web", user_id=principal.user_id, token_id=principal.token_id
+    )
     return _controllers_json(session, principal)
 
 
