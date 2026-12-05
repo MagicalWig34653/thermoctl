@@ -316,9 +316,10 @@ def seed_demo(session: Session, password: str) -> dict[str, str | int]:
     )
     tenant.display_name = "Demo-Wohnung"
     create_login_user(session, "demo-hausdienst", password, [("zone.read", None)])
-    start_absence(
-        session, zones[:4], Decimal(17), now + timedelta(days=3), now=now, user_id=tenant.id
-    )
+    # Ende zu einer eigenen Uhrzeit: dieselbe wie jetzt liest sich wie schon abgelaufen
+    # („Übersteuert bis 14:04“ um 14:04, Karte E755E4A2).
+    absence_end = (now + timedelta(days=3)).replace(hour=17, minute=0, second=0)
+    start_absence(session, zones[:4], Decimal(17), absence_end, now=now, user_id=tenant.id)
     session.add(
         Vacation(
             starts_at=now + timedelta(days=7),
