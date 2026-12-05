@@ -350,7 +350,7 @@
           >
             <button
               type="button"
-              class="peer group absolute inset-0 flex min-w-0 touch-pan-y items-center gap-1 overflow-hidden rounded-md px-1.5 text-left whitespace-nowrap data-[fit=2]:justify-center data-[fit=2]:px-0 data-[fit=2]:text-[11px] data-[fit=2]:tracking-tighter data-[fit=3]:px-0 text-xs font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.55)] {editable &&
+              class="peer group absolute inset-0 flex min-w-0 touch-pan-y items-center gap-1 overflow-hidden rounded-md px-1.5 text-left whitespace-nowrap data-[fit=2]:justify-center data-[fit=2]:px-0 data-[fit=2]:text-[10px] data-[fit=2]:tracking-tighter data-[fit=3]:px-0 text-xs font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.55)] {editable &&
               piece.first &&
               block.end - block.start <= DRAG_MAX
                 ? 'cursor-grab'
