@@ -237,9 +237,6 @@ export interface Binding {
 }
 
 export interface ControllerProperty {
-  /** Quellen, die der Server an diesem Feld annimmt, und warum welche fehlen. */
-  write_kinds: string[];
-  write_hint: string | null;
   id: number;
   name: string;
   /** Derselbe Name wie in der Liste ohne Gerätefeld. */
@@ -257,7 +254,7 @@ export interface ControllerProperty {
   last_value_age_seconds: number | null;
   /** Alltagsname eines Anzeige-Eingangs („Anzeige: Temperatur“), wie in der Gerätekarte; sonst `null`. */
   display_label: string | null;
-  /** Erlaubte Schreib-Kanalarten (Regel des Servers, alphabetisch); leer, wo nichts geschrieben werden darf. */
+  /** Quellen, die der Server an diesem Feld annimmt (Reihenfolge der Quellarten, „fixed“ zuletzt); leer, wo nichts geschrieben werden darf. */
   write_kinds: string[];
   /** Hinweis zur Einschränkung (etwa „Einstellung des Geräts …“) oder `null`. */
   write_hint: string | null;

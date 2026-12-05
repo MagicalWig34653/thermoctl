@@ -27,7 +27,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `offered_kinds` (Domäne) und `write_options` (`web/shared/controllers.py`) liefern `write_kinds`
   und `write_hint`; der Grund der Anzeige-Regel geht im Hinweis vor. Der Grund „Nicht gesendet“
   kommt für Gerätekarte, „Bediengeräte“ und Versand aus `write_block`; nur sichtbare Zonen stehen
-  darin beim Namen. Beim Aktor nennt er Stelle und Ausweg (Linie in der Gerätekarte trennen) und
+  darin beim Namen. Ist das Gerät einer Zone als Ausgang zugeordnet, nennt er Stelle und Ausweg (Linie
+  in der Gerätekarte trennen) und
   bekommt keinen zweiten Ausweg angehängt; bei anderen Sperren folgt der nächste Schritt aus
   `_next_step`. Auf „Bediengeräte“ steht der Grund einmal: in der Standzeile, der Hinweis am Kanal
   nur mit dem, was darüber hinausgeht (`noteBeyondStatus`), samt „Kanal entfernen“.
