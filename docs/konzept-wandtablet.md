@@ -5,7 +5,7 @@ Planungsstand 5.12.2026, Fassung 4 (Karte 5E4E7658). Fassung 4 übernimmt die Ko
 ## Empfehlung in Kürze
 
 - **Zwei Familien von Wand-Panels.** *ESP32-Display-Schalter* (Sonoff NSPanel EU, rund 45 €; als Bankmuster ein ESP32-S3-Panel mit 480 × 480 Pixeln, rund 25 €) haben **keinen Browser**. Sie laufen mit offener Firmware (ESPHome) und sprechen **MQTT**, und diese Schnittstelle gibt es schon: Zustand je Raum, Befehle für Sollwert, Boost und „Übersteuerung aufheben“. *Android-Panels* (Sonoff NSPanel Pro, rund 106–143 €; Shelly Wall Display X2i, rund 157–200 €) öffnen die vorhandene **Kiosk-Ansicht im Browser**, ohne dass jemand eine Oberfläche baut. Ob sie sich ohne Hersteller-Cloud betreiben lassen und ob dort ein Kiosk-Browser installierbar ist, ist unbelegt und ein Labortest.
-- **Empfehlung: Hauptweg ist der NSPanel EU mit ESPHome über MQTT.** Er passt in die Unterputzdose, kostet am wenigsten, braucht keine Hersteller-Cloud und gibt dem Panel nur die Rechte, die der Broker ihm erteilt. Der Preis dafür ist eine eigene, kleine Oberfläche (Raumliste mit Ist und Soll, Plus und Minus, Boost) und ein einmaliges Flashen am Werktisch. Als zweite Linie zum Vergleich ein **NSPanel Pro**, wenn Linos Wunsch „fertige Oberfläche ohne Eigenbau“ wiegt.
+- **Empfehlung: Hauptweg ist der NSPanel EU mit ESPHome über MQTT.** Er passt in die Unterputzdose, kostet am wenigsten, braucht keine Hersteller-Cloud und gibt dem Panel nur die Rechte, die der Broker ihm erteilt. Der Preis dafür ist eine eigene, kleine Oberfläche (Raumliste mit Ist und Soll, Plus und Minus, Boost) und ein einmaliges Flashen am Werktisch. Als zweite Linie zum Vergleich ein **NSPanel Pro**, wenn der Wunsch des Projektinhabers „fertige Oberfläche ohne Eigenbau“ wiegt.
 - **Netz (neu in Fassung 4): Die Panels funken ins WLAN des Dongle Max.** Der ESP32 im Dongle spannt mit der Werksfirmware ein Panel-WLAN auf (AP dauerhaft an, ein Passwort je Wohnung, „Internet Connection“ an) und reicht den Verkehr über ein Patchkabel an das Gateway weiter. Alle ESP32-Panels funken nur auf 2,4 GHz; das tut der Dongle auch, und er wählt seinen WLAN-Kanal am Ethernet selbst so, dass er Zigbee ausweicht. Der zweite USB-WLAN-Stick und der Access Point auf dem Gateway (`hostapd`) entfallen. Das eingebaute WLAN des CM5 ist nur noch Client im Mieter-WLAN.
 - **Was dafür aufgegeben wird.** Ein Passwort für alle Panels einer Wohnung statt eines Schlüssels je Gerät, keine Bindung an MAC-Adressen, WPA-Stufe und Sendeleistung legt der Hersteller fest. Die Zuordnung je Panel liegt deshalb ganz auf Anwendungsebene: eigenes Broker-Konto je ESP32-Panel, eigenes Kiosk-Token je Android-Panel. Weil das Netz damit von mehreren Geräten geteilt wird, empfiehlt Fassung 4 **TLS** für den MQTT-Listener und den Kiosk-Port schon im Pilot.
 - **Bedingung.** Vor dem ersten Panel in einer Wohnung müssen drei Labormessungen bestanden sein: wie der Dongle weiterleitet (Adressumsetzung oder Routing, auch ohne Internet), was das Panel-Netz erreicht (Portscan, Web-Konsole des Dongles) und ob ein Neustart des WLAN-Chips im Dongle Zigbee berührt (Messungen M4, M5 und M6 im Gateway-Konzept, hier Labortests 1, 9 und 4). Fällt eine der drei durch, auch M5 allein, gilt der Rückfall aus Fassung 3: USB-WLAN-Stick am Gateway. Der Stick wird nicht vorab bestellt. M7 (Funk nebeneinander) und M8 (USB-Strom) laufen im Pilot mit und sind keine Vorbedingung.
@@ -40,7 +40,7 @@ Planungsstand 5.12.2026, Fassung 4 (Karte 5E4E7658). Fassung 4 übernimmt die Ko
 | Band | 2,4 GHz, Kanal wählt der Dongle am Ethernet abseits von Zigbee | Zigbee-Kanal 25 oder 26. |
 | Verschlüsselung | Was die Werksfirmware anbietet; nicht dokumentiert | Welche Stufe es ist, klärt erst M4. Falls es nur WPA2-PSK ist, ist das mit 24 zufälligen Zeichen hinnehmbar, weil die Rechte auf Anwendungsebene liegen. WPA3 wäre besser. |
 | Schlüssel | **Ein Passwort je Wohnung** (24 Zeichen, zufällig), für alle Panels dieser Wohnung | Kein Schlüssel je Gerät, keine Bindung an MAC-Adressen, keine Allowlist. Gewechselt wird es, wenn ein Panel verloren geht; dann bei allen Panels der Wohnung neu eintragen. |
-| SSID | Kennung, die nichts über die Wohnung verrät | Lino kann sie laut Review ändern; die Doku nennt nur das Ansehen. |
+| SSID | Kennung, die nichts über die Wohnung verrät | Der Projektinhaber kann sie laut Review ändern; die Doku nennt nur das Ansehen. |
 | Sendeleistung | laut Doku nicht einstellbar | Das Netz reicht in Nachbarwohnungen, geschützt nur durch das Passwort. |
 | Teilnehmer | Herstellerangabe fehlt | Bis zu vier Panels je Wohnung im Labortest prüfen. |
 | Weiterleitung | „Internet Connection“ an: Der Dongle reicht den Verkehr seiner Teilnehmer an Ethernet weiter. Wahrscheinlich per Adressumsetzung (NAT), nicht belegt (M4). | Jede Verbindung geht vom Panel aus. Das Gateway kann Panels bei NAT nicht von sich aus ansprechen; ESPHome-Updates holt das Panel selbst oder bekommt sie am Werktisch. |
@@ -55,9 +55,9 @@ Das Gateway überwacht die Strecke zum Dongle wie jeden Dienst; Modus und Firmwa
 
 | Betriebsart | Wann | Verhalten |
 | --- | --- | --- |
-| **A. Nur Panel-WLAN des Dongles** | Kein Mieter-WLAN eingerichtet (Normalfall mit LTE) | Panel ist im Dongle-WLAN, mehr gibt es nicht. Das CM5-WLAN ist aus oder ungenutzt. |
-| **B. Panel-WLAN und Mieter-WLAN** | Mieter-WLAN eingerichtet ([Einmal-Link](konzept-fleet.md#öffentlicher-einmal-link-fürs-mieter-wlan)) | Zwei getrennte Funkteile: Dongle für Panels, CM5 als Client im Mieter-WLAN (Ersatzweg zu Fleet, Matter over WLAN). Die Link-Verwaltung für LTE und WLAN bleibt unverändert; das Panel-Netz taucht darin nicht auf. |
-| **C. Panel wechselt selbst ins Mieter-WLAN** | Dongle-WLAN fällt aus, das Mieter-WLAN lebt | ESPHome kann mehrere Netze speichern. Es klappt nur, wenn das Mieter-WLAN Geräte untereinander zulässt und das Gateway dort unter festem Namen erreichbar ist; beim Kiosk-Cookie kommt hinzu, dass es je Adresse gilt. **Nicht empfohlen**, erst nach dem Pilot. |
+| **1. Nur Panel-WLAN des Dongles** | Kein Mieter-WLAN eingerichtet (Normalfall mit LTE) | Panel ist im Dongle-WLAN, mehr gibt es nicht. Das CM5-WLAN ist aus oder ungenutzt. |
+| **2. Panel-WLAN und Mieter-WLAN** | Mieter-WLAN eingerichtet ([Einmal-Link](konzept-fleet.md#öffentlicher-einmal-link-fürs-mieter-wlan)) | Zwei getrennte Funkteile: Dongle für Panels, CM5 als Client im Mieter-WLAN (Ersatzweg zu Fleet, Matter over WLAN). Die Link-Verwaltung für LTE und WLAN bleibt unverändert; das Panel-Netz taucht darin nicht auf. |
+| **3. Panel wechselt selbst ins Mieter-WLAN** | Dongle-WLAN fällt aus, das Mieter-WLAN lebt | ESPHome kann mehrere Netze speichern. Es klappt nur, wenn das Mieter-WLAN Geräte untereinander zulässt und das Gateway dort unter festem Namen erreichbar ist; beim Kiosk-Cookie kommt hinzu, dass es je Adresse gilt. **Nicht empfohlen**, erst nach dem Pilot. |
 
 ### Kopplung
 
@@ -101,7 +101,7 @@ Frage des Projektinhabers im Review der Fassung 2 (2.12.2026): „Könnte das WL
 | Frage | Befund | Stand |
 | --- | --- | --- |
 | Funkteile | Zwei Chips: ein **ESP32** (ESP32-D0WDR2-V3) für WLAN und ein **EFR32MG24** für Zigbee, je mit eigener Antennenbuchse. | belegt (Hersteller-Datenblatt, CNX Software); welche Buchse zu welchem Chip gehört, misst M2 |
-| Dauer-AP | Web-Konsole, „Network Settings“, „AP Settings“: AP an oder aus, „Internet Connection“, Passwort ändern, SSID ansehen; Lino ändert laut Review auch die SSID. | belegt (Hersteller, Stand 12.9.2025; Lino 4.12.2026) |
+| Dauer-AP | Web-Konsole, „Network Settings“, „AP Settings“: AP an oder aus, „Internet Connection“, Passwort ändern, SSID ansehen; der Projektinhaber ändert laut Review auch die SSID. | belegt (Hersteller, Stand 12.9.2025; Projektinhaber 4.12.2026) |
 | Weiterleitung | „Internet Connection“: Hat der Dongle selbst Netz, kommen die Geräte in seinem WLAN darüber hinaus. SONOFF nennt das eine Erweiterung für IoT-Geräte; Telefone und Tablets mit viel Verkehr seien nicht empfohlen. Wand-Panels sind IoT-Geräte mit wenig Verkehr. | belegt; Technik (NAT oder Routing) **offen**, M4 |
 | Anschluss | USB-C und Ethernet zugleich ist ein beschriebener Aufbau; Ethernet hat Vorrang vor WLAN als Uplink. | belegt (Hersteller) |
 | Kanal | Am Ethernet wählt der Dongle den WLAN-Kanal selbst abseits von Zigbee. | belegt (Hersteller); Wirkung im Kasten **offen**, M7 |
@@ -112,11 +112,11 @@ Frage des Projektinhabers im Review der Fassung 2 (2.12.2026): „Könnte das WL
 
 | Variante | Aufbau | Stand |
 | --- | --- | --- |
-| **E. Dongle-AP** | Dongle per USB-C (Zigbee, Strom) und Ethernet (Panel-Netz) am CM5; AP der Werksfirmware mit Passwort je Wohnung; CM5-WLAN nur Client im Mieter-WLAN | **Empfehlung**, Bedingung: M4, M5 und M6 bestanden |
-| **A. USB-WLAN-Stick am Gateway** | Wie Fassung 3: Stick mit `hostapd`, WPA3-SAE, Schlüssel je Gerät mit MAC-Bindung, eigenes Netz ohne Routing | **Rückfall**, falls eine der Messungen M4, M5 oder M6 durchfällt; Stick nicht vorab bestellen |
-| **B. Dongle per Ethernet oder PoE als Netzwerk-Koordinator** | Zigbee über das Netzwerk statt USB | entfällt für das Panel-Netz; im Gateway-Konzept nur Option für Einbauorte, die USB-C nicht erreicht |
-| **C. Panel-AP mit ESPHome auf dem Dongle** | Fremde Firmware auf dem ESP32 | **entfällt**, durch den Dauer-AP der Werksfirmware überholt |
-| **D. Thread** | Dongle als Thread-Funkteil | **entfällt**; die Panels haben ohnehin keinen 802.15.4-Funkteil |
+| **(e) Dongle-AP** | Dongle per USB-C (Zigbee, Strom) und Ethernet (Panel-Netz) am CM5; AP der Werksfirmware mit Passwort je Wohnung; CM5-WLAN nur Client im Mieter-WLAN | **Empfehlung**, Bedingung: M4, M5 und M6 bestanden |
+| **(a) USB-WLAN-Stick am Gateway** | Wie Fassung 3: Stick mit `hostapd`, WPA3-SAE, Schlüssel je Gerät mit MAC-Bindung, eigenes Netz ohne Routing | **Rückfall**, falls eine der Messungen M4, M5 oder M6 durchfällt; Stick nicht vorab bestellen |
+| **(b) MultiPAN für Zigbee und Thread** | Dongle zusätzlich als Thread-Funkteil | **entfällt**; Thread wird nicht mehr gebraucht, und die Panels haben ohnehin keinen 802.15.4-Funkteil |
+| **(c) Panel-AP mit ESPHome auf dem Dongle** | Fremde Firmware auf dem ESP32 | **entfällt**, durch den Dauer-AP der Werksfirmware überholt |
+| **(d) Dongle per Ethernet oder PoE als Netzwerk-Koordinator** | Zigbee über das Netzwerk statt USB | für das Panel-Netz ohne Belang; im Gateway-Konzept nur Option für Einbauorte, die USB-C nicht erreicht |
 
 **Matter-Weg für Wand-Panels, ungeprüft.** Einige Panels sind Matter-Controller (das Shelly Wall Display X2i laut Shelly: Controller und Gerät). Matter läuft künftig über das Mieter-WLAN am CM5, nicht über das Panel-Netz (dort wahrscheinlich NAT, kein mDNS). Ein Panel als Matter-Controller gehört damit ins Mieter-WLAN und ist ein anderer Anbindungsweg als MQTT oder Kiosk; er ist **nicht untersucht** und hier nicht geraten.
 
@@ -201,7 +201,7 @@ Aus der ersten Fassung bleiben als Rückfall, falls kein Panel überzeugt: ein *
 | ESP32-S3-Panel 480 × 480 (Guition 4848S040), Bankmuster | 1 | 25 € | [ESPHome-Geräteverzeichnis](https://devices.esphome.io/devices/Guition-ESP32-S3-4848S040), 20–28 USD Straßenpreis, Versand und Zoll extra |
 | USB-UART-Adapter 3,3 V zum Flashen des NSPanel, Prüfkabel | 1 | 8 € | Schätzung |
 | Patchkabel Gateway–Dongle Max, kurz | 1 | 3 € | Schätzung; der Dongle Max ist schon bestellt (Karte 4366C90C) |
-| **Summe Stufe 1** | | **ca. 80 €** | ohne Versand, Netzteil und Einbau; der USB-WLAN-Stick (Rückfall A) wird nur gekauft, wenn eine der Messungen M4, M5 oder M6 durchfällt |
+| **Summe Stufe 1** | | **ca. 80 €** | ohne Versand, Netzteil und Einbau; der USB-WLAN-Stick (Rückfall (a)) wird nur gekauft, wenn eine der Messungen M4, M5 oder M6 durchfällt |
 
 **Zum Vergleich dazu (Stufe 1b):** ein NSPanel Pro für 106–143 € (Summe dann ca. 190–225 €), optional ein Shelly Wall Display X2i für 157–200 € (Summe dann ca. 345–425 €). Die Android-Panels beantworten die Frage nach dem Kiosk-Browser und der Cloud-Einrichtung; sie sind kein Muss.
 
@@ -256,10 +256,12 @@ Keiner dieser Schritte berührt die Regellogik. Die Rechtegrenzen des Kiosk-Toke
 
 ## Labortests vor jeder Zusage
 
+Vorbedingung für das erste Panel in einer Wohnung sind nur Test 1 (M4), Test 9 (M5) und der ESP32-Neustart aus Test 4 (M6). M7 und M8 laufen im Pilot mit und sind keine Vorbedingung. Aufbau, Dauer und Ort jeder Messung M1 bis M9 stehen einmal im Messplan des Gateway-Konzepts; hier steht nur, was die Panels zusätzlich brauchen.
+
 1. **Dongle-AP (M4 im Gateway-Konzept):** NSPanel und Laptop im Dongle-WLAN, Mitschnitt auf eth0 des Gateways. Ergebnis: Adressumsetzung oder Routing, Adressbereich, WPA-Stufe, Weiterleitung auch ohne Internet am Gateway. Das Panel erreicht MQTT-Listener und Kiosk-Port, sonst nichts.
 2. **ESPHome auf dem NSPanel EU:** WLAN, MQTT-Verbindung zum Listener, Anzeige von Ist und Soll aus den Zustandsthemen, Plus/Minus erzeugt `temporary_setpoint`, Boost und „Übersteuerung aufheben“ wirken wie in der Oberfläche; Ausfall des Brokers und Wiederverbindung.
 3. **Rechte am Broker:** Das Panel-Konto kann in fremden Räumen weder lesen noch schreiben, nicht an `zigbee2mqtt/#` und nicht an `homeassistant/#`.
-4. **Zigbee neben dem Dongle-AP (M6, M7):** 48 Stunden mit Zigbee-Tastern und vier Panels im Dongle-WLAN, Paketverlust und Latenz, Zigbee-Kanal 25 oder 26; dazu Neustart nur des ESP32 über die Web-Konsole: Zigbee2MQTT darf die serielle Verbindung zum MG24 nicht verlieren. Vor dem ersten Panel muss nur der ESP32-Neustart (M6) bestanden sein; die 48 Stunden (M7) laufen im Pilot mit.
+4. **Zigbee neben dem Dongle-AP:** Im Labor (M6, Vorbedingung) Neustart nur des ESP32 über die Web-Konsole, Ethernet ziehen, AP unter Dauerlast: Zigbee2MQTT bleibt verbunden oder ist in unter 1 min zurück. Im Pilot (M7, keine Vorbedingung) 3 Panels und ein Laptop mit Dauerverkehr im Dongle-WLAN, Zigbee auf Kanal 25 oder 26, 7 Tage: Paketverlust und Latenz höchstens 10 % schlechter als ohne Panels (M3).
 5. **NSPanel Pro:** Läuft die Erstinbetriebnahme ohne Sonoff-Konto? Lässt sich ein Kiosk-Browser per F-Droid oder ADB installieren, mit der Firmware, die das Gerät mitbringt? Bleibt es im Dongle-WLAN stabil, auch ohne Internet?
 6. **Passt das Gerät in die echte Dose** der Wohnung (Schraubabstand, Tiefe) und liegt dort ein Neutralleiter?
 7. Kaltstart von Gateway, Panel und Mieter-Router in allen Reihenfolgen.
@@ -267,9 +269,9 @@ Keiner dieser Schritte berührt die Regellogik. Die Rechtegrenzen des Kiosk-Toke
 9. Das Panel erreicht nichts außer den zwei Ports (Portscan vom Panel aus); die Web-Konsole des Dongles verlangt ihr eigenes Passwort und lässt Änderungen nur von der Adresse des Gateways zu (M5).
 10. „Gerät entfernen“: Konto bzw. Kiosk-Token sind weg, das Panel kommt noch ins WLAN, zeigt aber keinen Zustand mehr. Wechsel des WLAN-Passworts: alle Panels der Wohnung sind danach wieder verbunden.
 11. Anzeige aus und Aufwachen bei Berührung, Dauerbetrieb eine Woche.
-12. **Dongle Max, Last im Panel-WLAN:** Wie viele Panels trägt der AP gleichzeitig, und bleibt die Verbindung bei vier Panels über eine Woche stabil? Herstellerangabe fehlt.
+12. **Dongle Max, Last im Panel-WLAN:** Wie viele Panels trägt der AP gleichzeitig? Herstellerangabe fehlt. Die Dauer über 7 Tage prüft M7 im Pilot mit (Test 4).
 13. **Dongle Max, Werkseinrichtung (M1):** Nach der Einrichtung verlangt der AP das neue Passwort, die Konsole ihr eigenes; automatische Updates, eWeLink-Remote, MQTT und Webhooks der Konsole sind aus. Nach Stromausfall und Neustart bleibt alles so, kein offener Hotspot `SONOFF_Dongle-M_*`.
-14. **Rückfall A nur bei Bedarf:** Fällt Test 1 (M4), Test 9 (M5) oder der ESP32-Neustart aus Test 4 (M6) durch, wird der USB-WLAN-Stick mit MT7921AU als AP auf 2,4 GHz mit WPA3-SAE und Schlüssel je Gerät geprüft, wie in Fassung 3 beschrieben (Git-Verlauf).
+14. **Rückfall (a) nur bei Bedarf:** Fällt Test 1 (M4), Test 9 (M5) oder der ESP32-Neustart aus Test 4 (M6) durch, wird der USB-WLAN-Stick mit MT7921AU als AP auf 2,4 GHz mit WPA3-SAE und Schlüssel je Gerät geprüft, wie in Fassung 3 beschrieben (Git-Verlauf).
 
 ## Offene Entscheidungen
 
@@ -292,7 +294,7 @@ Die drei ersten Fragen hat der Projektinhaber im Review der Tablett-Fassung gest
 - Weiterleitung auf dem ESP32: [ESP-IDF lwIP (NAPT)](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/lwip.html); Bewertung, Adressen und Messplan M1 bis M9 im [Gateway-Konzept, Abschnitt Dongle Max](konzept-hardware.md) (PR #17)
 - WLAN und Zigbee: [ESP-IDF: WPA3 und WLAN-Sicherheit](https://docs.espressif.com/projects/esp-idf/en/stable/api-guides/wifi-security.html), [Espressif: Funk-Koexistenz](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32/api-guides/coexist.html)
 - Broadcom-Chip des Pi, WPA3-SAE im AP-Betrieb: [hostap-Liste: SAE auf dem Pi](https://lists.infradead.org/pipermail/hostap/2024-July/042783.html), [OpenWrt: Pi 4 und WPA3-hostapd](https://forum.openwrt.org/t/raspberry-pi-4-wpa3-hostapd/158805), [Firmware-Absturz bei gleichzeitigem Client und AP](https://github.com/raspberrypi/linux/issues/7092)
-- Rückfall A, MT7921AU als WPA3-Access-Point: [Framework-Forum](https://community.frame.work/t/mainboard-as-internet-router-wireless-ap-nas-project/18272/39), [USB-WiFi-Projekt](https://github.com/morrownr/USB-WiFi/issues/384), [OpenWrt: MT7921U-AP-Abstürze](https://forum.openwrt.org/t/mt7921u-ap-mode-crashes-on-23-05-0/175472)
+- Rückfall (a), MT7921AU als WPA3-Access-Point: [Framework-Forum](https://community.frame.work/t/mainboard-as-internet-router-wireless-ap-nas-project/18272/39), [USB-WiFi-Projekt](https://github.com/morrownr/USB-WiFi/issues/384), [OpenWrt: MT7921U-AP-Abstürze](https://forum.openwrt.org/t/mt7921u-ap-mode-crashes-on-23-05-0/175472)
 - hostapd, Schlüssel je Gerät: [OpenWrt-Commit zu SAE je Station](https://git.openwrt.org/4cc1da1e44c28aa153956e179f28b8ee38dc3ac6), [hostap-Liste zum Platzhalter](https://lists.infradead.org/pipermail/hostap/2024-January/042297.html), [Zugriffskontrolle bei gemischtem WPA2/WPA3](https://lists.infradead.org/pipermail/hostap/2025-January/043243.html)
 - WLAN-QR-Code mit WPA3: [Android Easy Connect](https://source.android.com/docs/core/connect/wifi-easy-connect), [Aufbau des Codes und Eigenheiten von Android](https://stevetech-me.pages.dev/posts/wifi-qr-codes-are-broken)
 - Rückfall Tablett-Linie: [Waveshare PI5-HMI-080C](https://waveshare.com/product/displays/lcd-oled/pi5-hmi-080c.htm), [Displine](https://displine.de/collections/companion-wall-companion-wall-2-0), [ALLNET PrimeOne-100 bei Lieske](https://industry-electronics.com/allnet/primeone-100-touch-display-tablet-10-inch-poe-4gb-16gb-rk3568-android-13-lieske_2026999.htm), [Fully Kiosk Browser](https://www.fully-kiosk.com/)
