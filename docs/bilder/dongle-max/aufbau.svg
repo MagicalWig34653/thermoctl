@@ -22,8 +22,8 @@
   <!-- ESP32 -->
   <rect x="230" y="110" width="160" height="110" rx="8" fill="#e3eefb" stroke="#1f5fa8" stroke-width="2"/>
   <text x="310" y="134" text-anchor="middle" font-weight="bold" fill="#1f5fa8">ESP32-D0WDR2</text>
-  <text x="310" y="154" text-anchor="middle">WLAN-Client oder</text>
-  <text x="310" y="170" text-anchor="middle">Einrichtungs-Hotspot,</text>
+  <text x="310" y="154" text-anchor="middle">Access Point für die</text>
+  <text x="310" y="170" text-anchor="middle">Wand-Panels, WLAN-Client,</text>
   <text x="310" y="186" text-anchor="middle">Ethernet, Web-Konsole,</text>
   <text x="310" y="202" text-anchor="middle">TCP-Seriell-Brücke</text>
 
@@ -58,7 +58,7 @@
   <line x1="690" y1="275" x2="642" y2="275" stroke="#444" stroke-width="2" marker-end="url(#pf)"/>
 
   <!-- Legende -->
-  <text x="20" y="345" font-size="12" fill="#333">Pilot (Variante a): nur USB-C zum CM5, MG24 als Zigbee-Koordinator; ESP32 ohne Mieter-WLAN, Hotspot und Auto-Update aus.</text>
-  <text x="20" y="365" font-size="12" fill="#333">Zigbee und Thread zugleich (MultiPAN) teilen den einen MG24-Funkteil in Zeitscheiben auf demselben Kanal.</text>
+  <text x="20" y="345" font-size="12" fill="#333">Pilot (Variante e, 5.12.2026): USB-C zum CM5 trägt Zigbee und Strom, Ethernet zum CM5 trägt das Panel-Netz.</text>
+  <text x="20" y="365" font-size="12" fill="#333">MG24 nur als Zigbee-Koordinator, Thread und MultiPAN entfallen. ESP32 als AP für die Panels, Auto-Update aus.</text>
   <text x="20" y="385" font-size="11" fill="#666">* Dass der USB-Pfad seriell zum MG24 führt, folgt aus dem Betrieb als USB-Koordinator; ob direkt oder über den ESP32, nennt SONOFF nicht.</text>
 </svg>
