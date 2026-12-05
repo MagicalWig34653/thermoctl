@@ -939,11 +939,13 @@ def _echo(session: Session, device: Device, name: str, value: str, at: datetime)
 
 
 def test_each_display_line_tells_whether_the_value_arrived(
-    client_als: Als, world: World, session: Session
+    client_als: Als, world: World, session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from thermoctl.db.base import utcnow
-    from thermoctl.domain.time import local_time
+    import thermoctl.web.ui_api_devices as devices
 
+    # Feste Uhr (16:30 UTC, 17:30 in Berlin): Mit der echten Uhr fiel die Rückmeldung von vor
+    # einer Minute kurz nach Mitternacht auf den Vortag und trug dann ein Datum.
+    monkeypatch.setattr(devices, "utcnow", lambda: JETZT)
     eink = _snzb(session)
     zone_mit_fuehler(session, world.a, eink)
     _with(session, world.sensor, "humidity")
@@ -956,7 +958,7 @@ def test_each_display_line_tells_whether_the_value_arrived(
     assert _line(client, temp_in)["display_status"] == {"state": "no_value", "text": "Noch kein Wert der Quelle."}
 
     # 2. Gemessen und gesendet, das schlafende Gerät hat es nicht zurückgemeldet (auch kein falsches Echo).
-    now = utcnow()
+    now = JETZT
     _reading(session, world.sensor, "21.4", now - timedelta(minutes=3))
     _humidity(session, world.sensor, "47.7", now - timedelta(minutes=3))
     _echo(session, eink, "remote_temperature", "20.0", now - timedelta(minutes=20))
@@ -972,9 +974,8 @@ def test_each_display_line_tells_whether_the_value_arrived(
     echo_at = now - timedelta(minutes=1)
     _echo(session, eink, "remote_temperature", "21.4", echo_at)
     _echo(session, eink, "remote_humidity", "48", echo_at)
-    clock = local_time(echo_at, "Europe/Berlin").strftime("%H:%M")
-    assert _line(client, temp_in)["display_status"] == {"state": "shown", "text": f"Angezeigt: 21,4 °C (Rückmeldung {clock})"}
-    assert _line(client, hum_in)["display_status"] == {"state": "shown", "text": f"Angezeigt: 48 % (Rückmeldung {clock})"}
+    assert _line(client, temp_in)["display_status"] == {"state": "shown", "text": "Angezeigt: 21,4 °C (Rückmeldung 17:29)"}
+    assert _line(client, hum_in)["display_status"] == {"state": "shown", "text": "Angezeigt: 48 % (Rückmeldung 17:29)"}
 
     # Linien ohne Anzeige tragen keinen Stand.
     others = [c for c in _map(client)["connections"] if c["slot"] != "display"]  # type: ignore[attr-defined]
