@@ -11,6 +11,13 @@ nicht als „nicht gespeichert“.
 Grund: Eine Stelle statt je Ansicht; „nicht“ wäre bei fehlender Antwort eine unbelegte Aussage
 (Karte D783E1E4).
 
+## 2026-12-05 · Konzeptbilder tragen „Hier prüfen“ im SVG selbst
+
+Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
+`docs/bilder/esp32-panel/`, nicht in einem Wegwerf-Skript beim PNG-Rendern.
+`tests/test_konzept_esp32_bilder.py` prüft das.
+Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
+
 ## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
 
 Entscheidung: Sichtbar ist je Zeile „Bearbeiten“ (ohne `zone.manage` „Öffnen“); Zeitplan, Geräte,
