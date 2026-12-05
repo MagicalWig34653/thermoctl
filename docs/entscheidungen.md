@@ -17,6 +17,26 @@ Grund: Grundsatz 7. Nicht senden ist die sichere Richtung und entspricht „Nich
 Folge: Ein Wandregler, der selbst `setpoint` oder `switch` meldet, bekommt den Raumsollwert nicht
 mehr angezeigt.
 
+## 2026-12-05 · Eine Wortquelle für Raumkarte und Kiosk
+
+Entscheidung: `statusOf()` in `frontend/src/lib/status-words.ts` ist die einzige Quelle der
+Statuswörter; Raumkarte, Raumseite, Startseiten-Kacheln und Kiosk rufen sie auf. Die Raumkarte
+zeigt die Notfallstufe mit den Mitbewohner-Wörtern (`resident_stage_label`) in beiden Profilen,
+die Fachwörter bleiben auf der Betriebsseite. Fühlerstörung heißt überall „Fühler: …“.
+Grund: Ein Ding, ein Wort (Karte 7F06CDBB). Erledigt den offenen Punkt „angleichen“ im
+Kiosk-Eintrag unten.
+
+## 2026-12-05 · ESP32-Wandpanel: Weg B, Befehle je Panel, Rechte über das Kiosk-Token (Konzept)
+
+Entscheidung (Konzeptstand, Umsetzung erst nach Freigabe, Karte C9797F38): Wand-Panels für Fleet und Mieter
+hängen direkt an thermoctl (MQTT), nicht über Home Assistant. Sie schreiben nur unter
+`thermoctl/panel/<kennung>/zones/<id>/command/…` (Broker-Mustersatz `%u`) und sind Tokens der Art `panel` mit
+genau den Kiosk-Rechten; Sollwert in Schritten wie `/kiosk-api`. Kein eigenes Rechtemodell, keine neue
+Domänenfunktion. Grund: Die vorhandenen Zonenbefehle verraten nicht, welches Gerät befiehlt; mit der
+Kennung im Topic prüft thermoctl je Befehl dieselben Rechte wie beim Kiosk und widerruft sofort. Weicht
+bewusst von Fassung 4b des Wand-Panel-Konzepts ab (dort Zonenbefehle, `temporary_setpoint`); beides ist als
+offene Frage an den Projektinhaber gestellt.
+
 ## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
 
 Entscheidung: `ci.yml` bei Push nur auf `main`, Zweige laufen über `pull_request`; Entwurfs-PRs

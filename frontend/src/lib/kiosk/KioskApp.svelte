@@ -10,6 +10,7 @@
   import { createKioskClient } from './client';
   import { createKiosk } from './controller.svelte';
   import { ageText, clockText, heatText, INVALID_TEXT, kioskStatus, overrideText } from './logic';
+  import { windowWord } from '../status-words';
   import type { KioskRoom, KioskState } from './types';
   import {
     initialView,
@@ -143,7 +144,7 @@
   {@const ov = overrideText(room.override, snapshot.timezone, snapshot.now)}
   {@const status = kioskStatus(room)}
   {@const sensorChip = room.sensor !== null && status.kind !== 'sensor'}
-  {@const windowChip = room.window_open && status.kind !== 'window'}
+  {@const windowChip = (room.window_open || room.window_open_by_temperature || room.window_alarm) && status.kind !== 'window'}
     <section
       class="kiosk-card flex h-full flex-col gap-4 rounded-2xl border border-border bg-card p-5"
       aria-labelledby={`kiosk-room-${room.id}`}
@@ -171,7 +172,7 @@
       {#if sensorChip || windowChip || room.sensor_stuck || room.emergency}
         <div class="flex flex-col gap-2">
           {#if sensorChip}<span class="kiosk-chip" data-heat="warn">Fühler: {room.sensor?.label}</span>{/if}
-          {#if windowChip}<span class="kiosk-chip" data-heat="warn">Fenster offen</span>{/if}
+          {#if windowChip}<span class="kiosk-chip" data-heat="warn">{windowWord({ windowOpen: room.window_open, windowByTemperature: room.window_open_by_temperature, windowAlarm: room.window_alarm })}</span>{/if}
           {#if room.sensor_stuck}
             <span class="kiosk-chip" data-heat="unknown">Messwert unverändert</span>
           {/if}

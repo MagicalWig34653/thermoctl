@@ -9,6 +9,17 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Hand (`POST /ui-api/controllers/channel/remove`). Fester Wert und Lesekanäle unverändert.
   Test: `tests/test_controller_channel_targets.py`, Browser
   `browser_tests/test_controller_channel_targets.py`.
+
+- **Raumkarte spricht wie der Kiosk (Karte 7F06CDBB):** Beide nehmen ihre Statuswörter aus
+  `frontend/src/lib/status-words.ts` (Notfallstufe, Fühler, Fenster offen/vergessen/vermutlich
+  offen, Betriebsart Aus, Noch nicht entschieden, Heizanforderung, Im Ziel, Keine
+  Heizanforderung). `/ui-api/rooms` liefert dazu `emergency.stage_label`, `/kiosk-api`
+  `window_open_by_temperature` und `window_alarm` (nur ergänzt).
+- **Konzept ESP32-Wandpanel direkt an thermoctl (5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
+  PDF `docs/konzept-esp32-panel.pdf`, Mockups 480 × 480 und 720 × 720 unter `docs/bilder/esp32-panel/`. Nur Konzept,
+  nichts gebaut oder bestellt. Empfehlung: Weg B direkt per MQTT (Befehle unter `thermoctl/panel/<kennung>/…`,
+  Rechte wie Kiosk-Token), Kopplungscode, ESPHome/LVGL, Pilot Waveshare ESP32-P4-86 an 24 V plus Guition als
+  Bankmuster. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf; fünf Fragen an den Projektinhaber offen.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
   Offen: U4 bis U9 im Bericht.
@@ -26,6 +37,7 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Die Legende erklärt den Punkt mit denselben Wörtern wie der Status. Am Panel und unter 600 px
   liegen Ansicht und Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit;
   die Zeile „Soll …“ auf der Kachel hat 7,4:1 Kontrast. `/kiosk-api` liefert dazu `mode_code`,
+  `window_open` und `emergency.stage_label` (nur ergänzt). Test: `tests/test_kiosk_api.py`,
   `window_open` und `emergency.stage_label` (nur ergänzt). Die Raumkarte der Hauptoberfläche
   sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte 7F06CDBB). Test: `tests/test_kiosk_api.py`,
   `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
