@@ -53,7 +53,7 @@ def _invalid_page(request: Request) -> Response:
 async def kiosk_entry(
     plaintext: str,
     request: Request,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Response:
     """Redeems a kiosk token once, sets its cookie, then redirects to the bare page.
 
