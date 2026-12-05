@@ -3,7 +3,7 @@
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **PI-Impulsschutz (Karte 87E5B330):** Zonenschalter `pi_pulse_guard_enabled` (Vorgabe **aus**,
-  auch für bestehende Zonen, Migration `c4d8e2f6a1b3`,
+  auch für bestehende Zonen, Migration `c4d8e2f6a1b3`; Raumtechnik → „PI-Regler (Beta)“ → „Impulsschutz“,
   REST/MCP wie die übrigen PI-Parameter) gilt im Schattenlauf für C, A und B gemeinsam. Ob und
   für welche Räume er gelten soll, entscheidet der Betreiber nach dem Review. `domain/pi_control.py` kennt Regel C (`surplus_block_k`): ab Ist ≥ Soll + k startet kein
   Impuls, ein laufender endet nach seiner Mindestdauer, ein positiver Fensterrest verfällt,
