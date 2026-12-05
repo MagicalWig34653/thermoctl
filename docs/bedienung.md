@@ -90,7 +90,8 @@ Verlauf. Je nach Recht gibt es darin:
 - **Betriebsart** (Anlagenprofil, `zone.manage`): z. B. den Raum ausschalten — er hält dann
   nur noch den Frostschutz.
 - **Temperaturen je Modus** (Anlagenprofil, `setpoint.write`): Komfort, Tag, Nacht,
-  Frostschutz. Ein **Speichern** unter der Liste übernimmt alle geänderten Felder auf einmal;
+  Frostschutz. Geänderte, noch nicht gespeicherte Felder sind kräftig umrandet, neben dem Knopf steht
+  die Zahl der offenen Änderungen. Ein **Speichern** unter der Liste übernimmt alle geänderten Felder auf einmal;
   ist eine Eingabe ungültig, wird nichts gespeichert und das Feld markiert. **Entfernen** löscht
   den Wert sofort; der Raum erbt dann den anlagenweiten Vorgabewert.
 - **Raumtechnik** (Regelparameter dieses Raums, auch der Notbetrieb, siehe unten) und
@@ -523,10 +524,11 @@ Schaltflächen − und + am Sollwert erscheinen nur, wo die Aktion erlaubt ist.
 Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),
 **Im Ziel** (Messwert hat den Sollwert erreicht), **Keine Heizanforderung** (darunter, etwa
 in der Hysterese), **Betriebsart Aus**, **Noch nicht entschieden** oder
-ein Hinweis mit Warnsymbol — **Notbetrieb** (bzw. Ersatzquelle, Rückkehrprüfung),
-**Fühler: …**, **Kein Messwert** oder **Fenster offen**. Hinweise stehen schon auf der Kachel
-der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel erklärt eine Legende über den
-Kacheln den Punkt: gefüllt heißt Heizanforderung, leer keine, gestrichelt noch offen.
+ein Hinweis mit Warnsymbol — **Notbetrieb**, **Fühler ohne Wert, Ersatz misst**, **Fühler
+wieder da, wird geprüft**, **Fühler: …**, **Kein Messwert** oder **Fenster offen**. Hinweise
+stehen schon auf der Kachel der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel
+erklärt eine Legende über den Kacheln den Punkt mit denselben Wörtern: gefüllt Heizanforderung,
+leer Im Ziel / Keine Heizanforderung, gestrichelt Noch nicht entschieden.
 
 ![Kiosk-Panel auf 480×480 Pixeln mit Raumkacheln, Ist- und Sollwert](bilder/kiosk-panel-uebersicht.png)
 

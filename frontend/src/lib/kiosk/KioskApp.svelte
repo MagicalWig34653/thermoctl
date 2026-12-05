@@ -348,16 +348,17 @@
           {/each}
         </ul>
       {:else}
-        <!-- Legende: Punkt und Warnsymbol sind sonst nirgends erklärt (Karte A9957BC1). -->
+        <!-- Legende: Punkt und Warnsymbol sind sonst nirgends erklärt (Karte A9957BC1). Sie benutzt
+             dieselben Wörter wie der Status der Kachel (ein Ding, ein Wort). -->
         <p
           class="mx-auto mb-2 flex max-w-[110rem] flex-wrap gap-x-4 gap-y-1 px-4 text-xs text-muted-foreground sm:px-6"
           data-testid="kiosk-legend"
         >
           <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="on" aria-hidden="true"></span>Heizanforderung</span>
-          <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="off" aria-hidden="true"></span>keine Heizanforderung</span>
-          <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="unknown" aria-hidden="true"></span>noch offen</span>
+          <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="off" aria-hidden="true"></span>Im Ziel / Keine Heizanforderung</span>
+          <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="unknown" aria-hidden="true"></span>Noch nicht entschieden</span>
           <span class="inline-flex items-center gap-1.5"
-            ><TriangleAlertIcon class="kiosk-warn size-3.5" aria-hidden="true" />Hinweis, Raum antippen</span
+            ><TriangleAlertIcon class="kiosk-warn size-3.5" aria-hidden="true" />Hinweis: Raum antippen</span
           >
         </p>
         <ul class="kiosk-grid kiosk-tiles mx-auto grid max-w-[110rem] gap-3 px-4 pb-10 sm:px-6" aria-label="Räume" data-testid="kiosk-tiles">
@@ -378,7 +379,8 @@
                   <span class="kiosk-dot" data-heat={heat} aria-hidden="true"></span>
                 </span>
                 <span class="kiosk-tile-temp tabular-nums">{formatTemperature(room.temperature)}<span class="kiosk-unit"> °C</span></span>
-                <span class="text-sm text-muted-foreground">Soll {formatTemperature(room.setpoint.temperature)} °C</span>
+                <!-- Auf der Kachelfläche (--secondary) erreicht muted-foreground hell nur 4,39:1; 70 % Vordergrund 7,4:1. -->
+                <span class="text-sm text-foreground/70">Soll {formatTemperature(room.setpoint.temperature)} °C</span>
                 <span class="kiosk-tile-status inline-flex items-start gap-1.5 text-sm font-medium" data-attention={status.attention}>
                   {#if status.attention}<TriangleAlertIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{/if}
                   {status.label}
