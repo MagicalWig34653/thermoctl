@@ -87,8 +87,10 @@ from thermoctl.domain.mapping_map import (
     Port,
     build_mapping_map,
     can_connect,
+    display_input_label,
     lines_for_mode,
 )
+from thermoctl.domain.number_text import range_text
 from thermoctl.domain.plant_diagram import DevicePicture, ZonePicture, plant_diagram
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.solar_setback_log import setback_zone_names
@@ -97,7 +99,10 @@ from thermoctl.domain.time import local_day_start_utc
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
 from thermoctl.domain.wall_controller_channels import (
     ControllerChannelError,
+    DisplayState,
     configure_channel,
+    display_inputs,
+    display_state,
     remove_channel,
 )
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
@@ -1047,7 +1052,11 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
     out: list[Json] = []
     hidden = _hidden_device_ids(session, principal)
     now = utcnow()
+    timezone_name = _timezone(session)[0]
     for device in context["controllers"]:  # type: ignore[attr-defined]
+        # Dieselbe Regel wie in der Gerätekarte (`allowed_write_kinds`): welche Quelle an welches
+        # Feld darf, mit Grund; dazu dieselbe Beschriftung und derselbe Stand der Anzeige.
+        inputs = display_inputs(session, device)
         out.append(
             {
                 "id": device.id,
@@ -1077,7 +1086,11 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "last_value": _last_value(prop),
                         "last_value_at": _iso(prop.last_value_at),
                         "last_value_age_seconds": _age_seconds(prop.last_value_at, now),
-                        **_write_options_json(session, principal, device, prop),
+                        **_write_rule(inputs, prop),
+                        **_write_options_json(
+                            session, principal, device, prop,
+                            values.get(prop.id, []),  # type: ignore[attr-defined]
+                        ),
                     }
                     for prop in properties.get(device.id, [])  # type: ignore[attr-defined]
                 ],
@@ -1095,6 +1108,19 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "source_device_id": channel.source_device_id,
                         "fixed_text": channel.fixed_text,
                         "fixed_number": _num(channel.fixed_number),
+                        "display_state": (
+                            _display_state_json(
+                                display_state(
+                                    session, channel, kinds[channel.kind_id], now, timezone_name,  # type: ignore[index]
+                                    visible_zone_ids=set(readable),
+                                )
+                            )
+                            if channel.direction == "write" and channel.property_name in inputs
+                            # Wie die Gerätekarte: Den Stand eines Zonenwerts sieht nur, wer die
+                            # Zone lesen darf -- sonst verriete „Gesendet: 19,0 °C“ ihren Wert.
+                            and (channel.zone_id is None or channel.zone_id in readable)
+                            else None
+                        ),
                     }
                     for (device_id, _name), channel in channels.items()  # type: ignore[attr-defined]
                     if device_id == device.id
@@ -1117,7 +1143,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
             }
             for channel, device, kind_code, note in orphaned_channels(session, principal)
         ],
-        "timezone": _timezone(session)[0],
+        "timezone": timezone_name,
         "zones": [
             {"id": z.id, "name": z.display_name, "manageable": z.id in manageable}
             for z in readable.values()
@@ -1132,13 +1158,28 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
     }
 
 
+def _write_rule(inputs: dict[str, str], prop: DeviceProperty) -> Json:
+    """Beschriftung und Wertebereich eines Merkmals auf „Bediengeräte“ (wie die Gerätekarte)."""
+    display_kind = inputs.get(prop.name)
+    return {
+        "display_label": display_input_label(display_kind) if display_kind is not None else None,
+        "range_text": range_text(prop.min_value, prop.max_value, prop.unit),
+    }
+
+
 def _write_options_json(
-    session: Session, principal: Principal, device: Device, prop: DeviceProperty
+    session: Session, principal: Principal, device: Device, prop: DeviceProperty,
+    allowed_values: list[str],
 ) -> Json:
-    kinds, hint = (
-        write_options(session, principal, device, prop) if prop.is_writable else ([], None)
-    )
+    """Angebotene Quellen und Grund: eine Regel mit `configure_channel` (`write_options`)."""
+    if not prop.is_writable:
+        return {"write_kinds": [], "write_hint": None}
+    kinds, hint = write_options(session, principal, device, prop, allowed_values)
     return {"write_kinds": kinds, "write_hint": hint}
+
+
+def _display_state_json(state: DisplayState) -> Json:
+    return {"state": state.state, "text": state.text}
 
 
 def _num(value: Decimal | None) -> str | None:
