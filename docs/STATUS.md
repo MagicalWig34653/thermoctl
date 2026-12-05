@@ -2,6 +2,11 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Modus-Sollwert ohne sporadisches 500 (Karte 9C24BDA9):** Zwei gleichzeitige `PUT /ui-api/rooms/{id}/modes/{id}/setpoint`
+  auf dieselbe Zeile gaben 500 (Primärschlüssel beim Anlegen, `StaleDataError` beim Ändern einer inzwischen
+  gelöschten Zeile). `domain.modes.update_setpoints` schreibt jetzt per UPDATE-Anweisung, legt bei Fehlen im
+  Savepoint an und wiederholt das UPDATE, falls die Anlage verloren ging; Löschen ist eine DELETE-Anweisung.
+  Anzeige unverändert, daher keine Bilder.
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
