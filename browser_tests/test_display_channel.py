@@ -433,8 +433,9 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     _shot(
         page, scheme, width, "snzb02ul-r3-a-bediengeraete-anzeigen",
         "„Bediengeräte“, E-Ink Bad: Feldtitel „Anzeige: Temperatur“ (Rohname klein als "
-        "„technisch: remote_temperature“), „erlaubt: −20 bis 60 °C“ ohne Umbruch vor „°C“, nur "
-        "das Feld „Quellgerät“, darunter die Standzeile „Angezeigt: …“", temperature, block="start",
+        "„Feldname am Gerät: remote_temperature“), „erlaubt: −20 bis 60 °C“ ohne Umbruch "
+        "vor „°C“, nur das Feld „Quellgerät“, darunter die Standzeile „Angezeigt: …“",
+        temperature, block="start",
     )
     _shot(
         page, scheme, width, "snzb02ul-r3-a-bediengeraete",
