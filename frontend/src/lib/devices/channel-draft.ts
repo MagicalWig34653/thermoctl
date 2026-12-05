@@ -17,7 +17,8 @@ export function channelDraft(c: ControllerChannel | undefined, dir: 'read' | 'wr
     zone: c?.zone_id != null ? String(c.zone_id) : '',
     source: c?.source_device_id != null ? String(c.source_device_id) : '',
     text: c?.fixed_text ?? '',
-    number: c?.fixed_number ?? '',
+    // Die Datenbank liefert „21.0000“; gezeigt wird, was man eingibt.
+    number: (c?.fixed_number ?? '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''),
   };
 }
 
@@ -102,4 +103,22 @@ export const NOT_ALLOWED_ANY_MORE =
 export function staleKindHint(p: ControllerProperty, saved: ControllerChannel | undefined): string | null {
   if (!saved || !p.write_kinds.length || p.write_kinds.includes(saved.kind)) return null;
   return NOT_ALLOWED_ANY_MORE;
+}
+
+/** Weicht das Formular vom gespeicherten Kanal ab? Dann ist das Gezeigte nicht gespeichert. */
+export function draftChanged(d: ChannelDraft, c: ControllerChannel | undefined, dir: 'read' | 'write'): boolean {
+  const stored = channelDraft(c, dir);
+  return (Object.keys(stored) as (keyof ChannelDraft)[]).some((k) => d[k] !== stored[k]);
+}
+
+/** Der Hinweis am gespeicherten Kanal ohne das, was die Standzeile darüber schon sagt.
+ *
+ * Beide kommen aus `write_block` (Server): Die Standzeile nennt „Nicht gesendet: …“, der Hinweis
+ * denselben Grund, manchmal mit nächstem Schritt. Der Grund steht einmal; null, wenn nichts bleibt.
+ */
+export function noteBeyondStatus(c: ControllerChannel): string | null {
+  if (!c.note) return null;
+  const status = c.display_state;
+  if (status?.state !== 'not_sent' || !c.note.startsWith(status.text)) return c.note;
+  return c.note.slice(status.text.length).trim() || null;
 }

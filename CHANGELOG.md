@@ -11,6 +11,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **MCP für Mieter:** neue Vorauswahl „Mieter“ für Token und OAuth-Zustimmung; die Zustimmung
+  sagt, dass der Dienst die abgefragten Daten erhält.
+- **Verhalten ändert sich:** Ein Konto zu sperren widerruft jetzt dauerhaft seine API-/MCP-Token
+  und OAuth-Zugänge (Kiosk bleibt). Nach dem Aktivieren neu ausstellen.
+
 - **Bediengeräte, Verhalten ändert sich:** Werte aus Fühlern und Räumen (auch Ist- und
   Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in
   Felder passender Einheit. Bestehende solche Kanäle werden nicht mehr gesendet, bleiben aber

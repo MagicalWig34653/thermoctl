@@ -80,7 +80,6 @@ from thermoctl.domain.device_commands import (
     list_commands,
 )
 from thermoctl.domain.mapping_map import (
-    DISPLAY_ACTUATOR_REASON,
     KIND_LABELS,
     SAME_SIDE,
     TECHNICAL_REASON,
@@ -99,27 +98,25 @@ from thermoctl.domain.thermostat_mode import MODE_DESCRIPTIONS, MODE_LABELS, MOD
 from thermoctl.domain.time import local_day_start_utc
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
 from thermoctl.domain.wall_controller_channels import (
-    CONFIG_FIELD_REASON,
     ControllerChannelError,
     DisplayState,
-    config_field_hint,
     configure_channel,
     display_inputs,
     display_state,
-    may_be_written,
     remove_channel,
-    write_kinds_for,
 )
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
 from thermoctl.services.zigbee_snapshot import request_map
 from thermoctl.web.shared.controllers import (
     channel_note,
     controllers_context,
+    field_label,
     managed_device,
     may_remove_channel,
     orphaned_channels,
     require_manageable_zone,
     require_readable_device,
+    write_options,
 )
 from thermoctl.web.shared.device_assignment import assignment_context
 from thermoctl.web.shared.device_commands import ENTRIES_PER_PAGE, SETBACK_OUTCOME_LABELS
@@ -1060,7 +1057,6 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
         # Dieselbe Regel wie in der Gerätekarte (`allowed_write_kinds`): welche Quelle an welches
         # Feld darf, mit Grund; dazu dieselbe Beschriftung und derselbe Stand der Anzeige.
         inputs = display_inputs(session, device)
-        writable_device = may_be_written(session, device)
         out.append(
             {
                 "id": device.id,
@@ -1089,7 +1085,11 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "last_value": _last_value(prop),
                         "last_value_at": _iso(prop.last_value_at),
                         "last_value_age_seconds": _age_seconds(prop.last_value_at, now),
-                        **_write_rule(inputs, prop, writable_device, values.get(prop.id, [])),  # type: ignore[attr-defined]
+                        **_write_rule(inputs, prop),
+                        **_write_options_json(
+                            session, principal, device, prop,
+                            values.get(prop.id, []),  # type: ignore[attr-defined]
+                        ),
                     }
                     for prop in properties.get(device.id, [])  # type: ignore[attr-defined]
                 ],
@@ -1097,8 +1097,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                     {
                         "id": channel.id,
                         "note": channel_note(
-                            session, channel, device, kinds[channel.kind_id].code,  # type: ignore[index]
-                            set(readable),
+                            session, principal, channel, device, kinds[channel.kind_id].code  # type: ignore[index]
                         ),
                         "removable": may_remove_channel(session, principal, channel),
                         "property_name": channel.property_name,
@@ -1135,6 +1134,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                 "id": channel.id,
                 "device_name": device.display_name,
                 "property_name": channel.property_name,
+                "field_label": field_label(channel.property_name),
                 "direction": channel.direction,
                 "kind": kind_code,
                 "note": note,
@@ -1157,30 +1157,24 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
     }
 
 
-def _write_rule(
-    inputs: dict[str, str], prop: DeviceProperty, writable_device: bool, allowed_values: list[str]
-) -> Json:
-    """Beschriftung, erlaubte Kanalarten, Hinweis, Wertebereich eines Merkmals auf „Bediengeräte“.
-
-    `write_kinds` ist leer, wo nichts geschrieben werden darf (Merkmal nicht beschreibbar, Gerät
-    irgendwo Aktor); dann sagt `write_hint` beim beschreibbaren Merkmal, warum.
-    """
+def _write_rule(inputs: dict[str, str], prop: DeviceProperty) -> Json:
+    """Beschriftung und Wertebereich eines Merkmals auf „Bediengeräte“ (wie die Gerätekarte)."""
     display_kind = inputs.get(prop.name)
-    kinds: frozenset[str] = frozenset()
-    hint: str | None = None
-    if prop.is_writable:
-        if writable_device:
-            kinds, hint = write_kinds_for(inputs, prop.name)
-            if hint == CONFIG_FIELD_REASON:
-                hint = config_field_hint(prop.name, allowed_values)
-        else:
-            hint = DISPLAY_ACTUATOR_REASON
     return {
         "display_label": display_input_label(display_kind) if display_kind is not None else None,
-        "write_kinds": sorted(kinds),
-        "write_hint": hint,
         "range_text": range_text(prop.min_value, prop.max_value, prop.unit),
     }
+
+
+def _write_options_json(
+    session: Session, principal: Principal, device: Device, prop: DeviceProperty,
+    allowed_values: list[str],
+) -> Json:
+    """Angebotene Quellen und Grund: eine Regel mit `configure_channel` (`write_options`)."""
+    if not prop.is_writable:
+        return {"write_kinds": [], "write_hint": None}
+    kinds, hint = write_options(session, principal, device, prop, allowed_values)
+    return {"write_kinds": kinds, "write_hint": hint}
 
 
 def _display_state_json(state: DisplayState) -> Json:

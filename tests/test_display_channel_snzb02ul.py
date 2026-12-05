@@ -1299,8 +1299,9 @@ def test_the_controllers_page_sends_a_humidity_only_to_a_humidity_display(
 
 # ---- Runde 3, B1: eine Regel für Gerätekarte und Bediengeräte (Entscheidung 2CAA18F4) -------------
 
-DISPLAY_TEMPERATURE_KINDS = ["sensor_temperature", "zone_setpoint", "zone_temperature"]
-PLAIN_KINDS = ["fixed", "sensor_temperature", "zone_setpoint", "zone_temperature"]
+# In der Reihenfolge der Auswahl (`offered_kinds`: Fühler, Raum, fester Wert).
+DISPLAY_TEMPERATURE_KINDS = ["sensor_temperature", "zone_temperature", "zone_setpoint"]
+PLAIN_KINDS = ["sensor_temperature", "zone_temperature", "zone_setpoint", "fixed"]
 
 
 def _set(client: object, device: Device, prop: str, kind: str, **extra: object) -> object:
@@ -1477,7 +1478,8 @@ def test_the_controllers_page_shows_why_an_actuator_takes_nothing_and_hides_fore
     props = {p["name"]: p for p in shown["properties"]}
     for name in ("remote_temperature", "comfort_temperature_min"):
         assert props[name]["write_kinds"] == [], name
-        assert "nirgends Aktor" in props[name]["write_hint"], name
+        # Derselbe Grund wie die Standzeile: Stelle (verdeckte Zone ohne Namen) und Ausweg.
+        assert props[name]["write_hint"] == NOT_SENT_ACTUATOR, name
     channel = next(c for c in shown["channels"] if c["property_name"] == "remote_temperature")
     assert channel["display_state"] == {"state": "not_sent", "text": NOT_SENT_ACTUATOR}
     assert "Bad" not in channel["display_state"]["text"]
