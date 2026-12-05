@@ -4,7 +4,7 @@
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
   import { formatCelsius, formatTemperature } from '$lib/rooms/decimal';
-  import { formatInstant, measurementLine, plannedDiffers, roomStatus } from '$lib/rooms/logic';
+  import { cardEmergencyLine, formatInstant, measurementLine, plannedDiffers, roomStatus } from '$lib/rooms/logic';
   import type { Room } from '$lib/rooms/types';
   import { windowWord } from '$lib/status-words';
   import DayTrack from './DayTrack.svelte';
@@ -13,6 +13,7 @@
   const { prefix, session } = useApp();
   const tenant = $derived(session.bootstrap?.ui_profile === 'tenant');
   const status = $derived(roomStatus(room, tenant));
+  const emergencyLine = $derived(cardEmergencyLine(room.emergency));
   // Im Notbetrieb nennt das Kennzeichen die Stufe; das Fenster steht dann darunter (wie im Kiosk).
   const windowText = $derived(
     windowWord({ windowOpen: room.sensor.window_open === true, windowByTemperature: room.sensor.window_open_by_temperature, windowAlarm: room.sensor.window_alarm }),
@@ -57,7 +58,7 @@
       {room.override.ends_at ? `bis ${formatInstant(room.override.ends_at, timezone)}` : 'ohne Ende'}
     {:else if room.operating_mode.code !== 'auto'}
       <!-- Sagt das Kennzeichen schon „Betriebsart Aus“, nicht noch einmal „Aus“. -->
-      {status.kind === 'off' ? '' : room.operating_mode.label}
+      {status.kind === 'off' ? 'Frostschutz' : room.operating_mode.label}
     {:else}
       {room.setpoint.mode_name ?? room.setpoint.reason}
     {/if}
@@ -69,4 +70,9 @@
     <div class="flex items-center gap-1.5 text-xs text-destructive"><Wind size={14} aria-hidden="true" />{windowText}</div>
   {/if}
 
+  {#if emergencyLine}
+    <div class="flex items-center gap-1.5 text-xs text-destructive">
+      <TriangleAlert size={14} aria-hidden="true" />{emergencyLine}
+    </div>
+  {/if}
 </a>

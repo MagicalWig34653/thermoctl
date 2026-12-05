@@ -5,10 +5,10 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 ## 2026-12-05 · Fenster-Alarm heißt „vergessen“; eine Notbetriebs-Aussage je Raumkarte
 
 Entscheidung: Der Fenster-Alarm heißt überall „vergessen“, auch in der Fensterzeile der Raumseite und
-neben dem virtuellen Fenster (`windowValue()` in `status-words.ts`). Die Raumkarte sagt den Notbetrieb nur
-im Kennzeichen; die Hinweiszeile darunter entfällt (Überschrift und Erklärung stehen weiter auf Raumseite,
-Startseitenhinweis und „Heute relevant“). Sagt das Kennzeichen „Betriebsart Aus“, wiederholen Raumkarte und
-Kiosk-Tafel es darunter nicht.
+neben dem virtuellen Fenster (`windowValue()` in `status-words.ts`). Die zweite Notbetriebs-Zeile der
+Raumkarte entfällt, wo sie das Kennzeichen wiederholt (Ersatzfühler, Rückkehrprüfung, „Notbetrieb aktiv“);
+Notsollwert und Fußbodentakt bleiben sichtbar (`cardEmergencyLine()`). Sagt das Kennzeichen „Betriebsart
+Aus“, steht auf Raumkarte und Kiosk-Tafel darunter „Frostschutz“ statt noch einmal „Aus“.
 Grund: Ein Ding, ein Wort, einmal (Abnahme f-88225706, Befunde B3, B4, N1).
 
 ## 2026-12-05 · Eine Wortquelle für Raumkarte und Kiosk

@@ -73,6 +73,13 @@ export function nowPercent(nowFraction: number): number {
 /** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */
 export const STALE_MEASUREMENT_NOTICE = 'Messwert möglicherweise nicht aktuell – die Heizung regelt weiter.';
 
+/** Zweite Zeile der Raumkarte im Notbetrieb: nur, wo sie mehr sagt als das Kennzeichen
+ *  (Notsollwert des Thermostats, Fußbodentakt). Ersatzfühler und Rückkehrprüfung stehen schon oben. */
+export function cardEmergencyLine(emergency: Room['emergency']): string | null {
+  if (emergency?.stage !== 'notbetrieb' || emergency.headline === 'Notbetrieb aktiv') return null;
+  return emergency.headline;
+}
+
 export function windowStatusLabel(sensor: Room['sensor']): string {
   const value = windowValue({
     windowOpen: sensor.window_open === true,
