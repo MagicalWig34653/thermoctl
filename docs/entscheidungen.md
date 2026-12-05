@@ -17,6 +17,33 @@ Grund: Grundsatz 7. Nicht senden ist die sichere Richtung und entspricht „Nich
 Folge: Ein Wandregler, der selbst `setpoint` oder `switch` meldet, bekommt den Raumsollwert nicht
 mehr angezeigt.
 
+## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
+
+Entscheidung: `ci.yml` bei Push nur auf `main`, Zweige laufen über `pull_request`; Entwurfs-PRs
+überspringen alle Jobs („Ready for review“ stößt sie an). `ci.yml` gruppiert wie
+thermoctl-fleet je PR (außerhalb eines PR je Lauf), `docker.yml` je Ref, beide mit
+`cancel-in-progress: true`; `pages.yml` bleibt ohne Abbruch. Statt der im Auftrag genannten
+Gruppe je Ref behält so jeder main-Commit sein eigenes CI-Ergebnis.
+Grund: Actions-Budget bei 90 %, jeder Push auf einen PR-Zweig lief doppelt (Karte 94D12E76).
+Ein abgebrochenes Pages-Veröffentlichen kann die Seite halb ausgerollt lassen. Folge: Zweige
+ohne Pull Request bekommen keine CI.
+
+## 2026-12-05 · Kiosk: Status in Klartext, Hinweise auf der Kachel, Umschalter eingeklappt
+
+Entscheidung: Chip (Tafel) und Kachel (Panel) zeigen einen Status aus `kioskStatus()`
+(`frontend/src/lib/kiosk/logic.ts`): Notbetrieb-Stufe vor Fühler vor Fenster (wie der Hinweis
+der Startseite, `home_notice`), danach in der Reihenfolge der Raumkarte der Hauptoberfläche
+„Betriebsart Aus“, „Noch nicht entschieden“, „Heizanforderung“, „Im Ziel“ (nur ab Sollwert, darunter
+„Keine Heizanforderung“). Hinweise tragen ein
+Warnsymbol. Der Punkt der Kachel bleibt die Heizanforderung (gefüllt/leer, gestrichelt = offen) und ist in
+einer Legende erklärt. `/kiosk-api` liefert dafür zusätzlich `mode_code`, `window_open`
+(wirksamer Zustand, unbekannt = zu) und `emergency.stage_label`. Am Panel und unter 600 px
+liegen Ansicht und Darstellung hinter „Anzeige“; die Kacheln stehen ab 2 × 13rem zu zweit.
+Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah
+man erst im geöffneten Raum, und Titel plus vier Umschalter belegten am 480-px-Panel rund ein
+Drittel der Höhe (Karte A9957BC1). Die Raumkarte der Hauptoberfläche sagt an zwei Stellen noch
+anders („Aus“, „Keine Entscheidung“) und kennt zusätzlich das virtuelle Fenster; angleichen ist offen.
+
 ## 2026-12-04 · Erreichbarkeit der MariaDB prüft der Datenpunkt einmal vorab mit Lesefrist
 
 Entscheidung: `mariadb_restore_pending` (erster Datenbankkontakt) liest mit 10 s Frist;
