@@ -17,6 +17,15 @@ verdeckt Fehler). Ein Commit, der an einer Kollision scheitert (MariaDB 1213/102
 sind Klartext-500 ohne `{detail, code}`; `_KioskRoute` verschluckt Fehler und lässt so den Commit
 vorangegangener Änderungen zu (schon vorher so). Folge: Der Pool wird früher zurückgegeben.
 
+## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
+
+Entscheidung: Sichtbar ist je Zeile „Bearbeiten“ (ohne `zone.manage` „Öffnen“); Zeitplan, Geräte,
+Datenfluss und Löschen liegen im Menü „Weitere Aktionen“ (`DropdownMenu` aus Bits UI, Tastatur und
+Fokusrückgabe inklusive). Der Raumname bleibt als Überschrift der Zeile verlinkt. Der Sortierwert
+steht nur noch im Raumformular, der dafür allein genutzte Endpunkt `/ui-api/room-orders` ist entfernt.
+Grund: UX U8 (Karte C2585D11); die Seite dient der Verwaltung, fünf gleichrangige Aktionen
+verdeckten die wichtige, und ein Endpunkt ohne Aufrufer wäre ein toter Pfad.
+
 ## 2026-12-05 · Mieterwechsel heißt Konto sperren; Sperren widerruft Token dauerhaft
 
 Entscheidung (Auftrag, Karte C6CECDCD): Kein eigener „Mieterwechsel“-Vorgang. Das Sperren
