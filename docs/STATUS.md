@@ -12,11 +12,15 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   entschieden). Notfallstufen, Fühler, fehlender Messwert und offenes Fenster stehen mit
   Warnsymbol schon auf der Kachel; die Stufen in Worten für Mitbewohner („Fühler ohne Wert,
   Ersatz misst“, „Fühler wieder da, wird geprüft“, `RESIDENT_STAGE_LABELS`), nicht als Fachwort.
+  Auch die Überschrift im geöffneten Raum (`zone_banner`, gilt ebenso für Start- und
+  Raumseite) sagt „Fühler ohne Wert, … misst“ / „Fühler wieder da, wird geprüft (n/m)“;
+  nur die Betriebsseite behält die Fachwörter. Die Demodaten der Bilder zeigen im
+  Notbetrieb den letzten Messwert von vor dem Ausfall (`tests/test_screenshot_seed.py`).
   Die Legende erklärt den Punkt mit denselben Wörtern wie der Status. Am Panel und unter 600 px
   liegen Ansicht und Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit;
   die Zeile „Soll …“ auf der Kachel hat 7,4:1 Kontrast. `/kiosk-api` liefert dazu `mode_code`,
   `window_open` und `emergency.stage_label` (nur ergänzt). Die Raumkarte der Hauptoberfläche
-  sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte). Test: `tests/test_kiosk_api.py`,
+  sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte 7F06CDBB). Test: `tests/test_kiosk_api.py`,
   `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
 - **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main`, sonst über den Pull Request;
   Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).
