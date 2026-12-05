@@ -2,6 +2,11 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Modus-Sollwert ohne sporadisches 500 (Karte 9C24BDA9):** Zwei gleichzeitige `PUT /ui-api/rooms/{id}/modes/{id}/setpoint`
+  auf dieselbe Zeile gaben 500 (Primärschlüssel beim Anlegen, `StaleDataError` beim Ändern einer inzwischen
+  gelöschten Zeile). `domain.modes.update_setpoints` schreibt jetzt per UPDATE-Anweisung, legt bei Fehlen im
+  Savepoint an und wiederholt das UPDATE, falls die Anlage verloren ging; Löschen ist eine DELETE-Anweisung.
+  Anzeige unverändert, daher keine Bilder.
 - **Raumkarte spricht wie der Kiosk (Karte 7F06CDBB):** Beide nehmen ihre Statuswörter aus
   `frontend/src/lib/status-words.ts` (Notfallstufe, Fühler, Fenster offen/vergessen/vermutlich
   offen, Betriebsart Aus, Noch nicht entschieden, Heizanforderung, Im Ziel, Keine

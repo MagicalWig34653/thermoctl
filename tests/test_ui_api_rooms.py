@@ -887,3 +887,74 @@ def test_rooms_router_carries_csrf_protection() -> None:
 
     assert csrf_protection in [d.dependency for d in router.dependencies]
     assert not router.include_in_schema
+
+
+# -- Sollwert-Schreiben unter Gleichzeitigkeit ---------------------------------------------
+
+
+def _vor_dem_schreiben(
+    session: Session, zone_id: int, mode_id: int, sql: str
+) -> Callable[[], None]:
+    """Lässt eine zweite Anfrage genau zwischen Lesen und Schreiben dazwischenfunken.
+
+    Vor dem ersten INSERT/UPDATE/DELETE auf `zone_setpoint` läuft `sql` auf derselben
+    Verbindung -- so sieht die Datenbank, was eine gleichzeitige Anfrage getan hätte. Gibt
+    die Aufräumfunktion zurück."""
+    from sqlalchemy import event
+
+    bind = session.get_bind()
+    fired: list[bool] = []
+
+    def hook(conn: Any, cursor: Any, statement: str, params: Any, context: Any, many: Any) -> None:
+        text = " ".join(statement.split()).upper()
+        schreibt = text.startswith(
+            ("INSERT INTO ZONE_SETPOINT", "UPDATE ZONE_SETPOINT", "DELETE FROM ZONE_SETPOINT")
+        )
+        if fired or not schreibt:
+            return
+        fired.append(True)
+        conn.exec_driver_sql(sql, (zone_id, mode_id))
+
+    event.listen(bind, "before_cursor_execute", hook)
+    return lambda: event.remove(bind, "before_cursor_execute", hook)
+
+
+@pytest.mark.parametrize(
+    ("vorher", "dazwischen", "wert", "erwartet"),
+    [
+        # Die Zeile fehlt beim Lesen; eine gleichzeitige Anfrage legt sie an -> Primärschlüssel.
+        (None, "INSERT INTO zone_setpoint (zone_id, setpoint_mode_id, temperature_c) "
+               "VALUES (?, ?, 19.0)", "22.5", "22.5"),
+        # Die Zeile ist beim Lesen da; eine gleichzeitige Anfrage löscht sie -> Ändern ins Leere.
+        ("21.0", "DELETE FROM zone_setpoint WHERE zone_id = ? AND setpoint_mode_id = ?",
+         "22.5", "22.5"),
+        # Dasselbe beim Löschen: zwei Löschungen derselben Zeile.
+        ("21.0", "DELETE FROM zone_setpoint WHERE zone_id = ? AND setpoint_mode_id = ?",
+         None, None),
+    ],
+    ids=["gleichzeitig-angelegt", "gleichzeitig-geloescht-dann-gesetzt", "doppelt-geloescht"],
+)
+def test_set_mode_setpoint_concurrent_write_is_never_500(
+    client_als: Als, session: Session, vorher: str | None, dazwischen: str,
+    wert: str | None, erwartet: str | None,
+) -> None:
+    zone = _raum(session)
+    mode = _mode(session, "tag")
+    session.query(ZoneSetpoint).filter_by(zone_id=zone.id, setpoint_mode_id=mode.id).delete()
+    if vorher is not None:
+        session.add(ZoneSetpoint(zone_id=zone.id, setpoint_mode_id=mode.id,
+                                 temperature_c=Decimal(vorher)))
+    session.flush()
+    client = client_als(ALLES)
+    if "sqlite" not in session.get_bind().dialect.name:
+        dazwischen = dazwischen.replace("?", "%s")
+    weg = _vor_dem_schreiben(session, zone.id, mode.id, dazwischen)
+    try:
+        response = _call(client, "PUT", f"/ui-api/rooms/{zone.id}/modes/{mode.id}/setpoint",
+                         {"temperature_c": wert})
+    finally:
+        weg()
+    assert response.status_code == 200, response.text
+    session.expire_all()
+    row = session.get(ZoneSetpoint, (zone.id, mode.id))
+    assert (None if row is None else str(row.temperature_c)) == erwartet
