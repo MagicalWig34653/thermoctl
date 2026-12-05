@@ -117,6 +117,18 @@ def source_problem(
     return None
 
 
+def offered_kinds(session: Session, device: Device, property_model: DeviceProperty) -> list[str]:
+    """Die Quellen, die `configure_channel` an diesem Feld annimmt -- nur diese bietet die Seite an."""
+    humidity_display = display_input_kind(
+        property_model.name, property_model.unit, _capability_codes(session, device)
+    ) == "humidity"
+    return [
+        kind for kind in (*SOURCE_UNITS, "fixed")
+        if write_block(session, device, property_model.name, kind) is None
+        and (kind != "sensor_humidity" or humidity_display)
+    ]
+
+
 def write_block(session: Session, device: Device, property_name: str, kind_code: str) -> str | None:
     """Warum ein gespeicherter Schreibkanal nicht gesendet wird, sonst None."""
     # `may_be_written` zuerst: Ein Aktor ist der Grund, der bleibt, was immer das Feld sei.
@@ -258,7 +270,7 @@ def configure_channel(
         # key and SQLAlchemy warns about it -- correct result, noisy way to get there.
         zone_id is None or session.get(Zone, zone_id) is None
     ):
-        raise ControllerChannelError("Für diese Kanalart ist eine Zone erforderlich.")
+        raise ControllerChannelError("Für diese Kanalart ist eine Zone erforderlich. Wähle einen Raum.")
     # Eine falsche Einheit zuerst: Sie nennt Quelle und Feld beim Namen.
     if kind_code in SENSOR_UNITS and property_model.unit:
         unit, delivers = SENSOR_UNITS[kind_code]
@@ -281,15 +293,21 @@ def configure_channel(
     if direction == "write":
         problem = source_problem(session, device, property_model, kind_code)
         if problem is not None:
-            raise ControllerChannelError(problem)
+            raise ControllerChannelError(
+                f"{problem} Wähle eine andere Quelle, „Fester Wert“ oder ein anderes Feld."
+            )
     if kind_code in SENSOR_KINDS and (
         source_device_id is None or session.get(Device, source_device_id) is None
     ):
-        raise ControllerChannelError("Für diese Kanalart ist ein Quellgerät erforderlich.")
+        raise ControllerChannelError(
+            "Für diese Kanalart ist ein Quellgerät erforderlich. Wähle ein Quellgerät."
+        )
     if kind_code == "fixed":
         value: object = fixed_number if property_model.value_type == "numeric" else fixed_text
         if value is None:
-            raise ControllerChannelError("Der feste Wert fehlt.")
+            raise ControllerChannelError(
+                "Der feste Wert fehlt. Trage ihn unter „Fester Text“ bzw. „Feste Zahl“ ein."
+            )
         allowed = set(session.scalars(select(DevicePropertyValue.value).where(DevicePropertyValue.property_id == property_model.id)))
         if allowed and str(value) not in allowed:
             raise ControllerChannelError("Der feste Wert ist für dieses Merkmal nicht erlaubt.")

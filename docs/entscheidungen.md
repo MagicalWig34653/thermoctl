@@ -10,6 +10,15 @@ einem Posten, fehlendes Leerzeichen, Überschrift auf eigener Zeile: U11 bis U13
 Grund: Eine Wortwahl wie „Glow“ ist ein Produktbegriff und hängt an Tests und Hilfe; sie gehört nicht
 nebenbei in einen Prüf-PR (Karte 6D3759C5).
 
+## 2026-12-05 · Fenster-Alarm heißt „vergessen“; eine Notbetriebs-Aussage je Raumkarte
+
+Entscheidung: Der Fenster-Alarm heißt überall „vergessen“, auch in der Fensterzeile der Raumseite und
+neben dem virtuellen Fenster (`windowValue()` in `status-words.ts`). Die zweite Notbetriebs-Zeile der
+Raumkarte entfällt, wo sie das Kennzeichen wiederholt (Ersatzfühler, Rückkehrprüfung, „Notbetrieb aktiv“);
+Notsollwert und Fußbodentakt bleiben sichtbar (`cardEmergencyLine()`). Sagt das Kennzeichen „Betriebsart
+Aus“, steht auf Raumkarte und Kiosk-Tafel darunter „Frostschutz“ statt noch einmal „Aus“.
+Grund: Ein Ding, ein Wort, einmal (Abnahme f-88225706, Befunde B3, B4, N1).
+
 ## 2026-12-05 · Fühler- und Raumwerte nur an Geräte, die nichts bewegen; Altbestand wird gemeldet
 
 Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,
@@ -33,17 +42,6 @@ zeigt die Notfallstufe mit den Mitbewohner-Wörtern (`resident_stage_label`) in 
 die Fachwörter bleiben auf der Betriebsseite. Fühlerstörung heißt überall „Fühler: …“.
 Grund: Ein Ding, ein Wort (Karte 7F06CDBB). Erledigt den offenen Punkt „angleichen“ im
 Kiosk-Eintrag unten.
-
-## 2026-12-05 · ESP32-Wandpanel: Weg B, Befehle je Panel, Rechte über das Kiosk-Token (Konzept)
-
-Entscheidung (Konzeptstand, Umsetzung erst nach Freigabe, Karte C9797F38): Wand-Panels für Fleet und Mieter
-hängen direkt an thermoctl (MQTT), nicht über Home Assistant. Sie schreiben nur unter
-`thermoctl/panel/<kennung>/zones/<id>/command/…` (Broker-Mustersatz `%u`) und sind Tokens der Art `panel` mit
-genau den Kiosk-Rechten; Sollwert in Schritten wie `/kiosk-api`. Kein eigenes Rechtemodell, keine neue
-Domänenfunktion. Grund: Die vorhandenen Zonenbefehle verraten nicht, welches Gerät befiehlt; mit der
-Kennung im Topic prüft thermoctl je Befehl dieselben Rechte wie beim Kiosk und widerruft sofort. Weicht
-bewusst von Fassung 4b des Wand-Panel-Konzepts ab (dort Zonenbefehle, `temporary_setpoint`); beides ist als
-offene Frage an den Projektinhaber gestellt.
 
 ## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
 
