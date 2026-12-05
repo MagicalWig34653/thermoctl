@@ -46,7 +46,10 @@ Drittel der Höhe (Karte A9957BC1). Die Raumkarte der Hauptoberfläche sagt an z
 anders („Aus“, „Keine Entscheidung“) und kennt zusätzlich das virtuelle Fenster; angleichen ist offen.
 Nachtrag (Abnahme): Auf der Kachel stehen die Notfallstufen in Worten für Mitbewohner
 (`RESIDENT_STAGE_LABELS`), weil „Ersatzquelle“ allein so rätselhaft war wie „Aus“; die
-Legende benutzt dieselben Wörter wie der Status.
+Legende benutzt dieselben Wörter wie der Status. Die Überschrift des Notbetriebs-Hinweises
+(`zone_banner`) folgt denselben Wörtern statt „Ersatzquelle aktiv“ / „Rückkehrprüfung läuft“;
+die Betriebsseite und die Gründe im Schattenbetrieb behalten die Fachwörter, weil dort
+Betreiber lesen.
 
 ## 2026-12-04 · Erreichbarkeit der MariaDB prüft der Datenpunkt einmal vorab mit Lesefrist
 

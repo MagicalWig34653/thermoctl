@@ -140,7 +140,7 @@
 {#snippet roomCard(room: KioskRoom, snapshot: KioskState)}
   {@const busy = kiosk.pendingFor(room.id) !== undefined}
   {@const error = kiosk.errorFor(room.id)}
-  {@const ov = overrideText(room.override, snapshot.timezone)}
+  {@const ov = overrideText(room.override, snapshot.timezone, snapshot.now)}
   {@const status = kioskStatus(room)}
   {@const sensorChip = room.sensor !== null && status.kind !== 'sensor'}
   {@const windowChip = room.window_open && status.kind !== 'window'}

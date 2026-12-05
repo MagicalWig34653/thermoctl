@@ -95,10 +95,10 @@ test('clockText nutzt die Zeitzone der Anlage, fällt bei ungültiger zurück', 
 });
 
 test('overrideText', () => {
-  assert.equal(overrideText(null, 'UTC'), null);
-  assert.equal(overrideText({ ends_at: null, temperature: '23.0' }, 'UTC'), 'Übersteuert, ohne Ende');
-  assert.equal(overrideText({ ends_at: '2026-10-16T12:30:00+00:00', temperature: null }, 'UTC'), 'Übersteuert bis 12:30');
-  assert.equal(overrideText({ ends_at: 'kaputt', temperature: null }, 'UTC'), 'Übersteuert');
+  assert.equal(overrideText(null, 'UTC', '2026-10-16T10:00:00+00:00'), null);
+  assert.equal(overrideText({ ends_at: null, temperature: '23.0' }, 'UTC', '2026-10-16T10:00:00+00:00'), 'Übersteuert, ohne Ende');
+  assert.equal(overrideText({ ends_at: '2026-10-16T12:30:00+00:00', temperature: null }, 'UTC', '2026-10-16T10:00:00+00:00'), 'Übersteuert bis 12:30 Uhr');
+  assert.equal(overrideText({ ends_at: 'kaputt', temperature: null }, 'UTC', '2026-10-16T10:00:00+00:00'), 'Übersteuert');
 });
 
 test('heatText und isKioskActionable', () => {

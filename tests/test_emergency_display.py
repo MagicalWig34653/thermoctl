@@ -41,7 +41,8 @@ def test_ersatzquelle_banner_names_the_device_without_jargon() -> None:
         recovery_samples=None,
     )
     assert banner is not None
-    assert "Thermostat Flur" in banner.headline
+    # Abnahme A9957BC1: dieselben Wörter wie die Kiosk-Kachel, kein Fachwort „Ersatzquelle“.
+    assert banner.headline == "Fühler ohne Wert, Thermostat Flur misst"
     assert "Wandfühler" not in banner.headline
     for forbidden in ("Sensor", "Fühler", "Störung", "Fehler", "!"):
         assert forbidden not in banner.detail
@@ -61,7 +62,7 @@ def test_ersatzquelle_banner_falls_back_without_a_device_name() -> None:
         recovery_samples=None,
     )
     assert banner is not None
-    assert "ein anderes Thermostat" in banner.headline
+    assert banner.headline == "Fühler ohne Wert, ein anderes Thermostat misst"
 
 
 def test_rueckkehrpruefung_banner_shows_progress() -> None:
@@ -78,7 +79,7 @@ def test_rueckkehrpruefung_banner_shows_progress() -> None:
         recovery_samples=2,
     )
     assert banner is not None
-    assert "1/2" in banner.headline
+    assert banner.headline == "Fühler wieder da, wird geprüft (1/2)"
 
 
 def test_rueckkehrpruefung_banner_default_sample_count_without_episode() -> None:
@@ -95,7 +96,7 @@ def test_rueckkehrpruefung_banner_default_sample_count_without_episode() -> None
         recovery_samples=None,
     )
     assert banner is not None
-    assert "0/2" in banner.headline
+    assert banner.headline == "Fühler wieder da, wird geprüft (0/2)"
 
 
 def test_notbetrieb_thermostat_banner_names_the_notsollwert() -> None:
