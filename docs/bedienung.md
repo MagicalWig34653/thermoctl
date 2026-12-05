@@ -510,8 +510,17 @@ lässt sich jederzeit widerrufen; das Tablet zeigt dann nichts mehr an.
 Die Kioskansicht ist eine eigene Seite **mit JavaScript** (die frühere Kioskseite lief ohne).
 Oben wählt man die Ansicht — **Automatisch** (nach Bildschirmbreite), **Panel** (kompakte
 Kacheln, Antippen öffnet den Raum) oder **Tafel** (alle Räume als Karten) — und die
-Darstellung (System, Hell, Dunkel). Die Schaltflächen − und + am Sollwert erscheinen nur,
-wo die Aktion erlaubt ist.
+Darstellung (System, Hell, Dunkel). Am Panel und auf schmalen Bildschirmen liegen diese
+Umschalter hinter der Schaltfläche **Anzeige**, damit die Räume den Platz bekommen. Die
+Schaltflächen − und + am Sollwert erscheinen nur, wo die Aktion erlaubt ist.
+
+Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),
+**Im Ziel** (Messwert hat den Sollwert erreicht), **Keine Heizanforderung** (darunter, etwa
+in der Hysterese), **Betriebsart Aus**, **Noch nicht entschieden** oder
+ein Hinweis mit Warnsymbol — **Notbetrieb** (bzw. Ersatzquelle, Rückkehrprüfung),
+**Fühler: …**, **Kein Messwert** oder **Fenster offen**. Hinweise stehen schon auf der Kachel
+der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel erklärt eine Legende über den
+Kacheln den Punkt: gefüllt heißt Heizanforderung, leer keine, gestrichelt noch offen.
 
 ![Kiosk-Panel auf 480×480 Pixeln mit Raumkacheln, Ist- und Sollwert](bilder/kiosk-panel-uebersicht.png)
 
