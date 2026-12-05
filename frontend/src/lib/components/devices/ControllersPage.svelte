@@ -154,6 +154,10 @@
   {/if}
 {/snippet}
 
+{#snippet rawName(p: { name: string })}
+  <div class="text-xs wrap-anywhere text-muted-foreground">Feldname am Gerät: {p.name}</div>
+{/snippet}
+
 {#snippet unsaved(d: Controller, prop: string, dir: 'read' | 'write')}
   {@const c = channelOf(d, prop, dir)}
   {#if draftChanged(draftOf(d, prop, dir), c, dir)}
@@ -179,7 +183,7 @@
         <div class="grid justify-items-start gap-2 rounded-lg border p-3" data-testid="orphan">
           <div class="min-w-0 font-medium wrap-anywhere">{o.device_name} · {o.field_label}
             <div class="text-sm font-normal text-muted-foreground">{o.direction === 'write' ? 'Hingeschickt' : 'Kommt an'}: {kindLabel(o.kind)}</div>
-            <div class="text-xs font-normal text-muted-foreground">Feldname am Gerät: {o.property_name}</div>
+            <div class="text-xs font-normal wrap-anywhere text-muted-foreground">Feldname am Gerät: {o.property_name}</div>
           </div>
           <Notice tone="warn">{o.note}</Notice>
           {#if o.manageable}
@@ -204,7 +208,8 @@
           {#each d.properties.filter((p) => p.readable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'read')}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read">
-              <div class="font-medium">{p.name}<span class="text-sm font-normal text-muted-foreground"> · {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
+              <div class="font-medium wrap-anywhere">{p.label}<span class="text-sm font-normal text-muted-foreground"> · {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
+              {@render rawName(p)}
               <div class="text-sm" data-testid="last-value"><span class="mr-1 text-muted-foreground">Letzter Wert:</span>{lastValueLine(p, data.timezone)}</div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -231,8 +236,9 @@
           {#each d.properties.filter((p) => p.writable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'write')}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-write">
-              <div class="font-medium">{p.name}
+              <div class="font-medium wrap-anywhere">{p.label}
                 <span class="text-sm font-normal text-muted-foreground"> · erlaubt: {p.values.length ? p.values.join(', ') : p.min_value !== null || p.max_value !== null ? `${p.min_value ?? '…'} bis ${p.max_value ?? '…'} ${p.unit ?? ''}` : p.value_type}</span></div>
+              {@render rawName(p)}
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-2">
                   <label class="grid gap-1 text-sm"><span>Quelle</span>

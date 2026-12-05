@@ -201,7 +201,7 @@ FIELD_LABELS = {
 
 
 def field_label(property_name: str) -> str:
-    return FIELD_LABELS.get(property_name, "Feld ohne deutschen Namen")
+    return FIELD_LABELS.get(property_name, f"Gerätefeld „{property_name}“")
 
 
 def _device_zone_ids(session: Session, device_id: int) -> set[int]:

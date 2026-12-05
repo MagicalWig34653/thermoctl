@@ -357,7 +357,7 @@ def test_a_blocked_channel_says_where_it_can_be_changed(
 
 @pytest.mark.parametrize(
     ("name", "label"),
-    [("remote_temperature", "Anzeige: Temperatur"), ("unbekannt_xy", "Feld ohne deutschen Namen")],
+    [("remote_temperature", "Anzeige: Temperatur"), ("unbekannt_xy", "Gerätefeld „unbekannt_xy“")],
 )
 def test_the_list_names_the_field_in_german(
     client_als: Als, world: World, session: Session, name: str, label: str
@@ -396,3 +396,16 @@ def test_a_device_without_any_role_is_told_to_become_a_controller_again(
     everywhere = client_als([("device.read", None), ("device.manage", None), ("zone.read", None)])
     (entry,) = _page(everywhere)["orphaned"]
     assert "wieder als Bediengerät zuordnen" in entry["note"]
+
+
+@pytest.mark.parametrize(
+    ("name", "label"),
+    [("remote_temperature", "Anzeige: Temperatur"), ("unbekannt_xy", "Gerätefeld „unbekannt_xy“")],
+)
+def test_a_field_has_the_same_name_in_the_device_area_as_in_the_list(
+    client_als: Als, world: World, session: Session, name: str, label: str
+) -> None:
+    display = _controller(session, world, "wandanzeige")
+    _field(session, display, name)
+    entry = _property_json(_page(_manage(client_als, world.a)), display, name)
+    assert entry["label"] == label
