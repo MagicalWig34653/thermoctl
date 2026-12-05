@@ -5,7 +5,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Kurze Abschnitte im Wochenplan (U9, Karte 24BC4191):** Jeder Zeitbereich zeigt die längste Beschriftung, die
   ganz hineinpasst (Name + Temperatur, dann Temperatur, dann „17°“, sonst nur Farbe), nie abgeschnitten
   (`frontend/src/lib/schedule/fit.ts`). Zeit, Modus und Temperatur stehen im Tooltip; Antippen öffnet die Details.
-  Test `browser_tests/test_week_plan_short_labels.py` (nur lokal).
+  Test `browser_tests/test_week_plan_short_labels.py` (auch in der CI, Job `pruefen (sqlite)`;
+  die übrigen `browser_tests` laufen nur lokal).
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und

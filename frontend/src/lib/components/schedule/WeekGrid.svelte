@@ -350,7 +350,7 @@
           >
             <button
               type="button"
-              class="group absolute inset-0 flex min-w-0 touch-pan-y items-center gap-1 overflow-hidden rounded-md px-1.5 text-left whitespace-nowrap data-[fit=2]:justify-center data-[fit=2]:px-0.5 text-xs font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.55)] {editable &&
+              class="peer group absolute inset-0 flex min-w-0 touch-pan-y items-center gap-1 overflow-hidden rounded-md px-1.5 text-left whitespace-nowrap data-[fit=2]:justify-center data-[fit=2]:px-0 data-[fit=2]:text-[11px] data-[fit=2]:tracking-tighter data-[fit=3]:px-0 text-xs font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.55)] {editable &&
               piece.first &&
               block.end - block.start <= DRAG_MAX
                 ? 'cursor-grab'
@@ -375,9 +375,10 @@
               <span class="hidden group-data-[fit=2]:inline">{shortText(block)}</span>
               {#if !piece.last}<span class="ml-auto group-data-[fit=2]:hidden group-data-[fit=3]:hidden" aria-hidden="true">↦</span>{/if}
             </button>
+            <!-- Nur Farbe (wenige Pixel): Am Finger fingen die Griffe sonst jedes Antippen ab. -->
             {#if editable && piece.first}
               <span
-                class="absolute inset-y-0 left-0 z-10 w-[min(12px,25%)] cursor-ew-resize touch-pan-y rounded-l-md bg-black/20 hover:bg-black/40"
+                class="absolute inset-y-0 left-0 z-10 [@media(pointer:coarse)]:peer-data-[fit=3]:hidden w-[min(12px,25%)] cursor-ew-resize touch-pan-y rounded-l-md bg-black/20 hover:bg-black/40"
                 role="presentation"
                 data-grip="start"
                 onpointerdown={(e) => begin(e, weekday, block, piece, 'start')}
@@ -385,7 +386,7 @@
             {/if}
             {#if editable && piece.last}
               <span
-                class="absolute inset-y-0 right-0 z-10 w-[min(12px,25%)] cursor-ew-resize touch-pan-y rounded-r-md bg-black/20 hover:bg-black/40"
+                class="absolute inset-y-0 right-0 z-10 [@media(pointer:coarse)]:peer-data-[fit=3]:hidden w-[min(12px,25%)] cursor-ew-resize touch-pan-y rounded-r-md bg-black/20 hover:bg-black/40"
                 role="presentation"
                 data-grip="end"
                 onpointerdown={(e) => begin(e, weekday, block, piece, 'end')}

@@ -9,6 +9,8 @@ bzw. Anfangsbuchstabe ohne Temperatur, nur Farbe), über `fitLabel` mit `ResizeO
 keine Minutenschwellen. Wird es eng, weicht zuerst der Name: Die Farbe nennt den Modus schon, Details stehen im
 Tooltip und beim Antippen.
 Grund: Modusnamen sind frei wählbar, feste Schwellen schneiden ab (Karte 24BC4191, U9).
+Nachtrag (Abnahme R1): Der Browsertest dazu läuft in `ci.yml` (nur diese Datei, nur im SQLite-Lauf), damit die
+grüne CI die Beschriftung wirklich belegt, ohne die ganze Browser-Suite ins Actions-Budget zu ziehen.
 
 ## 2026-12-05 · Fenster-Alarm heißt „vergessen“; eine Notbetriebs-Aussage je Raumkarte
 

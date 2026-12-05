@@ -42,6 +42,12 @@ def zone_id(live_server: LiveServer) -> int:
                           setpoint_mode_id=p.setpoint_mode_id)
             for p in monday
         ])
+        # Mittwoch 12:00–12:30: so schmal, dass nur noch die Farbe bleibt.
+        tag, nacht = (p.setpoint_mode_id for p in sorted(monday, key=lambda p: p.minute_of_day))
+        for minute, mode in ((6 * 60, tag), (12 * 60, nacht), (12 * 60 + 30, tag)):
+            session.add(SchedulePoint(
+                zone_id=zone.id, weekday=3, minute_of_day=minute, setpoint_mode_id=mode
+            ))
         session.commit()
         return zone.id
 
@@ -70,6 +76,14 @@ def test_short_blocks_are_labelled_without_clipping(
         page.evaluate("document.fonts.ready")
         expect(short).to_contain_text("17")
         assert page.locator("[data-piece]").evaluate_all(_CLIPPED) == []
+        # Die Kurzform klebt nicht am Rand (am Handy rund 21 px breiter Abschnitt).
+        gaps = short.evaluate("""b => {
+            const range = document.createRange();
+            range.selectNodeContents([...b.querySelectorAll('span')].find(e => e.offsetWidth));
+            const t = range.getBoundingClientRect(), r = b.getBoundingClientRect();
+            return [t.left - r.left, r.right - t.right, r.width, t.width];
+        }""")
+        assert min(gaps[:2]) >= 2, gaps
         expect(short).to_have_attribute(
             "title", "Montag, 22:00 bis Dienstag 06:00 · Nacht · 17,0 °C"
         )
@@ -82,6 +96,15 @@ def test_short_blocks_are_labelled_without_clipping(
             expect(page.locator('[data-track="1"] [data-piece="1-360-1320"]')).to_have_text(
                 "Tag 21,0 °C", use_inner_text=True
             )
+        # Schmalste Stufe: keine Schrift, aber sichtbar, benannt und antippbar.
+        sliver = page.locator('[data-track="3"] [data-block="3-720-750"]')
+        expect(sliver).to_have_attribute("data-fit", "3")
+        expect(sliver).to_have_text("", use_inner_text=True)
+        expect(sliver).to_have_attribute("title", "Mittwoch, 12:00 bis 12:30 · Nacht · 17,0 °C")
+        sliver.tap() if phone else sliver.click()
+        expect(page.get_by_test_id("inspector-panel")).to_contain_text("12:00–12:30")
+        inspector = page.get_by_test_id("inspector-panel")
+        inspector.get_by_role("button", name="Auswahl schließen").click()
         short.tap() if phone else short.click()
         panel = page.get_by_test_id("inspector-panel")
         expect(panel).to_contain_text("Nacht")
