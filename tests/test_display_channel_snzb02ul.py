@@ -1196,3 +1196,17 @@ def test_saving_a_write_field_without_a_chosen_source_creates_no_channel(
         "device_id": eink.id, "property_name": "comfort_temperature_min", "direction": "write", "kind": "",
     }), 422, "channel_invalid")
     assert _channels(session, eink) == []
+
+
+def test_only_a_remote_field_with_its_own_unit_is_a_display_input() -> None:
+    # Nachbesserung N3: Ohne bekannte Wertart darf „keine Wertart == keine Einheit“ nicht als
+    # Treffer zählen -- sonst wäre jedes Feld ohne Einheit ein Anzeige-Eingang.
+    from thermoctl.domain.mapping_map import display_kind
+
+    assert display_kind("remote_temperature", "°C") == "temperature"
+    assert display_kind("remote_humidity", "%") == "humidity"
+    assert display_kind("remote_temperature", "%") is None
+    assert display_kind("remote_humidity", None) is None
+    assert display_kind("backlight", None) is None
+    assert display_kind("backlight", "lqi") is None
+    assert display_kind("comfort_temperature_min", "°C") is None
