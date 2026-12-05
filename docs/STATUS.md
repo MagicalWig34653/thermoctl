@@ -9,6 +9,9 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Hand (`POST /ui-api/controllers/channel/remove`). Fester Wert und Lesekanäle unverändert.
   Test: `tests/test_controller_channel_targets.py`, Browser
   `browser_tests/test_controller_channel_targets.py`.
+- **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
+  auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
+  Offen: U4 bis U9 im Bericht.
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
