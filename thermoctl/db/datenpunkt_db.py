@@ -15,6 +15,9 @@ from thermoctl.db.migration_lock import migration_lock, sqlite_migration_lock
 
 # Present while a MariaDB restore is incomplete; migrations and startup refuse it.
 RESTORE_MARKER = "datenpunkt_wiederherstellung_offen"
+# PyMySQL bounds only the TCP connect by default: a server that accepts and then
+# stays silent would hang the watchdog's call forever.
+_PROBE_TIMEOUT_S = 10
 
 
 class DatenpunktFehler(RuntimeError):
@@ -49,6 +52,8 @@ def database_lock(url: URL, *, require_innodb: bool = False) -> Iterator[None]:
         with sqlite_migration_lock(str(url.set(database=str(sqlite_path(url))))):
             yield
     else:
+        # No read timeout on the connection below: GET_LOCK waits on purpose.
+        mariadb_restore_pending(url)
         engine = create_engine(url._replace(database=None))
         try:
             with engine.connect() as conn, migration_lock(conn, str(url)):
@@ -227,7 +232,8 @@ def mariadb_size(url: URL) -> int:
 
 
 def mariadb_restore_pending(url: URL) -> bool:
-    engine = create_engine(url)
+    """Also the reachability check: every data point call asks this first."""
+    engine = create_engine(url, connect_args={"read_timeout": _PROBE_TIMEOUT_S})
     try:
         with engine.connect() as conn:
             return restore_pending(conn)
