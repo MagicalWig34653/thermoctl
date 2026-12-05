@@ -274,6 +274,12 @@ nennt Geräte ohne Raum.
 **Bediengeräte** zeigt für Fernbedienungen und Taster, was ankommt und was hingeschickt
 wird, und die Tastenbelegung.
 
+Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder
+Relais und nur in ein Feld mit passender Einheit. Ein früher angelegter Kanal, der das nicht
+erfüllt, bleibt stehen, wird aber nicht gesendet; am Feld steht der Grund und **Kanal entfernen**.
+Kanäle, deren Gerät kein Bediengerät mehr ist oder das Feld nicht mehr meldet, stehen oben unter
+**Kanäle ohne Platz auf dieser Seite**.
+
 ## Heizung & Regelung
 
 In **Raumtechnik → PI-Regler (Beta)** stehen neben Verstärkung, Nachstellzeit und Mindestdauern

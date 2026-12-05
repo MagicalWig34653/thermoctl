@@ -33,6 +33,7 @@ from thermoctl.auth.dependencies import csrf_protection, current_principal, get_
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import (
+    ControllerChannel,
     Device,
     DeviceCapabilityLink,
     DeviceProperty,
@@ -94,12 +95,19 @@ from thermoctl.domain.solar_setback_log import setback_zone_names
 from thermoctl.domain.thermostat_mode import MODE_DESCRIPTIONS, MODE_LABELS, MODES
 from thermoctl.domain.time import local_day_start_utc
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
-from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
+from thermoctl.domain.wall_controller_channels import (
+    ControllerChannelError,
+    configure_channel,
+    remove_channel,
+)
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
 from thermoctl.services.zigbee_snapshot import request_map
 from thermoctl.web.shared.controllers import (
+    channel_note,
     controllers_context,
     managed_device,
+    may_remove_channel,
+    orphaned_channels,
     require_manageable_zone,
     require_readable_device,
 )
@@ -1071,6 +1079,11 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                 ],
                 "channels": [
                     {
+                        "id": channel.id,
+                        "note": channel_note(
+                            session, channel, device, kinds[channel.kind_id].code  # type: ignore[index]
+                        ),
+                        "removable": may_remove_channel(session, principal, channel),
                         "property_name": channel.property_name,
                         "direction": channel.direction,
                         "kind": kinds[channel.kind_id].code,  # type: ignore[index]
@@ -1087,6 +1100,18 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
         )
     return {
         "controllers": out,
+        "orphaned": [
+            {
+                "id": channel.id,
+                "device_name": device.display_name,
+                "property_name": channel.property_name,
+                "direction": channel.direction,
+                "kind": kind_code,
+                "note": note,
+                "manageable": may_remove_channel(session, principal, channel),
+            }
+            for channel, device, kind_code, note in orphaned_channels(session, principal)
+        ],
         "timezone": _timezone(session)[0],
         "zones": [
             {"id": z.id, "name": z.display_name, "manageable": z.id in manageable}
@@ -1184,6 +1209,27 @@ def set_channel(
         )
     except ControllerChannelError as exc:
         raise RoomApiError(422, str(exc), "channel_invalid") from None
+    return _controllers_json(session, principal)
+
+
+class ChannelRemoveIn(BaseModel):
+    channel_id: int
+
+
+@router.post("/controllers/channel/remove")
+def remove_stored_channel(
+    body: ChannelRemoveIn,
+    principal: Annotated[Principal, Depends(current_principal)],
+    session: Annotated[Session, Depends(get_session)],
+) -> Json:
+    """Einen gespeicherten Kanal von Hand entfernen (Fehlgriff oder ohne Platz auf der Seite)."""
+    _need_zones(session, principal, "device.read")
+    channel = session.get(ControllerChannel, body.channel_id)
+    if channel is None or not may_remove_channel(session, principal, channel):
+        raise _not_found("Kanal")
+    remove_channel(
+        session, channel, source="web", user_id=principal.user_id, token_id=principal.token_id
+    )
     return _controllers_json(session, principal)
 
 

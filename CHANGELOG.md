@@ -11,6 +11,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Bediengeräte, Verhalten ändert sich:** Werte aus Fühlern und Räumen (auch Ist- und
+  Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in
+  Felder passender Einheit. Bestehende solche Kanäle werden nicht mehr gesendet, bleiben aber
+  gespeichert und sind auf „Bediengeräte“ gemeldet; dort stehen jetzt auch Kanäle ohne Gerät oder
+  Feld. Bitte nach dem Update einmal ansehen.
 - **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für
   höchstens 5 Minuten ein, danach regelt thermoctl wieder von selbst. Nur scharf, nicht im
   Notbetrieb, eine Probe zur Zeit mit 10 Minuten Pause, Mindestschaltdauern bleiben; Eintrag im
