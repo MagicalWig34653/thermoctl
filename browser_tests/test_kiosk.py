@@ -15,7 +15,9 @@ from browser_tests import seed
 from browser_tests.conftest import LiveServer, _record_console_error, sign_in
 from tests.helpers import sensor_status_of
 from thermoctl.db.models.identity import User
+from thermoctl.db.models.lookup import OperatingMode
 from thermoctl.db.models.state import ShadowDecision, ZoneState
+from thermoctl.db.models.zone import Zone
 from thermoctl.domain.kiosk import issue_kiosk_token
 
 pytestmark = pytest.mark.browser
@@ -196,6 +198,9 @@ def test_room_card_and_kiosk_use_the_same_status_words(
     for room, word in words.items():
         card = page.get_by_role("link", name=f"{room}-{suffix}, Details öffnen")
         expect(card).to_contain_text(word)
+    # Im Notbetrieb eine Aussage auf der Karte, nicht Kennzeichen plus fast gleiche Zeile.
+    ersatz = page.get_by_role("link", name=f"Ersatz-{suffix}, Details öffnen")
+    expect(ersatz.get_by_text(re.compile("misst"))).to_have_count(1)
     page.goto(f"/kiosk/{plaintext}")
     page.goto("/app/kiosk?ansicht=panel")
     tiles = page.get_by_test_id("kiosk-tiles")
@@ -204,3 +209,38 @@ def test_room_card_and_kiosk_use_the_same_status_words(
         expect(tile).to_contain_text(word)
     context.close()
     assert not errors, errors
+
+
+def test_operating_mode_off_is_said_only_once(browser: Browser, live_server: LiveServer) -> None:
+    """Karte 7F06CDBB, Nit: unter „Betriebsart Aus“ nicht noch einmal „Aus“."""
+    plaintext = _issue(live_server, "Auszustand")
+    with live_server.session() as session:
+        zone = session.scalar(select(Zone).where(Zone.name == "Auszustand"))
+        assert zone is not None
+        zone.operating_mode = session.scalar(
+            select(OperatingMode).where(OperatingMode.code == "off")
+        )
+        now = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+        session.add(
+            ZoneState(
+                zone_id=zone.id,
+                temperature_c=Decimal("20.0"),
+                measured_at=now,
+                sensor_status_id=sensor_status_of(session).id,
+                updated_at=now,
+            )
+        )
+        session.commit()
+    context = browser.new_context(base_url=live_server.base_url)
+    page = context.new_page()
+    sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
+    page.goto("/app/")
+    card = page.get_by_role("link", name="Auszustand, Details öffnen")
+    expect(card).to_contain_text("Betriebsart Aus")
+    expect(card.get_by_text("Aus", exact=True)).to_have_count(0)
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=tafel")
+    section = page.locator("section", has=page.get_by_role("heading", name="Auszustand"))
+    expect(section.get_by_test_id("kiosk-status")).to_have_text("Betriebsart Aus")
+    expect(section.get_by_text(re.compile(r"· Aus$"))).to_have_count(0)
+    context.close()
