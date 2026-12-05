@@ -246,3 +246,41 @@ def test_operating_mode_off_is_said_only_once(browser: Browser, live_server: Liv
     expect(section.get_by_text(re.compile(r"· Aus$"))).to_have_count(0)
     expect(section.get_by_text("Frostschutz", exact=True)).to_be_visible()
     context.close()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_long_window_badge_is_not_cut_off(
+    browser: Browser, live_server: LiveServer, width: int
+) -> None:
+    """Das längste Fensterwort bricht auf der Raumkarte um, statt abgeschnitten zu werden."""
+    name = f"Langwort-{width}"
+    with live_server.session() as session:
+        zone = seed.create_constant_schedule_zone(session, name)
+        now = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+        session.add(
+            ZoneState(
+                zone_id=zone.id,
+                temperature_c=Decimal("18.0"),
+                measured_at=now,
+                sensor_status_id=sensor_status_of(session).id,
+                window_open=True,
+                window_open_by_temperature=True,
+                window_alarm=True,
+                updated_at=now,
+            )
+        )
+        session.commit()
+    context = browser.new_context(base_url=live_server.base_url)
+    page = context.new_page()
+    sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto("/app/")
+    card = page.get_by_role("link", name=f"{name}, Details öffnen")
+    badge = card.get_by_text("Fenster vergessen · vermutlich offen (Temperaturverlauf)")
+    expect(badge).to_be_visible()
+    assert badge.evaluate(
+        "e => { const b = e.closest('[data-slot=badge]') ?? e;"
+        " const c = e.closest('a').getBoundingClientRect();"
+        " return b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= c.right }"
+    )
+    context.close()
