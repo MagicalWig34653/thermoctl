@@ -69,7 +69,7 @@ def csrf_probe() -> dict[str, bool]:
 @router.get("/bootstrap")
 def bootstrap(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> BootstrapOut:
     """Wer ist angemeldet, was sieht diese Person. Ohne Sitzung 401 (JSON, keine
     Weiterleitung), damit die Oberfläche selbst zur Anmeldung führen kann."""
@@ -101,7 +101,9 @@ class LoginIn(BaseModel):
 
 @router.post("/login")
 async def login(
-    request: Request, body: LoginIn, session: Annotated[Session, Depends(get_session)]
+    request: Request,
+    body: LoginIn,
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> JSONResponse:
     """JSON login for the app; same checks, throttle and audit as the HTML form."""
     outcome = await attempt_login(request, session, body.username, body.password)
@@ -144,7 +146,7 @@ def _end_session(session: Session, cookie_value: str) -> bool:
 
 @router.post("/logout")
 def logout(
-    request: Request, session: Annotated[Session, Depends(get_session)]
+    request: Request, session: Annotated[Session, Depends(get_session, scope="function")]
 ) -> JSONResponse:
     cookie_value = request.cookies.get(COOKIE_NAME)
     if cookie_value is not None and not _end_session(session, cookie_value):

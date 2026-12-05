@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · `get_session` committet vor der Antwort (`scope="function"`)
+
+Entscheidung (Karte BBC553A5): Jede Abhängigkeit `get_session` wird mit
+`Depends(get_session, scope="function")` eingebunden. Der Commit hinter `yield` läuft damit nach
+dem Endpunkt, aber **vor** dem Senden der Antwort; scheitert er, antwortet der Dienst 500 statt 200.
+Ein Test (`test_every_route_takes_its_session_in_function_scope`) prüft alle Endpunkte, damit eine
+neue Route ohne `scope` rot wird. Messung und Reichweite: `docs/session-commit-reichweite.md`.
+Grund: FastAPI 0.162 führt Exit-Code von `yield`-Abhängigkeiten sonst erst nach der Antwort aus; ein
+Schreibvorgang meldete Erfolg vor dem Speichern (Grundsatz 7, Heizung). Verworfen: expliziter
+Commit je Route (123 Stellen, leicht zu vergessen) und eine Middleware (gleiche Reihenfolge-Frage,
+verdeckt Fehler). Folge: Der Datenbank-Pool wird früher zurückgegeben, nicht später.
+
 ## 2026-12-05 · Fühler- und Raumwerte nur an Geräte, die nichts bewegen; Altbestand wird gemeldet
 
 Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,

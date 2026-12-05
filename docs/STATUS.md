@@ -2,6 +2,12 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
+  `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
+  (FastAPI 0.162 führt den Commit sonst nach dem Senden aus). Scheitert der Commit, kommt 500.
+  Reichweite: `docs/session-commit-reichweite.md`, Entscheidung: `docs/entscheidungen.md`. Test:
+  `tests/test_session_commit_before_response.py` (prüft auch, dass neue Routen den Scope setzen).
+
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und

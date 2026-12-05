@@ -356,7 +356,7 @@ def show_zigbee_map(
     request: Request,
     response: Response,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Letzte Zigbee-Netzkarte dieser Instanz (`device.read`, Anlagensicht)."""
     _need(principal, "device.read")
@@ -369,7 +369,7 @@ async def refresh_zigbee_map(
     request: Request,
     response: Response,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Fragt Zigbee2MQTT nach einer neuen Netzkarte (`device.manage` + `device.read`, Anlagensicht).
 
@@ -420,7 +420,7 @@ async def refresh_zigbee_map(
 @router.get("/devices")
 def show_devices(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Alle Geräte mit Befunden, Auffälliges zuerst (wie die HTML-Seite; `device.read`)."""
     _need(principal, "device.read")
@@ -460,7 +460,7 @@ def _picture(picture: DevicePicture) -> Json:
 def show_plant(
     request: Request,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Welches Gerät tut was, wo -- `device.read`, Zonen nach `zone.read`."""
     _need(principal, "device.read")
@@ -636,7 +636,7 @@ def _without_hidden(model: Json, hidden: set[int]) -> Json:
 @router.get("/devices/map")
 def show_map(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Die Zuordnungskarte als Modell: Knoten, Anschlüsse, Linien, Gründe der Ablehnung."""
     zones = _need_zones(session, principal, "device.read")
@@ -654,7 +654,7 @@ def check_connection(
     from_id: str,
     to_id: str,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Ob zwei Anschlüsse zusammenpassen (`can_connect`), samt Begründung -- ohne zu speichern."""
     zones = _need_zones(session, principal, "device.read")
@@ -690,7 +690,7 @@ def _need_manageable(session: Session, principal: Principal) -> None:
 def connect(
     body: ConnectIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Verbindung ziehen; Quelle und Betriebsart folgen aus den Linien (Domäne)."""
     _need_manageable(session, principal)
@@ -704,7 +704,7 @@ def connect(
 def disconnect(
     body: DisconnectIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Verbindung lösen; bei einer von mehreren Ventillinien ändert sich die Betriebsart."""
     _need_manageable(session, principal)
@@ -794,7 +794,7 @@ def _bindings(seen: list[Any]) -> list[Json]:
 @router.get("/zones/data-flow")
 def show_data_flow(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Datenfluss aller Zonen (`zone.manage`, Zonenfilter wie die HTML-Seite)."""
     zones = _need_zones(session, principal, "zone.manage")
@@ -805,7 +805,7 @@ def show_data_flow(
 def show_zone_data_flow(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     return _flow(session, _zone_for(session, principal, zone_id, "zone.manage"))
 
@@ -826,7 +826,7 @@ def _flow(session: Session, zone: Zone) -> Json:
 def show_zone_devices(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     zone = _zone_for(session, principal, zone_id, "device.read")
     return _zone_devices(session, principal, zone)
@@ -874,7 +874,7 @@ def assign(
     zone_id: int,
     body: AssignIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Gerät zuordnen: mehrere Sensoren/Fensterkontakte, ein Aktor nur in einer Zone."""
     zone = _manage_zone(session, principal, zone_id)
@@ -902,7 +902,7 @@ def detach(
     zone_id: int,
     body: DetachIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     zone = _manage_zone(session, principal, zone_id)
     detach_device(
@@ -916,7 +916,7 @@ def regulation(
     zone_id: int,
     body: RegulationIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Betriebsart eines Thermostatventils (`controlled`, `self_regulating`, `reading_only`)."""
     zone = _manage_zone(session, principal, zone_id)
@@ -937,7 +937,7 @@ def add_source(
     zone_id: int,
     body: SourceIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Einen Fühler zu den Messquellen der Zone hinzufügen (beliebig viele je Zone)."""
     zone = _manage_zone(session, principal, zone_id)
@@ -958,7 +958,7 @@ def remove_source(
     zone_id: int,
     device_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Einen Fühler aus den Messquellen der Zone lösen."""
     zone = _manage_zone(session, principal, zone_id)
@@ -975,7 +975,7 @@ def swap(
     zone_id: int,
     body: SwapIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Gerät austauschen: übernimmt alle Rollen des alten Geräts in dieser Zone."""
     zone = _manage_zone(session, principal, zone_id)
@@ -1015,7 +1015,7 @@ def zone_button(
     zone_id: int,
     body: ButtonIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Taste eines Bediengeräts dieser Zone belegen.
 
@@ -1148,7 +1148,7 @@ def _age_seconds(moment: datetime | None, now: datetime) -> int | None:
 @router.get("/controllers")
 def show_controllers(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Bediengeräte mit Merkmalen, Kanälen und gesehenen Tasten (`device.read`, Zonenfilter)."""
     _need_zones(session, principal, "device.read")
@@ -1177,7 +1177,7 @@ def _controller_device(session: Session, principal: Principal, device_id: int) -
 def set_channel(
     body: ChannelIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Kanal eines Bediengeräts konfigurieren; Zielzone braucht `device.manage`."""
     _need_zones(session, principal, "device.read")
@@ -1220,7 +1220,7 @@ class ChannelRemoveIn(BaseModel):
 def remove_stored_channel(
     body: ChannelRemoveIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Einen gespeicherten Kanal von Hand entfernen (Fehlgriff oder ohne Platz auf der Seite)."""
     _need_zones(session, principal, "device.read")
@@ -1237,7 +1237,7 @@ def remove_stored_channel(
 def set_button(
     body: ButtonIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Taste belegen: Aktion, Befehl (Raum, Richtung, Wert), Schrittweite."""
     _need_zones(session, principal, "device.read")
@@ -1277,7 +1277,7 @@ def _audit(principal: Principal) -> ZoneScope:
 @router.get("/device-commands")
 def show_device_commands(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     from_date: str = "",
     to_date: str = "",
     zone: str = "",

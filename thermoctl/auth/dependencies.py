@@ -80,7 +80,7 @@ def _resolve_session(session: Session, cookie_value: str) -> Session_ | None:
 
 
 def current_principal(
-    request: Request, session: Annotated[Session, Depends(get_session)]
+    request: Request, session: Annotated[Session, Depends(get_session, scope="function")]
 ) -> Principal:
     """FastAPI dependency for protected routes: resolves the session cookie.
 

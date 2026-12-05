@@ -288,7 +288,7 @@ def _read(session: Session, principal: Principal) -> LayoutOut:
 @router.get("/devices/map/layout")
 def read_layout(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     return _read(session, principal)
 
@@ -315,7 +315,7 @@ def _save(session: Session, principal: Principal, store: _Store, body: LayoutIn)
 def save_layout(
     body: LayoutIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     return _save(session, principal, _Store(principal.user_id), body)
 
@@ -323,7 +323,7 @@ def save_layout(
 @router.delete("/devices/map/layout")
 def reset_layout(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     """Zurück zur Vorgabe (oder zur automatischen Anordnung)."""
     _visible_keys(session, principal)  # 403 ohne Recht
@@ -341,7 +341,7 @@ def _need_default_right(principal: Principal) -> None:
 def save_default(
     body: LayoutIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     _need_default_right(principal)
     return _save(session, principal, _Store(None), body)
@@ -350,7 +350,7 @@ def save_default(
 @router.delete("/devices/map/layout/default")
 def remove_default(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     _need_default_right(principal)
     _Store(None).reset(session)
