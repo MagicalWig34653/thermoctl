@@ -1,6 +1,6 @@
 # Konzept: Günstiges ESP32-Wandpanel direkt an thermoctl
 
-Planungsstand 5.12.2026, Karte C9797F38. **Nur Konzept:** kein Code, nichts bestellt, nichts eingebaut. Preise sind Listen- oder Straßenpreise vom Recherchetag, mit Quelle, und vor einer Beschaffung neu zu prüfen.
+Planungsstand 5.12.2026, **Fassung 2** nach der Abnahme (ersetzt die Fassung vom 5.12. mittags; geändert: Tasten-Kandidaten geprüft, Preis gegen das Ziel unter 30 €, Kontrast, neun weitere Zustandsbilder, Seitenpunkte, Schriftgrößen 720). Karte C9797F38. **Nur Konzept:** kein Code, nichts bestellt, nichts eingebaut. Preise sind Listen- oder Straßenpreise vom Recherchetag, mit Quelle, und vor einer Beschaffung neu zu prüfen.
 
 Dieses Konzept ist die **Vertiefung von Weg 1 („MQTT für ESP32-Panels“)** aus dem [Wand-Panel-Konzept, Fassung 4b](https://github.com/MagicalWig34653/thermoctl/blob/t3/wandtablet-steuerungskonzept/docs/konzept-wandtablet.md) (Karte 5E4E7658) und benutzt das Panel-Netz aus dem [Dongle-Max-Abschnitt des Gateway-Konzepts](https://github.com/MagicalWig34653/thermoctl/blob/docs/dongle-max-konzept/docs/konzept-hardware.md) (Karte 71B7A377). Beide liegen noch im Review und sind nicht auf `main`. Was dort entschieden oder vorgeschlagen ist, gilt hier unverändert und wird nur verwiesen: Panel-WLAN des Dongle Max als Variante (e), USB-WLAN-Stick als Rückfall (a), Klasse-B-Adressen, TLS am Panel-Listener, Messungen M1 bis M10 und Labortests L1 bis L8. Neu in diesem Konzept sind:
 
@@ -18,7 +18,8 @@ Das bestehende [Gateway-Konzept auf `main`](konzept-hardware.md) ist seit 4.12.2
 - **Schnittstelle:** Das Panel **liest** die vorhandenen Zustandsthemen `thermoctl/zones/<id>/state/…` und eine neue, behaltene Konfigurationsnachricht `thermoctl/panel/<kennung>/config` (aus Fassung 4b). Es **schreibt** nur unter `thermoctl/panel/<kennung>/zones/<id>/command/…` drei Befehle: `setpoint_step` (hoch/runter), `boost`, `cancel_override`. Die Kennung im Topic erzwingt der Broker, so weiß thermoctl, **welches Panel** befiehlt, und prüft die Rechte dieses Panels wie beim Kiosk-Token.
 - **Rechte und Grenzen wie beim Kiosk:** Ein Panel ist ein Token der Art `panel` mit genau den Kiosk-Rechten je Zone (`zone.read`, `setpoint.write`, `override.create`, `override.cancel`). Der Sollwert geht in Schritten von 0,5 K über dieselbe Domänenfunktion wie am Kiosk (`set_setpoint`), Grenzen −20 bis 35 °C; das Panel schickt nie einen absoluten Wert.
 - **Firmware:** Eine ESPHome-Konfiguration je Gerätetyp, **ohne Geheimnisse im Abbild**. WLAN einmal per Improv (Bluetooth) oder Einrichtungs-Hotspot, danach ein **8-stelliger Kopplungscode** aus der Seite „Wand-Panels“, den man am Panel eintippt. Updates holt das Panel selbst vom Gateway (ESPHome „Managed Updates via HTTP Request“).
-- **Hardware für den Pilot: Waveshare ESP32-P4-86-Panel-ETH-2RO** (4", 720 × 720, 6–30 V Gleichspannung) **als Wandgerät**, versorgt aus einem Hutschienennetzteil mit Prüfzeichen über Kleinspannung; dazu ein **Guition ESP32-S3-4848S040 ohne Relais und ohne Netzteil** (480 × 480, USB-C) als billiges Bankmuster. Ein ESP32-P4-Wandpanel mit **echten Drucktasten** gibt es nach dieser Recherche nicht; die „Tasten“ sind feste Touch-Flächen (Tastenbelegung unten). Wer fühlbare Tasten will, nimmt die schon unterstützten Zigbee-Bediengeräte.
+- **Preisziel unter 30 € je Panel:** erreicht nur der **Guition ESP32-S3-4848S040 mit USB-C-Steckernetzteil** (rund 26–33 €, aufputz mit Kabel). Das Wandgerät mit Kleinspannung aus dem Verteiler (**Waveshare ESP32-P4-86-Panel-ETH-2RO**, 720 × 720) kostet rund **74–86 € je Panel** plus Elektrofachkraft und **verfehlt das Ziel um das 2,5- bis 3-Fache**; der NSPanel EU liegt bei 42–52 € plus 230-V-Anschluss. Abschnitt 4 rechnet das je Wohnung vor. **Vorschlag für den Pilot:** beide Klassen bauen (ETH-2RO an der Wand, Guition als günstiges Muster) und erst nach dem Messplan wählen; die Wahl ist Linos (offene Frage 2).
+- **Tasten:** Die „ESP32-P4 Smart 86 Box“ aus der Karte ist dieselbe Waveshare-Platine wie oben und hat nur BOOT und RESET. Die vier „physical buttons“ der ESPHome-Konfiguration Skirmantas-SK/esphome-projects sind im Code **Bildschirmknöpfe**, keine Taster (Abschnitt 4). Fühlbare Tasten gingen über **zwei Taster an freien GPIOs im Doppelrahmen** (frei laut Hersteller: GPIO2–5 und 21 an der 4B) oder über ein vorhandenes Zigbee-Bediengerät. Welche Variante, ist offene Frage 6; nichts davon ist festgelegt.
 - **Pilot-Bestellliste rund 130–155 €** (zwei Panels, Netzteile, Kleinteile), nichts bestellt. Vorbedingung bleibt wie in Fassung 4b: M4, M5 und M6 bestanden.
 
 ## 1. Weg (A) über Home Assistant oder Weg (B) direkt an thermoctl
@@ -67,7 +68,7 @@ thermoctl/panel/panel-7f3a/zones/4/command/setpoint_step
 
 thermoctl/panel/panel-7f3a/result
 {"seq": 812, "zone": 4, "ok": false, "code": "rejected",
- "text": "Steht die Betriebsart auf Aus, lässt sich der Sollwert hier nicht ändern."}
+ "text": "Nicht übernommen: Betriebsart steht auf Aus."}
 ```
 
 `boost` und `cancel_override` tragen nur `{"seq": …}`. Die Konfigurationsnachricht ist JSON wie `thermoctl/matter/config`:
@@ -118,8 +119,8 @@ Namen stehen nur hier, nie im Topic (wie in [mqtt.md](mqtt.md) begründet). Bei 
 | Alles da | Broker verbunden, `availability` `online`, Zustand jünger als 10 Minuten | normal | normal |
 | Broker nicht erreichbar (Gateway neu gestartet, Panel-WLAN weg, Dongle startet neu) | MQTT getrennt | letzte Werte grau mit „Stand 14:02“, Hinweis „Keine Verbindung zu thermoctl. Die Heizung regelt weiter.“ ([Mockup](#mockups)) | Plus, Minus und Knöpfe aus; **nichts wird gepuffert** und später nachgeschickt |
 | Broker da, thermoctl nicht | `availability` nicht `online` oder seit 10 Minuten kein neuer Zustand | wie oben, Text „thermoctl antwortet nicht“ | aus |
-| Befehl ohne Antwort | kein `result` mit seiner `seq` binnen 5 s | kurz „Nicht angekommen, bitte erneut“ | nächster Druck neu, nie automatisch wiederholt |
-| Panel entkoppelt | `result` mit `code: "revoked"` oder Anmeldung abgelehnt | „Nicht mehr gekoppelt. Bitte neu koppeln.“ und Kopplungsbildschirm | aus |
+| Befehl ohne Antwort | kein `result` mit seiner `seq` binnen 5 s | „Nicht angekommen. Bitte noch einmal tippen.“ ([Bild](#zustaende)) | nächster Druck neu, nie automatisch wiederholt |
+| Panel entkoppelt | `result` mit `code: "revoked"` oder Anmeldung abgelehnt | „Nicht mehr gekoppelt“ mit Knopf „Neu koppeln“ ([Bild](#zustaende)) | aus |
 
 Wichtig für den Betrieb: Die Regelung hängt **nie** am Panel. Ein Panel ohne Verbindung ändert nichts an der Heizung, und ein Befehl, der nicht ankam, wird nicht später ausgeführt, weil ein später ankommendes „wärmer“ zur falschen Zeit wirken würde.
 
@@ -129,7 +130,7 @@ Wichtig für den Betrieb: Die Regelung hängt **nie** am Panel. Ein Panel ohne V
 
 ### Eine Konfiguration für viele Panels
 
-- **Je Gerätetyp ein Abbild**, nicht je Panel: `thermoctl-panel-s3-480` (Guition 4848S040) und `thermoctl-panel-p4-720` (Waveshare ESP32-P4-86). Die Oberfläche ist dieselbe LVGL-Beschreibung mit zwei Rastern (2 × 2 und 3 × 2 Kacheln), gemeinsame Teile als ESPHome-Pakete.
+- **Je Gerätetyp ein Abbild**, nicht je Panel: `thermoctl-panel-s3-480` (Guition 4848S040) und `thermoctl-panel-p4-720` (Waveshare ESP32-P4-86). Die Oberfläche ist dieselbe LVGL-Beschreibung mit demselben Raster (2 × 2 Kacheln je Seite, bei 720 in 1,5-facher Pixelgröße, also gleich groß in Millimetern), gemeinsame Teile als ESPHome-Pakete. Optionale GPIO-Taster (offene Frage 6) sind ein eigenes Paket, das nur eingebunden wird, wo sie verdrahtet sind.
 - **Keine Geheimnisse im Abbild:** kein WLAN-Passwort, kein Konto, kein Token. Im Abbild steckt nur das **öffentliche** Zertifikat der Panel-Zertifizierungsstelle (siehe unten), damit jedes Panel jedem Gateway über TLS vertrauen kann, ohne je Gateway neu gebaut zu werden.
 - Laufzeitwerte (WLAN, Broker-Konto, Kennung) liegen im Flash-Speicher des Panels (NVS) und überstehen Updates; L6 aus Fassung 4b prüft Flash-Verschlüsselung.
 - **Zu prüfen im Labor (E5):** ob ESPHome Benutzername und Passwort des MQTT-Clients zur Laufzeit aus dem Speicher setzen kann. Geht das nicht ohne Weiteres, braucht es eine kleine eigene ESPHome-Komponente, die sie vor dem Verbindungsaufbau setzt; das ist Firmware-Bau, keine Änderung an thermoctl.
@@ -176,13 +177,14 @@ Die Wörter sind die des Kiosks („Heizanforderung“, „Im Ziel“, „Keine 
 
 | 480 × 480 (Guition 4848S040) | 720 × 720 (Waveshare ESP32-P4-86) |
 | --- | --- |
-| ![Übersicht 480, dunkel](bilder/esp32-panel/480-uebersicht-dunkel.svg) | ![Übersicht 720, dunkel](bilder/esp32-panel/720-uebersicht-dunkel.svg) |
+| ![Übersicht 480, dunkel, Seite 1 von 2](bilder/esp32-panel/480-uebersicht-dunkel.svg) | ![Übersicht 720, dunkel, Seite 1 von 2](bilder/esp32-panel/720-uebersicht-dunkel.svg) |
 | ![Übersicht 480, hell](bilder/esp32-panel/480-uebersicht-hell.svg) | ![Übersicht 720, hell](bilder/esp32-panel/720-uebersicht-hell.svg) |
-| ![Raum 480, hell](bilder/esp32-panel/480-raum-hell.svg) | ![Raum 720, dunkel](bilder/esp32-panel/720-raum-dunkel.svg) |
+| ![Übersicht 480, Seite 2 von 2](bilder/esp32-panel/480-uebersicht-seite2-dunkel.svg) | ![Raum 720, dunkel](bilder/esp32-panel/720-raum-dunkel.svg) |
+| ![Raum 480, hell](bilder/esp32-panel/480-raum-hell.svg) | ![Raum 720, hell](bilder/esp32-panel/720-raum-hell.svg) |
 | ![Kopplung 480](bilder/esp32-panel/480-kopplung-dunkel.svg) | ![Kopplung 720, hell](bilder/esp32-panel/720-kopplung-hell.svg) |
 | ![Keine Verbindung 480](bilder/esp32-panel/480-offline-dunkel.svg) | ![Keine Verbindung 720, hell](bilder/esp32-panel/720-offline-hell.svg) |
 
-Die Übersicht zeigt bei 480 × 480 vier, bei 720 × 720 sechs Räume je Seite (Wischen für mehr). Das 720er-Raumbild hat Platz für die nächste Schaltung. Dunkel ist die Vorgabe (ruhig in der Nacht), hell ist wählbar. Alle Werte sind Beispiele.
+Die Übersicht zeigt **vier Räume je Seite**, bei 480 und 720 gleich groß in Millimetern; das 720er-Panel ist nur schärfer. Gibt es mehr Räume, sagt die Kopfzeile „Räume 1–4 von 6“, und **Seitenpunkte** unten zeigen die Seiten; Wischen blättert. Schriftgrößen am 4″-Gerät (Kantenlänge rund 72 mm): Statuswort 16 px bei 480 bzw. 24 px bei 720 ≈ 2,4 mm, Soll ≈ 2,5 mm, Ist ≈ 5,7 mm; E9 prüft die Ablesbarkeit am Gerät. (Fassung 1 hatte bei 720 sechs Kacheln mit 1,6–1,8 mm Statusschrift; das ist verworfen.) Das 720er-Raumbild hat Platz für die nächste Schaltung. Dunkel ist die Vorgabe (ruhig in der Nacht), hell ist wählbar. Alle Werte sind Beispiele.
 
 **Weitere Zustände und eine Layout-Alternative:**
 
@@ -197,28 +199,83 @@ Die Übersicht zeigt bei 480 × 480 vier, bei 720 × 720 sechs Räume je Seite (
 - **Leer:** gekoppelt, aber kein Raum gewählt; das Panel sagt, wo man Räume festlegt, und zeigt sie dann von selbst.
 - **Ohne Rechte:** Raum mit `"control": false` zeigt Ist, Soll und Status, aber kein Plus, Minus und keine Knöpfe; die Zeile sagt warum.
 - **Fehler bei der Kopplung:** falscher Code mit Zahl der Restversuche; „Koppeln“ ist erst bei acht Ziffern aktiv.
-- **Laden:** Nach dem Start zeigt das Panel „Verbinde mit thermoctl …“ höchstens 30 s, danach den Zustand „Keine Verbindung“.
 - **Layout:** Kacheln (Empfehlung) zeigen die Heizanforderung als Punkt und sind große Touch-Ziele; die Liste passt sechs Räume auf 480 × 480, hat aber kleinere Ziele (66 px Zeilenhöhe). **Empfehlung Kacheln**, Liste nur, wenn eine Wohnung mehr als vier Räume auf dem 480er-Panel zeigen soll.
+
+### Rückmeldung, Fehler, Laden, Update, Erststart {#zustaende}
+
+Was zwischen dem Druck auf „+“ und der Antwort `result` (höchstens 5 s) zu sehen ist, und die übrigen Zustände aus der Offline-Tabelle:
+
+| Nach „+“: wird gesendet | Antwort: übernommen |
+| --- | --- |
+| ![Soll springt sofort auf 20,5 °C, grau, „wird gesendet …“](bilder/esp32-panel/480-raum-gesendet-dunkel.svg) | ![Bestätigung „Übernommen“](bilder/esp32-panel/480-raum-uebernommen-dunkel.svg) |
+
+| Antwort: abgelehnt | Keine Antwort binnen 5 s |
+| --- | --- |
+| ![Abgelehnt mit Grund](bilder/esp32-panel/480-raum-abgelehnt-hell.svg) | ![Nicht angekommen](bilder/esp32-panel/480-raum-nicht-angekommen-dunkel.svg) |
+
+| Zu viele Eingaben | Nicht mehr gekoppelt |
+| --- | --- |
+| ![Mengenbegrenzung](bilder/esp32-panel/480-raum-zu-viele-hell.svg) | ![Entkoppelt mit Knopf Neu koppeln](bilder/esp32-panel/480-entkoppelt-dunkel.svg) |
+
+| Sperre nach 5 falschen Codes | Laden nach dem Start |
+| --- | --- |
+| ![Sperre mit Uhrzeit](bilder/esp32-panel/480-kopplung-sperre-dunkel.svg) | ![Verbinde mit thermoctl](bilder/esp32-panel/480-laden-dunkel.svg) |
+
+| Update (nachts) | Erststart ohne WLAN |
+| --- | --- |
+| ![Wird aktualisiert, 62 %](bilder/esp32-panel/480-update-hell.svg) | ![WLAN einrichten, zwei Wege](bilder/esp32-panel/480-erststart-dunkel.svg) |
+
+- **Wird gesendet:** Der Sollwert springt beim Druck sofort um 0,5 K und steht grau mit „wird gesendet …“ da; weitere Drücke zählen weiter. Kommt `ok`, wird er wieder voll dargestellt, „Übernommen“ steht 3 s da.
+- **Abgelehnt:** Der Text aus `result.text` erscheint, der Sollwert springt auf den alten Wert zurück.
+- **Keine Antwort:** wie abgelehnt, aber mit „Nicht angekommen“; nichts wird nachgeschickt.
+- **Zu viele Eingaben:** Ab der Mengenbegrenzung (4 je Sekunde, 120 je Minute) nimmt das Panel keine Drücke mehr an und sagt, bis wohin gezählt wurde.
+- **Laden:** „Verbinde mit thermoctl …“ höchstens 30 s, danach „Keine Verbindung“.
+- **Erststart:** Ohne WLAN nennt das Panel beide Wege (Improv per Bluetooth, Einrichtungs-Hotspot); danach folgt das Ziffernfeld.
+
+Die Seite „Wand-Panels“ in thermoctl, auf der der Code entsteht, hat hier kein eigenes Bild; sie ist Teil 3 von Fassung 4b (Karte 5E4E7658), deren Review noch offen ist.
 
 ## 4. Hardware-Empfehlung
 
 ### Guition gegen ESP32-P4
 
-| | **Guition ESP32-S3-4848S040** | **Waveshare ESP32-P4-86-Panel-ETH-2RO** | **Waveshare ESP32-P4-WIFI6-Touch-LCD-4B** |
-| --- | --- | --- | --- |
-| Chip | ESP32-S3, 16 MB Flash, 8 MB PSRAM | ESP32-P4 (32 MB Flash), WLAN über ESP32-C6 | wie ETH-2RO, ohne Ethernet und Relais |
-| Display | 4", 480 × 480 IPS, Touch GT911 | 4", 720 × 720, 5-Punkt-Touch | 4", 720 × 720 |
-| WLAN | 2,4 GHz, Wi-Fi 4 | 2,4 GHz, Wi-Fi 6 über ESP32-C6 | wie ETH-2RO |
-| Strom | 5 V über USB-C (Platine); Fassungen mit eingebautem 230-V-Netzteil und Relais | **6–30 V Gleichspannung** an Schraubklemme, zusätzlich USB-C | 5 V über USB-C laut CNX; Waveshare-Wiki nennt 6–30 V (**widersprüchlich**, E1) |
-| Einbau | 86er-Form; die Relaisfassung passt **nicht** in eine runde 60-mm-Dose | 86,5 × 86,5 × 30,5 mm, 86er-Dose mit mindestens 33 mm Tiefe | 86,5 × 86,5 × 14 mm |
-| Zusätzlich | 3 Relais (nur Relaisfassung) | 2 Relais, RS485, Ethernet (PoE nicht belegt) | Kamera-Anschluss |
-| ESPHome | im ESPHome-Geräteverzeichnis | Community-Konfigurationen (`mipi_dsi`, `esp32_hosted`), nicht im offiziellen Verzeichnis | Community-Konfigurationen |
-| Preis | 20–28 USD Straßenpreis | 49,99 USD Waveshare-Shop, 63,99 USD AliExpress (CNX); ~45 £ (EspControl) | 39,99 USD Waveshare-Shop, 49,99 USD AliExpress (CNX) |
-| Quelle | [ESPHome](https://devices.esphome.io/devices/Guition-ESP32-S3-4848S040), [Atomic14](https://www.atomic14.com/esp32/boards/guition-4848s040/) | [Waveshare](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm?sku=31570), [Datenblatt bei TME](https://www.tme.eu/Document/74ad13218c8ea10c66e1fb8c7c77e1d7/WSH-31570.pdf), [CNX Software](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/), [EspControl](https://espcontrol.app/screens/p4-86) | [Waveshare](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm?sku=31416), [Waveshare-Doku](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [CNX Software](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/) |
+| | **Guition ESP32-S3-4848S040** | **Waveshare ESP32-S3-Touch-LCD-4B** | **Waveshare ESP32-P4-86-Panel-ETH-2RO** | **Waveshare ESP32-P4-WIFI6-Touch-LCD-4B** |
+| --- | --- | --- | --- | --- |
+| Chip | ESP32-S3, 16 MB Flash, 8 MB PSRAM | ESP32-S3 („ESP32-S3 Smart 86 Box“) | ESP32-P4 (32 MB Flash), WLAN über ESP32-C6 | wie ETH-2RO, ohne Ethernet und Relais |
+| Display | 4", 480 × 480 IPS, Touch GT911 | 4", 480 × 480, 5-Punkt-Touch | 4", 720 × 720, 5-Punkt-Touch | 4", 720 × 720 |
+| WLAN | 2,4 GHz, Wi-Fi 4 | 2,4 GHz, Wi-Fi 4 | 2,4 GHz, Wi-Fi 6 über ESP32-C6 | wie ETH-2RO |
+| Strom | 5 V über USB-C (Platine); Fassungen mit eingebautem 230-V-Netzteil und Relais | USB-C belegt; ob es zusätzlich eine Gleichspannungsklemme gibt, ist **nicht belegt** (Herstellerseite für uns nicht abrufbar; Schwestermodell S3-Touch-LCD-4: 7–36 V), E1 | **6–30 V Gleichspannung** an Schraubklemme, zusätzlich USB-C | 5 V über USB-C (CNX, Waveshare-Doku); die 6–30-V-Klemme gehört zur ETH-2RO |
+| Einbau | 86er-Form; die Relaisfassung passt **nicht** in eine runde 60-mm-Dose | 86er-Form, Maße nicht belegt | 86,5 × 86,5 × 30,5 mm, 86er-Dose mit mindestens 33 mm Tiefe | 86,5 × 86,5 × 14 mm |
+| Tasten | keine Bedientasten | nicht belegt | nur BOOT und RESET | nur BOOT und RESET; **frei am Steckplatz P3: GPIO2–5, GPIO21** |
+| Zusätzlich | 3 Relais (nur Relaisfassung) | – | 2 Relais, RS485, Ethernet (PoE nicht belegt) | Kamera-Anschluss |
+| ESPHome | im ESPHome-Geräteverzeichnis | nicht geprüft | Community-Konfigurationen (`mipi_dsi`, `esp32_hosted`), nicht im offiziellen Verzeichnis | Community-Konfigurationen, u. a. Skirmantas-SK (siehe Tasten) |
+| Preis | 20–28 USD Straßenpreis | 33,99 USD Waveshare-Shop (1–9 Stück) | 49,99 USD Waveshare-Shop, 63,99 USD AliExpress (CNX); ~45 £ (EspControl) | 39,99 USD Waveshare-Shop, 49,99 USD AliExpress (CNX) |
+| Quelle | [ESPHome](https://devices.esphome.io/devices/Guition-ESP32-S3-4848S040), [Atomic14](https://www.atomic14.com/esp32/boards/guition-4848s040/) | [Waveshare](https://www.waveshare.com/esp32-s3-touch-lcd-4b.htm) (Preis aus der Suchvorschau, Seite selbst 403), [Schwestermodell S3-Touch-LCD-4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?sku=28154) | [Waveshare](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm?sku=31570), [Datenblatt bei TME](https://www.tme.eu/Document/74ad13218c8ea10c66e1fb8c7c77e1d7/WSH-31570.pdf), [CNX Software](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/), [EspControl](https://espcontrol.app/screens/p4-86) | [Waveshare](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm?sku=31416), [Waveshare-Doku](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [CNX Software](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/) |
 
-**Tasten.** Keine der drei Platinen hat Drucktasten für die Bedienung, nur BOOT und RESET; ein ESP32-P4-Wandpanel mit echten Tasten hat diese Recherche nicht gefunden. Die Tastenbelegung ist deshalb eine feste Touch-Leiste (Abschnitt 3). Wo fühlbare Tasten gewünscht sind (Kinderzimmer, Sehbehinderung), ist der vorhandene Weg ein **Zigbee-Bediengerät** neben dem Panel; thermoctl wertet dessen Tastendrücke schon aus ([mqtt.md](mqtt.md), „Bediengeräte: Tastendrücke“). Kein zweiter Tasten-Weg über das Panel.
+### Tasten: die Kandidaten aus der Karte geprüft
 
-**Empfehlung.**
+- **„ESP32-P4 Smart 86 Box mit physischen Tasten“:** „ESP32-P4 Smart 86 Box“ ist der Handelsname der beiden Waveshare-P4-Platinen in der Tabelle (ETH-2RO und WIFI6-Touch-LCD-4B). Laut [CNX Software](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/) (Abschnitt „Misc“) und [Waveshare-Doku](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B) hat sie nur **BOOT und RESET**, keine Bedientasten.
+- **ESPHome-Konfiguration [Skirmantas-SK/esphome-projects, `esp32-p4-86-panel`](https://github.com/Skirmantas-SK/esphome-projects/tree/main/esp32-p4-86-panel)** (gelesen in Commit `a383afb99e` vom 10.9.2026, ohne Lizenzangabe): Die README nennt ETH-2RO und WIFI6-Touch-LCD-4B als passende Geräte, `smart-box-v1.yaml` kommentiert „Map the 4 physical buttons“. Im Code sind das aber **vier LVGL-Bildschirmknöpfe** (`button_1` bis `button_4`, je 275 × 156 px, `on_click` → `homeassistant.toggle`); die Datei hat keinen GPIO-Taster, ihr einziger `platform: gpio` schaltet den Audioverstärker. Sie hängt außerdem an Home Assistant (Weg A) und lädt Bilder aus dem Internet. Für Weg B taugt sie als Vorlage für Display, Touch und WLAN über den C6 (`mipi_dsi`, `esp32_hosted`), nicht für Tasten.
+- **Variante „Taster an freien GPIOs im Doppelrahmen“** (aus der Karte): Neben dem Panel sitzt im 86er-Doppelrahmen ein zweiter Einsatz mit **zwei Tastern** („kühler“ und „wärmer“). Sie schalten einen freien GPIO gegen Masse, mit internem Pull-up und Entprellung in ESPHome, also **3,3 V, kein Netz**. An der WIFI6-Touch-LCD-4B nennt die Waveshare-Doku am Steckplatz P3 **GPIO2–5 und GPIO21** als frei (GPIO7/8 sind I²C, GPIO20/22/37/38 belegt). Für ETH-2RO, Guition und S3-4B ist das nicht belegt, das klärt E10. In der Firmware lösen die Taster **dieselben Befehle** aus wie die Touch-Flächen 2 und 3 (`setpoint_step`) für einen festen Raum, der in der Konfigurationsnachricht steht; thermoctl prüft dieselben Rechte und sieht keinen Unterschied, es entsteht kein zweiter Weg in thermoctl. Einsatz nur als Kleinspannungs-Taster, nicht in einem Rahmen mit 230-V-Klemmen ohne Trennung; die Leitung im Doppelrahmen legt die Elektrofachkraft. Kosten (Schätzung): 8–15 € für zwei Taster-Einsätze, Doppelrahmen und Leitung.
+- **Zigbee-Bediengerät** neben dem Panel: geht heute schon, thermoctl wertet dessen Tastendrücke aus ([mqtt.md](mqtt.md), „Bediengeräte: Tastendrücke“); kein Firmware-Aufwand, aber ein zweites Gerät mit Batterie.
+
+Ob das Panel fühlbare Tasten bekommt und auf welchem Weg, entscheidet Lino (offene Frage 6). Bis dahin ist die Tastenbelegung die Touch-Leiste aus Abschnitt 3.
+
+### Preis je Panel gegen das Ziel „unter 30 €“
+
+Geräte- und Netzteilpreise ohne Versand, Zoll und Montage; 1 USD ≈ 0,86 €.
+
+| Aufbau je Panel | Gerät | Strom | Summe | Ziel unter 30 € | Einbau |
+| --- | ---: | ---: | ---: | --- | --- |
+| Guition 4848S040 + USB-C-Steckernetzteil | 17–24 € | 8,95 € | **≈ 26–33 €** | **erreicht bis knapp verfehlt** | aufputz, Kabel zur Steckdose |
+| Waveshare S3-Touch-LCD-4B + USB-C-Steckernetzteil | ≈ 29 € | 8,95 € | **≈ 38 €** | verfehlt (+ 8 €) | aufputz, Kabel zur Steckdose |
+| Waveshare P4 WIFI6-Touch-LCD-4B + USB-C-Steckernetzteil | ≈ 34 € | 8,95 € | **≈ 43 €** | verfehlt (+ 13 €) | aufputz, Kabel zur Steckdose |
+| **Waveshare P4-86-Panel-ETH-2RO + 24 V aus dem Verteiler** (Pilot-Wandgerät) | 43–55 € | ≈ 31 € brutto (HDR-15-24) + Leitung | **≈ 74–86 € + Elektrofachkraft** | **verfehlt um das 2,5- bis 3-Fache** | Unterputzdose ≥ 33 mm |
+| dazu zwei GPIO-Taster im Doppelrahmen (Frage 6) | – | – | + 8–15 € | – | – |
+| Vergleich: Sonoff NSPanel EU | 42–52 € | 230 V in der Dose | **≈ 42–52 € + Elektrofachkraft** | verfehlt | Unterputzdose, Neutralleiter |
+
+**Klartext:** Das vorgeschlagene Wandgerät verfehlt das Preisziel deutlich. Unter 30 € kommt nur der Guition mit Steckernetzteil, also ein Gerät auf der Wand mit sichtbarem Kabel, ohne Eingriff in die Elektrik. Ein Netzteil im Verteiler versorgt mehrere Panels (E1), dann sinkt der Stromanteil je Panel; das Gerät allein liegt aber schon über dem Ziel. Unterputz ohne ungeprüftes 230-V-Netzteil unter 30 € hat diese Recherche nicht gefunden. Je Wohnung mit zwei Panels ergibt das rund 52–66 € (Guition aufputz) gegen rund 120–145 € (ETH-2RO, ein gemeinsames Netzteil) gegen 84–104 € (NSPanel).
+
+**Vorschlag für den Pilot** (die Wahl ist offene Frage 2):
 
 - **Wandgerät im Pilot: Waveshare ESP32-P4-86-Panel-ETH-2RO.** 720 × 720 ist gut lesbar, Wi-Fi 6 über den C6 ist der neuere Funkteil, und vor allem die **6–30-V-Klemme** erlaubt eine Versorgung mit Kleinspannung ohne Netzteil in der Dose (nächster Abschnitt). Die Relais bleiben unbeschaltet. Risiko: ESPHome-Unterstützung nur über Community-Konfigurationen (E5).
 - **Bankmuster: Guition 4848S040 in der Fassung ohne Relais und ohne Netzteil.** Billig, im ESPHome-Verzeichnis, 480 × 480 ist die Größe der vorhandenen Kiosk-Panelansicht. An die Wand nur mit USB-C-Steckernetzteil aufputz.
@@ -259,8 +316,9 @@ Das Ethernet des ETH-2RO wird **nicht** genutzt: Es gibt im Konzept kein Kabelne
 | Mean Well HDR-15-24, 24 V, 15 W, Hutschiene | 1 | 25,69 € netto (Bürklin) | [Bürklin](https://www.buerklin.com/en/Power-supply-24-VDC-630-mA-15-W-HDR-15-24/p/62C1514) |
 | Raspberry Pi 15 W USB-C-Netzteil, EU | 2 | 8,95 € je Stück (iFixit) | [iFixit](https://www.ifixit.com/en-eu/products/raspberry-pi-15w-usb-c-power-supply) |
 | USB-C-Messadapter (Spannung, Strom, Energie) | 1 | ca. 15 € | Schätzung |
+| nur bei Frage 6 = Taster: zwei Kleinspannungs-Taster-Einsätze, 86er-Doppelrahmen, Leitung | 1 Satz | ca. 8–15 € | Schätzung |
 | 86er-Aufputzdose ≥ 33 mm Tiefe, Leitung 2 × 0,75 mm², Kleinteile | 1 Satz | ca. 10–15 € | Schätzung; Waveshare nennt ≥ 33 mm Dosentiefe ([CNX](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/)) |
-| **Summe** | | **ca. 130–155 €** | ohne Versand, Zoll und Elektrofachkraft |
+| **Summe** | | **ca. 130–155 €** (mit Tastern 140–170 €) | ohne Versand, Zoll und Elektrofachkraft |
 
 Wechselkurs für die Umrechnung grob 1 USD ≈ 0,86 €; vor einer Bestellung neu rechnen. Der Dongle Max ist schon über die Gateway-Karte 4366C90C beschafft; für das Panel kommt nichts am Gateway dazu.
 
@@ -278,7 +336,8 @@ Vorbedingung wie in Fassung 4b: **M4, M5 und M6 bestanden** (Gateway-Messplan). 
 | E6 | OTA | Manifest am Gateway, Update nachts; Abbruch durch Strom aus mitten im Update | neue Fassung läuft; nach Abbruch startet die alte | P4 | Labor |
 | E7 | Offline | Broker stoppen, thermoctl stoppen, Dongle neu starten, Panel entkoppeln | Anzeigen wie Tabelle Offline-Verhalten; kein Befehl wird nachgeschickt | P4 | Labor |
 | E8 | Dauerlauf | 7 Tage, Panel bedient täglich, nachts dunkel | kein Neustart, freier Speicher stabil, kein Verbindungsverlust > 5 min | beide | Labor |
-| E9 | Ablesbarkeit und Bedienung | zwei Personen ohne Einweisung, Tageslicht und Nacht | Raum finden, Sollwert ändern, Übersteuerung aufheben ohne Hilfe | P4 | Pilot |
+| E9 | Ablesbarkeit und Bedienung | zwei Personen ohne Einweisung, Tageslicht und Nacht, 1 m und 2 m Abstand | Raum finden, Sollwert ändern, Übersteuerung aufheben ohne Hilfe; Statuswort (≈ 2,4 mm) aus 1 m lesbar | P4 | Pilot |
+| E10 | GPIO-Taster (nur bei Frage 6 = Taster) | zwei Taster an GPIO2/GPIO3 der WIFI6-Touch-LCD-4B, Pull-up, Entprellung 50 ms; freie GPIOs an ETH-2RO und Guition aus Schaltplan und Messung | jeder Druck genau ein `setpoint_step` mit `result` binnen 1 s; kein Auslösen beim Berühren des Rahmens; freie GPIOs je Platine belegt | 4B, dann ETH-2RO | Labor |
 
 Ergebnisse gehen als Messbericht an die Karte; erst danach wird über die Serie entschieden.
 
@@ -298,14 +357,19 @@ Keiner dieser Schritte berührt die Regellogik; Rechteprüfung und Adapter falle
 | # | Frage | Empfehlung |
 | --- | --- | --- |
 | 1 | Plus/Minus am Panel: dauerhaft auf den geltenden Modus (wie Kiosk) oder befristet (`temporary_setpoint`, wie Fassung 4b und Matter)? | **Wie Kiosk**, damit Kiosk und Panel gleich wirken. |
-| 2 | Pilotgerät: P4-86 (720, 24 V) oder NSPanel EU (Fassung 4b, 230 V)? | **P4-86 mit Guition als Bankmuster**; NSPanel nur, wenn 230 V in der Dose gewünscht ist. |
+| 2 | Pilotgerät und Preisziel: unter 30 € geht nur Guition aufputz mit Steckernetzteil; P4-86 an 24 V kostet ≈ 74–86 € je Panel, NSPanel EU ≈ 42–52 € plus 230 V. | **Beide Klassen im Pilot** (P4-86 an der Wand, Guition als günstiges Muster), Wahl nach E1, E8 und E9. Das Ziel unter 30 € ist unterputz nicht zu halten. |
 | 3 | Darf eine Elektrofachkraft im Pilot 24 V aus dem Verteiler zur Dose legen? | Ja für den Pilot; sonst S2 aufputz mit Steckernetzteil. |
 | 4 | Panel-Zertifizierungsstelle in Fleet (ein Abbild für alle Gateways)? | Ja; ohne sie braucht jedes Gateway ein eigenes Abbild oder das Konfigurationspaket. |
 | 5 | Eigener Befehlsteilbaum je Panel statt der vorhandenen Zonenbefehle (Abweichung von Fassung 4b)? | Ja, wegen Zuordnung und Rechteprüfung je Panel. |
+| 6 | Fühlbare Tasten: (a) nur Touch, (b) zwei Taster an freien GPIOs im Doppelrahmen, (c) Zigbee-Bediengerät daneben? | **(b) im Pilot an der 4B prüfen (E10)**, (c) als Rückfall ohne Firmware-Arbeit; (a), wenn niemand Tasten vermisst. |
 
 ## Quellen
 
 Abgerufen am 5.12.2026.
+
+- Tasten-Kandidaten: [Skirmantas-SK/esphome-projects, `esp32-p4-86-panel`](https://github.com/Skirmantas-SK/esphome-projects/tree/main/esp32-p4-86-panel) (README und `smart-box-v1.yaml`, Commit `a383afb99e`), [Waveshare-Doku 4B, GPIO-Tabelle und Steckplatz P3](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [CNX Software zur Smart 86 Box](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/) (nur BOOT/RESET)
+- Waveshare ESP32-S3-Touch-LCD-4B: [Waveshare-Shop](https://www.waveshare.com/esp32-s3-touch-lcd-4b.htm) (33,99 USD laut Suchvorschau; die Seite selbst lieferte 403), [Schwestermodell S3-Touch-LCD-4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?sku=28154) (7–36 V)
+- Sonoff NSPanel EU: [Geizhals](https://geizhals.at/sonoff-nspanel-a2702970.html) (≈ 42–52 €), [billiger.de](https://www.billiger.de/pricelist/3996190132-sonoff-nspanel-smart-scene-wall-switch-schaltaktor-mit-display-und-touchpanel-wifi-wandschalter) (ab ≈ 44 €); Preise vom Suchergebnis, vor einer Beschaffung neu prüfen
 
 - Guition ESP32-S3-4848S040: [ESPHome-Geräteverzeichnis](https://devices.esphome.io/devices/Guition-ESP32-S3-4848S040) (Relaisfassung passt nicht in die runde 60-mm-Dose, 16 MB Flash, 8 MB PSRAM), [Atomic14](https://www.atomic14.com/esp32/boards/guition-4848s040/) (20–28 USD, Fassungen mit 230-V-Netzteil und 1–3 Relais)
 - Waveshare ESP32-P4: [ESP32-P4-86-Panel-ETH-2RO, Shop](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm?sku=31570), [Datenblatt WSH-31570 bei TME](https://www.tme.eu/Document/74ad13218c8ea10c66e1fb8c7c77e1d7/WSH-31570.pdf) (6–30 V), [ESP32-P4-WIFI6-Touch-LCD-4B, Shop](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm?sku=31416), [Waveshare-Doku 4B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [Waveshare-Wiki 4B](https://www.waveshare.com/wiki/ESP32-P4-WIFI6-Touch-LCD-4B), [CNX Software](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/) (Preise, Maße, 5 V USB-C bei 4B, Dosentiefe ≥ 33 mm), [Electronics-Lab](https://www.electronics-lab.com/waveshare-esp32-p4-smart-86-box-features-wifi-6-ethernet-and-touchscreen-fits-into-86x86-mm-junction-box/), [EspControl P4-86](https://espcontrol.app/screens/p4-86) (~45 £, 2 Relais, C6)
