@@ -277,9 +277,11 @@ wird, und die Tastenbelegung.
 
 Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder
 Relais und nur in ein Feld mit passender Einheit. Ein früher angelegter Kanal, der das nicht
-erfüllt, bleibt stehen, wird aber nicht gesendet; am Feld steht der Grund und **Kanal entfernen**.
+erfüllt, bleibt stehen, wird aber nicht gesendet; am Feld steht der Grund, was sich wo ändern lässt, und **Kanal entfernen** (mit Rückfrage).
+Die Auswahl **Quelle** bietet nur an, was das Feld annimmt. Solange das Formular vom
+gespeicherten Stand abweicht, steht dort „Noch nicht gespeichert“.
 Kanäle, deren Gerät kein Bediengerät mehr ist oder das Feld nicht mehr meldet, stehen oben unter
-**Kanäle ohne Platz auf dieser Seite**.
+**Gespeicherte Kanäle ohne passendes Gerätefeld**.
 
 ## Heizung & Regelung
 
@@ -526,8 +528,9 @@ Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung wil
 in der Hysterese), **Betriebsart Aus**, **Noch nicht entschieden** oder
 ein Hinweis mit Warnsymbol — **Notbetrieb**, **Fühler ohne Wert, Ersatz misst**, **Fühler
 wieder da, wird geprüft**, **Fühler: …**, **Kein Messwert**, **Fenster offen**, **Fenster
-vergessen** oder **Fenster vermutlich offen (Temperaturverlauf)**. Die Raumkarten der
-Hauptoberfläche benutzen dieselben Wörter. Hinweise
+vergessen** (Fenster-Alarm) oder **Fenster vermutlich offen (Temperaturverlauf)**, mit Alarm
+**Fenster vergessen · vermutlich offen (Temperaturverlauf)**. Die Raumkarten der
+Hauptoberfläche und die Fensterzeile der Raumseite benutzen dieselben Wörter. Hinweise
 stehen schon auf der Kachel der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel
 erklärt eine Legende über den Kacheln den Punkt mit denselben Wörtern: gefüllt Heizanforderung,
 leer Im Ziel / Keine Heizanforderung, gestrichelt Noch nicht entschieden.

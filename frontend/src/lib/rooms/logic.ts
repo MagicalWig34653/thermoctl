@@ -3,7 +3,7 @@
 
 import { ApiError } from '../api';
 import { roleLabel } from '../cluster-role';
-import { statusOf, VIRTUAL_WINDOW_LABEL, type RoomStatus } from '../status-words';
+import { statusOf, windowValue, type RoomStatus } from '../status-words';
 import { parseTemperatureInput, sameTemperature } from './decimal';
 import type { Actions, Actuation, DaySegment, ModeSetpoint, Room, RoomDetail } from './types';
 
@@ -73,13 +73,20 @@ export function nowPercent(nowFraction: number): number {
 /** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */
 export const STALE_MEASUREMENT_NOTICE = 'Messwert möglicherweise nicht aktuell – die Heizung regelt weiter.';
 
+/** Zweite Zeile der Raumkarte im Notbetrieb: nur, wo sie mehr sagt als das Kennzeichen
+ *  (Notsollwert des Thermostats, Fußbodentakt). Ersatzfühler und Rückkehrprüfung stehen schon oben. */
+export function cardEmergencyLine(emergency: Room['emergency']): string | null {
+  if (emergency?.stage !== 'notbetrieb' || emergency.headline === 'Notbetrieb aktiv') return null;
+  return emergency.headline;
+}
+
 export function windowStatusLabel(sensor: Room['sensor']): string {
-  if (sensor.window_open_by_temperature) {
-    return sensor.window_alarm ? `${VIRTUAL_WINDOW_LABEL} · Alarm` : VIRTUAL_WINDOW_LABEL;
-  }
-  if (sensor.window_alarm) return 'Alarm';
-  if (sensor.window_open === null) return 'unbekannt';
-  return sensor.window_open ? 'offen' : 'geschlossen';
+  const value = windowValue({
+    windowOpen: sensor.window_open === true,
+    windowByTemperature: sensor.window_open_by_temperature,
+    windowAlarm: sensor.window_alarm,
+  });
+  return value ?? (sensor.window_open === null ? 'unbekannt' : 'geschlossen');
 }
 
 export function virtualWindowHeating(room: Room): string | null {
