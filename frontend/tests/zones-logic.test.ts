@@ -114,7 +114,7 @@ test('impactLines: bei genau einem Posten steht die Einzahl', () => {
     impactLines(one).map((l) => [l.count, l.label]),
     [
       [1, 'Schaltpunkt im Wochenplan'],
-      [1, 'Zuordnung von Geräten'],
+      [1, 'Gerätezuordnung'],
       [1, 'Temperatur je Modus'],
       [1, 'Übersteuerung'],
       [1, 'Aufgezeichnete Regelentscheidung'],

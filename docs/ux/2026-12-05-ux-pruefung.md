@@ -56,14 +56,25 @@ Aufgenommen mit Playwright, je 1280×800 und 390×844 (Kiosk zusätzlich 480×48
 
 Kein waagerechtes Scrollen der Seite in einer Ansicht (`scrollWidth` ≤ Fensterbreite).
 
+Grenzen dieser Prüfung, ehrlich:
+
+- Ladezustand: Die 3-Sekunden-Verzögerung traf schon die Anmeldung; die Ladebilder zeigen deshalb nur das
+  nackte „Lade …“ (U16), nie den Ladezustand einer einzelnen Seite. Das ist nicht geprüft.
+- Screenreader: nicht geprüft.
+- Der Dialog „Zugang ausstellen“ (Kiosk-Zugänge) fehlte in der ersten Aufnahme (falscher Schaltflächenname);
+  er ist in der zweiten Runde nachgeholt (`dlg-kiosk-zugang-*`).
+- Die Bilder `raw2/zst-fehler-*` und `raw2/zst-offline-*` sind ungültig (die Fehlersimulation traf nicht);
+  gültig sind die Aufnahmen aus der zweiten Runde (`raw3`).
+
 ### Ergebnis ohne Befund
 
 - Tastatur: Auf allen geprüften Seiten hat jedes erreichbare Element einen sichtbaren Fokus; es gibt einen
   Sprunglink „Zum Inhalt“; die Fokusfalle der Dialoge hält, Escape schließt, der Fokus kehrt auf die
   auslösende Schaltfläche zurück (auch bei der reinen Symbolschaltfläche „Darstellung ändern“).
-- Fehlerzustand: Raum und Startseite zeigen eine Meldung mit „Erneut versuchen“. Offline: ein deutliches
-  Banner („Verbindung unterbrochen“), Schaltflächen gesperrt, bei einem Versuch der Hinweis, dass der
-  Ausgang unklar ist.
+- Fehlerzustand: Start, Raum, Plan und Verlauf zeigen eine Meldung mit „Erneut versuchen“. Die Geräteseite
+  zeigt nur „Interner Fehler“ ohne Knopf (U22), und ein Fehler ohne JSON-Antwort erscheint auf Englisch (U20).
+  Offline: ein deutliches Banner („Verbindung unterbrochen“), Schaltflächen gesperrt, bei einem Versuch der
+  Hinweis, dass der Ausgang unklar ist.
 - Leere Instanz: Start („Erste Zone anlegen“), Geräte („Noch kein Gerät bekannt“) und Kiosk-Zugänge sind
   erklärt. Einrichtung: Pflichtfelder, Fehler je Feld, Reihenfolge der Felder stimmt.
 - Wohnungssicht: gleiche Ansichten wie die Verwaltung mit weniger Menüpunkten, beide Themen sauber.
@@ -73,16 +84,21 @@ Kein waagerechtes Scrollen der Seite in einer Ansicht (`scrollWidth` ≤ Fenster
 
 | Nr | Schwere | Ort | Beobachtung | Bild | Stand |
 |---|---|---|---|---|---|
-| U11 | Mittel | Raumseite, Notbetrieb-Hinweis | Überschrift und Erklärung laufen in einem Absatz („… taktet 10/30 min Der Raumfühler …“). | `u11-notbetrieb-vorher.png` | behoben |
-| U12 | Nit | Token ausstellen | „Nur lesen· 3 Rechte“: Leerzeichen vor dem Mittelpunkt fehlt (gleiche Ursache wie U8). | `u12-token-vorher.png` | behoben |
-| U13 | Nit | Raum löschen | „1 Zuordnungen von Geräten“, „1 Übersteuerungen“: Mehrzahl bei einem Posten. | `u13-raum-loeschen-vorher.png` | behoben |
+| U11 | Mittel | Raumseite, Notbetrieb-Hinweis | Überschrift und Erklärung laufen in einem Absatz („… taktet 10/30 min Der Raumfühler …“). | `u11-notbetrieb-vorher.png`, `u11-notbetrieb-nachher-*.png` | behoben |
+| U12 | Nit | Token ausstellen | „Nur lesen· 3 Rechte“: Leerzeichen vor dem Mittelpunkt fehlt (gleiche Ursache wie U8). | `u12-token-vorher.png`, `u12-token-nachher-*.png` | behoben |
+| U13 | Nit | Raum löschen | „1 Zuordnungen von Geräten“, „1 Übersteuerungen“: Mehrzahl bei einem Posten. Nachher steht „1 Gerätezuordnung“. | `u13-raum-loeschen-vorher.png`, `u13-raum-loeschen-nachher-*.png` | behoben |
 | U14 | Mittel | Leere Anlage: Wochenpläne, Verlauf | „Keine Räume sichtbar“ ohne nächsten Schritt; der Verlauf sagt „Für dein Konto sind keine Räume sichtbar“, obwohl es gar keine Räume gibt. Die Startseite führt dagegen mit „Erste Zone anlegen“. | `u14-leer-wochenplaene.png`, `u14-leer-verlauf.png` | offen |
 | U15 | Nit | Darstellung | „Glow“ ist das einzige englische Wort im Dialog; die Akzentfarben enthalten zwei fast gleiche Orange und zwei Violett. | `u15-darstellung.png` | offen |
 | U16 | Nit | Ladezustand (alle Seiten) | Solange die Anmeldung lädt, steht nur grau „Lade …“ oben links, ohne Seitenrahmen. | `u16-laden.png` | offen |
 | U17 | Nit | 390 px, Raum „Technik“ | In „Regelentscheidung“ sitzt die Zeile „Ergebnis ?“ tiefer als ihr Wert, die anderen Zeilen stehen auf einer Linie. | `u17-technik-ergebnis.png` | offen |
 | U18 | Prüfen | Verbund | Einmal `HTTP 500` auf `/ui-api/operation` beim Laden (390 px, dunkel); in den drei anderen Aufnahmen derselben Seite nicht. Ursache unbekannt. | `u18-verbund.png` | offen |
+| U19 | Hoch | Raumseite (Verwaltung), Technik, Sensor | Bei Notbetrieb zeigt der Sensor „Status: In Ordnung, Messwert hängt: nein“, direkt darunter steht „Der Raumfühler meldet gerade keinen Wert“, und die Regelentscheidung sagt „Sollwert erreicht“, obwohl der Boden taktet. Nur die Wohnungssicht berücksichtigt `measurement_stale`. | `u19-sensor-widerspruch.png` | offen |
+| U20 | Mittel | Jeder Fehler ohne JSON-Antwort (Beispiel Verbund) | „Internal Server Error“ auf Englisch; andere Seiten sagen „Interner Fehler“. Ursache ist der Rückfall auf `response.statusText` (`frontend/src/lib/api.ts`, `lib/kiosk/client.ts`). Der einmalige 500 selbst bleibt U18. | `u20-internal-server-error.png` | offen |
+| U21 | Mittel | Leere Anlage, Start → Räume | Die Startseite sagt „Zone“ („Erste Zone anlegen“), der Knopf führt auf „Räume“ mit „Raum anlegen“; zwei Wörter für dasselbe auf dem Einstiegsweg. Der Soll für U14 (Link „Erste Zone anlegen“) darf das nicht verbreiten. | `u21-zone-raum.png` | offen |
+| U22 | Mittel | Fehlerzustand Geräte | „Interner Fehler“ ohne „Erneut versuchen“ und ohne nächsten Schritt; Start, Raum, Plan und Verlauf haben den Knopf. | `u22-geraete-fehler.png` | offen |
+| U23 | Mittel | Dialog „Raum anlegen“ | Das erste Pflichtfeld ist „Technischer Name“ („feste Kennung“) ohne Beispiel und ohne Formatangabe, vor dem Anzeigenamen. | `u23-technischer-name.png` | offen |
 
-U8 (Leerzeichen vor dem Mittelpunkt, Räume) ist dieselbe Fehlerklasse wie U12; die Ursache (Svelte
+U8 (Leerzeichen vor dem Mittelpunkt, Räume) ist dieselbe Fehlerklasse wie U12 (Vermutung, nicht im Bild gesehen: dasselbe Muster steht noch in `TokensPage.svelte:137`, `GrantPicker.svelte:47-48`, `CopyPanel.svelte:85`, `ControllersPage.svelte:185/212/246`, `PlantPage.svelte:94`, `DataFlowPanel.svelte:89`); die Ursache (Svelte
 entfernt das Leerzeichen am Anfang eines Elements) bleibt dort offen und ist hier nur für die Tokens behoben.
 
 ### Behobene Punkte, Tests (Teil 2)
@@ -91,3 +107,16 @@ entfernt das Leerzeichen am Anfang eines Elements) bleibt dort offen und ist hie
 - U12: `browser_tests/test_ux_mobile.py::test_token_presets_keep_the_space_before_the_rights_count`.
 - U13: `frontend/tests/zones-logic.test.ts` „impactLines: bei genau einem Posten steht die Einzahl“;
   der Satz „dass dieser Eintrag verloren geht“ bei genau einem Eintrag steht im Dialog selbst.
+- U13 (Nachbesserung): Einzahl „1 Gerätezuordnung“ statt „1 Zuordnung von Geräten“
+  (`frontend/tests/zones-logic.test.ts`, gleicher Test).
+
+### Rot-Beleg der Textfix-Tests
+
+Jeder Test lief vor der Umsetzung rot, auf dem alten Bau (Lauf `rot2.log`, Frontendlauf `npm test`):
+
+- U11: `test_emergency_headline_stands_on_its_own_line[1280]` und `[390]`: `AssertionError: assert 'inline' == 'block'`.
+- U12: `test_token_presets_keep_the_space_before_the_rights_count`: `assert 'Nur lesen · ' in '… Nur lesen· 3 Rechte …'`.
+- U13: `impactLines: bei genau einem Posten steht die Einzahl` schlug fehl (`npm test`: ✖), die Umbenennung zu
+  „Gerätezuordnung“ wieder erst rot, dann grün.
+
+Die Logs liegen ausserhalb des Repositories: `/Users/linolaske/.t3/worktrees/thermoctl/ux-rest-bilder/logs/`.

@@ -83,7 +83,7 @@ export function impactLines(impact: DeleteImpact): ImpactLine[] {
   // [Anzahl, Einzahl, Mehrzahl]
   const all: [number, string, string][] = [
     [impact.schedule_points, 'Schaltpunkt im Wochenplan', 'Schaltpunkte im Wochenplan'],
-    [impact.devices, 'Zuordnung von Geräten', 'Zuordnungen von Geräten'],
+    [impact.devices, 'Gerätezuordnung', 'Gerätezuordnungen'],
     [impact.setpoints, 'Temperatur je Modus', 'Temperaturen je Modus'],
     [impact.overrides, 'Übersteuerung', 'Übersteuerungen'],
     [impact.shadow_decisions, 'Aufgezeichnete Regelentscheidung', 'Aufgezeichnete Regelentscheidungen'],
