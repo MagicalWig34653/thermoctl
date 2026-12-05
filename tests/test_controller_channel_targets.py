@@ -205,7 +205,7 @@ def test_channels_without_a_place_on_the_page_are_listed_and_can_be_removed(
     # Bediengerät, dessen Feld verschwunden ist.
     panel = _controller(session, world, "wandanzeige")
     _stored(session, panel, "weg", "zone_setpoint", world)
-    # Lesekanal eines Geräts ohne Rolle: Er wirkt weiter.
+    # Lesekanal eines Geräts ohne Rolle: Er bleibt gemeldet.
     loose = create_device(session, "ohne-zuordnung")
     reading = _stored(session, loose, "dial", "zone_setpoint", world, "read")
 
@@ -224,7 +224,7 @@ def test_channels_without_a_place_on_the_page_are_listed_and_can_be_removed(
     _fehler(_call(client, "POST", "/ui-api/controllers/channel/remove", {"channel_id": reading.id}), 404, "not_found")
     everywhere = client_als([("device.read", None), ("device.manage", None), ("zone.read", None)])
     entry = {o["device_name"]: o for o in _page(everywhere)["orphaned"]}["ohne-zuordnung"]
-    assert entry["direction"] == "read" and "wirkt weiter" in entry["note"]
+    assert entry["direction"] == "read" and "wirkt wieder, sobald" in entry["note"]
 
 
 def test_a_foreign_or_read_only_channel_cannot_be_removed(
@@ -300,3 +300,99 @@ def test_the_page_says_that_nothing_is_published_to_an_external_device(
     (controller,) = [c for c in body["controllers"] if c["id"] == display.id]
     (channel,) = controller["channels"]
     assert channel["note"] == NOT_SENT_EXTERNAL
+
+
+# -- Nachforderung Abnahme f-382ad803 ----------------------------------------------------
+
+
+def _property_json(body: dict[str, Any], device: Device, name: str) -> dict[str, Any]:
+    (controller,) = [c for c in body["controllers"] if c["id"] == device.id]
+    (found,) = [p for p in controller["properties"] if p["name"] == name]
+    return dict(found)
+
+
+def test_the_page_offers_only_sources_the_field_would_accept(
+    client_als: Als, world: World, session: Session
+) -> None:
+    valve = _controller(session, world, "ventil-regler", "thermostat")
+    _field(session, valve, "occupied_heating_setpoint")
+    display = _controller(session, world, "wandanzeige")
+    _field(session, display, "display_value")
+    _field(session, display, "remote_humidity", "%")
+    body = _page(_manage(client_als, world.a))
+    moving = _property_json(body, valve, "occupied_heating_setpoint")
+    assert moving["write_kinds"] == ["fixed"]
+    assert "Ventil" in moving["write_hint"] and "Fester Wert" in moving["write_hint"]
+    plain = _property_json(body, display, "display_value")
+    assert plain["write_kinds"] == ["sensor_temperature", "zone_temperature", "zone_setpoint", "fixed"]
+    assert plain["write_hint"] is None
+    humidity = _property_json(body, display, "remote_humidity")
+    assert humidity["write_kinds"] == ["sensor_humidity", "fixed"]
+    assert humidity["write_hint"] is None  # kein „passt nicht“ unter einem richtigen Feld
+
+
+def test_where_nothing_may_be_written_no_source_is_offered(
+    client_als: Als, world: World, session: Session
+) -> None:
+    display = _controller(session, world, "wandanzeige")
+    _field(session, display, "display_value")
+    _assign(session, world.a, display, "actuator")
+    entry = _property_json(_page(_manage(client_als, world.a)), display, "display_value")
+    assert entry["write_kinds"] == []
+    assert "Geräte & Zuordnung" in entry["write_hint"] and world.a.display_name in entry["write_hint"]
+
+
+def test_a_blocked_channel_says_where_it_can_be_changed(
+    client_als: Als, world: World, session: Session
+) -> None:
+    display = _controller(session, world, "wandanzeige")
+    _field(session, display, "remote_temperature")
+    _stored(session, display, "remote_temperature", "sensor_temperature", world)
+    _assign(session, world.a, display, "actuator")
+    body = _page(_manage(client_als, world.a))
+    (controller,) = [c for c in body["controllers"] if c["id"] == display.id]
+    note = controller["channels"][0]["note"]
+    assert "Geräte & Zuordnung" in note and world.a.display_name in note and "als Aktor" in note
+
+
+@pytest.mark.parametrize(
+    ("name", "label"),
+    [("remote_temperature", "Anzeige: Temperatur"), ("unbekannt_xy", "Feld ohne deutschen Namen")],
+)
+def test_the_list_names_the_field_in_german(
+    client_als: Als, world: World, session: Session, name: str, label: str
+) -> None:
+    former = create_device(session, "frueher")
+    _assign(session, world.a, former, "actuator")
+    _field(session, former, name)
+    _stored(session, former, name, "sensor_temperature", world)
+    (entry,) = _page(_manage(client_als, world.a))["orphaned"]
+    assert entry["field_label"] == label
+    assert "Geräte & Zuordnung" in entry["note"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "unit", "step"),
+    [
+        ("zone_setpoint", None, "Wähle"),
+        ("fixed", "°C", "Trage"),
+    ],
+)
+def test_a_rejection_says_what_to_do_next(
+    session: Session, world: World, kind: str, unit: str | None, step: str
+) -> None:
+    device = _controller(session, world, "wandanzeige")
+    _field(session, device, "feld", unit)
+    with pytest.raises(ControllerChannelError, match=step):
+        _configure(session, world, device, "feld", kind)
+
+
+def test_a_device_without_any_role_is_told_to_become_a_controller_again(
+    client_als: Als, world: World, session: Session
+) -> None:
+    former = create_device(session, "ohne-rolle")
+    _field(session, former, "remote_temperature")
+    _stored(session, former, "remote_temperature", "sensor_temperature", world)
+    everywhere = client_als([("device.read", None), ("device.manage", None), ("zone.read", None)])
+    (entry,) = _page(everywhere)["orphaned"]
+    assert "wieder als Bediengerät zuordnen" in entry["note"]

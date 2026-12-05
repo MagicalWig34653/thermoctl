@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { kioskStatus } from '../src/lib/kiosk/logic.ts';
 import type { KioskRoom } from '../src/lib/kiosk/types.ts';
 import { connectionState } from '../src/lib/status-words.ts';
-import { roomStatus } from '../src/lib/rooms/logic.ts';
+import { roomStatus, windowStatusLabel } from '../src/lib/rooms/logic.ts';
 import type { Room } from '../src/lib/rooms/types.ts';
 
 interface Case {
@@ -28,7 +28,7 @@ const CASES: Case[] = [
   { name: 'Fenster offen', expected: 'Fenster offen', open: true },
   { name: 'virtuelles Fenster', expected: 'Fenster vermutlich offen (Temperaturverlauf)', open: true, virtual: true },
   { name: 'virtuelles Fenster ohne Wirkung', expected: 'Fenster vermutlich offen (Temperaturverlauf)', virtual: true },
-  { name: 'virtuelles Fenster mit Alarm', expected: 'Fenster vermutlich offen (Temperaturverlauf) · Alarm', virtual: true, alarm: true },
+  { name: 'virtuelles Fenster mit Alarm', expected: 'Fenster vergessen · vermutlich offen (Temperaturverlauf)', virtual: true, alarm: true },
   { name: 'vergessenes Fenster', expected: 'Fenster vergessen', open: true, alarm: true },
   { name: 'Fühlerstörung', expected: 'Fühler: Veraltet', sensor: 'Veraltet' },
 ];
@@ -77,4 +77,13 @@ test('Verbindungen: jeder Zustand des Servers hat ein deutsches Wort (Karte 4FD7
     ['Läuft', 'Eingerichtet', 'Ausgeschaltet', 'Nicht bereit', 'Startet', 'Gestoppt', 'Fehler'],
   );
   assert.deepEqual(connectionState('kaputt'), { text: 'kaputt', tone: 'warn' });
+});
+
+test('Fensterzeile der Raumseite und Statuswort nennen den Alarm gleich', () => {
+  const sensor = (patch: object) => ({ window_open: true, window_open_by_temperature: false, window_alarm: true, ...patch }) as Room['sensor'];
+  assert.equal(windowStatusLabel(sensor({})), 'vergessen');
+  assert.equal(windowStatusLabel(sensor({ window_open_by_temperature: true })), 'vergessen · vermutlich offen (Temperaturverlauf)');
+  assert.equal(windowStatusLabel(sensor({ window_alarm: false })), 'offen');
+  assert.equal(windowStatusLabel(sensor({ window_alarm: false, window_open: false })), 'geschlossen');
+  assert.equal(windowStatusLabel(sensor({ window_alarm: false, window_open: null })), 'unbekannt');
 });

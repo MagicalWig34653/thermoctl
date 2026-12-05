@@ -29,10 +29,18 @@ export interface RoomFacts {
   wouldHeat: boolean | null;
 }
 
-export function windowWord(room: Pick<RoomFacts, 'windowOpen' | 'windowByTemperature' | 'windowAlarm'>): string | null {
-  if (room.windowByTemperature) return `Fenster ${VIRTUAL_WINDOW_LABEL}${room.windowAlarm ? ' · Alarm' : ''}`;
-  if (room.windowAlarm) return 'Fenster vergessen';
-  return room.windowOpen ? 'Fenster offen' : null;
+type WindowFacts = Pick<RoomFacts, 'windowOpen' | 'windowByTemperature' | 'windowAlarm'>;
+
+/** Zustand eines Fensters ohne das Wort „Fenster“ (Zeile der Raumseite). Der Alarm heißt überall „vergessen“. */
+export function windowValue(room: WindowFacts): string | null {
+  if (room.windowByTemperature) return room.windowAlarm ? `vergessen · ${VIRTUAL_WINDOW_LABEL}` : VIRTUAL_WINDOW_LABEL;
+  if (room.windowAlarm) return 'vergessen';
+  return room.windowOpen ? 'offen' : null;
+}
+
+export function windowWord(room: WindowFacts): string | null {
+  const value = windowValue(room);
+  return value === null ? null : `Fenster ${value}`;
 }
 
 /** Reihenfolge: Notbetrieb vor Fühler vor Fenster vor Betriebsart „Aus“ vor Heizanforderung.
