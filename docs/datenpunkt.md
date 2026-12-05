@@ -55,7 +55,10 @@ dem alten Abbild entsteht zwar ein gültiger Datenpunkt, aber kein Update-Fenste
    Rückfall die Sperre auf und schließt das Update-Fenster (unten). Der Befehl
    öffnet selbst kein Funkfenster. Er liest dafür die Datenbankkonfiguration und
    endet bei MariaDB mit Code 1, solange der Server nicht erreichbar ist (die
-   Sperre ist dann schon aufgehoben; Aufruf wiederholen).
+   Sperre ist dann schon aufgehoben; Aufruf wiederholen). Nicht erreichbar ist
+   auch ein Server, der die Verbindung annimmt und nicht antwortet: Die
+   Vorprüfung gibt nach 10 s auf, ebenso bei `erstellen` und
+   `wiederherstellen`.
 
 Auf einem verwalteten Gateway nutzen alle Anlernaufrufe
 `kopplung oeffnen --sekunden 60` mit derselben Ablage. Das Gateway muss die

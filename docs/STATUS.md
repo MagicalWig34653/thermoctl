@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
+  antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
+  Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
 - **Stellprobe aus der Ferne (Karte E5305D78):** `POST`/`GET /api/v1/control-probe`
   (Recht `control.probe`, anlagenweit, in keinem Preset; das Token des Fleet-Agenten braucht es
   zusätzlich zu `health.read`). Ein gewöhnlicher Ein/Aus-Ausgang (Zigbee2MQTT/Meross, kein
