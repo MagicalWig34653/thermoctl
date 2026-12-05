@@ -98,6 +98,7 @@ from thermoctl.domain.wall_controller_channels import (
     display_companions,
     echoed,
     may_be_written,
+    write_block,
 )
 from thermoctl.domain.zone_settings import PARAMETERS, ControlParameters, control_parameters
 from thermoctl.integrations.actuators import (
@@ -1827,8 +1828,9 @@ async def _send_controller_channels(
     for channel, kind, device in rows:
         # Second check, deliberately the same function as at creation time: a role
         # can change after the channel has been set up.
-        if not may_be_written(session, device):
-            log.error("Unsicherer Schreibkanal wird nicht gesendet", extra={"geraet": device.display_name})
+        blocked = write_block(session, device, channel.property_name, kind.code)
+        if blocked is not None:
+            log.error("Unsicherer Schreibkanal wird nicht gesendet", extra={"geraet": device.display_name, "merkmal": channel.property_name, "grund": blocked})
             continue
         value = channel_value(session, channel, kind, now)
         if value is None or state.controller_values.get(channel.id) == value:
@@ -1886,6 +1888,8 @@ async def send_display_values_on_report(
         )
         .order_by(ControllerChannel.property_name)
     ):
+        if write_block(session, device, channel.property_name, kind.code) is not None:
+            continue
         value = channel_value(session, channel, kind, now)
         if value is None or echoed(session, device_id, channel.property_name, value):
             continue

@@ -102,6 +102,18 @@
     );
   }
 
+  function removeChannel(where: string, id: number) {
+    return run(
+      where,
+      async () => {
+        const next = await client.removeChannel(id);
+        delete drafts[where]; // sonst stünde die entfernte Belegung weiter im Formular
+        return next;
+      },
+      'Kanal entfernt.',
+    );
+  }
+
   // -- Tasten ------------------------------------------------------------------------------
   const buttonDraft = (d: Controller, action: string) => buttons[bkey(d, action)];
   function saveButton(d: Controller, action: string) {
@@ -116,6 +128,18 @@
   <p class="text-muted-foreground">Je Merkmal: was vom Gerät ankommt und was thermoctl dorthin sendet, dazu die Belegung der Tasten.</p>
 </header>
 
+{#snippet warning(d: Controller, prop: string, dir: 'read' | 'write')}
+  {@const c = channelOf(d, prop, dir)}
+  {#if c?.note}
+    <div class="grid justify-items-start gap-2" data-testid="channel-note">
+      <Notice tone="warn">Gespeichert: {kindLabel(c.kind)}. {c.note}</Notice>
+      {#if c.removable}
+        <Button variant="outline" disabled={busy} onclick={() => removeChannel(key(d, prop, dir), c.id)}>Kanal entfernen</Button>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
 {#if loadError && !data}
   <Notice tone="error">{loadError}</Notice>
 {:else if !data}
@@ -124,6 +148,26 @@
   {#if loadError}<div class="mb-3"><Notice tone="error">{loadError}</Notice></div>{/if}
   {#if !data.controllers.length}
     <p class="text-muted-foreground">Noch kein Bediengerät ist einem sichtbaren Raum zugeordnet.</p>
+  {/if}
+  {#if notice?.where === 'orphaned'}<div class="mb-3"><Notice tone={notice.tone}>{notice.text}</Notice></div>{/if}
+  {#if data.orphaned.length}
+    <section class="mb-6 grid gap-2 rounded-xl border bg-card p-4" aria-labelledby="orphaned-title" data-testid="orphaned">
+      <h2 id="orphaned-title" class="m-0">Kanäle ohne Platz auf dieser Seite</h2>
+      <p class="m-0 text-sm text-muted-foreground">Noch gespeichert, aber das Gerät ist kein Bediengerät mehr oder meldet das Feld nicht mehr. thermoctl löscht sie nicht von selbst.</p>
+      {#each data.orphaned as o (o.id)}
+        <div class="grid justify-items-start gap-2 rounded-lg border p-3" data-testid="orphan">
+          <div class="min-w-0 font-medium wrap-anywhere">{o.device_name} · {o.property_name}
+            <div class="text-sm font-normal text-muted-foreground">{o.direction === 'write' ? 'Hingeschickt' : 'Kommt an'}: {kindLabel(o.kind)}</div>
+          </div>
+          <Notice tone="warn">{o.note}</Notice>
+          {#if o.manageable}
+            <Button variant="outline" disabled={busy} onclick={() => removeChannel('orphaned', o.id)}>Kanal entfernen</Button>
+          {:else}
+            <p class="m-0 text-sm text-muted-foreground">Nur Ansicht – zum Entfernen fehlt das Recht, Geräte zu verwalten.</p>
+          {/if}
+        </div>
+      {/each}
+    </section>
   {/if}
   <div class="grid gap-6">
     {#each data.controllers as d (d.id)}
@@ -151,6 +195,7 @@
               {:else}
                 <div class="text-sm">{channelOf(d, p.name, 'read') ? kindLabel(channelOf(d, p.name, 'read')!.kind) : 'Nicht belegt'}</div>
               {/if}
+              {@render warning(d, p.name, 'read')}
               {#if notice?.where === key(d, p.name, 'read')}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
             </div>
           {:else}
@@ -182,6 +227,7 @@
               {:else}
                 <div class="text-sm">{channelOf(d, p.name, 'write') ? kindLabel(channelOf(d, p.name, 'write')!.kind) : 'Nicht belegt'}</div>
               {/if}
+              {@render warning(d, p.name, 'write')}
               {#if notice?.where === key(d, p.name, 'write')}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
             </div>
           {:else}

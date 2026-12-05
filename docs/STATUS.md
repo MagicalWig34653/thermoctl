@@ -6,6 +6,14 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   ganz hineinpasst (Name + Temperatur, dann Temperatur, dann „17°“, sonst nur Farbe), nie abgeschnitten
   (`frontend/src/lib/schedule/fit.ts`). Zeit, Modus und Temperatur stehen im Tooltip; Antippen öffnet die Details.
   Test `browser_tests/test_week_plan_short_labels.py` (nur lokal).
+- **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
+  Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
+  Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
+  stehen mit Grund auf „Bediengeräte“, Kanäle ohne Gerät oder Feld dort gesammelt; Entfernen von
+  Hand (`POST /ui-api/controllers/channel/remove`). Fester Wert und Lesekanäle unverändert.
+  Test: `tests/test_controller_channel_targets.py`, Browser
+  `browser_tests/test_controller_channel_targets.py`.
+
 - **Raumkarte spricht wie der Kiosk (Karte 7F06CDBB):** Beide nehmen ihre Statuswörter aus
   `frontend/src/lib/status-words.ts` (Notfallstufe, Fühler, Fenster offen/vergessen/vermutlich
   offen, Betriebsart Aus, Noch nicht entschieden, Heizanforderung, Im Ziel, Keine
@@ -87,8 +95,7 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   sofern das Feld eine Einheit meldet), mit dem Grund im Klartext. Luftfeuchtigkeit geht dort
   zusätzlich nur an einen Anzeige-Eingang (`display_input_kind`, dieselbe Regel wie die Karte:
   `remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil
-  eines nur als Bediengerät eingetragenen Thermostats; Temperatur bleibt wie ausgeliefert. Schon
-  gespeicherte Kanäle bleiben, die Prüfung greift beim Anlegen und Ändern. Ein unbelegtes Schreibfeld steht dort auf
+  eines nur als Bediengerät eingetragenen Thermostats. Ein unbelegtes Schreibfeld steht dort auf
   „Nicht belegt“; ohne gewählte Quelle bleibt Speichern gesperrt (`frontend/src/lib/devices/channel-draft.ts`).
   Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
   ein Schreibkanal des Bediengeräts (Rolle `controller` kommt automatisch dazu, nie `actuator`);

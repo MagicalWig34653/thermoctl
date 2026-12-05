@@ -1036,8 +1036,8 @@ def test_a_sensor_channel_is_refused_where_the_field_expects_another_unit(sessio
             configure_channel(session, eink, prop, "write", kind, source_device_id=world.sensor.id)
         assert str(refused.value) == WRONG_UNIT[(kind, unit)], prop
     assert _channels(session, eink) == []
-    # Passende Einheit geht weiterhin; ein Feld ohne Einheit prüft niemand gegen eine Einheit.
-    # Eine Luftfeuchtigkeit geht trotzdem nur an die Feuchte-Anzeige (Nachbesserung S1b).
+    # Passende Einheit geht weiterhin; ein Feld ohne Einheit nimmt keinen Fühlerwert (Karte
+    # 1EBA8B21). Eine Luftfeuchtigkeit geht nur an die Feuchte-Anzeige (Nachbesserung S1b).
     session.add(DeviceProperty(device_id=eink.id, name="display_value", value_type="numeric",
                                is_readable=True, is_writable=True))
     session.flush()
@@ -1045,9 +1045,9 @@ def test_a_sensor_channel_is_refused_where_the_field_expects_another_unit(sessio
         configure_channel(session, eink, "display_value", "write", "sensor_humidity", source_device_id=world.sensor.id)
     configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
     configure_channel(session, eink, "remote_humidity", "write", "sensor_humidity", source_device_id=world.sensor.id)
-    configure_channel(session, eink, "display_value", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    with pytest.raises(ControllerChannelError, match="keine Einheit"):
+        configure_channel(session, eink, "display_value", "write", "sensor_temperature", source_device_id=world.sensor.id)
     assert [(c[0], c[2]) for c in _channels(session, eink)] == [
-        ("display_value", "sensor_temperature"),
         ("remote_humidity", "sensor_humidity"),
         ("remote_temperature", "sensor_temperature"),
     ]
