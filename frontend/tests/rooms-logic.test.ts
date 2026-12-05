@@ -58,7 +58,7 @@ test('roomStatus: Reihenfolge Sensor, Fenster, Aus, Heizanforderung', () => {
   assert.equal(roomStatus(room({ decision: { ...room().decision!, would_heat: false } })).kind, 'idle');
   assert.equal(roomStatus(room({ temperature_c: null })).kind, 'sensor');
   const broken = room({ sensor: { ...room().sensor, status_code: 'timeout', status_label: 'Zeitüberschreitung' } });
-  assert.deepEqual(roomStatus(broken), { kind: 'sensor', label: 'Zeitüberschreitung', attention: true });
+  assert.deepEqual(roomStatus(broken), { kind: 'sensor', label: 'Fühler: Zeitüberschreitung', attention: true });
   assert.equal(roomStatus(room({ sensor: { ...room().sensor, window_open: true } })).kind, 'window');
   assert.equal(roomStatus(room({ operating_mode: { code: 'off', label: 'Aus' } })).kind, 'off');
   assert.equal(roomStatus(room({ decision: null })).kind, 'unknown');
@@ -119,7 +119,7 @@ test('veralteter Messwert: Anlagensicht nennt den Gerätezustand, Wohnungssicht 
     sensor: { ...room().sensor, status_code: 'veraltet', status_label: 'Zeitüberschreitung' },
   });
   // Anlagensicht wie bisher
-  assert.deepEqual(roomStatus(stale), { kind: 'sensor', label: 'Zeitüberschreitung', attention: true });
+  assert.deepEqual(roomStatus(stale), { kind: 'sensor', label: 'Fühler: Zeitüberschreitung', attention: true });
   assert.match(measurementLine(stale).text, /^Zeitüberschreitung vor 2 Min\.$/);
   assert.equal(measurementLine(stale).problem, true);
   // Wohnungssicht: kein Gerätewort, Entscheidung bleibt sichtbar, kein Alarm

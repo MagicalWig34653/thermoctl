@@ -2,6 +2,11 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Raumkarte spricht wie der Kiosk (Karte 7F06CDBB):** Beide nehmen ihre Statuswörter aus
+  `frontend/src/lib/status-words.ts` (Notfallstufe, Fühler, Fenster offen/vergessen/vermutlich
+  offen, Betriebsart Aus, Noch nicht entschieden, Heizanforderung, Im Ziel, Keine
+  Heizanforderung). `/ui-api/rooms` liefert dazu `emergency.stage_label`, `/kiosk-api`
+  `window_open_by_temperature` und `window_alarm` (nur ergänzt).
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
   (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
   entschieden). Notfallstufen, Fühler, fehlender Messwert und offenes Fenster stehen mit
@@ -10,8 +15,7 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Die Legende erklärt den Punkt mit denselben Wörtern wie der Status. Am Panel und unter 600 px
   liegen Ansicht und Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit;
   die Zeile „Soll …“ auf der Kachel hat 7,4:1 Kontrast. `/kiosk-api` liefert dazu `mode_code`,
-  `window_open` und `emergency.stage_label` (nur ergänzt). Die Raumkarte der Hauptoberfläche
-  sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte). Test: `tests/test_kiosk_api.py`,
+  `window_open` und `emergency.stage_label` (nur ergänzt). Test: `tests/test_kiosk_api.py`,
   `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
 - **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main`, sonst über den Pull Request;
   Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).

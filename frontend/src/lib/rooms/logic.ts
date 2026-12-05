@@ -3,6 +3,7 @@
 
 import { ApiError } from '../api';
 import { roleLabel } from '../cluster-role';
+import { statusOf, VIRTUAL_WINDOW_LABEL, type RoomStatus } from '../status-words';
 import { parseTemperatureInput, sameTemperature } from './decimal';
 import type { Actions, Actuation, DaySegment, ModeSetpoint, Room, RoomDetail } from './types';
 
@@ -69,19 +70,8 @@ export function nowPercent(nowFraction: number): number {
 
 // -- Zustand eines Raums ---------------------------------------------------------------------
 
-export type RoomStatusKind = 'sensor' | 'window' | 'off' | 'heating' | 'idle' | 'unknown';
-
-export interface RoomStatus {
-  kind: RoomStatusKind;
-  label: string;
-  /** Warnzustand (Störung, Fenster): wird auffälliger gezeichnet. */
-  attention: boolean;
-}
-
 /** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */
 export const STALE_MEASUREMENT_NOTICE = 'Messwert möglicherweise nicht aktuell – die Heizung regelt weiter.';
-
-const VIRTUAL_WINDOW_LABEL = 'vermutlich offen (Temperaturverlauf)';
 
 export function windowStatusLabel(sensor: Room['sensor']): string {
   if (sensor.window_open_by_temperature) {
@@ -112,29 +102,24 @@ export function virtualWindowNotice(room: Room, badgeShowsWindow: boolean): stri
   return `Fenster ${windowStatusLabel(room.sensor)}. ${heating}`;
 }
 
-/** Ein Wort für die Karte. Reihenfolge: Sensorstörung vor Fenster vor Aus vor Heizanforderung.
- *  „Heizanforderung“ ist eine Entscheidung (`decision.would_heat`), kein gemeldeter Schaltzustand.
+/** Status für Karte und Raumseite, mit den Wörtern des Kiosks (`status-words.ts`).
  *  In der Wohnungssicht (`tenant`) ist ein veralteter Messwert keine Störung der Karte: Er steht
  *  als neutraler Hinweis daneben (`measurementLine`), die Entscheidung bleibt sichtbar. */
 export function roomStatus(room: Room, tenant = false): RoomStatus {
   const neutralStale = tenant && room.measurement_stale && room.temperature_c !== null;
-  if (!neutralStale && (room.temperature_c === null || room.sensor.status_code !== 'ok')) {
-    return { kind: 'sensor', label: room.sensor.status_code === 'ok' ? 'Kein Messwert' : room.sensor.status_label, attention: true };
-  }
-  if (room.sensor.window_open_by_temperature) {
-    return { kind: 'window', label: `Fenster ${windowStatusLabel(room.sensor)}`, attention: true };
-  }
-  if (room.sensor.window_alarm) {
-    return { kind: 'window', label: 'Fenster vergessen', attention: true };
-  }
-  if (room.sensor.window_open) {
-    return { kind: 'window', label: 'Fenster offen', attention: true };
-  }
-  if (room.operating_mode.code === 'off') return { kind: 'off', label: room.operating_mode.label, attention: false };
-  if (room.decision === null) return { kind: 'unknown', label: 'Keine Entscheidung', attention: false };
-  return room.decision.would_heat
-    ? { kind: 'heating', label: 'Heizanforderung', attention: false }
-    : { kind: 'idle', label: 'Im Ziel', attention: false };
+  const sensor = room.sensor;
+  return statusOf({
+    emergencyLabel: room.emergency?.stage_label ?? null,
+    sensorLabel: neutralStale || (sensor?.status_code ?? 'ok') === 'ok' ? null : sensor.status_label,
+    temperature: room.temperature_c,
+    setpoint: room.setpoint?.temperature_c,
+    windowOpen: sensor?.window_open === true,
+    windowByTemperature: sensor?.window_open_by_temperature,
+    windowAlarm: sensor?.window_alarm,
+    modeCode: room.operating_mode?.code,
+    modeLabel: room.operating_mode?.label,
+    wouldHeat: room.decision?.would_heat ?? null,
+  });
 }
 
 /** Zeile unter der Ist-Temperatur. Wohnungssicht und veralteter Wert: neutraler Hinweis statt

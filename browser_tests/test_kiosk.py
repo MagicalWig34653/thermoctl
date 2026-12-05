@@ -12,7 +12,7 @@ from playwright.sync_api import Browser, expect
 from sqlalchemy import select
 
 from browser_tests import seed
-from browser_tests.conftest import LiveServer, _record_console_error
+from browser_tests.conftest import LiveServer, _record_console_error, sign_in
 from tests.helpers import sensor_status_of
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.state import ShadowDecision, ZoneState
@@ -171,5 +171,36 @@ def test_the_panel_explains_its_status_and_leaves_room_for_the_rooms(
     expect(page.get_by_test_id("kiosk-status").filter(has_text=re.compile("^Aus$"))).to_have_count(
         0
     )
+    context.close()
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_room_card_and_kiosk_use_the_same_status_words(
+    browser: Browser, live_server: LiveServer, scheme: Literal["light", "dark"]
+) -> None:
+    """Karte 7F06CDBB: derselbe Raum heißt auf der Raumkarte wie auf der Kiosk-Kachel."""
+    suffix = f"woerter-{scheme}"
+    plaintext = _issue_panel_rooms(live_server, suffix)
+    context = browser.new_context(base_url=live_server.base_url, color_scheme=scheme)
+    errors: list[str] = []
+    page = context.new_page()
+    page.on("console", lambda message: _record_console_error(errors, message))
+    sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
+    page.goto("/app/raeume")
+    words = {
+        "Ruhig": "Im Ziel",
+        "Fenster": "Fenster offen",
+        "Ersatz": "Fühler ohne Wert, Ersatz misst",
+    }
+    for room, word in words.items():
+        card = page.get_by_role("link", name=f"{room}-{suffix}, Details öffnen")
+        expect(card).to_contain_text(word)
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    tiles = page.get_by_test_id("kiosk-tiles")
+    for room, word in words.items():
+        tile = tiles.get_by_role("button", name=re.compile(f"^{room}-{suffix}:"))
+        expect(tile).to_contain_text(word)
     context.close()
     assert not errors, errors

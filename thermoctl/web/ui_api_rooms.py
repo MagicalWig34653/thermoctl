@@ -37,6 +37,7 @@ from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import change_log, pi_intervention, pi_view
 from thermoctl.domain.authz import Forbidden, has_permission, visible_zones
+from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.fault import OK
 from thermoctl.domain.modes import DomainError, step_setpoint, update_setpoints
 from thermoctl.domain.outdoor import outdoor_reading
@@ -174,6 +175,8 @@ class DecisionOut(BaseModel):
 
 class EmergencyOut(BaseModel):
     stage: str
+    #: Stufe in Worten für Mitbewohner, dieselben wie im Kiosk.
+    stage_label: str
     headline: str
     detail: str
 
@@ -549,7 +552,12 @@ def _rooms(
                     else None
                 ),
                 emergency=(
-                    EmergencyOut(stage=banner.stage, headline=banner.headline, detail=banner.detail)
+                    EmergencyOut(
+                        stage=banner.stage,
+                        stage_label=resident_stage_label(banner.stage),
+                        headline=banner.headline,
+                        detail=banner.detail,
+                    )
                     if banner is not None
                     else None
                 ),
