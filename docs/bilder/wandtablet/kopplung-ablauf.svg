@@ -7,7 +7,8 @@
     <rect x="380" y="20" width="200" height="34" rx="8" fill="#f1f5f9" stroke="#334155"/><text x="480" y="42">Gateway</text>
     <rect x="720" y="20" width="200" height="34" rx="8" fill="#fef9c3" stroke="#a16207"/><text x="820" y="42">Android-Wand-Panel</text>
   </g>
-  <g stroke="#94a3b8" stroke-dasharray="4 4"><line x1="140" y1="54" x2="140" y2="450"/><line x1="480" y1="54" x2="480" y2="450"/><line x1="820" y1="54" x2="820" y2="450"/></g>
+  <!-- Lebenslinien setzen dort aus, wo Text sie kreuzt (Breiten mit Typst gemessen, Helvetica 13, plus Rand) -->
+  <g stroke="#94a3b8" stroke-dasharray="4 4"><line x1="140" y1="54" x2="140" y2="450"/><line x1="480" y1="54" x2="480" y2="68"/><line x1="480" y1="84" x2="480" y2="106"/><line x1="480" y1="141" x2="480" y2="146"/><line x1="480" y1="162" x2="480" y2="450"/><line x1="820" y1="54" x2="820" y2="206"/><line x1="820" y1="222" x2="820" y2="316"/><line x1="820" y1="332" x2="820" y2="450"/></g>
   <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#b)">
     <line x1="140" y1="92" x2="478" y2="92"/>
     <line x1="480" y1="170" x2="142" y2="170"/>
@@ -16,7 +17,7 @@
     <line x1="820" y1="340" x2="482" y2="340"/>
     <line x1="480" y1="410" x2="142" y2="410"/>
   </g>
-  <g fill="#0f172a" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" paint-order="stroke">
+  <g fill="#0f172a">
     <text x="150" y="80"><tspan font-weight="700">1</tspan> „Android-Wand-Panel koppeln“ (angemeldet, Recht zum Ausstellen)</text>
     <text x="150" y="118" fill="#334155">Gateway zeigt das WLAN-Passwort des Dongle Max (gilt je Wohnung)</text>
     <text x="150" y="136" fill="#334155">und erzeugt ein Kiosk-Token (nur Räume, Sollwert, Boost). Fenster: 10 Min.</text>

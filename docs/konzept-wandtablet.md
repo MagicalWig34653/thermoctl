@@ -4,11 +4,11 @@ Planungsstand 5.12.2026, Fassung 4 (Karte 5E4E7658). Fassung 4 übernimmt die Ko
 
 ## Empfehlung in Kürze
 
-- **Zwei Familien von Wand-Panels.** *ESP32-Display-Schalter* (Sonoff NSPanel EU, rund 45 €; als Bankmuster ein ESP32-S3-Panel mit 480 × 480 Pixeln, rund 25 €) haben **keinen Browser**. Sie laufen mit offener Firmware (ESPHome) und sprechen **MQTT**, und diese Schnittstelle gibt es schon: Zustand je Raum, Befehle für Sollwert, Boost und „Übersteuerung aufheben“. *Android-Panels* (Sonoff NSPanel Pro, rund 106–143 €; Shelly Wall Display X2i, rund 157–200 €) öffnen die vorhandene **Kiosk-Ansicht im Browser**, ohne dass jemand eine Oberfläche baut. Ob sie sich ohne Hersteller-Cloud betreiben lassen und ob dort ein Kiosk-Browser installierbar ist, ist unbelegt und ein Labortest.
+- **Zwei Familien von Wand-Panels.** *ESP32-Display-Schalter* (Sonoff NSPanel EU, rund 45 €; als Bankmuster ein ESP32-S3-Panel mit 480 × 480 Pixeln, rund 25 €) haben **keinen Browser**. Sie laufen mit offener Firmware (ESPHome) und sprechen **MQTT**, und diese Schnittstelle gibt es schon: Zustand je Raum, Befehle für Sollwert, Boost und „Übersteuerung aufheben“. *Android-Panels* (Sonoff NSPanel Pro, rund 106–143 €; Shelly Wall Display X2i, rund 157–200 €) öffnen die vorhandene **Kiosk-Ansicht im Browser**, ohne dass jemand eine Oberfläche baut. Ob sie sich ohne Hersteller-Cloud betreiben lassen und ob dort ein Kiosk-Browser installierbar ist, ist unbelegt und Labortest L3.
 - **Empfehlung: Hauptweg ist der NSPanel EU mit ESPHome über MQTT.** Er passt in die Unterputzdose, kostet am wenigsten, braucht keine Hersteller-Cloud und gibt dem Panel nur die Rechte, die der Broker ihm erteilt. Der Preis dafür ist eine eigene, kleine Oberfläche (Raumliste mit Ist und Soll, Plus und Minus, Boost) und ein einmaliges Flashen am Werktisch. Als zweite Linie zum Vergleich ein **NSPanel Pro**, wenn der Wunsch des Projektinhabers „fertige Oberfläche ohne Eigenbau“ wiegt.
 - **Netz (neu in Fassung 4): Die Panels funken ins WLAN des Dongle Max.** Der ESP32 im Dongle spannt mit der Werksfirmware ein Panel-WLAN auf (AP dauerhaft an, ein Passwort je Wohnung, „Internet Connection“ an) und reicht den Verkehr über ein Patchkabel an das Gateway weiter. Alle ESP32-Panels funken nur auf 2,4 GHz; das tut der Dongle auch, und er wählt seinen WLAN-Kanal am Ethernet selbst so, dass er Zigbee ausweicht. Der zweite USB-WLAN-Stick und der Access Point auf dem Gateway (`hostapd`) entfallen. Das eingebaute WLAN des CM5 ist nur noch Client im Mieter-WLAN.
 - **Was dafür aufgegeben wird.** Ein Passwort für alle Panels einer Wohnung statt eines Schlüssels je Gerät, keine Bindung an MAC-Adressen, WPA-Stufe und Sendeleistung legt der Hersteller fest. Die Zuordnung je Panel liegt deshalb ganz auf Anwendungsebene: eigenes Broker-Konto je ESP32-Panel, eigenes Kiosk-Token je Android-Panel. Weil das Netz damit von mehreren Geräten geteilt wird, empfiehlt Fassung 4 **TLS** für den MQTT-Listener und den Kiosk-Port schon im Pilot.
-- **Bedingung.** Vor dem ersten Panel in einer Wohnung müssen drei Labormessungen bestanden sein: wie der Dongle weiterleitet (Adressumsetzung oder Routing, auch ohne Internet), was das Panel-Netz erreicht (Portscan, Web-Konsole des Dongles) und ob ein Neustart des WLAN-Chips im Dongle Zigbee berührt (Messungen M4, M5 und M6 im Gateway-Konzept, hier Labortests 1, 9 und 4). Fällt eine der drei durch, auch M5 allein, gilt der Rückfall aus Fassung 3: USB-WLAN-Stick am Gateway. Der Stick wird nicht vorab bestellt. M7 (Funk nebeneinander) und M8 (USB-Strom) laufen im Pilot mit und sind keine Vorbedingung.
+- **Bedingung.** Vor dem ersten Panel in einer Wohnung müssen drei Labormessungen bestanden sein: wie der Dongle weiterleitet (Adressumsetzung oder Routing, auch ohne Internet), was das Panel-Netz erreicht (Portscan, Web-Konsole des Dongles) und ob ein Neustart des WLAN-Chips im Dongle Zigbee berührt (Messungen M4, M5 und M6 im Messplan des Gateway-Konzepts). Fällt eine der drei durch, auch M5 allein, gilt der Rückfall aus Fassung 3: USB-WLAN-Stick am Gateway. Der Stick wird nicht vorab bestellt. M7 (Funk nebeneinander) und M8 (USB-Strom) laufen im Pilot mit und sind keine Vorbedingung.
 - **Offen, ohne Antwort und hier nicht geraten:** Netzwerkkabel am Einbauort, Pilotgerät, offene Firmware, Neutralleiter in der Dose. Die frühere Frage nach einem zweiten WLAN-Stick ist mit Fassung 4 durch die Entscheidung des Projektinhabers beantwortet (Dongle-AP statt Stick). Empfehlungen stehen unter „Offene Entscheidungen“.
 
 ## Ausgangslage und Annahmen
@@ -29,7 +29,7 @@ Planungsstand 5.12.2026, Fassung 4 (Karte 5E4E7658). Fassung 4 übernimmt die Ko
 | --- | --- | --- |
 | Access Point und Mieter-WLAN auf einem Funkchip gleichzeitig | Der Broadcom-Chip der Compute Modules (CYW43455) unterstützt einen virtuellen AP neben dem Client, aber nur auf demselben Kanal, den der Mieter-Router bestimmt. Ein Bericht beschreibt Firmware-Abstürze im gleichzeitigen Betrieb unter Raspberry Pi OS Trixie. | Deshalb war in Fassung 3 ein zweiter USB-WLAN-Stick vorgesehen. Mit dem Dongle-AP ist das CM5-WLAN **nur Client**, die Frage entfällt. |
 | **ESP32-Panels sind 2,4-GHz-Geräte** | Der ESP32 hat nur einen 2,4-GHz-Funkteil. Ein 5-GHz-Access-Point ist für sie unsichtbar. | Der Dongle-AP funkt auf 2,4 GHz, wie die Panels. |
-| 2,4 GHz mit Zigbee | WLAN-AP und Zigbee teilen das Band. Hängt der Dongle am Ethernet, wählt er laut SONOFF seinen WLAN-Kanal selbst so, dass er dem Zigbee-Kanal ausweicht („Channel Energy Scan“). | Zigbee-Kanal 25 oder 26 bleibt; ob der Dongle dazu passend wählt und Zigbee unter AP-Last stabil bleibt, misst der Labortest (M7 im Gateway-Konzept). |
+| 2,4 GHz mit Zigbee | WLAN-AP und Zigbee teilen das Band. Hängt der Dongle am Ethernet, wählt er laut SONOFF seinen WLAN-Kanal selbst so, dass er dem Zigbee-Kanal ausweicht („Channel Energy Scan“). | Zigbee-Kanal 25 oder 26 bleibt; ob der Dongle dazu passend wählt und Zigbee unter AP-Last stabil bleibt, misst M7 im Pilot (Messplan des Gateway-Konzepts). |
 | Metallkasten | Der Dongle sitzt außerhalb des Kastens. | Keine zusätzliche Antennenführung für das Panel-WLAN. |
 
 ### Der Access Point
@@ -42,7 +42,7 @@ Planungsstand 5.12.2026, Fassung 4 (Karte 5E4E7658). Fassung 4 übernimmt die Ko
 | Schlüssel | **Ein Passwort je Wohnung** (24 Zeichen, zufällig), für alle Panels dieser Wohnung | Kein Schlüssel je Gerät, keine Bindung an MAC-Adressen, keine Allowlist. Gewechselt wird es, wenn ein Panel verloren geht; dann bei allen Panels der Wohnung neu eintragen. |
 | SSID | Kennung, die nichts über die Wohnung verrät | Der Projektinhaber kann sie laut Review ändern; die Doku nennt nur das Ansehen. |
 | Sendeleistung | laut Doku nicht einstellbar | Das Netz reicht in Nachbarwohnungen, geschützt nur durch das Passwort. |
-| Teilnehmer | Herstellerangabe fehlt | Bis zu vier Panels je Wohnung im Labortest prüfen. |
+| Teilnehmer | Herstellerangabe fehlt | M7 im Pilot belastet den AP mit drei Panels und einem Laptop; mehr Teilnehmer sind bis dahin ungeprüft. |
 | Weiterleitung | „Internet Connection“ an: Der Dongle reicht den Verkehr seiner Teilnehmer an Ethernet weiter. Wahrscheinlich per Adressumsetzung (NAT), nicht belegt (M4). | Jede Verbindung geht vom Panel aus. Das Gateway kann Panels bei NAT nicht von sich aus ansprechen; ESPHome-Updates holt das Panel selbst oder bekommt sie am Werktisch. |
 | Strecke zum Gateway | Patchkabel, festes Kleinnetz `10.250.0.0/30`: Gateway `.1`, Dongle `.2` (fest eingestellt) | Gateway beantwortet DNS auf der Strecke selbst, damit der Dongle auch ohne Internet weiterleitet (offen, M4). |
 | Erreichbar am Gateway | Firewall auf eth0: nur MQTT-Listener für Panels und Kiosk-Port | Kein SSH, kein MCP, keine REST-API, keine Verwaltungsoberfläche. |
@@ -61,7 +61,7 @@ Das Gateway überwacht die Strecke zum Dongle wie jeden Dienst; Modus und Firmwa
 
 ### Kopplung
 
-**ESP32-Panels: Einrichtung am Werktisch, ohne QR-Code.** Die Panels haben keine Kamera. Das Gateway erzeugt auf einer Seite „Wand-Panels“ je Gerät ein Konfigurationspaket (Netzkennung und Passwort des Dongle-WLANs, MQTT-Konto, Raumliste, Zertifikat der eigenen Zertifizierungsstelle für TLS), das beim Flashen eingetragen wird; Passwort und Konto erscheinen genau einmal. Alternativ kann ESPHome die Netzdaten per Bluetooth (Improv) vom Telefon entgegennehmen; ob das mit dem NSPanel sauber läuft, prüft der Labortest. Diese Seite und das Paket gibt es nicht und gehören zum Bau.
+**ESP32-Panels: Einrichtung am Werktisch, ohne QR-Code.** Die Panels haben keine Kamera. Das Gateway erzeugt auf einer Seite „Wand-Panels“ je Gerät ein Konfigurationspaket (Netzkennung und Passwort des Dongle-WLANs, MQTT-Konto, Raumliste, Zertifikat der eigenen Zertifizierungsstelle für TLS), das beim Flashen eingetragen wird; Passwort und Konto erscheinen genau einmal. Alternativ kann ESPHome die Netzdaten per Bluetooth (Improv) vom Telefon entgegennehmen; ob das mit dem NSPanel sauber läuft, prüft Labortest L4. Diese Seite und das Paket gibt es nicht und gehören zum Bau.
 
 **Android-Panels: zwei QR-Codes, wie im Tablett-Konzept.**
 
@@ -72,7 +72,7 @@ Das Gateway überwacht die Strecke zum Dongle wie jeden Dienst; Modus und Firmwa
 | ![Beispiel-QR für das WLAN](bilder/wandtablet/qr-beispiel-wlan.svg) | ![Beispiel-QR für die Kiosk-Adresse](bilder/wandtablet/qr-beispiel-kiosk.svg) |
 | `WIFI:T:WPA;S:…;P:…;H:true;;` mit dem Passwort des Dongle-WLANs. Android 10 und neuer lesen es mit der Kamera. | `https://10.250.0.1:8443/kiosk/<token>`, die Adresse des Gateways auf der Strecke zum Dongle. |
 
-Beide Codes sind Beispiele ohne Gültigkeit und nur als Muster gemeint. Das WLAN-Passwort gilt für die ganze Wohnung und wird darum nicht wie ein Geräteschlüssel neu erzeugt, sondern im Kopplungsfenster (10 Minuten) einmal angezeigt. Das Kiosk-Token erscheint wie heute **genau einmal** und ist das, was ein Panel von einem anderen unterscheidet. Ob der Kiosk-Browser des Android-Panels der eigenen Zertifizierungsstelle vertraut, prüft der Labortest; Rückfall ist der Kiosk-Port ohne TLS wie in Fassung 3.
+Beide Codes sind Beispiele ohne Gültigkeit und nur als Muster gemeint. Das WLAN-Passwort gilt für die ganze Wohnung und wird darum nicht wie ein Geräteschlüssel neu erzeugt, sondern im Kopplungsfenster (10 Minuten) einmal angezeigt. Das Kiosk-Token erscheint wie heute **genau einmal** und ist das, was ein Panel von einem anderen unterscheidet. Ob der Kiosk-Browser des Android-Panels der eigenen Zertifizierungsstelle vertraut, prüft Labortest L5; Rückfall ist der Kiosk-Port ohne TLS wie in Fassung 3.
 
 ### Sicherheit
 
@@ -80,7 +80,7 @@ Beide Codes sind Beispiele ohne Gültigkeit und nur als Muster gemeint. Das WLAN
 | --- | --- |
 | Raten des WLAN-Passworts | 24 zufällige Zeichen. Die WPA-Stufe legt der Hersteller fest (M4). |
 | Ein Passwort für mehrere Panels | Wer das Passwort hat, ist im Panel-Netz, erreicht dort aber nur den MQTT-Listener mit Konto oder den Kiosk mit Token. Bei WPA2-PSK kann ein Teilnehmer mit dem Passwort den Funkverkehr der anderen mitlesen; deshalb **TLS** für MQTT-Listener und Kiosk-Port, damit Konten und Tokens nicht im Klartext durch das geteilte Netz gehen. |
-| Ausgebautes oder weitergegebenes Panel | „Gerät entfernen“ löscht MQTT-Konto bzw. Kiosk-Token; das Panel kommt danach ins WLAN, aber nirgends mehr hin. Geht ein Panel verloren, wird zusätzlich das WLAN-Passwort gewechselt. Wer den Flash eines ESP32 ausliest, findet das WLAN-Passwort der Wohnung und das Konto dieses einen Panels; Flash-Verschlüsselung des ESP32 ist möglich und gehört in den Labortest. |
+| Ausgebautes oder weitergegebenes Panel | „Gerät entfernen“ löscht MQTT-Konto bzw. Kiosk-Token; das Panel kommt danach ins WLAN, aber nirgends mehr hin. Geht ein Panel verloren, wird zusätzlich das WLAN-Passwort gewechselt. Wer den Flash eines ESP32 ausliest, findet das WLAN-Passwort der Wohnung und das Konto dieses einen Panels; Flash-Verschlüsselung des ESP32 ist möglich und wird in Labortest L6 geprüft. |
 | Web-Konsole des Dongles aus dem Panel-Netz erreichbar | Über die Konsole lassen sich Modus und Firmware des Zigbee-Chips ändern. Bei der Werkseinrichtung: eigenes, langes Konsolen-Passwort (nie das WLAN-Passwort), „IP Whitelist“ mit der Adresse des Gateways, eWeLink-Remote, MQTT, Webhooks und automatische Updates der Konsole aus. Ob sich die Konsole auf Ethernet beschränken lässt, ist nicht dokumentiert (M5). |
 | Nachbar mit eigenem Gerät | Nur das Passwort schützt; die Sendeleistung lässt sich nicht begrenzen. |
 | Angriff aus einem Panel heraus | Firewall auf eth0 und Broker-Rechte: Das Panel-Netz erreicht keine Verwaltungsroute, keine REST-API; am Broker darf ein Panel nur seine Räume lesen und nur drei Befehle schreiben. |
@@ -88,7 +88,7 @@ Beide Codes sind Beispiele ohne Gültigkeit und nur als Muster gemeint. Das WLAN
 | Befehle ohne Person | MQTT-Befehle werden keiner angemeldeten Person zugeordnet (mqtt.md); das Konto je Panel macht sie wenigstens dem Gerät zuordenbar. |
 | Dauerhaft hinterlegte Zugangsdaten auf dem Android-Panel | Der Kiosk-Zugang trägt nur `zone.read`, `setpoint.write`, `override.create`, `override.cancel` je gewählter Zone ([`domain/kiosk.py`](../thermoctl/domain/kiosk.py)). |
 | Passwort im Klartext in Backups | WLAN-Passwort, Konsolen-Passwort und Konten werden wie die anderen Gerätegeheimnisse lokal und nur verschlüsselt im Fleet-Backup gehalten, nie in Logs und nie im Repository. |
-| Offener Einrichtungs-Hotspot des Dongles | Beim ersten Start ist der AP ohne Passwort offen. Die Werkseinrichtung setzt sofort das Passwort; Labortest 13 prüft, dass er nach Stromausfall und Neustart nicht wieder offen ist. |
+| Offener Einrichtungs-Hotspot des Dongles | Beim ersten Start ist der AP ohne Passwort offen. Die Werkseinrichtung setzt sofort das Passwort; M1 im Pilot prüft, dass er nach Stromausfall und Neustart nicht wieder offen ist. |
 
 ## Der Dongle Max als Access Point für die Panels (Fassung 4)
 
@@ -193,7 +193,7 @@ Aus der ersten Fassung bleiben als Rückfall, falls kein Panel überzeugt: ein *
 
 ### Stückliste
 
-**Labor-Pilot (Stufe 1).** Alle Beträge sind Richtwerte, nichts davon ist bestellt.
+**Labor und Pilot (Stufe 1).** Alle Beträge sind Richtwerte, nichts davon ist bestellt.
 
 | Position | Menge | Richtpreis | Quelle oder Annahme |
 | --- | ---: | ---: | --- |
@@ -229,7 +229,7 @@ Für das Panel ist `temporary_setpoint` richtig: Die Übersteuerung endet von se
 
 ### Weg 2: Kiosk-Browser für Android-Panels
 
-Die Kiosk-Ansicht existiert: `GET /kiosk/<token>` setzt ein Cookie und leitet auf `/app/kiosk`, die Daten kommen über `/kiosk-api`. Der Zugang ist ein Token mit enger Rechteliste (Räume sehen, Sollwert anpassen, Boost, Übersteuerung aufheben), das ein Administrator je Gerät und Raumauswahl ausstellt und jederzeit widerruft. Das Cookie ist ohne `secure`-Flag gesetzt (Standard `secure_cookies = false`). Fassung 4 empfiehlt für den Kiosk-Listener im Panel-Netz trotzdem TLS mit eigener Zertifizierungsstelle, weil sich die Panels einer Wohnung das WLAN-Passwort teilen; ob der Kiosk-Browser der Zertifizierungsstelle vertraut, ist ein Labortest.
+Die Kiosk-Ansicht existiert: `GET /kiosk/<token>` setzt ein Cookie und leitet auf `/app/kiosk`, die Daten kommen über `/kiosk-api`. Der Zugang ist ein Token mit enger Rechteliste (Räume sehen, Sollwert anpassen, Boost, Übersteuerung aufheben), das ein Administrator je Gerät und Raumauswahl ausstellt und jederzeit widerruft. Das Cookie ist ohne `secure`-Flag gesetzt (Standard `secure_cookies = false`). Fassung 4 empfiehlt für den Kiosk-Listener im Panel-Netz trotzdem TLS mit eigener Zertifizierungsstelle, weil sich die Panels einer Wohnung das WLAN-Passwort teilen; ob der Kiosk-Browser der Zertifizierungsstelle vertraut, prüft Labortest L5.
 
 ![Kiosk-Ansicht mit Raumkarten, Sollwert und Notbetriebs-Hinweis](bilder/kiosk-dashboard.png)
 
@@ -254,24 +254,30 @@ Die Kiosk-Ansicht existiert: `GET /kiosk/<token>` setzt ein Cookie und leitet au
 
 Keiner dieser Schritte berührt die Regellogik. Die Rechtegrenzen des Kiosk-Tokens und des Brokers bleiben die einzige Sperre.
 
-## Labortests vor jeder Zusage
+## Tests vor jeder Zusage: Labor und Pilot
 
-Vorbedingung für das erste Panel in einer Wohnung sind nur Test 1 (M4), Test 9 (M5) und der ESP32-Neustart aus Test 4 (M6). M7 und M8 laufen im Pilot mit und sind keine Vorbedingung. Aufbau, Dauer und Ort jeder Messung M1 bis M9 stehen einmal im Messplan des Gateway-Konzepts; hier steht nur, was die Panels zusätzlich brauchen.
+Was am Dongle und am Gateway gemessen wird (M1 bis M9), steht mit Aufbau, Dauer, Erfolgskriterium und Ort nur im Messplan des Gateway-Konzepts; die Ortsangaben hier sind dieselben wie in dessen Spalte „Wo“. Hier steht nur, welche dieser Messungen die Panels betreffen und was die Panels zusätzlich prüfen.
 
-1. **Dongle-AP (M4 im Gateway-Konzept):** NSPanel und Laptop im Dongle-WLAN, Mitschnitt auf eth0 des Gateways. Ergebnis: Adressumsetzung oder Routing, Adressbereich, WPA-Stufe, Weiterleitung auch ohne Internet am Gateway. Das Panel erreicht MQTT-Listener und Kiosk-Port, sonst nichts.
-2. **ESPHome auf dem NSPanel EU:** WLAN, MQTT-Verbindung zum Listener, Anzeige von Ist und Soll aus den Zustandsthemen, Plus/Minus erzeugt `temporary_setpoint`, Boost und „Übersteuerung aufheben“ wirken wie in der Oberfläche; Ausfall des Brokers und Wiederverbindung.
-3. **Rechte am Broker:** Das Panel-Konto kann in fremden Räumen weder lesen noch schreiben, nicht an `zigbee2mqtt/#` und nicht an `homeassistant/#`.
-4. **Zigbee neben dem Dongle-AP:** Im Labor (M6, Vorbedingung) Neustart nur des ESP32 über die Web-Konsole, Ethernet ziehen, AP unter Dauerlast: Zigbee2MQTT bleibt verbunden oder ist in unter 1 min zurück. Im Pilot (M7, keine Vorbedingung) 3 Panels und ein Laptop mit Dauerverkehr im Dongle-WLAN, Zigbee auf Kanal 25 oder 26, 7 Tage: Paketverlust und Latenz höchstens 10 % schlechter als ohne Panels (M3).
-5. **NSPanel Pro:** Läuft die Erstinbetriebnahme ohne Sonoff-Konto? Lässt sich ein Kiosk-Browser per F-Droid oder ADB installieren, mit der Firmware, die das Gerät mitbringt? Bleibt es im Dongle-WLAN stabil, auch ohne Internet?
-6. **Passt das Gerät in die echte Dose** der Wohnung (Schraubabstand, Tiefe) und liegt dort ein Neutralleiter?
-7. Kaltstart von Gateway, Panel und Mieter-Router in allen Reihenfolgen.
-8. Reichweite des Dongle-WLANs durch Wände vom Einbauort aus, Dongle außen am Kasten.
-9. Das Panel erreicht nichts außer den zwei Ports (Portscan vom Panel aus); die Web-Konsole des Dongles verlangt ihr eigenes Passwort und lässt Änderungen nur von der Adresse des Gateways zu (M5).
-10. „Gerät entfernen“: Konto bzw. Kiosk-Token sind weg, das Panel kommt noch ins WLAN, zeigt aber keinen Zustand mehr. Wechsel des WLAN-Passworts: alle Panels der Wohnung sind danach wieder verbunden.
-11. Anzeige aus und Aufwachen bei Berührung, Dauerbetrieb eine Woche.
-12. **Dongle Max, Last im Panel-WLAN:** Wie viele Panels trägt der AP gleichzeitig? Herstellerangabe fehlt. Die Dauer über 7 Tage prüft M7 im Pilot mit (Test 4).
-13. **Dongle Max, Werkseinrichtung (M1):** Nach der Einrichtung verlangt der AP das neue Passwort, die Konsole ihr eigenes; automatische Updates, eWeLink-Remote, MQTT und Webhooks der Konsole sind aus. Nach Stromausfall und Neustart bleibt alles so, kein offener Hotspot `SONOFF_Dongle-M_*`.
-14. **Rückfall (a) nur bei Bedarf:** Fällt Test 1 (M4), Test 9 (M5) oder der ESP32-Neustart aus Test 4 (M6) durch, wird der USB-WLAN-Stick mit MT7921AU als AP auf 2,4 GHz mit WPA3-SAE und Schlüssel je Gerät geprüft, wie in Fassung 3 beschrieben (Git-Verlauf).
+**Labor, Vorbedingung für das erste Panel in einer Wohnung:** M4 (wie der Dongle weiterleitet), M5 (was das Panel-Netz erreicht) und M6 (ESP32-Neustart berührt Zigbee nicht). Als Panel dient dabei ein NSPanel EU. Fällt eine der drei durch, auch M5 allein, gilt Rückfall (a), siehe unten.
+
+**Labor, vor der Wahl des Pilotgeräts** (Werktisch; keine Vorbedingung im Sinne der Messbedingung, entscheidet aber, welches Gerät in den Pilot geht):
+
+- **L1 ESPHome auf dem NSPanel EU:** WLAN, MQTT-Verbindung zum Listener, Anzeige von Ist und Soll aus den Zustandsthemen, Plus/Minus erzeugt `temporary_setpoint`, Boost und „Übersteuerung aufheben“ wirken wie in der Oberfläche; Ausfall des Brokers und Wiederverbindung.
+- **L2 Rechte am Broker:** Das Panel-Konto kann in fremden Räumen weder lesen noch schreiben, nicht an `zigbee2mqtt/#` und nicht an `homeassistant/#`.
+- **L3 NSPanel Pro:** Läuft die Erstinbetriebnahme ohne Sonoff-Konto? Lässt sich ein Kiosk-Browser per F-Droid oder ADB installieren, mit der Firmware, die das Gerät mitbringt? Bleibt es im Dongle-WLAN stabil, auch ohne Internet?
+- **L4 Einrichtung per Bluetooth:** Nimmt ESPHome auf dem NSPanel die Netzdaten per Improv vom Telefon sauber entgegen?
+- **L5 Zertifikat im Kiosk-Browser:** Vertraut der Kiosk-Browser des Android-Panels der eigenen Zertifizierungsstelle? Wenn nicht, Rückfall auf den Kiosk-Port ohne TLS wie in Fassung 3.
+- **L6 Flash-Verschlüsselung des ESP32:** Funktioniert sie auf dem NSPanel, und laufen ESPHome-Updates danach weiter?
+- **L7 „Gerät entfernen“:** Konto bzw. Kiosk-Token sind weg, das Panel kommt noch ins WLAN, zeigt aber keinen Zustand mehr. Wechsel des WLAN-Passworts: alle Panels der Wohnung sind danach wieder verbunden.
+- **L8 Anzeige und Dauerbetrieb:** Anzeige aus und Aufwachen bei Berührung, Dauerbetrieb eine Woche am Werktisch.
+
+**Pilot, keine Vorbedingung:** M1 (Werkseinrichtung des Dongles, kein offener Hotspot nach Stromausfall), M7 (Funk nebeneinander) und M8 (USB-Strom) aus dem Gateway-Messplan. Bei M7 zeigt sich auch, ob der AP drei Panels und einen Laptop gleichzeitig trägt; eine Herstellerangabe dazu fehlt. Dazu prüfen die Panels im Pilot:
+
+- **P1 Einbau:** Passt das Gerät in die echte Dose der Wohnung (Schraubabstand, Tiefe), und liegt dort ein Neutralleiter?
+- **P2 Kaltstart:** Gateway, Panel und Mieter-Router in allen Reihenfolgen.
+- **P3 Reichweite:** Dongle-WLAN durch die Wände vom Einbauort aus, Dongle außen am Kasten.
+
+**Rückfall (a) nur bei Bedarf:** Fällt M4, M5 oder M6 durch, wird im Labor der USB-WLAN-Stick mit MT7921AU als AP auf 2,4 GHz mit WPA3-SAE und Schlüssel je Gerät geprüft, wie in Fassung 3 beschrieben (Git-Verlauf).
 
 ## Offene Entscheidungen
 
