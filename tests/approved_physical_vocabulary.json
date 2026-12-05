@@ -160,7 +160,7 @@
       "wird protokolliert, **was geschaltet würde und warum**."
     ],
     "docs/STATUS.md": [
-      "Anzeige-Eingang, sonst null). „Nicht gesendet“ (Aktor) nennt sichtbare Zonen und die zu trennende",
+      "(Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.",
       "### Zuordnungskarte und Ventilbetriebsarten",
       "(`shadow_decision`), schaltet aber nur, wenn alle Riegel offen sind. Eine neue Anlage startet im Trockenlauf.",
       "- **Betriebsart je Thermostatventil** (`thermostat_mode`: `controlled` / `self_regulating` / `reading_only`,",

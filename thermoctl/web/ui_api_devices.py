@@ -98,8 +98,10 @@ from thermoctl.domain.thermostat_mode import MODE_DESCRIPTIONS, MODE_LABELS, MOD
 from thermoctl.domain.time import local_day_start_utc
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
 from thermoctl.domain.wall_controller_channels import (
+    CONFIG_FIELD_REASON,
     ControllerChannelError,
     DisplayState,
+    config_field_hint,
     configure_channel,
     display_inputs,
     display_state,
@@ -1082,7 +1084,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "last_value": _last_value(prop),
                         "last_value_at": _iso(prop.last_value_at),
                         "last_value_age_seconds": _age_seconds(prop.last_value_at, now),
-                        **_write_rule(inputs, prop, writable_device),
+                        **_write_rule(inputs, prop, writable_device, values.get(prop.id, [])),  # type: ignore[attr-defined]
                     }
                     for prop in properties.get(device.id, [])  # type: ignore[attr-defined]
                 ],
@@ -1103,6 +1105,9 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                                 )
                             )
                             if channel.direction == "write" and channel.property_name in inputs
+                            # Wie die Gerätekarte: Den Stand eines Zonenwerts sieht nur, wer die
+                            # Zone lesen darf -- sonst verriete „Gesendet: 19,0 °C“ ihren Wert.
+                            and (channel.zone_id is None or channel.zone_id in readable)
                             else None
                         ),
                     }
@@ -1129,7 +1134,9 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
     }
 
 
-def _write_rule(inputs: dict[str, str], prop: DeviceProperty, writable_device: bool) -> Json:
+def _write_rule(
+    inputs: dict[str, str], prop: DeviceProperty, writable_device: bool, allowed_values: list[str]
+) -> Json:
     """Beschriftung, erlaubte Kanalarten, Hinweis, Wertebereich eines Merkmals auf „Bediengeräte“.
 
     `write_kinds` ist leer, wo nichts geschrieben werden darf (Merkmal nicht beschreibbar, Gerät
@@ -1141,6 +1148,8 @@ def _write_rule(inputs: dict[str, str], prop: DeviceProperty, writable_device: b
     if prop.is_writable:
         if writable_device:
             kinds, hint = write_kinds_for(inputs, prop.name)
+            if hint == CONFIG_FIELD_REASON:
+                hint = config_field_hint(prop.name, allowed_values)
         else:
             hint = DISPLAY_ACTUATOR_REASON
     return {

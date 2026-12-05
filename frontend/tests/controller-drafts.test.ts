@@ -114,3 +114,42 @@ test('gespeichert wird nur, was zur gewählten Quelle gehört -- ausgeblendete R
     kind: 'zone_setpoint', zone_id: 3, source_device_id: null, fixed_text: null, fixed_number: null,
   });
 });
+
+// -- Runde 3, Nachbesserung: fester Wert passend zum Feld, Hinweis nur, wo eine Wahl hilft -------
+
+import { fixedInput, staleKindHint, NOT_ALLOWED_ANY_MORE } from '../src/lib/devices/channel-draft';
+
+test('ein fester Wert fragt nur, was das Feld annimmt: Zahl, Auswahl oder Text', () => {
+  assert.equal(fixedInput(prop({ value_type: 'numeric' })), 'number');
+  assert.equal(fixedInput(prop({ value_type: 'enum', values: ['enable', 'disable'] })), 'choice');
+  assert.equal(fixedInput(prop({ value_type: 'text' })), 'text');
+  assert.equal(fixedInput(prop({ value_type: 'binary' })), 'text');
+  assert.equal(fixedInput(prop({ value_type: 'enum' })), 'text');
+  // Unbekannte Wertart: wie bisher beide Eingaben.
+  assert.equal(fixedInput(prop({ value_type: 'composite' })), 'both');
+});
+
+test('gespeichert wird nur die Eingabe, die das Feld zeigt', () => {
+  const draft = { kind: 'fixed', zone: '', source: '', text: 'alt', number: '19,5' };
+  assert.deepEqual(channelPayload(draft, 'write', 'number'), {
+    kind: 'fixed', zone_id: null, source_device_id: null, fixed_text: null, fixed_number: '19,5',
+  });
+  assert.deepEqual(channelPayload({ ...draft, text: 'enable' }, 'write', 'choice'), {
+    kind: 'fixed', zone_id: null, source_device_id: null, fixed_text: 'enable', fixed_number: null,
+  });
+  assert.deepEqual(channelPayload(draft, 'write', 'text'), {
+    kind: 'fixed', zone_id: null, source_device_id: null, fixed_text: 'alt', fixed_number: null,
+  });
+  assert.deepEqual(channelPayload(draft, 'write', 'both'), {
+    kind: 'fixed', zone_id: null, source_device_id: null, fixed_text: 'alt', fixed_number: '19,5',
+  });
+});
+
+test('„nicht mehr erlaubt“ nur, wo eine andere Quelle wählbar ist; sonst sagt write_hint, warum', () => {
+  const channel: ControllerChannel = { ...saved, property_name: 'comfort_temperature_min', kind: 'sensor_temperature' };
+  assert.equal(staleKindHint(prop({ write_kinds: ['fixed'] }), channel), NOT_ALLOWED_ANY_MORE);
+  // Gerät ist irgendwo Aktor: nichts ist wählbar, der Hinweis „bis Sie … wählen“ führte ins Leere.
+  assert.equal(staleKindHint(prop({ write_kinds: [], write_hint: 'Erst nirgends Aktor …' }), channel), null);
+  assert.equal(staleKindHint(prop({ write_kinds: ['sensor_temperature'] }), channel), null);
+  assert.equal(staleKindHint(prop({ write_kinds: ['fixed'] }), undefined), null);
+});

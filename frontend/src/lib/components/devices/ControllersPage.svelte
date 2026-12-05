@@ -8,16 +8,18 @@
   import type { Controller, ControllerChannel, Controllers } from '$lib/devices/types';
   import { lastValueLine } from '$lib/devices/last-value';
   import {
-    NOT_ALLOWED_ANY_MORE,
     READ_KINDS,
     canSaveChannel,
     channelDraft,
     channelPayload,
+    fixedInput,
     propertyTitle,
     rangeLine,
     sourceFields,
+    staleKindHint,
     writeKindOptions,
     type ChannelDraft,
+    type FixedInput,
   } from '$lib/devices/channel-draft';
   import { formatInstant } from '$lib/rooms/logic';
 
@@ -97,12 +99,12 @@
   const kindLabel = (code: string) => data?.kinds.find((k) => k.code === code)?.label ?? code;
   const manageableZones = $derived(data?.zones.filter((z) => z.manageable) ?? []);
 
-  function saveChannel(d: Controller, prop: string, dir: 'read' | 'write') {
+  function saveChannel(d: Controller, prop: string, dir: 'read' | 'write', fixed: FixedInput = 'both') {
     const v = draftOf(d, prop, dir);
     return run(
       key(d, prop, dir),
       () =>
-        client.channel({ device_id: d.id, property_name: prop, direction: dir, ...channelPayload(v, dir) }),
+        client.channel({ device_id: d.id, property_name: prop, direction: dir, ...channelPayload(v, dir, fixed) }),
       'Gespeichert.',
     );
   }
@@ -172,7 +174,8 @@
             {@const options = writeKindOptions(p, saved)}
             {@const show = sourceFields(v.kind)}
             {@const range = rangeLine(p)}
-            {@const stale = saved !== undefined && !p.write_kinds.includes(saved.kind)}
+            {@const stale = staleKindHint(p, saved)}
+            {@const fixed = fixedInput(p)}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-write" data-property={p.name}>
               <div>
                 <div class="font-medium" data-testid="field-title">{propertyTitle(p)}</div>
@@ -191,16 +194,19 @@
                     <label class="grid gap-1 text-sm"><span>Quellgerät</span>
                       <select class={input} bind:value={v.source}><option value="">Bitte wählen</option>{#each data.source_devices as s (s.id)}<option value={String(s.id)}>{s.name}</option>{/each}</select></label>
                   {/if}
-                  {#if show.fixed}
-                    <div class="grid grid-cols-2 gap-2">
-                      <label class="grid gap-1 text-sm"><span>Fester Text</span><input class={input} bind:value={v.text} /></label>
-                      <label class="grid gap-1 text-sm"><span>Feste Zahl</span><input class={input} inputmode="decimal" bind:value={v.number} /></label>
+                  {#if show.fixed && fixed === 'choice'}
+                    <label class="grid gap-1 text-sm"><span>Fester Wert</span>
+                      <select class={input} bind:value={v.text}><option value="">Bitte wählen</option>{#each p.values as value (value)}<option {value}>{value}</option>{/each}</select></label>
+                  {:else if show.fixed}
+                    <div class={fixed === 'both' ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}>
+                      {#if fixed !== 'number'}<label class="grid gap-1 text-sm"><span>Fester Text</span><input class={input} bind:value={v.text} /></label>{/if}
+                      {#if fixed !== 'text'}<label class="grid gap-1 text-sm"><span>Feste Zahl</span><input class={input} inputmode="decimal" bind:value={v.number} /></label>{/if}
                     </div>
                   {/if}
                 </div>
                 {#if p.write_hint}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}
-                {#if stale}<p class="m-0 text-sm text-destructive" data-testid="stale-kind">{NOT_ALLOWED_ANY_MORE}</p>{/if}
-                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write', p.write_kinds)} onclick={() => saveChannel(d, p.name, 'write')}>Speichern</Button></div>
+                {#if stale}<p class="m-0 text-sm text-destructive" data-testid="stale-kind">{stale}</p>{/if}
+                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write', p.write_kinds)} onclick={() => saveChannel(d, p.name, 'write', fixed)}>Speichern</Button></div>
               {:else}
                 <div class="text-sm">{saved ? kindLabel(saved.kind) : 'Nicht belegt'}</div>
                 {#if p.write_hint}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}

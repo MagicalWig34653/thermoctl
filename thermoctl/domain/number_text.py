@@ -36,9 +36,10 @@ def plain_number_text(value: Decimal) -> str:
 def range_text(minimum: Decimal | None, maximum: Decimal | None, unit: str | None) -> str | None:
     """Wertebereich in Worten: „5 bis 95 %“, „−10 bis 10 °C“, „0,5 bis 2,5 °C“; ohne Grenzen None.
 
-    Mit nur einer Grenze „ab …“ bzw. „bis …“.
+    Mit nur einer Grenze „ab …“ bzw. „bis …“. Vor der Einheit steht ein geschütztes Leerzeichen
+    (U+00A0): „°C“ oder „%“ bricht sonst auf schmalen Bildschirmen allein in die nächste Zeile.
     """
-    suffix = f" {unit}" if unit else ""
+    suffix = f"\u00a0{unit}" if unit else ""
     if minimum is not None and maximum is not None:
         return f"{plain_number_text(minimum)} bis {plain_number_text(maximum)}{suffix}"
     if minimum is not None:

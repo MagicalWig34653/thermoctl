@@ -33,11 +33,19 @@ from tests.helpers import capability, zone_mit_fuehler
 from tests.test_display_channel_snzb02ul import _snzb
 from tests.test_ui_api_devices import _with
 from thermoctl.db.base import utcnow
-from thermoctl.db.models.device import ControllerChannel, DeviceProperty, ZoneDevice
+from thermoctl.db.models.device import (
+    ControllerChannel,
+    DeviceProperty,
+    DevicePropertyValue,
+    ZoneDevice,
+)
 from thermoctl.db.models.lookup import DeviceRole
 from thermoctl.db.models.measurement import Measurement
-from thermoctl.domain.mapping_map import property_port_id
-from thermoctl.domain.wall_controller_channels import CONFIG_FIELD_REASON
+from thermoctl.domain.mapping_map import CONFIG_FIELD_IN_MAP, property_port_id
+from thermoctl.domain.wall_controller_channels import (
+    CONFIG_FIELD_REASON,
+    REMOTE_DISPLAY_SWITCH_NOTE,
+)
 
 pytestmark = pytest.mark.browser
 
@@ -64,6 +72,13 @@ def seeded() -> Iterator[Seeded]:
                 value_numeric=Decimal("21.40"), measured_at=now, received_at=now,
             ))
             eink = _snzb(db, "E-Ink Bad")
+            # Wie Zigbee2MQTT es meldet: der Schalter der Anzeige mit seinen Auswahlwerten.
+            switch = db.scalar(select(DeviceProperty).where(
+                DeviceProperty.device_id == eink.id, DeviceProperty.name == "remote_sensors_state"
+            ))
+            assert switch is not None
+            for order, value in enumerate(("enable", "disable")):
+                db.add(DevicePropertyValue(property_id=switch.id, value=value, sort_order=order))
             zone_mit_fuehler(db, zone, eink)
             other = create_schedule_zone(db, "Keller")
             db.commit()
@@ -230,15 +245,15 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(second.locator(f'option[value="{comfort_in}"]')).to_have_text(
         "passt nicht · E-Ink Bad – comfort_temperature_min (Eingang, technisch)"
     )
-    # Dieselbe Meldung wie auf „Bediengeräte“ (`CONFIG_FIELD_REASON`).
-    expect(hint).to_have_text(CONFIG_FIELD_REASON)
+    # Dieselbe Meldung wie auf „Bediengeräte“ (`CONFIG_FIELD_REASON`); nur hier mit dem Ort.
+    expect(hint).to_have_text(CONFIG_FIELD_IN_MAP)
     expect(hint).not_to_contain_text("nicht gespeichert")
     _no_sideways_scroll(page)
     _shot(
         page, scheme, width, "snzb02ul-r3-b-karte-feldsperre",
         "Gerätekarte (Liste): comfort_temperature_min gesperrt mit „Einstellung des Geräts, kein "
-        "Anzeigewert: … Einen festen Wert … unter ‚Bediengeräte‘ ein.“ – derselbe Text wie auf "
-        "der Seite Bediengeräte",
+        "Anzeigewert: … Dieses Feld nimmt nur einen festen Wert an. Einstellen lässt er sich auf "
+        "der Seite ‚Bediengeräte‘.“",
         form, block="center",
     )
     form.get_by_label("technische Werte zeigen").uncheck()
@@ -385,7 +400,9 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         expect(block.get_by_label("Fester Text")).to_have_count(0)
         expect(block.get_by_test_id("display-status")).to_have_count(1)
     humidity = controller.locator('[data-testid="channel-write"][data-property="remote_humidity"]')
-    expect(humidity.get_by_test_id("range")).to_have_text("erlaubt: 5 bis 95 %")
+    expect(humidity.get_by_test_id("range")).to_have_text("erlaubt: 5 bis 95\u00a0%")
+    # Geschütztes Leerzeichen: „%“ bricht nie allein um (Playwright vergleicht normalisiert).
+    assert "95\u00a0%" in (humidity.get_by_test_id("range").text_content() or "")
     expect(humidity.get_by_test_id("display-status")).to_have_text("Noch kein Wert der Quelle.")
     temperature = controller.locator(
         '[data-testid="channel-write"][data-property="remote_temperature"]'
@@ -405,26 +422,52 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     )
     comfort_source = comfort.get_by_role("combobox", name="Quelle", exact=True)
     expect(comfort_source.locator("option")).to_have_text(["Nicht belegt", "Fester Wert"])
+    expect(comfort_source).to_have_value("")
+    # Ortsneutral: Der Hinweis steht auf „Bediengeräte“ selbst, ohne dorthin zu verweisen.
     expect(comfort.get_by_test_id("write-hint")).to_have_text(CONFIG_FIELD_REASON)
+    expect(comfort.get_by_test_id("write-hint")).not_to_contain_text("Bediengeräte")
     expect(comfort.get_by_role("button", name="Speichern", exact=True)).to_be_disabled()
     expect(comfort.get_by_label("Feste Zahl")).to_have_count(0)
-    comfort_source.select_option("fixed")
-    expect(comfort.get_by_label("Feste Zahl")).to_be_visible()
-    expect(comfort.get_by_role("combobox", name="Quellgerät", exact=True)).to_have_count(0)
     expect(writes.first).to_be_visible()
     _no_sideways_scroll(page)
     _shot(
         page, scheme, width, "snzb02ul-r3-a-bediengeraete-anzeigen",
         "„Bediengeräte“, E-Ink Bad: Feldtitel „Anzeige: Temperatur“ (Rohname klein als "
-        "„technisch: remote_temperature“), „erlaubt: −20 bis 60 °C“, nur das Feld „Quellgerät“, "
-        "darunter die Standzeile „Angezeigt: …“", temperature, block="start",
+        "„technisch: remote_temperature“), „erlaubt: −20 bis 60 °C“ ohne Umbruch vor „°C“, nur "
+        "das Feld „Quellgerät“, darunter die Standzeile „Angezeigt: …“", temperature, block="start",
     )
     _shot(
         page, scheme, width, "snzb02ul-r3-a-bediengeraete",
-        "„Bediengeräte“: comfort_temperature_min bietet nur „Fester Wert“ (gewählt: nur Fester "
-        "Text/Feste Zahl), Hinweis „Einstellung des Geräts, kein Anzeigewert …“ sichtbar",
+        "„Bediengeräte“: comfort_temperature_min unbelegt („Nicht belegt“), die Auswahl bietet nur "
+        "„Fester Wert“; Hinweis „Einstellung des Geräts, kein Anzeigewert … Dieses Feld nimmt nur "
+        "einen festen Wert an.“ ohne Verweis auf diese Seite; Speichern gesperrt",
         comfort, block="center",
     )
+    # Fester Wert gewählt: Das Zahlenfeld fragt nur nach einer Zahl.
+    comfort_source.select_option("fixed")
+    expect(comfort.get_by_label("Feste Zahl")).to_be_visible()
+    expect(comfort.get_by_label("Fester Text")).to_have_count(0)
+    expect(comfort.get_by_role("combobox", name="Quellgerät", exact=True)).to_have_count(0)
+    expect(comfort.get_by_role("button", name="Speichern", exact=True)).to_be_enabled()
+    _no_sideways_scroll(page)
+    _shot(
+        page, scheme, width, "snzb02ul-r3-a-bediengeraete-fest",
+        "„Bediengeräte“: comfort_temperature_min mit gewähltem „Fester Wert“ – nur „Feste Zahl“ "
+        "(Zahlenfeld, kein „Fester Text“), Speichern frei",
+        comfort, block="center",
+    )
+    # Schalter der Anzeige: Auswahl statt Freitext; der Hinweis sagt, was von selbst mitgeht.
+    switch = controller.locator(
+        '[data-testid="channel-write"][data-property="remote_sensors_state"]'
+    )
+    expect(switch.get_by_test_id("write-hint")).to_have_text(
+        f"{CONFIG_FIELD_REASON} {REMOTE_DISPLAY_SWITCH_NOTE}"
+    )
+    switch.get_by_role("combobox", name="Quelle", exact=True).select_option("fixed")
+    switch_value = switch.get_by_role("combobox", name="Fester Wert", exact=True)
+    expect(switch_value.locator("option")).to_have_text(["Bitte wählen", "enable", "disable"])
+    expect(switch.get_by_label("Fester Text")).to_have_count(0)
+    expect(switch.get_by_label("Feste Zahl")).to_have_count(0)
 
     # (c) Nicht gesendet: Wird das E-Ink an anderer Stelle Aktor, verwirft der Versand jeden
     # Anzeigewert -- die Standzeile sagt das, statt „Gesendet“ zu behaupten.

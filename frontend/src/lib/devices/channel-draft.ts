@@ -37,16 +37,30 @@ export function sourceFields(kind: string): { zone: boolean; source: boolean; fi
   return { zone: ZONE_KINDS.has(kind), source: SOURCE_KINDS.has(kind), fixed: kind === 'fixed' };
 }
 
-/** Was gespeichert wird: nur die Felder der gewählten Quelle. Ausgeblendete Reste (etwa ein Raum
- * aus einer früheren Wahl) gehen nicht mit. */
-export function channelPayload(d: ChannelDraft, dir: 'read' | 'write') {
+/** Welche Eingabe ein fester Wert bekommt: ein Zahlenfeld nur „Feste Zahl“, ein Feld mit
+ * Auswahlwerten die Auswahl, ein Text- oder Schaltfeld nur „Fester Text“ (der Server speichert dort
+ * den Text). Nur bei einer unbekannten Wertart beide Eingaben wie bisher. */
+export type FixedInput = 'number' | 'choice' | 'text' | 'both';
+
+export function fixedInput(p: ControllerProperty): FixedInput {
+  if (p.value_type === 'numeric') return 'number';
+  if (p.values.length) return 'choice';
+  if (['text', 'binary', 'enum'].includes(p.value_type)) return 'text';
+  return 'both';
+}
+
+/** Was gespeichert wird: nur die Felder der gewählten Quelle, beim festen Wert nur die gezeigte
+ * Eingabe. Ausgeblendete Reste (etwa ein Raum aus einer früheren Wahl) gehen nicht mit. */
+export function channelPayload(d: ChannelDraft, dir: 'read' | 'write', fixed: FixedInput = 'both') {
   const show = dir === 'read' ? { zone: true, source: false, fixed: false } : sourceFields(d.kind);
+  const text = show.fixed && fixed !== 'number';
+  const number = show.fixed && (fixed === 'number' || fixed === 'both');
   return {
     kind: d.kind,
     zone_id: show.zone && d.zone ? Number(d.zone) : null,
     source_device_id: show.source && d.source ? Number(d.source) : null,
-    fixed_text: show.fixed && d.text.trim() ? d.text.trim() : null,
-    fixed_number: show.fixed && d.number.trim() ? d.number.trim() : null,
+    fixed_text: text && d.text.trim() ? d.text.trim() : null,
+    fixed_number: number && d.number.trim() ? d.number.trim() : null,
   };
 }
 
@@ -81,3 +95,11 @@ export function writeKindOptions(
 
 export const NOT_ALLOWED_ANY_MORE =
   'Diese Quelle ist hier nicht mehr erlaubt. Der gespeicherte Kanal bleibt bestehen, bis Sie eine erlaubte Quelle wählen und speichern.';
+
+/** Hinweis zu einer gespeicherten, nicht mehr erlaubten Quelle -- nur, wo eine erlaubte wählbar
+ * ist. Ist gar nichts erlaubt (das Gerät ist irgendwo Aktor), sagt `write_hint`, warum; „bis Sie
+ * eine erlaubte Quelle wählen“ führte dort ins Leere. */
+export function staleKindHint(p: ControllerProperty, saved: ControllerChannel | undefined): string | null {
+  if (!saved || !p.write_kinds.length || p.write_kinds.includes(saved.kind)) return null;
+  return NOT_ALLOWED_ANY_MORE;
+}

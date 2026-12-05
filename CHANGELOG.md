@@ -36,6 +36,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   festen Wert annehmen (Meldung an beiden Stellen gleich). „Bediengeräte“ liefert dazu Beschriftung,
   erlaubte Quellen, Hinweis, Wertebereich in Worten („5 bis 95 %“) und den Stand der Anzeige.
   „Nicht gesendet“ nennt die Zone, in der das Gerät Aktor ist, und die Linie, die man trennen muss.
+  Auf „Bediengeräte“ heißen die Felder wie in der Gerätekarte, die Quelle bietet nur Erlaubtes, und es
+  erscheinen nur die Eingaben, die dazu passen (ein Zahlenfeld fragt nur eine Zahl, ein Feld mit
+  Auswahlwerten bietet die Auswahl); unter jeder Anzeige steht ihr Stand – außer der Kanal liest eine
+  Zone, die der Betrachter nicht sehen darf. In der Liste der Gerätekarte steht das Gerät in jeder
+  Auswahl vorn, „passt nicht“ ganz am Anfang, und eine Linie, die hinter Kacheln lief, ist sichtbar.
   **Beim Upgrade:** Schon gespeicherte Kanäle, die die Regel jetzt ablehnen würde (etwa ein Fühler an
   einer Komfortgrenze), bleiben bestehen; erst beim Ändern greift die Prüfung.
 - **Rechte „Betrieb der Anlage“:** Die Beschreibung sagt jetzt, dass das Recht für die

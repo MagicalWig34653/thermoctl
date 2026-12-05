@@ -168,7 +168,8 @@ DISPLAY_ACTUATOR_REASON = "Schreibkanäle sind nur auf Bediengeräten erlaubt, d
 # Die übrigen beschreibbaren Felder eines Anzeigegeräts (Komfortgrenzen, Kalibrierung, …) sind
 # Einstellungen des Geräts: Sie nehmen nur einen festen Wert (Seite „Bediengeräte“), nie eine Linie.
 # Darum technisch und gesperrt -- vor und nach dem ersten Andocken gleich -- mit demselben Grund
-# wie dort (`CONFIG_FIELD_REASON`, `allowed_write_kinds`).
+# wie dort (`CONFIG_FIELD_REASON`, `allowed_write_kinds`); nur die Karte sagt dazu, wo.
+CONFIG_FIELD_IN_MAP = f"{CONFIG_FIELD_REASON} Einstellen lässt er sich auf der Seite „Bediengeräte“."
 VIA_ZONE_REASON = "Diesen Eingang beschreibt thermoctl über die Zone: Verbinden Sie den Sensor mit der Messquelle der Zone und danach den Zonen-Ausgang „Raumtemperatur“ mit diesem Eingang."
 
 
@@ -654,8 +655,8 @@ def build_mapping_map(
                     "eines Fühlers -- nur zum Ablesen."
                 )
             elif device.id in display_devices:
-                technical, blocked = True, CONFIG_FIELD_REASON
-                tooltip = f"Eingang: {prop.name}. {CONFIG_FIELD_REASON}"
+                technical, blocked = True, CONFIG_FIELD_IN_MAP
+                tooltip = f"Eingang: {prop.name}. {CONFIG_FIELD_IN_MAP}"
             if channel is not None:
                 tooltip = (
                     f"Eingang: {'Sollwert' if channel == 'setpoint' else 'Istwert (Raumtemperatur)'} "

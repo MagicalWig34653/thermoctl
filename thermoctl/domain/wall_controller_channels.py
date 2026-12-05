@@ -92,10 +92,17 @@ DISPLAY_WRITE_KINDS = {
 PLAIN_WRITE_KINDS = frozenset(WRITE_KINDS - {"sensor_humidity"})
 # Die übrigen Felder eines Anzeigegeräts (Komfortgrenzen, Kalibrierung, Helligkeit, …) sind
 # Einstellungen des Geräts. Ein Text für Gerätekarte und Bediengeräte -- beide Stellen halten sich
-# an `allowed_write_kinds`, also stimmt er an beiden.
+# an `allowed_write_kinds`, also stimmt er an beiden. Ortsneutral, denn er steht auch auf
+# „Bediengeräte“ selbst; wo der feste Wert einzustellen ist, ergänzt nur die Gerätekarte.
 CONFIG_FIELD_REASON = (
     "Einstellung des Geräts, kein Anzeigewert: Messwerte und Zonenwerte schickt thermoctl nur an die "
-    "Anzeige-Eingänge. Einen festen Wert für dieses Feld stellen Sie unter „Bediengeräte“ ein."
+    "Anzeige-Eingänge. Dieses Feld nimmt nur einen festen Wert an."
+)
+# Was `display_companions` am Schalter der Anzeige tut, in Worten (nur, wo es stimmt: siehe
+# `config_field_hint`).
+REMOTE_DISPLAY_SWITCH_NOTE = (
+    "Schickt thermoctl Anzeigewerte an dieses Gerät, geht hier „enable“ automatisch mit, solange "
+    "kein eigener Wert gespeichert ist."
 )
 _DISPLAY_KIND_REFUSAL = {
     "temperature": (
@@ -107,6 +114,19 @@ _DISPLAY_KIND_REFUSAL = {
 HUMIDITY_ONLY_TO_DISPLAY = (
     "Luftfeuchtigkeit eines Geräts lässt sich nur an einen Anzeige-Eingang für die Luftfeuchtigkeit schicken."
 )
+
+
+def config_field_hint(property_name: str, allowed_values: Iterable[str]) -> str:
+    """`CONFIG_FIELD_REASON`, am Schalter der Anzeige (`remote_sensors_state`) mit dem, was
+    `display_companions` dort automatisch mitschickt -- nur, wenn das Feld `enable` annimmt (oder
+    keine Werte nennt); sonst geht nichts mit, und der Satz stimmte nicht.
+
+    Beschreibbar ist das Feld hier immer: Den Hinweis gibt es nur zu beschreibbaren Merkmalen.
+    """
+    values = set(allowed_values)
+    if property_name == REMOTE_DISPLAY_SWITCH and (not values or REMOTE_DISPLAY_SWITCH_ON in values):
+        return f"{CONFIG_FIELD_REASON} {REMOTE_DISPLAY_SWITCH_NOTE}"
+    return CONFIG_FIELD_REASON
 
 
 def display_inputs_of(properties: Iterable[DeviceProperty], capability_codes: Iterable[str]) -> dict[str, str]:

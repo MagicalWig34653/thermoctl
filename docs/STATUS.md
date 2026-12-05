@@ -2,19 +2,32 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **SNZB-02UL Runde 3, Backend (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein
-  Schreibkanal haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
+- **SNZB-02UL Runde 3 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
+  haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
   `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
   `sensor_temperature`/`zone_temperature`/`zone_setpoint`, Feuchte-Anzeige `sensor_humidity`,
-  jedes andere Feld nur `fixed` (Grund `CONFIG_FIELD_REASON`, derselbe Text als Sperre in der
-  Gerätekarte; die frühere Meldung „Kein Anzeigewert …“ ist ersetzt). Gerät ohne Anzeige-Eingang:
-  wie ausgeliefert, ohne `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte
-  Kanäle bleiben. `/ui-api/controllers` liefert je Merkmal zusätzlich `display_label`,
-  `write_kinds`, `write_hint`, `range_text` und je Kanal `display_state` (nur Schreibkanal auf einem
-  Anzeige-Eingang, sonst null). „Nicht gesendet“ (Aktor) nennt sichtbare Zonen und die zu trennende
-  Linie „<Zone>: Heizbefehl → <Gerät>“, unsichtbare als „einer anderen Zone“
-  (`display_state(..., visible_zone_ids=...)`). Offen: Frontend liest die neuen Felder noch nicht
-  (eigener Auftrag); fehlendes Leerzeichen vor „(auf der Karte nicht gezeichnet)“ liegt im Frontend.
+  jedes andere Feld nur `fixed` (Grund `CONFIG_FIELD_REASON`, ortsneutral; die Gerätekarte hängt
+  „Einstellen lässt er sich auf der Seite „Bediengeräte“.“ an, `CONFIG_FIELD_IN_MAP`; am Schalter
+  `remote_sensors_state` sagt `config_field_hint` dazu, dass `enable` von selbst mitgeht, wo
+  `display_companions` es tut). Gerät ohne Anzeige-Eingang: wie ausgeliefert, ohne
+  `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte Kanäle bleiben.
+  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `display_label` (Feldtitel, Rohname klein als
+  „technisch: …“), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
+  Art bleibt mit Hinweis sichtbar, außer es ist gar nichts erlaubt -- dann nur `write_hint`),
+  `range_text` („5 bis 95 %“, geschütztes Leerzeichen vor der Einheit) und je Kanal
+  `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen
+  darf). Gezeigt werden nur die Felder der gewählten Quelle; ein fester Wert fragt beim Zahlenfeld
+  nur „Feste Zahl“, bei Auswahlwerten eine Auswahl, sonst nur „Fester Text“
+  (`frontend/src/lib/devices/channel-draft.ts`). Gerätekarte (Liste): Optionen „Gerät – Anschluss
+  (Eingang)“ mit „passt nicht · “ vorn, „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
+  zwei Knoten derselben Spalte ist gestrichelt über den Kacheln nachgezeichnet. „Nicht gesendet“
+  (Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.
+  Browser-Test `browser_tests/test_display_channel.py`.
+  Bekannt: `get_session` (`auth/dependencies.py`) committet erst, nachdem die Antwort gesendet ist
+  (FastAPI-Abhängigkeit mit `yield`, Standard-Scope „request“). Ein Client, der gleich danach neu
+  lädt, kann den alten Stand lesen; der Browser-Test scheitert deshalb gelegentlich nach
+  „Verbinden“ (eigene Aufgabe). B8 (Nit): Raumknoten werden bei 390 px rechts abgeschnitten,
+  Ursache unverändert.
 
 - **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
   antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
