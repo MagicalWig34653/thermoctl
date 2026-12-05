@@ -6,6 +6,9 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   umrandet. Kommt beim Speichern nur ein Teil an, steht unten statt der Erfolgsmeldung z. B.
   „Tag gespeichert, Nacht nicht.“ (ohne Antwort des Servers: „… unklar“). Ein 5xx ohne eigene
   Meldung heißt in der ganzen Oberfläche „Der Server meldet einen Fehler (500).“
+- **Räume-Liste (UX U8, Karte C2585D11):** ohne „Sortierwert“; je Zeile eine Hauptaktion
+  („Bearbeiten“, ohne Verwaltungsrecht „Öffnen“), Zeitplan, Geräte, Datenfluss und Löschen im Menü
+  „…“. Der Sortierwert bleibt im Raumformular; `/ui-api/room-orders` ist entfernt.
 - **thermoctl-mcp für Mieter (Karte C6CECDCD):** Vorauswahl „Mieter“, alle 31 Werkzeuge mit
   Mieterkonto geprüft (`tests/test_mcp_tenant.py`), Sperren eines Kontos widerruft Token und
   OAuth, Hinweis bei der Zustimmung ([MCP-Server](mcp.md), „Mieterzugang“). **Offen:** Zugang
