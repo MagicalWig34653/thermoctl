@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Konzeptbilder tragen „Hier prüfen“ im SVG selbst
+
+Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
+`docs/bilder/esp32-panel/`, nicht in einem Wegwerf-Skript beim PNG-Rendern.
+`tests/test_konzept_esp32_bilder.py` prüft das.
+Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
+
 ## 2026-12-05 · Mieterwechsel heißt Konto sperren; Sperren widerruft Token dauerhaft
 
 Entscheidung (Auftrag, Karte C6CECDCD): Kein eigener „Mieterwechsel“-Vorgang. Das Sperren
