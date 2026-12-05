@@ -517,10 +517,11 @@ Schaltflächen − und + am Sollwert erscheinen nur, wo die Aktion erlaubt ist.
 Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),
 **Im Ziel** (Messwert hat den Sollwert erreicht), **Keine Heizanforderung** (darunter, etwa
 in der Hysterese), **Betriebsart Aus**, **Noch nicht entschieden** oder
-ein Hinweis mit Warnsymbol — **Notbetrieb** (bzw. Ersatzquelle, Rückkehrprüfung),
-**Fühler: …**, **Kein Messwert** oder **Fenster offen**. Hinweise stehen schon auf der Kachel
-der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel erklärt eine Legende über den
-Kacheln den Punkt: gefüllt heißt Heizanforderung, leer keine, gestrichelt noch offen.
+ein Hinweis mit Warnsymbol — **Notbetrieb**, **Fühler ohne Wert, Ersatz misst**, **Fühler
+wieder da, wird geprüft**, **Fühler: …**, **Kein Messwert** oder **Fenster offen**. Hinweise
+stehen schon auf der Kachel der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel
+erklärt eine Legende über den Kacheln den Punkt mit denselben Wörtern: gefüllt Heizanforderung,
+leer Im Ziel / Keine Heizanforderung, gestrichelt Noch nicht entschieden.
 
 ![Kiosk-Panel auf 480×480 Pixeln mit Raumkacheln, Ist- und Sollwert](bilder/kiosk-panel-uebersicht.png)
 

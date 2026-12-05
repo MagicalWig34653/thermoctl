@@ -28,6 +28,9 @@ Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb 
 man erst im geöffneten Raum, und Titel plus vier Umschalter belegten am 480-px-Panel rund ein
 Drittel der Höhe (Karte A9957BC1). Die Raumkarte der Hauptoberfläche sagt an zwei Stellen noch
 anders („Aus“, „Keine Entscheidung“) und kennt zusätzlich das virtuelle Fenster; angleichen ist offen.
+Nachtrag (Abnahme): Auf der Kachel stehen die Notfallstufen in Worten für Mitbewohner
+(`RESIDENT_STAGE_LABELS`), weil „Ersatzquelle“ allein so rätselhaft war wie „Aus“; die
+Legende benutzt dieselben Wörter wie der Status.
 
 ## 2026-12-04 · Erreichbarkeit der MariaDB prüft der Datenpunkt einmal vorab mit Lesefrist
 
