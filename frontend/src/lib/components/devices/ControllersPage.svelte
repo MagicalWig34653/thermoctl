@@ -156,7 +156,9 @@
       <p class="m-0 text-sm text-muted-foreground">Noch gespeichert, aber das Gerät ist kein Bediengerät mehr oder meldet das Feld nicht mehr. thermoctl löscht sie nicht von selbst.</p>
       {#each data.orphaned as o (o.id)}
         <div class="grid justify-items-start gap-2 rounded-lg border p-3" data-testid="orphan">
-          <div class="font-medium break-all">{o.device_name} · {o.property_name}<span class="text-sm font-normal text-muted-foreground"> · {o.direction === 'write' ? 'hingeschickt' : 'kommt an'}: {kindLabel(o.kind)}</span></div>
+          <div class="min-w-0 font-medium wrap-anywhere">{o.device_name} · {o.property_name}
+            <div class="text-sm font-normal text-muted-foreground">{o.direction === 'write' ? 'Hingeschickt' : 'Kommt an'}: {kindLabel(o.kind)}</div>
+          </div>
           <Notice tone="warn">{o.note}</Notice>
           {#if o.manageable}
             <Button variant="outline" disabled={busy} onclick={() => removeChannel('orphaned', o.id)}>Kanal entfernen</Button>

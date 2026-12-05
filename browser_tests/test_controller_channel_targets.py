@@ -98,8 +98,9 @@ def test_wrong_channels_are_refused_reported_and_removable(
           "Thermostat auf „Bediengeräte“ – der früher angelegte Kanal bleibt, wird aber nicht gesendet und sagt warum.", old, block="center")
 
     new = fields.filter(has_text="external_measured_room_sensor")
-    new.get_by_label("Quelle", exact=True).select_option("sensor_temperature")
-    new.get_by_label("Quellgerät").select_option(str(seeded.sensor_id))
+    selects = new.get_by_role("combobox")  # Quelle, Raum, Quellgerät
+    selects.nth(0).select_option("sensor_temperature")
+    selects.nth(2).select_option(str(seeded.sensor_id))
     new.get_by_role("button", name="Speichern").click()
     expect(new).to_contain_text("Das Gerät hat ein Ventil, einen Stellantrieb oder ein Relais")
     _no_sideways_scroll(page)
@@ -109,7 +110,7 @@ def test_wrong_channels_are_refused_reported_and_removable(
     old.get_by_role("button", name="Kanal entfernen").click()
     expect(old).to_contain_text("Kanal entfernt.")
     expect(old.get_by_test_id("channel-note")).to_have_count(0)
-    expect(old.get_by_label("Quelle", exact=True)).to_have_value("")
+    expect(old.get_by_role("combobox").nth(0)).to_have_value("")
     _shot(page, scheme, width, "altbestand-entfernt",
           "Nach „Kanal entfernen“ – Hinweis weg, Feld wieder „Nicht belegt“.", old, block="center")
 
