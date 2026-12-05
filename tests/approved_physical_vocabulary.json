@@ -141,7 +141,8 @@
       "vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.",
       "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die",
       "Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein",
-      "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für"
+      "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für",
+      "Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in"
     ],
     "README.md": [
       "(Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung, Meross-Steckdosen).",
@@ -190,7 +191,8 @@
       "einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der",
       "Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)",
       "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der",
-      "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil"
+      "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil",
+      "Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
@@ -230,7 +232,8 @@
       "sie braucht mindestens zwei Zeilen und genau einen oberen Punkt, ab dem nicht mehr eingeschaltet",
       "von welchem Gerät kommt und was `thermoctl` an welchen Aktor schreiben würde, je nach",
       "wird er nach mehr als 24 Stunden ohne Wärmeanforderung. Wird der PI-Regler ausgeschaltet",
-      "Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),"
+      "Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),",
+      "Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder"
     ],
     "docs/docker-swarm.md": [
       "# Der Aktiv-Bereitschafts-Verbund unter Docker Swarm",
@@ -577,7 +580,8 @@
       "actuator",
       "switch",
       "Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte.",
-      "actuator"
+      "actuator",
+      "Das Gerät hat ein Ventil, einen Stellantrieb oder ein Relais – Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte, die nichts bewegen."
     ],
     "thermoctl/domain/data_flow.py": [
       "Ein/Aus: keine Schaltfähigkeit (switch/thermostat) erfasst",
@@ -854,7 +858,9 @@
       "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert",
       "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).",
       "Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah",
-      "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,"
+      "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,",
+      "Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,",
+      "Stellantrieb)“; Karte 1EBA8B21): `sensor_temperature`, `sensor_humidity`, `zone_temperature` und"
     ],
     "docs/konzept-esp32-panel.md": [
       "- **Installiert wird nur nachts** (Fenster aus der Konfigurationsnachricht) und nur, wenn keine Übersteuerung vom Panel aus läuft; Bildschirm „Wird aktualisiert, bitte nicht ausschalten“.",

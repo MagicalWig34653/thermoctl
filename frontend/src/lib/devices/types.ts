@@ -253,6 +253,10 @@ export interface ControllerProperty {
 }
 
 export interface ControllerChannel {
+  id: number;
+  /** Warum der Kanal nicht gesendet wird; `null`, wenn er tut, was er soll. */
+  note: string | null;
+  removable: boolean;
   property_name: string;
   direction: string;
   kind: string;
@@ -272,8 +276,19 @@ export interface Controller {
   bindings: Binding[];
 }
 
+/** Gespeicherter Kanal, dessen Gerät oder Feld die Seite nicht (mehr) führt. */
+export interface OrphanedChannel {
+  id: number;
+  device_name: string;
+  property_name: string;
+  direction: string;
+  kind: string;
+  note: string;
+  manageable: boolean;
+}
 export interface Controllers {
   controllers: Controller[];
+  orphaned: OrphanedChannel[];
   /** Zeitzone der Anlage, in der Zeitpunkte angezeigt werden. */
   timezone: string;
   zones: { id: number; name: string; manageable: boolean }[];
