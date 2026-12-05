@@ -78,7 +78,7 @@ from thermoctl.domain.kiosk import KioskError, issue_kiosk_token, kiosk_scope
 from thermoctl.domain.oauth import revoke_access_token as revoke_oauth_access_token
 from thermoctl.domain.passkey import PasskeyError, remove_passkey
 from thermoctl.domain.principal import Principal
-from thermoctl.domain.token_presets import PRESETS
+from thermoctl.domain.token_presets import PRESETS, preset_grants
 from thermoctl.domain.ui_profile import WebUiProfile, parse_profile
 from thermoctl.web.shared.login import TooManyAttempts, reset_failures, throttled_attempt
 from thermoctl.web.shared.tokens import replace_token_grants, token_grants
@@ -998,14 +998,16 @@ def list_tokens(
     stored = _stored_grants(session, [t.id for t in tokens])
     clients = _clients(session)
     descriptions = {p.code: p.description for p in session.scalars(select(Permission))}
-    owned_wide = {code for code, zone_id in principal.grants if zone_id is None}
     return TokensOut(
         tokens=[_token_out(session, t, stored[t.id], clients) for t in tokens],
         available=[
             AvailableGrantOut(code=code, zone_id=zone_id, description=descriptions.get(code, code))
             for code, zone_id in sorted(principal.grants, key=lambda g: (g[0], g[1] or 0))
         ],
-        presets={name: sorted(codes & owned_wide) for name, codes in PRESETS.items()},
+        presets={
+            name: sorted({code for code, _ in preset_grants(name, principal.grants)})
+            for name in PRESETS
+        },
     )
 
 
@@ -1034,8 +1036,8 @@ def issue_own_token(
     elif body.preset is not None:
         if body.preset not in PRESETS:
             raise _validation("preset", "Unbekannte Vorlage.", "unknown_preset")
-        selected = sorted(
-            PRESETS[body.preset] & {code for code, zone_id in principal.grants if zone_id is None}
+        selected = _grant_strings(
+            _sorted_grants(preset_grants(body.preset, principal.grants))
         )
     else:
         raise _validation("permissions", "Rechte oder Vorlage angeben.", "missing_selection")
