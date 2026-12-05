@@ -8,7 +8,7 @@ Planungsstand 5.12.2026, Fassung 4 (Karte 5E4E7658). Fassung 4 übernimmt die Ko
 - **Empfehlung: Hauptweg ist der NSPanel EU mit ESPHome über MQTT.** Er passt in die Unterputzdose, kostet am wenigsten, braucht keine Hersteller-Cloud und gibt dem Panel nur die Rechte, die der Broker ihm erteilt. Der Preis dafür ist eine eigene, kleine Oberfläche (Raumliste mit Ist und Soll, Plus und Minus, Boost) und ein einmaliges Flashen am Werktisch. Als zweite Linie zum Vergleich ein **NSPanel Pro**, wenn Linos Wunsch „fertige Oberfläche ohne Eigenbau“ wiegt.
 - **Netz (neu in Fassung 4): Die Panels funken ins WLAN des Dongle Max.** Der ESP32 im Dongle spannt mit der Werksfirmware ein Panel-WLAN auf (AP dauerhaft an, ein Passwort je Wohnung, „Internet Connection“ an) und reicht den Verkehr über ein Patchkabel an das Gateway weiter. Alle ESP32-Panels funken nur auf 2,4 GHz; das tut der Dongle auch, und er wählt seinen WLAN-Kanal am Ethernet selbst so, dass er Zigbee ausweicht. Der zweite USB-WLAN-Stick und der Access Point auf dem Gateway (`hostapd`) entfallen. Das eingebaute WLAN des CM5 ist nur noch Client im Mieter-WLAN.
 - **Was dafür aufgegeben wird.** Ein Passwort für alle Panels einer Wohnung statt eines Schlüssels je Gerät, keine Bindung an MAC-Adressen, WPA-Stufe und Sendeleistung legt der Hersteller fest. Die Zuordnung je Panel liegt deshalb ganz auf Anwendungsebene: eigenes Broker-Konto je ESP32-Panel, eigenes Kiosk-Token je Android-Panel. Weil das Netz damit von mehreren Geräten geteilt wird, empfiehlt Fassung 4 **TLS** für den MQTT-Listener und den Kiosk-Port schon im Pilot.
-- **Bedingung.** Vor dem ersten Panel in einer Wohnung müssen drei Labormessungen bestanden sein: wie der Dongle weiterleitet (Adressumsetzung oder Routing, auch ohne Internet), was das Panel-Netz erreicht (Portscan, Web-Konsole des Dongles) und ob ein Neustart des WLAN-Chips im Dongle Zigbee berührt (Messungen M4 bis M6 im Gateway-Konzept). Fällt eine durch, gilt der Rückfall aus Fassung 3: USB-WLAN-Stick am Gateway. Der Stick wird nicht vorab bestellt.
+- **Bedingung.** Vor dem ersten Panel in einer Wohnung müssen drei Labormessungen bestanden sein: wie der Dongle weiterleitet (Adressumsetzung oder Routing, auch ohne Internet), was das Panel-Netz erreicht (Portscan, Web-Konsole des Dongles) und ob ein Neustart des WLAN-Chips im Dongle Zigbee berührt (Messungen M4, M5 und M6 im Gateway-Konzept, hier Labortests 1, 9 und 4). Fällt eine der drei durch, auch M5 allein, gilt der Rückfall aus Fassung 3: USB-WLAN-Stick am Gateway. Der Stick wird nicht vorab bestellt. M7 (Funk nebeneinander) und M8 (USB-Strom) laufen im Pilot mit und sind keine Vorbedingung.
 - **Offen, ohne Antwort und hier nicht geraten:** Netzwerkkabel am Einbauort, Pilotgerät, offene Firmware, Neutralleiter in der Dose. Die frühere Frage nach einem zweiten WLAN-Stick ist mit Fassung 4 durch die Entscheidung des Projektinhabers beantwortet (Dongle-AP statt Stick). Empfehlungen stehen unter „Offene Entscheidungen“.
 
 ## Ausgangslage und Annahmen
@@ -38,7 +38,7 @@ Planungsstand 5.12.2026, Fassung 4 (Karte 5E4E7658). Fassung 4 übernimmt die Ko
 | --- | --- | --- |
 | Gerät | ESP32 im Sonoff Dongle Max, Werksfirmware, Web-Konsole „AP Settings“ | Keine fremde Firmware, kein `hostapd` auf dem Gateway. |
 | Band | 2,4 GHz, Kanal wählt der Dongle am Ethernet abseits von Zigbee | Zigbee-Kanal 25 oder 26. |
-| Verschlüsselung | Was die Werksfirmware anbietet; nicht dokumentiert | WPA2-PSK ist mit 24 zufälligen Zeichen hinnehmbar, weil die Rechte auf Anwendungsebene liegen. WPA3 wäre besser, ist aber nicht belegt (M4). |
+| Verschlüsselung | Was die Werksfirmware anbietet; nicht dokumentiert | Welche Stufe es ist, klärt erst M4. Falls es nur WPA2-PSK ist, ist das mit 24 zufälligen Zeichen hinnehmbar, weil die Rechte auf Anwendungsebene liegen. WPA3 wäre besser. |
 | Schlüssel | **Ein Passwort je Wohnung** (24 Zeichen, zufällig), für alle Panels dieser Wohnung | Kein Schlüssel je Gerät, keine Bindung an MAC-Adressen, keine Allowlist. Gewechselt wird es, wenn ein Panel verloren geht; dann bei allen Panels der Wohnung neu eintragen. |
 | SSID | Kennung, die nichts über die Wohnung verrät | Lino kann sie laut Review ändern; die Doku nennt nur das Ansehen. |
 | Sendeleistung | laut Doku nicht einstellbar | Das Netz reicht in Nachbarwohnungen, geschützt nur durch das Passwort. |
@@ -112,13 +112,13 @@ Frage des Projektinhabers im Review der Fassung 2 (2.12.2026): „Könnte das WL
 
 | Variante | Aufbau | Stand |
 | --- | --- | --- |
-| **E. Dongle-AP** | Dongle per USB-C (Zigbee, Strom) und Ethernet (Panel-Netz) am CM5; AP der Werksfirmware mit Passwort je Wohnung; CM5-WLAN nur Client im Mieter-WLAN | **Empfehlung**, Bedingung M4 bis M6 |
-| **A. USB-WLAN-Stick am Gateway** | Wie Fassung 3: Stick mit `hostapd`, WPA3-SAE, Schlüssel je Gerät mit MAC-Bindung, eigenes Netz ohne Routing | **Rückfall**, falls M4, M5 oder M6 durchfällt; Stick nicht vorab bestellen |
+| **E. Dongle-AP** | Dongle per USB-C (Zigbee, Strom) und Ethernet (Panel-Netz) am CM5; AP der Werksfirmware mit Passwort je Wohnung; CM5-WLAN nur Client im Mieter-WLAN | **Empfehlung**, Bedingung: M4, M5 und M6 bestanden |
+| **A. USB-WLAN-Stick am Gateway** | Wie Fassung 3: Stick mit `hostapd`, WPA3-SAE, Schlüssel je Gerät mit MAC-Bindung, eigenes Netz ohne Routing | **Rückfall**, falls eine der Messungen M4, M5 oder M6 durchfällt; Stick nicht vorab bestellen |
 | **B. Dongle per Ethernet oder PoE als Netzwerk-Koordinator** | Zigbee über das Netzwerk statt USB | entfällt für das Panel-Netz; im Gateway-Konzept nur Option für Einbauorte, die USB-C nicht erreicht |
 | **C. Panel-AP mit ESPHome auf dem Dongle** | Fremde Firmware auf dem ESP32 | **entfällt**, durch den Dauer-AP der Werksfirmware überholt |
 | **D. Thread** | Dongle als Thread-Funkteil | **entfällt**; die Panels haben ohnehin keinen 802.15.4-Funkteil |
 
-**Thread-Weg für Wand-Panels, ungeprüft.** Einige Panels sind Matter-Controller (das Shelly Wall Display X2i laut Shelly: Controller und Gerät). Matter läuft künftig über das Mieter-WLAN am CM5, nicht über das Panel-Netz (dort wahrscheinlich NAT, kein mDNS). Ein Panel als Matter-Controller gehört damit ins Mieter-WLAN und ist ein anderer Anbindungsweg als MQTT oder Kiosk; er ist **nicht untersucht** und hier nicht geraten.
+**Matter-Weg für Wand-Panels, ungeprüft.** Einige Panels sind Matter-Controller (das Shelly Wall Display X2i laut Shelly: Controller und Gerät). Matter läuft künftig über das Mieter-WLAN am CM5, nicht über das Panel-Netz (dort wahrscheinlich NAT, kein mDNS). Ein Panel als Matter-Controller gehört damit ins Mieter-WLAN und ist ein anderer Anbindungsweg als MQTT oder Kiosk; er ist **nicht untersucht** und hier nicht geraten.
 
 ## Die Wand-Panels
 
@@ -201,7 +201,7 @@ Aus der ersten Fassung bleiben als Rückfall, falls kein Panel überzeugt: ein *
 | ESP32-S3-Panel 480 × 480 (Guition 4848S040), Bankmuster | 1 | 25 € | [ESPHome-Geräteverzeichnis](https://devices.esphome.io/devices/Guition-ESP32-S3-4848S040), 20–28 USD Straßenpreis, Versand und Zoll extra |
 | USB-UART-Adapter 3,3 V zum Flashen des NSPanel, Prüfkabel | 1 | 8 € | Schätzung |
 | Patchkabel Gateway–Dongle Max, kurz | 1 | 3 € | Schätzung; der Dongle Max ist schon bestellt (Karte 4366C90C) |
-| **Summe Stufe 1** | | **ca. 80 €** | ohne Versand, Netzteil und Einbau; der USB-WLAN-Stick (Rückfall A) wird nur gekauft, wenn eine der Messungen M4 bis M6 durchfällt |
+| **Summe Stufe 1** | | **ca. 80 €** | ohne Versand, Netzteil und Einbau; der USB-WLAN-Stick (Rückfall A) wird nur gekauft, wenn eine der Messungen M4, M5 oder M6 durchfällt |
 
 **Zum Vergleich dazu (Stufe 1b):** ein NSPanel Pro für 106–143 € (Summe dann ca. 190–225 €), optional ein Shelly Wall Display X2i für 157–200 € (Summe dann ca. 345–425 €). Die Android-Panels beantworten die Frage nach dem Kiosk-Browser und der Cloud-Einrichtung; sie sind kein Muss.
 
@@ -259,7 +259,7 @@ Keiner dieser Schritte berührt die Regellogik. Die Rechtegrenzen des Kiosk-Toke
 1. **Dongle-AP (M4 im Gateway-Konzept):** NSPanel und Laptop im Dongle-WLAN, Mitschnitt auf eth0 des Gateways. Ergebnis: Adressumsetzung oder Routing, Adressbereich, WPA-Stufe, Weiterleitung auch ohne Internet am Gateway. Das Panel erreicht MQTT-Listener und Kiosk-Port, sonst nichts.
 2. **ESPHome auf dem NSPanel EU:** WLAN, MQTT-Verbindung zum Listener, Anzeige von Ist und Soll aus den Zustandsthemen, Plus/Minus erzeugt `temporary_setpoint`, Boost und „Übersteuerung aufheben“ wirken wie in der Oberfläche; Ausfall des Brokers und Wiederverbindung.
 3. **Rechte am Broker:** Das Panel-Konto kann in fremden Räumen weder lesen noch schreiben, nicht an `zigbee2mqtt/#` und nicht an `homeassistant/#`.
-4. **Zigbee neben dem Dongle-AP (M6, M7):** 48 Stunden mit Zigbee-Tastern und vier Panels im Dongle-WLAN, Paketverlust und Latenz, Zigbee-Kanal 25 oder 26; dazu Neustart nur des ESP32 über die Web-Konsole: Zigbee2MQTT darf die serielle Verbindung zum MG24 nicht verlieren.
+4. **Zigbee neben dem Dongle-AP (M6, M7):** 48 Stunden mit Zigbee-Tastern und vier Panels im Dongle-WLAN, Paketverlust und Latenz, Zigbee-Kanal 25 oder 26; dazu Neustart nur des ESP32 über die Web-Konsole: Zigbee2MQTT darf die serielle Verbindung zum MG24 nicht verlieren. Vor dem ersten Panel muss nur der ESP32-Neustart (M6) bestanden sein; die 48 Stunden (M7) laufen im Pilot mit.
 5. **NSPanel Pro:** Läuft die Erstinbetriebnahme ohne Sonoff-Konto? Lässt sich ein Kiosk-Browser per F-Droid oder ADB installieren, mit der Firmware, die das Gerät mitbringt? Bleibt es im Dongle-WLAN stabil, auch ohne Internet?
 6. **Passt das Gerät in die echte Dose** der Wohnung (Schraubabstand, Tiefe) und liegt dort ein Neutralleiter?
 7. Kaltstart von Gateway, Panel und Mieter-Router in allen Reihenfolgen.
@@ -269,7 +269,7 @@ Keiner dieser Schritte berührt die Regellogik. Die Rechtegrenzen des Kiosk-Toke
 11. Anzeige aus und Aufwachen bei Berührung, Dauerbetrieb eine Woche.
 12. **Dongle Max, Last im Panel-WLAN:** Wie viele Panels trägt der AP gleichzeitig, und bleibt die Verbindung bei vier Panels über eine Woche stabil? Herstellerangabe fehlt.
 13. **Dongle Max, Werkseinrichtung (M1):** Nach der Einrichtung verlangt der AP das neue Passwort, die Konsole ihr eigenes; automatische Updates, eWeLink-Remote, MQTT und Webhooks der Konsole sind aus. Nach Stromausfall und Neustart bleibt alles so, kein offener Hotspot `SONOFF_Dongle-M_*`.
-14. **Rückfall A nur bei Bedarf:** Fällt Test 1, 4 oder 9 durch, wird der USB-WLAN-Stick mit MT7921AU als AP auf 2,4 GHz mit WPA3-SAE und Schlüssel je Gerät geprüft, wie in Fassung 3 beschrieben (Git-Verlauf).
+14. **Rückfall A nur bei Bedarf:** Fällt Test 1 (M4), Test 9 (M5) oder der ESP32-Neustart aus Test 4 (M6) durch, wird der USB-WLAN-Stick mit MT7921AU als AP auf 2,4 GHz mit WPA3-SAE und Schlüssel je Gerät geprüft, wie in Fassung 3 beschrieben (Git-Verlauf).
 
 ## Offene Entscheidungen
 
@@ -278,7 +278,7 @@ Die drei ersten Fragen hat der Projektinhaber im Review der Tablett-Fassung gest
 | # | Frage | Stand | Empfehlung |
 | --- | --- | --- | --- |
 | 1 | Lässt sich ein Netzwerkkabel zum Einbauort legen? | **unbeantwortet** | Für die Panel-Linie unerheblich: Keines der vier Panels hat Ethernet. Nur der Rückfall (PoE-Tablett) würde davon abhängen. Nicht darauf warten. Das Patchkabel zwischen Gateway und Dongle Max ist ein **anderes** Kabel und liegt im Kasten bzw. direkt daneben. |
-| 2 | Zweites Funkmodul (USB-WLAN-Stick) für den Access Point? | **beantwortet** durch den Projektinhaber im Review 26FC3E4D (4.12.2026): Dongle-AP statt Stick | Kein Stick. Panels ins WLAN des Dongle Max; der Stick bleibt Rückfall, falls die Messungen M4 bis M6 durchfallen, und wird nicht vorab bestellt. |
+| 2 | Zweites Funkmodul (USB-WLAN-Stick) für den Access Point? | **beantwortet** durch den Projektinhaber im Review 26FC3E4D (4.12.2026): Dongle-AP statt Stick | Kein Stick. Panels ins WLAN des Dongle Max; der Stick bleibt Rückfall, falls eine der Messungen M4, M5 oder M6 durchfällt, und wird nicht vorab bestellt. |
 | 3 | Welches Gerät für den Pilot? | **unbeantwortet** | NSPanel EU mit ESPHome über MQTT; dazu ein ESP32-S3-Panel als Bankmuster. NSPanel Pro zum Vergleich, wenn der Eigenbau der Oberfläche nicht gewünscht ist. |
 | 4 | Ist offene Firmware auf den Panels in Ordnung (Flashen, Gewährleistung, eigene Updates)? | neu | Ja; sonst bleibt nur das Android-Panel mit ungeklärtem Kiosk-Weg. |
 | 5 | Liegt in der Schalterdose ein Neutralleiter, und darf eine Elektrofachkraft sie anfassen? | neu | Vor jeder Bestellung klären; ohne ihn entfallen NSPanel EU und Pro. |

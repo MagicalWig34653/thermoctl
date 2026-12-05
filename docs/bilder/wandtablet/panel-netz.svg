@@ -5,7 +5,7 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
     </marker>
   </defs>
-  <text x="20" y="30" font-size="17" font-weight="bold" fill="#222">Pilot ab 5.12.2026: Wand-Panels im WLAN des Dongle Max, CM5-WLAN für Mieter-WLAN und Matter</text>
+  <text x="20" y="30" font-size="17" font-weight="bold" fill="#222">Pilotaufbau (Fassung 5.12.2026): Panels im WLAN des Dongle Max, CM5-WLAN für Mieter-WLAN</text>
 
   <!-- Wand-Panels -->
   <rect x="20" y="70" width="170" height="120" rx="10" fill="#fdf1e6" stroke="#b5651d" stroke-width="2"/>
@@ -76,6 +76,6 @@
   <text x="20" y="248" font-size="12" fill="#333">wahrscheinlich, Messung M4) nicht:</text>
   <text x="20" y="264" font-size="12" fill="#333">Gateway → Panel, Matter</text>
   <text x="20" y="280" font-size="12" fill="#333">und mDNS über das Panel-Netz.</text>
-  <text x="20" y="490" font-size="12" fill="#333">Bleibt LTE später dazu, läuft es am M.2-Steckplatz des Carriers. Der Ethernet-Anschluss des Carriers ist mit dem Dongle belegt;</text>
+  <text x="20" y="490" font-size="12" fill="#333">Kommt LTE später dazu, läuft es am M.2-Steckplatz des Carriers. Der Ethernet-Anschluss des Carriers ist mit dem Dongle belegt;</text>
   <text x="20" y="508" font-size="12" fill="#333">Servicezugang vor Ort über USB-C und serielle Konsole, bei Bedarf USB-Ethernet-Adapter des Technikers.</text>
 </svg>
