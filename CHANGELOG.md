@@ -11,6 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Oberfläche am Handy und am Kiosk:** Schalter haben auf Touch-Geräten wieder ihre liegende Form,
+  die Reiter unter „Personen & Rechte“ überlappen bei 390 px nicht mehr, und der Kiosk nennt bei einer
+  Übersteuerung über den Tag hinaus auch den Tag („bis Di., 08.12., 07:37 Uhr“).
 - **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für
   höchstens 5 Minuten ein, danach regelt thermoctl wieder von selbst. Nur scharf, nicht im
   Notbetrieb, eine Probe zur Zeit mit 10 Minuten Pause, Mindestschaltdauern bleiben; Eintrag im

@@ -112,7 +112,7 @@
 {#snippet roomCard(room: KioskRoom, snapshot: KioskState)}
   {@const busy = kiosk.pendingFor(room.id) !== undefined}
   {@const error = kiosk.errorFor(room.id)}
-  {@const ov = overrideText(room.override, snapshot.timezone)}
+  {@const ov = overrideText(room.override, snapshot.timezone, snapshot.now)}
     <section
       class="kiosk-card flex h-full flex-col gap-4 rounded-2xl border border-border bg-card p-5"
       aria-labelledby={`kiosk-room-${room.id}`}
