@@ -1,7 +1,9 @@
 // Reine Logik der Kioskansicht (ohne Svelte, mit node:test prüfbar).
 
+import { formatInstant } from '../rooms/logic';
 import { KioskError } from './client';
 import type { KioskRoom } from './types';
+import { statusOf, type RoomStatus } from '../status-words';
 
 /** Takt des Nachladens. Wie der HTML-Kiosk: alle 20 Sekunden. */
 export const POLL_INTERVAL_MS = 20_000;
@@ -109,19 +111,37 @@ export function clockText(iso: string, timezone: string): string {
   }
 }
 
-/** Text zur laufenden Übersteuerung, z. B. „Übersteuert bis 14:30“. */
-export function overrideText(override: KioskRoom['override'], timezone: string): string | null {
+/** Text zur laufenden Übersteuerung, z. B. „Übersteuert bis 14:30 Uhr“. Endet sie nicht am Tag von
+ *  `now` (Serverzeit), steht der Tag dabei; gleiche Schreibweise wie auf der Raumseite. */
+export function overrideText(override: KioskRoom['override'], timezone: string, now: string): string | null {
   if (override === null) return null;
   if (override.ends_at === null) return 'Übersteuert, ohne Ende';
-  const until = clockText(override.ends_at, timezone);
-  return until === '' ? 'Übersteuert' : `Übersteuert bis ${until}`;
+  const until = formatInstant(override.ends_at, timezone, new Date(now));
+  return until === '—' ? 'Übersteuert' : `Übersteuert bis ${until}`;
 }
 
-/** Zustand der Heizanforderung als Text (nie nur als Farbe). */
+/** Bedeutung des Punkts auf der Kachel (gefüllt, leer, gestrichelt) als Text, nie nur als Form.
+ *  „Heizanforderung“ ist die Entscheidung der Regelung, kein gemeldeter Schaltzustand. */
 export function heatText(wouldHeat: boolean | null): string {
   if (wouldHeat === true) return 'Heizanforderung';
-  if (wouldHeat === false) return 'Aus';
-  return 'Noch nicht entschieden';
+  if (wouldHeat === false) return 'keine Heizanforderung';
+  return 'noch nicht entschieden';
+}
+
+/** Status für Chip und Kachel, mit den Wörtern der Raumkarte (`status-words.ts`). */
+export function kioskStatus(room: KioskRoom): RoomStatus {
+  return statusOf({
+    emergencyLabel: room.emergency?.stage_label ?? null,
+    sensorLabel: room.sensor?.label ?? null,
+    temperature: room.temperature,
+    setpoint: room.setpoint?.temperature,
+    windowOpen: room.window_open,
+    windowByTemperature: room.window_open_by_temperature,
+    windowAlarm: room.window_alarm,
+    modeCode: room.mode_code,
+    modeLabel: room.mode_label,
+    wouldHeat: room.would_heat,
+  });
 }
 
 export function isKioskActionable(room: KioskRoom): boolean {

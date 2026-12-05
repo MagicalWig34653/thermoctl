@@ -22,6 +22,11 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (Eingang)“ mit „passt nicht · “ vorn, „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
   zwei Knoten derselben Spalte ist gestrichelt über den Kacheln nachgezeichnet. „Nicht gesendet“
   (Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.
+  Zusammen mit Karte 1EBA8B21 gilt beim Anlegen erst diese Regel, dann `source_problem` (nichts
+  an Geräte, die etwas bewegen; nur passende Einheit). Der Grund „Nicht gesendet“ kommt für
+  Gerätekarte, „Bediengeräte“ und Versand aus `write_block`; nur sichtbare Zonen stehen darin beim
+  Namen. Auf „Bediengeräte“ steht er einmal, im Hinweis samt „Kanal entfernen“, nicht zusätzlich
+  als Standzeile.
   Browser-Test `browser_tests/test_display_channel.py`.
   Bekannt: `get_session` (`auth/dependencies.py`) committet erst, nachdem die Antwort gesendet ist
   (FastAPI-Abhängigkeit mit `yield`, Standard-Scope „request“). Ein Client, der gleich danach neu
@@ -29,6 +34,50 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   „Verbinden“ (eigene Aufgabe). B8 (Nit): Raumknoten werden bei 390 px rechts abgeschnitten,
   Ursache unverändert.
 
+- **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
+  Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
+  Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
+  stehen mit Grund auf „Bediengeräte“, Kanäle ohne Gerät oder Feld dort gesammelt; Entfernen von
+  Hand (`POST /ui-api/controllers/channel/remove`). Fester Wert und Lesekanäle unverändert.
+  Test: `tests/test_controller_channel_targets.py`, Browser
+  `browser_tests/test_controller_channel_targets.py`.
+
+- **Raumkarte spricht wie der Kiosk (Karte 7F06CDBB):** Beide nehmen ihre Statuswörter aus
+  `frontend/src/lib/status-words.ts` (Notfallstufe, Fühler, Fenster offen/vergessen/vermutlich
+  offen, Betriebsart Aus, Noch nicht entschieden, Heizanforderung, Im Ziel, Keine
+  Heizanforderung). `/ui-api/rooms` liefert dazu `emergency.stage_label`, `/kiosk-api`
+  `window_open_by_temperature` und `window_alarm` (nur ergänzt).
+- **Konzept ESP32-Wandpanel direkt an thermoctl (Fassung 2, 5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
+  PDF `docs/konzept-esp32-panel.pdf`, 27 Mockups 480 × 480 und 720 × 720 (dazu 2 Skizzen) unter `docs/bilder/esp32-panel/`. Nur Konzept,
+  nichts gebaut oder bestellt, **nichts entschieden**: sechs offene Fragen an den Projektinhaber (u. a. Befehle je Panel,
+  Sollwert in Schritten, Pilotgerät gegen das Preisziel unter 30 €, fühlbare Tasten über GPIO). Unter 30 € je Panel
+  kommt nur ein Guition aufputz mit Steckernetzteil; das vorgeschlagene Wandgerät P4-86 an 24 V liegt bei ≈ 74–86 €.
+  Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
+- **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
+  auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
+  Offen: U4 bis U9 im Bericht.
+- **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
+  `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
+- **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
+  (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
+  entschieden). Notfallstufen, Fühler, fehlender Messwert und offenes Fenster stehen mit
+  Warnsymbol schon auf der Kachel; die Stufen in Worten für Mitbewohner („Fühler ohne Wert,
+  Ersatz misst“, „Fühler wieder da, wird geprüft“, `RESIDENT_STAGE_LABELS`), nicht als Fachwort.
+  Auch die Überschrift im geöffneten Raum (`zone_banner`, gilt ebenso für Start- und
+  Raumseite) sagt „Fühler ohne Wert, … misst“ / „Fühler wieder da, wird geprüft (n/m)“;
+  nur die Betriebsseite behält die Fachwörter. Die Demodaten der Bilder zeigen im
+  Notbetrieb den letzten Messwert von vor dem Ausfall (`tests/test_screenshot_seed.py`).
+  Die Legende erklärt den Punkt mit denselben Wörtern wie der Status. Am Panel und unter 600 px
+  liegen Ansicht und Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit;
+  die Zeile „Soll …“ auf der Kachel hat 7,4:1 Kontrast. `/kiosk-api` liefert dazu `mode_code`,
+  `window_open` und `emergency.stage_label` (nur ergänzt). Test: `tests/test_kiosk_api.py`,
+  `window_open` und `emergency.stage_label` (nur ergänzt). Die Raumkarte der Hauptoberfläche
+  sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte 7F06CDBB). Test: `tests/test_kiosk_api.py`,
+  `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
+- **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main`, sonst über den Pull Request;
+  Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).
+  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), `docker.yml` einen
+  überholten main-Bau; `pages.yml` behält seine Warteschlange ohne Abbruch. Keine Zeitpläne, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
 - **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
   antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
   Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
@@ -46,7 +95,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   nimmt „Anlagenstatus“ die ganze Zeile unter den vier Kennzahlen, die drei Zustände stehen am
   Schreibtisch nebeneinander (Browser-Test `test_dashboard_summary.py`, prüft auch die Symbole der
   Kennzahlen). „Temperaturen je Modus“ auf der Raumseite hat einen Speichern-Knopf für den Block
-  (prüft alle Felder vorab, sendet nur Geänderte), „Entfernen“ ist ein Link-Knopf
+  (prüft alle Felder vorab, sendet nur Geänderte; offene Felder sind kräftig umrandet, ein ungültiges
+  Feld behält dabei den roten Fehlerrahmen; daneben steht „n Änderungen noch nicht gespeichert“), „Entfernen“ ist ein Link-Knopf
   (`test_room_mode_setpoints.py`). Der Link „Zeit per Formular anlegen“ unter dem Wochenplan war
   schon vorhanden; er trägt jetzt die Akzent-Tinte und ist auch dunkel lesbar (≥ 4,5:1,
   `test_schedule_form_jump.py`).

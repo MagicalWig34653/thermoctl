@@ -1053,8 +1053,8 @@ def test_a_sensor_channel_is_refused_where_the_field_expects_another_unit(sessio
             configure_channel(session, eink, prop, "write", kind, source_device_id=world.sensor.id)
         assert str(refused.value) == WRONG_UNIT[(kind, unit)], prop
     assert _channels(session, eink) == []
-    # Passende Einheit geht weiterhin; ein Feld ohne Einheit prüft niemand gegen eine Einheit.
-    # Eine Luftfeuchtigkeit geht trotzdem nur an die Feuchte-Anzeige (Nachbesserung S1b).
+    # Passende Einheit geht weiterhin; ein Feld ohne Einheit nimmt keinen Fühlerwert (Karte
+    # 1EBA8B21). Eine Luftfeuchtigkeit geht nur an die Feuchte-Anzeige (Nachbesserung S1b).
     session.add(DeviceProperty(device_id=eink.id, name="display_value", value_type="numeric",
                                is_readable=True, is_writable=True))
     session.flush()

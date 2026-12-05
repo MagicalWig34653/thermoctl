@@ -40,9 +40,7 @@ def home_notice(
                     # c1ae1c5). Die Vorlage setzt stattdessen "<Zone> –
                     # <Stufe>" als Titel; `banner.detail` bleibt die einzige
                     # Fließtextquelle.
-                    "stage_label": emergency_display.STAGE_LABELS.get(
-                        banner.stage, banner.stage
-                    ),
+                    "stage_label": emergency_display.resident_stage_label(banner.stage),
                     "detail": banner.detail,
                 }
     for zone in zones:

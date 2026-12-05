@@ -514,6 +514,9 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         '[data-testid="channel-write"][data-property="remote_temperature"] '
         '[data-testid="display-status"]'
     )).to_have_attribute("data-state", "not_sent")
+    # Derselbe Grund steht nicht noch einmal im Hinweis darunter (Merge mit Karte 1EBA8B21).
+    field = eink.locator('[data-testid="channel-write"][data-property="remote_temperature"]')
+    expect(field.get_by_text("Nicht gesendet:")).to_have_count(1)
     _no_errors(page)
     page.context.close()
     _reset(server, seeded.eink_id)

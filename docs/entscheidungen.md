@@ -2,6 +2,63 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Fühler- und Raumwerte nur an Geräte, die nichts bewegen; Altbestand wird gemeldet
+
+Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,
+Stellantrieb)“; Karte 1EBA8B21): `sensor_temperature`, `sensor_humidity`, `zone_temperature` und
+`zone_setpoint` gehen als Schreibkanal nie an ein Gerät mit `MOVING_CAPABILITIES` und nur in ein
+Feld mit der Einheit der Quelle; ein Feld ohne Einheit nimmt keine. Eine Prüfung
+(`source_problem`/`write_block`) für Anlegen, beide Sendewege, den Anzeigestand und die Seite.
+Früher angelegte Kanäle bleiben gespeichert, werden aber nicht gesendet und stehen mit Grund auf
+„Bediengeräte“; Kanäle ohne Gerät oder Feld auf der Seite stehen dort gesammelt. Entfernt wird nur
+von Hand. `fixed` und Lesekanäle sind unverändert (ein Drehrad zu lesen bewegt nichts).
+Grund: Grundsatz 7. Nicht senden ist die sichere Richtung und entspricht „Nicht gesendet“ vom
+2026-12-04; stilles Löschen nähme dem Betreiber die Information, was eingestellt war.
+Folge: Ein Wandregler, der selbst `setpoint` oder `switch` meldet, bekommt den Raumsollwert nicht
+mehr angezeigt.
+
+## 2026-12-05 · Eine Wortquelle für Raumkarte und Kiosk
+
+Entscheidung: `statusOf()` in `frontend/src/lib/status-words.ts` ist die einzige Quelle der
+Statuswörter; Raumkarte, Raumseite, Startseiten-Kacheln und Kiosk rufen sie auf. Die Raumkarte
+zeigt die Notfallstufe mit den Mitbewohner-Wörtern (`resident_stage_label`) in beiden Profilen,
+die Fachwörter bleiben auf der Betriebsseite. Fühlerstörung heißt überall „Fühler: …“.
+Grund: Ein Ding, ein Wort (Karte 7F06CDBB). Erledigt den offenen Punkt „angleichen“ im
+Kiosk-Eintrag unten.
+
+## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
+
+Entscheidung: `ci.yml` bei Push nur auf `main`, Zweige laufen über `pull_request`; Entwurfs-PRs
+überspringen alle Jobs („Ready for review“ stößt sie an). `ci.yml` gruppiert wie
+thermoctl-fleet je PR (außerhalb eines PR je Lauf), `docker.yml` je Ref, beide mit
+`cancel-in-progress: true`; `pages.yml` bleibt ohne Abbruch. Statt der im Auftrag genannten
+Gruppe je Ref behält so jeder main-Commit sein eigenes CI-Ergebnis.
+Grund: Actions-Budget bei 90 %, jeder Push auf einen PR-Zweig lief doppelt (Karte 94D12E76).
+Ein abgebrochenes Pages-Veröffentlichen kann die Seite halb ausgerollt lassen. Folge: Zweige
+ohne Pull Request bekommen keine CI.
+
+## 2026-12-05 · Kiosk: Status in Klartext, Hinweise auf der Kachel, Umschalter eingeklappt
+
+Entscheidung: Chip (Tafel) und Kachel (Panel) zeigen einen Status aus `kioskStatus()`
+(`frontend/src/lib/kiosk/logic.ts`): Notbetrieb-Stufe vor Fühler vor Fenster (wie der Hinweis
+der Startseite, `home_notice`), danach in der Reihenfolge der Raumkarte der Hauptoberfläche
+„Betriebsart Aus“, „Noch nicht entschieden“, „Heizanforderung“, „Im Ziel“ (nur ab Sollwert, darunter
+„Keine Heizanforderung“). Hinweise tragen ein
+Warnsymbol. Der Punkt der Kachel bleibt die Heizanforderung (gefüllt/leer, gestrichelt = offen) und ist in
+einer Legende erklärt. `/kiosk-api` liefert dafür zusätzlich `mode_code`, `window_open`
+(wirksamer Zustand, unbekannt = zu) und `emergency.stage_label`. Am Panel und unter 600 px
+liegen Ansicht und Darstellung hinter „Anzeige“; die Kacheln stehen ab 2 × 13rem zu zweit.
+Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah
+man erst im geöffneten Raum, und Titel plus vier Umschalter belegten am 480-px-Panel rund ein
+Drittel der Höhe (Karte A9957BC1). Die Raumkarte der Hauptoberfläche sagt an zwei Stellen noch
+anders („Aus“, „Keine Entscheidung“) und kennt zusätzlich das virtuelle Fenster; angleichen ist offen.
+Nachtrag (Abnahme): Auf der Kachel stehen die Notfallstufen in Worten für Mitbewohner
+(`RESIDENT_STAGE_LABELS`), weil „Ersatzquelle“ allein so rätselhaft war wie „Aus“; die
+Legende benutzt dieselben Wörter wie der Status. Die Überschrift des Notbetriebs-Hinweises
+(`zone_banner`) folgt denselben Wörtern statt „Ersatzquelle aktiv“ / „Rückkehrprüfung läuft“;
+die Betriebsseite und die Gründe im Schattenbetrieb behalten die Fachwörter, weil dort
+Betreiber lesen.
+
 ## 2026-12-04 · Erreichbarkeit der MariaDB prüft der Datenpunkt einmal vorab mit Lesefrist
 
 Entscheidung: `mariadb_restore_pending` (erster Datenbankkontakt) liest mit 10 s Frist;

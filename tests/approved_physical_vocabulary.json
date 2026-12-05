@@ -142,7 +142,8 @@
       "vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.",
       "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die",
       "Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein",
-      "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für"
+      "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für",
+      "Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in"
     ],
     "README.md": [
       "(Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung, Meross-Steckdosen).",
@@ -192,7 +193,8 @@
       "einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der",
       "Zone Aktor (mit Ausweg, Runde 3), kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)",
       "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der",
-      "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil"
+      "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil",
+      "Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
@@ -231,7 +233,9 @@
       "schaltet. Das hängt von **drei getrennten Riegeln** ab, die nebeneinander stehen und nicht",
       "sie braucht mindestens zwei Zeilen und genau einen oberen Punkt, ab dem nicht mehr eingeschaltet",
       "von welchem Gerät kommt und was `thermoctl` an welchen Aktor schreiben würde, je nach",
-      "wird er nach mehr als 24 Stunden ohne Wärmeanforderung. Wird der PI-Regler ausgeschaltet"
+      "wird er nach mehr als 24 Stunden ohne Wärmeanforderung. Wird der PI-Regler ausgeschaltet",
+      "Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),",
+      "Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder"
     ],
     "docs/docker-swarm.md": [
       "# Der Aktiv-Bereitschafts-Verbund unter Docker Swarm",
@@ -579,7 +583,8 @@
       "switch",
       "als Aktor eingetragen –",
       "auf einen Aktor schreibt thermoctl keine Anzeigewerte.",
-      "actuator"
+      "actuator",
+      "Das Gerät hat ein Ventil, einen Stellantrieb oder ein Relais – Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte, die nichts bewegen."
     ],
     "thermoctl/domain/data_flow.py": [
       "Ein/Aus: keine Schaltfähigkeit (switch/thermostat) erfasst",
@@ -855,7 +860,19 @@
     "docs/entscheidungen.md": [
       "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert",
       "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).",
-      "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,"
+      "Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah",
+      "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,",
+      "Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,",
+      "Stellantrieb)“; Karte 1EBA8B21): `sensor_temperature`, `sensor_humidity`, `zone_temperature` und"
+    ],
+    "docs/konzept-esp32-panel.md": [
+      "- **Installiert wird nur nachts** (Fenster aus der Konfigurationsnachricht) und nur, wenn keine Übersteuerung vom Panel aus läuft; Bildschirm „Wird aktualisiert, bitte nicht ausschalten“.",
+      "Die Wörter sind die des Kiosks („Heizanforderung“, „Im Ziel“, „Keine Heizanforderung“, Notbetrieb in Worten, Entscheidung 2026-12-05 in [entscheidungen.md](entscheidungen.md)); der Punkt rechts oben in der Kachel ist wie dort die Heizanforderung (gefüllt = heizt).",
+      "Wichtig für den Betrieb: Die Regelung hängt **nie** am Panel. Ein Panel ohne Verbindung ändert nichts an der Heizung, und ein Befehl, der nicht ankam, wird nicht später ausgeführt, weil ein später ankommendes „wärmer“ zur falschen Zeit wirken würde.",
+      "| Broker nicht erreichbar (Gateway neu gestartet, Panel-WLAN weg, Dongle startet neu) | MQTT getrennt | letzte Werte grau mit „Stand 14:02“, Hinweis „Keine Verbindung zu thermoctl. Die Heizung regelt weiter.“ ([Mockup](#mockups)) | Plus, Minus und Knöpfe aus; **nichts wird gepuffert** und später nachgeschickt |",
+      "- **ESPHome-Konfiguration [Skirmantas-SK/esphome-projects, `esp32-p4-86-panel`](https://github.com/Skirmantas-SK/esphome-projects/tree/main/esp32-p4-86-panel)** (gelesen in Commit `a383afb99e` vom 10.9.2026, ohne Lizenzangabe): Die README nennt ETH-2RO und WIFI6-Touch-LCD-4B als passende Geräte, `smart-box-v1.yaml` kommentiert „Map the 4 physical buttons“. Im Code sind das aber **vier LVGL-Bildschirmknöpfe** (`button_1` bis `button_4`, je 275 × 156 px, `on_click` → `homeassistant.toggle`); die Datei hat keinen GPIO-Taster, ihr einziger `platform: gpio` schaltet den Audioverstärker. Sie hängt außerdem an Home Assistant (Weg A) und lädt Bilder aus dem Internet. Für Weg B taugt sie als Vorlage für Display, Touch und WLAN über den C6 (`mipi_dsi`, `esp32_hosted`), nicht für Tasten.",
+      "- **Variante „Taster an freien GPIOs im Doppelrahmen“** (aus der Karte): Neben dem Panel sitzt im 86er-Doppelrahmen ein zweiter Einsatz mit **zwei Tastern** („kühler“ und „wärmer“). Sie schalten einen freien GPIO gegen Masse, mit internem Pull-up und Entprellung in ESPHome, also **3,3 V, kein Netz**. An der WIFI6-Touch-LCD-4B nennt die Waveshare-Doku am Steckplatz P3 **GPIO2–5 und GPIO21** als frei (GPIO7/8 sind I²C, GPIO20/22/37/38 belegt). Für ETH-2RO, Guition und S3-4B ist das nicht belegt, das klärt E10. In der Firmware lösen die Taster **dieselben Befehle** aus wie die Touch-Flächen 2 und 3 (`setpoint_step`) für einen festen Raum, der in der Konfigurationsnachricht steht; thermoctl prüft dieselben Rechte und sieht keinen Unterschied, es entsteht kein zweiter Weg in thermoctl. Einsatz nur als Kleinspannungs-Taster, nicht in einem Rahmen mit 230-V-Klemmen ohne Trennung; die Leitung im Doppelrahmen legt die Elektrofachkraft. Kosten (Schätzung): 8–15 € für zwei Taster-Einsätze, Doppelrahmen und Leitung.",
+      "- Sonoff NSPanel EU: [Geizhals](https://geizhals.at/sonoff-nspanel-a2702970.html) (≈ 42–52 €), [billiger.de](https://www.billiger.de/pricelist/3996190132-sonoff-nspanel-smart-scene-wall-switch-schaltaktor-mit-display-und-touchpanel-wifi-wandschalter) (ab ≈ 44 €); Preise vom Suchergebnis, vor einer Beschaffung neu prüfen"
     ]
   }
 }

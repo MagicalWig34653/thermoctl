@@ -11,6 +11,14 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Bediengeräte, Verhalten ändert sich:** Werte aus Fühlern und Räumen (auch Ist- und
+  Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in
+  Felder passender Einheit. Bestehende solche Kanäle werden nicht mehr gesendet, bleiben aber
+  gespeichert und sind auf „Bediengeräte“ gemeldet; dort stehen jetzt auch Kanäle ohne Gerät oder
+  Feld. Bitte nach dem Update einmal ansehen.
+- **Oberfläche am Handy und am Kiosk:** Schalter haben auf Touch-Geräten wieder ihre liegende Form,
+  die Reiter unter „Personen & Rechte“ überlappen bei 390 px nicht mehr, und der Kiosk nennt bei einer
+  Übersteuerung über den Tag hinaus auch den Tag („bis Di., 08.12., 07:37 Uhr“).
 - **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für
   höchstens 5 Minuten ein, danach regelt thermoctl wieder von selbst. Nur scharf, nicht im
   Notbetrieb, eine Probe zur Zeit mit 10 Minuten Pause, Mindestschaltdauern bleiben; Eintrag im
@@ -18,7 +26,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   erhalten es. Neue Tabelle `control_probe` (Migration nur ergänzend).
 - **Übersicht und Raumseite aufgeräumt:** Im Standardlayout füllt „Anlagenstatus“ die Zeile unter den
   Kennzahlen (vorher halbe Breite mit leerem Platz daneben). „Temperaturen je Modus“ hat einen
-  Speichern-Knopf für alle Modi statt einem je Modus; „Entfernen“ ist ein schlichter Link. Wer seine
+  Speichern-Knopf für alle Modi statt einem je Modus; geänderte, noch nicht gespeicherte Felder sind
+  markiert (ein ungültiges Feld bleibt rot umrandet); „Entfernen“ ist ein schlichter Link. Wer seine
   Übersicht schon angepasst hat, behält sein Layout.
 - **E-Ink-Fühler als Anzeige (SONOFF SNZB-02UL):** In der Gerätekarte lässt sich ein Fühler oder die
   Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein

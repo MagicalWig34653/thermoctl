@@ -42,7 +42,13 @@ SENSOR_UNITS = {
     "sensor_temperature": ("°C", "eine Temperatur"),
     "sensor_humidity": ("%", "eine Luftfeuchtigkeit"),
 }
-WRITE_KINDS = {*SENSOR_KINDS, "zone_temperature", "zone_setpoint", "fixed"}
+# Alle Werte aus Fühlern und Räumen (alles außer „fester Wert“) mit ihrer Einheit.
+SOURCE_UNITS = {
+    **SENSOR_UNITS,
+    "zone_temperature": ("°C", "eine Temperatur"),
+    "zone_setpoint": ("°C", "eine Temperatur"),
+}
+WRITE_KINDS = {*SOURCE_UNITS, "fixed"}
 READ_KINDS = {"zone_setpoint", "operating_mode"}
 log = logging.getLogger(__name__)
 
@@ -190,6 +196,64 @@ def _write_kind_refusal(inputs: dict[str, str], property_name: str, kind_code: s
     return "Diese Kanalart passt nicht zu diesem Feld."  # pragma: no cover - nur Feuchte fehlt in PLAIN_WRITE_KINDS
 
 
+def source_problem(
+    session: Session, device: Device, property_model: DeviceProperty, kind_code: str
+) -> str | None:
+    """Warum dieses Feld keinen Wert aus einem Fühler oder Raum bekommt, sonst None.
+
+    Karte 1EBA8B21 (Grundsatz 7): nie an ein Gerät mit Ventil, Stellantrieb oder Relais
+    (`MOVING_CAPABILITIES`), und nur in ein Feld mit der Einheit der Quelle -- ein Feld ohne
+    Einheit nimmt keine. Eine Prüfung für das Anlegen, den Versand und die Seite: Ein Kanal
+    von früher bleibt gespeichert, wird aber nicht mehr gesendet. `fixed` ist nicht betroffen.
+    """
+    if kind_code not in SOURCE_UNITS:
+        return None
+    if MOVING_CAPABILITIES & set(_capability_codes(session, device)):
+        return (
+            "Das Gerät hat ein Ventil, einen Stellantrieb oder ein Relais – Werte aus Fühlern "
+            "und Räumen schickt thermoctl nur an Geräte, die nichts bewegen."
+        )
+    unit, delivers = SOURCE_UNITS[kind_code]
+    if property_model.unit != unit:
+        expects = (
+            f"erwartet aber einen Wert in {property_model.unit}"
+            if property_model.unit else "hat aber keine Einheit"
+        )
+        return (
+            f"Das passt nicht zusammen: Die Quelle liefert {delivers} in {unit}, "
+            f"dieses Feld {expects}."
+        )
+    return None
+
+
+def write_block(
+    session: Session, device: Device, property_name: str, kind_code: str,
+    visible_zone_ids: set[int] | frozenset[int] = frozenset(),
+) -> str | None:
+    """Warum ein gespeicherter Schreibkanal nicht gesendet wird, sonst None.
+
+    `visible_zone_ids`: Zonen, die der Betrachter sehen darf -- nur sie nennt „Nicht gesendet“
+    eines Aktors beim Namen (ohne Angabe keine; der Versandweg protokolliert nur).
+    """
+    # `may_be_written` zuerst: Ein Aktor ist der Grund, der bleibt, was immer das Feld sei.
+    if not may_be_written(session, device):
+        zones = _actuator_zones(session, device)
+        if not zones:
+            return NOT_SENT_NO_CONTROLLER
+        visible = [name for zone_id, name in zones if zone_id in visible_zone_ids]
+        return not_sent_actuator_text(device.display_name, visible, len(zones) - len(visible))
+    property_model = session.scalar(select(DeviceProperty).where(
+        DeviceProperty.device_id == device.id, DeviceProperty.name == property_name))
+    # Auch ein fester Wert geht nur in ein Feld, das das Gerät noch als beschreibbar meldet.
+    if property_model is None:
+        problem: str | None = "Das Gerät meldet dieses Feld nicht mehr."
+    elif not property_model.is_writable:
+        problem = "Das Gerät meldet dieses Feld nicht mehr als beschreibbar."
+    else:
+        problem = source_problem(session, device, property_model, kind_code)
+    return None if problem is None else f"Nicht gesendet: {problem}"
+
+
 class ControllerChannelError(ValueError):
     """A channel is invalid on domain grounds or could bypass an actuator."""
 
@@ -308,6 +372,13 @@ def configure_channel(
     kind = session.scalar(select(ChannelKind).where(ChannelKind.code == kind_code))
     if kind is None or kind_code not in (WRITE_KINDS if direction == "write" else READ_KINDS):
         raise ControllerChannelError("Diese Kanalart passt nicht zur Richtung.")
+    if kind_code in {"zone_temperature", "zone_setpoint", "operating_mode"} and (
+        # `zone_id is None` first: `session.get(Zone, None)` looks up a NULL primary
+        # key and SQLAlchemy warns about it -- correct result, noisy way to get there.
+        zone_id is None or session.get(Zone, zone_id) is None
+    ):
+        raise ControllerChannelError("Für diese Kanalart ist eine Zone erforderlich.")
+    # Eine falsche Einheit zuerst: Sie nennt Quelle und Feld beim Namen.
     if kind_code in SENSOR_UNITS and property_model.unit:
         unit, delivers = SENSOR_UNITS[kind_code]
         if property_model.unit != unit:
@@ -326,12 +397,12 @@ def configure_channel(
         allowed_kinds, reason = write_kinds_for(inputs, property_name)
         if kind_code not in allowed_kinds:
             raise ControllerChannelError(_write_kind_refusal(inputs, property_name, kind_code, reason))
-    if kind_code in {"zone_temperature", "zone_setpoint", "operating_mode"} and (
-        # `zone_id is None` first: `session.get(Zone, None)` looks up a NULL primary
-        # key and SQLAlchemy warns about it -- correct result, noisy way to get there.
-        zone_id is None or session.get(Zone, zone_id) is None
-    ):
-        raise ControllerChannelError("Für diese Kanalart ist eine Zone erforderlich.")
+    # Karte 1EBA8B21 (Grundsatz 7): nie an ein Gerät, das etwas bewegt, nur in ein Feld mit der
+    # Einheit der Quelle. Nur Schreibkanäle: Ein Drehrad, von dem thermoctl liest, bewegt nichts.
+    if direction == "write":
+        problem = source_problem(session, device, property_model, kind_code)
+        if problem is not None:
+            raise ControllerChannelError(problem)
     if kind_code in SENSOR_KINDS and (
         source_device_id is None or session.get(Device, source_device_id) is None
     ):
@@ -536,16 +607,11 @@ def display_state(
     device = session.get(Device, channel.device_id)
     if device is None:  # pragma: no cover - the foreign key (ON DELETE CASCADE) prevents this
         return DisplayState("not_sent", NOT_SENT_NO_CONTROLLER)
-    # The send path asks `may_be_written` again before every send and drops the value
+    # The send path asks the same question before every send and drops the value
     # otherwise -- "Gesendet" would then be a claim the plant never made good on.
-    if not may_be_written(session, device):
-        zones = _actuator_zones(session, device)
-        if not zones:
-            return DisplayState("not_sent", NOT_SENT_NO_CONTROLLER)
-        visible = [name for zone_id, name in zones if zone_id in visible_zone_ids]
-        return DisplayState(
-            "not_sent", not_sent_actuator_text(device.display_name, visible, len(zones) - len(visible))
-        )
+    blocked = write_block(session, device, channel.property_name, kind.code, visible_zone_ids)
+    if blocked is not None:
+        return DisplayState("not_sent", blocked)
     if device.is_external_zigbee:
         return DisplayState("not_sent", NOT_SENT_EXTERNAL)
     value = channel_value(session, channel, kind, now)

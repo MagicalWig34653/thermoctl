@@ -40,6 +40,7 @@ from thermoctl.db.models.sensor_failure import (
     SensorFailureSourceComparison,
     ZoneSensorFailureState,
 )
+from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.vacation import Vacation
 from thermoctl.db.models.zone import SetpointMode, ZoneSetpoint
 from thermoctl.domain import emergency_operation, sensor_failure_policy
@@ -210,6 +211,11 @@ def seed_demo(session: Session, password: str) -> dict[str, str | int]:
             handover_due_signalled=True,
         )
     )
+    # Notbetrieb heißt: kein aktueller Wert. Der letzte Messwert stammt von vor dem Ausfall,
+    # sonst zeigt das Bild „gerade eben“ neben „meldet gerade keinen Wert“ (Abnahme A9957BC1).
+    notbetrieb_state = session.get(ZoneState, notbetrieb_zone.id)
+    assert notbetrieb_state is not None
+    notbetrieb_state.measured_at = now - timedelta(hours=2, minutes=5)
     session.add(
         ActuatorEmergencyState(
             zone_device_id=notbetrieb_actuator_assignment.id,
