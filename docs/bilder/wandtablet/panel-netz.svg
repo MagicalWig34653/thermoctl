@@ -5,7 +5,7 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
     </marker>
   </defs>
-  <text x="20" y="30" font-size="17" font-weight="bold" fill="#222">Pilotaufbau (Fassung 5.12.2026): Panels im WLAN des Dongle Max, CM5-WLAN für Mieter-WLAN</text>
+  <text x="20" y="30" font-size="17" font-weight="bold" fill="#222">Pilotaufbau (5.12.2026): Panels im WLAN des Dongle Max, Zigbee über Ethernet</text>
 
   <!-- Wand-Panels -->
   <rect x="20" y="70" width="170" height="120" rx="10" fill="#fdf1e6" stroke="#b5651d" stroke-width="2"/>
@@ -18,8 +18,9 @@
   <!-- WLAN-Strecke Panel -> Dongle -->
   <line x1="190" y1="130" x2="298" y2="130" stroke="#b5651d" stroke-width="2.5" stroke-dasharray="7,5" marker-end="url(#pf)"/>
   <text x="244" y="118" text-anchor="middle" font-size="11" fill="#b5651d">Dongle-WLAN</text>
-  <text x="244" y="150" text-anchor="middle" font-size="11" fill="#b5651d">2,4 GHz,</text>
+  <text x="244" y="150" text-anchor="middle" font-size="11" fill="#b5651d">2,4 GHz, Klasse B,</text>
   <text x="244" y="164" text-anchor="middle" font-size="11" fill="#b5651d">ein Passwort</text>
+  <text x="244" y="178" text-anchor="middle" font-size="11" fill="#b5651d">Ziel 172.20/16</text>
 
   <!-- Dongle -->
   <rect x="300" y="60" width="230" height="200" rx="12" fill="#f4f6f8" stroke="#6b7680" stroke-width="2"/>
@@ -34,21 +35,22 @@
   <text x="415" y="229" text-anchor="middle" font-size="12">kein Thread, kein MultiPAN</text>
 
   <!-- Verbindungen Dongle -> CM5 -->
-  <line x1="530" y1="128" x2="638" y2="128" stroke="#1f5fa8" stroke-width="3" marker-end="url(#pf)"/>
-  <text x="584" y="102" text-anchor="middle" font-size="11" fill="#1f5fa8">Ethernet</text>
+  <line x1="530" y1="128" x2="638" y2="128" stroke="#1f5fa8" stroke-width="3" marker-end="url(#pf)" marker-start="url(#pf)"/>
+  <text x="584" y="102" text-anchor="middle" font-size="11" fill="#1f5fa8">Ethernet 172.16/16</text>
   <text x="584" y="116" text-anchor="middle" font-size="11" fill="#1f5fa8">(Patchkabel)</text>
-  <text x="584" y="146" text-anchor="middle" font-size="11" fill="#1f5fa8">nur Panel-Verkehr</text>
+  <text x="584" y="146" text-anchor="middle" font-size="11" fill="#1f5fa8">Zigbee (TCP) und</text>
+  <text x="584" y="160" text-anchor="middle" font-size="11" fill="#1f5fa8">Panel-Verkehr</text>
   <line x1="530" y1="208" x2="638" y2="208" stroke="#2e7d32" stroke-width="3" marker-end="url(#pf)" marker-start="url(#pf)"/>
   <text x="584" y="196" text-anchor="middle" font-size="11" fill="#2e7d32">USB-C: Strom</text>
-  <text x="584" y="226" text-anchor="middle" font-size="11" fill="#2e7d32">und Zigbee seriell</text>
+  <text x="584" y="226" text-anchor="middle" font-size="11" fill="#2e7d32">und Zigbee-Rückfall</text>
 
   <!-- CM5 -->
   <rect x="640" y="60" width="240" height="250" rx="12" fill="#f7f3fb" stroke="#6a3d9a" stroke-width="2"/>
   <text x="760" y="82" text-anchor="middle" font-weight="bold" fill="#6a3d9a">Gateway: CM5 im Kasten</text>
-  <text x="655" y="108" font-size="12">eth0: festes Kleinnetz zum Dongle</text>
+  <text x="655" y="108" font-size="12">eth0: 172.16.0.1/16 zum Dongle</text>
   <text x="655" y="126" font-size="12">Firewall: vom Dongle nur MQTT-</text>
   <text x="655" y="142" font-size="12">Panel-Listener und Kiosk-Port</text>
-  <text x="655" y="166" font-size="12">Zigbee2MQTT am USB, thermoctl,</text>
+  <text x="655" y="166" font-size="12">Zigbee2MQTT per TCP, thermoctl,</text>
   <text x="655" y="182" font-size="12">Broker, Datenbank, Regelung</text>
   <text x="655" y="206" font-size="12">Internet fürs Panel: Weiterleitung</text>
   <text x="655" y="222" font-size="12">je Wohnung, Vorgabe aus</text>
@@ -76,6 +78,9 @@
   <text x="20" y="248" font-size="12" fill="#333">wahrscheinlich, Messung M4) nicht:</text>
   <text x="20" y="264" font-size="12" fill="#333">Gateway → Panel, Matter</text>
   <text x="20" y="280" font-size="12" fill="#333">und mDNS über das Panel-Netz.</text>
+  <text x="20" y="318" font-size="12" fill="#333">Techniker per WireGuard (Freigabe):</text>
+  <text x="20" y="334" font-size="12" fill="#333">Strecke zum Dongle ja, nie Port 6638;</text>
+  <text x="20" y="350" font-size="12" fill="#333">Panel-Netz nur bei Routing (M4).</text>
   <text x="20" y="490" font-size="12" fill="#333">Kommt LTE später dazu, läuft es am M.2-Steckplatz des Carriers. Der Ethernet-Anschluss des Carriers ist mit dem Dongle belegt;</text>
   <text x="20" y="508" font-size="12" fill="#333">Servicezugang vor Ort über USB-C und serielle Konsole, bei Bedarf USB-Ethernet-Adapter des Technikers.</text>
 </svg>
