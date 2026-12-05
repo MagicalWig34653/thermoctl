@@ -173,7 +173,7 @@ Kein Schalter, sondern eine Platine mit 4-Zoll-Display, ESP32-S3 und Touch, die 
 
 #### Rückfall: Tablett-Linie
 
-Aus der ersten Fassung bleiben als Rückfall, falls kein Panel überzeugt: ein **Linux-Panel mit Waveshare-Optik** (PI5-HMI-080C, 10,1", rund 300 € mit Pi 5), ein **Android-Tablett mit Wandhalter und Fully Kiosk** (Lizenz 8,90 €, Halter 190–240 €) und, wenn ein Netzwerkkabel liegt, ein **PoE-Panel** (ALLNET PrimeOne-100, rund 351 €). Details und Quellen standen in der Fassung 1 dieser Datei (Git-Verlauf). Alle drei sind größer, teurer und weniger „Schalter in der Wand“.
+Aus der ersten Fassung bleiben als Rückfall, falls kein Panel überzeugt: ein **Linux-Panel mit Waveshare-Optik** (PI5-HMI-080C, 10,1", rund 300 € mit Pi 5), ein **Android-Tablett mit Wandhalter und Fully Kiosk** (Lizenz 8,90 €, Halter 190–240 €) und, wenn ein Netzwerkkabel liegt, ein **PoE-Panel** (ALLNET PrimeOne-100, rund 351 €). Details und Quellen standen in Fassung 1 dieses Konzepts. Alle drei sind größer, teurer und weniger „Schalter in der Wand“.
 
 ### Firmware: Original oder offen?
 
