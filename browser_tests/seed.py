@@ -344,5 +344,8 @@ def create_plant_zone(session: Session, name: str) -> Zone:
         session.add(
             ZoneDevice(zone_id=zone.id, device_id=device.id, device_role_id=role(session, code).id)
         )
+    # Ein unbelegtes Gerät mit langem Namen ohne Trennstelle ("Ohne Raum"): Es darf die
+    # Spalte mit den Diagrammen nicht verbreitern.
+    create_device(session, f"{name}_unbelegter_funkfuehler_0x00124b0029abcdef_ohne_trennstelle")
     session.flush()
     return zone

@@ -59,7 +59,8 @@
   {#if !query.data.zones.length}
     <p class="text-muted-foreground">Noch keine Räume angelegt.</p>
   {/if}
-  <div class="grid gap-4">
+  <!-- `grid-cols-1`: Ein langer Gerätename verbreitert sonst die Spalte samt Diagrammen. -->
+  <div class="grid grid-cols-1 gap-4">
     {#each query.data.zones as z (z.zone_id)}
       {@const diagram = plantDiagram(z)}
       <article class="min-w-0 rounded-xl border bg-card p-4" aria-labelledby={`plant-${z.zone_id}`} data-testid="plant-zone">
@@ -93,7 +94,7 @@
         </p>
         <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
           {#each query.data.without_zone as g (g.id)}
-            <li class="rounded-lg border bg-muted px-2.5 py-1.5 text-sm">
+            <li class="min-w-0 rounded-lg border bg-muted px-2.5 py-1.5 text-sm [overflow-wrap:anywhere]">
               <span class="font-medium">{g.name}</span>{#if g.capabilities.length}<span class="text-muted-foreground"> · {g.capabilities.join(', ')}</span>{/if}{#if !g.active}<span class="text-muted-foreground"> · abgeschaltet</span>{/if}
             </li>
           {/each}
