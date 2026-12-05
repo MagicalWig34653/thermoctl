@@ -1,6 +1,6 @@
 # Konzept: Günstiges ESP32-Wandpanel direkt an thermoctl
 
-Planungsstand 5.12.2026, **Fassung 3** nach der zweiten Abnahme (ersetzt Fassung 2; geändert: Kontrast „Neu koppeln“, Tasterprüfung auf der Bestellliste, Betriebsart im Raumbild sichtbar (Aus, Notbetrieb), klarer Satz bei „Zu viele Eingaben“, Erststart mit Hotspot-Passwort am Bildschirm, nächste Schaltung am 480er-Raumbild, eigenes Bild der Seite „Wand-Panels“, Web-Bluetooth-Vermerk mit Quelle). Karte C9797F38. **Nur Konzept:** kein Code, nichts bestellt, nichts eingebaut. Preise sind Listen- oder Straßenpreise vom Recherchetag, mit Quelle, und vor einer Beschaffung neu zu prüfen.
+Planungsstand 5.12.2026, **Fassung 3b** nach der dritten Abnahme (ersetzt Fassung 3; geändert: jedes Bild mit „Hier prüfen“-Zeile und Legende, Bild „abgelehnt“ als Frostschutz, Sperre in Aus und Notbetrieb als Abweichung vom Kiosk beschrieben, Seite „Wand-Panels“ in Handygröße. Fassung 3 änderte gegenüber Fassung 2: Kontrast „Neu koppeln“, Tasterprüfung auf der Bestellliste, Betriebsart im Raumbild sichtbar (Aus, Notbetrieb), klarer Satz bei „Zu viele Eingaben“, Erststart mit Hotspot-Passwort am Bildschirm, nächste Schaltung am 480er-Raumbild, eigenes Bild der Seite „Wand-Panels“, Web-Bluetooth-Vermerk mit Quelle). Karte C9797F38. **Nur Konzept:** kein Code, nichts bestellt, nichts eingebaut. Preise sind Listen- oder Straßenpreise vom Recherchetag, mit Quelle, und vor einer Beschaffung neu zu prüfen.
 
 Dieses Konzept ist die **Vertiefung von Weg 1 („MQTT für ESP32-Panels“)** aus dem [Wand-Panel-Konzept, Fassung 4b](https://github.com/MagicalWig34653/thermoctl/blob/t3/wandtablet-steuerungskonzept/docs/konzept-wandtablet.md) (Karte 5E4E7658) und benutzt das Panel-Netz aus dem [Dongle-Max-Abschnitt des Gateway-Konzepts](https://github.com/MagicalWig34653/thermoctl/blob/docs/dongle-max-konzept/docs/konzept-hardware.md) (Karte 71B7A377). Beide liegen noch im Review und sind nicht auf `main`. Was dort entschieden oder vorgeschlagen ist, gilt hier unverändert und wird nur verwiesen: Panel-WLAN des Dongle Max als Variante (e), USB-WLAN-Stick als Rückfall (a), Klasse-B-Adressen, TLS am Panel-Listener, Messungen M1 bis M10 und Labortests L1 bis L8. Neu in diesem Konzept sind:
 
@@ -16,7 +16,7 @@ Das bestehende [Gateway-Konzept auf `main`](konzept-hardware.md) ist seit 4.12.2
 
 - **Ziel für Fleet und Mieter ist (B), direkt an thermoctl.** Ein Gateway ohne Home Assistant ist der Regelfall; (A) setzte für jede Wohnung eine zweite Anlage voraus, die wir betreiben müssten. (A) bleibt für Selbsthoster, die ohnehin Home Assistant haben, und kostet dort keine Zeile Arbeit, weil Discovery und Befehle schon existieren.
 - **Schnittstelle:** Das Panel **liest** die vorhandenen Zustandsthemen `thermoctl/zones/<id>/state/…` und eine neue, behaltene Konfigurationsnachricht `thermoctl/panel/<kennung>/config` (aus Fassung 4b). Es **schreibt** nur unter `thermoctl/panel/<kennung>/zones/<id>/command/…` drei Befehle: `setpoint_step` (hoch/runter), `boost`, `cancel_override`. Die Kennung im Topic erzwingt der Broker, so weiß thermoctl, **welches Panel** befiehlt, und prüft die Rechte dieses Panels wie beim Kiosk-Token.
-- **Rechte und Grenzen wie beim Kiosk:** Ein Panel ist ein Token der Art `panel` mit genau den Kiosk-Rechten je Zone (`zone.read`, `setpoint.write`, `override.create`, `override.cancel`). Der Sollwert geht in Schritten von 0,5 K über dieselbe Domänenfunktion wie am Kiosk (`set_setpoint`), Grenzen −20 bis 35 °C; das Panel schickt nie einen absoluten Wert.
+- **Rechte und Grenzen wie beim Kiosk:** Ein Panel ist ein Token der Art `panel` mit genau den Kiosk-Rechten je Zone (`zone.read`, `setpoint.write`, `override.create`, `override.cancel`). Der Sollwert geht in Schritten von 0,5 K über dieselbe Domänenfunktion wie am Kiosk (`set_setpoint`), Grenzen −20 bis 35 °C; das Panel schickt nie einen absoluten Wert. Eine vorgeschlagene Abweichung: In Betriebsart Aus und im Notbetrieb sperrt das Panel die Bedienung, der Kiosk nicht (offene Frage 7).
 - **Firmware:** Eine ESPHome-Konfiguration je Gerätetyp, **ohne Geheimnisse im Abbild**. WLAN einmal per Improv (Bluetooth, nur Android oder Computer, **nicht iPhone**) oder über das Einrichtungs-WLAN des Panels (Passwort steht auf dem Panel-Bildschirm), danach ein **8-stelliger Kopplungscode** aus der Seite „Wand-Panels“, den man am Panel eintippt. Updates holt das Panel selbst vom Gateway (ESPHome „Managed Updates via HTTP Request“).
 - **Preisziel unter 30 € je Panel:** erreicht nur der **Guition ESP32-S3-4848S040 mit USB-C-Steckernetzteil** (rund 26–33 €, aufputz mit Kabel). Das Wandgerät mit Kleinspannung aus dem Verteiler (**Waveshare ESP32-P4-86-Panel-ETH-2RO**, 720 × 720) kostet rund **74–86 € je Panel** plus Elektrofachkraft und **verfehlt das Ziel um das 2,5- bis 3-Fache**; der NSPanel EU liegt bei 42–52 € plus 230-V-Anschluss. Abschnitt 4 rechnet das je Wohnung vor. **Vorschlag für den Pilot:** beide Klassen bauen (ETH-2RO an der Wand, Guition als günstiges Muster) und erst nach dem Messplan wählen; die Wahl ist Linos (offene Frage 2).
 - **Tasten:** Die „ESP32-P4 Smart 86 Box“ aus der Karte ist dieselbe Waveshare-Platine wie oben und hat nur BOOT und RESET. Die vier „physical buttons“ der ESPHome-Konfiguration Skirmantas-SK/esphome-projects sind im Code **Bildschirmknöpfe**, keine Taster (Abschnitt 4). Fühlbare Tasten gingen über **zwei Taster an freien GPIOs im Doppelrahmen** (frei laut Hersteller: GPIO2–5 und 21 an der 4B) oder über ein vorhandenes Zigbee-Bediengerät. Welche Variante, ist offene Frage 6; nichts davon ist festgelegt. Die Prüfung läuft auf der 4B, die dafür **auf der Bestellliste steht**; ob die ETH-2RO freie GPIOs hat, ist **nicht dokumentiert** (Doku-Seite 404, Shop 403 am 5.12.) und bleibt Schaltplan und Messung (E10).
@@ -104,7 +104,7 @@ Namen stehen nur hier, nie im Topic (wie in [mqtt.md](mqtt.md) begründet). Bei 
 ### Grenzen und Plausibilität wie Kiosk und Oberfläche
 
 - **Schritt statt Wert.** Das Panel schickt nur `up` oder `down`; thermoctl rechnet vom gerade geltenden Sollwert aus 0,5 K weiter (`THERMOSTAT_STEP`, wie `/kiosk-api/rooms/<id>/setpoint-step`). Ein Panel mit veraltetem Bild kann so keinen Sprung auf einen alten Wert auslösen.
-- **Dieselbe Domänenfunktion, dieselben Grenzen.** `set_setpoint` mit `MINIMUM_TEMPERATURE_C` −20 °C und `MAXIMUM_TEMPERATURE_C` 35 °C ([`domain/modes.py`](../thermoctl/domain/modes.py)), Betriebsart Aus, Frostschutz und Notbetrieb wirken wie am Kiosk. Ein `DomainError` geht mit seinem Text als `result` zurück; danach meldet thermoctl den unveränderten Zustand neu, wie bei jedem MQTT-Befehl.
+- **Dieselbe Domänenfunktion, dieselben Grenzen.** `set_setpoint` mit `MINIMUM_TEMPERATURE_C` −20 °C und `MAXIMUM_TEMPERATURE_C` 35 °C ([`domain/modes.py`](../thermoctl/domain/modes.py)). thermoctl lehnt diesen Aufruf in Betriebsart Aus und im Notbetrieb heute nicht ab; was Panel und Kiosk dann zeigen, unterscheidet sich ([Betriebsart](#betriebsart)). Ein `DomainError` geht mit seinem Text als `result` zurück; danach meldet thermoctl den unveränderten Zustand neu, wie bei jedem MQTT-Befehl.
 - **Nur die führende Instanz** antwortet und führt aus ([self-hosting.md](self-hosting.md), Abschnitt 6d).
 - **Mengenbegrenzung je Panel:** höchstens 4 Befehle je Sekunde und 120 je Minute; darüber verwirft thermoctl mit `code: "rate_limited"`. Gedacht gegen ein klemmendes Touch, nicht als Sicherheitsgrenze.
 - **Unbekannte Zone, Zone ohne Recht, kaputtes JSON:** verworfen, `result` mit `code`, Eintrag im Log mit Panel-Kennung, nie mit Zugangsdaten.
@@ -213,10 +213,18 @@ Die Betriebsart steht **vor** dem Drücken im Bild, nicht erst in der Fehlermeld
 | --- | --- | --- | --- |
 | Automatik (Regelfall) | „Heizanforderung“, „Im Ziel“ … | Soll in Grad | bedienbar |
 | **Aus** | „Betriebsart Aus“ | „Soll · Frostschutz“ mit dem Frostschutz-Sollwert ([Glossar](glossar.md#frostschutz): bei Aus gilt Frostschutz vor Zeitplan und Übersteuerung) | nur Umriss, nicht drückbar; Zeile „Ändern nur in thermoctl › Küche.“ |
-| Frostschutz ohne Aus (z. B. kein Zeitplan) | „Frostschutz“ (Wort aus der Raumkarte) | „Soll · Frostschutz“ | wie Automatik; ohne Zeitplan lehnt „Nächste Schaltung vorziehen“ ab (Bild „Abgelehnt“) |
+| Frostschutz ohne Aus (z. B. kein Zeitplan) | „Frostschutz“, darunter „Kein Zeitplan hinterlegt“ (am Kiosk steht der Grund unter dem Soll) | „Soll · Frostschutz“ | wie Automatik; ohne Zeitplan lehnt „Nächste Schaltung vorziehen“ ab (Bild „Abgelehnt“) |
 | **Notbetrieb** | „Notbetrieb“, bei Fühlerausfall „Fühler ohne Wert, Ersatz misst“ | Soll grau, Ist „—“ | nicht drückbar, Zeile verweist auf thermoctl |
 
-Das Graustellen ist eine **Bedienhilfe nach dem Zustand, den das Panel liest**; die Entscheidung bleibt bei thermoctl (gleiche Domänenfunktion wie am Kiosk), das Panel erfindet keine Regel. Ob `set_setpoint` heute in Betriebsart Aus ablehnt, ist vor dem Bau zu prüfen; das Panel braucht eine Ablehnung dann nur noch als Rückfall (offene Frage 7). Frostschutz ist laut Glossar ein Sollwert-Modus, kein eigener Wert der Betriebsart; deshalb zeigt kein eigenes Bild „Frostschutz“, sondern das Aus-Bild trägt ihn als Soll.
+**Hier weicht das Panel vom Kiosk ab.** So verhalten sich die beiden:
+
+| | Wand-Panel (Vorschlag) | Kiosk (heute im Code) |
+| --- | --- | --- |
+| Plus, Minus, Knöpfe in Aus und im Notbetrieb | grau, nicht drückbar | drückbar; gesperrt nur, während ein Aufruf läuft oder ohne Verbindung |
+| „+“ in Betriebsart Aus | nicht möglich | thermoctl nimmt an (`set_setpoint`) und ändert dabei den **Frostschutz-Sollwert des Raums**, dauerhaft |
+| „+“ im Notbetrieb | nicht möglich | thermoctl nimmt an und ändert den gerade geltenden Sollwert |
+
+Die Sperre wäre also eine **eigene Regel des Panels** nach dem Zustand, den es liest; thermoctl selbst lehnt in diesen Lagen über `set_setpoint` nicht ab (abgelehnt wird in Aus nur der befristete Sollwert, `temporary_setpoint`). Ob das Panel sperrt, ob es sich wie der Kiosk verhält oder ob beide gleich gesperrt werden, entscheidet Lino (offene Frage 7). Frostschutz ist laut Glossar ein Sollwert-Modus, kein eigener Wert der Betriebsart; das Bild „Abgelehnt“ zeigt ihn für den Raum ohne Zeitplan, das Aus-Bild trägt ihn als Soll.
 
 ### Die Seite „Wand-Panels“ in thermoctl {#wandpanels}
 
@@ -225,6 +233,24 @@ Hier entsteht der Kopplungscode; die Seite gehört zu „Personen & Zugänge“ 
 ![Seite Wand-Panels, hell: Formular, Kopplungscode, WLAN für Panels, Liste der gekoppelten Panels](bilder/esp32-panel/wand-panels-hell.svg)
 
 ![Seite Wand-Panels, dunkel](bilder/esp32-panel/wand-panels-dunkel.svg)
+
+**Am Handy (390 px)**, so steht man beim Koppeln neben dem Panel. Die Karten stehen untereinander; die Rückfrage nennt die Folge, bevor widerrufen wird.
+
+| Übersicht, hell | Noch kein Panel, hell |
+| --- | --- |
+| ![Handy, Übersicht, hell](bilder/esp32-panel/wand-panels-390-hell.svg) | ![Handy, leer, hell](bilder/esp32-panel/wand-panels-390-leer-hell.svg) |
+
+| Code abgelaufen, hell | Rückfrage vor „Widerrufen“, hell |
+| --- | --- |
+| ![Handy, Code abgelaufen, hell](bilder/esp32-panel/wand-panels-390-abgelaufen-hell.svg) | ![Handy, Rückfrage, hell](bilder/esp32-panel/wand-panels-390-widerrufen-hell.svg) |
+
+| Übersicht, dunkel | Noch kein Panel, dunkel |
+| --- | --- |
+| ![Handy, Übersicht, dunkel](bilder/esp32-panel/wand-panels-390-dunkel.svg) | ![Handy, leer, dunkel](bilder/esp32-panel/wand-panels-390-leer-dunkel.svg) |
+
+| Code abgelaufen, dunkel | Rückfrage vor „Widerrufen“, dunkel |
+| --- | --- |
+| ![Handy, Code abgelaufen, dunkel](bilder/esp32-panel/wand-panels-390-abgelaufen-dunkel.svg) | ![Handy, Rückfrage, dunkel](bilder/esp32-panel/wand-panels-390-widerrufen-dunkel.svg) |
 
 - **Code:** 8 Ziffern, in der Mitte getrennt, 10 Minuten gültig, einmal verwendbar, wird nur beim Erzeugen angezeigt (wie das Kiosk-Token). Die Pause nach fünf falschen Codes steht dabei.
 - **WLAN für Panels:** Name und Passwort des Panel-Netzes der Wohnung, Passwort verdeckt bis „Anzeigen“. Das Einrichtungs-Passwort des Panels steht hier **nicht** (siehe Kopplung, Schritt 1).
@@ -255,7 +281,7 @@ Was zwischen dem Druck auf „+“ und der Antwort `result` (höchstens 5 s) zu 
 | ![Wird aktualisiert, 62 %](bilder/esp32-panel/480-update-hell.svg) | ![WLAN einrichten, zwei Wege](bilder/esp32-panel/480-erststart-dunkel.svg) |
 
 - **Wird gesendet:** Der Sollwert springt beim Druck sofort um 0,5 K und steht grau mit „wird gesendet …“ da; weitere Drücke zählen weiter. Kommt `ok`, wird er wieder voll dargestellt, „Übernommen“ steht 3 s da.
-- **Abgelehnt:** Der Text aus `result.text` erscheint (Beispiel im Bild: „Dieser Raum hat keinen Zeitplan“ beim Vorziehen der nächsten Schaltung), der gedrückte Knopf bleibt umrandet, der Sollwert springt auf den alten Wert zurück. Ablehnungen wegen der Betriebsart sollten kaum vorkommen, weil die Bedienung dort schon grau ist (Abschnitt Betriebsart).
+- **Abgelehnt:** Der Text aus `result.text` erscheint (Beispiel im Bild: „Dieser Raum hat keinen Zeitplan“ beim Vorziehen der nächsten Schaltung), der gedrückte Knopf bleibt umrandet, der Sollwert springt auf den alten Wert zurück. In Betriebsart Aus und im Notbetrieb kommt es am Panel nicht dazu, wenn die Bedienung dort wie vorgeschlagen gesperrt ist (Frage 7).
 - **Keine Antwort:** wie abgelehnt, aber mit „Nicht angekommen“; nichts wird nachgeschickt.
 - **Zu viele Eingaben:** Ab der Mengenbegrenzung (4 je Sekunde, 120 je Minute) zählt das Panel keine weiteren Drücke. Die bis dahin gezählten Schritte sind gesendet; der Sollwert steht grau mit „wird gesendet …“ da und der Satz sagt, welcher Wert gilt („Es gilt 21,5 °C“), sobald thermoctl bestätigt. Nach kurzer Pause geht es normal weiter.
 - **Laden:** „Verbinde mit thermoctl …“ höchstens 30 s, danach „Keine Verbindung“.
@@ -392,7 +418,7 @@ Keiner dieser Schritte berührt die Regellogik; Rechteprüfung und Adapter falle
 | 4 | Panel-Zertifizierungsstelle in Fleet (ein Abbild für alle Gateways)? | Ja; ohne sie braucht jedes Gateway ein eigenes Abbild oder das Konfigurationspaket. |
 | 5 | Eigener Befehlsteilbaum je Panel statt der vorhandenen Zonenbefehle (Abweichung von Fassung 4b)? | Ja, wegen Zuordnung und Rechteprüfung je Panel. |
 | 6 | Fühlbare Tasten: (a) nur Touch, (b) zwei Taster an freien GPIOs im Doppelrahmen, (c) Zigbee-Bediengerät daneben? | **(b) im Pilot an der 4B prüfen (E10, 4B steht auf der Bestellliste)**; für das Wandgerät ETH-2RO hängt es an deren Schaltplan (nicht dokumentiert), sonst (c) als Rückfall ohne Firmware-Arbeit; (a), wenn niemand Tasten vermisst. |
-| 7 | In Betriebsart Aus und im Notbetrieb: Plus, Minus und Knöpfe grau (nicht drückbar) oder drückbar mit Ablehnung? | **Grau**, mit Zeile „Ändern nur in thermoctl › Raum“: verhindert Fehlbedienung und Ablehnung nach dem Druck. Vor dem Bau prüfen, ob thermoctl in Aus selbst ablehnt. |
+| 7 | Betriebsart Aus und Notbetrieb: Das Panel sperrt Plus, Minus und Knöpfe, der Kiosk nicht (Abweichung; am Kiosk ändert „+“ in Aus den Frostschutz-Sollwert des Raums). (a) Nur das Panel sperrt, (b) Panel wie Kiosk drückbar, (c) Panel und Kiosk beide sperren? | **(c)**, mit Zeile „Ändern nur in thermoctl › Raum“ und eigener Karte für Kiosk und Domänenfunktion; bis dahin (a). So verstellt niemand unbemerkt den Frostschutz. |
 
 ## Quellen
 
