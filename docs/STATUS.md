@@ -132,14 +132,17 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Technikerzugang als zeitlich
   begrenzte WireGuard-Konfiguration über den Fleet-Hub, offene Fleet-Fragen gesammelt für ein Meeting im Chat.
-  Stand 5.12.2026 (Nachforderung zu Review 26FC3E4D, Karte 71B7A377): Pilot nach Linos Vorschlag mit dem Dongle Max als
+  Stand 5.12.2026 (Review 26FC3E4D und Linos Notiz zu Review 4574EB2B, Karte 71B7A377): Pilot mit dem Dongle Max als
   Access Point für die Wand-Panels (Werksfirmware, „AP Settings“ mit Passwort und „Internet Connection“). Der Dongle hängt per
-  USB-C (Zigbee, Strom) und Ethernet (Panel-Netz) am CM5, sein Funkchip macht nur Zigbee, Thread und MultiPAN entfallen,
-  das CM5-WLAN ist nur Client im Mieter-WLAN für Matter over WLAN. Der USB-WLAN-Stick ist nur noch Rückfall: Vor dem ersten Panel
-  in einer Wohnung müssen M4, M5 und M6 bestanden sein; fällt eine der drei durch, auch M5 allein, gilt der Stick (nicht vorab
-  bestellt). M7 und M8 laufen im Pilot und sind keine Vorbedingung, M9 gilt nur vor dem ersten Matter-WLAN-Gerät. Aufbau,
-  Dauer und Ort jeder Messung stehen nur im Messplan des Hardware-Konzepts. Offen und
-  im [Messplan](konzept-hardware.md#dongle-max-zigbee-thread-und-wlan-access-point-stand-5122026) M4, M5 und M6: NAT oder Routing, Konsole im Panel-Netz, ESP32-Neustart gegen Zigbee.
+  Ethernet (Zigbee über TCP, Panel-Netz) und USB-C (Strom, Zigbee-Rückfall) am CM5, sein Funkchip macht nur Zigbee, Thread und
+  MultiPAN entfallen, das CM5-WLAN ist nur Client im Mieter-WLAN für Matter over WLAN. Beide Netze Klasse B: Strecke
+  `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/16`. Technikerzugang über WireGuard zur Strecke während einer Freigabe, zum
+  Panel-Netz nur bei echtem Routing. Der USB-WLAN-Stick ist nur noch Rückfall: Vor dem ersten Panel in einer Wohnung müssen
+  M4, M5 und M6 bestanden sein; fällt M4 oder M5 durch, gilt der Stick (nicht vorab bestellt), fällt M6 über Ethernet durch,
+  läuft Zigbee über USB. M7 und M8 laufen im Pilot, M9 gilt nur vor dem ersten Matter-WLAN-Gerät, M10 vor dem Technikerzugang.
+  Aufbau, Dauer und Ort jeder Messung stehen nur im Messplan des Hardware-Konzepts. Offen und
+  im [Messplan](konzept-hardware.md#dongle-max-zigbee-thread-und-wlan-access-point-stand-5122026): NAT oder Routing (M4),
+  Konsole im Panel-Netz (M5), Zigbee über Ethernet neben dem AP mit der Werksfirmware (M6), Technikerzugang (M10).
   Die Konzepte beschreiben Zielbilder für einen Pilot. Die aktuelle Implementierung steht unten.
 - **0.29.0 freigegeben am 2026-12-01** (Projektinhaber über das Brain, Frage AE5F9EA3 auf Karte 1A130808: „Ja, nach
   grünen Tests und Gegenlesen veröffentlichen“): Matter gleichwertig zu MQTT, soweit Matter das hergibt, virtueller
