@@ -15,8 +15,8 @@ gesperrtes Konto muss seine Token neu ausstellen.
 ## 2026-12-05 · Vorauswahl „Mieter“ hakt auch raumbezogene Rechte an
 
 Entscheidung: „Mieter“ (`token_presets.TENANT`) nimmt raumbezogene Grants mit; Read-only und
-Read-write bleiben bei anlagenweiten. Der MCP-Server beantwortet `revert_change` für Räume ohne
-`zone.read` wie eine unbekannte Nummer.
+Read-write bleiben bei anlagenweiten. Der MCP-Server beantwortet `revert_change` für Räume, an
+denen das Token weder Lese- noch Schreibrecht hat, wie eine unbekannte Nummer.
 Grund: Ein raumbeschränktes Konto bekäme sonst ein leeres Token; die Rechtemeldung verriet
 Raumnummer und Art fremder Änderungen. Offen: Der Zugang von außen (Identitätsnachweis am
 Proxy) ist nicht entschieden ([MCP-Server](mcp.md), „Mieterzugang“).

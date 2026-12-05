@@ -1090,6 +1090,11 @@ def list_changes(
     return [_change_entry(view) for view in views]
 
 
+_ZONE_RIGHTS = (
+    "zone.read", "zone.manage", "schedule.manage", "override.create", "override.cancel",
+)
+
+
 def revert_change(
     session: Session, plaintext: str, change_id: int, force: bool = False
 ) -> dict[str, object]:
@@ -1101,15 +1106,15 @@ def revert_change(
     and the entry is marked as settled (an exception would roll that marking back).
     """
     token, principal = _log_in(session, plaintext)
-    # Ein Eintrag zu einem Raum, den das Token nicht sieht, ist wie keiner: Sonst verriete
-    # die Rechtemeldung der Domäne Raumnummer und Art einer fremden Änderung.
+    # Zu einem Raum, an dem das Token gar kein Recht hat, antwortet es wie zu einer unbekannten
+    # Nummer: Die Rechtemeldung der Domäne verriete Raumnummer und Art der fremden Änderung.
     entry = session.get(ChangeLog, change_id)
     if (
         entry is not None
         and entry.zone_id is not None
-        and not has_permission(principal, "zone.read", entry.zone_id)
+        and not any(has_permission(principal, code, entry.zone_id) for code in _ZONE_RIGHTS)
     ):
-        raise change_log_domain.ChangeNotFound(f"Die Änderung {change_id} gibt es nicht.")
+        raise Forbidden(f"Die Änderung {change_id} gibt es nicht.")
     try:
         view = change_log_domain.revert_change(
             session, principal, change_id, force=force, actor=_actor(principal, token)
