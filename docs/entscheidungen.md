@@ -2,6 +2,53 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-04 · Erreichbarkeit der MariaDB prüft der Datenpunkt einmal vorab mit Lesefrist
+
+Entscheidung: `mariadb_restore_pending` (erster Datenbankkontakt) liest mit 10 s Frist;
+`database_lock` ruft es vor dem Sperren auf. Keine Lesefrist für Sperre, Dump und Einspielen.
+Grund: `GET_LOCK` und große Ladevorgänge warten absichtlich länger. Ein Server, der erst
+danach verstummt, bleibt damit unbegrenzt.
+
+## 2026-12-04 · Stellprobe: Ausgang im Sendeweg, Frist am Gerät, Recht `control.probe`
+
+Entscheidung: Die Stellprobe (Karte E5305D78, Entscheidung 10 im Konzept der Gateway-Updates)
+ist kein Wunsch an `decide()`, sondern ein Zusatz-EIN für genau einen gewöhnlichen
+Ein/Aus-Ausgang im Sendeweg (`publishing._send_actuator_switches`), höchstens 5 Minuten. Frist,
+Rückkehr und Schaltergebnis stehen in der Tabelle `control_probe` am Gerät. Zugelassen nur
+scharf (beide Riegel), außerhalb des Notbetriebs, nach Mindest-Ausschaltdauer, bei Mindest-
+Einschaltdauer ≤ 5 Minuten, eine Probe je Gateway, 10 Minuten Pause. Neues anlagenweites
+Recht `control.probe` (in keinem Preset), das das Token des Fleet-Agenten zusätzlich zu
+`health.read` trägt.
+Grund: Ein Wunsch an die Regelentscheidung hätte die ganze Zone getroffen, nicht „einen
+Ausgang“. Weil die Probe nur ein EIN hinzufügt, bleiben Frostschutz und alle anderen
+Wärmeanforderungen unverändert; gegen ein AUS der Regelung (auch wegen eines offenen
+Fensters) setzt sie sich für ihre 5 Minuten durch, das ist die Probe. Die Rückkehr hängt an der Uhr der Regelschleife,
+nicht an einem zweiten Aufruf: Verbindungsabbruch und Neustart lassen den Ausgang nicht an.
+Bekannt: Hält die Mindest-Ausschaltdauer nach der Rückkehr, kann ein Frost-EIN bis zu dieser
+Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).
+Nachtrag (Kreuzreview): Die Zulassung zählt auch das AUS einer früheren Probe auf demselben
+Ausgang gegen die Mindest-Ausschaltdauer (der Regelverlauf kennt es nicht; die Pause von
+10 Minuten allein reichte bei längerer Dauer nicht). Starts laufen nacheinander: Sperre der
+Einstellungszeile (`FOR UPDATE`, mehrere Prozesse auf MariaDB) und eine Prozesssperre um
+Prüfen, Eintragen und Festschreiben (SQLite kennt keine Zeilensperre).
+
+## 2026-12-04 · „Temperaturen je Modus“: ein Speichern für den Block, „Entfernen“ als Link
+
+Entscheidung: Die Karte auf der Raumseite hat einen Speichern-Knopf für alle Modi. Er prüft
+zuerst alle geänderten Felder und sendet nichts, solange eines ungültig ist; danach gehen die
+geänderten Werte nacheinander über den bestehenden Endpunkt je Modus. „Entfernen“ wirkt
+weiter sofort je Modus, als Link-Knopf ohne Fläche.
+Grund: Vier gleichrangige Speichern-Knöpfe (deaktiviert grau) wirkten unruhig (Karte 9FE0676D,
+Linos Vorschlag). Kein Sammel-Endpunkt, damit Rechte und Prüfung je Modus an einer Stelle bleiben.
+
+## 2026-12-04 · Anlagenstatus im Standardlayout ganze Breite
+
+Entscheidung: Im Standardlayout der Übersicht hat die Kachel „Anlagenstatus“ die Breite 12;
+ab etwa 670 px Kachelbreite stehen ihre drei Zustände nebeneinander. In der Galerie bleibt
+die Vorgabe halbe Breite.
+Grund: Die vier Kennzahlen füllen schon eine Zeile; halb breit stand die Kachel allein mit
+leerer Hälfte daneben (Karte E412DA46).
+
 ## 2026-12-04 · Anzeigewerte (SNZB-02UL) laufen über den Schreibkanal des Bediengeräts
 
 Entscheidung: Eine Linie zu einer Anzeige-Eigenschaft (`remote_temperature`) speichert einen

@@ -130,7 +130,7 @@ from thermoctl.integrations.mqtt.publication import (
     window_temperature_detected_discovery,
     zone_discovery,
 )
-from thermoctl.services import cluster
+from thermoctl.services import cluster, control_probe
 from thermoctl.services.device_commands import (
     EXECUTED,
     FAILED,
@@ -1544,12 +1544,16 @@ async def _send_actuator_switches(
 
     for command in switch_commands(session, zone):
         device = command.device
+        # Stellprobe aus der Ferne (Karte E5305D78): only ever an additional ON for
+        # this one output, ended by time here -- see `domain/control_probe.py`.
+        output = control_probe.output_decision(session, zone, device.id, heating, reason, now)
+        output_heating, output_reason = output.heating, output.reason
         last_entry = state.switch_commands.get(device.id)
 
         if command.integration_code not in _WIRED_INTEGRATIONS:
             outcome = SUPPRESSED if not armed else FAILED
             _note_command_outcome(state, notices, session, device, outcome, setting_row)
-            new_entry = (heating, armed, outcome)
+            new_entry = (output_heating, armed, outcome)
             if new_entry == last_entry:
                 continue
             state.switch_commands[device.id] = new_entry
@@ -1568,7 +1572,7 @@ async def _send_actuator_switches(
                 zone=zone,
                 device=device,
                 command="switch",
-                payload=json.dumps({"state": "ON" if heating else "OFF"}),
+                payload=json.dumps({"state": "ON" if output_heating else "OFF"}),
                 outcome=outcome,
                 error=(
                     None
@@ -1578,17 +1582,17 @@ async def _send_actuator_switches(
                         "in dieser Fassung nicht verdrahtet"
                     )
                 ),
-                reason=reason,
+                reason=output_reason,
             )
             continue
 
-        if last_entry == (heating, armed, EXECUTED):
+        if last_entry == (output_heating, armed, EXECUTED):
             continue
 
         actuator: Actuator
         if command.integration_code == "zigbee2mqtt":
             actuator = Zigbee2MqttValve(session, client, base, _zigbee_address(device))
-            payload = json.dumps({"state": "ON" if heating else "OFF"})
+            payload = json.dumps({"state": "ON" if output_heating else "OFF"})
         else:
             # The only other member of `_WIRED_INTEGRATIONS`. `meross_transport` is
             # `None` when no account is configured, a backoff from an earlier
@@ -1609,11 +1613,14 @@ async def _send_actuator_switches(
                     else None
                 ),
             )
-            payload = json.dumps(toggle_payload(0, heating))
+            payload = json.dumps(toggle_payload(0, output_heating))
 
         _finish_database_work(session)
-        result = await actuator.switching(heating)
+        result = await actuator.switching(output_heating)
         outcome = _outcome_of(result)
+        if output.probe is not None:
+            # The answer to "did the output take the command?" (status endpoint).
+            output.probe.switch_outcome = outcome
         if (
             command.integration_code == "meross"
             and not result.executed
@@ -1632,7 +1639,7 @@ async def _send_actuator_switches(
             # session it triggered a re-sign-in for.
             invalidate_meross_session(meross_session_cache)
         _note_command_outcome(state, notices, session, device, outcome, setting_row)
-        new_entry = (heating, armed, outcome)
+        new_entry = (output_heating, armed, outcome)
         if new_entry == last_entry:
             # Same outcome already on record for this decision -- the attempt above
             # still happened (the retry that fixes finding A), but logging it again
@@ -1648,7 +1655,7 @@ async def _send_actuator_switches(
             command_name="switch",
             payload=payload,
             result=result,
-            reason=reason,
+            reason=output_reason,
         ):
             sent += 1
             log.info(
@@ -1656,8 +1663,8 @@ async def _send_actuator_switches(
                 extra={
                     "zone_id": zone.id,
                     "geraet": device.display_name,
-                    "zustand": "an" if heating else "aus",
-                    "begründung": reason,
+                    "zustand": "an" if output_heating else "aus",
+                    "begründung": output_reason,
                 },
             )
 

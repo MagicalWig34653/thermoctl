@@ -840,7 +840,7 @@ def test_the_humidity_channel_kind_migration_adds_only_and_goes_back(migrations_
     from tests.test_migrations import _alembic
 
     assert _alembic(migrations_database_url, "downgrade", "base").returncode == 0
-    up = _alembic(migrations_database_url, "upgrade", "f0a4c81d2b95")
+    up = _alembic(migrations_database_url, "upgrade", "a3e5c7d9f1b2")
     assert up.returncode == 0, up.stderr
     engine = create_engine(migrations_database_url)
     try:
@@ -858,7 +858,7 @@ def test_the_humidity_channel_kind_migration_adds_only_and_goes_back(migrations_
             db.execute(text("INSERT INTO controller_channel (device_id, property_name, direction, kind_id) "
                             "SELECT d.id, 'remote_humidity', 'write', k.id FROM device d, channel_kind k "
                             "WHERE d.external_id = 'eink' AND k.code = 'sensor_humidity'"))
-        back = _alembic(migrations_database_url, "downgrade", "f0a4c81d2b95")
+        back = _alembic(migrations_database_url, "downgrade", "a3e5c7d9f1b2")
         assert back.returncode == 0, back.stderr
         with engine.begin() as db:
             assert db.execute(text(count)).scalar() == 0

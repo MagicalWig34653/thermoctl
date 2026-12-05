@@ -2,6 +2,27 @@
 
 Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
+  antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
+  Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
+- **Stellprobe aus der Ferne (Karte E5305D78):** `POST`/`GET /api/v1/control-probe`
+  (Recht `control.probe`, anlagenweit, in keinem Preset; das Token des Fleet-Agenten braucht es
+  zusätzlich zu `health.read`). Ein gewöhnlicher Ein/Aus-Ausgang (Zigbee2MQTT/Meross, kein
+  Thermostat, kein selbstregelndes Ventil, kein Gerät in zwei Zonen) bekommt im Sendezyklus
+  höchstens 5 Minuten EIN; die Frist steht in `control_probe`, die Rückkehr braucht keinen
+  Aufruf. Abgelehnt im Trockenlauf (auch „scharf, Neustart fehlt“), im Notbetrieb, während
+  einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der
+  Mindest-Ausschaltdauer und bei Mindest-Einschaltdauer > 5 Minuten. Nach einem Ausschalten bei
+  der Rückkehr hält die Mindest-Ausschaltdauer. Audit je Zone. Test: `tests/test_control_probe.py`.
+  Offen: zwei gleichzeitige Starts sind nicht per Sperre getrennt (nur der Agent hält das Recht).
+- **Kleine UX-Befunde (Karten E412DA46, D7CFA93F, 9FE0676D):** Im Standardlayout der Übersicht
+  nimmt „Anlagenstatus“ die ganze Zeile unter den vier Kennzahlen, die drei Zustände stehen am
+  Schreibtisch nebeneinander (Browser-Test `test_dashboard_summary.py`, prüft auch die Symbole der
+  Kennzahlen). „Temperaturen je Modus“ auf der Raumseite hat einen Speichern-Knopf für den Block
+  (prüft alle Felder vorab, sendet nur Geänderte), „Entfernen“ ist ein Link-Knopf
+  (`test_room_mode_setpoints.py`). Der Link „Zeit per Formular anlegen“ unter dem Wochenplan war
+  schon vorhanden; er trägt jetzt die Akzent-Tinte und ist auch dunkel lesbar (≥ 4,5:1,
+  `test_schedule_form_jump.py`).
 - **`opentelemetry-api` auf <1.46 gepinnt (2026-12-04):** 1.46.0 bricht die eingebaute
   Telemetrie von FastAPI 0.165 (`get_logger`-Signatur); jede Anfrage endete in 500, der
   Docker-Smoke und die N−1-Prüfung wurden rot. Aufheben, sobald FastAPI angepasst ist
@@ -336,7 +357,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Gateways, Stellprobe aus der Ferne mit einem Ausgang für höchstens 5 Minuten, Reparaturwerkzeuge
   schon im Pilot). Damit überholte Stellen im Fleet-Bestand nennt das Konzept; vor dem Pilot steht
   die Datenschutzprüfung aus.
-- **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md),
+- **Konzepte zum Wohnungs-Gateway (30.11.2026):** [Hardware](konzept-hardware.md) (überholt seit 4.12.2026,
+  gültig ist `docs/konzept-wohnungs-gateway.md` im Repository thermoctl-fleet, Karte 4366C90C),
   [Rust-Architektur und Migration](konzept-rust.md), [Fleet-Zugänge und WLAN-Einrichtung](konzept-fleet.md).
   Stand 1.12.2026: Matter over Thread mit dem Dongle Max als Option, Technikerzugang als zeitlich
   begrenzte WireGuard-Konfiguration über den Fleet-Hub, offene Fleet-Fragen gesammelt für ein Meeting im Chat.

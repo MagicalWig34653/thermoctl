@@ -140,7 +140,8 @@
       "nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde",
       "vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.",
       "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die",
-      "Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein"
+      "Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein",
+      "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für"
     ],
     "README.md": [
       "(Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung, Meross-Steckdosen).",
@@ -184,7 +185,10 @@
       "nicht mehr). Ein verspäteter Zustand von vor dem „Aus“ verwirft einen nach „Heizen“ angenommenen Sollwert",
       "- **Matter-Bridge (unveröffentlicht, Karte A5D2FCA5):** Meldet thermoctl innerhalb der 500 ms nach „Heizen“ ein",
       "keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.",
-      "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchte an der"
+      "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchte an der",
+      "Mindest-Ausschaltdauer und bei Mindest-Einschaltdauer > 5 Minuten. Nach einem Ausschalten bei",
+      "Thermostat, kein selbstregelndes Ventil, kein Gerät in zwei Zonen) bekommt im Sendezyklus",
+      "einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
@@ -197,7 +201,8 @@
       "Wochen später nicht mehr zu klären, warum ein Raum in einer bestimmten Nacht warm war.",
       "der wärmste Punkt, Heizen aus).",
       "gewöhnlichen Schaltaktor stehen darf — PI steuert dann nur diesen Schaltaktor an. Der",
-      "weitergereicht —, ebenso eine Zone ganz ohne gewöhnlichen Schaltaktor. Ein"
+      "weitergereicht —, ebenso eine Zone ganz ohne gewöhnlichen Schaltaktor. Ein",
+      "thermoctl-fleet-mcp). Schaltet **einen** gewöhnlichen Ein/Aus-Ausgang für höchstens"
     ],
     "docs/bedienung.md": [
       "## Heizung & Regelung",
@@ -538,11 +543,12 @@
       "Ventilstellung",
       "Wärmer",
       "actuator",
-      "switch"
+      "switch",
+      "Stellprobe: einen Ausgang höchstens 5 Minuten einschalten"
     ],
     "thermoctl/domain/authz.py": [
-      "Globale Vorgaben und die gespeicherte Freigabe. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren. Das Recht für die Fernüberwachung liest nur den Betriebszustand und ändert nichts.",
-      "Sensoren, Ventile und ihre Zuordnung zu Zonen."
+      "Sensoren, Ventile und ihre Zuordnung zu Zonen.",
+      "Globale Vorgaben und die gespeicherte Freigabe. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren. Das Recht für die Fernüberwachung liest nur den Betriebszustand und ändert nichts. Die Stellprobe schaltet einen Ausgang höchstens 5 Minuten ein, nur im scharfen Betrieb."
     ],
     "thermoctl/domain/change_log.py": [
       "gehören nicht zu dieser Zone oder sind kein Thermostat-Aktor."
@@ -840,7 +846,8 @@
       "warmth"
     ],
     "docs/entscheidungen.md": [
-      "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert"
+      "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert",
+      "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz)."
     ]
   }
 }

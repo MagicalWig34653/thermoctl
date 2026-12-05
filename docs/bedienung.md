@@ -90,7 +90,9 @@ Verlauf. Je nach Recht gibt es darin:
 - **Betriebsart** (Anlagenprofil, `zone.manage`): z. B. den Raum ausschalten — er hält dann
   nur noch den Frostschutz.
 - **Temperaturen je Modus** (Anlagenprofil, `setpoint.write`): Komfort, Tag, Nacht,
-  Frostschutz. **Entfernen** löscht den Wert; der Raum erbt dann den anlagenweiten Vorgabewert.
+  Frostschutz. Ein **Speichern** unter der Liste übernimmt alle geänderten Felder auf einmal;
+  ist eine Eingabe ungültig, wird nichts gespeichert und das Feld markiert. **Entfernen** löscht
+  den Wert sofort; der Raum erbt dann den anlagenweiten Vorgabewert.
 - **Raumtechnik** (Regelparameter dieses Raums, auch der Notbetrieb, siehe unten) und
   **Problem melden** an die Verwaltung, wenn das Recht dafür da ist.
 

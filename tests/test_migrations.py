@@ -1284,6 +1284,7 @@ def test_sensor_failure_upgrade_preserves_installation(
     # `e7c1b65a3f29` (lokale und externe Zigbee-Geräte getrennt), dann
     # `ee47c3bf319d` (separate Tabelle für die N−1-Rückfallfreigabe), dann
     # `f0a4c81d2b95` (Recht `health.read`), dann
+    # `a3e5c7d9f1b2` (Stellprobe: Tabelle und Recht `control.probe`), dann
     # `b7e2d4a1c9f3` (Kanalart `sensor_humidity`, nur eine Lookup-Zeile). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of

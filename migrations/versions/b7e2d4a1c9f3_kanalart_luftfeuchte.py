@@ -10,7 +10,7 @@ mit, sendet für die unbekannte Art aber nichts.
 frisch aufgesetzten Datenbank deshalb schon; das Einfügen hier ist darum bedingt.
 
 Revision ID: b7e2d4a1c9f3
-Revises: f0a4c81d2b95
+Revises: a3e5c7d9f1b2
 Create Date: 2026-12-04
 """
 
@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b7e2d4a1c9f3"
-down_revision: str | Sequence[str] | None = "f0a4c81d2b95"
+down_revision: str | Sequence[str] | None = "a3e5c7d9f1b2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

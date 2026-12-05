@@ -11,6 +11,15 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für
+  höchstens 5 Minuten ein, danach regelt thermoctl wieder von selbst. Nur scharf, nicht im
+  Notbetrieb, eine Probe zur Zeit mit 10 Minuten Pause, Mindestschaltdauern bleiben; Eintrag im
+  Protokoll des Raums. Neues Recht `control.probe`; Gruppen mit „Globale Einstellungen ändern“
+  erhalten es. Neue Tabelle `control_probe` (Migration nur ergänzend).
+- **Übersicht und Raumseite aufgeräumt:** Im Standardlayout füllt „Anlagenstatus“ die Zeile unter den
+  Kennzahlen (vorher halbe Breite mit leerem Platz daneben). „Temperaturen je Modus“ hat einen
+  Speichern-Knopf für alle Modi statt einem je Modus; „Entfernen“ ist ein schlichter Link. Wer seine
+  Übersicht schon angepasst hat, behält sein Layout.
 - **E-Ink-Fühler als Anzeige (SONOFF SNZB-02UL):** In der Gerätekarte lässt sich ein Fühler oder die
   Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein
   (`remote_sensors_state`) und schickt den Wert erneut, wenn sich das schlafende Batteriegerät meldet.
