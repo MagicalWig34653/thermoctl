@@ -38,7 +38,6 @@ test('was ankommt, braucht wie bisher einen Raum', () => {
 
 import {
   channelPayload,
-  propertyTitle,
   rangeLine,
   sourceFields,
   writeKindOptions,
@@ -49,15 +48,10 @@ function prop(over: Partial<ControllerProperty>): ControllerProperty {
   return {
     id: 1, name: 'remote_temperature', value_type: 'numeric', unit: '°C', min_value: '-10.0000',
     max_value: '60.0000', readable: false, writable: true, values: [], last_value: null,
-    last_value_at: null, last_value_age_seconds: null, display_label: null, write_kinds: [],
+    last_value_at: null, last_value_age_seconds: null, label: 'Anzeige: Temperatur', display_label: null, write_kinds: [],
     write_hint: null, range_text: null, ...over,
   };
 }
-
-test('der Feldtitel ist der Alltagsname der Gerätekarte, der Rohname nur, wo es keinen gibt', () => {
-  assert.equal(propertyTitle(prop({ display_label: 'Anzeige: Temperatur' })), 'Anzeige: Temperatur');
-  assert.equal(propertyTitle(prop({ name: 'comfort_temperature_min' })), 'comfort_temperature_min');
-});
 
 test('der Wertebereich kommt als Text vom Server, nie als vierstellige Grenze oder „enum“', () => {
   assert.equal(rangeLine(prop({ range_text: '5 bis 95 %', min_value: '5.0000', max_value: '95.0000' })), '5 bis 95 %');

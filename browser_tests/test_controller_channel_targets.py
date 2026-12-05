@@ -124,12 +124,19 @@ def test_wrong_channels_are_refused_reported_and_removable(
           valve + "der alte Kanal wird nicht gesendet, sagt warum und was zu tun ist.", old, block="center")
 
     new = fields.filter(has_text="external_measured_room_sensor")
-    kind = new.get_by_role("combobox").nth(0)
+    kind = new.locator("select").first  # bleibt derselbe, auch als Listenfeld dargestellt
     expect(kind.locator("option")).to_have_text(["Nicht belegt", re.compile("Fest")])
     expect(new.get_by_test_id("write-hint")).to_contain_text("Möglich bleibt „Fester Wert“")
     expect(new.get_by_test_id("unsaved")).to_have_count(0)
+    # Die aufgeklappte Liste zeichnet das Betriebssystem, sie erscheint auf keinem Bild:
+    # nur für die Aufnahme als Listenfeld darstellen.
+    kind.evaluate("e => { e.size = e.options.length; e.style.height = 'auto'; }")
     _shot(page, scheme, width, "auswahl",
-          valve + "unter „Quelle“ steht nur noch, was das Gerät annimmt; darunter der Grund.", new, block="center")
+          valve + "alle Einträge unter „Quelle“ (für das Bild als Liste dargestellt), darunter der Grund.",
+          new, block="center")
+    kind.evaluate("e => { e.removeAttribute('size'); e.style.height = ''; }")
+    # Derselbe Feldname wie in der Liste oben.
+    expect(new).to_contain_text("Raumtemperatur von außen")
 
     kind.select_option("fixed")
     new.get_by_role("button", name="Speichern").click()
@@ -158,6 +165,7 @@ def test_wrong_channels_are_refused_reported_and_removable(
           valve + "nach einer anderen Aktion bleibt sichtbar, dass diese Auswahl nicht gespeichert ist.", new, block="center")
 
     reading = page.get_by_test_id("orphan").filter(has_text="local_setpoint")
+    expect(reading).to_contain_text("Gerätefeld „local_setpoint“")
     reading.get_by_role("button", name="Kanal entfernen").click()
     expect(dialog).to_contain_text("auch wenn es den Wert wieder meldet")
     _shot(page, scheme, width, "rueckfrage-lesekanal",
@@ -202,5 +210,5 @@ def test_without_the_right_to_manage_the_page_says_why_nothing_can_be_removed(
     expect(page.get_by_role("button", name="Kanal entfernen")).to_have_count(0)
     _no_sideways_scroll(page)
     _shot(page, scheme, width, "ohne-recht",
-          "Konto ohne „Geräte verwalten“ – Kanal ohne Platz wird gezeigt, statt des Knopfs steht der Grund.", orphaned)
+          "Konto ohne „Geräte verwalten“ – Gespeicherte Kanäle ohne passendes Gerätefeld: statt „Kanal entfernen“ steht der Grund.", orphaned)
     page.context.close()

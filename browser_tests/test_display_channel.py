@@ -389,7 +389,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     for name, label, kind in triples:
         block = controller.locator(f'[data-testid="channel-write"][data-property="{name}"]')
         expect(block.get_by_test_id("field-title")).to_have_text(label)
-        expect(block.get_by_test_id("raw-name")).to_have_text(f"technisch: {name}")
+        expect(block.get_by_test_id("raw-name")).to_have_text(f"Feldname am Gerät: {name}")
         # Rolle statt Label: der Text eines umschließenden <label> enthält auch die Optionen.
         expect(block.get_by_role("combobox", name="Quelle", exact=True)).to_have_value(kind)
         expect(block.get_by_role("combobox", name="Quellgerät", exact=True)).to_have_value(

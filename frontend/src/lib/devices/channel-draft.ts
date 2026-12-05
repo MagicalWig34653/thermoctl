@@ -65,12 +65,6 @@ export function channelPayload(d: ChannelDraft, dir: 'read' | 'write', fixed: Fi
   };
 }
 
-/** Feldtitel: derselbe Alltagsname wie in der Gerätekarte („Anzeige: Temperatur“), sonst der
- * Name des Merkmals. */
-export function propertyTitle(p: ControllerProperty): string {
-  return p.display_label ?? p.name;
-}
-
 /** Was das Feld annimmt, in Worten: die Auswahlwerte oder der Bereich des Servers („5 bis 95 %“);
  * sonst nichts -- nie der technische Typ („enum“) oder vierstellige Grenzen. */
 export function rangeLine(p: ControllerProperty): string | null {

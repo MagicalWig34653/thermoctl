@@ -242,6 +242,8 @@ export interface ControllerProperty {
   write_hint: string | null;
   id: number;
   name: string;
+  /** Derselbe Name wie in der Liste ohne Gerätefeld. */
+  label: string;
   value_type: string;
   unit: string | null;
   min_value: string | null;
@@ -291,7 +293,7 @@ export interface Controller {
 
 /** Gespeicherter Kanal, dessen Gerät oder Feld die Seite nicht (mehr) führt. */
 export interface OrphanedChannel {
-  /** Deutscher Name des Felds; der Rohname steht klein darunter. */
+  /** Name des Felds wie im Gerätebereich; der Rohname steht klein darunter. */
   field_label: string;
   id: number;
   device_name: string;

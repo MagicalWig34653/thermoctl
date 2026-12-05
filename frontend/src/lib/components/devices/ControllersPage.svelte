@@ -15,7 +15,6 @@
     draftChanged,
     fixedInput,
     noteBeyondStatus,
-    propertyTitle,
     rangeLine,
     sourceFields,
     staleKindHint,
@@ -165,6 +164,10 @@
   {/if}
 {/snippet}
 
+{#snippet rawName(p: { name: string })}
+  <div class="text-xs wrap-anywhere text-muted-foreground" data-testid="raw-name">Feldname am Gerät: {p.name}</div>
+{/snippet}
+
 {#snippet unsaved(d: Controller, prop: string, dir: 'read' | 'write')}
   {@const c = channelOf(d, prop, dir)}
   {#if draftChanged(draftOf(d, prop, dir), c, dir)}
@@ -190,7 +193,7 @@
         <div class="grid justify-items-start gap-2 rounded-lg border p-3" data-testid="orphan">
           <div class="min-w-0 font-medium wrap-anywhere">{o.device_name} · {o.field_label}
             <div class="text-sm font-normal text-muted-foreground">{o.direction === 'write' ? 'Hingeschickt' : 'Kommt an'}: {kindLabel(o.kind)}</div>
-            <div class="text-xs font-normal text-muted-foreground">Feldname am Gerät: {o.property_name}</div>
+            <div class="text-xs font-normal wrap-anywhere text-muted-foreground">Feldname am Gerät: {o.property_name}</div>
           </div>
           <Notice tone="warn">{o.note}</Notice>
           {#if o.manageable}
@@ -215,8 +218,8 @@
           {#each d.properties.filter((p) => p.readable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'read')}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read">
-              <div class="font-medium">{propertyTitle(p)}{' '}<span class="text-sm font-normal text-muted-foreground">· {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
-              {#if p.display_label}<div class="text-xs text-muted-foreground" data-testid="raw-name">technisch: {p.name}</div>{/if}
+              <div class="font-medium wrap-anywhere">{p.label}<span class="text-sm font-normal text-muted-foreground"> · {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
+              {@render rawName(p)}
               <div class="text-sm" data-testid="last-value"><span class="mr-1 text-muted-foreground">Letzter Wert:</span>{lastValueLine(p, data.timezone)}</div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -250,9 +253,10 @@
             {@const fixed = fixedInput(p)}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-write" data-property={p.name}>
               <div>
-                <div class="font-medium" data-testid="field-title">{propertyTitle(p)}</div>
-                <!-- Ein Ding, ein Name: der Alltagsname wie in der Gerätekarte, der Rohname nur klein. -->
-                <div class="text-xs text-muted-foreground">{#if p.display_label}<span data-testid="raw-name">technisch: {p.name}</span>{/if}{#if p.display_label && range}{' · '}{/if}{#if range}<span data-testid="range">erlaubt: {range}</span>{/if}</div>
+                <!-- Ein Ding, ein Name (wie Gerätekarte und Liste ohne Gerätefeld), der Rohname klein darunter. -->
+                <div class="font-medium wrap-anywhere" data-testid="field-title">{p.label}</div>
+                {@render rawName(p)}
+                {#if range}<div class="text-xs text-muted-foreground" data-testid="range">erlaubt: {range}</div>{/if}
               </div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-2">
