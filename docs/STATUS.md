@@ -42,6 +42,10 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   hinter „technische Werte zeigen“ (Karte und Liste, ein gemeinsamer Schalter im Browser).
   Erfolgsmeldung und Verbindungszeile nennen die Quelle gleich, mit dem Wort ihres Ausgangs
   („Fühler: Temperaturmessung → E-Ink (Anzeige: Temperatur)“).
+  Auch die Seite Bediengeräte nimmt einen Fühlerkanal nur an einem Feld passender Einheit an
+  (`SENSOR_UNITS` in `configure_channel`: Temperatur nur an °C, Luftfeuchtigkeit nur an %,
+  sofern das Feld eine Einheit meldet), mit dem Grund im Klartext; schon gespeicherte Kanäle
+  bleiben, die Prüfung greift beim Anlegen und Ändern.
   Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
   ein Schreibkanal des Bediengeräts (Rolle `controller` kommt automatisch dazu, nie `actuator`);
   je Anzeige genau eine Quelle. Mit dem Wert geht `remote_sensors_state: enable` mit, außer ein

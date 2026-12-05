@@ -32,6 +32,14 @@ from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
 # Kanalarten, deren Wert der letzte Messwert eines Quellgeräts ist -- mit der Fähigkeit, deren
 # Messwert gilt. `sensor_humidity` speist die Feuchte-Anzeige (`remote_humidity`, Karte 4214B981).
 SENSOR_KINDS = {"sensor_temperature": "temperature", "sensor_humidity": "humidity"}
+# What a sensor channel delivers, in the unit the device reports for a matching field.
+# Grundsatz 7: a humidity written into a temperature field (or the reverse) would show a
+# plausible-looking but wrong number on the wall -- so a field that names its unit only
+# takes a source of that unit. A field without a unit is left to the operator.
+SENSOR_UNITS = {
+    "sensor_temperature": ("°C", "eine Temperatur"),
+    "sensor_humidity": ("%", "eine Luftfeuchtigkeit"),
+}
 WRITE_KINDS = {*SENSOR_KINDS, "zone_temperature", "zone_setpoint", "fixed"}
 READ_KINDS = {"zone_setpoint", "operating_mode"}
 log = logging.getLogger(__name__)
@@ -171,6 +179,13 @@ def configure_channel(
         zone_id is None or session.get(Zone, zone_id) is None
     ):
         raise ControllerChannelError("Für diese Kanalart ist eine Zone erforderlich.")
+    if kind_code in SENSOR_UNITS and property_model.unit:
+        unit, delivers = SENSOR_UNITS[kind_code]
+        if property_model.unit != unit:
+            raise ControllerChannelError(
+                f"Das passt nicht zusammen: Die Quelle liefert {delivers} in {unit}, "
+                f"dieses Feld erwartet aber einen Wert in {property_model.unit}."
+            )
     if kind_code in SENSOR_KINDS and (
         source_device_id is None or session.get(Device, source_device_id) is None
     ):

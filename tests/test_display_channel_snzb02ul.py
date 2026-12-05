@@ -1004,3 +1004,84 @@ def test_a_display_at_an_external_zigbee2mqtt_says_nothing_was_sent(session: Ses
     assert kind is not None
     state = display_state(session, channel, kind, JETZT, None)
     assert state.state == "not_sent" and state.text.startswith("Nicht gesendet: "), state
+
+
+# ---- Nachbesserung S1: Wertart der Quelle muss zur Einheit des Felds passen (Grundsatz 7) ---------
+
+WRONG_UNIT = {
+    ("sensor_humidity", "°C"): "Das passt nicht zusammen: Die Quelle liefert eine Luftfeuchtigkeit in %, "
+                               "dieses Feld erwartet aber einen Wert in °C.",
+    ("sensor_temperature", "%"): "Das passt nicht zusammen: Die Quelle liefert eine Temperatur in °C, "
+                                 "dieses Feld erwartet aber einen Wert in %.",
+}
+
+
+def test_a_sensor_channel_is_refused_where_the_field_expects_another_unit(session: Session, world: World) -> None:
+    from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
+
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    _with(session, world.sensor, "humidity")
+    for prop, kind, unit in (
+        ("remote_temperature", "sensor_humidity", "°C"),
+        ("comfort_temperature_min", "sensor_humidity", "°C"),
+        ("remote_humidity", "sensor_temperature", "%"),
+    ):
+        with pytest.raises(ControllerChannelError) as refused:
+            configure_channel(session, eink, prop, "write", kind, source_device_id=world.sensor.id)
+        assert str(refused.value) == WRONG_UNIT[(kind, unit)], prop
+    assert _channels(session, eink) == []
+    # Passende Einheit geht weiterhin; ein Feld ohne Einheit prüft niemand gegen eine Einheit.
+    session.add(DeviceProperty(device_id=eink.id, name="display_value", value_type="numeric",
+                               is_readable=True, is_writable=True))
+    session.flush()
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    configure_channel(session, eink, "remote_humidity", "write", "sensor_humidity", source_device_id=world.sensor.id)
+    configure_channel(session, eink, "display_value", "write", "sensor_humidity", source_device_id=world.sensor.id)
+    assert [(c[0], c[2]) for c in _channels(session, eink)] == [
+        ("display_value", "sensor_humidity"),
+        ("remote_humidity", "sensor_humidity"),
+        ("remote_temperature", "sensor_temperature"),
+    ]
+
+
+def test_changing_a_channel_to_the_wrong_unit_is_refused_and_an_old_mismatch_stays_untouched(
+    session: Session, world: World
+) -> None:
+    from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
+
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    _with(session, world.sensor, "humidity")
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    with pytest.raises(ControllerChannelError, match="passt nicht zusammen"):
+        configure_channel(session, eink, "remote_temperature", "write", "sensor_humidity", source_device_id=world.sensor.id)
+    # Ein schon gespeicherter Fehlgriff (aus der Zeit vor der Prüfung) wird nicht still entfernt.
+    humidity_kind = session.scalar(select(ChannelKind).where(ChannelKind.code == "sensor_humidity"))
+    assert humidity_kind is not None
+    session.add(ControllerChannel(device_id=eink.id, property_name="comfort_temperature_min", direction="write",
+                                  kind_id=humidity_kind.id, source_device_id=world.sensor.id))
+    session.flush()
+    assert _channels(session, eink) == [
+        ("comfort_temperature_min", "write", "sensor_humidity", None, world.sensor.id),
+        ("remote_temperature", "write", "sensor_temperature", None, world.sensor.id),
+    ]
+
+
+def test_the_controllers_page_refuses_humidity_on_a_temperature_field_with_the_real_reason(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+    for prop, kind, unit in (
+        ("remote_temperature", "sensor_humidity", "°C"),
+        ("remote_humidity", "sensor_temperature", "%"),
+    ):
+        refused = _fehler(_call(client, "POST", "/ui-api/controllers/channel", {
+            "device_id": eink.id, "property_name": prop, "direction": "write",
+            "kind": kind, "source_device_id": world.sensor.id,
+        }), 422, "channel_invalid")
+        assert refused["detail"] == WRONG_UNIT[(kind, unit)], refused
+    assert _channels(session, eink) == []
