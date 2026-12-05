@@ -94,7 +94,7 @@ Beide Codes sind Beispiele ohne Gültigkeit und nur als Muster gemeint. Das WLAN
 
 Frage des Projektinhabers im Review der Fassung 2 (2.12.2026): „Könnte das WLAN Problem durch den Dongle Max gelöst werden? Der hätte ja eine zweite Antenne.“ Fassung 3 antwortete mit Nein, weil sie den Hotspot der Werksfirmware nur als Einrichtungshilfe kannte. Der Projektinhaber hat das im Review 26FC3E4D (4.12.2026) korrigiert: „Doch dauer AP gibt es. Ich kann SSID, Passwort und Internet Access konfigurieren.“
 
-**Antwort jetzt: Ja, mit drei Labormessungen als Bedingung.** Die zweite Antenne gehört weiter zu einem eigenen Chip (ESP32 für WLAN, EFR32MG24 für Zigbee); genau das macht den Dongle als Access Point brauchbar: Das Panel-WLAN läuft auf dem ESP32, Zigbee auf dem MG24, beide getrennt, und das CM5 muss nicht mehr Access Point und Client auf einem Funkteil sein. Nichts davon wurde bestellt oder aufgebaut; die Bewertung beruht auf der Dokumentation der Web-Konsole und Linos Angaben aus der Bedienung.
+**Antwort jetzt: Ja, mit drei Labormessungen als Bedingung.** Die zweite Antenne gehört weiter zu einem eigenen Chip (ESP32 für WLAN, EFR32MG24 für Zigbee); genau das macht den Dongle als Access Point brauchbar: Das Panel-WLAN läuft auf dem ESP32, Zigbee auf dem MG24, beide getrennt, und das CM5 muss nicht mehr Access Point und Client auf einem Funkteil sein. Nichts davon wurde bestellt oder aufgebaut; die Bewertung beruht auf der Dokumentation der Web-Konsole und den Angaben des Projektinhabers aus der Bedienung.
 
 ### Was der Dongle Max dafür mitbringt
 
