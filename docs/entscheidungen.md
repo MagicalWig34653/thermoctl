@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Eine Wortquelle für Raumkarte und Kiosk
+
+Entscheidung: `statusOf()` in `frontend/src/lib/status-words.ts` ist die einzige Quelle der
+Statuswörter; Raumkarte, Raumseite, Startseiten-Kacheln und Kiosk rufen sie auf. Die Raumkarte
+zeigt die Notfallstufe mit den Mitbewohner-Wörtern (`resident_stage_label`) in beiden Profilen,
+die Fachwörter bleiben auf der Betriebsseite. Fühlerstörung heißt überall „Fühler: …“.
+Grund: Ein Ding, ein Wort (Karte 7F06CDBB). Erledigt den offenen Punkt „angleichen“ im
+Kiosk-Eintrag unten.
+
 ## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
 
 Entscheidung: `ci.yml` bei Push nur auf `main`, Zweige laufen über `pull_request`; Entwurfs-PRs

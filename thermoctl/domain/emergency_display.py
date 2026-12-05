@@ -173,7 +173,7 @@ STAGE_LABELS: dict[str, str] = {
     emergency_operation.STAGE_RUECKKEHRPRUEFUNG: "Rückkehrprüfung",
 }
 
-# Dieselben Stufen in Worten für Mitbewohner, für die Kachel des Kiosks: was los ist, ohne
+# Dieselben Stufen in Worten für Mitbewohner, für Kiosk und Raumkarte: was los ist, ohne
 # Fachwort. Die Erklärung (`ZoneEmergencyBanner.detail`) zeigt der geöffnete Raum.
 # Abnahme Karte A9957BC1: „Ersatzquelle“ allein war so rätselhaft wie vorher „Aus“.
 RESIDENT_STAGE_LABELS: dict[str, str] = {
@@ -181,6 +181,11 @@ RESIDENT_STAGE_LABELS: dict[str, str] = {
     emergency_operation.STAGE_NOTBETRIEB: "Notbetrieb",
     emergency_operation.STAGE_RUECKKEHRPRUEFUNG: "Fühler wieder da, wird geprüft",
 }
+
+
+def resident_stage_label(stage: str) -> str:
+    """Stufenwort für Kiosk und Raumkarte; unbekannte Codes bleiben sichtbar."""
+    return RESIDENT_STAGE_LABELS.get(stage, STAGE_LABELS.get(stage, stage))
 
 
 def handover_status_text(
