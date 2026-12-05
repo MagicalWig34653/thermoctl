@@ -25,7 +25,12 @@ from tests.test_ui_api_devices import (  # noqa: F401  (`world` ist eine Fixture
     _with,
     world,
 )
-from thermoctl.db.models.device import ControllerChannel, Device, DeviceProperty
+from thermoctl.db.models.device import (
+    ControllerChannel,
+    Device,
+    DeviceProperty,
+    ZoneTemperatureSource,
+)
 from thermoctl.db.models.lookup import ChannelKind
 from thermoctl.domain.wall_controller_channels import (
     ControllerChannelError,
@@ -247,3 +252,37 @@ def test_a_read_channel_into_a_foreign_room_needs_that_room_too(
     (entry,) = _page(only_b)["orphaned"]
     assert entry["manageable"] is False and world.a.name not in str(entry)
     _fehler(_call(only_b, "POST", "/ui-api/controllers/channel/remove", {"channel_id": channel.id}), 404, "not_found")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("kind", ["sensor_temperature", "fixed"])
+@pytest.mark.parametrize("field", ["gone", "read_only"])
+async def test_nothing_is_sent_to_a_field_that_is_gone_or_no_longer_writable(
+    session: Session, world: World, kind: str, field: str
+) -> None:
+    device = _controller(session, world, "wandanzeige")
+    if field == "read_only":
+        _field(session, device, "remote_temperature", readable=True, writable=False)
+    channel = _stored(session, device, "remote_temperature", kind, world)
+    if kind == "fixed":
+        channel.fixed_number = Decimal("20")
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=1))
+    client = _Client()
+    await _send_controller_channels(session, client, PublicationState(), "z2m", JETZT)
+    await send_display_values_on_report(session, client, PublicationState(), "z2m", device.id, JETZT)
+    assert client.messages == []
+
+
+def test_a_room_where_the_device_only_measures_cannot_remove_its_channel(
+    client_als: Als, world: World, session: Session
+) -> None:
+    panel = _controller(session, world, "wandanzeige")  # Bediengerät in a
+    session.add(ZoneTemperatureSource(zone_id=world.b.id, device_id=panel.id, sort_order=0))
+    _field(session, panel, "display_value")
+    listed = _stored(session, panel, "display_value", "sensor_temperature", world)
+    gone = _stored(session, panel, "weg", "sensor_temperature", world)
+    only_b = _manage(client_als, world.b)
+    assert _page(only_b)["orphaned"] == []
+    for channel in (listed, gone):
+        _fehler(_call(only_b, "POST", "/ui-api/controllers/channel/remove", {"channel_id": channel.id}), 404, "not_found")
+    assert session.query(ControllerChannel).count() == 2

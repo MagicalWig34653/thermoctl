@@ -88,7 +88,7 @@ def display_input_kind(property_name: str, unit: str | None, capability_codes: I
 
 
 def source_problem(
-    session: Session, device: Device, property_model: DeviceProperty | None, kind_code: str
+    session: Session, device: Device, property_model: DeviceProperty, kind_code: str
 ) -> str | None:
     """Warum dieses Feld keinen Wert aus einem Fühler oder Raum bekommt, sonst None.
 
@@ -99,8 +99,6 @@ def source_problem(
     """
     if kind_code not in SOURCE_UNITS:
         return None
-    if property_model is None:
-        return "Das Gerät meldet dieses Feld nicht mehr."
     if MOVING_CAPABILITIES & set(_capability_codes(session, device)):
         return (
             "Das Gerät hat ein Ventil, einen Stellantrieb oder ein Relais – Werte aus Fühlern "
@@ -127,7 +125,13 @@ def write_block(session: Session, device: Device, property_name: str, kind_code:
         return reason
     property_model = session.scalar(select(DeviceProperty).where(
         DeviceProperty.device_id == device.id, DeviceProperty.name == property_name))
-    problem = source_problem(session, device, property_model, kind_code)
+    # Auch ein fester Wert geht nur in ein Feld, das das Gerät noch als beschreibbar meldet.
+    if property_model is None:
+        problem: str | None = "Das Gerät meldet dieses Feld nicht mehr."
+    elif not property_model.is_writable:
+        problem = "Das Gerät meldet dieses Feld nicht mehr als beschreibbar."
+    else:
+        problem = source_problem(session, device, property_model, kind_code)
     return None if problem is None else f"Nicht gesendet: {problem}"
 
 

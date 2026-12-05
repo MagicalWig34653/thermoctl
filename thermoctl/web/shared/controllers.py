@@ -153,8 +153,13 @@ def _device_zone_ids(session: Session, device_id: int) -> set[int]:
 
 
 def _channel_access(session: Session, principal: Principal, channel: ControllerChannel, permission: str) -> bool:
-    """Ein Gerät in Räumen: das Recht in einem davon. In keinem Raum: anlagenweit."""
-    zone_ids = _device_zone_ids(session, channel.device_id)
+    """Ein Bediengerät: das Recht in einem seiner Bediengeräte-Räume (wie `managed_device`) --
+    ein Raum, in dem es nur misst, genügt nicht. Sonst in einem seiner Räume, ohne Raum
+    anlagenweit."""
+    zone_ids = set(session.scalars(
+        select(ZoneDevice.zone_id).join(DeviceRole).where(
+            ZoneDevice.device_id == channel.device_id, DeviceRole.code == "controller")
+    )) or _device_zone_ids(session, channel.device_id)
     if not zone_ids:
         return has_permission(principal, permission)
     return any(has_permission(principal, permission, zone_id) for zone_id in zone_ids)
@@ -198,8 +203,7 @@ def orphaned_channels(session: Session, principal: Principal) -> list[tuple[Cont
             # `apply_read_channels` fragt nicht nach der Rolle: Der Kanal ist nicht tot.
             note = "Er wirkt weiter, sobald das Gerät diesen Wert meldet."
         else:
-            note = channel_note(session, channel, device, kind_code) or (
-                "Nicht gesendet: Das Gerät meldet dieses Feld nicht mehr als beschreibbar."
-            )
+            # Nie leer: Ein Schreibkanal ohne Platz ist immer gesperrt (`write_block`).
+            note = channel_note(session, channel, device, kind_code) or ""
         found.append((channel, device, kind_code, note))
     return found
