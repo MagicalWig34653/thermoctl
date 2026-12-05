@@ -11,6 +11,21 @@ steht nur noch im Raumformular, der dafür allein genutzte Endpunkt `/ui-api/roo
 Grund: UX U8 (Karte C2585D11); die Seite dient der Verwaltung, fünf gleichrangige Aktionen
 verdeckten die wichtige, und ein Endpunkt ohne Aufrufer wäre ein toter Pfad.
 
+## 2026-12-05 · Fühler- und Raumwerte nur an Geräte, die nichts bewegen; Altbestand wird gemeldet
+
+Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,
+Stellantrieb)“; Karte 1EBA8B21): `sensor_temperature`, `sensor_humidity`, `zone_temperature` und
+`zone_setpoint` gehen als Schreibkanal nie an ein Gerät mit `MOVING_CAPABILITIES` und nur in ein
+Feld mit der Einheit der Quelle; ein Feld ohne Einheit nimmt keine. Eine Prüfung
+(`source_problem`/`write_block`) für Anlegen, beide Sendewege, den Anzeigestand und die Seite.
+Früher angelegte Kanäle bleiben gespeichert, werden aber nicht gesendet und stehen mit Grund auf
+„Bediengeräte“; Kanäle ohne Gerät oder Feld auf der Seite stehen dort gesammelt. Entfernt wird nur
+von Hand. `fixed` und Lesekanäle sind unverändert (ein Drehrad zu lesen bewegt nichts).
+Grund: Grundsatz 7. Nicht senden ist die sichere Richtung und entspricht „Nicht gesendet“ vom
+2026-12-04; stilles Löschen nähme dem Betreiber die Information, was eingestellt war.
+Folge: Ein Wandregler, der selbst `setpoint` oder `switch` meldet, bekommt den Raumsollwert nicht
+mehr angezeigt.
+
 ## 2026-12-05 · Eine Wortquelle für Raumkarte und Kiosk
 
 Entscheidung: `statusOf()` in `frontend/src/lib/status-words.ts` ist die einzige Quelle der
