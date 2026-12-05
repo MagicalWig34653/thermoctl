@@ -4,6 +4,7 @@
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { formatCelsius } from '$lib/rooms/decimal';
+  import { formatIsoDay } from '$lib/rooms/logic';
   import { scheduleFailure } from '$lib/schedule/errors';
   import { createScheduleClient } from '$lib/schedule/client';
   import type { VacationState } from '$lib/schedule/types';
@@ -76,8 +77,8 @@
     {#if info.vacation}
       <div class="grid gap-3">
         <p class="m-0">
-          {info.vacation.running ? 'Läuft' : 'Geplant'}: <strong>{info.vacation.start_date}</strong> bis
-          <strong>{info.vacation.end_date}</strong> mit <strong>{formatCelsius(info.vacation.setback_temperature_c)}</strong>
+          {info.vacation.running ? 'Läuft' : 'Geplant'}: <strong>{formatIsoDay(info.vacation.start_date)}</strong> bis
+          <strong>{formatIsoDay(info.vacation.end_date)}</strong> mit <strong class="whitespace-nowrap">{formatCelsius(info.vacation.setback_temperature_c)}</strong>
           <span class="text-sm text-muted-foreground">(Ortszeit {info.timezone})</span>
         </p>
         {#if info.can_manage}

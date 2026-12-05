@@ -49,6 +49,11 @@ export function formatAge(seconds: number | null): string {
   return `vor ${Math.floor(hours / 24)} Tagen`;
 }
 
+/** Reines Datum `2026-10-16` als `16.10.2026` (ohne Zeitzonenrechnung). */
+export function formatIsoDay(iso: string): string {
+  return iso.split('-').reverse().join('.');
+}
+
 /** 390 wird zu „06:30“; 1440 zu „24:00“. */
 export function formatMinute(minute: number): string {
   const m = Math.max(0, Math.min(1440, Math.round(minute)));

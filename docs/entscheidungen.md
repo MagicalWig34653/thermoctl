@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Zustandswörter der Schnittstellen und reine Datumsangaben
+
+Entscheidung: `connectionState()` in `status-words.ts` ist die eine Wortliste für die Abzeichen auf
+„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht
+bereit (`missing`), Startet, Gestoppt, Fehler. Der Server liefert weiter die Codes. Reine Daten
+(`2026-12-12`) formatiert `formatIsoDay` (`rooms/logic.ts`).
+Grund: Ein Ding, ein Wort (Karten 4FD7E1C2, 997F798B). „Nicht bereit“ trifft alle Fälle von
+`missing` (Adresse oder halbe Zugangsdaten fehlen, Broker oder Brücke antworten nicht); „Nicht
+verbunden“ widersprach dem Befund „Verbunden, aber die Brücke meldet sich nicht“ (Abnahme).
+
 ## 2026-12-05 · Fenster-Alarm heißt „vergessen“; eine Notbetriebs-Aussage je Raumkarte
 
 Entscheidung: Der Fenster-Alarm heißt überall „vergessen“, auch in der Fensterzeile der Raumseite und
