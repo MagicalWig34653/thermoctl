@@ -166,13 +166,13 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     first.select_option(temp_out)
     second.select_option(comfort_in)
     expect(second.locator(f'option[value="{comfort_in}"]')).to_contain_text("(technisch)")
-    expect(hint).to_contain_text("Kein Anzeigewert")
+    expect(hint).to_contain_text("Einstellung des Geräts, kein Anzeigewert")
     expect(hint).not_to_contain_text("nicht gespeichert")
     _no_sideways_scroll(page)
     _shot(
         page, scheme, width, "snzb02ul-r2-b-technisches-feld",
-        "Temperatur an comfort_temperature_min: gesperrt mit „Kein Anzeigewert …“, "
-        "nicht „nicht gespeichert“", form, block="center",
+        "Temperatur an comfort_temperature_min: gesperrt mit „Einstellung des Geräts, "
+        "kein Anzeigewert …“, nicht „nicht gespeichert“", form, block="center",
     )
     form.get_by_label("technische Werte zeigen").uncheck()
     # Erst wenn die Auswahl ohne technische Felder neu aufgebaut ist, wählen -- sonst setzt das
@@ -297,10 +297,11 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         db.commit()
     page.goto("/app/geraete/karte?tab=liste")
     temp_row = page.get_by_test_id("connection-row").filter(has_text="Anzeige: Temperatur")
-    expect(temp_row.get_by_test_id("display-status")).to_have_text(
-        "Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor "
-        "schreibt thermoctl keine Anzeigewerte."
+    # Runde 3, B4: Die Zeile nennt die Zone und den Ausweg (die Linie, die zu trennen ist).
+    expect(temp_row.get_by_test_id("display-status")).to_contain_text(
+        " als Aktor eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte. Ausweg: "
     )
+    expect(temp_row.get_by_test_id("display-status")).to_contain_text(": Heizbefehl → ")
     expect(temp_row.get_by_test_id("display-status")).to_have_attribute("data-state", "not_sent")
     _no_sideways_scroll(page)
     _shot(

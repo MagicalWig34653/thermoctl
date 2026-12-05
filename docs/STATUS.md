@@ -1,6 +1,20 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+
+- **SNZB-02UL Runde 3, Backend (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein
+  Schreibkanal haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
+  `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
+  `sensor_temperature`/`zone_temperature`/`zone_setpoint`, Feuchte-Anzeige `sensor_humidity`,
+  jedes andere Feld nur `fixed` (Grund `CONFIG_FIELD_REASON`, derselbe Text als Sperre in der
+  Gerätekarte; die frühere Meldung „Kein Anzeigewert …“ ist ersetzt). Gerät ohne Anzeige-Eingang:
+  wie ausgeliefert, ohne `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte
+  Kanäle bleiben. `/ui-api/controllers` liefert je Merkmal zusätzlich `display_label`,
+  `write_kinds`, `write_hint`, `range_text` und je Kanal `display_state` (nur Schreibkanal auf einem
+  Anzeige-Eingang, sonst null). „Nicht gesendet“ (Aktor) nennt sichtbare Zonen und die zu trennende
+  Linie „<Zone>: Heizbefehl → <Gerät>“, unsichtbare als „einer anderen Zone“
+  (`display_state(..., visible_zone_ids=...)`). Offen: Frontend liest die neuen Felder noch nicht
+  (eigener Auftrag); fehlendes Leerzeichen vor „(auf der Karte nicht gezeichnet)“ liegt im Frontend.
 
 - **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
   antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
@@ -34,7 +48,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (`DISPLAY_KIND_BY_PROPERTY`). Anzeigegerät heißt: mindestens ein solcher Eingang, und
   keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.
   Alle übrigen beschreibbaren Felder eines Anzeigegeräts (Kalibrierung, Komfortgrenzen, …) sind
-  technisch und mit „Kein Anzeigewert …“ gesperrt, vor und nach dem Andocken gleich. Die
+  technisch und mit „Einstellung des Geräts, kein Anzeigewert …“ gesperrt, vor und nach dem
+  Andocken gleich (Regel siehe Runde 3 oben). Die
   Sperre für Schreibkanäle erscheint dort nur, wenn das Gerät wirklich irgendwo
   Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der
   Temperatur-Anzeige wird mit „Passt nicht: … zeigt Temperatur, … liefert Luftfeuchtigkeit“ abgelehnt.
@@ -47,7 +62,7 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   sofern das Feld eine Einheit meldet), mit dem Grund im Klartext. Luftfeuchtigkeit geht dort
   zusätzlich nur an einen Anzeige-Eingang (`display_input_kind`, dieselbe Regel wie die Karte:
   `remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil
-  eines nur als Bediengerät eingetragenen Thermostats; Temperatur bleibt wie ausgeliefert. Schon
+  eines nur als Bediengerät eingetragenen Thermostats. Schon
   gespeicherte Kanäle bleiben, die Prüfung greift beim Anlegen und Ändern. Ein unbelegtes Schreibfeld steht dort auf
   „Nicht belegt“; ohne gewählte Quelle bleibt Speichern gesperrt (`frontend/src/lib/devices/channel-draft.ts`).
   Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
@@ -61,8 +76,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Jede Anzeigelinie der Karte zeigt ihren Stand (`display_state`, dieselben zwei Prüfungen, Feld
   `display_status` in `/ui-api/devices/map`, eigene Zeile in der Liste, Tooltip der Linie):
   „Angezeigt: 21,4 °C (Rückmeldung 08:05)“, „Gesendet: …, vom Gerät noch nicht bestätigt …“,
-  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist an anderer
-  Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
+  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist in einer
+  Zone Aktor (mit Ausweg, Runde 3), kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
   oder hängt an einem externen Zigbee2MQTT.
   Kein Abfragen im Hintergrund: der Stand gilt beim Laden der Karte.
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`

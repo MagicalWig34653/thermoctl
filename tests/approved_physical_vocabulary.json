@@ -2,6 +2,7 @@
   "version": 1,
   "occurrences": {
     "CHANGELOG.md": [
+      "„Nicht gesendet“ nennt die Zone, in der das Gerät Aktor ist, und die Linie, die man trennen muss.",
       "- Ein Temperatursturz schaltet die Heizung nicht mehr sofort ab, sondern erst nach der Abschaltverzögerung.",
       "- **Beim Upgrade zu wissen:** Ein- und ausgeschaltet wird die Bridge weiter über die Add-on-Option",
       "- **Matter-Bridge im Home-Assistant-Add-on:** `matter_bridge` schaltet die experimentelle Bridge ein",
@@ -159,6 +160,7 @@
       "wird protokolliert, **was geschaltet würde und warum**."
     ],
     "docs/STATUS.md": [
+      "Anzeige-Eingang, sonst null). „Nicht gesendet“ (Aktor) nennt sichtbare Zonen und die zu trennende",
       "### Zuordnungskarte und Ventilbetriebsarten",
       "(`shadow_decision`), schaltet aber nur, wenn alle Riegel offen sind. Eine neue Anlage startet im Trockenlauf.",
       "- **Betriebsart je Thermostatventil** (`thermostat_mode`: `controlled` / `self_regulating` / `reading_only`,",
@@ -188,7 +190,7 @@
       "Mindest-Ausschaltdauer und bei Mindest-Einschaltdauer > 5 Minuten. Nach einem Ausschalten bei",
       "Thermostat, kein selbstregelndes Ventil, kein Gerät in zwei Zonen) bekommt im Sendezyklus",
       "einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der",
-      "Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)",
+      "Zone Aktor (mit Ausweg, Runde 3), kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)",
       "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der",
       "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil"
     ],
@@ -575,7 +577,8 @@
       "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind.",
       "actuator",
       "switch",
-      "Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte.",
+      "als Aktor eingetragen –",
+      "auf einen Aktor schreibt thermoctl keine Anzeigewerte.",
       "actuator"
     ],
     "thermoctl/domain/data_flow.py": [

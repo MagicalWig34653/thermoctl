@@ -81,6 +81,95 @@ def display_input_kind(property_name: str, unit: str | None, capability_codes: I
     return kind
 
 
+# Kanalarten je Anzeige-Eingang (Entscheidung 2CAA18F4): An die Temperatur-Anzeige gehen Messwerte
+# eines Fühlers und die Zonenwerte, an die Feuchte-Anzeige nur die Luftfeuchtigkeit eines Fühlers.
+DISPLAY_WRITE_KINDS = {
+    "temperature": frozenset({"sensor_temperature", "zone_temperature", "zone_setpoint"}),
+    "humidity": frozenset({"sensor_humidity"}),
+}
+# Was ein Gerät ohne Anzeige-Eingang (Wandregler, Drehknopf) annimmt: wie ausgeliefert, nur die
+# Luftfeuchtigkeit nicht (sie hat nur an einer Feuchte-Anzeige einen Sinn, Nachbesserung S1b).
+PLAIN_WRITE_KINDS = frozenset(WRITE_KINDS - {"sensor_humidity"})
+# Die übrigen Felder eines Anzeigegeräts (Komfortgrenzen, Kalibrierung, Helligkeit, …) sind
+# Einstellungen des Geräts. Ein Text für Gerätekarte und Bediengeräte -- beide Stellen halten sich
+# an `allowed_write_kinds`, also stimmt er an beiden.
+CONFIG_FIELD_REASON = (
+    "Einstellung des Geräts, kein Anzeigewert: Messwerte und Zonenwerte schickt thermoctl nur an die "
+    "Anzeige-Eingänge. Einen festen Wert für dieses Feld stellen Sie unter „Bediengeräte“ ein."
+)
+_DISPLAY_KIND_REFUSAL = {
+    "temperature": (
+        "An die Anzeige der Temperatur schickt thermoctl nur die Temperatur eines Fühlers oder die "
+        "Ist-Temperatur oder den Sollwert einer Zone."
+    ),
+    "humidity": "An die Anzeige der Luftfeuchtigkeit schickt thermoctl nur die Luftfeuchtigkeit eines Fühlers.",
+}
+HUMIDITY_ONLY_TO_DISPLAY = (
+    "Luftfeuchtigkeit eines Geräts lässt sich nur an einen Anzeige-Eingang für die Luftfeuchtigkeit schicken."
+)
+
+
+def display_inputs_of(properties: Iterable[DeviceProperty], capability_codes: Iterable[str]) -> dict[str, str]:
+    """Anzeige-Eingänge unter diesen beschreibbaren Eigenschaften: Name -> Wertart.
+
+    Rein, ohne Datenbank: Die Gerätekarte rechnet damit für alle Geräte auf einmal.
+    """
+    codes = list(capability_codes)
+    found: dict[str, str] = {}
+    for prop in properties:
+        if not prop.is_writable:
+            continue
+        kind = display_input_kind(prop.name, prop.unit, codes)
+        if kind is not None:
+            found[prop.name] = kind
+    return found
+
+
+def display_inputs(session: Session, device: Device) -> dict[str, str]:
+    """Eigenschaftsname -> Wertart („temperature“/„humidity“) aller Anzeige-Eingänge des Geräts."""
+    props = session.scalars(select(DeviceProperty).where(DeviceProperty.device_id == device.id))
+    return display_inputs_of(props, _capability_codes(session, device))
+
+
+def write_kinds_for(inputs: dict[str, str], property_name: str) -> tuple[frozenset[str], str | None]:
+    """`allowed_write_kinds` zu schon ermittelten Anzeige-Eingängen (`display_inputs`)."""
+    if not inputs:
+        return PLAIN_WRITE_KINDS, None
+    kind = inputs.get(property_name)
+    if kind is None:
+        return frozenset({"fixed"}), CONFIG_FIELD_REASON
+    return DISPLAY_WRITE_KINDS[kind], None
+
+
+def allowed_write_kinds(session: Session, device: Device, property_name: str) -> tuple[frozenset[str], str | None]:
+    """Welche Kanalarten ein Schreibkanal auf dieses Feld haben darf, samt Grund der Einschränkung.
+
+    Eine Regel für Gerätekarte und Bediengeräte (Entscheidung 2CAA18F4):
+
+    * Gerät mit Anzeige-Eingang, Feld ist die Temperatur-Anzeige: Fühler-Temperatur, Ist-Temperatur
+      oder Sollwert einer Zone.
+    * … Feld ist die Feuchte-Anzeige: Luftfeuchtigkeit eines Fühlers.
+    * … jedes andere Feld ist eine Einstellung des Geräts: nur ein fester Wert
+      (Grund `CONFIG_FIELD_REASON`).
+    * Gerät ohne Anzeige-Eingang: wie ausgeliefert, ohne Luftfeuchtigkeit.
+
+    Ob das Gerät überhaupt beschrieben werden darf (Bediengerät, nirgends Aktor), steht nicht hier,
+    sondern in `may_be_written`.
+    """
+    return write_kinds_for(display_inputs(session, device), property_name)
+
+
+def _write_kind_refusal(inputs: dict[str, str], property_name: str, kind_code: str, reason: str | None) -> str:
+    if reason is not None:
+        return reason
+    display_kind = inputs.get(property_name)
+    if display_kind is not None:
+        return _DISPLAY_KIND_REFUSAL[display_kind]
+    if kind_code == "sensor_humidity":
+        return HUMIDITY_ONLY_TO_DISPLAY
+    return "Diese Kanalart passt nicht zu diesem Feld."  # pragma: no cover - nur Feuchte fehlt in PLAIN_WRITE_KINDS
+
+
 class ControllerChannelError(ValueError):
     """A channel is invalid on domain grounds or could bypass an actuator."""
 
@@ -199,12 +288,6 @@ def configure_channel(
     kind = session.scalar(select(ChannelKind).where(ChannelKind.code == kind_code))
     if kind is None or kind_code not in (WRITE_KINDS if direction == "write" else READ_KINDS):
         raise ControllerChannelError("Diese Kanalart passt nicht zur Richtung.")
-    if kind_code in {"zone_temperature", "zone_setpoint", "operating_mode"} and (
-        # `zone_id is None` first: `session.get(Zone, None)` looks up a NULL primary
-        # key and SQLAlchemy warns about it -- correct result, noisy way to get there.
-        zone_id is None or session.get(Zone, zone_id) is None
-    ):
-        raise ControllerChannelError("Für diese Kanalart ist eine Zone erforderlich.")
     if kind_code in SENSOR_UNITS and property_model.unit:
         unit, delivers = SENSOR_UNITS[kind_code]
         if property_model.unit != unit:
@@ -212,17 +295,23 @@ def configure_channel(
                 f"Das passt nicht zusammen: Die Quelle liefert {delivers} in {unit}, "
                 f"dieses Feld erwartet aber einen Wert in {property_model.unit}."
             )
-    # Grundsatz 7 (Nachbesserung S1b): Eine Luftfeuchtigkeit hat nur an der Feuchte-Anzeige
-    # einen Sinn. Ohne diese Prüfung ginge sie an jedes beschreibbare %-Feld -- 55 % Feuchte
-    # öffneten das Ventil eines Thermostats, das nur als Bediengerät eingetragen ist, auf 55 %.
-    # `sensor_temperature` bleibt bewusst unverändert (ausgeliefertes Verhalten).
-    if kind_code == "sensor_humidity" and display_input_kind(
-        property_name, property_model.unit, _capability_codes(session, device)
-    ) != "humidity":
-        raise ControllerChannelError(
-            "Luftfeuchtigkeit eines Geräts lässt sich nur an einen Anzeige-Eingang "
-            "für die Luftfeuchtigkeit schicken."
-        )
+    # Eine Regel mit der Gerätekarte (`allowed_write_kinds`, Entscheidung 2CAA18F4). Grundsatz 7
+    # (Nachbesserung S1b): Eine Luftfeuchtigkeit geht nur an die Feuchte-Anzeige -- sonst öffneten
+    # 55 % Feuchte das Ventil eines Thermostats, das nur als Bediengerät eingetragen ist, auf 55 %.
+    # An einem Anzeigegerät nehmen die übrigen Felder (Komfortgrenzen, Kalibrierung) nur einen
+    # festen Wert: Ein Messwert dort verstellte die Einstellung des Geräts mit jeder Messung.
+    # Schon gespeicherte Kanäle bleiben; die Prüfung greift beim Anlegen und Ändern.
+    if direction == "write":
+        inputs = display_inputs(session, device)
+        allowed_kinds, reason = write_kinds_for(inputs, property_name)
+        if kind_code not in allowed_kinds:
+            raise ControllerChannelError(_write_kind_refusal(inputs, property_name, kind_code, reason))
+    if kind_code in {"zone_temperature", "zone_setpoint", "operating_mode"} and (
+        # `zone_id is None` first: `session.get(Zone, None)` looks up a NULL primary
+        # key and SQLAlchemy warns about it -- correct result, noisy way to get there.
+        zone_id is None or session.get(Zone, zone_id) is None
+    ):
+        raise ControllerChannelError("Für diese Kanalart ist eine Zone erforderlich.")
     if kind_code in SENSOR_KINDS and (
         source_device_id is None or session.get(Device, source_device_id) is None
     ):
@@ -330,10 +419,40 @@ def echoed(session: Session, device_id: int, property_name: str, value: object) 
     return isinstance(value, Decimal) and abs(prop.last_value_number - value) <= tolerance
 
 
-NOT_SENT_ACTUATOR = (
-    "Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor "
-    "schreibt thermoctl keine Anzeigewerte."
-)
+NOT_SENT_ACTUATOR_WHY = "auf einen Aktor schreibt thermoctl keine Anzeigewerte."
+NOT_SENT_ACTUATOR_THEN = "danach geht der Wert beim nächsten Melden des Geräts hinaus."
+
+
+def _and(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} und {parts[-1]}"
+
+
+def not_sent_actuator_text(device_name: str, visible_zones: list[str], hidden_zones: int) -> str:
+    """„Nicht gesendet“, weil das Gerät Aktor ist: wo (nur sichtbare Zonen beim Namen) und der Ausweg.
+
+    Eine Zone, die der Betrachter nicht sehen darf, heißt „einer anderen Zone“ -- wie die Sperre
+    „ein Aktor, eine Zone“ in der Gerätekarte.
+    """
+    places: list[str] = []
+    if visible_zones:
+        names = _and([f"„{name}“" for name in visible_zones])
+        places.append(f"in Zone {names}" if len(visible_zones) == 1 else f"in den Zonen {names}")
+    if hidden_zones:
+        places.append("in einer anderen Zone" if hidden_zones == 1 else "in anderen Zonen")
+    ways: list[str] = []
+    if visible_zones:
+        lines = _and([f"„{zone}: Heizbefehl → {device_name}“" for zone in visible_zones])
+        ways.append(f"In der Gerätekarte die Linie{'n' if len(visible_zones) > 1 else ''} {lines} trennen")
+    if hidden_zones:
+        other = "der anderen Zone" if hidden_zones == 1 else "den anderen Zonen"
+        ways.append(f"{'d' if visible_zones else 'D'}ie Linie „Heizbefehl → {device_name}“ in {other} trennt, "
+                    "wer dort Geräte verwalten darf")
+    return (
+        f"Nicht gesendet: {device_name} ist {' und '.join(places)} als Aktor eingetragen – "
+        f"{NOT_SENT_ACTUATOR_WHY} Ausweg: {'; '.join(ways)}; {NOT_SENT_ACTUATOR_THEN}"
+    )
+
+
 NOT_SENT_NO_CONTROLLER = (
     "Nicht gesendet: Das Gerät ist kein Bediengerät mehr – thermoctl schreibt nur "
     "Bediengeräten Anzeigewerte."
@@ -367,8 +486,22 @@ def _display_value_text(property_name: str, value: object) -> str:
     return temperature_text(value)
 
 
+def _actuator_zones(session: Session, device: Device) -> list[tuple[int, str]]:
+    return [
+        (zone_id, name)
+        for zone_id, name in session.execute(
+            select(Zone.id, Zone.display_name)
+            .join(ZoneDevice, ZoneDevice.zone_id == Zone.id)
+            .join(DeviceRole, DeviceRole.id == ZoneDevice.device_role_id)
+            .where(ZoneDevice.device_id == device.id, DeviceRole.code == "actuator")
+            .order_by(Zone.display_name, Zone.id)
+        )
+    ]
+
+
 def display_state(
-    session: Session, channel: ControllerChannel, kind: ChannelKind, now: datetime, timezone_name: str | None
+    session: Session, channel: ControllerChannel, kind: ChannelKind, now: datetime, timezone_name: str | None,
+    visible_zone_ids: set[int] | frozenset[int] = frozenset(),
 ) -> DisplayState:
     """Stand einer Anzeige-Verbindung: angezeigt, gesendet aber unbestätigt, nichts zu senden
     oder nicht gesendet (Gerät ist Aktor, kein Bediengerät mehr, oder an einem externen
@@ -376,6 +509,9 @@ def display_state(
 
     Dieselben zwei Prüfungen wie beim Senden (`channel_value`) und Nachsenden (`echoed`):
     Was hier „angezeigt“ heißt, schickt thermoctl auch nicht noch einmal.
+
+    `visible_zone_ids`: Zonen, die der Betrachter sehen darf -- nur sie nennt „Nicht gesendet“
+    beim Namen (ohne Angabe keine).
     """
     device = session.get(Device, channel.device_id)
     if device is None:  # pragma: no cover - the foreign key (ON DELETE CASCADE) prevents this
@@ -383,8 +519,13 @@ def display_state(
     # The send path asks `may_be_written` again before every send and drops the value
     # otherwise -- "Gesendet" would then be a claim the plant never made good on.
     if not may_be_written(session, device):
-        reason = NOT_SENT_ACTUATOR if _has_role(session, device, "actuator") else NOT_SENT_NO_CONTROLLER
-        return DisplayState("not_sent", reason)
+        zones = _actuator_zones(session, device)
+        if not zones:
+            return DisplayState("not_sent", NOT_SENT_NO_CONTROLLER)
+        visible = [name for zone_id, name in zones if zone_id in visible_zone_ids]
+        return DisplayState(
+            "not_sent", not_sent_actuator_text(device.display_name, visible, len(zones) - len(visible))
+        )
     if device.is_external_zigbee:
         return DisplayState("not_sent", NOT_SENT_EXTERNAL)
     value = channel_value(session, channel, kind, now)

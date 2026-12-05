@@ -30,6 +30,14 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   sagt, ob der Wert angekommen ist („Angezeigt: 21,4 °C“, „Gesendet, vom Gerät noch nicht bestätigt“
   oder „Noch kein Wert der Quelle“). Nur am eigenen Zigbee2MQTT. **Beim Upgrade:** Eine Migration ergänzt die
   Kanalart „Luftfeuchtigkeit eines Geräts“ (nur eine neue Zeile).
+  Gerätekarte und „Bediengeräte“ folgen derselben Regel: An einem Anzeigegerät nimmt die
+  Temperatur-Anzeige einen Fühler, die Raumtemperatur oder den Sollwert, die Feuchte-Anzeige nur die
+  Luftfeuchtigkeit eines Fühlers, und alle übrigen Felder sind Einstellungen des Geräts, die nur einen
+  festen Wert annehmen (Meldung an beiden Stellen gleich). „Bediengeräte“ liefert dazu Beschriftung,
+  erlaubte Quellen, Hinweis, Wertebereich in Worten („5 bis 95 %“) und den Stand der Anzeige.
+  „Nicht gesendet“ nennt die Zone, in der das Gerät Aktor ist, und die Linie, die man trennen muss.
+  **Beim Upgrade:** Schon gespeicherte Kanäle, die die Regel jetzt ablehnen würde (etwa ein Fühler an
+  einer Komfortgrenze), bleiben bestehen; erst beim Ändern greift die Prüfung.
 - **Rechte „Betrieb der Anlage“:** Die Beschreibung sagt jetzt, dass das Recht für die
   Fernüberwachung nur liest und nichts ändert.
 - **Betriebszustand für die Fernüberwachung:** `GET /api/v1/health` liefert Betriebsart, letzte
