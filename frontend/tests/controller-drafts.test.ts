@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canSaveChannel, channelDraft } from '../src/lib/devices/channel-draft';
+import { canSaveChannel, channelDraft, draftChanged } from '../src/lib/devices/channel-draft';
 import type { ControllerChannel } from '../src/lib/devices/types';
 
 const saved: ControllerChannel = {
@@ -32,4 +32,18 @@ test('was ankommt, braucht wie bisher einen Raum', () => {
   assert.equal(canSaveChannel(draft, 'read'), false);
   draft.zone = '3';
   assert.equal(canSaveChannel(draft, 'read'), true);
+});
+
+test('abweichende Eingaben gelten als nicht gespeichert, der Serverstand nicht', () => {
+  assert.equal(draftChanged(channelDraft(saved, 'write'), saved, 'write'), false);
+  assert.equal(draftChanged(channelDraft(undefined, 'write'), undefined, 'write'), false);
+  assert.equal(draftChanged({ ...channelDraft(undefined, 'write'), kind: 'fixed' }, undefined, 'write'), true);
+  assert.equal(draftChanged({ ...channelDraft(saved, 'write'), source: '8' }, saved, 'write'), true);
+});
+
+test('eine gespeicherte Zahl steht ohne angehängte Nullen im Formular', () => {
+  const number = (fixed_number: string) => channelDraft({ ...saved, kind: 'fixed', fixed_number }, 'write').number;
+  assert.equal(number('21.0000'), '21');
+  assert.equal(number('21.5000'), '21.5');
+  assert.equal(number('100'), '100');
 });
