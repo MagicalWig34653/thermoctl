@@ -1,5 +1,6 @@
 // Reine Logik der Kioskansicht (ohne Svelte, mit node:test prüfbar).
 
+import { formatInstant } from '../rooms/logic';
 import { KioskError } from './client';
 import type { KioskRoom } from './types';
 import { compareDecimal } from '$lib/rooms/decimal';
@@ -110,12 +111,13 @@ export function clockText(iso: string, timezone: string): string {
   }
 }
 
-/** Text zur laufenden Übersteuerung, z. B. „Übersteuert bis 14:30“. */
-export function overrideText(override: KioskRoom['override'], timezone: string): string | null {
+/** Text zur laufenden Übersteuerung, z. B. „Übersteuert bis 14:30 Uhr“. Endet sie nicht am Tag von
+ *  `now` (Serverzeit), steht der Tag dabei; gleiche Schreibweise wie auf der Raumseite. */
+export function overrideText(override: KioskRoom['override'], timezone: string, now: string): string | null {
   if (override === null) return null;
   if (override.ends_at === null) return 'Übersteuert, ohne Ende';
-  const until = clockText(override.ends_at, timezone);
-  return until === '' ? 'Übersteuert' : `Übersteuert bis ${until}`;
+  const until = formatInstant(override.ends_at, timezone, new Date(now));
+  return until === '—' ? 'Übersteuert' : `Übersteuert bis ${until}`;
 }
 
 /** Bedeutung des Punkts auf der Kachel (gefüllt, leer, gestrichelt) als Text, nie nur als Form.
