@@ -82,7 +82,16 @@ test('Sommer- und Winterzeit: dieselbe UTC-Stunde zeigt je nach Datum eine ander
 
 test('Das Ende einer Übersteuerung steht in der Anlagenzeit', () => {
   const override = { id: 1, temperature: '23.0', starts_at: '2026-10-16T10:00:00+00:00', ends_at: '2026-10-16T12:05:00+00:00' };
-  assert.equal(overrideText(override as never, 'Asia/Tokyo'), 'Übersteuert bis 21:05');
-  assert.equal(overrideText(override as never, 'Europe/Berlin'), 'Übersteuert bis 14:05');
-  assert.equal(overrideText({ ...override, ends_at: null } as never, 'Asia/Tokyo'), 'Übersteuert, ohne Ende');
+  const now = '2026-10-16T10:00:00+00:00';
+  assert.equal(overrideText(override as never, 'Asia/Tokyo', now), 'Übersteuert bis 21:05 Uhr');
+  assert.equal(overrideText(override as never, 'Europe/Berlin', now), 'Übersteuert bis 14:05 Uhr');
+  assert.equal(overrideText({ ...override, ends_at: null } as never, 'Asia/Tokyo', now), 'Übersteuert, ohne Ende');
+});
+
+test('Endet die Übersteuerung an einem anderen Tag, steht der Tag dabei', () => {
+  const override = { temperature: '17.0', ends_at: '2026-12-08T06:37:00+00:00' };
+  assert.equal(
+    overrideText(override, 'Europe/Berlin', '2026-12-05T06:37:00+00:00'),
+    'Übersteuert bis Di., 08.12., 07:37 Uhr',
+  );
 });
