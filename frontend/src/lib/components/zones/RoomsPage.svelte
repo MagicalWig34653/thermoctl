@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Pencil, Plus, Trash2 } from '@lucide/svelte';
+  import { Ellipsis, Pencil, Plus, Trash2 } from '@lucide/svelte';
+  import { DropdownMenu } from 'bits-ui';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
@@ -9,28 +10,20 @@
   import { buildVisibleAreas } from '$lib/navigation';
   import { createResource } from '$lib/rooms/resource.svelte';
   import type { Rooms } from '$lib/rooms/types';
-  import { createZonesClient } from '$lib/zones/client';
   import { roomShortcuts } from '$lib/zones/logic';
   import RoomDeleteDialog from './RoomDeleteDialog.svelte';
   import RoomFormDialog from './RoomFormDialog.svelte';
 
   // Verwaltung der Räume: anlegen, bearbeiten, löschen. Welche Zeile bearbeitbar ist, sagt der
   // Server je Raum (`actions.set_operating_mode` = zone.manage in der Anlagensicht); der Server
-  // prüft jeden Aufruf trotzdem erneut.
+  // prüft jeden Aufruf trotzdem erneut. Je Zeile eine sichtbare Hauptaktion (Bearbeiten, ohne
+  // Verwaltungsrecht Öffnen), alles Weitere im Menü daneben.
   const { api, prefix, session } = useApp();
-  const zonesClient = createZonesClient(api);
   const rooms = createResource(() => api.get<Rooms>('/ui-api/rooms'));
-  const orders = createResource(() => zonesClient.orders());
-  onMount(() => {
-    const stopRooms = rooms.start();
-    const stopOrders = orders.start();
-    return () => {
-      stopRooms();
-      stopOrders();
-    };
-  });
+  onMount(() => rooms.start());
+  const menuItem =
+    'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-3 text-sm no-underline outline-none data-highlighted:bg-muted';
   const areas = $derived(buildVisibleAreas(session.bootstrap?.navigation ?? []));
-  const sortOf = $derived(new Map((orders.data?.rooms ?? []).map((r) => [r.id, r.sort_order])));
 
   let formOpen = $state(false);
   let formZone = $state<number | null>(null);
@@ -83,24 +76,48 @@
   {:else}
     <ul class="m-0 grid max-w-3xl list-none gap-2 p-0" data-testid="room-list">
       {#each list as room (room.id)}
+        {@const manage = room.actions.set_operating_mode}
+        {@const links = roomShortcuts(areas, room.id)}
         <li class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-3 sm:p-4" data-testid="room-row">
           <div class="min-w-0 flex-1 basis-48">
-            <a class="text-base font-medium" href={appHref(prefix, `/raeume/${room.id}`)}>{room.name}</a>
+            <a class="text-base font-medium" href={appHref(prefix, `/raeume/${room.id}`)} data-testid="room-name">{room.name}</a>
             <div class="text-sm text-muted-foreground">
-              {#if sortOf.has(room.id)}<span data-testid="room-sort">Sortierwert {sortOf.get(room.id)} · </span>{/if}{room.operating_mode.label} · Ist {formatCelsius(room.temperature_c)} · Soll {formatCelsius(room.setpoint.temperature_c)}
+              {room.operating_mode.label} · Ist {formatCelsius(room.temperature_c)} · Soll {formatCelsius(room.setpoint.temperature_c)}
             </div>
           </div>
-          <nav class="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label={`Weiter zu ${room.name}`}>
-            {#each roomShortcuts(areas, room.id) as link (link.label)}
-              <a class="inline-flex min-h-10 items-center underline" href={appHref(prefix, link.to)}>{link.label}</a>
-            {/each}
-          </nav>
-          {#if room.actions.set_operating_mode}
-            <div class="flex gap-2">
+          <div class="flex gap-2">
+            {#if manage}
               <Button variant="outline" onclick={() => openEdit(room.id)} aria-label={`Raum ${room.name} bearbeiten`}><Pencil aria-hidden="true" />Bearbeiten</Button>
-              <Button variant="outline" onclick={() => openDelete(room.id)} aria-label={`Raum ${room.name} löschen`}><Trash2 aria-hidden="true" />Löschen</Button>
-            </div>
-          {/if}
+            {:else}
+              <Button variant="outline" href={appHref(prefix, `/raeume/${room.id}`)} aria-label={`Raum ${room.name} öffnen`}>Öffnen</Button>
+            {/if}
+            {#if manage || links.length > 0}
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger>
+                  {#snippet child({ props })}
+                    <Button {...props} variant="outline" size="icon" aria-label={`Weitere Aktionen für ${room.name}`} title="Weitere Aktionen"><Ellipsis aria-hidden="true" /></Button>
+                  {/snippet}
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content align="end" sideOffset={4} class="z-50 min-w-48 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
+                    {#each links as link (link.label)}
+                      <DropdownMenu.Item>
+                        {#snippet child({ props })}
+                          <a {...props} class={menuItem} href={appHref(prefix, link.to)}>{link.label}</a>
+                        {/snippet}
+                      </DropdownMenu.Item>
+                    {/each}
+                    {#if manage}
+                      {#if links.length > 0}<DropdownMenu.Separator class="my-1 h-px bg-border" />{/if}
+                      <DropdownMenu.Item class={`${menuItem} text-destructive-ink`} onSelect={() => openDelete(room.id)}>
+                        <Trash2 class="size-4" aria-hidden="true" />Löschen
+                      </DropdownMenu.Item>
+                    {/if}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            {/if}
+          </div>
         </li>
       {/each}
     </ul>
@@ -113,7 +130,6 @@
   ondone={(room, created) => {
     notice = created ? `Raum „${room.display_name}“ angelegt.` : `Raum „${room.display_name}“ gespeichert.`;
     void rooms.refresh();
-    void orders.refresh();
   }}
 />
 <RoomDeleteDialog
