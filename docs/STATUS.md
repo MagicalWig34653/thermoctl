@@ -137,7 +137,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Ethernet (Zigbee über TCP, Panel-Netz) und USB-C (Strom, Zigbee-Rückfall) am CM5, sein Funkchip macht nur Zigbee, Thread und
   MultiPAN entfallen, das CM5-WLAN ist nur Client im Mieter-WLAN für Matter over WLAN. Beide Netze Klasse B: Strecke
   `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/16`. Technikerzugang über WireGuard zur Strecke während einer Freigabe, zum
-  Panel-Netz nur bei echtem Routing. Der USB-WLAN-Stick ist nur noch Rückfall: Vor dem ersten Panel in einer Wohnung müssen
+  Panel-Netz nur bei echtem Routing, über ein `/24`-Technikerfenster je Gateway (`T.2` Konsole des Dongles, `T.128` bis
+  `T.254` Panels). Der USB-WLAN-Stick ist nur noch Rückfall: Vor dem ersten Panel in einer Wohnung müssen
   M4, M5 und M6 bestanden sein; fällt M4 oder M5 durch, gilt der Stick (nicht vorab bestellt), fällt M6 über Ethernet durch,
   läuft Zigbee über USB. M7 und M8 laufen im Pilot, M9 gilt nur vor dem ersten Matter-WLAN-Gerät, M10 vor dem Technikerzugang.
   Aufbau, Dauer und Ort jeder Messung stehen nur im Messplan des Hardware-Konzepts. Offen und

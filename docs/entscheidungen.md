@@ -14,7 +14,8 @@ Home Assistant optional) steht in `CLAUDE.md` und wird hier nicht wiederholt.
   Klasse-B-Netze: Strecke Gateway–Dongle `172.16.0.0/16` (CM5 `.1`, Dongle `.2`), Panel-Netz Ziel
   `172.20.0.0/16`, Dockers Adresspool außerhalb von `172.16.0.0/12`. Der Techniker erreicht über seinen
   WireGuard-Tunnel während einer Freigabe die Strecke Gateway–Dongle (nie den Zigbee-Port), das Panel-Netz
-  nur bei echtem Routing. Der USB-WLAN-Stick ist nur noch Rückfall. Vor dem ersten Panel in einer Wohnung
+  nur bei echtem Routing, beides über ein `/24`-Technikerfenster `T` je Gateway: `T.2` ist die Konsole des
+  Dongles, `T.128` bis `T.254` sind die Panels `172.20.0.128` bis `.254`, alles andere ist zu. Der USB-WLAN-Stick ist nur noch Rückfall. Vor dem ersten Panel in einer Wohnung
   müssen M4, M5 und M6 bestanden sein; fällt M4 oder M5 durch, gilt der Stick (nicht vorab bestellt);
   fällt M6 über Ethernet durch, läuft Zigbee über USB. M7 und M8 laufen im Pilot und sind keine
   Vorbedingung, M10 ist Vorbedingung für den Technikerzugang.
