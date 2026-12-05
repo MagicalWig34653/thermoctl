@@ -79,7 +79,7 @@ def test_rueckkehrpruefung_banner_shows_progress() -> None:
         recovery_samples=2,
     )
     assert banner is not None
-    assert banner.headline == "Fühler wieder da, wird geprüft (1/2)"
+    assert banner.headline == "Fühler wieder da, wird geprüft (1 von 2 Messwerten)"
 
 
 def test_rueckkehrpruefung_banner_default_sample_count_without_episode() -> None:
@@ -96,7 +96,7 @@ def test_rueckkehrpruefung_banner_default_sample_count_without_episode() -> None
         recovery_samples=None,
     )
     assert banner is not None
-    assert banner.headline == "Fühler wieder da, wird geprüft (0/2)"
+    assert banner.headline == "Fühler wieder da, wird geprüft (0 von 2 Messwerten)"
 
 
 def test_notbetrieb_thermostat_banner_names_the_notsollwert() -> None:
@@ -137,7 +137,7 @@ def test_notbetrieb_switch_banner_shows_cycle_minutes_without_jargon() -> None:
         recovery_samples=None,
     )
     assert banner is not None
-    assert "10/20 min" in banner.headline
+    assert "10 Min. an, 20 Min. aus" in banner.headline
     assert "10 Min. an, 20 Min. aus" in banner.detail
     assert "passend zur Außentemperatur" in banner.detail
     for forbidden in ("Kennlinie", "Festtakt", "°C"):
@@ -236,7 +236,25 @@ def test_thermostat_banner_with_a_cycling_floor_names_both_behaviours() -> None:
         switch_cycle_source="kennlinie",
     )
     assert banner is not None
-    assert banner.headline == "Thermostat regelt selbst; Fußboden taktet 5/15 min"
+    assert banner.headline == "Thermostat regelt selbst; Fußboden 5 Min. an, 15 Min. aus"
     assert "passend zur Außentemperatur" in banner.detail
     for forbidden in ("Kennlinie", "Festtakt", "°C"):
         assert forbidden not in banner.headline
+
+
+def test_the_plain_floor_heating_headline_says_on_and_off_in_words() -> None:
+    """Karte E755E4A2, N4: kein „taktet 10/30 min“ vor Bewohnern."""
+    banner = emergency_display.zone_banner(
+        stage=emergency_operation.STAGE_NOTBETRIEB,
+        actuator_kind=emergency_actuator_plan.KIND_SWITCH,
+        source_device_name=None,
+        emergency_setpoint_c=None,
+        cycle_phase="ein",
+        on_seconds=600,
+        off_seconds=1800,
+        cycle_source="festtakt",
+        recovery_sample_count=0,
+        recovery_samples=None,
+    )
+    assert banner is not None
+    assert banner.headline == "Notbetrieb: Fußboden 10 Min. an, 30 Min. aus"
