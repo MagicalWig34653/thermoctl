@@ -2,6 +2,11 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Anlagenbild am Handy (Karten 074D1B41 U4, 01A55B92 U10):** Ist die Fläche schmaler als die
+  Zeichnung, stehen Fühler, Raum und Aktor untereinander (volle Schriftgröße, kein seitliches
+  Rollen); wo nur wenig fehlt (1280 px, vorher Aktor angeschnitten), rücken die Spalten zusammen. Der Brückenstatus ist ein Hinweis statt einer Pille; Diagramm/Liste zeigt die Wahl mit
+  Haken und Rand. Tests: `browser_tests/test_ux_mobile.py`. Andere Umschalter (Verlauf, Ereignisse,
+  Geräte) unterscheiden weiter nur durch die Füllung.
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
@@ -22,7 +27,7 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Bankmuster. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf; fünf Fragen an den Projektinhaber offen.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
-  Offen: U4 bis U9 im Bericht.
+  Offen: U5 bis U9 im Bericht.
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten

@@ -268,7 +268,8 @@ Betriebsart des Ventils: Schaltbefehle bei einem Schaltaktor, Sollwert und Istwe
 Ventil, das selbst regelt, nur die Raumtemperatur bei „Nur Raumtemperatur melden“.
 Gestrichelt ist, was fehlt. Ob gerade wirklich geschrieben wird oder nur im Trockenlauf
 entschieden, zeigt die Seite nicht. Das **Anlagenbild** gruppiert die Geräte je Raum und
-nennt Geräte ohne Raum.
+nennt Geräte ohne Raum. Auf schmalen Bildschirmen stehen Messen, Raum und Aktor
+untereinander.
 
 ![Gerätekarte mit Raumfühlern links, Räumen in der Mitte und Heizkreisen rechts, verbunden durch Linien](bilder/anlage-geraetekarte.png)
 
