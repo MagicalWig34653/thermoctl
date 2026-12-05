@@ -9,7 +9,7 @@
   import { OFFLINE_HINT, bannerTextSince } from '$lib/connection';
   import { createKioskClient } from './client';
   import { createKiosk } from './controller.svelte';
-  import { ageText, clockText, heatText, INVALID_TEXT, kioskStatus, tileDot, frostLine, overrideText } from './logic';
+  import { ageText, clockText, INVALID_TEXT, kioskStatus, tileDot, frostLine, tileLabel, overrideText } from './logic';
   import { windowWord } from '../status-words';
   import type { KioskRoom, KioskState } from './types';
   import {
@@ -380,7 +380,7 @@
                 class="kiosk-tile kiosk-btn flex h-full w-full flex-col items-stretch gap-1.5 p-4 text-left"
                 data-heat={heat ?? 'off'}
                 data-attention={status.attention}
-                aria-label={`${room.name}: ${formatTemperature(room.temperature)} Grad, Soll ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${status.kind === 'heating' || status.kind === 'idle' || heat === null || heat === 'unknown' ? '' : `, ${heatText(room.would_heat)}`}. Öffnen.`}
+                aria-label={tileLabel(room)}
                 onclick={(e) => openRoom(room.id, e.currentTarget)}
               >
                 <span class="flex items-start justify-between gap-2">

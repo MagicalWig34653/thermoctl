@@ -11,6 +11,7 @@ import {
   kioskStatus,
   tileDot,
   frostLine,
+  tileLabel,
   overrideText,
   replaceRoom,
 } from '../src/lib/kiosk/logic.ts';
@@ -196,4 +197,12 @@ test('frostLine: Zusage nur mit verlässlichem Messwert (Karte E755E4A2, N1)', (
   assert.equal(frostLine(room(1, { ...off, temperature: null })), unsure);
   assert.equal(frostLine(room(1, { ...off, sensor: { code: 'stale', label: 'Veraltet' } })), unsure);
   assert.equal(frostLine(room(1, { ...off, emergency: { stage_label: 'Notbetrieb', headline: 'h', detail: 'd' } })), unsure);
+});
+
+test('tileLabel: Vorlesetext nennt bei „Betriebsart Aus“ den Frostschutz, nicht „Soll“ (Karte E755E4A2)', () => {
+  const setpoint = { temperature: '16.0', reason: 'x' };
+  const off = tileLabel(room(1, { mode_code: 'off', mode_label: 'Aus', setpoint, would_heat: false }));
+  assert.match(off, /Frostschutz 16,0 Grad, Betriebsart Aus\. Öffnen\.$/);
+  assert.doesNotMatch(off, /Soll|Heizanforderung/);
+  assert.match(tileLabel(room(1, { setpoint })), /Soll 16,0 Grad/);
 });

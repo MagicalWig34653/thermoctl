@@ -163,6 +163,16 @@ export function frostLine(room: KioskRoom): string {
   return `Frostschutz hält den Raum auf mindestens ${value}${said ? '' : ' (Betriebsart Aus)'}`;
 }
 
+/** Vorlesetext der Kachel. */
+export function tileLabel(room: KioskRoom): string {
+  const status = kioskStatus(room);
+  const dot = tileDot(room);
+  const target = room.mode_code === 'off' ? 'Frostschutz' : 'Soll';
+  // Der Punkt wird nur genannt, wenn der Status ihn nicht schon sagt.
+  const heat = status.kind === 'heating' || status.kind === 'idle' || dot === null || dot === 'unknown' ? '' : `, ${heatText(room.would_heat)}`;
+  return `${room.name}: ${formatTemperature(room.temperature)} Grad, ${target} ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${heat}. Öffnen.`;
+}
+
 export function isKioskActionable(room: KioskRoom): boolean {
   return room.actions.setpoint || room.actions.boost || room.actions.cancel_override;
 }
