@@ -34,3 +34,8 @@ einer der Ansichten (gemessen: `scrollWidth` ≤ Fensterbreite).
 - U2: `browser_tests/test_ux_mobile.py::test_people_tabs_do_not_overlap_on_a_phone`.
 - U3: `browser_tests/test_ux_mobile.py::test_switches_keep_their_shape_on_touch_devices`.
   Die 44-px-Trefferfläche bleibt über das `::after` erhalten (`styles/touch.css`).
+
+## Nebenbefund (kein UX-Befund)
+
+`browser_tests/test_display_channel.py::test_sensor_feeds_the_eink_display_from_the_device_map` ist
+wackelig: auf `origin/main` ohne diese Änderung in 3 von 4 Läufen rot, wechselnde Varianten.
