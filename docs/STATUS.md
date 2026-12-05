@@ -137,7 +137,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   USB-C (Zigbee, Strom) und Ethernet (Panel-Netz) am CM5, sein Funkchip macht nur Zigbee, Thread und MultiPAN entfallen,
   das CM5-WLAN ist nur Client im Mieter-WLAN für Matter over WLAN. Der USB-WLAN-Stick ist nur noch Rückfall: Vor dem ersten Panel
   in einer Wohnung müssen M4, M5 und M6 bestanden sein; fällt eine der drei durch, auch M5 allein, gilt der Stick (nicht vorab
-  bestellt). M7 und M8 laufen im Pilot und sind keine Vorbedingung. Offen und
+  bestellt). M7 und M8 laufen im Pilot und sind keine Vorbedingung, M9 gilt nur vor dem ersten Matter-WLAN-Gerät. Aufbau,
+  Dauer und Ort jeder Messung stehen nur im Messplan des Hardware-Konzepts. Offen und
   im [Messplan](konzept-hardware.md#dongle-max-zigbee-thread-und-wlan-access-point-stand-5122026) M4, M5 und M6: NAT oder Routing, Konsole im Panel-Netz, ESP32-Neustart gegen Zigbee.
   Die Konzepte beschreiben Zielbilder für einen Pilot. Die aktuelle Implementierung steht unten.
 - **0.29.0 freigegeben am 2026-12-01** (Projektinhaber über das Brain, Frage AE5F9EA3 auf Karte 1A130808: „Ja, nach
