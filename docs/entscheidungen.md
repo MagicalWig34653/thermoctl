@@ -9,6 +9,15 @@ Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
 `tests/test_konzept_esp32_bilder.py` prüft das.
 Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
 
+## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
+
+Entscheidung: Sichtbar ist je Zeile „Bearbeiten“ (ohne `zone.manage` „Öffnen“); Zeitplan, Geräte,
+Datenfluss und Löschen liegen im Menü „Weitere Aktionen“ (`DropdownMenu` aus Bits UI, Tastatur und
+Fokusrückgabe inklusive). Der Raumname bleibt als Überschrift der Zeile verlinkt. Der Sortierwert
+steht nur noch im Raumformular, der dafür allein genutzte Endpunkt `/ui-api/room-orders` ist entfernt.
+Grund: UX U8 (Karte C2585D11); die Seite dient der Verwaltung, fünf gleichrangige Aktionen
+verdeckten die wichtige, und ein Endpunkt ohne Aufrufer wäre ein toter Pfad.
+
 ## 2026-12-05 · Mieterwechsel heißt Konto sperren; Sperren widerruft Token dauerhaft
 
 Entscheidung (Auftrag, Karte C6CECDCD): Kein eigener „Mieterwechsel“-Vorgang. Das Sperren
