@@ -152,3 +152,45 @@ def test_web_bluetooth_ist_mit_quelle_vermerkt() -> None:
     text = KONZEPT.read_text(encoding="utf-8")
     assert "not on your iOS device" in text
     assert "https://www.improv-wifi.com/" in text
+
+
+def _texte(svg: Path) -> list[str]:
+    return ["".join(t.itertext()).strip() for t in ET.parse(svg).getroot().iter(NS + "text")]  # noqa: S314
+
+
+@pytest.mark.parametrize("svg", _alle_svg(), ids=lambda p: p.name)
+def test_jedes_bild_sagt_was_zu_pruefen_ist(svg: Path) -> None:
+    assert any(t.startswith("Hier prüfen:") for t in _texte(svg)), svg.name
+
+
+def test_nummern_im_raumbild_sind_im_bild_erklaert() -> None:
+    nummeriert = [s for s in _alle_svg() if {"1", "2", "3", "4", "5"} <= set(_texte(s))]
+    nummeriert = [s for s in nummeriert if "-raum-" in s.name]
+    assert len(nummeriert) == 4
+    for svg in nummeriert:
+        texte = _texte(svg)
+        for n in "12345":
+            assert any(t.startswith(f"{n} = ") for t in texte), (svg.name, n)
+
+
+def test_raum_ohne_zeitplan_ist_als_frostschutz_gezeigt() -> None:
+    texte = " | ".join(_texte(BILDER / "480-raum-abgelehnt-hell.svg"))
+    assert "Heizanforderung" not in texte
+    assert "Soll · Frostschutz" in texte
+    assert "Kein Zeitplan hinterlegt" in texte
+
+
+def test_konzept_beschreibt_sperre_als_abweichung_vom_kiosk() -> None:
+    text = KONZEPT.read_text(encoding="utf-8")
+    assert "das Panel erfindet keine Regel" not in text
+    assert "wirken wie am Kiosk" not in text
+    frage7 = next(z for z in text.splitlines() if z.startswith("| 7 |"))
+    assert "Kiosk" in frage7 and "Abweichung" in frage7
+
+
+@pytest.mark.parametrize("zustand", ["", "-leer", "-abgelaufen", "-widerrufen"])
+@pytest.mark.parametrize("thema", ["hell", "dunkel"])
+def test_wandpanels_gibt_es_in_handygroesse(zustand: str, thema: str) -> None:
+    name = f"wand-panels-390{zustand}-{thema}.svg"
+    assert ET.parse(BILDER / name).getroot().get("width") == "390"  # noqa: S314
+    assert f"bilder/esp32-panel/{name}" in KONZEPT.read_text(encoding="utf-8")
