@@ -39,6 +39,7 @@ def test_start_page_shows_no_banner_for_a_normal_zone(session: Session, client_a
 
     assert response.status_code == status.HTTP_200_OK
     assert "Ersatzquelle aktiv" not in response.text
+    assert "Fühler ohne Wert" not in response.text
     assert "Notbetrieb aktiv" not in response.text
 
 
