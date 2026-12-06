@@ -314,6 +314,13 @@ def test_an_open_window_is_reported_for_the_overview(
     _cookie(client, plaintext)
     room = client.get("/kiosk-api/state").json()["rooms"][0]
     assert room["window_open"] is True
+    # Virtueller Kontakt und Fenster-Alarm wie die Raumkarte (Karte 7F06CDBB).
+    assert room["window_open_by_temperature"] is False and room["window_alarm"] is False
+    state.window_open_by_temperature = True
+    state.window_alarm = True
+    session.flush()
+    flagged = client.get("/kiosk-api/state").json()["rooms"][0]
+    assert flagged["window_open_by_temperature"] is True and flagged["window_alarm"] is True
     # Die Betriebsart als Code: "Aus" der Betriebsart ist nicht "keine Heizanforderung".
     assert room["mode_code"] == zone.operating_mode.code
     # Unbekannt (None) ist kein offenes Fenster.

@@ -1,9 +1,10 @@
 // Reine Logik der Kioskansicht (ohne Svelte, mit node:test prüfbar).
 
+import { formatTemperature } from '../rooms/decimal';
 import { formatInstant } from '../rooms/logic';
 import { KioskError } from './client';
 import type { KioskRoom } from './types';
-import { compareDecimal } from '$lib/rooms/decimal';
+import { statusOf, type RoomStatus } from '../status-words';
 
 /** Takt des Nachladens. Wie der HTML-Kiosk: alle 20 Sekunden. */
 export const POLL_INTERVAL_MS = 20_000;
@@ -128,34 +129,48 @@ export function heatText(wouldHeat: boolean | null): string {
   return 'noch nicht entschieden';
 }
 
-export type KioskStatusKind = 'emergency' | 'sensor' | 'window' | 'off' | 'unknown' | 'heating' | 'idle';
-
-export interface KioskStatus {
-  kind: KioskStatusKind;
-  label: string;
-  /** Hinweis, der ein Warnsymbol bekommt (Notbetrieb, Fühler, Fenster). */
-  attention: boolean;
+/** Status für Chip und Kachel, mit den Wörtern der Raumkarte (`status-words.ts`). */
+export function kioskStatus(room: KioskRoom): RoomStatus {
+  return statusOf({
+    emergencyLabel: room.emergency?.stage_label ?? null,
+    sensorLabel: room.sensor?.label ?? null,
+    temperature: room.temperature,
+    setpoint: room.setpoint?.temperature,
+    windowOpen: room.window_open,
+    windowByTemperature: room.window_open_by_temperature,
+    windowAlarm: room.window_alarm,
+    modeCode: room.mode_code,
+    modeLabel: room.mode_label,
+    wouldHeat: room.would_heat,
+  });
 }
 
-/** Ein Status in Klartext für Chip und Kachel (Karte A9957BC1: „Aus“ war mehrdeutig).
- *  Reihenfolge wie der Hinweis der Startseite (Notbetrieb vor Fühler vor Fenster), danach wie
- *  die Raumkarte der Hauptoberfläche: Betriebsart „Aus“, offene Entscheidung, Heizanforderung,
- *  „Im Ziel“. „Im Ziel“ nur, wenn der Messwert den Sollwert erreicht; ohne Heizanforderung
- *  darunter (Hysterese, Mindestdauer) heißt es wörtlich „Keine Heizanforderung“. */
-export function kioskStatus(room: KioskRoom): KioskStatus {
-  if (room.emergency !== null) return { kind: 'emergency', label: room.emergency.stage_label, attention: true };
-  if (room.sensor !== null) return { kind: 'sensor', label: `Fühler: ${room.sensor.label}`, attention: true };
-  if (room.temperature === null) return { kind: 'sensor', label: 'Kein Messwert', attention: true };
-  if (room.window_open) return { kind: 'window', label: 'Fenster offen', attention: true };
-  if (room.mode_code === 'off') return { kind: 'off', label: `Betriebsart ${room.mode_label}`, attention: false };
-  if (room.would_heat === null) return { kind: 'unknown', label: 'Noch nicht entschieden', attention: false };
-  return room.would_heat
-    ? { kind: 'heating', label: 'Heizanforderung', attention: false }
-    : {
-        kind: 'idle',
-        label: (compareDecimal(room.temperature, room.setpoint.temperature) ?? -1) >= 0 ? 'Im Ziel' : 'Keine Heizanforderung',
-        attention: false,
-      };
+/** Punkt der Kachel; `null` = keiner. Bei „Betriebsart Aus“ ohne Heizanforderung passte der leere
+ *  Kreis zu keinem Wort der Legende (Karte E755E4A2). */
+export function tileDot(room: KioskRoom): 'on' | 'off' | 'unknown' | null {
+  if (room.would_heat) return 'on';
+  if (room.mode_code === 'off') return null;
+  return room.would_heat === null ? 'unknown' : 'off';
+}
+
+/** Zeile unter dem Frostschutzwert (Betriebsart Aus). Ohne verlässlichen Messwert keine Zusage. */
+export function frostLine(room: KioskRoom): string {
+  const value = `${formatTemperature(room.setpoint.temperature)} °C`;
+  if (room.temperature === null || room.sensor !== null || room.emergency !== null) {
+    return `Betriebsart Aus, Frostschutz ab ${value} eingestellt`;
+  }
+  const said = kioskStatus(room).kind === 'off';
+  return `Frostschutz hält den Raum auf mindestens ${value}${said ? '' : ' (Betriebsart Aus)'}`;
+}
+
+/** Vorlesetext der Kachel. */
+export function tileLabel(room: KioskRoom): string {
+  const status = kioskStatus(room);
+  const dot = tileDot(room);
+  const target = room.mode_code === 'off' ? 'Frostschutz' : 'Soll';
+  // Der Punkt wird nur genannt, wenn der Status ihn nicht schon sagt.
+  const heat = status.kind === 'heating' || status.kind === 'idle' || dot === null || dot === 'unknown' ? '' : `, ${heatText(room.would_heat)}`;
+  return `${room.name}: ${formatTemperature(room.temperature)} Grad, ${target} ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${heat}. Öffnen.`;
 }
 
 export function isKioskActionable(room: KioskRoom): boolean {

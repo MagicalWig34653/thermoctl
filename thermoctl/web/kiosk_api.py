@@ -43,7 +43,7 @@ from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.authz import has_permission, principal_for_token, visible_zones
-from thermoctl.domain.emergency_display import RESIDENT_STAGE_LABELS, STAGE_LABELS
+from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.remote_control import RemoteControlError, set_setpoint
@@ -168,6 +168,9 @@ class RoomOut(BaseModel):
     would_heat: bool | None
     # Wirksamer Fensterzustand der Regelung (`ZoneState.window_open`); unbekannt gilt als zu.
     window_open: bool
+    # Virtueller Kontakt (ab Erkennung) und vergessenes Fenster, wie in der Raumkarte.
+    window_open_by_temperature: bool
+    window_alarm: bool
     override: OverrideOut | None
     emergency: EmergencyOut | None
     actions: ActionsOut
@@ -234,6 +237,8 @@ def _rooms(
                 ),
                 would_heat=decision.would_heat if decision is not None else None,
                 window_open=bool(state is not None and state.window_open),
+                window_open_by_temperature=bool(state and state.window_open_by_temperature),
+                window_alarm=bool(state and state.window_alarm),
                 override=(
                     OverrideOut(
                         ends_at=_iso(running.ends_at), temperature=_dec(running.temperature_c)
@@ -243,9 +248,7 @@ def _rooms(
                 ),
                 emergency=(
                     EmergencyOut(
-                        stage_label=RESIDENT_STAGE_LABELS.get(
-                            banner.stage, STAGE_LABELS.get(banner.stage, banner.stage)
-                        ),
+                        stage_label=resident_stage_label(banner.stage),
                         headline=banner.headline,
                         detail=banner.detail,
                     )
