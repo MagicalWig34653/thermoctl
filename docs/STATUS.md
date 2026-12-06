@@ -132,6 +132,10 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (Einzahl im Raum-löschen-Dialog). Offen: U18 (Ursache klären) und U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-buendel2; Nachbesserung: Ist-Anzeige im Notbetrieb, Stufentexte am Sensor).
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
+- **Adapter-Kopien in der Domäne (Pflege P5/P6):** Das Vorgabeprofil bestimmt allein
+  `sensor_failure_policy.default_profile_id`, REST und MCP rufen es nur auf; die Zeitplanpunkte liefert
+  `schedule.zone_points`, die Rechteprüfung „Raum verwalten“ gibt es nur noch als `_need_zone_manage`
+  (`ui_api_operations`). Test: `tests/test_default_profile_parity.py`. Gegengelesen (Auth), keine Befunde.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
   (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
   entschieden). Notfallstufen, Fühler, fehlender Messwert und offenes Fenster stehen mit
