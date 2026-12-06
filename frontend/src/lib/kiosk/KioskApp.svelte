@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte';
   import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
   import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+  import LockIcon from '@lucide/svelte/icons/lock';
   import { runtimePrefix } from '$lib/api';
   import { createAppearance, type Theme } from '$lib/appearance.svelte';
   import { formatTemperature } from '$lib/rooms/decimal';
@@ -221,6 +222,17 @@
           {room.setpoint.reason} · {room.mode_label}
         {/if}
       </p>
+
+      {#if room.lock}
+        <p
+          class="flex items-start gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm"
+          data-testid="kiosk-lock"
+          data-lock={room.lock.code}
+        >
+          <LockIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span><span class="font-semibold">Hier lässt sich nichts verstellen.</span> {room.lock.text}</span>
+        </p>
+      {/if}
 
       {#if ov && !off}<p class="rounded-xl bg-muted px-3 py-2 text-center text-sm font-medium">{ov}</p>{/if}
 

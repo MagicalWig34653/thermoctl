@@ -2,6 +2,17 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Panel und Kiosk gesperrt in „Aus“ und Notbetrieb: eine Regel in der Domäne
+
+Entscheidung: `adjustment_lock(session, zone)` in `domain/remote_control.py` ist die einzige Stelle. „Aus“
+und die Stufe `notbetrieb` sperren `set_setpoint`, `set_temporary_setpoint` und `boost` (damit alle Wege
+von außen); Ersatzquelle und Rückkehrprüfung nicht. Der Kiosk meldet die Sperre als `lock` mit Text in
+Alltagssprache. Auch `command/mode/<id>` ist gesperrt (Gegenlesen: sonst würde von außen genau die Modus-Temperatur umgeschrieben, die später wieder gilt). Tasten am Wandgerät in gesperrter Zone werden verworfen statt die Nachricht samt Messwerten abzubrechen.
+Grund: In „Aus“ gilt immer der Frostschutz, im Notbetrieb laufen feste Schaltzeiten; ein angenommener
+Sollwert hat nichts bewirkt (oder – `set_setpoint` – still eine Modus-Temperatur umgeschrieben, die später
+wieder gilt). Zwei Wege mit je eigener Prüfung wären auseinandergelaufen (vorher prüfte nur
+`set_temporary_setpoint` „Aus“).
+
 ## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
 
 Entscheidung:

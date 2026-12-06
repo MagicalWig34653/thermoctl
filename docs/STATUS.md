@@ -3,6 +3,17 @@
 Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 
+- **Sperre von Panel und Kiosk in „Aus“ und Notbetrieb (Karte CC9B8866):** Eine Regel,
+  `domain/remote_control.adjustment_lock`, gilt für jeden Weg von außen (Kiosk, MQTT `setpoint`/
+  `temporary_setpoint`/`boost`, Matter-Rad, Bediengeräte-Kanäle und -Tasten, REST-Boost): `set_setpoint`,
+  `set_temporary_setpoint` und `boost` verweigern mit `RemoteControlError`, bevor etwas geschrieben wird.
+  `/kiosk-api/state` liefert je Raum `lock` (`code`, `text`) und setzt `actions.setpoint`/`boost` auf
+  `false`; die Tafel zeigt den Text im Kasten „Hier lässt sich nichts verstellen.“. Auch das Rad je Modus
+  (`command/mode/<id>`) ist gesperrt. Ein Tastendruck am Wandgerät in gesperrter Zone wird verworfen und
+  geloggt (`execute_action`), REST/MCP-Boost antwortet dort 409/Fehler. Ungesperrt bleibt die
+  Raumseite der Oberfläche und der Aufruf von REST/MCP für Modus-Temperaturen. Ersatzquelle und Rückkehrprüfung sperren nicht (regeln noch gegen
+  einen echten Messwert). Tests: `tests/test_panel_kiosk_sperre.py`.
+
 - **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
   Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile

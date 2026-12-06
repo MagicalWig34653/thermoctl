@@ -44,6 +44,7 @@ from thermoctl.domain.modes import DomainError, update_setpoints
 from thermoctl.domain.remote_control import (
     RemoteControlError,
     boost,
+    refuse_if_locked,
     set_setpoint,
     set_temporary_setpoint,
 )
@@ -182,6 +183,9 @@ def _apply(session: Session, zone: Zone, command: Command) -> None:
         # to cancel is not a rejected command.
         cancel_override(session, zone)
     elif command.kind == "mode" and command.mode_id and command.temperature is not None:
+        # Auch das Rad je Modus gehört zur Sperre: in Aus und Notbetrieb schreibt von außen
+        # keine Temperatur (`adjustment_lock`).
+        refuse_if_locked(session, zone)
         update_setpoints(
             session, zone, {command.mode_id: command.temperature},
             user_id=None, source="system",
