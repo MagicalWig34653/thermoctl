@@ -165,7 +165,7 @@ def connect_ports(
     display = can_connect(first, second, graph.connections)
     out, inp = display.output, display.input
     if display.ok and out is not None and inp is not None and inp.display:
-        return _connect_display(session, principal, zones, out, inp)
+        return _connect_display(session, principal, zones, out, inp, ports)
     zone_port = next((p for p in (first, second) if p.node_kind == "zone"), None)
     if zone_port is None:
         # Erst die Regeln: Unsinn wird als Unsinn begründet, nicht als „nicht gespeichert".
@@ -254,7 +254,8 @@ def connect_ports(
 
 
 def _connect_display(
-    session: Session, principal: Principal, zones: dict[int, Zone], out: Port, inp: Port
+    session: Session, principal: Principal, zones: dict[int, Zone], out: Port, inp: Port,
+    ports: dict[str, Port],
 ) -> MapOutcome:
     """Eine Quelle an eine Anzeige: gespeichert als Bediengeräte-Kanal, nie als Aktor.
 
@@ -275,9 +276,9 @@ def _connect_display(
         )
     ) is not None:
         return no_outcome(
-            f"„{device.display_name}“ zeigt über „{inp.label}“ schon einen Wert an. Lösen "
-            "Sie die vorhandene Verbindung zuerst; ist sie hier nicht zu sehen, gehört sie zu "
-            "einem Raum, den Sie nicht ändern dürfen.",
+            f"„{device.display_name}“ zeigt über „{inp.label}“ schon einen Wert an. Löse "
+            "zuerst die vorhandene Linie; ist sie hier nicht zu sehen, gehört sie zu einem "
+            "Raum, den du nicht ändern darfst.",
             "connection_rejected",
         )
     if out.node_kind == "zone":
@@ -287,24 +288,36 @@ def _connect_display(
         zone = zones[out.zone_id]
         kind, zone_id, source_id = DISPLAY_KIND_BY_ZONE_SLOT[out.slot], zone.id, None
     else:
+        if out.device_id is None:  # pragma: no cover - ein Geräte-Ausgang trägt sein Gerät
+            return no_outcome("Gerät nicht gefunden.", "not_found", 404)
+        source_name = out.node_name
         candidates = [z for z in display_zone_candidates(session, device.id) if z in zones]
-        if not candidates and out.device_id is not None:
+        if not candidates:
             # Die Anzeige hängt in keinem Raum, den der Betrachter ändern darf: dorthin, wo
             # der Fühler misst (dieselbe Rechteprüfung wie jede Zuordnung).
             candidates = [z for z in display_zone_candidates(session, out.device_id) if z in zones]
         if not candidates:
+            # Derselbe Name wie am Temperatur-Ausgang des Displays in Liste und Karte.
+            own = ports.get(f"dev-{device.id}-temperature")
+            own_label = own.label if own is not None else "Temperatur"
             return no_outcome(
-                f"„{device.display_name}“ hängt in keinem Raum, den Sie ändern dürfen. Ordnen Sie "
-                "das Gerät zuerst einem Raum zu (zum Beispiel als Messquelle) oder ziehen Sie die "
-                "Linie von der Ist-Temperatur eines Raums.",
+                f"„{device.display_name}“ und „{source_name}“ hängen beide in keinem Raum, den "
+                f"du ändern darfst. Zieh zuerst eine Linie von „{device.display_name}“ "
+                f"({own_label}) zur „Messquelle“ eines Raums oder nimm statt des Fühlers die "
+                "„Raumtemperatur“ eines Raums als Quelle.",
                 "connection_rejected",
             )
-        if out.device_id is None:  # pragma: no cover - ein Geräte-Ausgang trägt sein Gerät
-            return no_outcome("Gerät nicht gefunden.", "not_found", 404)
         try:
             require_readable_device(session, principal, out.device_id)
         except HTTPException:
-            return no_outcome("Quellgerät nicht gefunden.", "not_found", 404)
+            # Der Name stand schon am Anschluss, den der Betrachter gezogen hat.
+            return no_outcome(
+                f"„{source_name}“ hängt in keinem Raum, den du sehen darfst, und kann deshalb "
+                f"nicht Quelle für „{device.display_name}“ sein. Nimm einen Fühler aus deinem "
+                "Raum oder die „Raumtemperatur“ des Raums als Quelle.",
+                "not_found",
+                404,
+            )
         zone = zones[candidates[0]]
         kind, zone_id, source_id = DISPLAY_SOURCE_KIND[str(inp.kind)], None, out.device_id
     controller = session.scalar(select(DeviceRole).where(DeviceRole.code == "controller"))

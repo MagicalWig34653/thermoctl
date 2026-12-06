@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+
+## 2026-12-06 · Anlagenweites Leserecht liest auch Geräte ohne Raum (SNZB-02UL Hotfix 2)
+
+Entscheidung: `require_readable_device` lässt bei anlagenweitem `device.read` jedes vorhandene
+Gerät als Quelle zu, auch eines, das in keinem Raum hängt; mit Raumrecht bleibt es bei Geräten in
+den eigenen Räumen. Die Ablehnungen der Anzeigelinie nennen Display und Fühler beim Namen und den
+nächsten Schritt (Display zur Messquelle machen oder „Raumtemperatur“ als Quelle), in Du-Form.
+Grund: Die Raumprüfung soll Raumverwalter aus fremden Räumen halten, nicht einem Admin freie
+Fühler verbergen, die seine Geräteliste ohnehin zeigt (Linos Meldung „Quellgerät nicht gefunden.“).
+PR #78 prüfte nur Fühler, die selbst Messquelle eines Raums waren. Keine zweite Prüfung: dieselbe
+Funktion gilt für Gerätekarte und „Bediengeräte“.
+
 ## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
 
 Entscheidung:

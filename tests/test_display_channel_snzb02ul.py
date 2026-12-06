@@ -306,9 +306,111 @@ def test_a_display_outside_every_manageable_room_is_refused_with_a_way_out(
         422, "connection_rejected",
     )
     assert "Raum" in refused["detail"]
-    assert refused["detail"].startswith("„eink-bad“ hängt in keinem Raum, den Sie ändern dürfen."), refused
+    assert refused["detail"].startswith("„eink-bad“ und „fuehler-b“ hängen beide in keinem Raum, den du ändern darfst."), refused
     assert "'" not in refused["detail"]
     assert _channels(session, eink) == []
+
+
+# ---- Hotfix 2: Linos echte Belegung (Admin, Display als Messquelle, freier Fühler) -----------
+
+
+def _free_sensor(session: Session, name: str = "aqara-flur") -> Device:
+    """Ein Temperaturfühler, der in keinem Raum hängt (weder Messquelle noch Rolle)."""
+    return _with(session, create_device(session, name), "temperature")
+
+
+def test_an_admin_docks_a_sensor_from_no_room_to_the_display_that_measures_the_room(
+    angemeldeter_client: object, world: World, session: Session
+) -> None:
+    """Linos Meldung 2: Das Display ist Messquelle des Raums, die Linie kommt von einem Fühler,
+    der in keinem Raum hängt. Für einen Admin (anlagenweit `device.read`) ist jedes Gerät
+    lesbar; früher galt nur ein Fühler als Quelle, der selbst in einem Raum hing."""
+    eink = _snzb(session, "Sonoff Display")
+    zone_mit_fuehler(session, world.b, eink)  # Display ist Messquelle im Bad
+    fuehler = _free_sensor(session)
+    out_port, in_port = f"dev-{fuehler.id}-temperature", property_port_id(eink.id, "remote_temperature")
+
+    response = _connect(angemeldeter_client, out_port, in_port)
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("remote_temperature", "write", "sensor_temperature", None, fuehler.id)]
+    assert _roles(session, eink) == {"controller"}
+    graph = _call(angemeldeter_client, "GET", "/ui-api/devices/map").json()  # type: ignore[arg-type]
+    lines = [c for c in graph["connections"] if c["in_port"] == in_port]
+    assert [(c["out_port"], c["editable"]) for c in lines] == [(out_port, True)]
+
+
+def test_an_admin_docks_the_room_temperature_to_the_display_that_measures_the_room(
+    angemeldeter_client: object, world: World, session: Session
+) -> None:
+    """Dieselbe Belegung, Linie von der Raumtemperatur (Ist-Temperatur) des Raums."""
+    eink = _snzb(session, "Sonoff Display")
+    zone_mit_fuehler(session, world.b, eink)
+    response = _connect(
+        angemeldeter_client, zone_port_id(world.b.id, "room_temperature"), property_port_id(eink.id, "remote_temperature")
+    )
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("remote_temperature", "write", "zone_temperature", world.b.id, None)]
+
+
+def test_a_display_and_a_sensor_both_in_no_room_name_both_and_the_next_step(
+    angemeldeter_client: object, world: World, session: Session
+) -> None:
+    """Linos Meldung 1, Admin: Weder Display noch Fühler hängen in einem Raum. Die Meldung nennt
+    beide Geräte und sagt, was zu tun ist -- in der Du-Form."""
+    eink = _snzb(session, "Sonoff Display")
+    fuehler = _free_sensor(session)
+    refused = _fehler(
+        _connect(angemeldeter_client, f"dev-{fuehler.id}-temperature", property_port_id(eink.id, "remote_temperature")),
+        422, "connection_rejected",
+    )
+    # Der Ausgang heißt so wie in Liste und Karte.
+    graph = _call(angemeldeter_client, "GET", "/ui-api/devices/map").json()  # type: ignore[arg-type]
+    word = _port(graph, f"dev-{eink.id}-temperature")["label"]
+    assert refused["detail"] == (
+        "„Sonoff Display“ und „aqara-flur“ hängen beide in keinem Raum, den du ändern darfst. "
+        f"Zieh zuerst eine Linie von „Sonoff Display“ ({word}) zur „Messquelle“ eines Raums "
+        "oder nimm statt des Fühlers die „Raumtemperatur“ eines Raums als Quelle."
+    ), refused
+    assert _channels(session, eink) == []
+
+
+def test_a_source_the_viewer_may_not_read_is_named_with_the_next_step(
+    client_als: Als, world: World, session: Session
+) -> None:
+    """Ein Raumverwalter ohne anlagenweites Leserecht: Der Fühler hängt in keinem seiner Räume.
+    Weiter 404 (kein Zugriff auf fremde Geräte), aber die Meldung sagt, welcher und was tun."""
+    eink = _snzb(session, "Sonoff Display")
+    zone_mit_fuehler(session, world.a, eink)
+    client = _manage(client_als, world.a)
+    refused = _fehler(
+        _connect(client, f"dev-{world.sensor2.id}-temperature", property_port_id(eink.id, "remote_temperature")),
+        404, "not_found",
+    )
+    assert refused["detail"] == (
+        "„fuehler-b“ hängt in keinem Raum, den du sehen darfst, und kann deshalb nicht Quelle "
+        "für „Sonoff Display“ sein. Nimm einen Fühler aus deinem Raum oder die „Raumtemperatur“ "
+        "des Raums als Quelle."
+    ), refused
+    assert _channels(session, eink) == []
+
+
+def test_plant_wide_read_reads_a_free_device_but_no_missing_one(session: Session, world: World) -> None:
+    """Dieselbe Prüfung gilt für die Seite „Bediengeräte“: anlagenweit lesbar ist jedes Gerät,
+    das es gibt; eine erfundene Nummer bleibt „nicht gefunden“, ein Raumrecht bleibt im Raum."""
+    from fastapi import HTTPException
+
+    from thermoctl.domain.principal import Principal
+    from thermoctl.web.shared.controllers import require_readable_device
+
+    fuehler = _free_sensor(session)
+    admin = Principal(user_id=1, token_id=None, grants=frozenset({("device.read", None)}))
+    require_readable_device(session, admin, fuehler.id)
+    with pytest.raises(HTTPException):
+        require_readable_device(session, admin, fuehler.id + 10_000)
+    raum = Principal(user_id=1, token_id=None, grants=frozenset({("device.read", world.a.id)}))
+    require_readable_device(session, raum, world.sensor.id)
+    with pytest.raises(HTTPException):
+        require_readable_device(session, raum, fuehler.id)
 
 
 def test_a_switching_device_never_gets_a_display_line(
