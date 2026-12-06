@@ -1,6 +1,13 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+
+
+- **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
+  Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
+  Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile
+  (`loading-frame`); 5xx-Texte sind deutsch mit Handlungshinweis; Geräte, Anlagenbild und Datenfluss haben bei
+  Fehlern „Erneut versuchen“. Tests: `frontend/tests/states.test.ts`, `browser_tests/test_ux_states.py`.
 
 - **UX-Prüfung Teil 3 (Karte AF73E832):** Bericht `docs/ux/2026-12-06-ux-pruefung-teil3.md`: Ladezustand samt
   Übergang zum Inhalt gemessen für alle Seiten, Kiosk und Anmeldung in vier Varianten (1280/390 px, hell/dunkel);
@@ -109,6 +116,10 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
   Offen: U4 und U7 bis U9 im Bericht.
+- **UX-Prüfung Rest (Karte 6D3759C5):** Teil 2 im selben Bericht: Wohnungssicht, Einrichtung, Raum „Technik“,
+  Dialoge, Zustände, Tastatur, je hell/dunkel und drei Größen. Tastatur ohne Befund; Fehlerzustände mit Befunden U20 und U22.
+  Behoben: U11 (Notbetrieb-Überschrift auf der Raumseite), U12 (Leerzeichen bei Token-Rechten), U13
+  (Einzahl im Raum-löschen-Dialog). Offen: U18 (Ursache klären) und U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-buendel2).
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten

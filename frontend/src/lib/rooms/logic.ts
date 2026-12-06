@@ -2,6 +2,7 @@
 // Keine Fachregel: Sollwert, Entscheidung, Rechte und Tagesverlauf kommen fertig vom Server.
 
 import { ApiError } from '../api';
+import { serverErrorText } from '../states';
 import { roleLabel } from '../cluster-role';
 import { statusOf, windowValue, type RoomStatus } from '../status-words';
 import { parseTemperatureInput, sameTemperature } from './decimal';
@@ -76,6 +77,14 @@ export function nowPercent(nowFraction: number): number {
 // -- Zustand eines Raums ---------------------------------------------------------------------
 
 /** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */
+/** Leerzustand der Startseite. Die Oberfläche sagt überall „Raum“ (Menü „Räume“, „Raum anlegen“);
+ *  „Zone“ ist ein Wort der Technik und taucht auf dem Einstiegsweg nicht auf (UX U21). */
+export const EMPTY_ROOMS = {
+  title: 'Noch kein Raum eingerichtet.',
+  text: 'Ein Raum hat einen eigenen Sollwert und wird einzeln geregelt. Ohne mindestens einen gibt es nichts zu regeln.',
+  action: 'Ersten Raum anlegen',
+} as const;
+
 export const STALE_MEASUREMENT_NOTICE = 'Messwert möglicherweise nicht aktuell – die Heizung regelt weiter.';
 
 /** Zweite Zeile der Raumkarte im Notbetrieb: nur, wo sie mehr sagt als das Kennzeichen
@@ -336,7 +345,7 @@ export function toFailure(error: unknown, mode: 'read' | 'write' = 'write'): Fai
     if (error.status === 404) return { ...base, kind: 'not_found' };
     if (error.status === 409) return { ...base, kind: 'conflict' };
     if (error.status === 422) return { ...base, kind: 'validation' };
-    return { ...base, kind: 'server', message: error.message || `Der Server meldet einen Fehler (${error.status}).` };
+    return { ...base, kind: 'server', message: error.message || serverErrorText(error.status) };
   }
   return { kind: 'server', message: 'Unerwarteter Fehler.', field: null, code: null };
 }
@@ -401,4 +410,35 @@ export function modeSetpointChanges(
     else if (!sameTemperature(parsed.value, mode.temperature_c)) changes.push({ modeId: mode.mode_id, value: parsed.value });
   }
   return { changes: invalid.length ? [] : changes, invalid };
+}
+
+
+// -- Sensor und Regelentscheidung auf der Technik-Seite (UX U19) -------------------------------
+
+/** Meldet der Fühler nichts mehr, gilt für Sensor-Karte und Regelentscheidung dieselbe Aussage wie
+ *  im Notbetrieb-Hinweis: Der Gerätestatus „In Ordnung“ allein darf ihm nicht widersprechen. */
+function inEmergency(room: Room): boolean {
+  return room.emergency?.stage === 'notbetrieb';
+}
+
+export function sensorPanel(room: Room): { status: string; problem: boolean; stuck: 'ja' | 'nein' | null } {
+  if (inEmergency(room)) return { status: 'Meldet keinen Wert (Notbetrieb)', problem: true, stuck: null };
+  const ok = room.sensor.status_code === 'ok';
+  return { status: room.sensor.status_label, problem: !ok, stuck: room.sensor.stuck ? 'ja' : 'nein' };
+}
+
+export function decisionPanel(room: Room): { result: string; reason: string; decidedAt: string } | null {
+  if (!room.decision) return null;
+  if (inEmergency(room)) {
+    return {
+      result: 'Feste Schaltzeiten statt Sollwert',
+      reason: 'Notbetrieb: Ohne Messwert wird nicht nach dem Sollwert geregelt.',
+      decidedAt: room.decision.decided_at,
+    };
+  }
+  return {
+    result: room.decision.would_heat ? 'Heizanforderung' : 'Keine Heizanforderung',
+    reason: room.decision.reason,
+    decidedAt: room.decision.decided_at,
+  };
 }
