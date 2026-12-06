@@ -42,7 +42,8 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   darf). Gezeigt werden nur die Felder der gewählten Quelle; ein fester Wert fragt beim Zahlenfeld
   nur „Feste Zahl“, bei Auswahlwerten eine Auswahl, sonst nur „Fester Text“
   (`frontend/src/lib/devices/channel-draft.ts`); solange er leer ist, bleibt „Speichern“ gesperrt und
-  ein grauer Hinweis sagt, was fehlt (`fixedValueMissing`, Regel wie `configure_channel`, das weiter ablehnt).
+  ein grauer Hinweis sagt, was fehlt (`fixedValueMissing`, Regel wie `configure_channel`, das weiter ablehnt; `canSaveChannel` verlangt
+  beim Schreiben die Eingabeart des Felds, ein Aufruf ohne sie kompiliert nicht).
   Gerätekarte (Liste): Optionen „Gerät – Anschluss
   (Eingang)“ mit „passt nicht · “ vorn (im zweiten Anschluss auch beim im ersten gewählten Anschluss
   selbst, `unfitForSecond` in `map-logic.ts`), „Trennen“ je Zeile an derselben Stelle; die Linie zwischen

@@ -23,8 +23,15 @@ export function channelDraft(c: ControllerChannel | undefined, dir: 'read' | 'wr
 }
 
 /** Lesend braucht es einen Raum, schreibend eine gewählte Quelle -- und, wenn der Server die
- * erlaubten Arten nennt, eine davon (eine nicht mehr erlaubte gespeicherte lehnte er ab). Mit
- * `fixed` (der Eingabe des Felds) bei „Fester Wert“ auch den Wert selbst (`fixedValueMissing`). */
+ * erlaubten Arten nennt, eine davon (eine nicht mehr erlaubte gespeicherte lehnte er ab). Bei
+ * „Fester Wert“ auch den Wert selbst (`fixedValueMissing`, mit der Eingabe des Felds `fixed`). */
+export function canSaveChannel(d: ChannelDraft, dir: 'read'): boolean;
+export function canSaveChannel(
+  d: ChannelDraft,
+  dir: 'write',
+  allowed: readonly string[] | undefined,
+  fixed: FixedInput,
+): boolean;
 export function canSaveChannel(
   d: ChannelDraft,
   dir: 'read' | 'write',
@@ -32,7 +39,9 @@ export function canSaveChannel(
   fixed?: FixedInput,
 ): boolean {
   if (dir === 'read') return d.zone !== '';
-  if (fixed !== undefined && fixedValueMissing(d, fixed) !== null) return false;
+  // Beim Schreiben ist `fixed` Pflicht (Überladung oben): Ein Aufruf ohne die Eingabeart des
+  // Felds könnte die Prüfung des festen Werts sonst stillschweigend überspringen.
+  if (fixedValueMissing(d, fixed ?? 'both') !== null) return false;
   return d.kind !== '' && (allowed === undefined || allowed.includes(d.kind));
 }
 
@@ -94,10 +103,16 @@ export function rangeLine(p: ControllerProperty): string | null {
 
 /** Wertart eines Felds auf Deutsch. Zigbee2MQTT liefert sie englisch („numeric“); ein unbekannter
  * Rohwert erscheint nicht im Titel (null), statt dort englisch zu stehen. */
-const VALUE_TYPE_LABELS: Record<string, string> = { numeric: 'Zahl', binary: 'Ein/Aus', enum: 'Auswahl', text: 'Text' };
+// Eine Map statt eines Objekts: „constructor“ oder „toString“ als Typ sind keine Wertarten.
+const VALUE_TYPE_LABELS = new Map([
+  ['numeric', 'Zahl'],
+  ['binary', 'Ein/Aus'],
+  ['enum', 'Auswahl'],
+  ['text', 'Text'],
+]);
 
-export function valueTypeLabel(valueType: string): string | null {
-  return VALUE_TYPE_LABELS[valueType] ?? null;
+export function valueTypeLabel(valueType: string | null | undefined): string | null {
+  return (valueType != null && VALUE_TYPE_LABELS.get(valueType)) || null;
 }
 
 /** Zusatz hinter dem Feldtitel („· Zahl (°C)“), null, wenn es nichts zu sagen gibt. Das „·“ steht
