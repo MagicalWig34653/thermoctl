@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CONNECTION_BADGE_CLASS } from '$lib/status-words';
   import { onMount, tick } from 'svelte';
   import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
@@ -104,12 +105,6 @@
     }
   }
   const stateLabel = $derived(status ? matterStateLabel(status.state) : null);
-  const badgeClass = {
-    ok: 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300',
-    neutral: '',
-    warn: 'bg-amber-500/15 text-amber-900 dark:text-amber-200',
-    error: 'bg-destructive/15 text-destructive-ink',
-  };
 
   let copied = $state<{ ok: boolean; text: string } | null>(null);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -150,7 +145,7 @@
   <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
     <h2 id="matter-title" class="mb-0">Matter (Apple Home)</h2>
     {#if stateLabel}
-      <Badge variant="secondary" class={badgeClass[stateLabel.tone]} data-testid="matter-state">{stateLabel.text}</Badge>
+      <Badge variant="secondary" class={CONNECTION_BADGE_CLASS[stateLabel.tone]} data-testid="matter-state">{stateLabel.text}</Badge>
     {/if}
   </div>
   <p class="mb-3 text-sm text-muted-foreground">
