@@ -13,7 +13,7 @@ import os
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from browser_tests.conftest import LiveServer
+from browser_tests.live_server import LiveServer
 from browser_tests.seed import create_notbetrieb_zone, create_schedule_zone
 
 pytestmark = pytest.mark.browser
