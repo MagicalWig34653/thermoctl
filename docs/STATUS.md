@@ -8,11 +8,11 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `temporary_setpoint`/`boost`, Matter-Rad, Bediengeräte-Kanäle und -Tasten, REST-Boost): `set_setpoint`,
   `set_temporary_setpoint` und `boost` verweigern mit `RemoteControlError`, bevor etwas geschrieben wird.
   `/kiosk-api/state` liefert je Raum `lock` (`code`, `text`) und setzt `actions.setpoint`/`boost` auf
-  `false`; die Tafel zeigt den Text im Kasten „Hier lässt sich nichts verstellen.“. Auch das Rad je Modus
+  `false`; die Tafel zeigt den Kasten „Sollwert gesperrt.“ mit Grund und dem Weg „Ändern nur in thermoctl › Raum.“ (im Notbetrieb im selben Kasten wie der Notbetrieb-Hinweis, `lockView()` in `kiosk/logic.ts`). „Übersteuerung aufheben“ (Kiosk, MQTT `cancel_override`) bleibt im Notbetrieb bewusst möglich: `emergency_cycle` ignoriert eine Übersteuerung nur, beendet sie nicht; sie gilt danach wieder. Der Kasten sagt das. Auch das Rad je Modus
   (`command/mode/<id>`) ist gesperrt. Ein Tastendruck am Wandgerät in gesperrter Zone wird verworfen und
   geloggt (`execute_action`), REST/MCP-Boost antwortet dort 409/Fehler. Ungesperrt bleibt die
   Raumseite der Oberfläche und der Aufruf von REST/MCP für Modus-Temperaturen. Ersatzquelle und Rückkehrprüfung sperren nicht (regeln noch gegen
-  einen echten Messwert). Tests: `tests/test_panel_kiosk_sperre.py`.
+  einen echten Messwert). Tests: `tests/test_panel_kiosk_sperre.py`, `frontend/tests/kiosk-lock.test.ts`, `browser_tests/test_kiosk.py::test_a_locked_room_says_why_and_where_to_change_it`, REST/MCP-Boost in `test_api.py`/`test_mcp.py`.
 
 - **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in

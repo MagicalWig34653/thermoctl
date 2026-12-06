@@ -705,7 +705,7 @@
       "switch"
     ],
     "thermoctl/domain/remote_control.py": [
-      "Der Temperaturfühler meldet gerade nichts. Die Heizung läuft deshalb nach festen Schaltzeiten, ein Sollwert würde nichts ändern. Sobald der Fühler wieder meldet, geht es wieder.",
+      "Der Raumfühler meldet gerade keinen Wert. Die Heizung läuft deshalb in festen Abständen, ein Sollwert würde nichts ändern. Sobald der Raumfühler wieder meldet, geht es wieder.",
       "Die Heizung ist hier ausgeschaltet, es gilt nur der Frostschutz. Wärmer oder kälter stellen geht wieder, sobald die Betriebsart nicht mehr „Aus“ ist."
     ],
     "thermoctl/domain/schedule.py": [

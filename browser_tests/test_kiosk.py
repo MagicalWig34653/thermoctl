@@ -313,3 +313,27 @@ def test_long_window_badge_is_not_cut_off(
         " return b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= c.right }"
     )
     context.close()
+
+
+def test_a_locked_room_says_why_and_where_to_change_it(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    """Karte CC9B8866: Die Sperre ist auf der Tafel zu sehen und nennt den Weg."""
+    plaintext = _issue(live_server, "Gesperrt")
+    with live_server.session() as session:
+        zone = session.scalar(select(Zone).where(Zone.name == "Gesperrt"))
+        assert zone is not None
+        zone.operating_mode = session.scalar(
+            select(OperatingMode).where(OperatingMode.code == "off")
+        )
+        session.commit()
+    context = browser.new_context(base_url=live_server.base_url, color_scheme="light")
+    page = context.new_page()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=tafel")
+    lock = page.get_by_test_id("kiosk-lock")
+    expect(lock).to_be_visible()
+    expect(lock).to_contain_text("Sollwert gesperrt.")
+    expect(lock).to_contain_text("Ändern nur in thermoctl › Raum.")
+    expect(page.get_by_role("button", name=re.compile("Sollwert .* anheben"))).to_have_count(0)
+    context.close()

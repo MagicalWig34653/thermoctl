@@ -11,7 +11,7 @@
   import { OFFLINE_HINT, bannerTextSince } from '$lib/connection';
   import { createKioskClient } from './client';
   import { createKiosk } from './controller.svelte';
-  import { ageText, clockText, INVALID_TEXT, kioskStatus, tileDot, frostLine, tileLabel, overrideText } from './logic';
+  import { ageText, clockText, INVALID_TEXT, kioskStatus, tileDot, frostLine, tileLabel, overrideText, lockView } from './logic';
   import { windowWord } from '../status-words';
   import type { KioskRoom, KioskState } from './types';
   import {
@@ -140,11 +140,20 @@
   }}
 />
 
+{#snippet lockText(lock: NonNullable<ReturnType<typeof lockView>>)}
+  <p>
+    <span class="font-semibold">{lock.title}</span> {lock.text}
+    {#if lock.override}{lock.override}{/if}
+    {lock.where}
+  </p>
+{/snippet}
+
 {#snippet roomCard(room: KioskRoom, snapshot: KioskState)}
   {@const busy = kiosk.pendingFor(room.id) !== undefined}
   {@const error = kiosk.errorFor(room.id)}
   {@const ov = overrideText(room.override, snapshot.timezone, snapshot.now)}
   {@const status = kioskStatus(room)}
+  {@const lock = lockView(room)}
   <!-- Betriebsart Aus: die Regelung nimmt immer den Frostschutz; Sollwert, Vorziehen und
        Übersteuerung wirken dann nicht (`domain/schedule.py`). -->
   {@const off = room.mode_code === 'off'}
@@ -185,6 +194,12 @@
             <div class="rounded-xl border border-border bg-muted p-3 text-sm">
               <p class="font-semibold">{room.emergency.headline}</p>
               <p class="text-muted-foreground">{room.emergency.detail}</p>
+              {#if lock?.merged}
+                <div class="mt-2 flex items-start gap-2 border-t border-border pt-2" data-testid="kiosk-lock" data-lock={room.lock?.code}>
+                  <LockIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  {@render lockText(lock)}
+                </div>
+              {/if}
             </div>
           {/if}
         </div>
@@ -223,15 +238,15 @@
         {/if}
       </p>
 
-      {#if room.lock}
-        <p
+      {#if lock && !lock.merged}
+        <div
           class="flex items-start gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm"
           data-testid="kiosk-lock"
-          data-lock={room.lock.code}
+          data-lock={room.lock?.code}
         >
           <LockIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span><span class="font-semibold">Hier lässt sich nichts verstellen.</span> {room.lock.text}</span>
-        </p>
+          {@render lockText(lock)}
+        </div>
       {/if}
 
       {#if ov && !off}<p class="rounded-xl bg-muted px-3 py-2 text-center text-sm font-medium">{ov}</p>{/if}

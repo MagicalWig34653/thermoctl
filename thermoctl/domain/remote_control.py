@@ -280,8 +280,8 @@ _LOCK_OFF = (
     "stellen geht wieder, sobald die Betriebsart nicht mehr „Aus“ ist."
 )
 _LOCK_NOTBETRIEB = (
-    "Der Temperaturfühler meldet gerade nichts. Die Heizung läuft deshalb nach festen "
-    "Schaltzeiten, ein Sollwert würde nichts ändern. Sobald der Fühler wieder meldet, "
+    "Der Raumfühler meldet gerade keinen Wert. Die Heizung läuft deshalb in festen "
+    "Abständen, ein Sollwert würde nichts ändern. Sobald der Raumfühler wieder meldet, "
     "geht es wieder."
 )
 
