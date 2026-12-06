@@ -1043,7 +1043,7 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
         link.click()
         expect(page.get_by_role("heading", name="Verbindungen", level=1)).to_be_visible()
         expect(page.get_by_test_id("interface-mqtt")).to_contain_text("Zigbee2MQTT")
-        expect(page.get_by_test_id("interface-mqtt")).to_contain_text("Abgeschaltet.")
+        expect(page.get_by_test_id("interface-mqtt")).to_contain_text("Ausgeschaltet.")
         assert errors == []
     finally:
         page.context.close()
