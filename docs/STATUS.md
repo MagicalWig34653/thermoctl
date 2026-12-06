@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **SNZB-02UL Runde 3 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
   haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
@@ -19,7 +19,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   darf). Gezeigt werden nur die Felder der gewählten Quelle; ein fester Wert fragt beim Zahlenfeld
   nur „Feste Zahl“, bei Auswahlwerten eine Auswahl, sonst nur „Fester Text“
   (`frontend/src/lib/devices/channel-draft.ts`). Gerätekarte (Liste): Optionen „Gerät – Anschluss
-  (Eingang)“ mit „passt nicht · “ vorn, „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
+  (Eingang)“ mit „passt nicht · “ vorn (im zweiten Anschluss auch beim im ersten gewählten Anschluss
+  selbst, `unfitForSecond` in `map-logic.ts`), „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
   zwei Knoten derselben Spalte ist gestrichelt über den Kacheln nachgezeichnet. „Nicht gesendet“
   (Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.
   Zusammen mit Karte 1EBA8B21 gilt beim Anlegen erst diese Regel, dann `source_problem` (nichts

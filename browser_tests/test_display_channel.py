@@ -8,6 +8,7 @@ Luftfeuchtigkeit an der Temperatur-Anzeige), Stand je Anzeigelinie, Seite „Bed
 Runde 3: „Bediengeräte“ mit denselben Namen, Regeln und Standzeilen wie die Gerätekarte; die
 Liste nennt das Gerät in jeder Option, „passt nicht“ vorn, „Trennen“ je Zeile an derselben Stelle;
 die Anzeigelinie bleibt auf der Karte sichtbar, auch wo sie hinter einer Kachel verläuft.
+Runde 4: der im ersten Anschluss gewählte Anschluss trägt im zweiten „passt nicht“.
 Bilder entstehen nur mit `THERMOCTL_SHOT_DIR` (Leiste „Hier prüfen: …“, Ziel gerahmt).
 
 Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_display_channel.py`.
@@ -199,7 +200,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     )
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r3-d-erster-anschluss",
+        page, scheme, width, "snzb02ul-r4-d-erster-anschluss",
         "Erster Anschluss nach der Wahl: „Thermometer Flur – … (Ausgang)“ – das gewählte Gerät "
         "steht in der Auswahl", first, block="center",
     )
@@ -212,12 +213,17 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(second.locator(f'option[value="{hum_in}"]')).to_have_text(
         "passt nicht · E-Ink Bad – Anzeige: Luftfeuchtigkeit (Eingang)"
     )
+    # Runde 4 (B1): der im ersten Anschluss gewählte Anschluss sieht nicht mehr passend aus.
+    expect(second.locator(f'option[value="{temp_out}"]')).to_have_text(
+        re.compile(r"^passt nicht · Thermometer Flur – .+ \(Ausgang\)$")
+    )
     second.evaluate(_OPEN_SELECT)
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r3-f-zweiter-anschluss-offen",
-        "Auswahl aufgeklappt dargestellt: Angebot im zweiten Anschluss zur Temperatur des "
-        "Fühlers – „E-Ink Bad – Anzeige: Temperatur (Eingang)“ passt, „passt nicht · …“ steht vorn",
+        page, scheme, width, "snzb02ul-r4-f-zweiter-anschluss-offen",
+        "Auswahl aufgeklappt dargestellt: der im ersten Anschluss gewählte Anschluss trägt jetzt "
+        "„passt nicht · Thermometer Flur – … (Ausgang)“; „E-Ink Bad – Anzeige: Temperatur "
+        "(Eingang)“ passt",
         second, block="center",
     )
     second.evaluate(_CLOSE_SELECT)
@@ -250,7 +256,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(hint).not_to_contain_text("nicht gespeichert")
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r3-b-karte-feldsperre",
+        page, scheme, width, "snzb02ul-r4-b-karte-feldsperre",
         "Gerätekarte (Liste): comfort_temperature_min gesperrt mit „Einstellung des Geräts, kein "
         "Anzeigewert: … Dieses Feld nimmt nur einen festen Wert an. Einstellen lässt er sich auf "
         "der Seite ‚Bediengeräte‘.“",
@@ -300,7 +306,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     assert len(lefts) == 1, f"„Trennen“ steht nicht an einer Stelle: {sorted(lefts)}"
     connections = page.locator("section[aria-labelledby=conn-title]")
     _shot(
-        page, scheme, width, "snzb02ul-r3-g-stand-gesendet",
+        page, scheme, width, "snzb02ul-r4-g-stand-gesendet",
         "Je Anzeigelinie eine Standzeile: Temperatur „Gesendet … noch nicht bestätigt“, "
         "Luftfeuchtigkeit „Noch kein Wert der Quelle“; „Trennen“ je Zeile an derselben Stelle",
         connections,
@@ -337,7 +343,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     )
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r3-h-stand-angezeigt",
+        page, scheme, width, "snzb02ul-r4-h-stand-angezeigt",
         "Nach der Rückmeldung des Geräts: „Angezeigt: 21,4 °C (Rückmeldung HH:MM)“",
         page.locator("section[aria-labelledby=conn-title]"),
     )
@@ -356,7 +362,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(eink_node).to_contain_text("Anzeige: Temperatur")
     _no_sideways_scroll(map_page)
     _shot(
-        map_page, scheme, width, "snzb02ul-r3-e-karte-ausschnitt",
+        map_page, scheme, width, "snzb02ul-r4-e-karte-ausschnitt",
         "Karte: Knoten „E-Ink Bad“ mit „Anzeige: Temperatur“/„Anzeige: Luftfeuchtigkeit“; die "
         "Linien von „Thermometer Flur“ dorthin sind sichtbar (hinter Kacheln gestrichelt)",
         eink_node, block="center",
@@ -431,14 +437,14 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(writes.first).to_be_visible()
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r3-a-bediengeraete-anzeigen",
+        page, scheme, width, "snzb02ul-r4-a-bediengeraete-anzeigen",
         "„Bediengeräte“, E-Ink Bad: Feldtitel „Anzeige: Temperatur“ (Rohname klein als "
         "„Feldname am Gerät: remote_temperature“), „erlaubt: −20 bis 60 °C“ ohne Umbruch "
         "vor „°C“, nur das Feld „Quellgerät“, darunter die Standzeile „Angezeigt: …“",
         temperature, block="start",
     )
     _shot(
-        page, scheme, width, "snzb02ul-r3-a-bediengeraete",
+        page, scheme, width, "snzb02ul-r4-a-bediengeraete",
         "„Bediengeräte“: comfort_temperature_min unbelegt („Nicht belegt“), die Auswahl bietet nur "
         "„Fester Wert“; Hinweis „Einstellung des Geräts, kein Anzeigewert … Dieses Feld nimmt nur "
         "einen festen Wert an.“ ohne Verweis auf diese Seite; Speichern gesperrt",
@@ -452,7 +458,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(comfort.get_by_role("button", name="Speichern", exact=True)).to_be_enabled()
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r3-a-bediengeraete-fest",
+        page, scheme, width, "snzb02ul-r4-a-bediengeraete-fest",
         "„Bediengeräte“: comfort_temperature_min mit gewähltem „Fester Wert“ – nur „Feste Zahl“ "
         "(Zahlenfeld, kein „Fester Text“), Speichern frei",
         comfort, block="center",
@@ -501,7 +507,7 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         "E-Ink Bad (auf der Karte nicht gezeichnet)"
     )
     _shot(
-        page, scheme, width, "snzb02ul-r3-c-nicht-gesendet",
+        page, scheme, width, "snzb02ul-r4-c-nicht-gesendet",
         "„Nicht gesendet: E-Ink Bad ist in Zone „Keller“ als Aktor eingetragen … Ausweg: … "
         "„Keller: Heizbefehl → E-Ink Bad“ trennen“; darüber die Zeile mit Leerzeichen vor "
         "„(auf der Karte nicht gezeichnet)“", page.locator("section[aria-labelledby=conn-title]"),
