@@ -19,6 +19,15 @@ Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
 `tests/test_konzept_esp32_bilder.py` prüft das.
 Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
 
+## 2026-12-05 · Rohe 5xx-Statuszeilen werden im API-Client ersetzt
+
+Entscheidung: Antwortet der Server mit 5xx ohne JSON-Meldung, setzt `fallbackDetail` in
+`frontend/src/lib/api.ts` „Der Server meldet einen Fehler (500).“; Meldungen des Servers bleiben.
+Beim Teilfehler im Block „Temperaturen je Modus“ gilt ein Wert ohne Antwort (Netz) als „unklar“,
+nicht als „nicht gespeichert“.
+Grund: Eine Stelle statt je Ansicht; „nicht“ wäre bei fehlender Antwort eine unbelegte Aussage
+(Karte D783E1E4).
+
 ## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
 
 Entscheidung: Sichtbar ist je Zeile „Bearbeiten“ (ohne `zone.manage` „Öffnen“); Zeitplan, Geräte,

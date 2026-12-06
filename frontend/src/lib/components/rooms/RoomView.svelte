@@ -12,6 +12,7 @@
     isTemperatureField,
     modeDraftChanged,
     modeSetpointChanges,
+    partialSaveMessage,
     measurementLine,
     plannedDiffers,
     roomActionsUi,
@@ -183,6 +184,11 @@
         } catch (error) {
           const failure = toFailure(error);
           errors[`mode-${change.modeId}`] = failure;
+          if (saved) {
+            const names = plan.changes.map((c) => room!.modes.find((m) => m.mode_id === c.modeId)!.name);
+            const message = partialSaveMessage(names.slice(0, saved), names.slice(saved), failure.kind === 'network');
+            errors['modes'] = { ...failure, message };
+          }
           if (shouldReload(failure)) void page.refresh();
           break;
         }
@@ -192,7 +198,7 @@
     }
     // Unverändert zurückgetippte Felder zählen nicht als offen.
     if (saved === plan.changes.length) drafts = {};
-    if (saved) done['modes'] = saved === 1 ? 'Temperatur gespeichert.' : `${saved} Temperaturen gespeichert.`;
+    if (saved === plan.changes.length) done['modes'] = saved === 1 ? 'Temperatur gespeichert.' : `${saved} Temperaturen gespeichert.`;
   }
 
   async function removeMode(modeId: number) {
@@ -544,13 +550,13 @@
                     <!-- Ein Fehler hat Vorrang: ein ungültiges Feld trägt den roten Rahmen, nicht die Markierung „geändert“. -->
                     <input
                       id={`m-${mode.mode_id}`}
-                      class="h-10 w-24 rounded-lg border bg-background px-3 text-sm data-[changed=true]:border-2 data-[changed=true]:border-brand-ink aria-[invalid=true]:border-destructive"
+                      class="h-10 w-24 rounded-lg border bg-background px-3 text-sm data-[changed=true]:border-2 data-[changed=true]:border-brand-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-destructive"
                       data-changed={!fieldInvalid(scope, 'temperature_c') && modeDraftChanged(mode.temperature_c, drafts[mode.mode_id])}
                       inputmode="decimal"
                       autocomplete="off"
                       placeholder="—"
                       value={modeText(mode.mode_id, mode.temperature_c)}
-                      oninput={(e) => { drafts[mode.mode_id] = e.currentTarget.value; done['modes'] = undefined; }}
+                      oninput={(e) => { drafts[mode.mode_id] = e.currentTarget.value; done['modes'] = undefined; clear('modes'); }}
                       aria-invalid={fieldInvalid(scope, 'temperature_c')}
                     />
                     <span class="text-sm text-muted-foreground">°C</span>
@@ -571,7 +577,8 @@
           </ul>
           {#if ui.modeSetpoints.show}
             <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
-              {#if done['modes']}<div class="mr-auto"><Notice tone="success">{done['modes']}</Notice></div>
+              {#if errors['modes']}<div class="mr-auto"><Notice tone="error">{errors['modes'].message}</Notice></div>
+              {:else if done['modes']}<div class="mr-auto"><Notice tone="success">{done['modes']}</Notice></div>
               {:else if openModes}<p class="m-0 mr-auto text-sm text-muted-foreground" data-testid="modes-open">{openModes === 1 ? '1 Änderung noch nicht gespeichert' : `${openModes} Änderungen noch nicht gespeichert`}</p>{/if}
               <Button type="submit" size="sm" class="min-h-9" disabled={busy !== null || !modesDirty}>Speichern</Button>
             </div>
