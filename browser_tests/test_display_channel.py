@@ -5,6 +5,9 @@ Karte 4214B981. Ende zu Ende im echten Browser: Anmeldung, Gerätekarte (Liste u
 `remote_temperature` und `remote_humidity` am E-Ink, keine Rolle als Aktor.
 Runde 2: Alltagsnamen der Anzeige-Eingänge, ehrliche Ablehnungen (technisches Feld,
 Luftfeuchtigkeit an der Temperatur-Anzeige), Stand je Anzeigelinie, Seite „Bediengeräte“.
+Runde 3: „Bediengeräte“ mit denselben Namen, Regeln und Standzeilen wie die Gerätekarte; die
+Liste nennt das Gerät in jeder Option, „passt nicht“ vorn, „Trennen“ je Zeile an derselben Stelle;
+die Anzeigelinie bleibt auf der Karte sichtbar, auch wo sie hinter einer Kachel verläuft.
 Bilder entstehen nur mit `THERMOCTL_SHOT_DIR` (Leiste „Hier prüfen: …“, Ziel gerahmt).
 
 Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_display_channel.py`.
@@ -30,10 +33,19 @@ from tests.helpers import capability, zone_mit_fuehler
 from tests.test_display_channel_snzb02ul import _snzb
 from tests.test_ui_api_devices import _with
 from thermoctl.db.base import utcnow
-from thermoctl.db.models.device import ControllerChannel, DeviceProperty, ZoneDevice
+from thermoctl.db.models.device import (
+    ControllerChannel,
+    DeviceProperty,
+    DevicePropertyValue,
+    ZoneDevice,
+)
 from thermoctl.db.models.lookup import DeviceRole
 from thermoctl.db.models.measurement import Measurement
-from thermoctl.domain.mapping_map import property_port_id
+from thermoctl.domain.mapping_map import CONFIG_FIELD_IN_MAP, property_port_id
+from thermoctl.domain.wall_controller_channels import (
+    CONFIG_FIELD_REASON,
+    REMOTE_DISPLAY_SWITCH_NOTE,
+)
 
 pytestmark = pytest.mark.browser
 
@@ -60,18 +72,37 @@ def seeded() -> Iterator[Seeded]:
                 value_numeric=Decimal("21.40"), measured_at=now, received_at=now,
             ))
             eink = _snzb(db, "E-Ink Bad")
+            # Wie Zigbee2MQTT es meldet: der Schalter der Anzeige mit seinen Auswahlwerten.
+            switch = db.scalar(select(DeviceProperty).where(
+                DeviceProperty.device_id == eink.id, DeviceProperty.name == "remote_sensors_state"
+            ))
+            assert switch is not None
+            for order, value in enumerate(("enable", "disable")):
+                db.add(DevicePropertyValue(property_id=switch.id, value=value, sort_order=order))
             zone_mit_fuehler(db, zone, eink)
             other = create_schedule_zone(db, "Keller")
             db.commit()
             yield Seeded(server, sensor.id, eink.id, other.id)
 
 
-def _open(browser: Browser, server: LiveServer, scheme: Scheme, width: int) -> Page:
+def _open(
+    browser: Browser, server: LiveServer, scheme: Scheme, width: int, scale: float = 1
+) -> Page:
     context = browser.new_context(
         base_url=server.base_url, color_scheme=scheme,
         viewport={"width": width, "height": 900 if width > 600 else 844},
+        device_scale_factor=scale,
     )
     page = context.new_page()
+    # Fehler im Browser (etwa beim Zeichnen einer neuen Zeile) sollen den Test rot machen, nicht
+    # nur eine fehlende Zeile hinterlassen.
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on(
+        "response",
+        lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 500 else None,
+    )
+    _ERRORS[id(page)] = errors
     # Nicht `conftest.sign_in`: das wartet auf „Abmelden“, das auf 390 px in der Schublade steckt.
     page.goto("/login")
     page.get_by_label("Benutzername").fill(server.admin_username)
@@ -79,6 +110,14 @@ def _open(browser: Browser, server: LiveServer, scheme: Scheme, width: int) -> P
     page.get_by_role("button", name="Anmelden", exact=True).click()
     page.wait_for_url(lambda url: "/login" not in url)
     return page
+
+
+_ERRORS: dict[int, list[str]] = {}
+
+
+def _no_errors(page: Page) -> None:
+    errors = _ERRORS.pop(id(page), [])
+    assert not errors, f"Fehler im Browser: {errors}"
 
 
 def _reset(server: LiveServer, eink_id: int) -> None:
@@ -92,6 +131,30 @@ def _reset(server: LiveServer, eink_id: int) -> None:
         for prop in db.scalars(select(DeviceProperty).where(DeviceProperty.device_id == eink_id)):
             prop.last_value_number, prop.last_value_at = None, None
         db.commit()
+
+
+# Die Mitte einer Linie in Bildschirmkoordinaten und welche Kachel dort über ihr liegt (der Strich
+# selbst nimmt keine Zeiger an, die Trefferfläche `.dm-wire-hit` liegt im selben SVG darüber).
+_WIRE_MIDDLE = """(path) => {
+    const len = path.getTotalLength();
+    const m = path.getScreenCTM();
+    const p = path.getPointAtLength(len / 2);
+    const x = m.a * p.x + m.c * p.y + m.e, y = m.b * p.x + m.d * p.y + m.f;
+    const stack = document.elementsFromPoint(x, y);
+    const body = stack.findIndex((e) => e.classList.contains('dm-node-body'));
+    const hit = stack.findIndex((e) => e.classList.contains('dm-wire-hit'));
+    const ghost = [...document.querySelectorAll('path.dm-wire-ghost')].some(
+        (g) => g.getAttribute('d') === path.getAttribute('d'));
+    return { covered: body !== -1 && (hit === -1 || body < hit), ghost };
+}"""
+
+# Eine native Auswahl lässt sich headless nicht aufgeklappt fotografieren: für das Bild kurz als
+# Liste mit allen Optionen zeigen (`size`), danach zurück.
+_OPEN_SELECT = """(el) => {
+    el.size = el.options.length + el.querySelectorAll('optgroup').length;
+    el.style.height = 'auto';
+}"""
+_CLOSE_SELECT = """(el) => { el.removeAttribute('size'); el.style.height = ''; }"""
 
 
 def _no_sideways_scroll(page: Page) -> None:
@@ -121,11 +184,6 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(node).to_contain_text("Anzeige: Luftfeuchtigkeit")
     expect(node).not_to_contain_text("remote_temperature")
     _no_sideways_scroll(page)
-    _shot(
-        page, scheme, width, "snzb02ul-r2-a-karte",
-        "E-Ink „E-Ink Bad“ zeigt die Eingänge „Anzeige: Temperatur“ und "
-        "„Anzeige: Luftfeuchtigkeit“, ohne Rohnamen", node, block="center",
-    )
 
     page.goto("/app/geraete/karte?tab=liste")
     form = page.locator("form").filter(has_text="Verbindung anlegen")
@@ -133,46 +191,70 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     second = form.get_by_label("Zweiter Anschluss")
     hint = form.get_by_role("status")
 
-    # (a) Liste: Fühler gewählt, die Anzeige-Eingänge heißen wie im Alltag und passen.
-    first.select_option(hum_out)
-    expect(second.locator(f'option[value="{hum_in}"]')).to_have_text(
-        "Eingang: Anzeige: Luftfeuchtigkeit"
+    # (d) Erster Anschluss: nach der Wahl bleibt das Gerät in der geschlossenen Auswahl sichtbar
+    # (E-Ink Bad hat gleichnamige Ausgänge).
+    first.select_option(temp_out)
+    expect(first.locator("option:checked")).to_have_text(
+        re.compile(r"^Thermometer Flur – .+ \(Ausgang\)$")
     )
-    expect(second.locator(f'option[value="{temp_in}"]')).to_contain_text("– passt nicht")
-    second.select_option(hum_in)
-    expect(hint).to_have_count(0)
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r2-a-liste",
-        "Luftfeuchtigkeit des Fühlers gewählt, "
-        "Ziel „Eingang: Anzeige: Luftfeuchtigkeit“ ohne Sperre",
-        form, block="center",
+        page, scheme, width, "snzb02ul-r3-d-erster-anschluss",
+        "Erster Anschluss nach der Wahl: „Thermometer Flur – … (Ausgang)“ – das gewählte Gerät "
+        "steht in der Auswahl", first, block="center",
     )
+
+    # (f) Das Angebot im zweiten Anschluss: „passt nicht“ steht vorn, die Anzeige-Eingänge
+    # heißen wie in der Karte, ohne doppelten Doppelpunkt.
+    expect(second.locator(f'option[value="{temp_in}"]')).to_have_text(
+        "E-Ink Bad – Anzeige: Temperatur (Eingang)"
+    )
+    expect(second.locator(f'option[value="{hum_in}"]')).to_have_text(
+        "passt nicht · E-Ink Bad – Anzeige: Luftfeuchtigkeit (Eingang)"
+    )
+    second.evaluate(_OPEN_SELECT)
+    _no_sideways_scroll(page)
+    _shot(
+        page, scheme, width, "snzb02ul-r3-f-zweiter-anschluss-offen",
+        "Auswahl aufgeklappt dargestellt: Angebot im zweiten Anschluss zur Temperatur des "
+        "Fühlers – „E-Ink Bad – Anzeige: Temperatur (Eingang)“ passt, „passt nicht · …“ steht vorn",
+        second, block="center",
+    )
+    second.evaluate(_CLOSE_SELECT)
+
+    # Luftfeuchtigkeit gewählt: die Feuchte-Anzeige passt.
+    first.select_option(hum_out)
+    expect(second.locator(f'option[value="{hum_in}"]')).to_have_text(
+        "E-Ink Bad – Anzeige: Luftfeuchtigkeit (Eingang)"
+    )
+    expect(second.locator(f'option[value="{temp_in}"]')).to_contain_text("passt nicht · ")
+    second.select_option(hum_in)
+    expect(hint).to_have_count(0)
 
     # (b) Ehrliche Ablehnungen: Luftfeuchtigkeit an die Temperatur-Anzeige ...
     second.select_option(temp_in)
     expect(hint).to_contain_text("zeigt Temperatur")
     expect(hint).to_contain_text("liefert Luftfeuchtigkeit")
+    expect(hint).to_contain_text("„Anzeige: Temperatur“ von „E-Ink Bad“")
     expect(hint).not_to_contain_text("nicht gespeichert")
-    _no_sideways_scroll(page)
-    _shot(
-        page, scheme, width, "snzb02ul-r2-b-feuchte-an-temperatur",
-        "Luftfeuchtigkeit an „Anzeige: Temperatur“ wird mit dem echten Grund abgelehnt "
-        "(zeigt Temperatur, liefert Luftfeuchtigkeit)", form, block="center",
-    )
     # ... und Temperatur an ein technisches Feld (nur mit „technische Werte zeigen“ wählbar).
     expect(second.locator(f'option[value="{comfort_in}"]')).to_have_count(0)
     form.get_by_label("technische Werte zeigen").check()
     first.select_option(temp_out)
     second.select_option(comfort_in)
-    expect(second.locator(f'option[value="{comfort_in}"]')).to_contain_text("(technisch)")
-    expect(hint).to_contain_text("Kein Anzeigewert")
+    expect(second.locator(f'option[value="{comfort_in}"]')).to_have_text(
+        "passt nicht · E-Ink Bad – comfort_temperature_min (Eingang, technisch)"
+    )
+    # Dieselbe Meldung wie auf „Bediengeräte“ (`CONFIG_FIELD_REASON`); nur hier mit dem Ort.
+    expect(hint).to_have_text(CONFIG_FIELD_IN_MAP)
     expect(hint).not_to_contain_text("nicht gespeichert")
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r2-b-technisches-feld",
-        "Temperatur an comfort_temperature_min: gesperrt mit „Kein Anzeigewert …“, "
-        "nicht „nicht gespeichert“", form, block="center",
+        page, scheme, width, "snzb02ul-r3-b-karte-feldsperre",
+        "Gerätekarte (Liste): comfort_temperature_min gesperrt mit „Einstellung des Geräts, kein "
+        "Anzeigewert: … Dieses Feld nimmt nur einen festen Wert an. Einstellen lässt er sich auf "
+        "der Seite ‚Bediengeräte‘.“",
+        form, block="center",
     )
     form.get_by_label("technische Werte zeigen").uncheck()
     # Erst wenn die Auswahl ohne technische Felder neu aufgebaut ist, wählen -- sonst setzt das
@@ -191,8 +273,14 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         expect(button).to_be_enabled()
         button.click()
         expect(page.get_by_text("ein Batteriegerät bekommt ihn, sobald es sich")).to_be_visible()
-        # Die Karte ist neu geladen, bevor die nächste Verbindung gewählt wird.
-        expect(page.get_by_test_id("connection-row").filter(has_text=label)).to_be_visible()
+        # Die Karte ist neu geladen, bevor die nächste Verbindung gewählt wird (großzügig: der
+        # Lauf teilt sich die Maschine mit anderen).
+        try:
+            expect(page.get_by_test_id("connection-row").filter(has_text=label)).to_be_visible(
+                timeout=20_000
+            )
+        except AssertionError as missing:
+            raise AssertionError(f"Fehler im Browser: {_ERRORS.get(id(page))}") from missing
     temp_row = page.get_by_test_id("connection-row").filter(has_text="Anzeige: Temperatur")
     hum_row = page.get_by_test_id("connection-row").filter(has_text="Anzeige: Luftfeuchtigkeit")
     expect(temp_row).to_contain_text("Thermometer Flur")
@@ -202,11 +290,20 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     )
     expect(hum_row.get_by_test_id("display-status")).to_have_text("Noch kein Wert der Quelle.")
     _no_sideways_scroll(page)
+    # „Trennen“ steht in jeder Zeile an derselben Stelle, gleich wie lang der Text ist.
+    lefts = {
+        round(box["x"]) for box in (
+            b.bounding_box() for b in page.get_by_test_id("connection-row")
+            .get_by_role("button", name="Trennen").all()
+        ) if box is not None
+    }
+    assert len(lefts) == 1, f"„Trennen“ steht nicht an einer Stelle: {sorted(lefts)}"
     connections = page.locator("section[aria-labelledby=conn-title]")
     _shot(
-        page, scheme, width, "snzb02ul-r2-c-stand-gesendet",
+        page, scheme, width, "snzb02ul-r3-g-stand-gesendet",
         "Je Anzeigelinie eine Standzeile: Temperatur „Gesendet … noch nicht bestätigt“, "
-        "Luftfeuchtigkeit „Noch kein Wert der Quelle“", connections,
+        "Luftfeuchtigkeit „Noch kein Wert der Quelle“; „Trennen“ je Zeile an derselben Stelle",
+        connections,
     )
 
     # Gespeichert sind zwei Schreibkanäle; das E-Ink ist Bediengerät, nie Aktor.
@@ -240,10 +337,32 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     )
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r2-c-stand-angezeigt",
+        page, scheme, width, "snzb02ul-r3-h-stand-angezeigt",
         "Nach der Rückmeldung des Geräts: „Angezeigt: 21,4 °C (Rückmeldung HH:MM)“",
         page.locator("section[aria-labelledby=conn-title]"),
     )
+
+    # (e) Karte: die Anzeigelinie Thermometer Flur → E-Ink Bad bleibt sichtbar. Beide stehen in der
+    # linken Spalte übereinander; die Linie läuft dort hinter den Kacheln und wird darüber
+    # gestrichelt nachgezeichnet. Bei 390 px doppelte Pixeldichte, damit die Knotenschrift
+    # (Kartenmaßstab 55 %) im Bild lesbar ist.
+    map_page = _open(browser, server, scheme, width, scale=2 if width < 600 else 1)
+    map_page.goto("/app/geraete/karte?tab=karte")
+    wire = map_page.locator(f'path.dm-wire[data-out="{temp_out}"][data-in="{temp_in}"]')
+    expect(wire).to_have_count(1)
+    middle = wire.evaluate(_WIRE_MIDDLE)
+    assert not middle["covered"] or middle["ghost"], "Anzeigelinie hinter einer Kachel verdeckt"
+    eink_node = map_page.locator('[data-testid="map-node"]').filter(has_text="E-Ink Bad").first
+    expect(eink_node).to_contain_text("Anzeige: Temperatur")
+    _no_sideways_scroll(map_page)
+    _shot(
+        map_page, scheme, width, "snzb02ul-r3-e-karte-ausschnitt",
+        "Karte: Knoten „E-Ink Bad“ mit „Anzeige: Temperatur“/„Anzeige: Luftfeuchtigkeit“; die "
+        "Linien von „Thermometer Flur“ dorthin sind sichtbar (hinter Kacheln gestrichelt)",
+        eink_node, block="center",
+    )
+    _no_errors(map_page)
+    map_page.context.close()
 
     # Karte: die Linie trägt den Stand im Vorlesetext und im Tooltip (`<title>`).
     if width > 600:
@@ -256,36 +375,100 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
             "aria-label", re.compile(r"– Noch kein Wert der Quelle\.$")
         )
 
-    # (d) Seite „Bediengeräte“: das angedockte E-Ink; je beschreibbarem Feld ein Block, die
-    # beiden Anzeigen stehen auf ihrer Quelle (Temperatur bzw. Luftfeuchtigkeit des Fühlers).
+    # (a) Seite „Bediengeräte“: dieselben Namen, Regeln und Standzeilen wie die Gerätekarte.
     page.goto("/app/geraete/bediengeraete")
     # Über die Überschrift: „E-Ink Bad“ steht als Quellgerät auch in jedem anderen Abschnitt.
     controller = page.get_by_test_id("controller").filter(
         has=page.get_by_role("heading", name="E-Ink Bad", exact=True)
     )
-    pairs = (("remote_temperature", "sensor_temperature"), ("remote_humidity", "sensor_humidity"))
-    for name, kind in pairs:
-        block = controller.get_by_test_id("channel-write").filter(has_text=name)
+    writes = controller.get_by_test_id("channel-write")
+    triples = (
+        ("remote_temperature", "Anzeige: Temperatur", "sensor_temperature"),
+        ("remote_humidity", "Anzeige: Luftfeuchtigkeit", "sensor_humidity"),
+    )
+    for name, label, kind in triples:
+        block = controller.locator(f'[data-testid="channel-write"][data-property="{name}"]')
+        expect(block.get_by_test_id("field-title")).to_have_text(label)
+        expect(block.get_by_test_id("raw-name")).to_have_text(f"Feldname am Gerät: {name}")
         # Rolle statt Label: der Text eines umschließenden <label> enthält auch die Optionen.
         expect(block.get_by_role("combobox", name="Quelle", exact=True)).to_have_value(kind)
         expect(block.get_by_role("combobox", name="Quellgerät", exact=True)).to_have_value(
             str(seeded.sensor_id)
         )
-    humidity = controller.get_by_test_id("channel-write").filter(has_text="remote_humidity")
-    source = humidity.get_by_role("combobox", name="Quelle", exact=True)
-    expect(source.locator("option:checked")).to_have_text("Luftfeuchtigkeit eines Geräts")
-    # Ein unbelegtes Feld steht auf „Nicht belegt“; ohne Wahl gibt es nichts zu speichern.
-    writes = controller.get_by_test_id("channel-write")
-    unassigned = writes.filter(has_text="comfort_temperature_min")
-    unassigned_source = unassigned.get_by_role("combobox", name="Quelle", exact=True)
-    expect(unassigned_source.locator("option:checked")).to_have_text("Nicht belegt")
-    expect(unassigned.get_by_role("button", name="Speichern", exact=True)).to_be_disabled()
+        # Nur die Felder der gewählten Quelle: kein Raum, kein fester Wert.
+        expect(block.get_by_role("combobox", name="Raum", exact=True)).to_have_count(0)
+        expect(block.get_by_label("Fester Text")).to_have_count(0)
+        expect(block.get_by_test_id("display-status")).to_have_count(1)
+    humidity = controller.locator('[data-testid="channel-write"][data-property="remote_humidity"]')
+    expect(humidity.get_by_test_id("range")).to_have_text("erlaubt: 5 bis 95\u00a0%")
+    # Geschütztes Leerzeichen: „%“ bricht nie allein um (Playwright vergleicht normalisiert).
+    assert "95\u00a0%" in (humidity.get_by_test_id("range").text_content() or "")
+    expect(humidity.get_by_test_id("display-status")).to_have_text("Noch kein Wert der Quelle.")
+    temperature = controller.locator(
+        '[data-testid="channel-write"][data-property="remote_temperature"]'
+    )
+    expect(temperature.get_by_test_id("display-status")).to_have_text(
+        re.compile(r"^Angezeigt: 21,4 °C \(Rückmeldung \d\d:\d\d\)$")
+    )
+    # Die Temperatur-Anzeige bietet Fühler und Zonenwerte, nie Luftfeuchtigkeit oder festen Wert.
+    temp_source = temperature.get_by_role("combobox", name="Quelle", exact=True)
+    expect(temp_source.locator("option")).to_have_text(
+        ["Temperatur eines Geräts", "Ist-Temperatur der Zone", "Sollwert der Zone"]
+    )
+    expect(controller).not_to_contain_text("erlaubt: enum")
+    # Einstellungsfeld: nur „Fester Wert“, Hinweis sichtbar (derselbe Text wie in der Gerätekarte).
+    comfort = controller.locator(
+        '[data-testid="channel-write"][data-property="comfort_temperature_min"]'
+    )
+    comfort_source = comfort.get_by_role("combobox", name="Quelle", exact=True)
+    expect(comfort_source.locator("option")).to_have_text(["Nicht belegt", "Fester Wert"])
+    expect(comfort_source).to_have_value("")
+    # Ortsneutral: Der Hinweis steht auf „Bediengeräte“ selbst, ohne dorthin zu verweisen.
+    expect(comfort.get_by_test_id("write-hint")).to_have_text(CONFIG_FIELD_REASON)
+    expect(comfort.get_by_test_id("write-hint")).not_to_contain_text("Bediengeräte")
+    expect(comfort.get_by_role("button", name="Speichern", exact=True)).to_be_disabled()
+    expect(comfort.get_by_label("Feste Zahl")).to_have_count(0)
+    expect(writes.first).to_be_visible()
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r2-d-bediengeraete",
-        "„Bediengeräte“: remote_humidity des E-Ink steht auf „Luftfeuchtigkeit eines Geräts“, "
-        "Quellgerät Thermometer Flur", humidity, block="center",
+        page, scheme, width, "snzb02ul-r3-a-bediengeraete-anzeigen",
+        "„Bediengeräte“, E-Ink Bad: Feldtitel „Anzeige: Temperatur“ (Rohname klein als "
+        "„Feldname am Gerät: remote_temperature“), „erlaubt: −20 bis 60 °C“ ohne Umbruch "
+        "vor „°C“, nur das Feld „Quellgerät“, darunter die Standzeile „Angezeigt: …“",
+        temperature, block="start",
     )
+    _shot(
+        page, scheme, width, "snzb02ul-r3-a-bediengeraete",
+        "„Bediengeräte“: comfort_temperature_min unbelegt („Nicht belegt“), die Auswahl bietet nur "
+        "„Fester Wert“; Hinweis „Einstellung des Geräts, kein Anzeigewert … Dieses Feld nimmt nur "
+        "einen festen Wert an.“ ohne Verweis auf diese Seite; Speichern gesperrt",
+        comfort, block="center",
+    )
+    # Fester Wert gewählt: Das Zahlenfeld fragt nur nach einer Zahl.
+    comfort_source.select_option("fixed")
+    expect(comfort.get_by_label("Feste Zahl")).to_be_visible()
+    expect(comfort.get_by_label("Fester Text")).to_have_count(0)
+    expect(comfort.get_by_role("combobox", name="Quellgerät", exact=True)).to_have_count(0)
+    expect(comfort.get_by_role("button", name="Speichern", exact=True)).to_be_enabled()
+    _no_sideways_scroll(page)
+    _shot(
+        page, scheme, width, "snzb02ul-r3-a-bediengeraete-fest",
+        "„Bediengeräte“: comfort_temperature_min mit gewähltem „Fester Wert“ – nur „Feste Zahl“ "
+        "(Zahlenfeld, kein „Fester Text“), Speichern frei",
+        comfort, block="center",
+    )
+    # Schalter der Anzeige: Auswahl statt Freitext; der Hinweis sagt, was von selbst mitgeht.
+    switch = controller.locator(
+        '[data-testid="channel-write"][data-property="remote_sensors_state"]'
+    )
+    expect(switch.get_by_test_id("write-hint")).to_have_text(
+        f"{CONFIG_FIELD_REASON} {REMOTE_DISPLAY_SWITCH_NOTE}"
+    )
+    switch.get_by_role("combobox", name="Quelle", exact=True).select_option("fixed")
+    switch_value = switch.get_by_role("combobox", name="Fester Wert", exact=True)
+    expect(switch_value.locator("option")).to_have_text(["Bitte wählen", "enable", "disable"])
+    expect(switch.get_by_label("Fester Text")).to_have_count(0)
+    expect(switch.get_by_label("Feste Zahl")).to_have_count(0)
 
     # (c) Nicht gesendet: Wird das E-Ink an anderer Stelle Aktor, verwirft der Versand jeden
     # Anzeigewert -- die Standzeile sagt das, statt „Gesendet“ zu behaupten.
@@ -297,16 +480,44 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         db.commit()
     page.goto("/app/geraete/karte?tab=liste")
     temp_row = page.get_by_test_id("connection-row").filter(has_text="Anzeige: Temperatur")
-    expect(temp_row.get_by_test_id("display-status")).to_have_text(
-        "Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor "
-        "schreibt thermoctl keine Anzeigewerte."
+    # Runde 3, B4: Die Zeile nennt die Zone und den Ausweg (die Linie, die zu trennen ist).
+    expect(temp_row.get_by_test_id("display-status")).to_contain_text(
+        " als Aktor eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte. Ausweg: "
     )
+    expect(temp_row.get_by_test_id("display-status")).to_contain_text(": Heizbefehl → ")
     expect(temp_row.get_by_test_id("display-status")).to_have_attribute("data-state", "not_sent")
     _no_sideways_scroll(page)
-    _shot(
-        page, scheme, width, "snzb02ul-r2-c-stand-nicht-gesendet",
-        "E-Ink an anderer Stelle als Aktor eingetragen: „Nicht gesendet: …“ mit Grund statt "
-        "„Gesendet“", page.locator("section[aria-labelledby=conn-title]"),
+    # Die Zone steht beim Namen, der Ausweg nennt die zu trennende Linie.
+    expect(temp_row.get_by_test_id("display-status")).to_contain_text(
+        "Nicht gesendet: E-Ink Bad ist in Zone „Keller“ als Aktor eingetragen"
     )
+    expect(temp_row.get_by_test_id("display-status")).to_contain_text(
+        "„Keller: Heizbefehl → E-Ink Bad“ trennen"
+    )
+    # Die auslösende Zeile hat ein Leerzeichen vor dem Zusatz.
+    expect(page.get_by_test_id("connection-row").filter(
+        has_text=re.compile(r"^Keller: Heizbefehl")
+    )).to_contain_text(
+        "E-Ink Bad (auf der Karte nicht gezeichnet)"
+    )
+    _shot(
+        page, scheme, width, "snzb02ul-r3-c-nicht-gesendet",
+        "„Nicht gesendet: E-Ink Bad ist in Zone „Keller“ als Aktor eingetragen … Ausweg: … "
+        "„Keller: Heizbefehl → E-Ink Bad“ trennen“; darüber die Zeile mit Leerzeichen vor "
+        "„(auf der Karte nicht gezeichnet)“", page.locator("section[aria-labelledby=conn-title]"),
+    )
+    # Dieselbe Standzeile auf „Bediengeräte“.
+    page.goto("/app/geraete/bediengeraete")
+    eink = page.get_by_test_id("controller").filter(
+        has=page.get_by_role("heading", name="E-Ink Bad", exact=True)
+    )
+    expect(eink.locator(
+        '[data-testid="channel-write"][data-property="remote_temperature"] '
+        '[data-testid="display-status"]'
+    )).to_have_attribute("data-state", "not_sent")
+    # Derselbe Grund steht nicht noch einmal im Hinweis darunter (Merge mit Karte 1EBA8B21).
+    field = eink.locator('[data-testid="channel-write"][data-property="remote_temperature"]')
+    expect(field.get_by_text("Nicht gesendet:")).to_have_count(1)
+    _no_errors(page)
     page.context.close()
     _reset(server, seeded.eink_id)

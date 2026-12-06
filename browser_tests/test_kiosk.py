@@ -15,7 +15,9 @@ from browser_tests import seed
 from browser_tests.conftest import LiveServer, _record_console_error, sign_in
 from tests.helpers import sensor_status_of
 from thermoctl.db.models.identity import User
+from thermoctl.db.models.lookup import OperatingMode
 from thermoctl.db.models.state import ShadowDecision, ZoneState
+from thermoctl.db.models.zone import Zone
 from thermoctl.domain.kiosk import issue_kiosk_token
 
 pytestmark = pytest.mark.browser
@@ -196,6 +198,9 @@ def test_room_card_and_kiosk_use_the_same_status_words(
     for room, word in words.items():
         card = page.get_by_role("link", name=f"{room}-{suffix}, Details öffnen")
         expect(card).to_contain_text(word)
+    # Im Notbetrieb eine Aussage auf der Karte, nicht Kennzeichen plus fast gleiche Zeile.
+    ersatz = page.get_by_role("link", name=f"Ersatz-{suffix}, Details öffnen")
+    expect(ersatz.get_by_text(re.compile("misst"))).to_have_count(1)
     page.goto(f"/kiosk/{plaintext}")
     page.goto("/app/kiosk?ansicht=panel")
     tiles = page.get_by_test_id("kiosk-tiles")
@@ -204,3 +209,107 @@ def test_room_card_and_kiosk_use_the_same_status_words(
         expect(tile).to_contain_text(word)
     context.close()
     assert not errors, errors
+
+
+def test_operating_mode_off_is_said_only_once(browser: Browser, live_server: LiveServer) -> None:
+    """Karte 7F06CDBB, Nit: unter „Betriebsart Aus“ nicht noch einmal „Aus“."""
+    plaintext = _issue(live_server, "Auszustand")
+    with live_server.session() as session:
+        zone = session.scalar(select(Zone).where(Zone.name == "Auszustand"))
+        assert zone is not None
+        zone.operating_mode = session.scalar(
+            select(OperatingMode).where(OperatingMode.code == "off")
+        )
+        now = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+        session.add(
+            ZoneState(
+                zone_id=zone.id,
+                temperature_c=Decimal("20.0"),
+                measured_at=now,
+                sensor_status_id=sensor_status_of(session).id,
+                updated_at=now,
+            )
+        )
+        session.commit()
+    context = browser.new_context(base_url=live_server.base_url)
+    page = context.new_page()
+    sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
+    page.goto("/app/")
+    card = page.get_by_role("link", name="Auszustand, Details öffnen")
+    expect(card).to_contain_text("Betriebsart Aus")
+    expect(card.get_by_text("Aus", exact=True)).to_have_count(0)
+    expect(card.get_by_text("Frostschutz", exact=True)).to_be_visible()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=tafel")
+    section = page.locator("section", has=page.get_by_role("heading", name="Auszustand"))
+    expect(section.get_by_test_id("kiosk-status")).to_have_text("Betriebsart Aus")
+    expect(section.get_by_text(re.compile(r"· Aus$"))).to_have_count(0)
+    # Karte E755E4A2, N1: klar sagen, was gilt; was bei „Aus“ nicht wirkt, steht nicht da.
+    expect(section.get_by_text("Frostschutz hält den Raum auf")).to_be_visible()
+    expect(section.get_by_text("Soll", exact=True)).to_have_count(0)
+    expect(section.get_by_role("button", name=re.compile("Sollwert Auszustand"))).to_have_count(0)
+    expect(section.get_by_role("button", name="Nächste Schaltung vorziehen")).to_have_count(0)
+    page.goto("/app/kiosk?ansicht=panel")
+    tile = page.get_by_test_id("kiosk-tiles").get_by_role("button", name=re.compile("Auszustand"))
+    expect(tile).to_contain_text("Frostschutz")
+    expect(tile).not_to_contain_text("Soll")
+    # N3: kein Kreis, den die Legende anders nennt.
+    expect(tile.locator(".kiosk-dot")).to_have_count(0)
+    context.close()
+
+
+def test_status_chips_sit_below_the_room_name_on_the_board(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    """Karte E755E4A2, N6: kurze und lange Chips stehen an derselben Stelle."""
+    plaintext = _issue(live_server, "Chiplage")
+    context = browser.new_context(
+        base_url=live_server.base_url, viewport={"width": 1280, "height": 900}
+    )
+    page = context.new_page()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=tafel")
+    name = page.get_by_role("heading", name="Chiplage").bounding_box()
+    chip = page.get_by_test_id("kiosk-status").bounding_box()
+    assert name is not None and chip is not None
+    assert chip["y"] >= name["y"] + name["height"]
+    assert abs(chip["x"] - name["x"]) < 1
+    context.close()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_long_window_badge_is_not_cut_off(
+    browser: Browser, live_server: LiveServer, width: int
+) -> None:
+    """Das längste Fensterwort bricht auf der Raumkarte um, statt abgeschnitten zu werden."""
+    name = f"Langwort-{width}"
+    with live_server.session() as session:
+        zone = seed.create_constant_schedule_zone(session, name)
+        now = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+        session.add(
+            ZoneState(
+                zone_id=zone.id,
+                temperature_c=Decimal("18.0"),
+                measured_at=now,
+                sensor_status_id=sensor_status_of(session).id,
+                window_open=True,
+                window_open_by_temperature=True,
+                window_alarm=True,
+                updated_at=now,
+            )
+        )
+        session.commit()
+    context = browser.new_context(base_url=live_server.base_url)
+    page = context.new_page()
+    sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto("/app/")
+    card = page.get_by_role("link", name=f"{name}, Details öffnen")
+    badge = card.get_by_text("Fenster vergessen · vermutlich offen (Temperaturverlauf)")
+    expect(badge).to_be_visible()
+    assert badge.evaluate(
+        "e => { const b = e.closest('[data-slot=badge]') ?? e;"
+        " const c = e.closest('a').getBoundingClientRect();"
+        " return b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= c.right }"
+    )
+    context.close()

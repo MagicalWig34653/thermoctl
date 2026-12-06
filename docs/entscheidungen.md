@@ -2,6 +2,60 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Kiosk bei „Betriebsart Aus“: Frostschutz nennen, Wirkungsloses ausblenden
+
+Entscheidung: Kachel und Tafel nennen den Wert „Frostschutz“ statt „Soll“; die Tafel sagt
+„Frostschutz hält den Raum auf mindestens … °C“ (ohne verlässlichen Messwert nur „Frostschutz ab … eingestellt“). Plus/Minus, Vorziehen, Übersteuerung und ihr Aufheben
+fehlen dort, weil `domain/schedule.py` bei Betriebsart Aus immer den Frostschutz nimmt. Die
+Kachel hat ohne Heizanforderung keinen Punkt (`tileDot()`). Die Notbetriebs-Überschriften sagen
+„Fußboden 10 Min. an, 30 Min. aus“ und „(1 von 2 Messwerten)“; Betriebsseite und Meldungen
+behalten die Fachwörter. Der Status-Chip der Tafel steht immer unter dem Raumnamen.
+Grund: Dreimal „Aus“ neben bedienbaren Knöpfen ließ offen, was gilt (Karte E755E4A2).
+
+## 2026-12-05 · Konzeptbilder tragen „Hier prüfen“ im SVG selbst
+
+Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
+`docs/bilder/esp32-panel/`, nicht in einem Wegwerf-Skript beim PNG-Rendern.
+`tests/test_konzept_esp32_bilder.py` prüft das.
+Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
+
+## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
+
+Entscheidung: Sichtbar ist je Zeile „Bearbeiten“ (ohne `zone.manage` „Öffnen“); Zeitplan, Geräte,
+Datenfluss und Löschen liegen im Menü „Weitere Aktionen“ (`DropdownMenu` aus Bits UI, Tastatur und
+Fokusrückgabe inklusive). Der Raumname bleibt als Überschrift der Zeile verlinkt. Der Sortierwert
+steht nur noch im Raumformular, der dafür allein genutzte Endpunkt `/ui-api/room-orders` ist entfernt.
+Grund: UX U8 (Karte C2585D11); die Seite dient der Verwaltung, fünf gleichrangige Aktionen
+verdeckten die wichtige, und ein Endpunkt ohne Aufrufer wäre ein toter Pfad.
+
+## 2026-12-05 · Mieterwechsel heißt Konto sperren; Sperren widerruft Token dauerhaft
+
+Entscheidung (Auftrag, Karte C6CECDCD): Kein eigener „Mieterwechsel“-Vorgang. Das Sperren
+eines Kontos (`set_user_active(False)` → `oauth.revoke_account_access`) widerruft alle seine
+API-/MCP-Token, OAuth-Refresh-Familien und offenen Codes, für jedes Konto. Kiosk-Token bleiben
+(kein MCP-Zugang, eigene Verwaltung).
+Grund: Es ist die vorhandene Handlung beim Auszug; vorher waren Token nur für die Dauer der
+Sperre wirkungslos und lebten beim Aktivieren wieder auf. Folge: Auch ein vorübergehend
+gesperrtes Konto muss seine Token neu ausstellen.
+
+## 2026-12-05 · Vorauswahl „Mieter“ hakt auch raumbezogene Rechte an
+
+Entscheidung: „Mieter“ (`token_presets.TENANT`) nimmt raumbezogene Grants mit; Read-only und
+Read-write bleiben bei anlagenweiten. Der MCP-Server beantwortet `revert_change` für Räume, an
+denen das Token weder Lese- noch Schreibrecht hat, wie eine unbekannte Nummer.
+Grund: Ein raumbeschränktes Konto bekäme sonst ein leeres Token; die Rechtemeldung verriet
+Raumnummer und Art fremder Änderungen. Offen: Der Zugang von außen (Identitätsnachweis am
+Proxy) ist nicht entschieden ([MCP-Server](mcp.md), „Mieterzugang“).
+
+## 2026-12-05 · Fenster-Alarm heißt „vergessen“; eine Notbetriebs-Aussage je Raumkarte
+
+Entscheidung: Der Fenster-Alarm heißt überall „vergessen“, auch in der Fensterzeile der Raumseite und
+neben dem virtuellen Fenster (`windowValue()` in `status-words.ts`). Die zweite Notbetriebs-Zeile der
+Raumkarte entfällt, wo sie das Kennzeichen wiederholt (Ersatzfühler, Rückkehrprüfung, „Notbetrieb aktiv“);
+Notsollwert und Fußbodentakt bleiben sichtbar (`cardEmergencyLine()`). Sagt das Kennzeichen „Betriebsart
+Aus“, steht auf Raumkarte und Kiosk-Tafel darunter „Frostschutz“ statt noch einmal „Aus“.
+Grund: Ein Ding, ein Wort, einmal (Abnahme f-88225706, Befunde B3, B4, N1).
+
 ## 2026-12-05 · Fühler- und Raumwerte nur an Geräte, die nichts bewegen; Altbestand wird gemeldet
 
 Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,
@@ -25,17 +79,6 @@ zeigt die Notfallstufe mit den Mitbewohner-Wörtern (`resident_stage_label`) in 
 die Fachwörter bleiben auf der Betriebsseite. Fühlerstörung heißt überall „Fühler: …“.
 Grund: Ein Ding, ein Wort (Karte 7F06CDBB). Erledigt den offenen Punkt „angleichen“ im
 Kiosk-Eintrag unten.
-
-## 2026-12-05 · ESP32-Wandpanel: Weg B, Befehle je Panel, Rechte über das Kiosk-Token (Konzept)
-
-Entscheidung (Konzeptstand, Umsetzung erst nach Freigabe, Karte C9797F38): Wand-Panels für Fleet und Mieter
-hängen direkt an thermoctl (MQTT), nicht über Home Assistant. Sie schreiben nur unter
-`thermoctl/panel/<kennung>/zones/<id>/command/…` (Broker-Mustersatz `%u`) und sind Tokens der Art `panel` mit
-genau den Kiosk-Rechten; Sollwert in Schritten wie `/kiosk-api`. Kein eigenes Rechtemodell, keine neue
-Domänenfunktion. Grund: Die vorhandenen Zonenbefehle verraten nicht, welches Gerät befiehlt; mit der
-Kennung im Topic prüft thermoctl je Befehl dieselben Rechte wie beim Kiosk und widerruft sofort. Weicht
-bewusst von Fassung 4b des Wand-Panel-Konzepts ab (dort Zonenbefehle, `temporary_setpoint`); beides ist als
-offene Frage an den Projektinhaber gestellt.
 
 ## 2026-12-05 · CI nur über Pull Requests, Entwürfe ohne CI, überholte Läufe abbrechen
 
