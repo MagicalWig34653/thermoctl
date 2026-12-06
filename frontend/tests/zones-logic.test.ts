@@ -92,7 +92,7 @@ test('impactLines: nur Posten mit Inhalt, impactTotal zählt sie zusammen', () =
     [
       [12, 'Schaltpunkte im Wochenplan'],
       [3, 'Temperaturen je Modus'],
-      [400, 'Aufgezeichnete Regelentscheidungen'],
+      [400, 'aufgezeichnete Regelentscheidungen'],
     ],
   );
   assert.equal(impactTotal(impact), 415);
@@ -117,7 +117,7 @@ test('impactLines: bei genau einem Posten steht die Einzahl', () => {
       [1, 'Gerätezuordnung'],
       [1, 'Temperatur je Modus'],
       [1, 'Übersteuerung'],
-      [1, 'Aufgezeichnete Regelentscheidung'],
+      [1, 'aufgezeichnete Regelentscheidung'],
     ],
   );
 });

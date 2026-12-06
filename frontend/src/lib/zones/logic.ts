@@ -86,7 +86,7 @@ export function impactLines(impact: DeleteImpact): ImpactLine[] {
     [impact.devices, 'Gerätezuordnung', 'Gerätezuordnungen'],
     [impact.setpoints, 'Temperatur je Modus', 'Temperaturen je Modus'],
     [impact.overrides, 'Übersteuerung', 'Übersteuerungen'],
-    [impact.shadow_decisions, 'Aufgezeichnete Regelentscheidung', 'Aufgezeichnete Regelentscheidungen'],
+    [impact.shadow_decisions, 'aufgezeichnete Regelentscheidung', 'aufgezeichnete Regelentscheidungen'],
   ];
   return all
     .filter(([count]) => count > 0)

@@ -121,4 +121,4 @@ Jeder Test lief vor der Umsetzung rot, auf dem alten Bau (Lauf `rot2.log`, Front
 - U13: `impactLines: bei genau einem Posten steht die Einzahl` schlug fehl (`npm test`: ✖), die Umbenennung zu
   „Gerätezuordnung“ wieder erst rot, dann grün.
 
-Die Logs liegen ausserhalb des Repositories: `/Users/linolaske/.t3/worktrees/thermoctl/ux-rest-bilder/logs/`.
+Die Logs liegen außerhalb des Repositories: `/Users/linolaske/.t3/worktrees/thermoctl/ux-rest-bilder/logs/`.
