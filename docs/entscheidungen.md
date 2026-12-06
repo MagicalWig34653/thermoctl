@@ -8,6 +8,9 @@ Entscheidung (Karte 7E3874A8): „Was ankommt“ zeigt nur den Alltagsnamen (die
 letzten Wert), die Schrittweite der Tasten steht mit Komma ohne überzählige Nullen. Bereiche
 liefert weiter allein `range_text` (PR #57); häufige Gerätefelder bekommen Namen in `FIELD_LABELS`.
 Grund: Ein Ding, eine Stelle; #57 wurde während der Arbeit gemergt, der Rest war noch roh.
+Ergänzt nach der Abnahme (f-31039509): Der technische Feldname steht nur unter „Technische
+Details“; unbekannte Felder heißen „Weiteres Gerätefeld“ (bei mehreren durchgezählt); Zahlen
+formatiert allein `domain/number_text.py` (`step_text`).
 
 ## 2026-12-05 · Zustandswörter der Schnittstellen und reine Datumsangaben
 

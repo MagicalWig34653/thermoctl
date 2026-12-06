@@ -32,6 +32,7 @@ from thermoctl.db.models.device import (
     ZoneTemperatureSource,
 )
 from thermoctl.db.models.lookup import ChannelKind
+from thermoctl.domain.wall_controller import set_binding
 from thermoctl.domain.wall_controller_channels import (
     NOT_SENT_EXTERNAL,
     ControllerChannelError,
@@ -43,7 +44,6 @@ from thermoctl.services.publishing import (
     _send_controller_channels,
     send_display_values_on_report,
 )
-from thermoctl.domain.wall_controller import set_binding
 from thermoctl.web.shared.controllers import field_label
 
 SOURCE_KINDS = ["sensor_temperature", "sensor_humidity", "zone_temperature", "zone_setpoint"]

@@ -233,6 +233,8 @@ export interface Binding {
   command_code: string | null;
   command_name: string | null;
   step_k: string | null;
+  /** Wie man sie eintippt („0,5“); formatiert der Server. */
+  step_text: string | null;
   last_seen: string | null;
 }
 

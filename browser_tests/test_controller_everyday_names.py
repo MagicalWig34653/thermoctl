@@ -15,7 +15,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from playwright.sync_api import Browser, expect
+from playwright.sync_api import Browser, Route, expect
 
 from browser_tests.live_server import LiveServer, _live_server
 from browser_tests.seed import create_schedule_zone
@@ -76,7 +76,7 @@ def test_the_page_speaks_everyday_german(
         setpoint, block="center",
     )
     # Beide Überschriften in einem Bild (auch auf dem Handy), beide im Rahmen.
-    both = page.get_by_test_id("incoming")
+    both = page.get_by_role("heading", name="Was ankommt").locator("..")
     _shot(
         page, scheme, width, "bediengeraete-ankommt",
         f"{STAGE}: Geräte → Bediengeräte, „Was ankommt“ – die Überschriften „Temperatur-Korrektur“ und „Heiz-Sollwert“.",
@@ -109,4 +109,44 @@ def test_the_page_speaks_everyday_german(
     )
     _no_sideways_scroll(page)
     assert errors == []
+    page.context.close()
+
+
+@pytest.mark.parametrize(("scheme", "width"), [("light", 1280), ("dark", 390)])
+def test_empty_loading_error_and_read_only(
+    browser: Browser, server: LiveServer, scheme: Scheme, width: int
+) -> None:
+    """Die übrigen Zustände der Seite; die Antwort der Schnittstelle wird dafür ersetzt."""
+    page = _open(browser, server, scheme, width)
+    url = "**/ui-api/controllers"
+
+    def read_only(route: Route) -> None:
+        body = route.fetch().json()
+        for controller in body["controllers"]:
+            controller["manageable"] = False
+        route.fulfill(json=body)
+
+    def empty(route: Route) -> None:
+        body = route.fetch().json()
+        route.fulfill(json={**body, "controllers": [], "orphaned": []})
+
+    held: list[Route] = []
+    for state, handler, text, caption in (
+        ("laden", lambda r: held.append(r), "Wird geladen …", "solange die Antwort aussteht"),
+        ("fehler", lambda r: r.fulfill(status=503, body="kaputt"), None, "Server antwortet nicht"),
+        ("leer", empty, "Noch kein Bediengerät", "ohne Bediengerät"),
+        ("nur-ansicht", read_only, "nur Ansicht", "ohne Recht, Geräte zu verwalten"),
+    ):
+        page.route(url, handler)
+        page.goto("/app/geraete/bediengeraete")
+        target = page.get_by_role("main")
+        if text:
+            expect(target).to_contain_text(text)
+        else:
+            expect(target.get_by_role("alert").or_(target.get_by_role("status")).first).to_be_visible()
+        if state == "nur-ansicht":
+            expect(page.get_by_test_id("binding")).to_contain_text("0,5\u00a0K")
+            expect(page.get_by_test_id("binding")).to_contain_text("1 K = 1 °C Unterschied")
+        _shot(page, scheme, width, f"bediengeraete-{state}", f"{STAGE}: Geräte → Bediengeräte, {caption}.", target)
+        page.unroute(url)
     page.context.close()

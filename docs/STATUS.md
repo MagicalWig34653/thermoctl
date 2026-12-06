@@ -4,8 +4,10 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Bediengeräte in Alltagssprache (UX U7, Karte 7E3874A8):** „Was ankommt“ ohne Typangabe
   („numeric“), Schrittweite „0,5“, mehr häufige Gerätefelder mit Alltagsnamen; Bereiche als
-  `range_text`. Unbekannte Felder heißen weiter „Gerätefeld „…““. Tests:
-  `browser_tests/test_controller_everyday_names.py`, `frontend/tests/controller-range.test.ts`.
+  `range_text`. Unbekannte Felder heißen „Weiteres Gerätefeld“ (mehrere durchgezählt); der technische Name
+  steht nur unter „Technische Details“ (zugeklappt). Bei K steht „1 K = 1 °C Unterschied“, die
+  Schrittweite formatiert der Server (`step_text`). Tests:
+  `browser_tests/test_controller_everyday_names.py`, `tests/test_controller_channel_targets.py`.
 
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),

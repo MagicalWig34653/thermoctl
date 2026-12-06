@@ -235,7 +235,17 @@ FIELD_LABELS = {
 
 
 def field_label(property_name: str) -> str:
-    return FIELD_LABELS.get(property_name, f"Gerätefeld „{property_name}“")
+    # Der technische Name steht auf der Seite nur unter „Technische Details“.
+    return FIELD_LABELS.get(property_name, "Weiteres Gerätefeld")
+
+
+def field_labels(property_names: list[str]) -> dict[str, str]:
+    """Die Namen der Felder eines Geräts; mehrere unbekannte werden durchgezählt."""
+    unknown = sorted(name for name in property_names if name not in FIELD_LABELS)
+    labels = {name: field_label(name) for name in property_names}
+    if len(unknown) > 1:
+        labels.update({name: f"{labels[name]} {n}" for n, name in enumerate(unknown, 1)})
+    return labels
 
 
 def _device_zone_ids(session: Session, device_id: int) -> set[int]:

@@ -99,11 +99,6 @@ export function staleKindHint(p: ControllerProperty, saved: ControllerChannel | 
   return NOT_ALLOWED_ANY_MORE;
 }
 
-/** Eine Zahl der Datenbank („0.50“) so, wie man sie hier eintippt („0,5“). */
-export function plainNumber(value: string | null): string {
-  return (value ?? '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ',');
-}
-
 /** Weicht das Formular vom gespeicherten Kanal ab? Dann ist das Gezeigte nicht gespeichert. */
 export function draftChanged(d: ChannelDraft, c: ControllerChannel | undefined, dir: 'read' | 'write'): boolean {
   const stored = channelDraft(c, dir);
