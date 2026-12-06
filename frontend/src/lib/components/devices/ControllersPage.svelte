@@ -18,6 +18,7 @@
     rangeLine,
     sourceFields,
     staleKindHint,
+    typeDetail,
     writeKindOptions,
     type ChannelDraft,
     type FixedInput,
@@ -217,8 +218,9 @@
           <h3 class="m-0 text-base">Was ankommt</h3>
           {#each d.properties.filter((p) => p.readable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'read')}
-            <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read">
-              <div class="font-medium wrap-anywhere">{p.label}<span class="text-sm font-normal text-muted-foreground"> · {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
+            {@const detail = typeDetail(p)}
+            <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read" data-property={p.name}>
+              <div class="font-medium wrap-anywhere" data-testid="field-title">{#if detail}{p.label} <span class="text-sm font-normal text-muted-foreground">{detail}</span>{:else}{p.label}{/if}</div>
               {@render rawName(p)}
               <div class="text-sm" data-testid="last-value"><span class="mr-1 text-muted-foreground">Letzter Wert:</span>{lastValueLine(p, data.timezone)}</div>
               {#if d.manageable}

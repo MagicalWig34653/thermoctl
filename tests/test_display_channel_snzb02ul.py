@@ -1444,7 +1444,10 @@ def test_the_controllers_page_names_display_inputs_rules_ranges_and_state_like_t
     # Feldtitel auf „Bediengeräte“: dieselben Wörter wie die Gerätekarte (Merge mit Karte 1EBA8B21).
     assert props["remote_temperature"]["label"] == "Anzeige: Temperatur"
     assert props["remote_humidity"]["label"] == "Anzeige: Luftfeuchtigkeit"
-    assert props["comfort_temperature_min"]["label"] == "Gerätefeld „comfort_temperature_min“"
+    # Runde 4 (B4): auch die übrigen Felder des E-Ink-Geräts mit Alltagsnamen statt Rohname.
+    assert props["comfort_temperature_min"]["label"] == "Komfortbereich: untere Temperatur"
+    assert props["temperature"]["label"] == "Temperatur"
+    assert props["remote_sensors_state"]["label"] == "Fernwert anzeigen (ein/aus)"
     assert (props["remote_temperature"]["write_kinds"], props["remote_temperature"]["write_hint"]) == (DISPLAY_TEMPERATURE_KINDS, None)
     assert (props["remote_humidity"]["write_kinds"], props["remote_humidity"]["write_hint"]) == (["sensor_humidity"], None)
     assert (props["comfort_temperature_min"]["write_kinds"], props["comfort_temperature_min"]["write_hint"]) == (["fixed"], CONFIG_FIELD)

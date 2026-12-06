@@ -222,6 +222,20 @@ FIELD_LABELS = {
     "external_temperature": "Raumtemperatur von außen",
     "external_measured_room_sensor": "Raumtemperatur von außen",
     "occupied_heating_setpoint": "Heiz-Sollwert",
+    # Felder eines Fühlers mit Anzeige (SONOFF SNZB-02UL und verwandte, Karte 4214B981, B4). Die
+    # Komfortgrenzen legen fest, ab wann das Gerät am Rand seines Komfortbereichs ein Symbol zeigt;
+    # `remote_sensors_state` schaltet die Anzeige des fremden Werts (`enable`/`disable`).
+    "temperature": "Temperatur",
+    "humidity": "Luftfeuchtigkeit",
+    "battery": "Batterie",
+    "linkquality": "Funkqualität",
+    "comfort_temperature_min": "Komfortbereich: untere Temperatur",
+    "comfort_temperature_max": "Komfortbereich: obere Temperatur",
+    "comfort_humidity_min": "Komfortbereich: untere Luftfeuchtigkeit",
+    "comfort_humidity_max": "Komfortbereich: obere Luftfeuchtigkeit",
+    "temperature_calibration": "Korrektur der Temperatur",
+    "humidity_calibration": "Korrektur der Luftfeuchtigkeit",
+    "remote_sensors_state": "Fernwert anzeigen (ein/aus)",
 }
 
 

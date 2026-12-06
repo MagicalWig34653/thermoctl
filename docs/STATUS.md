@@ -1,8 +1,8 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **SNZB-02UL Runde 3 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
+- **SNZB-02UL Runde 3 und 4 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
   haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
   `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
   `sensor_temperature`/`zone_temperature`/`zone_setpoint`, Feuchte-Anzeige `sensor_humidity`,
@@ -11,8 +11,10 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `remote_sensors_state` sagt `config_field_hint` dazu, dass `enable` von selbst mitgeht, wo
   `display_companions` es tut). Gerät ohne Anzeige-Eingang: wie ausgeliefert, ohne
   `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte Kanäle bleiben.
-  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel, dieselben Wörter wie die
-  Gerätekarte, Rohname klein als „Feldname am Gerät: …“), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
+  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel aus `FIELD_LABELS` in
+  `web/shared/controllers.py`, dort auch Temperatur, Luftfeuchtigkeit, Komfortgrenzen, Korrekturen und
+  „Fernwert anzeigen (ein/aus)“; unbekannt bleibt „Gerätefeld „…““; Rohname klein als „Feldname am
+  Gerät: …“; die Wertart steht deutsch, „Zahl (°C)“, ein unbekannter Rohtyp gar nicht: `typeDetail`), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
   Art bleibt mit Hinweis sichtbar, außer es ist gar nichts erlaubt -- dann nur `write_hint`),
   `range_text` („5 bis 95 %“, geschütztes Leerzeichen vor der Einheit) und je Kanal
   `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen

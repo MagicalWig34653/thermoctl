@@ -428,6 +428,21 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(comfort.get_by_test_id("write-hint")).not_to_contain_text("Bediengeräte")
     expect(comfort.get_by_role("button", name="Speichern", exact=True)).to_be_disabled()
     expect(comfort.get_by_label("Feste Zahl")).to_have_count(0)
+    # Runde 4 (B4): Alltagsnamen auch für die Einstellungen, der Rohname klein darunter.
+    expect(comfort.get_by_test_id("field-title")).to_have_text("Komfortbereich: untere Temperatur")
+    expect(comfort.get_by_test_id("raw-name")).to_have_text(
+        "Feldname am Gerät: comfort_temperature_min"
+    )
+    expect(
+        controller.locator('[data-testid="channel-write"][data-property="remote_sensors_state"]')
+        .get_by_test_id("field-title")
+    ).to_have_text("Fernwert anzeigen (ein/aus)")
+    # Was ankommt: deutscher Titel, Wertart auf Deutsch, Leerzeichen vor „·“.
+    reading = controller.locator('[data-testid="channel-read"][data-property="temperature"]')
+    expect(reading.get_by_test_id("field-title")).to_have_text("Temperatur · Zahl (°C)")
+    expect(reading.get_by_test_id("raw-name")).to_have_text("Feldname am Gerät: temperature")
+    expect(controller).not_to_contain_text("numeric")
+    expect(controller).not_to_contain_text("Gerätefeld „")
     expect(writes.first).to_be_visible()
     _no_sideways_scroll(page)
     _shot(
@@ -438,10 +453,16 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         temperature, block="start",
     )
     _shot(
-        page, scheme, width, "snzb02ul-r3-a-bediengeraete",
-        "„Bediengeräte“: comfort_temperature_min unbelegt („Nicht belegt“), die Auswahl bietet nur "
-        "„Fester Wert“; Hinweis „Einstellung des Geräts, kein Anzeigewert … Dieses Feld nimmt nur "
-        "einen festen Wert an.“ ohne Verweis auf diese Seite; Speichern gesperrt",
+        page, scheme, width, "snzb02ul-r4-a-bediengeraete-ankommt",
+        "„Bediengeräte“, Was ankommt: Titel „Temperatur · Zahl (°C)“ (deutsch, Leerzeichen vor "
+        "„·“, kein „numeric“), darunter klein „Feldname am Gerät: temperature“",
+        reading, block="center",
+    )
+    _shot(
+        page, scheme, width, "snzb02ul-r4-a-bediengeraete",
+        "„Bediengeräte“: Titel „Komfortbereich: untere Temperatur“ statt „Gerätefeld "
+        "„comfort_temperature_min““, Rohname klein darunter; unbelegt, Auswahl nur „Fester Wert“, "
+        "Speichern gesperrt",
         comfort, block="center",
     )
     # Fester Wert gewählt: Das Zahlenfeld fragt nur nach einer Zahl.
