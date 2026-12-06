@@ -15,6 +15,14 @@ export function portLabel(p: MapPort, technical: boolean): string {
   return technical && p.property_name && p.property_name !== p.label ? `${p.label} (${p.property_name})` : p.label;
 }
 
+/** Text einer Option in der Liste: Gerät vorn, damit es nach der Wahl in der geschlossenen
+ *  Auswahl sichtbar bleibt; der Name des Anschlusses wie auf der Karte, die Richtung dahinter
+ *  (kein „Eingang: Anzeige: …“); „passt nicht“ ganz vorn, damit es bei 390 px nicht wegfällt. */
+export function portOption(nodeName: string, p: MapPort, technical: boolean, unfit: boolean): string {
+  const side = `${p.direction === 'out' ? 'Ausgang' : 'Eingang'}${p.technical ? ', technisch' : ''}`;
+  return `${unfit ? 'passt nicht · ' : ''}${nodeName} – ${portLabel(p, technical)} (${side})`;
+}
+
 /** Warum `from` nicht mit `to` verbunden werden darf -- aus den Tabellen des Servers --,
  *  oder `null`, wenn sie passen. */
 export function rejectionReason(map: DeviceMap, from: MapPort, to: MapPort): string | null {
