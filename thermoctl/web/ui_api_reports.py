@@ -311,7 +311,7 @@ def show_history(
     start: _From,
     to: str,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     resolution: int | None = None,
 ) -> HistoryOut:
     """Rohe Messreihe einer Zone (Regeln: `domain/history_report`)."""
@@ -331,7 +331,7 @@ def export_history(
     start: _From,
     to: str,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     resolution: int | None = None,
 ) -> Response:
     """Dieselben Zeitfächer wie `/history` als CSV (leere Zellen: keine Zeile im Fach)."""
@@ -428,7 +428,7 @@ def _selected_zones(session: Session, principal: Principal, zone_id: int | None)
 @router.get("/heating-time")
 def show_heating_time(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     period: str = "7",
     zone_id: int | None = None,
 ) -> HeatingTimeOut:
@@ -496,7 +496,7 @@ class RelayWearOut(BaseModel):
 @router.get("/relay-wear")
 def show_relay_wear(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     period: str = "7",
     zone_id: int | None = None,
 ) -> RelayWearOut:
@@ -602,7 +602,7 @@ def _audit_filters(
 @router.get("/audit")
 def show_audit(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     from_date: str = "",
     to_date: str = "",
     user: str = "",
@@ -668,7 +668,7 @@ def show_audit(
 @router.get("/audit.csv")
 def export_audit_csv(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     from_date: str = "",
     to_date: str = "",
     user: str = "",
@@ -805,7 +805,7 @@ def _change(view: ChangeView) -> ChangeOut:
 @router.get("/changes")
 def show_changes(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     from_date: str = "",
     to_date: str = "",
     zone_id: int | None = None,
@@ -853,7 +853,7 @@ def show_changes(
 def show_change(
     change_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> ChangeOut:
     scope = _audit(principal)
     return _change(_existing_change(session, change_id, scope))
@@ -890,7 +890,7 @@ def revert(
     body: RevertIn,
     request: Request,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RevertOut:
     """Nimmt eine Änderung zurück. Ohne `force` bei Konflikt: 409 mit `conflicts` und
     `force_token`; mit `force` und genau diesem Token wird trotzdem zurückgesetzt."""
