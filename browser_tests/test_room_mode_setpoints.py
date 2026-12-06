@@ -11,7 +11,7 @@ import uuid
 from collections.abc import Iterator
 
 import pytest
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Locator, Page, Route, expect
 
 from browser_tests.conftest import LiveServer
 from browser_tests.contrast import TEXT_CONTRAST
@@ -110,11 +110,44 @@ def test_invalid_entry_saves_nothing_and_marks_the_field(admin_page: Page, room_
     # darf nicht denselben Rahmen tragen wie das nur geänderte, gültige „Tag“.
     border = "el => getComputedStyle(el).borderTopColor"
     assert nacht.evaluate(border) != tag.evaluate(border)
+    # Er ist mindestens so kräftig wie „geändert“ (Karte D783E1E4, B7).
+    width = "el => parseFloat(getComputedStyle(el).borderTopWidth)"
+    assert nacht.evaluate(width) >= tag.evaluate(width) >= 2
 
     admin_page.reload()
     card = _modes_card(admin_page)
     # Nichts gespeichert, auch nicht das gültige Feld.
     expect(card.get_by_label("Tag", exact=False).first).to_have_value("21,0")
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("width", [390, 1280])
+def test_partial_failure_names_saved_and_unsaved_modes(
+    admin_page: Page, room_id: int, scheme: str, width: int
+) -> None:
+    """Karte D783E1E4, B8: Der erste Wert kommt an, der zweite endet roh mit 500."""
+    admin_page.emulate_media(color_scheme=scheme)  # type: ignore[arg-type]
+    admin_page.set_viewport_size({"width": width, "height": 900})
+    admin_page.goto(f"/app/raeume/{room_id}")
+    card = _modes_card(admin_page)
+    puts: list[str] = []
+
+    def second_fails(route: Route) -> None:
+        puts.append(route.request.url)
+        if len(puts) == 1:
+            route.continue_()
+        else:
+            route.fulfill(status=500, content_type="text/plain", body="Internal Server Error")
+
+    admin_page.route("**/modes/*/setpoint", second_fails)
+    card.get_by_label("Tag", exact=False).first.fill("22,5")
+    card.get_by_label("Nacht", exact=False).first.fill("16,5")
+    card.get_by_role("button", name="Speichern").click()
+
+    expect(card.get_by_text("Tag gespeichert, Nacht nicht.")).to_be_visible()
+    expect(card.get_by_text("Der Server meldet einen Fehler (500).")).to_be_visible()
+    expect(admin_page.get_by_text("Internal Server Error")).to_have_count(0)
+    expect(card.get_by_text("Temperatur gespeichert.")).to_have_count(0)
 
 
 def test_remove_clears_one_mode(admin_page: Page, room_id: int) -> None:

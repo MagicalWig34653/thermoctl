@@ -17,6 +17,22 @@ verdeckt Fehler). Ein Commit, der an einer Kollision scheitert (MariaDB 1213/102
 sind Klartext-500 ohne `{detail, code}`; `_KioskRoute` verschluckt Fehler und lässt so den Commit
 vorangegangener Änderungen zu (schon vorher so). Folge: Der Pool wird früher zurückgegeben.
 
+## 2026-12-05 · PI-Impulsschutz: ein Zonenschalter, ab Werk aus, B als Duty-Kredit
+
+Entscheidung: Die Regeln C (kein Impuls ab Ist ≥ Soll + 0,1 K), A (Tastgrad je Zyklus statt
+am Fensteranfang eingefroren) und B (Impulsstart erst, wenn die geschuldete Heizzeit die
+PI-Mindest-Einschaltdauer deckt) hängen an einem Schalter `zone.pi_pulse_guard_enabled`,
+Vorgabe aus, auch für bestehende Zonen, schaltbar in der Raumtechnik (PI-Regler), per REST und MCP; einzeln schaltbar nur im Domänenaufruf (`PiCycleInput`). B ist als Kredit auf dem
+Fensterrest gebaut, nicht als feste Schwelle am Tastgrad. Die Migration fügt die Spalte ohne
+`batch_alter_table` an.
+Grund: Karte 87E5B330 (Antwort auf B2A6861C: zuerst C + A + B). Ein Schalter hält die
+Bedienfläche klein; alle drei beheben denselben Befund. Ab Werk aus, weil die Karte
+„bestehende Defaults erhalten“ verlangt; ob und für welche Räume er gelten soll, entscheidet der
+Betreiber nach dem Review (Brain-Klärung 05.12.). Eine feste Tastgrad-Schwelle ließe
+kleinen Heizbedarf ganz liegen, bis das Integral ihn hochtreibt; der Kredit verschiebt den
+Impuls nur und hält den Mittelwert. Der Batch-Modus baut `zone` unter SQLite neu auf und
+verlöre den AUTOINCREMENT-Zähler.
+
 ## 2026-12-05 · Kiosk bei „Betriebsart Aus“: Frostschutz nennen, Wirkungsloses ausblenden
 
 Entscheidung: Kachel und Tafel nennen den Wert „Frostschutz“ statt „Soll“; die Tafel sagt
@@ -33,6 +49,15 @@ Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
 `docs/bilder/esp32-panel/`, nicht in einem Wegwerf-Skript beim PNG-Rendern.
 `tests/test_konzept_esp32_bilder.py` prüft das.
 Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
+
+## 2026-12-05 · Rohe 5xx-Statuszeilen werden im API-Client ersetzt
+
+Entscheidung: Antwortet der Server mit 5xx ohne JSON-Meldung, setzt `fallbackDetail` in
+`frontend/src/lib/api.ts` „Der Server meldet einen Fehler (500).“; Meldungen des Servers bleiben.
+Beim Teilfehler im Block „Temperaturen je Modus“ gilt ein Wert ohne Antwort (Netz) als „unklar“,
+nicht als „nicht gespeichert“.
+Grund: Eine Stelle statt je Ansicht; „nicht“ wäre bei fehlender Antwort eine unbelegte Aussage
+(Karte D783E1E4).
 
 ## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
 

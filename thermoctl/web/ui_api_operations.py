@@ -212,6 +212,7 @@ class PiOut(BaseModel):
     surplus_decay_factor: str
     integral_separation_k: str
     feedforward_enabled: bool
+    pulse_guard_enabled: bool
     feedforward_gain: str
     feedforward_smoothing_hours: int
     eligible: bool
@@ -317,6 +318,7 @@ class ParametersIn(BaseModel):
     pi_surplus_decay_factor: Number = None
     pi_integral_separation_k: Number = None
     pi_feedforward_enabled: bool | None = None
+    pi_pulse_guard_enabled: bool | None = None
     pi_feedforward_gain: Number = None
     pi_feedforward_smoothing_hours: Number = None
     window_temp_drop_detection_enabled: bool | None = None
@@ -401,6 +403,7 @@ def _parameters(session: Session, principal: Principal, zone: Zone) -> Parameter
             surplus_decay_factor=_num(zone.pi_surplus_decay_factor),
             integral_separation_k=_num(zone.pi_integral_separation_k),
             feedforward_enabled=zone.pi_feedforward_enabled,
+            pulse_guard_enabled=zone.pi_pulse_guard_enabled,
             feedforward_gain=_num(zone.pi_feedforward_gain),
             feedforward_smoothing_hours=zone.pi_feedforward_smoothing_hours,
             eligible=eligibility.eligible,
@@ -513,6 +516,11 @@ def save_parameters(
         if body.pi_feedforward_enabled is None
         else body.pi_feedforward_enabled
     )
+    pi_pulse_guard_enabled = (
+        zone.pi_pulse_guard_enabled
+        if body.pi_pulse_guard_enabled is None
+        else body.pi_pulse_guard_enabled
+    )
     window_drop = (
         zone.window_temp_drop_detection_enabled
         if body.window_temp_drop_detection_enabled is None
@@ -585,6 +593,7 @@ def save_parameters(
             )
         checked["pi_enabled"] = pi_enabled
         checked["pi_feedforward_enabled"] = pi_feedforward_enabled
+        checked["pi_pulse_guard_enabled"] = pi_pulse_guard_enabled
         validate_pi_parameters(session, zone, checked)
 
         try:
