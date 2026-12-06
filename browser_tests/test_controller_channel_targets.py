@@ -108,7 +108,9 @@ def test_wrong_channels_are_refused_reported_and_removable(
     orphaned = page.get_by_test_id("orphaned")
     expect(orphaned).to_contain_text("Wandanzeige Flur (alt) · Anzeige: Temperatur")
     expect(orphaned).to_contain_text("Feldname am Gerät: remote_temperature")
-    expect(orphaned).to_contain_text("beim Raum „Bad“ die Zuordnung als Aktor lösen")
+    # Stelle und Ausweg nennt der Grund selbst (Karte 4214B981, B4) -- ein Ausweg, nicht zwei.
+    expect(orphaned).to_contain_text("Nicht gesendet: Wandanzeige Flur (alt) ist in Zone „Bad“ als Aktor eingetragen")
+    expect(orphaned).to_contain_text("Ausweg: In der Gerätekarte die Linie „Bad: Heizbefehl → Wandanzeige Flur (alt)“ trennen")
     expect(orphaned).to_contain_text("wirkt wieder, sobald")
     _no_sideways_scroll(page)
     _shot(page, scheme, width, "kanal-ohne-platz",

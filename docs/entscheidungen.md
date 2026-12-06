@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Kiosk bei „Betriebsart Aus“: Frostschutz nennen, Wirkungsloses ausblenden
+
+Entscheidung: Kachel und Tafel nennen den Wert „Frostschutz“ statt „Soll“; die Tafel sagt
+„Frostschutz hält den Raum auf mindestens … °C“ (ohne verlässlichen Messwert nur „Frostschutz ab … eingestellt“). Plus/Minus, Vorziehen, Übersteuerung und ihr Aufheben
+fehlen dort, weil `domain/schedule.py` bei Betriebsart Aus immer den Frostschutz nimmt. Die
+Kachel hat ohne Heizanforderung keinen Punkt (`tileDot()`). Die Notbetriebs-Überschriften sagen
+„Fußboden 10 Min. an, 30 Min. aus“ und „(1 von 2 Messwerten)“; Betriebsseite und Meldungen
+behalten die Fachwörter. Der Status-Chip der Tafel steht immer unter dem Raumnamen.
+Grund: Dreimal „Aus“ neben bedienbaren Knöpfen ließ offen, was gilt (Karte E755E4A2).
+
 ## 2026-12-05 · Konzeptbilder tragen „Hier prüfen“ im SVG selbst
 
 Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
@@ -16,6 +26,15 @@ in `brand-ink` (Akzentfarbe, auf Textkontrast nachgeführt). Der gemeinsame Knop
 (`ui/button/button.svelte`, halbdurchsichtiger Ring) bleibt unverändert.
 Grund: Abnahme f-e1e82816 (1,7 : 1 im Dunkeln, nötig 3 : 1, WCAG 1.4.11). Eine Änderung am
 gemeinsamen Stil träfe alle Ansichten und ist nicht Teil dieser Karte.
+
+## 2026-12-05 · Rohe 5xx-Statuszeilen werden im API-Client ersetzt
+
+Entscheidung: Antwortet der Server mit 5xx ohne JSON-Meldung, setzt `fallbackDetail` in
+`frontend/src/lib/api.ts` „Der Server meldet einen Fehler (500).“; Meldungen des Servers bleiben.
+Beim Teilfehler im Block „Temperaturen je Modus“ gilt ein Wert ohne Antwort (Netz) als „unklar“,
+nicht als „nicht gespeichert“.
+Grund: Eine Stelle statt je Ansicht; „nicht“ wäre bei fehlender Antwort eine unbelegte Aussage
+(Karte D783E1E4).
 
 ## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
 

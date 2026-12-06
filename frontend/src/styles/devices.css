@@ -99,6 +99,15 @@
 .dm-kind-command { --dm-c: var(--dm-kind-command); }
 .dm-kind-unknown { --dm-c: var(--dm-kind-unknown); }
 .dm-wire { stroke: var(--dm-c, var(--dm-kind-unknown)); }
+/* Nachzeichnung über den Kacheln: nur dort zu sehen, wo die Linie sonst verdeckt wäre. */
+.dm-wire-ghost {
+  fill: none;
+  stroke: var(--dm-c, var(--dm-kind-unknown));
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.6;
+  pointer-events: none;
+}
 
 .dm-node {
   position: absolute;

@@ -244,7 +244,36 @@ def test_operating_mode_off_is_said_only_once(browser: Browser, live_server: Liv
     section = page.locator("section", has=page.get_by_role("heading", name="Auszustand"))
     expect(section.get_by_test_id("kiosk-status")).to_have_text("Betriebsart Aus")
     expect(section.get_by_text(re.compile(r"· Aus$"))).to_have_count(0)
-    expect(section.get_by_text("Frostschutz", exact=True)).to_be_visible()
+    # Karte E755E4A2, N1: klar sagen, was gilt; was bei „Aus“ nicht wirkt, steht nicht da.
+    expect(section.get_by_text("Frostschutz hält den Raum auf")).to_be_visible()
+    expect(section.get_by_text("Soll", exact=True)).to_have_count(0)
+    expect(section.get_by_role("button", name=re.compile("Sollwert Auszustand"))).to_have_count(0)
+    expect(section.get_by_role("button", name="Nächste Schaltung vorziehen")).to_have_count(0)
+    page.goto("/app/kiosk?ansicht=panel")
+    tile = page.get_by_test_id("kiosk-tiles").get_by_role("button", name=re.compile("Auszustand"))
+    expect(tile).to_contain_text("Frostschutz")
+    expect(tile).not_to_contain_text("Soll")
+    # N3: kein Kreis, den die Legende anders nennt.
+    expect(tile.locator(".kiosk-dot")).to_have_count(0)
+    context.close()
+
+
+def test_status_chips_sit_below_the_room_name_on_the_board(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    """Karte E755E4A2, N6: kurze und lange Chips stehen an derselben Stelle."""
+    plaintext = _issue(live_server, "Chiplage")
+    context = browser.new_context(
+        base_url=live_server.base_url, viewport={"width": 1280, "height": 900}
+    )
+    page = context.new_page()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=tafel")
+    name = page.get_by_role("heading", name="Chiplage").bounding_box()
+    chip = page.get_by_test_id("kiosk-status").bounding_box()
+    assert name is not None and chip is not None
+    assert chip["y"] >= name["y"] + name["height"]
+    assert abs(chip["x"] - name["x"]) < 1
     context.close()
 
 
