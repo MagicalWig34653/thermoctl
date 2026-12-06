@@ -10,6 +10,9 @@ from playwright.sync_api import Browser, Page, Route, expect
 
 from browser_tests.conftest import LiveServer
 from browser_tests.live_server import _live_server
+from browser_tests.seed import create_login_user
+
+READER_PASSWORD = "Klein-Kennwort-123"  # noqa: S105 -- ephemeral local database only
 
 pytestmark = pytest.mark.browser
 
@@ -101,7 +104,7 @@ def test_client_error_without_json_is_german(admin_page: Page) -> None:
     )
     admin_page.goto("/app/geraete/anlagenbild")
     state = admin_page.get_by_test_id("error-state")
-    expect(state).to_contain_text("nicht gefunden")
+    expect(state).to_contain_text("gibt es auf dem Server nicht")
     expect(state).not_to_contain_text("Not Found")
     expect(state).not_to_contain_text("HTTP 404")
     expect(state.get_by_role("button", name="Erneut versuchen")).to_be_visible()
@@ -160,3 +163,59 @@ def test_first_room_button_ends_in_the_create_dialog(empty_page: Page) -> None:
     expect(dialog.get_by_role("heading", name="Raum anlegen")).to_be_visible()
     old = "Es gibt noch keine Räume, die du sehen darfst."
     expect(empty_page.get_by_text(old)).to_have_count(0)
+
+
+@pytest.fixture
+def reader_page(browser: Browser, empty_server: LiveServer) -> Iterator[Page]:
+    """Ein Konto, das Räume sehen, aber keine anlegen darf (zone.read ohne zone.manage)."""
+    with empty_server.session() as session:
+        create_login_user(session, "nur-lesen", READER_PASSWORD, [("zone.read", None)])
+        session.commit()
+    context = browser.new_context(base_url=empty_server.base_url)
+    page = context.new_page()
+    page.goto("/app/login")
+    page.get_by_label("Benutzername").fill("nur-lesen")
+    page.get_by_label("Passwort", exact=True).fill(READER_PASSWORD)
+    page.get_by_role("button", name="Anmelden", exact=True).click()
+    page.wait_for_url(lambda url: "/login" not in url)
+    yield page
+    context.close()
+
+
+def test_account_without_create_right_gets_no_create_prompt(reader_page: Page) -> None:
+    reader_page.goto("/app/zeit/wochenplaene")
+    state = reader_page.get_by_test_id("empty-state")
+    expect(
+        state.get_by_role("heading", name="Noch kein Raum für dein Konto sichtbar")
+    ).to_be_visible()
+    expect(state).to_contain_text("Person, die die Anlage verwaltet")
+    expect(state.get_by_role("link")).to_have_count(0)
+    reader_page.goto("/app/uebersicht/raeume?neu=1")
+    expect(reader_page.get_by_role("heading", level=1, name="Räume")).to_be_visible()
+    expect(reader_page.get_by_role("dialog")).to_have_count(0)
+    expect(reader_page.get_by_role("button", name="Raum anlegen")).to_have_count(0)
+    expect(reader_page.get_by_text("Mit „Raum anlegen“")).to_have_count(0)
+
+
+def test_closing_the_auto_opened_dialog_drops_the_parameter(empty_page: Page) -> None:
+    empty_page.goto("/app/uebersicht/raeume?neu=1")
+    expect(empty_page.get_by_role("dialog")).to_be_visible()
+    empty_page.keyboard.press("Escape")
+    expect(empty_page.get_by_role("dialog")).to_have_count(0)
+    expect(empty_page).to_have_url(re.compile(r"/app/uebersicht/raeume$"))
+    empty_page.reload()
+    expect(empty_page.get_by_role("heading", level=1, name="Räume")).to_be_visible()
+    expect(empty_page.get_by_role("dialog")).to_have_count(0)
+
+
+def test_room_list_error_uses_the_shared_error_block(empty_page: Page) -> None:
+    empty_page.route(
+        "**/ui-api/rooms",
+        lambda route: route.fulfill(status=415, content_type="text/plain", body="x"),
+    )
+    empty_page.goto("/app/uebersicht/raeume")
+    state = empty_page.get_by_test_id("error-state")
+    expect(state).not_to_contain_text("Unsupported Media Type")
+    empty_page.unroute("**/ui-api/rooms")
+    state.get_by_role("button", name="Erneut versuchen").click()
+    expect(empty_page.get_by_test_id("error-state")).to_have_count(0)
