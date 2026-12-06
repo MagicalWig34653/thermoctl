@@ -56,7 +56,7 @@
   {#if query.failure}<div class="mb-3"><Notice tone="error">{query.failure.message}</Notice></div>{/if}
 
   {#if !query.data.zones.length}
-    <p class="text-muted-foreground">Noch keine Räume angelegt.</p>
+    <p class="text-muted-foreground">Noch kein Raum eingerichtet.</p>
   {/if}
   <div class="grid gap-4">
     {#each query.data.zones as z (z.zone_id)}

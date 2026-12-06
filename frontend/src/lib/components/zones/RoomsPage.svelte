@@ -9,7 +9,7 @@
   import LoadingState from '$lib/components/states/LoadingState.svelte';
   import { appHref } from '$lib/paths';
   import { formatCelsius } from '$lib/rooms/decimal';
-  import { istOf } from '$lib/rooms/logic';
+  import { EMPTY_ROOMS, istOf } from '$lib/rooms/logic';
   import { buildVisibleAreas } from '$lib/navigation';
   import { createResource } from '$lib/rooms/resource.svelte';
   import type { Rooms } from '$lib/rooms/types';
@@ -82,9 +82,13 @@
     <h1>Räume</h1>
     <p class="text-muted-foreground">Räume anlegen, umbenennen, sortieren und löschen.</p>
   </div>
-  {#if canCreate}
-    <Button onclick={openCreate} data-testid="room-create"><Plus aria-hidden="true" />Raum anlegen</Button>
-  {/if}
+  <!-- Platz für den Knopf bleibt reserviert: ob dieses Konto anlegen darf, weiß erst die Raumliste,
+       und die Kopfzeile soll beim Eintreffen der Antwort nicht springen. -->
+  <div class="flex min-h-10 min-w-40 items-start sm:justify-end">
+    {#if canCreate}
+      <Button onclick={openCreate} data-testid="room-create"><Plus aria-hidden="true" />Raum anlegen</Button>
+    {/if}
+  </div>
 </header>
 
 {#if notice}<div class="mb-4"><Notice tone="success">{notice}</Notice></div>{/if}
@@ -100,7 +104,7 @@
   {#if list.length === 0}
     <p class="text-muted-foreground" data-testid="rooms-empty">
       {canCreate
-        ? 'Noch keine Räume angelegt. Mit „Raum anlegen“ legst du den ersten an.'
+        ? `${EMPTY_ROOMS.title}. Mit „Raum anlegen“ legst du den ersten an.`
         : 'Noch kein Raum für dein Konto sichtbar. Vielleicht ist noch keiner angelegt oder keiner für dich freigegeben: Bitte die Person, die die Anlage verwaltet, darum.'}
     </p>
   {:else}

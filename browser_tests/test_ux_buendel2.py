@@ -208,7 +208,7 @@ def test_b1_notbetrieb_shows_no_actual_value_on_the_room_page(
         ist = page.get_by_test_id("ist")
         expect(ist).to_be_visible()
         _shot(page, "u19-ist", width, theme, "Hier prüfen: Im Notbetrieb steht bei „Ist“ kein Wert, nur „Kein aktueller Wert (Notbetrieb)“; zum Fühler gibt es eine Aussage.", full=False)
-        expect(ist).to_have_text("—°C")
+        expect(ist).to_have_text("—")
         expect(ist).not_to_contain_text("21,5")
         expect(page.get_by_test_id("measurement-line")).to_have_text("Kein aktueller Wert (Notbetrieb)")
     finally:
