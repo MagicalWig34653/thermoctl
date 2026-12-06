@@ -127,7 +127,7 @@ test('B9: ohne Anlegerecht gibt es keinen Knopf, auch wenn die Raumliste erreich
 test('B10: der 404-Text hat eine Anweisung und sagt, was fehlt', () => {
   const text = clientErrorText(404);
   assert.doesNotMatch(text, /Das wurde/);
-  assert.doesNotMatch(text, /Lade die Seite neu/);
+  for (const code of [404, 415, 400]) assert.doesNotMatch(clientErrorText(code), /Lade die Seite neu/);
   assert.match(text, /gibt es auf dem Server nicht/);
 });
 

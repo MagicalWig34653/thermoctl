@@ -19,7 +19,7 @@ const GENERIC_SERVER_DETAIL =
 
 /** Fehler 4xx ohne eigene Meldung (etwa von einem Proxy) in Alltagssprache. */
 export function clientErrorText(status: number): string {
-  const rest = 'Lade die Seite neu. Bleibt es so, sag der Person, die die Anlage betreut, Bescheid.';
+  const rest = 'Bleibt es so, sag der Person, die die Anlage betreut, Bescheid.';
   if (status === 401) return 'Die Sitzung ist abgelaufen. Bitte erneut anmelden.';
   if (status === 403) return 'Dafür fehlt die Berechtigung. Bitte die Person fragen, die die Anlage verwaltet.';
   if (status === 404) {
