@@ -2,6 +2,23 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Farbfeld zeigt die Fläche, Hellmodus von Purpur/Himmelblau/Koralle nicht schlechter als vor U15
+
+Entscheidung (Abnahme f-f42c7263 Runde 2, B1 Rest und B7): Das Farbfeld im Dialog „Darstellung“ zeigt die
+tatsächliche Akzentfläche des gerade gültigen Farbschemas (`presetTokens()`), nicht den Rohwert; im Dunkeln
+hebt sich damit jedes der 20 Felder mit mindestens 3 : 1 vom Dialoggrund ab (Indigo 4,16 statt 2,0; vorher
+vor U15 3,2). Im Hellmodus tragen drei Vorgabefarben einen Mindestkontrast gegen Weiß (`lightMin` in
+`ACCENTS`), die Fläche wird dazu zum Schwarz hin abgedunkelt: Purpur 3,96 (jetzt 4,13; U15 hatte 2,64),
+Himmelblau 3,2 (vorher 2,77, U15 1,67), Koralle 2,80 (U15 2,31). Haken und Schrift folgen der gezeigten Fläche.
+Grund: Der Eintrag vom selben Tag („schon vorher so“) stimmte für Purpur nicht; der Zielkonflikt
+„unterscheidbare Rohfarben“ gegen „Fläche hebt sich ab“ ist mit einer Fläche, die vom Rohwert abweicht,
+lösbar, ohne die in U15 gewählten Rohwerte zu ändern. Himmelblau liegt mit 3,2 statt 2,77, weil sonst die
+Fläche im Hellmodus zu nah an Cyan rückt (OKLab 0,066; Test).
+Offen, bewusst nicht angefasst: Im Hellmodus liegen Gelb (1,92), Limette (1,98), Cyan (2,43), Smaragd (2,54)
+und Bernstein (2,94) als Fläche unter 3 : 1; das war schon vor U15 so und ist keine Verschlechterung.
+Eine allgemeine 3-:-1-Regel im Hellmodus würde diese Farben sichtbar ändern (Gelb wird olivbraun) und ist
+eine Gestaltungsentscheidung für Lino (Frage am Board, Empfehlung: nicht ändern).
+
 ## 2026-12-06 · Akzentflächen im Dunkeln mindestens 3 : 1, Haken nach Kontrast, kein Platzhalter-Beispiel
 
 Entscheidung (Abnahme f-f42c7263): `accentTokens()` hellt die Akzentfläche (`--primary`) im Dunkelmodus
@@ -11,8 +28,9 @@ Indigo (1,70), dazu Braun, Schiefer und Violett (alle unter 3 : 1) und eigene Fa
 Darstellungsdialog nimmt Weiß oder Schwarz je nach Kontrast (`checkInk()`). Der technische Name in „Raum
 anlegen“ hat keinen Platzhalter mehr (er sah wie ein Wert aus); das Beispiel steht nur im Hinweis.
 Grund: Eine Regel statt eines Sonderwerts je Farbe. Verworfen: Indigo näher an Blau/Violett schieben
-(unter 0,075 OKLab, bricht den Unterscheidungstest). Offen: Im Hellmodus liegen Gelb, Limette, Himmelblau
-u. a. als Fläche unter 3 : 1 (schon vorher so); der Haken ist dort lesbar, die Fläche selbst nicht gefordert.
+(unter 0,075 OKLab, bricht den Unterscheidungstest). Der Satz „Hellmodus bleibt
+unverändert“ galt nur für diesen Eintrag und ist für Purpur, Himmelblau und Koralle überholt (siehe Eintrag
+oben: dort steht der Hellmodus-Kontrast).
 
 ## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
 

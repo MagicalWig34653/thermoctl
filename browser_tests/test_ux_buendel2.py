@@ -167,6 +167,44 @@ def test_u15_appearance_dialog_is_german_and_accents_are_distinct(
         page.context.close()
 
 
+_TO_RGB = """e => { const c = document.createElement('canvas').getContext('2d');
+  c.fillStyle = '#000'; c.fillStyle = getComputedStyle(e).backgroundColor; c.fillRect(0, 0, 1, 1);
+  return Array.from(c.getImageData(0, 0, 1, 1).data).slice(0, 3); }"""
+
+
+def _luminance(rgb: list[int]) -> float:
+    lin = [(v / 255 / 12.92) if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+# Abnahme f-f42c7263 Runde 2: gerenderte Farbe des Farbfelds gegen den Dialoggrund (B1 Rest) und
+# Hellmodus-Kontrast der Akzentfläche (B7); Soll: Dunkel mindestens 3 : 1, Hell nicht schlechter als vor U15.
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("width,height", SIZES)
+def test_b1_b7_swatch_and_fill_contrast(
+    browser: Browser, live_server: LiveServer, width: int, height: int, theme: str
+) -> None:
+    page = _login(browser, live_server, width, height, theme)
+    try:
+        page.goto("/app/")
+        page.get_by_label("Darstellung ändern").click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_be_visible()
+        ground = _luminance(dialog.evaluate(_TO_RGB))
+        floors = {"Purpur": 3.96, "Himmelblau": 2.77, "Koralle": 2.80} if theme == "light" else {}
+        for label in ["Indigo", "Braun", "Schiefer", *floors]:
+            swatch = dialog.get_by_label(label, exact=True)
+            lum = _luminance(swatch.evaluate(_TO_RGB))
+            if theme == "dark":
+                ratio = (max(lum, ground) + 0.05) / (min(lum, ground) + 0.05)
+                assert ratio >= 3, f"{label} dunkel {ratio:.2f}"
+            elif label in floors:
+                ratio = 1.05 / (lum + 0.05)
+                assert ratio >= floors[label] - 0.005, f"{label} hell {ratio:.2f}"
+    finally:
+        page.context.close()
+
+
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("width,height", SIZES)
 def test_u17_label_and_value_share_a_line(
