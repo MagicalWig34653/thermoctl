@@ -3,13 +3,16 @@
 Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 
-- **SNZB-02UL Hotfix 2 (Karte 4214B981):** Ein Fühler, der in keinem Raum hängt, lässt sich als
-  Admin (anlagenweit `device.read`) an die Anzeige eines Displays ziehen, das Messquelle seines Raums
-  ist; vorher kam „Quellgerät nicht gefunden.“, weil `require_readable_device` nur Geräte in einem Raum
-  kannte (gilt genauso für die Quelle auf „Bediengeräte“). Raumrechte bleiben auf ihre Räume begrenzt.
-  Die Ablehnungen nennen jetzt die Geräte und den nächsten Schritt, in der Sie-Form der Gerätekarte;
-  einem Admin ohne Rechte-Hinweis (er darf jeden Raum ändern), einem Raumverwalter mit. Tests:
-  `tests/test_display_channel_snzb02ul.py` (Abschnitt Hotfix 2), `browser_tests/test_display_hotfix2.py`.
+- **SNZB-02UL Hotfix 3 (Karte 4214B981):** Ein Display lässt sich mit einem Fühler verbinden, egal ob
+  einer von beiden einem Raum zugeordnet ist. Ein Admin (anlagenweit `device.manage`) verbindet auch
+  Display und Fühler, die beide in keinem Raum hängen; die Linie hängt dann an keinem Raum
+  (`Connection.zone_id` None), steht in Karte und Liste und ist nur mit anlagenweitem Recht sichtbar und
+  lösbar. Das Display wird dafür nicht in einen Raum gelegt: `may_be_written` lässt ein Gerät ohne
+  Bediengeräte-Rolle zu, wenn es nichts bewegt (keine `MOVING_CAPABILITIES`); ein Gerät, das etwas
+  bewegen kann, braucht die Rolle weiter, ein Aktor bekommt nie einen Schreibkanal. Ein Raumverwalter
+  verbindet weiter nur in seinen Räumen. Hotfix 2 davor: freier Fühler an ein Display mit Raum
+  (`require_readable_device` mit anlagenweitem Leserecht). Tests: `tests/test_display_channel_snzb02ul.py`
+  (Abschnitte Hotfix 2/3), `browser_tests/test_display_hotfix2.py`.
 
 - **Add-on zieht bei jeder Freigabe automatisch nach (Karte BFDDFB23):** `.github/workflows/addon.yml`
   startet nach erfolgreichem `Docker`-Lauf eines Tags `v*`, prüft, dass `ghcr.io/…/thermoctl:<version>`

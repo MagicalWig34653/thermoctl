@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Verbinden ohne Raum: Display und Fühler brauchen keinen Raum (SNZB-02UL Hotfix 3)
+
+Entscheidung: Mit anlagenweitem `device.manage` wird eine Anzeigelinie auch gespeichert, wenn weder
+Display noch Fühler einem Raum zugeordnet sind; es wird kein Raum erfunden, die Linie hängt an keinem
+(`zone_id` None) und ist nur mit anlagenweitem Recht sichtbar und lösbar. `may_be_written` verlangt die
+Bediengeräte-Rolle nur noch von Geräten, die etwas bewegen können (`MOVING_CAPABILITIES`); „nirgends
+Aktor“ gilt unverändert für alle. Die Ablehnung „hängen beide in keinem Raum“ bleibt nur für
+Raumverwalter. Ersetzt die Admin-Ablehnung aus Hotfix 2.
+Grund: Linos Ziel (Review AFCB2449): Geräte verbinden, egal ob sie einem Raum zugeordnet sind. Die
+Rolle war nur ein Umweg, um „schreibt nie auf einen Aktor“ zu sichern; ein Gerät ohne bewegende
+Fähigkeit bewegt mit einem Anzeigewert nichts, mit oder ohne Raum.
+
 ## 2026-12-06 · Anlagenweites Leserecht liest auch Geräte ohne Raum (SNZB-02UL Hotfix 2)
 
 Entscheidung: `require_readable_device` lässt bei anlagenweitem `device.read` jedes vorhandene

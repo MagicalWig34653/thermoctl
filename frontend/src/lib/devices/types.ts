@@ -68,11 +68,11 @@ export interface MapConnection {
   id: string;
   out_port: string | null;
   in_port: string | null;
-  zone_port: string;
+  zone_port: string | null;
   device_id: number;
   device_name: string;
   text: string;
-  zone_id: number;
+  zone_id: number | null;
   slot: string;
   editable: boolean;
   from_zone: boolean;

@@ -352,28 +352,66 @@ def test_an_admin_docks_the_room_temperature_to_the_display_that_measures_the_ro
     assert _channels(session, eink) == [("remote_temperature", "write", "zone_temperature", world.b.id, None)]
 
 
-def test_a_display_and_a_sensor_both_in_no_room_name_both_and_the_next_step(
+def test_an_admin_connects_a_display_and_a_sensor_that_both_hang_in_no_room(
     angemeldeter_client: object, world: World, session: Session
 ) -> None:
-    """Linos Meldung 1, Admin: Weder Display noch Fühler hängen in einem Raum. Die Meldung nennt
-    beide Geräte, die tatsächliche Ursache ohne Rechte-Andeutung und den nächsten Schritt -- in
-    der Sie-Form der Gerätekarte und ohne „Linie“ (die Listenansicht hat keine)."""
+    """Hotfix 3, Linos Ziel: Verbinden geht, egal ob die Geräte einem Raum zugeordnet sind.
+    Weder Display noch Fühler hängen in einem Raum; der Admin verbindet trotzdem. Die Linie
+    steht in Karte und Liste, lässt sich lösen, und der Wert geht hinaus."""
     eink = _snzb(session, "Sonoff Display")
     fuehler = _free_sensor(session)
-    refused = _fehler(
-        _connect(angemeldeter_client, f"dev-{fuehler.id}-temperature", property_port_id(eink.id, "remote_temperature")),
-        422, "connection_rejected",
-    )
-    # Der Ausgang heißt so wie in Liste und Karte.
-    graph = _call(angemeldeter_client, "GET", "/ui-api/devices/map").json()  # type: ignore[arg-type]
-    word = _port(graph, f"dev-{eink.id}-temperature")["label"]
-    assert refused["detail"] == (
-        "„Sonoff Display“ und „aqara-flur“ hängen beide in keinem Raum. "
-        f"Verbinden Sie zuerst „Sonoff Display“ ({word}) mit der „Messquelle“ eines Raums "
-        "oder wählen Sie statt des Fühlers die „Raumtemperatur“ eines Raums als Quelle."
-    ), refused
-    _assert_sie_form(refused["detail"])
+    out_port, in_port = f"dev-{fuehler.id}-temperature", property_port_id(eink.id, "remote_temperature")
+
+    check = _call(angemeldeter_client, "GET", "/ui-api/devices/map/check",  # type: ignore[arg-type]
+                  params={"from_id": out_port, "to_id": in_port}).json()
+    assert check["ok"] is True, check
+    response = _connect(angemeldeter_client, out_port, in_port)
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("remote_temperature", "write", "sensor_temperature", None, fuehler.id)]
+    assert _roles(session, eink) == set()  # kein Raum erfunden
+
+    line = _line(angemeldeter_client, in_port)
+    assert (line["out_port"], line["editable"], line["zone_id"]) == (out_port, True, None)
+    assert line["display_status"]["state"] != "not_sent", line  # type: ignore[index]
+
+    gone = _call(angemeldeter_client, "POST", "/ui-api/devices/map/disconnect",  # type: ignore[arg-type]
+                 {"connection_id": line["id"]})
+    assert gone.status_code == 200, gone.text
     assert _channels(session, eink) == []
+
+
+@pytest.mark.anyio
+async def test_a_display_in_no_room_gets_the_value_of_a_sensor_in_no_room(
+    session: Session, world: World
+) -> None:
+    """Der Versand: Ein Display ohne Raum bekommt den Wert wie eines mit Raum."""
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    fuehler = _free_sensor(session)
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=fuehler.id)
+    _reading(session, fuehler, "21.4", JETZT - timedelta(minutes=1))
+    recorder = Recorder()
+    await _send_controller_channels(session, recorder, PublicationState(), "zigbee2mqtt", JETZT)
+    assert recorder.messages == [
+        ("zigbee2mqtt/eink-bad/set", {"remote_temperature": 21.4, "remote_sensors_state": "enable"}, False)
+    ]
+
+
+def test_a_room_manager_cannot_see_a_line_between_devices_in_no_room(
+    angemeldeter_client: object, client_als: Als, world: World, session: Session
+) -> None:
+    """Die Linie ohne Raum gehört dem anlagenweiten Recht: Ein Raumverwalter sieht und löst sie nicht."""
+    eink = _snzb(session, "Sonoff Display")
+    fuehler = _free_sensor(session)
+    in_port = property_port_id(eink.id, "remote_temperature")
+    assert _connect(angemeldeter_client, f"dev-{fuehler.id}-temperature", in_port).status_code == 200  # type: ignore[attr-defined]
+    client = _manage(client_als, world.a)
+    assert not [c for c in _map(client)["connections"] if c["in_port"] == in_port]  # type: ignore[attr-defined]
+    channel_id = session.scalar(select(ControllerChannel.id).where(ControllerChannel.device_id == eink.id))
+    refused = _call(client, "POST", "/ui-api/devices/map/disconnect", {"connection_id": f"chan-{channel_id}"})
+    assert refused.status_code == 404, refused.text
+    assert len(_channels(session, eink)) == 1
 
 
 def test_a_source_the_viewer_may_not_read_is_named_with_the_next_step(
@@ -1286,7 +1324,7 @@ def test_a_display_that_became_an_actuator_says_not_sent_in_the_map(
     assert "Bad: Heizbefehl → eink-bad" in titles, titles
 
 
-def test_a_display_that_is_no_controller_anymore_says_not_sent(
+def test_a_display_that_lost_its_room_keeps_getting_the_value(
     client_als: Als, world: World, session: Session
 ) -> None:
     eink = _snzb(session)
@@ -1298,7 +1336,8 @@ def test_a_display_that_is_no_controller_anymore_says_not_sent(
     for row in session.scalars(select(ZoneDevice).where(ZoneDevice.device_id == eink.id)):
         session.delete(row)  # die Bediengeräte-Zuordnung ist weg, der Kanal blieb stehen
     session.flush()
-    assert _line(client, temp_in)["display_status"] == {"state": "not_sent", "text": NOT_SENT_NO_CONTROLLER}
+    # Hotfix 3: Ob das Display in einem Raum hängt, ändert nichts am Versand -- es bewegt nichts.
+    assert _line(client, temp_in)["display_status"]["state"] == "pending"  # type: ignore[index]
 
 
 def test_a_line_from_the_zone_temperature_or_setpoint_tells_its_state(
@@ -1345,6 +1384,10 @@ def test_display_state_names_why_nothing_is_sent(session: Session, world: World)
     assert display_state(session, channel, kind, JETZT, None).state == "pending"
     session.delete(controller)
     session.flush()
+    # Ohne Rolle bekommt ein Gerät, das nichts bewegt, den Wert weiter (Hotfix 3) ...
+    assert display_state(session, channel, kind, JETZT, None).state == "pending"
+    # ... eines, das etwas bewegen kann, nur als Bediengerät.
+    _with(session, eink, "switch")
     assert display_state(session, channel, kind, JETZT, None).text == NOT_SENT_NO_CONTROLLER
     _assign(session, world.b, eink, "actuator")
     assert display_state(session, channel, kind, JETZT, None).text == NOT_SENT_ACTUATOR

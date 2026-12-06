@@ -3,7 +3,7 @@
 Das E-Ink-Display ist Messquelle seines Raums; der Fühler, dessen Wert es anzeigen soll, hängt
 in keinem Raum. Als Admin endete die Linie mit „Quellgerät nicht gefunden.“, weil die Prüfung
 der Quelle nur Geräte in einem Raum kannte. Dazu der Fall, dass weder Display noch Fühler in
-einem Raum hängen: Die Meldung nennt beide und den nächsten Schritt.
+einem Raum hängen: Auch dann wird verbunden (Hotfix 3).
 
 Bilder entstehen nur mit `THERMOCTL_SHOT_DIR`.
 Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_display_hotfix2.py`.
@@ -108,12 +108,13 @@ def test_admin_docks_a_free_sensor_to_the_display_that_measures_the_room(
 @pytest.mark.parametrize(
     ("scheme", "width"), [("light", 1280), ("dark", 1280), ("light", 390), ("dark", 390)]
 )
-def test_display_and_sensor_in_no_room_name_both_and_the_next_step(
+def test_admin_connects_a_display_and_a_sensor_that_both_hang_in_no_room(
     browser: Browser, seeded: Seeded, scheme: Scheme, width: int
 ) -> None:
+    """Hotfix 3: Verbinden geht, egal ob die Geräte einem Raum zugeordnet sind."""
     with seeded.server.session() as db:
         db.execute(
-            delete(ControllerChannel).where(ControllerChannel.device_id == seeded.display_id)
+            delete(ControllerChannel).where(ControllerChannel.device_id == seeded.loose_display_id)
         )
         db.commit()
     page = _open(browser, seeded.server, scheme, width)
@@ -122,28 +123,26 @@ def test_display_and_sensor_in_no_room_name_both_and_the_next_step(
     second.select_option(property_port_id(seeded.loose_display_id, "remote_temperature"))
     form.get_by_role("button", name="Prüfen und verbinden").click()
 
-    notice = page.get_by_text("„Sonoff Display Küche“ und „Hue Küche“ hängen beide in keinem Raum.")
+    notice = page.get_by_text("Verbunden: Hue Küche")
     expect(notice).to_be_visible()
-    # Admin: die tatsächliche Ursache, kein Hinweis auf Rechte (Abnahme, B2), Sie-Form (B1),
-    # „Verbinden“ statt „Linie ziehen“ in der Listenansicht (N1).
-    expect(notice).not_to_contain_text("dürfen")
-    expect(notice).to_contain_text(
-        "Verbinden Sie zuerst „Sonoff Display Küche“ (Temperaturmessung) mit der „Messquelle“ "
-        "eines Raums oder wählen Sie statt des Fühlers die „Raumtemperatur“ eines Raums als Quelle."
-    )
+    expect(page.get_by_text("hängen beide in keinem Raum")).to_have_count(0)
+    row = page.get_by_test_id("connection-row").filter(has_text="Sonoff Display Küche")
+    expect(row).to_contain_text("Hue Küche")
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-h2-abgelehnt-kein-raum",
-        "Gerätekarte (Liste), als Admin: Display und Fühler hängen in keinem Raum – die Meldung "
-        "nennt beide Geräte, die Ursache ohne Rechte-Hinweis und den nächsten Schritt, in Sie-Form",
-        notice, block="center",
+        page, scheme, width, "snzb02ul-h3-ohne-raum-verbunden",
+        "Gerätekarte (Liste), als Admin: „Hue Küche“ und „Sonoff Display Küche“ hängen beide in "
+        "keinem Raum – trotzdem „Verbunden“, die Verbindung steht in der Liste",
+        row, block="center",
     )
     with seeded.server.session() as db:
-        assert db.scalar(
-            select(ControllerChannel.id)
+        channels = db.scalars(
+            select(ControllerChannel)
             .where(ControllerChannel.device_id == seeded.loose_display_id)
-        ) is None
-    # Die Ablehnung ist ein erwarteter 422, kein Browserfehler.
+        ).all()
+        assert [(c.property_name, c.source_device_id) for c in channels] == [
+            ("remote_temperature", seeded.other_sensor_id)
+        ]
     _no_errors(page)
 
 
