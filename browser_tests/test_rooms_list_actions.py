@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import Locator, Page, expect
 
 from browser_tests.conftest import LiveServer, sign_in
+from browser_tests.contrast import OUTLINE_CONTRAST
 from browser_tests.seed import create_login_user, create_schedule_zone
 
 pytestmark = pytest.mark.browser
@@ -104,3 +105,27 @@ def test_without_manage_rights_the_main_action_opens_the_room(
         page.keyboard.press("Escape")
     row.get_by_role("link", name="Raum Leserraum öffnen").click()
     expect(page).to_have_url(re.compile(rf"/app/raeume/{zone_id}$"))
+
+
+@pytest.mark.parametrize("accent", [None, "#92400e", "#eab308"])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_keyboard_focus_on_the_row_buttons_is_clearly_visible(
+    admin_page: Page, live_server: LiveServer, scheme: str, accent: str | None
+) -> None:
+    """WCAG 1.4.11: Fokusrahmen mindestens 3 : 1, auch mit dunkler oder heller Akzentfarbe."""
+    name = f"Fokus{scheme}{(accent or 'standard').lstrip('#')}".capitalize()
+    _room(live_server, name)
+    admin_page.emulate_media(color_scheme=scheme)  # type: ignore[arg-type]
+    if accent:
+        admin_page.add_init_script(f"localStorage.setItem('thermoctl-accent', '{accent}')")
+    admin_page.goto(LIST)
+    row = _row(admin_page, name)
+    main = row.get_by_role("button", name=f"Raum {name} bearbeiten")
+    menu = row.get_by_role("button", name=f"Weitere Aktionen für {name}")
+    # Per Tab dorthin, nur dann gilt :focus-visible so wie beim Menschen.
+    row.get_by_test_id("room-name").focus()
+    for button in (main, menu):
+        admin_page.keyboard.press("Tab")
+        expect(button).to_be_focused()
+        admin_page.wait_for_timeout(400)  # Knöpfe blenden Farben über (transition-all)
+        assert button.evaluate(OUTLINE_CONTRAST) >= 3
