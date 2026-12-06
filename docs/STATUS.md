@@ -2,7 +2,7 @@
 
 Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **SNZB-02UL Runde 3 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
+- **SNZB-02UL Runde 3 und 4 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
   haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
   `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
   `sensor_temperature`/`zone_temperature`/`zone_setpoint`, Feuchte-Anzeige `sensor_humidity`,
@@ -11,14 +11,18 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `remote_sensors_state` sagt `config_field_hint` dazu, dass `enable` von selbst mitgeht, wo
   `display_companions` es tut). Gerät ohne Anzeige-Eingang: wie ausgeliefert, ohne
   `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte Kanäle bleiben.
-  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel, dieselben Wörter wie die
-  Gerätekarte, Rohname klein als „Feldname am Gerät: …“), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
+  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel aus `FIELD_LABELS` in
+  `web/shared/controllers.py`, dort auch Temperatur, Luftfeuchtigkeit, Komfortgrenzen, Korrekturen und
+  „Fernwert anzeigen (ein/aus)“; unbekannt bleibt „Gerätefeld „…““; Rohname klein als „Feldname am
+  Gerät: …“; die Wertart steht deutsch, „Zahl (°C)“, ein unbekannter Rohtyp gar nicht: `typeDetail`), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
   Art bleibt mit Hinweis sichtbar, außer es ist gar nichts erlaubt -- dann nur `write_hint`),
   `range_text` („5 bis 95 %“, geschütztes Leerzeichen vor der Einheit) und je Kanal
   `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen
   darf). Gezeigt werden nur die Felder der gewählten Quelle; ein fester Wert fragt beim Zahlenfeld
   nur „Feste Zahl“, bei Auswahlwerten eine Auswahl, sonst nur „Fester Text“
-  (`frontend/src/lib/devices/channel-draft.ts`). Gerätekarte (Liste): Optionen „Gerät – Anschluss
+  (`frontend/src/lib/devices/channel-draft.ts`); solange er leer ist, bleibt „Speichern“ gesperrt und
+  ein grauer Hinweis sagt, was fehlt (`fixedValueMissing`, Regel wie `configure_channel`, das weiter ablehnt).
+  Gerätekarte (Liste): Optionen „Gerät – Anschluss
   (Eingang)“ mit „passt nicht · “ vorn (im zweiten Anschluss auch beim im ersten gewählten Anschluss
   selbst, `unfitForSecond` in `map-logic.ts`), „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
   zwei Knoten derselben Spalte ist gestrichelt über den Kacheln nachgezeichnet. „Nicht gesendet“
@@ -37,8 +41,13 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Bekannt: `get_session` (`auth/dependencies.py`) committet erst, nachdem die Antwort gesendet ist
   (FastAPI-Abhängigkeit mit `yield`, Standard-Scope „request“). Ein Client, der gleich danach neu
   lädt, kann den alten Stand lesen; der Browser-Test scheitert deshalb gelegentlich nach
-  „Verbinden“ (eigene Aufgabe). B8 (Nit): Raumknoten werden bei 390 px rechts abgeschnitten,
-  Ursache unverändert.
+  „Verbinden“ (eigene Aufgabe). Offen (Runde 4, B3, nicht gebaut): Bei 390 px
+  ist die Raumspalte der Karte in der Startansicht rechts abgeschnitten. Nicht Knoten oder Text,
+  sondern der Kartenrand: `readableView` (`frontend/src/lib/devices/geometry.ts`) beginnt bei
+  schmalem Container links oben im Mindestmaßstab 0,55, Fühler- und Raumspalte sind zusammen
+  2 · `NODE_W` + `gapX` = 646 Einheiten breit (`autoLayout`), also 16 + 646 · 0,55 ≈ 371 px bei
+  rund 356 px Platz; der Rest ist per Wischen erreichbar. Lösung braucht eine Entscheidung zum
+  Mindestmaßstab oder zum Spaltenabstand (Folgekarte).
 
 - **Kiosk-Restbefunde (Karte E755E4A2):** Bei „Betriebsart Aus“ steht „Frostschutz“ statt „Soll“,
   ohne Plus/Minus, Vorziehen und Übersteuerung, die Kachel ohne leeren Punkt. Notbetriebs-

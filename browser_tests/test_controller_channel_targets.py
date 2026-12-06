@@ -139,12 +139,18 @@ def test_wrong_channels_are_refused_reported_and_removable(
     expect(new).to_contain_text("Raumtemperatur von außen")
 
     kind.select_option("fixed")
-    new.get_by_role("button", name="Speichern").click()
-    expect(new).to_contain_text("Der feste Wert fehlt. Trage ihn")
+    # Ohne Zahl ist „Speichern“ gesperrt (Karte 4214B981, B5); die Sperre des Servers bleibt.
+    save = new.get_by_role("button", name="Speichern")
+    expect(save).to_be_disabled()
+    expect(new.get_by_test_id("fixed-missing")).to_have_text("Trage eine feste Zahl ein, dann lässt sich speichern.")
+    # Was der Server ablehnt, zeigt die Seite weiter am Feld: hier keine Zahl.
+    new.get_by_label("Feste Zahl").fill("warm")
+    save.click()
+    expect(new).to_contain_text("Bitte eine Zahl angeben.")
     expect(new.get_by_test_id("unsaved")).to_contain_text("Gespeichert ist: Nicht belegt")
     _no_sideways_scroll(page)
     _shot(page, scheme, width, "ablehnung",
-          valve + "abgelehntes Speichern – Grund, nächster Schritt und „Noch nicht gespeichert“.", new, block="center")
+          valve + "abgelehntes Speichern („warm“ ist keine Zahl) – Grund und „Noch nicht gespeichert“.", new, block="center")
 
     old.get_by_role("button", name="Kanal entfernen").click()
     expect(dialog).to_contain_text("Kanal an „Heizkörperthermostat Bad“ entfernen?")

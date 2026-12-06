@@ -8,7 +8,8 @@ Luftfeuchtigkeit an der Temperatur-Anzeige), Stand je Anzeigelinie, Seite „Bed
 Runde 3: „Bediengeräte“ mit denselben Namen, Regeln und Standzeilen wie die Gerätekarte; die
 Liste nennt das Gerät in jeder Option, „passt nicht“ vorn, „Trennen“ je Zeile an derselben Stelle;
 die Anzeigelinie bleibt auf der Karte sichtbar, auch wo sie hinter einer Kachel verläuft.
-Runde 4: der im ersten Anschluss gewählte Anschluss trägt im zweiten „passt nicht“.
+Runde 4: der im ersten Anschluss gewählte Anschluss trägt im zweiten „passt nicht“; Alltagsnamen
+auch für Einstellungen und was ankommt; „Speichern“ gesperrt, solange ein fester Wert leer ist.
 Bilder entstehen nur mit `THERMOCTL_SHOT_DIR` (Leiste „Hier prüfen: …“, Ziel gerahmt).
 
 Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_display_channel.py`.
@@ -434,6 +435,21 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(comfort.get_by_test_id("write-hint")).not_to_contain_text("Bediengeräte")
     expect(comfort.get_by_role("button", name="Speichern", exact=True)).to_be_disabled()
     expect(comfort.get_by_label("Feste Zahl")).to_have_count(0)
+    # Runde 4 (B4): Alltagsnamen auch für die Einstellungen, der Rohname klein darunter.
+    expect(comfort.get_by_test_id("field-title")).to_have_text("Komfortbereich: untere Temperatur")
+    expect(comfort.get_by_test_id("raw-name")).to_have_text(
+        "Feldname am Gerät: comfort_temperature_min"
+    )
+    expect(
+        controller.locator('[data-testid="channel-write"][data-property="remote_sensors_state"]')
+        .get_by_test_id("field-title")
+    ).to_have_text("Fernwert anzeigen (ein/aus)")
+    # Was ankommt: deutscher Titel, Wertart auf Deutsch, Leerzeichen vor „·“.
+    reading = controller.locator('[data-testid="channel-read"][data-property="temperature"]')
+    expect(reading.get_by_test_id("field-title")).to_have_text("Temperatur · Zahl (°C)")
+    expect(reading.get_by_test_id("raw-name")).to_have_text("Feldname am Gerät: temperature")
+    expect(controller).not_to_contain_text("numeric")
+    expect(controller).not_to_contain_text("Gerätefeld „")
     expect(writes.first).to_be_visible()
     _no_sideways_scroll(page)
     _shot(
@@ -444,10 +460,16 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         temperature, block="start",
     )
     _shot(
+        page, scheme, width, "snzb02ul-r4-a-bediengeraete-ankommt",
+        "„Bediengeräte“, Was ankommt: Titel „Temperatur · Zahl (°C)“ (deutsch, Leerzeichen vor "
+        "„·“, kein „numeric“), darunter klein „Feldname am Gerät: temperature“",
+        reading, block="center",
+    )
+    _shot(
         page, scheme, width, "snzb02ul-r4-a-bediengeraete",
-        "„Bediengeräte“: comfort_temperature_min unbelegt („Nicht belegt“), die Auswahl bietet nur "
-        "„Fester Wert“; Hinweis „Einstellung des Geräts, kein Anzeigewert … Dieses Feld nimmt nur "
-        "einen festen Wert an.“ ohne Verweis auf diese Seite; Speichern gesperrt",
+        "„Bediengeräte“: Titel „Komfortbereich: untere Temperatur“ statt „Gerätefeld "
+        "„comfort_temperature_min““, Rohname klein darunter; unbelegt, Auswahl nur „Fester Wert“, "
+        "Speichern gesperrt",
         comfort, block="center",
     )
     # Fester Wert gewählt: Das Zahlenfeld fragt nur nach einer Zahl.
@@ -455,14 +477,24 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(comfort.get_by_label("Feste Zahl")).to_be_visible()
     expect(comfort.get_by_label("Fester Text")).to_have_count(0)
     expect(comfort.get_by_role("combobox", name="Quellgerät", exact=True)).to_have_count(0)
-    expect(comfort.get_by_role("button", name="Speichern", exact=True)).to_be_enabled()
+    # Runde 4 (B5): Ohne Zahl bleibt Speichern gesperrt, ein grauer Hinweis sagt, was fehlt.
+    save = comfort.get_by_role("button", name="Speichern", exact=True)
+    missing = comfort.get_by_test_id("fixed-missing")
+    expect(save).to_be_disabled()
+    expect(missing).to_have_text("Trage eine feste Zahl ein, dann lässt sich speichern.")
     _no_sideways_scroll(page)
     _shot(
         page, scheme, width, "snzb02ul-r4-a-bediengeraete-fest",
-        "„Bediengeräte“: comfort_temperature_min mit gewähltem „Fester Wert“ – nur „Feste Zahl“ "
-        "(Zahlenfeld, kein „Fester Text“), Speichern frei",
+        "„Bediengeräte“: „Komfortbereich: untere Temperatur“ mit „Fester Wert“, „Feste Zahl“ "
+        "leer – „Speichern“ gesperrt, darüber grau „Trage eine feste Zahl ein, dann lässt sich "
+        "speichern.“",
         comfort, block="center",
     )
+    comfort.get_by_label("Feste Zahl").fill("18")
+    expect(save).to_be_enabled()
+    expect(missing).to_have_count(0)
+    comfort.get_by_label("Feste Zahl").fill("")
+    expect(save).to_be_disabled()
     # Schalter der Anzeige: Auswahl statt Freitext; der Hinweis sagt, was von selbst mitgeht.
     switch = controller.locator(
         '[data-testid="channel-write"][data-property="remote_sensors_state"]'

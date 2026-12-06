@@ -177,3 +177,76 @@ test('der Hinweis am Kanal wiederholt die Standzeile nicht, nur was darüber hin
   assert.equal(at('Hinweis.', null), 'Hinweis.');
   assert.equal(at(null, status), null);
 });
+
+// -- Runde 4 (Karte 4214B981, B4): der Feldtitel ohne englischen Rohtyp ------------------------
+
+import { readFileSync } from 'node:fs';
+import { valueTypeLabel, typeDetail } from '../src/lib/devices/channel-draft';
+
+test('die Wertart steht auf Deutsch, nie als Rohwert „numeric“', () => {
+  assert.equal(valueTypeLabel('numeric'), 'Zahl');
+  assert.equal(valueTypeLabel('binary'), 'Ein/Aus');
+  assert.equal(valueTypeLabel('enum'), 'Auswahl');
+  assert.equal(valueTypeLabel('text'), 'Text');
+  // Unbekannt: kein englischer Rohwert im Titel, dann lieber gar keine Wertart.
+  assert.equal(valueTypeLabel('composite'), null);
+});
+
+test('der Zusatz hinter dem Feldtitel: Wertart samt Einheit, ohne Einheit nur die Wertart', () => {
+  assert.equal(typeDetail(prop({ value_type: 'numeric', unit: '°C' })), '· Zahl (°C)');
+  assert.equal(typeDetail(prop({ value_type: 'enum', unit: null })), '· Auswahl');
+  assert.equal(typeDetail(prop({ value_type: 'composite', unit: '°C' })), '· (°C)');
+  assert.equal(typeDetail(prop({ value_type: 'composite', unit: null })), null);
+});
+
+test('„Bediengeräte“ setzt den Zusatz mit Leerzeichen vor „·“ und zeigt den Rohtyp nicht', () => {
+  const page = readFileSync(new URL('../src/lib/components/devices/ControllersPage.svelte', import.meta.url), 'utf8');
+  // Svelte 5 streicht Leerzeichen am Anfang eines Elements: „temperature“· numeric“ (B4).
+  assert.doesNotMatch(page, /\{p\.value_type\}/);
+  assert.match(page, /\{p\.label\} <span[^>]*>\{detail\}<\/span>/);
+});
+
+// -- Runde 4 (Karte 4214B981, B5): ohne festen Wert kein Speichern ----------------------------
+
+import { fixedValueMissing } from '../src/lib/devices/channel-draft';
+
+test('„Fester Wert“ ohne Zahl: Speichern gesperrt, ein Hinweis sagt, was fehlt', () => {
+  const draft = channelDraft(undefined, 'write');
+  draft.kind = 'fixed';
+  assert.equal(canSaveChannel(draft, 'write', ['fixed'], 'number'), false);
+  assert.equal(fixedValueMissing(draft, 'number'), 'Trage eine feste Zahl ein, dann lässt sich speichern.');
+  draft.number = '   ';
+  assert.equal(canSaveChannel(draft, 'write', ['fixed'], 'number'), false);
+  draft.number = '18';
+  assert.equal(canSaveChannel(draft, 'write', ['fixed'], 'number'), true);
+  assert.equal(fixedValueMissing(draft, 'number'), null);
+});
+
+test('dasselbe für Text und Auswahl -- für jedes Feld mit fester Quelle, nicht nur ein Gerät', () => {
+  const draft = channelDraft(undefined, 'write');
+  draft.kind = 'fixed';
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'text'), false);
+  assert.equal(fixedValueMissing(draft, 'text'), 'Trage einen festen Text ein, dann lässt sich speichern.');
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'choice'), false);
+  assert.equal(fixedValueMissing(draft, 'choice'), 'Wähle einen festen Wert, dann lässt sich speichern.');
+  // Unbekannte Wertart: Der Server nimmt dort den Text (`fixed_text`), eine Zahl allein genügt nicht.
+  draft.number = '3';
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'both'), false);
+  draft.text = 'an';
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'text'), true);
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'choice'), true);
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'both'), true);
+});
+
+test('ohne „Fester Wert“ fehlt kein fester Wert', () => {
+  const draft = channelDraft(saved, 'write');
+  assert.equal(fixedValueMissing(draft, 'number'), null);
+  assert.equal(canSaveChannel(draft, 'write', ['sensor_humidity'], 'number'), true);
+});
+
+test('„Bediengeräte“ sperrt Speichern mit der Eingabeart des Felds und zeigt den Hinweis grau', () => {
+  const page = readFileSync(new URL('../src/lib/components/devices/ControllersPage.svelte', import.meta.url), 'utf8');
+  assert.match(page, /canSaveChannel\(v, 'write', p\.write_kinds, fixed\)/);
+  assert.match(page, /data-testid="fixed-missing"/);
+  assert.match(page, /<p class="m-0 text-sm text-muted-foreground" data-testid="fixed-missing">/);
+});
