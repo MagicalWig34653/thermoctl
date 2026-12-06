@@ -1339,6 +1339,40 @@ def test_a_fixed_value_on_a_display_setting_is_allowed(
     assert _channels(session, eink) == [("comfort_temperature_min", "write", "fixed", None, None)]
 
 
+FIXED_MISSING = "Der feste Wert fehlt. Trage ihn unter „Fester Text“ bzw. „Feste Zahl“ ein."
+
+
+@pytest.mark.parametrize(
+    ("prop", "extra"),
+    [
+        ("comfort_temperature_min", {}),  # Zahlfeld ohne Zahl
+        ("comfort_temperature_min", {"fixed_text": "18"}),  # Zahlfeld: ein Text ersetzt die Zahl nicht
+        ("remote_sensors_state", {}),  # Textfeld ohne Text
+        ("remote_sensors_state", {"fixed_text": "   "}),  # Textfeld, nur Leerzeichen
+        ("remote_sensors_state", {"fixed_number": "3"}),  # Textfeld: eine Zahl ersetzt den Text nicht
+    ],
+)
+def test_the_controllers_page_refuses_a_fixed_value_without_the_value(
+    client_als: Als, world: World, session: Session, prop: str, extra: dict[str, str]
+) -> None:
+    # Die Oberfläche sperrt „Speichern“ vorher (`fixedValueMissing`); die Sperre bleibt hier.
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    client = _manage(client_als, world.a)
+    refused = _fehler(_set(client, eink, prop, "fixed", **extra), 422, "channel_invalid")
+    assert refused["detail"] == FIXED_MISSING
+    assert _channels(session, eink) == []
+
+
+def test_a_fixed_number_of_zero_is_a_value(client_als: Als, world: World, session: Session) -> None:
+    # „0“ ist kein leerer Wert -- weder hier noch in der Oberfläche (`fixedValueMissing`).
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    saved = _set(_manage(client_als, world.a), eink, "comfort_temperature_min", "fixed", fixed_number="0")
+    assert saved.status_code == 200, saved.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("comfort_temperature_min", "write", "fixed", None, None)]
+
+
 def test_a_display_input_takes_only_the_values_of_its_kind(session: Session, world: World) -> None:
     from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
 
@@ -1444,7 +1478,10 @@ def test_the_controllers_page_names_display_inputs_rules_ranges_and_state_like_t
     # Feldtitel auf „Bediengeräte“: dieselben Wörter wie die Gerätekarte (Merge mit Karte 1EBA8B21).
     assert props["remote_temperature"]["label"] == "Anzeige: Temperatur"
     assert props["remote_humidity"]["label"] == "Anzeige: Luftfeuchtigkeit"
-    assert props["comfort_temperature_min"]["label"] == "Gerätefeld „comfort_temperature_min“"
+    # Runde 4 (B4): auch die übrigen Felder des E-Ink-Geräts mit Alltagsnamen statt Rohname.
+    assert props["comfort_temperature_min"]["label"] == "Komfortbereich: untere Temperatur"
+    assert props["temperature"]["label"] == "Temperatur"
+    assert props["remote_sensors_state"]["label"] == "Fernwert anzeigen (ein/aus)"
     assert (props["remote_temperature"]["write_kinds"], props["remote_temperature"]["write_hint"]) == (DISPLAY_TEMPERATURE_KINDS, None)
     assert (props["remote_humidity"]["write_kinds"], props["remote_humidity"]["write_hint"]) == (["sensor_humidity"], None)
     assert (props["comfort_temperature_min"]["write_kinds"], props["comfort_temperature_min"]["write_hint"]) == (["fixed"], CONFIG_FIELD)
@@ -1586,3 +1623,31 @@ def test_the_controllers_page_shows_no_state_of_a_zone_the_viewer_may_not_read(
         states[who] = channel["display_state"]
     assert states["a"] is None
     assert states["a+b"] is not None and "19,0" in states["a+b"]["text"]
+
+
+@pytest.mark.parametrize(
+    ("name", "label"),
+    [
+        ("temperature", "Temperatur"),
+        ("humidity", "Luftfeuchtigkeit"),
+        ("battery", "Batterie"),
+        ("linkquality", "Funkqualität"),
+        ("comfort_temperature_min", "Komfortbereich: untere Temperatur"),
+        ("comfort_temperature_max", "Komfortbereich: obere Temperatur"),
+        ("comfort_humidity_min", "Komfortbereich: untere Luftfeuchtigkeit"),
+        ("comfort_humidity_max", "Komfortbereich: obere Luftfeuchtigkeit"),
+        ("temperature_calibration", "Korrektur der Temperatur"),
+        ("humidity_calibration", "Korrektur der Luftfeuchtigkeit"),
+        ("remote_sensors_state", "Fernwert anzeigen (ein/aus)"),
+        # Runde 3: unverändert.
+        ("remote_temperature", "Anzeige: Temperatur"),
+        ("remote_humidity", "Anzeige: Luftfeuchtigkeit"),
+        # Unbekannt: der Rohname bleibt als Rückfall erhalten.
+        ("unbekannt_xy", "Gerätefeld „unbekannt_xy“"),
+    ],
+)
+def test_every_field_of_the_display_device_has_its_everyday_name(name: str, label: str) -> None:
+    # Karte 4214B981, B4: Eine eigene Tabelle der Erwartung, nicht `FIELD_LABELS` selbst.
+    from thermoctl.web.shared.controllers import field_label
+
+    assert field_label(name) == label

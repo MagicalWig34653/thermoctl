@@ -2,7 +2,7 @@
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import type { MapActions } from '$lib/devices/map-actions.svelte';
-  import { portOption, rejectionReason, undrawnConnections } from '$lib/devices/map-logic';
+  import { portOption, rejectionReason, undrawnConnections, unfitForSecond } from '$lib/devices/map-logic';
   import { loadPrefs, savePrefs } from '$lib/devices/storage';
   import type { DeviceMap, MapPort } from '$lib/devices/types';
 
@@ -30,8 +30,8 @@
   });
   const loose = $derived(undrawnConnections(map));
 
-  // Zweite Auswahl: passt der Anschluss nicht zum ersten, steht „passt nicht“ vorn in der Option.
-  const unfit = (p: MapPort) => first !== null && first.id !== p.id && rejectionReason(map, first, p) !== null;
+  // Zweite Auswahl: passt der Anschluss nicht zum ersten (auch der erste selbst), steht „passt nicht“ vorn.
+  const unfit = (p: MapPort) => unfitForSecond(map, first, p);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();

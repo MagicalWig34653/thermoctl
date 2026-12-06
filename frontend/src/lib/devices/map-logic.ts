@@ -37,6 +37,12 @@ export function rejectionReason(map: DeviceMap, from: MapPort, to: MapPort): str
   return at === undefined ? null : (map.reasons[at] ?? null);
 }
 
+/** Zweite Auswahl der Liste: Trägt `p` „passt nicht“, gemessen am ersten Anschluss? Ohne ersten
+ *  Anschluss passt alles; der erste selbst passt nie (Verbindung mit sich selbst). */
+export function unfitForSecond(map: DeviceMap, first: MapPort | null, p: MapPort): boolean {
+  return first !== null && rejectionReason(map, first, p) !== null;
+}
+
 /** Eine Linie, die auf der Karte gezeichnet wird (beide Anschlüsse bekannt und sichtbar). */
 export interface DrawnLine {
   id: string;
