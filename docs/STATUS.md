@@ -5,6 +5,54 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.
+- **SNZB-02UL Runde 3 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
+  haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
+  `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
+  `sensor_temperature`/`zone_temperature`/`zone_setpoint`, Feuchte-Anzeige `sensor_humidity`,
+  jedes andere Feld nur `fixed` (Grund `CONFIG_FIELD_REASON`, ortsneutral; die Gerätekarte hängt
+  „Einstellen lässt er sich auf der Seite „Bediengeräte“.“ an, `CONFIG_FIELD_IN_MAP`; am Schalter
+  `remote_sensors_state` sagt `config_field_hint` dazu, dass `enable` von selbst mitgeht, wo
+  `display_companions` es tut). Gerät ohne Anzeige-Eingang: wie ausgeliefert, ohne
+  `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte Kanäle bleiben.
+  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel, dieselben Wörter wie die
+  Gerätekarte, Rohname klein als „Feldname am Gerät: …“), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
+  Art bleibt mit Hinweis sichtbar, außer es ist gar nichts erlaubt -- dann nur `write_hint`),
+  `range_text` („5 bis 95 %“, geschütztes Leerzeichen vor der Einheit) und je Kanal
+  `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen
+  darf). Gezeigt werden nur die Felder der gewählten Quelle; ein fester Wert fragt beim Zahlenfeld
+  nur „Feste Zahl“, bei Auswahlwerten eine Auswahl, sonst nur „Fester Text“
+  (`frontend/src/lib/devices/channel-draft.ts`). Gerätekarte (Liste): Optionen „Gerät – Anschluss
+  (Eingang)“ mit „passt nicht · “ vorn, „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
+  zwei Knoten derselben Spalte ist gestrichelt über den Kacheln nachgezeichnet. „Nicht gesendet“
+  (Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.
+  Zusammen mit Karte 1EBA8B21 gilt beim Anlegen erst diese Regel, dann `source_problem` (nichts
+  an Geräte, die etwas bewegen; nur passende Einheit). Angeboten wird dieselbe Schnittmenge:
+  `offered_kinds` (Domäne) und `write_options` (`web/shared/controllers.py`) liefern `write_kinds`
+  und `write_hint`; der Grund der Anzeige-Regel geht im Hinweis vor. Der Grund „Nicht gesendet“
+  kommt für Gerätekarte, „Bediengeräte“ und Versand aus `write_block`; nur sichtbare Zonen stehen
+  darin beim Namen. Ist das Gerät einer Zone als Ausgang zugeordnet, nennt er Stelle und Ausweg (Linie
+  in der Gerätekarte trennen) und
+  bekommt keinen zweiten Ausweg angehängt; bei anderen Sperren folgt der nächste Schritt aus
+  `_next_step`. Auf „Bediengeräte“ steht der Grund einmal: in der Standzeile, der Hinweis am Kanal
+  nur mit dem, was darüber hinausgeht (`noteBeyondStatus`), samt „Kanal entfernen“.
+  Browser-Test `browser_tests/test_display_channel.py`.
+  Bekannt: `get_session` (`auth/dependencies.py`) committet erst, nachdem die Antwort gesendet ist
+  (FastAPI-Abhängigkeit mit `yield`, Standard-Scope „request“). Ein Client, der gleich danach neu
+  lädt, kann den alten Stand lesen; der Browser-Test scheitert deshalb gelegentlich nach
+  „Verbinden“ (eigene Aufgabe). B8 (Nit): Raumknoten werden bei 390 px rechts abgeschnitten,
+  Ursache unverändert.
+
+- **Kiosk-Restbefunde (Karte E755E4A2):** Bei „Betriebsart Aus“ steht „Frostschutz“ statt „Soll“,
+  ohne Plus/Minus, Vorziehen und Übersteuerung, die Kachel ohne leeren Punkt. Notbetriebs-
+  Überschriften in Worten, Chips der Tafel unter dem Raumnamen.
+- **Räume-Liste (UX U8, Karte C2585D11):** ohne „Sortierwert“; je Zeile eine Hauptaktion
+  („Bearbeiten“, ohne Verwaltungsrecht „Öffnen“), Zeitplan, Geräte, Datenfluss und Löschen im Menü
+  „…“. Der Sortierwert bleibt im Raumformular; `/ui-api/room-orders` ist entfernt.
+- **thermoctl-mcp für Mieter (Karte C6CECDCD):** Vorauswahl „Mieter“, alle 31 Werkzeuge mit
+  Mieterkonto geprüft (`tests/test_mcp_tenant.py`), Sperren eines Kontos widerruft Token und
+  OAuth, Hinweis bei der Zustimmung ([MCP-Server](mcp.md), „Mieterzugang“). **Offen:** Zugang
+  von außen (Identitätsnachweis am Proxy).
+
 - **Konzept Wand-Panel mit eigenem Display im WLAN des Dongle Max (Karte 5E4E7658, Fassung 4b vom 5.12.2026, nur Konzept, Variante vom Projektinhaber in Frage 76556C5D gewählt: Dongle-AP, Zigbee über Ethernet, USB für Strom und Rückfall):** [konzept-wandtablet.md](konzept-wandtablet.md). Hauptweg Sonoff NSPanel EU mit offener Firmware (ESPHome) über die vorhandene MQTT-Schnittstelle, zum Vergleich NSPanel Pro und Shelly Wall Display X2i (Android, Kiosk-Ansicht im Browser) und ein ESP32-S3-Panel 480 × 480 als Bankmuster; die Tablett-Linie bleibt Rückfall. **Netz (neu, Entscheidung des Projektinhabers im Review 26FC3E4D):** Die Panels kommen ins WLAN des Sonoff Dongle Max (Dauer-AP der Werksfirmware, ein Passwort je Wohnung, „Internet Connection“), der Dongle hängt per Ethernet (Zigbee über TCP, Panel-Netz) und USB-C (Strom, Zigbee-Rückfall) am CM5 (Fassung 4b nach der Notiz des Projektinhabers zu Review 4574EB2B), beide Netze Klasse B (Strecke `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/16`), ob der Dongle-AP zum Gateway routet, ist offen (M4), der Techniker erreicht über WireGuard und ein `/24`-Fenster je Gateway die Konsole des Dongles und nur bei Routing die Panels (M10), ein Neustart des Dongle-ESP32 unterbricht mit dem Panel-WLAN auch Zigbee (M6), das CM5-WLAN ist nur Client im Mieter-WLAN, Thread entfällt. Der zweite USB-WLAN-Stick entfällt und bleibt Rückfall: Vor dem ersten Panel müssen die Labormessungen M4, M5 und M6 (Weiterleitung NAT oder Routing, Erreichbarkeit samt Web-Konsole des Dongles, Zigbee über Ethernet neben dem AP) bestanden sein; fällt M4 oder M5 durch, gilt der Stick, fällt M6 über Ethernet durch, läuft Zigbee über USB. M7 und M8 laufen im Pilot. Weil sich die Panels einer Wohnung ein WLAN-Passwort teilen, empfiehlt das Konzept TLS für MQTT-Listener und Kiosk-Port. Neu zu bauen wären Panel-Konten am Broker, Konfigurationsnachricht, Seite „Wand-Panels“, Panel-Netz am Gateway (Firewall, DNS, TLS). Nichts davon ist umgesetzt, bestellt oder im Labor geprüft. Offen sind vier Fragen des Projektinhabers (Netzwerkkabel am Einbauort, Pilotgerät, offene Firmware, Neutralleiter); die Frage nach dem zweiten Stick ist beantwortet. Bewertung und Messplan im Gateway-Konzept, Abschnitt Dongle Max (Branch `docs/dongle-max-konzept`, Karte 71B7A377).
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
@@ -22,12 +70,14 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Heizanforderung). `/ui-api/rooms` liefert dazu `emergency.stage_label`, `/kiosk-api`
   `window_open_by_temperature` und `window_alarm` (nur ergänzt). Der Fenster-Alarm heißt auch in der
   Fensterzeile der Raumseite „vergessen“; die Raumkarte wiederholt das Kennzeichen im Notbetrieb nicht (Notsollwert und Fußbodentakt bleiben).
-- **Konzept ESP32-Wandpanel direkt an thermoctl (Fassung 2, 5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
-  PDF `docs/konzept-esp32-panel.pdf`, 27 Mockups 480 × 480 und 720 × 720 (dazu 2 Skizzen) unter `docs/bilder/esp32-panel/`. Nur Konzept,
-  nichts gebaut oder bestellt, **nichts entschieden**: sechs offene Fragen an den Projektinhaber (u. a. Befehle je Panel,
-  Sollwert in Schritten, Pilotgerät gegen das Preisziel unter 30 €, fühlbare Tasten über GPIO). Unter 30 € je Panel
-  kommt nur ein Guition aufputz mit Steckernetzteil; das vorgeschlagene Wandgerät P4-86 an 24 V liegt bei ≈ 74–86 €.
-  Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
+- **Konzept ESP32-Wandpanel direkt an thermoctl (Fassung 3b, 5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
+  PDF `docs/konzept-esp32-panel.pdf`, 29 Mockups 480 × 480 und 720 × 720, dazu die Entwurfsbilder der Seite „Wand-Panels“ (Rechner und 390 px)
+  (hell und dunkel) und 2 Skizzen unter `docs/bilder/esp32-panel/`. Nur Konzept, nichts gebaut oder bestellt, **nichts entschieden**:
+  sieben offene Fragen an den Projektinhaber (u. a. Befehle je Panel, Pilotgerät gegen das Preisziel unter 30 €, fühlbare Tasten,
+  Panelsperre in Aus und Notbetrieb abweichend vom Kiosk). Unter 30 € je Panel kommt nur ein Guition aufputz mit Steckernetzteil; das
+  vorgeschlagene Wandgerät P4-86 an 24 V liegt bei ≈ 74–86 €. Weg 1 der WLAN-Einrichtung (Improv per Bluetooth) geht nicht mit dem iPhone
+  (Quelle improv-wifi.com). Die freien GPIOs der ETH-2RO sind nicht dokumentiert. `tests/test_konzept_esp32_bilder.py` prüft Kontrast
+  und Widersprüche. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
   Offen: U4 und U7 bis U9 im Bericht.
@@ -86,7 +136,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (`DISPLAY_KIND_BY_PROPERTY`). Anzeigegerät heißt: mindestens ein solcher Eingang, und
   keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.
   Alle übrigen beschreibbaren Felder eines Anzeigegeräts (Kalibrierung, Komfortgrenzen, …) sind
-  technisch und mit „Kein Anzeigewert …“ gesperrt, vor und nach dem Andocken gleich. Die
+  technisch und mit „Einstellung des Geräts, kein Anzeigewert …“ gesperrt, vor und nach dem
+  Andocken gleich (Regel siehe Runde 3 oben). Die
   Sperre für Schreibkanäle erscheint dort nur, wenn das Gerät wirklich irgendwo
   Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der
   Temperatur-Anzeige wird mit „Passt nicht: … zeigt Temperatur, … liefert Luftfeuchtigkeit“ abgelehnt.
@@ -99,7 +150,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   sofern das Feld eine Einheit meldet), mit dem Grund im Klartext. Luftfeuchtigkeit geht dort
   zusätzlich nur an einen Anzeige-Eingang (`display_input_kind`, dieselbe Regel wie die Karte:
   `remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil
-  eines nur als Bediengerät eingetragenen Thermostats. Ein unbelegtes Schreibfeld steht dort auf
+  eines nur als Bediengerät eingetragenen Thermostats. Schon
+  gespeicherte Kanäle bleiben, die Prüfung greift beim Anlegen und Ändern. Ein unbelegtes Schreibfeld steht dort auf
   „Nicht belegt“; ohne gewählte Quelle bleibt Speichern gesperrt (`frontend/src/lib/devices/channel-draft.ts`).
   Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
   ein Schreibkanal des Bediengeräts (Rolle `controller` kommt automatisch dazu, nie `actuator`);
@@ -112,8 +164,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Jede Anzeigelinie der Karte zeigt ihren Stand (`display_state`, dieselben zwei Prüfungen, Feld
   `display_status` in `/ui-api/devices/map`, eigene Zeile in der Liste, Tooltip der Linie):
   „Angezeigt: 21,4 °C (Rückmeldung 08:05)“, „Gesendet: …, vom Gerät noch nicht bestätigt …“,
-  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist an anderer
-  Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
+  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist in einer
+  Zone Aktor (mit Ausweg, Runde 3), kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
   oder hängt an einem externen Zigbee2MQTT.
   Kein Abfragen im Hintergrund: der Stand gilt beim Laden der Karte.
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`
@@ -961,7 +1013,7 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
 
 ### REST, MCP und OAuth
 
-- **REST** `/api/v1/...` mit Bearer-Token (Presets Read-only/Read-write, `control.arm` in keinem, `control.disarm` für
+- **REST** `/api/v1/...` mit Bearer-Token (Presets Read-only/Read-write/Mieter, `control.arm` in keinem, `control.disarm` für
   `force_dry_run`); jeder Endpunkt steht in `docs/api.md` (Wächtertest). **MCP** (Werkzeuge in `docs/mcp.md`, Zahl per
   Test geprüft) per stdio oder HTTP (`THERMOCTL_MCP_MODE` = `off` Vorgabe / `path` / `port`, `MCP_PATH`, `MCP_PORT`,
   `PUBLIC_URL`, `MCP_PUBLIC_URL`; Start bricht bei Fehlkonfiguration ab).

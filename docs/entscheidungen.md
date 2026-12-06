@@ -11,6 +11,50 @@ bereit (`missing`), Startet, Gestoppt, Fehler. Der Server liefert weiter die Cod
 Grund: Ein Ding, ein Wort (Karten 4FD7E1C2, 997F798B). „Nicht bereit“ trifft alle Fälle von
 `missing` (Adresse oder halbe Zugangsdaten fehlen, Broker oder Brücke antworten nicht); „Nicht
 verbunden“ widersprach dem Befund „Verbunden, aber die Brücke meldet sich nicht“ (Abnahme).
+## 2026-12-05 · Kiosk bei „Betriebsart Aus“: Frostschutz nennen, Wirkungsloses ausblenden
+
+Entscheidung: Kachel und Tafel nennen den Wert „Frostschutz“ statt „Soll“; die Tafel sagt
+„Frostschutz hält den Raum auf mindestens … °C“ (ohne verlässlichen Messwert nur „Frostschutz ab … eingestellt“). Plus/Minus, Vorziehen, Übersteuerung und ihr Aufheben
+fehlen dort, weil `domain/schedule.py` bei Betriebsart Aus immer den Frostschutz nimmt. Die
+Kachel hat ohne Heizanforderung keinen Punkt (`tileDot()`). Die Notbetriebs-Überschriften sagen
+„Fußboden 10 Min. an, 30 Min. aus“ und „(1 von 2 Messwerten)“; Betriebsseite und Meldungen
+behalten die Fachwörter. Der Status-Chip der Tafel steht immer unter dem Raumnamen.
+Grund: Dreimal „Aus“ neben bedienbaren Knöpfen ließ offen, was gilt (Karte E755E4A2).
+
+## 2026-12-05 · Konzeptbilder tragen „Hier prüfen“ im SVG selbst
+
+Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
+`docs/bilder/esp32-panel/`, nicht in einem Wegwerf-Skript beim PNG-Rendern.
+`tests/test_konzept_esp32_bilder.py` prüft das.
+Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
+
+## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
+
+Entscheidung: Sichtbar ist je Zeile „Bearbeiten“ (ohne `zone.manage` „Öffnen“); Zeitplan, Geräte,
+Datenfluss und Löschen liegen im Menü „Weitere Aktionen“ (`DropdownMenu` aus Bits UI, Tastatur und
+Fokusrückgabe inklusive). Der Raumname bleibt als Überschrift der Zeile verlinkt. Der Sortierwert
+steht nur noch im Raumformular, der dafür allein genutzte Endpunkt `/ui-api/room-orders` ist entfernt.
+Grund: UX U8 (Karte C2585D11); die Seite dient der Verwaltung, fünf gleichrangige Aktionen
+verdeckten die wichtige, und ein Endpunkt ohne Aufrufer wäre ein toter Pfad.
+
+## 2026-12-05 · Mieterwechsel heißt Konto sperren; Sperren widerruft Token dauerhaft
+
+Entscheidung (Auftrag, Karte C6CECDCD): Kein eigener „Mieterwechsel“-Vorgang. Das Sperren
+eines Kontos (`set_user_active(False)` → `oauth.revoke_account_access`) widerruft alle seine
+API-/MCP-Token, OAuth-Refresh-Familien und offenen Codes, für jedes Konto. Kiosk-Token bleiben
+(kein MCP-Zugang, eigene Verwaltung).
+Grund: Es ist die vorhandene Handlung beim Auszug; vorher waren Token nur für die Dauer der
+Sperre wirkungslos und lebten beim Aktivieren wieder auf. Folge: Auch ein vorübergehend
+gesperrtes Konto muss seine Token neu ausstellen.
+
+## 2026-12-05 · Vorauswahl „Mieter“ hakt auch raumbezogene Rechte an
+
+Entscheidung: „Mieter“ (`token_presets.TENANT`) nimmt raumbezogene Grants mit; Read-only und
+Read-write bleiben bei anlagenweiten. Der MCP-Server beantwortet `revert_change` für Räume, an
+denen das Token weder Lese- noch Schreibrecht hat, wie eine unbekannte Nummer.
+Grund: Ein raumbeschränktes Konto bekäme sonst ein leeres Token; die Rechtemeldung verriet
+Raumnummer und Art fremder Änderungen. Offen: Der Zugang von außen (Identitätsnachweis am
+Proxy) ist nicht entschieden ([MCP-Server](mcp.md), „Mieterzugang“).
 
 ## 2026-12-05 · Fenster-Alarm heißt „vergessen“; eine Notbetriebs-Aussage je Raumkarte
 

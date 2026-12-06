@@ -1,6 +1,6 @@
 # Konzept: Günstiges ESP32-Wandpanel direkt an thermoctl
 
-Planungsstand 5.12.2026, **Fassung 2** nach der Abnahme (ersetzt die Fassung vom 5.12. mittags; geändert: Tasten-Kandidaten geprüft, Preis gegen das Ziel unter 30 €, Kontrast, neun weitere Zustandsbilder, Seitenpunkte, Schriftgrößen 720). Karte C9797F38. **Nur Konzept:** kein Code, nichts bestellt, nichts eingebaut. Preise sind Listen- oder Straßenpreise vom Recherchetag, mit Quelle, und vor einer Beschaffung neu zu prüfen.
+Planungsstand 5.12.2026, **Fassung 3b** nach der dritten Abnahme (ersetzt Fassung 3; geändert: jedes Bild mit „Hier prüfen“-Zeile und Legende, Bild „abgelehnt“ als Frostschutz, Sperre in Aus und Notbetrieb als Abweichung vom Kiosk beschrieben, Seite „Wand-Panels“ in Handygröße. Fassung 3 änderte gegenüber Fassung 2: Kontrast „Neu koppeln“, Tasterprüfung auf der Bestellliste, Betriebsart im Raumbild sichtbar (Aus, Notbetrieb), klarer Satz bei „Zu viele Eingaben“, Erststart mit Hotspot-Passwort am Bildschirm, nächste Schaltung am 480er-Raumbild, eigenes Bild der Seite „Wand-Panels“, Web-Bluetooth-Vermerk mit Quelle). Karte C9797F38. **Nur Konzept:** kein Code, nichts bestellt, nichts eingebaut. Preise sind Listen- oder Straßenpreise vom Recherchetag, mit Quelle, und vor einer Beschaffung neu zu prüfen.
 
 Dieses Konzept ist die **Vertiefung von Weg 1 („MQTT für ESP32-Panels“)** aus dem [Wand-Panel-Konzept, Fassung 4b](https://github.com/MagicalWig34653/thermoctl/blob/t3/wandtablet-steuerungskonzept/docs/konzept-wandtablet.md) (Karte 5E4E7658) und benutzt das Panel-Netz aus dem [Dongle-Max-Abschnitt des Gateway-Konzepts](https://github.com/MagicalWig34653/thermoctl/blob/docs/dongle-max-konzept/docs/konzept-hardware.md) (Karte 71B7A377). Beide liegen noch im Review und sind nicht auf `main`. Was dort entschieden oder vorgeschlagen ist, gilt hier unverändert und wird nur verwiesen: Panel-WLAN des Dongle Max als Variante (e), USB-WLAN-Stick als Rückfall (a), Klasse-B-Adressen, TLS am Panel-Listener, Messungen M1 bis M10 und Labortests L1 bis L8. Neu in diesem Konzept sind:
 
@@ -16,11 +16,11 @@ Das bestehende [Gateway-Konzept auf `main`](konzept-hardware.md) ist seit 4.12.2
 
 - **Ziel für Fleet und Mieter ist (B), direkt an thermoctl.** Ein Gateway ohne Home Assistant ist der Regelfall; (A) setzte für jede Wohnung eine zweite Anlage voraus, die wir betreiben müssten. (A) bleibt für Selbsthoster, die ohnehin Home Assistant haben, und kostet dort keine Zeile Arbeit, weil Discovery und Befehle schon existieren.
 - **Schnittstelle:** Das Panel **liest** die vorhandenen Zustandsthemen `thermoctl/zones/<id>/state/…` und eine neue, behaltene Konfigurationsnachricht `thermoctl/panel/<kennung>/config` (aus Fassung 4b). Es **schreibt** nur unter `thermoctl/panel/<kennung>/zones/<id>/command/…` drei Befehle: `setpoint_step` (hoch/runter), `boost`, `cancel_override`. Die Kennung im Topic erzwingt der Broker, so weiß thermoctl, **welches Panel** befiehlt, und prüft die Rechte dieses Panels wie beim Kiosk-Token.
-- **Rechte und Grenzen wie beim Kiosk:** Ein Panel ist ein Token der Art `panel` mit genau den Kiosk-Rechten je Zone (`zone.read`, `setpoint.write`, `override.create`, `override.cancel`). Der Sollwert geht in Schritten von 0,5 K über dieselbe Domänenfunktion wie am Kiosk (`set_setpoint`), Grenzen −20 bis 35 °C; das Panel schickt nie einen absoluten Wert.
-- **Firmware:** Eine ESPHome-Konfiguration je Gerätetyp, **ohne Geheimnisse im Abbild**. WLAN einmal per Improv (Bluetooth) oder Einrichtungs-Hotspot, danach ein **8-stelliger Kopplungscode** aus der Seite „Wand-Panels“, den man am Panel eintippt. Updates holt das Panel selbst vom Gateway (ESPHome „Managed Updates via HTTP Request“).
+- **Rechte und Grenzen wie beim Kiosk:** Ein Panel ist ein Token der Art `panel` mit genau den Kiosk-Rechten je Zone (`zone.read`, `setpoint.write`, `override.create`, `override.cancel`). Der Sollwert geht in Schritten von 0,5 K über dieselbe Domänenfunktion wie am Kiosk (`set_setpoint`), Grenzen −20 bis 35 °C; das Panel schickt nie einen absoluten Wert. Eine vorgeschlagene Abweichung: In Betriebsart Aus und im Notbetrieb sperrt das Panel die Bedienung, der Kiosk nicht (offene Frage 7).
+- **Firmware:** Eine ESPHome-Konfiguration je Gerätetyp, **ohne Geheimnisse im Abbild**. WLAN einmal per Improv (Bluetooth, nur Android oder Computer, **nicht iPhone**) oder über das Einrichtungs-WLAN des Panels (Passwort steht auf dem Panel-Bildschirm), danach ein **8-stelliger Kopplungscode** aus der Seite „Wand-Panels“, den man am Panel eintippt. Updates holt das Panel selbst vom Gateway (ESPHome „Managed Updates via HTTP Request“).
 - **Preisziel unter 30 € je Panel:** erreicht nur der **Guition ESP32-S3-4848S040 mit USB-C-Steckernetzteil** (rund 26–33 €, aufputz mit Kabel). Das Wandgerät mit Kleinspannung aus dem Verteiler (**Waveshare ESP32-P4-86-Panel-ETH-2RO**, 720 × 720) kostet rund **74–86 € je Panel** plus Elektrofachkraft und **verfehlt das Ziel um das 2,5- bis 3-Fache**; der NSPanel EU liegt bei 42–52 € plus 230-V-Anschluss. Abschnitt 4 rechnet das je Wohnung vor. **Vorschlag für den Pilot:** beide Klassen bauen (ETH-2RO an der Wand, Guition als günstiges Muster) und erst nach dem Messplan wählen; die Wahl ist Linos (offene Frage 2).
-- **Tasten:** Die „ESP32-P4 Smart 86 Box“ aus der Karte ist dieselbe Waveshare-Platine wie oben und hat nur BOOT und RESET. Die vier „physical buttons“ der ESPHome-Konfiguration Skirmantas-SK/esphome-projects sind im Code **Bildschirmknöpfe**, keine Taster (Abschnitt 4). Fühlbare Tasten gingen über **zwei Taster an freien GPIOs im Doppelrahmen** (frei laut Hersteller: GPIO2–5 und 21 an der 4B) oder über ein vorhandenes Zigbee-Bediengerät. Welche Variante, ist offene Frage 6; nichts davon ist festgelegt.
-- **Pilot-Bestellliste rund 130–155 €** (zwei Panels, Netzteile, Kleinteile), nichts bestellt. Vorbedingung bleibt wie in Fassung 4b: M4, M5 und M6 bestanden.
+- **Tasten:** Die „ESP32-P4 Smart 86 Box“ aus der Karte ist dieselbe Waveshare-Platine wie oben und hat nur BOOT und RESET. Die vier „physical buttons“ der ESPHome-Konfiguration Skirmantas-SK/esphome-projects sind im Code **Bildschirmknöpfe**, keine Taster (Abschnitt 4). Fühlbare Tasten gingen über **zwei Taster an freien GPIOs im Doppelrahmen** (frei laut Hersteller: GPIO2–5 und 21 an der 4B) oder über ein vorhandenes Zigbee-Bediengerät. Welche Variante, ist offene Frage 6; nichts davon ist festgelegt. Die Prüfung läuft auf der 4B, die dafür **auf der Bestellliste steht**; ob die ETH-2RO freie GPIOs hat, ist **nicht dokumentiert** (Doku-Seite 404, Shop 403 am 5.12.) und bleibt Schaltplan und Messung (E10).
+- **Pilot-Bestellliste rund 130–155 €** (zwei Panels, Netzteile, Kleinteile; mit Tasterprüfung auf der WIFI6-Touch-LCD-4B rund 170–200 €), nichts bestellt. Vorbedingung bleibt wie in Fassung 4b: M4, M5 und M6 bestanden.
 
 ## 1. Weg (A) über Home Assistant oder Weg (B) direkt an thermoctl
 
@@ -68,7 +68,7 @@ thermoctl/panel/panel-7f3a/zones/4/command/setpoint_step
 
 thermoctl/panel/panel-7f3a/result
 {"seq": 812, "zone": 4, "ok": false, "code": "rejected",
- "text": "Nicht übernommen: Betriebsart steht auf Aus."}
+ "text": "Nicht übernommen: Dieser Raum hat keinen Zeitplan."}
 ```
 
 `boost` und `cancel_override` tragen nur `{"seq": …}`. Die Konfigurationsnachricht ist JSON wie `thermoctl/matter/config`:
@@ -104,7 +104,7 @@ Namen stehen nur hier, nie im Topic (wie in [mqtt.md](mqtt.md) begründet). Bei 
 ### Grenzen und Plausibilität wie Kiosk und Oberfläche
 
 - **Schritt statt Wert.** Das Panel schickt nur `up` oder `down`; thermoctl rechnet vom gerade geltenden Sollwert aus 0,5 K weiter (`THERMOSTAT_STEP`, wie `/kiosk-api/rooms/<id>/setpoint-step`). Ein Panel mit veraltetem Bild kann so keinen Sprung auf einen alten Wert auslösen.
-- **Dieselbe Domänenfunktion, dieselben Grenzen.** `set_setpoint` mit `MINIMUM_TEMPERATURE_C` −20 °C und `MAXIMUM_TEMPERATURE_C` 35 °C ([`domain/modes.py`](../thermoctl/domain/modes.py)), Betriebsart Aus, Frostschutz und Notbetrieb wirken wie am Kiosk. Ein `DomainError` geht mit seinem Text als `result` zurück; danach meldet thermoctl den unveränderten Zustand neu, wie bei jedem MQTT-Befehl.
+- **Dieselbe Domänenfunktion, dieselben Grenzen.** `set_setpoint` mit `MINIMUM_TEMPERATURE_C` −20 °C und `MAXIMUM_TEMPERATURE_C` 35 °C ([`domain/modes.py`](../thermoctl/domain/modes.py)). thermoctl lehnt diesen Aufruf in Betriebsart Aus und im Notbetrieb heute nicht ab; was Panel und Kiosk dann zeigen, unterscheidet sich ([Betriebsart](#betriebsart)). Ein `DomainError` geht mit seinem Text als `result` zurück; danach meldet thermoctl den unveränderten Zustand neu, wie bei jedem MQTT-Befehl.
 - **Nur die führende Instanz** antwortet und führt aus ([self-hosting.md](self-hosting.md), Abschnitt 6d).
 - **Mengenbegrenzung je Panel:** höchstens 4 Befehle je Sekunde und 120 je Minute; darüber verwirft thermoctl mit `code: "rate_limited"`. Gedacht gegen ein klemmendes Touch, nicht als Sicherheitsgrenze.
 - **Unbekannte Zone, Zone ohne Recht, kaputtes JSON:** verworfen, `result` mit `code`, Eintrag im Log mit Panel-Kennung, nie mit Zugangsdaten.
@@ -139,7 +139,7 @@ Wichtig für den Betrieb: Die Regelung hängt **nie** am Panel. Ein Panel ohne V
 
 ![Ablauf der Kopplung eines ESP32-Panels](bilder/esp32-panel/kopplung.svg)
 
-1. **WLAN:** Beim ersten Start kennt das Panel kein Netz. Die Monteurin gibt das Passwort des Panel-WLANs per Improv über Bluetooth vom Telefon ein (L4 aus Fassung 4b) oder über den Einrichtungs-Hotspot des Panels. Das Passwort zeigt die Seite „Wand-Panels“ im Kopplungsfenster einmal an (wie in Fassung 4b).
+1. **WLAN (zwei Wege):** Beim ersten Start kennt das Panel kein Netz und zeigt zwei Wege ([Bild Erststart](#zustaende)). Beide richten das **Panel-Netz der Wohnung** ein, also das WLAN des Dongles; Name und Passwort zeigt thermoctl › Wand-Panels › „WLAN für Panels“ nur Berechtigten ([Bild](#wandpanels)). **Weg 1, Telefon mit Bluetooth (Improv):** auf Android oder am Computer in Chrome oder Edge [improv-wifi.com](https://www.improv-wifi.com/) öffnen, das Panel wählen, Name und Passwort des Panel-Netzes eintippen (L4 aus Fassung 4b). **Nicht mit dem iPhone:** die Seite nennt selbst „but not on your iOS device“ (Quellen unten); Improv per Bluetooth braucht nach ESPHome eine Bestätigung am Gerät (`authorizer`), hier die Berührung des Bildschirms. **Weg 2, Einrichtungs-WLAN des Panels:** das Panel öffnet ein eigenes WLAN „thermoctl-panel-<Kennung>“. Dessen **Passwort würfelt das Panel bei jedem Start neu und zeigt es nur auf seinem Bildschirm**; es steht weder im Abbild noch in thermoctl, thermoctl muss es nicht kennen und die Seite „Wand-Panels“ hat damit nichts zu tun. Wer vor dem Panel steht, sieht es; wer nur im Funkbereich ist, nicht. Ein ESPHome-Hotspot ohne eigenes Passwort wäre offen (ESPHome: Passwort „optional“), deshalb das Würfelpasswort. Auf der Seite des Panels (Captive Portal) wird danach das Panel-Netz der Wohnung eingetragen. Es gibt also **zwei verschiedene Passwörter**: das des Panel-Netzes (aus thermoctl) und das Einrichtungs-Passwort (vom Panel-Bildschirm); der **Kopplungscode** (Schritt 2) hat mit beiden nichts zu tun.
 2. **Code:** Auf der Seite „Wand-Panels“ wählt eine berechtigte Person Name, Räume und „darf bedienen“ und bekommt einen **8-stelligen Kopplungscode**, 10 Minuten gültig, einmal verwendbar, nur einmal angezeigt (wie das Kiosk-Token heute).
 3. **Eintippen:** Das Panel zeigt das Ziffernfeld ([Mockup](#mockups)); die Person tippt den Code ein.
 4. **Tausch:** Das Panel schickt den Code über TLS an `https://172.16.0.1:8443/panel-api/pair` (der Kiosk-Port ist der einzige HTTP-Port, den das Panel-Netz erreicht). thermoctl stellt das Token aus, legt das Broker-Konto an und antwortet einmalig mit Kennung, Benutzername und Passwort. Der Code ist danach verbraucht.
@@ -184,9 +184,9 @@ Die Wörter sind die des Kiosks („Heizanforderung“, „Im Ziel“, „Keine 
 | ![Kopplung 480](bilder/esp32-panel/480-kopplung-dunkel.svg) | ![Kopplung 720, hell](bilder/esp32-panel/720-kopplung-hell.svg) |
 | ![Keine Verbindung 480](bilder/esp32-panel/480-offline-dunkel.svg) | ![Keine Verbindung 720, hell](bilder/esp32-panel/720-offline-hell.svg) |
 
-Die Übersicht zeigt **vier Räume je Seite**, bei 480 und 720 gleich groß in Millimetern; das 720er-Panel ist nur schärfer. Gibt es mehr Räume, sagt die Kopfzeile „Räume 1–4 von 6“, und **Seitenpunkte** unten zeigen die Seiten; Wischen blättert. Schriftgrößen am 4″-Gerät (Kantenlänge rund 72 mm): Statuswort 16 px bei 480 bzw. 24 px bei 720 ≈ 2,4 mm, Soll ≈ 2,5 mm, Ist ≈ 5,7 mm; E9 prüft die Ablesbarkeit am Gerät. (Fassung 1 hatte bei 720 sechs Kacheln mit 1,6–1,8 mm Statusschrift; das ist verworfen.) Das 720er-Raumbild hat Platz für die nächste Schaltung. Dunkel ist die Vorgabe (ruhig in der Nacht), hell ist wählbar. Alle Werte sind Beispiele.
+Die Übersicht zeigt **vier Räume je Seite**, bei 480 und 720 gleich groß in Millimetern; das 720er-Panel ist nur schärfer. Gibt es mehr Räume, sagt die Kopfzeile „Räume 1–4 von 6“, und **Seitenpunkte** unten zeigen die Seiten; Wischen blättert. Schriftgrößen am 4″-Gerät (Kantenlänge rund 72 mm): Statuswort 16 px bei 480 bzw. 24 px bei 720 ≈ 2,4 mm, Soll ≈ 2,5 mm, Ist ≈ 5,7 mm; E9 prüft die Ablesbarkeit am Gerät. (Fassung 1 hatte bei 720 sechs Kacheln mit 1,6–1,8 mm Statusschrift; das ist verworfen.) Beide Raumbilder zeigen die **Betriebsart** (Automatik) und die **nächste Schaltung** („Nächste Schaltung 22:00 → Nacht 18,0 °C“), auch am 480er; der Knopf „Nächste Schaltung vorziehen“ sagt also, was dann gilt. Dunkel ist die Vorgabe (ruhig in der Nacht), hell ist wählbar. Alle Werte sind Beispiele.
 
-**Weitere Zustände und eine Layout-Alternative:**
+#### Weitere Zustände und eine Layout-Alternative
 
 | Zustand „leer“ | Layout-Variante „Liste“ statt Kacheln |
 | --- | --- |
@@ -200,6 +200,61 @@ Die Übersicht zeigt **vier Räume je Seite**, bei 480 und 720 gleich groß in M
 - **Ohne Rechte:** Raum mit `"control": false` zeigt Ist, Soll und Status, aber kein Plus, Minus und keine Knöpfe; die Zeile sagt warum.
 - **Fehler bei der Kopplung:** falscher Code mit Zahl der Restversuche; „Koppeln“ ist erst bei acht Ziffern aktiv.
 - **Layout:** Kacheln (Empfehlung) zeigen die Heizanforderung als Punkt und sind große Touch-Ziele; die Liste passt sechs Räume auf 480 × 480, hat aber kleinere Ziele (66 px Zeilenhöhe). **Empfehlung Kacheln**, Liste nur, wenn eine Wohnung mehr als vier Räume auf dem 480er-Panel zeigen soll.
+
+### Betriebsart im Raumbild: Aus, Frostschutz, Notbetrieb {#betriebsart}
+
+Die Betriebsart steht **vor** dem Drücken im Bild, nicht erst in der Fehlermeldung. Das Panel liest sie wie die Kiosk-Kachel aus `operating_mode` und der Notbetriebsstufe (Wörter aus Entscheidung 2026-12-05 in [entscheidungen.md](entscheidungen.md): „Betriebsart Aus“, „Notbetrieb“) und tauscht das Statuswort rechts oben aus.
+
+| Betriebsart Aus (dunkel) | Notbetrieb (hell) |
+| --- | --- |
+| ![Raum in Betriebsart Aus: Frostschutz 7,0 °C gilt, Plus und Minus grau umrandet](bilder/esp32-panel/480-raum-aus-dunkel.svg) | ![Raum im Notbetrieb: Fühler ohne Wert, Bedienung gesperrt](bilder/esp32-panel/480-raum-notbetrieb-hell.svg) |
+
+| Lage | Statuswort | Soll-Anzeige | Plus, Minus, Knöpfe |
+| --- | --- | --- | --- |
+| Automatik (Regelfall) | „Heizanforderung“, „Im Ziel“ … | Soll in Grad | bedienbar |
+| **Aus** | „Betriebsart Aus“ | „Soll · Frostschutz“ mit dem Frostschutz-Sollwert ([Glossar](glossar.md#frostschutz): bei Aus gilt Frostschutz vor Zeitplan und Übersteuerung) | nur Umriss, nicht drückbar; Zeile „Ändern nur in thermoctl › Küche.“ |
+| Frostschutz ohne Aus (z. B. kein Zeitplan) | „Frostschutz“, darunter „Kein Zeitplan hinterlegt“ (am Kiosk steht der Grund unter dem Soll) | „Soll · Frostschutz“ | wie Automatik; ohne Zeitplan lehnt „Nächste Schaltung vorziehen“ ab (Bild „Abgelehnt“) |
+| **Notbetrieb** | „Notbetrieb“, bei Fühlerausfall „Fühler ohne Wert, Ersatz misst“ | Soll grau, Ist „—“ | nicht drückbar, Zeile verweist auf thermoctl |
+
+**Hier weicht das Panel vom Kiosk ab.** So verhalten sich die beiden:
+
+| | Wand-Panel (Vorschlag) | Kiosk (heute im Code) |
+| --- | --- | --- |
+| Plus, Minus, Knöpfe in Aus und im Notbetrieb | grau, nicht drückbar | drückbar; gesperrt nur, während ein Aufruf läuft oder ohne Verbindung |
+| „+“ in Betriebsart Aus | nicht möglich | thermoctl nimmt an (`set_setpoint`) und ändert dabei den **Frostschutz-Sollwert des Raums**, dauerhaft |
+| „+“ im Notbetrieb | nicht möglich | thermoctl nimmt an und ändert den gerade geltenden Sollwert |
+
+Die Sperre wäre also eine **eigene Regel des Panels** nach dem Zustand, den es liest; thermoctl selbst lehnt in diesen Lagen über `set_setpoint` nicht ab (abgelehnt wird in Aus nur der befristete Sollwert, `temporary_setpoint`). Ob das Panel sperrt, ob es sich wie der Kiosk verhält oder ob beide gleich gesperrt werden, entscheidet Lino (offene Frage 7). Frostschutz ist laut Glossar ein Sollwert-Modus, kein eigener Wert der Betriebsart; das Bild „Abgelehnt“ zeigt ihn für den Raum ohne Zeitplan, das Aus-Bild trägt ihn als Soll.
+
+### Die Seite „Wand-Panels“ in thermoctl {#wandpanels}
+
+Hier entsteht der Kopplungscode; die Seite gehört zu „Personen & Zugänge“ neben den Kiosk-Zugängen. **Entwurf, nicht gebaut** (Teil 3 von Fassung 4b, Karte 5E4E7658, wird hier um Code, Panel-Netz und Liste ergänzt). Prüfen: Name, Räume und „darf bedienen“ wählen, „Kopplungscode erzeugen“, Code einmal sehen; WLAN für Panels; Liste mit Signal, Firmware, Widerrufen.
+
+![Seite Wand-Panels, hell: Formular, Kopplungscode, WLAN für Panels, Liste der gekoppelten Panels](bilder/esp32-panel/wand-panels-hell.svg)
+
+![Seite Wand-Panels, dunkel](bilder/esp32-panel/wand-panels-dunkel.svg)
+
+**Am Handy (390 px)**, so steht man beim Koppeln neben dem Panel. Die Karten stehen untereinander; die Rückfrage nennt die Folge, bevor widerrufen wird.
+
+| Übersicht, hell | Noch kein Panel, hell |
+| --- | --- |
+| ![Handy, Übersicht, hell](bilder/esp32-panel/wand-panels-390-hell.svg) | ![Handy, leer, hell](bilder/esp32-panel/wand-panels-390-leer-hell.svg) |
+
+| Code abgelaufen, hell | Rückfrage vor „Widerrufen“, hell |
+| --- | --- |
+| ![Handy, Code abgelaufen, hell](bilder/esp32-panel/wand-panels-390-abgelaufen-hell.svg) | ![Handy, Rückfrage, hell](bilder/esp32-panel/wand-panels-390-widerrufen-hell.svg) |
+
+| Übersicht, dunkel | Noch kein Panel, dunkel |
+| --- | --- |
+| ![Handy, Übersicht, dunkel](bilder/esp32-panel/wand-panels-390-dunkel.svg) | ![Handy, leer, dunkel](bilder/esp32-panel/wand-panels-390-leer-dunkel.svg) |
+
+| Code abgelaufen, dunkel | Rückfrage vor „Widerrufen“, dunkel |
+| --- | --- |
+| ![Handy, Code abgelaufen, dunkel](bilder/esp32-panel/wand-panels-390-abgelaufen-dunkel.svg) | ![Handy, Rückfrage, dunkel](bilder/esp32-panel/wand-panels-390-widerrufen-dunkel.svg) |
+
+- **Code:** 8 Ziffern, in der Mitte getrennt, 10 Minuten gültig, einmal verwendbar, wird nur beim Erzeugen angezeigt (wie das Kiosk-Token). Die Pause nach fünf falschen Codes steht dabei.
+- **WLAN für Panels:** Name und Passwort des Panel-Netzes der Wohnung, Passwort verdeckt bis „Anzeigen“. Das Einrichtungs-Passwort des Panels steht hier **nicht** (siehe Kopplung, Schritt 1).
+- **Liste:** je Panel Räume, Bedienrecht, Signalstärke, zuletzt gesehen, Firmware, „Widerrufen“ (löscht Token und Broker-Konto; das Panel zeigt dann „Nicht mehr gekoppelt“).
 
 ### Rückmeldung, Fehler, Laden, Update, Erststart {#zustaende}
 
@@ -226,13 +281,13 @@ Was zwischen dem Druck auf „+“ und der Antwort `result` (höchstens 5 s) zu 
 | ![Wird aktualisiert, 62 %](bilder/esp32-panel/480-update-hell.svg) | ![WLAN einrichten, zwei Wege](bilder/esp32-panel/480-erststart-dunkel.svg) |
 
 - **Wird gesendet:** Der Sollwert springt beim Druck sofort um 0,5 K und steht grau mit „wird gesendet …“ da; weitere Drücke zählen weiter. Kommt `ok`, wird er wieder voll dargestellt, „Übernommen“ steht 3 s da.
-- **Abgelehnt:** Der Text aus `result.text` erscheint, der Sollwert springt auf den alten Wert zurück.
+- **Abgelehnt:** Der Text aus `result.text` erscheint (Beispiel im Bild: „Dieser Raum hat keinen Zeitplan“ beim Vorziehen der nächsten Schaltung), der gedrückte Knopf bleibt umrandet, der Sollwert springt auf den alten Wert zurück. In Betriebsart Aus und im Notbetrieb kommt es am Panel nicht dazu, wenn die Bedienung dort wie vorgeschlagen gesperrt ist (Frage 7).
 - **Keine Antwort:** wie abgelehnt, aber mit „Nicht angekommen“; nichts wird nachgeschickt.
-- **Zu viele Eingaben:** Ab der Mengenbegrenzung (4 je Sekunde, 120 je Minute) nimmt das Panel keine Drücke mehr an und sagt, bis wohin gezählt wurde.
+- **Zu viele Eingaben:** Ab der Mengenbegrenzung (4 je Sekunde, 120 je Minute) zählt das Panel keine weiteren Drücke. Die bis dahin gezählten Schritte sind gesendet; der Sollwert steht grau mit „wird gesendet …“ da und der Satz sagt, welcher Wert gilt („Es gilt 21,5 °C“), sobald thermoctl bestätigt. Nach kurzer Pause geht es normal weiter.
 - **Laden:** „Verbinde mit thermoctl …“ höchstens 30 s, danach „Keine Verbindung“.
-- **Erststart:** Ohne WLAN nennt das Panel beide Wege (Improv per Bluetooth, Einrichtungs-Hotspot); danach folgt das Ziffernfeld.
+- **Erststart:** Ohne WLAN nennt das Panel beide Wege, jeweils für das Panel-Netz der Wohnung; Weg 2 zeigt das Würfelpasswort des Einrichtungs-WLANs auf dem Bildschirm. Danach folgt das Ziffernfeld für den Kopplungscode.
 
-Die Seite „Wand-Panels“ in thermoctl, auf der der Code entsteht, hat hier kein eigenes Bild; sie ist Teil 3 von Fassung 4b (Karte 5E4E7658), deren Review noch offen ist.
+Die Seite „Wand-Panels“, auf der der Code entsteht, hat ein eigenes Bild ([oben](#wandpanels)).
 
 ## 4. Hardware-Empfehlung
 
@@ -316,9 +371,10 @@ Das Ethernet des ETH-2RO wird **nicht** genutzt: Es gibt im Konzept kein Kabelne
 | Mean Well HDR-15-24, 24 V, 15 W, Hutschiene | 1 | 25,69 € netto (Bürklin) | [Bürklin](https://www.buerklin.com/en/Power-supply-24-VDC-630-mA-15-W-HDR-15-24/p/62C1514) |
 | Raspberry Pi 15 W USB-C-Netzteil, EU | 2 | 8,95 € je Stück (iFixit) | [iFixit](https://www.ifixit.com/en-eu/products/raspberry-pi-15w-usb-c-power-supply) |
 | USB-C-Messadapter (Spannung, Strom, Energie) | 1 | ca. 15 € | Schätzung |
+| nur bei Frage 6 = Taster, für E10: Waveshare ESP32-P4-WIFI6-Touch-LCD-4B (Prüfgerät für die Taster, USB-C aus einem der Netzteile) | 1 | 39,99 USD (≈ 34 €) | [Waveshare](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm?sku=31416) |
 | nur bei Frage 6 = Taster: zwei Kleinspannungs-Taster-Einsätze, 86er-Doppelrahmen, Leitung | 1 Satz | ca. 8–15 € | Schätzung |
 | 86er-Aufputzdose ≥ 33 mm Tiefe, Leitung 2 × 0,75 mm², Kleinteile | 1 Satz | ca. 10–15 € | Schätzung; Waveshare nennt ≥ 33 mm Dosentiefe ([CNX](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/)) |
-| **Summe** | | **ca. 130–155 €** (mit Tastern 140–170 €) | ohne Versand, Zoll und Elektrofachkraft |
+| **Summe** | | **ca. 130–155 €** (mit Tasterprüfung: 4B und Taster, 170–200 €) | ohne Versand, Zoll und Elektrofachkraft |
 
 Wechselkurs für die Umrechnung grob 1 USD ≈ 0,86 €; vor einer Bestellung neu rechnen. Der Dongle Max ist schon über die Gateway-Karte 4366C90C beschafft; für das Panel kommt nichts am Gateway dazu.
 
@@ -331,13 +387,13 @@ Vorbedingung wie in Fassung 4b: **M4, M5 und M6 bestanden** (Gateway-Messplan). 
 | E1 | Stromaufnahme und Versorgung | USB-C-Messadapter; ETH-2RO zusätzlich an 24 V aus HDR-15-24 | Leistung bei hell, gedimmt, dunkel gemessen; Klärung, ob die LCD-4B wirklich nur 5 V USB-C hat | beide | Labor |
 | E2 | Eigenerwärmung | Gerät 24 h an, Temperaturfühler 5 cm daneben und Gehäuse | Erwärmung ≤ 1 K am Fühler, sonst Abstandsregel für Raumfühler | P4 | Labor |
 | E3 | WLAN am Dongle-AP | Panel in 3, 8 und 12 m, eine und zwei Wände | Signalstärke ≥ −70 dBm am Einbauort; Wiederverbindung nach AP-Neustart < 60 s | beide | Labor, dann Pilot (P3) |
-| E4 | Schnittstelle | Panel gegen Listener mit TLS; Befehle, Ablehnung (Betriebsart Aus), fremde Zone, fremde Kennung, retained Befehl | angenommen/abgelehnt mit `result` binnen 1 s; fremde Zone und Kennung am Broker abgewiesen; retained Befehl verworfen | P4 | Labor |
+| E4 | Schnittstelle | Panel gegen Listener mit TLS; Befehle, Ablehnung (Raum ohne Zeitplan, Betriebsart Aus), fremde Zone, fremde Kennung, retained Befehl | angenommen/abgelehnt mit `result` binnen 1 s; fremde Zone und Kennung am Broker abgewiesen; retained Befehl verworfen | P4 | Labor |
 | E5 | Firmware ohne Geheimnisse | ein Abbild, zwei Panels, Kopplung per Code | beide gekoppelt ohne Neubau; Konto zur Laufzeit gesetzt (sonst eigene Komponente oder Rückfall Paket); falscher Code 5× ⇒ Sperre | beide | Labor |
 | E6 | OTA | Manifest am Gateway, Update nachts; Abbruch durch Strom aus mitten im Update | neue Fassung läuft; nach Abbruch startet die alte | P4 | Labor |
 | E7 | Offline | Broker stoppen, thermoctl stoppen, Dongle neu starten, Panel entkoppeln | Anzeigen wie Tabelle Offline-Verhalten; kein Befehl wird nachgeschickt | P4 | Labor |
 | E8 | Dauerlauf | 7 Tage, Panel bedient täglich, nachts dunkel | kein Neustart, freier Speicher stabil, kein Verbindungsverlust > 5 min | beide | Labor |
 | E9 | Ablesbarkeit und Bedienung | zwei Personen ohne Einweisung, Tageslicht und Nacht, 1 m und 2 m Abstand | Raum finden, Sollwert ändern, Übersteuerung aufheben ohne Hilfe; Statuswort (≈ 2,4 mm) aus 1 m lesbar | P4 | Pilot |
-| E10 | GPIO-Taster (nur bei Frage 6 = Taster) | zwei Taster an GPIO2/GPIO3 der WIFI6-Touch-LCD-4B, Pull-up, Entprellung 50 ms; freie GPIOs an ETH-2RO und Guition aus Schaltplan und Messung | jeder Druck genau ein `setpoint_step` mit `result` binnen 1 s; kein Auslösen beim Berühren des Rahmens; freie GPIOs je Platine belegt | 4B, dann ETH-2RO | Labor |
+| E10 | GPIO-Taster (nur bei Frage 6 = Taster) | Schritt 1: zwei Taster an GPIO2/GPIO3 der WIFI6-Touch-LCD-4B (steht auf der Bestellliste), Pull-up, Entprellung 50 ms. Schritt 2: Schaltplan und Pinout der ETH-2RO beim Hersteller anfordern und freie GPIOs am gelieferten Gerät messen | jeder Druck genau ein `setpoint_step` mit `result` binnen 1 s; kein Auslösen beim Berühren des Rahmens; für die ETH-2RO ist belegt, ob und welche GPIOs frei sind. **Sind keine frei, bleibt für das Wandgerät (c) Zigbee-Bediengerät oder (a) nur Touch** | 4B, dann ETH-2RO | Labor |
 
 Ergebnisse gehen als Messbericht an die Karte; erst danach wird über die Serie entschieden.
 
@@ -361,12 +417,14 @@ Keiner dieser Schritte berührt die Regellogik; Rechteprüfung und Adapter falle
 | 3 | Darf eine Elektrofachkraft im Pilot 24 V aus dem Verteiler zur Dose legen? | Ja für den Pilot; sonst S2 aufputz mit Steckernetzteil. |
 | 4 | Panel-Zertifizierungsstelle in Fleet (ein Abbild für alle Gateways)? | Ja; ohne sie braucht jedes Gateway ein eigenes Abbild oder das Konfigurationspaket. |
 | 5 | Eigener Befehlsteilbaum je Panel statt der vorhandenen Zonenbefehle (Abweichung von Fassung 4b)? | Ja, wegen Zuordnung und Rechteprüfung je Panel. |
-| 6 | Fühlbare Tasten: (a) nur Touch, (b) zwei Taster an freien GPIOs im Doppelrahmen, (c) Zigbee-Bediengerät daneben? | **(b) im Pilot an der 4B prüfen (E10)**, (c) als Rückfall ohne Firmware-Arbeit; (a), wenn niemand Tasten vermisst. |
+| 6 | Fühlbare Tasten: (a) nur Touch, (b) zwei Taster an freien GPIOs im Doppelrahmen, (c) Zigbee-Bediengerät daneben? | **(b) im Pilot an der 4B prüfen (E10, 4B steht auf der Bestellliste)**; für das Wandgerät ETH-2RO hängt es an deren Schaltplan (nicht dokumentiert), sonst (c) als Rückfall ohne Firmware-Arbeit; (a), wenn niemand Tasten vermisst. |
+| 7 | Betriebsart Aus und Notbetrieb: Das Panel sperrt Plus, Minus und Knöpfe, der Kiosk nicht (Abweichung; am Kiosk ändert „+“ in Aus den Frostschutz-Sollwert des Raums). (a) Nur das Panel sperrt, (b) Panel wie Kiosk drückbar, (c) Panel und Kiosk beide sperren? | **(c)**, mit Zeile „Ändern nur in thermoctl › Raum“ und eigener Karte für Kiosk und Domänenfunktion; bis dahin (a). So verstellt niemand unbemerkt den Frostschutz. |
 
 ## Quellen
 
 Abgerufen am 5.12.2026.
 
+- Einrichtung per Bluetooth: [Improv Wi-Fi](https://www.improv-wifi.com/) (Startseite, abgerufen 5.12.2026: „visit this page with Google Chrome or Microsoft Edge (but not on your iOS device)“, im Wortlaut „not on your iOS device“), [Improv BLE](https://www.improv-wifi.com/ble/) (optionale Bestätigung am Gerät, „like pressing a button“), [ESPHome Improv BLE](https://esphome.io/components/esp32_improv/) (`authorizer` Pflicht; der BLE-Stack braucht viel RAM, Abbruchgefahr neben vielen Komponenten, deshalb E5/E8), [MDN Web Bluetooth](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API) („not Baseline“, experimentell; die Browsertabelle war im Abruf nicht enthalten). **Ergebnis:** Die Vermutung „Weg 1 geht auf dem iPhone nicht“ ist durch die Improv-Seite selbst belegt, die Gründe nennt sie nicht; auf dem iPhone bleibt Weg 2. ESPHome-Hotspot: Passwort „optional“ ([ESPHome WiFi](https://esphome.io/components/wifi/), nach Zusammenfassung des Abrufs).
 - Tasten-Kandidaten: [Skirmantas-SK/esphome-projects, `esp32-p4-86-panel`](https://github.com/Skirmantas-SK/esphome-projects/tree/main/esp32-p4-86-panel) (README und `smart-box-v1.yaml`, Commit `a383afb99e`), [Waveshare-Doku 4B, GPIO-Tabelle und Steckplatz P3](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B), [CNX Software zur Smart 86 Box](https://www.cnx-software.com/2025/06/02/esp32-p4-smart-86-box-features-4-inch-square-touch-display-for-smart-home-and-iiot-applications/) (nur BOOT/RESET)
 - Waveshare ESP32-S3-Touch-LCD-4B: [Waveshare-Shop](https://www.waveshare.com/esp32-s3-touch-lcd-4b.htm) (33,99 USD laut Suchvorschau; die Seite selbst lieferte 403), [Schwestermodell S3-Touch-LCD-4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?sku=28154) (7–36 V)
 - Sonoff NSPanel EU: [Geizhals](https://geizhals.at/sonoff-nspanel-a2702970.html) (≈ 42–52 €), [billiger.de](https://www.billiger.de/pricelist/3996190132-sonoff-nspanel-smart-scene-wall-switch-schaltaktor-mit-display-und-touchpanel-wifi-wandschalter) (ab ≈ 44 €); Preise vom Suchergebnis, vor einer Beschaffung neu prüfen

@@ -625,6 +625,18 @@
           </section>
         {/if}
       {/each}
+      <!-- Eine Linie zwischen zwei Kacheln derselben Spalte (etwa Fühler → Anzeige) läuft hinter
+           den Kacheln und wäre unsichtbar: dieselben Kurven noch einmal gestrichelt darüber,
+           ohne Zeiger und ohne Vorlesetext (die Linie selbst trägt beides). -->
+      <svg class="dm-wires dm-wires-over" aria-hidden="true">
+        {#each lines as line (line.id)}
+          {@const a = anchorOf[line.out]}
+          {@const b = anchorOf[line.in]}
+          {#if a && b}
+            <g class={kindClass(line.kind)}><path class="dm-wire-ghost" data-line={line.id} d={curvePath(a, b)} /></g>
+          {/if}
+        {/each}
+      </svg>
     </div>
     <div class="dm-hud">
       {#if actions.notice}

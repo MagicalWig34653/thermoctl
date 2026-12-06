@@ -1,5 +1,7 @@
 # ruff: noqa: E501
 """Steuergeraete-Seite: Zonen-/Geraeteauswahl und Rechtepruefung -- geteilt von den /ui-api-Endpunkten."""
+from collections.abc import Iterable
+
 from fastapi import HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -19,6 +21,8 @@ from thermoctl.domain.principal import Principal
 from thermoctl.domain.wall_controller import seen_actions
 from thermoctl.domain.wall_controller_channels import (
     NOT_SENT_EXTERNAL,
+    allowed_write_kinds,
+    config_field_hint,
     may_be_written,
     offered_kinds,
     source_problem,
@@ -144,45 +148,66 @@ def channel_note(
     """Der Hinweis an einem gespeicherten Kanal, wenn er nicht tut, was er verspricht."""
     if channel.direction != "write":
         return None
-    blocked = write_block(session, device, channel.property_name, kind_code)
+    blocked = write_block(
+        session, device, channel.property_name, kind_code, _visible_zone_ids(session, principal, device)
+    )
     if blocked is None:
         return NOT_SENT_EXTERNAL if device.is_external_zigbee else None
-    return f"{blocked} {_next_step(session, device, principal)}"
+    return _explained(session, principal, device, blocked)
+
+
+def _actuator_zone_ids(session: Session, device: Device) -> list[int]:
+    return list(session.scalars(
+        select(ZoneDevice.zone_id).join(DeviceRole, DeviceRole.id == ZoneDevice.device_role_id)
+        .where(ZoneDevice.device_id == device.id, DeviceRole.code == "actuator")
+    ))
+
+
+def _visible_zone_ids(session: Session, principal: Principal, device: Device) -> set[int]:
+    """Die Aktor-Zonen des Geräts, die `principal` sehen darf -- nur sie nennt `write_block` beim Namen."""
+    return {
+        zone_id for zone_id in _actuator_zone_ids(session, device)
+        if has_permission(principal, "device.read", zone_id)
+    }
+
+
+def _explained(session: Session, principal: Principal, device: Device, blocked: str) -> str:
+    """Die Sperre mit dem nächsten Schritt. Beim Aktor nennt `write_block` Stelle und Ausweg
+    selbst (Karte 4214B981, B4) -- ein zweiter, anders lautender Ausweg daneben verwirrte."""
+    if _actuator_zone_ids(session, device):
+        return blocked
+    return f"{blocked} {_next_step(session, device)}"
 
 
 ASSIGNMENT_PAGE = "„Geräte → Geräte & Zuordnung“, „Zuordnung je Raum“"
 
 
-def _next_step(session: Session, device: Device, principal: Principal) -> str:
-    """Was man gegen die Sperre tun kann, und wo. Raumnamen nur, wo `principal` lesen darf."""
-    rooms = session.execute(
-        select(Zone.id, Zone.display_name)
-        .join(ZoneDevice, ZoneDevice.zone_id == Zone.id)
-        .join(DeviceRole, DeviceRole.id == ZoneDevice.device_role_id)
-        .where(ZoneDevice.device_id == device.id, DeviceRole.code == "actuator")
-        .order_by(Zone.display_name)
-    ).all()
-    if rooms:
-        names = ", ".join(
-            f"„{name}“" for zone_id, name in rooms
-            if has_permission(principal, "device.read", zone_id)
-        )
-        where = f" beim Raum {names}" if names else ""
-        return f"Ändern: unter {ASSIGNMENT_PAGE}{where} die Zuordnung als Aktor lösen."
+def _next_step(session: Session, device: Device) -> str:
+    """Was man gegen die Sperre tun kann, und wo (der Aktor hat seinen Ausweg schon, `_explained`)."""
     if not may_be_written(session, device):
         return f"Ändern: unter {ASSIGNMENT_PAGE} das Gerät wieder als Bediengerät zuordnen."
     return "Wird das Feld so nicht mehr gebraucht, den Kanal entfernen."
 
 
 def write_options(
-    session: Session, principal: Principal, device: Device, prop: DeviceProperty
+    session: Session, principal: Principal, device: Device, prop: DeviceProperty,
+    allowed_values: Iterable[str] = (),
 ) -> tuple[list[str], str | None]:
-    """Die angebotenen Quellen eines Schreibfelds und, wenn welche fehlen, der Grund."""
+    """Die angebotenen Quellen eines Schreibfelds und, wenn welche fehlen, der Grund.
+
+    Dieselbe Regel wie `configure_channel` (`offered_kinds`). Der Grund der Anzeige-Regel geht
+    vor: An einem Anzeigegerät ist ein übriges Feld eine Einstellung (`config_field_hint`).
+    """
     kinds = offered_kinds(session, device, prop)
     if not kinds:
         # Gesperrt ist dann schon der feste Wert: das Gerät selbst darf nichts bekommen.
-        blocked = write_block(session, device, prop.name, "fixed") or ""
-        return kinds, f"{blocked} {_next_step(session, device, principal)}"
+        blocked = write_block(
+            session, device, prop.name, "fixed", _visible_zone_ids(session, principal, device)
+        ) or ""
+        return kinds, _explained(session, principal, device, blocked)
+    _allowed, reason = allowed_write_kinds(session, device, prop.name)
+    if reason is not None:
+        return kinds, config_field_hint(prop.name, allowed_values)
     if set(kinds) - {"fixed"}:
         return kinds, None
     # Nur noch der feste Wert: Eine Temperatur steht für alle Fühler- und Raumwerte.
@@ -201,7 +226,7 @@ FIELD_LABELS = {
 
 
 def field_label(property_name: str) -> str:
-    return FIELD_LABELS.get(property_name, "Feld ohne deutschen Namen")
+    return FIELD_LABELS.get(property_name, f"Gerätefeld „{property_name}“")
 
 
 def _device_zone_ids(session: Session, device_id: int) -> set[int]:
