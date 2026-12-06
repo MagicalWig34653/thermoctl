@@ -80,14 +80,17 @@ export interface ImpactLine {
 
 /** Was mit dem Raum verschwindet, nur die Posten mit Inhalt. */
 export function impactLines(impact: DeleteImpact): ImpactLine[] {
-  const all: ImpactLine[] = [
-    { label: 'Schaltpunkte im Wochenplan', count: impact.schedule_points },
-    { label: 'Zuordnungen von Geräten', count: impact.devices },
-    { label: 'Temperaturen je Modus', count: impact.setpoints },
-    { label: 'Übersteuerungen', count: impact.overrides },
-    { label: 'Aufgezeichnete Regelentscheidungen', count: impact.shadow_decisions },
+  // [Anzahl, Einzahl, Mehrzahl]
+  const all: [number, string, string][] = [
+    [impact.schedule_points, 'Schaltpunkt im Wochenplan', 'Schaltpunkte im Wochenplan'],
+    [impact.devices, 'Gerätezuordnung', 'Gerätezuordnungen'],
+    [impact.setpoints, 'Temperatur je Modus', 'Temperaturen je Modus'],
+    [impact.overrides, 'Übersteuerung', 'Übersteuerungen'],
+    [impact.shadow_decisions, 'aufgezeichnete Regelentscheidung', 'aufgezeichnete Regelentscheidungen'],
   ];
-  return all.filter((line) => line.count > 0);
+  return all
+    .filter(([count]) => count > 0)
+    .map(([count, one, many]) => ({ label: count === 1 ? one : many, count }));
 }
 
 export function impactTotal(impact: DeleteImpact): number {
@@ -156,4 +159,10 @@ export function roomShortcuts(
   if (has('geraete', 'liste')) out.push({ label: 'Geräte', to: '/geraete/liste' });
   if (has('geraete', 'karte')) out.push({ label: 'Datenfluss', to: '/geraete/karte' });
   return out;
+}
+
+/** Beispiel und Hinweis zum technischen Namen im Dialog „Raum anlegen“ (UX U23). */
+export const ROOM_NAME_EXAMPLE = 'wohnzimmer';
+export function roomNameHint(limit: number): string {
+  return `Kurze Kennung, zum Beispiel ${ROOM_NAME_EXAMPLE}, höchstens ${limit} Zeichen. Der Anzeigename darf frei klingen.`;
 }
