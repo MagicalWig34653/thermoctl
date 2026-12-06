@@ -5,6 +5,18 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.
+- **PI-Impulsschutz (Karte 87E5B330):** Zonenschalter `pi_pulse_guard_enabled` (Vorgabe **aus**,
+  auch für bestehende Zonen, Migration `c4d8e2f6a1b3`; Raumtechnik → „PI-Regler (Beta)“ → „Impulsschutz“,
+  REST/MCP wie die übrigen PI-Parameter) gilt im Schattenlauf für C, A und B gemeinsam. Ob und
+  für welche Räume er gelten soll, entscheidet der Betreiber nach dem Review. `domain/pi_control.py` kennt Regel C (`surplus_block_k`): ab Ist ≥ Soll + k startet kein
+  Impuls, ein laufender endet nach seiner Mindestdauer, ein positiver Fensterrest verfällt,
+  Grund `pi_ueber_soll`. Regel A (`live_duty`): der Modulator rechnet mit dem Tastgrad des
+  Zyklus statt mit dem am Fensteranfang eingefrorenen (`pi_frozen_duty` zeigt dann den
+  aktuellen). Regel B (`pulse_credit`): ein neuer Impuls startet erst, wenn der Fensterrest die
+  Mindest-Impulslänge deckt (Mittelwert bleibt). Im Domänenaufruf Standard aus. Tests:
+  `tests/test_pi_pulse_guard.py`, `tests/test_shadow_run_pi_pulse_guard.py`, Simulation
+  `tests/test_pi_simulation.py` (keine Impulse über Soll + 0,1 K, Band nicht schlechter).
+  D (Vorsteuerung über Soll ausblenden) und E (nur Schattenbetrieb) offen.
 - **SNZB-02UL Runde 3 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
   haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
   `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
@@ -45,6 +57,10 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Kiosk-Restbefunde (Karte E755E4A2):** Bei „Betriebsart Aus“ steht „Frostschutz“ statt „Soll“,
   ohne Plus/Minus, Vorziehen und Übersteuerung, die Kachel ohne leeren Punkt. Notbetriebs-
   Überschriften in Worten, Chips der Tafel unter dem Raumnamen.
+- **Temperaturen je Modus, Fehlerfälle (Karte D783E1E4):** Das ungültige Feld ist 2 px rot
+  umrandet. Kommt beim Speichern nur ein Teil an, steht unten statt der Erfolgsmeldung z. B.
+  „Tag gespeichert, Nacht nicht.“ (ohne Antwort des Servers: „… unklar“). Ein 5xx ohne eigene
+  Meldung heißt in der ganzen Oberfläche „Der Server meldet einen Fehler (500).“
 - **Räume-Liste (UX U8, Karte C2585D11):** ohne „Sortierwert“; je Zeile eine Hauptaktion
   („Bearbeiten“, ohne Verwaltungsrecht „Öffnen“), Zeitplan, Geräte, Datenfluss und Löschen im Menü
   „…“. Der Sortierwert bleibt im Raumformular; `/ui-api/room-orders` ist entfernt.

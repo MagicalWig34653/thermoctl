@@ -314,6 +314,7 @@
       "6. Jede Funktion einschließlich Thermostat in der PWA aus- und wieder einschalten. Geräteliste, Reaktionszeit und eine mögliche Wiederherstellung der bisherigen Raumzuordnung bzw. Automationen festhalten. Dieselbe Kennung muss wieder erscheinen. Die Bridge muss gekoppelt bleiben.",
       "| PI-Regelung (Beta) eingeschaltet (`pi_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |",
       "| PI-Vorsteuerung Außentemperatur (Beta) eingeschaltet (`pi_feedforward_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |",
+      "| PI-Impulsschutz eingeschaltet (`pi_pulse_guard_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |",
       "| PI-Vorsteuerung Faktor (Beta) (`pi_feedforward_gain`) | — | nicht möglich | nicht möglich | nicht möglich |",
       "| Raumregelung (`climate`) | Thermostat / Thermostat | eingeschränkt · Thermostat | eingeschränkt · `climate` | eingeschränkt · Thermostat | Ist-/Solltemperatur, Heizbedarf, Aus und Heizen. Heizen setzt thermoctl auf Automatik. Das Matter-Sollwertrad legt eine befristete Übersteuerung an. Das MQTT-Sollwertrad ändert den Modus-Sollwert, sofern gerade ein Modus wirksam ist. Ist eine feste Übersteuerung wirksam, passt MQTT deren Zieltemperatur an. MQTT bietet Automatik und Manuell getrennt. Zeitpläne sind über PWA und REST konfigurierbar, dauerhafte Modus-Sollwerte zusätzlich über MQTT. |",
       "| Regelung scharf (`binary_sensor`, Anlage) | Contact Sensor / Boolean State | eingeschränkt · Kontakt offen bei unscharf | eingeschränkt · binärer Kontaktsensor | eingeschränkt · Kontakt offen bei unscharf | „Regelung unscharf“ ist eine reine Anzeige und kann die Anlage nicht schalten. Schaltfreigabe über die PWA oder REST `/api/v1/control/armed`. |",
@@ -737,6 +738,7 @@
       "thermoctl schreibt nur die gemessene Raumtemperatur (Istwert) an das Ventil, nie einen Sollwert und kein Ein/Aus. Zeitplan, Übersteuerung und Boost wirken auf dieses Ventil nicht; der Sollwert bleibt, wie er am Gerät eingestellt ist."
     ],
     "thermoctl/domain/zone_settings.py": [
+      "PI-Impulsschutz eingeschaltet",
       "PI-Regelung (Beta) eingeschaltet",
       "PI-Regelung (Beta) kann für diese Zone nicht eingeschaltet werden:",
       "PI-Vorsteuerung Außentemperatur (Beta) eingeschaltet",

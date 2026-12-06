@@ -129,6 +129,7 @@ export interface ParametersDraft {
     surplus_decay_factor: string;
     integral_separation_k: string;
     feedforward_enabled: boolean;
+    pulse_guard_enabled: boolean;
     feedforward_gain: string;
     feedforward_smoothing_hours: string;
   };
@@ -164,6 +165,7 @@ export function draftFromParameters(p: RoomParameters): ParametersDraft {
       surplus_decay_factor: toInput(p.pi.surplus_decay_factor),
       integral_separation_k: toInput(p.pi.integral_separation_k),
       feedforward_enabled: p.pi.feedforward_enabled,
+      pulse_guard_enabled: p.pi.pulse_guard_enabled,
       feedforward_gain: toInput(p.pi.feedforward_gain),
       feedforward_smoothing_hours: String(p.pi.feedforward_smoothing_hours),
     },
@@ -236,6 +238,7 @@ export function buildParametersPatch(p: RoomParameters, d: ParametersDraft): Par
     if (piDraft[name].trim() !== '' && !sameNumber(piDraft[name], piNow[name])) patch[name] = fromInput(piDraft[name]);
   }
   if (d.pi.feedforward_enabled !== p.pi.feedforward_enabled) patch.pi_feedforward_enabled = d.pi.feedforward_enabled;
+  if (d.pi.pulse_guard_enabled !== p.pi.pulse_guard_enabled) patch.pi_pulse_guard_enabled = d.pi.pulse_guard_enabled;
   if (d.window_temp_drop !== p.window_temp_drop_detection_enabled) {
     patch.window_temp_drop_detection_enabled = d.window_temp_drop;
   }
