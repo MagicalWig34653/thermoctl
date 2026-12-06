@@ -3,6 +3,8 @@
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { createDevicesClient } from '$lib/devices/client';
   import { edgeSentence, plantDiagram } from '$lib/devices/diagram';
@@ -32,9 +34,9 @@
 </header>
 
 {#if query.failure && !query.data}
-  <Notice tone="error">{query.failure.message}</Notice>
+  <ErrorState message={query.failure.message} busy={query.loading} onretry={() => query.load()} />
 {:else if !query.data}
-  <p class="text-muted-foreground" role="status">Wird geladen …</p>
+  <LoadingState />
 {:else}
   <div class="mb-4 flex flex-wrap items-center gap-3">
     <span

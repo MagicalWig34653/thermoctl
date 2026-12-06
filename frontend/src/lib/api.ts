@@ -8,6 +8,7 @@
 // einem unklaren Ergebnis könnte etwas an der Heizung doppelt auslösen.
 
 import { OFFLINE_WRITE_MESSAGE, classifyFailure } from './connection';
+import { errorDetail } from './states';
 
 export const CSRF_COOKIE = 'thermoctl_csrf';
 export const CSRF_HEADER = 'X-CSRF-Token';
@@ -87,7 +88,7 @@ async function errorBody(response: Response): Promise<ErrorBody> {
   try {
     const body = await response.json();
     return {
-      detail: typeof body?.detail === 'string' ? body.detail : fallbackDetail(response),
+      detail: typeof body?.detail === 'string' ? errorDetail(response.status, body.detail) : fallbackDetail(response),
       stale: body?.stale === true,
       code: typeof body?.code === 'string' ? body.code : null,
       field: typeof body?.field === 'string' ? body.field : null,
@@ -101,8 +102,7 @@ async function errorBody(response: Response): Promise<ErrorBody> {
 
 function fallbackDetail(response: Response): string {
   // Bei 5xx nie die rohe Statuszeile („Internal Server Error“) an Menschen zeigen.
-  if (response.status >= 500) return `Der Server meldet einen Fehler (${response.status}).`;
-  return response.statusText || `HTTP ${response.status}`;
+  return errorDetail(response.status, response.status >= 500 ? '' : response.statusText);
 }
 
 export function createApi(deps: ApiDeps) {
