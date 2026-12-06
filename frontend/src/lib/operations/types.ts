@@ -31,6 +31,7 @@ export interface PiParameters {
   surplus_decay_factor: string;
   integral_separation_k: string;
   feedforward_enabled: boolean;
+  pulse_guard_enabled: boolean;
   feedforward_gain: string;
   feedforward_smoothing_hours: number;
   eligible: boolean;
@@ -123,6 +124,7 @@ export interface ParametersPatch {
   pi_surplus_decay_factor?: string;
   pi_integral_separation_k?: string;
   pi_feedforward_enabled?: boolean;
+  pi_pulse_guard_enabled?: boolean;
   pi_feedforward_gain?: string;
   pi_feedforward_smoothing_hours?: string;
   window_temp_drop_detection_enabled?: boolean;

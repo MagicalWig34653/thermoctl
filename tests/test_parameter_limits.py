@@ -59,6 +59,7 @@ ZONE_TABLE: dict[str, tuple[str, str, str, str]] = {
     "pi_surplus_decay_factor": ("0.00", "1.00", "0.05", ""),
     "pi_integral_separation_k": ("0.0", "2.0", "0.1", "K"),
     "pi_feedforward_enabled": ("0", "1", "1", ""),
+    "pi_pulse_guard_enabled": ("0", "1", "1", ""),
     "pi_feedforward_gain": ("0.005", "0.050", "0.001", "1/K"),
     "pi_feedforward_smoothing_hours": ("1", "12", "1", "h"),
 }

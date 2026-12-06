@@ -158,6 +158,8 @@ class WriteControlParameters(BaseModel):
         default=Decimal("0.0"), ge=0, description=_range("pi_integral_separation_k")
     )
     pi_feedforward_enabled: bool = False
+    # Impulsschutz (Karte 87E5B330), ab Werk aus wie die Erweiterungen oben.
+    pi_pulse_guard_enabled: bool = False
     pi_feedforward_gain: Decimal = Field(
         default=Decimal("0.020"), ge=0, description=_range("pi_feedforward_gain")
     )
