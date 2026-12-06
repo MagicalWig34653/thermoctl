@@ -159,7 +159,7 @@ def _page(
 @_unframed
 async def consent_form(
     request: Request,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     request_id: str = "",
     preset: str = "read_only",
 ) -> Response:
@@ -179,7 +179,7 @@ async def consent_form(
 @_unframed
 async def consent_submit(
     request: Request,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     request_id: Annotated[str, Form(alias="request")],
     action: Annotated[str, Form()],
     permission: Annotated[list[str] | None, Form()] = None,

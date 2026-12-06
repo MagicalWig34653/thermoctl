@@ -272,7 +272,7 @@ def _read(session: Session, principal: Principal) -> LayoutOut:
 @router.get("/dashboard")
 def read_dashboard(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     return _read(session, principal)
 
@@ -359,7 +359,7 @@ def _clear_sections(session: Session, user_id: int) -> None:
 def save_dashboard(
     body: LayoutIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     return save_layout(session, principal, body)
 
@@ -404,7 +404,7 @@ def save_layout(session: Session, principal: Principal, body: LayoutIn) -> Layou
 @router.delete("/dashboard")
 def reset_dashboard(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     return reset_layout(session, principal)
 
