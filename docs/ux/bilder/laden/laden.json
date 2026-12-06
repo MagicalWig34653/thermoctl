@@ -48,7 +48,21 @@
     ],
     "cls": 0
    },
-   "bild": "dunkel-start.jpg"
+   "bild": "dunkel-start.jpg",
+   "fertig": {
+    "doc_height": 1891,
+    "h1_top": 92,
+    "h1_text": "Übersicht",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Trockenlauf: Entscheidungen werden nur protokolliert, es wird nichts geschaltet.",
+     "Wohnzimmer: Notbetrieb: Fußboden 10 Min. an, 30 Min. ausDer Raumfühler meldet gerade keinen Wert. Die Fußbodenheizung läuft deshalb in festen Abständen (10 Min. an, 30 Min. aus), bis wieder ein Messwert da ist."
+    ],
+    "ladewort": [],
+    "cls": 0.04
+   },
+   "bild_fertig": "fertig-dunkel-start.jpg"
   },
   "mobil-hell": {
    "held": 2,
@@ -66,7 +80,24 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-hell-start.jpg"
+   "bild": "mobil-hell-start.jpg",
+   "fertig": {
+    "doc_height": 3659,
+    "h1_top": 84,
+    "h1_text": "Übersicht",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Trockenlauf: Entscheidungen werden nur protokolliert, es wird nichts geschaltet.",
+     "Wohnzimmer: Notbetrieb: Fußboden 10 Min. an, 30 Min. ausDer Raumfühler meldet gerade keinen Wert. Die Fußbodenheizung läuft deshalb in festen Abständen (10 Min. an, 30 Min. aus), bis wieder ein Messwert da ist.",
+     "Verlauf wird geladen, sobald die Karte sichtbar ist."
+    ],
+    "ladewort": [
+     "geladen, sobald die Karte sichtbar ist."
+    ],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-hell-start.jpg"
   },
   "mobil-dunkel": {
    "held": 2,
@@ -84,7 +115,24 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-start.jpg"
+   "bild": "mobil-dunkel-start.jpg",
+   "fertig": {
+    "doc_height": 3659,
+    "h1_top": 84,
+    "h1_text": "Übersicht",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Trockenlauf: Entscheidungen werden nur protokolliert, es wird nichts geschaltet.",
+     "Wohnzimmer: Notbetrieb: Fußboden 10 Min. an, 30 Min. ausDer Raumfühler meldet gerade keinen Wert. Die Fußbodenheizung läuft deshalb in festen Abständen (10 Min. an, 30 Min. aus), bis wieder ein Messwert da ist.",
+     "Verlauf wird geladen, sobald die Karte sichtbar ist."
+    ],
+    "ladewort": [
+     "geladen, sobald die Karte sichtbar ist."
+    ],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-dunkel-start.jpg"
   }
  },
  "/app/auswertung/ereignisse": {
@@ -102,7 +150,7 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0006071044921875
    },
    "bild": "hell-auswertung_ereignisse.jpg",
    "fertig": {
@@ -115,7 +163,7 @@
      "Es gibt noch keine Änderungen, die sich zurücknehmen ließen."
     ],
     "ladewort": [],
-    "cls": 0
+    "cls": 0.0006071044921875
    },
    "bild_fertig": "fertig-hell-auswertung_ereignisse.jpg"
   },
@@ -133,9 +181,22 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0006071044921875
    },
-   "bild": "dunkel-auswertung_ereignisse.jpg"
+   "bild": "dunkel-auswertung_ereignisse.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 92,
+    "h1_text": "Ereignisse",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Es gibt noch keine Änderungen, die sich zurücknehmen ließen."
+    ],
+    "ladewort": [],
+    "cls": 0.0006071044921875
+   },
+   "bild_fertig": "fertig-dunkel-auswertung_ereignisse.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -153,7 +214,20 @@
     ],
     "cls": 0.057276341501763216
    },
-   "bild": "mobil-hell-auswertung_ereignisse.jpg"
+   "bild": "mobil-hell-auswertung_ereignisse.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Ereignisse",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Es gibt noch keine Änderungen, die sich zurücknehmen ließen."
+    ],
+    "ladewort": [],
+    "cls": 0.060376002335976287
+   },
+   "bild_fertig": "fertig-mobil-hell-auswertung_ereignisse.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -169,9 +243,22 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0.057276341501763216
+    "cls": 0
    },
-   "bild": "mobil-dunkel-auswertung_ereignisse.jpg"
+   "bild": "mobil-dunkel-auswertung_ereignisse.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Ereignisse",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Es gibt noch keine Änderungen, die sich zurücknehmen ließen."
+    ],
+    "ladewort": [],
+    "cls": 0.0030996608342130677
+   },
+   "bild_fertig": "fertig-mobil-dunkel-auswertung_ereignisse.jpg"
   }
  },
  "/app/auswertung/verlauf": {
@@ -191,7 +278,7 @@
      "geladen …",
      "geladen …"
     ],
-    "cls": 0.0091494140625
+    "cls": 0
    },
    "bild": "hell-auswertung_verlauf.jpg",
    "fertig": {
@@ -205,7 +292,7 @@
      "Die Anlage schaltet derzeit nicht. Die Balken zeigen, wann sie geheizt hätte. Die Heizzeit zählt Entscheidungen der Regelung, es wurde nichts geschaltet."
     ],
     "ladewort": [],
-    "cls": 0.3485316711425781
+    "cls": 0.2334222839355469
    },
    "bild_fertig": "fertig-hell-auswertung_verlauf.jpg"
   },
@@ -227,7 +314,21 @@
     ],
     "cls": 0.0091494140625
    },
-   "bild": "dunkel-auswertung_verlauf.jpg"
+   "bild": "dunkel-auswertung_verlauf.jpg",
+   "fertig": {
+    "doc_height": 1396,
+    "h1_top": 92,
+    "h1_text": "Temperatur & Heizzeit",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Die Anlage steuert derzeit nichts. Sollwert und Heizanforderung sind Entscheidungen der Regelung, keine Aufzeichnung dessen, was in den Räumen geschah.",
+     "Die Anlage schaltet derzeit nicht. Die Balken zeigen, wann sie geheizt hätte. Die Heizzeit zählt Entscheidungen der Regelung, es wurde nichts geschaltet."
+    ],
+    "ladewort": [],
+    "cls": 0.2425716979980469
+   },
+   "bild_fertig": "fertig-dunkel-auswertung_verlauf.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -247,7 +348,21 @@
     ],
     "cls": 0.05427775656431796
    },
-   "bild": "mobil-hell-auswertung_verlauf.jpg"
+   "bild": "mobil-hell-auswertung_verlauf.jpg",
+   "fertig": {
+    "doc_height": 2089,
+    "h1_top": 84,
+    "h1_text": "Temperatur & Heizzeit",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Die Anlage steuert derzeit nichts. Sollwert und Heizanforderung sind Entscheidungen der Regelung, keine Aufzeichnung dessen, was in den Räumen geschah.",
+     "Die Anlage schaltet derzeit nicht. Die Balken zeigen, wann sie geheizt hätte. Die Heizzeit zählt Entscheidungen der Regelung, es wurde nichts geschaltet."
+    ],
+    "ladewort": [],
+    "cls": 0.7455403644146036
+   },
+   "bild_fertig": "fertig-mobil-hell-auswertung_verlauf.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -267,7 +382,21 @@
     ],
     "cls": 0.05427775656431796
    },
-   "bild": "mobil-dunkel-auswertung_verlauf.jpg"
+   "bild": "mobil-dunkel-auswertung_verlauf.jpg",
+   "fertig": {
+    "doc_height": 2089,
+    "h1_top": 84,
+    "h1_text": "Temperatur & Heizzeit",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Die Anlage steuert derzeit nichts. Sollwert und Heizanforderung sind Entscheidungen der Regelung, keine Aufzeichnung dessen, was in den Räumen geschah.",
+     "Die Anlage schaltet derzeit nicht. Die Balken zeigen, wann sie geheizt hätte. Die Heizzeit zählt Entscheidungen der Regelung, es wurde nichts geschaltet."
+    ],
+    "ladewort": [],
+    "cls": 0.7455403644146036
+   },
+   "bild_fertig": "fertig-mobil-dunkel-auswertung_verlauf.jpg"
   }
  },
  "/app/auswertung/verschleiss": {
@@ -285,7 +414,7 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0041005859375
    },
    "bild": "hell-auswertung_verschleiss.jpg",
    "fertig": {
@@ -298,7 +427,7 @@
      "Keine geschalteten Geräte im Zeitraum. Die Auswertung beginnt mit dem ersten erfolgreich befohlenen Zustand als Ausgangslage. Schaltprotokoll unter „Ereignisse“ ansehen"
     ],
     "ladewort": [],
-    "cls": 0.0012
+    "cls": 0.0053005859374999995
    },
    "bild_fertig": "fertig-hell-auswertung_verschleiss.jpg"
   },
@@ -318,7 +447,20 @@
     ],
     "cls": 0
    },
-   "bild": "dunkel-auswertung_verschleiss.jpg"
+   "bild": "dunkel-auswertung_verschleiss.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 92,
+    "h1_text": "Relaisverschleiß",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Keine geschalteten Geräte im Zeitraum. Die Auswertung beginnt mit dem ersten erfolgreich befohlenen Zustand als Ausgangslage. Schaltprotokoll unter „Ereignisse“ ansehen"
+    ],
+    "ladewort": [],
+    "cls": 0.0012
+   },
+   "bild_fertig": "fertig-dunkel-auswertung_verschleiss.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -334,9 +476,22 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0016583641708407268
    },
-   "bild": "mobil-hell-auswertung_verschleiss.jpg"
+   "bild": "mobil-hell-auswertung_verschleiss.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Relaisverschleiß",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Keine geschalteten Geräte im Zeitraum. Die Auswertung beginnt mit dem ersten erfolgreich befohlenen Zustand als Ausgangslage. Schaltprotokoll unter „Ereignisse“ ansehen"
+    ],
+    "ladewort": [],
+    "cls": 0.0154046861312639
+   },
+   "bild_fertig": "fertig-mobil-hell-auswertung_verschleiss.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -352,9 +507,22 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0.0016583641708407268
+    "cls": 0
    },
-   "bild": "mobil-dunkel-auswertung_verschleiss.jpg"
+   "bild": "mobil-dunkel-auswertung_verschleiss.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Relaisverschleiß",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Keine geschalteten Geräte im Zeitraum. Die Auswertung beginnt mit dem ersten erfolgreich befohlenen Zustand als Ausgangslage. Schaltprotokoll unter „Ereignisse“ ansehen"
+    ],
+    "ladewort": [],
+    "cls": 0.013746321960423172
+   },
+   "bild_fertig": "fertig-mobil-dunkel-auswertung_verschleiss.jpg"
   }
  },
  "/app/geraete/anlagenbild": {
@@ -372,7 +540,7 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0118505859375
    },
    "bild": "hell-geraete_anlagenbild.jpg",
    "fertig": {
@@ -383,7 +551,7 @@
     "busy": 0,
     "status": [],
     "ladewort": [],
-    "cls": 0.0395625
+    "cls": 0.0514130859375
    },
    "bild_fertig": "fertig-hell-geraete_anlagenbild.jpg"
   },
@@ -401,9 +569,20 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0118505859375
    },
-   "bild": "dunkel-geraete_anlagenbild.jpg"
+   "bild": "dunkel-geraete_anlagenbild.jpg",
+   "fertig": {
+    "doc_height": 1560,
+    "h1_top": 92,
+    "h1_text": "Anlagenbild",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0514130859375
+   },
+   "bild_fertig": "fertig-dunkel-geraete_anlagenbild.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -421,7 +600,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-hell-geraete_anlagenbild.jpg"
+   "bild": "mobil-hell-geraete_anlagenbild.jpg",
+   "fertig": {
+    "doc_height": 1664,
+    "h1_top": 84,
+    "h1_text": "Anlagenbild",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-hell-geraete_anlagenbild.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -439,7 +629,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-geraete_anlagenbild.jpg"
+   "bild": "mobil-dunkel-geraete_anlagenbild.jpg",
+   "fertig": {
+    "doc_height": 1664,
+    "h1_top": 84,
+    "h1_text": "Anlagenbild",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-dunkel-geraete_anlagenbild.jpg"
   }
  },
  "/app/geraete/bediengeraete": {
@@ -457,7 +658,7 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0118505859375
    },
    "bild": "hell-geraete_bediengeraete.jpg",
    "fertig": {
@@ -468,7 +669,7 @@
     "busy": 0,
     "status": [],
     "ladewort": [],
-    "cls": 0.0260732421875
+    "cls": 0.037923828125
    },
    "bild_fertig": "fertig-hell-geraete_bediengeraete.jpg"
   },
@@ -488,7 +689,18 @@
     ],
     "cls": 0.0118505859375
    },
-   "bild": "dunkel-geraete_bediengeraete.jpg"
+   "bild": "dunkel-geraete_bediengeraete.jpg",
+   "fertig": {
+    "doc_height": 1129,
+    "h1_top": 92,
+    "h1_text": "Bediengeräte",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.037923828125
+   },
+   "bild_fertig": "fertig-dunkel-geraete_bediengeraete.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -506,7 +718,18 @@
     ],
     "cls": 0.031311066687630555
    },
-   "bild": "mobil-hell-geraete_bediengeraete.jpg"
+   "bild": "mobil-hell-geraete_bediengeraete.jpg",
+   "fertig": {
+    "doc_height": 1572,
+    "h1_top": 84,
+    "h1_text": "Bediengeräte",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.11187978706677748
+   },
+   "bild_fertig": "fertig-mobil-hell-geraete_bediengeraete.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -524,7 +747,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-geraete_bediengeraete.jpg"
+   "bild": "mobil-dunkel-geraete_bediengeraete.jpg",
+   "fertig": {
+    "doc_height": 1572,
+    "h1_top": 84,
+    "h1_text": "Bediengeräte",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-dunkel-geraete_bediengeraete.jpg"
   }
  },
  "/app/geraete/karte": {
@@ -542,7 +776,7 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0068505859375000006
    },
    "bild": "hell-geraete_karte.jpg",
    "fertig": {
@@ -555,7 +789,7 @@
      "Zum Verbinden einen Anschluss ziehen oder nacheinander zwei Anschlüsse wählen."
     ],
     "ladewort": [],
-    "cls": 0.028216756820678715
+    "cls": 0.035067342758178716
    },
    "bild_fertig": "fertig-hell-geraete_karte.jpg"
   },
@@ -575,7 +809,20 @@
     ],
     "cls": 0.0068505859375000006
    },
-   "bild": "dunkel-geraete_karte.jpg"
+   "bild": "dunkel-geraete_karte.jpg",
+   "fertig": {
+    "doc_height": 1193,
+    "h1_top": 92,
+    "h1_text": "Gerätekarte",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Zum Verbinden einen Anschluss ziehen oder nacheinander zwei Anschlüsse wählen."
+    ],
+    "ladewort": [],
+    "cls": 0.03243798828125
+   },
+   "bild_fertig": "fertig-dunkel-geraete_karte.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -591,9 +838,22 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0.03512948945441477
+    "cls": 0
    },
-   "bild": "mobil-hell-geraete_karte.jpg"
+   "bild": "mobil-hell-geraete_karte.jpg",
+   "fertig": {
+    "doc_height": 1521,
+    "h1_top": 84,
+    "h1_text": "Gerätekarte",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Zum Verbinden einen Anschluss ziehen oder nacheinander zwei Anschlüsse wählen."
+    ],
+    "ladewort": [],
+    "cls": 0.10529758644580864
+   },
+   "bild_fertig": "fertig-mobil-hell-geraete_karte.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -609,9 +869,22 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.03512948945441477
    },
-   "bild": "mobil-dunkel-geraete_karte.jpg"
+   "bild": "mobil-dunkel-geraete_karte.jpg",
+   "fertig": {
+    "doc_height": 1521,
+    "h1_top": 84,
+    "h1_text": "Gerätekarte",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Zum Verbinden einen Anschluss ziehen oder nacheinander zwei Anschlüsse wählen."
+    ],
+    "ladewort": [],
+    "cls": 0.1404270759002234
+   },
+   "bild_fertig": "fertig-mobil-dunkel-geraete_karte.jpg"
   }
  },
  "/app/geraete/liste": {
@@ -660,7 +933,18 @@
     ],
     "cls": 0.0038291015625000003
    },
-   "bild": "dunkel-geraete_liste.jpg"
+   "bild": "dunkel-geraete_liste.jpg",
+   "fertig": {
+    "doc_height": 1847,
+    "h1_top": 92,
+    "h1_text": "Geräte & Zuordnung",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0438291015625
+   },
+   "bild_fertig": "fertig-dunkel-geraete_liste.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -678,7 +962,18 @@
     ],
     "cls": 0.009688370375777723
    },
-   "bild": "mobil-hell-geraete_liste.jpg"
+   "bild": "mobil-hell-geraete_liste.jpg",
+   "fertig": {
+    "doc_height": 3146,
+    "h1_top": 84,
+    "h1_text": "Geräte & Zuordnung",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.09025709075492463
+   },
+   "bild_fertig": "fertig-mobil-hell-geraete_liste.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -696,7 +991,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-geraete_liste.jpg"
+   "bild": "mobil-dunkel-geraete_liste.jpg",
+   "fertig": {
+    "doc_height": 3146,
+    "h1_top": 84,
+    "h1_text": "Geräte & Zuordnung",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-dunkel-geraete_liste.jpg"
   }
  },
  "/app/geraete/zigbee": {
@@ -745,9 +1051,22 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0.0118505859375
+    "cls": 0
    },
-   "bild": "dunkel-geraete_zigbee.jpg"
+   "bild": "dunkel-geraete_zigbee.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 92,
+    "h1_text": "Zigbee-Netz",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei Zigbee2MQTT anfragen. MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist und was fehlt, steht unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“."
+    ],
+    "ladewort": [],
+    "cls": 0.009125
+   },
+   "bild_fertig": "fertig-dunkel-geraete_zigbee.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -765,7 +1084,20 @@
     ],
     "cls": 0.031311066687630555
    },
-   "bild": "mobil-hell-geraete_zigbee.jpg"
+   "bild": "mobil-hell-geraete_zigbee.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Zigbee-Netz",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei Zigbee2MQTT anfragen. MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist und was fehlt, steht unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“."
+    ],
+    "ladewort": [],
+    "cls": 0.09431504233957008
+   },
+   "bild_fertig": "fertig-mobil-hell-geraete_zigbee.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -783,7 +1115,20 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-geraete_zigbee.jpg"
+   "bild": "mobil-dunkel-geraete_zigbee.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Zigbee-Netz",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "MQTT ist nicht eingerichtet oder nicht verbunden. Ohne MQTT kann thermoctl die Netzkarte nicht bei Zigbee2MQTT anfragen. MQTT wird in den Einstellungen des Servers eingetragen; was eingeschaltet ist und was fehlt, steht unter System & Betrieb › Verbindungen im Abschnitt „Zigbee2MQTT“."
+    ],
+    "ladewort": [],
+    "cls": 0.06300397565193953
+   },
+   "bild_fertig": "fertig-mobil-dunkel-geraete_zigbee.jpg"
   }
  },
  "/app/heizung/aussenfuehler": {
@@ -830,9 +1175,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.0118505859375
    },
-   "bild": "dunkel-heizung_aussenfuehler.jpg"
+   "bild": "dunkel-heizung_aussenfuehler.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 92,
+    "h1_text": "Außenfühler",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0386220703125
+   },
+   "bild_fertig": "fertig-dunkel-heizung_aussenfuehler.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -848,9 +1204,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.03589317400777161
    },
-   "bild": "mobil-hell-heizung_aussenfuehler.jpg"
+   "bild": "mobil-hell-heizung_aussenfuehler.jpg",
+   "fertig": {
+    "doc_height": 858,
+    "h1_top": 84,
+    "h1_text": "Außenfühler",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.12706635281664833
+   },
+   "bild_fertig": "fertig-mobil-hell-heizung_aussenfuehler.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -866,9 +1233,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.03589317400777161
    },
-   "bild": "mobil-dunkel-heizung_aussenfuehler.jpg"
+   "bild": "mobil-dunkel-heizung_aussenfuehler.jpg",
+   "fertig": {
+    "doc_height": 858,
+    "h1_top": 84,
+    "h1_text": "Außenfühler",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.12706635281664833
+   },
+   "bild_fertig": "fertig-mobil-dunkel-heizung_aussenfuehler.jpg"
   }
  },
  "/app/heizung/fenster": {
@@ -915,9 +1293,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0.0118505859375
+    "cls": 0
    },
-   "bild": "dunkel-heizung_fenster.jpg"
+   "bild": "dunkel-heizung_fenster.jpg",
+   "fertig": {
+    "doc_height": 1474,
+    "h1_top": 92,
+    "h1_text": "Fenster & Alarm",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.036875
+   },
+   "bild_fertig": "fertig-dunkel-heizung_fenster.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -935,7 +1324,18 @@
     ],
     "cls": 0.03589317400777161
    },
-   "bild": "mobil-hell-heizung_fenster.jpg"
+   "bild": "mobil-hell-heizung_fenster.jpg",
+   "fertig": {
+    "doc_height": 1686,
+    "h1_top": 84,
+    "h1_text": "Fenster & Alarm",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.11646189438691854
+   },
+   "bild_fertig": "fertig-mobil-hell-heizung_fenster.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -951,9 +1351,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.03589317400777161
    },
-   "bild": "mobil-dunkel-heizung_fenster.jpg"
+   "bild": "mobil-dunkel-heizung_fenster.jpg",
+   "fertig": {
+    "doc_height": 1686,
+    "h1_top": 84,
+    "h1_text": "Fenster & Alarm",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.11646189438691854
+   },
+   "bild_fertig": "fertig-mobil-dunkel-heizung_fenster.jpg"
   }
  },
  "/app/heizung/modi": {
@@ -971,7 +1382,7 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0052041015625
    },
    "bild": "hell-heizung_modi.jpg",
    "fertig": {
@@ -982,7 +1393,7 @@
     "busy": 0,
     "status": [],
     "ladewort": [],
-    "cls": 0.025187499999999998
+    "cls": 0.0303916015625
    },
    "bild_fertig": "fertig-hell-heizung_modi.jpg"
   },
@@ -1002,7 +1413,18 @@
     ],
     "cls": 0.0052041015625
    },
-   "bild": "dunkel-heizung_modi.jpg"
+   "bild": "dunkel-heizung_modi.jpg",
+   "fertig": {
+    "doc_height": 1207,
+    "h1_top": 92,
+    "h1_text": "Temperaturmodi",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0303916015625
+   },
+   "bild_fertig": "fertig-dunkel-heizung_modi.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1020,7 +1442,18 @@
     ],
     "cls": 0.011252151372386065
    },
-   "bild": "mobil-hell-heizung_modi.jpg"
+   "bild": "mobil-hell-heizung_modi.jpg",
+   "fertig": {
+    "doc_height": 2194,
+    "h1_top": 84,
+    "h1_text": "Temperaturmodi",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.09182087175153299
+   },
+   "bild_fertig": "fertig-mobil-hell-heizung_modi.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -1038,7 +1471,18 @@
     ],
     "cls": 0.011252151372386065
    },
-   "bild": "mobil-dunkel-heizung_modi.jpg"
+   "bild": "mobil-dunkel-heizung_modi.jpg",
+   "fertig": {
+    "doc_height": 2194,
+    "h1_top": 84,
+    "h1_text": "Temperaturmodi",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.09182087175153299
+   },
+   "bild_fertig": "fertig-mobil-dunkel-heizung_modi.jpg"
   }
  },
  "/app/heizung/notbetrieb": {
@@ -1085,9 +1529,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0.0118505859375
+    "cls": 0
    },
-   "bild": "dunkel-heizung_notbetrieb.jpg"
+   "bild": "dunkel-heizung_notbetrieb.jpg",
+   "fertig": {
+    "doc_height": 2057,
+    "h1_top": 92,
+    "h1_text": "Notbetrieb & Sensorfehler",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.04
+   },
+   "bild_fertig": "fertig-dunkel-heizung_notbetrieb.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1103,9 +1558,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0.031311066687630555
+    "cls": 0
    },
-   "bild": "mobil-hell-heizung_notbetrieb.jpg"
+   "bild": "mobil-hell-heizung_notbetrieb.jpg",
+   "fertig": {
+    "doc_height": 3136,
+    "h1_top": 84,
+    "h1_text": "Notbetrieb & Sensorfehler",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-hell-heizung_notbetrieb.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -1123,7 +1589,18 @@
     ],
     "cls": 0.031311066687630555
    },
-   "bild": "mobil-dunkel-heizung_notbetrieb.jpg"
+   "bild": "mobil-dunkel-heizung_notbetrieb.jpg",
+   "fertig": {
+    "doc_height": 3136,
+    "h1_top": 84,
+    "h1_text": "Notbetrieb & Sensorfehler",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.11187978706677748
+   },
+   "bild_fertig": "fertig-mobil-dunkel-heizung_notbetrieb.jpg"
   }
  },
  "/app/heizung/regelvorgaben": {
@@ -1172,7 +1649,18 @@
     ],
     "cls": 0
    },
-   "bild": "dunkel-heizung_regelvorgaben.jpg"
+   "bild": "dunkel-heizung_regelvorgaben.jpg",
+   "fertig": {
+    "doc_height": 2739,
+    "h1_top": 92,
+    "h1_text": "Regelvorgaben",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.04
+   },
+   "bild_fertig": "fertig-dunkel-heizung_regelvorgaben.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1188,9 +1676,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.03589317400777161
    },
-   "bild": "mobil-hell-heizung_regelvorgaben.jpg"
+   "bild": "mobil-hell-heizung_regelvorgaben.jpg",
+   "fertig": {
+    "doc_height": 3010,
+    "h1_top": 84,
+    "h1_text": "Regelvorgaben",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.11646189438691854
+   },
+   "bild_fertig": "fertig-mobil-hell-heizung_regelvorgaben.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -1206,9 +1705,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.03589317400777161
    },
-   "bild": "mobil-dunkel-heizung_regelvorgaben.jpg"
+   "bild": "mobil-dunkel-heizung_regelvorgaben.jpg",
+   "fertig": {
+    "doc_height": 3010,
+    "h1_top": 84,
+    "h1_text": "Regelvorgaben",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.11646189438691854
+   },
+   "bild_fertig": "fertig-mobil-dunkel-heizung_regelvorgaben.jpg"
   }
  },
  "/app/heizung/sonne": {
@@ -1259,7 +1769,20 @@
     ],
     "cls": 0.0118505859375
    },
-   "bild": "dunkel-heizung_sonne.jpg"
+   "bild": "dunkel-heizung_sonne.jpg",
+   "fertig": {
+    "doc_height": 1487,
+    "h1_top": 92,
+    "h1_text": "Sonnenabsenkung",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Sonnenprofil und Höchstabsenkung je Raum stehen in der Raumtechnik des jeweiligen Raums. Zu den Räumen"
+    ],
+    "ladewort": [],
+    "cls": 0.049122070312499995
+   },
+   "bild_fertig": "fertig-dunkel-heizung_sonne.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1277,7 +1800,20 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-hell-heizung_sonne.jpg"
+   "bild": "mobil-hell-heizung_sonne.jpg",
+   "fertig": {
+    "doc_height": 1958,
+    "h1_top": 84,
+    "h1_text": "Sonnenabsenkung",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Sonnenprofil und Höchstabsenkung je Raum stehen in der Raumtechnik des jeweiligen Raums. Zu den Räumen"
+    ],
+    "ladewort": [],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-hell-heizung_sonne.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -1293,9 +1829,22 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0.031311066687630555
+    "cls": 0
    },
-   "bild": "mobil-dunkel-heizung_sonne.jpg"
+   "bild": "mobil-dunkel-heizung_sonne.jpg",
+   "fertig": {
+    "doc_height": 1958,
+    "h1_top": 84,
+    "h1_text": "Sonnenabsenkung",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Sonnenprofil und Höchstabsenkung je Raum stehen in der Raumtechnik des jeweiligen Raums. Zu den Räumen"
+    ],
+    "ladewort": [],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-dunkel-heizung_sonne.jpg"
   }
  },
  "/app/hilfe": {
@@ -1346,7 +1895,20 @@
     ],
     "cls": 0
    },
-   "bild": "dunkel-hilfe.jpg"
+   "bild": "dunkel-hilfe.jpg",
+   "fertig": {
+    "doc_height": 15744,
+    "h1_top": 92,
+    "h1_text": "Glossar & Hilfe",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "55 Begriffe"
+    ],
+    "ladewort": [],
+    "cls": 0
+   },
+   "bild_fertig": "fertig-dunkel-hilfe.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1364,7 +1926,20 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-hell-hilfe.jpg"
+   "bild": "mobil-hell-hilfe.jpg",
+   "fertig": {
+    "doc_height": 25444,
+    "h1_top": 84,
+    "h1_text": "Glossar & Hilfe",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "55 Begriffe"
+    ],
+    "ladewort": [],
+    "cls": 0
+   },
+   "bild_fertig": "fertig-mobil-hell-hilfe.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -1382,7 +1957,20 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-hilfe.jpg"
+   "bild": "mobil-dunkel-hilfe.jpg",
+   "fertig": {
+    "doc_height": 25444,
+    "h1_top": 84,
+    "h1_text": "Glossar & Hilfe",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "55 Begriffe"
+    ],
+    "ladewort": [],
+    "cls": 0
+   },
+   "bild_fertig": "fertig-mobil-dunkel-hilfe.jpg"
   }
  },
  "/app/konto": {
@@ -1439,7 +2027,18 @@
     ],
     "cls": 0
    },
-   "bild": "dunkel-konto.jpg"
+   "bild": "dunkel-konto.jpg",
+   "fertig": {
+    "doc_height": 1848,
+    "h1_top": 92,
+    "h1_text": "Konto & Sicherheit",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.027048583984375
+   },
+   "bild_fertig": "fertig-dunkel-konto.jpg"
   },
   "mobil-hell": {
    "held": 3,
@@ -1461,7 +2060,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-hell-konto.jpg"
+   "bild": "mobil-hell-konto.jpg",
+   "fertig": {
+    "doc_height": 2038,
+    "h1_top": 84,
+    "h1_text": "Konto & Sicherheit",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0602049508183692
+   },
+   "bild_fertig": "fertig-mobil-hell-konto.jpg"
   },
   "mobil-dunkel": {
    "held": 3,
@@ -1483,7 +2093,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-konto.jpg"
+   "bild": "mobil-dunkel-konto.jpg",
+   "fertig": {
+    "doc_height": 2038,
+    "h1_top": 84,
+    "h1_text": "Konto & Sicherheit",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0602049508183692
+   },
+   "bild_fertig": "fertig-mobil-dunkel-konto.jpg"
   }
  },
  "/app/personen/kiosk": {
@@ -1530,9 +2151,20 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0090791015625
    },
-   "bild": "dunkel-personen_kiosk.jpg"
+   "bild": "dunkel-personen_kiosk.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 92,
+    "h1_text": "Kiosk-Zugänge",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.01851710915565491
+   },
+   "bild_fertig": "fertig-dunkel-personen_kiosk.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1550,7 +2182,18 @@
     ],
     "cls": 0.02284490745940118
    },
-   "bild": "mobil-hell-personen_kiosk.jpg"
+   "bild": "mobil-hell-personen_kiosk.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Kiosk-Zugänge",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.05712656613646455
+   },
+   "bild_fertig": "fertig-mobil-hell-personen_kiosk.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -1568,7 +2211,18 @@
     ],
     "cls": 0.02284490745940118
    },
-   "bild": "mobil-dunkel-personen_kiosk.jpg"
+   "bild": "mobil-dunkel-personen_kiosk.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Kiosk-Zugänge",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.05712656613646455
+   },
+   "bild_fertig": "fertig-mobil-dunkel-personen_kiosk.jpg"
   }
  },
  "/app/personen/rechte": {
@@ -1625,7 +2279,20 @@
     ],
     "cls": 0.0043291015625
    },
-   "bild": "dunkel-personen_rechte.jpg"
+   "bild": "dunkel-personen_rechte.jpg",
+   "fertig": {
+    "doc_height": 917,
+    "h1_top": 92,
+    "h1_text": "Personen & Rechte",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Keine Änderungen"
+    ],
+    "ladewort": [],
+    "cls": 0.0200166015625
+   },
+   "bild_fertig": "fertig-dunkel-personen_rechte.jpg"
   },
   "mobil-hell": {
    "held": 4,
@@ -1644,9 +2311,22 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.007760558219716538
    },
-   "bild": "mobil-hell-personen_rechte.jpg"
+   "bild": "mobil-hell-personen_rechte.jpg",
+   "fertig": {
+    "doc_height": 1252,
+    "h1_top": 84,
+    "h1_text": "Personen & Rechte",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Keine Änderungen"
+    ],
+    "ladewort": [],
+    "cls": 0.08279256558702634
+   },
+   "bild_fertig": "fertig-mobil-hell-personen_rechte.jpg"
   },
   "mobil-dunkel": {
    "held": 4,
@@ -1665,9 +2345,22 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0.007760558219716538
+    "cls": 0
    },
-   "bild": "mobil-dunkel-personen_rechte.jpg"
+   "bild": "mobil-dunkel-personen_rechte.jpg",
+   "fertig": {
+    "doc_height": 1252,
+    "h1_top": 84,
+    "h1_text": "Personen & Rechte",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Keine Änderungen"
+    ],
+    "ladewort": [],
+    "cls": 0.0750320073673098
+   },
+   "bild_fertig": "fertig-mobil-dunkel-personen_rechte.jpg"
   }
  },
  "/app/personen/tokens": {
@@ -1685,7 +2378,7 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0090791015625
    },
    "bild": "hell-personen_tokens.jpg",
    "fertig": {
@@ -1696,7 +2389,7 @@
     "busy": 0,
     "status": [],
     "ladewort": [],
-    "cls": 0.00960136413574219
+    "cls": 0.01868046569824219
    },
    "bild_fertig": "fertig-hell-personen_tokens.jpg"
   },
@@ -1716,7 +2409,18 @@
     ],
     "cls": 0.0090791015625
    },
-   "bild": "dunkel-personen_tokens.jpg"
+   "bild": "dunkel-personen_tokens.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 92,
+    "h1_text": "API-Tokens",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.01868046569824219
+   },
+   "bild_fertig": "fertig-dunkel-personen_tokens.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1734,7 +2438,18 @@
     ],
     "cls": 0.02284490745940118
    },
-   "bild": "mobil-hell-personen_tokens.jpg"
+   "bild": "mobil-hell-personen_tokens.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "API-Tokens",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.05804992846936536
+   },
+   "bild_fertig": "fertig-mobil-hell-personen_tokens.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -1752,7 +2467,18 @@
     ],
     "cls": 0.02284490745940118
    },
-   "bild": "mobil-dunkel-personen_tokens.jpg"
+   "bild": "mobil-dunkel-personen_tokens.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "API-Tokens",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.05804992846936536
+   },
+   "bild_fertig": "fertig-mobil-dunkel-personen_tokens.jpg"
   }
  },
  "/app/raeume/3": {
@@ -1806,7 +2532,23 @@
     ],
     "cls": 0
    },
-   "bild": "dunkel-raeume_3.jpg"
+   "bild": "dunkel-raeume_3.jpg",
+   "fertig": {
+    "doc_height": 2053,
+    "h1_top": 145,
+    "h1_text": "Bad",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Verlauf wird geladen, sobald die Karte sichtbar ist.",
+     "Nicht zulässig. Kein gewöhnlicher Schaltaktor zugeordnet."
+    ],
+    "ladewort": [
+     "geladen, sobald die Karte sichtbar ist."
+    ],
+    "cls": 0.03978125
+   },
+   "bild_fertig": "fertig-dunkel-raeume_3.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1824,7 +2566,23 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-hell-raeume_3.jpg"
+   "bild": "mobil-hell-raeume_3.jpg",
+   "fertig": {
+    "doc_height": 2495,
+    "h1_top": 140,
+    "h1_text": "Bad",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Verlauf wird geladen, sobald die Karte sichtbar ist.",
+     "Nicht zulässig. Kein gewöhnlicher Schaltaktor zugeordnet."
+    ],
+    "ladewort": [
+     "geladen, sobald die Karte sichtbar ist."
+    ],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-hell-raeume_3.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -1842,7 +2600,23 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-raeume_3.jpg"
+   "bild": "mobil-dunkel-raeume_3.jpg",
+   "fertig": {
+    "doc_height": 2495,
+    "h1_top": 140,
+    "h1_text": "Bad",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Verlauf wird geladen, sobald die Karte sichtbar ist.",
+     "Nicht zulässig. Kein gewöhnlicher Schaltaktor zugeordnet."
+    ],
+    "ladewort": [
+     "geladen, sobald die Karte sichtbar ist."
+    ],
+    "cls": 0.08056872037914692
+   },
+   "bild_fertig": "fertig-mobil-dunkel-raeume_3.jpg"
   }
  },
  "/app/system/betrieb": {
@@ -1871,7 +2645,7 @@
     "busy": 0,
     "status": [
      "Trockenlauf: Entscheidungen werden protokolliert, es wird nichts geschaltet.",
-     "Seit 04:37 Uhr.  Notsollwert 20,0 °C. Außentemperatur: keine Außenquelle eingerichtet. Rückkehr: 0 von 2 guten Messwerten."
+     "Seit 06:36 Uhr.  Notsollwert 20,0 °C. Außentemperatur: keine Außenquelle eingerichtet. Rückkehr: 0 von 2 guten Messwerten."
     ],
     "ladewort": [],
     "cls": 0.04
@@ -1894,7 +2668,21 @@
     ],
     "cls": 0.0118505859375
    },
-   "bild": "dunkel-system_betrieb.jpg"
+   "bild": "dunkel-system_betrieb.jpg",
+   "fertig": {
+    "doc_height": 2160,
+    "h1_top": 92,
+    "h1_text": "Betrieb & Freigaben",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Trockenlauf: Entscheidungen werden protokolliert, es wird nichts geschaltet.",
+     "Seit 06:36 Uhr.  Notsollwert 20,0 °C. Außentemperatur: keine Außenquelle eingerichtet. Rückkehr: 0 von 2 guten Messwerten."
+    ],
+    "ladewort": [],
+    "cls": 0.0518505859375
+   },
+   "bild_fertig": "fertig-dunkel-system_betrieb.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1912,7 +2700,21 @@
     ],
     "cls": 0.031311066687630555
    },
-   "bild": "mobil-hell-system_betrieb.jpg"
+   "bild": "mobil-hell-system_betrieb.jpg",
+   "fertig": {
+    "doc_height": 3873,
+    "h1_top": 84,
+    "h1_text": "Betrieb & Freigaben",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Trockenlauf: Entscheidungen werden protokolliert, es wird nichts geschaltet.",
+     "Seit 06:36 Uhr.  Notsollwert 20,0 °C. Außentemperatur: keine Außenquelle eingerichtet. Rückkehr: 0 von 2 guten Messwerten."
+    ],
+    "ladewort": [],
+    "cls": 0.11187978706677748
+   },
+   "bild_fertig": "fertig-mobil-hell-system_betrieb.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -1930,7 +2732,21 @@
     ],
     "cls": 0.031311066687630555
    },
-   "bild": "mobil-dunkel-system_betrieb.jpg"
+   "bild": "mobil-dunkel-system_betrieb.jpg",
+   "fertig": {
+    "doc_height": 3813,
+    "h1_top": 84,
+    "h1_text": "Betrieb & Freigaben",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Trockenlauf: Entscheidungen werden protokolliert, es wird nichts geschaltet.",
+     "Seit 06:36 Uhr.  Notsollwert 20,0 °C. Außentemperatur: keine Außenquelle eingerichtet. Rückkehr: 0 von 2 guten Messwerten."
+    ],
+    "ladewort": [],
+    "cls": 0.11187978706677748
+   },
+   "bild_fertig": "fertig-mobil-dunkel-system_betrieb.jpg"
   }
  },
  "/app/system/meldungen": {
@@ -1948,7 +2764,7 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.0118505859375
    },
    "bild": "hell-system_meldungen.jpg",
    "fertig": {
@@ -1961,7 +2777,7 @@
      "Ohne hinterlegten Webhook gibt es nichts zu testen. Die Adresse wird in der Umgebung des Servers gesetzt."
     ],
     "ladewort": [],
-    "cls": 0.026083984375
+    "cls": 0.0379345703125
    },
    "bild_fertig": "fertig-hell-system_meldungen.jpg"
   },
@@ -1979,9 +2795,22 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.0118505859375
    },
-   "bild": "dunkel-system_meldungen.jpg"
+   "bild": "dunkel-system_meldungen.jpg",
+   "fertig": {
+    "doc_height": 1129,
+    "h1_top": 92,
+    "h1_text": "Meldungen",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Ohne hinterlegten Webhook gibt es nichts zu testen. Die Adresse wird in der Umgebung des Servers gesetzt."
+    ],
+    "ladewort": [],
+    "cls": 0.0379345703125
+   },
+   "bild_fertig": "fertig-dunkel-system_meldungen.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -1999,7 +2828,20 @@
     ],
     "cls": 0.031311066687630555
    },
-   "bild": "mobil-hell-system_meldungen.jpg"
+   "bild": "mobil-hell-system_meldungen.jpg",
+   "fertig": {
+    "doc_height": 1348,
+    "h1_top": 84,
+    "h1_text": "Meldungen",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Ohne hinterlegten Webhook gibt es nichts zu testen. Die Adresse wird in der Umgebung des Servers gesetzt."
+    ],
+    "ladewort": [],
+    "cls": 0.11187978706677748
+   },
+   "bild_fertig": "fertig-mobil-hell-system_meldungen.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -2017,7 +2859,20 @@
     ],
     "cls": 0.031311066687630555
    },
-   "bild": "mobil-dunkel-system_meldungen.jpg"
+   "bild": "mobil-dunkel-system_meldungen.jpg",
+   "fertig": {
+    "doc_height": 1348,
+    "h1_top": 84,
+    "h1_text": "Meldungen",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Ohne hinterlegten Webhook gibt es nichts zu testen. Die Adresse wird in der Umgebung des Servers gesetzt."
+    ],
+    "ladewort": [],
+    "cls": 0.11187978706677748
+   },
+   "bild_fertig": "fertig-mobil-dunkel-system_meldungen.jpg"
   }
  },
  "/app/system/verbindungen": {
@@ -2039,7 +2894,7 @@
      "Lade …",
      "Lade …"
     ],
-    "cls": 0.0092958984375
+    "cls": 0
    },
    "bild": "hell-system_verbindungen.jpg",
    "fertig": {
@@ -2052,7 +2907,7 @@
      "Die Matter-Bridge ist ausgeschaltet. Den Container mit der Umgebungsvariable THERMOCTL_MATTER_BRIDGE=on starten (Compose-Datei oder docker run -e) und neu starten. Dafür ist das Host-Netz nötig."
     ],
     "ladewort": [],
-    "cls": 0.5101892333984376
+    "cls": 0.27302734375
    },
    "bild_fertig": "fertig-hell-system_verbindungen.jpg"
   },
@@ -2076,7 +2931,20 @@
     ],
     "cls": 0
    },
-   "bild": "dunkel-system_verbindungen.jpg"
+   "bild": "dunkel-system_verbindungen.jpg",
+   "fertig": {
+    "doc_height": 4503,
+    "h1_top": 92,
+    "h1_text": "Verbindungen",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Die Matter-Bridge ist ausgeschaltet. Den Container mit der Umgebungsvariable THERMOCTL_MATTER_BRIDGE=on starten (Compose-Datei oder docker run -e) und neu starten. Dafür ist das Host-Netz nötig."
+    ],
+    "ladewort": [],
+    "cls": 0.27302734375
+   },
+   "bild_fertig": "fertig-dunkel-system_verbindungen.jpg"
   },
   "mobil-hell": {
    "held": 3,
@@ -2096,9 +2964,22 @@
      "Lade …",
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.05619644381303206
    },
-   "bild": "mobil-hell-system_verbindungen.jpg"
+   "bild": "mobil-hell-system_verbindungen.jpg",
+   "fertig": {
+    "doc_height": 7136,
+    "h1_top": 84,
+    "h1_text": "Verbindungen",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Die Matter-Bridge ist ausgeschaltet. Den Container mit der Umgebungsvariable THERMOCTL_MATTER_BRIDGE=on starten (Compose-Datei oder docker run -e) und neu starten. Dafür ist das Host-Netz nötig."
+    ],
+    "ladewort": [],
+    "cls": 0.7219030910362669
+   },
+   "bild_fertig": "fertig-mobil-hell-system_verbindungen.jpg"
   },
   "mobil-dunkel": {
    "held": 3,
@@ -2120,7 +3001,20 @@
     ],
     "cls": 0.05619644381303206
    },
-   "bild": "mobil-dunkel-system_verbindungen.jpg"
+   "bild": "mobil-dunkel-system_verbindungen.jpg",
+   "fertig": {
+    "doc_height": 7136,
+    "h1_top": 84,
+    "h1_text": "Verbindungen",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Die Matter-Bridge ist ausgeschaltet. Den Container mit der Umgebungsvariable THERMOCTL_MATTER_BRIDGE=on starten (Compose-Datei oder docker run -e) und neu starten. Dafür ist das Host-Netz nötig."
+    ],
+    "ladewort": [],
+    "cls": 0.8908665130802577
+   },
+   "bild_fertig": "fertig-mobil-dunkel-system_verbindungen.jpg"
   }
  },
  "/app/system/verbund": {
@@ -2167,9 +3061,20 @@
     "ladewort": [
      "Lade …"
     ],
-    "cls": 0
+    "cls": 0.0118505859375
    },
-   "bild": "dunkel-system_verbund.jpg"
+   "bild": "dunkel-system_verbund.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 92,
+    "h1_text": "Verbund",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0232255859375
+   },
+   "bild_fertig": "fertig-dunkel-system_verbund.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -2187,7 +3092,18 @@
     ],
     "cls": 0.03589317400777161
    },
-   "bild": "mobil-hell-system_verbund.jpg"
+   "bild": "mobil-hell-system_verbund.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Verbund",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.09049661957278587
+   },
+   "bild_fertig": "fertig-mobil-hell-system_verbund.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -2205,7 +3121,18 @@
     ],
     "cls": 0.03589317400777161
    },
-   "bild": "mobil-dunkel-system_verbund.jpg"
+   "bild": "mobil-dunkel-system_verbund.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Verbund",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.08667819680600165
+   },
+   "bild_fertig": "fertig-mobil-dunkel-system_verbund.jpg"
   }
  },
  "/app/uebersicht/raeume": {
@@ -2252,9 +3179,20 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0.0111005859375
+    "cls": 0
    },
-   "bild": "dunkel-uebersicht_raeume.jpg"
+   "bild": "dunkel-uebersicht_raeume.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 92,
+    "h1_text": "Räume",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.029500000000000002
+   },
+   "bild_fertig": "fertig-dunkel-uebersicht_raeume.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -2270,9 +3208,20 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.022910536600705283
    },
-   "bild": "mobil-hell-uebersicht_raeume.jpg"
+   "bild": "mobil-hell-uebersicht_raeume.jpg",
+   "fertig": {
+    "doc_height": 1250,
+    "h1_top": 84,
+    "h1_text": "Räume",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.1034792569798522
+   },
+   "bild_fertig": "fertig-mobil-hell-uebersicht_raeume.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -2290,7 +3239,18 @@
     ],
     "cls": 0.022910536600705283
    },
-   "bild": "mobil-dunkel-uebersicht_raeume.jpg"
+   "bild": "mobil-dunkel-uebersicht_raeume.jpg",
+   "fertig": {
+    "doc_height": 1250,
+    "h1_top": 84,
+    "h1_text": "Räume",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.1034792569798522
+   },
+   "bild_fertig": "fertig-mobil-dunkel-uebersicht_raeume.jpg"
   }
  },
  "/app/zeit/anlagenurlaub": {
@@ -2339,7 +3299,18 @@
     ],
     "cls": 0.0011451049804687501
    },
-   "bild": "dunkel-zeit_anlagenurlaub.jpg"
+   "bild": "dunkel-zeit_anlagenurlaub.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 92,
+    "h1_text": "Urlaub & Abwesenheit",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.00364510498046875
+   },
+   "bild_fertig": "fertig-dunkel-zeit_anlagenurlaub.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -2355,9 +3326,20 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.009307317754542799
    },
-   "bild": "mobil-hell-zeit_anlagenurlaub.jpg"
+   "bild": "mobil-hell-zeit_anlagenurlaub.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Urlaub & Abwesenheit",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.02228995516160913
+   },
+   "bild_fertig": "fertig-mobil-hell-zeit_anlagenurlaub.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -2375,7 +3357,18 @@
     ],
     "cls": 0.009307317754542799
    },
-   "bild": "mobil-dunkel-zeit_anlagenurlaub.jpg"
+   "bild": "mobil-dunkel-zeit_anlagenurlaub.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 84,
+    "h1_text": "Urlaub & Abwesenheit",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.02228995516160913
+   },
+   "bild_fertig": "fertig-mobil-dunkel-zeit_anlagenurlaub.jpg"
   }
  },
  "/app/zeit/wochenplaene": {
@@ -2393,7 +3386,7 @@
     "ladewort": [
      "geladen …"
     ],
-    "cls": 0
+    "cls": 0.0028505859375
    },
    "bild": "hell-zeit_wochenplaene.jpg",
    "fertig": {
@@ -2404,7 +3397,7 @@
     "busy": 0,
     "status": [],
     "ladewort": [],
-    "cls": 0.04
+    "cls": 0.0428505859375
    },
    "bild_fertig": "fertig-hell-zeit_wochenplaene.jpg"
   },
@@ -2424,7 +3417,18 @@
     ],
     "cls": 0.0028505859375
    },
-   "bild": "dunkel-zeit_wochenplaene.jpg"
+   "bild": "dunkel-zeit_wochenplaene.jpg",
+   "fertig": {
+    "doc_height": 2369,
+    "h1_top": 92,
+    "h1_text": "Wochenpläne",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0428505859375
+   },
+   "bild_fertig": "fertig-dunkel-zeit_wochenplaene.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -2442,7 +3446,18 @@
     ],
     "cls": 0.0027795871611149795
    },
-   "bild": "mobil-hell-zeit_wochenplaene.jpg"
+   "bild": "mobil-hell-zeit_wochenplaene.jpg",
+   "fertig": {
+    "doc_height": 3194,
+    "h1_top": 84,
+    "h1_text": "Wochenpläne",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0833483075402619
+   },
+   "bild_fertig": "fertig-mobil-hell-zeit_wochenplaene.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -2460,7 +3475,18 @@
     ],
     "cls": 0.0027795871611149795
    },
-   "bild": "mobil-dunkel-zeit_wochenplaene.jpg"
+   "bild": "mobil-dunkel-zeit_wochenplaene.jpg",
+   "fertig": {
+    "doc_height": 3194,
+    "h1_top": 84,
+    "h1_text": "Wochenpläne",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0833483075402619
+   },
+   "bild_fertig": "fertig-mobil-dunkel-zeit_wochenplaene.jpg"
   }
  }
 }

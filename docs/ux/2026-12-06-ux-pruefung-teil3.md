@@ -9,7 +9,7 @@ Die Befunde dieses Teils beginnen bei **U25**; U11–U24 stehen in Teil 2 (PR #5
 
 **Verfahren.** Angemeldet, dann jede der 26 Seiten der Navigation (plus Raum „Bad“) direkt aufgerufen. Jeder
 `ui-api`-Aufruf außer `bootstrap` wird gehalten; nach 1,5 s Aufnahme und Messung (Ladezustand). Danach werden die
-Aufrufe **freigegeben**, bis nichts mehr lädt, und noch einmal gemessen und aufgenommen (Übergang): Dokumenthöhe,
+Aufrufe **freigegeben**, bis nichts mehr lädt, und noch einmal gemessen und aufgenommen (Übergang, in jeder der vier Varianten): Dokumenthöhe,
 Lage der Überschrift, übrig gebliebene Ladeanzeigen (`.animate-pulse`, `aria-busy`, „Lade“/„geladen“ im Text) und die
 Summe der Layoutsprünge des Browsers (`layout-shift`, im Bericht „CLS“; ab 0,1 gilt als merklich, ab 0,25 als schlecht).
 Vier Varianten: 1280 px hell und dunkel, 390 px hell und dunkel (Handy, grober Zeiger). Dazu der Kiosk (Cookie
@@ -17,11 +17,14 @@ eingelöst, `kiosk-api` angehalten) und die Anmeldung (`bootstrap` angehalten), 
 der Zustand, den Teil 2 nicht erreichte (dort traf die Verzögerung schon die Anmeldung, siehe U16).
 Nicht abgedeckt: die Einrichtungsseite (`/app/setup`, nur bei leerer Datenbank erreichbar).
 
-**Belege liegen im Repo:** `bilder/laden/` (155 Bilder, JPEG; Namen `<hell|dunkel|mobil-hell|mobil-dunkel>-<seite>`
-für den Ladezustand, `fertig-hell-<seite>` für den Zustand nach der Freigabe, dazu `laden.json`,
+**Belege liegen im Repo:** `bilder/laden/` (246 Bilder, JPEG; Namen `<hell|dunkel|mobil-hell|mobil-dunkel>-<seite>`
+für den Ladezustand, `fertig-<variante>-<seite>` für den Zustand nach der Freigabe, dazu `laden.json`,
 `laden-kiosk-anmeldung.json`, `a11y.json`). Erzeugt von `tools/ux_belege_laden.py` (Aufruf im Kopf der Datei), also
-wiederholbar. Die 28 Seiten des 1280-px-hell-Laufs und eine Stichprobe der übrigen Varianten (Kiosk, Anmeldung,
-Verbindungen am Handy dunkel) wurden angesehen; die Messwerte gelten für alle.
+wiederholbar. Gemessen ist der Übergang für alle 28 Seiten, den Kiosk und die Anmeldung in allen vier Varianten. **Angesehen**
+(Bild geöffnet) sind die 28 Seiten nur teilweise: der Ladezustand von Verbindungen, Verlauf und Anmeldung in mehreren
+Varianten, Kiosk dunkel am Handy sowie Übergang Verlauf (Desktop und Handy); die übrigen Bilder sind gemessen, nicht
+einzeln betrachtet. Die Layoutsprung-Werte (CLS) schwanken von Lauf zu Lauf (Verlauf 0,23 bis 0,35, Verbindungen 0,27 bis 0,51 am
+Desktop, zwei Läufe); sie sind Größenordnungen, keine genauen Zahlen.
 
 **Ergebnis.**
 
@@ -29,30 +32,38 @@ Verbindungen am Handy dunkel) wurden angesehen; die Messwerte gelten für alle.
   0 `animate-pulse`, 0 `aria-busy`; kein Dauerlader, keine Seite hängt. Übrig bleibt nur ein Satz auf der Raumseite
   („Verlauf wird geladen, sobald die Karte sichtbar ist.“): Der Verlauf lädt erst, wenn die Karte im Bild ist, das ist
   gewollt. Die Lesehinweise im `role="status"` (z. B. „Keine Änderungen“) sind Inhalt, keine Ladereste.
-- Die Seite springt: Sie wächst von der Fensterhöhe (800 px) auf bis zu 15 744 px (Hilfe), Betrieb 2160 px, Räume
-  2053 px. Gemessen am Sprung der Überschrift und der Bedienelemente darunter (CLS) ist es auf 26 von 28 Seiten
-  unauffällig (0 bis 0,05); die Überschrift bleibt bei 92 px stehen. **Zwei Ausreißer:** Verlauf (0,35, U29) und
-  Verbindungen (0,51, U30). Auf der Raumseite fehlt die Überschrift beim Laden und erscheint bei 145 px (U28).
+- Die Seite springt: Sie wächst von der Fensterhöhe auf bis zu 15 744 px (Hilfe), Betrieb 2160 px, Räume
+  2053 px. **Am Desktop** (hell wie dunkel) ist der Sprung gemessen an Überschrift und Bedienelementen darunter auf 26 von
+  28 Seiten unauffällig (CLS 0 bis 0,05); die Überschrift bleibt bei 92 px stehen. Ausreißer: Verlauf und Verbindungen
+  (U29, U30). **Am Handy (390 px) ist es deutlich schlechter:** Verlauf 0,75 und Verbindungen 0,72 (hell) bzw. 0,89 (dunkel), dazu
+  rund zehn weitere Seiten über 0,1 (Außenfühler, Regelvorgaben, Fenster, Meldungen, Betrieb, Bediengeräte,
+  Gerätekarte, Räume, Notbetrieb; höchster Wert 0,14). Dunkel und hell unterscheiden sich sonst nicht. Auf der
+  Raumseite fehlt die Überschrift beim Laden und erscheint bei 145 px (Desktop) bzw. 140 px (Handy) (U28). Die
+  Ladeanzeige verschwindet in allen vier Varianten auf allen Seiten (0 `animate-pulse`, 0 `aria-busy`, kein Hänger);
+  übrig bleibt nur der gewollte Satz der Raumseite (am Handy auch auf der Startseite) „… geladen, sobald die Karte
+  sichtbar ist“.
 - Rahmen, Beschreibung und Überschrift sind beim Laden auf 27 der 28 Seiten sofort da, nur der Inhalt ersetzt ein
   Ladewort; **auf der Raumseite fehlt die Überschrift** (U28). Seitentitel (Tab) stimmt auf allen Seiten, `lang="de"` ist
   gesetzt. Hell, dunkel und 390 px unterscheiden sich nicht; nichts ragt heraus, kein waagerechtes Scrollen.
-- **Kiosk:** Beim Laden stehen Überschrift „Zuhause“ und Knopf „Anzeige“ sofort, darunter „Lade …“ (`role="status"`). Nach
-  der Freigabe 0 Layoutsprung (CLS 0), nichts bleibt stehen. **Anmeldung:** Beim Laden steht nur ein Wort „Lade …“ oben
-  links auf leerer Fläche (kein Logo, keine Überschrift); dann erscheint die zentrierte Karte (CLS 0, die Fläche ist
-  leer). Beides in allen vier Varianten gleich.
+- **Kiosk:** Beim Laden stehen Überschrift „Zuhause“ und Knopf „Anzeige“ sofort, darunter „Lade …“ (`role="status"`).
+  Nach der Freigabe CLS 0 bis 0,001 und nichts bleibt stehen, in allen vier Varianten gemessen. **Anmeldung:** Beim Laden
+  steht nur ein Wort „Lade …“ oben links auf leerer Fläche (kein Logo, keine Überschrift, keine H1); danach erscheint die
+  zentrierte Karte. Gemessen CLS 0 (die Fläche ist leer, es gibt nichts, das springt), in allen vier Varianten. Das
+  ist wie die Raumseite (U28) eine Seite ohne Überschrift beim Laden und wird deshalb ein eigener Befund: **U33**.
 - Jede Ladeanzeige ist ein `role="status"` mit Text; kein Dauer-Spinner ohne Text. Verlauf trägt zusätzlich
   `aria-busy`.
-- Befunde: U27 bis U30.
+- Befunde: U27 bis U30 und U33.
 
 | Nr | Schwere | Ort | Beobachtung | Bild | Stand |
 |---|---|---|---|---|---|
 | U27 | Nit | Ladeanzeige, 14 Seiten | Drei Schreibweisen für dasselbe: „Lade …“ (Betrieb, Meldungen, Verbindungen, Verbund, Regelvorgaben, Notbetrieb, Fenster, Sonne, Außenfühler), „Wird geladen …“ (Geräte, Konto, Personen, Tokens, Kiosk, Urlaub, Zigbee, Anlagenbild, Modi) und „<Ding> wird geladen …“ (Räume, Wochenplan, Dashboard, Glossar, Verlauf). Auf „Verbindungen“ stehen drei einzelne „Lade …“ untereinander ohne Hinweis, was lädt. | `bilder/u27-markiert.png` | offen |
 | U28 | Nit | Raumseite beim Laden | Es gibt keine Überschrift, bis der Raum geladen ist (auch am Handy, 390 px); der Tab-Titel heißt „Raum“. Die Brotkrumen zeigen wie überall den Gruppennamen („Übersicht“), das ist folgerichtig. Irreführend ist nur der **hervorgehobene Menüpunkt „Übersicht“** (das Dashboard): Man steht auf einer Raumseite, die Navigation markiert die Startseite. Wer die Seite per Screenreader öffnet, findet vor dem Laden keine Überschrift der Ebene 1. | `bilder/u28-markiert.png` | offen |
-| U29 | Mittel | Verlauf („Temperatur & Heizzeit“), Hinweisband | Beim Laden steht die Zeile „Raum / 24 Std. / 7 Tage / 30 Tage“ bei y = 185. Kommt der Hinweis „Die Anlage steuert derzeit nichts“ (Trockenlauf), erscheint er darüber und schiebt die Zeile um 74 px nach unten (CLS 0,35). Wer gerade einen Zeitraum antippen wollte, trifft das falsche Ziel. | `bilder/u29-markiert.png` | offen |
-| U30 | Mittel | Verbindungen, Ladeansicht | Beim Laden eine Spalte mit drei einzelnen „Lade …“ und der Karte „Matter“; fertig ein Zweispalten-Raster aus acht Karten. Die Seite wächst von 800 auf 4503 px und der Inhalt wird umgebaut, nicht nur gefüllt (CLS 0,51, der höchste Wert). | `bilder/u30-markiert.png` | offen |
+| U29 | Mittel | Verlauf („Temperatur & Heizzeit“), Hinweisband | Beim Laden steht die Zeile „Raum / 24 Std. / 7 Tage / 30 Tage“ bei y = 185. Kommt der Hinweis „Die Anlage steuert derzeit nichts“ (Trockenlauf), erscheint er darüber und schiebt die Zeile um 74 px nach unten (CLS 0,23 bis 0,35). **Am Handy sind es 116 px (CLS 0,75)**; dort liegen Raumwahl und Zeitraum unter dem Daumen. Wer gerade einen Zeitraum antippen wollte, trifft das falsche Ziel. | `bilder/u29-markiert.png`, `bilder/u29-handy-markiert.png` | offen |
+| U30 | Mittel | Verbindungen, Ladeansicht | Beim Laden eine Spalte mit drei einzelnen „Lade …“ und der Karte „Matter“; fertig ein Zweispalten-Raster aus acht Karten. Die Seite wächst von 800 auf 4503 px und der Inhalt wird umgebaut, nicht nur gefüllt (CLS 0,27 bis 0,51 am Desktop, 0,72 bis 0,89 am Handy, der höchste Wert). | `bilder/u30-markiert.png` | offen |
+| U33 | Nit | Anmeldung beim Laden | Beim Laden steht nur „Lade …“ oben links auf leerer Fläche: kein Logo, kein „thermoctl“, keine Überschrift. Nach dem Laden erscheint die zentrierte Karte. Gleichartig zu U28 (Raumseite ohne Überschrift beim Laden). Der Tab-Titel heißt schon „thermoctl“. | `bilder/u33-markiert.png` | offen |
 
 Soll U27: ein Wort, „Wird geladen …“, mit dem Ding davor, wenn mehrere Bereiche laden („Zigbee2MQTT wird
-geladen …“). Soll U29: Das Hinweisband hat vom ersten Bild an seinen Platz, oder es steht unter Raumwahl und Zeitraum; die Raumwahl bleibt, wo sie war. Soll U30: Die Ladeansicht hat dieselbe Rasterform wie die fertige Seite (zweispaltig, Platzhalter in Kartengröße), der Inhalt füllt nur. Soll U28: Während des Ladens steht „Raum“ als Überschrift (wie im Tab-Titel), und im Menü ist kein Punkt
+geladen …“). Soll U29: Das Hinweisband hat vom ersten Bild an seinen Platz, oder es steht unter Raumwahl und Zeitraum; die Raumwahl bleibt, wo sie war. Soll U30: Die Ladeansicht hat dieselbe Rasterform wie die fertige Seite (zweispaltig, Platzhalter in Kartengröße), der Inhalt füllt nur. Soll U33: Logo und „thermoctl“ stehen auch beim Laden da, „Lade …“ ersetzt nur das Formular. Soll U28: Während des Ladens steht „Raum“ als Überschrift (wie im Tab-Titel), und im Menü ist kein Punkt
 hervorgehoben, der eine andere Seite meint; der Raumname ersetzt die Überschrift, sobald er da ist.
 
 ## S6: Screenreader über den Accessibility-Tree
@@ -71,10 +82,10 @@ Titel nach Seitenwechsel innerhalb der Anwendung;
 (b) **seit der Nachforderung zusätzlich geöffnet:** die Dialoge „Benutzer anlegen“, „Kiosk-Zugang ausstellen“ und
 „Raum anlegen“ (Name, Fokus beim Öffnen, Tab, Esc, Fokus nach dem Schließen, Schalter benannt), das Hilfe-Popover (Knopf
 „Hilfe zu Fenster-Alarm“: `aria-expanded`, Fokus, Esc), der Kiosk (Baum, dazu der Raumdialog nach Antippen einer Kachel)
-und die Anmeldung (Baum, dazu die Fehlermeldung nach falschem Passwort). Rohdaten: `bilder/laden/a11y.json`.
+und die Anmeldung (Baum, dazu die Fehlermeldung nach falschem Passwort). Rohdaten: `bilder/laden/a11y.json` (Schlüssel `benutzer-anlegen`, `kiosk-zugang-ausstellen`, `raum-anlegen`, `hilfe-popover`, `kiosk`, `kiosk-raumdialog`, `anmeldung`, `anmeldung-fehler`), Bilder `bilder/laden/dialog-*.jpg`, `popover-hilfe.jpg`, `anmeldung-fehler.jpg`.
 
-**Umfang, ehrlich.** Geprüft sind **26 /app-Seiten, 3 Dialoge, 1 Popover, der Kiosk samt Raumdialog und die Anmeldung**.
-Nicht geprüft: die übrigen Dialoge (etwa „Gruppe anlegen“, Token ausstellen, Zeitplan-Inspektor, Bestätigungsdialoge),
+**Umfang, ehrlich.** Geprüft sind **26 /app-Seiten, 3 Dialoge, 1 Popover, der Kiosk samt Raumdialog und die Anmeldung** (alles am Desktop 1280 px, hell; nicht am Handy).
+Nicht geprüft: das Gruppen-Popover „Hilfe“ an anderen Stellen, die übrigen Dialoge (etwa „Gruppe anlegen“, Token ausstellen, Zeitplan-Inspektor, Bestätigungsdialoge),
 die Einrichtungsseite und Zustände, die nur mit anderen Daten entstehen (Fehlerseiten, leere Listen). Die Aussagen
 unten gelten für diesen Umfang, nicht für „die Anwendung“.
 
@@ -88,9 +99,10 @@ unten gelten für diesen Umfang, nicht für „die Anwendung“.
   Knopf zurück. Der Schalter „Das Tablett darf Sollwerte ändern“ hat seinen Namen (Hauptbefund aus Runde 2 von
   f-ddce05e6: in Ordnung). Abweichung: U32.
 - **Hilfe-Popover:** Der Knopf trägt `aria-label` „Hilfe zu …“ und `aria-expanded` (`true` offen); der Fokus geht in das
-  Popover (Knopf „Schließen“), Esc schließt es, der Fokus kehrt zum Knopf zurück. Das Popover hat nicht die Rolle
+  Popover (Knopf „Schließen“), Esc schließt es, der Fokus kehrt zum Knopf zurück. Bei geöffnetem Popover beginnt die Überschriftenliste mit einer Überschrift der Ebene 3 („Fenster-Alarm“) vor der H1 der Seite; vermutlich hängt das Popover im DOM vor `main` (nicht geklärt, beim Hörtest mitprüfen). Das Popover hat nicht die Rolle
   `dialog` (der Baum listet keinen), es ist über Fokus und Knopf erreichbar; ob ein Screenreader es als Fenster
   ansagt, ist ungehört (siehe Grenze).
+- **Kiosk-Raumdialog** (Kachel „Bad“ angetippt, Panel-Ansicht; `a11y.json` → `kiosk-raumdialog`, Bild `bilder/laden/dialog-kiosk-raum.jpg`): Rolle `dialog` mit Namen „Bad“, der Fokus liegt beim Öffnen auf „Zurück zur Übersicht“, Esc schließt, Sollwert-Knöpfe haben Namen, der Streifen „Übersteuert bis Mi., 09.12., 18:00 Uhr“ steht im Dialog (U1 am heutigen Stand bestätigt). Hinweis zum Hörtest: Der Baum nennt den Link „Quelltext (AGPL-3.0)“ zweimal (im Dialog und auf der Seite dahinter); ob der Hintergrund für den Screenreader ausgeblendet ist, ist offen.
 - **Kiosk:** Titel „Kiosk – thermoctl“, `main`, eine H1 („Zuhause“), je Raum eine Region mit Überschrift Ebene 2, Knöpfe
   „Sollwert Bad um 0,5 Grad senken/anheben“, „Ansicht“-Gruppe mit `aria-pressed`. Keine gleichnamigen Bedienelemente.
 - **Anmeldung:** H1 „thermoctl“, H2 „Anmelden“, beschriftete Felder, die Fehlermeldung ist `role="alert"` und beide
@@ -162,8 +174,9 @@ lange offline, bleibt `snapshot.now` stehen; ein Tageswechsel wird erst mit dem 
 | U30 | Verbindungen: Ladeansicht einspaltig, fertige Seite zweispaltig (CLS 0,51) | Mittel | `bilder/u30-markiert.png` |
 | U31 | Anmeldung: nach falschem Passwort liegt der Fokus auf `body` | Nit | `bilder/u31-markiert.png` |
 | U32 | „Raum anlegen“: Fokus beginnt auf „Schließen“ statt im ersten Feld | Nit | `bilder/u32-markiert.png` |
+| U33 | Anmeldung beim Laden: nur „Lade …“ auf leerer Fläche, keine Überschrift | Nit | `bilder/u33-markiert.png` |
 | – | Test: Browsertest für „Übersteuert bis <Tag>“ am Kiosk (Nachtrag U1), samt Kreuzreview #44 mit Testsuite | Nit | – |
 | – | Hörtest mit VoiceOver: Ladehinweise, Dialoge, Popover (S6-Rest) | Mittel | – |
 
-U25–U32 sind **offen**, nichts davon behoben. Die Rohbilder `u1…u5-*.png` (Teil 1) sind **überholt** durch die
+U25–U33 sind **offen**, nichts davon behoben. Die Rohbilder `u1…u5-*.png` (Teil 1) sind **überholt** durch die
 `*-markiert.png`; sie bleiben nur als Rohmaterial im Ordner und gehören nicht mehr an eine Karte.

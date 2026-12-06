@@ -172,38 +172,41 @@
    [
     1,
     "Zuhause"
-   ],
-   [
-    2,
-    "Bad"
-   ],
-   [
-    2,
-    "Büro"
-   ],
-   [
-    2,
-    "Kinderzimmer"
-   ],
-   [
-    2,
-    "Küche"
-   ],
-   [
-    2,
-    "Schlafzimmer"
-   ],
-   [
-    2,
-    "Wohnzimmer"
    ]
   ],
   "dialogs": [],
   "unnamed": [],
   "dup": [],
-  "controls": 17,
+  "controls": 8,
   "title": "Kiosk – thermoctl",
-  "aria": "- main:\n  - heading \"Zuhause\" [level=1]\n  - paragraph:\n    - text: 06:41 Uhr ·\n    - link \"Quelltext (AGPL-3.0)\":\n      - /url: https://github.com/MagicalWig34653/thermoctl\n  - group \"Ansicht\":\n    - button \"Automatisch\" [pressed]\n    - button \"Panel\"\n    - button \"Tafel\"\n  - 'button \"Darstellung: System. Zum Wechseln tippen.\"': System\n  - status\n  - status\n  - list:\n    - listitem:\n      - region \"Bad\":\n        - heading \"Bad\" [level=2]\n        - text: Im Ziel\n        - paragraph: 20,7°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Bad um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 17,0 °C\n        - button \"Sollwert Bad um 0,5 Grad anheben\": +\n        - paragraph: Übersteuerung (feste Temperatur) · Automatik\n        - paragraph: Übersteuert bis Mi., 09.12., 18:00 Uhr\n    - listitem:\n      - region \"Büro\":\n        - heading \"Büro\" [level=2]\n        - text: Keine Heizanforderung\n        - paragraph: 21,3°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Büro um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 22,0 °C\n        - button \"Sollwert Büro um 0,5 Grad anheben\": +\n        - paragraph: \"Zeitplan: Modus Tag ab 06:00 · Automatik\"\n    - listitem:\n      - region \"Kinderzimmer\":\n        - heading \"Kinderzimmer\" [level=2]\n        - text: Im Ziel\n        - paragraph: 21,1°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Kinderzimmer um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 21,0 °C\n        - button \"Sollwert Kinderzimmer um 0,5 Grad anheben\": +\n        - paragraph: \"Zeitplan: Modus Tag ab 06:00 · Automatik\"\n    - listitem:\n      - region \"Küche\":\n        - heading \"Küche\" [level=2]\n        - text: Im Ziel\n        - paragraph: 20,5°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Küche um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 17,0 °C\n        - button \"Sollwert Küche um 0,5 Grad anheben\": +\n        - paragraph: Übersteuerung (feste Temperatur) · Automatik\n        - paragraph: Übersteuert bis Mi., 09.12., 18:00 Uhr\n    - listitem:\n      - region \"Schlafzimmer\":\n        - heading \"Schlafzimmer\" [level=2]\n        - text: Im Ziel\n        - paragraph: 20,9°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Schlafzimmer um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 17,0 °C\n        - button \"Sollwert Schlafzimmer um 0,5 Grad anheben\": +\n        - paragraph: Übersteuerung (feste Temperatur"
+  "aria": "- main:\n  - heading \"Zuhause\" [level=1]\n  - paragraph:\n    - text: 08:42 Uhr ·\n    - link \"Quelltext (AGPL-3.0)\":\n      - /url: https://github.com/MagicalWig34653/thermoctl\n  - button \"Anzeige\"\n  - status\n  - status\n  - paragraph: \"Heizanforderung Im Ziel / Keine Heizanforderung Noch nicht entschieden Hinweis: Raum antippen\"\n  - list \"Räume\":\n    - listitem:\n      - 'button \"Bad: 20,7 Grad, Soll 17,0 Grad, Im Ziel. Öffnen.\"': Bad 20,7°C Soll 17,0 °C Im Ziel\n    - listitem:\n      - 'button \"Büro: 21,3 Grad, Soll 22,0 Grad, Keine Heizanforderung. Öffnen.\"': Büro 21,3°C Soll 22,0 °C Keine Heizanforderung\n    - listitem:\n      - 'button \"Kinderzimmer: 21,1 Grad, Soll 21,0 Grad, Im Ziel. Öffnen.\"': Kinderzimmer 21,1°C Soll 21,0 °C Im Ziel\n    - listitem:\n      - 'button \"Küche: 20,5 Grad, Soll 17,0 Grad, Im Ziel. Öffnen.\"': Küche 20,5°C Soll 17,0 °C Im Ziel\n    - listitem:\n      - 'button \"Schlafzimmer: 20,9 Grad, Soll 17,0 Grad, Im Ziel. Öffnen.\"': Schlafzimmer 20,9°C Soll 17,0 °C Im Ziel\n    - listitem:\n      - 'button \"Wohnzimmer: 20,3 Grad, Soll 17,0 Grad, Notbetrieb, keine Heizanforderung. Öffnen.\"': Wohnzimmer 20,3°C Soll 17,0 °C Notbetrieb"
+ },
+ "kiosk-raumdialog": {
+  "headings": [
+   [
+    1,
+    "Zuhause"
+   ],
+   [
+    2,
+    "Bad"
+   ]
+  ],
+  "dialogs": [
+   "Bad"
+  ],
+  "unnamed": [],
+  "dup": [
+   [
+    "link",
+    "Quelltext (AGPL-3.0)",
+    2
+   ]
+  ],
+  "controls": 13,
+  "fokus": "BUTTON role= name=Zurück zur Übersicht indialog=true",
+  "aria": "- dialog \"Bad\":\n  - button \"Zurück zur Übersicht\"\n  - link \"Quelltext (AGPL-3.0)\":\n    - /url: https://github.com/MagicalWig34653/thermoctl\n  - region \"Bad\":\n    - heading \"Bad\" [level=2]\n    - text: Im Ziel\n    - paragraph: 20,7°C\n    - paragraph: vor 6 Min.\n    - button \"Sollwert Bad um 0,5 Grad senken\": −\n    - paragraph: Soll\n    - paragraph: 17,0 °C\n    - button \"Sollwert Bad um 0,5 Grad anheben\": +\n    - paragraph: Übersteuerung (feste Temperatur) · Automatik\n    - paragraph: Übersteuert bis Mi., 09.12., 18:00 Uhr",
+  "nach_esc": 0
  },
  "anmeldung": {
   "headings": [

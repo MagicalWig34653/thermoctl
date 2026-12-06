@@ -211,7 +211,7 @@ with (
             before = page.evaluate(METRIC_JS)
             img = shot(page, f"{tag}-{slug(path)}")
             entry = {"held": len(held), "laden": before, "bild": img}
-            if tag == "hell":
+            if True:  # alle Varianten: Übergang messen
                 release(held)
                 page.unroute("**/ui-api/**")
                 page.wait_for_load_state("networkidle")
@@ -224,7 +224,7 @@ with (
                     entry["haengt"] = True
                 page.wait_for_timeout(400)
                 entry["fertig"] = page.evaluate(METRIC_JS)
-                entry["bild_fertig"] = shot(page, f"fertig-hell-{slug(path)}")
+                entry["bild_fertig"] = shot(page, f"fertig-{tag}-{slug(path)}")
             laden.setdefault(path, {})[tag] = entry
             page.close()
         c.close()
@@ -249,13 +249,13 @@ with (
             "laden": page.evaluate(METRIC_JS),
             "bild": shot(page, f"{tag}-kiosk"),
         }
-        if tag == "hell":
+        if True:  # alle Varianten: Übergang messen
             release(held)
             page.unroute("**/kiosk-api/**")
             page.wait_for_load_state("networkidle")
             page.wait_for_timeout(800)
             e["fertig"] = page.evaluate(METRIC_JS)
-            e["bild_fertig"] = shot(page, "fertig-hell-kiosk")
+            e["bild_fertig"] = shot(page, f"fertig-{tag}-kiosk")
         extra.setdefault("kiosk", {})[tag] = e
         c.close()
         # Anmeldung: ohne Sitzung, bootstrap angehalten (Session „Lade …“), dann freigeben.
@@ -270,13 +270,13 @@ with (
             "laden": page.evaluate(METRIC_JS),
             "bild": shot(page, f"{tag}-anmeldung"),
         }
-        if tag == "hell":
+        if True:  # alle Varianten: Übergang messen
             release(held)
             page.unroute("**/ui-api/bootstrap")
             page.wait_for_load_state("networkidle")
             page.wait_for_timeout(800)
             e["fertig"] = page.evaluate(METRIC_JS)
-            e["bild_fertig"] = shot(page, "fertig-hell-anmeldung")
+            e["bild_fertig"] = shot(page, f"fertig-{tag}-anmeldung")
         extra.setdefault("anmeldung", {})[tag] = e
         c.close()
     (OUT / "laden-kiosk-anmeldung.json").write_text(json.dumps(extra, indent=1, ensure_ascii=False))
@@ -372,15 +372,19 @@ with (
     p0.goto(f"/kiosk/{ids['plaintext']}", wait_until="networkidle")
     p0.close()
     page = c.new_page()
-    page.goto("/app/kiosk", wait_until="networkidle")
+    page.goto("/app/kiosk?ansicht=panel", wait_until="networkidle")
+    page.locator('[data-testid="kiosk-tiles"]').wait_for(timeout=10_000)
     page.wait_for_timeout(600)
     a11y["kiosk"] = ax(page, c) | {
         "title": page.title(),
         "aria": page.locator("body").aria_snapshot()[:2500],
     }
     tile = page.locator('[data-testid="kiosk-tiles"] button').first
-    if tile.count():
+    if not tile.count():
+        raise RuntimeError("Kiosk: keine Kachel gefunden")
+    if True:
         tile.tap()
+        page.get_by_role("dialog").wait_for(state="visible", timeout=5_000)
         page.wait_for_timeout(500)
         a11y["kiosk-raumdialog"] = ax(page, c) | {
             "fokus": focus_info(page),

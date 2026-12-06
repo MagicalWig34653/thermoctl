@@ -25,7 +25,7 @@
     "busy": 0,
     "status": [],
     "ladewort": [],
-    "cls": 0.0002764892578125
+    "cls": 0.00027764892578125
    },
    "bild_fertig": "fertig-hell-kiosk.jpg"
   },
@@ -45,7 +45,18 @@
     ],
     "cls": 0
    },
-   "bild": "dunkel-kiosk.jpg"
+   "bild": "dunkel-kiosk.jpg",
+   "fertig": {
+    "doc_height": 1227,
+    "h1_top": 16,
+    "h1_text": "Zuhause",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.00027764892578125
+   },
+   "bild_fertig": "fertig-dunkel-kiosk.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -63,7 +74,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-hell-kiosk.jpg"
+   "bild": "mobil-hell-kiosk.jpg",
+   "fertig": {
+    "doc_height": 1155,
+    "h1_top": 8,
+    "h1_text": "Zuhause",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0007047236135756159
+   },
+   "bild_fertig": "fertig-mobil-hell-kiosk.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -81,7 +103,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-kiosk.jpg"
+   "bild": "mobil-dunkel-kiosk.jpg",
+   "fertig": {
+    "doc_height": 1155,
+    "h1_top": 8,
+    "h1_text": "Zuhause",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0007047236135756159
+   },
+   "bild_fertig": "fertig-mobil-dunkel-kiosk.jpg"
   }
  },
  "anmeldung": {
@@ -130,7 +163,18 @@
     ],
     "cls": 0
    },
-   "bild": "dunkel-anmeldung.jpg"
+   "bild": "dunkel-anmeldung.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 225,
+    "h1_text": "thermoctl",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0
+   },
+   "bild_fertig": "fertig-dunkel-anmeldung.jpg"
   },
   "mobil-hell": {
    "held": 1,
@@ -148,7 +192,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-hell-anmeldung.jpg"
+   "bild": "mobil-hell-anmeldung.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 233,
+    "h1_text": "thermoctl",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0
+   },
+   "bild_fertig": "fertig-mobil-hell-anmeldung.jpg"
   },
   "mobil-dunkel": {
    "held": 1,
@@ -166,7 +221,18 @@
     ],
     "cls": 0
    },
-   "bild": "mobil-dunkel-anmeldung.jpg"
+   "bild": "mobil-dunkel-anmeldung.jpg",
+   "fertig": {
+    "doc_height": 844,
+    "h1_top": 233,
+    "h1_text": "thermoctl",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0
+   },
+   "bild_fertig": "fertig-mobil-dunkel-anmeldung.jpg"
   }
  }
 }

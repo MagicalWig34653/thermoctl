@@ -3,12 +3,12 @@
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **UX-Prüfung Teil 3 (Karte AF73E832):** Bericht `docs/ux/2026-12-06-ux-pruefung-teil3.md`: Ladezustand samt
-  Übergang zum Inhalt (alle Seiten, Kiosk, Anmeldung; hell/dunkel, 1280/390 px) und Accessibility-Tree
-  (Seiten, drei Dialoge, Hilfe-Popover, Kiosk, Anmeldung); Belege in `docs/ux/bilder/laden/`, erzeugt von
-  `tools/ux_belege_laden.py`. U1/U2/U3/U5 als markierte Bilder neu. Offen: U25–U32 (Hilfe-Knopf in der Überschrift,
-  gleichnamige Aktionen, Ladetext, Raumseite, Sprung auf Verlauf und Verbindungen, Fokus in Anmeldung und
-  „Raum anlegen“). U11–U24 stehen in PR #54. U1-Browsertest und Kreuzreview #44 mit Testsuite: eigene Karte.
-  Nicht gehört mit VoiceOver, nicht per Testsuite geprüft.
+  Übergang zum Inhalt gemessen für alle Seiten, Kiosk und Anmeldung in vier Varianten (1280/390 px, hell/dunkel);
+  Accessibility-Tree nur am Desktop hell (Seiten, drei Dialoge, Hilfe-Popover, Kiosk samt Raumdialog, Anmeldung).
+  Belege in `docs/ux/bilder/laden/`, erzeugt von `tools/ux_belege_laden.py`. Offen: U25–U33 (Hilfe-Knopf in der
+  Überschrift, gleichnamige Aktionen, Ladetext, Raumseite und Anmeldung ohne Überschrift beim Laden, Sprung auf
+  Verlauf und Verbindungen, am Handy stärker; Fokus in Anmeldung und „Raum anlegen“). U11–U24 stehen in PR #54.
+  U1-Browsertest und Kreuzreview #44 mit Testsuite: eigene Karte. Nicht gehört mit VoiceOver, nicht per Testsuite geprüft.
 - **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
   `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
   (FastAPI 0.162 führt den Commit sonst nach dem Senden aus). Scheitert der Commit, kommt 500.
