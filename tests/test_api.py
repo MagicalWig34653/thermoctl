@@ -870,3 +870,23 @@ def test_overriding_by_duration_keeps_start_and_end_naive_utc_and_exact(
     assert entry.ends_at.tzinfo is None
     # `starts_at` liest die Uhr in der Domäne noch einmal (Mikrosekunden nach dem Ende der Route).
     assert abs(entry.ends_at - entry.starts_at - timedelta(minutes=30)) < timedelta(seconds=1)
+
+
+def test_boost_in_a_locked_zone_is_refused_with_the_reason(client, token_fuer, session) -> None:
+    """Aus sperrt (`adjustment_lock`): 409 mit dem Grund, und es entsteht keine Übersteuerung."""
+    from tests.helpers import operating_mode
+    from thermoctl.db.models.override import ZoneOverride
+    from thermoctl.db.models.zone import Zone
+
+    _zone_with_plan(session)
+    zone = session.get(Zone, 1)
+    assert zone is not None
+    zone.operating_mode = operating_mode(session, "off")
+    session.flush()
+    head = token_fuer([("zone.read", "bad"), ("override.create", "bad")])
+
+    response = client.post("/api/v1/zones/1/boost", headers=head)
+
+    assert response.status_code == 409
+    assert "ausgeschaltet" in response.json()["detail"]
+    assert session.query(ZoneOverride).count() == 0

@@ -705,7 +705,8 @@
       "switch"
     ],
     "thermoctl/domain/remote_control.py": [
-      "Diese Zone ist ausgeschaltet — ein Sollwert würde nichts bewirken. Zuerst die Betriebsart ändern."
+      "Der Raumfühler meldet gerade keinen Wert. Die Heizung läuft deshalb in festen Abständen, ein Sollwert würde nichts ändern. Sobald der Raumfühler wieder meldet, geht es wieder.",
+      "Die Heizung ist hier ausgeschaltet, es gilt nur der Frostschutz. Wärmer oder kälter stellen geht wieder, sobald die Betriebsart nicht mehr „Aus“ ist."
     ],
     "thermoctl/domain/schedule.py": [
       "Für diesen Raum sind noch keine zwei Temperaturen hinterlegt -- ohne sie gibt es nichts, wozwischen ein Tag umschalten könnte."
