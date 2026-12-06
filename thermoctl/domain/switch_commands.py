@@ -31,6 +31,10 @@ from thermoctl.db.models.lookup import DeviceCapability, DeviceRole, Integration
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.thermostat_mode import MODE_CONTROLLED
 
+# Anbindungen, über die ein Schaltbefehl wirklich ans Gerät geht. Die einzige Definition:
+# `services/publishing.py` und `services/control_probe.py` lesen sie hier.
+WIRED_INTEGRATIONS = frozenset({"zigbee2mqtt", "meross"})
+
 
 @dataclass(frozen=True)
 class SwitchCommand:

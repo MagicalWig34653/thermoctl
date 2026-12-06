@@ -277,7 +277,7 @@ def _expected_ordinary_decision(session: Session, zone: Zone, now: datetime) -> 
     setpoint = resolved_setpoint(session, zone, now)
     frost_c = shadow_run._frost_setpoint(session, zone, settings)
     parameter = control_parameters(session, zone)
-    heating_now, held_for_s, _, _ = shadow_run._previous_state(session, zone.id, now)
+    heating_now, held_for_s, _, _ = shadow_run.previous_state(session, zone.id, now)
     only_on_off_actuators = on_off_actuators_only(session, zone)
     situation = Situation(
         measured_c=state.temperature_c,
@@ -298,7 +298,7 @@ def _expected_ordinary_decision(session: Session, zone: Zone, now: datetime) -> 
 
 
 def _assert_matches_ordinary_decision(session: Session, zone: Zone, now: datetime) -> None:
-    """Computed *before* the cycle under test runs (`_previous_state` must see
+    """Computed *before* the cycle under test runs (`previous_state` must see
     the same history the real cycle is about to see, not one extra row from
     itself), then compared against that cycle's actual `ShadowDecision`."""
     expected = _expected_ordinary_decision(session, zone, now)
@@ -807,7 +807,7 @@ def test_source_comparison_is_not_logged_without_a_wall_probe_value_outside_ersa
 def test_recovery_marker_cuts_off_older_simulated_hold_time(
     session: Session, real_heating: bool, temperature_c: Decimal, minimum_field: str
 ) -> None:
-    """Review finding (Grundsatz 7): `_previous_state()` used to keep walking back
+    """Review finding (Grundsatz 7): `previous_state()` used to keep walking back
     over older rows with the same `would_heat` as the recovery marker, crediting
     the *simulated* 20 min to a relay the Notbetrieb had switched only 65 s ago
     -- the real minimum on/off duration was violated on return."""
@@ -860,7 +860,7 @@ def test_recovery_marker_cuts_off_older_simulated_hold_time(
 
     shadow_run._seed_recovery_phase_marker(session, zone, NOW)
 
-    heating, held_for_s, _, _ = shadow_run._previous_state(session, zone.id, NOW)
+    heating, held_for_s, _, _ = shadow_run.previous_state(session, zone.id, NOW)
     assert heating is real_heating
     assert held_for_s == 0
     decision = _expected_ordinary_decision(session, zone, NOW)
