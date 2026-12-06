@@ -2,6 +2,12 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
+  `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
+  (FastAPI 0.162 führt den Commit sonst nach dem Senden aus). Scheitert der Commit, kommt 500.
+  Reichweite: `docs/session-commit-reichweite.md`, Entscheidung: `docs/entscheidungen.md`. Test:
+  `tests/test_session_commit_before_response.py` (prüft auch, dass neue Routen den Scope setzen).
+
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.

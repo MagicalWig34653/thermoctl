@@ -2,6 +2,21 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · `get_session` committet vor der Antwort (`scope="function"`)
+
+Entscheidung (Karte BBC553A5): Jede Abhängigkeit `get_session` wird mit
+`Depends(get_session, scope="function")` eingebunden. Der Commit hinter `yield` läuft damit nach
+dem Endpunkt, aber **vor** dem Senden der Antwort; scheitert er, antwortet der Dienst 500 statt 200.
+Ein Test (`test_every_route_takes_its_session_in_function_scope`) prüft alle Endpunkte, damit eine
+neue Route ohne `scope` rot wird. Messung und Reichweite: `docs/session-commit-reichweite.md`.
+Grund: FastAPI 0.162 führt Exit-Code von `yield`-Abhängigkeiten sonst erst nach der Antwort aus; ein
+Schreibvorgang meldete Erfolg vor dem Speichern (Grundsatz 7). Verworfen: expliziter
+Commit je Route (123 Stellen, leicht zu vergessen) und eine Middleware (gleiche Reihenfolge-Frage,
+verdeckt Fehler). Ein Commit, der an einer Kollision scheitert (MariaDB 1213/1020/…), antwortet 409 mit dem Hinweis
+„nichts gespeichert“, jeder andere Fehler 500. Offen gelassen (Gegenlesen): Kiosk-Fehler beim Commit
+sind Klartext-500 ohne `{detail, code}`; `_KioskRoute` verschluckt Fehler und lässt so den Commit
+vorangegangener Änderungen zu (schon vorher so). Folge: Der Pool wird früher zurückgegeben.
+
 ## 2026-12-05 · Zustandswörter der Schnittstellen und reine Datumsangaben
 
 Entscheidung: `connectionState()` in `status-words.ts` ist die eine Wortliste für die Abzeichen auf
