@@ -251,7 +251,7 @@ def overview(
         if not settings.mqtt_enabled:
             mqtt_state, mqtt_finding = (
                 "off",
-                "Abgeschaltet. Ohne sie kommen keine Messwerte an und die Anlage regelt nichts.",
+                "Ausgeschaltet. Ohne sie kommen keine Messwerte an und die Anlage regelt nichts.",
             )
         elif settings.mqtt_host is None:
             mqtt_state, mqtt_finding = (

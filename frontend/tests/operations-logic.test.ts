@@ -152,6 +152,19 @@ test('PI-Erweiterungen: nur geänderte Felder gehen mit, der Schalter getrennt v
   assert.deepEqual(buildParametersPatch(p, d2), {});
 });
 
+test('Impulsschutz: eigener Schalter, geht nur bei Änderung mit und ist ab Werk aus', () => {
+  const p = parameters();
+  const d = draftFromParameters(p);
+  assert.equal(d.pi.pulse_guard_enabled, false);
+  assert.deepEqual(buildParametersPatch(p, d), {});
+  d.pi.pulse_guard_enabled = true;
+  assert.deepEqual(buildParametersPatch(p, d), { pi_pulse_guard_enabled: true });
+  const on = parameters({ pi: { ...p.pi, pulse_guard_enabled: true } });
+  const d2 = draftFromParameters(on);
+  d2.pi.pulse_guard_enabled = false;
+  assert.deepEqual(buildParametersPatch(on, d2), { pi_pulse_guard_enabled: false });
+});
+
 test('PI-Erweiterungen: leere Zahlenfelder werden als fehlend gemeldet, nicht still gesendet', () => {
   const p = parameters();
   const d = draftFromParameters(p);
