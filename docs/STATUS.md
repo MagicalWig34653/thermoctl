@@ -8,6 +8,15 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Ziel (`?neu=1`) für „Ersten Raum anlegen“; Fokus im Feld „Anzeigename“; Kopfzeile der Raumliste springt nicht.
   Tests: `frontend/tests/norooms-raumkarte.test.ts`, `browser_tests/test_raumkarte_norooms.py`. Bilder: `docs/ux/bilder/raumkarte-*`, `raumliste-*`, `norooms-*`.
 
+- **Add-on zieht bei jeder Freigabe automatisch nach (Karte BFDDFB23):** `.github/workflows/addon.yml`
+  startet nach erfolgreichem `Docker`-Lauf eines Tags `v*`, prüft, dass `ghcr.io/…/thermoctl:<version>`
+  für amd64 und arm64 existiert, und öffnet im Add-on-Repository einen Pull-Request (`config.yaml`
+  `version`, neuer CHANGELOG-Abschnitt, `pruefe-konfiguration.py`). Gemergt wird von Hand, nachdem
+  der Punkt „PRÜFEN“ (Hinweise für Betreiber) ersetzt ist. Braucht das Secret `ADDON_TOKEN` (nur dieses
+  Repository); fehlt es, warnt der Lauf deutlich und nichts wird nachgezogen. Probelauf:
+  `workflow_dispatch` mit `trocken` (Vorgabe an). Logik: `tools/addon_nachziehen.py`, Test
+  `tests/test_addon_nachziehen.py`. Entscheidung: `docs/entscheidungen.md`.
+
 - **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
   Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile
