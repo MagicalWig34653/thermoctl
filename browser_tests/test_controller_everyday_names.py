@@ -42,9 +42,10 @@ def server() -> Iterator[LiveServer]:
             for name, unit, low, high, last in (
                 ("local_temperature_calibration", "K", "-2.5", "2.5", "0"),
                 ("occupied_heating_setpoint", "°C", "5", "30", "21"),
+                ("zz_unbekannt", "", "0", "1", "0"),
             ):
                 db.add(DeviceProperty(
-                    device_id=controller.id, name=name, value_type="numeric", unit=unit,
+                    device_id=controller.id, name=name, value_type="numeric", unit=unit or None,
                     is_readable=True, is_writable=True,
                     min_value=Decimal(low), max_value=Decimal(high),
                     last_value_number=Decimal(last), last_value_at=utcnow() - timedelta(minutes=2),
@@ -74,19 +75,38 @@ def test_the_page_speaks_everyday_german(
         f"{STAGE}: Geräte → Bediengeräte, „Was hingeschickt wird“, Heiz-Sollwert – erlaubter Bereich.",
         setpoint, block="center",
     )
-    incoming = page.get_by_test_id("channel-read").filter(has_text="occupied_heating_setpoint")
+    # Beide Überschriften in einem Bild (auch auf dem Handy), beide im Rahmen.
+    both = page.get_by_test_id("incoming")
     _shot(
         page, scheme, width, "bediengeraete-ankommt",
-        f"{STAGE}: Geräte → Bediengeräte, „Was ankommt“ – Überschriften der beiden Felder.",
-        incoming, block="center",
+        f"{STAGE}: Geräte → Bediengeräte, „Was ankommt“ – die Überschriften „Temperatur-Korrektur“ und „Heiz-Sollwert“.",
+        both,
     )
+    for title in ("Temperatur-Korrektur", "Heiz-Sollwert", "Weiteres Gerätefeld"):
+        expect(both.get_by_text(title, exact=True)).to_be_visible()
+    # Der technische Name steht nur unter „Technische Details“, zugeklappt.
+    raw = setpoint.get_by_test_id("raw-name")
+    expect(raw).to_be_hidden()
     expect(setpoint).to_contain_text("erlaubt: 5 bis 30 °C")
     expect(card).to_contain_text("Temperatur-Korrektur")
     expect(card).to_contain_text("erlaubt: −2,5 bis 2,5 K")
-    for junk in ("numeric", "0000", "Gerätefeld"):
+    for junk in ("numeric", "0000", "Gerätefeld „"):
         expect(card).not_to_contain_text(junk)
+    calibration = page.get_by_test_id("channel-write").filter(has_text="Temperatur-Korrektur")
+    expect(calibration.get_by_test_id("range")).to_contain_text("1 K = 1 °C Unterschied")
+    expect(page.get_by_test_id("binding")).to_contain_text("1 K = 1 °C Unterschied")
     # Die Schrittweite steht im Formular so da, wie man sie eintippt.
     expect(page.get_by_test_id("binding").get_by_label("Schrittweite (K)")).to_have_value("0,5")
+    _no_sideways_scroll(page)
+    setpoint.get_by_text("Technische Details").focus()
+    page.keyboard.press("Enter")
+    expect(raw).to_be_visible()
+    expect(raw).to_have_text("Feldname am Gerät: occupied_heating_setpoint")
+    _shot(
+        page, scheme, width, "bediengeraete-details",
+        f"{STAGE}: „Technische Details“ aufgeklappt – nur hier steht der technische Feldname.",
+        setpoint, block="center",
+    )
     _no_sideways_scroll(page)
     assert errors == []
     page.context.close()
