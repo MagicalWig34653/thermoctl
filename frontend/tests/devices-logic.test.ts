@@ -136,3 +136,18 @@ test('mit „technische Werte zeigen“ steht der Rohname hinter dem Alltagsname
   const p = port({ id: 'x', node_id: 'device:9', direction: 'in', label: 'Anzeige: Temperatur', property_name: 'remote_temperature' });
   assert.equal(portOption('E-Ink Bad', p, true, false), 'E-Ink Bad – Anzeige: Temperatur (remote_temperature) (Eingang)');
 });
+
+// -- Runde 4 (Karte 4214B981, B1): der eigene Anschluss in der zweiten Auswahl ---------------
+
+import { unfitForSecond } from '../src/lib/devices/map-logic.ts';
+
+test('der im ersten Anschluss gewählte Anschluss trägt in der zweiten Auswahl „passt nicht · “', () => {
+  const p = portIndex(map);
+  const first = p.get('d1.temp')!;
+  assert.equal(unfitForSecond(map, first, first), true);
+  assert.match(portOption('Thermometer Flur', first, false, unfitForSecond(map, first, first)), /^passt nicht · Thermometer Flur – /);
+  // Passendes bleibt ohne Vorsatz, Unpassendes trägt ihn, ohne ersten Anschluss nichts.
+  assert.equal(unfitForSecond(map, first, p.get('z7.source')!), false);
+  assert.equal(unfitForSecond(map, p.get('d1.hum')!, p.get('z7.source')!), true);
+  assert.equal(unfitForSecond(map, null, first), false);
+});

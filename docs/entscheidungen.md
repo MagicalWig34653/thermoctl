@@ -59,6 +59,12 @@ Entscheidung:
   Messung geregelt wird; nur der Notbetrieb überschreibt sie. Der Ist-Wert bleibt in den Vorstufen stehen
   (es gibt einen Wert, die Zeile darunter nennt sein Alter). (B4) Beide Felder leer: die Meldung steht am
   ersten Feld (Anzeigename).
+- **Nachbesserung Runde 2 (f-155c9fca):** (B8) Dieselbe Regel gilt auf der Raumkarte der Übersicht
+  („Deine Räume“, `RoomCard`) und in der Raumliste (`RoomsPage`): Im Notbetrieb steht „—“ statt des alten
+  Werts (`istOf()`). Bewusst nicht angefasst: `RoomDecisions` (Betrieb, Entscheidungen) mit eigenem
+  Raumtyp ohne Stufe, und der Kiosk, der den Wert schon selbst ausblendet. (B7) „Gemessen“ auf der
+  Technikseite zeigt den zuletzt gespeicherten Raumwert des Raums; in den Testdaten steht er auf „vor 2 Std.“.
+  Was die Messkette in den Vorstufen dort einträgt, ist nicht belegt.
 Grund: Ein Ding, ein Wort, eine Aussage (Prüfung 2026-12-05, `docs/ux/2026-12-05-ux-pruefung.md`).
 
 ## 2026-12-05 · UX-Prüfung Rest: nur eindeutige Textfehler im selben PR, Wortwahl bleibt Karte
@@ -359,3 +365,17 @@ Grund: Abnahme f-ee034ed9 (B1–B5). Nicht umgestellt: die rund 20 eigenen „�
 Gegenstand (z. B. „Räume werden geladen …“) und der „Neu laden“ der Seitenhülle (`Lazy`), weil sie etwas
 anderes meinen.
 
+
+## 2026-12-06 · Zustände, zweite Nachforderung (Abnahme Runde 2, B8–B13)
+
+Entscheidung: (1) „Ersten Raum anlegen“, der Satz „Mit „Raum anlegen“ legst du den ersten an“, der Knopf
+„Raum anlegen“ und das Selbstöffnen des Dialogs über `?neu=1` richten sich nach `plant.may_create_zone` aus
+`/ui-api/rooms`, nicht nach dem bloßen Zugang zur Raumliste; ohne Anlegerecht steht der Satz „Noch kein Raum für
+dein Konto sichtbar …“. Bis die Antwort da ist, wird kein Knopf versprochen. (2) Beim Schließen des Dialogs, und
+wenn das Konto nicht anlegen darf, wird `?neu=1` per `replace` aus der Adresse entfernt (Neuladen öffnet nichts
+erneut). (3) 404-Text hat nur noch eine Handlungsanweisung („Bleibt es so, sag … Bescheid“); den Neuversuch
+bietet der Knopf. (4) Jede englische Standard-Statuszeile (Liste aller üblichen Reason Phrases) gilt als „ohne
+eigene Meldung“; eigene deutsche Meldungen des Servers bleiben. (5) Raumliste nutzt `LoadingState`/`ErrorState`.
+Grund: Abnahme f-ee034ed9 Runde 2. Bilder: die Reihe `nf-b3-anlegedialog-*` entfällt, weil sie vor und nach
+praktisch gleich aussah; B13 zeigt den sichtbaren Unterschied (Adresse vor/nach dem Schließen). Weitere der
+rund 12 Dateien mit eigenen Lade-/Fehlerblöcken sind nicht umgestellt.

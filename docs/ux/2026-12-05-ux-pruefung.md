@@ -143,6 +143,8 @@ Die Logs liegen außerhalb des Repositories: `/Users/linolaske/.t3/worktrees/the
   Sensor dasselbe wie der Hinweis (B2); Dialogreihenfolge bei zwei leeren Feldern (B4). Rot-Beleg: 16 von 16
   neuen Läufen rot gegen den alten Bau, 36 von 36 grün gegen den neuen. Bilder `u19-ist-…`,
   `u19-ersatzquelle-…`, `u19-rueckkehrpruefung-…`, `u23-leer-…` in `docs/ux/bilder/`.
+- Nachbesserung Runde 2: Raumkarte und Raumliste im Notbetrieb ohne alten Ist-Wert (B8, Bilder `u19-kachel-…`);
+  Bildkopf der Stufenbilder ohne „Messwert hängt“ (B5).
 - Rot-Beleg: Playwright gegen den alten Bau, 6 von 8 (U19, U17 nur bei 390 px) bzw. 8 von 8 (U15, U21, U23) rot;
   gegen den neuen Bau 20 von 20 grün.
 

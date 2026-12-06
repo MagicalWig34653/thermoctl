@@ -4,7 +4,7 @@
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
   import { formatCelsius, formatTemperature } from '$lib/rooms/decimal';
-  import { cardEmergencyLine, formatInstant, measurementLine, plannedDiffers, roomStatus } from '$lib/rooms/logic';
+  import { cardEmergencyLine, formatInstant, istOf, measurementLine, plannedDiffers, roomStatus } from '$lib/rooms/logic';
   import type { Room } from '$lib/rooms/types';
   import { windowWord } from '$lib/status-words';
   import DayTrack from './DayTrack.svelte';
@@ -38,8 +38,8 @@
 
   <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
     <div class="min-w-0">
-      <div class="text-3xl leading-none font-semibold tracking-tight tabular-nums @[15rem]:text-4xl" aria-label={`Ist ${formatCelsius(room.temperature_c)}`}>
-        {formatTemperature(room.temperature_c)}<span class="ml-1 text-lg font-normal text-muted-foreground">°C</span>
+      <div class="text-3xl leading-none font-semibold tracking-tight tabular-nums @[15rem]:text-4xl" aria-label={`Ist ${formatCelsius(istOf(room))}`}>
+        {formatTemperature(istOf(room))}<span class="ml-1 text-lg font-normal text-muted-foreground">°C</span>
       </div>
       <div class="mt-1 text-xs {line.problem ? 'text-destructive' : 'text-muted-foreground'}" data-testid="measurement-line">{line.text}</div>
     </div>

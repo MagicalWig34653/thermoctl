@@ -19,10 +19,12 @@ const GENERIC_SERVER_DETAIL =
 
 /** Fehler 4xx ohne eigene Meldung (etwa von einem Proxy) in Alltagssprache. */
 export function clientErrorText(status: number): string {
-  const rest = 'Lade die Seite neu. Bleibt es so, sag der Person, die die Anlage betreut, Bescheid.';
+  const rest = 'Bleibt es so, sag der Person, die die Anlage betreut, Bescheid.';
   if (status === 401) return 'Die Sitzung ist abgelaufen. Bitte erneut anmelden.';
   if (status === 403) return 'Dafür fehlt die Berechtigung. Bitte die Person fragen, die die Anlage verwaltet.';
-  if (status === 404) return `Das wurde auf dem Server nicht gefunden (Fehler 404). ${rest}`;
+  if (status === 404) {
+    return 'Diese Seite oder diesen Eintrag gibt es auf dem Server nicht (Fehler 404). Bleibt es so, sag der Person, die die Anlage betreut, Bescheid.';
+  }
   if (status === 413) return `Die Eingabe ist zu groß für den Server (Fehler 413). Kürze sie und versuche es noch einmal.`;
   if (status === 408 || status === 429) {
     return `Der Server ist gerade überlastet oder antwortet zu langsam (Fehler ${status}). Warte einen Moment und versuche es noch einmal.`;
@@ -31,7 +33,8 @@ export function clientErrorText(status: number): string {
 }
 
 // Englische Standard-Statuszeilen (Reason Phrases), die Webserver und Proxys ohne eigene Meldung senden.
-const GENERIC_STATUS_LINE = /^(bad request|unauthorized|forbidden|not found|method not allowed|request timeout|conflict|gone|payload too large|request entity too large|unprocessable (entity|content)|too many requests|http \d{3})\.?$/i;
+const GENERIC_STATUS_LINE =
+  /^(?:bad request|unauthorized|payment required|forbidden|not found|method not allowed|not acceptable|proxy authentication required|request time-?out|conflict|gone|length required|precondition failed|(?:payload|content|request entity) too large|(?:uri|url|request-uri) too (?:long|large)|unsupported media type|(?:requested )?range not satisfiable|expectation failed|i'm a teapot|misdirected request|unprocessable (?:entity|content)|locked|failed dependency|too early|upgrade required|precondition required|too many requests|request header fields too large|unavailable for legal reasons|http \d{3})\.?$/i;
 
 /** Meldung für eine Fehlerantwort ohne eigenen Text: Statuszeile und Standardsätze werden durch
  *  deutsche Alltagssprache ersetzt; eine eigene Meldung des Servers bleibt stehen. */
@@ -63,10 +66,14 @@ const NO_ROOMS_TEXT = {
     'Sobald es einen Raum gibt, siehst du hier den Verlauf von Temperatur und Heizzeit.',
 } as const;
 
-/** Leere Anlage: Titel, Erklärung und – wenn dieses Konto die Raumliste öffnen darf – der nächste Schritt. */
-export function noRoomsState(where: keyof typeof NO_ROOMS_TEXT, canOpenRooms: boolean): EmptyContent {
+/** Leere Anlage: Titel, Erklärung und – wenn dieses Konto die Raumliste öffnen und Räume anlegen darf – der nächste Schritt. */
+export function noRoomsState(
+  where: keyof typeof NO_ROOMS_TEXT,
+  canOpenRooms: boolean,
+  canCreate: boolean,
+): EmptyContent {
   const text = NO_ROOMS_TEXT[where];
-  return canOpenRooms
+  return canOpenRooms && canCreate
     ? { title: 'Noch keine Räume angelegt', text, actionLabel: 'Ersten Raum anlegen', actionPath: '/uebersicht/raeume?neu=1' }
     : {
         // Ohne Raumliste ist nicht zu erkennen, ob es keinen Raum gibt oder keiner freigegeben ist.
