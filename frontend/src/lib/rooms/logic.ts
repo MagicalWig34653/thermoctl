@@ -79,9 +79,11 @@ export function nowPercent(nowFraction: number): number {
 /** Leerzustand der Startseite. Die Oberfläche sagt überall „Raum“ (Menü „Räume“, „Raum anlegen“);
  *  „Zone“ ist ein Wort der Technik und taucht auf dem Einstiegsweg nicht auf (UX U21). */
 export const EMPTY_ROOMS = {
-  title: 'Noch kein Raum eingerichtet.',
+  title: 'Noch kein Raum eingerichtet',
   text: 'Ein Raum hat einen eigenen Sollwert und wird einzeln geregelt. Ohne mindestens einen gibt es nichts zu regeln.',
   action: 'Ersten Raum anlegen',
+  /** Ziel des Knopfs auf der Startseite und in Wochenplänen/Verlauf: die Raumliste mit offenem Anlegedialog. */
+  path: '/uebersicht/raeume?neu=1',
 } as const;
 
 /** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */

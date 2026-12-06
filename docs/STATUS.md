@@ -3,6 +3,11 @@
 Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 
+- **Raumkarte im Notbetrieb, NoRooms (Karten 488418A4, 4306AC92):** „—“ ohne „°C“ (Raumkarte, Kachel, Raumseite);
+  `NoRooms` zeigt vor der Antwort der Raumliste „Wird geladen …“, bei Fehler „Erneut versuchen“; ein Titel und ein
+  Ziel (`?neu=1`) für „Ersten Raum anlegen“; Fokus im Feld „Anzeigename“; Kopfzeile der Raumliste springt nicht.
+  Tests: `frontend/tests/norooms-raumkarte.test.ts`, `browser_tests/test_raumkarte_norooms.py`. Bilder: `docs/ux/bilder/raumkarte-*`, `raumliste-*`, `norooms-*`.
+
 - **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
   Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile

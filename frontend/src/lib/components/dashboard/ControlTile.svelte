@@ -3,7 +3,7 @@
   import { Button } from '$lib/components/ui/button';
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
-  import { formatCelsius, formatTemperature } from '$lib/rooms/decimal';
+  import { formatCelsius, formatTemperature, hasTemperature } from '$lib/rooms/decimal';
   import { formatInstant, istOf, roomActionsUi, roomStatus, toFailure, type Failure } from '$lib/rooms/logic';
   import type { Room } from '$lib/rooms/types';
   import Notice from '$lib/components/rooms/Notice.svelte';
@@ -50,7 +50,7 @@
   </div>
 
   <div class="flex items-baseline gap-2">
-    <span class="text-3xl leading-none font-semibold tracking-tight tabular-nums" aria-label={`Ist ${formatCelsius(istOf(room))}`}>{formatTemperature(istOf(room))}<span class="ml-1 text-base font-normal text-muted-foreground">°C</span></span>
+    <span class="text-3xl leading-none font-semibold tracking-tight tabular-nums" aria-label={`Ist ${formatCelsius(istOf(room))}`}>{formatTemperature(istOf(room))}{#if hasTemperature(istOf(room))}<span class="ml-1 text-base font-normal text-muted-foreground">°C</span>{/if}</span>
     <span class="text-xs text-muted-foreground">{status.label}</span>
   </div>
 

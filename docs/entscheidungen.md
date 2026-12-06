@@ -2,6 +2,23 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Raumkarte im Notbetrieb ohne Einheit, leere Anlage ohne falsche Aussage (Karten 488418A4, 4306AC92)
+
+Entscheidung:
+- **B11:** Hinter „—“ steht keine Einheit. `hasTemperature()` (`rooms/decimal.ts`) entscheidet; sie gilt für
+  Raumkarte, Kachel „Raum bedienen“ und die offene Raumseite. Der Kiosk blendet den Wert schon selbst aus.
+- **B14:** `NoRooms` (Wochenpläne, Verlauf) sagt vor der Antwort der Raumliste nichts über Rechte: Laden =
+  „Wird geladen …“, gescheiterter Abruf = Fehlermeldung mit „Erneut versuchen“ (`noRoomsPhase()`). Die Karte für
+  Konten ohne Recht erscheint erst, wenn die Liste geantwortet hat.
+- **B16:** Ein Titel („Noch kein Raum eingerichtet“) und ein Ziel (`EMPTY_ROOMS.path` = Raumliste mit
+  `?neu=1`, öffnet den Dialog) für Startseite, Wochenpläne, Verlauf, Raumliste und Anlagenseite.
+- **B17:** Beim Öffnen von „Raum anlegen“ liegt der Fokus im Feld „Anzeigename“.
+- **B18:** In der Raumliste bleibt der Platz des Knopfs „Raum anlegen“ reserviert; ob das Konto anlegen darf,
+  weiß erst die Antwort der Liste, die Kopfzeile springt dabei nicht mehr. Ein Platzhalterknopf wurde
+  verworfen: Er würde Konten ohne Recht kurz etwas versprechen.
+Grund: Abnahmen f-155c9fca (B9, B11) und f-ee034ed9 (B14 bis B18). Eine Aussage, die erst nach der Antwort
+stimmt, darf vorher nicht stehen.
+
 ## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
 
 Entscheidung:
