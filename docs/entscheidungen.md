@@ -9,6 +9,14 @@ Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
 `tests/test_konzept_esp32_bilder.py` prüft das.
 Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
 
+## 2026-12-05 · Räume-Liste: deckender Fokusrahmen an den Zeilenknöpfen
+
+Entscheidung: Hauptaktion und „…“ der Raumzeile zeigen den Tastaturfokus als deckenden 2-px-Umriss
+in `brand-ink` (Akzentfarbe, auf Textkontrast nachgeführt). Der gemeinsame Knopfstil
+(`ui/button/button.svelte`, halbdurchsichtiger Ring) bleibt unverändert.
+Grund: Abnahme f-e1e82816 (1,7 : 1 im Dunkeln, nötig 3 : 1, WCAG 1.4.11). Eine Änderung am
+gemeinsamen Stil träfe alle Ansichten und ist nicht Teil dieser Karte.
+
 ## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
 
 Entscheidung: Sichtbar ist je Zeile „Bearbeiten“ (ohne `zone.manage` „Öffnen“); Zeitplan, Geräte,
