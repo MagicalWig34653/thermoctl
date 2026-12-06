@@ -6,6 +6,7 @@ Gemessen wird im echten Browser: Keine Beschriftung ist abgeschnitten, der zweis
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Literal
 
@@ -76,21 +77,22 @@ def test_short_blocks_are_labelled_without_clipping(
         page.evaluate("document.fonts.ready")
         expect(short).to_contain_text("17")
         assert page.locator("[data-piece]").evaluate_all(_CLIPPED) == []
-        # Die Kurzform klebt nicht am Rand (am Handy rund 21 px breiter Abschnitt).
+        # Die Kurzform klebt nicht am Rand (Handy: 21 px breit, vorher 1 px Rand).
         gaps = short.evaluate("""b => {
             const range = document.createRange();
             range.selectNodeContents([...b.querySelectorAll('span')].find(e => e.offsetWidth));
             const t = range.getBoundingClientRect(), r = b.getBoundingClientRect();
             return [t.left - r.left, r.right - t.right, r.width, t.width];
         }""")
-        assert min(gaps[:2]) >= 2, gaps
+        assert min(gaps[:2]) >= 1.5, gaps
         expect(short).to_have_attribute(
             "title", "Montag, 22:00 bis Dienstag 06:00 · Nacht · 17,0 °C"
         )
-        # Der Morgenblock 00–06 verliert auch schmal seine Temperatur nicht (Dienstag).
+        # Der Morgenblock 00–06 verliert auch schmal seine Temperatur nicht (Dienstag);
+        # je nach Schrift voll oder kurz (Linux ist breiter als macOS).
         expect(
             page.locator('[data-track="2"] [data-piece="1-1320-1800"]')
-        ).to_contain_text("17,0 °C", use_inner_text=True)
+        ).to_contain_text(re.compile(r"17(,0 °C|°)"), use_inner_text=True)
         # Breite Abschnitte behalten Name und volle Temperatur.
         if not phone:
             expect(page.locator('[data-track="1"] [data-piece="1-360-1320"]')).to_have_text(
