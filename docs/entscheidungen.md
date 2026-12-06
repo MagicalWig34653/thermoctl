@@ -2,14 +2,22 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
-## 2026-12-06 · Wertebereiche formuliert der Server (`range_text`), eine Funktion mit PR #57
+## 2026-12-06 · Bediengeräte ohne technischen Typ; Zahlen, wie man sie eintippt
 
-Entscheidung (Karte 7E3874A8): `number_text.range_text` und das API-Feld `range_text` sind
-wortgleich aus dem offenen PR #57 übernommen; die Seite zeigt Auswahlwerte, sonst diesen Text,
-sonst nichts (nie den technischen Typ). Feld-Alltagsnamen bleiben in `FIELD_LABELS`.
-Grund: #57 ist offen und hat Konflikte; derselbe Name und Code lassen sich ohne zweite Lösung
-zusammenführen. Beim Zusammenführen von #57 muss `field_label` Vorrang vor dessen Rückfall auf den
-Rohnamen (`propertyTitle`) behalten.
+Entscheidung (Karte 7E3874A8): „Was ankommt“ zeigt nur den Alltagsnamen (die Einheit steht beim
+letzten Wert), die Schrittweite der Tasten steht mit Komma ohne überzählige Nullen. Bereiche
+liefert weiter allein `range_text` (PR #57); häufige Gerätefelder bekommen Namen in `FIELD_LABELS`.
+Grund: Ein Ding, eine Stelle; #57 wurde während der Arbeit gemergt, der Rest war noch roh.
+
+## 2026-12-05 · Kiosk bei „Betriebsart Aus“: Frostschutz nennen, Wirkungsloses ausblenden
+
+Entscheidung: Kachel und Tafel nennen den Wert „Frostschutz“ statt „Soll“; die Tafel sagt
+„Frostschutz hält den Raum auf mindestens … °C“ (ohne verlässlichen Messwert nur „Frostschutz ab … eingestellt“). Plus/Minus, Vorziehen, Übersteuerung und ihr Aufheben
+fehlen dort, weil `domain/schedule.py` bei Betriebsart Aus immer den Frostschutz nimmt. Die
+Kachel hat ohne Heizanforderung keinen Punkt (`tileDot()`). Die Notbetriebs-Überschriften sagen
+„Fußboden 10 Min. an, 30 Min. aus“ und „(1 von 2 Messwerten)“; Betriebsseite und Meldungen
+behalten die Fachwörter. Der Status-Chip der Tafel steht immer unter dem Raumnamen.
+Grund: Dreimal „Aus“ neben bedienbaren Knöpfen ließ offen, was gilt (Karte E755E4A2).
 
 ## 2026-12-05 · Konzeptbilder tragen „Hier prüfen“ im SVG selbst
 
@@ -17,6 +25,15 @@ Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
 `docs/bilder/esp32-panel/`, nicht in einem Wegwerf-Skript beim PNG-Rendern.
 `tests/test_konzept_esp32_bilder.py` prüft das.
 Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
+
+## 2026-12-05 · Rohe 5xx-Statuszeilen werden im API-Client ersetzt
+
+Entscheidung: Antwortet der Server mit 5xx ohne JSON-Meldung, setzt `fallbackDetail` in
+`frontend/src/lib/api.ts` „Der Server meldet einen Fehler (500).“; Meldungen des Servers bleiben.
+Beim Teilfehler im Block „Temperaturen je Modus“ gilt ein Wert ohne Antwort (Netz) als „unklar“,
+nicht als „nicht gespeichert“.
+Grund: Eine Stelle statt je Ansicht; „nicht“ wäre bei fehlender Antwort eine unbelegte Aussage
+(Karte D783E1E4).
 
 ## 2026-12-05 · Räume-Liste: eine Hauptaktion je Zeile, Rest im Menü
 

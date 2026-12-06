@@ -1,9 +1,10 @@
-// Entwurf eines Kanals auf der Seite „Bediengeräte“: was das Formular vorbelegt und wann es
-// gespeichert werden darf.
+// Entwurf eines Kanals auf der Seite „Bediengeräte“: was das Formular vorbelegt, welche Felder
+// es zeigt und wann es gespeichert werden darf. Welche Quelle an welches Feld darf, entscheidet
+// der Server (`write_kinds` je Merkmal, dieselbe Regel wie die Gerätekarte) -- hier steht keine
+// eigene Liste der Schreib-Kanalarten mehr.
 import type { ControllerChannel, ControllerProperty } from './types';
 
 export const READ_KINDS = ['zone_setpoint', 'operating_mode'];
-export const WRITE_KINDS = ['sensor_temperature', 'sensor_humidity', 'zone_temperature', 'zone_setpoint', 'fixed'];
 
 export type ChannelDraft = { kind: string; zone: string; source: string; text: string; number: string };
 
@@ -17,31 +18,106 @@ export function channelDraft(c: ControllerChannel | undefined, dir: 'read' | 'wr
     source: c?.source_device_id != null ? String(c.source_device_id) : '',
     text: c?.fixed_text ?? '',
     // Die Datenbank liefert „21.0000“; gezeigt wird, was man eingibt.
-    number: trimZeros(c?.fixed_number ?? ''),
+    number: (c?.fixed_number ?? '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''),
   };
 }
 
-const trimZeros = (value: string) => value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
-
-/** Eine Zahl der Datenbank („0.50“) so, wie man sie hier eintippt („0,5“). */
-export function plainNumber(value: string | null): string {
-  return trimZeros(value ?? '').replace('.', ',');
+/** Lesend braucht es einen Raum, schreibend eine gewählte Quelle -- und, wenn der Server die
+ * erlaubten Arten nennt, eine davon (eine nicht mehr erlaubte gespeicherte lehnte er ab). */
+export function canSaveChannel(d: ChannelDraft, dir: 'read' | 'write', allowed?: readonly string[]): boolean {
+  if (dir === 'read') return d.zone !== '';
+  return d.kind !== '' && (allowed === undefined || allowed.includes(d.kind));
 }
 
-/** Was das Feld annimmt, in Worten: die Auswahlwerte oder der Bereich des Servers („5 bis 30 °C“);
- * sonst nichts -- nie der technische Typ („numeric“) oder vierstellige Grenzen. */
-export function rangeLine(p: Pick<ControllerProperty, 'values' | 'range_text'>): string | null {
+const ZONE_KINDS = new Set(['zone_temperature', 'zone_setpoint', 'operating_mode']);
+const SOURCE_KINDS = new Set(['sensor_temperature', 'sensor_humidity']);
+
+/** Welche Eingabefelder zur gewählten Quelle gehören: Raum nur bei Zonenwerten, Quellgerät nur
+ * bei Messwerten eines Geräts, Fester Text/Feste Zahl nur bei „Fester Wert“. */
+export function sourceFields(kind: string): { zone: boolean; source: boolean; fixed: boolean } {
+  return { zone: ZONE_KINDS.has(kind), source: SOURCE_KINDS.has(kind), fixed: kind === 'fixed' };
+}
+
+/** Welche Eingabe ein fester Wert bekommt: ein Zahlenfeld nur „Feste Zahl“, ein Feld mit
+ * Auswahlwerten die Auswahl, ein Text- oder Schaltfeld nur „Fester Text“ (der Server speichert dort
+ * den Text). Nur bei einer unbekannten Wertart beide Eingaben wie bisher. */
+export type FixedInput = 'number' | 'choice' | 'text' | 'both';
+
+export function fixedInput(p: ControllerProperty): FixedInput {
+  if (p.value_type === 'numeric') return 'number';
+  if (p.values.length) return 'choice';
+  if (['text', 'binary', 'enum'].includes(p.value_type)) return 'text';
+  return 'both';
+}
+
+/** Was gespeichert wird: nur die Felder der gewählten Quelle, beim festen Wert nur die gezeigte
+ * Eingabe. Ausgeblendete Reste (etwa ein Raum aus einer früheren Wahl) gehen nicht mit. */
+export function channelPayload(d: ChannelDraft, dir: 'read' | 'write', fixed: FixedInput = 'both') {
+  const show = dir === 'read' ? { zone: true, source: false, fixed: false } : sourceFields(d.kind);
+  const text = show.fixed && fixed !== 'number';
+  const number = show.fixed && (fixed === 'number' || fixed === 'both');
+  return {
+    kind: d.kind,
+    zone_id: show.zone && d.zone ? Number(d.zone) : null,
+    source_device_id: show.source && d.source ? Number(d.source) : null,
+    fixed_text: text && d.text.trim() ? d.text.trim() : null,
+    fixed_number: number && d.number.trim() ? d.number.trim() : null,
+  };
+}
+
+/** Was das Feld annimmt, in Worten: die Auswahlwerte oder der Bereich des Servers („5 bis 95 %“);
+ * sonst nichts -- nie der technische Typ („enum“) oder vierstellige Grenzen. */
+export function rangeLine(p: ControllerProperty): string | null {
   if (p.values.length) return p.values.join(', ');
   return p.range_text;
 }
 
-/** Lesend braucht es einen Raum, schreibend eine gewählte Quelle. */
-export function canSaveChannel(d: ChannelDraft, dir: 'read' | 'write'): boolean {
-  return dir === 'read' ? d.zone !== '' : d.kind !== '';
+/** Nur Reihenfolge der Anzeige, keine Regel: Welche Arten erlaubt sind, sagt `write_kinds`. */
+const SHOW_ORDER = ['sensor_temperature', 'sensor_humidity', 'zone_temperature', 'zone_setpoint', 'fixed'];
+
+/** Angebot der Quellen-Auswahl: die erlaubten Arten des Servers; eine gespeicherte, nicht mehr
+ * erlaubte Art bleibt sichtbar (sonst zeigte die Auswahl etwas anderes, als gespeichert ist). */
+export function writeKindOptions(
+  p: ControllerProperty,
+  saved: ControllerChannel | undefined,
+): { code: string; allowed: boolean }[] {
+  // Der Server liefert alphabetisch; gezeigt wird in fester Reihenfolge (Messwert, Zone, fest).
+  const rank = (code: string) => (SHOW_ORDER.includes(code) ? SHOW_ORDER.indexOf(code) : SHOW_ORDER.length);
+  const options = [...p.write_kinds].sort((a, b) => rank(a) - rank(b)).map((code) => ({ code, allowed: true }));
+  if (saved && !p.write_kinds.includes(saved.kind)) options.push({ code: saved.kind, allowed: false });
+  return options;
+}
+
+export const NOT_ALLOWED_ANY_MORE =
+  'Diese Quelle ist hier nicht mehr erlaubt. Der gespeicherte Kanal bleibt bestehen, bis Sie eine erlaubte Quelle wählen und speichern.';
+
+/** Hinweis zu einer gespeicherten, nicht mehr erlaubten Quelle -- nur, wo eine erlaubte wählbar
+ * ist. Ist gar nichts erlaubt (das Gerät ist irgendwo Aktor), sagt `write_hint`, warum; „bis Sie
+ * eine erlaubte Quelle wählen“ führte dort ins Leere. */
+export function staleKindHint(p: ControllerProperty, saved: ControllerChannel | undefined): string | null {
+  if (!saved || !p.write_kinds.length || p.write_kinds.includes(saved.kind)) return null;
+  return NOT_ALLOWED_ANY_MORE;
+}
+
+/** Eine Zahl der Datenbank („0.50“) so, wie man sie hier eintippt („0,5“). */
+export function plainNumber(value: string | null): string {
+  return (value ?? '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace('.', ',');
 }
 
 /** Weicht das Formular vom gespeicherten Kanal ab? Dann ist das Gezeigte nicht gespeichert. */
 export function draftChanged(d: ChannelDraft, c: ControllerChannel | undefined, dir: 'read' | 'write'): boolean {
   const stored = channelDraft(c, dir);
   return (Object.keys(stored) as (keyof ChannelDraft)[]).some((k) => d[k] !== stored[k]);
+}
+
+/** Der Hinweis am gespeicherten Kanal ohne das, was die Standzeile darüber schon sagt.
+ *
+ * Beide kommen aus `write_block` (Server): Die Standzeile nennt „Nicht gesendet: …“, der Hinweis
+ * denselben Grund, manchmal mit nächstem Schritt. Der Grund steht einmal; null, wenn nichts bleibt.
+ */
+export function noteBeyondStatus(c: ControllerChannel): string | null {
+  if (!c.note) return null;
+  const status = c.display_state;
+  if (status?.state !== 'not_sent' || !c.note.startsWith(status.text)) return c.note;
+  return c.note.slice(status.text.length).trim() || null;
 }

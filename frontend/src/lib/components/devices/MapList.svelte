@@ -2,7 +2,7 @@
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import type { MapActions } from '$lib/devices/map-actions.svelte';
-  import { portLabel, rejectionReason, undrawnConnections } from '$lib/devices/map-logic';
+  import { portOption, rejectionReason, undrawnConnections } from '$lib/devices/map-logic';
   import { loadPrefs, savePrefs } from '$lib/devices/storage';
   import type { DeviceMap, MapPort } from '$lib/devices/types';
 
@@ -30,8 +30,8 @@
   });
   const loose = $derived(undrawnConnections(map));
 
-  const describe = (p: MapPort) =>
-    `${p.direction === 'out' ? 'Ausgang' : 'Eingang'}: ${portLabel(p, technical)}${p.technical ? ' (technisch)' : ''}`;
+  // Zweite Auswahl: passt der Anschluss nicht zum ersten, steht „passt nicht“ vorn in der Option.
+  const unfit = (p: MapPort) => first !== null && first.id !== p.id && rejectionReason(map, first, p) !== null;
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -60,8 +60,10 @@
     {#if map.connections.length}
       <ul class="m-0 mt-2 grid list-none gap-2 p-0">
         {#each map.connections as c (c.id)}
-          <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2" data-testid="connection-row">
-            <span class="min-w-0 break-words">{c.title}{#if technical && c.property_name}<span class="text-sm text-muted-foreground" data-testid="raw-name"> · {c.property_name}</span>{/if}{#if !c.out_port || !c.in_port}<span class="text-sm text-muted-foreground"> (auf der Karte nicht gezeichnet)</span>{/if}{#if c.display_status}<span class="block text-sm text-muted-foreground" data-testid="display-status" data-state={c.display_status.state}>{c.display_status.text}</span>{/if}</span>
+          <!-- Raster statt Umbruch: „Trennen“ steht in jeder Zeile oben rechts, gleich wie lang der Text ist. -->
+          <li class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border bg-card px-3 py-2" data-testid="connection-row">
+            <!-- Svelte 5 schluckt ein führendes Leerzeichen im Inhalt eines Elements: daher {' '} vor den Zusätzen. -->
+            <span class="min-w-0 break-words">{c.title}{#if technical && c.property_name}{' '}<span class="text-sm text-muted-foreground" data-testid="raw-name">· {c.property_name}</span>{/if}{#if !c.out_port || !c.in_port}{' '}<span class="text-sm text-muted-foreground" data-testid="undrawn">(auf der Karte nicht gezeichnet)</span>{/if}{#if c.display_status}<span class="block text-sm text-muted-foreground" data-testid="display-status" data-state={c.display_status.state}>{c.display_status.text}</span>{/if}</span>
             {#if c.editable && map.may_edit}
               <Button variant={confirming === c.id ? 'destructive' : 'outline'} size="sm" disabled={actions.busy} onclick={() => remove(c.id)}>
                 {confirming === c.id ? 'Wirklich trennen' : 'Trennen'}
@@ -88,12 +90,12 @@
         <label class="grid gap-1 text-sm"><span>Erster Anschluss</span>
           <select class="h-11 w-full rounded-lg border bg-background px-3" bind:value={from} required>
             <option value="">Bitte wählen</option>
-            {#each usable as n (n.id)}<optgroup label={n.name}>{#each n.ports as p (p.id)}<option value={p.id}>{describe(p)}</option>{/each}</optgroup>{/each}
+            {#each usable as n (n.id)}<optgroup label={n.name}>{#each n.ports as p (p.id)}<option value={p.id}>{portOption(n.name, p, technical, false)}</option>{/each}</optgroup>{/each}
           </select></label>
         <label class="grid gap-1 text-sm"><span>Zweiter Anschluss</span>
           <select class="h-11 w-full rounded-lg border bg-background px-3" bind:value={to} required>
             <option value="">Bitte wählen</option>
-            {#each usable as n (n.id)}<optgroup label={n.name}>{#each n.ports as p (p.id)}<option value={p.id}>{describe(p)}{first !== null && first.id !== p.id && rejectionReason(map, first, p) !== null ? ' – passt nicht' : ''}</option>{/each}</optgroup>{/each}
+            {#each usable as n (n.id)}<optgroup label={n.name}>{#each n.ports as p (p.id)}<option value={p.id}>{portOption(n.name, p, technical, unfit(p))}</option>{/each}</optgroup>{/each}
           </select></label>
       </div>
       {#if hint}<p class="m-0 text-sm text-destructive" role="status">{hint}</p>{/if}
