@@ -245,3 +245,20 @@ Entscheidung: neues Recht, an Gruppen mit anlagenweitem `setting.manage` vergebe
 Presets Read-only und Read-write bleiben unverändert.
 Grund: Das Überwachungs-Token soll genau dieses eine Recht tragen und bewusst
 zusammengestellt werden.
+
+## 2026-12-06 · Leer-, Lade- und Fehlerzustand: ein Baustein-Satz, 5xx in Alltagssprache
+
+Entscheidung: `frontend/src/lib/components/states/` (`EmptyState`, `NoRooms`, `LoadingState`, `ErrorState`) und
+`frontend/src/lib/states.ts` sind die eine Stelle für diese drei Zustände. Neue Ansichten benutzen sie, statt
+eigene „Lade …“-Zeilen und Fehlerkästen zu bauen. Fehler des Servers (5xx) und dessen Standardsätze
+(„Internal Server Error“, „Interner Fehler“, „Bad Gateway“ …) werden in `errorDetail()` durch
+`serverErrorText()` ersetzt („Auf dem Server ist etwas schiefgegangen (Fehler 500). Versuche es gleich noch
+einmal. …Person, die die Anlage betreut…“); eine eigene Meldung des Servers bleibt. Das ersetzt den Text
+„Der Server meldet einen Fehler (500).“ aus dem Eintrag vom 2026-12-05 (gleiche Stelle, nur der Wortlaut);
+`api.ts`, `kiosk/client.ts`, `rooms/logic.ts` und `access/errors.ts` nutzen dieselbe Funktion.
+Leere Anlage: Der Knopf „Ersten Raum anlegen“ erscheint nur, wenn die Navigation des Kontos die Raumliste
+führt (`canOpenRoomList`), sonst steht, wen man fragt. Das Wort ist „Raum“, nicht „Zone“ (U21).
+Grund: Karten U14/U16/U20/U22; vier Einzellösungen hätten die vorhandenen Abweichungen (je Seite eigener
+Ladetext, Fehler ohne Knopf) verdoppelt. Offen: weitere Seiten mit eigener „Lade …“-Zeile
+(`LoadGate`, Betrieb, Matter) und „Keine Räume sichtbar“ (Zuordnung, Datenfluss) sind noch nicht umgestellt.
+

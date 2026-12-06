@@ -1,7 +1,13 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+
+- **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
+  Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
+  Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile
+  (`loading-frame`); 5xx-Texte sind deutsch mit Handlungshinweis; Geräte, Anlagenbild und Datenfluss haben bei
+  Fehlern „Erneut versuchen“. Tests: `frontend/tests/states.test.ts`, `browser_tests/test_ux_states.py`.
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.

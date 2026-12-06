@@ -46,3 +46,14 @@ einer der Ansichten (gemessen: `scrollWidth` ≤ Fensterbreite).
 
 `browser_tests/test_display_channel.py::test_sensor_feeds_the_eink_display_from_the_device_map` ist
 wackelig: auf `origin/main` ohne diese Änderung in 3 von 4 Läufen rot, wechselnde Varianten.
+
+## Zustände: U14, U16, U20, U22 (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74)
+
+Gemeinsame Bausteine statt vier Einzellösungen (`components/states/`, `lib/states.ts`, `docs/entscheidungen.md`).
+Bilder je vorher | nachher, 390 und 1280 px, hell und dunkel: `u14-wochenplaene-*`, `u14-verlauf-*`,
+`u14-naechster-schritt-*`, `u16-laden-*`, `u20-fehlertext-*`, `u22-geraete-fehler-*`, `u22-nach-erneut-versuchen-*`.
+
+- U14: `browser_tests/test_ux_states.py::test_empty_plant_*`, `frontend/tests/states.test.ts` (Texte, Knopf nur mit Zugang zur Raumliste).
+- U16: `::test_loading_state_has_a_page_frame`.
+- U20: `states.test.ts` (API-Client und Kiosk-Client, Standardsätze auch im JSON).
+- U22: `::test_server_error_on_devices_is_german_and_retryable` (Geräteliste, Anlagenbild); Datenfluss gleicher Baustein.

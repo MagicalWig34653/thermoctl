@@ -2,6 +2,7 @@
 // Keine Fachregel: Sollwert, Entscheidung, Rechte und Tagesverlauf kommen fertig vom Server.
 
 import { ApiError } from '../api';
+import { serverErrorText } from '../states';
 import { roleLabel } from '../cluster-role';
 import { statusOf, windowValue, type RoomStatus } from '../status-words';
 import { parseTemperatureInput, sameTemperature } from './decimal';
@@ -336,7 +337,7 @@ export function toFailure(error: unknown, mode: 'read' | 'write' = 'write'): Fai
     if (error.status === 404) return { ...base, kind: 'not_found' };
     if (error.status === 409) return { ...base, kind: 'conflict' };
     if (error.status === 422) return { ...base, kind: 'validation' };
-    return { ...base, kind: 'server', message: error.message || `Der Server meldet einen Fehler (${error.status}).` };
+    return { ...base, kind: 'server', message: error.message || serverErrorText(error.status) };
   }
   return { kind: 'server', message: 'Unerwarteter Fehler.', field: null, code: null };
 }
