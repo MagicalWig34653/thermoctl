@@ -1,0 +1,234 @@
+{
+ "benutzer-anlegen": {
+  "headings": [
+   [
+    2,
+    "Benutzer anlegen"
+   ],
+   [
+    1,
+    "Personen & Rechte"
+   ],
+   [
+    2,
+    "Benutzer"
+   ],
+   [
+    3,
+    "DEMO-HAUSDIENST"
+   ],
+   [
+    3,
+    "Demo-Wohnung"
+   ],
+   [
+    3,
+    "Demo-Verwaltung"
+   ]
+  ],
+  "dialogs": [
+   "Benutzer anlegen"
+  ],
+  "unnamed": [],
+  "dup": [
+   [
+    "button",
+    "Vorschau",
+    3
+   ],
+   [
+    "button",
+    "Passwort setzen",
+    2
+   ],
+   [
+    "button",
+    "Sperren",
+    3
+   ],
+   [
+    "combobox",
+    "Gruppe",
+    3
+   ]
+  ],
+  "controls": 41,
+  "fokus_nach_oeffnen": "INPUT role= name= indialog=true",
+  "dialog_sichtbar": 1,
+  "dialog_aria": "- dialog \"Benutzer anlegen\":\n  - heading \"Benutzer anlegen\" [level=2]\n  - text: Die Person meldet sich mit diesem Namen und Passwort an und kann es unter Konto ändern. Benutzername\n  - textbox \"Benutzername Wird zur Anmeldung eingegeben und lässt sich später nicht ändern.\"\n  - text: Wird zur Anmeldung eingegeben und lässt sich später nicht ändern. Anzeigename\n  - textbox \"Anzeigename So erscheint die Person im Protokoll.\"\n  - text: So erscheint die Person im Protokoll. Startpasswort\n  - textbox \"Startpasswort Mindestens 12 Zeichen.\"\n  - text: Mindestens 12 Zeichen. Gruppe\n  - combobox \"Gruppe Ohne Gruppe hat die Person keinerlei Rechte.\":\n    - option \"Keine Gruppe\" [selected]\n    - option \"Bedienung\"\n    - option \"Integration\"\n    - option \"Nur lesen\"\n    - option \"Verwaltung\"\n    - option \"Wohnung\"\n    - option \"gruppe-demo-hausdienst\"\n    - option \"gruppe-demo-mieter\"\n  - text: Ohne Gruppe hat die Person keinerlei Rechte.\n  - button \"Abbrechen\"\n  - button \"Anlegen\"\n  - button \"Schließen\"",
+  "fokus_nach_tab": "INPUT role= name= indialog=true",
+  "dialog_nach_esc": 0,
+  "fokus_nach_schliessen": "BUTTON role= name=Benutzer anlegen indialog=false"
+ },
+ "kiosk-zugang-ausstellen": {
+  "headings": [
+   [
+    2,
+    "Kiosk-Zugang ausstellen"
+   ],
+   [
+    1,
+    "Kiosk-Zugänge"
+   ],
+   [
+    2,
+    "Zugänge"
+   ],
+   [
+    3,
+    "Demo-Wandtablet"
+   ]
+  ],
+  "dialogs": [
+   "Kiosk-Zugang ausstellen"
+  ],
+  "unnamed": [],
+  "dup": [
+   [
+    "button",
+    "Zugang ausstellen",
+    2
+   ]
+  ],
+  "controls": 33,
+  "fokus_nach_oeffnen": "INPUT role= name= indialog=true",
+  "dialog_sichtbar": 1,
+  "dialog_aria": "- dialog \"Kiosk-Zugang ausstellen\":\n  - heading \"Kiosk-Zugang ausstellen\" [level=2]\n  - text: Die Adresse fürs Tablett siehst du danach genau einmal. Name\n  - textbox \"Name\":\n    - /placeholder: z. B. Tablett Flur\n  - group \"Räume\":\n    - text: Räume\n    - checkbox \"Bad\"\n    - text: Bad\n    - checkbox \"Büro\"\n    - text: Büro\n    - checkbox \"Kinderzimmer\"\n    - text: Kinderzimmer\n    - checkbox \"Küche\"\n    - text: Küche\n    - checkbox \"Schlafzimmer\"\n    - text: Schlafzimmer\n    - checkbox \"Wohnzimmer\"\n    - text: Wohnzimmer\n  - switch \"Das Tablett darf Sollwerte ändern\"\n  - text: Das Tablett darf Sollwerte ändern Gültig\n  - combobox \"Gültig\":\n    - option \"Unbegrenzt\" [selected]\n    - option \"30 Tage\"\n    - option \"90 Tage\"\n    - option \"1 Jahr\"\n  - button \"Abbrechen\"\n  - button \"Zugang ausstellen\"\n  - button \"Schließen\"",
+  "fokus_nach_tab": "INPUT role= name= indialog=true",
+  "dialog_nach_esc": 0,
+  "fokus_nach_schliessen": "BUTTON role= name=Zugang ausstellen indialog=false",
+  "schalter": [
+   "Das Tablett darf Sollwerte ändern"
+  ]
+ },
+ "raum-anlegen": {
+  "headings": [
+   [
+    2,
+    "Raum anlegen"
+   ],
+   [
+    1,
+    "Räume"
+   ]
+  ],
+  "dialogs": [
+   "Raum anlegen"
+  ],
+  "unnamed": [],
+  "dup": [
+   [
+    "button",
+    "Raum anlegen",
+    2
+   ]
+  ],
+  "controls": 44,
+  "fokus_nach_oeffnen": "BUTTON role= name=Schließen indialog=true",
+  "dialog_sichtbar": 1,
+  "dialog_aria": "- dialog \"Raum anlegen\":\n  - heading \"Raum anlegen\" [level=2]\n  - text: Der technische Name ist die feste Kennung des Raums; der Anzeigename erscheint in der Oberfläche. Technischer Name\n  - textbox \"Technischer Name\"\n  - text: Anzeigename\n  - textbox \"Anzeigename\"\n  - text: Betriebsart\n  - combobox \"Betriebsart\":\n    - option \"Automatik\" [selected]\n    - option \"Manuell\"\n    - option \"Aus\"\n  - text: Sortierung\n  - textbox \"Sortierung\": \"0\"\n  - paragraph: Kleinere Zahlen stehen weiter oben.\n  - button \"Abbrechen\"\n  - button \"Raum anlegen\"\n  - button \"Schließen\"",
+  "fokus_nach_tab": "INPUT role= name= indialog=true",
+  "dialog_nach_esc": 0,
+  "fokus_nach_schliessen": "BUTTON role= name=Raum anlegen indialog=false"
+ },
+ "hilfe-popover": {
+  "headings": [
+   [
+    3,
+    "Fenster-Alarm"
+   ],
+   [
+    1,
+    "Fenster & Alarm"
+   ],
+   [
+    2,
+    "Fenster-Alarm Hilfe zu Fenster-Alarm"
+   ],
+   [
+    2,
+    "Virtueller Fensterkontakt Hilfe zu Virtueller Fensterkontakt"
+   ]
+  ],
+  "dialogs": [],
+  "unnamed": [],
+  "dup": [
+   [
+    "button",
+    "Speichern",
+    2
+   ]
+  ],
+  "controls": 33,
+  "knopf": "Hilfe zu Fenster-Alarm",
+  "fokus_nach_oeffnen": "BUTTON role= name=Schließen indialog=false",
+  "popover": 1,
+  "aria_expanded": "true",
+  "fokus_nach_schliessen": "BUTTON role= name=Hilfe zu Fenster-Alarm indialog=false",
+  "offen_nach_esc": 0
+ },
+ "kiosk": {
+  "headings": [
+   [
+    1,
+    "Zuhause"
+   ],
+   [
+    2,
+    "Bad"
+   ],
+   [
+    2,
+    "Büro"
+   ],
+   [
+    2,
+    "Kinderzimmer"
+   ],
+   [
+    2,
+    "Küche"
+   ],
+   [
+    2,
+    "Schlafzimmer"
+   ],
+   [
+    2,
+    "Wohnzimmer"
+   ]
+  ],
+  "dialogs": [],
+  "unnamed": [],
+  "dup": [],
+  "controls": 17,
+  "title": "Kiosk – thermoctl",
+  "aria": "- main:\n  - heading \"Zuhause\" [level=1]\n  - paragraph:\n    - text: 06:41 Uhr ·\n    - link \"Quelltext (AGPL-3.0)\":\n      - /url: https://github.com/MagicalWig34653/thermoctl\n  - group \"Ansicht\":\n    - button \"Automatisch\" [pressed]\n    - button \"Panel\"\n    - button \"Tafel\"\n  - 'button \"Darstellung: System. Zum Wechseln tippen.\"': System\n  - status\n  - status\n  - list:\n    - listitem:\n      - region \"Bad\":\n        - heading \"Bad\" [level=2]\n        - text: Im Ziel\n        - paragraph: 20,7°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Bad um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 17,0 °C\n        - button \"Sollwert Bad um 0,5 Grad anheben\": +\n        - paragraph: Übersteuerung (feste Temperatur) · Automatik\n        - paragraph: Übersteuert bis Mi., 09.12., 18:00 Uhr\n    - listitem:\n      - region \"Büro\":\n        - heading \"Büro\" [level=2]\n        - text: Keine Heizanforderung\n        - paragraph: 21,3°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Büro um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 22,0 °C\n        - button \"Sollwert Büro um 0,5 Grad anheben\": +\n        - paragraph: \"Zeitplan: Modus Tag ab 06:00 · Automatik\"\n    - listitem:\n      - region \"Kinderzimmer\":\n        - heading \"Kinderzimmer\" [level=2]\n        - text: Im Ziel\n        - paragraph: 21,1°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Kinderzimmer um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 21,0 °C\n        - button \"Sollwert Kinderzimmer um 0,5 Grad anheben\": +\n        - paragraph: \"Zeitplan: Modus Tag ab 06:00 · Automatik\"\n    - listitem:\n      - region \"Küche\":\n        - heading \"Küche\" [level=2]\n        - text: Im Ziel\n        - paragraph: 20,5°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Küche um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 17,0 °C\n        - button \"Sollwert Küche um 0,5 Grad anheben\": +\n        - paragraph: Übersteuerung (feste Temperatur) · Automatik\n        - paragraph: Übersteuert bis Mi., 09.12., 18:00 Uhr\n    - listitem:\n      - region \"Schlafzimmer\":\n        - heading \"Schlafzimmer\" [level=2]\n        - text: Im Ziel\n        - paragraph: 20,9°C\n        - paragraph: vor 4 Min.\n        - button \"Sollwert Schlafzimmer um 0,5 Grad senken\": −\n        - paragraph: Soll\n        - paragraph: 17,0 °C\n        - button \"Sollwert Schlafzimmer um 0,5 Grad anheben\": +\n        - paragraph: Übersteuerung (feste Temperatur"
+ },
+ "anmeldung": {
+  "headings": [
+   [
+    1,
+    "thermoctl"
+   ],
+   [
+    2,
+    "Anmelden"
+   ]
+  ],
+  "dialogs": [],
+  "unnamed": [],
+  "dup": [],
+  "controls": 3,
+  "title": "thermoctl",
+  "aria": "- main:\n  - heading \"thermoctl\" [level=1]\n  - paragraph: Heizungssteuerung\n  - heading \"Anmelden\" [level=2]\n  - text: Benutzername\n  - textbox \"Benutzername\"\n  - text: Passwort\n  - textbox \"Passwort\"\n  - button \"Anmelden\" [disabled]"
+ },
+ "anmeldung-fehler": {
+  "alerts": [
+   "Benutzername oder Passwort falsch."
+  ],
+  "fokus": "BODY role= name=thermoctl Heizungssteuerung Anmelden  Benutzername  Passwort indialog=false",
+  "invalid": 2,
+  "aria": "- main:\n  - heading \"thermoctl\" [level=1]\n  - paragraph: Heizungssteuerung\n  - heading \"Anmelden\" [level=2]\n  - text: Benutzername\n  - textbox \"Benutzername\" [invalid]: demo-verwaltung\n  - text: Passwort\n  - textbox \"Passwort\" [invalid]\n  - alert: Benutzername oder Passwort falsch.\n  - button \"Anmelden\" [disabled]"
+ }
+}

@@ -1,0 +1,172 @@
+{
+ "kiosk": {
+  "hell": {
+   "held": 1,
+   "laden": {
+    "doc_height": 800,
+    "h1_top": 22,
+    "h1_text": "Zuhause",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Lade …"
+    ],
+    "ladewort": [
+     "Lade …"
+    ],
+    "cls": 0
+   },
+   "bild": "hell-kiosk.jpg",
+   "fertig": {
+    "doc_height": 1227,
+    "h1_top": 16,
+    "h1_text": "Zuhause",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0.0002764892578125
+   },
+   "bild_fertig": "fertig-hell-kiosk.jpg"
+  },
+  "dunkel": {
+   "held": 1,
+   "laden": {
+    "doc_height": 800,
+    "h1_top": 22,
+    "h1_text": "Zuhause",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Lade …"
+    ],
+    "ladewort": [
+     "Lade …"
+    ],
+    "cls": 0
+   },
+   "bild": "dunkel-kiosk.jpg"
+  },
+  "mobil-hell": {
+   "held": 1,
+   "laden": {
+    "doc_height": 844,
+    "h1_top": 18,
+    "h1_text": "Zuhause",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Lade …"
+    ],
+    "ladewort": [
+     "Lade …"
+    ],
+    "cls": 0
+   },
+   "bild": "mobil-hell-kiosk.jpg"
+  },
+  "mobil-dunkel": {
+   "held": 1,
+   "laden": {
+    "doc_height": 844,
+    "h1_top": 18,
+    "h1_text": "Zuhause",
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Lade …"
+    ],
+    "ladewort": [
+     "Lade …"
+    ],
+    "cls": 0
+   },
+   "bild": "mobil-dunkel-kiosk.jpg"
+  }
+ },
+ "anmeldung": {
+  "hell": {
+   "held": 1,
+   "laden": {
+    "doc_height": 800,
+    "h1_top": null,
+    "h1_text": null,
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Lade …"
+    ],
+    "ladewort": [
+     "Lade …"
+    ],
+    "cls": 0
+   },
+   "bild": "hell-anmeldung.jpg",
+   "fertig": {
+    "doc_height": 800,
+    "h1_top": 225,
+    "h1_text": "thermoctl",
+    "pulse": 0,
+    "busy": 0,
+    "status": [],
+    "ladewort": [],
+    "cls": 0
+   },
+   "bild_fertig": "fertig-hell-anmeldung.jpg"
+  },
+  "dunkel": {
+   "held": 1,
+   "laden": {
+    "doc_height": 800,
+    "h1_top": null,
+    "h1_text": null,
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Lade …"
+    ],
+    "ladewort": [
+     "Lade …"
+    ],
+    "cls": 0
+   },
+   "bild": "dunkel-anmeldung.jpg"
+  },
+  "mobil-hell": {
+   "held": 1,
+   "laden": {
+    "doc_height": 844,
+    "h1_top": null,
+    "h1_text": null,
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Lade …"
+    ],
+    "ladewort": [
+     "Lade …"
+    ],
+    "cls": 0
+   },
+   "bild": "mobil-hell-anmeldung.jpg"
+  },
+  "mobil-dunkel": {
+   "held": 1,
+   "laden": {
+    "doc_height": 844,
+    "h1_top": null,
+    "h1_text": null,
+    "pulse": 0,
+    "busy": 0,
+    "status": [
+     "Lade …"
+    ],
+    "ladewort": [
+     "Lade …"
+    ],
+    "cls": 0
+   },
+   "bild": "mobil-dunkel-anmeldung.jpg"
+  }
+ }
+}
