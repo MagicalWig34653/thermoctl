@@ -2,6 +2,20 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Schalter und Kästchen: 44-px-Trefferfläche über `::after` (nachgetragen aus PR #44)
+
+Entscheidung: Auf Geräten mit grobem Zeiger sind `data-slot="switch"` und `"checkbox"` von der
+44-px-Mindesthöhe in `styles/touch.css` ausgenommen. Die Trefferfläche wächst über das `::after`
+(`inset-block: -14px`), die sichtbare Kontur bleibt wie am Desktop. Für weitere Bedienelemente mit
+fester Form gilt derselbe Weg, nicht `min-height`.
+Grund: Mit `min-height` wurden Schalter hochkant und Ein/Aus unkenntlich (UX-Befund U3).
+
+## 2026-12-05 · Reiter mit ungleich langen Wörtern: `flex-auto` statt `flex-1` (nachgetragen aus PR #44)
+
+Entscheidung: `tabs-trigger.svelte` verteilt die Breite nach Textlänge (`flex-auto`), nicht gleich.
+Grund: Bei gleichen Anteilen liefen „Gruppen und Rechte“ und „Übersichten“ bei 390 px ineinander
+(UX-Befund U2).
+
 ## 2026-12-05 · Zustandswörter der Schnittstellen und reine Datumsangaben
 
 Entscheidung: `connectionState()` in `status-words.ts` ist die eine Wortliste für die Abzeichen auf

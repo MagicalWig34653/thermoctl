@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **UX-Prüfung Teil 3 (Karte AF73E832):** Bericht `docs/ux/2026-12-06-ux-pruefung-teil3.md`: Ladezustände aller
+  Seiten und Accessibility-Tree geprüft (kein Bedienelement ohne Namen), U1/U2/U3/U5 als markierte Bilder
+  neu. Offen: U25 (Hilfe-Knopf in der Überschrift), U26 (gleichnamige Aktionen), U27/U28 (Ladetext, Raumseite),
+  U11–U24 stehen in PR #54. Nicht gehört mit VoiceOver, nicht per Testsuite geprüft.
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.
