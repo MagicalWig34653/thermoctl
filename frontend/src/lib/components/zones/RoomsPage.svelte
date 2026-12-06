@@ -7,6 +7,7 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { appHref } from '$lib/paths';
   import { formatCelsius } from '$lib/rooms/decimal';
+  import { istOf } from '$lib/rooms/logic';
   import { buildVisibleAreas } from '$lib/navigation';
   import { createResource } from '$lib/rooms/resource.svelte';
   import type { Rooms } from '$lib/rooms/types';
@@ -89,7 +90,7 @@
           <div class="min-w-0 flex-1 basis-48">
             <a class="text-base font-medium" href={appHref(prefix, `/raeume/${room.id}`)} data-testid="room-name">{room.name}</a>
             <div class="text-sm text-muted-foreground">
-              {room.operating_mode.label} · Ist {formatCelsius(room.temperature_c)} · Soll {formatCelsius(room.setpoint.temperature_c)}
+              {room.operating_mode.label} · Ist {formatCelsius(istOf(room))} · Soll {formatCelsius(room.setpoint.temperature_c)}
             </div>
           </div>
           <div class="flex gap-2">
