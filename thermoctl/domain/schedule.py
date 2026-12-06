@@ -114,7 +114,7 @@ def schedule_snapshot(points: list[SchedulePoint]) -> ScheduleSnapshot:
     )
 
 
-def _zone_points(session: Session, zone_id: int) -> list[SchedulePoint]:
+def zone_points(session: Session, zone_id: int) -> list[SchedulePoint]:
     return list(
         session.scalars(
             select(SchedulePoint)
@@ -244,7 +244,7 @@ def paint_schedule_interval(
     if settings is None:  # pragma: no cover - setup and every normal request guarantee it
         raise RuntimeError("Die Grundeinstellungen fehlen.")
 
-    points = _zone_points(session, zone.id)
+    points = zone_points(session, zone.id)
     before = schedule_snapshot(points)
     absolute_start = (weekday - 1) * 1440 + start_minute
     absolute_end = (weekday - 1) * 1440 + end_minute
@@ -311,7 +311,7 @@ def copy_schedule_day(
     """Copies a source day's effective pattern to target days as one gesture."""
     if not 1 <= source_weekday <= 7 or any(not 1 <= day <= 7 for day in target_weekdays):
         raise ScheduleError("weekday", "Bitte einen Wochentag auswählen.")
-    points = _zone_points(session, zone.id)
+    points = zone_points(session, zone.id)
     if not points:
         return None
     before = schedule_snapshot(points)
@@ -383,7 +383,7 @@ def undo_schedule_gesture(
     current_revision = _current_schedule_revision(session, zone.id)
     if (
         current_revision != expected_revision
-        or schedule_snapshot(_zone_points(session, zone.id)) != expected_after
+        or schedule_snapshot(zone_points(session, zone.id)) != expected_after
     ):
         raise ScheduleError("undo", "Der Zeitplan wurde inzwischen geändert.")
     _replace_snapshot(session, zone, before)
@@ -412,7 +412,7 @@ def undo_schedule_gesture(
 
 
 def _block_entries(session: Session, zone: Zone) -> tuple[list[SchedulePoint], dict[int, int]]:
-    points = _zone_points(session, zone.id)
+    points = zone_points(session, zone.id)
     return points, {_point_minute(point): point.setpoint_mode_id for point in points}
 
 
@@ -894,7 +894,7 @@ def set_schedule_day_times(
         raise ScheduleError("time_of_day", "Bitte eine gültige Uhrzeit eingeben.")
     if first_minute == second_minute:
         raise ScheduleError("time_of_day", "Die beiden Zeiten müssen sich unterscheiden.")
-    points = _zone_points(session, zone.id)
+    points = zone_points(session, zone.id)
     day = sorted(
         (point for point in points if point.weekday == weekday),
         key=lambda point: point.minute_of_day,
