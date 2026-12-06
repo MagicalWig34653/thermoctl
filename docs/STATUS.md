@@ -7,12 +7,68 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (`frontend/src/lib/schedule/fit.ts`). Zeit, Modus und Temperatur stehen im Tooltip; Antippen öffnet die Details.
   Test `browser_tests/test_week_plan_short_labels.py` (auch in der CI, Job `pruefen (sqlite)`;
   die übrigen `browser_tests` laufen nur lokal).
+- **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
+  Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
+  der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.
+- **PI-Impulsschutz (Karte 87E5B330):** Zonenschalter `pi_pulse_guard_enabled` (Vorgabe **aus**,
+  auch für bestehende Zonen, Migration `c4d8e2f6a1b3`; Raumtechnik → „PI-Regler (Beta)“ → „Impulsschutz“,
+  REST/MCP wie die übrigen PI-Parameter) gilt im Schattenlauf für C, A und B gemeinsam. Ob und
+  für welche Räume er gelten soll, entscheidet der Betreiber nach dem Review. `domain/pi_control.py` kennt Regel C (`surplus_block_k`): ab Ist ≥ Soll + k startet kein
+  Impuls, ein laufender endet nach seiner Mindestdauer, ein positiver Fensterrest verfällt,
+  Grund `pi_ueber_soll`. Regel A (`live_duty`): der Modulator rechnet mit dem Tastgrad des
+  Zyklus statt mit dem am Fensteranfang eingefrorenen (`pi_frozen_duty` zeigt dann den
+  aktuellen). Regel B (`pulse_credit`): ein neuer Impuls startet erst, wenn der Fensterrest die
+  Mindest-Impulslänge deckt (Mittelwert bleibt). Im Domänenaufruf Standard aus. Tests:
+  `tests/test_pi_pulse_guard.py`, `tests/test_shadow_run_pi_pulse_guard.py`, Simulation
+  `tests/test_pi_simulation.py` (keine Impulse über Soll + 0,1 K, Band nicht schlechter).
+  D (Vorsteuerung über Soll ausblenden) und E (nur Schattenbetrieb) offen.
+- **SNZB-02UL Runde 3 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
+  haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
+  `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
+  `sensor_temperature`/`zone_temperature`/`zone_setpoint`, Feuchte-Anzeige `sensor_humidity`,
+  jedes andere Feld nur `fixed` (Grund `CONFIG_FIELD_REASON`, ortsneutral; die Gerätekarte hängt
+  „Einstellen lässt er sich auf der Seite „Bediengeräte“.“ an, `CONFIG_FIELD_IN_MAP`; am Schalter
+  `remote_sensors_state` sagt `config_field_hint` dazu, dass `enable` von selbst mitgeht, wo
+  `display_companions` es tut). Gerät ohne Anzeige-Eingang: wie ausgeliefert, ohne
+  `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte Kanäle bleiben.
+  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel, dieselben Wörter wie die
+  Gerätekarte, Rohname klein als „Feldname am Gerät: …“), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
+  Art bleibt mit Hinweis sichtbar, außer es ist gar nichts erlaubt -- dann nur `write_hint`),
+  `range_text` („5 bis 95 %“, geschütztes Leerzeichen vor der Einheit) und je Kanal
+  `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen
+  darf). Gezeigt werden nur die Felder der gewählten Quelle; ein fester Wert fragt beim Zahlenfeld
+  nur „Feste Zahl“, bei Auswahlwerten eine Auswahl, sonst nur „Fester Text“
+  (`frontend/src/lib/devices/channel-draft.ts`). Gerätekarte (Liste): Optionen „Gerät – Anschluss
+  (Eingang)“ mit „passt nicht · “ vorn, „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
+  zwei Knoten derselben Spalte ist gestrichelt über den Kacheln nachgezeichnet. „Nicht gesendet“
+  (Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.
+  Zusammen mit Karte 1EBA8B21 gilt beim Anlegen erst diese Regel, dann `source_problem` (nichts
+  an Geräte, die etwas bewegen; nur passende Einheit). Angeboten wird dieselbe Schnittmenge:
+  `offered_kinds` (Domäne) und `write_options` (`web/shared/controllers.py`) liefern `write_kinds`
+  und `write_hint`; der Grund der Anzeige-Regel geht im Hinweis vor. Der Grund „Nicht gesendet“
+  kommt für Gerätekarte, „Bediengeräte“ und Versand aus `write_block`; nur sichtbare Zonen stehen
+  darin beim Namen. Ist das Gerät einer Zone als Ausgang zugeordnet, nennt er Stelle und Ausweg (Linie
+  in der Gerätekarte trennen) und
+  bekommt keinen zweiten Ausweg angehängt; bei anderen Sperren folgt der nächste Schritt aus
+  `_next_step`. Auf „Bediengeräte“ steht der Grund einmal: in der Standzeile, der Hinweis am Kanal
+  nur mit dem, was darüber hinausgeht (`noteBeyondStatus`), samt „Kanal entfernen“.
+  Browser-Test `browser_tests/test_display_channel.py`.
+  Bekannt: `get_session` (`auth/dependencies.py`) committet erst, nachdem die Antwort gesendet ist
+  (FastAPI-Abhängigkeit mit `yield`, Standard-Scope „request“). Ein Client, der gleich danach neu
+  lädt, kann den alten Stand lesen; der Browser-Test scheitert deshalb gelegentlich nach
+  „Verbinden“ (eigene Aufgabe). B8 (Nit): Raumknoten werden bei 390 px rechts abgeschnitten,
+  Ursache unverändert.
+
 - **Kiosk-Restbefunde (Karte E755E4A2):** Bei „Betriebsart Aus“ steht „Frostschutz“ statt „Soll“,
   ohne Plus/Minus, Vorziehen und Übersteuerung, die Kachel ohne leeren Punkt. Notbetriebs-
   Überschriften in Worten, Chips der Tafel unter dem Raumnamen.
+- **Temperaturen je Modus, Fehlerfälle (Karte D783E1E4):** Das ungültige Feld ist 2 px rot
+  umrandet. Kommt beim Speichern nur ein Teil an, steht unten statt der Erfolgsmeldung z. B.
+  „Tag gespeichert, Nacht nicht.“ (ohne Antwort des Servers: „… unklar“). Ein 5xx ohne eigene
+  Meldung heißt in der ganzen Oberfläche „Der Server meldet einen Fehler (500).“
 - **Räume-Liste (UX U8, Karte C2585D11):** ohne „Sortierwert“; je Zeile eine Hauptaktion
   („Bearbeiten“, ohne Verwaltungsrecht „Öffnen“), Zeitplan, Geräte, Datenfluss und Löschen im Menü
-  „…“. Der Sortierwert bleibt im Raumformular; `/ui-api/room-orders` ist entfernt.
+  „…“; ihr Tastaturfokus ist ein deckender Rahmen (≥ 3 : 1, hell und dunkel). Der Sortierwert bleibt im Raumformular; `/ui-api/room-orders` ist entfernt.
 - **thermoctl-mcp für Mieter (Karte C6CECDCD):** Vorauswahl „Mieter“, alle 31 Werkzeuge mit
   Mieterkonto geprüft (`tests/test_mcp_tenant.py`), Sperren eines Kontos widerruft Token und
   OAuth, Hinweis bei der Zustimmung ([MCP-Server](mcp.md), „Mieterzugang“). **Offen:** Zugang
@@ -45,7 +101,7 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   und Widersprüche. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
-  Offen: U4 bis U7 im Bericht.
+  Offen: U4 und U7 im Bericht.
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
@@ -101,7 +157,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (`DISPLAY_KIND_BY_PROPERTY`). Anzeigegerät heißt: mindestens ein solcher Eingang, und
   keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.
   Alle übrigen beschreibbaren Felder eines Anzeigegeräts (Kalibrierung, Komfortgrenzen, …) sind
-  technisch und mit „Kein Anzeigewert …“ gesperrt, vor und nach dem Andocken gleich. Die
+  technisch und mit „Einstellung des Geräts, kein Anzeigewert …“ gesperrt, vor und nach dem
+  Andocken gleich (Regel siehe Runde 3 oben). Die
   Sperre für Schreibkanäle erscheint dort nur, wenn das Gerät wirklich irgendwo
   Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der
   Temperatur-Anzeige wird mit „Passt nicht: … zeigt Temperatur, … liefert Luftfeuchtigkeit“ abgelehnt.
@@ -114,7 +171,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   sofern das Feld eine Einheit meldet), mit dem Grund im Klartext. Luftfeuchtigkeit geht dort
   zusätzlich nur an einen Anzeige-Eingang (`display_input_kind`, dieselbe Regel wie die Karte:
   `remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil
-  eines nur als Bediengerät eingetragenen Thermostats. Ein unbelegtes Schreibfeld steht dort auf
+  eines nur als Bediengerät eingetragenen Thermostats. Schon
+  gespeicherte Kanäle bleiben, die Prüfung greift beim Anlegen und Ändern. Ein unbelegtes Schreibfeld steht dort auf
   „Nicht belegt“; ohne gewählte Quelle bleibt Speichern gesperrt (`frontend/src/lib/devices/channel-draft.ts`).
   Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
   ein Schreibkanal des Bediengeräts (Rolle `controller` kommt automatisch dazu, nie `actuator`);
@@ -127,8 +185,8 @@ Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Jede Anzeigelinie der Karte zeigt ihren Stand (`display_state`, dieselben zwei Prüfungen, Feld
   `display_status` in `/ui-api/devices/map`, eigene Zeile in der Liste, Tooltip der Linie):
   „Angezeigt: 21,4 °C (Rückmeldung 08:05)“, „Gesendet: …, vom Gerät noch nicht bestätigt …“,
-  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist an anderer
-  Stelle Aktor, kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
+  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist in einer
+  Zone Aktor (mit Ausweg, Runde 3), kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
   oder hängt an einem externen Zigbee2MQTT.
   Kein Abfragen im Hintergrund: der Stand gilt beim Laden der Karte.
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`

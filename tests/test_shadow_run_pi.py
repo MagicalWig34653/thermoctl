@@ -124,6 +124,7 @@ def _pi_zone(
     pi_min_off: int = 60,
     already_running: bool = True,
     with_state: bool = True,
+    pulse_guard: bool = False,
 ) -> Zone:
     """A zone with a schedule, a fresh measurement, and -- unless told otherwise --
     a single ordinary switch actuator (PI-eligible on its own).
@@ -157,6 +158,10 @@ def _pi_zone(
     zone.pi_integral_time_minutes = 180
     zone.pi_min_on_seconds = pi_min_on
     zone.pi_min_off_seconds = pi_min_off
+    # Testbasis: Impulsschutz aus (Modellvorgabe ist an, Karte 87E5B330). Die Tests hier
+    # rechnen mit den Schaltzeitpunkten des Modulators ohne ihn; den Schutz selbst prüft
+    # `tests/test_shadow_run_pi_pulse_guard.py`.
+    zone.pi_pulse_guard_enabled = pulse_guard
     if with_actuator:
         _assign_actuator(session, zone)
     if not with_state:

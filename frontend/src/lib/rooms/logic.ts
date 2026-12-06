@@ -49,6 +49,11 @@ export function formatAge(seconds: number | null): string {
   return `vor ${Math.floor(hours / 24)} Tagen`;
 }
 
+/** Reines Datum `2026-10-16` als `16.10.2026` (ohne Zeitzonenrechnung). */
+export function formatIsoDay(iso: string): string {
+  return iso.split('-').reverse().join('.');
+}
+
 /** 390 wird zu „06:30“; 1440 zu „24:00“. */
 export function formatMinute(minute: number): string {
   const m = Math.max(0, Math.min(1440, Math.round(minute)));
@@ -364,6 +369,19 @@ export function modeDraftChanged(stored: string | null, draft: string | undefine
   if (draft.trim() === '') return stored !== null;
   const parsed = parseTemperatureInput(draft);
   return !parsed.ok || !sameTemperature(parsed.value, stored);
+}
+
+const listNames = (names: readonly string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : (names[0] ?? '');
+
+/** Teilfehler beim Speichern des Blocks: welche Modi ankamen und welche nicht. `unsaved` beginnt
+ *  mit dem fehlgeschlagenen; blieb dessen Antwort aus (`unclear`), ist sein Stand unbekannt. */
+export function partialSaveMessage(saved: readonly string[], unsaved: readonly string[], unclear: boolean): string {
+  const open = unclear ? unsaved.slice(1) : unsaved;
+  const parts = [`${listNames(saved)} gespeichert`];
+  if (unclear) parts.push(`${unsaved[0]} unklar`);
+  if (open.length) parts.push(`${listNames(open)} nicht`);
+  return `${parts.join(', ')}.`;
 }
 
 /** Sammelt die geänderten Felder des Blocks „Temperaturen je Modus“. Ein unverändert

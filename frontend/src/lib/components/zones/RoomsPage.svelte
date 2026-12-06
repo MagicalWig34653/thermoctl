@@ -21,6 +21,9 @@
   const { api, prefix, session } = useApp();
   const rooms = createResource(() => api.get<Rooms>('/ui-api/rooms'));
   onMount(() => rooms.start());
+  // Der gemeinsame Knopfring ist halbdurchsichtig (dunkel 1,7 : 1). Die Zeilenknöpfe bekommen
+  // einen deckenden Rahmen in der kontrastgesicherten Akzentfarbe (WCAG 1.4.11).
+  const rowFocus = 'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink';
   const menuItem =
     'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-3 text-sm no-underline outline-none data-highlighted:bg-muted';
   const areas = $derived(buildVisibleAreas(session.bootstrap?.navigation ?? []));
@@ -87,15 +90,15 @@
           </div>
           <div class="flex gap-2">
             {#if manage}
-              <Button variant="outline" onclick={() => openEdit(room.id)} aria-label={`Raum ${room.name} bearbeiten`}><Pencil aria-hidden="true" />Bearbeiten</Button>
+              <Button variant="outline" class={rowFocus} onclick={() => openEdit(room.id)} aria-label={`Raum ${room.name} bearbeiten`}><Pencil aria-hidden="true" />Bearbeiten</Button>
             {:else}
-              <Button variant="outline" href={appHref(prefix, `/raeume/${room.id}`)} aria-label={`Raum ${room.name} öffnen`}>Öffnen</Button>
+              <Button variant="outline" class={rowFocus} href={appHref(prefix, `/raeume/${room.id}`)} aria-label={`Raum ${room.name} öffnen`}>Öffnen</Button>
             {/if}
             {#if manage || links.length > 0}
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger>
                   {#snippet child({ props })}
-                    <Button {...props} variant="outline" size="icon" aria-label={`Weitere Aktionen für ${room.name}`} title="Weitere Aktionen"><Ellipsis aria-hidden="true" /></Button>
+                    <Button {...props} variant="outline" size="icon" class={rowFocus} aria-label={`Weitere Aktionen für ${room.name}`} title="Weitere Aktionen"><Ellipsis aria-hidden="true" /></Button>
                   {/snippet}
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>

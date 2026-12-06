@@ -316,6 +316,11 @@ def test_the_page_offers_only_sources_the_field_would_accept(
 ) -> None:
     valve = _controller(session, world, "ventil-regler", "thermostat")
     _field(session, valve, "occupied_heating_setpoint")
+    plain_device = _controller(session, world, "wandregler")
+    _field(session, plain_device, "display_value")
+    # Ein Anzeigegerät (Feuchte-Anzeige): Dort gilt zusätzlich die Anzeige-Regel (Entscheidungen
+    # 2CAA18F4 und C4E86C49, Karte 4214B981) -- an die Anzeige nur ihr Messwert, kein fester Wert;
+    # jedes übrige Feld ist eine Einstellung und nimmt nur einen festen Wert.
     display = _controller(session, world, "wandanzeige")
     _field(session, display, "display_value")
     _field(session, display, "remote_humidity", "%")
@@ -323,11 +328,14 @@ def test_the_page_offers_only_sources_the_field_would_accept(
     moving = _property_json(body, valve, "occupied_heating_setpoint")
     assert moving["write_kinds"] == ["fixed"]
     assert "Ventil" in moving["write_hint"] and "Fester Wert" in moving["write_hint"]
-    plain = _property_json(body, display, "display_value")
+    plain = _property_json(body, plain_device, "display_value")
     assert plain["write_kinds"] == ["sensor_temperature", "zone_temperature", "zone_setpoint", "fixed"]
     assert plain["write_hint"] is None
+    setting = _property_json(body, display, "display_value")
+    assert setting["write_kinds"] == ["fixed"]
+    assert setting["write_hint"].startswith("Einstellung des Geräts, kein Anzeigewert")
     humidity = _property_json(body, display, "remote_humidity")
-    assert humidity["write_kinds"] == ["sensor_humidity", "fixed"]
+    assert humidity["write_kinds"] == ["sensor_humidity"]
     assert humidity["write_hint"] is None  # kein „passt nicht“ unter einem richtigen Feld
 
 
@@ -339,7 +347,9 @@ def test_where_nothing_may_be_written_no_source_is_offered(
     _assign(session, world.a, display, "actuator")
     entry = _property_json(_page(_manage(client_als, world.a)), display, "display_value")
     assert entry["write_kinds"] == []
-    assert "Geräte & Zuordnung" in entry["write_hint"] and world.a.display_name in entry["write_hint"]
+    # Stelle und Ausweg nennt der Grund selbst (Karte 4214B981, B4) -- ein Ausweg, nicht zwei.
+    assert f"„{world.a.display_name}: Heizbefehl → wandanzeige“ trennen" in entry["write_hint"]
+    assert "Geräte & Zuordnung" not in entry["write_hint"]
 
 
 def test_a_blocked_channel_says_where_it_can_be_changed(
@@ -352,7 +362,8 @@ def test_a_blocked_channel_says_where_it_can_be_changed(
     body = _page(_manage(client_als, world.a))
     (controller,) = [c for c in body["controllers"] if c["id"] == display.id]
     note = controller["channels"][0]["note"]
-    assert "Geräte & Zuordnung" in note and world.a.display_name in note and "als Aktor" in note
+    assert f"in Zone „{world.a.display_name}“ als Aktor" in note and "Ausweg: In der Gerätekarte" in note
+    assert "Geräte & Zuordnung" not in note
 
 
 @pytest.mark.parametrize(
@@ -368,7 +379,7 @@ def test_the_list_names_the_field_in_german(
     _stored(session, former, name, "sensor_temperature", world)
     (entry,) = _page(_manage(client_als, world.a))["orphaned"]
     assert entry["field_label"] == label
-    assert "Geräte & Zuordnung" in entry["note"]
+    assert "Ausweg: In der Gerätekarte" in entry["note"]
 
 
 @pytest.mark.parametrize(
