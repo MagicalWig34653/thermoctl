@@ -28,6 +28,23 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Reichweite: `docs/session-commit-reichweite.md`, Entscheidung: `docs/entscheidungen.md`. Test:
   `tests/test_session_commit_before_response.py` (prüft auch, dass neue Routen den Scope setzen).
 
+- **Modus-Sollwert ohne sporadisches 500 (Karte 9C24BDA9):** Zwei Ursachen, beide behoben.
+  (1) Zwei gleichzeitige `PUT /ui-api/rooms/{id}/modes/{id}/setpoint` auf dieselbe Zeile gaben 500
+  (Primärschlüssel beim Anlegen, `StaleDataError` beim Ändern einer gelöschten Zeile):
+  `domain.modes.update_setpoints` schreibt per UPDATE/DELETE-Anweisung, legt bei Fehlen im Savepoint
+  an und wiederholt das UPDATE. (2) **Die nächtliche 500 ohne parallelen Request:** SQLite (WAL)
+  meldet einer Anfrage, die zuerst liest und dann schreibt, beim ersten Schreiben *sofort*
+  „database is locked“ (SQLITE_BUSY_SNAPSHOT), wenn eine andere Verbindung (Regelschleife)
+  dazwischen festgeschrieben hat; `busy_timeout` greift dafür nicht. `administration.is_collision`
+  kennt diese Meldung jetzt (auch beim Commit in `get_session`: 409 statt 500); der Endpunkt
+  wiederholt einmal mit `db.engine.restart_for_writing` (nimmt die Schreibsperre per
+  `BEGIN IMMEDIATE` vor dem Lesen) und antwortet sonst 409 `database_busy` am Feld
+  „Die Temperatur wurde nicht gespeichert: Die Datenbank war gerade belegt. Bitte in einem
+  Moment noch einmal speichern.“ Prüfung: `tests/test_sqlite_snapshot_http.py` (echte Dateidatenbank, zweite
+  Verbindung), `browser_tests/test_room_mode_setpoints_under_load.py` (20 Runden unter
+  Schreiblast). Die Servermeldungen der Temperaturprüfung sagen „Temperatur“ wie die Karte.
+  Offen: dieselbe Wiederholung für die übrigen Schreib-Endpunkte der Oberfläche; sie bekommen bei
+  Kollision im Commit jetzt 409 statt 500, wiederholt wird dort nicht.
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.

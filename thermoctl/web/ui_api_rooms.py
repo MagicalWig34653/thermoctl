@@ -25,17 +25,20 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
 from thermoctl.db.base import utcnow
+from thermoctl.db.engine import restart_for_writing
 from thermoctl.db.models.lookup import OperatingMode, SensorStatus
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import change_log, pi_intervention, pi_view
+from thermoctl.domain.administration import is_collision
 from thermoctl.domain.authz import Forbidden, has_permission, visible_zones
 from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.fault import OK
@@ -893,6 +896,9 @@ def cancel_room_override(
     return _detail(session, principal, zone, utcnow())
 
 
+_WRITE_ATTEMPTS = 2  # the second one takes the write lock up front: a third would not differ
+
+
 @router.put("/rooms/{zone_id}/modes/{mode_id}/setpoint")
 def set_mode_setpoint(
     zone_id: int,
@@ -908,10 +914,38 @@ def set_mode_setpoint(
     if session.get(SetpointMode, mode_id) is None:
         raise RoomApiError(404, "Modus nicht gefunden.", "mode_not_found")
     value = _temperature(body.temperature_c) if body.temperature_c is not None else None
-    try:
-        update_setpoints(session, zone, {mode_id: value}, user_id=principal.user_id)
-    except DomainError as exc:
-        raise _domain_error(exc) from exc
+    for attempt in range(_WRITE_ATTEMPTS):
+        try:
+            if attempt:
+                # SQLite: another connection committed between our first read and the write
+                # (the control loop, a second request). Our view was stale and the database
+                # refused at once, `busy_timeout` does not wait for that. Nothing of the
+                # first attempt is left; the next one holds the write lock before it reads, so
+                # nobody can overtake it (MariaDB answers the same way, 1020/1213, and does
+                # without the lock). Karte 9C24BDA9.
+                restart_for_writing(session)
+                zone = _visible_zone(session, principal, zone_id)
+            update_setpoints(session, zone, {mode_id: value}, user_id=principal.user_id)
+            session.flush()  # a collision shows here, inside the guard -- not at the commit
+            break
+        except DomainError as exc:
+            raise _domain_error(exc) from exc
+        except (OperationalError, IntegrityError) as exc:
+            if not is_collision(exc):
+                raise
+            session.rollback()
+            if attempt == _WRITE_ATTEMPTS - 1:
+                # Even the attempt with the lock found the database busy for longer than
+                # `busy_timeout`: not a split-second overtaking but a stuck writer. Nobody
+                # changed this temperature -- the text must not say so, it names the real
+                # reason (Karte 9C24BDA9, Abnahme B1).
+                raise RoomApiError(
+                    409,
+                    "Die Temperatur wurde nicht gespeichert: Die Datenbank war gerade belegt. "
+                    "Bitte in einem Moment noch einmal speichern.",
+                    "database_busy",
+                    "temperature_c",
+                ) from exc
     return _detail(session, principal, zone, utcnow())
 
 
