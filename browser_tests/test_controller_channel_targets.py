@@ -165,7 +165,8 @@ def test_wrong_channels_are_refused_reported_and_removable(
     _shot(page, scheme, width, "altbestand-entfernt",
           valve + "nach der Bestätigung – Hinweis weg, Feld wieder „Nicht belegt“.", old, block="center")
     # Befund 1: Die rote Meldung ist durch die andere Aktion weg, der Stand bleibt kenntlich.
-    expect(new).not_to_contain_text("Der feste Wert fehlt")
+    # (Die abgelehnte Zahl „warm“ löste weiter oben „Bitte eine Zahl angeben.“ aus.)
+    expect(new).not_to_contain_text("Bitte eine Zahl angeben.")
     expect(new.get_by_test_id("unsaved")).to_be_visible()
     _shot(page, scheme, width, "danach-nicht-gespeichert",
           valve + "nach einer anderen Aktion bleibt sichtbar, dass diese Auswahl nicht gespeichert ist.", new, block="center")
