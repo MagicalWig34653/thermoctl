@@ -39,8 +39,13 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Bekannt: `get_session` (`auth/dependencies.py`) committet erst, nachdem die Antwort gesendet ist
   (FastAPI-Abhängigkeit mit `yield`, Standard-Scope „request“). Ein Client, der gleich danach neu
   lädt, kann den alten Stand lesen; der Browser-Test scheitert deshalb gelegentlich nach
-  „Verbinden“ (eigene Aufgabe). B8 (Nit): Raumknoten werden bei 390 px rechts abgeschnitten,
-  Ursache unverändert.
+  „Verbinden“ (eigene Aufgabe). Offen (Runde 4, B3, nicht gebaut): Bei 390 px
+  ist die Raumspalte der Karte in der Startansicht rechts abgeschnitten. Nicht Knoten oder Text,
+  sondern der Kartenrand: `readableView` (`frontend/src/lib/devices/geometry.ts`) beginnt bei
+  schmalem Container links oben im Mindestmaßstab 0,55, Fühler- und Raumspalte sind zusammen
+  2 · `NODE_W` + `gapX` = 646 Einheiten breit (`autoLayout`), also 16 + 646 · 0,55 ≈ 371 px bei
+  rund 356 px Platz; der Rest ist per Wischen erreichbar. Lösung braucht eine Entscheidung zum
+  Mindestmaßstab oder zum Spaltenabstand (Folgekarte).
 
 - **Kiosk-Restbefunde (Karte E755E4A2):** Bei „Betriebsart Aus“ steht „Frostschutz“ statt „Soll“,
   ohne Plus/Minus, Vorziehen und Übersteuerung, die Kachel ohne leeren Punkt. Notbetriebs-
