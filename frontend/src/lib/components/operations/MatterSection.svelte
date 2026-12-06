@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { CONNECTION_BADGE_CLASS } from '$lib/status-words';
   import { onMount, tick } from 'svelte';
   import { Badge } from '$lib/components/ui/badge';
@@ -155,12 +157,9 @@
 
   {#if status === null}
     {#if loading}
-      <p class="text-sm text-muted-foreground" role="status">Lade …</p>
+      <LoadingState />
     {:else}
-      <div class="space-y-3">
-        <Notice tone="error">{loadError ?? 'Der Matter-Status konnte nicht geladen werden.'}</Notice>
-        <Button variant="outline" class="min-h-10" onclick={load}>Erneut laden</Button>
-      </div>
+      <ErrorState message={loadError ?? 'Der Matter-Status konnte nicht geladen werden.'} onretry={load} />
     {/if}
   {:else}
     <div class="flex flex-col gap-4">

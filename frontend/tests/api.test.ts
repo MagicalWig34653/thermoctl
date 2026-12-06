@@ -112,7 +112,7 @@ test('401 ohne JSON-Body und Erfolg mit kaputtem JSON werden zu ApiError', async
     prefix: '',
     cookies: () => '',
   });
-  await assert.rejects(noBody.get('/x'), (e: ApiError) => e.kind === 'unauthorized' && e.message === 'Unauthorized');
+  await assert.rejects(noBody.get('/x'), (e: ApiError) => e.kind === 'unauthorized' && e.message === 'Die Sitzung ist abgelaufen. Bitte erneut anmelden.');
   const broken = createApi({
     fetch: (async () => new Response('<html>', { status: 200 })) as unknown as typeof fetch,
     prefix: '',

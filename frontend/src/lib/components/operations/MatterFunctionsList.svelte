@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { onMount } from 'svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { Button } from '$lib/components/ui/button';
@@ -62,13 +64,14 @@
     dort gegebenenfalls neu gesetzt werden.
   </p>
   {#if error}
-    <div class="mb-2 space-y-2">
-      <Notice tone="error">{error}</Notice>
-      {#if !data}<Button variant="outline" class="min-h-10" onclick={load}>Funktionen erneut laden</Button>{/if}
-    </div>
+    {#if !data}
+      <ErrorState message={error} onretry={load} />
+    {:else}
+      <div class="mb-2"><Notice tone="error">{error}</Notice></div>
+    {/if}
   {/if}
   {#if !data}
-    {#if !error}<p class="text-sm text-muted-foreground" role="status">Lade …</p>{/if}
+    {#if !error}<LoadingState />{/if}
   {:else}
     {#each [{ title: 'Je Raum', hint: 'Der Schalter gilt für alle Räume ohne eigene Einstellung.', list: rooms }, { title: 'Anlage', hint: null, list: plant }] as group (group.title)}
       <h4 class="mt-3 mb-0 text-sm font-semibold">{group.title}</h4>

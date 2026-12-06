@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
@@ -31,8 +33,8 @@
       <p class="mt-4 mb-0 text-sm text-muted-foreground">Die Rolle ist unabhängig von der gespeicherten Freigabe und der MQTT-Sendefreigabe; beide stehen unter <a class="underline" href={appHref(prefix, '/system/betrieb')}>Betrieb & Freigaben</a>.</p>
     </section>
   {:else if resource.loading}
-    <p class="text-muted-foreground" role="status">Lade …</p>
+    <LoadingState />
   {:else}
-    <Notice tone="error">{resource.failure?.message ?? 'Der Verbundzustand konnte nicht geladen werden.'}</Notice>
+    <ErrorState message={resource.failure?.message ?? 'Der Verbundzustand konnte nicht geladen werden.'} onretry={() => resource.refresh()} />
   {/if}
 </OpsPage>
