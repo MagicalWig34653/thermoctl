@@ -89,6 +89,7 @@ from thermoctl.domain.mapping_map import (
     can_connect,
     lines_for_mode,
 )
+from thermoctl.domain.number_text import range_text
 from thermoctl.domain.plant_diagram import DevicePicture, ZonePicture, plant_diagram
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.solar_setback_log import setback_zone_names
@@ -1068,6 +1069,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "unit": prop.unit,
                         "min_value": _num(prop.min_value),
                         "max_value": _num(prop.max_value),
+                        "range_text": range_text(prop.min_value, prop.max_value, prop.unit),
                         "readable": prop.is_readable,
                         "writable": prop.is_writable,
                         "values": values.get(prop.id, []),  # type: ignore[attr-defined]

@@ -11,6 +11,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Bediengeräte:** erlaubte Bereiche als „5 bis 30 °C“ statt „5.0000 bis 30.0000 °C“, keine
+  Typangaben wie „numeric“ mehr, Schrittweite mit Komma, mehr Gerätefelder mit Alltagsnamen.
 - **MCP für Mieter:** neue Vorauswahl „Mieter“ für Token und OAuth-Zustimmung; die Zustimmung
   sagt, dass der Dienst die abgefragten Daten erhält.
 - **Verhalten ändert sich:** Ein Konto zu sperren widerruft jetzt dauerhaft seine API-/MCP-Token

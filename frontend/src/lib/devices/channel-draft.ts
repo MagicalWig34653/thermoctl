@@ -1,6 +1,6 @@
 // Entwurf eines Kanals auf der Seite „Bediengeräte“: was das Formular vorbelegt und wann es
 // gespeichert werden darf.
-import type { ControllerChannel } from './types';
+import type { ControllerChannel, ControllerProperty } from './types';
 
 export const READ_KINDS = ['zone_setpoint', 'operating_mode'];
 export const WRITE_KINDS = ['sensor_temperature', 'sensor_humidity', 'zone_temperature', 'zone_setpoint', 'fixed'];
@@ -17,8 +17,22 @@ export function channelDraft(c: ControllerChannel | undefined, dir: 'read' | 'wr
     source: c?.source_device_id != null ? String(c.source_device_id) : '',
     text: c?.fixed_text ?? '',
     // Die Datenbank liefert „21.0000“; gezeigt wird, was man eingibt.
-    number: (c?.fixed_number ?? '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''),
+    number: trimZeros(c?.fixed_number ?? ''),
   };
+}
+
+const trimZeros = (value: string) => value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+
+/** Eine Zahl der Datenbank („0.50“) so, wie man sie hier eintippt („0,5“). */
+export function plainNumber(value: string | null): string {
+  return trimZeros(value ?? '').replace('.', ',');
+}
+
+/** Was das Feld annimmt, in Worten: die Auswahlwerte oder der Bereich des Servers („5 bis 30 °C“);
+ * sonst nichts -- nie der technische Typ („numeric“) oder vierstellige Grenzen. */
+export function rangeLine(p: Pick<ControllerProperty, 'values' | 'range_text'>): string | null {
+  if (p.values.length) return p.values.join(', ');
+  return p.range_text;
 }
 
 /** Lesend braucht es einen Raum, schreibend eine gewählte Quelle. */

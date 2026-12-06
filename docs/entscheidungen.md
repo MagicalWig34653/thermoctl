@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Wertebereiche formuliert der Server (`range_text`), eine Funktion mit PR #57
+
+Entscheidung (Karte 7E3874A8): `number_text.range_text` und das API-Feld `range_text` sind
+wortgleich aus dem offenen PR #57 übernommen; die Seite zeigt Auswahlwerte, sonst diesen Text,
+sonst nichts (nie den technischen Typ). Feld-Alltagsnamen bleiben in `FIELD_LABELS`.
+Grund: #57 ist offen und hat Konflikte; derselbe Name und Code lassen sich ohne zweite Lösung
+zusammenführen. Beim Zusammenführen von #57 muss `field_label` Vorrang vor dessen Rückfall auf den
+Rohnamen (`propertyTitle`) behalten.
+
 ## 2026-12-05 · Konzeptbilder tragen „Hier prüfen“ im SVG selbst
 
 Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter

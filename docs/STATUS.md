@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Bediengeräte in Alltagssprache (UX U7, Karte 7E3874A8):** Felder ohne Typangabe („numeric“),
+  erlaubte Bereiche vom Server als `range_text` („5 bis 30 °C“), Schrittweite „0,5“, mehr häufige
+  Gerätefelder mit Alltagsnamen. Unbekannte Felder heißen weiter „Gerätefeld „…““. Tests:
+  `browser_tests/test_controller_everyday_names.py`, `frontend/tests/controller-range.test.ts`.
 - **Räume-Liste (UX U8, Karte C2585D11):** ohne „Sortierwert“; je Zeile eine Hauptaktion
   („Bearbeiten“, ohne Verwaltungsrecht „Öffnen“), Zeitplan, Geräte, Datenfluss und Löschen im Menü
   „…“. Der Sortierwert bleibt im Raumformular; `/ui-api/room-orders` ist entfernt.

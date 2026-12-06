@@ -7,7 +7,7 @@
   import { deviceFailure, failureText } from '$lib/devices/errors';
   import type { Controller, ControllerChannel, Controllers } from '$lib/devices/types';
   import { lastValueLine } from '$lib/devices/last-value';
-  import { READ_KINDS, WRITE_KINDS, canSaveChannel, channelDraft, draftChanged, type ChannelDraft } from '$lib/devices/channel-draft';
+  import { READ_KINDS, WRITE_KINDS, canSaveChannel, channelDraft, draftChanged, plainNumber, rangeLine, type ChannelDraft } from '$lib/devices/channel-draft';
   import ConfirmDialog from '$lib/components/access/ConfirmDialog.svelte';
   import { formatInstant } from '$lib/rooms/logic';
 
@@ -83,7 +83,7 @@
       }
       for (const b of d.bindings) {
         const k = bkey(d, b.action);
-        if (!buttons[k]) buttons[k] = { command: b.command_code ?? '', step: b.step_k ?? '' };
+        if (!buttons[k]) buttons[k] = { command: b.command_code ?? '', step: plainNumber(b.step_k) };
       }
     }
   }
@@ -208,7 +208,7 @@
           {#each d.properties.filter((p) => p.readable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'read')}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read">
-              <div class="font-medium wrap-anywhere">{p.label}<span class="text-sm font-normal text-muted-foreground"> · {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
+              <div class="font-medium wrap-anywhere">{p.label}</div>
               {@render rawName(p)}
               <div class="text-sm" data-testid="last-value"><span class="mr-1 text-muted-foreground">Letzter Wert:</span>{lastValueLine(p, data.timezone)}</div>
               {#if d.manageable}
@@ -236,8 +236,7 @@
           {#each d.properties.filter((p) => p.writable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'write')}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-write">
-              <div class="font-medium wrap-anywhere">{p.label}
-                <span class="text-sm font-normal text-muted-foreground"> · erlaubt: {p.values.length ? p.values.join(', ') : p.min_value !== null || p.max_value !== null ? `${p.min_value ?? '…'} bis ${p.max_value ?? '…'} ${p.unit ?? ''}` : p.value_type}</span></div>
+              <div class="font-medium wrap-anywhere">{p.label}{#if rangeLine(p)}{' '}<span class="text-sm font-normal text-muted-foreground" data-testid="range">· erlaubt: {rangeLine(p)}</span>{/if}</div>
               {@render rawName(p)}
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-2">
@@ -283,7 +282,7 @@
                   <Button variant="outline" disabled={busy} onclick={() => saveButton(d, b.action)}>Übernehmen</Button>
                 </div>
               {:else}
-                <div class="text-sm">{b.command_name ?? 'Nicht belegt'}{b.step_k ? ` · ${b.step_k} K` : ''}</div>
+                <div class="text-sm">{b.command_name ?? 'Nicht belegt'}{b.step_k ? ` · ${plainNumber(b.step_k)} K` : ''}</div>
               {/if}
               {#if notice?.where === bkey(d, b.action)}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
             </div>

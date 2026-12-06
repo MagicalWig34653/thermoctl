@@ -1,0 +1,92 @@
+"""„Bediengeräte“: Alltagsnamen und Grenzen ohne Nachkommamüll (UX U7, Karte 7E3874A8).
+
+Ende zu Ende im echten Browser gegen den Live-Server. Bilder entstehen nur mit `THERMOCTL_SHOT_DIR`.
+
+Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_controller_everyday_names.py`.
+"""
+# ruff: noqa: E501
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from playwright.sync_api import Browser, expect
+
+from browser_tests.live_server import LiveServer, _live_server
+from browser_tests.seed import create_schedule_zone
+from browser_tests.test_display_channel import _no_sideways_scroll, _open
+from browser_tests.test_zigbee_map import Scheme, _shot
+from tests.helpers import create_device, role
+from thermoctl.db.base import utcnow
+from thermoctl.db.models.device import DeviceProperty, ZoneDevice
+from thermoctl.domain.wall_controller import set_binding
+
+pytestmark = pytest.mark.browser
+
+# Nur für die Bildunterschrift: Die Vorher-Bilder entstehen mit demselben Test am alten Stand.
+STAGE = os.environ.get("THERMOCTL_SHOT_STAGE", "Nachher")
+
+
+@pytest.fixture(scope="module")
+def server() -> Iterator[LiveServer]:
+    with contextmanager(_live_server)("") as live:
+        with live.session() as db:
+            zone = create_schedule_zone(db, "Wohnzimmer")
+            controller = create_device(db, "Wandregler Wohnzimmer")
+            db.add(ZoneDevice(zone_id=zone.id, device_id=controller.id, device_role_id=role(db, "controller").id))
+            for name, unit, low, high, last in (
+                ("local_temperature_calibration", "K", "-2.5", "2.5", "0"),
+                ("occupied_heating_setpoint", "°C", "5", "30", "21"),
+            ):
+                db.add(DeviceProperty(
+                    device_id=controller.id, name=name, value_type="numeric", unit=unit,
+                    is_readable=True, is_writable=True,
+                    min_value=Decimal(low), max_value=Decimal(high),
+                    last_value_number=Decimal(last), last_value_at=utcnow() - timedelta(minutes=2),
+                ))
+            db.flush()
+            set_binding(db, controller, "plus", "setpoint_up", Decimal("0.5"))
+            db.commit()
+        yield live
+
+
+@pytest.mark.parametrize(
+    ("scheme", "width"), [("light", 1280), ("dark", 1280), ("light", 390), ("dark", 390)]
+)
+def test_the_page_speaks_everyday_german(
+    browser: Browser, server: LiveServer, scheme: Scheme, width: int
+) -> None:
+    page = _open(browser, server, scheme, width)
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto("/app/geraete/bediengeraete")
+
+    card = page.get_by_test_id("controller")
+    expect(card).to_contain_text("Heiz-Sollwert")
+    setpoint = page.get_by_test_id("channel-write").filter(has_text="Heiz-Sollwert")
+    _shot(
+        page, scheme, width, "bediengeraete",
+        f"{STAGE}: Geräte → Bediengeräte, „Was hingeschickt wird“, Heiz-Sollwert – erlaubter Bereich.",
+        setpoint, block="center",
+    )
+    incoming = page.get_by_test_id("channel-read").filter(has_text="occupied_heating_setpoint")
+    _shot(
+        page, scheme, width, "bediengeraete-ankommt",
+        f"{STAGE}: Geräte → Bediengeräte, „Was ankommt“ – Überschriften der beiden Felder.",
+        incoming, block="center",
+    )
+    expect(setpoint).to_contain_text("erlaubt: 5 bis 30 °C")
+    expect(card).to_contain_text("Temperatur-Korrektur")
+    expect(card).to_contain_text("erlaubt: −2,5 bis 2,5 K")
+    for junk in ("numeric", "0000", "Gerätefeld"):
+        expect(card).not_to_contain_text(junk)
+    # Die Schrittweite steht im Formular so da, wie man sie eintippt.
+    expect(page.get_by_test_id("binding").get_by_label("Schrittweite (K)")).to_have_value("0,5")
+    _no_sideways_scroll(page)
+    assert errors == []
+    page.context.close()

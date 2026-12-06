@@ -197,6 +197,15 @@ FIELD_LABELS = {
     "external_temperature": "Raumtemperatur von außen",
     "external_measured_room_sensor": "Raumtemperatur von außen",
     "occupied_heating_setpoint": "Heiz-Sollwert",
+    "current_heating_setpoint": "Heiz-Sollwert",
+    "local_temperature": "Gemessene Temperatur",
+    "local_temperature_calibration": "Temperatur-Korrektur",
+    "temperature": "Gemessene Temperatur",
+    "humidity": "Luftfeuchtigkeit",
+    "system_mode": "Betriebsart",
+    "battery": "Batteriestand",
+    "linkquality": "Funkqualität",
+    "child_lock": "Kindersicherung",
 }
 
 

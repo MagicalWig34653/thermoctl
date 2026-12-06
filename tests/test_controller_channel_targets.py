@@ -43,6 +43,7 @@ from thermoctl.services.publishing import (
     _send_controller_channels,
     send_display_values_on_report,
 )
+from thermoctl.web.shared.controllers import field_label
 
 SOURCE_KINDS = ["sensor_temperature", "sensor_humidity", "zone_temperature", "zone_setpoint"]
 
@@ -409,3 +410,43 @@ def test_a_field_has_the_same_name_in_the_device_area_as_in_the_list(
     _field(session, display, name)
     entry = _property_json(_page(_manage(client_als, world.a)), display, name)
     assert entry["label"] == label
+
+
+@pytest.mark.parametrize(
+    ("minimum", "maximum", "unit", "text"),
+    [
+        ("5.0000", "30.0000", "°C", "5 bis 30 °C"),
+        ("-2.5000", "2.5000", "K", "−2,5 bis 2,5 K"),
+        ("0.0000", None, None, "ab 0"),
+        (None, "100.0000", "%", "bis 100 %"),
+        (None, None, "°C", None),
+    ],
+)
+def test_the_page_gets_the_range_in_words(
+    client_als: Als, world: World, session: Session,
+    minimum: str | None, maximum: str | None, unit: str | None, text: str | None,
+) -> None:
+    display = _controller(session, world, "wandregler")
+    prop = _field(session, display, "grenzfeld", unit)
+    prop.min_value = None if minimum is None else Decimal(minimum)
+    prop.max_value = None if maximum is None else Decimal(maximum)
+    session.flush()
+    entry = _property_json(_page(_manage(client_als, world.a)), display, "grenzfeld")
+    assert entry["range_text"] == text
+
+
+@pytest.mark.parametrize(
+    ("name", "label"),
+    [
+        ("local_temperature", "Gemessene Temperatur"),
+        ("local_temperature_calibration", "Temperatur-Korrektur"),
+        ("current_heating_setpoint", "Heiz-Sollwert"),
+        ("system_mode", "Betriebsart"),
+        ("humidity", "Luftfeuchtigkeit"),
+        ("battery", "Batteriestand"),
+        ("linkquality", "Funkqualität"),
+        ("child_lock", "Kindersicherung"),
+    ],
+)
+def test_common_fields_have_everyday_names(name: str, label: str) -> None:
+    assert field_label(name) == label

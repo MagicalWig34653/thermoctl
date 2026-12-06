@@ -255,6 +255,8 @@ export interface ControllerProperty {
   last_value: string | null;
   last_value_at: string | null;
   last_value_age_seconds: number | null;
+  /** Wertebereich in Worten („5 bis 30 °C“) oder `null`. */
+  range_text: string | null;
 }
 
 export interface ControllerChannel {
