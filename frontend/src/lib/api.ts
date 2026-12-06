@@ -100,6 +100,8 @@ async function errorBody(response: Response): Promise<ErrorBody> {
 }
 
 function fallbackDetail(response: Response): string {
+  // Bei 5xx nie die rohe Statuszeile („Internal Server Error“) an Menschen zeigen.
+  if (response.status >= 500) return `Der Server meldet einen Fehler (${response.status}).`;
   return response.statusText || `HTTP ${response.status}`;
 }
 

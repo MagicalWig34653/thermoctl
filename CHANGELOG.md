@@ -11,6 +11,12 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Deutsch statt Rohwerte:** Die Abzeichen unter „Verbindungen“ heißen „Läuft“, „Eingerichtet“,
+  „Ausgeschaltet“ oder „Nicht bereit“ statt `running`/`off`, und der Anlagenurlaub zeigt
+  `12.12.2026` statt `2026-12-12`.
+- **Temperaturen je Modus:** Scheitert das Speichern teilweise, steht jetzt da, welcher Modus
+  gespeichert wurde und welcher nicht; das ungültige Feld ist kräftiger umrandet. Serverfehler ohne
+  Meldung heißen nirgends mehr „Internal Server Error“.
 - **MCP für Mieter:** neue Vorauswahl „Mieter“ für Token und OAuth-Zustimmung; die Zustimmung
   sagt, dass der Dienst die abgefragten Daten erhält.
 - **Verhalten ändert sich:** Ein Konto zu sperren widerruft jetzt dauerhaft seine API-/MCP-Token
