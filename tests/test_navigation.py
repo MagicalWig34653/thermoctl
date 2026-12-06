@@ -71,3 +71,8 @@ def test_every_navigation_endpoint_is_a_ui_api_handler() -> None:
     """Die Navigation verweist auf Endpunkte der Svelte-Oberfläche, nicht auf Alt-Seiten."""
     for item in NAVIGATION_ITEMS:
         assert item.endpoint.startswith("thermoctl.web.ui_api_"), item.endpoint
+
+
+def test_the_history_entry_is_bound_to_the_right_the_view_checks() -> None:
+    (entry,) = [item for item in NAVIGATION_ITEMS if item.path == "/zones/history"]
+    assert (entry.permission, entry.scope, entry.section) == ("zone.manage", "any_zone", "analysis")

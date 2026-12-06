@@ -297,6 +297,27 @@ def test_history_bucket_labels_a_changing_setback_with_its_range(
     assert third["solar_setback_min_k"] is None and third["solar_setback_k"] is None
 
 
+def test_history_old_rows_keep_the_effective_setpoint_and_leave_the_rest_unknown(
+    client_als: Als, session: Session
+) -> None:
+    """Zeilen aus der Zeit vor den Spalten: wirksamer Soll bleibt, Plansoll und Absenkung sind
+    unbekannt (nicht gleich dem wirksamen Soll, nicht 0 K)."""
+    zone = create_zone(session, "altzeilen")
+    end = _now() - timedelta(hours=2)
+    start = end - timedelta(hours=2)
+    session.add(_row(zone, start, effective="20.5", scheduled=None, solar=None))
+    session.flush()
+    body = (
+        client_als([("zone.read", zone.id)])
+        .get("/ui-api/history", params=_params(zone, start, end, resolution=600))
+        .json()
+    )
+    bucket = body["buckets"][0]
+    assert (bucket["effective_min_c"], bucket["effective_max_c"]) == ("20.5", "20.5")
+    assert bucket["scheduled_min_c"] is None and bucket["scheduled_max_c"] is None
+    assert bucket["solar_setback_min_k"] is None and bucket["solar_setback_k"] is None
+
+
 def test_history_row_exactly_at_end_belongs_to_last_bucket(
     client_als: Als, session: Session
 ) -> None:

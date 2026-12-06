@@ -1,5 +1,5 @@
-// Beschriftungen des Verlaufs in zwei Fassungen, wie in der Alt-Oberfläche
-// (`domain/zone_history_chart.py`: TECHNICAL und TENANT). Beide sagen dasselbe und belegen
+// Beschriftungen des Verlaufs in zwei Fassungen (Anlagensicht: TECHNICAL, Wohnungssicht: TENANT).
+// Beide sagen dasselbe und belegen
 // dasselbe; die Wohnungssicht lässt nur die Fachsprache weg. Keine Fassung behauptet eine Wirkung
 // im Raum: „Heizanforderung“ bleibt eine Anforderung.
 //

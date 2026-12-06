@@ -3,6 +3,14 @@
 Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 
+- **Toter SVG-Verlauf entfernt (Pflegekarte F8EA2F1B, P1/P7):** das Modul `domain/zone_history_chart`
+  (1044 Zeilen Server-Zeichnung) ist weg. `GAP`, `Sample` und `read_samples` stehen jetzt in
+  `domain/zone_history_series.py`; `history_report` und `ui_api_reports` importieren von dort.
+  Entfernt ist auch `statistics.as_duration`. Die Verlaufsdarstellung kommt allein aus der SPA
+  (`frontend/src/lib/history/`). Die Beschriftungsregeln (kein „Zeitplan“ in der Anlagensicht, keine
+  Wirkungsbehauptung in der Wohnungssicht) prüft jetzt `frontend/tests/history-wording.test.ts`.
+  Kein sichtbarer Effekt.
+
 - **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
   Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile

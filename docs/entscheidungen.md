@@ -306,3 +306,14 @@ Grund: Karten U14/U16/U20/U22; vier Einzellösungen hätten die vorhandenen Abwe
 Ladetext, Fehler ohne Knopf) verdoppelt. Offen: weitere Seiten mit eigener „Lade …“-Zeile
 (`LoadGate`, Betrieb, Matter) und „Keine Räume sichtbar“ (Zuordnung, Datenfluss) sind noch nicht umgestellt.
 
+## 2026-12-06 · Verlauf: eine Leseschnittstelle, keine zweite Zeichnung (Karte F8EA2F1B)
+
+Entscheidung: `read_samples`, `Sample` und `GAP` stehen einmal in `domain/zone_history_series.py`
+und bedienen MCP-Reihe, `history_report` und `ui-api`. Die serverseitige SVG-Zeichnung
+(Modul `zone_history_chart`) wurde gelöscht, ebenso `statistics.as_duration`.
+
+Grund: Seit dem Ende der Jinja-Oberfläche rief nur noch die Testsuite die Zeichnung auf; grüne
+Tests dort sagten nichts über die SPA. Gezeichnet wird ausschließlich im Frontend. Gelöscht wurden
+die Tests, die nur diese Zeichnung prüften; was für Reihe und Auswertung galt (Altzeilen bleiben
+unbekannt statt 0, Lücken, Zonengrenze, Rechtepfad), steht in `test_zone_history_series.py` und
+`test_ui_api_reports.py`, die Beschriftungsregeln in `frontend/tests/history-wording.test.ts`.

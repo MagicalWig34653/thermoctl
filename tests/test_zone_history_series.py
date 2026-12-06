@@ -8,9 +8,13 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import create_zone
 from thermoctl.db.models.state import ShadowDecision
+from thermoctl.domain.pi_control import INTEGRATOR_RESET
 from thermoctl.domain.zone_history_series import (
+    GAP,
     HistoryRangeError,
+    Sample,
     history_series,
+    read_samples,
     resolve_window,
 )
 
@@ -291,3 +295,53 @@ def test_window_longer_than_seven_days_is_refused() -> None:
         resolve_window(from_at=NOW - timedelta(days=7, minutes=1), to_at=NOW, now=NOW)
     # genau sieben Tage ist erlaubt
     assert resolve_window(from_at=NOW - timedelta(days=7), to_at=NOW, now=NOW)
+
+
+# --- read_samples: die eine Leseschnittstelle für Reihe und Auswertung --------------------
+
+
+def test_the_gap_limit_is_ten_minutes() -> None:
+    assert GAP == timedelta(minutes=10)
+
+
+def test_read_samples_returns_only_the_zone_and_window_oldest_first(session: Session) -> None:
+    zone, other = create_zone(session, "lesen"), create_zone(session, "fremd")
+    _row(session, zone.id, START + timedelta(minutes=2), temperature="21.0")
+    _row(session, zone.id, START, temperature="19.0")
+    _row(session, other.id, START + timedelta(minutes=1), temperature="5.0")
+    _row(session, zone.id, START + timedelta(hours=3), temperature="30.0")
+    samples = read_samples(session, zone.id, START, START + timedelta(hours=1))
+    assert [s.temperature for s in samples] == [19.0, 21.0]
+    assert all(isinstance(s, Sample) for s in samples)
+
+
+def test_read_samples_limit_keeps_the_oldest_rows(session: Session) -> None:
+    zone = create_zone(session, "begrenzt")
+    for minute in range(5):
+        _row(session, zone.id, START + timedelta(minutes=minute), temperature=str(10 + minute))
+    samples = read_samples(session, zone.id, START, START + timedelta(hours=1), limit=3)
+    assert [s.temperature for s in samples] == [10.0, 11.0, 12.0]
+
+
+def test_old_rows_without_new_columns_stay_unknown_not_zero(session: Session) -> None:
+    zone = create_zone(session, "altzeile")
+    _row(session, zone.id, START, scheduled=None, solar=None, setpoint="20.5")
+    _row(session, zone.id, START + timedelta(minutes=1), scheduled="20.5", solar="0.0")
+    _row(session, zone.id, START + timedelta(minutes=2), scheduled="20.5", solar=None)
+    old, recorded, partly = read_samples(session, zone.id, START, START + timedelta(hours=1))
+    assert (old.effective, old.scheduled, old.solar_k) == (20.5, None, None)
+    assert recorded.solar_k == 0.0  # belegt: keine Absenkung
+    assert partly.solar_k == 0.0  # Sollwert vor Absenkung belegt, Absenkung fehlt -> keine
+
+
+def test_read_samples_carries_heat_and_pi_reset(session: Session) -> None:
+    zone = create_zone(session, "pi")
+    _row(session, zone.id, START, heat=True)
+    row = session.query(ShadowDecision).filter_by(zone_id=zone.id).one()
+    row.pi_integral_after = Decimal("0.25")
+    row.pi_integrator_action = INTEGRATOR_RESET
+    row.pi_reset_reason = "Fenster offen"
+    session.flush()
+    (sample,) = read_samples(session, zone.id, START, START + timedelta(hours=1))
+    assert sample.heat is True and sample.pi_integral == 0.25
+    assert sample.pi_reset is True and sample.pi_reset_reason == "Fenster offen"
