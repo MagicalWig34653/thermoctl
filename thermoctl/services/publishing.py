@@ -1866,7 +1866,8 @@ async def send_display_values_on_report(
     **Kein Stau:** Es gibt keine Warteschlange und keinen Eintrag im Befehlsprotokoll.
     Verpasst das Gerät auch diesen Versand, kommt die nächste Gelegenheit mit seiner
     nächsten Meldung, mit dem dann aktuellen Wert. Dieselbe Sicherung wie im Regeltakt:
-    nur auf Geräten, die Bediengerät und nirgends Aktor sind, und nie schaltend.
+    nur auf Geräten, die beschrieben werden dürfen (`may_be_written`: nirgends Aktor; ohne
+    Bediengeräte-Rolle nur, wenn sie nichts bewegen), und nie schaltend.
     """
     device = session.get(Device, device_id)
     if device is None or not may_be_written(session, device):

@@ -745,6 +745,22 @@ async def test_a_report_from_a_device_without_display_channels_sends_nothing(
 
 
 @pytest.mark.anyio
+async def test_a_display_that_is_an_actuator_somewhere_gets_nothing_when_it_reports(
+    session: Session, world: World
+) -> None:
+    """Ohne Raum geht der Wert hinaus (Hotfix 3), auf einen Aktor nie -- auch nicht beim Nachsenden."""
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=1))
+    _assign(session, world.b, eink, "actuator")
+    recorder = Recorder()
+    assert await send_display_values_on_report(session, recorder, PublicationState(), "zigbee2mqtt", eink.id, JETZT) == 0
+    assert recorder.messages == []
+
+
+@pytest.mark.anyio
 async def test_the_mqtt_handler_sends_the_display_value_when_the_sleeping_device_reports(
     session: Session, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
