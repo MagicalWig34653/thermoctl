@@ -776,7 +776,7 @@ def _home(
 def list_rooms(
     request: Request,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomsOut:
     zones = visible_zones(session, principal, "zone.read")
     settings = session.get(Setting, 1)
@@ -836,7 +836,7 @@ def list_rooms(
 def show_room(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     zone = _visible_zone(session, principal, zone_id)
     return _detail(session, principal, zone, utcnow())
@@ -850,7 +850,7 @@ def create_room_override(
     zone_id: int,
     body: OverrideIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Übersteuerung anlegen, mit Protokolleintrag wie bei MCP."""
     zone = _visible_zone(session, principal, zone_id)
@@ -883,7 +883,7 @@ def create_room_override(
 def cancel_room_override(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     zone = _visible_zone(session, principal, zone_id)
     _require(principal, "override.cancel", zone)
@@ -899,7 +899,7 @@ def set_mode_setpoint(
     mode_id: int,
     body: ModeSetpointIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Ein Modus-Sollwert wie im Formular `/zones/{id}/setpoints` (nur Anlagensicht);
     `null` löscht den Sollwert dieses Modus."""
@@ -920,7 +920,7 @@ def step_room_setpoint(
     zone_id: int,
     body: StepIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Der Thermostat-Schritt (ein halbes Grad) auf den Sollwert des Modus, wie
     dem früheren `adjust_thermostat`; kein Übersteuern."""
@@ -953,7 +953,7 @@ def change_operating_mode(
     zone_id: int,
     body: OperatingModeIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Betriebsart wechseln (`domain.zones.set_operating_mode`). In der früheren HTML-Oberfläche
     geht das nur im Raumformular (`zone.manage`, Anlagensicht); hier dieselben Bedingungen."""
@@ -971,7 +971,7 @@ def jump_room_to_next_switch(
     zone_id: int,
     body: JumpNextIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Nächste Phase vorziehen (`domain.schedule.jump_to_next_switch`)."""
     zone = _visible_zone(session, principal, zone_id)
@@ -1010,7 +1010,7 @@ def jump_room_to_next_switch(
 def reset_room_pi_integral(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """„I zurücksetzen“ vormerken; der nächste Regelzyklus übernimmt es (nur Verwalter)."""
     zone = _visible_zone(session, principal, zone_id)
@@ -1028,7 +1028,7 @@ def set_room_pi_integral(
     zone_id: int,
     body: PiIntegralIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """„I setzen“ vormerken (0 bis 1); der nächste Regelzyklus übernimmt es (nur Verwalter)."""
     zone = _visible_zone(session, principal, zone_id)

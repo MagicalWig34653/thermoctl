@@ -94,15 +94,15 @@ Grenzen dieser Prüfung, ehrlich:
 | U11 | Mittel | Raumseite, Notbetrieb-Hinweis | Überschrift und Erklärung laufen in einem Absatz („… taktet 10/30 min Der Raumfühler …“). | `u11-notbetrieb-vorher.png`, `u11-notbetrieb-nachher-*.png` | behoben |
 | U12 | Nit | Token ausstellen | „Nur lesen· 3 Rechte“: Leerzeichen vor dem Mittelpunkt fehlt (gleiche Ursache wie U8). | `u12-token-vorher.png`, `u12-token-nachher-*.png` | behoben |
 | U13 | Nit | Raum löschen | „1 Zuordnungen von Geräten“, „1 Übersteuerungen“: Mehrzahl bei einem Posten. Nachher steht „1 Gerätezuordnung“. | `u13-raum-loeschen-vorher.png`, `u13-raum-loeschen-nachher-*.png` | behoben |
-| U14 | Mittel | Leere Anlage: Wochenpläne, Verlauf | „Keine Räume sichtbar“ ohne nächsten Schritt; der Verlauf sagt „Für dein Konto sind keine Räume sichtbar“, obwohl es gar keine Räume gibt. Die Startseite führt dagegen mit „Erste Zone anlegen“. | `u14-leer-wochenplaene.png`, `u14-leer-verlauf.png` | offen |
+| U14 | Mittel | Leere Anlage: Wochenpläne, Verlauf | „Keine Räume sichtbar“ ohne nächsten Schritt; der Verlauf sagt „Für dein Konto sind keine Räume sichtbar“, obwohl es gar keine Räume gibt. Die Startseite führt dagegen mit „Erste Zone anlegen“. | `u14-leer-wochenplaene.png`, `u14-leer-verlauf.png` | behoben (Abschnitt „Zustände“ unten) |
 | U15 | Nit | Darstellung | „Glow“ ist das einzige englische Wort im Dialog; die Akzentfarben enthalten zwei fast gleiche Orange und zwei Violett. | `u15-darstellung.png` | behoben (Bilder `u15-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `frontend/tests/ux-buendel2.test.ts`, `browser_tests/test_ux_buendel2.py::test_u15…`) |
-| U16 | Nit | Ladezustand (alle Seiten) | Solange die Anmeldung lädt, steht nur grau „Lade …“ oben links, ohne Seitenrahmen. | `u16-laden.png` | offen |
+| U16 | Nit | Ladezustand (alle Seiten) | Solange die Anmeldung lädt, steht nur grau „Lade …“ oben links, ohne Seitenrahmen. | `u16-laden.png` | behoben (Abschnitt „Zustände“ unten) |
 | U17 | Nit | 390 px, Raum „Technik“ | In „Regelentscheidung“ sitzt die Zeile „Ergebnis ?“ tiefer als ihr Wert, die anderen Zeilen stehen auf einer Linie. | `u17-technik-ergebnis.png` | behoben (Bilder `u17-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `browser_tests/test_ux_buendel2.py::test_u17…`) |
 | U18 | Prüfen | Verbund | Einmal `HTTP 500` auf `/ui-api/operation` beim Laden (390 px, dunkel); in den drei anderen Aufnahmen derselben Seite nicht. Ursache unbekannt. | `u18-verbund.png` | offen |
 | U19 | Hoch | Raumseite (Verwaltung), Technik, Sensor | Bei Notbetrieb zeigt der Sensor „Status: In Ordnung, Messwert hängt: nein“, direkt darunter steht „Der Raumfühler meldet gerade keinen Wert“, und die Regelentscheidung sagt „Sollwert erreicht“, obwohl der Boden taktet. Nur die Wohnungssicht berücksichtigt `measurement_stale`. | `u19-sensor-widerspruch.png` | behoben (Bilder `u19-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `frontend/tests/ux-buendel2.test.ts`, `browser_tests/test_ux_buendel2.py::test_u19…`) |
-| U20 | Mittel | Jeder Fehler ohne JSON-Antwort (Beispiel Verbund) | „Internal Server Error“ auf Englisch; andere Seiten sagen „Interner Fehler“. Ursache ist der Rückfall auf `response.statusText` (`frontend/src/lib/api.ts`, `lib/kiosk/client.ts`). Der einmalige 500 selbst bleibt U18. | `u20-internal-server-error.png` | offen |
+| U20 | Mittel | Jeder Fehler ohne JSON-Antwort (Beispiel Verbund) | „Internal Server Error“ auf Englisch; andere Seiten sagen „Interner Fehler“. Ursache ist der Rückfall auf `response.statusText` (`frontend/src/lib/api.ts`, `lib/kiosk/client.ts`). Der einmalige 500 selbst bleibt U18. | `u20-internal-server-error.png` | behoben (Abschnitt „Zustände“ unten) |
 | U21 | Mittel | Leere Anlage, Start → Räume | Die Startseite sagt „Zone“ („Erste Zone anlegen“), der Knopf führt auf „Räume“ mit „Raum anlegen“; zwei Wörter für dasselbe auf dem Einstiegsweg. Der Soll für U14 (Link „Erste Zone anlegen“) darf das nicht verbreiten. | `u21-zone-raum.png` | behoben (Bilder `u21-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `browser_tests/test_ux_buendel2.py::test_u21…`) |
-| U22 | Mittel | Fehlerzustand Geräte | „Interner Fehler“ ohne „Erneut versuchen“ und ohne nächsten Schritt; Start, Raum, Plan und Verlauf haben den Knopf. | `u22-geraete-fehler.png` | offen |
+| U22 | Mittel | Fehlerzustand Geräte | „Interner Fehler“ ohne „Erneut versuchen“ und ohne nächsten Schritt; Start, Raum, Plan und Verlauf haben den Knopf. | `u22-geraete-fehler.png` | behoben (Abschnitt „Zustände“ unten) |
 | U23 | Mittel | Dialog „Raum anlegen“ | Das erste Pflichtfeld ist „Technischer Name“ („feste Kennung“) ohne Beispiel und ohne Formatangabe, vor dem Anzeigenamen. | `u23-technischer-name.png` | behoben (Bilder `u23-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `browser_tests/test_ux_buendel2.py::test_u23…`) |
 | U24 | Mittel | Dialog „Kiosk-Zugang ausstellen“, Schalter „Das Tablett darf Sollwerte ändern“ | Hell zeigt der ausgeschaltete Schalter nur einen weißen Daumen (dunkel ist die Spur zu sehen); die Spur hebt sich kaum vom Weiß ab (rund 1,27 : 1, berechnet aus den Farbwerten bei der Abnahme) und es steht kein Zustandswort („Aus“/„Ein“) dabei. Die Kästchen darüber sind klar umrandet. Soll: Aus ist erkennbar (Spur mit Rand oder Kontrast mindestens 3 : 1, dazu ein Wort). Ob dieselbe Schalterkomponente an anderen Stellen gleich aussieht, ist nicht geprüft (Vermutung). | `u24-kiosk-schalter.png` | offen |
 
@@ -141,3 +141,14 @@ Die Logs liegen außerhalb des Repositories: `/Users/linolaske/.t3/worktrees/the
 - U17: Bezeichnung und Wert stehen auf der Grundlinie (`items-baseline`).
 - Rot-Beleg: Playwright gegen den alten Bau, 6 von 8 (U19, U17 nur bei 390 px) bzw. 8 von 8 (U15, U21, U23) rot;
   gegen den neuen Bau 20 von 20 grün.
+
+## Zustände: U14, U16, U20, U22 (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74)
+
+Gemeinsame Bausteine statt vier Einzellösungen (`components/states/`, `lib/states.ts`, `docs/entscheidungen.md`).
+Bilder je vorher | nachher, 390 und 1280 px, hell und dunkel: `u14-wochenplaene-*`, `u14-verlauf-*`,
+`u14-naechster-schritt-*`, `u16-laden-*`, `u20-fehlertext-*`, `u22-geraete-fehler-*`, `u22-nach-erneut-versuchen-*`.
+
+- U14: `browser_tests/test_ux_states.py::test_empty_plant_*`, `frontend/tests/states.test.ts` (Texte, Knopf nur mit Zugang zur Raumliste).
+- U16: `::test_loading_state_has_a_page_frame`.
+- U20: `states.test.ts` (API-Client und Kiosk-Client, Standardsätze auch im JSON).
+- U22: `::test_server_error_on_devices_is_german_and_retryable` (Geräteliste, Anlagenbild); Datenfluss gleicher Baustein.

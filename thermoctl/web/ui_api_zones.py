@@ -62,7 +62,7 @@ router = APIRouter(
     route_class=_RoomsRoute,
 )
 
-Sess = Annotated[Session, Depends(get_session)]
+Sess = Annotated[Session, Depends(get_session, scope="function")]
 Prin = Annotated[Principal, Depends(current_principal)]
 
 NAME_LIMIT = 64
