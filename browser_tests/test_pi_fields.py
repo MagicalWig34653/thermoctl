@@ -80,3 +80,24 @@ def test_feedforward_fields_are_greyed_out_until_the_switch_is_on(
     page.locator("#rt-pi_feedforward_enabled").click()
     expect(gain).to_be_enabled()
     expect(smoothing).to_be_enabled()
+
+
+def test_pulse_guard_is_off_by_default_and_is_saved_per_room(
+    page: Page, live_server: LiveServer
+) -> None:
+    """Impulsschutz (Karte 87E5B330): ab Werk aus, in der Raumtechnik schaltbar."""
+    with live_server.session() as session:
+        room = int(create_schedule_zone(session, "Impulsschutz-Raum").id)
+        session.commit()
+    _open_pi_group(page, room)
+    switch = page.locator("#rt-pi_pulse_guard_enabled")
+    expect(switch).to_have_attribute("aria-checked", "false")
+    expect(page.get_by_text("Kein neuer Heizimpuls, sobald der Raum 0,1 °C")).to_be_visible()
+
+    switch.click()
+    expect(switch).to_have_attribute("aria-checked", "true")
+    page.get_by_test_id("rt-save").click()
+    expect(page.get_by_text("Raumtechnik gespeichert (1 Änderung).")).to_be_visible()
+
+    _open_pi_group(page, room)
+    expect(page.locator("#rt-pi_pulse_guard_enabled")).to_have_attribute("aria-checked", "true")
