@@ -745,6 +745,24 @@ async def test_a_report_from_a_device_without_display_channels_sends_nothing(
 
 
 @pytest.mark.anyio
+async def test_a_display_that_became_an_actuator_gets_nothing_when_it_reports(
+    session: Session, world: World
+) -> None:
+    """Auch ohne Raumbezug (Hotfix 3) bleibt die Sperre: Ist das Display inzwischen irgendwo Aktor,
+    geht beim Melden nichts hinaus, obwohl der Kanal noch steht."""
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=5))
+    _assign(session, world.b, eink, "actuator")
+    _report(session, eink, {"temperature": 19.8}, JETZT)
+    recorder = Recorder()
+    assert await send_display_values_on_report(session, recorder, PublicationState(), "zigbee2mqtt", eink.id, JETZT) == 0
+    assert recorder.messages == []
+
+
+@pytest.mark.anyio
 async def test_a_display_that_is_an_actuator_somewhere_gets_nothing_when_it_reports(
     session: Session, world: World
 ) -> None:
