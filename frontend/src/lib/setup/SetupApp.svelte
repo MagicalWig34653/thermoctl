@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOADING_TEXT } from '$lib/states';
   import { onMount, tick } from 'svelte';
     import { createApi, runtimePrefix } from '$lib/api';
   import { createAppearance } from '$lib/appearance.svelte';
@@ -97,7 +98,7 @@
     </div>
 
     {#if status === 'loading'}
-      <p class="text-muted-foreground" role="status">Lade …</p>
+      <p class="text-muted-foreground" role="status">{LOADING_TEXT}</p>
     {:else if status === 'error'}
       <div class="rounded-xl border bg-card p-6 shadow-sm">
         <h2 class="mb-2">Keine Verbindung</h2>

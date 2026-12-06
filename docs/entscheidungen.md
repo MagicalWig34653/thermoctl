@@ -314,3 +314,18 @@ Grund: Karten U14/U16/U20/U22; vier Einzellösungen hätten die vorhandenen Abwe
 Ladetext, Fehler ohne Knopf) verdoppelt. Offen: weitere Seiten mit eigener „Lade …“-Zeile
 (`LoadGate`, Betrieb, Matter) und „Keine Räume sichtbar“ (Zuordnung, Datenfluss) sind noch nicht umgestellt.
 
+## 2026-12-06 · Zustände, Nachforderung der Abnahme (Karten U14/U16/U20/U22)
+
+Entscheidung: (1) `errorDetail()` ersetzt auch bei 4xx ohne eigene Meldung die englische Statuszeile
+(„Not Found“, „HTTP 404“ …) durch `clientErrorText()`; eine eigene Meldung des Servers bleibt.
+(2) Ladetext ist überall `LOADING_TEXT` („Wird geladen …“), der Wiederholknopf überall „Erneut versuchen“
+(`ErrorState`); `frontend/tests/states.test.ts` prüft den Quelltext auf „Lade …“ und „Erneut laden“.
+Betriebsseiten (`LoadGate`), Verbund, Betrieb, Raumtechnik, Matter und Schaltprotokoll nutzen die Bausteine.
+(3) Jeder Fehlertext, der zum erneuten Versuch auffordert, hat den Knopf dazu. (4) „Ersten Raum anlegen“
+führt mit `?neu=1` direkt in den Anlegedialog der Raumliste. (5) Ohne Raumliste im Konto sagt der Leerzustand
+„Noch kein Raum für dein Konto sichtbar“, weil dort nicht zu erkennen ist, ob keiner existiert oder keiner
+freigegeben ist.
+Grund: Abnahme f-ee034ed9 (B1–B5). Nicht umgestellt: die rund 20 eigenen „… wird geladen …“-Sätze mit
+Gegenstand (z. B. „Räume werden geladen …“) und der „Neu laden“ der Seitenhülle (`Lazy`), weil sie etwas
+anderes meinen.
+

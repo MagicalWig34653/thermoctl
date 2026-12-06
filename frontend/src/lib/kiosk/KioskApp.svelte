@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOADING_TEXT } from '../states';
   import { onMount, tick } from 'svelte';
   import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
   import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
@@ -318,7 +319,7 @@
   <div class="sr-only" role="status" aria-live="polite">{kiosk.offline ? OFFLINE_HINT : ''}</div>
 
   {#if kiosk.status === 'loading'}
-    <p class="mx-auto max-w-[110rem] px-4 py-10 text-lg text-muted-foreground sm:px-6" role="status">Lade …</p>
+    <p class="mx-auto max-w-[110rem] px-4 py-10 text-lg text-muted-foreground sm:px-6" role="status">{LOADING_TEXT}</p>
   {:else if kiosk.status === 'invalid'}
     <section class="mx-auto max-w-xl px-4 py-10 sm:px-6" aria-labelledby="kiosk-invalid">
       <h2 id="kiosk-invalid" class="mb-3 text-2xl font-semibold">Kiosk-Zugang nicht verfügbar</h2>

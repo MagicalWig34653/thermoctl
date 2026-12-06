@@ -18,9 +18,13 @@
   // Server je Raum (`actions.set_operating_mode` = zone.manage in der Anlagensicht); der Server
   // prüft jeden Aufruf trotzdem erneut. Je Zeile eine sichtbare Hauptaktion (Bearbeiten, ohne
   // Verwaltungsrecht Öffnen), alles Weitere im Menü daneben.
-  const { api, prefix, session } = useApp();
+  const { api, prefix, session, router } = useApp();
   const rooms = createResource(() => api.get<Rooms>('/ui-api/rooms'));
-  onMount(() => rooms.start());
+  // `?neu=1` (Knopf „Ersten Raum anlegen“ der leeren Anlage) öffnet gleich den Anlegedialog.
+  onMount(() => {
+    if (new URLSearchParams(router.search).get('neu') === '1') openCreate();
+    return rooms.start();
+  });
   // Der gemeinsame Knopfring ist halbdurchsichtig (dunkel 1,7 : 1). Die Zeilenknöpfe bekommen
   // einen deckenden Rahmen in der kontrastgesicherten Akzentfarbe (WCAG 1.4.11).
   const rowFocus = 'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink';
@@ -75,7 +79,7 @@
     <div class="mb-4"><Notice tone="warn">Aktualisieren fehlgeschlagen: {rooms.failure.message} Angezeigt ist der letzte bekannte Stand.</Notice></div>
   {/if}
   {#if list.length === 0}
-    <p class="text-muted-foreground" data-testid="rooms-empty">Es gibt noch keine Räume, die du sehen darfst.</p>
+    <p class="text-muted-foreground" data-testid="rooms-empty">Noch keine Räume angelegt. Mit „Raum anlegen“ legst du den ersten an.</p>
   {:else}
     <ul class="m-0 grid max-w-3xl list-none gap-2 p-0" data-testid="room-list">
       {#each list as room (room.id)}

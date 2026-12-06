@@ -17,11 +17,28 @@ export function serverErrorText(status: number): string {
 const GENERIC_SERVER_DETAIL =
   /^(internal server error|interner (server)?fehler|bad gateway|service unavailable|gateway time-?out)\.?$/i;
 
-/** Meldung für eine Fehlerantwort: bei 5xx ersetzt der deutsche Text die Standardsätze und
- *  leere Meldungen; eine eigene Meldung des Servers bleibt stehen. */
+/** Fehler 4xx ohne eigene Meldung (etwa von einem Proxy) in Alltagssprache. */
+export function clientErrorText(status: number): string {
+  const rest = 'Lade die Seite neu. Bleibt es so, sag der Person, die die Anlage betreut, Bescheid.';
+  if (status === 401) return 'Die Sitzung ist abgelaufen. Bitte erneut anmelden.';
+  if (status === 403) return 'Dafür fehlt die Berechtigung. Bitte die Person fragen, die die Anlage verwaltet.';
+  if (status === 404) return `Das wurde auf dem Server nicht gefunden (Fehler 404). ${rest}`;
+  if (status === 413) return `Die Eingabe ist zu groß für den Server (Fehler 413). Kürze sie und versuche es noch einmal.`;
+  if (status === 408 || status === 429) {
+    return `Der Server ist gerade überlastet oder antwortet zu langsam (Fehler ${status}). Warte einen Moment und versuche es noch einmal.`;
+  }
+  return `Der Server hat die Anfrage nicht angenommen (Fehler ${status}). ${rest}`;
+}
+
+// Englische Standard-Statuszeilen (Reason Phrases), die Webserver und Proxys ohne eigene Meldung senden.
+const GENERIC_STATUS_LINE = /^(bad request|unauthorized|forbidden|not found|method not allowed|request timeout|conflict|gone|payload too large|request entity too large|unprocessable (entity|content)|too many requests|http \d{3})\.?$/i;
+
+/** Meldung für eine Fehlerantwort ohne eigenen Text: Statuszeile und Standardsätze werden durch
+ *  deutsche Alltagssprache ersetzt; eine eigene Meldung des Servers bleibt stehen. */
 export function errorDetail(status: number, detail: string | null | undefined): string {
   const text = (detail ?? '').trim();
   if (status >= 500 && (text === '' || GENERIC_SERVER_DETAIL.test(text))) return serverErrorText(status);
+  if (status >= 400 && status < 500 && (text === '' || GENERIC_STATUS_LINE.test(text))) return clientErrorText(status);
   return text || `HTTP ${status}`;
 }
 
@@ -50,10 +67,11 @@ const NO_ROOMS_TEXT = {
 export function noRoomsState(where: keyof typeof NO_ROOMS_TEXT, canOpenRooms: boolean): EmptyContent {
   const text = NO_ROOMS_TEXT[where];
   return canOpenRooms
-    ? { title: 'Noch keine Räume angelegt', text, actionLabel: 'Ersten Raum anlegen', actionPath: '/uebersicht/raeume' }
+    ? { title: 'Noch keine Räume angelegt', text, actionLabel: 'Ersten Raum anlegen', actionPath: '/uebersicht/raeume?neu=1' }
     : {
-        title: 'Noch keine Räume angelegt',
-        text: `${text} Bitte die Person, die die Anlage verwaltet, einen Raum anzulegen oder dir einen freizugeben.`,
+        // Ohne Raumliste ist nicht zu erkennen, ob es keinen Raum gibt oder keiner freigegeben ist.
+        title: 'Noch kein Raum für dein Konto sichtbar',
+        text: `${text} Vielleicht ist noch kein Raum angelegt, vielleicht ist keiner für dein Konto freigegeben: Bitte die Person, die die Anlage verwaltet, darum.`,
         actionLabel: null,
         actionPath: null,
       };
