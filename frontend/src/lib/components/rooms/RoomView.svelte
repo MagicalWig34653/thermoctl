@@ -520,7 +520,7 @@
           <p class="mt-3 mb-0 text-sm text-muted-foreground">Noch keine Entscheidung.</p>
         {/if}
         {#if room.emergency}
-          <div class="mt-3"><Notice tone="warn"><strong>{room.emergency.headline}</strong> {room.emergency.detail}</Notice></div>
+          <div class="mt-3"><Notice tone="warn"><strong class="block">{room.emergency.headline}</strong> {room.emergency.detail}</Notice></div>
         {/if}
       </details>
 

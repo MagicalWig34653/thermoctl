@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · UX-Prüfung Rest: nur eindeutige Textfehler im selben PR, Wortwahl bleibt Karte
+
+Entscheidung: Behoben wurden nur Fehler, bei denen es nur eine richtige Fassung gibt (Einzahl bei genau
+einem Posten, fehlendes Leerzeichen, Überschrift auf eigener Zeile: U11 bis U13). „Glow“ (U15), Ladeansicht
+(U16) und die leere Anlage (U14) bleiben Karten, weil dort Wörter oder Aufbau zu entscheiden sind.
+Grund: Eine Wortwahl wie „Glow“ ist ein Produktbegriff und hängt an Tests und Hilfe; sie gehört nicht
+nebenbei in einen Prüf-PR (Karte 6D3759C5).
+
 ## 2026-12-05 · Zustandswörter der Schnittstellen und reine Datumsangaben
 
 Entscheidung: `connectionState()` in `status-words.ts` ist die eine Wortliste für die Abzeichen auf
