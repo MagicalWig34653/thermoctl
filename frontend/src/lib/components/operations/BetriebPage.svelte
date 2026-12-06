@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import Notice from '$lib/components/rooms/Notice.svelte';
@@ -43,8 +45,8 @@
     {/if}
     <RoomDecisions operation={page.operation} timezone={page.timezone} />
   {:else if resource.loading}
-    <p class="text-muted-foreground" role="status">Lade …</p>
+    <LoadingState />
   {:else}
-    <Notice tone="error">{resource.failure?.message ?? 'Der Betriebszustand konnte nicht geladen werden.'}</Notice>
+    <ErrorState message={resource.failure?.message ?? 'Der Betriebszustand konnte nicht geladen werden.'} onretry={() => resource.refresh()} />
   {/if}
 </OpsPage>
