@@ -17,6 +17,16 @@ verdeckt Fehler). Ein Commit, der an einer Kollision scheitert (MariaDB 1213/102
 sind Klartext-500 ohne `{detail, code}`; `_KioskRoute` verschluckt Fehler und lässt so den Commit
 vorangegangener Änderungen zu (schon vorher so). Folge: Der Pool wird früher zurückgegeben.
 
+## 2026-12-05 · Zustandswörter der Schnittstellen und reine Datumsangaben
+
+Entscheidung: `connectionState()` in `status-words.ts` ist die eine Wortliste für die Abzeichen auf
+„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht
+bereit (`missing`), Startet, Gestoppt, Fehler. Der Server liefert weiter die Codes. Reine Daten
+(`2026-12-12`) formatiert `formatIsoDay` (`rooms/logic.ts`).
+Grund: Ein Ding, ein Wort (Karten 4FD7E1C2, 997F798B). „Nicht bereit“ trifft alle Fälle von
+`missing` (Adresse oder halbe Zugangsdaten fehlen, Broker oder Brücke antworten nicht); „Nicht
+verbunden“ widersprach dem Befund „Verbunden, aber die Brücke meldet sich nicht“ (Abnahme).
+
 ## 2026-12-05 · PI-Impulsschutz: ein Zonenschalter, ab Werk aus, B als Duty-Kredit
 
 Entscheidung: Die Regeln C (kein Impuls ab Ist ≥ Soll + 0,1 K), A (Tastgrad je Zyklus statt
@@ -49,6 +59,14 @@ Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
 `docs/bilder/esp32-panel/`, nicht in einem Wegwerf-Skript beim PNG-Rendern.
 `tests/test_konzept_esp32_bilder.py` prüft das.
 Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
+
+## 2026-12-05 · Räume-Liste: deckender Fokusrahmen an den Zeilenknöpfen
+
+Entscheidung: Hauptaktion und „…“ der Raumzeile zeigen den Tastaturfokus als deckenden 2-px-Umriss
+in `brand-ink` (Akzentfarbe, auf Textkontrast nachgeführt). Der gemeinsame Knopfstil
+(`ui/button/button.svelte`, halbdurchsichtiger Ring) bleibt unverändert.
+Grund: Abnahme f-e1e82816 (1,7 : 1 im Dunkeln, nötig 3 : 1, WCAG 1.4.11). Eine Änderung am
+gemeinsamen Stil träfe alle Ansichten und ist nicht Teil dieser Karte.
 
 ## 2026-12-05 · Rohe 5xx-Statuszeilen werden im API-Client ersetzt
 

@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { formatIsoDay } from '$lib/rooms/logic';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import HelpTip from '$lib/components/rooms/HelpTip.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { createQuery } from '$lib/history/query.svelte';
-  import { buildQuery, wearLabel, formatWearDay } from '$lib/history/reports';
+  import { buildQuery, wearLabel } from '$lib/history/reports';
   import { appHref } from '$lib/paths';
   import type { RelayWear } from '$lib/history/types';
 
@@ -99,7 +100,7 @@
                     <tbody>
                       {#each d.days as day (day.day)}
                         <tr class="border-t">
-                          <td class="py-1">{formatWearDay(day.day)}</td>
+                          <td class="py-1">{formatIsoDay(day.day)}</td>
                           <td class="py-1 text-right tabular-nums">{day.operations}</td>
                           <td class="py-1 text-right tabular-nums">{nf.format(day.annual_projection)} / Jahr</td>
                         </tr>
