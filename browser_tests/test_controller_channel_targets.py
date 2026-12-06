@@ -165,7 +165,7 @@ def test_wrong_channels_are_refused_reported_and_removable(
           valve + "nach einer anderen Aktion bleibt sichtbar, dass diese Auswahl nicht gespeichert ist.", new, block="center")
 
     reading = page.get_by_test_id("orphan").filter(has_text="local_setpoint")
-    expect(reading).to_contain_text("Gerätefeld „local_setpoint“")
+    expect(reading).to_contain_text("Weiteres Gerätefeld")
     reading.get_by_role("button", name="Kanal entfernen").click()
     expect(dialog).to_contain_text("auch wenn es den Wert wieder meldet")
     _shot(page, scheme, width, "rueckfrage-lesekanal",

@@ -2,6 +2,13 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Bediengeräte in Alltagssprache (UX U7, Karte 7E3874A8):** „Was ankommt“ ohne Typangabe
+  („numeric“), Schrittweite „0,5“, mehr häufige Gerätefelder mit Alltagsnamen; Bereiche als
+  `range_text`. Unbekannte Felder heißen „Weiteres Gerätefeld“ (mehrere durchgezählt); der technische Name
+  steht nur unter „Technische Details“ (zugeklappt). Bei K steht „1 K = 1 °C Unterschied“, die
+  Schrittweite formatiert der Server (`step_text`). Tests:
+  `browser_tests/test_controller_everyday_names.py`, `tests/test_controller_channel_targets.py`.
+
 - **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
   `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
   (FastAPI 0.162 führt den Commit sonst nach dem Senden aus). Scheitert der Commit, kommt 500.
