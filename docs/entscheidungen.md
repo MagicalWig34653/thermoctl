@@ -8,7 +8,7 @@ Entscheidung (Karte 9C24BDA9): Eine Datenbankmeldung „database is locked“ (S
 Kollision (`administration.is_collision`), nicht als Serverfehler. Der Endpunkt
 `PUT /ui-api/rooms/{id}/modes/{mode}/setpoint` wiederholt einmal in einer neuen Transaktion, die
 die Schreibsperre vor dem ersten Lesen nimmt (`db.engine.restart_for_writing`, `BEGIN IMMEDIATE`),
-und antwortet sonst 409 `concurrent_change` mit einem Satz am Feld. Grund: SQLite verweigert einer
+und antwortet sonst 409 `database_busy` mit einem Satz am Feld („… Die Datenbank war gerade belegt. Bitte in einem Moment noch einmal speichern.“ -- nicht „gleichzeitig geändert“: niemand hat die Temperatur geändert, ein hängender Schreiber hält die Sperre). Grund: SQLite verweigert einer
 Anfrage, die erst liest und dann schreibt, sofort den Schreibzugriff, wenn eine andere Verbindung
 dazwischen festgeschrieben hat; Warten (`busy_timeout`) ändert den veralteten Lesestand nicht. Verworfen:
 `BEGIN IMMEDIATE` für jede Schreibanfrage (hält die Sperre auch bei Anfragen, die nebenbei auf

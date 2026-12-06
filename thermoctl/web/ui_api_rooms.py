@@ -936,12 +936,14 @@ def set_mode_setpoint(
             session.rollback()
             if attempt == _WRITE_ATTEMPTS - 1:
                 # Even the attempt with the lock found the database busy for longer than
-                # `busy_timeout`: not a split-second overtaking but a stuck writer.
+                # `busy_timeout`: not a split-second overtaking but a stuck writer. Nobody
+                # changed this temperature -- the text must not say so, it names the real
+                # reason (Karte 9C24BDA9, Abnahme B1).
                 raise RoomApiError(
                     409,
-                    "Die Temperatur wurde gerade gleichzeitig geändert und nicht gespeichert. "
-                    "Bitte noch einmal speichern.",
-                    "concurrent_change",
+                    "Die Temperatur wurde nicht gespeichert: Die Datenbank war gerade belegt. "
+                    "Bitte in einem Moment noch einmal speichern.",
+                    "database_busy",
                     "temperature_c",
                 ) from exc
     return _detail(session, principal, zone, utcnow())

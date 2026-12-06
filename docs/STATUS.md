@@ -38,9 +38,9 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   dazwischen festgeschrieben hat; `busy_timeout` greift dafür nicht. `administration.is_collision`
   kennt diese Meldung jetzt (auch beim Commit in `get_session`: 409 statt 500); der Endpunkt
   wiederholt einmal mit `db.engine.restart_for_writing` (nimmt die Schreibsperre per
-  `BEGIN IMMEDIATE` vor dem Lesen) und antwortet sonst 409 `concurrent_change` am Feld
-  „Die Temperatur wurde gerade gleichzeitig geändert und nicht gespeichert. Bitte noch einmal
-  speichern.“ Prüfung: `tests/test_sqlite_snapshot_http.py` (echte Dateidatenbank, zweite
+  `BEGIN IMMEDIATE` vor dem Lesen) und antwortet sonst 409 `database_busy` am Feld
+  „Die Temperatur wurde nicht gespeichert: Die Datenbank war gerade belegt. Bitte in einem
+  Moment noch einmal speichern.“ Prüfung: `tests/test_sqlite_snapshot_http.py` (echte Dateidatenbank, zweite
   Verbindung), `browser_tests/test_room_mode_setpoints_under_load.py` (20 Runden unter
   Schreiblast). Die Servermeldungen der Temperaturprüfung sagen „Temperatur“ wie die Karte.
   Offen: dieselbe Wiederholung für die übrigen Schreib-Endpunkte der Oberfläche; sie bekommen bei

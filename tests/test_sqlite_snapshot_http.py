@@ -148,11 +148,16 @@ def test_put_retries_with_the_write_lock_taken_up_front(aufbau: Aufbau) -> None:
     weg = aufbau.zwischenschreiber()
     try:
         response = aufbau.put("22.5")
+        assert response.status_code == 200, response.text
+        assert begins == ["BEGIN", "BEGIN IMMEDIATE"]
+        # Die Schreibsperre vorab gilt nur für diese eine Transaktion: die nächste Anfrage
+        # beginnt wieder gewöhnlich (die Option bleibt nicht an der Verbindung hängen).
+        begins.clear()
+        assert aufbau.put("23.0").status_code == 200
+        assert "BEGIN IMMEDIATE" not in begins and begins
     finally:
         weg()
         event.remove(aufbau.engine, "before_cursor_execute", mitschreiben)
-    assert response.status_code == 200, response.text
-    assert begins == ["BEGIN", "BEGIN IMMEDIATE"]
 
 
 def test_put_gives_a_clear_409_when_the_database_stays_busy(
@@ -177,9 +182,12 @@ def test_put_gives_a_clear_409_when_the_database_stays_busy(
     response = aufbau.put("22.5")
     assert response.status_code == 409, response.text
     body = response.json()
-    assert body["code"] == "concurrent_change"
+    assert body["code"] == "database_busy"
     assert body["field"] == "temperature_c"
+    # Nobody changed the temperature: the text names the real reason and keeps the hint.
+    assert "Datenbank war gerade belegt" in body["detail"]
     assert "noch einmal speichern" in body["detail"] and "Temperatur" in body["detail"]
+    assert "gleichzeitig geändert" not in body["detail"]
     assert len(calls) == 2
     assert aufbau.stored() == vorher
 
@@ -202,7 +210,7 @@ def test_put_gives_409_when_the_lock_for_the_second_attempt_does_not_come(
     monkeypatch.setattr(ui_api_rooms, "restart_for_writing", locked)
     response = aufbau.put("22.5")
     assert response.status_code == 409, response.text
-    assert response.json()["code"] == "concurrent_change"
+    assert response.json()["code"] == "database_busy"
 
 
 def test_put_does_not_hide_other_database_errors(
