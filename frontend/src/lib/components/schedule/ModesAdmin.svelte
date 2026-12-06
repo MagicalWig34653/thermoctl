@@ -73,15 +73,15 @@
             <label class="grid min-w-0 gap-1 text-sm"><span>Reihenfolge</span><input inputmode="numeric" class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" bind:value={d.sort_order} /></label>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <Button variant="outline" disabled={busy} onclick={() => run(() => client.renameMode(mode.id, { code: d.code, name: d.name, sort_order: sortOf(d.sort_order) }), `„${d.name}“ gespeichert.`)}>Speichern</Button>
+            <Button variant="outline" aria-label={`Speichern: Modus ${mode.name}`} disabled={busy} onclick={() => run(() => client.renameMode(mode.id, { code: d.code, name: d.name, sort_order: sortOf(d.sort_order) }), `„${d.name}“ gespeichert.`)}>Speichern</Button>
             {#if mode.delete_lock}
               <span class="text-sm text-muted-foreground">Nicht löschbar: {mode.delete_lock}</span>
             {:else if confirming === mode.id}
               <p class="m-0 basis-full text-sm" data-testid="mode-delete-hint">Soll der Modus „{mode.name}“ wirklich gelöscht werden? Vorhandene Sollwerte dieses Modus werden ebenfalls gelöscht.</p>
-              <Button variant="destructive" disabled={busy} onclick={() => run(() => client.removeMode(mode.id), `„${mode.name}“ gelöscht.`)}>Wirklich löschen</Button>
+              <Button variant="destructive" aria-label={`Wirklich löschen: Modus ${mode.name}`} disabled={busy} onclick={() => run(() => client.removeMode(mode.id), `„${mode.name}“ gelöscht.`)}>Wirklich löschen</Button>
               <Button variant="ghost" onclick={() => (confirming = null)}>Abbrechen</Button>
             {:else}
-              <Button variant="ghost" disabled={busy} onclick={() => (confirming = mode.id)}>Löschen</Button>
+              <Button variant="ghost" aria-label={`Löschen: Modus ${mode.name}`} disabled={busy} onclick={() => (confirming = mode.id)}>Löschen</Button>
             {/if}
           </div>
         </li>

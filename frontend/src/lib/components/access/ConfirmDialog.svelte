@@ -9,6 +9,7 @@
     title,
     description,
     confirmLabel,
+    confirmAriaLabel,
     busy = false,
     onconfirm,
   }: {
@@ -16,6 +17,8 @@
     title: string;
     description: string;
     confirmLabel: string;
+    /** Zugänglicher Name des Bestätigen-Knopfs mit Ziel; beginnt mit dem sichtbaren Text. */
+    confirmAriaLabel?: string;
     busy?: boolean;
     onconfirm: () => void | Promise<void>;
   } = $props();
@@ -31,6 +34,7 @@
       <Button variant="outline" onclick={() => (open = false)}>Abbrechen</Button>
       <Button
         variant="destructive"
+        aria-label={confirmAriaLabel}
         disabled={busy}
         onclick={async () => {
           open = false;

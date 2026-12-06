@@ -207,7 +207,7 @@
     {#if actions.notice?.where === 'edit'}<Notice tone={actions.notice.tone}>{actions.notice.text}</Notice>{/if}
     <Dialog.Footer>
       <Button variant="outline" onclick={() => (editOpen = false)}>Abbrechen</Button>
-      <Button disabled={actions.busy} onclick={saveEdit}>Speichern</Button>
+      <Button aria-label={`Speichern: Rechte von ${editTarget?.name}`} disabled={actions.busy} onclick={saveEdit}>Speichern</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

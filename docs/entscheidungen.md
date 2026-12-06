@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Barrierefreiheit U25/U26: Hilfe als Nachbar der Überschrift, Ziel per aria-label
+
+Entscheidung: Hilfe-Knöpfe stehen neben `<h1>`–`<h3>` (Umschlag `div.flex`), nicht darin. Aktionen mit
+gleichem Text bekommen `aria-label="<sichtbarer Text>[ für|:] <Ziel>"`; der Name beginnt mit dem sichtbaren
+Text (WCAG 2.5.3), der sichtbare Text bleibt kurz. Hilfe in `<summary>` bleibt vorerst.
+Grund: Der Name einer Überschrift ist sonst „Titel Hilfe zu Titel“ (Doppelung in der Überschriftenliste);
+`aria-label` ist kleiner als `aria-labelledby` mit versteckten Spans und ändert kein Layout.
+
 ## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
 
 Entscheidung (Karte BFDDFB23): `addon.yml` im Hauptrepo öffnet nach erfolgreichem `Docker`-Lauf

@@ -13,7 +13,7 @@
 <ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4" aria-label="Zustände der Anlage" data-testid="state-cards">
   {#each cards as card (card.id)}
     <li class="rounded-xl border bg-card p-4" data-testid={`state-${card.id}`}>
-      <h3 class="flex items-center gap-1 text-sm text-muted-foreground">{card.title}<OpsHelp term={card.help} /></h3>
+      <div class="flex items-center gap-1"><h3 class="text-sm text-muted-foreground">{card.title}</h3><OpsHelp term={card.help} /></div>
       <p class="mt-1 mb-2 flex items-center gap-2 text-xl font-semibold">
         <span class="size-2.5 shrink-0 rounded-full {dot[card.tone]}" aria-hidden="true"></span>
         <span data-testid={`state-${card.id}-value`}>{card.value}</span>
