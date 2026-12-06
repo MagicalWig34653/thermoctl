@@ -10,6 +10,7 @@
     formatAge,
     formatInstant,
     isTemperatureField,
+    istOf,
     modeDraftChanged,
     modeSetpointChanges,
     partialSaveMessage,
@@ -323,8 +324,8 @@
         <div class="grid grid-cols-2 gap-4">
           <div>
             <div class="text-xs text-muted-foreground">Ist</div>
-            <div class="text-5xl leading-none font-semibold tracking-tight tabular-nums" data-testid="ist" aria-label={`Ist ${formatCelsius(room.temperature_c)}`}>
-              {formatTemperature(room.temperature_c)}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>
+            <div class="text-5xl leading-none font-semibold tracking-tight tabular-nums" data-testid="ist" aria-label={`Ist ${formatCelsius(istOf(room))}`}>
+              {formatTemperature(istOf(room))}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>
             </div>
             <div class="mt-1 text-xs {line?.problem ? 'text-destructive' : 'text-muted-foreground'}" data-testid="measurement-line">
               {line?.text}

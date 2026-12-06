@@ -76,7 +76,6 @@ export function nowPercent(nowFraction: number): number {
 
 // -- Zustand eines Raums ---------------------------------------------------------------------
 
-/** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */
 /** Leerzustand der Startseite. Die Oberfläche sagt überall „Raum“ (Menü „Räume“, „Raum anlegen“);
  *  „Zone“ ist ein Wort der Technik und taucht auf dem Einstiegsweg nicht auf (UX U21). */
 export const EMPTY_ROOMS = {
@@ -85,6 +84,7 @@ export const EMPTY_ROOMS = {
   action: 'Ersten Raum anlegen',
 } as const;
 
+/** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */
 export const STALE_MEASUREMENT_NOTICE = 'Messwert möglicherweise nicht aktuell – die Heizung regelt weiter.';
 
 /** Zweite Zeile der Raumkarte im Notbetrieb: nur, wo sie mehr sagt als das Kennzeichen
@@ -146,6 +146,12 @@ export function roomStatus(room: Room, tenant = false): RoomStatus {
 /** Zeile unter der Ist-Temperatur. Wohnungssicht und veralteter Wert: neutraler Hinweis statt
  *  Gerätezustand. Sonst wie bisher: Alter der Messung bzw. der Zustand des Fühlers. */
 export function measurementLine(room: Room, tenant = false): { text: string; problem: boolean } {
+  const stage = room.emergency?.stage;
+  if (stage === 'notbetrieb') return { text: 'Kein aktueller Wert (Notbetrieb)', problem: true };
+  if (stage === 'ersatzquelle') return { text: `Ersatz misst (${formatAge(room.measured_age_seconds)})`, problem: true };
+  if (stage === 'rueckkehrpruefung') {
+    return { text: `Fühler wieder da, wird geprüft (${formatAge(room.measured_age_seconds)})`, problem: true };
+  }
   if (room.temperature_c === null) return { text: room.sensor.status_label, problem: true };
   if (tenant && room.measurement_stale) {
     return { text: `${STALE_MEASUREMENT_NOTICE} (${formatAge(room.measured_age_seconds)})`, problem: false };
@@ -421,8 +427,21 @@ function inEmergency(room: Room): boolean {
   return room.emergency?.stage === 'notbetrieb';
 }
 
+const STAGE_SENSOR_TEXT: Record<string, string> = {
+  notbetrieb: 'Meldet keinen Wert (Notbetrieb)',
+  ersatzquelle: 'Meldet keinen Wert, Ersatz misst',
+  rueckkehrpruefung: 'Meldet wieder, wird geprüft',
+};
+
+/** Ist-Wert für die große Anzeige: Im Notbetrieb gibt es keinen aktuellen (der letzte gehört nicht
+ *  als Zahl neben „Meldet keinen Wert“). Ersatzquelle und Rückkehrprüfung messen weiter. */
+export function istOf(room: Room): string | null {
+  return inEmergency(room) ? null : room.temperature_c;
+}
+
 export function sensorPanel(room: Room): { status: string; problem: boolean; stuck: 'ja' | 'nein' | null } {
-  if (inEmergency(room)) return { status: 'Meldet keinen Wert (Notbetrieb)', problem: true, stuck: null };
+  const staged = room.emergency ? STAGE_SENSOR_TEXT[room.emergency.stage] : undefined;
+  if (staged) return { status: staged, problem: true, stuck: null };
   const ok = room.sensor.status_code === 'ok';
   return { status: room.sensor.status_label, problem: !ok, stuck: room.sensor.stuck ? 'ja' : 'nein' };
 }

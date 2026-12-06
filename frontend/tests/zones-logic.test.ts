@@ -45,7 +45,8 @@ test('validateRoomValues: nennt das erste fehlerhafte Feld in Formularreihenfolg
   assert.equal(field({ sort_order: '1,5' }), 'sort_order');
   assert.equal(field({ sort_order: '' }), 'sort_order');
   assert.equal(field({ sort_order: String(2 ** 31) }), 'sort_order');
-  assert.equal(field({ name: '', display_name: '' }), 'name');
+  // Seit U23 steht der Anzeigename zuerst im Formular; beide leer: die Meldung kommt am ersten Feld (B4).
+  assert.equal(field({ name: '', display_name: '' }), 'display_name');
 });
 
 test('validateRoomValues: Grenzen sind erlaubt', () => {

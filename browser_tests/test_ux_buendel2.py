@@ -14,7 +14,7 @@ import pytest
 from playwright.sync_api import Browser, Page, expect
 
 from browser_tests.live_server import LiveServer
-from browser_tests.seed import create_notbetrieb_zone, create_schedule_zone
+from browser_tests.seed import create_notbetrieb_zone, create_schedule_zone, create_stage_zone
 
 pytestmark = pytest.mark.browser
 
@@ -191,5 +191,79 @@ def test_u17_label_and_value_share_a_line(
         )
         for label_bottom, value_bottom in tops:
             assert abs(label_bottom - value_bottom) <= 2, tops
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("width,height", SIZES)
+def test_b1_notbetrieb_shows_no_actual_value_on_the_room_page(
+    browser: Browser, live_server: LiveServer, notbetrieb_room: int, width: int, height: int, theme: str
+) -> None:
+    page = _login(browser, live_server, width, height, theme)
+    try:
+        page.goto(f"/app/raeume/{notbetrieb_room}")
+        page.locator("#rt-title").wait_for(state="attached")
+        ist = page.get_by_test_id("ist")
+        expect(ist).to_be_visible()
+        _shot(page, "u19-ist", width, theme, "Hier prüfen: Im Notbetrieb steht bei „Ist“ kein Wert, nur „Kein aktueller Wert (Notbetrieb)“; zum Fühler gibt es eine Aussage.", full=False)
+        expect(ist).to_have_text("—°C")
+        expect(ist).not_to_contain_text("21,5")
+        expect(page.get_by_test_id("measurement-line")).to_have_text("Kein aktueller Wert (Notbetrieb)")
+    finally:
+        page.context.close()
+
+
+STAGES = [
+    ("ersatzquelle", "Meldet keinen Wert, Ersatz misst", "Ersatz misst"),
+    ("rueckkehrpruefung", "Meldet wieder, wird geprüft", "Fühler wieder da, wird geprüft"),
+]
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("width,height", SIZES)
+@pytest.mark.parametrize("stage,sensor_text,line_text", STAGES)
+def test_b2_precursor_stages_say_one_thing_about_the_sensor(
+    browser: Browser, live_server: LiveServer, stage: str, sensor_text: str, line_text: str,
+    width: int, height: int, theme: str,
+) -> None:
+    with live_server.session() as session:
+        zone = create_stage_zone(session, f"Stufe-{stage}-{width}-{theme}", stage, "Wandregler Flur")
+        session.commit()
+        room = int(zone.id)
+    page = _login(browser, live_server, width, height, theme)
+    try:
+        page.goto(f"/app/raeume/{room}")
+        page.locator("#rt-title").wait_for(state="attached")
+        if width < 600:
+            page.get_by_role("tab", name="Technik").click()
+        expect(page.get_by_text("Regelentscheidung").first).to_be_visible()
+        _shot(page, f"u19-{stage}", width, theme, f"Hier prüfen ({stage}): Sensorstatus, Hinweis und „Messwert hängt“ sagen dasselbe.")
+        sensor = page.locator("details").filter(has=page.locator("summary", has_text="Sensor")).locator("dl").first
+        expect(sensor).to_contain_text(sensor_text)
+        expect(sensor).not_to_contain_text("In Ordnung")
+        expect(sensor).not_to_contain_text("Messwert hängt")
+        if width < 600:
+            page.get_by_role("tab", name="Bedienung").click()
+        expect(page.get_by_test_id("measurement-line")).to_contain_text(line_text)
+        expect(page.get_by_test_id("ist")).to_contain_text("21,5")
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("width,height", SIZES)
+def test_b4_empty_submit_reports_the_first_field_first(
+    browser: Browser, live_server: LiveServer, width: int, height: int, theme: str
+) -> None:
+    page = _login(browser, live_server, width, height, theme)
+    try:
+        page.goto("/app/uebersicht/raeume")
+        page.get_by_test_id("room-create").click()
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_role("button", name="Raum anlegen").click()
+        expect(dialog.get_by_text("Bitte einen Anzeigenamen eingeben.")).to_be_visible()
+        expect(dialog.get_by_text("Bitte einen technischen Namen eingeben.")).to_have_count(0)
+        _shot(page, "u23-leer", width, theme, "Hier prüfen: Beide Felder leer abgeschickt, die Meldung steht am ersten Feld (Anzeigename).", full=False)
     finally:
         page.context.close()
