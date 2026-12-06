@@ -129,7 +129,7 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **UX-Prüfung Rest (Karte 6D3759C5):** Teil 2 im selben Bericht: Wohnungssicht, Einrichtung, Raum „Technik“,
   Dialoge, Zustände, Tastatur, je hell/dunkel und drei Größen. Tastatur ohne Befund; Fehlerzustände mit Befunden U20 und U22.
   Behoben: U11 (Notbetrieb-Überschrift auf der Raumseite), U12 (Leerzeichen bei Token-Rechten), U13
-  (Einzahl im Raum-löschen-Dialog). Offen: U18 (Ursache klären) und U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-buendel2; Nachbesserung: Ist-Anzeige im Notbetrieb, Stufentexte am Sensor).
+  (Einzahl im Raum-löschen-Dialog). Offen: U18 (Ursache klären) und U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-buendel2; Nachbesserung: Ist-Anzeige im Notbetrieb, Stufentexte am Sensor; Akzentkontrast hell und dunkel, Farbfeld, Haken, Beispiel ohne Platzhalter: k8/ux-darstellung-technik-wortwahl).
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
@@ -321,7 +321,7 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `5b71f2d0c9e4` = v0.29.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `b7e2d4a1c9f3` = v0.30.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere

@@ -126,7 +126,7 @@
         </div>
         <div>
           <label class="mb-1 block text-sm font-medium" for="rf-name">Technischer Name</label>
-          <input id="rf-name" class={inputClass} bind:value={values.name} autocomplete="off" maxlength={options.name_limit + 20} aria-invalid={invalid('name')} placeholder={ROOM_NAME_EXAMPLE} aria-describedby="rf-name-hint{invalid('name') ? ' rf-name-msg' : ''}" />
+          <input id="rf-name" class={inputClass} bind:value={values.name} autocomplete="off" maxlength={options.name_limit + 20} aria-invalid={invalid('name')} aria-describedby="rf-name-hint{invalid('name') ? ' rf-name-msg' : ''}" />
           <p id="rf-name-hint" class="mt-1 mb-0 text-xs text-muted-foreground">{roomNameHint(options.name_limit)}</p>
           {#if invalid('name')}<p id="rf-name-msg" class="mt-1 mb-0 text-sm text-destructive">{message('name')}</p>{/if}
         </div>

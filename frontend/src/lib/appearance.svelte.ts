@@ -6,7 +6,9 @@ import { accentTokens } from './accent';
 
 export type Theme = 'system' | 'light' | 'dark';
 
-export const ACCENTS: readonly { id: string; label: string; hex: string }[] = [
+// lightMin: Mindestkontrast der Fläche gegen Weiß im Hellmodus; wo die Farbe im Auswahlfeld
+// heller ist, wird die Fläche dort abgedunkelt (Stand vor U15: Purpur 3,96, Himmelblau 2,77 und Koralle 2,80; Himmelblau mit 3,2 etwas weiter weg von Cyan).
+export const ACCENTS: readonly { id: string; label: string; hex: string; lightMin?: number }[] = [
   { id: 'tuerkis', label: 'Türkis', hex: '#0f766e' },
   { id: 'blau', label: 'Blau', hex: '#2563eb' },
   { id: 'violett', label: 'Violett', hex: '#7c3aed' },
@@ -18,13 +20,13 @@ export const ACCENTS: readonly { id: string; label: string; hex: string }[] = [
   { id: 'limette', label: 'Limette', hex: '#84cc16' },
   { id: 'smaragd', label: 'Smaragd', hex: '#10b981' },
   { id: 'cyan', label: 'Cyan', hex: '#06b6d4' },
-  { id: 'himmelblau', label: 'Himmelblau', hex: '#7dd3fc' },
+  { id: 'himmelblau', label: 'Himmelblau', hex: '#7dd3fc', lightMin: 3.2 },
   { id: 'indigo', label: 'Indigo', hex: '#3730a3' },
-  { id: 'purpur', label: 'Purpur', hex: '#c084fc' },
+  { id: 'purpur', label: 'Purpur', hex: '#c084fc', lightMin: 3.96 },
   { id: 'magenta', label: 'Magenta', hex: '#d946ef' },
   { id: 'pink', label: 'Pink', hex: '#ec4899' },
   { id: 'rose', label: 'Rose', hex: '#f43f5e' },
-  { id: 'koralle', label: 'Koralle', hex: '#ff8a65' },
+  { id: 'koralle', label: 'Koralle', hex: '#ff8a65', lightMin: 2.8 },
   { id: 'braun', label: 'Braun', hex: '#92400e' },
   { id: 'schiefer', label: 'Schiefer', hex: '#475569' },
 ];
@@ -35,6 +37,11 @@ export const GLOW_KEY = 'thermoctl-glow'; // alt (ein/aus), nur noch zum Überne
 /** Beschriftung des Reglers; „Glow“ ist das einzige englische Wort im Dialog (UX U15). */
 export const GLOW_LABEL = 'Leuchten';
 export const GLOW_STEP_KEY = 'thermoctl-glow-step';
+/** Akzent-Werte für Fläche, Schrift und Auswahlfeld; Vorgabefarben tragen ihren Hellmodus-Mindestkontrast. */
+export function presetTokens(hex: string, dark: boolean) {
+  return accentTokens(hex, dark, ACCENTS.find((a) => a.hex === hex)?.lightMin ?? 0);
+}
+
 export const DEFAULT_ACCENT = ACCENTS[0].hex;
 
 export function read(key: string): string | null {
@@ -88,6 +95,7 @@ export function createAppearance() {
   let theme = $state<Theme>(parseTheme(read(THEME_KEY)));
   let accent = $state(parseAccent(read(ACCENT_KEY)));
   let glowStep = $state<GlowStep>(loadGlowStep());
+  let isDark = $state(false);
   const media = window.matchMedia('(prefers-color-scheme: dark)');
 
   function apply() {
@@ -102,7 +110,8 @@ export function createAppearance() {
       delete root.dataset.glow;
       delete root.dataset.glowStep;
     }
-    const tokens = accentTokens(accent, dark);
+    isDark = dark;
+    const tokens = presetTokens(accent, dark);
     if (!tokens) return;
     const vars: Record<string, string> = {
       '--primary': tokens.primary,
@@ -120,6 +129,9 @@ export function createAppearance() {
   return {
     get theme() {
       return theme;
+    },
+    get dark() {
+      return isDark;
     },
     get accent() {
       return accent;
