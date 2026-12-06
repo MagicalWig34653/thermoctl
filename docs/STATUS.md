@@ -2,6 +2,13 @@
 
 Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+
+- **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
+  Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
+  Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile
+  (`loading-frame`); 5xx-Texte sind deutsch mit Handlungshinweis; Geräte, Anlagenbild und Datenfluss haben bei
+  Fehlern „Erneut versuchen“. Tests: `frontend/tests/states.test.ts`, `browser_tests/test_ux_states.py`.
+
 - **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
   `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
   (FastAPI 0.162 führt den Commit sonst nach dem Senden aus). Scheitert der Commit, kommt 500.
