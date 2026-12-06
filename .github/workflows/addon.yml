@@ -1,0 +1,151 @@
+name: Add-on mitziehen
+
+# Zu jeder Freigabe gehört das Add-on-Repository (CLAUDE.md, „Zu jeder Freigabe gehört das
+# Add-on-Repository“). Dieser Lauf öffnet dort einen Pull-Request, der config.yaml auf die
+# neue Version zieht und einen CHANGELOG-Abschnitt anlegt. Er mergt nichts: Was ein Betreiber
+# beim Upgrade wissen muss, schreibt ein Mensch in den Pull-Request.
+#
+# Reihenfolge: Der Lauf startet erst, wenn „Docker“ für den Tag erfolgreich fertig ist (das
+# Abbild samt Tag liegt dann auf ghcr.io), und prüft das zusätzlich selbst, bevor er etwas
+# anfasst. Ein Add-on, das auf einen noch nicht gebauten Tag zeigt, scheitert beim Betreiber.
+#
+# Berechtigung: Ein GITHUB_TOKEN gilt nur im eigenen Repository. Für das Add-on-Repository
+# braucht es ein Secret ADDON_TOKEN: ein feingranularer Token, nur für
+# MagicalWig34653/thermoctl-addon, nur Contents + Pull requests: Read and write.
+# Fehlt es, endet der Lauf mit einer deutlichen Warnung (kein stilles Überspringen, aber
+# auch keine rote Freigabe) und der Mensch zieht das Add-on von Hand nach.
+on:
+  workflow_run:
+    workflows: [Docker]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Freigabe-Tag, z. B. v0.31.0 (muss als Abbild auf ghcr.io existieren)"
+        required: true
+      trocken:
+        description: "Trockenlauf: Änderung berechnen und zeigen, nichts pushen"
+        type: boolean
+        default: true
+
+concurrency:
+  group: addon-${{ github.event.workflow_run.head_branch || inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  ADDON_REPO: MagicalWig34653/thermoctl-addon
+
+jobs:
+  nachziehen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Nur nach einem erfolgreichen Docker-Lauf eines Tags v*; Push auf main zählt nicht.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    steps:
+      - id: tag
+        env:
+          TAG_LAUF: ${{ github.event.workflow_run.head_branch }}
+          TAG_EINGABE: ${{ inputs.tag }}
+          TROCKEN_EINGABE: ${{ inputs.trocken }}
+        run: |
+          tag="${TAG_EINGABE:-$TAG_LAUF}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # Nur der von Hand gestartete Lauf darf trocken sein; ein Tag-Lauf ist immer scharf.
+          if [ -n "$TAG_EINGABE" ] && [ "$TROCKEN_EINGABE" = "true" ]; then
+            echo "trocken=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "trocken=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install pyyaml
+      # Das Abbild muss mit genau diesem Tag da sein, bevor das Add-on darauf zeigt.
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: version
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          version=$(python -m tools.addon_nachziehen --version-aus-tag "$TAG")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:$version" >> "$GITHUB_OUTPUT"
+      - name: Abbild vorhanden?
+        env:
+          IMAGE: ${{ steps.version.outputs.image }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE" | tee /tmp/abbild.txt
+          grep -q 'linux/amd64' /tmp/abbild.txt && grep -q 'linux/arm64' /tmp/abbild.txt
+      - name: Token vorhanden?
+        id: token
+        env:
+          ADDON_TOKEN: ${{ secrets.ADDON_TOKEN }}
+          TROCKEN: ${{ steps.tag.outputs.trocken }}
+        run: |
+          if [ -n "$ADDON_TOKEN" ]; then
+            echo "da=true" >> "$GITHUB_OUTPUT"
+          elif [ "$TROCKEN" = "true" ]; then
+            # Das Add-on-Repository ist öffentlich: lesen und rechnen geht ohne Token.
+            echo "da=false" >> "$GITHUB_OUTPUT"
+          else
+            msg="Secret ADDON_TOKEN fehlt: Das Add-on wurde NICHT nachgezogen. Von Hand nachziehen oder das Secret anlegen und diesen Lauf (workflow_dispatch) wiederholen."
+            echo "::warning title=Add-on nicht nachgezogen::$msg"
+            echo "### Add-on nicht nachgezogen" >> "$GITHUB_STEP_SUMMARY"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            echo "da=false" >> "$GITHUB_OUTPUT"
+            echo "abbruch=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.abbruch != 'true'
+        with:
+          repository: ${{ env.ADDON_REPO }}
+          path: addon
+          token: ${{ secrets.ADDON_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Add-on nachziehen
+        if: steps.token.outputs.abbruch != 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          python -m tools.addon_nachziehen --addon addon --tag "$TAG" --app-changelog CHANGELOG.md
+          git -C addon diff --stat
+          {
+            echo "### Änderung am Add-on ($TAG)"
+            echo '```diff'
+            git -C addon diff
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Pull-Request im Add-on-Repository
+        if: steps.token.outputs.abbruch != 'true' && steps.tag.outputs.trocken != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.ADDON_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cd addon
+          branch="thermoctl-$VERSION"
+          if gh pr list --repo "$ADDON_REPO" --head "$branch" --state all --json number --jq '.[0].number' | grep -q .; then
+            echo "Für $branch gibt es schon einen Pull-Request -- nichts zu tun."
+            exit 0
+          fi
+          git config user.name "thermoctl-release"
+          git config user.email "noreply@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add thermoctl/config.yaml thermoctl/CHANGELOG.md
+          git commit -m "Add-on $VERSION: zeigt auf thermoctl:$VERSION"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${ADDON_REPO}.git" "$branch"
+          gh pr create --repo "$ADDON_REPO" --head "$branch" --base main \
+            --title "Add-on $VERSION: zeigt auf thermoctl:$VERSION" \
+            --body "Automatisch aus dem Release v$VERSION von thermoctl (Abbild ghcr.io/magicalwig34653/thermoctl:$VERSION ist veröffentlicht). **Vor dem Merge:** den Punkt PRÜFEN im CHANGELOG durch die Hinweise für Betreiber ersetzen und DOCS.md gegenlesen."
