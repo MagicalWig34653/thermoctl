@@ -2,6 +2,19 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
+
+Entscheidung (Karte BFDDFB23): `addon.yml` im Hauptrepo öffnet nach erfolgreichem `Docker`-Lauf
+(`workflow_run`) einen **Pull-Request** im Add-on-Repository, keinen Direkt-Commit. Zugang: Secret
+`ADDON_TOKEN`, ein feingranularer Token, **nur** für `MagicalWig34653/thermoctl-addon`, nur
+Contents + Pull requests (Lesen/Schreiben). Fehlt es, warnt der Lauf (grüner Lauf, deutliche Anmerkung).
+Grund: `GITHUB_TOKEN` gilt nur im eigenen Repo. Ein Deploy-Key wäre noch enger, kann aber keine
+Pull-Requests öffnen und zwänge zum Direkt-Push auf `main`; die Hinweise für Betreiber (Pflicht laut
+CLAUDE.md) kann kein Skript schreiben, also braucht es die Durchsicht. Verworfen: Zieh-Modell
+(Add-on-Repo fragt zeitgesteuert nach neuen Releases) — kommt ohne Secret aus, startet aber mit
+Verzögerung und lag außerhalb des Auftrags. Das Abbild wird zusätzlich selbst auf amd64/arm64 geprüft,
+weil die Add-on-Version sonst auf ein nicht vorhandenes Abbild zeigen könnte.
+
 ## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
 
 Entscheidung:
