@@ -34,8 +34,9 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte Kanäle bleiben.
   „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel aus `FIELD_LABELS` in
   `web/shared/controllers.py`, dort auch Temperatur, Luftfeuchtigkeit, Komfortgrenzen, Korrekturen und
-  „Fernwert anzeigen (ein/aus)“; unbekannt bleibt „Gerätefeld „…““; Rohname klein als „Feldname am
-  Gerät: …“; die Wertart steht deutsch, „Zahl (°C)“, ein unbekannter Rohtyp gar nicht: `typeDetail`), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
+  „Fernwert anzeigen (ein/aus)“; ein unbekanntes Feld heißt weiter „Gerätefeld“ plus Rohname in
+  Anführungszeichen; Rohname klein als „Feldname am Gerät: …“; die Wertart steht deutsch, „Zahl
+  (°C)“, ein unbekannter Rohtyp gar nicht: `typeDetail`), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
   Art bleibt mit Hinweis sichtbar, außer es ist gar nichts erlaubt -- dann nur `write_hint`),
   `range_text` („5 bis 95 %“, geschütztes Leerzeichen vor der Einheit) und je Kanal
   `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen

@@ -223,8 +223,10 @@ FIELD_LABELS = {
     "external_measured_room_sensor": "Raumtemperatur von außen",
     "occupied_heating_setpoint": "Heiz-Sollwert",
     # Felder eines Fühlers mit Anzeige (SONOFF SNZB-02UL und verwandte, Karte 4214B981, B4). Die
-    # Komfortgrenzen legen fest, ab wann das Gerät am Rand seines Komfortbereichs ein Symbol zeigt;
-    # `remote_sensors_state` schaltet die Anzeige des fremden Werts (`enable`/`disable`).
+    # Namen sind die Feldnamen aus Zigbee2MQTT in Alltagssprache; was ein Gerät mit den
+    # Komfortgrenzen und den Korrekturen im Einzelnen tut, ist hier nicht belegt und steht deshalb
+    # nicht im Titel. Belegt ist nur `remote_sensors_state`: Erst `enable` zeigt die per
+    # `remote_*` geschickten Werte an (`wall_controller_channels.REMOTE_DISPLAY_SWITCH`).
     "temperature": "Temperatur",
     "humidity": "Luftfeuchtigkeit",
     "battery": "Batterie",
