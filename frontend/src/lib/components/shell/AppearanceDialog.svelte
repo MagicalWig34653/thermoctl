@@ -2,6 +2,7 @@
   import { Check, Monitor, Moon, Sun } from '@lucide/svelte';
   import * as Dialog from '$lib/components/ui/dialog';
   import { ACCENTS, GLOW_LABEL, GLOW_STEPS, type GlowStep, type Theme } from '$lib/appearance.svelte';
+  import { checkInk } from '$lib/accent';
   import { useApp } from '$lib/context';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
@@ -50,7 +51,7 @@
             aria-pressed={appearance.accent === a.hex}
             onclick={() => appearance.setAccent(a.hex)}
           >
-            {#if appearance.accent === a.hex}<Check size={18} color="#fff" aria-hidden="true" />{/if}
+            {#if appearance.accent === a.hex}<Check size={18} color={checkInk(a.hex)} aria-hidden="true" />{/if}
           </button>
         {/each}
         <label class="ml-2 flex items-center gap-2 text-sm">

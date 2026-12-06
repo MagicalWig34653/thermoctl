@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Akzentflächen im Dunkeln mindestens 3 : 1, Haken nach Kontrast, kein Platzhalter-Beispiel
+
+Entscheidung (Abnahme f-f42c7263): `accentTokens()` hellt die Akzentfläche (`--primary`) im Dunkelmodus
+auf, bis sie sich mit mindestens 3 : 1 vom Hintergrund abhebt (WCAG 1.4.11); der Hellmodus und die
+Vorgabewerte in `ACCENTS` bleiben unverändert, die Schriftfarbe folgt der aufgehellten Fläche. Das trifft
+Indigo (1,70), dazu Braun, Schiefer und Violett (alle unter 3 : 1) und eigene Farben. Der Auswahlhaken im
+Darstellungsdialog nimmt Weiß oder Schwarz je nach Kontrast (`checkInk()`). Der technische Name in „Raum
+anlegen“ hat keinen Platzhalter mehr (er sah wie ein Wert aus); das Beispiel steht nur im Hinweis.
+Grund: Eine Regel statt eines Sonderwerts je Farbe. Verworfen: Indigo näher an Blau/Violett schieben
+(unter 0,075 OKLab, bricht den Unterscheidungstest). Offen: Im Hellmodus liegen Gelb, Limette, Himmelblau
+u. a. als Fläche unter 3 : 1 (schon vorher so); der Haken ist dort lesbar, die Fläche selbst nicht gefordert.
+
 ## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
 
 Entscheidung:

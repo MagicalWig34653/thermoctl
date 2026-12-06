@@ -125,3 +125,12 @@ test('B2: in diesen Stufen bleibt die Regelentscheidung wie berechnet (kein erfu
     assert.deepEqual(panel && [panel.result, panel.reason], ['Keine Heizanforderung', 'Sollwert erreicht']);
   }
 });
+
+// Abnahme f-f42c7263 B5: der Platzhalter sah wie ein eingetragener Wert aus.
+test('B5: Hinweis ohne „frei klingen“, Beispiel nur im Hinweis, kein Platzhalter', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.doesNotMatch(roomNameHint(64), /frei klingen/);
+  assert.match(roomNameHint(64), /wohnzimmer/);
+  const src = readFileSync(new URL('../src/lib/components/zones/RoomFormDialog.svelte', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /placeholder=\{ROOM_NAME_EXAMPLE\}/);
+});

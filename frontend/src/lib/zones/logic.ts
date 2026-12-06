@@ -164,5 +164,5 @@ export function roomShortcuts(
 /** Beispiel und Hinweis zum technischen Namen im Dialog „Raum anlegen“ (UX U23). */
 export const ROOM_NAME_EXAMPLE = 'wohnzimmer';
 export function roomNameHint(limit: number): string {
-  return `Kurze Kennung, zum Beispiel ${ROOM_NAME_EXAMPLE}, höchstens ${limit} Zeichen. Der Anzeigename darf frei klingen.`;
+  return `Kurze Kennung, zum Beispiel „${ROOM_NAME_EXAMPLE}“, höchstens ${limit} Zeichen.`;
 }

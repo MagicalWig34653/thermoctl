@@ -132,11 +132,13 @@ def test_u23_display_name_comes_first_and_technical_name_has_example(
         dialog = page.get_by_role("dialog")
         expect(dialog).to_be_visible()
         _shot(page, "u23", width, theme, "Hier prüfen: Anzeigename zuerst, technischer Name mit Beispiel und Format.", full=False)
+        expect(dialog.get_by_label("Technischer Name")).to_be_visible()  # Formular ist geladen
         labels = dialog.locator("label").all_inner_texts()
         assert labels.index("Anzeigename") < labels.index("Technischer Name"), labels
         technical = dialog.get_by_label("Technischer Name")
-        expect(technical).to_have_attribute("placeholder", "wohnzimmer")
-        expect(dialog).to_contain_text("zum Beispiel wohnzimmer")
+        # Das Beispiel steht im Hinweis, nicht als Platzhalter (sähe wie ein Wert aus).
+        expect(technical).not_to_have_attribute("placeholder", "wohnzimmer")
+        expect(dialog).to_contain_text("zum Beispiel „wohnzimmer“")
         expect(dialog).to_contain_text("höchstens 64 Zeichen")
     finally:
         page.context.close()
@@ -156,6 +158,11 @@ def test_u15_appearance_dialog_is_german_and_accents_are_distinct(
         _shot(page, "u15", width, theme, "Hier prüfen: „Leuchten“ statt „Glow“; die Akzentfarben unterscheiden sich sichtbar.", full=False)
         expect(dialog.get_by_text("Leuchten", exact=True)).to_be_visible()
         expect(dialog).not_to_contain_text("Glow")
+        # B2: der Haken auf Himmelblau ist dunkel (nicht fest weiß) und hebt sich ab.
+        dialog.get_by_label("Himmelblau", exact=True).click()
+        check = dialog.get_by_label("Himmelblau", exact=True).locator("svg")
+        expect(check).to_be_visible()
+        assert check.get_attribute("stroke") == "#000000"
     finally:
         page.context.close()
 
