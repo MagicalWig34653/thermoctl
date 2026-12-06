@@ -2,6 +2,47 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · `get_session` committet vor der Antwort (`scope="function"`)
+
+Entscheidung (Karte BBC553A5): Jede Abhängigkeit `get_session` wird mit
+`Depends(get_session, scope="function")` eingebunden. Der Commit hinter `yield` läuft damit nach
+dem Endpunkt, aber **vor** dem Senden der Antwort; scheitert er, antwortet der Dienst 500 statt 200.
+Ein Test (`test_every_route_takes_its_session_in_function_scope`) prüft alle Endpunkte, damit eine
+neue Route ohne `scope` rot wird. Messung und Reichweite: `docs/session-commit-reichweite.md`.
+Grund: FastAPI 0.162 führt Exit-Code von `yield`-Abhängigkeiten sonst erst nach der Antwort aus; ein
+Schreibvorgang meldete Erfolg vor dem Speichern (Grundsatz 7). Verworfen: expliziter
+Commit je Route (123 Stellen, leicht zu vergessen) und eine Middleware (gleiche Reihenfolge-Frage,
+verdeckt Fehler). Ein Commit, der an einer Kollision scheitert (MariaDB 1213/1020/…), antwortet 409 mit dem Hinweis
+„nichts gespeichert“, jeder andere Fehler 500. Offen gelassen (Gegenlesen): Kiosk-Fehler beim Commit
+sind Klartext-500 ohne `{detail, code}`; `_KioskRoute` verschluckt Fehler und lässt so den Commit
+vorangegangener Änderungen zu (schon vorher so). Folge: Der Pool wird früher zurückgegeben.
+
+## 2026-12-05 · Zustandswörter der Schnittstellen und reine Datumsangaben
+
+Entscheidung: `connectionState()` in `status-words.ts` ist die eine Wortliste für die Abzeichen auf
+„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht
+bereit (`missing`), Startet, Gestoppt, Fehler. Der Server liefert weiter die Codes. Reine Daten
+(`2026-12-12`) formatiert `formatIsoDay` (`rooms/logic.ts`).
+Grund: Ein Ding, ein Wort (Karten 4FD7E1C2, 997F798B). „Nicht bereit“ trifft alle Fälle von
+`missing` (Adresse oder halbe Zugangsdaten fehlen, Broker oder Brücke antworten nicht); „Nicht
+verbunden“ widersprach dem Befund „Verbunden, aber die Brücke meldet sich nicht“ (Abnahme).
+
+## 2026-12-05 · PI-Impulsschutz: ein Zonenschalter, ab Werk aus, B als Duty-Kredit
+
+Entscheidung: Die Regeln C (kein Impuls ab Ist ≥ Soll + 0,1 K), A (Tastgrad je Zyklus statt
+am Fensteranfang eingefroren) und B (Impulsstart erst, wenn die geschuldete Heizzeit die
+PI-Mindest-Einschaltdauer deckt) hängen an einem Schalter `zone.pi_pulse_guard_enabled`,
+Vorgabe aus, auch für bestehende Zonen, schaltbar in der Raumtechnik (PI-Regler), per REST und MCP; einzeln schaltbar nur im Domänenaufruf (`PiCycleInput`). B ist als Kredit auf dem
+Fensterrest gebaut, nicht als feste Schwelle am Tastgrad. Die Migration fügt die Spalte ohne
+`batch_alter_table` an.
+Grund: Karte 87E5B330 (Antwort auf B2A6861C: zuerst C + A + B). Ein Schalter hält die
+Bedienfläche klein; alle drei beheben denselben Befund. Ab Werk aus, weil die Karte
+„bestehende Defaults erhalten“ verlangt; ob und für welche Räume er gelten soll, entscheidet der
+Betreiber nach dem Review (Brain-Klärung 05.12.). Eine feste Tastgrad-Schwelle ließe
+kleinen Heizbedarf ganz liegen, bis das Integral ihn hochtreibt; der Kredit verschiebt den
+Impuls nur und hält den Mittelwert. Der Batch-Modus baut `zone` unter SQLite neu auf und
+verlöre den AUTOINCREMENT-Zähler.
+
 ## 2026-12-05 · Kiosk bei „Betriebsart Aus“: Frostschutz nennen, Wirkungsloses ausblenden
 
 Entscheidung: Kachel und Tafel nennen den Wert „Frostschutz“ statt „Soll“; die Tafel sagt
@@ -18,6 +59,14 @@ Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
 `docs/bilder/esp32-panel/`, nicht in einem Wegwerf-Skript beim PNG-Rendern.
 `tests/test_konzept_esp32_bilder.py` prüft das.
 Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
+
+## 2026-12-05 · Räume-Liste: deckender Fokusrahmen an den Zeilenknöpfen
+
+Entscheidung: Hauptaktion und „…“ der Raumzeile zeigen den Tastaturfokus als deckenden 2-px-Umriss
+in `brand-ink` (Akzentfarbe, auf Textkontrast nachgeführt). Der gemeinsame Knopfstil
+(`ui/button/button.svelte`, halbdurchsichtiger Ring) bleibt unverändert.
+Grund: Abnahme f-e1e82816 (1,7 : 1 im Dunkeln, nötig 3 : 1, WCAG 1.4.11). Eine Änderung am
+gemeinsamen Stil träfe alle Ansichten und ist nicht Teil dieser Karte.
 
 ## 2026-12-05 · Rohe 5xx-Statuszeilen werden im API-Client ersetzt
 

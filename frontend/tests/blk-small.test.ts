@@ -5,7 +5,7 @@ import { AREAS, appPathOf } from '../src/lib/navigation.ts';
 import { COPY_FAILED, COPY_OK, copyText, type ClipboardEnv } from '../src/lib/operations/clipboard.ts';
 import { commandKind } from '../src/lib/devices/commands.ts';
 import { foldAll } from '../src/lib/devices/geometry.ts';
-import { formatWearDay } from '../src/lib/history/reports.ts';
+import { formatIsoDay } from '../src/lib/rooms/logic.ts';
 import { roomFieldsLocked } from '../src/lib/access/matrix.ts';
 import { roomShortcuts } from '../src/lib/zones/logic.ts';
 
@@ -58,7 +58,7 @@ test('Schaltprotokoll: Art je Eintrag', () => {
 });
 
 test('Relaisverschleiß: Datum deutsch', () => {
-  assert.equal(formatWearDay('2026-10-16'), '16.10.2026');
+  assert.equal(formatIsoDay('2026-10-16'), '16.10.2026');
 });
 
 test('Gerätekarte: alle ein- und ausklappen', () => {

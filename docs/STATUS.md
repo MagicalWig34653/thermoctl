@@ -2,6 +2,27 @@
 
 Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
+  `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
+  (FastAPI 0.162 führt den Commit sonst nach dem Senden aus). Scheitert der Commit, kommt 500.
+  Reichweite: `docs/session-commit-reichweite.md`, Entscheidung: `docs/entscheidungen.md`. Test:
+  `tests/test_session_commit_before_response.py` (prüft auch, dass neue Routen den Scope setzen).
+
+- **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
+  Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
+  der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.
+- **PI-Impulsschutz (Karte 87E5B330):** Zonenschalter `pi_pulse_guard_enabled` (Vorgabe **aus**,
+  auch für bestehende Zonen, Migration `c4d8e2f6a1b3`; Raumtechnik → „PI-Regler (Beta)“ → „Impulsschutz“,
+  REST/MCP wie die übrigen PI-Parameter) gilt im Schattenlauf für C, A und B gemeinsam. Ob und
+  für welche Räume er gelten soll, entscheidet der Betreiber nach dem Review. `domain/pi_control.py` kennt Regel C (`surplus_block_k`): ab Ist ≥ Soll + k startet kein
+  Impuls, ein laufender endet nach seiner Mindestdauer, ein positiver Fensterrest verfällt,
+  Grund `pi_ueber_soll`. Regel A (`live_duty`): der Modulator rechnet mit dem Tastgrad des
+  Zyklus statt mit dem am Fensteranfang eingefrorenen (`pi_frozen_duty` zeigt dann den
+  aktuellen). Regel B (`pulse_credit`): ein neuer Impuls startet erst, wenn der Fensterrest die
+  Mindest-Impulslänge deckt (Mittelwert bleibt). Im Domänenaufruf Standard aus. Tests:
+  `tests/test_pi_pulse_guard.py`, `tests/test_shadow_run_pi_pulse_guard.py`, Simulation
+  `tests/test_pi_simulation.py` (keine Impulse über Soll + 0,1 K, Band nicht schlechter).
+  D (Vorsteuerung über Soll ausblenden) und E (nur Schattenbetrieb) offen.
 - **SNZB-02UL Runde 3 und 4 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
   haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
   `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
@@ -58,7 +79,7 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Meldung heißt in der ganzen Oberfläche „Der Server meldet einen Fehler (500).“
 - **Räume-Liste (UX U8, Karte C2585D11):** ohne „Sortierwert“; je Zeile eine Hauptaktion
   („Bearbeiten“, ohne Verwaltungsrecht „Öffnen“), Zeitplan, Geräte, Datenfluss und Löschen im Menü
-  „…“. Der Sortierwert bleibt im Raumformular; `/ui-api/room-orders` ist entfernt.
+  „…“; ihr Tastaturfokus ist ein deckender Rahmen (≥ 3 : 1, hell und dunkel). Der Sortierwert bleibt im Raumformular; `/ui-api/room-orders` ist entfernt.
 - **thermoctl-mcp für Mieter (Karte C6CECDCD):** Vorauswahl „Mieter“, alle 31 Werkzeuge mit
   Mieterkonto geprüft (`tests/test_mcp_tenant.py`), Sperren eines Kontos widerruft Token und
   OAuth, Hinweis bei der Zustimmung ([MCP-Server](mcp.md), „Mieterzugang“). **Offen:** Zugang
@@ -91,7 +112,7 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   und Widersprüche. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
-  Offen: U4 bis U9 im Bericht.
+  Offen: U4 und U7 bis U9 im Bericht.
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten

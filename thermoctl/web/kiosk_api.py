@@ -104,7 +104,7 @@ router = APIRouter(
     route_class=_KioskRoute,
 )
 
-Sess = Annotated[Session, Depends(get_session)]
+Sess = Annotated[Session, Depends(get_session, scope="function")]
 
 
 def kiosk_principal(request: Request, session: Sess) -> Principal:
