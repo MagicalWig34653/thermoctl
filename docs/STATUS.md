@@ -321,7 +321,7 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `5b71f2d0c9e4` = v0.29.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `b7e2d4a1c9f3` = v0.30.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere

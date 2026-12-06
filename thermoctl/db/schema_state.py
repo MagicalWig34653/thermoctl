@@ -34,7 +34,7 @@ COMMAND = "alembic upgrade head"
 # older than the last release must therefore never start on the upgraded schema.
 # Release step: after tagging vX, set this to the head of vX. The CI job
 # `vorgaenger` turns red until it matches the head of the previous release image.
-ROLLBACK_BASE_REVISION = "5b71f2d0c9e4"
+ROLLBACK_BASE_REVISION = "b7e2d4a1c9f3"
 
 # Written by Alembic after a completed upgrade. The pair is specific to the
 # schema that was installed before the upgrade and the stamp it left behind.
