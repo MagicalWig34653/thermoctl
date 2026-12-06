@@ -7,7 +7,9 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
   Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile
   (`loading-frame`); 5xx-Texte sind deutsch mit Handlungshinweis; Geräte, Anlagenbild und Datenfluss haben bei
-  Fehlern „Erneut versuchen“. Tests: `frontend/tests/states.test.ts`, `browser_tests/test_ux_states.py`.
+  Fehlern „Erneut versuchen“; auch 4xx ohne Meldung sind deutsch, alle Betriebsseiten nutzen dieselben Bausteine
+  (Ladetext „Wird geladen …“, Knopf „Erneut versuchen“), „Ersten Raum anlegen“ öffnet den Anlegedialog (`?neu=1`).
+  Tests: `frontend/tests/states.test.ts`, `browser_tests/test_ux_states.py`.
 
 - **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
   `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
@@ -122,6 +124,10 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
   Offen: U4 und U7 bis U9 im Bericht.
+- **UX-Prüfung Rest (Karte 6D3759C5):** Teil 2 im selben Bericht: Wohnungssicht, Einrichtung, Raum „Technik“,
+  Dialoge, Zustände, Tastatur, je hell/dunkel und drei Größen. Tastatur ohne Befund; Fehlerzustände mit Befunden U20 und U22.
+  Behoben: U11 (Notbetrieb-Überschrift auf der Raumseite), U12 (Leerzeichen bei Token-Rechten), U13
+  (Einzahl im Raum-löschen-Dialog). Offen: U18 (Ursache klären) und U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-buendel2; Nachbesserung: Ist-Anzeige im Notbetrieb, Stufentexte am Sensor).
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten

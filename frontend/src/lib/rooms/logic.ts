@@ -76,6 +76,14 @@ export function nowPercent(nowFraction: number): number {
 
 // -- Zustand eines Raums ---------------------------------------------------------------------
 
+/** Leerzustand der Startseite. Die Oberfläche sagt überall „Raum“ (Menü „Räume“, „Raum anlegen“);
+ *  „Zone“ ist ein Wort der Technik und taucht auf dem Einstiegsweg nicht auf (UX U21). */
+export const EMPTY_ROOMS = {
+  title: 'Noch kein Raum eingerichtet.',
+  text: 'Ein Raum hat einen eigenen Sollwert und wird einzeln geregelt. Ohne mindestens einen gibt es nichts zu regeln.',
+  action: 'Ersten Raum anlegen',
+} as const;
+
 /** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */
 export const STALE_MEASUREMENT_NOTICE = 'Messwert möglicherweise nicht aktuell – die Heizung regelt weiter.';
 
@@ -138,6 +146,12 @@ export function roomStatus(room: Room, tenant = false): RoomStatus {
 /** Zeile unter der Ist-Temperatur. Wohnungssicht und veralteter Wert: neutraler Hinweis statt
  *  Gerätezustand. Sonst wie bisher: Alter der Messung bzw. der Zustand des Fühlers. */
 export function measurementLine(room: Room, tenant = false): { text: string; problem: boolean } {
+  const stage = room.emergency?.stage;
+  if (stage === 'notbetrieb') return { text: 'Kein aktueller Wert (Notbetrieb)', problem: true };
+  if (stage === 'ersatzquelle') return { text: `Ersatz misst (${formatAge(room.measured_age_seconds)})`, problem: true };
+  if (stage === 'rueckkehrpruefung') {
+    return { text: `Fühler wieder da, wird geprüft (${formatAge(room.measured_age_seconds)})`, problem: true };
+  }
   if (room.temperature_c === null) return { text: room.sensor.status_label, problem: true };
   if (tenant && room.measurement_stale) {
     return { text: `${STALE_MEASUREMENT_NOTICE} (${formatAge(room.measured_age_seconds)})`, problem: false };
@@ -402,4 +416,48 @@ export function modeSetpointChanges(
     else if (!sameTemperature(parsed.value, mode.temperature_c)) changes.push({ modeId: mode.mode_id, value: parsed.value });
   }
   return { changes: invalid.length ? [] : changes, invalid };
+}
+
+
+// -- Sensor und Regelentscheidung auf der Technik-Seite (UX U19) -------------------------------
+
+/** Meldet der Fühler nichts mehr, gilt für Sensor-Karte und Regelentscheidung dieselbe Aussage wie
+ *  im Notbetrieb-Hinweis: Der Gerätestatus „In Ordnung“ allein darf ihm nicht widersprechen. */
+function inEmergency(room: Room): boolean {
+  return room.emergency?.stage === 'notbetrieb';
+}
+
+const STAGE_SENSOR_TEXT: Record<string, string> = {
+  notbetrieb: 'Meldet keinen Wert (Notbetrieb)',
+  ersatzquelle: 'Meldet keinen Wert, Ersatz misst',
+  rueckkehrpruefung: 'Meldet wieder, wird geprüft',
+};
+
+/** Ist-Wert für die große Anzeige: Im Notbetrieb gibt es keinen aktuellen (der letzte gehört nicht
+ *  als Zahl neben „Meldet keinen Wert“). Ersatzquelle und Rückkehrprüfung messen weiter. */
+export function istOf(room: Room): string | null {
+  return inEmergency(room) ? null : room.temperature_c;
+}
+
+export function sensorPanel(room: Room): { status: string; problem: boolean; stuck: 'ja' | 'nein' | null } {
+  const staged = room.emergency ? STAGE_SENSOR_TEXT[room.emergency.stage] : undefined;
+  if (staged) return { status: staged, problem: true, stuck: null };
+  const ok = room.sensor.status_code === 'ok';
+  return { status: room.sensor.status_label, problem: !ok, stuck: room.sensor.stuck ? 'ja' : 'nein' };
+}
+
+export function decisionPanel(room: Room): { result: string; reason: string; decidedAt: string } | null {
+  if (!room.decision) return null;
+  if (inEmergency(room)) {
+    return {
+      result: 'Feste Schaltzeiten statt Sollwert',
+      reason: 'Notbetrieb: Ohne Messwert wird nicht nach dem Sollwert geregelt.',
+      decidedAt: room.decision.decided_at,
+    };
+  }
+  return {
+    result: room.decision.would_heat ? 'Heizanforderung' : 'Keine Heizanforderung',
+    reason: room.decision.reason,
+    decidedAt: room.decision.decided_at,
+  };
 }

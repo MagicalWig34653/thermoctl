@@ -22,6 +22,7 @@ from tests.helpers import (
     create_device,
     create_device_command,
     create_zone,
+    sensor_status_of,
     user_with_permissions,
 )
 from thermoctl.auth.passwords import hash_password
@@ -30,7 +31,7 @@ from thermoctl.db.models.identity import User
 from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.sensor_failure import ActuatorDecision, ZoneSensorFailureState
-from thermoctl.db.models.state import ShadowDecision
+from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain.ui_profile import WebUiProfile
 
@@ -323,3 +324,50 @@ def create_command_log(session: Session, zone_name: str, device_name: str) -> Zo
     session.flush()
     return zone
 
+
+
+def create_notbetrieb_zone(session: Session, name: str) -> Zone:
+    """Raum im Notbetrieb, dessen Fühlerstatus noch „ok“ sagt und dessen letzte Entscheidung
+    „Sollwert erreicht“ lautet: genau der Widerspruch aus UX U19 (Messung zwei Stunden alt)."""
+    zone = create_schedule_zone(session, name)
+    now = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+    session.add(ZoneSensorFailureState(zone_id=zone.id, stage="notbetrieb"))
+    session.add(
+        ZoneState(
+            zone_id=zone.id,
+            temperature_c=Decimal("21.5"),
+            measured_at=now - timedelta(hours=2),
+            sensor_status_id=sensor_status_of(session).id,
+            updated_at=now,
+        )
+    )
+    session.add(
+        ShadowDecision(
+            decided_at=now,
+            zone_id=zone.id,
+            temperature_c=Decimal("21.5"),
+            setpoint_c=Decimal("21.0"),
+            scheduled_setpoint_c=Decimal("21.0"),
+            setpoint_reason="Zeitplan",
+            would_heat=False,
+            outcome_code="aus",
+            reason="Sollwert erreicht",
+        )
+    )
+    session.flush()
+    return zone
+
+
+def create_stage_zone(session: Session, name: str, stage: str, source_name: str) -> Zone:
+    """Raum in einer Stufe des Fühlerausfalls (`ersatzquelle`, `rueckkehrpruefung`, `notbetrieb`),
+    dessen Fühlerstatus „ok“ sagt, Messung zwei Stunden alt (Abnahme f-155c9fca, B2)."""
+    zone = create_notbetrieb_zone(session, name)
+    state = session.get(ZoneSensorFailureState, zone.id)
+    assert state is not None
+    state.stage = stage
+    if stage != "notbetrieb":
+        state.active_source_device_id = create_device(session, f"{source_name} {name}").id
+    if stage == "rueckkehrpruefung":
+        state.recovery_sample_count = 1
+    session.flush()
+    return zone

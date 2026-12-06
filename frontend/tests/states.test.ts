@@ -1,9 +1,11 @@
 // UX-Prüfung 2026-12-05, U14/U16/U20/U22: gemeinsame Texte für Leer-, Lade- und Fehlerzustände.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { createApi } from '../src/lib/api.ts';
 import { createKioskClient } from '../src/lib/kiosk/client.ts';
-import { noRoomsState, serverErrorText, canOpenRoomList, LOADING_TEXT } from '../src/lib/states.ts';
+import { noRoomsState, serverErrorText, clientErrorText, errorDetail, canOpenRoomList, LOADING_TEXT } from '../src/lib/states.ts';
 
 const ROH = /Internal Server Error|Interner Fehler|Bad Gateway|Service Unavailable|HTTP 5/i;
 
@@ -54,11 +56,11 @@ test('U14: leere Anlage nennt den nächsten Schritt je Ansicht', () => {
   assert.equal(plan.title, 'Noch keine Räume angelegt');
   assert.match(plan.text, /Wochenplan gehört zu einem Raum/);
   assert.equal(plan.actionLabel, 'Ersten Raum anlegen');
-  assert.equal(plan.actionPath, '/uebersicht/raeume');
+  assert.equal(plan.actionPath, '/uebersicht/raeume?neu=1');
   const verlauf = noRoomsState('verlauf', true);
   assert.match(verlauf.text, /Verlauf/);
   assert.doesNotMatch(verlauf.text, /für dein Konto/i);
-  assert.equal(verlauf.actionPath, '/uebersicht/raeume');
+  assert.equal(verlauf.actionPath, '/uebersicht/raeume?neu=1');
 });
 
 test('U14: ohne Zugang zur Raumliste steht, wen man fragt, und es gibt keinen Knopf', () => {
@@ -66,6 +68,9 @@ test('U14: ohne Zugang zur Raumliste steht, wen man fragt, und es gibt keinen Kn
   assert.equal(state.actionLabel, null);
   assert.equal(state.actionPath, null);
   assert.match(state.text, /Person, die die Anlage verwaltet/);
+  // B4: Ohne Raumliste weiß man nicht, ob es keinen Raum gibt oder keiner freigegeben ist.
+  assert.equal(state.title, 'Noch kein Raum für dein Konto sichtbar');
+  assert.match(state.text, /noch kein Raum angelegt|nicht freigegeben/);
 });
 
 test('U14: Raumliste erreichbar nur, wenn die Navigation sie führt', () => {
@@ -75,4 +80,36 @@ test('U14: Raumliste erreichbar nur, wenn die Navigation sie führt', () => {
 
 test('U16: Ladetext ist einheitlich', () => {
   assert.equal(LOADING_TEXT, 'Wird geladen …');
+});
+
+test('B1: Fehler ohne JSON außerhalb von 5xx erscheinen deutsch, nie als Statuszeile', async () => {
+  for (const [status, statusText] of [[404, 'Not Found'], [413, 'Payload Too Large'], [400, 'Bad Request'], [408, ''], [429, 'Too Many Requests']] as const) {
+    const api = apiAnswering(status, 'plain', statusText);
+    await assert.rejects(api.get('/x'), (e: Error) =>
+      e.message === clientErrorText(status) && !/Not Found|Too Large|Bad Request|Too Many|HTTP \d/.test(e.message));
+  }
+  assert.match(clientErrorText(404), /nicht gefunden/);
+  assert.match(clientErrorText(413), /zu groß/);
+  assert.equal(errorDetail(404, 'Dieser Raum existiert nicht.'), 'Dieser Raum existiert nicht.');
+});
+
+test('B1: der Kiosk-Client übersetzt auch 4xx ohne JSON', async () => {
+  const client = createKioskClient({
+    fetch: (async () => new Response('x', { status: 404, statusText: 'Not Found' })) as unknown as typeof fetch,
+    prefix: '',
+    cookies: () => '',
+  });
+  await assert.rejects(client.state(), (e: Error) => e.message === clientErrorText(404));
+});
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? sources(path) : /\.(svelte|ts)$/.test(name) ? [path] : [];
+  });
+}
+
+test('B2: dieselbe Sache heißt überall gleich (Wird geladen …, Erneut versuchen)', () => {
+  const wrong = sources('src').filter((f) => /Lade …|Erneut laden|Funktionen erneut laden/.test(readFileSync(f, 'utf8')));
+  assert.deepEqual(wrong, []);
 });
