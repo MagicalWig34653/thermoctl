@@ -64,9 +64,15 @@ class Aufbau:
         def hook(conn: Any, cursor: Any, statement: str, params: Any, context: Any,
                  many: Any) -> None:
             text = " ".join(statement.split()).upper()
-            if len(gefeuert) >= wie_oft or not text.startswith(
-                ("INSERT INTO ZONE_SETPOINT", "UPDATE ZONE_SETPOINT", "DELETE FROM ZONE_SETPOINT", "SAVEPOINT")
-            ):
+            schreibt = text.startswith(
+                (
+                    "INSERT INTO ZONE_SETPOINT",
+                    "UPDATE ZONE_SETPOINT",
+                    "DELETE FROM ZONE_SETPOINT",
+                    "SAVEPOINT",
+                )
+            )
+            if len(gefeuert) >= wie_oft or not schreibt:
                 return
             gefeuert.append(True)
             andere = sqlite3.connect(pfad, isolation_level=None, timeout=5)
@@ -90,9 +96,8 @@ def aufbau(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Aufbau]:
     Base.metadata.create_all(engine)
     with Session(engine) as setup:
         source(setup, "web")
-        zone = zone_with_schedule(
-            setup, "wohnzimmer", [(1, 420, "tag", Decimal("21.0")), (1, 1320, "nacht", Decimal("17.0"))]
-        )
+        punkte = [(1, 420, "tag", Decimal("21.0")), (1, 1320, "nacht", Decimal("17.0"))]
+        zone = zone_with_schedule(setup, "wohnzimmer", punkte)
         tag = setup.query(SetpointMode).filter_by(code="tag").one()
         person = user_with_permissions(setup, "lino", ALLES)
         _entry, secret = create_session(setup, person, 3600)
@@ -130,17 +135,92 @@ def test_put_remove_survives_the_same_race(aufbau: Aufbau) -> None:
     assert aufbau.stored() is None
 
 
-def test_put_gives_a_clear_409_when_every_attempt_is_overtaken(aufbau: Aufbau) -> None:
-    """Wird der Endpunkt jedes Mal überholt, gibt es keine rohe 500 mehr, sondern 409 mit
-    Hinweis und Code; gespeichert ist dann nichts."""
-    vorher = aufbau.stored()
-    weg = aufbau.zwischenschreiber(wie_oft=99)
+def test_put_retries_with_the_write_lock_taken_up_front(aufbau: Aufbau) -> None:
+    """Der zweite Versuch nimmt die Schreibsperre vor dem ersten Lesen: überholen kann ihn dann
+    niemand mehr. Eine Verbindung, die in dieser Zeit schreiben will, wartet (busy_timeout)."""
+    begins: list[str] = []
+
+    def mitschreiben(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+        if statement.startswith("BEGIN"):
+            begins.append(statement)
+
+    event.listen(aufbau.engine, "before_cursor_execute", mitschreiben)
+    weg = aufbau.zwischenschreiber()
     try:
         response = aufbau.put("22.5")
     finally:
         weg()
+        event.remove(aufbau.engine, "before_cursor_execute", mitschreiben)
+    assert response.status_code == 200, response.text
+    assert begins == ["BEGIN", "BEGIN IMMEDIATE"]
+
+
+def test_put_gives_a_clear_409_when_the_database_stays_busy(
+    aufbau: Aufbau, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bleibt die Datenbank bei allen Versuchen gesperrt, gibt es keine rohe 500 mehr, sondern
+    409 mit Hinweis und Code; gespeichert ist dann nichts."""
+    from sqlalchemy.exc import OperationalError
+
+    from thermoctl.web import ui_api_rooms
+
+    calls: list[int] = []
+
+    def locked(*args: Any, **kwargs: Any) -> None:
+        calls.append(1)
+        raise OperationalError("UPDATE zone_setpoint", {}, sqlite3.OperationalError(
+            "database is locked"
+        ))
+
+    monkeypatch.setattr(ui_api_rooms, "update_setpoints", locked)
+    vorher = aufbau.stored()
+    response = aufbau.put("22.5")
     assert response.status_code == 409, response.text
     body = response.json()
     assert body["code"] == "concurrent_change"
+    assert body["field"] == "temperature_c"
     assert "noch einmal speichern" in body["detail"] and "Temperatur" in body["detail"]
+    assert len(calls) == 2
     assert aufbau.stored() == vorher
+
+
+def test_put_gives_409_when_the_lock_for_the_second_attempt_does_not_come(
+    aufbau: Aufbau, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hält eine andere Verbindung die Schreibsperre länger als `busy_timeout`, scheitert schon
+    der Anlauf des zweiten Versuchs (`BEGIN IMMEDIATE`) -- das war im echten Browser eine 500."""
+    from sqlalchemy.exc import OperationalError
+
+    from thermoctl.web import ui_api_rooms
+
+    def locked(*args: Any, **kwargs: Any) -> None:
+        raise OperationalError("BEGIN IMMEDIATE", {}, sqlite3.OperationalError(
+            "database is locked"
+        ))
+
+    monkeypatch.setattr(ui_api_rooms, "update_setpoints", locked)
+    monkeypatch.setattr(ui_api_rooms, "restart_for_writing", locked)
+    response = aufbau.put("22.5")
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "concurrent_change"
+
+
+def test_put_does_not_hide_other_database_errors(
+    aufbau: Aufbau, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nur Kollisionen werden wiederholt; ein anderer Datenbankfehler bleibt ein Fehler."""
+    from sqlalchemy.exc import OperationalError
+
+    from thermoctl.web import ui_api_rooms
+
+    calls: list[int] = []
+
+    def broken(*args: Any, **kwargs: Any) -> None:
+        calls.append(1)
+        raise OperationalError("UPDATE zone_setpoint", {}, sqlite3.OperationalError(
+            "disk I/O error"
+        ))
+
+    monkeypatch.setattr(ui_api_rooms, "update_setpoints", broken)
+    assert aufbau.put("22.5").status_code == 500
+    assert len(calls) == 1

@@ -180,19 +180,19 @@ def _grad(value: Decimal) -> str:
 
 def check_temperature(temperature: Decimal) -> Decimal:
     if not temperature.is_finite():
-        raise DomainError("temperature_c", "Der Sollwert muss eine endliche Zahl sein.")
+        raise DomainError("temperature_c", "Die Temperatur muss eine endliche Zahl sein.")
     if temperature < MINIMUM_TEMPERATURE_C or temperature > MAXIMUM_TEMPERATURE_C:
         # Built from the constants, not copied by hand: a message that states the
         # bound again would drift from it the next time it moves.
         raise DomainError(
             "temperatur",
-            f"Der Sollwert muss zwischen {_grad(MINIMUM_TEMPERATURE_C)} und "
+            f"Die Temperatur muss zwischen {_grad(MINIMUM_TEMPERATURE_C)} und "
             f"{_grad(MAXIMUM_TEMPERATURE_C)} °C liegen.",
         )
     exponent = temperature.as_tuple().exponent
     if isinstance(exponent, int) and exponent < -1:
         raise DomainError(
-            "temperatur", "Der Sollwert darf höchstens eine Nachkommastelle haben."
+            "temperatur", "Die Temperatur darf höchstens eine Nachkommastelle haben."
         )
     return temperature.quantize(Decimal("0.1"))
 
