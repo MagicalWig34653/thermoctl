@@ -70,7 +70,12 @@ def notbetrieb_room(live_server: LiveServer) -> int:
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("width,height", SIZES)
 def test_u19_sensor_and_decision_do_not_contradict_notbetrieb(
-    browser: Browser, live_server: LiveServer, notbetrieb_room: int, width: int, height: int, theme: str
+    browser: Browser,
+    live_server: LiveServer,
+    notbetrieb_room: int,
+    width: int,
+    height: int,
+    theme: str,
 ) -> None:
     page = _login(browser, live_server, width, height, theme)
     try:
@@ -79,12 +84,28 @@ def test_u19_sensor_and_decision_do_not_contradict_notbetrieb(
         if width < 600:
             page.get_by_role("tab", name="Technik").click()
         expect(page.get_by_text("Regelentscheidung").first).to_be_visible()
-        _shot(page, "u19", width, theme, "Hier prüfen: Sensor, Regelentscheidung und Notbetrieb sagen dasselbe (Raumseite, Technik).")
-        sensor = page.locator("details").filter(has=page.locator("summary", has_text="Sensor")).locator("dl").first
+        _shot(
+            page,
+            "u19",
+            width,
+            theme,
+            "Hier prüfen: Sensor, Regelentscheidung und Notbetrieb sagen dasselbe (Raumseite, Technik).",
+        )
+        sensor = (
+            page.locator("details")
+            .filter(has=page.locator("summary", has_text="Sensor"))
+            .locator("dl")
+            .first
+        )
         expect(sensor).to_contain_text("Meldet keinen Wert (Notbetrieb)")
         expect(sensor).not_to_contain_text("In Ordnung")
         expect(sensor).not_to_contain_text("Messwert hängt")
-        decision = page.locator("details").filter(has=page.locator("summary", has_text="Regelentscheidung")).locator("dl").first
+        decision = (
+            page.locator("details")
+            .filter(has=page.locator("summary", has_text="Regelentscheidung"))
+            .locator("dl")
+            .first
+        )
         expect(decision).not_to_contain_text("Sollwert erreicht")
         expect(decision).not_to_contain_text("Keine Heizanforderung")
         expect(decision).to_contain_text("Notbetrieb")
@@ -110,7 +131,13 @@ def test_u21_start_and_rooms_use_one_word(
         page.goto("/app/")
         box = page.get_by_test_id("empty-zones")
         expect(box).to_be_visible()
-        _shot(page, "u21", width, theme, "Hier prüfen: Startseite und Knopf sagen „Raum“, wie die Seite dahinter.")
+        _shot(
+            page,
+            "u21",
+            width,
+            theme,
+            "Hier prüfen: Startseite und Knopf sagen „Raum“, wie die Seite dahinter.",
+        )
         expect(box).not_to_contain_text("Zone")
         expect(box.get_by_role("link", name="Ersten Raum anlegen")).to_be_visible()
     finally:
@@ -131,8 +158,17 @@ def test_u23_display_name_comes_first_and_technical_name_has_example(
         page.get_by_test_id("room-create").click()
         dialog = page.get_by_role("dialog")
         expect(dialog).to_be_visible()
-        _shot(page, "u23", width, theme, "Hier prüfen: Anzeigename zuerst, technischer Name mit Beispiel und Format.", full=False)
-        expect(dialog.get_by_label("Technischer Name")).to_be_visible()  # Felder erst nach dem Aufbau lesen
+        _shot(
+            page,
+            "u23",
+            width,
+            theme,
+            "Hier prüfen: Anzeigename zuerst, technischer Name mit Beispiel und Format.",
+            full=False,
+        )
+        expect(
+            dialog.get_by_label("Technischer Name")
+        ).to_be_visible()  # Felder erst nach dem Aufbau lesen
         labels = dialog.locator("label").all_inner_texts()
         assert labels.index("Anzeigename") < labels.index("Technischer Name"), labels
         technical = dialog.get_by_label("Technischer Name")
@@ -154,7 +190,14 @@ def test_u15_appearance_dialog_is_german_and_accents_are_distinct(
         page.get_by_label("Darstellung ändern").click()
         dialog = page.get_by_role("dialog")
         expect(dialog).to_be_visible()
-        _shot(page, "u15", width, theme, "Hier prüfen: „Leuchten“ statt „Glow“; die Akzentfarben unterscheiden sich sichtbar.", full=False)
+        _shot(
+            page,
+            "u15",
+            width,
+            theme,
+            "Hier prüfen: „Leuchten“ statt „Glow“; die Akzentfarben unterscheiden sich sichtbar.",
+            full=False,
+        )
         expect(dialog.get_by_text("Leuchten", exact=True)).to_be_visible()
         expect(dialog).not_to_contain_text("Glow")
     finally:
@@ -164,7 +207,12 @@ def test_u15_appearance_dialog_is_german_and_accents_are_distinct(
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("width,height", SIZES)
 def test_u17_label_and_value_share_a_line(
-    browser: Browser, live_server: LiveServer, notbetrieb_room: int, width: int, height: int, theme: str
+    browser: Browser,
+    live_server: LiveServer,
+    notbetrieb_room: int,
+    width: int,
+    height: int,
+    theme: str,
 ) -> None:
     page = _login(browser, live_server, width, height, theme)
     try:
@@ -173,8 +221,19 @@ def test_u17_label_and_value_share_a_line(
         if width < 600:
             page.get_by_role("tab", name="Technik").click()
         expect(page.get_by_text("Regelentscheidung").first).to_be_visible()
-        _shot(page, "u17", width, theme, "Hier prüfen: „Ergebnis“ und sein Wert stehen auf einer Linie.")
-        grid = page.locator("details").filter(has=page.locator("summary", has_text="Regelentscheidung")).locator("dl").first
+        _shot(
+            page,
+            "u17",
+            width,
+            theme,
+            "Hier prüfen: „Ergebnis“ und sein Wert stehen auf einer Linie.",
+        )
+        grid = (
+            page.locator("details")
+            .filter(has=page.locator("summary", has_text="Regelentscheidung"))
+            .locator("dl")
+            .first
+        )
         expect(grid).to_be_visible()
         # Oberkante der Schrift (Textbox, nicht der Zelle) von Bezeichnung und Wert je Zeile.
         tops = grid.evaluate(
@@ -199,7 +258,12 @@ def test_u17_label_and_value_share_a_line(
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("width,height", SIZES)
 def test_b1_notbetrieb_shows_no_actual_value_on_the_room_page(
-    browser: Browser, live_server: LiveServer, notbetrieb_room: int, width: int, height: int, theme: str
+    browser: Browser,
+    live_server: LiveServer,
+    notbetrieb_room: int,
+    width: int,
+    height: int,
+    theme: str,
 ) -> None:
     page = _login(browser, live_server, width, height, theme)
     try:
@@ -207,10 +271,19 @@ def test_b1_notbetrieb_shows_no_actual_value_on_the_room_page(
         page.locator("#rt-title").wait_for(state="attached")
         ist = page.get_by_test_id("ist")
         expect(ist).to_be_visible()
-        _shot(page, "u19-ist", width, theme, "Hier prüfen: Im Notbetrieb steht bei „Ist“ kein Wert, nur „Kein aktueller Wert (Notbetrieb)“; zum Fühler gibt es eine Aussage.", full=False)
+        _shot(
+            page,
+            "u19-ist",
+            width,
+            theme,
+            "Hier prüfen: Im Notbetrieb steht bei „Ist“ kein Wert, nur „Kein aktueller Wert (Notbetrieb)“; zum Fühler gibt es eine Aussage.",
+            full=False,
+        )
         expect(ist).to_have_text("—")
         expect(ist).not_to_contain_text("21,5")
-        expect(page.get_by_test_id("measurement-line")).to_have_text("Kein aktueller Wert (Notbetrieb)")
+        expect(page.get_by_test_id("measurement-line")).to_have_text(
+            "Kein aktueller Wert (Notbetrieb)"
+        )
     finally:
         page.context.close()
 
@@ -225,11 +298,19 @@ STAGES = [
 @pytest.mark.parametrize("width,height", SIZES)
 @pytest.mark.parametrize("stage,sensor_text,line_text", STAGES)
 def test_b2_precursor_stages_say_one_thing_about_the_sensor(
-    browser: Browser, live_server: LiveServer, stage: str, sensor_text: str, line_text: str,
-    width: int, height: int, theme: str,
+    browser: Browser,
+    live_server: LiveServer,
+    stage: str,
+    sensor_text: str,
+    line_text: str,
+    width: int,
+    height: int,
+    theme: str,
 ) -> None:
     with live_server.session() as session:
-        zone = create_stage_zone(session, f"Stufe-{stage}-{width}-{theme}", stage, "Wandregler Flur")
+        zone = create_stage_zone(
+            session, f"Stufe-{stage}-{width}-{theme}", stage, "Wandregler Flur"
+        )
         session.commit()
         room = int(zone.id)
     page = _login(browser, live_server, width, height, theme)
@@ -239,8 +320,19 @@ def test_b2_precursor_stages_say_one_thing_about_the_sensor(
         if width < 600:
             page.get_by_role("tab", name="Technik").click()
         expect(page.get_by_text("Regelentscheidung").first).to_be_visible()
-        _shot(page, f"u19-{stage}", width, theme, f"Hier prüfen ({stage}): Sensor-Karte, Hinweis und Zeile „Ist“ sagen dasselbe; die Zeile „Messwert hängt“ entfällt.")
-        sensor = page.locator("details").filter(has=page.locator("summary", has_text="Sensor")).locator("dl").first
+        _shot(
+            page,
+            f"u19-{stage}",
+            width,
+            theme,
+            f"Hier prüfen ({stage}): Sensor-Karte, Hinweis und Zeile „Ist“ sagen dasselbe; die Zeile „Messwert hängt“ entfällt.",
+        )
+        sensor = (
+            page.locator("details")
+            .filter(has=page.locator("summary", has_text="Sensor"))
+            .locator("dl")
+            .first
+        )
         expect(sensor).to_contain_text(sensor_text)
         expect(sensor).not_to_contain_text("In Ordnung")
         expect(sensor).not_to_contain_text("Messwert hängt")
@@ -265,7 +357,14 @@ def test_b4_empty_submit_reports_the_first_field_first(
         dialog.get_by_role("button", name="Raum anlegen").click()
         expect(dialog.get_by_text("Bitte einen Anzeigenamen eingeben.")).to_be_visible()
         expect(dialog.get_by_text("Bitte einen technischen Namen eingeben.")).to_have_count(0)
-        _shot(page, "u23-leer", width, theme, "Hier prüfen: Beide Felder leer abgeschickt, die Meldung steht am ersten Feld (Anzeigename).", full=False)
+        _shot(
+            page,
+            "u23-leer",
+            width,
+            theme,
+            "Hier prüfen: Beide Felder leer abgeschickt, die Meldung steht am ersten Feld (Anzeigename).",
+            full=False,
+        )
     finally:
         page.context.close()
 
@@ -273,7 +372,12 @@ def test_b4_empty_submit_reports_the_first_field_first(
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("width,height", SIZES)
 def test_b8_dashboard_tile_shows_no_actual_value_in_notbetrieb(
-    browser: Browser, live_server: LiveServer, notbetrieb_room: int, width: int, height: int, theme: str
+    browser: Browser,
+    live_server: LiveServer,
+    notbetrieb_room: int,
+    width: int,
+    height: int,
+    theme: str,
 ) -> None:
     page = _login(browser, live_server, width, height, theme)
     try:
@@ -283,12 +387,22 @@ def test_b8_dashboard_tile_shows_no_actual_value_in_notbetrieb(
         page.get_by_role("button", name="Raum bedienen hinzufügen").dispatch_event("click")
         page.get_by_role("button", name="Fertig").dispatch_event("click")
         # Die neue Kachel zeigt zuerst einen anderen Raum: den Notbetriebs-Raum einstellen.
-        picker = page.locator("select").filter(has=page.locator("option", has_text="Notbetrieb-bad")).first
+        picker = (
+            page.locator("select")
+            .filter(has=page.locator("option", has_text="Notbetrieb-bad"))
+            .first
+        )
         picker.select_option(label="Notbetrieb-bad")
         page.get_by_test_id("save").dispatch_event("click")
         tile = page.get_by_test_id("tile-control").filter(has_text="Notbetrieb-bad").first
         expect(tile).to_be_visible()
-        _shot(page, "u19-kachel", width, theme, "Hier prüfen: Die Raumkachel der Übersicht zeigt im Notbetrieb bei „Ist“ keinen Wert („—“).")
+        _shot(
+            page,
+            "u19-kachel",
+            width,
+            theme,
+            "Hier prüfen: Die Raumkachel der Übersicht zeigt im Notbetrieb bei „Ist“ keinen Wert („—“).",
+        )
         expect(tile.get_by_label("Ist —")).to_be_visible()
         expect(tile).not_to_contain_text("21,5")
         # Auch die Raumkarte darunter („Deine Räume“) und die Raumliste zeigen keinen alten Wert.

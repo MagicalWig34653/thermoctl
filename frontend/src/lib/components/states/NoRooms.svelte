@@ -30,7 +30,7 @@
 {#if phase === 'loading'}
   <LoadingState />
 {:else if phase === 'error'}
-  <ErrorState message={rooms.failure?.message ?? 'Die Räume konnten nicht geladen werden.'} onretry={() => rooms.refresh()} />
+  <ErrorState message={`Die Räume konnten nicht geladen werden. ${rooms.failure?.message ?? ''}`.trim()} onretry={() => rooms.refresh()} />
 {:else}
   <EmptyState
     title={content.title}

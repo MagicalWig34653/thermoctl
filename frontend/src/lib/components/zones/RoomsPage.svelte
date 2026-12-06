@@ -1,15 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Ellipsis, Pencil, Plus, Trash2 } from '@lucide/svelte';
+  import { Ellipsis, Pencil, Plus, Trash2, TriangleAlert } from '@lucide/svelte';
   import { DropdownMenu } from 'bits-ui';
   import { useApp } from '$lib/context';
+  import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import ErrorState from '$lib/components/states/ErrorState.svelte';
   import LoadingState from '$lib/components/states/LoadingState.svelte';
   import { appHref } from '$lib/paths';
   import { formatCelsius } from '$lib/rooms/decimal';
-  import { EMPTY_ROOMS, istOf } from '$lib/rooms/logic';
+  import { EMPTY_ROOMS, istOf, roomStatus } from '$lib/rooms/logic';
   import { buildVisibleAreas } from '$lib/navigation';
   import { createResource } from '$lib/rooms/resource.svelte';
   import type { Rooms } from '$lib/rooms/types';
@@ -84,7 +85,7 @@
   </div>
   <!-- Platz für den Knopf bleibt reserviert: ob dieses Konto anlegen darf, weiß erst die Raumliste,
        und die Kopfzeile soll beim Eintreffen der Antwort nicht springen. -->
-  <div class="flex min-h-10 min-w-40 items-start sm:justify-end">
+  <div class="items-start sm:justify-end {rooms.data && !canCreate ? 'hidden' : 'flex min-h-10 min-w-40'}" data-testid="room-create-slot">
     {#if canCreate}
       <Button onclick={openCreate} data-testid="room-create"><Plus aria-hidden="true" />Raum anlegen</Button>
     {/if}
@@ -112,9 +113,15 @@
       {#each list as room (room.id)}
         {@const manage = room.actions.set_operating_mode}
         {@const links = roomShortcuts(areas, room.id)}
+        {@const status = roomStatus(room)}
         <li class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-3 sm:p-4" data-testid="room-row">
           <div class="min-w-0 flex-1 basis-48">
-            <a class="text-base font-medium" href={appHref(prefix, `/raeume/${room.id}`)} data-testid="room-name">{room.name}</a>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <a class="text-base font-medium" href={appHref(prefix, `/raeume/${room.id}`)} data-testid="room-name">{room.name}</a>
+              {#if status.attention}
+                <Badge variant="destructive" class="h-auto min-h-6 max-w-full gap-1 text-left whitespace-normal" data-testid="room-status"><TriangleAlert aria-hidden="true" />{status.label}</Badge>
+              {/if}
+            </div>
             <div class="text-sm text-muted-foreground">
               {room.operating_mode.label} · Ist {formatCelsius(istOf(room))} · Soll {formatCelsius(room.setpoint.temperature_c)}
             </div>

@@ -16,6 +16,11 @@ Entscheidung:
 - **B18:** In der Raumliste bleibt der Platz des Knopfs „Raum anlegen“ reserviert; ob das Konto anlegen darf,
   weiß erst die Antwort der Liste, die Kopfzeile springt dabei nicht mehr. Ein Platzhalterknopf wurde
   verworfen: Er würde Konten ohne Recht kurz etwas versprechen.
+- **Nachforderung f-62cf6d54:** Fehlermeldung in `NoRooms` beginnt immer mit „Die Räume konnten nicht geladen werden.“,
+  der Servertext folgt (die Seite „Wochenpläne“ sagte sonst nicht, was fehlschlug). Die Raumliste zeigt die
+  Notbetrieb-Marke aus `roomStatus()` (dieselbe Quelle wie die Raumkarte, keine zweite Wortwahl). Hat das Konto kein
+  Anlegerecht, entfällt der reservierte Knopfplatz, sobald die Liste geantwortet hat (sonst leere Zeile auf dem Handy).
+  Bilder tragen den Kopf „Hier prüfen“ im Bild selbst (`_clip` in `browser_tests/test_raumkarte_norooms.py`).
 Grund: Abnahmen f-155c9fca (B9, B11) und f-ee034ed9 (B14 bis B18). Eine Aussage, die erst nach der Antwort
 stimmt, darf vorher nicht stehen.
 

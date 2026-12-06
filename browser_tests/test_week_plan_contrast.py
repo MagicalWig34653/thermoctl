@@ -39,17 +39,23 @@ def plan(live_server: LiveServer) -> dict[str, int]:
     „Leer-Raum“: noch kein Plan, die Spuren sind leer (so sieht die erste neue Zeit aus)."""
     with live_server.session() as session:
         zone = create_schedule_zone(
-            session, "Kontrast-Raum",
-            day_temperature=Decimal("23.0"), night_temperature=Decimal("15.0"),
+            session,
+            "Kontrast-Raum",
+            day_temperature=Decimal("23.0"),
+            night_temperature=Decimal("15.0"),
         )
         tag = _builtin_mode(session, "tag")
         nacht = _builtin_mode(session, "nacht")
-        session.add(SchedulePoint(
-            zone_id=zone.id, weekday=1, minute_of_day=8 * 60, setpoint_mode_id=nacht.id
-        ))
-        session.add(SchedulePoint(
-            zone_id=zone.id, weekday=1, minute_of_day=18 * 60, setpoint_mode_id=tag.id
-        ))
+        session.add(
+            SchedulePoint(
+                zone_id=zone.id, weekday=1, minute_of_day=8 * 60, setpoint_mode_id=nacht.id
+            )
+        )
+        session.add(
+            SchedulePoint(
+                zone_id=zone.id, weekday=1, minute_of_day=18 * 60, setpoint_mode_id=tag.id
+            )
+        )
         empty = create_zone(session, "Leer-Raum")
         session.commit()
         return {"plan": zone.id, "empty": empty.id}
@@ -173,7 +179,9 @@ def _drag_and_measure(page: Page, to_start: int, *, occupied: bool = True) -> di
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_occupied_preview_label_is_readable_over_cold_and_warm_blocks(
-    browser: Browser, live_server: LiveServer, plan: dict[str, int],
+    browser: Browser,
+    live_server: LiveServer,
+    plan: dict[str, int],
     scheme: Literal["light", "dark"],
 ) -> None:
     context = browser.new_context(
@@ -229,7 +237,9 @@ def _measure_saving(page: Page, held: list[Route]) -> dict[str, object]:
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_saving_ghost_label_stays_readable_through_the_whole_pulse(
-    browser: Browser, live_server: LiveServer, plan: dict[str, int],
+    browser: Browser,
+    live_server: LiveServer,
+    plan: dict[str, int],
     scheme: Literal["light", "dark"],
 ) -> None:
     """Kreuzreview Runde 6, Nachprüfung Befund 2: „Wird gespeichert“ pulsiert (`animate-pulse`).
