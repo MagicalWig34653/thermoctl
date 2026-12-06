@@ -356,3 +356,18 @@ def create_notbetrieb_zone(session: Session, name: str) -> Zone:
     )
     session.flush()
     return zone
+
+
+def create_stage_zone(session: Session, name: str, stage: str, source_name: str) -> Zone:
+    """Raum in einer Stufe des Fühlerausfalls (`ersatzquelle`, `rueckkehrpruefung`, `notbetrieb`),
+    dessen Fühlerstatus „ok“ sagt, Messung zwei Stunden alt (Abnahme f-155c9fca, B2)."""
+    zone = create_notbetrieb_zone(session, name)
+    state = session.get(ZoneSensorFailureState, zone.id)
+    assert state is not None
+    state.stage = stage
+    if stage != "notbetrieb":
+        state.active_source_device_id = create_device(session, f"{source_name} {name}").id
+    if stage == "rueckkehrpruefung":
+        state.recovery_sample_count = 1
+    session.flush()
+    return zone

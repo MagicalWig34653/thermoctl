@@ -21,6 +21,14 @@ Entscheidung:
   Farbe hinzugefügt oder entfernt.
 - **U17:** Bezeichnung und Wert in „Sensor“ und „Regelentscheidung“ stehen auf der Grundlinie
   (`items-baseline`), auch wenn die Bezeichnung einen Hilfeknopf trägt.
+- **Nachbesserung nach Abnahme (f-155c9fca):** (B1) Im Notbetrieb zeigt die große Ist-Anzeige „—“ statt
+  der alten Messung (`istOf()`), auch auf der Kachel der Übersicht; die Zeile darunter sagt „Kein aktueller
+  Wert (Notbetrieb)“. (B2) Die Vorstufen haben eigene Sensor-Aussagen: Ersatzquelle „Meldet keinen Wert,
+  Ersatz misst“, Rückkehrprüfung „Meldet wieder, wird geprüft“; „Messwert hängt“ entfällt dort ebenfalls.
+  Die berechnete Regelentscheidung bleibt in den Vorstufen unverändert, weil dort noch gegen eine echte
+  Messung geregelt wird; nur der Notbetrieb überschreibt sie. Der Ist-Wert bleibt in den Vorstufen stehen
+  (es gibt einen Wert, die Zeile darunter nennt sein Alter). (B4) Beide Felder leer: die Meldung steht am
+  ersten Feld (Anzeigename).
 Grund: Ein Ding, ein Wort, eine Aussage (Prüfung 2026-12-05, `docs/ux/2026-12-05-ux-pruefung.md`).
 
 ## 2026-12-05 · UX-Prüfung Rest: nur eindeutige Textfehler im selben PR, Wortwahl bleibt Karte

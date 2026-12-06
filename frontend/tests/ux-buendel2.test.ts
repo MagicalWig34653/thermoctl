@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ACCENTS, GLOW_LABEL } from '../src/lib/appearance.svelte.ts';
-import { EMPTY_ROOMS, decisionPanel, sensorPanel } from '../src/lib/rooms/logic.ts';
+import { EMPTY_ROOMS, decisionPanel, istOf, measurementLine, sensorPanel } from '../src/lib/rooms/logic.ts';
 import { ROOM_NAME_EXAMPLE, roomNameHint } from '../src/lib/zones/logic.ts';
 import type { Room } from '../src/lib/rooms/types.ts';
 
@@ -89,4 +89,39 @@ test('U15: keine zwei Akzentfarben liegen (OKLab) näher als 0,075 beieinander',
     }
   }
   assert.deepEqual(close, []);
+});
+
+// Abnahme-Nachforderung B1: Auf dem ganzen Bildschirm steht zum Fühler eine einzige Aussage.
+test('B1: im Notbetrieb zeigt die Ist-Anzeige keinen Wert und sagt es in Worten', () => {
+  const room = base({ emergency: notbetrieb });
+  assert.equal(istOf(room), null);
+  assert.deepEqual(measurementLine(room), { text: 'Kein aktueller Wert (Notbetrieb)', problem: true });
+  assert.deepEqual(measurementLine(room, true), { text: 'Kein aktueller Wert (Notbetrieb)', problem: true });
+});
+test('B1: ohne Notbetrieb bleibt der Ist-Wert', () => {
+  assert.equal(istOf(base()), '20.5');
+  assert.equal(istOf(base({ emergency: { ...notbetrieb, stage: 'ersatzquelle' } })), '20.5');
+});
+
+// B2: Die Vorstufen sagen am Sensor dasselbe wie der Hinweis.
+const ersatz = { stage: 'ersatzquelle', stage_label: 'Fühler ohne Wert, Ersatz misst', headline: 'Fühler ohne Wert, Wandregler misst', detail: 'x' };
+const rueckkehr = { stage: 'rueckkehrpruefung', stage_label: 'Fühler wieder da, wird geprüft', headline: 'Fühler wieder da, wird geprüft (1 von 2 Messwerten)', detail: 'x' };
+test('B2: Ersatzquelle: der Sensor meldet keinen Wert, ein Ersatz misst; „Messwert hängt“ entfällt', () => {
+  const panel = sensorPanel(base({ emergency: ersatz }));
+  assert.equal(panel.status, 'Meldet keinen Wert, Ersatz misst');
+  assert.equal(panel.problem, true);
+  assert.equal(panel.stuck, null);
+  assert.equal(measurementLine(base({ emergency: ersatz })).text, 'Ersatz misst (vor 2 Std.)');
+});
+test('B2: Rückkehrprüfung: der Sensor meldet wieder, wird geprüft; „Messwert hängt“ entfällt', () => {
+  const panel = sensorPanel(base({ emergency: rueckkehr }));
+  assert.equal(panel.status, 'Meldet wieder, wird geprüft');
+  assert.equal(panel.stuck, null);
+  assert.equal(measurementLine(base({ emergency: rueckkehr })).text, 'Fühler wieder da, wird geprüft (vor 2 Std.)');
+});
+test('B2: in diesen Stufen bleibt die Regelentscheidung wie berechnet (kein erfundener Takt)', () => {
+  for (const emergency of [ersatz, rueckkehr]) {
+    const panel = decisionPanel(base({ emergency }));
+    assert.deepEqual(panel && [panel.result, panel.reason], ['Keine Heizanforderung', 'Sollwert erreicht']);
+  }
 });

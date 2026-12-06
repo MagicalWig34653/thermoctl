@@ -139,6 +139,10 @@ Die Logs liegen außerhalb des Repositories: `/Users/linolaske/.t3/worktrees/the
   Bernstein #f59e0b→#ca8a04, Koralle #f97316→#ff8a65, Himmelblau #0ea5e9→#7dd3fc, Indigo #4f46e5→#3730a3,
   Purpur #a855f7→#c084fc. Alle anderen Farben unverändert.
 - U17: Bezeichnung und Wert stehen auf der Grundlinie (`items-baseline`).
+- Nachbesserung (f-155c9fca): Ist-Anzeige im Notbetrieb „—“ (B1); Ersatzquelle und Rückkehrprüfung sagen am
+  Sensor dasselbe wie der Hinweis (B2); Dialogreihenfolge bei zwei leeren Feldern (B4). Rot-Beleg: 16 von 16
+  neuen Läufen rot gegen den alten Bau, 36 von 36 grün gegen den neuen. Bilder `u19-ist-…`,
+  `u19-ersatzquelle-…`, `u19-rueckkehrpruefung-…`, `u23-leer-…` in `docs/ux/bilder/`.
 - Rot-Beleg: Playwright gegen den alten Bau, 6 von 8 (U19, U17 nur bei 390 px) bzw. 8 von 8 (U15, U21, U23) rot;
   gegen den neuen Bau 20 von 20 grün.
 
