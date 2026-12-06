@@ -22,7 +22,7 @@ Bilder liegen in `docs/ux/bilder/`.
 | U6 | Mittel | Urlaub & Abwesenheit | Datum als Rohwert („2026-12-12 bis 2026-12-18“), sonst überall deutsch. | `u6-urlaub.png` | behoben |
 | U7 | Mittel | Bediengeräte | Technische Namen als Überschrift („occupied_heating_setpoint · numeric“), Grenzen als „5.0000 bis 30.0000“. | `u7-bediengeraete.png` | offen |
 | U8 | Nit | Räume | „Sortierwert 0 ·Automatik“: Leerzeichen fehlt; „Sortierwert“ hilft in der Liste niemandem. | `u8-raeume.png` | behoben |
-| U9 | Nit | 1280 px, Wochenpläne | Kurze Abschnitte zeigen nur „N..“ statt Modus oder Temperatur. | `u9-wochenplan.png` | offen |
+| U9 | Nit | 1280 px, Wochenpläne | Kurze Abschnitte zeigen nur „N..“ statt Modus oder Temperatur. | `u9-wochenplan.png`, `u9-1280-hell.png`, `u9-1280-dunkel.png`, `u9-390-hell.png`, `u9-390-dunkel.png` | behoben |
 
 Hell/dunkel: keine eigenen Befunde in den angesehenen Blättern. Kein waagerechtes Scrollen der Seite in
 einer der Ansichten (gemessen: `scrollWidth` ≤ Fensterbreite).
@@ -41,6 +41,8 @@ einer der Ansichten (gemessen: `scrollWidth` ≤ Fensterbreite).
 - U6: `formatIsoDay` (bisher `formatWearDay`);
   `browser_tests/test_ux_texts.py::test_vacation_dates_are_german`.
 - Bilder U5/U6: `u5-verbindungen-*` und `u6-urlaub-*` (je Bild vorher neben nachher, 390 und 1280 px, hell und dunkel).
+
+- U9: `browser_tests/test_week_plan_short_labels.py` (390 und 1280 px, hell und dunkel).
 
 ## Nebenbefund (kein UX-Befund)
 

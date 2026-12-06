@@ -133,6 +133,14 @@ jobs:
       - run: >-
           pytest -v --ignore=tests/test_matter_bridge_integration.py
           --ignore=tests/test_vorgaenger_abbild.py --cov-fail-under=100
+      # Browsertest U9 (Beschriftung im Wochenplan). Nur diese Datei und nur einmal: Die übrigen
+      # browser_tests laufen weiterhin nur lokal.
+      - name: Browsertest Wochenplan-Beschriftung
+        if: matrix.datenbank == 'sqlite'
+        run: |
+          pip install -e ".[browser-tests]"
+          playwright install --with-deps chromium
+          pytest -c browser_tests/pytest.ini browser_tests/test_week_plan_short_labels.py
 
   # N−1-Prüfung (docs/konzept-gateway-updates.md, R8): Das Abbild der letzten Freigabe
   # vor diesem Stand startet mit seinem echten Entrypoint auf einer Datenbank, die dieser

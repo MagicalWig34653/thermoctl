@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-05 · Wochenplan: Beschriftung gemessen statt gekürzt
+
+Entscheidung: Ein Zeitbereich wählt die längste Stufe, die ganz passt (Name + Temperatur, Temperatur, „17°“
+bzw. Anfangsbuchstabe ohne Temperatur, nur Farbe), über `fitLabel` mit `ResizeObserver`. Keine Auslassungspunkte,
+keine Minutenschwellen. Wird es eng, weicht zuerst der Name: Die Farbe nennt den Modus schon, Details stehen im
+Tooltip und beim Antippen.
+Grund: Modusnamen sind frei wählbar, feste Schwellen schneiden ab (Karte 24BC4191, U9).
+Nachtrag (Abnahme R1): Der Browsertest dazu läuft in `ci.yml` (nur diese Datei, nur im SQLite-Lauf), damit die
+grüne CI die Beschriftung wirklich belegt, ohne die ganze Browser-Suite ins Actions-Budget zu ziehen.
+
 ## 2026-12-05 · `get_session` committet vor der Antwort (`scope="function"`)
 
 Entscheidung (Karte BBC553A5): Jede Abhängigkeit `get_session` wird mit
