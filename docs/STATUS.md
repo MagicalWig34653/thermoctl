@@ -2,6 +2,11 @@
 
 Letzte Aktualisierung: 2026-12-05. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Modus-Sollwert ohne sporadisches 500 (Karte 9C24BDA9):** Zwei gleichzeitige `PUT /ui-api/rooms/{id}/modes/{id}/setpoint`
+  auf dieselbe Zeile gaben 500 (Primärschlüssel beim Anlegen, `StaleDataError` beim Ändern einer inzwischen
+  gelöschten Zeile). `domain.modes.update_setpoints` schreibt jetzt per UPDATE-Anweisung, legt bei Fehlen im
+  Savepoint an und wiederholt das UPDATE, falls die Anlage verloren ging; Löschen ist eine DELETE-Anweisung.
+  Anzeige unverändert, daher keine Bilder.
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.
