@@ -95,15 +95,15 @@ Grenzen dieser Prüfung, ehrlich:
 | U12 | Nit | Token ausstellen | „Nur lesen· 3 Rechte“: Leerzeichen vor dem Mittelpunkt fehlt (gleiche Ursache wie U8). | `u12-token-vorher.png`, `u12-token-nachher-*.png` | behoben |
 | U13 | Nit | Raum löschen | „1 Zuordnungen von Geräten“, „1 Übersteuerungen“: Mehrzahl bei einem Posten. Nachher steht „1 Gerätezuordnung“. | `u13-raum-loeschen-vorher.png`, `u13-raum-loeschen-nachher-*.png` | behoben |
 | U14 | Mittel | Leere Anlage: Wochenpläne, Verlauf | „Keine Räume sichtbar“ ohne nächsten Schritt; der Verlauf sagt „Für dein Konto sind keine Räume sichtbar“, obwohl es gar keine Räume gibt. Die Startseite führt dagegen mit „Erste Zone anlegen“. | `u14-leer-wochenplaene.png`, `u14-leer-verlauf.png` | offen |
-| U15 | Nit | Darstellung | „Glow“ ist das einzige englische Wort im Dialog; die Akzentfarben enthalten zwei fast gleiche Orange und zwei Violett. | `u15-darstellung.png` | offen |
+| U15 | Nit | Darstellung | „Glow“ ist das einzige englische Wort im Dialog; die Akzentfarben enthalten zwei fast gleiche Orange und zwei Violett. | `u15-darstellung.png` | behoben (Bilder `u15-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `frontend/tests/ux-buendel2.test.ts`, `browser_tests/test_ux_buendel2.py::test_u15…`) |
 | U16 | Nit | Ladezustand (alle Seiten) | Solange die Anmeldung lädt, steht nur grau „Lade …“ oben links, ohne Seitenrahmen. | `u16-laden.png` | offen |
-| U17 | Nit | 390 px, Raum „Technik“ | In „Regelentscheidung“ sitzt die Zeile „Ergebnis ?“ tiefer als ihr Wert, die anderen Zeilen stehen auf einer Linie. | `u17-technik-ergebnis.png` | offen |
+| U17 | Nit | 390 px, Raum „Technik“ | In „Regelentscheidung“ sitzt die Zeile „Ergebnis ?“ tiefer als ihr Wert, die anderen Zeilen stehen auf einer Linie. | `u17-technik-ergebnis.png` | behoben (Bilder `u17-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `browser_tests/test_ux_buendel2.py::test_u17…`) |
 | U18 | Prüfen | Verbund | Einmal `HTTP 500` auf `/ui-api/operation` beim Laden (390 px, dunkel); in den drei anderen Aufnahmen derselben Seite nicht. Ursache unbekannt. | `u18-verbund.png` | offen |
-| U19 | Hoch | Raumseite (Verwaltung), Technik, Sensor | Bei Notbetrieb zeigt der Sensor „Status: In Ordnung, Messwert hängt: nein“, direkt darunter steht „Der Raumfühler meldet gerade keinen Wert“, und die Regelentscheidung sagt „Sollwert erreicht“, obwohl der Boden taktet. Nur die Wohnungssicht berücksichtigt `measurement_stale`. | `u19-sensor-widerspruch.png` | offen |
+| U19 | Hoch | Raumseite (Verwaltung), Technik, Sensor | Bei Notbetrieb zeigt der Sensor „Status: In Ordnung, Messwert hängt: nein“, direkt darunter steht „Der Raumfühler meldet gerade keinen Wert“, und die Regelentscheidung sagt „Sollwert erreicht“, obwohl der Boden taktet. Nur die Wohnungssicht berücksichtigt `measurement_stale`. | `u19-sensor-widerspruch.png` | behoben (Bilder `u19-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `frontend/tests/ux-buendel2.test.ts`, `browser_tests/test_ux_buendel2.py::test_u19…`) |
 | U20 | Mittel | Jeder Fehler ohne JSON-Antwort (Beispiel Verbund) | „Internal Server Error“ auf Englisch; andere Seiten sagen „Interner Fehler“. Ursache ist der Rückfall auf `response.statusText` (`frontend/src/lib/api.ts`, `lib/kiosk/client.ts`). Der einmalige 500 selbst bleibt U18. | `u20-internal-server-error.png` | offen |
-| U21 | Mittel | Leere Anlage, Start → Räume | Die Startseite sagt „Zone“ („Erste Zone anlegen“), der Knopf führt auf „Räume“ mit „Raum anlegen“; zwei Wörter für dasselbe auf dem Einstiegsweg. Der Soll für U14 (Link „Erste Zone anlegen“) darf das nicht verbreiten. | `u21-zone-raum.png` | offen |
+| U21 | Mittel | Leere Anlage, Start → Räume | Die Startseite sagt „Zone“ („Erste Zone anlegen“), der Knopf führt auf „Räume“ mit „Raum anlegen“; zwei Wörter für dasselbe auf dem Einstiegsweg. Der Soll für U14 (Link „Erste Zone anlegen“) darf das nicht verbreiten. | `u21-zone-raum.png` | behoben (Bilder `u21-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `browser_tests/test_ux_buendel2.py::test_u21…`) |
 | U22 | Mittel | Fehlerzustand Geräte | „Interner Fehler“ ohne „Erneut versuchen“ und ohne nächsten Schritt; Start, Raum, Plan und Verlauf haben den Knopf. | `u22-geraete-fehler.png` | offen |
-| U23 | Mittel | Dialog „Raum anlegen“ | Das erste Pflichtfeld ist „Technischer Name“ („feste Kennung“) ohne Beispiel und ohne Formatangabe, vor dem Anzeigenamen. | `u23-technischer-name.png` | offen |
+| U23 | Mittel | Dialog „Raum anlegen“ | Das erste Pflichtfeld ist „Technischer Name“ („feste Kennung“) ohne Beispiel und ohne Formatangabe, vor dem Anzeigenamen. | `u23-technischer-name.png` | behoben (Bilder `u23-vorher/nachher-{390,1280}-{light,dark}.png`; Tests `browser_tests/test_ux_buendel2.py::test_u23…`) |
 | U24 | Mittel | Dialog „Kiosk-Zugang ausstellen“, Schalter „Das Tablett darf Sollwerte ändern“ | Hell zeigt der ausgeschaltete Schalter nur einen weißen Daumen (dunkel ist die Spur zu sehen); die Spur hebt sich kaum vom Weiß ab (rund 1,27 : 1, berechnet aus den Farbwerten bei der Abnahme) und es steht kein Zustandswort („Aus“/„Ein“) dabei. Die Kästchen darüber sind klar umrandet. Soll: Aus ist erkennbar (Spur mit Rand oder Kontrast mindestens 3 : 1, dazu ein Wort). Ob dieselbe Schalterkomponente an anderen Stellen gleich aussieht, ist nicht geprüft (Vermutung). | `u24-kiosk-schalter.png` | offen |
 
 U8 (Leerzeichen vor dem Mittelpunkt, Räume) ist dieselbe Fehlerklasse wie U12 (Vermutung, nicht im Bild gesehen: dasselbe Muster steht noch in `TokensPage.svelte:137`, `GrantPicker.svelte:47-48`, `CopyPanel.svelte:85`, `ControllersPage.svelte:185/212/246`, `PlantPage.svelte:94`, `DataFlowPanel.svelte:89`); die Ursache (Svelte
@@ -128,3 +128,16 @@ Jeder Test lief vor der Umsetzung rot, auf dem alten Bau (Lauf `rot2.log`, Front
   „Gerätezuordnung“ wieder erst rot, dann grün.
 
 Die Logs liegen außerhalb des Repositories: `/Users/linolaske/.t3/worktrees/thermoctl/ux-rest-bilder/logs/`.
+
+### U15, U17, U19, U21, U23 (Karte 7B95D945, Bündel k5/ux-buendel2)
+
+- U19: Im Notbetrieb steht am Sensor „Meldet keinen Wert (Notbetrieb)“, „Messwert hängt“ entfällt, die
+  Entscheidung nennt feste Schaltzeiten statt „Sollwert erreicht“.
+- U21: „Raum“ auf dem ganzen Einstiegsweg („Ersten Raum anlegen“).
+- U23: Anzeigename zuerst; technischer Name mit Beispiel „wohnzimmer“ und „höchstens 64 Zeichen“.
+- U15: „Leuchten“ statt „Glow“. Verschobene Akzente (nur Unterscheidbarkeit, Mindestabstand 0,075 in OKLab):
+  Bernstein #f59e0b→#ca8a04, Koralle #f97316→#ff8a65, Himmelblau #0ea5e9→#7dd3fc, Indigo #4f46e5→#3730a3,
+  Purpur #a855f7→#c084fc. Alle anderen Farben unverändert.
+- U17: Bezeichnung und Wert stehen auf der Grundlinie (`items-baseline`).
+- Rot-Beleg: Playwright gegen den alten Bau, 6 von 8 (U19, U17 nur bei 390 px) bzw. 8 von 8 (U15, U21, U23) rot;
+  gegen den neuen Bau 20 von 20 grün.

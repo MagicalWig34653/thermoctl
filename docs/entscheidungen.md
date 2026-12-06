@@ -2,6 +2,27 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
+
+Entscheidung:
+- **U19:** Die Technik-Seite sagt im Notbetrieb eine Sache zum Fühler. Sensor-Karte: „Meldet keinen Wert
+  (Notbetrieb)“, „Messwert hängt“ entfällt; die Regelentscheidung nennt statt „Sollwert erreicht“ die
+  festen Schaltzeiten (`sensorPanel()`/`decisionPanel()` in `rooms/logic.ts`). Der Gerätestatus „In Ordnung“
+  allein gilt dort nicht mehr; ohne Notbetrieb bleibt alles wie vorher. Die Ursache (Status bleibt „ok“,
+  solange die Notbetriebs-Stufe läuft) wird nicht im Server verdeckt, nur die Anzeige ist ehrlich.
+- **U21:** Auf dem Einstiegsweg heißt es „Raum“ (Menü „Räume“, „Raum anlegen“, Räume-Liste); „Zone“ bleibt
+  ein Wort der Technik (Code, Dokumentation). Startseite: „Noch kein Raum eingerichtet“, Knopf „Ersten Raum
+  anlegen“ (`EMPTY_ROOMS`). Die Testkennung `create-first-zone` bleibt.
+- **U23:** In „Raum anlegen“ steht der Anzeigename vor dem technischen Namen; dieser trägt Beispiel
+  („wohnzimmer“) und Format („höchstens 64 Zeichen“). Eine Formatprüfung gibt es serverseitig nicht und wird
+  nicht erfunden.
+- **U15:** „Glow“ heißt „Leuchten“. Akzentfarben dürfen sich in OKLab nicht näher als 0,075 liegen
+  (Test in `frontend/tests/ux-buendel2.test.ts`); dafür wurden fünf Werte verschoben (siehe Bericht), keine
+  Farbe hinzugefügt oder entfernt.
+- **U17:** Bezeichnung und Wert in „Sensor“ und „Regelentscheidung“ stehen auf der Grundlinie
+  (`items-baseline`), auch wenn die Bezeichnung einen Hilfeknopf trägt.
+Grund: Ein Ding, ein Wort, eine Aussage (Prüfung 2026-12-05, `docs/ux/2026-12-05-ux-pruefung.md`).
+
 ## 2026-12-05 · UX-Prüfung Rest: nur eindeutige Textfehler im selben PR, Wortwahl bleibt Karte
 
 Entscheidung: Behoben wurden nur Fehler, bei denen es nur eine richtige Fassung gibt (Einzahl bei genau

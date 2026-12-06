@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Check, Monitor, Moon, Sun } from '@lucide/svelte';
   import * as Dialog from '$lib/components/ui/dialog';
-  import { ACCENTS, GLOW_STEPS, type GlowStep, type Theme } from '$lib/appearance.svelte';
+  import { ACCENTS, GLOW_LABEL, GLOW_STEPS, type GlowStep, type Theme } from '$lib/appearance.svelte';
   import { useApp } from '$lib/context';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
@@ -69,7 +69,7 @@
 
     <div>
       <div class="flex items-baseline justify-between gap-4">
-        <label for="glow-slider" class="text-sm font-medium">Glow</label>
+        <label for="glow-slider" class="text-sm font-medium">{GLOW_LABEL}</label>
         <output for="glow-slider" class="text-sm text-muted-foreground" data-testid="glow-label">{GLOW_STEPS[appearance.glowStep].label}</output>
       </div>
       <input

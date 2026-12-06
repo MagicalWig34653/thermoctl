@@ -160,3 +160,9 @@ export function roomShortcuts(
   if (has('geraete', 'karte')) out.push({ label: 'Datenfluss', to: '/geraete/karte' });
   return out;
 }
+
+/** Beispiel und Hinweis zum technischen Namen im Dialog „Raum anlegen“ (UX U23). */
+export const ROOM_NAME_EXAMPLE = 'wohnzimmer';
+export function roomNameHint(limit: number): string {
+  return `Kurze Kennung, zum Beispiel ${ROOM_NAME_EXAMPLE}, höchstens ${limit} Zeichen. Der Anzeigename darf frei klingen.`;
+}
