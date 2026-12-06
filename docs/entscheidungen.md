@@ -29,6 +29,12 @@ Entscheidung:
   Messung geregelt wird; nur der Notbetrieb überschreibt sie. Der Ist-Wert bleibt in den Vorstufen stehen
   (es gibt einen Wert, die Zeile darunter nennt sein Alter). (B4) Beide Felder leer: die Meldung steht am
   ersten Feld (Anzeigename).
+- **Nachbesserung Runde 2 (f-155c9fca):** (B8) Dieselbe Regel gilt auf der Raumkarte der Übersicht
+  („Deine Räume“, `RoomCard`) und in der Raumliste (`RoomsPage`): Im Notbetrieb steht „—“ statt des alten
+  Werts (`istOf()`). Bewusst nicht angefasst: `RoomDecisions` (Betrieb, Entscheidungen) mit eigenem
+  Raumtyp ohne Stufe, und der Kiosk, der den Wert schon selbst ausblendet. (B7) „Gemessen“ auf der
+  Technikseite zeigt den zuletzt gespeicherten Raumwert des Raums; in den Testdaten steht er auf „vor 2 Std.“.
+  Was die Messkette in den Vorstufen dort einträgt, ist nicht belegt.
 Grund: Ein Ding, ein Wort, eine Aussage (Prüfung 2026-12-05, `docs/ux/2026-12-05-ux-pruefung.md`).
 
 ## 2026-12-05 · UX-Prüfung Rest: nur eindeutige Textfehler im selben PR, Wortwahl bleibt Karte
