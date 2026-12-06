@@ -9,6 +9,8 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (`loading-frame`); 5xx-Texte sind deutsch mit Handlungshinweis; Geräte, Anlagenbild und Datenfluss haben bei
   Fehlern „Erneut versuchen“; auch 4xx ohne Meldung sind deutsch, alle Betriebsseiten nutzen dieselben Bausteine
   (Ladetext „Wird geladen …“, Knopf „Erneut versuchen“), „Ersten Raum anlegen“ öffnet den Anlegedialog (`?neu=1`).
+  Anlegen-Angebote richten sich nach `plant.may_create_zone`; `?neu=1` verschwindet beim Schließen; Raumliste nutzt die
+  gemeinsamen Bausteine.
   Tests: `frontend/tests/states.test.ts`, `browser_tests/test_ux_states.py`.
 
 - **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit

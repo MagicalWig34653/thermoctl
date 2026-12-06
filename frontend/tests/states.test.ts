@@ -52,19 +52,19 @@ test('U20: der Kiosk-Client zeigt keine rohe Statuszeile', async () => {
 });
 
 test('U14: leere Anlage nennt den nächsten Schritt je Ansicht', () => {
-  const plan = noRoomsState('wochenplaene', true);
+  const plan = noRoomsState('wochenplaene', true, true);
   assert.equal(plan.title, 'Noch keine Räume angelegt');
   assert.match(plan.text, /Wochenplan gehört zu einem Raum/);
   assert.equal(plan.actionLabel, 'Ersten Raum anlegen');
   assert.equal(plan.actionPath, '/uebersicht/raeume?neu=1');
-  const verlauf = noRoomsState('verlauf', true);
+  const verlauf = noRoomsState('verlauf', true, true);
   assert.match(verlauf.text, /Verlauf/);
   assert.doesNotMatch(verlauf.text, /für dein Konto/i);
   assert.equal(verlauf.actionPath, '/uebersicht/raeume?neu=1');
 });
 
 test('U14: ohne Zugang zur Raumliste steht, wen man fragt, und es gibt keinen Knopf', () => {
-  const state = noRoomsState('wochenplaene', false);
+  const state = noRoomsState('wochenplaene', false, false);
   assert.equal(state.actionLabel, null);
   assert.equal(state.actionPath, null);
   assert.match(state.text, /Person, die die Anlage verwaltet/);
@@ -88,7 +88,7 @@ test('B1: Fehler ohne JSON außerhalb von 5xx erscheinen deutsch, nie als Status
     await assert.rejects(api.get('/x'), (e: Error) =>
       e.message === clientErrorText(status) && !/Not Found|Too Large|Bad Request|Too Many|HTTP \d/.test(e.message));
   }
-  assert.match(clientErrorText(404), /nicht gefunden/);
+  assert.match(clientErrorText(404), /gibt es auf dem Server nicht/);
   assert.match(clientErrorText(413), /zu groß/);
   assert.equal(errorDetail(404, 'Dieser Raum existiert nicht.'), 'Dieser Raum existiert nicht.');
 });
@@ -112,4 +112,32 @@ function sources(dir: string): string[] {
 test('B2: dieselbe Sache heißt überall gleich (Wird geladen …, Erneut versuchen)', () => {
   const wrong = sources('src').filter((f) => /Lade …|Erneut laden|Funktionen erneut laden/.test(readFileSync(f, 'utf8')));
   assert.deepEqual(wrong, []);
+});
+
+test('B9: ohne Anlegerecht gibt es keinen Knopf, auch wenn die Raumliste erreichbar ist', () => {
+  const state = noRoomsState('wochenplaene', true, false);
+  assert.equal(state.actionLabel, null);
+  assert.equal(state.actionPath, null);
+  assert.equal(state.title, 'Noch kein Raum für dein Konto sichtbar');
+  assert.match(state.text, /Person, die die Anlage verwaltet/);
+  // Ohne Raumliste, aber mit Anlegerecht (unmöglich im Alltag): trotzdem kein toter Knopf.
+  assert.equal(noRoomsState('verlauf', false, true).actionLabel, null);
+});
+
+test('B10: der 404-Text hat eine Anweisung und sagt, was fehlt', () => {
+  const text = clientErrorText(404);
+  assert.doesNotMatch(text, /Das wurde/);
+  for (const code of [404, 415, 400]) assert.doesNotMatch(clientErrorText(code), /Lade die Seite neu/);
+  assert.match(text, /gibt es auf dem Server nicht/);
+});
+
+test('B11: jede Statuszeile ohne eigene Meldung wird deutsch, auch seltene', async () => {
+  for (const [status, line] of [[415, 'Unsupported Media Type'], [414, 'URI Too Long'], [412, 'Precondition Failed'], [418, "I'm a teapot"], [422, 'Unprocessable Content'], [504, 'Gateway Timeout']] as const) {
+    const plain = apiAnswering(status, 'x', line);
+    await assert.rejects(plain.get('/x'), (e: Error) => e.message === errorDetail(status, '') && e.message !== line);
+    const json = apiAnswering(status, JSON.stringify({ detail: line }), 'x');
+    await assert.rejects(json.get('/x'), (e: Error) => e.message === errorDetail(status, '') && e.message !== line);
+  }
+  assert.equal(errorDetail(415, 'Unsupported Media Type'), clientErrorText(415));
+  assert.equal(errorDetail(412, 'Dieser Stand ist veraltet.'), 'Dieser Stand ist veraltet.');
 });
