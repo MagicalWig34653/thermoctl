@@ -7,7 +7,8 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Admin (anlagenweit `device.read`) an die Anzeige eines Displays ziehen, das Messquelle seines Raums
   ist; vorher kam „Quellgerät nicht gefunden.“, weil `require_readable_device` nur Geräte in einem Raum
   kannte (gilt genauso für die Quelle auf „Bediengeräte“). Raumrechte bleiben auf ihre Räume begrenzt.
-  Die Ablehnungen nennen jetzt die Geräte und den nächsten Schritt in Du-Form. Tests:
+  Die Ablehnungen nennen jetzt die Geräte und den nächsten Schritt, in der Sie-Form der Gerätekarte;
+  einem Admin ohne Rechte-Hinweis (er darf jeden Raum ändern), einem Raumverwalter mit. Tests:
   `tests/test_display_channel_snzb02ul.py` (Abschnitt Hotfix 2), `browser_tests/test_display_hotfix2.py`.
 
 - **Add-on zieht bei jeder Freigabe automatisch nach (Karte BFDDFB23):** `.github/workflows/addon.yml`

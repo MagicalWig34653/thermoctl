@@ -306,7 +306,7 @@ def test_a_display_outside_every_manageable_room_is_refused_with_a_way_out(
         422, "connection_rejected",
     )
     assert "Raum" in refused["detail"]
-    assert refused["detail"].startswith("„eink-bad“ und „fuehler-b“ hängen beide in keinem Raum, den du ändern darfst."), refused
+    assert refused["detail"].startswith("„eink-bad“ und „fuehler-b“ hängen beide in keinem Raum, den Sie ändern dürfen."), refused
     assert "'" not in refused["detail"]
     assert _channels(session, eink) == []
 
@@ -356,7 +356,8 @@ def test_a_display_and_a_sensor_both_in_no_room_name_both_and_the_next_step(
     angemeldeter_client: object, world: World, session: Session
 ) -> None:
     """Linos Meldung 1, Admin: Weder Display noch Fühler hängen in einem Raum. Die Meldung nennt
-    beide Geräte und sagt, was zu tun ist -- in der Du-Form."""
+    beide Geräte, die tatsächliche Ursache ohne Rechte-Andeutung und den nächsten Schritt -- in
+    der Sie-Form der Gerätekarte und ohne „Linie“ (die Listenansicht hat keine)."""
     eink = _snzb(session, "Sonoff Display")
     fuehler = _free_sensor(session)
     refused = _fehler(
@@ -367,10 +368,11 @@ def test_a_display_and_a_sensor_both_in_no_room_name_both_and_the_next_step(
     graph = _call(angemeldeter_client, "GET", "/ui-api/devices/map").json()  # type: ignore[arg-type]
     word = _port(graph, f"dev-{eink.id}-temperature")["label"]
     assert refused["detail"] == (
-        "„Sonoff Display“ und „aqara-flur“ hängen beide in keinem Raum, den du ändern darfst. "
-        f"Zieh zuerst eine Linie von „Sonoff Display“ ({word}) zur „Messquelle“ eines Raums "
-        "oder nimm statt des Fühlers die „Raumtemperatur“ eines Raums als Quelle."
+        "„Sonoff Display“ und „aqara-flur“ hängen beide in keinem Raum. "
+        f"Verbinden Sie zuerst „Sonoff Display“ ({word}) mit der „Messquelle“ eines Raums "
+        "oder wählen Sie statt des Fühlers die „Raumtemperatur“ eines Raums als Quelle."
     ), refused
+    _assert_sie_form(refused["detail"])
     assert _channels(session, eink) == []
 
 
@@ -387,11 +389,40 @@ def test_a_source_the_viewer_may_not_read_is_named_with_the_next_step(
         404, "not_found",
     )
     assert refused["detail"] == (
-        "„fuehler-b“ hängt in keinem Raum, den du sehen darfst, und kann deshalb nicht Quelle "
-        "für „Sonoff Display“ sein. Nimm einen Fühler aus deinem Raum oder die „Raumtemperatur“ "
-        "des Raums als Quelle."
+        "„fuehler-b“ hängt in keinem Raum, den Sie sehen dürfen, und kann deshalb nicht Quelle "
+        "für „Sonoff Display“ sein. Wählen Sie einen Fühler aus Ihren Räumen oder die "
+        "„Raumtemperatur“ eines Ihrer Räume als Quelle."
     ), refused
+    _assert_sie_form(refused["detail"])
     assert _channels(session, eink) == []
+
+
+def _assert_sie_form(text: str) -> None:
+    """Die Gerätekarte redet durchgehend mit „Sie“ (Abnahme f-441837ae, B1)."""
+    import re
+
+    du = re.findall(r"\b(du|dich|dir|dein\w*|darfst|Zieh|Nimm|Löse|Wähle)\b", text)
+    assert not du, (du, text)
+
+
+def test_a_room_manager_hears_about_rights_when_display_and_sensor_are_outside_his_rooms(
+    client_als: Als, world: World, session: Session
+) -> None:
+    """Raumverwalter: Hier ist das Recht wirklich die Grenze, also nennt die Meldung es."""
+    eink = _snzb(session, "Sonoff Display")
+    client = _manage(client_als, world.a)
+    refused = _fehler(
+        _connect(client, f"dev-{world.sensor2.id}-temperature", property_port_id(eink.id, "remote_temperature")),
+        422, "connection_rejected",
+    )
+    graph = _call(client, "GET", "/ui-api/devices/map").json()
+    word = _port(graph, f"dev-{eink.id}-temperature")["label"]
+    assert refused["detail"] == (
+        "„Sonoff Display“ und „fuehler-b“ hängen beide in keinem Raum, den Sie ändern dürfen. "
+        f"Verbinden Sie zuerst „Sonoff Display“ ({word}) mit der „Messquelle“ eines Ihrer Räume "
+        "oder wählen Sie statt des Fühlers die „Raumtemperatur“ eines Ihrer Räume als Quelle."
+    ), refused
+    _assert_sie_form(refused["detail"])
 
 
 def test_plant_wide_read_reads_a_free_device_but_no_missing_one(session: Session, world: World) -> None:
@@ -499,6 +530,7 @@ def test_a_display_fed_from_a_room_the_viewer_cannot_change_is_not_overwritten(
     )
     assert "schon einen Wert" in refused["detail"]
     assert refused["detail"].startswith("„eink-bad“ zeigt über „Anzeige: Temperatur“ schon einen Wert an."), refused
+    _assert_sie_form(refused["detail"])
     assert "'" not in refused["detail"]
     assert _channels(session, eink) == [("remote_temperature", "write", "zone_temperature", world.b.id, None)]
 

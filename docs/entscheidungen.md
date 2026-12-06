@@ -7,7 +7,10 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 Entscheidung: `require_readable_device` lässt bei anlagenweitem `device.read` jedes vorhandene
 Gerät als Quelle zu, auch eines, das in keinem Raum hängt; mit Raumrecht bleibt es bei Geräten in
 den eigenen Räumen. Die Ablehnungen der Anzeigelinie nennen Display und Fühler beim Namen und den
-nächsten Schritt (Display zur Messquelle machen oder „Raumtemperatur“ als Quelle), in Du-Form.
+nächsten Schritt (Display mit der Messquelle verbinden oder „Raumtemperatur“ als Quelle), in der
+Sie-Form der Gerätekarte (Abnahme B1: das Modul war durchgehend Sie, die Du-Form im Auftrag beruhte
+auf einer falschen Annahme). Einem Admin nennt die Meldung die Ursache ohne Rechte-Hinweis, einem
+Raumverwalter mit (B2); sie sagt „verbinden“ statt „Linie ziehen“, weil die Liste keine Linien hat.
 Grund: Die Raumprüfung soll Raumverwalter aus fremden Räumen halten, nicht einem Admin freie
 Fühler verbergen, die seine Geräteliste ohnehin zeigt (Linos Meldung „Quellgerät nicht gefunden.“).
 PR #78 prüfte nur Fühler, die selbst Messquelle eines Raums waren. Keine zweite Prüfung: dieselbe

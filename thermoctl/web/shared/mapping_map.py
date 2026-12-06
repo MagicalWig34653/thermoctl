@@ -276,9 +276,9 @@ def _connect_display(
         )
     ) is not None:
         return no_outcome(
-            f"„{device.display_name}“ zeigt über „{inp.label}“ schon einen Wert an. Löse "
-            "zuerst die vorhandene Linie; ist sie hier nicht zu sehen, gehört sie zu einem "
-            "Raum, den du nicht ändern darfst.",
+            f"„{device.display_name}“ zeigt über „{inp.label}“ schon einen Wert an. Lösen "
+            "Sie die vorhandene Verbindung zuerst; ist sie hier nicht zu sehen, gehört sie zu "
+            "einem Raum, den Sie nicht ändern dürfen.",
             "connection_rejected",
         )
     if out.node_kind == "zone":
@@ -300,11 +300,17 @@ def _connect_display(
             # Derselbe Name wie am Temperatur-Ausgang des Displays in Liste und Karte.
             own = ports.get(f"dev-{device.id}-temperature")
             own_label = own.label if own is not None else "Temperatur"
+            # Ein Admin darf jeden Raum ändern: dann hängen beide wirklich in keinem Raum, und ein
+            # Hinweis auf Rechte führte in die Irre (Abnahme f-441837ae, B2). „Verbinden“ statt
+            # „Linie ziehen“, weil die Meldung auch in der Listenansicht ohne Linien erscheint.
+            if ("device.manage", None) in principal.grants:
+                where, room = "", "eines Raums"
+            else:
+                where, room = ", den Sie ändern dürfen", "eines Ihrer Räume"
             return no_outcome(
-                f"„{device.display_name}“ und „{source_name}“ hängen beide in keinem Raum, den "
-                f"du ändern darfst. Zieh zuerst eine Linie von „{device.display_name}“ "
-                f"({own_label}) zur „Messquelle“ eines Raums oder nimm statt des Fühlers die "
-                "„Raumtemperatur“ eines Raums als Quelle.",
+                f"„{device.display_name}“ und „{source_name}“ hängen beide in keinem Raum{where}. "
+                f"Verbinden Sie zuerst „{device.display_name}“ ({own_label}) mit der „Messquelle“ "
+                f"{room} oder wählen Sie statt des Fühlers die „Raumtemperatur“ {room} als Quelle.",
                 "connection_rejected",
             )
         try:
@@ -312,9 +318,9 @@ def _connect_display(
         except HTTPException:
             # Der Name stand schon am Anschluss, den der Betrachter gezogen hat.
             return no_outcome(
-                f"„{source_name}“ hängt in keinem Raum, den du sehen darfst, und kann deshalb "
-                f"nicht Quelle für „{device.display_name}“ sein. Nimm einen Fühler aus deinem "
-                "Raum oder die „Raumtemperatur“ des Raums als Quelle.",
+                f"„{source_name}“ hängt in keinem Raum, den Sie sehen dürfen, und kann deshalb "
+                f"nicht Quelle für „{device.display_name}“ sein. Wählen Sie einen Fühler aus Ihren "
+                "Räumen oder die „Raumtemperatur“ eines Ihrer Räume als Quelle.",
                 "not_found",
                 404,
             )

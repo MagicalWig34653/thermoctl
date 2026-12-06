@@ -473,8 +473,8 @@ def _can_connect_display(out: Port, inp: Port, existing: Sequence[Connection]) -
     if any(c.in_port_id == inp.id for c in existing):
         return Verdict(
             False,
-            f"„{inp.label}“ von „{inp.node_name}“ zeigt schon einen Wert an. Löse zuerst "
-            "die vorhandene Linie.",
+            f"„{inp.label}“ von „{inp.node_name}“ zeigt schon einen Wert an. Lösen Sie die "
+            "vorhandene Linie zuerst.",
         )
     return Verdict(True, None, out, inp)
 
