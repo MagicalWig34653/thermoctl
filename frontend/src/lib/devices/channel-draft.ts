@@ -23,10 +23,30 @@ export function channelDraft(c: ControllerChannel | undefined, dir: 'read' | 'wr
 }
 
 /** Lesend braucht es einen Raum, schreibend eine gewählte Quelle -- und, wenn der Server die
- * erlaubten Arten nennt, eine davon (eine nicht mehr erlaubte gespeicherte lehnte er ab). */
-export function canSaveChannel(d: ChannelDraft, dir: 'read' | 'write', allowed?: readonly string[]): boolean {
+ * erlaubten Arten nennt, eine davon (eine nicht mehr erlaubte gespeicherte lehnte er ab). Mit
+ * `fixed` (der Eingabe des Felds) bei „Fester Wert“ auch den Wert selbst (`fixedValueMissing`). */
+export function canSaveChannel(
+  d: ChannelDraft,
+  dir: 'read' | 'write',
+  allowed?: readonly string[],
+  fixed?: FixedInput,
+): boolean {
   if (dir === 'read') return d.zone !== '';
+  if (fixed !== undefined && fixedValueMissing(d, fixed) !== null) return false;
   return d.kind !== '' && (allowed === undefined || allowed.includes(d.kind));
+}
+
+/** Was bei „Fester Wert“ noch fehlt, als Hinweis; null, wenn nichts fehlt oder die Quelle eine
+ * andere ist. Dieselbe Regel wie der Server (`configure_channel`): ein Zahlenfeld braucht die
+ * Zahl, jedes andere den Text -- auch bei unbekannter Wertart. Nur Bedienhilfe; abgelehnt wird
+ * weiterhin dort. Leerzeichen zählen nicht (`channelPayload` schickt sie als null). */
+export function fixedValueMissing(d: ChannelDraft, fixed: FixedInput): string | null {
+  if (d.kind !== 'fixed') return null;
+  if (fixed === 'number') return d.number.trim() ? null : 'Trage eine feste Zahl ein, dann lässt sich speichern.';
+  if (d.text.trim()) return null;
+  return fixed === 'choice'
+    ? 'Wähle einen festen Wert, dann lässt sich speichern.'
+    : 'Trage einen festen Text ein, dann lässt sich speichern.';
 }
 
 const ZONE_KINDS = new Set(['zone_temperature', 'zone_setpoint', 'operating_mode']);

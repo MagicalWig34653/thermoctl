@@ -20,7 +20,8 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen
   darf). Gezeigt werden nur die Felder der gewählten Quelle; ein fester Wert fragt beim Zahlenfeld
   nur „Feste Zahl“, bei Auswahlwerten eine Auswahl, sonst nur „Fester Text“
-  (`frontend/src/lib/devices/channel-draft.ts`). Gerätekarte (Liste): Optionen „Gerät – Anschluss
+  (`frontend/src/lib/devices/channel-draft.ts`); solange er leer ist, bleibt „Speichern“ gesperrt und
+  ein grauer Hinweis sagt, was fehlt (`fixedValueMissing`, Regel wie `configure_channel`, das weiter ablehnt). Gerätekarte (Liste): Optionen „Gerät – Anschluss
   (Eingang)“ mit „passt nicht · “ vorn, „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
   zwei Knoten derselben Spalte ist gestrichelt über den Kacheln nachgezeichnet. „Nicht gesendet“
   (Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.

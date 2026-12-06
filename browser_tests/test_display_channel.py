@@ -8,6 +8,8 @@ Luftfeuchtigkeit an der Temperatur-Anzeige), Stand je Anzeigelinie, Seite „Bed
 Runde 3: „Bediengeräte“ mit denselben Namen, Regeln und Standzeilen wie die Gerätekarte; die
 Liste nennt das Gerät in jeder Option, „passt nicht“ vorn, „Trennen“ je Zeile an derselben Stelle;
 die Anzeigelinie bleibt auf der Karte sichtbar, auch wo sie hinter einer Kachel verläuft.
+Runde 4: Alltagsnamen auch für Einstellungen und was ankommt; „Speichern“ gesperrt, solange ein
+fester Wert leer ist.
 Bilder entstehen nur mit `THERMOCTL_SHOT_DIR` (Leiste „Hier prüfen: …“, Ziel gerahmt).
 
 Aufruf: `pytest -c browser_tests/pytest.ini browser_tests/test_display_channel.py`.
@@ -470,14 +472,24 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
     expect(comfort.get_by_label("Feste Zahl")).to_be_visible()
     expect(comfort.get_by_label("Fester Text")).to_have_count(0)
     expect(comfort.get_by_role("combobox", name="Quellgerät", exact=True)).to_have_count(0)
-    expect(comfort.get_by_role("button", name="Speichern", exact=True)).to_be_enabled()
+    # Runde 4 (B5): Ohne Zahl bleibt Speichern gesperrt, ein grauer Hinweis sagt, was fehlt.
+    save = comfort.get_by_role("button", name="Speichern", exact=True)
+    missing = comfort.get_by_test_id("fixed-missing")
+    expect(save).to_be_disabled()
+    expect(missing).to_have_text("Trage eine feste Zahl ein, dann lässt sich speichern.")
     _no_sideways_scroll(page)
     _shot(
-        page, scheme, width, "snzb02ul-r3-a-bediengeraete-fest",
-        "„Bediengeräte“: comfort_temperature_min mit gewähltem „Fester Wert“ – nur „Feste Zahl“ "
-        "(Zahlenfeld, kein „Fester Text“), Speichern frei",
+        page, scheme, width, "snzb02ul-r4-a-bediengeraete-fest",
+        "„Bediengeräte“: „Komfortbereich: untere Temperatur“ mit „Fester Wert“, „Feste Zahl“ "
+        "leer – „Speichern“ gesperrt, darüber grau „Trage eine feste Zahl ein, dann lässt sich "
+        "speichern.“",
         comfort, block="center",
     )
+    comfort.get_by_label("Feste Zahl").fill("18")
+    expect(save).to_be_enabled()
+    expect(missing).to_have_count(0)
+    comfort.get_by_label("Feste Zahl").fill("")
+    expect(save).to_be_disabled()
     # Schalter der Anzeige: Auswahl statt Freitext; der Hinweis sagt, was von selbst mitgeht.
     switch = controller.locator(
         '[data-testid="channel-write"][data-property="remote_sensors_state"]'

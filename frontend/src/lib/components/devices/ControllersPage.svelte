@@ -14,6 +14,7 @@
     channelPayload,
     draftChanged,
     fixedInput,
+    fixedValueMissing,
     noteBeyondStatus,
     rangeLine,
     sourceFields,
@@ -286,7 +287,10 @@
                 {#if p.write_hint && !saved?.note}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}
                 {#if stale}<p class="m-0 text-sm text-destructive" data-testid="stale-kind">{stale}</p>{/if}
                 {@render unsaved(d, p.name, 'write')}
-                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write', p.write_kinds) || !draftChanged(v, saved, 'write')} onclick={() => saveChannel(d, p.name, 'write', fixed)}>Speichern</Button></div>
+                {@const missing = fixedValueMissing(v, fixed)}
+                <!-- Bedienhilfe, kein Fehler: grau. Die eigentliche Sperre bleibt der Server. -->
+                {#if missing}<p class="m-0 text-sm text-muted-foreground" data-testid="fixed-missing">{missing}</p>{/if}
+                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write', p.write_kinds, fixed) || !draftChanged(v, saved, 'write')} onclick={() => saveChannel(d, p.name, 'write', fixed)}>Speichern</Button></div>
               {:else}
                 <div class="text-sm">{saved ? kindLabel(saved.kind) : 'Nicht belegt'}</div>
                 {#if p.write_hint}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}
