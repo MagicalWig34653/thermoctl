@@ -22,3 +22,15 @@ TEXT_CONTRAST = """
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 """
+
+# Dasselbe für den Fokusrahmen: Verhältnis der Umrissfarbe zur Fläche dahinter. 0, wenn kein
+# deckender Umriss ab 2 px gezeichnet wird (ein halbdurchsichtiger Schatten zählt nicht).
+OUTLINE_CONTRAST = TEXT_CONTRAST.replace(
+    "rgb(getComputedStyle(el).color)", "rgb(getComputedStyle(el).outlineColor)"
+).replace(
+    "let bg = [255, 255, 255];",
+    "const s = getComputedStyle(el);\n"
+    "  if (s.outlineStyle === 'none' || parseFloat(s.outlineWidth) < 2\n"
+    "      || rgb(s.outlineColor)[3] < 0.99) return 0;\n"
+    "  let bg = [255, 255, 255];",
+)
