@@ -37,7 +37,7 @@ Desktop, zwei Läufe); sie sind Größenordnungen, keine genauen Zahlen.
   28 Seiten unauffällig (CLS 0 bis 0,05); die Überschrift bleibt bei 92 px stehen. Ausreißer: Verlauf und Verbindungen
   (U29, U30). **Am Handy (390 px) ist es deutlich schlechter:** Verlauf 0,75 und Verbindungen 0,72 (hell) bzw. 0,89 (dunkel), dazu
   rund zehn weitere Seiten über 0,1 (Außenfühler, Regelvorgaben, Fenster, Meldungen, Betrieb, Bediengeräte,
-  Gerätekarte, Räume, Notbetrieb; höchster Wert 0,14). Dunkel und hell unterscheiden sich sonst nicht. Auf der
+  Gerätekarte, Räume, Notbetrieb; höchster Wert 0,14), zusammen 11 Seiten über 0,1: **U34** (Karte `docs/ux/karten/u34.md`). Dunkel und hell unterscheiden sich sonst nicht. Auf der
   Raumseite fehlt die Überschrift beim Laden und erscheint bei 145 px (Desktop) bzw. 140 px (Handy) (U28). Die
   Ladeanzeige verschwindet in allen vier Varianten auf allen Seiten (0 `animate-pulse`, 0 `aria-busy`, kein Hänger);
   übrig bleibt nur der gewollte Satz der Raumseite (am Handy auch auf der Startseite) „… geladen, sobald die Karte
@@ -52,7 +52,7 @@ Desktop, zwei Läufe); sie sind Größenordnungen, keine genauen Zahlen.
   ist wie die Raumseite (U28) eine Seite ohne Überschrift beim Laden und wird deshalb ein eigener Befund: **U33**.
 - Jede Ladeanzeige ist ein `role="status"` mit Text; kein Dauer-Spinner ohne Text. Verlauf trägt zusätzlich
   `aria-busy`.
-- Befunde: U27 bis U30 und U33.
+- Befunde: U27 bis U30, U33 und U34.
 
 | Nr | Schwere | Ort | Beobachtung | Bild | Stand |
 |---|---|---|---|---|---|
@@ -175,8 +175,9 @@ lange offline, bleibt `snapshot.now` stehen; ein Tageswechsel wird erst mit dem 
 | U31 | Anmeldung: nach falschem Passwort liegt der Fokus auf `body` | Nit | `bilder/u31-markiert.png` |
 | U32 | „Raum anlegen“: Fokus beginnt auf „Schließen“ statt im ersten Feld | Nit | `bilder/u32-markiert.png` |
 | U33 | Anmeldung beim Laden: nur „Lade …“ auf leerer Fläche, keine Überschrift | Nit | `bilder/u33-markiert.png` |
+| U34 | Layoutsprünge am Handy (390 px): 11 Seiten über CLS 0,1, Verlauf und Verbindungen am stärksten | Mittel | – (Messwerte, `docs/ux/karten/u34.md`) |
 | – | Test: Browsertest für „Übersteuert bis <Tag>“ am Kiosk (Nachtrag U1), samt Kreuzreview #44 mit Testsuite | Nit | – |
 | – | Hörtest mit VoiceOver: Ladehinweise, Dialoge, Popover (S6-Rest) | Mittel | – |
 
-U25–U33 sind **offen**, nichts davon behoben. Die Rohbilder `u1…u5-*.png` (Teil 1) sind **überholt** durch die
+U25–U34 sind **offen**, nichts davon behoben. Die Rohbilder `u1…u5-*.png` (Teil 1) sind **überholt** durch die
 `*-markiert.png`; sie bleiben nur als Rohmaterial im Ordner und gehören nicht mehr an eine Karte.
