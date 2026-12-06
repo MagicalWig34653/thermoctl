@@ -811,8 +811,6 @@
     "thermoctl/services/shadow_run.py": [
       "Heizen",
       "actuator",
-      "actuator",
-      "switch",
       "switch"
     ],
     "thermoctl/services/temperature_source_health.py": [

@@ -3,6 +3,10 @@
 Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 
+- **Regelweg ohne Kopien (Karte 7D71550E):** `zone_actuator_profiles`, `WIRED_INTEGRATIONS`, `EMERGENCY_STAGES` und
+  `previous_state` gibt es je einmal (Domäne bzw. `shadow_run`); `publishing`, `control_probe` und `shadow_run` lesen
+  sie dort. Verhalten unverändert. Test: `tests/test_regelweg_keine_kopien.py`, Entscheidung: `docs/entscheidungen.md`.
+
 - **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
   Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile

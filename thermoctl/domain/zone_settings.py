@@ -123,11 +123,8 @@ def control_parameters(session: Session, zone: Zone) -> ControlParameters:
 def zone_actuator_profiles(session: Session, zone: Zone) -> list[ActuatorProfile]:
     """Every device carrying the zone's ``actuator`` role, for the PI eligibility check.
 
-    Deliberately duplicated rather than imported from
-    ``services.shadow_run._pi_actuator_profiles``: that module holds the already-wired
-    control loop and CLAUDE.md asks that it stay untouched by this task, and this
-    query has to run for every adapter *before* PI is switched on, not just as part of
-    a control cycle. Keep both in step by hand if the zone/device schema changes.
+    The single query for this: the control loop (`services.shadow_run`) and the PI
+    eligibility check both use it.
     """
     actuator_role = session.scalar(select(DeviceRole).where(DeviceRole.code == "actuator"))
     if actuator_role is None:

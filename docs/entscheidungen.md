@@ -2,6 +2,20 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Regelweg ohne Kopien: Profilabfrage, Verdrahtungs- und Notstufenmenge einmal in der Domäne
+
+Entscheidung:
+- `shadow_run` nutzt `domain.zone_settings.zone_actuator_profiles`; die Kopie `_pi_actuator_profiles` ist weg.
+- `WIRED_INTEGRATIONS` steht nur in `domain/switch_commands.py`, `EMERGENCY_STAGES` nur in
+  `domain/emergency_operation.py`; `publishing`, `control_probe` und `shadow_run` lesen sie dort
+  (kein `_WIRED_INTEGRATIONS`/`_EMERGENCY_STAGES` mehr in den Diensten).
+- `shadow_run.previous_state` ist öffentlich (vorher `_previous_state`, von `control_probe` per Alias importiert).
+- Verhalten unverändert. Sperre: `tests/test_regelweg_keine_kopien.py` (jeder Name genau einmal, am Heimatort).
+
+Grund: Die alte Begründung für die Kopie („shadow_run bleibt unberührt“) galt nur für die Teilaufgabe, in der
+sie entstand. Drei von Hand gepflegte Kopien lassen Versand, Stellprobe und Schattenrechnung auseinanderlaufen,
+sobald jemand nur eine anpasst — das ist bei einer Heizungssteuerung ein stiller Regelfehler.
+
 ## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
 
 Entscheidung:

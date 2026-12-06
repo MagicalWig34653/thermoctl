@@ -98,6 +98,11 @@ STAGE_ERSATZQUELLE = "ersatzquelle"
 STAGE_NOTBETRIEB = "notbetrieb"
 STAGE_RUECKKEHRPRUEFUNG = "rueckkehrpruefung"
 
+# Stufen, in denen die Stellglieder der Zone nach der Notbetrieb-Vorrangtabelle
+# (Plan 1.4 Rang 3/4) statt über den gewöhnlichen Sollwert-/Hysteresepfad geführt werden.
+# Die einzige Definition: Schattenrechnung, Versand und Stellprobe lesen sie hier.
+EMERGENCY_STAGES = frozenset({STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG})
+
 KIND_WANDFUEHLER = "wandfuehler"
 KIND_ERSATZQUELLE = "ersatzquelle"
 
@@ -570,6 +575,7 @@ __all__ = [
     "REASON_RUECKKEHR_STARTET",
     "STAGE_ERSATZQUELLE",
     "STAGE_NORMAL",
+    "EMERGENCY_STAGES",
     "STAGE_NOTBETRIEB",
     "STAGE_RUECKKEHRPRUEFUNG",
     "TRIGGER_ALLE_QUELLEN",

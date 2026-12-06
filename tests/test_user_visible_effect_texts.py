@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from thermoctl.services.publishing import _WIRED_INTEGRATIONS
+from thermoctl.domain.switch_commands import WIRED_INTEGRATIONS
 
 ROOT = Path(__file__).resolve().parent.parent
 APPROVED_OCCURRENCES = ROOT / "tests/approved_physical_vocabulary.json"
@@ -436,7 +436,7 @@ def test_glossary_sentences_are_split_into_individually_reviewable_lines(
 
 def test_wired_integrations_forbid_a_blanket_denial_of_actuator_commands() -> None:
     """Catch the known semantic drift that exact-line approval cannot detect."""
-    if not _WIRED_INTEGRATIONS:
+    if not WIRED_INTEGRATIONS:
         return
     denials = [
         f"{path.relative_to(ROOT)}:{line_number}: {reviewed_line.strip()}"

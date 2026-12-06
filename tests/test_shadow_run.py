@@ -173,7 +173,7 @@ def test_missing_zone_frost_setpoint_does_not_leak_from_neighbouring_rows(
     assert shadow_run._frost_setpoint(session, target, settings) == Decimal("16.0")
 
 
-def test_previous_state_uses_only_the_target_zones_latest_uninterrupted_run(
+def testprevious_state_uses_only_the_target_zones_latest_uninterrupted_run(
     session: Session,
 ) -> None:
     create_settings(session)
@@ -198,10 +198,10 @@ def test_previous_state_uses_only_the_target_zones_latest_uninterrupted_run(
         ))
     session.flush()
 
-    assert shadow_run._previous_state(session, target.id, NOW) == (True, 30, True, "hysteresis")
+    assert shadow_run.previous_state(session, target.id, NOW) == (True, 30, True, "hysteresis")
 
 
-def test_empty_previous_state_does_not_leak_from_lower_or_higher_zone_ids(
+def test_emptyprevious_state_does_not_leak_from_lower_or_higher_zone_ids(
     session: Session,
 ) -> None:
     create_settings(session)
@@ -222,7 +222,7 @@ def test_empty_previous_state_does_not_leak_from_lower_or_higher_zone_ids(
         ))
     session.flush()
 
-    assert shadow_run._previous_state(session, target.id, NOW) == (False, None, None, None)
+    assert shadow_run.previous_state(session, target.id, NOW) == (False, None, None, None)
 
 
 def test_shadow_valve_protection_closes_on_schedule_without_claiming_actuation(
