@@ -5,13 +5,8 @@ ausschließlich Kacheln seiner eigenen Räume; ein fremder Raum taucht weder als
 Hover-Datum, Zählung noch als Fehlermeldung auf, und die Kachel-Route beantwortet eine fremde
 Zone wie eine nicht vorhandene. Geprüft wird, wie in `test_tenant_views.py`, auf Anzeigename
 **und** Id im gesamten HTML.
-
-Der zweite Teil sind die Texte: die Wohnungssicht spricht in Alltagssprache, ohne dass die Zahlen
-oder die Zeichnung andere wären als in der Anlagensicht.
 """
 
-import html as html_module
-import json
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -33,8 +28,6 @@ from thermoctl.domain.ui_profile import WebUiProfile
 from thermoctl.web.navigation import NAVIGATION_ITEMS, visible_navigation
 
 Client = Callable[[list[tuple[str, int | None]]], TestClient]
-
-BERLIN = "Europe/Berlin"
 
 
 def _room(session: Session, name: str, display: str, temperature: str) -> Zone:
@@ -61,16 +54,6 @@ def _wohnungen(session: Session) -> tuple[Zone, Zone, Zone]:
         _room(session, "fremdes-schlafzimmer", "Nachbars Schlafzimmer", "23.7"),
         _room(session, "mein-bad", "Bad Seeblick", "16.3"),
     )
-
-
-def _tile_ids(html: str) -> list[int]:
-    return [int(value) for value in re.findall(r'id="zone-history-(\d+)"', html)]
-
-
-def _hover(html: str) -> dict:
-    match = re.search(r"data-history-data='([^']*)'", html)
-    assert match is not None
-    return json.loads(html_module.unescape(match.group(1)))
 
 
 # -- Zonenisolation -----------------------------------------------------------------------
@@ -160,9 +143,6 @@ def test_the_plant_history_pages_show_no_tenant_notice(
     admin = client_als([("zone.read", None), ("zone.manage", None)])
     assert DRY_RUN_NOTICE not in admin.get("/zones/history").text
     assert DRY_RUN_NOTICE not in admin.get(f"/zones/{mine.id}/history").text
-
-
-# -- Zeitraum -----------------------------------------------------------------------------
 
 
 # -- Navigation ---------------------------------------------------------------------------
