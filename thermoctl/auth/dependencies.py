@@ -123,6 +123,9 @@ def current_principal(
     http_session = _resolve_session(session, cookie_value)
     if http_session is None:
         raise NotLoggedIn()
+    # For "which of these sessions is mine": resolving the cookie a second time would set
+    # the time stamp again, to be autoflushed where nobody meets the collision.
+    request.state.session_id = http_session.id
 
     user = session.get(User, http_session.user_id)
     if user is None or not user.is_active:

@@ -71,7 +71,7 @@ from thermoctl.domain.authz import (
     principal_for_token,
 )
 from thermoctl.domain.credentials.passwords import PasswordTooShort, verify_password
-from thermoctl.domain.credentials.sessions import COOKIE_NAME, resolve_session, revoke_all_sessions
+from thermoctl.domain.credentials.sessions import revoke_all_sessions
 from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.dashboard_templates import apply_template
 from thermoctl.domain.kiosk import KioskError, issue_kiosk_token, kiosk_scope
@@ -234,10 +234,9 @@ def _group_grants(session: Session, group_id: int) -> set[tuple[str, int | None]
     }
 
 
-def _running_session_id(request: Request, session: Session) -> int | None:
-    cookie = request.cookies.get(COOKIE_NAME)
-    running = resolve_session(session, cookie) if cookie else None
-    return running.id if running is not None else None
+def _running_session_id(request: Request) -> int:
+    """The session of this request, as `current_principal` resolved it."""
+    return int(request.state.session_id)
 
 
 def _validation(field: str, detail: str, code: str = "validation") -> RoomApiError:
@@ -1297,7 +1296,7 @@ async def change_own_password(
             set_password(
                 session, user, body.new_password,
                 actor_id=principal.user_id,
-                keep_session_id=_running_session_id(request, session),
+                keep_session_id=_running_session_id(request),
             )
     except PasswordTooShort as exc:
         raise _validation("new_password", str(exc), "password_too_short") from None
@@ -1312,7 +1311,7 @@ def list_sessions(
     principal: Annotated[Principal, Depends(current_principal)],
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> list[SessionOut]:
-    running = _running_session_id(request, session)
+    running = _running_session_id(request)
     rows = session.scalars(
         select(Session_)
         .where(
@@ -1347,7 +1346,7 @@ def revoke_other_sessions(
         # very moment, each meeting the rows the other just changed -- "try again", not a 500.
         with serialized_change(session):
             ended = revoke_all_sessions(
-                session, _uid(principal), keep_id=_running_session_id(request, session)
+                session, _uid(principal), keep_id=_running_session_id(request)
             )
             audit.record(
                 session, source="web", action="session.revoked_others", object_type="user",
@@ -1380,7 +1379,7 @@ def revoke_one_session(
             ):
                 # Fremde, beendete und unbekannte Sitzungen sind ununterscheidbar.
                 raise RoomApiError(404, "Sitzung nicht gefunden.", "not_found")
-            if entry.id == _running_session_id(request, session):
+            if entry.id == _running_session_id(request):
                 raise RoomApiError(
                     409,
                     "Das ist die Sitzung, mit der Sie gerade arbeiten -- dafür gibt es Abmelden.",

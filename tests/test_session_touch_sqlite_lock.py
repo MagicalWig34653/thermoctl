@@ -87,3 +87,18 @@ def test_the_time_stamp_is_written_on_the_next_free_request(
     before = _last_seen(engine)
     assert client.get("/ui-api/operation").status_code == 200
     assert _last_seen(engine) != before
+
+
+@pytest.mark.parametrize("path", ["/ui-api/account/sessions", "/ui-api/account"])
+def test_pages_that_look_at_the_session_again_load_too(
+    locked_app: tuple[TestClient, Engine], path: str
+) -> None:
+    client, engine = locked_app
+    with Session(engine) as writer:
+        writer.execute(text("UPDATE setting SET shadow_interval_seconds = 61"))
+        answer = client.get(path)
+        writer.rollback()
+
+    assert answer.status_code == 200, answer.text
+    if path.endswith("sessions"):
+        assert [entry["current"] for entry in answer.json()] == [True]
