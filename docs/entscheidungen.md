@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-07 · Sitzungs-Zeitstempel darf keinen Seitenaufruf scheitern lassen (Karte 9F3B53F3)
+
+Entscheidung: Kollidiert das Schreiben von `last_seen_at` bei jedem Versuch, wird die Sitzung noch
+einmal gelesen (widerrufen oder abgelaufen heißt weiter 401), der Zeitstempel verworfen und eine
+Warnung geloggt, statt 409 zu antworten. Grund: Er ist Beiwerk für die Sitzungsliste, kein Ablauf
+hängt daran. Der 500 aus U18 war derselbe Weg, bevor „database is locked“ als Kollision zählte
+(Karte 9C24BDA9); danach blieb eine 409, solange die Regelschleife die Sperre hielt. Verworfen:
+`BEGIN IMMEDIATE` oder Warten bei jeder Anfrage (siehe Eintrag SQLite-Sperre).
+
 ## 2026-12-04 · Anmeldemechanik liegt in `domain/credentials/`, `auth` ist nur noch der FastAPI-Teil
 
 Entscheidung: Passwort-Hashes, Geheimnisse, Sitzungen und API-Tokens (vorher

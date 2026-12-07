@@ -2,6 +2,11 @@
 
 Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Seiten laden trotz belegter SQLite-Datei (Karte 9F3B53F3, U18):** Kann die Anmeldung den
+  Zeitstempel „zuletzt gesehen“ nicht schreiben, weil gerade jemand anderes schreibt, lädt die
+  Seite trotzdem; der Zeitstempel kommt beim nächsten Aufruf, das Log sagt „Zeitstempel der
+  Sitzung nicht gespeichert“. Bearer-Token der REST-API sind davon nicht berührt und nicht geprüft.
+
 - **Anlagenbild am Handy (Karten 074D1B41 U4, 01A55B92 U10):** Ist die Fläche schmaler als die
   Zeichnung, stehen Fühler, Raum und Aktor untereinander (volle Schriftgröße, kein seitliches
   Rollen); wo nur wenig fehlt (1280 px, vorher Aktor angeschnitten), rücken die Spalten zusammen. Der Brückenstatus ist ein Hinweis statt einer Pille; Diagramm/Liste zeigt die Wahl mit

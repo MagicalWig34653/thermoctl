@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import re
+import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 
 import pytest
 from playwright.sync_api import Browser, Page, Route, expect
@@ -219,3 +222,26 @@ def test_room_list_error_uses_the_shared_error_block(empty_page: Page) -> None:
     empty_page.unroute("**/ui-api/rooms")
     state.get_by_role("button", name="Erneut versuchen").click()
     expect(empty_page.get_by_test_id("error-state")).to_have_count(0)
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize(("width", "height"), [(390, 844), (1280, 800)])
+def test_cluster_view_loads_while_the_database_is_being_written(
+    admin_page: Page, live_server: LiveServer, width: int, height: int, theme: str
+) -> None:
+    """U18: Ein anderer Schreiber hält die SQLite-Sperre, die Sitzung ist seit Minuten alt."""
+    admin_page.set_viewport_size({"width": width, "height": height})
+    admin_page.emulate_media(color_scheme=theme)  # type: ignore[arg-type]
+    path = live_server.database_url.removeprefix("sqlite:///")
+    with closing(sqlite3.connect(path, timeout=30, isolation_level=None)) as writer:
+        writer.execute("UPDATE session SET last_seen_at = datetime('now', '-10 minutes')")
+        writer.execute("BEGIN IMMEDIATE")
+        try:
+            with admin_page.expect_response("**/ui-api/operation") as loaded:
+                admin_page.goto("/app/system/verbund")
+            assert loaded.value.status == 200
+            expect(admin_page.get_by_test_id("cluster")).to_be_visible()
+            if shots := os.environ.get("THERMOCTL_SHOTS_DIR"):
+                admin_page.screenshot(path=f"{shots}/u18-verbund-nachher-{width}-{theme}.png")
+        finally:
+            writer.execute("ROLLBACK")
