@@ -5,9 +5,8 @@ import { AREAS, appPathOf } from '../src/lib/navigation.ts';
 import { COPY_FAILED, COPY_OK, copyText, type ClipboardEnv } from '../src/lib/operations/clipboard.ts';
 import { commandKind } from '../src/lib/devices/commands.ts';
 import { foldAll } from '../src/lib/devices/geometry.ts';
-import { formatWearDay } from '../src/lib/history/reports.ts';
+import { formatIsoDay } from '../src/lib/rooms/logic.ts';
 import { roomFieldsLocked } from '../src/lib/access/matrix.ts';
-import { createZonesClient } from '../src/lib/zones/client.ts';
 import { roomShortcuts } from '../src/lib/zones/logic.ts';
 
 const env = (over: Partial<ClipboardEnv> = {}): ClipboardEnv & { copied: string[] } => {
@@ -59,7 +58,7 @@ test('Schaltprotokoll: Art je Eintrag', () => {
 });
 
 test('Relaisverschleiß: Datum deutsch', () => {
-  assert.equal(formatWearDay('2026-10-16'), '16.10.2026');
+  assert.equal(formatIsoDay('2026-10-16'), '16.10.2026');
 });
 
 test('Gerätekarte: alle ein- und ausklappen', () => {
@@ -105,13 +104,3 @@ test('Räume-Liste: Sprunglinks nur zu sichtbaren Ansichten', () => {
   assert.deepEqual(roomShortcuts([], 1), []);
 });
 
-test('Räume: Sortierwerte kommen von /ui-api/room-orders', async () => {
-  const calls: string[] = [];
-  const fakeFetch = (async (url: string) => {
-    calls.push(url);
-    return new Response(JSON.stringify({ rooms: [{ id: 1, sort_order: 3 }] }), { status: 200 });
-  }) as unknown as typeof fetch;
-  const api = createApi({ fetch: fakeFetch, prefix: '/p', cookies: () => '' });
-  assert.deepEqual(await createZonesClient(api).orders(), { rooms: [{ id: 1, sort_order: 3 }] });
-  assert.deepEqual(calls, ['/p/ui-api/room-orders']);
-});

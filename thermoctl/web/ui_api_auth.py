@@ -76,7 +76,9 @@ def login_options() -> LoginOptionsOut:
 
 
 @router.get("/setup")
-def setup_status(session: Annotated[Session, Depends(get_session)]) -> JSONResponse:
+def setup_status(
+    session: Annotated[Session, Depends(get_session, scope="function")],
+) -> JSONResponse:
     """Ist die Ersteinrichtung offen? 404 sobald ein Benutzer existiert."""
     if not setup_needed(session):
         return _closed()
@@ -85,7 +87,7 @@ def setup_status(session: Annotated[Session, Depends(get_session)]) -> JSONRespo
 
 @router.post("/setup")
 def setup(
-    body: SetupIn, session: Annotated[Session, Depends(get_session)]
+    body: SetupIn, session: Annotated[Session, Depends(get_session, scope="function")]
 ) -> JSONResponse:
     """Schließt die Einrichtung ab (`run_setup`); Feldfehler mit `field`.
 

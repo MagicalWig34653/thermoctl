@@ -133,7 +133,7 @@ def test_g_humidity_presence_and_unknown_values_have_no_zone_target(session: Ses
         port = ports[f"dev-{sensor.id}-{code}"]
         for target in zone_ports:
             assert not can_connect(port, target, []).ok, (code, target.slot)
-    # Keine Zonenstelle nimmt Luftfeuchte oder Anwesenheit an: Nur Temperatur, Kontakt, Heizbefehl (Sollwert und Raumtemperatur sind Ausgänge).
+    # Keine Zonenstelle nimmt Luftfeuchtigkeit oder Anwesenheit an: Nur Temperatur, Kontakt, Heizbefehl (Sollwert und Raumtemperatur sind Ausgänge).
     assert {p.kind for p in zone_ports} == {"temperature", "contact", "command"}
 
 

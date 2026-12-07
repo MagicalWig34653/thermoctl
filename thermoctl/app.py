@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 from starlette.datastructures import MutableHeaders, QueryParams
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.routing import Mount, Route
@@ -27,6 +27,7 @@ from thermoctl.api.routes import router as api_router
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME
 from thermoctl.auth.dependencies import NotLoggedIn, StalePage
 from thermoctl.config import Settings, get_settings
+from thermoctl.db.background import database_worker, run_database, run_sql
 from thermoctl.db.base import utcnow
 from thermoctl.db.engine import create_engine_from_settings, session_factory, session_scope
 from thermoctl.db.models.credential import SetupToken
@@ -44,6 +45,7 @@ from thermoctl.domain.modes import DomainError, update_setpoints
 from thermoctl.domain.remote_control import (
     RemoteControlError,
     boost,
+    refuse_if_locked,
     set_setpoint,
     set_temporary_setpoint,
 )
@@ -55,7 +57,7 @@ from thermoctl.domain.zone_settings import (
     set_parameter,
 )
 from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
-from thermoctl.integrations.actuators import control_armed_at_startup
+from thermoctl.integrations.actuators import MqttPublisher, control_armed_at_startup
 from thermoctl.integrations.forecast import ForecastCache
 from thermoctl.integrations.meross import UrllibJsonTransport
 from thermoctl.integrations.mqtt.client import MqttClient
@@ -182,6 +184,9 @@ def _apply(session: Session, zone: Zone, command: Command) -> None:
         # to cancel is not a rejected command.
         cancel_override(session, zone)
     elif command.kind == "mode" and command.mode_id and command.temperature is not None:
+        # Auch das Rad je Modus gehört zur Sperre: in Aus und Notbetrieb schreibt von außen
+        # keine Temperatur (`adjustment_lock`).
+        refuse_if_locked(session, zone)
         update_setpoints(
             session, zone, {command.mode_id: command.temperature},
             user_id=None, source="system",
@@ -203,14 +208,22 @@ async def _handle_command(
     app: FastAPI, settings: Settings, topic: str, payload: bytes
 ) -> None:
     """One command in its own session -- executed, then its zone's state reported back."""
-    with session_scope(app.state.session_factory) as session:
+    await run_database(lambda: _command_transaction(
+        app.state.session_factory, getattr(app.state, "publisher", None), settings, topic, payload
+    ))
+
+
+async def _command_transaction(
+    factory: sessionmaker[Session], publisher: MqttClient | None,
+    settings: Settings, topic: str, payload: bytes,
+) -> None:
+    with session_scope(factory) as session:
         zone = _execute_command(session, topic, payload, settings)
         # Respond immediately, still in the same session. The climate card in Home
         # Assistant is not optimistic: it waits for the state and shows the old one
         # until then. If it only arrived on the next control cycle, the mode just
         # chosen would jump back for a minute -- to the user it looked as if the
         # operating mode could not be changed.
-        publisher = getattr(app.state, "publisher", None)
         # In an Aktiv-Bereitschafts-Verbund both instances receive the same
         # inbound command (each subscribes under its own MQTT client id --
         # docs/self-hosting.md) and both are free to apply it: a command like
@@ -311,30 +324,37 @@ async def _process_mqtt_message(
                 app.state.bridge_down_since = received_at
             if health is not None:
                 health.coordinator_changed(reachable)
-    setting_row: Setting | None = None
-    with session_scope(app.state.session_factory) as session:
-        process_message(
-            session,
-            topic,
-            payload,
-            base=base,
-            received_at=received_at,
-            device_names=settings.z2m_external_devices if external else None,
-            device_prefix=settings.external_zigbee_device_prefix() if external else "",
-        )
-        if notice is not None:
-            setting_row = session.get(Setting, 1)
-            audit_notice(session, notice, setting_row)
+    notify = await run_sql(
+        _ingest_transaction, app.state.session_factory, topic, payload, base=base,
+        received_at=received_at, notice=notice,
+        device_names=settings.z2m_external_devices if external else None,
+        device_prefix=settings.external_zigbee_device_prefix() if external else "",
+    )
     if (
         trimmed.kind == MessageKind.DEVICE_STATE
         and trimmed.device_name is not None
         and not external
     ):
         await _send_display_values(app, trimmed.device_name, base, received_at)
-    if notice is not None and (
-        setting_row is None or notice_enabled(notice.kind, setting_row)
-    ):
+    if notice is not None and notify:
         await deliver(app.state.session_factory, settings, notice)
+
+
+def _ingest_transaction(
+    factory: sessionmaker[Session], topic: str, payload: bytes, *,
+    base: str, received_at: datetime, notice: FaultNotice | None,
+    device_names: tuple[str, ...] | None, device_prefix: str,
+) -> bool:
+    with session_scope(factory) as session:
+        process_message(
+            session, topic, payload, base=base, received_at=received_at,
+            device_names=device_names, device_prefix=device_prefix,
+        )
+        if notice is None:
+            return False
+        setting_row = session.get(Setting, 1)
+        audit_notice(session, notice, setting_row)
+        return setting_row is None or notice_enabled(notice.kind, setting_row)
 
 
 async def _send_display_values(app: FastAPI, name: str, base: str, now: datetime) -> None:
@@ -349,7 +369,15 @@ async def _send_display_values(app: FastAPI, name: str, base: str, now: datetime
     state: PublicationState | None = getattr(app.state, "publication_state", None)
     if publisher is None or state is None:
         return
-    with session_scope(app.state.session_factory) as session:
+    factory = app.state.session_factory
+    await run_database(lambda: _display_transaction(factory, publisher, state, name, base, now))
+
+
+async def _display_transaction(
+    factory: sessionmaker[Session], publisher: MqttPublisher, state: PublicationState,
+    name: str, base: str, now: datetime,
+) -> None:
+    with session_scope(factory) as session:
         device_id = reporting_device_id(session, name)
         if device_id is None or not cluster.is_leader(session, holder=cluster.instance_id()):
             return
@@ -464,7 +492,19 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     # enforced at runtime, on every send, by `switching_allowed` itself.
     with session_scope(app.state.session_factory) as session:
         app.state.sending_allowed = control_armed_at_startup(session)
+    async with database_worker(), _background_lifespan(
+        app, settings, health, local_zigbee, require_local_coordinator
+    ):
+        yield
+
+
+@asynccontextmanager
+async def _background_lifespan(
+    app: FastAPI, settings: Settings, health: GatewayHealth | None,
+    local_zigbee: bool, require_local_coordinator: bool,
+) -> AsyncIterator[None]:
     background_tasks: list[asyncio.Task[None]] = []
+    app.state.detached_database_tasks = set()
     if settings.mqtt_enabled:
         def primary_disconnected() -> None:
             if health is not None:
@@ -526,14 +566,17 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                 )
             yield
     finally:
-        # Cancel and wait, not just cancel: otherwise a task that is currently stuck
-        # in an ongoing database operation could prevent the process from exiting --
-        # every restart of the container would become a test of patience.
+        # Stop new control and ingest work, then drain detached jobs before
+        # releasing the claim and closing the database worker.
         for task in background_tasks:
             task.cancel()
         for task in background_tasks:
             with contextlib.suppress(asyncio.CancelledError):
                 await task
+        detached = tuple(app.state.detached_database_tasks)
+        for task in detached:
+            task.cancel()
+        await asyncio.gather(*detached, return_exceptions=True)
         if _shadow_loop_needed(settings):
             # A graceful shutdown releases the claim immediately instead of
             # leaving a standby to sit out the full takeover timeout for no
@@ -541,8 +584,12 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             # which a crash never gets the chance to say. Only meaningful for
             # an instance whose shadow loop actually ran in the first place;
             # nothing here for one that never competed for the claim at all.
-            with session_scope(app.state.session_factory) as session:
-                cluster.release(session, holder=cluster.instance_id())
+            await run_sql(_release_leadership, app.state.session_factory)
+
+
+def _release_leadership(factory: sessionmaker[Session]) -> None:
+    with session_scope(factory) as session:
+        cluster.release(session, holder=cluster.instance_id())
 
 
 # The header Home Assistant Core's own Ingress proxy sets on every request it

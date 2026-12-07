@@ -98,6 +98,10 @@ STAGE_ERSATZQUELLE = "ersatzquelle"
 STAGE_NOTBETRIEB = "notbetrieb"
 STAGE_RUECKKEHRPRUEFUNG = "rueckkehrpruefung"
 
+# Stages in which a zone's actuators follow the Notbetrieb plan instead of the ordinary
+# setpoint/hysteresis path. The single definition for shadow_run, publishing, control_probe.
+EMERGENCY_STAGES = frozenset({STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG})
+
 KIND_WANDFUEHLER = "wandfuehler"
 KIND_ERSATZQUELLE = "ersatzquelle"
 

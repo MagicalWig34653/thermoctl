@@ -585,8 +585,10 @@ def test_zone_scoped_permission_can_be_selected_without_widening(
     assert ("zone.read", zone.id) in offered
     assert ("zone.read", None) not in offered
     assert ("setpoint.write", None) in offered
-    # Die Vorlagen bieten nur anlagenweit gehaltene Rechte an -- nie das zonengebundene.
-    assert all("zone.read" not in codes for codes in body["presets"].values())
+    # Nur lesen / Lesen und ändern bieten allein anlagenweit gehaltene Rechte an. Die
+    # Vorlage „Mieter“ ist für raumbeschränkte Konten und nennt auch die.
+    assert "zone.read" not in body["presets"]["read_only"] + body["presets"]["read_write"]
+    assert body["presets"]["tenant"] == ["zone.read"]
 
     issued = _call(
         client,

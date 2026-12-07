@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { onMount, tick } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
@@ -56,7 +58,7 @@
     solar_setback_max_k: 'sun', solar_gain_factor: 'sun',
     valve_protection_enabled: 'valve', valve_protection_interval_days: 'valve', valve_protection_duration_minutes: 'valve',
     pi_enabled: 'pi', pi_confirm: 'pi', pi_gain_per_k: 'pi', pi_integral_time_minutes: 'pi', pi_min_on_seconds: 'pi', pi_min_off_seconds: 'pi',
-    pi_surplus_decay_factor: 'pi', pi_integral_separation_k: 'pi', pi_feedforward_enabled: 'pi', pi_feedforward_gain: 'pi', pi_feedforward_smoothing_hours: 'pi',
+    pi_surplus_decay_factor: 'pi', pi_integral_separation_k: 'pi', pi_feedforward_enabled: 'pi', pi_pulse_guard_enabled: 'pi', pi_feedforward_gain: 'pi', pi_feedforward_smoothing_hours: 'pi',
     window_temp_drop_detection_enabled: 'window',
     fault_notifications_enabled: 'notify',
     sensor_failure_enabled: 'emergency', sensor_failure_profile_id: 'emergency', sensor_failure_emergency_setpoint_c: 'emergency',
@@ -120,12 +122,9 @@
   <section class="rounded-xl border bg-card p-4" aria-labelledby="rt-title" data-testid="room-technik">
     <h2 id="rt-title" class="mb-1 text-base">Raumtechnik</h2>
     {#if loading && !params}
-      <p class="mb-0 text-sm text-muted-foreground" role="status">Lade …</p>
+      <LoadingState />
     {:else if loadFailure && !params}
-      <div class="space-y-2">
-        <Notice tone="error">{loadFailure.message}</Notice>
-        <Button variant="outline" size="sm" onclick={load}>Erneut laden</Button>
-      </div>
+      <ErrorState message={loadFailure.message} onretry={load} />
     {:else if params && draft}
       <p class="mb-3 text-sm text-muted-foreground" data-testid="inherit-explanation">
         Regelwerte dieses Raums. <strong class="font-semibold text-foreground">Erbt</strong> heißt: Das Feld ist leer, der Raum übernimmt den Wert der Anlage (oder die Vorgabe, wenn die Anlage keinen setzt).
@@ -189,6 +188,7 @@
             <NumField id={idOf('pi_min_off_seconds')} label="Mindest-Ausschaltdauer" unit="s" inputmode="numeric" bind:value={draft.pi.min_off_seconds} hint={range(params.pi.limits.pi_min_off_seconds)} error={err('pi_min_off_seconds')} />
             <NumField id={idOf('pi_surplus_decay_factor')} label="Abbau des Integralanteils bei Überschuss" help="pi_surplus_decay" bind:value={draft.pi.surplus_decay_factor} hint={`${range(params.pi.limits.pi_surplus_decay_factor)}. 1 = unveränderter Abbau, 0 = kein Abbau, solange die Raumtemperatur über dem Sollwert liegt. Bei 0 kann der Integralanteil im Messrauschen nur steigen; kleine Werte sind vorsichtiger.`} error={err('pi_surplus_decay_factor')} />
             <NumField id={idOf('pi_integral_separation_k')} label="Integraltrennung" unit="K" help="pi_integral_separation" bind:value={draft.pi.integral_separation_k} hint={`${range(params.pi.limits.pi_integral_separation_k)}. 0 = aus.`} error={err('pi_integral_separation_k')} />
+            <ToggleRow id={idOf('pi_pulse_guard_enabled')} label="Impulsschutz" description="Kein neuer Heizimpuls, sobald der Raum 0,1 °C über dem Sollwert liegt; kurze Impulse werden zu wenigen längeren zusammengefasst. Standard: aus." help="pi_pulse_guard" bind:checked={draft.pi.pulse_guard_enabled} error={err('pi_pulse_guard_enabled')} />
             <div class="space-y-4 rounded-lg border border-dashed p-3" data-testid="pi-feedforward">
               <ToggleRow id={idOf('pi_feedforward_enabled')} label="Vorsteuerung mit Außentemperatur" description="Addiert zum Tastgrad einen Anteil aus der Differenz von Sollwert und geglätteter Außentemperatur. Standard: aus." help="pi_feedforward" bind:checked={draft.pi.feedforward_enabled} error={err('pi_feedforward_enabled')} />
               <NumField id={idOf('pi_feedforward_gain')} label="Vorsteuerung: Faktor" unit="je K" disabled={!draft.pi.feedforward_enabled} bind:value={draft.pi.feedforward_gain} hint={range(params.pi.limits.pi_feedforward_gain)} error={err('pi_feedforward_gain')} />

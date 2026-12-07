@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
 from thermoctl.db.models.lookup import OperatingMode
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain.authz import has_permission, visible_zones
+from thermoctl.domain.authz import visible_zones
 from thermoctl.domain.glossary import AREAS, default_glossary
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.principal import Principal
@@ -52,8 +52,8 @@ from thermoctl.domain.zones import (
     zone_dependencies,
 )
 from thermoctl.web.shared.report import submit_report
-from thermoctl.web.ui_api_operations import Number, _forbidden, _need, _text
-from thermoctl.web.ui_api_rooms import NamedOut, RoomApiError, _RoomsRoute, _visible_zone
+from thermoctl.web.ui_api_operations import Number, _forbidden, _need, _need_zone_manage, _text
+from thermoctl.web.ui_api_rooms import NamedOut, RoomApiError, _RoomsRoute
 
 router = APIRouter(
     prefix="/ui-api",
@@ -62,7 +62,7 @@ router = APIRouter(
     route_class=_RoomsRoute,
 )
 
-Sess = Annotated[Session, Depends(get_session)]
+Sess = Annotated[Session, Depends(get_session, scope="function")]
 Prin = Annotated[Principal, Depends(current_principal)]
 
 NAME_LIMIT = 64
@@ -89,17 +89,6 @@ class RoomFormOptionsOut(BaseModel):
     display_name_limit: int
     #: `null` beim Anlegen.
     room: RoomFormOut | None
-
-
-class RoomOrderOut(BaseModel):
-    id: int
-    sort_order: int
-
-
-class RoomOrdersOut(BaseModel):
-    """Sortierwert je sichtbarem Raum, in der Reihenfolge der Räume-Liste."""
-
-    rooms: list[RoomOrderOut]
 
 
 class DeleteImpactOut(BaseModel):
@@ -247,14 +236,6 @@ def _room_form(zone: Zone) -> RoomFormOut:
     )
 
 
-def _manageable_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
-    """Sichtbar (`zone.read`, sonst 404), dann `zone.manage` dieser Zone und Anlagensicht."""
-    zone = _visible_zone(session, principal, zone_id)
-    if not has_permission(principal, "zone.manage", zone.id):
-        raise _forbidden()
-    return zone
-
-
 # -- Räume --------------------------------------------------------------------------------
 
 
@@ -267,7 +248,7 @@ def room_form(
     if zone_id is None:
         _need(principal, "zone.manage")
     else:
-        zone = _manageable_zone(session, principal, zone_id)
+        zone = _need_zone_manage(session, principal, zone_id)
     return RoomFormOptionsOut(
         operating_modes=[
             NamedOut(code=kind.code, label=kind.label)
@@ -276,17 +257,6 @@ def room_form(
         name_limit=NAME_LIMIT,
         display_name_limit=DISPLAY_NAME_LIMIT,
         room=_room_form(zone) if zone is not None else None,
-    )
-
-
-@router.get("/room-orders")
-def room_orders(principal: Prin, session: Sess) -> RoomOrdersOut:
-    """Sortierwert der sichtbaren Räume (Anlagensicht, `zone.read`) für die Räume-Liste."""
-    return RoomOrdersOut(
-        rooms=[
-            RoomOrderOut(id=zone.id, sort_order=zone.sort_order)
-            for zone in visible_zones(session, principal, "zone.read")
-        ]
     )
 
 
@@ -315,7 +285,7 @@ def create_room(body: RoomCreateIn, principal: Prin, session: Sess) -> RoomFormO
 @router.put("/rooms/{zone_id}")
 def save_room(zone_id: int, body: RoomUpdateIn, principal: Prin, session: Sess) -> RoomFormOut:
     """Raum speichern (`domain.zones.update_zone`)."""
-    zone = _manageable_zone(session, principal, zone_id)
+    zone = _need_zone_manage(session, principal, zone_id)
     sent = body.model_fields_set
     name = _checked_name(body.name or "") if "name" in sent else zone.name
     display_name = (
@@ -350,7 +320,7 @@ def save_room(zone_id: int, body: RoomUpdateIn, principal: Prin, session: Sess) 
 @router.get("/rooms/{zone_id}/delete-impact")
 def room_delete_impact(zone_id: int, principal: Prin, session: Sess) -> DeleteImpactOut:
     """Was beim Löschen mitverschwindet (`domain.zones.zone_dependencies`)."""
-    zone = _manageable_zone(session, principal, zone_id)
+    zone = _need_zone_manage(session, principal, zone_id)
     found = zone_dependencies(session, zone.id)
     return DeleteImpactOut(
         id=zone.id,
@@ -367,7 +337,7 @@ def room_delete_impact(zone_id: int, principal: Prin, session: Sess) -> DeleteIm
 @router.delete("/rooms/{zone_id}")
 def delete_room(zone_id: int, principal: Prin, session: Sess) -> DeletedOut:
     """Raum löschen (`domain.zones.delete_zone`); die Bestätigung ist Sache der Oberfläche."""
-    zone = _manageable_zone(session, principal, zone_id)
+    zone = _need_zone_manage(session, principal, zone_id)
     deleted_id = zone.id
     delete_zone(session, zone, principal)
     return DeletedOut(id=deleted_id, deleted=True)

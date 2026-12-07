@@ -9,7 +9,7 @@
     foldAll, matchesSearch, nodeHeight, nodeRects, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
     type Placement, type Point, type View,
   } from '$lib/devices/geometry';
-  import { drawnLines, nodeDeviceId, portIndex, rejectionReason, valvesOfDevice, zoneName } from '$lib/devices/map-logic';
+  import { drawnLines, nodeDeviceId, portIndex, portLabel, rejectionReason, valvesOfDevice, zoneName } from '$lib/devices/map-logic';
   import type { DevicesClient } from '$lib/devices/client';
   import { LayoutSync, type SyncState } from '$lib/devices/layout';
   import { loadPrefs, savePrefs, type MapPrefs } from '$lib/devices/storage';
@@ -559,7 +559,7 @@
                 d={curvePath(a, b)}
                 onclick={() => { selectedLine = line.id; confirmDisconnect = false; }}
                 onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectedLine = line.id; confirmDisconnect = false; } }}
-              />
+              ><title>{line.title}</title></path>
             </g>
           {/if}
         {/each}
@@ -600,7 +600,7 @@
               {#each list as port, i (port.id)}
                 {@const state = portState(port)}
                 <div class="dm-row" data-dir={port.direction} data-technical={port.technical} style:top={`${HEAD_H + i * ROW_H}px`}>
-                  <span class="dm-label" title={port.tooltip || port.label}>{port.label}</span>
+                  <span class="dm-label" title={port.tooltip || port.label}>{portLabel(port, technical)}</span>
                   <button
                     type="button"
                     class="dm-port {kindClass(port.kind)}"
@@ -625,6 +625,18 @@
           </section>
         {/if}
       {/each}
+      <!-- Eine Linie zwischen zwei Kacheln derselben Spalte (etwa Fühler → Anzeige) läuft hinter
+           den Kacheln und wäre unsichtbar: dieselben Kurven noch einmal gestrichelt darüber,
+           ohne Zeiger und ohne Vorlesetext (die Linie selbst trägt beides). -->
+      <svg class="dm-wires dm-wires-over" aria-hidden="true">
+        {#each lines as line (line.id)}
+          {@const a = anchorOf[line.out]}
+          {@const b = anchorOf[line.in]}
+          {#if a && b}
+            <g class={kindClass(line.kind)}><path class="dm-wire-ghost" data-line={line.id} d={curvePath(a, b)} /></g>
+          {/if}
+        {/each}
+      </svg>
     </div>
     <div class="dm-hud">
       {#if actions.notice}
@@ -655,6 +667,9 @@
     <div class="grid gap-2 rounded-xl border bg-card p-3 sm:flex sm:items-center sm:justify-between" data-testid="line-panel">
       <div class="min-w-0">
         <p class="m-0 font-medium">{selected.title}</p>
+        {#if selected.display_status}
+          <p class="m-0 text-sm" data-testid="line-display-status" data-state={selected.display_status.state}>{selected.display_status.text}</p>
+        {/if}
         <p class="m-0 text-sm text-muted-foreground">
           {selected.editable ? 'Beim Lösen kann sich die Betriebsart eines Ventils ändern; der Server meldet das Ergebnis.' : 'Diese Verbindung kannst du nicht ändern.'}
         </p>

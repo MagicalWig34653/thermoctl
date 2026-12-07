@@ -54,6 +54,7 @@ from thermoctl.domain.pi_control import (
     INTEGRATOR_HOLD,
     INTEGRATOR_RESET,
     INTEGRATOR_SET,
+    PULSE_GUARD_SURPLUS_K,
     RESET_REASON_ARMING,
     RESET_REASON_FROST,
     RESET_REASON_INVALID_STATE,
@@ -62,7 +63,6 @@ from thermoctl.domain.pi_control import (
     RESET_REASON_SENSOR_FAILURE,
     RESET_REASON_VALVE_PROTECTION,
     RESET_REASON_WINDOW_OPEN,
-    ActuatorProfile,
     ModulatorState,
     PiCycleInput,
     PiCycleOutput,
@@ -91,6 +91,7 @@ from thermoctl.domain.zone_settings import (
     ControlParameters,
     control_parameters,
     on_off_actuators_only,
+    zone_actuator_profiles,
 )
 from thermoctl.services.emergency_prior import entry_prior_hint
 from thermoctl.services.ingest import zone_room_temperature, zone_sensor_device_ids
@@ -132,7 +133,7 @@ def _frost_setpoint(session: Session, zone: Zone, settings: Setting) -> Decimal:
     return value if value is not None else _FROST_DEFAULT
 
 
-def _previous_state(
+def previous_state(
     session: Session, zone_id: int, now: datetime
 ) -> tuple[bool, int | None, bool | None, str | None]:
     """`heizt_gerade` and `seit_s` from the chain of this zone's own past decisions.
@@ -242,13 +243,13 @@ def _seed_recovery_phase_marker(session: Session, zone: Zone, now: datetime) -> 
     Notbetrieb darf den tatsächlich zuletzt gesendeten Relaiszustand nicht
     verletzen.
 
-    `_previous_state()` liest ausschließlich `shadow_decision` -- die während
+    `previous_state()` liest ausschließlich `shadow_decision` -- die während
     `notbetrieb`/`rueckkehrpruefung` unverändert simuliert weiterlief
     (Auftrag 7a: die Zonenentscheidung bleibt exakt `decide()`s eigene
     Antwort), während das reale Relais in genau dieser Zeit vom
     Notbetriebstakt geschaltet wurde (Auftrag 7b, `services/publishing.py`)
     -- zwei unabhängige Zeitlinien. Ohne Korrektur würde der erste reguläre
-    Zyklus nach der Rückkehr `_previous_state()`s simulierte (und unter
+    Zyklus nach der Rückkehr `previous_state()`s simulierte (und unter
     Umständen falsche) Vorstellung von "schon lange gehalten" oder "gerade
     erst umgeschaltet" übernehmen, nicht die reale.
 
@@ -263,7 +264,7 @@ def _seed_recovery_phase_marker(session: Session, zone: Zone, now: datetime) -> 
     natürlichen `decide()`-Ergebnis desselben Zyklus (das denselben
     `decided_at`, aber eine höhere `id` bekommt und deshalb als
     `_latest_decision()`s Antwort unverändert gewinnt -- diese Zeile
-    beeinflusst nur, was `_previous_state()` beim *nächsten* Aufruf als
+    beeinflusst nur, was `previous_state()` beim *nächsten* Aufruf als
     Historie vorfindet): `held_for_s` beginnt dadurch konservativ bei 0 ab
     `now`, nie mit mehr Anrechnung als real erreicht -- die Mindestdauer wird
     dadurch nie zu früh als erfüllt behandelt, höchstens strenger als nötig.
@@ -1046,55 +1047,6 @@ def _apply_emergency_actuators(
 # --------------------------------------------------------------------------- #
 
 
-def _pi_actuator_profiles(session: Session, zone: Zone) -> list[ActuatorProfile]:
-    """Every device carrying the zone's `actuator` role -- self-regulating or not.
-
-    `domain.switch_commands.switch_commands()`/`thermostat_commands()` already
-    filter self-regulating devices out of their own results; `pi_eligible()` needs to
-    see them anyway, because its verdict is device-accurate rather than zone-wide
-    (the "Feststehender Zuschnitt" section of the PI specification, as amended): a
-    self-regulating valve never receives PI's `heating` decision at all, so
-    `pi_eligible()` has to know a profile is self-regulating in order to *skip* it,
-    not reject the zone for it -- while a non-self-regulating thermostat-capable
-    actuator still must reject the zone, since `thermostat_commands()` would turn
-    PI's decision into a setpoint jump. Handing over only the already-narrowed
-    switch actuators would hide exactly the distinction `pi_eligible()` needs to
-    draw.
-    """
-    actuator_role = session.scalar(select(DeviceRole).where(DeviceRole.code == "actuator"))
-    if actuator_role is None:
-        return []
-    switch = session.scalar(select(DeviceCapability).where(DeviceCapability.code == "switch"))
-    thermostat = session.scalar(
-        select(DeviceCapability).where(DeviceCapability.code == "thermostat")
-    )
-    rows = session.execute(
-        select(ZoneDevice.device_id, ZoneDevice.thermostat_mode).where(
-            ZoneDevice.zone_id == zone.id,
-            ZoneDevice.device_role_id == actuator_role.id,
-        )
-    )
-    profiles: list[ActuatorProfile] = []
-    for device_id, thermostat_mode in rows:
-        capability_ids = set(
-            session.scalars(
-                select(DeviceCapabilityLink.capability_id).where(
-                    DeviceCapabilityLink.device_id == device_id
-                )
-            )
-        )
-        profiles.append(
-            ActuatorProfile(
-                thermostat_mode=thermostat_mode,
-                has_switch_capability=switch is not None and switch.id in capability_ids,
-                has_thermostat_capability=(
-                    thermostat is not None and thermostat.id in capability_ids
-                ),
-            )
-        )
-    return profiles
-
-
 def _pi_setpoint_context_key(
     setpoint: Setpoint, override: ZoneOverride | None, vacation: Vacation | None
 ) -> str:
@@ -1533,7 +1485,7 @@ def _hysteresis_phase_still_holding(
     would otherwise decide -- not stored anywhere, so there is nothing to
     silently go stale or get erased.
 
-    `phase_started_by` is `_previous_state()`'s fourth value: the
+    `phase_started_by` is `previous_state()`'s fourth value: the
     `effective_controller` of the earliest `shadow_decision` row in the
     currently held run -- the exact same row `held_for_s` itself already comes
     from, so this needs no new column and no migration. `None` means no history
@@ -1724,7 +1676,7 @@ def _pi_outcome_core(
         return decision.heating, None, fields
 
     eligibility = pi_eligible(
-        _pi_actuator_profiles(session, zone),
+        zone_actuator_profiles(session, zone),
         control_cycle_seconds=settings.shadow_interval_seconds,
         pi_min_on_seconds=parameter.pi_min_on_seconds,
         pi_min_off_seconds=parameter.pi_min_off_seconds,
@@ -1882,6 +1834,11 @@ def _pi_outcome_core(
             feedforward_duty=_zone_feedforward_duty(
                 session, settings, parameter, setpoint.temperature_c, now
             ),
+            surplus_block_k=(
+                PULSE_GUARD_SURPLUS_K if parameter.pi_pulse_guard_enabled else None
+            ),
+            live_duty=parameter.pi_pulse_guard_enabled,
+            pulse_credit=parameter.pi_pulse_guard_enabled,
         ),
     )
     _write_pi_state(state, output, now)
@@ -2074,11 +2031,11 @@ def _process_zone(
     # this (bitgenau today's behaviour, the plan's explicit regression
     # requirement).
     #
-    # Deliberately computed *before* `_previous_state()` below (Blocker 1,
+    # Deliberately computed *before* `previous_state()` below (Blocker 1,
     # Hauptsession-Vorgabe nach Auftrag 7b, Grundsatz 7): the one cycle an
     # episode ends (`events.episode_ended`), `_seed_recovery_phase_marker`
     # must get the chance to seed a protective `ShadowDecision` row *before*
-    # `_previous_state()` reads this zone's history for this exact cycle --
+    # `previous_state()` reads this zone's history for this exact cycle --
     # otherwise the Mindestschaltdauer-Prüfung (`decide()` Regel 5) would see
     # only the simulated hysteresis history that ran, unaware of Notbetrieb,
     # throughout the whole episode, not the real relay state the
@@ -2105,7 +2062,7 @@ def _process_zone(
         if sensor_failure_outcome.stage_output.events.episode_ended:
             _seed_recovery_phase_marker(session, zone, now)
 
-    heating_now, held_for_s, previous_would_heat, phase_started_by = _previous_state(
+    heating_now, held_for_s, previous_would_heat, phase_started_by = previous_state(
         session, zone.id, now
     )
     setpoint_c, setpoint_reason, solar_setback_k = _with_solar_setback(
@@ -2228,10 +2185,7 @@ def _process_zone(
             )
         )
 
-    if sensor_failure_outcome is not None and sf_stage in (
-        emergency_operation.STAGE_NOTBETRIEB,
-        emergency_operation.STAGE_RUECKKEHRPRUEFUNG,
-    ):
+    if sensor_failure_outcome is not None and sf_stage in emergency_operation.EMERGENCY_STAGES:
         # Plan 1.4 Rang 3/4 -- persists the per-actuator handover/Takt plan
         # (`actuator_decision`/`actuator_emergency_state`, `simulated=True`)
         # for Auftrag 7b to read later, but **must not** touch

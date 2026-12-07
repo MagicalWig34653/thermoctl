@@ -135,7 +135,7 @@ def _conflict(exc: TemplateError) -> RoomApiError:
 def read_user_dashboard(
     user_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     _admin(principal, "user.manage")
     return _read(session, _target(session, user_id))
@@ -146,7 +146,7 @@ def save_user_dashboard(
     user_id: int,
     body: LayoutIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     _admin(principal, "user.manage")
     target = _target(session, user_id)
@@ -163,7 +163,7 @@ def save_user_dashboard(
 def reset_user_dashboard(
     user_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     _admin(principal, "user.manage")
     target = _target(session, user_id)
@@ -207,7 +207,7 @@ class PreviewOut(BaseModel):
 def preview_user(
     user_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> PreviewOut:
     """Wie die Oberfläche für diesen Benutzer aussieht -- nur Lesen.
 
@@ -251,7 +251,7 @@ def preview_user(
 @router.get("/dashboard/templates")
 def list_templates(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> TemplateListOut:
     _admin(principal, "user.manage")
     items = [
@@ -271,7 +271,7 @@ def list_templates(
 def read_template(
     template_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> TemplateOut:
     _admin(principal, "user.manage")
     return _template_out(session, principal, _template_or_404(session, template_id))
@@ -293,7 +293,7 @@ def _checked(
 def create_template(
     body: TemplateIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> TemplateOut:
     _admin(principal, "user.manage")
     checked = _checked(session, principal, body.sections)
@@ -315,7 +315,7 @@ def create_template_from_user(
     user_id: int,
     body: FromUserIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> TemplateOut:
     """Die Übersicht eines Benutzers (so, wie er sie sieht) als neue Vorlage übernehmen."""
     _admin(principal, "user.manage")
@@ -341,7 +341,7 @@ def save_template(
     template_id: int,
     body: TemplateIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> TemplateOut:
     _admin(principal, "user.manage")
     template = _template_or_404(session, template_id)
@@ -363,7 +363,7 @@ def save_template(
 def remove_template(
     template_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> None:
     _admin(principal, "user.manage")
     template = _template_or_404(session, template_id)

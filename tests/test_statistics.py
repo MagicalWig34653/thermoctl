@@ -19,7 +19,6 @@ from thermoctl.domain.statistics import (
     RelayDayValue,
     RelayDeviceStatistics,
     ZoneStatistics,
-    as_duration,
     heating_periods,
     pi_switching_model,
     relay_operations,
@@ -463,18 +462,6 @@ def test_a_fall_back_day_is_25_hours_and_still_counted_whole(session: Session) -
     by_day = {t.day: t.seconds for t in result[zone.id].days}
     assert by_day.get(date(2026, 10, 25)) == 25 * 3600
     assert by_day.get(date(2026, 10, 24), 0) == 0
-
-
-def test_duration_in_words() -> None:
-    assert as_duration(0) == "–"
-    assert as_duration(1) == "0m"
-    assert as_duration(59) == "1m"
-    assert as_duration(35 * 60) == "35m"
-    assert as_duration(59 * 60) == "59m"
-    assert as_duration(60 * 60) == "1h 00m"
-    assert as_duration(119 * 60) == "1h 59m"
-    assert as_duration(120 * 60) == "2h 00m"
-    assert as_duration(4 * 3600 + 5 * 60) == "4h 05m"
 
 
 def _relay_command(

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="466" viewBox="0 0 900 466" font-family="Inter, 'Helvetica Neue', Arial, sans-serif">
+<rect width="900" height="430" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#38424f"/></marker></defs>
+<text x="450" y="28" font-size="18" font-weight="600" fill="#14181d" text-anchor="middle">Kopplung eines ESP32-Panels mit Code (wie Kiosk: einmal angezeigt, befristet)</text>
+<g font-size="15" font-weight="700" fill="#14181d" text-anchor="middle">
+<text x="130" y="66">Person</text><text x="450" y="66">Wand-Panel</text><text x="770" y="66">thermoctl (Gateway)</text></g>
+<g stroke="#cfd5dc" stroke-width="2"><line x1="130" y1="76" x2="130" y2="410"/><line x1="450" y1="76" x2="450" y2="410"/><line x1="770" y1="76" x2="770" y2="410"/></g>
+<g stroke="#38424f" stroke-width="2" marker-end="url(#a)">
+<line x1="134" y1="110" x2="446" y2="110"/>
+<line x1="134" y1="165" x2="766" y2="165"/>
+<line x1="766" y1="205" x2="134" y2="205"/>
+<line x1="134" y1="250" x2="446" y2="250"/>
+<line x1="454" y1="295" x2="766" y2="295"/>
+<line x1="766" y1="340" x2="454" y2="340"/>
+<line x1="766" y1="385" x2="134" y2="385"/></g>
+<g font-size="13" fill="#14181d" text-anchor="middle">
+<text x="290" y="102">① Panel-Netz einrichten: Improv (Bluetooth) oder Einrichtungs-WLAN des Panels</text>
+<text x="450" y="157">② Seite „Wand-Panels“: Name, Räume, „darf bedienen“</text>
+<text x="450" y="197">③ 8-stelliger Code, 10 Minuten gültig, einmal angezeigt</text>
+<text x="290" y="242">④ Code am Ziffernfeld eintippen</text>
+<text x="610" y="287">⑤ POST /panel-api/pair (TLS, Kiosk-Port 8443)</text>
+<text x="610" y="332">⑥ Kennung, Broker-Konto, Passwort – einmalig; Code verbraucht</text>
+<text x="450" y="377">⑦ Panel erscheint in der Liste (Kennung, Signal) – gekoppelt</text></g>
+<!--pruefen--><rect x="0" y="430" width="900" height="36" rx="0" fill="#ffffff"/><text x="12" y="453" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#14181d" font-weight="700" text-anchor="start">Hier prüfen: Reihenfolge der Kopplung. Ist bei Schritt 1 klar, wie das Panel ins WLAN kommt?</text></svg>

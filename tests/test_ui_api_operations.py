@@ -168,6 +168,7 @@ def test_parameters_show_own_and_effective_values_separately(
     assert body["pi"]["surplus_decay_factor"] == "1.00"
     assert body["pi"]["integral_separation_k"] == "0.00"
     assert body["pi"]["feedforward_enabled"] is False
+    assert body["pi"]["pulse_guard_enabled"] is False
     assert body["pi"]["feedforward_gain"] == "0.02"
     assert body["pi"]["feedforward_smoothing_hours"] == 3
     assert set(body["pi"]["limits"]) == {
@@ -437,6 +438,29 @@ def test_pi_is_switched_on_with_confirmation_on_an_eligible_zone(
     # Später ohne erneute Bestätigung speichern; Abschalten braucht sie nie.
     assert _call(client, "PUT", url, {"hysteresis_k": "0.5"}).status_code == 200
     assert _call(client, "PUT", url, {"pi_enabled": False}).json()["pi"]["enabled"] is False
+
+
+def test_pulse_guard_is_switched_per_room_and_kept_when_other_values_are_saved(
+    client_als: Als, session: Session
+) -> None:
+    """Impulsschutz (Karte 87E5B330): in der Raumtechnik schaltbar, ohne Bestätigung."""
+    _, zone = _anlage(session)
+    client = client_als(ALLES)
+    url = f"/ui-api/rooms/{zone.id}/parameters"
+    assert _call(client, "PUT", url, {"pi_pulse_guard_enabled": True}).json()["pi"][
+        "pulse_guard_enabled"
+    ] is True
+    session.refresh(zone)
+    assert zone.pi_pulse_guard_enabled is True
+    # Ein Speichern ohne das Feld lässt den Schalter stehen.
+    assert _call(client, "PUT", url, {"hysteresis_k": "0.5"}).json()["pi"][
+        "pulse_guard_enabled"
+    ] is True
+    assert _call(client, "PUT", url, {"pi_pulse_guard_enabled": False}).json()["pi"][
+        "pulse_guard_enabled"
+    ] is False
+    session.refresh(zone)
+    assert zone.pi_pulse_guard_enabled is False
 
 
 def test_notbetrieb_failure_rolls_back_the_control_parameters_too(

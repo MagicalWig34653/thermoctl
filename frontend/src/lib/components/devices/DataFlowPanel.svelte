@@ -2,6 +2,8 @@
   import { onMount, untrack } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { createDevicesClient } from '$lib/devices/client';
   import { failureText, deviceFailure } from '$lib/devices/errors';
@@ -54,9 +56,9 @@
     <p class="m-0 text-sm text-muted-foreground">Woher ein Raum seine Werte bekommt und wohin seine Befehle gehen. Gestrichelt: Es fehlt etwas.</p>
   </div>
   {#if flow.failure}
-    <Notice tone="error">{flow.failure.message}</Notice>
+    <ErrorState message={flow.failure.message} busy={flow.loading} onretry={() => flow.load()} />
   {:else if !flow.data}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <LoadingState />
   {:else if !flow.data.zones.length}
     <p class="text-muted-foreground">Keine Räume sichtbar.</p>
   {:else}

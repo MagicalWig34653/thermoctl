@@ -1,7 +1,283 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Anlagenbild am Handy (Karten 074D1B41 U4, 01A55B92 U10):** Ist die Fläche schmaler als die
+  Zeichnung, stehen Fühler, Raum und Aktor untereinander (volle Schriftgröße, kein seitliches
+  Rollen); wo nur wenig fehlt (1280 px, vorher Aktor angeschnitten), rücken die Spalten zusammen. Der Brückenstatus ist ein Hinweis statt einer Pille; Diagramm/Liste zeigt die Wahl mit
+  Haken und Rand. Tests: `browser_tests/test_ux_mobile.py`. Andere Umschalter (Verlauf, Ereignisse,
+  Geräte) unterscheiden weiter nur durch die Füllung.
+
+- **Hintergrund-Datenbankarbeit:** Regelzyklus, MQTT-Empfang und tägliche Aufbewahrung
+  nutzen einen gemeinsamen Datenbank-Thread. Synchrone Abschnitte laufen nacheinander,
+  und jede Sitzung bleibt bis zum Commit oder Rollback in diesem Thread. MQTT- und
+  Meross-Aufrufe bleiben auf der Dienst-Ereignisschleife. Beim Herunterfahren wartet
+  thermoctl den Abschluss laufender Datenbankarbeit ab, bevor es den Verbundanspruch
+  freigibt. Die Schaltfreigaben, Regelentscheidungen und Aufbewahrungsfristen gelten
+  unverändert. Tests halten echte SQL-Aufrufe an und prüfen, dass die
+  Dienst-Ereignisschleife währenddessen weiterläuft.
+
+- **SQLite-Profil für das Gateway (Karte 4CAA4342):** Jede Verbindung zu einer SQLite-Datei
+  bekommt `SQLITE_PROFILE` aus `thermoctl/db/engine.py`: `page_size=4096` (vor WAL, wirkt nur auf
+  neue Dateien), `journal_mode=WAL`, `synchronous=FULL`, `wal_autocheckpoint=1000`,
+  `journal_size_limit=4194304` (WAL nach einem Checkpoint wieder auf 4 MiB). Der Prüfanschluss (R6)
+  führt einmal je Start `PRAGMA quick_check` aus; ein Befund hält `checks.integrity` auf `false`,
+  der Watchdog bestätigt dann nicht (MariaDB: immer `true`). `integrity_check` des Datenpunkts gab es
+  schon (`sqlite_backup`). Tests: `test_engine.py` (Profil, WAL-Grenze),
+  `test_gateway_health.py` (quick_check), `test_sqlite_stromausfall.py` (20 harte Abbrüche per
+  SIGKILL unter Schreiblast, danach `integrity_check` und alle bestätigten Transaktionen vollständig).
+  **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3; SIGKILL prüft
+  nicht, ob die eMMC `fsync` ehrlich beantwortet. Die Wiederherstellung bei Befund
+  (`datenpunkt wiederherstellen --grund db-beschaedigt`) löst der Watchdog im Fleet-Repository aus.
+
+- **Barrierefreiheit: Hilfe neben der Überschrift, Aktionsnamen mit Ziel (Karten 014484C5 U25, B9B9877B U26):**
+  Kein Hilfe-Knopf (`OpsHelp`/`HelpTip`) steht mehr in einer `<h1>`–`<h3>`; er sitzt als Nachbar in einem
+  Flex-Umschlag (Überschrift `m-0`, Abstand am Umschlag, sonst rutscht der Knopf tiefer; Test misst die Mitte), die Überschriftenliste trägt kein „Hilfe zu …“ mehr. Bewusst offen: Hilfe in `<summary>`
+  (Raumseite: Sensor, Regelentscheidung, Temperaturen je Modus; PI-Karte) und in `<dt>`/Labels bleibt, weil
+  ein Knopf neben `summary` das Auf-/Zuklappen anders verteilen würde. Gleichnamige Aktionen tragen ihr Ziel
+  im Namen per `aria-label` (beginnt mit dem sichtbaren Text): Benutzerliste (Vorschau/Passwort setzen/Sperren/
+  Aktivieren und die Gruppen-Auswahl je Person), Token-Rechte „Speichern“, Temperaturmodi (Speichern/Löschen sowie Name/Kürzel/Reihenfolge je Modus, Eintrag als `role="group"` „Modus X“), Anlagenbild
+  „Zuordnung ändern: Raum“. Tests: `frontend/tests/ux-barrierefreiheit.test.ts`,
+  `browser_tests/test_ux_barrierefreiheit.py` (Bilder/Snapshots mit `THERMOCTL_SHOTS_DIR`/`THERMOCTL_A11Y_DIR`).
+
+
+- **Regelweg ohne Kopien (Pflegekarte 7D71550E, P3/P4):** `WIRED_INTEGRATIONS` (`domain/switch_commands.py`),
+  `EMERGENCY_STAGES` (`domain/emergency_operation.py`) und `zone_actuator_profiles` (`domain/zone_settings.py`)
+  stehen je einmal; `shadow_run`, `publishing` und `control_probe` benutzen sie. `shadow_run.previous_state`
+  ist öffentlich (`control_probe` importierte es privat). Kein sichtbarer Effekt. Test:
+  `tests/test_regelweg_einmal_definiert.py` (liest den Quelltext, fängt neue Kopien).
+
+- **SNZB-02UL Hotfix 3 (Karte 4214B981):** Ein Display lässt sich mit einem Fühler verbinden, egal ob
+  einer von beiden einem Raum zugeordnet ist. Ein Admin (anlagenweit `device.manage`) verbindet auch
+  Display und Fühler, die beide in keinem Raum hängen; die Linie hängt dann an keinem Raum
+  (`Connection.zone_id` None), steht in Karte und Liste und ist nur mit anlagenweitem Recht sichtbar und
+  lösbar. Das Display wird dafür nicht in einen Raum gelegt: `may_be_written` lässt ein Gerät ohne
+  Bediengeräte-Rolle zu, wenn es nichts bewegt (keine `MOVING_CAPABILITIES`); ein Gerät, das etwas
+  bewegen kann, braucht die Rolle weiter, ein Aktor bekommt nie einen Schreibkanal. Ein Raumverwalter
+  verbindet weiter nur in seinen Räumen. Hotfix 2 davor: freier Fühler an ein Display mit Raum
+  (`require_readable_device` mit anlagenweitem Leserecht). Tests: `tests/test_display_channel_snzb02ul.py`
+  (Abschnitte Hotfix 2/3), `browser_tests/test_display_hotfix2.py`.
+
+- **Raumkarte im Notbetrieb, NoRooms (Karten 488418A4, 4306AC92):** „—“ ohne „°C“ (Raumkarte, Kachel, Raumseite);
+  `NoRooms` zeigt vor der Antwort der Raumliste „Wird geladen …“, bei Fehler „Erneut versuchen“; ein Titel und ein
+  Ziel (`?neu=1`) für „Ersten Raum anlegen“; Fokus im Feld „Anzeigename“; Kopfzeile der Raumliste springt nicht; Fehlermeldung nennt zuerst „Die Räume konnten nicht geladen werden.“;
+  Raumliste trägt am Notbetrieb-Raum die Marke „Notbetrieb“; Platz des Knopfs „Raum anlegen“ entfällt für Konten ohne Anlegerecht, sobald die Liste antwortete.
+  Tests: `frontend/tests/norooms-raumkarte.test.ts`, `browser_tests/test_raumkarte_norooms.py`. Bilder mit Kopf „Hier prüfen“ und Inventar: `docs/ux/bilder/k8-nachforderung/`.
+
+- **Add-on zieht bei jeder Freigabe automatisch nach (Karte BFDDFB23):** `.github/workflows/addon.yml`
+  startet nach erfolgreichem `Docker`-Lauf eines Tags `v*`, prüft, dass `ghcr.io/…/thermoctl:<version>`
+  für amd64 und arm64 existiert, und öffnet im Add-on-Repository einen Pull-Request (`config.yaml`
+  `version`, neuer CHANGELOG-Abschnitt, `pruefe-konfiguration.py`). Gemergt wird von Hand, nachdem
+  der Punkt „PRÜFEN“ (Hinweise für Betreiber) ersetzt ist. Braucht das Secret `ADDON_TOKEN` (nur dieses
+  Repository); fehlt es, warnt der Lauf deutlich und nichts wird nachgezogen. Probelauf:
+  `workflow_dispatch` mit `trocken` (Vorgabe an). Logik: `tools/addon_nachziehen.py`, Test
+  `tests/test_addon_nachziehen.py`. Entscheidung: `docs/entscheidungen.md`.
+
+- **Sperre von Panel und Kiosk in „Aus“ und Notbetrieb (Karte CC9B8866):** Eine Regel,
+  `domain/remote_control.adjustment_lock`, gilt für jeden Weg von außen (Kiosk, MQTT `setpoint`/
+  `temporary_setpoint`/`boost`, Matter-Rad, Bediengeräte-Kanäle und -Tasten, REST-Boost): `set_setpoint`,
+  `set_temporary_setpoint` und `boost` verweigern mit `RemoteControlError`, bevor etwas geschrieben wird.
+  `/kiosk-api/state` liefert je Raum `lock` (`code`, `text`) und setzt `actions.setpoint`/`boost` auf
+  `false`; die Tafel zeigt den Kasten „Sollwert gesperrt.“ mit Grund und dem Weg „Ändern nur in thermoctl › Raum.“ (im Notbetrieb im selben Kasten wie der Notbetrieb-Hinweis, `lockView()` in `kiosk/logic.ts`). „Übersteuerung aufheben“ (Kiosk, MQTT `cancel_override`) bleibt im Notbetrieb bewusst möglich: `emergency_cycle` ignoriert eine Übersteuerung nur, beendet sie nicht; sie gilt danach wieder. Der Kasten sagt das. Auch das Rad je Modus
+  (`command/mode/<id>`) ist gesperrt. Ein Tastendruck am Wandgerät in gesperrter Zone wird verworfen und
+  geloggt (`execute_action`), REST/MCP-Boost antwortet dort 409/Fehler. Ungesperrt bleibt die
+  Raumseite der Oberfläche und der Aufruf von REST/MCP für Modus-Temperaturen. Ersatzquelle und Rückkehrprüfung sperren nicht (regeln noch gegen
+  einen echten Messwert). Tests: `tests/test_panel_kiosk_sperre.py`, `frontend/tests/kiosk-lock.test.ts`, `browser_tests/test_kiosk.py::test_a_locked_room_says_why_and_where_to_change_it`, REST/MCP-Boost in `test_api.py`/`test_mcp.py`.
+
+- **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
+  Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
+  Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile
+  (`loading-frame`); 5xx-Texte sind deutsch mit Handlungshinweis; Geräte, Anlagenbild und Datenfluss haben bei
+  Fehlern „Erneut versuchen“; auch 4xx ohne Meldung sind deutsch, alle Betriebsseiten nutzen dieselben Bausteine
+  (Ladetext „Wird geladen …“, Knopf „Erneut versuchen“), „Ersten Raum anlegen“ öffnet den Anlegedialog (`?neu=1`).
+  Anlegen-Angebote richten sich nach `plant.may_create_zone`; `?neu=1` verschwindet beim Schließen; Raumliste nutzt die
+  gemeinsamen Bausteine.
+  Tests: `frontend/tests/states.test.ts`, `browser_tests/test_ux_states.py`.
+
+- **Bediengeräte in Alltagssprache (UX U7, Karte 7E3874A8):** „Was ankommt“ ohne Typangabe
+  („numeric“), Schrittweite „0,5“, mehr häufige Gerätefelder mit Alltagsnamen; Bereiche als
+  `range_text`. Unbekannte Felder heißen „Weiteres Gerätefeld“ (mehrere durchgezählt); der technische Name
+  steht nur unter „Technische Details“ (zugeklappt). Bei K steht „1 K = 1 °C Unterschied“, die
+  Schrittweite formatiert der Server (`step_text`). Tests:
+  `browser_tests/test_controller_everyday_names.py`, `tests/test_controller_channel_targets.py`.
+
+- **Kurze Abschnitte im Wochenplan (U9, Karte 24BC4191):** Jeder Zeitbereich zeigt die längste Beschriftung, die
+  ganz hineinpasst (Name + Temperatur, dann Temperatur, dann „17°“, sonst nur Farbe), nie abgeschnitten
+  (`frontend/src/lib/schedule/fit.ts`). Zeit, Modus und Temperatur stehen im Tooltip; Antippen öffnet die Details.
+  Test `browser_tests/test_week_plan_short_labels.py` (auch in der CI, Job `pruefen (sqlite)`;
+  die übrigen `browser_tests` laufen nur lokal).
+- **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
+  `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
+  (FastAPI 0.162 führt den Commit sonst nach dem Senden aus). Scheitert der Commit, kommt 500.
+  Reichweite: `docs/session-commit-reichweite.md`, Entscheidung: `docs/entscheidungen.md`. Test:
+  `tests/test_session_commit_before_response.py` (prüft auch, dass neue Routen den Scope setzen).
+
+- **Modus-Sollwert ohne sporadisches 500 (Karte 9C24BDA9):** Zwei Ursachen, beide behoben.
+  (1) Zwei gleichzeitige `PUT /ui-api/rooms/{id}/modes/{id}/setpoint` auf dieselbe Zeile gaben 500
+  (Primärschlüssel beim Anlegen, `StaleDataError` beim Ändern einer gelöschten Zeile):
+  `domain.modes.update_setpoints` schreibt per UPDATE/DELETE-Anweisung, legt bei Fehlen im Savepoint
+  an und wiederholt das UPDATE. (2) **Die nächtliche 500 ohne parallelen Request:** SQLite (WAL)
+  meldet einer Anfrage, die zuerst liest und dann schreibt, beim ersten Schreiben *sofort*
+  „database is locked“ (SQLITE_BUSY_SNAPSHOT), wenn eine andere Verbindung (Regelschleife)
+  dazwischen festgeschrieben hat; `busy_timeout` greift dafür nicht. `administration.is_collision`
+  kennt diese Meldung jetzt (auch beim Commit in `get_session`: 409 statt 500); der Endpunkt
+  wiederholt einmal mit `db.engine.restart_for_writing` (nimmt die Schreibsperre per
+  `BEGIN IMMEDIATE` vor dem Lesen) und antwortet sonst 409 `database_busy` am Feld
+  „Die Temperatur wurde nicht gespeichert: Die Datenbank war gerade belegt. Bitte in einem
+  Moment noch einmal speichern.“ Prüfung: `tests/test_sqlite_snapshot_http.py` (echte Dateidatenbank, zweite
+  Verbindung), `browser_tests/test_room_mode_setpoints_under_load.py` (20 Runden unter
+  Schreiblast). Die Servermeldungen der Temperaturprüfung sagen „Temperatur“ wie die Karte.
+  Offen: dieselbe Wiederholung für die übrigen Schreib-Endpunkte der Oberfläche; 409 statt 500
+  bekommen sie nur, wenn die Kollision erst im Commit in `get_session` auftritt (nicht bei einer
+  früheren Anweisung in der Anfrage); wiederholt wird dort nicht.
+- **Modus-Sollwert verschluckt keine Fremdschlüsselverletzung mehr (Karte A1713B0A):** Wird der
+  Modus oder Raum zwischen Prüfung und INSERT gelöscht, traf das wiederholte UPDATE nichts und der
+  Endpunkt antwortete 200 ohne Speicherung. `_write_setpoint` prüft jetzt den Rowcount des zweiten
+  UPDATE und meldet sonst `DomainError("mode_id")`, der Endpunkt daraus 404 `mode_not_found`. Beim
+  zweiten Versuch wird `setpoint.write` auf der neu geladenen Zone erneut geprüft.
+- **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
+  Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
+  der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.
+- **PI-Impulsschutz (Karte 87E5B330):** Zonenschalter `pi_pulse_guard_enabled` (Vorgabe **aus**,
+  auch für bestehende Zonen, Migration `c4d8e2f6a1b3`; Raumtechnik → „PI-Regler (Beta)“ → „Impulsschutz“,
+  REST/MCP wie die übrigen PI-Parameter) gilt im Schattenlauf für C, A und B gemeinsam. Ob und
+  für welche Räume er gelten soll, entscheidet der Betreiber nach dem Review. `domain/pi_control.py` kennt Regel C (`surplus_block_k`): ab Ist ≥ Soll + k startet kein
+  Impuls, ein laufender endet nach seiner Mindestdauer, ein positiver Fensterrest verfällt,
+  Grund `pi_ueber_soll`. Regel A (`live_duty`): der Modulator rechnet mit dem Tastgrad des
+  Zyklus statt mit dem am Fensteranfang eingefrorenen (`pi_frozen_duty` zeigt dann den
+  aktuellen). Regel B (`pulse_credit`): ein neuer Impuls startet erst, wenn der Fensterrest die
+  Mindest-Impulslänge deckt (Mittelwert bleibt). Im Domänenaufruf Standard aus. Tests:
+  `tests/test_pi_pulse_guard.py`, `tests/test_shadow_run_pi_pulse_guard.py`, Simulation
+  `tests/test_pi_simulation.py` (keine Impulse über Soll + 0,1 K, Band nicht schlechter).
+  D (Vorsteuerung über Soll ausblenden) und E (nur Schattenbetrieb) offen.
+- **SNZB-02UL Runde 3 und 4 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
+  haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
+  `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
+  `sensor_temperature`/`zone_temperature`/`zone_setpoint`, Feuchte-Anzeige `sensor_humidity`,
+  jedes andere Feld nur `fixed` (Grund `CONFIG_FIELD_REASON`, ortsneutral; die Gerätekarte hängt
+  „Einstellen lässt er sich auf der Seite „Bediengeräte“.“ an, `CONFIG_FIELD_IN_MAP`; am Schalter
+  `remote_sensors_state` sagt `config_field_hint` dazu, dass `enable` von selbst mitgeht, wo
+  `display_companions` es tut). Gerät ohne Anzeige-Eingang: wie ausgeliefert, ohne
+  `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte Kanäle bleiben.
+  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel aus `FIELD_LABELS` in
+  `web/shared/controllers.py`, dort auch Temperatur, Luftfeuchtigkeit, Komfortgrenzen, Korrekturen und
+  „Fernwert anzeigen (ein/aus)“; ein unbekanntes Feld heißt „Weiteres Gerätefeld“; der Rohname steht unter
+  „Technische Details“, eine Wertart wird nicht angezeigt, siehe U7 oben), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
+  Art bleibt mit Hinweis sichtbar, außer es ist gar nichts erlaubt -- dann nur `write_hint`),
+  `range_text` („5 bis 95 %“, geschütztes Leerzeichen vor der Einheit) und je Kanal
+  `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen
+  darf). Gezeigt werden nur die Felder der gewählten Quelle; ein fester Wert fragt beim Zahlenfeld
+  nur „Feste Zahl“, bei Auswahlwerten eine Auswahl, sonst nur „Fester Text“
+  (`frontend/src/lib/devices/channel-draft.ts`); solange er leer ist, bleibt „Speichern“ gesperrt und
+  ein grauer Hinweis sagt, was fehlt (`fixedValueMissing`, Regel wie `configure_channel`, das weiter ablehnt; `canSaveChannel` verlangt
+  beim Schreiben die Eingabeart des Felds, ein Aufruf ohne sie kompiliert nicht).
+  Gerätekarte (Liste): Optionen „Gerät – Anschluss
+  (Eingang)“ mit „passt nicht · “ vorn (im zweiten Anschluss auch beim im ersten gewählten Anschluss
+  selbst, `unfitForSecond` in `map-logic.ts`), „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
+  zwei Knoten derselben Spalte ist gestrichelt über den Kacheln nachgezeichnet. „Nicht gesendet“
+  (Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.
+  Zusammen mit Karte 1EBA8B21 gilt beim Anlegen erst diese Regel, dann `source_problem` (nichts
+  an Geräte, die etwas bewegen; nur passende Einheit). Angeboten wird dieselbe Schnittmenge:
+  `offered_kinds` (Domäne) und `write_options` (`web/shared/controllers.py`) liefern `write_kinds`
+  und `write_hint`; der Grund der Anzeige-Regel geht im Hinweis vor. Der Grund „Nicht gesendet“
+  kommt für Gerätekarte, „Bediengeräte“ und Versand aus `write_block`; nur sichtbare Zonen stehen
+  darin beim Namen. Ist das Gerät einer Zone als Ausgang zugeordnet, nennt er Stelle und Ausweg (Linie
+  in der Gerätekarte trennen) und
+  bekommt keinen zweiten Ausweg angehängt; bei anderen Sperren folgt der nächste Schritt aus
+  `_next_step`. Auf „Bediengeräte“ steht der Grund einmal: in der Standzeile, der Hinweis am Kanal
+  nur mit dem, was darüber hinausgeht (`noteBeyondStatus`), samt „Kanal entfernen“.
+  Browser-Test `browser_tests/test_display_channel.py`.
+  Bekannt: `get_session` (`auth/dependencies.py`) committet erst, nachdem die Antwort gesendet ist
+  (FastAPI-Abhängigkeit mit `yield`, Standard-Scope „request“). Ein Client, der gleich danach neu
+  lädt, kann den alten Stand lesen; der Browser-Test scheitert deshalb gelegentlich nach
+  „Verbinden“ (eigene Aufgabe). Offen (Runde 4, B3, nicht gebaut): Bei 390 px
+  ist die Raumspalte der Karte in der Startansicht rechts abgeschnitten. Nicht Knoten oder Text,
+  sondern der Kartenrand: `readableView` (`frontend/src/lib/devices/geometry.ts`) beginnt bei
+  schmalem Container links oben im Mindestmaßstab 0,55, Fühler- und Raumspalte sind zusammen
+  2 · `NODE_W` + `gapX` = 646 Einheiten breit (`autoLayout`), also 16 + 646 · 0,55 ≈ 371 px bei
+  rund 356 px Platz; der Rest ist per Wischen erreichbar. Lösung braucht eine Entscheidung zum
+  Mindestmaßstab oder zum Spaltenabstand (Folgekarte).
+
+- **Kiosk-Restbefunde (Karte E755E4A2):** Bei „Betriebsart Aus“ steht „Frostschutz“ statt „Soll“,
+  ohne Plus/Minus, Vorziehen und Übersteuerung, die Kachel ohne leeren Punkt. Notbetriebs-
+  Überschriften in Worten, Chips der Tafel unter dem Raumnamen.
+- **Temperaturen je Modus, Fehlerfälle (Karte D783E1E4):** Das ungültige Feld ist 2 px rot
+  umrandet. Kommt beim Speichern nur ein Teil an, steht unten statt der Erfolgsmeldung z. B.
+  „Tag gespeichert, Nacht nicht.“ (ohne Antwort des Servers: „… unklar“). Ein 5xx ohne eigene
+  Meldung heißt in der ganzen Oberfläche „Der Server meldet einen Fehler (500).“
+- **Räume-Liste (UX U8, Karte C2585D11):** ohne „Sortierwert“; je Zeile eine Hauptaktion
+  („Bearbeiten“, ohne Verwaltungsrecht „Öffnen“), Zeitplan, Geräte, Datenfluss und Löschen im Menü
+  „…“; ihr Tastaturfokus ist ein deckender Rahmen (≥ 3 : 1, hell und dunkel). Der Sortierwert bleibt im Raumformular; `/ui-api/room-orders` ist entfernt.
+- **thermoctl-mcp für Mieter (Karte C6CECDCD):** Vorauswahl „Mieter“, alle 31 Werkzeuge mit
+  Mieterkonto geprüft (`tests/test_mcp_tenant.py`), Sperren eines Kontos widerruft Token und
+  OAuth, Hinweis bei der Zustimmung ([MCP-Server](mcp.md), „Mieterzugang“). **Offen:** Zugang
+  von außen (Identitätsnachweis am Proxy).
+
+- **Konzept Wand-Panel mit eigenem Display im WLAN des Dongle Max (Karte 5E4E7658, Fassung 4b vom 5.12.2026, nur Konzept, Variante vom Projektinhaber in Frage 76556C5D gewählt: Dongle-AP, Zigbee über Ethernet, USB für Strom und Rückfall):** [konzept-wandtablet.md](konzept-wandtablet.md). Hauptweg Sonoff NSPanel EU mit offener Firmware (ESPHome) über die vorhandene MQTT-Schnittstelle, zum Vergleich NSPanel Pro und Shelly Wall Display X2i (Android, Kiosk-Ansicht im Browser) und ein ESP32-S3-Panel 480 × 480 als Bankmuster; die Tablett-Linie bleibt Rückfall. **Netz (neu, Entscheidung des Projektinhabers im Review 26FC3E4D):** Die Panels kommen ins WLAN des Sonoff Dongle Max (Dauer-AP der Werksfirmware, ein Passwort je Wohnung, „Internet Connection“), der Dongle hängt per Ethernet (Zigbee über TCP, Panel-Netz) und USB-C (Strom, Zigbee-Rückfall) am CM5 (Fassung 4b nach der Notiz des Projektinhabers zu Review 4574EB2B), beide Netze Klasse B (Strecke `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/16`), ob der Dongle-AP zum Gateway routet, ist offen (M4), der Techniker erreicht über WireGuard und ein `/24`-Fenster je Gateway die Konsole des Dongles und nur bei Routing die Panels (M10), ein Neustart des Dongle-ESP32 unterbricht mit dem Panel-WLAN auch Zigbee (M6), das CM5-WLAN ist nur Client im Mieter-WLAN, Thread entfällt. Der zweite USB-WLAN-Stick entfällt und bleibt Rückfall: Vor dem ersten Panel müssen die Labormessungen M4, M5 und M6 (Weiterleitung NAT oder Routing, Erreichbarkeit samt Web-Konsole des Dongles, Zigbee über Ethernet neben dem AP) bestanden sein; fällt M4 oder M5 durch, gilt der Stick, fällt M6 über Ethernet durch, läuft Zigbee über USB. M7 und M8 laufen im Pilot. Weil sich die Panels einer Wohnung ein WLAN-Passwort teilen, empfiehlt das Konzept TLS für MQTT-Listener und Kiosk-Port. Neu zu bauen wären Panel-Konten am Broker, Konfigurationsnachricht, Seite „Wand-Panels“, Panel-Netz am Gateway (Firewall, DNS, TLS). Nichts davon ist umgesetzt, bestellt oder im Labor geprüft. Offen sind vier Fragen des Projektinhabers (Netzwerkkabel am Einbauort, Pilotgerät, offene Firmware, Neutralleiter); die Frage nach dem zweiten Stick ist beantwortet. Bewertung und Messplan im Gateway-Konzept, Abschnitt Dongle Max (Branch `docs/dongle-max-konzept`, Karte 71B7A377).
+- **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
+  Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
+  Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
+  stehen mit Grund auf „Bediengeräte“, Kanäle ohne Gerät oder Feld dort gesammelt; Entfernen von
+  Hand (`POST /ui-api/controllers/channel/remove`). Fester Wert und Lesekanäle unverändert.
+  „Quelle“ bietet nur an, was das Feld annimmt; „Kanal entfernen“ fragt nach; Ungespeichertes
+  bleibt am Feld kenntlich; Hinweise nennen den nächsten Schritt.
+  Test: `tests/test_controller_channel_targets.py`, Browser
+  `browser_tests/test_controller_channel_targets.py`.
+
+- **Raumkarte spricht wie der Kiosk (Karte 7F06CDBB):** Beide nehmen ihre Statuswörter aus
+  `frontend/src/lib/status-words.ts` (Notfallstufe, Fühler, Fenster offen/vergessen/vermutlich
+  offen, Betriebsart Aus, Noch nicht entschieden, Heizanforderung, Im Ziel, Keine
+  Heizanforderung). `/ui-api/rooms` liefert dazu `emergency.stage_label`, `/kiosk-api`
+  `window_open_by_temperature` und `window_alarm` (nur ergänzt). Der Fenster-Alarm heißt auch in der
+  Fensterzeile der Raumseite „vergessen“; die Raumkarte wiederholt das Kennzeichen im Notbetrieb nicht (Notsollwert und Fußbodentakt bleiben).
+- **Konzept ESP32-Wandpanel direkt an thermoctl (Fassung 3b, 5.12.2026, Karte C9797F38):** [Konzept](konzept-esp32-panel.md),
+  PDF `docs/konzept-esp32-panel.pdf`, 29 Mockups 480 × 480 und 720 × 720, dazu die Entwurfsbilder der Seite „Wand-Panels“ (Rechner und 390 px)
+  (hell und dunkel) und 2 Skizzen unter `docs/bilder/esp32-panel/`. Nur Konzept, nichts gebaut oder bestellt, **nichts entschieden**:
+  sieben offene Fragen an den Projektinhaber (u. a. Befehle je Panel, Pilotgerät gegen das Preisziel unter 30 €, fühlbare Tasten,
+  Panelsperre in Aus und Notbetrieb abweichend vom Kiosk). Unter 30 € je Panel kommt nur ein Guition aufputz mit Steckernetzteil; das
+  vorgeschlagene Wandgerät P4-86 an 24 V liegt bei ≈ 74–86 €. Weg 1 der WLAN-Einrichtung (Improv per Bluetooth) geht nicht mit dem iPhone
+  (Quelle improv-wifi.com). Die freien GPIOs der ETH-2RO sind nicht dokumentiert. `tests/test_konzept_esp32_bilder.py` prüft Kontrast
+  und Widersprüche. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
+- **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
+  auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
+  Offen: U5 bis U9 im Bericht.
+
+  Offen: U4 und U7 im Bericht.
+
+  Offen: U4 und U7 bis U9 im Bericht.
+- **UX-Prüfung Rest (Karte 6D3759C5):** Teil 2 im selben Bericht: Wohnungssicht, Einrichtung, Raum „Technik“,
+  Dialoge, Zustände, Tastatur, je hell/dunkel und drei Größen. Tastatur ohne Befund; Fehlerzustände mit Befunden U20 und U22.
+  Behoben: U11 (Notbetrieb-Überschrift auf der Raumseite), U12 (Leerzeichen bei Token-Rechten), U13
+  (Einzahl im Raum-löschen-Dialog). Offen: U18 (Ursache klären) und U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-buendel2; Nachbesserung: Ist-Anzeige im Notbetrieb, Stufentexte am Sensor; Akzentkontrast hell und dunkel, Farbfeld, Haken, Beispiel ohne Platzhalter: k8/ux-darstellung-technik-wortwahl).
+- **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
+  `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
+- **Adapter-Kopien in der Domäne (Pflege P5/P6):** Das Vorgabeprofil bestimmt allein
+  `sensor_failure_policy.default_profile_id`, REST und MCP rufen es nur auf; die Zeitplanpunkte liefert
+  `schedule.zone_points`, die Rechteprüfung „Raum verwalten“ gibt es nur noch als `_need_zone_manage`
+  (`ui_api_operations`). Test: `tests/test_default_profile_parity.py`. Gegengelesen (Auth), keine Befunde.
+- **Kiosk verständlicher (Karte A9957BC1):** Statt „Aus“ zeigt der Kiosk den Zustand in Worten
+  (Heizanforderung, Im Ziel ab Sollwert, sonst Keine Heizanforderung, Betriebsart Aus, Noch nicht
+  entschieden). Notfallstufen, Fühler, fehlender Messwert und offenes Fenster stehen mit
+  Warnsymbol schon auf der Kachel; die Stufen in Worten für Mitbewohner („Fühler ohne Wert,
+  Ersatz misst“, „Fühler wieder da, wird geprüft“, `RESIDENT_STAGE_LABELS`), nicht als Fachwort.
+  Auch die Überschrift im geöffneten Raum (`zone_banner`, gilt ebenso für Start- und
+  Raumseite) sagt „Fühler ohne Wert, … misst“ / „Fühler wieder da, wird geprüft (n/m)“;
+  nur die Betriebsseite behält die Fachwörter. Die Demodaten der Bilder zeigen im
+  Notbetrieb den letzten Messwert von vor dem Ausfall (`tests/test_screenshot_seed.py`).
+  Die Legende erklärt den Punkt mit denselben Wörtern wie der Status. Am Panel und unter 600 px
+  liegen Ansicht und Darstellung hinter „Anzeige“, die Kacheln stehen am 480-px-Panel zu zweit;
+  die Zeile „Soll …“ auf der Kachel hat 7,4:1 Kontrast. `/kiosk-api` liefert dazu `mode_code`,
+  `window_open` und `emergency.stage_label` (nur ergänzt). Test: `tests/test_kiosk_api.py`,
+  `window_open` und `emergency.stage_label` (nur ergänzt). Die Raumkarte der Hauptoberfläche
+  sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte 7F06CDBB). Test: `tests/test_kiosk_api.py`,
+  `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
+- **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main`, sonst über den Pull Request;
+  Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).
+  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), `docker.yml` einen
+  überholten main-Bau; `pages.yml` behält seine Warteschlange ohne Abbruch. Keine Zeitpläne, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
+- **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
+  antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
+  Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
 - **Stellprobe aus der Ferne (Karte E5305D78):** `POST`/`GET /api/v1/control-probe`
   (Recht `control.probe`, anlagenweit, in keinem Preset; das Token des Fleet-Agenten braucht es
   zusätzlich zu `health.read`). Ein gewöhnlicher Ein/Aus-Ausgang (Zigbee2MQTT/Meross, kein
@@ -16,7 +292,8 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   nimmt „Anlagenstatus“ die ganze Zeile unter den vier Kennzahlen, die drei Zustände stehen am
   Schreibtisch nebeneinander (Browser-Test `test_dashboard_summary.py`, prüft auch die Symbole der
   Kennzahlen). „Temperaturen je Modus“ auf der Raumseite hat einen Speichern-Knopf für den Block
-  (prüft alle Felder vorab, sendet nur Geänderte), „Entfernen“ ist ein Link-Knopf
+  (prüft alle Felder vorab, sendet nur Geänderte; offene Felder sind kräftig umrandet, ein ungültiges
+  Feld behält dabei den roten Fehlerrahmen; daneben steht „n Änderungen noch nicht gespeichert“), „Entfernen“ ist ein Link-Knopf
   (`test_room_mode_setpoints.py`). Der Link „Zeit per Formular anlegen“ unter dem Wochenplan war
   schon vorhanden; er trägt jetzt die Akzent-Tinte und ist auch dunkel lesbar (≥ 4,5:1,
   `test_schedule_form_jump.py`).
@@ -24,26 +301,57 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Telemetrie von FastAPI 0.165 (`get_logger`-Signatur); jede Anfrage endete in 500, der
   Docker-Smoke und die N−1-Prüfung wurden rot. Aufheben, sobald FastAPI angepasst ist
   (Kommentar in `pyproject.toml`).
-- **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981):** In der Gerätekarte lässt sich
-  ein Fühler (Ausgang „Temperatur“) oder die Raumtemperatur/der Sollwert eines Raums an eine
-  Anzeige-Eigenschaft (`remote_temperature`, allgemein `REMOTE_DISPLAY_PROPERTIES` in °C) eines
-  Geräts ohne Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit andocken; Kalibrierung
-  und Komfortgrenzen bleiben gesperrt. Ein vorhandener Kanal (auch einer fremden Zone) wird nie
-  still überschrieben. Gespeichert wird ein Schreibkanal des Bediengeräts (Rolle `controller`
-  kommt automatisch dazu, nie `actuator`); je Anzeige genau eine Quelle. Mit dem Wert geht
-  `remote_sensors_state: enable` mit, außer ein eigener Kanal setzt den Schalter. Schlafende
-  Batteriegeräte: Meldet sich das Gerät und sein Zustand zeigt den geschickten Wert noch nicht, schickt
-  thermoctl ihn erneut (nur Anzeigewerte), höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne
-  Warteschlange.
-  Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_humidity`
-  ist nicht angebunden (es gibt keine Kanalart für Feuchte). Test: `tests/test_display_channel_snzb02ul.py`,
-  Browser `browser_tests/test_display_channel.py`.
 - **Entflechten L3 abgeschlossen (B8 Karte AE3F9417, B9 Karte 1475ECA9):** Die Domäne importiert
   nichts mehr aus `integrations`, `services`, `auth` oder den Adaptern;
   `tests/test_domain_layering.py` hält das ohne Ausnahme fest. Die Anmeldemechanik
   (Passwort-Hashes, Geheimnisse, Sitzungen, API-Tokens) liegt in `domain/credentials/`;
   `thermoctl.auth` enthält nur noch den FastAPI-Teil (`dependencies`, `csrf`, Kiosk-Cookie) und
   baut darauf auf.
+
+- **Hotfix SONOFF SNZB-02UL (E-Ink) als Anzeige (Karte 4214B981, Runde 2):** In der Gerätekarte
+  lässt sich ein Fühler oder die Raumtemperatur/der Sollwert eines Raums an die Temperatur-Anzeige
+  (`remote_temperature`, °C) und die Luftfeuchtigkeit eines Fühlers an die Feuchte-Anzeige
+  (`remote_humidity`, %, Kanalart `sensor_humidity`, Migration `b7e2d4a1c9f3`) andocken
+  (`DISPLAY_KIND_BY_PROPERTY`). Anzeigegerät heißt: mindestens ein solcher Eingang, und
+  keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.
+  Alle übrigen beschreibbaren Felder eines Anzeigegeräts (Kalibrierung, Komfortgrenzen, …) sind
+  technisch und mit „Einstellung des Geräts, kein Anzeigewert …“ gesperrt, vor und nach dem
+  Andocken gleich (Regel siehe Runde 3 oben). Die
+  Sperre für Schreibkanäle erscheint dort nur, wenn das Gerät wirklich irgendwo
+  Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der
+  Temperatur-Anzeige wird mit „Passt nicht: … zeigt Temperatur, … liefert Luftfeuchtigkeit“ abgelehnt.
+  Beschriftung: „Anzeige: Temperatur“/„Anzeige: Luftfeuchtigkeit“, der Rohname steht im Tooltip und
+  hinter „technische Werte zeigen“ (Karte und Liste, ein gemeinsamer Schalter im Browser).
+  Erfolgsmeldung und Verbindungszeile nennen die Quelle gleich, mit dem Wort ihres Ausgangs
+  („Fühler: Temperaturmessung → E-Ink (Anzeige: Temperatur)“).
+  Auch die Seite Bediengeräte nimmt einen Fühlerkanal nur an einem Feld passender Einheit an
+  (`SENSOR_UNITS` in `configure_channel`: Temperatur nur an °C, Luftfeuchtigkeit nur an %,
+  sofern das Feld eine Einheit meldet), mit dem Grund im Klartext. Luftfeuchtigkeit geht dort
+  zusätzlich nur an einen Anzeige-Eingang (`display_input_kind`, dieselbe Regel wie die Karte:
+  `remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil
+  eines nur als Bediengerät eingetragenen Thermostats. Schon
+  gespeicherte Kanäle bleiben, die Prüfung greift beim Anlegen und Ändern. Ein unbelegtes Schreibfeld steht dort auf
+  „Nicht belegt“; ohne gewählte Quelle bleibt Speichern gesperrt (`frontend/src/lib/devices/channel-draft.ts`).
+  Ein vorhandener Kanal (auch einer fremden Zone) wird nie still überschrieben. Gespeichert wird
+  ein Schreibkanal des Bediengeräts (Rolle `controller` kommt automatisch dazu, nie `actuator`);
+  je Anzeige genau eine Quelle. Mit dem Wert geht `remote_sensors_state: enable` mit, außer ein
+  eigener Kanal setzt den Schalter. Schlafende Batteriegeräte: Meldet sich das Gerät und sein
+  Zustand zeigt den geschickten Wert noch nicht, schickt thermoctl ihn erneut (nur Anzeigewerte),
+  höchstens einmal je 60 s, ohne Befehlsprotokoll und ohne Warteschlange. Echo-Toleranz 0,05 °C,
+  Feuchte 0,5 % (`ECHO_TOLERANCE`); Wert und Echo kommen aus `domain/wall_controller_channels.py`
+  (`channel_value`, `echoed`).
+  Jede Anzeigelinie der Karte zeigt ihren Stand (`display_state`, dieselben zwei Prüfungen, Feld
+  `display_status` in `/ui-api/devices/map`, eigene Zeile in der Liste, Tooltip der Linie):
+  „Angezeigt: 21,4 °C (Rückmeldung 08:05)“, „Gesendet: …, vom Gerät noch nicht bestätigt …“,
+  „Noch kein Wert der Quelle.“ oder „Nicht gesendet: …“ mit dem Grund – das Gerät ist in einer
+  Zone Aktor (mit Ausweg, Runde 3), kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)
+  oder hängt an einem externen Zigbee2MQTT.
+  Kein Abfragen im Hintergrund: der Stand gilt beim Laden der Karte.
+  Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`
+  ist nicht angebunden (thermoctl misst keinen Luftdruck). Test:
+  `tests/test_display_channel_snzb02ul.py`, Browser `browser_tests/test_display_channel.py`.
+- **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
+  `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
   Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
   `integrations/mqtt/publication.py`), die Gerätepayloads (Thermostat, Meross-Toggle) in
   `domain/device_payloads.py`, `meross_credentials_configured` in `config.py`. Reine Verschiebung.
@@ -142,7 +450,7 @@ Letzte Aktualisierung: 2026-12-04. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `5b71f2d0c9e4` = v0.29.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `b7e2d4a1c9f3` = v0.30.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
@@ -883,7 +1191,7 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
 
 ### REST, MCP und OAuth
 
-- **REST** `/api/v1/...` mit Bearer-Token (Presets Read-only/Read-write, `control.arm` in keinem, `control.disarm` für
+- **REST** `/api/v1/...` mit Bearer-Token (Presets Read-only/Read-write/Mieter, `control.arm` in keinem, `control.disarm` für
   `force_dry_run`); jeder Endpunkt steht in `docs/api.md` (Wächtertest). **MCP** (Werkzeuge in `docs/mcp.md`, Zahl per
   Test geprüft) per stdio oder HTTP (`THERMOCTL_MCP_MODE` = `off` Vorgabe / `path` / `port`, `MCP_PATH`, `MCP_PORT`,
   `PUBLIC_URL`, `MCP_PUBLIC_URL`; Start bricht bei Fehlkonfiguration ab).

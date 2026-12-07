@@ -1,7 +1,21 @@
 name: CI
 on:
+  # Push nur auf main: Zweige laufen über ihren Pull Request statt doppelt (CI-Lärm,
+  # Karte 94D12E76). Entwurfs-PRs bekommen keine CI; „Ready for review“ stößt sie an.
   push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Ein Zweig ohne Pull Request lässt sich bei Bedarf von Hand prüfen.
+  workflow_dispatch:
+
+# Eine Gruppe je Pull Request: Ein neuer Commit bricht den überholten Lauf ab. Außerhalb
+# eines PR ist jeder Lauf seine eigene Gruppe (run_id) -- eine gemeinsame Gruppe auf main
+# ließe GitHub einen wartenden main-Lauf durch einen neueren ersetzen, dann hätte nicht
+# mehr jeder main-Commit ein eigenes Ergebnis (wie thermoctl-fleet, ADR 2026-12-04).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,6 +29,7 @@ jobs:
   # und `docker/abbild-smoke.sh` ausgeführt: node, Abhängigkeiten der Bridge,
   # Konfigurationsfehler ohne Konfiguration, ganzer Container mit Bridge an.
   docker-build:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -38,6 +53,7 @@ jobs:
   # Python-Job hängt davon ab. Das Docker-Image baut die Oberfläche selbst
   # (eigene Node-Stufe in docker/Dockerfile); docker.yml braucht daher nichts Zusätzliches.
   frontend:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -61,6 +77,7 @@ jobs:
           if-no-files-found: error
 
   pruefen:
+    if: github.event.pull_request.draft != true
     needs: frontend
     runs-on: ubuntu-latest
     strategy:
@@ -116,6 +133,14 @@ jobs:
       - run: >-
           pytest -v --ignore=tests/test_matter_bridge_integration.py
           --ignore=tests/test_vorgaenger_abbild.py --cov-fail-under=100
+      # Browsertest U9 (Beschriftung im Wochenplan). Nur diese Datei und nur einmal: Die übrigen
+      # browser_tests laufen weiterhin nur lokal.
+      - name: Browsertest Wochenplan-Beschriftung
+        if: matrix.datenbank == 'sqlite'
+        run: |
+          pip install -e ".[browser-tests]"
+          playwright install --with-deps chromium
+          pytest -c browser_tests/pytest.ini browser_tests/test_week_plan_short_labels.py
 
   # N−1-Prüfung (docs/konzept-gateway-updates.md, R8): Das Abbild der letzten Freigabe
   # vor diesem Stand startet mit seinem echten Entrypoint auf einer Datenbank, die dieser
@@ -125,6 +150,7 @@ jobs:
   # ist eine Migration nicht rückfallfähig: in zwei Freigaben aufteilen (Expand/Contract)
   # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/vorgaenger_pruefung.py).
   vorgaenger:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -175,6 +201,7 @@ jobs:
   # Optionale Matter-Brücke (Node-Dienst, Teil des thermoctl-Abbilds). Hier laufen ihre
   # Tests; der Abbild-Bau samt Smoke je Architektur steht im Job docker-build.
   matter-bridge:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

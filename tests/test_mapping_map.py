@@ -107,8 +107,8 @@ def test_the_kind_of_value_has_to_match() -> None:
     humidity = _dev("out", "humidity", "humidity")
     verdict = can_connect(humidity, TEMP_SOURCE)
     assert not verdict.ok and verdict.reason is not None
-    assert "Luftfeuchte" in verdict.reason and "Temperatur" in verdict.reason
-    # Gleiche Wertart, anderes Ziel: Temperatur auf Luftfeuchte-Eigenschaft.
+    assert "Luftfeuchtigkeit" in verdict.reason and "Temperatur" in verdict.reason
+    # Gleiche Wertart, anderes Ziel: Temperatur auf Luftfeuchtigkeits-Eigenschaft.
     prop = _dev("in", "humidity", "prop", device_id=2)
     assert not can_connect(_dev("out", "temperature", "temperature"), prop).ok
     assert can_connect(humidity, prop).ok  # Gerät → Gerät mit gleicher Wertart: Entwurf möglich
@@ -236,7 +236,7 @@ def test_graph_rejections_resolve_to_reasons_and_leave_the_fitting_pairs_out(ses
     temp, hum = f"dev-{sensor.id}-temperature", f"dev-{sensor.id}-humidity"
     source_id, window, heat = zone_port_id(zone.id, "temperature_source"), zone_port_id(zone.id, "window_contact"), zone_port_id(zone.id, "actuator")
     assert source_id not in graph.rejections[temp]          # Temperatur → Messquelle passt
-    assert source_id in graph.rejections[hum]               # Luftfeuchte → Messquelle nicht
+    assert source_id in graph.rejections[hum]               # Luftfeuchtigkeit → Messquelle nicht
     assert window in graph.rejections[temp]
     valve_in = f"dev-{valve.id}-thermostat"
     assert valve_in not in graph.rejections[heat]           # Heizbefehl → Thermostat passt
@@ -251,7 +251,7 @@ def test_graph_reasons_tell_what_the_output_delivers_and_the_input_accepts(sessi
     sensor = _sensor(session, "fuehler-b")
     graph = build_mapping_map(session, [zone], {zone.id})
     reason = graph.reasons[graph.rejections[f"dev-{sensor.id}-humidity"][zone_port_id(zone.id, "temperature_source")]]
-    assert "liefert Luftfeuchte" in reason and "nimmt Temperatur an" in reason
+    assert "liefert Luftfeuchtigkeit" in reason and "nimmt Temperatur an" in reason
 
 
 def test_graph_orients_stored_connections_from_output_to_input(session: Session) -> None:

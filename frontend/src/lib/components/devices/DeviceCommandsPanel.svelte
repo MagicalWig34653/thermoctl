@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
@@ -70,12 +72,9 @@
 </form>
 
 {#if log.loading && !log.data}
-  <p class="text-muted-foreground" role="status">Schaltprotokoll wird geladen …</p>
+  <LoadingState />
 {:else if !log.data}
-  <div class="max-w-xl space-y-3">
-    <Notice tone="error">{log.failure?.message ?? 'Das Schaltprotokoll konnte nicht geladen werden.'}</Notice>
-    <Button variant="outline" onclick={() => log.load()}>Erneut laden</Button>
-  </div>
+  <ErrorState message={log.failure?.message ?? 'Das Schaltprotokoll konnte nicht geladen werden.'} onretry={() => log.load()} />
 {:else}
   {@const data = log.data}
   {#if log.failure}<div class="mb-3"><Notice tone={log.failure.kind === 'validation' ? 'error' : 'warn'}>{log.failure.message}</Notice></div>{/if}

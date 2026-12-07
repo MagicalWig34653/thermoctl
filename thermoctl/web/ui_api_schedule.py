@@ -93,6 +93,7 @@ from thermoctl.domain.schedule import (
     set_schedule_day_times,
     undo_schedule_gesture,
     week_segments,
+    zone_points,
 )
 from thermoctl.domain.time import local_day_start_utc, local_time
 from thermoctl.web import warmth_fraction
@@ -114,7 +115,7 @@ router = APIRouter(
     route_class=_RoomsRoute,
 )
 
-Sess = Annotated[Session, Depends(get_session)]
+Sess = Annotated[Session, Depends(get_session, scope="function")]
 Who = Annotated[Principal, Depends(current_principal)]
 
 
@@ -400,16 +401,6 @@ def _schedule_error(exc: ScheduleError) -> RoomApiError:
 # -- Hilfen: Zeitplan -------------------------------------------------------------------
 
 
-def _points(session: Session, zone_id: int) -> list[SchedulePoint]:
-    return list(
-        session.scalars(
-            select(SchedulePoint)
-            .where(SchedulePoint.zone_id == zone_id)
-            .order_by(SchedulePoint.weekday, SchedulePoint.minute_of_day)
-        )
-    )
-
-
 def _modes(session: Session) -> list[SetpointMode]:
     return list(
         session.scalars(select(SetpointMode).order_by(SetpointMode.sort_order, SetpointMode.name))
@@ -533,7 +524,7 @@ def _empty_day_modes(session: Session, zone: Zone) -> list[DayModeOut] | None:
 def _schedule(session: Session, principal: Principal, zone: Zone) -> ScheduleOut:
     settings = _settings(session)
     session.flush()
-    points = _points(session, zone.id)
+    points = zone_points(session, zone.id)
     modes = _modes(session)
     stored: dict[int, Decimal] = {
         mode_id: temperature
@@ -634,12 +625,12 @@ def _point_gesture(session: Session, zone: Zone, before: ScheduleSnapshot) -> Sc
     """Rücknahme-Geste einer Punkt-Operation (sie liefert selbst keine); nur aufrufen, wenn
     sie den Plan verändert hat."""
     session.flush()
-    after = schedule_snapshot(_points(session, zone.id))
+    after = schedule_snapshot(zone_points(session, zone.id))
     return before, after, int(_version(session, zone.id))
 
 
 def _before(session: Session, zone: Zone) -> ScheduleSnapshot:
-    return schedule_snapshot(_points(session, zone.id))
+    return schedule_snapshot(zone_points(session, zone.id))
 
 
 def _point_change(

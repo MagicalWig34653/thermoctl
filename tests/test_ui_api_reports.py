@@ -219,6 +219,46 @@ def test_history_gaps_stay_gaps_and_values_are_exact(client_als: Als, session: S
     ]
 
 
+def _gap(start: datetime, from_minute: int, to_minute: int) -> dict[str, str]:
+    return {
+        "start": _iso((start + timedelta(minutes=from_minute)).replace(tzinfo=UTC)),
+        "end": _iso((start + timedelta(minutes=to_minute)).replace(tzinfo=UTC)),
+    }
+
+
+def test_history_names_a_gap_inside_a_wide_bucket(client_als: Als, session: Session) -> None:
+    zone = create_zone(session, "breit")
+    end = _now() - timedelta(hours=1)
+    start = end - timedelta(hours=1)
+    # Ein Fach über die ganze Stunde; darin fehlt nur zwischen Minute 5 und 16 etwas.
+    for minute in (0, 5, 16, 25, 35, 45, 55):
+        session.add(_row(zone, start + timedelta(minutes=minute)))
+    session.flush()
+    body = (
+        client_als([("zone.read", zone.id)])
+        .get("/ui-api/history", params=_params(zone, start, end, resolution=3600))
+        .json()
+    )
+    assert [b["rows"] for b in body["buckets"]] == [7]
+    assert body["gaps"] == [_gap(start, 5, 16)]
+
+
+def test_history_gap_starts_above_ten_minutes(client_als: Als, session: Session) -> None:
+    zone = create_zone(session, "schwelle")
+    end = _now() - timedelta(hours=1)
+    start = end - timedelta(minutes=30)
+    # 0 -> 10: genau die Schwelle, keine Lücke. 10 -> 21: elf Minuten, Lücke.
+    for minute in (0, 10, 21):
+        session.add(_row(zone, start + timedelta(minutes=minute)))
+    session.flush()
+    body = (
+        client_als([("zone.read", zone.id)])
+        .get("/ui-api/history", params=_params(zone, start, end))
+        .json()
+    )
+    assert body["gaps"] == [_gap(start, 10, 21)]
+
+
 def test_history_bucket_mean_min_max_and_setpoint_changes(
     client_als: Als, session: Session
 ) -> None:

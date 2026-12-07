@@ -39,6 +39,7 @@ from thermoctl.db.models.sensor_failure import (
     SensorFailureSourceComparison,
     ZoneSensorFailureState,
 )
+from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.vacation import Vacation
 from thermoctl.db.models.zone import SetpointMode, ZoneSetpoint
 from thermoctl.domain import emergency_operation, sensor_failure_policy
@@ -210,6 +211,11 @@ def seed_demo(session: Session, password: str) -> dict[str, str | int]:
             handover_due_signalled=True,
         )
     )
+    # Notbetrieb heißt: kein aktueller Wert. Der letzte Messwert stammt von vor dem Ausfall,
+    # sonst zeigt das Bild „gerade eben“ neben „meldet gerade keinen Wert“ (Abnahme A9957BC1).
+    notbetrieb_state = session.get(ZoneState, notbetrieb_zone.id)
+    assert notbetrieb_state is not None
+    notbetrieb_state.measured_at = now - timedelta(hours=2, minutes=5)
     session.add(
         ActuatorEmergencyState(
             zone_device_id=notbetrieb_actuator_assignment.id,
@@ -310,9 +316,10 @@ def seed_demo(session: Session, password: str) -> dict[str, str | int]:
     )
     tenant.display_name = "Demo-Wohnung"
     create_login_user(session, "demo-hausdienst", password, [("zone.read", None)])
-    start_absence(
-        session, zones[:4], Decimal(17), now + timedelta(days=3), now=now, user_id=tenant.id
-    )
+    # Ende zu einer eigenen Uhrzeit: dieselbe wie jetzt liest sich wie schon abgelaufen
+    # („Übersteuert bis 14:04“ um 14:04, Karte E755E4A2).
+    absence_end = (now + timedelta(days=3)).replace(hour=17, minute=0, second=0)
+    start_absence(session, zones[:4], Decimal(17), absence_end, now=now, user_id=tenant.id)
     session.add(
         Vacation(
             starts_at=now + timedelta(days=7),

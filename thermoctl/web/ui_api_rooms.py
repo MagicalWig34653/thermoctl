@@ -25,18 +25,22 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
 from thermoctl.db.base import utcnow
+from thermoctl.db.engine import restart_for_writing
 from thermoctl.db.models.lookup import OperatingMode, SensorStatus
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import change_log, pi_intervention, pi_view
+from thermoctl.domain.administration import is_collision
 from thermoctl.domain.authz import Forbidden, has_permission, visible_zones
+from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.fault import OK
 from thermoctl.domain.modes import DomainError, step_setpoint, update_setpoints
 from thermoctl.domain.outdoor import outdoor_reading
@@ -174,6 +178,8 @@ class DecisionOut(BaseModel):
 
 class EmergencyOut(BaseModel):
     stage: str
+    #: Stufe in Worten für Mitbewohner, dieselben wie im Kiosk.
+    stage_label: str
     headline: str
     detail: str
 
@@ -549,7 +555,12 @@ def _rooms(
                     else None
                 ),
                 emergency=(
-                    EmergencyOut(stage=banner.stage, headline=banner.headline, detail=banner.detail)
+                    EmergencyOut(
+                        stage=banner.stage,
+                        stage_label=resident_stage_label(banner.stage),
+                        headline=banner.headline,
+                        detail=banner.detail,
+                    )
                     if banner is not None
                     else None
                 ),
@@ -768,7 +779,7 @@ def _home(
 def list_rooms(
     request: Request,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomsOut:
     zones = visible_zones(session, principal, "zone.read")
     settings = session.get(Setting, 1)
@@ -828,7 +839,7 @@ def list_rooms(
 def show_room(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     zone = _visible_zone(session, principal, zone_id)
     return _detail(session, principal, zone, utcnow())
@@ -842,7 +853,7 @@ def create_room_override(
     zone_id: int,
     body: OverrideIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Übersteuerung anlegen, mit Protokolleintrag wie bei MCP."""
     zone = _visible_zone(session, principal, zone_id)
@@ -875,7 +886,7 @@ def create_room_override(
 def cancel_room_override(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     zone = _visible_zone(session, principal, zone_id)
     _require(principal, "override.cancel", zone)
@@ -885,13 +896,16 @@ def cancel_room_override(
     return _detail(session, principal, zone, utcnow())
 
 
+_WRITE_ATTEMPTS = 2  # the second one takes the write lock up front: a third would not differ
+
+
 @router.put("/rooms/{zone_id}/modes/{mode_id}/setpoint")
 def set_mode_setpoint(
     zone_id: int,
     mode_id: int,
     body: ModeSetpointIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Ein Modus-Sollwert wie im Formular `/zones/{id}/setpoints` (nur Anlagensicht);
     `null` löscht den Sollwert dieses Modus."""
@@ -900,10 +914,41 @@ def set_mode_setpoint(
     if session.get(SetpointMode, mode_id) is None:
         raise RoomApiError(404, "Modus nicht gefunden.", "mode_not_found")
     value = _temperature(body.temperature_c) if body.temperature_c is not None else None
-    try:
-        update_setpoints(session, zone, {mode_id: value}, user_id=principal.user_id)
-    except DomainError as exc:
-        raise _domain_error(exc) from exc
+    for attempt in range(_WRITE_ATTEMPTS):
+        try:
+            if attempt:
+                # SQLite: another connection committed between our first read and the write
+                # (the control loop, a second request). Our view was stale and the database
+                # refused at once, `busy_timeout` does not wait for that. Nothing of the
+                # first attempt is left; the next one holds the write lock before it reads, so
+                # nobody can overtake it (MariaDB answers the same way, 1020/1213, and does
+                # without the lock). Karte 9C24BDA9.
+                restart_for_writing(session)
+                zone = _visible_zone(session, principal, zone_id)
+                _require(principal, "setpoint.write", zone)  # the view is new: check again
+            update_setpoints(session, zone, {mode_id: value}, user_id=principal.user_id)
+            session.flush()  # a collision shows here, inside the guard -- not at the commit
+            break
+        except DomainError as exc:
+            if exc.field == "mode_id":  # the mode (or room) vanished while we wrote
+                raise RoomApiError(404, "Modus nicht gefunden.", "mode_not_found") from exc
+            raise _domain_error(exc) from exc
+        except (OperationalError, IntegrityError) as exc:
+            if not is_collision(exc):
+                raise
+            session.rollback()
+            if attempt == _WRITE_ATTEMPTS - 1:
+                # Even the attempt with the lock found the database busy for longer than
+                # `busy_timeout`: not a split-second overtaking but a stuck writer. Nobody
+                # changed this temperature -- the text must not say so, it names the real
+                # reason (Karte 9C24BDA9, Abnahme B1).
+                raise RoomApiError(
+                    409,
+                    "Die Temperatur wurde nicht gespeichert: Die Datenbank war gerade belegt. "
+                    "Bitte in einem Moment noch einmal speichern.",
+                    "database_busy",
+                    "temperature_c",
+                ) from exc
     return _detail(session, principal, zone, utcnow())
 
 
@@ -912,7 +957,7 @@ def step_room_setpoint(
     zone_id: int,
     body: StepIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Der Thermostat-Schritt (ein halbes Grad) auf den Sollwert des Modus, wie
     dem früheren `adjust_thermostat`; kein Übersteuern."""
@@ -945,7 +990,7 @@ def change_operating_mode(
     zone_id: int,
     body: OperatingModeIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Betriebsart wechseln (`domain.zones.set_operating_mode`). In der früheren HTML-Oberfläche
     geht das nur im Raumformular (`zone.manage`, Anlagensicht); hier dieselben Bedingungen."""
@@ -963,7 +1008,7 @@ def jump_room_to_next_switch(
     zone_id: int,
     body: JumpNextIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Nächste Phase vorziehen (`domain.schedule.jump_to_next_switch`)."""
     zone = _visible_zone(session, principal, zone_id)
@@ -1002,7 +1047,7 @@ def jump_room_to_next_switch(
 def reset_room_pi_integral(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """„I zurücksetzen“ vormerken; der nächste Regelzyklus übernimmt es (nur Verwalter)."""
     zone = _visible_zone(session, principal, zone_id)
@@ -1020,7 +1065,7 @@ def set_room_pi_integral(
     zone_id: int,
     body: PiIntegralIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """„I setzen“ vormerken (0 bis 1); der nächste Regelzyklus übernimmt es (nur Verwalter)."""
     zone = _visible_zone(session, principal, zone_id)

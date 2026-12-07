@@ -1,8 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { Check } from '@lucide/svelte';
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { createDevicesClient } from '$lib/devices/client';
   import { edgeSentence, plantDiagram } from '$lib/devices/diagram';
@@ -32,40 +35,43 @@
 </header>
 
 {#if query.failure && !query.data}
-  <Notice tone="error">{query.failure.message}</Notice>
+  <ErrorState message={query.failure.message} busy={query.loading} onretry={() => query.load()} />
 {:else if !query.data}
-  <p class="text-muted-foreground" role="status">Wird geladen …</p>
+  <LoadingState />
 {:else}
-  <div class="mb-4 flex flex-wrap items-center gap-3">
-    <span
-      class="inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium {bridge === false ? 'border-destructive text-destructive' : ''}"
-      data-testid="bridge"
-    >{bridgeText}</span>
-    <p class="m-0 text-sm text-muted-foreground max-sm:basis-full">
+  <!-- Zustand als Hinweis, nicht als Pille: Eine umrandete Pille sieht aus wie ein Knopf. -->
+  <div class="mb-4" data-testid="bridge">
+    <Notice tone={bridge === false ? 'warn' : bridge === true ? 'success' : 'info'}>
+      <strong class="font-medium">{bridgeText}</strong>
       Alle Geräte hängen an der Zigbee2MQTT-Brücke. Meldet sie sich nicht, kommt von keinem etwas an.
-    </p>
+    </Notice>
   </div>
 
+  <!-- Die Wahl zeigt Haken und kräftigen Rand, nicht nur die Füllung. -->
   <div class="mb-4 flex flex-wrap gap-1" role="group" aria-label="Darstellung">
-    <Button variant={mode === 'diagramm' ? 'secondary' : 'outline'} aria-pressed={mode === 'diagramm'} onclick={() => (mode = 'diagramm')}>Diagramm</Button>
-    <Button variant={mode === 'liste' ? 'secondary' : 'outline'} aria-pressed={mode === 'liste'} onclick={() => (mode = 'liste')}>Liste</Button>
+    {#each [['diagramm', 'Diagramm'], ['liste', 'Liste']] as const as [key, label] (key)}
+      <Button variant={mode === key ? 'secondary' : 'outline'} class="aria-pressed:border-foreground" aria-pressed={mode === key} onclick={() => (mode = key)}>
+        {#if mode === key}<Check aria-hidden="true" />{/if}{label}
+      </Button>
+    {/each}
     <Button variant="ghost" disabled={query.loading} onclick={() => query.load()}>Neu laden</Button>
   </div>
   {#if query.failure}<div class="mb-3"><Notice tone="error">{query.failure.message}</Notice></div>{/if}
 
   {#if !query.data.zones.length}
-    <p class="text-muted-foreground">Noch keine Räume angelegt.</p>
+    <p class="text-muted-foreground">Noch kein Raum eingerichtet.</p>
   {/if}
-  <div class="grid gap-4">
+  <!-- `grid-cols-1`: Ein langer Gerätename verbreitert sonst die Spalte samt Diagrammen. -->
+  <div class="grid grid-cols-1 gap-4">
     {#each query.data.zones as z (z.zone_id)}
       {@const diagram = plantDiagram(z)}
       <article class="min-w-0 rounded-xl border bg-card p-4" aria-labelledby={`plant-${z.zone_id}`} data-testid="plant-zone">
         <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id={`plant-${z.zone_id}`} class="m-0 text-lg">{z.name}</h2>
-          <a class="inline-flex min-h-10 items-center text-sm underline underline-offset-2" href={appHref(prefix, '/geraete/liste')}>Zuordnung ändern</a>
+          <a class="inline-flex min-h-10 items-center text-sm underline underline-offset-2" aria-label={`Zuordnung ändern: ${z.name}`} href={appHref(prefix, '/geraete/liste')}>Zuordnung ändern</a>
         </div>
         {#if mode === 'diagramm'}
-          <FlowDiagram {diagram} title={z.name} />
+          <FlowDiagram {diagram} title={z.name} fit />
         {:else}
           <ul class="m-0 grid list-none gap-1 p-0 text-sm" aria-label={`Verbindungen von ${z.name}`}>
             {#each diagram.edges as e, i (i)}
@@ -90,7 +96,7 @@
         </p>
         <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
           {#each query.data.without_zone as g (g.id)}
-            <li class="rounded-lg border bg-muted px-2.5 py-1.5 text-sm">
+            <li class="min-w-0 rounded-lg border bg-muted px-2.5 py-1.5 text-sm [overflow-wrap:anywhere]">
               <span class="font-medium">{g.name}</span>{#if g.capabilities.length}<span class="text-muted-foreground"> · {g.capabilities.join(', ')}</span>{/if}{#if !g.active}<span class="text-muted-foreground"> · abgeschaltet</span>{/if}
             </li>
           {/each}

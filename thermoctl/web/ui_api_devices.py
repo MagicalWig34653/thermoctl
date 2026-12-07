@@ -33,6 +33,7 @@ from thermoctl.auth.dependencies import csrf_protection, current_principal, get_
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import (
+    ControllerChannel,
     Device,
     DeviceCapabilityLink,
     DeviceProperty,
@@ -86,22 +87,37 @@ from thermoctl.domain.mapping_map import (
     Port,
     build_mapping_map,
     can_connect,
+    display_input_label,
     lines_for_mode,
 )
+from thermoctl.domain.number_text import plain_number_text, range_text
 from thermoctl.domain.plant_diagram import DevicePicture, ZonePicture, plant_diagram
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.solar_setback_log import setback_zone_names
 from thermoctl.domain.thermostat_mode import MODE_DESCRIPTIONS, MODE_LABELS, MODES
 from thermoctl.domain.time import local_day_start_utc
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
-from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
+from thermoctl.domain.wall_controller_channels import (
+    ControllerChannelError,
+    DisplayState,
+    configure_channel,
+    display_inputs,
+    display_state,
+    remove_channel,
+)
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
 from thermoctl.services.zigbee_snapshot import request_map
 from thermoctl.web.shared.controllers import (
+    channel_note,
     controllers_context,
+    field_label,
+    field_labels,
     managed_device,
+    may_remove_channel,
+    orphaned_channels,
     require_manageable_zone,
     require_readable_device,
+    write_options,
 )
 from thermoctl.web.shared.device_assignment import assignment_context
 from thermoctl.web.shared.device_commands import ENTRIES_PER_PAGE, SETBACK_OUTCOME_LABELS
@@ -348,7 +364,7 @@ def show_zigbee_map(
     request: Request,
     response: Response,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Letzte Zigbee-Netzkarte dieser Instanz (`device.read`, Anlagensicht)."""
     _need(principal, "device.read")
@@ -361,7 +377,7 @@ async def refresh_zigbee_map(
     request: Request,
     response: Response,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Fragt Zigbee2MQTT nach einer neuen Netzkarte (`device.manage` + `device.read`, Anlagensicht).
 
@@ -412,7 +428,7 @@ async def refresh_zigbee_map(
 @router.get("/devices")
 def show_devices(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Alle Geräte mit Befunden, Auffälliges zuerst (wie die HTML-Seite; `device.read`)."""
     _need(principal, "device.read")
@@ -452,7 +468,7 @@ def _picture(picture: DevicePicture) -> Json:
 def show_plant(
     request: Request,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Welches Gerät tut was, wo -- `device.read`, Zonen nach `zone.read`."""
     _need(principal, "device.read")
@@ -545,6 +561,13 @@ def _map_json(session: Session, graph: MappingMap, zones: list[Zone], editable: 
                 "editable": c.editable,
                 "from_zone": c.from_zone,
                 "title": connection_title(c),
+                # Nur Anzeigelinien: der Rohname des beschriebenen Felds (für „technische Werte“).
+                "property_name": c.property_name,
+                # Nur Anzeigelinien: angezeigt, gesendet aber unbestätigt, oder noch kein Wert.
+                "display_status": (
+                    {"state": c.display_status.state, "text": c.display_status.text}
+                    if c.display_status is not None else None
+                ),
             }
             for c in graph.connections
         ],
@@ -621,12 +644,16 @@ def _without_hidden(model: Json, hidden: set[int]) -> Json:
 @router.get("/devices/map")
 def show_map(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Die Zuordnungskarte als Modell: Knoten, Anschlüsse, Linien, Gründe der Ablehnung."""
     zones = _need_zones(session, principal, "device.read")
     editable = {z.id for z in zones if has_permission(principal, "device.manage", z.id)}
-    graph = build_mapping_map(session, zones, editable)
+    graph = build_mapping_map(
+        session, zones, editable, now=utcnow(), timezone_name=_timezone(session)[0],
+        free_lines=("device.read", None) in principal.grants,
+        free_editable=("device.manage", None) in principal.grants,
+    )
     return _without_hidden(
         _map_json(session, graph, zones, editable), _hidden_device_ids(session, principal)
     )
@@ -637,7 +664,7 @@ def check_connection(
     from_id: str,
     to_id: str,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Ob zwei Anschlüsse zusammenpassen (`can_connect`), samt Begründung -- ohne zu speichern."""
     zones = _need_zones(session, principal, "device.read")
@@ -673,7 +700,7 @@ def _need_manageable(session: Session, principal: Principal) -> None:
 def connect(
     body: ConnectIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Verbindung ziehen; Quelle und Betriebsart folgen aus den Linien (Domäne)."""
     _need_manageable(session, principal)
@@ -687,7 +714,7 @@ def connect(
 def disconnect(
     body: DisconnectIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Verbindung lösen; bei einer von mehreren Ventillinien ändert sich die Betriebsart."""
     _need_manageable(session, principal)
@@ -768,6 +795,7 @@ def _bindings(seen: list[Any]) -> list[Json]:
             "command_code": b.command_code,
             "command_name": b.command_name,
             "step_k": format(b.step_k, "f") if b.step_k is not None else None,
+            "step_text": plain_number_text(b.step_k) if b.step_k is not None else None,
             "last_seen": _iso(b.last_seen),
         }
         for b in seen
@@ -777,7 +805,7 @@ def _bindings(seen: list[Any]) -> list[Json]:
 @router.get("/zones/data-flow")
 def show_data_flow(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Datenfluss aller Zonen (`zone.manage`, Zonenfilter wie die HTML-Seite)."""
     zones = _need_zones(session, principal, "zone.manage")
@@ -788,7 +816,7 @@ def show_data_flow(
 def show_zone_data_flow(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     return _flow(session, _zone_for(session, principal, zone_id, "zone.manage"))
 
@@ -809,7 +837,7 @@ def _flow(session: Session, zone: Zone) -> Json:
 def show_zone_devices(
     zone_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     zone = _zone_for(session, principal, zone_id, "device.read")
     return _zone_devices(session, principal, zone)
@@ -857,7 +885,7 @@ def assign(
     zone_id: int,
     body: AssignIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Gerät zuordnen: mehrere Sensoren/Fensterkontakte, ein Aktor nur in einer Zone."""
     zone = _manage_zone(session, principal, zone_id)
@@ -885,7 +913,7 @@ def detach(
     zone_id: int,
     body: DetachIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     zone = _manage_zone(session, principal, zone_id)
     detach_device(
@@ -899,7 +927,7 @@ def regulation(
     zone_id: int,
     body: RegulationIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Betriebsart eines Thermostatventils (`controlled`, `self_regulating`, `reading_only`)."""
     zone = _manage_zone(session, principal, zone_id)
@@ -920,7 +948,7 @@ def add_source(
     zone_id: int,
     body: SourceIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Einen Fühler zu den Messquellen der Zone hinzufügen (beliebig viele je Zone)."""
     zone = _manage_zone(session, principal, zone_id)
@@ -941,7 +969,7 @@ def remove_source(
     zone_id: int,
     device_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Einen Fühler aus den Messquellen der Zone lösen."""
     zone = _manage_zone(session, principal, zone_id)
@@ -958,7 +986,7 @@ def swap(
     zone_id: int,
     body: SwapIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Gerät austauschen: übernimmt alle Rollen des alten Geräts in dieser Zone."""
     zone = _manage_zone(session, principal, zone_id)
@@ -998,7 +1026,7 @@ def zone_button(
     zone_id: int,
     body: ButtonIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Taste eines Bediengeräts dieser Zone belegen.
 
@@ -1028,7 +1056,12 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
     out: list[Json] = []
     hidden = _hidden_device_ids(session, principal)
     now = utcnow()
+    timezone_name = _timezone(session)[0]
     for device in context["controllers"]:  # type: ignore[attr-defined]
+        # Dieselbe Regel wie in der Gerätekarte (`allowed_write_kinds`): welche Quelle an welches
+        # Feld darf, mit Grund; dazu dieselbe Beschriftung und derselbe Stand der Anzeige.
+        inputs = display_inputs(session, device)
+        labels = field_labels([prop.name for prop in properties.get(device.id, [])])  # type: ignore[attr-defined]
         out.append(
             {
                 "id": device.id,
@@ -1044,6 +1077,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                     {
                         "id": prop.id,
                         "name": prop.name,
+                        "label": labels[prop.name],
                         "value_type": prop.value_type,
                         "unit": prop.unit,
                         "min_value": _num(prop.min_value),
@@ -1057,11 +1091,21 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "last_value": _last_value(prop),
                         "last_value_at": _iso(prop.last_value_at),
                         "last_value_age_seconds": _age_seconds(prop.last_value_at, now),
+                        **_write_rule(inputs, prop),
+                        **_write_options_json(
+                            session, principal, device, prop,
+                            values.get(prop.id, []),  # type: ignore[attr-defined]
+                        ),
                     }
                     for prop in properties.get(device.id, [])  # type: ignore[attr-defined]
                 ],
                 "channels": [
                     {
+                        "id": channel.id,
+                        "note": channel_note(
+                            session, principal, channel, device, kinds[channel.kind_id].code  # type: ignore[index]
+                        ),
+                        "removable": may_remove_channel(session, principal, channel),
                         "property_name": channel.property_name,
                         "direction": channel.direction,
                         "kind": kinds[channel.kind_id].code,  # type: ignore[index]
@@ -1069,6 +1113,19 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "source_device_id": channel.source_device_id,
                         "fixed_text": channel.fixed_text,
                         "fixed_number": _num(channel.fixed_number),
+                        "display_state": (
+                            _display_state_json(
+                                display_state(
+                                    session, channel, kinds[channel.kind_id], now, timezone_name,  # type: ignore[index]
+                                    visible_zone_ids=set(readable),
+                                )
+                            )
+                            if channel.direction == "write" and channel.property_name in inputs
+                            # Wie die Gerätekarte: Den Stand eines Zonenwerts sieht nur, wer die
+                            # Zone lesen darf -- sonst verriete „Gesendet: 19,0 °C“ ihren Wert.
+                            and (channel.zone_id is None or channel.zone_id in readable)
+                            else None
+                        ),
                     }
                     for (device_id, _name), channel in channels.items()  # type: ignore[attr-defined]
                     if device_id == device.id
@@ -1078,7 +1135,20 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
         )
     return {
         "controllers": out,
-        "timezone": _timezone(session)[0],
+        "orphaned": [
+            {
+                "id": channel.id,
+                "device_name": device.display_name,
+                "property_name": channel.property_name,
+                "field_label": field_label(channel.property_name),
+                "direction": channel.direction,
+                "kind": kind_code,
+                "note": note,
+                "manageable": may_remove_channel(session, principal, channel),
+            }
+            for channel, device, kind_code, note in orphaned_channels(session, principal)
+        ],
+        "timezone": timezone_name,
         "zones": [
             {"id": z.id, "name": z.display_name, "manageable": z.id in manageable}
             for z in readable.values()
@@ -1091,6 +1161,30 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
         "kinds": [_named(kind) for kind in kinds.values()],  # type: ignore[attr-defined]
         "commands": [_named(c) for c in context["commands"]],  # type: ignore[attr-defined]
     }
+
+
+def _write_rule(inputs: dict[str, str], prop: DeviceProperty) -> Json:
+    """Beschriftung und Wertebereich eines Merkmals auf „Bediengeräte“ (wie die Gerätekarte)."""
+    display_kind = inputs.get(prop.name)
+    return {
+        "display_label": display_input_label(display_kind) if display_kind is not None else None,
+        "range_text": range_text(prop.min_value, prop.max_value, prop.unit),
+    }
+
+
+def _write_options_json(
+    session: Session, principal: Principal, device: Device, prop: DeviceProperty,
+    allowed_values: list[str],
+) -> Json:
+    """Angebotene Quellen und Grund: eine Regel mit `configure_channel` (`write_options`)."""
+    if not prop.is_writable:
+        return {"write_kinds": [], "write_hint": None}
+    kinds, hint = write_options(session, principal, device, prop, allowed_values)
+    return {"write_kinds": kinds, "write_hint": hint}
+
+
+def _display_state_json(state: DisplayState) -> Json:
+    return {"state": state.state, "text": state.text}
 
 
 def _num(value: Decimal | None) -> str | None:
@@ -1114,7 +1208,7 @@ def _age_seconds(moment: datetime | None, now: datetime) -> int | None:
 @router.get("/controllers")
 def show_controllers(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Bediengeräte mit Merkmalen, Kanälen und gesehenen Tasten (`device.read`, Zonenfilter)."""
     _need_zones(session, principal, "device.read")
@@ -1143,7 +1237,7 @@ def _controller_device(session: Session, principal: Principal, device_id: int) -
 def set_channel(
     body: ChannelIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Kanal eines Bediengeräts konfigurieren; Zielzone braucht `device.manage`."""
     _need_zones(session, principal, "device.read")
@@ -1178,11 +1272,32 @@ def set_channel(
     return _controllers_json(session, principal)
 
 
+class ChannelRemoveIn(BaseModel):
+    channel_id: int
+
+
+@router.post("/controllers/channel/remove")
+def remove_stored_channel(
+    body: ChannelRemoveIn,
+    principal: Annotated[Principal, Depends(current_principal)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
+) -> Json:
+    """Einen gespeicherten Kanal von Hand entfernen (Fehlgriff oder ohne Platz auf der Seite)."""
+    _need_zones(session, principal, "device.read")
+    channel = session.get(ControllerChannel, body.channel_id)
+    if channel is None or not may_remove_channel(session, principal, channel):
+        raise _not_found("Kanal")
+    remove_channel(
+        session, channel, source="web", user_id=principal.user_id, token_id=principal.token_id
+    )
+    return _controllers_json(session, principal)
+
+
 @router.post("/controllers/button")
 def set_button(
     body: ButtonIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Taste belegen: Aktion, Befehl (Raum, Richtung, Wert), Schrittweite."""
     _need_zones(session, principal, "device.read")
@@ -1222,7 +1337,7 @@ def _audit(principal: Principal) -> ZoneScope:
 @router.get("/device-commands")
 def show_device_commands(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     from_date: str = "",
     to_date: str = "",
     zone: str = "",

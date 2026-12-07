@@ -46,6 +46,10 @@ export const OPS_TERMS: Record<string, Term> = {
     title: 'Integraltrennung',
     text: 'Liegt die Raumtemperatur um mehr als diesen Wert (in Kelvin) unter dem Sollwert, wird der Integralanteil nicht weiter aufgebaut. 0 schaltet die Funktion aus.',
   },
+  pi_pulse_guard: {
+    title: 'Impulsschutz',
+    text: 'Drei Regeln gegen unnötige Heizimpulse: Ab 0,1 °C über dem Sollwert beginnt kein neuer Impuls. Die Länge der Impulse folgt laufend der aktuellen Abweichung statt dem Stand zu Beginn der Viertelstunde. Und ein Impuls beginnt erst, wenn genug Heizzeit für die Mindest-Einschaltdauer zusammengekommen ist; die Heizzeit im Mittel bleibt gleich. Aus = bisheriges Verhalten.',
+  },
   pi_feedforward: {
     title: 'Vorsteuerung mit Außentemperatur',
     text: 'Zusätzlicher Anteil im Tastgrad: Faktor mal Differenz aus Sollwert und geglätteter Außentemperatur. Die Glättung ist ein gleitendes Mittel über die eingestellten Stunden. Fehlt die Außentemperatur, entfällt der Anteil.',

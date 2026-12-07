@@ -78,7 +78,7 @@ from thermoctl.domain.kiosk import KioskError, issue_kiosk_token, kiosk_scope
 from thermoctl.domain.oauth import revoke_access_token as revoke_oauth_access_token
 from thermoctl.domain.passkey import PasskeyError, remove_passkey
 from thermoctl.domain.principal import Principal
-from thermoctl.domain.token_presets import PRESETS
+from thermoctl.domain.token_presets import PRESETS, preset_grants
 from thermoctl.domain.ui_profile import WebUiProfile, parse_profile
 from thermoctl.web.shared.login import TooManyAttempts, reset_failures, throttled_attempt
 from thermoctl.web.shared.tokens import replace_token_grants, token_grants
@@ -519,7 +519,7 @@ def _one_user(session: Session, principal: Principal, user: User) -> UserOut:
 @router.get("/access/users")
 def list_users(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> UsersOut:
     _admin(principal, "user.manage")
     return _users(session, principal)
@@ -529,7 +529,7 @@ def list_users(
 def create_account(
     body: UserCreateIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> UserOut:
     _admin(principal, "user.manage")
     if not body.username.strip():
@@ -572,7 +572,7 @@ def set_active(
     user_id: int,
     body: ActiveIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> UserOut:
     _admin(principal, "user.manage")
     user = _user_or_404(session, user_id)
@@ -593,7 +593,7 @@ def set_group_of_user(
     user_id: int,
     body: UserGroupIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> UserOut:
     _admin(principal, "user.manage")
     user = _user_or_404(session, user_id)
@@ -620,7 +620,7 @@ def set_user_password(
     user_id: int,
     body: PasswordIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> dict[str, bool]:
     """Setzt das Passwort eines anderen Kontos; jede Sitzung dieses Kontos endet.
 
@@ -739,7 +739,7 @@ def _profile(value: str) -> WebUiProfile:
 @router.get("/access/groups")
 def list_groups(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> GroupsOut:
     _admin(principal, "group.manage")
     return _groups(session)
@@ -749,7 +749,7 @@ def list_groups(
 def create_access_group(
     body: GroupCreateIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> GroupOut:
     _admin(principal, "group.manage")
     profile = _profile(body.ui_profile)
@@ -785,7 +785,7 @@ def set_ui_profile(
     group_id: int,
     body: UiProfileIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> GroupOut:
     _admin(principal, "group.manage")
     group = _group_or_404(session, group_id)
@@ -802,7 +802,7 @@ def set_ui_profile(
 def remove_group(
     group_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> dict[str, bool]:
     _admin(principal, "group.manage")
     group = _group_or_404(session, group_id)
@@ -873,7 +873,7 @@ def set_permissions(
     group_id: int,
     body: PermissionsIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> GroupOut:
     """Der **gesamte** gewünschte Rechtestand der Gruppe; die Domäne rechnet die Differenz."""
     _admin(principal, "group.manage")
@@ -991,21 +991,23 @@ def _not_held() -> RoomApiError:
 @router.get("/access/tokens")
 def list_tokens(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> TokensOut:
     _admin(principal, "token.self")
     tokens = _own_tokens(session, principal)
     stored = _stored_grants(session, [t.id for t in tokens])
     clients = _clients(session)
     descriptions = {p.code: p.description for p in session.scalars(select(Permission))}
-    owned_wide = {code for code, zone_id in principal.grants if zone_id is None}
     return TokensOut(
         tokens=[_token_out(session, t, stored[t.id], clients) for t in tokens],
         available=[
             AvailableGrantOut(code=code, zone_id=zone_id, description=descriptions.get(code, code))
             for code, zone_id in sorted(principal.grants, key=lambda g: (g[0], g[1] or 0))
         ],
-        presets={name: sorted(codes & owned_wide) for name, codes in PRESETS.items()},
+        presets={
+            name: sorted({code for code, _ in preset_grants(name, principal.grants)})
+            for name in PRESETS
+        },
     )
 
 
@@ -1020,7 +1022,7 @@ def _grants_text(grants: Iterable[tuple[str, int | None]]) -> str:
 def issue_own_token(
     body: TokenIssueIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> JSONResponse:
     _admin(principal, "token.self")
     owner = _owner(session, principal)
@@ -1034,8 +1036,8 @@ def issue_own_token(
     elif body.preset is not None:
         if body.preset not in PRESETS:
             raise _validation("preset", "Unbekannte Vorlage.", "unknown_preset")
-        selected = sorted(
-            PRESETS[body.preset] & {code for code, zone_id in principal.grants if zone_id is None}
+        selected = _grant_strings(
+            _sorted_grants(preset_grants(body.preset, principal.grants))
         )
     else:
         raise _validation("permissions", "Rechte oder Vorlage angeben.", "missing_selection")
@@ -1078,7 +1080,7 @@ def change_token_permissions(
     token_id: int,
     body: PermissionsIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> TokenOut:
     _admin(principal, "token.self")
     _own_token_or_404(session, principal, token_id)
@@ -1111,7 +1113,7 @@ def change_token_permissions(
 def revoke_own_token(
     token_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> TokenOut:
     _admin(principal, "token.self")
     token = _own_token_or_404(session, principal, token_id)
@@ -1157,7 +1159,7 @@ def _zone_names(session: Session) -> dict[int, str]:
 @router.get("/access/kiosk-tokens")
 def list_kiosk_tokens(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> KioskTokensOut:
     _admin(principal, "token.manage")
     names = _zone_names(session)
@@ -1179,7 +1181,7 @@ def list_kiosk_tokens(
 def issue_kiosk_access(
     body: KioskIssueIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> JSONResponse:
     _admin(principal, "token.manage")
     owner = _owner(session, principal)
@@ -1221,7 +1223,7 @@ def issue_kiosk_access(
 def revoke_kiosk_access(
     token_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> KioskTokenOut:
     _admin(principal, "token.manage")
     token = session.get(ApiToken, token_id)
@@ -1241,7 +1243,7 @@ def revoke_kiosk_access(
 @router.get("/account")
 def show_account(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> AccountOut:
     user = _owner(session, principal)
     return AccountOut(
@@ -1260,7 +1262,7 @@ async def change_own_password(
     request: Request,
     body: OwnPasswordIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> dict[str, bool]:
     """Ändert das eigene Passwort -- nach Prüfung des bisherigen, nur das eigene.
 
@@ -1308,7 +1310,7 @@ async def change_own_password(
 def list_sessions(
     request: Request,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> list[SessionOut]:
     running = _running_session_id(request, session)
     rows = session.scalars(
@@ -1338,7 +1340,7 @@ def list_sessions(
 def revoke_other_sessions(
     request: Request,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> dict[str, int]:
     try:
         # Through `serialized_change`: two sessions of the account can end the others in this
@@ -1362,7 +1364,7 @@ def revoke_one_session(
     session_id: int,
     request: Request,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> dict[str, bool]:
     try:
         # Through `serialized_change`, the row locked first: ended from two sessions at once
@@ -1398,7 +1400,7 @@ def revoke_one_session(
 @router.get("/account/passkeys")
 def list_passkeys(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> PasskeysOut:
     rows = session.scalars(
         select(UserPasskey)
@@ -1423,7 +1425,7 @@ def list_passkeys(
 def delete_own_passkey(
     passkey_id: int,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> dict[str, bool]:
     user = _owner(session, principal)
     try:

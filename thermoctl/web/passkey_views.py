@@ -51,7 +51,7 @@ def _reject() -> JSONResponse:
 
 @router.post("/passkey/authentication/options")
 async def authentication_options(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Response:
     """Returns the arguments for `navigator.credentials.get()`."""
     settings = get_settings()
@@ -68,7 +68,7 @@ async def authentication_options(
 @router.post("/passkey/authentication/verify")
 async def finish_authentication(
     request: Request,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Response:
     """Receives the assertion and logs in on success."""
     settings = get_settings()
@@ -132,7 +132,7 @@ def _own_user(session: Session, principal: Principal) -> User:
 @router.post("/passkey/registration/options")
 async def registration_arguments(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Response:
     settings = get_settings()
     _passkeys_an(settings)
@@ -144,7 +144,7 @@ async def registration_arguments(
 async def save_registration(
     request: Request,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Response:
     settings = get_settings()
     _passkeys_an(settings)
