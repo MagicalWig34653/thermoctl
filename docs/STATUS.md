@@ -1,7 +1,33 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+
+- **Regelweg ohne Kopien (Pflegekarte 7D71550E, P3/P4):** `WIRED_INTEGRATIONS` (`domain/switch_commands.py`),
+  `EMERGENCY_STAGES` (`domain/emergency_operation.py`) und `zone_actuator_profiles` (`domain/zone_settings.py`)
+  stehen je einmal; `shadow_run`, `publishing` und `control_probe` benutzen sie. `shadow_run.previous_state`
+  ist öffentlich (`control_probe` importierte es privat). Kein sichtbarer Effekt. Test:
+  `tests/test_regelweg_einmal_definiert.py` (liest den Quelltext, fängt neue Kopien).
+
+- **SNZB-02UL Hotfix 3 (Karte 4214B981):** Ein Display lässt sich mit einem Fühler verbinden, egal ob
+  einer von beiden einem Raum zugeordnet ist. Ein Admin (anlagenweit `device.manage`) verbindet auch
+  Display und Fühler, die beide in keinem Raum hängen; die Linie hängt dann an keinem Raum
+  (`Connection.zone_id` None), steht in Karte und Liste und ist nur mit anlagenweitem Recht sichtbar und
+  lösbar. Das Display wird dafür nicht in einen Raum gelegt: `may_be_written` lässt ein Gerät ohne
+  Bediengeräte-Rolle zu, wenn es nichts bewegt (keine `MOVING_CAPABILITIES`); ein Gerät, das etwas
+  bewegen kann, braucht die Rolle weiter, ein Aktor bekommt nie einen Schreibkanal. Ein Raumverwalter
+  verbindet weiter nur in seinen Räumen. Hotfix 2 davor: freier Fühler an ein Display mit Raum
+  (`require_readable_device` mit anlagenweitem Leserecht). Tests: `tests/test_display_channel_snzb02ul.py`
+  (Abschnitte Hotfix 2/3), `browser_tests/test_display_hotfix2.py`.
+
+- **Add-on zieht bei jeder Freigabe automatisch nach (Karte BFDDFB23):** `.github/workflows/addon.yml`
+  startet nach erfolgreichem `Docker`-Lauf eines Tags `v*`, prüft, dass `ghcr.io/…/thermoctl:<version>`
+  für amd64 und arm64 existiert, und öffnet im Add-on-Repository einen Pull-Request (`config.yaml`
+  `version`, neuer CHANGELOG-Abschnitt, `pruefe-konfiguration.py`). Gemergt wird von Hand, nachdem
+  der Punkt „PRÜFEN“ (Hinweise für Betreiber) ersetzt ist. Braucht das Secret `ADDON_TOKEN` (nur dieses
+  Repository); fehlt es, warnt der Lauf deutlich und nichts wird nachgezogen. Probelauf:
+  `workflow_dispatch` mit `trocken` (Vorgabe an). Logik: `tools/addon_nachziehen.py`, Test
+  `tests/test_addon_nachziehen.py`. Entscheidung: `docs/entscheidungen.md`.
 
 - **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
@@ -9,6 +35,8 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (`loading-frame`); 5xx-Texte sind deutsch mit Handlungshinweis; Geräte, Anlagenbild und Datenfluss haben bei
   Fehlern „Erneut versuchen“; auch 4xx ohne Meldung sind deutsch, alle Betriebsseiten nutzen dieselben Bausteine
   (Ladetext „Wird geladen …“, Knopf „Erneut versuchen“), „Ersten Raum anlegen“ öffnet den Anlegedialog (`?neu=1`).
+  Anlegen-Angebote richten sich nach `plant.may_create_zone`; `?neu=1` verschwindet beim Schließen; Raumliste nutzt die
+  gemeinsamen Bausteine.
   Tests: `frontend/tests/states.test.ts`, `browser_tests/test_ux_states.py`.
 
 - **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
@@ -17,6 +45,29 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Reichweite: `docs/session-commit-reichweite.md`, Entscheidung: `docs/entscheidungen.md`. Test:
   `tests/test_session_commit_before_response.py` (prüft auch, dass neue Routen den Scope setzen).
 
+- **Modus-Sollwert ohne sporadisches 500 (Karte 9C24BDA9):** Zwei Ursachen, beide behoben.
+  (1) Zwei gleichzeitige `PUT /ui-api/rooms/{id}/modes/{id}/setpoint` auf dieselbe Zeile gaben 500
+  (Primärschlüssel beim Anlegen, `StaleDataError` beim Ändern einer gelöschten Zeile):
+  `domain.modes.update_setpoints` schreibt per UPDATE/DELETE-Anweisung, legt bei Fehlen im Savepoint
+  an und wiederholt das UPDATE. (2) **Die nächtliche 500 ohne parallelen Request:** SQLite (WAL)
+  meldet einer Anfrage, die zuerst liest und dann schreibt, beim ersten Schreiben *sofort*
+  „database is locked“ (SQLITE_BUSY_SNAPSHOT), wenn eine andere Verbindung (Regelschleife)
+  dazwischen festgeschrieben hat; `busy_timeout` greift dafür nicht. `administration.is_collision`
+  kennt diese Meldung jetzt (auch beim Commit in `get_session`: 409 statt 500); der Endpunkt
+  wiederholt einmal mit `db.engine.restart_for_writing` (nimmt die Schreibsperre per
+  `BEGIN IMMEDIATE` vor dem Lesen) und antwortet sonst 409 `database_busy` am Feld
+  „Die Temperatur wurde nicht gespeichert: Die Datenbank war gerade belegt. Bitte in einem
+  Moment noch einmal speichern.“ Prüfung: `tests/test_sqlite_snapshot_http.py` (echte Dateidatenbank, zweite
+  Verbindung), `browser_tests/test_room_mode_setpoints_under_load.py` (20 Runden unter
+  Schreiblast). Die Servermeldungen der Temperaturprüfung sagen „Temperatur“ wie die Karte.
+  Offen: dieselbe Wiederholung für die übrigen Schreib-Endpunkte der Oberfläche; 409 statt 500
+  bekommen sie nur, wenn die Kollision erst im Commit in `get_session` auftritt (nicht bei einer
+  früheren Anweisung in der Anfrage); wiederholt wird dort nicht.
+- **Modus-Sollwert verschluckt keine Fremdschlüsselverletzung mehr (Karte A1713B0A):** Wird der
+  Modus oder Raum zwischen Prüfung und INSERT gelöscht, traf das wiederholte UPDATE nichts und der
+  Endpunkt antwortete 200 ohne Speicherung. `_write_setpoint` prüft jetzt den Rowcount des zweiten
+  UPDATE und meldet sonst `DomainError("mode_id")`, der Endpunkt daraus 404 `mode_not_found`. Beim
+  zweiten Versuch wird `setpoint.write` auf der neu geladenen Zone erneut geprüft.
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.
@@ -32,7 +83,7 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `tests/test_pi_pulse_guard.py`, `tests/test_shadow_run_pi_pulse_guard.py`, Simulation
   `tests/test_pi_simulation.py` (keine Impulse über Soll + 0,1 K, Band nicht schlechter).
   D (Vorsteuerung über Soll ausblenden) und E (nur Schattenbetrieb) offen.
-- **SNZB-02UL Runde 3 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
+- **SNZB-02UL Runde 3 und 4 (Karte 4214B981, Entscheidung 2CAA18F4):** Welche Kanalart ein Schreibkanal
   haben darf, entscheidet eine Stelle: `allowed_write_kinds`/`display_inputs` in
   `domain/wall_controller_channels.py`. Anzeigegerät: Temperatur-Anzeige nimmt
   `sensor_temperature`/`zone_temperature`/`zone_setpoint`, Feuchte-Anzeige `sensor_humidity`,
@@ -41,15 +92,22 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `remote_sensors_state` sagt `config_field_hint` dazu, dass `enable` von selbst mitgeht, wo
   `display_companions` es tut). Gerät ohne Anzeige-Eingang: wie ausgeliefert, ohne
   `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte Kanäle bleiben.
-  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel, dieselben Wörter wie die
-  Gerätekarte, Rohname klein als „Feldname am Gerät: …“), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
+  „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel aus `FIELD_LABELS` in
+  `web/shared/controllers.py`, dort auch Temperatur, Luftfeuchtigkeit, Komfortgrenzen, Korrekturen und
+  „Fernwert anzeigen (ein/aus)“; ein unbekanntes Feld heißt weiter „Gerätefeld“ plus Rohname in
+  Anführungszeichen; Rohname klein als „Feldname am Gerät: …“; die Wertart steht deutsch, „Zahl
+  (°C)“, ein unbekannter Rohtyp gar nicht: `typeDetail`), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
   Art bleibt mit Hinweis sichtbar, außer es ist gar nichts erlaubt -- dann nur `write_hint`),
   `range_text` („5 bis 95 %“, geschütztes Leerzeichen vor der Einheit) und je Kanal
   `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen
   darf). Gezeigt werden nur die Felder der gewählten Quelle; ein fester Wert fragt beim Zahlenfeld
   nur „Feste Zahl“, bei Auswahlwerten eine Auswahl, sonst nur „Fester Text“
-  (`frontend/src/lib/devices/channel-draft.ts`). Gerätekarte (Liste): Optionen „Gerät – Anschluss
-  (Eingang)“ mit „passt nicht · “ vorn, „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
+  (`frontend/src/lib/devices/channel-draft.ts`); solange er leer ist, bleibt „Speichern“ gesperrt und
+  ein grauer Hinweis sagt, was fehlt (`fixedValueMissing`, Regel wie `configure_channel`, das weiter ablehnt; `canSaveChannel` verlangt
+  beim Schreiben die Eingabeart des Felds, ein Aufruf ohne sie kompiliert nicht).
+  Gerätekarte (Liste): Optionen „Gerät – Anschluss
+  (Eingang)“ mit „passt nicht · “ vorn (im zweiten Anschluss auch beim im ersten gewählten Anschluss
+  selbst, `unfitForSecond` in `map-logic.ts`), „Trennen“ je Zeile an derselben Stelle; die Linie zwischen
   zwei Knoten derselben Spalte ist gestrichelt über den Kacheln nachgezeichnet. „Nicht gesendet“
   (Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.
   Zusammen mit Karte 1EBA8B21 gilt beim Anlegen erst diese Regel, dann `source_problem` (nichts
@@ -66,8 +124,13 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Bekannt: `get_session` (`auth/dependencies.py`) committet erst, nachdem die Antwort gesendet ist
   (FastAPI-Abhängigkeit mit `yield`, Standard-Scope „request“). Ein Client, der gleich danach neu
   lädt, kann den alten Stand lesen; der Browser-Test scheitert deshalb gelegentlich nach
-  „Verbinden“ (eigene Aufgabe). B8 (Nit): Raumknoten werden bei 390 px rechts abgeschnitten,
-  Ursache unverändert.
+  „Verbinden“ (eigene Aufgabe). Offen (Runde 4, B3, nicht gebaut): Bei 390 px
+  ist die Raumspalte der Karte in der Startansicht rechts abgeschnitten. Nicht Knoten oder Text,
+  sondern der Kartenrand: `readableView` (`frontend/src/lib/devices/geometry.ts`) beginnt bei
+  schmalem Container links oben im Mindestmaßstab 0,55, Fühler- und Raumspalte sind zusammen
+  2 · `NODE_W` + `gapX` = 646 Einheiten breit (`autoLayout`), also 16 + 646 · 0,55 ≈ 371 px bei
+  rund 356 px Platz; der Rest ist per Wischen erreichbar. Lösung braucht eine Entscheidung zum
+  Mindestmaßstab oder zum Spaltenabstand (Folgekarte).
 
 - **Kiosk-Restbefunde (Karte E755E4A2):** Bei „Betriebsart Aus“ steht „Frostschutz“ statt „Soll“,
   ohne Plus/Minus, Vorziehen und Übersteuerung, die Kachel ohne leeren Punkt. Notbetriebs-

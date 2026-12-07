@@ -132,6 +132,7 @@ def test_u23_display_name_comes_first_and_technical_name_has_example(
         dialog = page.get_by_role("dialog")
         expect(dialog).to_be_visible()
         _shot(page, "u23", width, theme, "Hier prüfen: Anzeigename zuerst, technischer Name mit Beispiel und Format.", full=False)
+        expect(dialog.get_by_label("Technischer Name")).to_be_visible()  # Felder erst nach dem Aufbau lesen
         labels = dialog.locator("label").all_inner_texts()
         assert labels.index("Anzeigename") < labels.index("Technischer Name"), labels
         technical = dialog.get_by_label("Technischer Name")
@@ -238,7 +239,7 @@ def test_b2_precursor_stages_say_one_thing_about_the_sensor(
         if width < 600:
             page.get_by_role("tab", name="Technik").click()
         expect(page.get_by_text("Regelentscheidung").first).to_be_visible()
-        _shot(page, f"u19-{stage}", width, theme, f"Hier prüfen ({stage}): Sensorstatus, Hinweis und „Messwert hängt“ sagen dasselbe.")
+        _shot(page, f"u19-{stage}", width, theme, f"Hier prüfen ({stage}): Sensor-Karte, Hinweis und Zeile „Ist“ sagen dasselbe; die Zeile „Messwert hängt“ entfällt.")
         sensor = page.locator("details").filter(has=page.locator("summary", has_text="Sensor")).locator("dl").first
         expect(sensor).to_contain_text(sensor_text)
         expect(sensor).not_to_contain_text("In Ordnung")
@@ -265,5 +266,38 @@ def test_b4_empty_submit_reports_the_first_field_first(
         expect(dialog.get_by_text("Bitte einen Anzeigenamen eingeben.")).to_be_visible()
         expect(dialog.get_by_text("Bitte einen technischen Namen eingeben.")).to_have_count(0)
         _shot(page, "u23-leer", width, theme, "Hier prüfen: Beide Felder leer abgeschickt, die Meldung steht am ersten Feld (Anzeigename).", full=False)
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("width,height", SIZES)
+def test_b8_dashboard_tile_shows_no_actual_value_in_notbetrieb(
+    browser: Browser, live_server: LiveServer, notbetrieb_room: int, width: int, height: int, theme: str
+) -> None:
+    page = _login(browser, live_server, width, height, theme)
+    try:
+        page.goto("/app/")
+        page.get_by_test_id("edit-layout").click()
+        page.get_by_test_id("open-gallery").click()
+        page.get_by_role("button", name="Raum bedienen hinzufügen").dispatch_event("click")
+        page.get_by_role("button", name="Fertig").dispatch_event("click")
+        # Die neue Kachel zeigt zuerst einen anderen Raum: den Notbetriebs-Raum einstellen.
+        picker = page.locator("select").filter(has=page.locator("option", has_text="Notbetrieb-bad")).first
+        picker.select_option(label="Notbetrieb-bad")
+        page.get_by_test_id("save").dispatch_event("click")
+        tile = page.get_by_test_id("tile-control").filter(has_text="Notbetrieb-bad").first
+        expect(tile).to_be_visible()
+        _shot(page, "u19-kachel", width, theme, "Hier prüfen: Die Raumkachel der Übersicht zeigt im Notbetrieb bei „Ist“ keinen Wert („—“).")
+        expect(tile.get_by_label("Ist —")).to_be_visible()
+        expect(tile).not_to_contain_text("21,5")
+        # Auch die Raumkarte darunter („Deine Räume“) und die Raumliste zeigen keinen alten Wert.
+        card = page.get_by_test_id("room-card").filter(has_text="Notbetrieb-bad").first
+        expect(card).to_be_visible()
+        expect(card).not_to_contain_text("21,5")
+        page.goto("/app/uebersicht/raeume")
+        row = page.get_by_test_id("room-row").filter(has_text="Notbetrieb-bad").first
+        expect(row).to_be_visible()
+        expect(row).not_to_contain_text("21,5")
     finally:
         page.context.close()

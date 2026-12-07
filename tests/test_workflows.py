@@ -31,6 +31,12 @@ def test_workflow_hat_concurrency(pfad: Path) -> None:
         # ausgerollt zurücklassen; dort bleibt es bei einer Warteschlange.
         assert concurrency["cancel-in-progress"] is False
         return
+    if pfad.name == "addon.yml":
+        # Ein Abbruch mitten im Anlegen des Add-on-Pull-Requests ließe einen halb
+        # gepushten Zweig zurück; je Freigabe-Tag eine eigene Gruppe, Warteschlange.
+        assert concurrency["cancel-in-progress"] is False
+        assert "head_branch" in concurrency["group"] and "inputs.tag" in concurrency["group"]
+        return
     assert concurrency["group"] == (GRUPPE_PR if pfad.name == "ci.yml" else GRUPPE_REF)
     assert concurrency["cancel-in-progress"] is True
 

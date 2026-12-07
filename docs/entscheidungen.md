@@ -2,6 +2,59 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Verbinden ohne Raum: Display und Fühler brauchen keinen Raum (SNZB-02UL Hotfix 3)
+
+Entscheidung: Mit anlagenweitem `device.manage` wird eine Anzeigelinie auch gespeichert, wenn weder
+Display noch Fühler einem Raum zugeordnet sind; es wird kein Raum erfunden, die Linie hängt an keinem
+(`zone_id` None) und ist nur mit anlagenweitem Recht sichtbar und lösbar. `may_be_written` verlangt die
+Bediengeräte-Rolle nur noch von Geräten, die etwas bewegen können (`MOVING_CAPABILITIES`); „nirgends
+Aktor“ gilt unverändert für alle. Die Ablehnung „hängen beide in keinem Raum“ bleibt nur für
+Raumverwalter. Ersetzt die Admin-Ablehnung aus Hotfix 2.
+Grund: Linos Ziel (Review AFCB2449): Geräte verbinden, egal ob sie einem Raum zugeordnet sind. Die
+Rolle war nur ein Umweg, um „schreibt nie auf einen Aktor“ zu sichern; ein Gerät ohne bewegende
+Fähigkeit bewegt mit einem Anzeigewert nichts, mit oder ohne Raum.
+
+## 2026-12-06 · Anlagenweites Leserecht liest auch Geräte ohne Raum (SNZB-02UL Hotfix 2)
+
+Entscheidung: `require_readable_device` lässt bei anlagenweitem `device.read` jedes vorhandene
+Gerät als Quelle zu, auch eines, das in keinem Raum hängt; mit Raumrecht bleibt es bei Geräten in
+den eigenen Räumen. Die Ablehnungen der Anzeigelinie nennen Display und Fühler beim Namen und den
+nächsten Schritt (Display mit der Messquelle verbinden oder „Raumtemperatur“ als Quelle), in der
+Sie-Form der Gerätekarte (Abnahme B1: das Modul war durchgehend Sie, die Du-Form im Auftrag beruhte
+auf einer falschen Annahme). Einem Admin nennt die Meldung die Ursache ohne Rechte-Hinweis, einem
+Raumverwalter mit (B2); sie sagt „verbinden“ statt „Linie ziehen“, weil die Liste keine Linien hat.
+Grund: Die Raumprüfung soll Raumverwalter aus fremden Räumen halten, nicht einem Admin freie
+Fühler verbergen, die seine Geräteliste ohnehin zeigt (Linos Meldung „Quellgerät nicht gefunden.“).
+PR #78 prüfte nur Fühler, die selbst Messquelle eines Raums waren. Keine zweite Prüfung: dieselbe
+Funktion gilt für Gerätekarte und „Bediengeräte“.
+
+## 2026-12-06 · SQLite-Sperre bei Schreibzugriffen: Wiederholung mit Schreibsperre, sonst 409
+
+Entscheidung (Karte 9C24BDA9): Eine Datenbankmeldung „database is locked“ (SQLite) zählt als
+Kollision (`administration.is_collision`), nicht als Serverfehler. Der Endpunkt
+`PUT /ui-api/rooms/{id}/modes/{mode}/setpoint` wiederholt einmal in einer neuen Transaktion, die
+die Schreibsperre vor dem ersten Lesen nimmt (`db.engine.restart_for_writing`, `BEGIN IMMEDIATE`),
+und antwortet sonst 409 `database_busy` mit einem Satz am Feld („… Die Datenbank war gerade belegt. Bitte in einem Moment noch einmal speichern.“ -- nicht „gleichzeitig geändert“: niemand hat die Temperatur geändert, ein hängender Schreiber hält die Sperre). Grund: SQLite verweigert einer
+Anfrage, die erst liest und dann schreibt, sofort den Schreibzugriff, wenn eine andere Verbindung
+dazwischen festgeschrieben hat; Warten (`busy_timeout`) ändert den veralteten Lesestand nicht. Verworfen:
+`BEGIN IMMEDIATE` für jede Schreibanfrage (hält die Sperre auch bei Anfragen, die nebenbei auf
+andere Verbindungen warten; Auswirkung auf alle Endpunkte nicht abgesehen) und ein dritter Versuch
+(unterscheidet sich vom zweiten nicht). Wortwahl: die Meldungen der Temperaturprüfung sagen
+„Temperatur“, wie die Karte „Temperaturen je Modus“.
+
+## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
+
+Entscheidung (Karte BFDDFB23): `addon.yml` im Hauptrepo öffnet nach erfolgreichem `Docker`-Lauf
+(`workflow_run`) einen **Pull-Request** im Add-on-Repository, keinen Direkt-Commit. Zugang: Secret
+`ADDON_TOKEN`, ein feingranularer Token, **nur** für `MagicalWig34653/thermoctl-addon`, nur
+Contents + Pull requests (Lesen/Schreiben). Fehlt es, warnt der Lauf (grüner Lauf, deutliche Anmerkung).
+Grund: `GITHUB_TOKEN` gilt nur im eigenen Repo. Ein Deploy-Key wäre noch enger, kann aber keine
+Pull-Requests öffnen und zwänge zum Direkt-Push auf `main`; die Hinweise für Betreiber (Pflicht laut
+CLAUDE.md) kann kein Skript schreiben, also braucht es die Durchsicht. Verworfen: Zieh-Modell
+(Add-on-Repo fragt zeitgesteuert nach neuen Releases) — kommt ohne Secret aus, startet aber mit
+Verzögerung und lag außerhalb des Auftrags. Das Abbild wird zusätzlich selbst auf amd64/arm64 geprüft,
+weil die Add-on-Version sonst auf ein nicht vorhandenes Abbild zeigen könnte.
+
 ## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
 
 Entscheidung:
@@ -29,6 +82,12 @@ Entscheidung:
   Messung geregelt wird; nur der Notbetrieb überschreibt sie. Der Ist-Wert bleibt in den Vorstufen stehen
   (es gibt einen Wert, die Zeile darunter nennt sein Alter). (B4) Beide Felder leer: die Meldung steht am
   ersten Feld (Anzeigename).
+- **Nachbesserung Runde 2 (f-155c9fca):** (B8) Dieselbe Regel gilt auf der Raumkarte der Übersicht
+  („Deine Räume“, `RoomCard`) und in der Raumliste (`RoomsPage`): Im Notbetrieb steht „—“ statt des alten
+  Werts (`istOf()`). Bewusst nicht angefasst: `RoomDecisions` (Betrieb, Entscheidungen) mit eigenem
+  Raumtyp ohne Stufe, und der Kiosk, der den Wert schon selbst ausblendet. (B7) „Gemessen“ auf der
+  Technikseite zeigt den zuletzt gespeicherten Raumwert des Raums; in den Testdaten steht er auf „vor 2 Std.“.
+  Was die Messkette in den Vorstufen dort einträgt, ist nicht belegt.
 Grund: Ein Ding, ein Wort, eine Aussage (Prüfung 2026-12-05, `docs/ux/2026-12-05-ux-pruefung.md`).
 
 ## 2026-12-05 · UX-Prüfung Rest: nur eindeutige Textfehler im selben PR, Wortwahl bleibt Karte
@@ -328,4 +387,29 @@ freigegeben ist.
 Grund: Abnahme f-ee034ed9 (B1–B5). Nicht umgestellt: die rund 20 eigenen „… wird geladen …“-Sätze mit
 Gegenstand (z. B. „Räume werden geladen …“) und der „Neu laden“ der Seitenhülle (`Lazy`), weil sie etwas
 anderes meinen.
+
+
+## 2026-12-06 · Zustände, zweite Nachforderung (Abnahme Runde 2, B8–B13)
+
+Entscheidung: (1) „Ersten Raum anlegen“, der Satz „Mit „Raum anlegen“ legst du den ersten an“, der Knopf
+„Raum anlegen“ und das Selbstöffnen des Dialogs über `?neu=1` richten sich nach `plant.may_create_zone` aus
+`/ui-api/rooms`, nicht nach dem bloßen Zugang zur Raumliste; ohne Anlegerecht steht der Satz „Noch kein Raum für
+dein Konto sichtbar …“. Bis die Antwort da ist, wird kein Knopf versprochen. (2) Beim Schließen des Dialogs, und
+wenn das Konto nicht anlegen darf, wird `?neu=1` per `replace` aus der Adresse entfernt (Neuladen öffnet nichts
+erneut). (3) 404-Text hat nur noch eine Handlungsanweisung („Bleibt es so, sag … Bescheid“); den Neuversuch
+bietet der Knopf. (4) Jede englische Standard-Statuszeile (Liste aller üblichen Reason Phrases) gilt als „ohne
+eigene Meldung“; eigene deutsche Meldungen des Servers bleiben. (5) Raumliste nutzt `LoadingState`/`ErrorState`.
+Grund: Abnahme f-ee034ed9 Runde 2. Bilder: die Reihe `nf-b3-anlegedialog-*` entfällt, weil sie vor und nach
+praktisch gleich aussah; B13 zeigt den sichtbaren Unterschied (Adresse vor/nach dem Schließen). Weitere der
+rund 12 Dateien mit eigenen Lade-/Fehlerblöcken sind nicht umgestellt.
+
+
+## 2026-12-07 · Regelweg: Kopien zusammengeführt (Pflegekarte 7D71550E)
+
+Entscheidung: Die Menge der schaltbaren Integrationen, die Notbetriebsstufen und die Aktorprofil-Abfrage
+für die PI-Prüfung stehen je einmal in der Domäne (`WIRED_INTEGRATIONS`, `EMERGENCY_STAGES`,
+`zone_actuator_profiles`); `shadow_run._previous_state` heißt `previous_state`. Ein Quelltext-Test
+(`tests/test_regelweg_einmal_definiert.py`) hält es so.
+Grund: Die Kopien waren nur wegen der Importrichtung entstanden; ändert sich eine, entscheiden Oberfläche
+und Regelzyklus verschieden (neue Integration oder Notbetriebsstufe fehlt in der Stellprobe).
 
