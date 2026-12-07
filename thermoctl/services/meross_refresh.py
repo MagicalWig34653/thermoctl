@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from thermoctl.config import get_settings
+from thermoctl.db.background import run_sql
 from thermoctl.db.engine import session_scope
 from thermoctl.domain.device_survey import MEROSS_RECONCILE_INTERVAL_SECONDS
 from thermoctl.services.meross_discovery import fetch_devices as fetch_meross_devices
@@ -45,6 +46,10 @@ def _start_meross_refresh(app: FastAPI, now: datetime) -> None:
     task = asyncio.create_task(_run_detached_meross_refresh(app, now))
     _running_meross_refreshes.add(task)
     task.add_done_callback(_running_meross_refreshes.discard)
+    detached = getattr(app.state, "detached_database_tasks", None)
+    if detached is not None:
+        detached.add(task)
+        task.add_done_callback(detached.discard)
 
 
 async def _run_detached_meross_refresh(app: FastAPI, now: datetime) -> None:
@@ -59,8 +64,11 @@ async def _run_detached_meross_refresh(app: FastAPI, now: datetime) -> None:
     devices = await fetch_meross_devices(get_settings(), transport, meross_cache, now)
     if devices is None:
         return
-    with session_scope(app.state.session_factory) as session:
-        new_devices = save_meross_devices(session, devices, now)
+    def save() -> int:
+        with session_scope(app.state.session_factory) as session:
+            return save_meross_devices(session, devices, now)
+
+    new_devices = await run_sql(save)
     log.info(
         "Meross-Geräte abgeglichen",
         extra={"gefunden": len(devices), "neu": new_devices},

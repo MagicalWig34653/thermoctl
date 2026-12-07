@@ -68,11 +68,11 @@ export interface MapConnection {
   id: string;
   out_port: string | null;
   in_port: string | null;
-  zone_port: string;
+  zone_port: string | null;
   device_id: number;
   device_name: string;
   text: string;
-  zone_id: number;
+  zone_id: number | null;
   slot: string;
   editable: boolean;
   from_zone: boolean;
@@ -233,6 +233,8 @@ export interface Binding {
   command_code: string | null;
   command_name: string | null;
   step_k: string | null;
+  /** Wie man sie eintippt („0,5“); formatiert der Server. */
+  step_text: string | null;
   last_seen: string | null;
 }
 

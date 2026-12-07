@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { onMount, tick } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
@@ -120,12 +122,9 @@
   <section class="rounded-xl border bg-card p-4" aria-labelledby="rt-title" data-testid="room-technik">
     <h2 id="rt-title" class="mb-1 text-base">Raumtechnik</h2>
     {#if loading && !params}
-      <p class="mb-0 text-sm text-muted-foreground" role="status">Lade …</p>
+      <LoadingState />
     {:else if loadFailure && !params}
-      <div class="space-y-2">
-        <Notice tone="error">{loadFailure.message}</Notice>
-        <Button variant="outline" size="sm" onclick={load}>Erneut laden</Button>
-      </div>
+      <ErrorState message={loadFailure.message} onretry={load} />
     {:else if params && draft}
       <p class="mb-3 text-sm text-muted-foreground" data-testid="inherit-explanation">
         Regelwerte dieses Raums. <strong class="font-semibold text-foreground">Erbt</strong> heißt: Das Feld ist leer, der Raum übernimmt den Wert der Anlage (oder die Vorgabe, wenn die Anlage keinen setzt).

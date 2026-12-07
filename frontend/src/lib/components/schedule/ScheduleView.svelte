@@ -3,6 +3,7 @@
   import { useApp } from '$lib/context';
   import { scheduleZoneId } from '$lib/schedule/choice';
   import { zoneFromSearch } from '$lib/preselect';
+  import NoRooms from '$lib/components/states/NoRooms.svelte';
   import AbsencePanel from './AbsencePanel.svelte';
   import ScheduleEditor from './ScheduleEditor.svelte';
 
@@ -25,7 +26,7 @@
 </header>
 
 {#if !zones.length}
-  <p class="text-muted-foreground">Keine Räume sichtbar.</p>
+  <NoRooms where="wochenplaene" />
 {:else}
   <ul class="m-0 mb-6 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-4" aria-label="Raum wählen">
     {#each zones as zone (zone.id)}

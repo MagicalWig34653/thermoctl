@@ -64,16 +64,12 @@ def test_gain_above_half_warns_and_from_one_recommends_a_longer_integral_time(
     expect(warning).to_contain_text("mindestens 180 Minuten")
 
 
-def test_feedforward_fields_are_greyed_out_until_the_switch_is_on(
-    page: Page, room_id: int
-) -> None:
+def test_feedforward_fields_are_greyed_out_until_the_switch_is_on(page: Page, room_id: int) -> None:
     _open_pi_group(page, room_id)
     gain = page.locator("#rt-pi_feedforward_gain")
     smoothing = page.locator("#rt-pi_feedforward_smoothing_hours")
 
-    expect(page.locator("#rt-pi_feedforward_enabled")).to_have_attribute(
-        "aria-checked", "false"
-    )
+    expect(page.locator("#rt-pi_feedforward_enabled")).to_have_attribute("aria-checked", "false")
     expect(gain).to_be_disabled()
     expect(smoothing).to_be_disabled()
 

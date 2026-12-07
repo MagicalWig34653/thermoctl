@@ -1,6 +1,7 @@
 <script lang="ts">
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import type { Snippet } from 'svelte';
-  import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import type { OpsFailure } from '$lib/operations/logic';
 
@@ -18,10 +19,7 @@
   {#if failure}<div class="mb-4"><Notice tone="warn">{failure.message}</Notice></div>{/if}
   {@render children()}
 {:else if loading}
-  <p class="text-muted-foreground" role="status">Lade …</p>
+  <LoadingState />
 {:else}
-  <div class="max-w-[820px] space-y-3">
-    <Notice tone="error">{failure?.message ?? 'Die Daten konnten nicht geladen werden.'}</Notice>
-    <Button variant="outline" onclick={onretry}>Erneut laden</Button>
-  </div>
+  <ErrorState message={failure?.message ?? 'Die Daten konnten nicht geladen werden.'} {onretry} />
 {/if}

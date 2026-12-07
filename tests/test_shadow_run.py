@@ -14,9 +14,10 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from threading import Event
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.testclient import TestClient
@@ -173,7 +174,7 @@ def test_missing_zone_frost_setpoint_does_not_leak_from_neighbouring_rows(
     assert shadow_run._frost_setpoint(session, target, settings) == Decimal("16.0")
 
 
-def test_previous_state_uses_only_the_target_zones_latest_uninterrupted_run(
+def testprevious_state_uses_only_the_target_zones_latest_uninterrupted_run(
     session: Session,
 ) -> None:
     create_settings(session)
@@ -198,10 +199,10 @@ def test_previous_state_uses_only_the_target_zones_latest_uninterrupted_run(
         ))
     session.flush()
 
-    assert shadow_run._previous_state(session, target.id, NOW) == (True, 30, True, "hysteresis")
+    assert shadow_run.previous_state(session, target.id, NOW) == (True, 30, True, "hysteresis")
 
 
-def test_empty_previous_state_does_not_leak_from_lower_or_higher_zone_ids(
+def test_emptyprevious_state_does_not_leak_from_lower_or_higher_zone_ids(
     session: Session,
 ) -> None:
     create_settings(session)
@@ -222,7 +223,7 @@ def test_empty_previous_state_does_not_leak_from_lower_or_higher_zone_ids(
         ))
     session.flush()
 
-    assert shadow_run._previous_state(session, target.id, NOW) == (False, None, None, None)
+    assert shadow_run.previous_state(session, target.id, NOW) == (False, None, None, None)
 
 
 def test_shadow_valve_protection_closes_on_schedule_without_claiming_actuation(
@@ -1112,6 +1113,28 @@ def test_the_lifespan_starts_the_loop_monitor_only_when_enabled(
     get_settings.cache_clear()
 
 
+@contextlib.contextmanager
+def _require_heartbeat_during_sql(engine: Engine, sql_prefix: str) -> Iterator[None]:
+    """The loop must handle a callback before the selected DB operation can finish."""
+    loop = asyncio.get_running_loop()
+    result: list[bool] = []
+
+    def pause_sql(
+        _connection: object, _cursor: object, statement: str, *_args: object
+    ) -> None:
+        if not result and statement.startswith(sql_prefix):
+            heartbeat = Event()
+            loop.call_soon_threadsafe(heartbeat.set)
+            result.append(heartbeat.wait(timeout=2))
+
+    event.listen(engine, "before_cursor_execute", pause_sql)
+    try:
+        yield
+    finally:
+        event.remove(engine, "before_cursor_execute", pause_sql)
+    assert result == [True], f"Die Ereignisschleife blockiert während {sql_prefix}: {result}"
+
+
 @pytest.mark.anyio
 async def test_the_shadow_loop_reads_the_interval_and_writes_a_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -1143,7 +1166,10 @@ async def test_the_shadow_loop_reads_the_interval_and_writes_a_result(
 
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
-    with pytest.raises(asyncio.CancelledError):
+    with (
+        _require_heartbeat_during_sql(engine, "INSERT INTO shadow_decision"),
+        pytest.raises(asyncio.CancelledError),
+    ):
         await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert waited[0] == 42  # read from setting.shadow_interval_seconds, not the
@@ -1533,7 +1559,10 @@ async def test_the_shadow_loop_triggers_retention_once_a_day(
 
     monkeypatch.setattr(app_modul.asyncio, "sleep", _sleep)
 
-    with pytest.raises(asyncio.CancelledError):
+    with (
+        _require_heartbeat_during_sql(engine, "SELECT measurement.id"),
+        pytest.raises(asyncio.CancelledError),
+    ):
         await loop_modul._shadow_loop(fake_app)  # type: ignore[arg-type]
 
     assert aufrufe == [
@@ -1566,12 +1595,13 @@ async def test_processing_an_mqtt_message_writes_in_its_own_session(
         mqtt_base_topic="testbasis",
     )
 
-    await app_modul._process_mqtt_message(
-        fake_app,  # type: ignore[arg-type]
-        settings,
-        "testbasis/Sensor1",
-        b'{"temperature": 21.5}',
-    )
+    with _require_heartbeat_during_sql(engine, "INSERT INTO measurement"):
+        await app_modul._process_mqtt_message(
+            fake_app,  # type: ignore[arg-type]
+            settings,
+            "testbasis/Sensor1",
+            b'{"temperature": 21.5}',
+        )
 
     with fabrik() as http_session:
         count = http_session.query(Measurement).count()

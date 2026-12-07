@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canSaveChannel, channelDraft, draftChanged } from '../src/lib/devices/channel-draft';
+import {
+  canSaveChannel,
+  channelDraft,
+  draftChanged,
+  fixedValueMissing,
+  type ChannelDraft,
+} from '../src/lib/devices/channel-draft';
 import type { ControllerChannel } from '../src/lib/devices/types';
 
 const saved: ControllerChannel = {
@@ -11,19 +17,19 @@ const saved: ControllerChannel = {
 test('ein unbelegtes Feld steht auf „Nicht belegt“ statt auf einer vorgewählten Quelle', () => {
   const draft = channelDraft(undefined, 'write');
   assert.equal(draft.kind, '');
-  assert.equal(canSaveChannel(draft, 'write'), false);
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'both'), false);
 });
 
 test('ein belegtes Feld zeigt seine Quelle und lässt sich speichern', () => {
   const draft = channelDraft(saved, 'write');
   assert.deepEqual(draft, { kind: 'sensor_humidity', zone: '', source: '7', text: '', number: '' });
-  assert.equal(canSaveChannel(draft, 'write'), true);
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'number'), true);
 });
 
 test('erst eine gewählte Quelle macht Speichern möglich', () => {
   const draft = channelDraft(undefined, 'write');
-  draft.kind = 'fixed';
-  assert.equal(canSaveChannel(draft, 'write'), true);
+  draft.kind = 'sensor_humidity';
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'number'), true);
 });
 
 test('was ankommt, braucht wie bisher einen Raum', () => {
@@ -79,9 +85,10 @@ test('ein gespeicherter Kanal mit nicht mehr erlaubter Art bleibt sichtbar, als 
   ]);
   // Ohne neue Wahl lässt sich die alte Art nicht erneut speichern -- der Server lehnte sie ab.
   const draft = channelDraft(channel, 'write');
-  assert.equal(canSaveChannel(draft, 'write', ['fixed']), false);
+  assert.equal(canSaveChannel(draft, 'write', ['fixed'], 'number'), false);
   draft.kind = 'fixed';
-  assert.equal(canSaveChannel(draft, 'write', ['fixed']), true);
+  draft.number = '18';
+  assert.equal(canSaveChannel(draft, 'write', ['fixed'], 'number'), true);
 });
 
 test('nur die Felder der gewählten Quelle erscheinen', () => {
@@ -177,3 +184,69 @@ test('der Hinweis am Kanal wiederholt die Standzeile nicht, nur was darüber hin
   assert.equal(at('Hinweis.', null), 'Hinweis.');
   assert.equal(at(null, status), null);
 });
+
+// -- Runde 4 (Karte 4214B981, B4): der Feldtitel ohne englischen Rohtyp ------------------------
+
+
+// -- Runde 4 (Karte 4214B981, B5): ohne festen Wert kein Speichern ----------------------------
+
+
+test('„Fester Wert“ ohne Zahl: Speichern gesperrt, ein Hinweis sagt, was fehlt', () => {
+  const draft = channelDraft(undefined, 'write');
+  draft.kind = 'fixed';
+  assert.equal(canSaveChannel(draft, 'write', ['fixed'], 'number'), false);
+  assert.equal(fixedValueMissing(draft, 'number'), 'Trage eine feste Zahl ein, dann lässt sich speichern.');
+  draft.number = '   ';
+  assert.equal(canSaveChannel(draft, 'write', ['fixed'], 'number'), false);
+  draft.number = '18';
+  assert.equal(canSaveChannel(draft, 'write', ['fixed'], 'number'), true);
+  assert.equal(fixedValueMissing(draft, 'number'), null);
+});
+
+test('dasselbe für Text und Auswahl -- für jedes Feld mit fester Quelle, nicht nur ein Gerät', () => {
+  const draft = channelDraft(undefined, 'write');
+  draft.kind = 'fixed';
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'text'), false);
+  assert.equal(fixedValueMissing(draft, 'text'), 'Trage einen festen Text ein, dann lässt sich speichern.');
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'choice'), false);
+  assert.equal(fixedValueMissing(draft, 'choice'), 'Wähle einen festen Wert, dann lässt sich speichern.');
+  // Unbekannte Wertart: Der Server nimmt dort den Text (`fixed_text`), eine Zahl allein genügt nicht.
+  draft.number = '3';
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'both'), false);
+  draft.text = 'an';
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'text'), true);
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'choice'), true);
+  assert.equal(canSaveChannel(draft, 'write', undefined, 'both'), true);
+});
+
+test('ohne „Fester Wert“ fehlt kein fester Wert', () => {
+  const draft = channelDraft(saved, 'write');
+  assert.equal(fixedValueMissing(draft, 'number'), null);
+  assert.equal(canSaveChannel(draft, 'write', ['sensor_humidity'], 'number'), true);
+});
+
+// -- Gegenlesen R4 (Karte 4214B981): Grenzfälle ------------------------------------------------
+
+function fixedDraft(over: Partial<ChannelDraft>): ChannelDraft {
+  return { ...channelDraft(undefined, 'write'), kind: 'fixed', ...over };
+}
+
+test('„0“ ist ein Wert und sperrt Speichern nicht', () => {
+  assert.equal(fixedValueMissing(fixedDraft({ number: '0' }), 'number'), null);
+  assert.equal(canSaveChannel(fixedDraft({ number: '0' }), 'write', ['fixed'], 'number'), true);
+  assert.equal(fixedValueMissing(fixedDraft({ text: '0' }), 'text'), null);
+});
+
+test('ein Text nur aus Leerzeichen zählt als leer, auch bei der Auswahl', () => {
+  assert.notEqual(fixedValueMissing(fixedDraft({ text: '   ' }), 'text'), null);
+  assert.equal(canSaveChannel(fixedDraft({ text: ' \t' }), 'write', ['fixed'], 'text'), false);
+  assert.notEqual(fixedValueMissing(fixedDraft({ number: '  ' }), 'number'), null);
+});
+
+test('bei einer Auswahl sperrt nur „Bitte wählen“ (leer), nicht eine gewählte Auswahl', () => {
+  assert.equal(canSaveChannel(fixedDraft({ text: '' }), 'write', ['fixed'], 'choice'), false);
+  assert.equal(fixedValueMissing(fixedDraft({ text: '' }), 'choice'), 'Wähle einen festen Wert, dann lässt sich speichern.');
+  assert.equal(canSaveChannel(fixedDraft({ text: 'enable' }), 'write', ['fixed'], 'choice'), true);
+  assert.equal(fixedValueMissing(fixedDraft({ text: 'enable' }), 'choice'), null);
+});
+

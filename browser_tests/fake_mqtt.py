@@ -164,7 +164,7 @@ class FakeBroker:
                     sock.sendall(_packet(0xD0, b""))
                 elif kind == 14:  # DISCONNECT
                     return
-        except (ConnectionError, OSError):
+        except ConnectionError, OSError:
             return
         finally:
             with self._lock:
@@ -192,9 +192,10 @@ class FakeBroker:
 
     def answer_late(self, mode: Mode = "ok") -> None:
         """Antwortet jetzt, auch nach Ablauf der Wartezeit von thermoctl (späte Karte)."""
-        self._fan_out(self.response_topic, json.dumps(
-            self._error if mode == "error" else _fresh(self._ok)
-        ).encode("utf-8"))
+        self._fan_out(
+            self.response_topic,
+            json.dumps(self._error if mode == "error" else _fresh(self._ok)).encode("utf-8"),
+        )
 
     def _answer(self, mode: Mode) -> None:
         self.gate.wait(30)

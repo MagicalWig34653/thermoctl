@@ -14,6 +14,7 @@
     channelPayload,
     draftChanged,
     fixedInput,
+    fixedValueMissing,
     noteBeyondStatus,
     rangeLine,
     sourceFields,
@@ -97,7 +98,7 @@
       }
       for (const b of d.bindings) {
         const k = bkey(d, b.action);
-        if (!buttons[k]) buttons[k] = { command: b.command_code ?? '', step: b.step_k ?? '' };
+        if (!buttons[k]) buttons[k] = { command: b.command_code ?? '', step: b.step_text ?? '' };
       }
     }
   }
@@ -142,6 +143,7 @@
     const v = buttonDraft(d, action);
     return run(bkey(d, action), () => client.button({ device_id: d.id, action_code: action, command: v.command || null, step_k: v.step.trim() || null }), 'Tastenbelegung übernommen.');
   }
+  const KELVIN = '1\u00a0K = 1\u00a0°C Unterschied';
   const input = 'h-11 min-w-0 rounded-lg border bg-background px-3';
 </script>
 
@@ -164,8 +166,11 @@
   {/if}
 {/snippet}
 
-{#snippet rawName(p: { name: string })}
-  <div class="text-xs wrap-anywhere text-muted-foreground" data-testid="raw-name">Feldname am Gerät: {p.name}</div>
+{#snippet technical(p: { name: string })}
+  <details class="text-xs text-muted-foreground">
+    <summary class="w-fit cursor-pointer py-3.5">Technische Details</summary>
+    <div class="wrap-anywhere" data-testid="raw-name">Feldname am Gerät: {p.name}</div>
+  </details>
 {/snippet}
 
 {#snippet unsaved(d: Controller, prop: string, dir: 'read' | 'write')}
@@ -193,8 +198,8 @@
         <div class="grid justify-items-start gap-2 rounded-lg border p-3" data-testid="orphan">
           <div class="min-w-0 font-medium wrap-anywhere">{o.device_name} · {o.field_label}
             <div class="text-sm font-normal text-muted-foreground">{o.direction === 'write' ? 'Hingeschickt' : 'Kommt an'}: {kindLabel(o.kind)}</div>
-            <div class="text-xs font-normal wrap-anywhere text-muted-foreground">Feldname am Gerät: {o.property_name}</div>
           </div>
+          {@render technical({ name: o.property_name })}
           <Notice tone="warn">{o.note}</Notice>
           {#if o.manageable}
             <Button variant="outline" disabled={busy} onclick={() => askRemoval('orphaned', o.id, o.device_name, o.kind, o.direction)}>Kanal entfernen</Button>
@@ -213,13 +218,12 @@
           <p class="m-0 text-sm text-muted-foreground">Räume: {d.zones.length ? d.zones.map((z) => z.name).join(', ') : '—'}{d.manageable ? '' : ' · nur Ansicht'}</p>
         </div>
 
-        <div>
+        <div data-testid="incoming">
           <h3 class="m-0 text-base">Was ankommt</h3>
           {#each d.properties.filter((p) => p.readable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'read')}
-            <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read">
-              <div class="font-medium wrap-anywhere">{p.label}<span class="text-sm font-normal text-muted-foreground"> · {p.value_type}{p.unit ? ` (${p.unit})` : ''}</span></div>
-              {@render rawName(p)}
+            <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read" data-property={p.name}>
+              <div class="font-medium wrap-anywhere" data-testid="field-title">{p.label}</div>
               <div class="text-sm" data-testid="last-value"><span class="mr-1 text-muted-foreground">Letzter Wert:</span>{lastValueLine(p, data.timezone)}</div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -234,6 +238,7 @@
                 <div class="text-sm">{channelOf(d, p.name, 'read') ? kindLabel(channelOf(d, p.name, 'read')!.kind) : 'Nicht belegt'}</div>
               {/if}
               {@render warning(d, p.name, 'read')}
+              {@render technical(p)}
               {#if notice?.where === key(d, p.name, 'read')}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
             </div>
           {:else}
@@ -253,10 +258,9 @@
             {@const fixed = fixedInput(p)}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-write" data-property={p.name}>
               <div>
-                <!-- Ein Ding, ein Name (wie Gerätekarte und Liste ohne Gerätefeld), der Rohname klein darunter. -->
+                <!-- Ein Ding, ein Name (wie Gerätekarte und Liste ohne Gerätefeld), der Rohname unter „Technische Details“. -->
                 <div class="font-medium wrap-anywhere" data-testid="field-title">{p.label}</div>
-                {@render rawName(p)}
-                {#if range}<div class="text-xs text-muted-foreground" data-testid="range">erlaubt: {range}</div>{/if}
+                {#if range}<div class="text-xs text-muted-foreground" data-testid="range">erlaubt: {range}{p.unit === 'K' ? ` (${KELVIN})` : ''}</div>{/if}
               </div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-2">
@@ -284,13 +288,17 @@
                 {#if p.write_hint && !saved?.note}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}
                 {#if stale}<p class="m-0 text-sm text-destructive" data-testid="stale-kind">{stale}</p>{/if}
                 {@render unsaved(d, p.name, 'write')}
-                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write', p.write_kinds) || !draftChanged(v, saved, 'write')} onclick={() => saveChannel(d, p.name, 'write', fixed)}>Speichern</Button></div>
+                {@const missing = fixedValueMissing(v, fixed)}
+                <!-- Bedienhilfe, kein Fehler: grau. Die eigentliche Sperre bleibt der Server. -->
+                {#if missing}<p class="m-0 text-sm text-muted-foreground" data-testid="fixed-missing">{missing}</p>{/if}
+                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write', p.write_kinds, fixed) || !draftChanged(v, saved, 'write')} onclick={() => saveChannel(d, p.name, 'write', fixed)}>Speichern</Button></div>
               {:else}
                 <div class="text-sm">{saved ? kindLabel(saved.kind) : 'Nicht belegt'}</div>
                 {#if p.write_hint}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}
               {/if}
               {#if saved?.display_state}<p class="m-0 text-sm text-muted-foreground" data-testid="display-status" data-state={saved.display_state.state}>{saved.display_state.text}</p>{/if}
               {@render warning(d, p.name, 'write')}
+              {@render technical(p)}
               {#if notice?.where === key(d, p.name, 'write')}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
             </div>
           {:else}
@@ -314,8 +322,10 @@
                   <label class="grid gap-1 text-sm"><span>Schrittweite (K)</span><input class={input} inputmode="decimal" placeholder="0,5" bind:value={v.step} /></label>
                   <Button variant="outline" disabled={busy} onclick={() => saveButton(d, b.action)}>Übernehmen</Button>
                 </div>
+                <p class="m-0 text-xs text-muted-foreground">{KELVIN}</p>
               {:else}
-                <div class="text-sm">{b.command_name ?? 'Nicht belegt'}{b.step_k ? ` · ${b.step_k} K` : ''}</div>
+                <div class="text-sm">{b.command_name ?? 'Nicht belegt'}{b.step_text ? ` · ${b.step_text}\u00a0K` : ''}</div>
+                {#if b.step_text}<p class="m-0 text-xs text-muted-foreground">{KELVIN}</p>{/if}
               {/if}
               {#if notice?.where === bkey(d, b.action)}<Notice tone={notice.tone}>{notice.text}</Notice>{/if}
             </div>

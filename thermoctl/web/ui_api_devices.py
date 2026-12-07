@@ -90,7 +90,7 @@ from thermoctl.domain.mapping_map import (
     display_input_label,
     lines_for_mode,
 )
-from thermoctl.domain.number_text import range_text
+from thermoctl.domain.number_text import plain_number_text, range_text
 from thermoctl.domain.plant_diagram import DevicePicture, ZonePicture, plant_diagram
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.solar_setback_log import setback_zone_names
@@ -111,6 +111,7 @@ from thermoctl.web.shared.controllers import (
     channel_note,
     controllers_context,
     field_label,
+    field_labels,
     managed_device,
     may_remove_channel,
     orphaned_channels,
@@ -649,7 +650,9 @@ def show_map(
     zones = _need_zones(session, principal, "device.read")
     editable = {z.id for z in zones if has_permission(principal, "device.manage", z.id)}
     graph = build_mapping_map(
-        session, zones, editable, now=utcnow(), timezone_name=_timezone(session)[0]
+        session, zones, editable, now=utcnow(), timezone_name=_timezone(session)[0],
+        free_lines=("device.read", None) in principal.grants,
+        free_editable=("device.manage", None) in principal.grants,
     )
     return _without_hidden(
         _map_json(session, graph, zones, editable), _hidden_device_ids(session, principal)
@@ -792,6 +795,7 @@ def _bindings(seen: list[Any]) -> list[Json]:
             "command_code": b.command_code,
             "command_name": b.command_name,
             "step_k": format(b.step_k, "f") if b.step_k is not None else None,
+            "step_text": plain_number_text(b.step_k) if b.step_k is not None else None,
             "last_seen": _iso(b.last_seen),
         }
         for b in seen
@@ -1057,6 +1061,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
         # Dieselbe Regel wie in der Gerätekarte (`allowed_write_kinds`): welche Quelle an welches
         # Feld darf, mit Grund; dazu dieselbe Beschriftung und derselbe Stand der Anzeige.
         inputs = display_inputs(session, device)
+        labels = field_labels([prop.name for prop in properties.get(device.id, [])])  # type: ignore[attr-defined]
         out.append(
             {
                 "id": device.id,
@@ -1072,7 +1077,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                     {
                         "id": prop.id,
                         "name": prop.name,
-                        "label": field_label(prop.name),
+                        "label": labels[prop.name],
                         "value_type": prop.value_type,
                         "unit": prop.unit,
                         "min_value": _num(prop.min_value),

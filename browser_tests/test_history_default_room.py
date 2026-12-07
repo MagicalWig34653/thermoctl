@@ -74,9 +74,7 @@ def new_page(browser: Browser, setup: Setup) -> Iterator[Callable[..., Page]]:
     contexts: list[BrowserContext] = []
     errors: list[str] = []
 
-    def make(
-        *, phone: bool = True, user: str | None = None, scheme: str = "light"
-    ) -> Page:
+    def make(*, phone: bool = True, user: str | None = None, scheme: str = "light") -> Page:
         context = browser.new_context(
             base_url=setup.server.base_url,
             color_scheme="dark" if scheme == "dark" else "light",
@@ -200,9 +198,7 @@ def test_choice_survives_reload(new_page: Callable[..., Page]) -> None:
     assert _titles(page) == ["Kinderzimmer"]
 
 
-def test_choice_keeps_the_period(
-    new_page: Callable[..., Page], setup: Setup
-) -> None:
+def test_choice_keeps_the_period(new_page: Callable[..., Page], setup: Setup) -> None:
     page = new_page()
     _open(page, "?period=30d")
     page.get_by_role("group", name="Zeitraum").first.get_by_role("button", name="24 Std.").click()
@@ -263,7 +259,9 @@ def test_default_is_the_first_visible_room_for_a_restricted_user(
     # „Wohnzimmer“ ist nicht sichtbar: Standard ist das erste Zimmer, das der Nutzer sehen darf.
     assert _titles(page) == ["Schlafzimmer"]
     assert _room_select(page).locator("option").all_inner_texts() == [
-        "Alle Räume", "Schlafzimmer", "Kinderzimmer",
+        "Alle Räume",
+        "Schlafzimmer",
+        "Kinderzimmer",
     ]
     # Ein nicht sichtbarer Raum in der Adresse fällt auf den Standard zurück, er wird nicht gezeigt.
     _open(page, f"?zone={setup.ids['Wohnzimmer']}")

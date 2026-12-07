@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from thermoctl import audit
 from thermoctl.config import Settings
+from thermoctl.db.background import run_sql
 from thermoctl.db.engine import session_scope
 from thermoctl.db.models.lookup import SensorStatus
 from thermoctl.db.models.operations import Setting
@@ -275,7 +276,7 @@ async def _deliver_emergency_notice(
                 "es folgt kein weiterer",
                 extra={"schluessel": dispatch.notice.key},
             )
-        try:
+        def finish_episode() -> None:
             with session_scope(factory) as session:
                 episode = session.get(SensorFailureEpisode, dispatch.episode_id)
                 if (
@@ -284,6 +285,9 @@ async def _deliver_emergency_notice(
                     == dispatch.final_state
                 ):
                     episode.notification_state = dispatch.final_state
+
+        try:
+            await run_sql(finish_episode)
         except SQLAlchemyError:
             # Narrow on purpose (Entflechten L5): only a database failure is expected
             # here (locked, connection gone). Before, it ended this fire-and-forget task
