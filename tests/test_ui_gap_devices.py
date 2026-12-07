@@ -26,7 +26,6 @@ from tests.helpers import (
     zone_mit_fuehler,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import (
@@ -44,6 +43,7 @@ from thermoctl.db.models.lookup import (
 )
 from thermoctl.db.models.measurement import DeviceHealth
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 Als = Callable[[list[tuple[str, int | None]]], TestClient]
 

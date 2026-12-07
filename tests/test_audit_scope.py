@@ -32,8 +32,6 @@ from tests.helpers import (
 )
 from thermoctl import audit
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.identity import AccessGroup, GroupPermission
@@ -51,6 +49,8 @@ from thermoctl.domain.authz import (
     require_scope,
 )
 from thermoctl.domain.change_log import Actor
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.device_commands import list_commands
 from thermoctl.domain.plant_settings import arm as control_arm
 from thermoctl.domain.principal import Principal

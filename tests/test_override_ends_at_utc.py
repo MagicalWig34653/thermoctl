@@ -20,13 +20,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tests.helpers import create_settings, create_zone, source, user_with_permissions
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.absence import Absence
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.domain import change_log as change_log_domain
 from thermoctl.domain import schedule as schedule_domain
 from thermoctl.domain.absence import start_absence
 from thermoctl.domain.change_log import Actor
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.time import naive_utc
 from thermoctl.mcp import server

@@ -24,8 +24,6 @@ from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
-from thermoctl.auth.passwords import hash_password
-from thermoctl.auth.sessions import revoke_all_sessions
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.identity import (
@@ -35,6 +33,8 @@ from thermoctl.db.models.identity import (
     UserAccessGroup,
 )
 from thermoctl.db.models.lookup import Permission
+from thermoctl.domain.credentials.passwords import hash_password
+from thermoctl.domain.credentials.sessions import revoke_all_sessions
 from thermoctl.domain.oauth import revoke_account_access
 from thermoctl.domain.ui_profile import DEFAULT_PROFILE, WebUiProfile, parse_profile
 

@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import create_zone, source, zone_with_schedule
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.absence import Absence
 from thermoctl.db.models.change_log import ChangeLog
@@ -22,6 +21,7 @@ from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.vacation import Vacation
 from thermoctl.db.models.zone import SetpointMode, Zone
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.schedule import resolved_setpoint
 from thermoctl.web import ui_api_schedule
 

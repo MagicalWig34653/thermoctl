@@ -33,10 +33,10 @@ def client_with_user(monkeypatch: pytest.MonkeyPatch, tmp_path) -> Iterator[Test
     """
     from sqlalchemy.orm import Session
 
-    from thermoctl.auth.passwords import hash_password
     from thermoctl.config import get_settings
     from thermoctl.db.base import Base
     from thermoctl.db.models.identity import User
+    from thermoctl.domain.credentials.passwords import hash_password
 
     monkeypatch.setenv("THERMOCTL_DATABASE_URL", f"sqlite:///{tmp_path / 'anmeldeseite.db'}")
     monkeypatch.setenv("THERMOCTL_SECRET_KEY", "a" * 32)

@@ -11,8 +11,8 @@ from pathlib import Path
 from sqlalchemy import select
 
 from browser_tests.live_server import LiveServer, _live_server
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.identity import User
+from thermoctl.domain.credentials.tokens import issue_token
 
 
 @contextmanager

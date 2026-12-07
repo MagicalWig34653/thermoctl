@@ -9,7 +9,6 @@ from typing import Any, Protocol, cast
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from thermoctl.auth.tokens import resolve_token
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.engine import create_engine_from_settings, session_factory, session_scope
@@ -33,6 +32,7 @@ from thermoctl.domain.authz import (
     visible_zones,
 )
 from thermoctl.domain.change_log import Actor, ChangeAlreadyEffective, ChangeLogError, ChangeView
+from thermoctl.domain.credentials.tokens import resolve_token
 from thermoctl.domain.device_commands import (
     DEFAULT_LIMIT,
     MAX_LIMIT,

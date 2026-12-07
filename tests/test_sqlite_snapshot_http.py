@@ -25,10 +25,10 @@ from sqlalchemy.orm import Session
 from tests.helpers import source, user_with_permissions, zone_with_schedule
 from thermoctl.app import create_app
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
 from thermoctl.config import get_settings
 from thermoctl.db.base import Base
 from thermoctl.db.models.zone import SetpointMode, ZoneSetpoint
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 
 ALLES: list[tuple[str, int | None]] = [("zone.read", None), ("setpoint.write", None)]
 

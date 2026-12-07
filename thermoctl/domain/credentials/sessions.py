@@ -3,11 +3,11 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from thermoctl.auth.secrets import hash_secret, new_secret
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import Session_
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.operations import Setting
+from thermoctl.domain.credentials.secrets import hash_secret, new_secret
 
 COOKIE_NAME = "thermoctl_session"
 

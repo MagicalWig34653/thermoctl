@@ -21,7 +21,6 @@ from tests.helpers import (
 )
 from thermoctl import audit
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken
@@ -32,6 +31,7 @@ from thermoctl.domain import audit_query, history_report
 from thermoctl.domain import change_log as cl
 from thermoctl.domain.authz import Forbidden
 from thermoctl.domain.change_log import Actor
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.schedule import ScheduleError
 from thermoctl.domain.sensor_failure_policy import PolicyError
 from thermoctl.domain.time import local_time

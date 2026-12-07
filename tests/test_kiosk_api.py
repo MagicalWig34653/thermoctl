@@ -25,8 +25,6 @@ from tests.helpers import (
 )
 from thermoctl.auth.csrf import csrf_token
 from thermoctl.auth.kiosk import KIOSK_COOKIE_NAME, KIOSK_CSRF_COOKIE_NAME
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.operations import AuditEvent, Setting
@@ -34,6 +32,8 @@ from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.state import PiManualRequest, ShadowDecision
 from thermoctl.db.models.zone import ZoneSetpoint
 from thermoctl.domain.administration import revoke_token
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.kiosk import issue_kiosk_token
 from thermoctl.domain.schedule import resolved_setpoint
 

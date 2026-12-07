@@ -1,6 +1,6 @@
 
 
-from thermoctl.auth.passwords import PasswordTooShort
+from thermoctl.domain.credentials.passwords import PasswordTooShort
 from thermoctl.web.forms import (
     FormError,
     password_form_error,

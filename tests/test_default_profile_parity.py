@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from tests.helpers import create_settings, source, user_with_permissions
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.models.operations import Setting
 from thermoctl.domain.authz import Forbidden
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.sensor_failure_policy import (
     ProfileValues,
     default_profile_id,

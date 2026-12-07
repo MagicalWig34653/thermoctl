@@ -23,7 +23,6 @@ from tests.helpers import (
     zone_with_schedule,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.change_log import ChangeLog
@@ -37,6 +36,7 @@ from thermoctl.db.models.sensor_failure import ZoneSensorFailureState
 from thermoctl.db.models.vacation import Vacation
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import emergency_operation
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 Als = Callable[[list[tuple[str, int | None]]], TestClient]
 

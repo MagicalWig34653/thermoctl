@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import create_zone, user_with_permissions
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
 from thermoctl.config import get_settings
 from thermoctl.db.models.dashboard import (
     DESTINATIONS,
@@ -28,6 +27,7 @@ from thermoctl.db.models.dashboard import (
 )
 from thermoctl.db.models.identity import GroupPermission, UserAccessGroup
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 from thermoctl.domain.ui_profile import WebUiProfile
 
 URL = "/ui-api/dashboard"

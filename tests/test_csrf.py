@@ -17,7 +17,7 @@ from thermoctl.app import create_app
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME, csrf_token
 from thermoctl.auth.dependencies import csrf_protection
 from thermoctl.auth.kiosk import kiosk_csrf_protection
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 
 WRITING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 

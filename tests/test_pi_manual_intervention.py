@@ -21,14 +21,14 @@ from sqlalchemy.orm import Session
 from tests.helpers import create_settings, source, user_with_permissions
 from tests.test_shadow_run_pi import COLD_C, NOW, _assign_actuator, _pi_zone, _row_for
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.state import PiManualRequest, ShadowDecision, ZoneState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.authz import Forbidden
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.pi_control import (
     INTEGRATOR_RESET,
     RESET_REASON_INVALID_STATE,

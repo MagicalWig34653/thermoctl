@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import create_device, create_zone, role, user_with_permissions
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME, create_session
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.identity import User
@@ -25,6 +24,7 @@ from thermoctl.db.models.map_layout import (
     MapLayoutDefaultNode,
     MapLayoutNode,
 )
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 from thermoctl.domain.ui_profile import WebUiProfile
 
 URL = "/ui-api/devices/map/layout"

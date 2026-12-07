@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 from starlette.testclient import TestClient
 
 from tests.helpers import user_with_permissions
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import Settings
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.mcp.http_app import create_mcp_asgi_app
 
 

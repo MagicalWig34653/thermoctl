@@ -3,8 +3,8 @@ from decimal import Decimal
 from fastapi.testclient import TestClient
 
 from thermoctl.auth.csrf import csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 
 def _csrf(client: TestClient) -> dict[str, str]:

@@ -27,10 +27,10 @@ from tests.helpers import (
     source,
 )
 from thermoctl.auth.csrf import csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 Client = Callable[[list[tuple[str, int | None]]], TestClient]
 

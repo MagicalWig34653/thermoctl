@@ -6,7 +6,6 @@ from tests.helpers import (
     token_with_permissions,
     user_with_permissions,
 )
-from thermoctl.auth.tokens import issue_token, resolve_token
 from thermoctl.domain.authz import (
     Forbidden,
     has_permission,
@@ -15,6 +14,7 @@ from thermoctl.domain.authz import (
     require,
     visible_zones,
 )
+from thermoctl.domain.credentials.tokens import issue_token, resolve_token
 
 
 def test_an_installation_wide_permission_applies_to_every_zone(session: Session) -> None:

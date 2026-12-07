@@ -29,11 +29,11 @@ from tests.helpers import (
     zone_mit_fuehler,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import Device, DeviceCapabilityLink, DeviceProperty, ZoneDevice
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone, ZoneSetpoint
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.data_flow import EDGE_ACTUAL, EDGE_SETPOINT, EDGE_SWITCH, build_data_flow
 from thermoctl.domain.mapping_map import (
     NO_SOURCE_REASON,

@@ -1,12 +1,12 @@
 import pytest
 
-from thermoctl.auth.passwords import (
+from thermoctl.domain.credentials.passwords import (
     MIN_PASSWORD_LENGTH,
     PasswordTooShort,
     hash_password,
     verify_password,
 )
-from thermoctl.auth.secrets import hash_secret, new_secret, new_token
+from thermoctl.domain.credentials.secrets import hash_secret, new_secret, new_token
 
 
 def test_hash_is_not_plaintext() -> None:

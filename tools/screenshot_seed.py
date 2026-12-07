@@ -27,7 +27,6 @@ from tests.helpers import (
     source,
     zone_mit_fuehler,
 )
-from thermoctl.auth.tokens import issue_token
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import DeviceCapabilityLink, DeviceProperty, ZoneDevice
 from thermoctl.db.models.identity import User
@@ -45,6 +44,7 @@ from thermoctl.db.models.vacation import Vacation
 from thermoctl.db.models.zone import SetpointMode, ZoneSetpoint
 from thermoctl.domain import emergency_operation, sensor_failure_policy
 from thermoctl.domain.absence import start_absence
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.wall_controller import set_binding
 from thermoctl.domain.wall_controller_channels import configure_channel
 from tools.screenshot_views import ZONE_SLUGS

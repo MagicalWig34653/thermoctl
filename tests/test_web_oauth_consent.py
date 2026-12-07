@@ -4,10 +4,10 @@ from urllib.parse import parse_qs, urlsplit
 from sqlalchemy.orm import Session
 
 from thermoctl.auth.csrf import csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.oauth import OAuthAuthorizationRequest
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.oauth import register_client, start_request
 
 

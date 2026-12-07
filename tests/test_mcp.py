@@ -22,7 +22,6 @@ from tests.helpers import (
     user_with_permissions,
     zone_with_schedule,
 )
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import Settings
 from thermoctl.db.models.device import Device, DeviceCapabilityLink, ZoneDevice
 from thermoctl.db.models.lookup import DeviceCapability
@@ -32,6 +31,7 @@ from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.zone import SetpointMode, Zone
 from thermoctl.domain import change_log as change_log_domain
 from thermoctl.domain.authz import Forbidden
+from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.plant_settings import arm, save_solar_location
 from thermoctl.mcp import server
 

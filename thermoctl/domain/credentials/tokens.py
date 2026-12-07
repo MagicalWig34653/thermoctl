@@ -3,12 +3,12 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from thermoctl.auth.secrets import hash_secret, new_token
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.lookup import Permission
 from thermoctl.domain.authz import Forbidden, has_permission, principal_for_user
+from thermoctl.domain.credentials.secrets import hash_secret, new_token
 
 LAST_USED_RESOLUTION = timedelta(seconds=60)
 

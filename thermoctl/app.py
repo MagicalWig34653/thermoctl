@@ -26,7 +26,6 @@ import thermoctl
 from thermoctl.api.routes import router as api_router
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME
 from thermoctl.auth.dependencies import NotLoggedIn, StalePage
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.background import database_worker, run_database, run_sql
 from thermoctl.db.base import utcnow
@@ -36,6 +35,7 @@ from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.db.schema_state import SchemaMismatch, check_schema
 from thermoctl.domain.authz import Forbidden
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.fault_notice import (
     FaultNotice,
     bridge_notice,

@@ -16,10 +16,10 @@ from sqlalchemy.orm import Session
 
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME, csrf_token
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
-from thermoctl.auth.sessions import COOKIE_NAME, create_session, session_lifetime_s
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.identity import User
+from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session, session_lifetime_s
 from thermoctl.domain.passkey import (
     PasskeyError,
     begin_authentication,

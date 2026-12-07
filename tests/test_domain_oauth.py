@@ -10,7 +10,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tests.helpers import user_with_permissions
-from thermoctl.auth.tokens import resolve_token
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.oauth import (
@@ -20,6 +19,7 @@ from thermoctl.db.models.oauth import (
 )
 from thermoctl.domain import oauth
 from thermoctl.domain.authz import Forbidden, principal_for_token
+from thermoctl.domain.credentials.tokens import resolve_token
 
 RESOURCE = "https://mcp.example.invalid/mcp"
 REDIRECT = "https://client.example.invalid/callback"
@@ -426,7 +426,7 @@ def test_revoking_the_refresh_token_revokes_the_family(session: Session) -> None
 
 
 def test_revoking_garbage_or_a_bearer_token_is_silent_and_harmless(session: Session) -> None:
-    from thermoctl.auth.tokens import issue_token
+    from thermoctl.domain.credentials.tokens import issue_token
 
     owner = user_with_permissions(session, "bearer", [("zone.read", None)])
     bearer, plaintext = issue_token(session, owner, "b", [("zone.read", None)], None)
@@ -542,7 +542,7 @@ def test_refresh_after_manual_revocation_of_the_access_token_fails(session: Sess
     _user, client, pair = _pair(session)
     token = resolve_token(session, pair.access_token)
     assert token is not None
-    from thermoctl.auth.tokens import revoke_token
+    from thermoctl.domain.credentials.tokens import revoke_token
 
     revoke_token(session, token)
     with pytest.raises(oauth.OAuthError) as exc:
@@ -561,7 +561,7 @@ def test_revoking_the_access_token_also_blocks_its_refresh_token(session: Sessio
 def test_revoking_an_oauth_access_token_without_refresh_row_still_revokes_it(
     session: Session,
 ) -> None:
-    from thermoctl.auth.tokens import issue_token
+    from thermoctl.domain.credentials.tokens import issue_token
 
     owner = user_with_permissions(session, "verwaist", [("zone.read", None)])
     token, plaintext = issue_token(session, owner, "o", [("zone.read", None)], None)
@@ -582,7 +582,7 @@ def test_revoke_access_token_by_row_blocks_the_refresh_family(session: Session) 
 
 
 def test_revoke_access_token_refuses_bearer_tokens(session: Session) -> None:
-    from thermoctl.auth.tokens import issue_token
+    from thermoctl.domain.credentials.tokens import issue_token
 
     owner = user_with_permissions(session, "bearer-kein-ziel", [("zone.read", None)])
     token, _plain = issue_token(session, owner, "b", [("zone.read", None)], None)

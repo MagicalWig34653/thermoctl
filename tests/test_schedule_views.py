@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import create_mode, create_settings, create_zone, source
 from thermoctl.auth.csrf import csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.schedule import SchedulePoint
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.schedule import (
     ScheduleError,
     change_schedule_point_mode,

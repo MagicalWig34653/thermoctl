@@ -53,7 +53,6 @@ from thermoctl.api.schemas import (
     ZoneStateResponse,
 )
 from thermoctl.auth.dependencies import get_session
-from thermoctl.auth.tokens import resolve_token
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.device import (
@@ -76,6 +75,7 @@ from thermoctl.domain.authz import (
     require_scope,
     visible_zones,
 )
+from thermoctl.domain.credentials.tokens import resolve_token
 from thermoctl.domain.device_assignment import (
     TEMPERATURE_SOURCE,
     CapabilityMissing,

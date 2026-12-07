@@ -26,7 +26,6 @@ from tests.helpers import (
     sensor_status_of,
     user_with_permissions,
 )
-from thermoctl.auth.passwords import hash_password
 from thermoctl.db.models.device import (
     Device,
     DeviceCapabilityLink,
@@ -39,6 +38,7 @@ from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.sensor_failure import ActuatorDecision, ZoneSensorFailureState
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
+from thermoctl.domain.credentials.passwords import hash_password
 from thermoctl.domain.ui_profile import WebUiProfile
 
 

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from thermoctl.auth.passwords import PasswordTooShort
+from thermoctl.domain.credentials.passwords import PasswordTooShort
 
 
 # Deliberately NOT `frozen=True`: Python attaches its traceback to an exception when

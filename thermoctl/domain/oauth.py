@@ -8,7 +8,7 @@ Fehlercode aus RFC 6749/7591/8707 entspricht. Die Adapter (`thermoctl/mcp/oauth_
 Grundsatz 7 -- das hier entscheidet, wer die Heizung bedienen darf. Daraus folgt:
 
 * Codes, Anfrage-Ids und Refresh-Token liegen nur als SHA-256 in der Datenbank
-  (`auth.secrets.hash_secret`), nie im Klartext und nie im Protokoll.
+  (`credentials.secrets.hash_secret`), nie im Klartext und nie im Protokoll.
 * Ein OAuth-Access-Token ist eine gewöhnliche `ApiToken`-Zeile mit `source="oauth"`; die
   Rechteprüfung bleibt `principal_for_token` (Schnitt aus Tokenrechten und aktuellen Rechten
   des Nutzers, zur Laufzeit).
@@ -33,8 +33,6 @@ from urllib.parse import urlsplit
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from thermoctl.auth.secrets import hash_secret, new_secret
-from thermoctl.auth.tokens import issue_token, revoke_token
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission
 from thermoctl.db.models.identity import User
@@ -48,6 +46,8 @@ from thermoctl.db.models.oauth import (
     OAuthRefreshToken,
 )
 from thermoctl.domain.authz import Forbidden, has_permission, principal_for_user
+from thermoctl.domain.credentials.secrets import hash_secret, new_secret
+from thermoctl.domain.credentials.tokens import issue_token, revoke_token
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import CursorResult

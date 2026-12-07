@@ -21,13 +21,13 @@ from sqlalchemy.orm import Session
 from tests.helpers import alle_api_routen, ensure_permission, operating_mode, source
 from thermoctl.app import create_app
 from thermoctl.auth.dependencies import get_session
-from thermoctl.auth.passwords import hash_password
-from thermoctl.auth.tokens import issue_token
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.base import Base
 from thermoctl.db.engine import session_factory
 from thermoctl.db.models.identity import AccessGroup, GroupPermission, User, UserAccessGroup
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.credentials.passwords import hash_password
+from thermoctl.domain.credentials.tokens import issue_token
 
 
 @pytest.fixture

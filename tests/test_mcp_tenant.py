@@ -29,8 +29,6 @@ from tests.helpers import (
 )
 from tests.test_mcp_http_app import _rpc, _settings, _SharedSession
 from tests.test_web_oauth_consent import _csrf
-from thermoctl.auth.sessions import create_session
-from thermoctl.auth.tokens import issue_token, resolve_token
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.oauth import OAuthAuthorizationCode, OAuthRefreshToken
 from thermoctl.db.models.schedule import SchedulePoint
@@ -38,6 +36,8 @@ from thermoctl.db.models.zone import Zone
 from thermoctl.domain import change_log
 from thermoctl.domain import oauth as oauth_domain
 from thermoctl.domain.administration import set_user_active
+from thermoctl.domain.credentials.sessions import create_session
+from thermoctl.domain.credentials.tokens import issue_token, resolve_token
 from thermoctl.domain.token_presets import PRESETS
 from thermoctl.domain.ui_profile import WebUiProfile
 from thermoctl.mcp import server
@@ -261,7 +261,7 @@ def test_reverting_a_foreign_change_tells_nothing_about_it(
 def _web_user(client: TestClient, session: Session, grants: list) -> int:
     user = user_with_permissions(session, "mieterweb", grants, ui_profile=WebUiProfile.TENANT)
     _http, secret = create_session(session, user, 3600)
-    from thermoctl.auth.sessions import COOKIE_NAME
+    from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
     client.cookies.set(COOKIE_NAME, secret)
     return user.id

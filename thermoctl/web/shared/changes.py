@@ -4,8 +4,8 @@ from hashlib import sha256
 
 from fastapi import Request
 
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 
 
 def confirmation_token(request: Request, change_id: int) -> str:

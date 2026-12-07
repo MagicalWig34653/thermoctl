@@ -10,9 +10,9 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import capability, create_device, create_zone, role, zone_mit_fuehler
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
-from thermoctl.auth.sessions import COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.models.device import Device, DeviceCapabilityLink, DeviceProperty, ZoneDevice
+from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.mapping_map import (
     SAME_SIDE,
     TECHNICAL_REASON,
