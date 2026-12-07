@@ -2,6 +2,32 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Verbinden ohne Raum: Display und Fühler brauchen keinen Raum (SNZB-02UL Hotfix 3)
+
+Entscheidung: Mit anlagenweitem `device.manage` wird eine Anzeigelinie auch gespeichert, wenn weder
+Display noch Fühler einem Raum zugeordnet sind; es wird kein Raum erfunden, die Linie hängt an keinem
+(`zone_id` None) und ist nur mit anlagenweitem Recht sichtbar und lösbar. `may_be_written` verlangt die
+Bediengeräte-Rolle nur noch von Geräten, die etwas bewegen können (`MOVING_CAPABILITIES`); „nirgends
+Aktor“ gilt unverändert für alle. Die Ablehnung „hängen beide in keinem Raum“ bleibt nur für
+Raumverwalter. Ersetzt die Admin-Ablehnung aus Hotfix 2.
+Grund: Linos Ziel (Review AFCB2449): Geräte verbinden, egal ob sie einem Raum zugeordnet sind. Die
+Rolle war nur ein Umweg, um „schreibt nie auf einen Aktor“ zu sichern; ein Gerät ohne bewegende
+Fähigkeit bewegt mit einem Anzeigewert nichts, mit oder ohne Raum.
+
+## 2026-12-06 · Anlagenweites Leserecht liest auch Geräte ohne Raum (SNZB-02UL Hotfix 2)
+
+Entscheidung: `require_readable_device` lässt bei anlagenweitem `device.read` jedes vorhandene
+Gerät als Quelle zu, auch eines, das in keinem Raum hängt; mit Raumrecht bleibt es bei Geräten in
+den eigenen Räumen. Die Ablehnungen der Anzeigelinie nennen Display und Fühler beim Namen und den
+nächsten Schritt (Display mit der Messquelle verbinden oder „Raumtemperatur“ als Quelle), in der
+Sie-Form der Gerätekarte (Abnahme B1: das Modul war durchgehend Sie, die Du-Form im Auftrag beruhte
+auf einer falschen Annahme). Einem Admin nennt die Meldung die Ursache ohne Rechte-Hinweis, einem
+Raumverwalter mit (B2); sie sagt „verbinden“ statt „Linie ziehen“, weil die Liste keine Linien hat.
+Grund: Die Raumprüfung soll Raumverwalter aus fremden Räumen halten, nicht einem Admin freie
+Fühler verbergen, die seine Geräteliste ohnehin zeigt (Linos Meldung „Quellgerät nicht gefunden.“).
+PR #78 prüfte nur Fühler, die selbst Messquelle eines Raums waren. Keine zweite Prüfung: dieselbe
+Funktion gilt für Gerätekarte und „Bediengeräte“.
+
 ## 2026-12-06 · SQLite-Sperre bei Schreibzugriffen: Wiederholung mit Schreibsperre, sonst 409
 
 Entscheidung (Karte 9C24BDA9): Eine Datenbankmeldung „database is locked“ (SQLite) zählt als

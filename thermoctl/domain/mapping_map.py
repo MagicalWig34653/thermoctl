@@ -284,11 +284,12 @@ class Connection:
     id: str
     out_port_id: str | None  # None: das Gerät hat keinen passenden Anschluss (siehe Tabelle)
     in_port_id: str | None
-    zone_port_id: str
+    # None nur bei einer Anzeigelinie zwischen zwei Geräten ohne Raum (Hotfix 3, Karte 4214B981).
+    zone_port_id: str | None
     device_id: int
     device_name: str
     text: str
-    zone_id: int
+    zone_id: int | None
     slot: str
     editable: bool
     # Läuft von der Zone zum Gerät (Heizbefehl, Sollwert, Raumtemperatur) statt vom Gerät zur Zone.
@@ -513,12 +514,16 @@ def build_mapping_map(
     *,
     now: datetime | None = None,
     timezone_name: str | None = None,
+    free_lines: bool = False,
+    free_editable: bool = False,
 ) -> MappingMap:
     """Baut Knoten, vorhandene Verbindungen und die Ablehnungstabelle.
 
     `zones` sind die Zonen, die der Betrachter sehen darf; `editable_zone_ids` die, in denen er
     auch ändern darf (die Seite blendet die übrigen Anschlüsse als nur lesend ein). `now` und
     `timezone_name` braucht nur der Stand der Anzeigelinien (Uhrzeit der Rückmeldung).
+    `free_lines`: auch Anzeigelinien zeigen, deren Display in keinem Raum hängt (nur mit
+    anlagenweitem Leserecht); `free_editable`: diese auch ändern (anlagenweites Verwalten).
     """
     devices = list(session.scalars(select(Device).order_by(Device.display_name, Device.id)))
     capability_labels = {code: label for code, label in session.execute(select(DeviceCapability.code, DeviceCapability.label))}
@@ -739,7 +744,8 @@ def build_mapping_map(
     connections = tuple(
         _connections(session, zones, editable_zone_ids, by_device, slot_labels)
         + _display_connections(
-            session, zones, editable_zone_ids, all_ports, now or utcnow(), timezone_name
+            session, zones, editable_zone_ids, all_ports, now or utcnow(), timezone_name,
+            free_lines=free_lines, free_editable=free_editable,
         )
     )
 
@@ -899,6 +905,9 @@ def _display_connections(
     ports: list[Port],
     now: datetime,
     timezone_name: str | None,
+    *,
+    free_lines: bool = False,
+    free_editable: bool = False,
 ) -> list[Connection]:
     """Die gespeicherten Anzeigelinien: Schreibkanäle auf einen Anzeige-Eingang der Karte."""
     display_ports = {
@@ -930,9 +939,13 @@ def _display_connections(
                 (z for z in display_zone_candidates(session, channel.device_id) if z in zone_by_id),
                 None,
             )
-            if anchor is None:
+            if anchor is None and not (
+                free_lines and not display_zone_candidates(session, channel.device_id)
+            ):
+                # In einem Raum, den der Betrachter nicht sieht; oder ohne Raum und ohne
+                # anlagenweites Recht.
                 continue
-            zone = zone_by_id[anchor]
+            zone = zone_by_id[anchor] if anchor is not None else None
             source_capability = SENSOR_KINDS[kind.code]
             out_id = _device_port_id(channel.source_device_id, source_capability)
             source_name = names.get(channel.source_device_id, str(channel.source_device_id))
@@ -947,13 +960,13 @@ def _display_connections(
                 id=f"chan-{channel.id}",
                 out_port_id=out_id if out_id in port_by_id else None,
                 in_port_id=port.id,
-                zone_port_id=zone_port_id(zone.id, DISPLAY_SLOT),
+                zone_port_id=zone_port_id(zone.id, DISPLAY_SLOT) if zone is not None else None,
                 device_id=channel.device_id,
                 device_name=names.get(channel.device_id, str(channel.device_id)),
                 text=text,
-                zone_id=zone.id,
+                zone_id=zone.id if zone is not None else None,
                 slot=DISPLAY_SLOT,
-                editable=zone.id in editable_zone_ids,
+                editable=zone.id in editable_zone_ids if zone is not None else free_editable,
                 from_zone=True,
                 property_name=channel.property_name,
                 in_label=port.label,
