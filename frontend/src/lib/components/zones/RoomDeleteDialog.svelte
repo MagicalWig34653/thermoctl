@@ -108,7 +108,7 @@
         <p class="m-0 text-sm text-muted-foreground">Kacheln dieses Raums in persönlichen Dashboards entfallen ebenfalls. Geräte und andere Räume bleiben bestehen.</p>
         <label class="flex min-h-10 items-start gap-2 text-sm">
           <input type="checkbox" class="mt-1 size-4" bind:checked={confirmed} />
-          <span>Ich habe verstanden{total > 0 ? `, dass diese ${total} Einträge verloren gehen` : ''}, und möchte den Raum endgültig löschen.</span>
+          <span>Ich habe verstanden{total > 0 ? (total === 1 ? ', dass dieser Eintrag verloren geht' : `, dass diese ${total} Einträge verloren gehen`) : ''}, und möchte den Raum endgültig löschen.</span>
         </label>
         {#if failure}<Notice tone="error">{failure.message}</Notice>{/if}
         <Dialog.Footer>

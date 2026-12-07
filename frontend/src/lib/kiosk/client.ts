@@ -12,6 +12,7 @@
 //    nach einem unklaren Ergebnis könnte die Heizung doppelt verstellen.
 
 import { CSRF_HEADER, readCookie } from '../api';
+import { errorDetail } from '../states';
 import type { KioskRoom, KioskState } from './types';
 
 export const KIOSK_CSRF_COOKIE = 'thermoctl_kiosk_csrf';
@@ -56,11 +57,11 @@ export function kioskErrorKind(status: number, code: string | null): KioskErrorK
 }
 
 async function failure(response: Response): Promise<KioskError> {
-  let detail = response.statusText || `HTTP ${response.status}`;
+  let detail = errorDetail(response.status, response.status >= 500 ? '' : response.statusText);
   let code: string | null = null;
   try {
     const body = await response.json();
-    if (typeof body?.detail === 'string') detail = body.detail;
+    if (typeof body?.detail === 'string') detail = errorDetail(response.status, body.detail);
     if (typeof body?.code === 'string') code = body.code;
   } catch {
     // Kein JSON: die Statuszeile genügt.

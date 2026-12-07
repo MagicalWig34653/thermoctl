@@ -11,6 +11,7 @@ beim nächsten Melden erneut, ohne Stau) und dass das Gerät nie Aktor wird.
 """
 # ruff: noqa: E501, F811
 
+import asyncio
 import json
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -201,9 +202,15 @@ def test_the_map_draws_only_display_lines_it_can_place(
     _assign(session, world.b, hidden, "controller")
     configure_channel(session, hidden, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
     # Fester Wert auf der Anzeige und ein Schreibkanal ohne Anzeige-Eingang: Seite „Bediengeräte".
+    # Den festen Wert an der Anzeige nimmt `configure_channel` seit Runde 3 nicht mehr an
+    # (Entscheidung 2CAA18F4); ein gespeicherter aus der Zeit davor bleibt und wird nicht gezeichnet.
     shown = _snzb(session, "eink-a")
     _assign(session, world.a, shown, "controller")
-    configure_channel(session, shown, "remote_temperature", "write", "fixed", fixed_number=Decimal("20"))
+    fixed_kind = session.scalar(select(ChannelKind).where(ChannelKind.code == "fixed"))
+    assert fixed_kind is not None
+    session.add(ControllerChannel(device_id=shown.id, property_name="remote_temperature", direction="write",
+                                  kind_id=fixed_kind.id, fixed_number=Decimal("20")))
+    session.flush()
     configure_channel(session, shown, "comfort_temperature_min", "write", "fixed", fixed_number=Decimal("18"))
     client = _manage(client_als, world.a)
     graph = _call(client, "GET", "/ui-api/devices/map").json()
@@ -300,7 +307,180 @@ def test_a_display_outside_every_manageable_room_is_refused_with_a_way_out(
         422, "connection_rejected",
     )
     assert "Raum" in refused["detail"]
+    assert refused["detail"].startswith("„eink-bad“ und „fuehler-b“ hängen beide in keinem Raum, den Sie ändern dürfen."), refused
+    assert "'" not in refused["detail"]
     assert _channels(session, eink) == []
+
+
+# ---- Hotfix 2: Linos echte Belegung (Admin, Display als Messquelle, freier Fühler) -----------
+
+
+def _free_sensor(session: Session, name: str = "aqara-flur") -> Device:
+    """Ein Temperaturfühler, der in keinem Raum hängt (weder Messquelle noch Rolle)."""
+    return _with(session, create_device(session, name), "temperature")
+
+
+def test_an_admin_docks_a_sensor_from_no_room_to_the_display_that_measures_the_room(
+    angemeldeter_client: object, world: World, session: Session
+) -> None:
+    """Linos Meldung 2: Das Display ist Messquelle des Raums, die Linie kommt von einem Fühler,
+    der in keinem Raum hängt. Für einen Admin (anlagenweit `device.read`) ist jedes Gerät
+    lesbar; früher galt nur ein Fühler als Quelle, der selbst in einem Raum hing."""
+    eink = _snzb(session, "Sonoff Display")
+    zone_mit_fuehler(session, world.b, eink)  # Display ist Messquelle im Bad
+    fuehler = _free_sensor(session)
+    out_port, in_port = f"dev-{fuehler.id}-temperature", property_port_id(eink.id, "remote_temperature")
+
+    response = _connect(angemeldeter_client, out_port, in_port)
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("remote_temperature", "write", "sensor_temperature", None, fuehler.id)]
+    assert _roles(session, eink) == {"controller"}
+    graph = _call(angemeldeter_client, "GET", "/ui-api/devices/map").json()  # type: ignore[arg-type]
+    lines = [c for c in graph["connections"] if c["in_port"] == in_port]
+    assert [(c["out_port"], c["editable"]) for c in lines] == [(out_port, True)]
+
+
+def test_an_admin_docks_the_room_temperature_to_the_display_that_measures_the_room(
+    angemeldeter_client: object, world: World, session: Session
+) -> None:
+    """Dieselbe Belegung, Linie von der Raumtemperatur (Ist-Temperatur) des Raums."""
+    eink = _snzb(session, "Sonoff Display")
+    zone_mit_fuehler(session, world.b, eink)
+    response = _connect(
+        angemeldeter_client, zone_port_id(world.b.id, "room_temperature"), property_port_id(eink.id, "remote_temperature")
+    )
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("remote_temperature", "write", "zone_temperature", world.b.id, None)]
+
+
+def test_an_admin_connects_a_display_and_a_sensor_that_both_hang_in_no_room(
+    angemeldeter_client: object, world: World, session: Session
+) -> None:
+    """Hotfix 3, Linos Ziel: Verbinden geht, egal ob die Geräte einem Raum zugeordnet sind.
+    Weder Display noch Fühler hängen in einem Raum; der Admin verbindet trotzdem. Die Linie
+    steht in Karte und Liste, lässt sich lösen, und der Wert geht hinaus."""
+    eink = _snzb(session, "Sonoff Display")
+    fuehler = _free_sensor(session)
+    out_port, in_port = f"dev-{fuehler.id}-temperature", property_port_id(eink.id, "remote_temperature")
+
+    check = _call(angemeldeter_client, "GET", "/ui-api/devices/map/check",  # type: ignore[arg-type]
+                  params={"from_id": out_port, "to_id": in_port}).json()
+    assert check["ok"] is True, check
+    response = _connect(angemeldeter_client, out_port, in_port)
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("remote_temperature", "write", "sensor_temperature", None, fuehler.id)]
+    assert _roles(session, eink) == set()  # kein Raum erfunden
+
+    line = _line(angemeldeter_client, in_port)
+    assert (line["out_port"], line["editable"], line["zone_id"]) == (out_port, True, None)
+    assert line["display_status"]["state"] != "not_sent", line  # type: ignore[index]
+
+    gone = _call(angemeldeter_client, "POST", "/ui-api/devices/map/disconnect",  # type: ignore[arg-type]
+                 {"connection_id": line["id"]})
+    assert gone.status_code == 200, gone.text
+    assert _channels(session, eink) == []
+
+
+@pytest.mark.anyio
+async def test_a_display_in_no_room_gets_the_value_of_a_sensor_in_no_room(
+    session: Session, world: World
+) -> None:
+    """Der Versand: Ein Display ohne Raum bekommt den Wert wie eines mit Raum."""
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    fuehler = _free_sensor(session)
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=fuehler.id)
+    _reading(session, fuehler, "21.4", JETZT - timedelta(minutes=1))
+    recorder = Recorder()
+    await _send_controller_channels(session, recorder, PublicationState(), "zigbee2mqtt", JETZT)
+    assert recorder.messages == [
+        ("zigbee2mqtt/eink-bad/set", {"remote_temperature": 21.4, "remote_sensors_state": "enable"}, False)
+    ]
+
+
+def test_a_room_manager_cannot_see_a_line_between_devices_in_no_room(
+    angemeldeter_client: object, client_als: Als, world: World, session: Session
+) -> None:
+    """Die Linie ohne Raum gehört dem anlagenweiten Recht: Ein Raumverwalter sieht und löst sie nicht."""
+    eink = _snzb(session, "Sonoff Display")
+    fuehler = _free_sensor(session)
+    in_port = property_port_id(eink.id, "remote_temperature")
+    assert _connect(angemeldeter_client, f"dev-{fuehler.id}-temperature", in_port).status_code == 200  # type: ignore[attr-defined]
+    client = _manage(client_als, world.a)
+    assert not [c for c in _map(client)["connections"] if c["in_port"] == in_port]  # type: ignore[attr-defined]
+    channel_id = session.scalar(select(ControllerChannel.id).where(ControllerChannel.device_id == eink.id))
+    refused = _call(client, "POST", "/ui-api/devices/map/disconnect", {"connection_id": f"chan-{channel_id}"})
+    assert refused.status_code == 404, refused.text
+    assert len(_channels(session, eink)) == 1
+
+
+def test_a_source_the_viewer_may_not_read_is_named_with_the_next_step(
+    client_als: Als, world: World, session: Session
+) -> None:
+    """Ein Raumverwalter ohne anlagenweites Leserecht: Der Fühler hängt in keinem seiner Räume.
+    Weiter 404 (kein Zugriff auf fremde Geräte), aber die Meldung sagt, welcher und was tun."""
+    eink = _snzb(session, "Sonoff Display")
+    zone_mit_fuehler(session, world.a, eink)
+    client = _manage(client_als, world.a)
+    refused = _fehler(
+        _connect(client, f"dev-{world.sensor2.id}-temperature", property_port_id(eink.id, "remote_temperature")),
+        404, "not_found",
+    )
+    assert refused["detail"] == (
+        "„fuehler-b“ hängt in keinem Raum, den Sie sehen dürfen, und kann deshalb nicht Quelle "
+        "für „Sonoff Display“ sein. Wählen Sie einen Fühler aus Ihren Räumen oder die "
+        "„Raumtemperatur“ eines Ihrer Räume als Quelle."
+    ), refused
+    _assert_sie_form(refused["detail"])
+    assert _channels(session, eink) == []
+
+
+def _assert_sie_form(text: str) -> None:
+    """Die Gerätekarte redet durchgehend mit „Sie“ (Abnahme f-441837ae, B1)."""
+    import re
+
+    du = re.findall(r"\b(du|dich|dir|dein\w*|darfst|Zieh|Nimm|Löse|Wähle)\b", text)
+    assert not du, (du, text)
+
+
+def test_a_room_manager_hears_about_rights_when_display_and_sensor_are_outside_his_rooms(
+    client_als: Als, world: World, session: Session
+) -> None:
+    """Raumverwalter: Hier ist das Recht wirklich die Grenze, also nennt die Meldung es."""
+    eink = _snzb(session, "Sonoff Display")
+    client = _manage(client_als, world.a)
+    refused = _fehler(
+        _connect(client, f"dev-{world.sensor2.id}-temperature", property_port_id(eink.id, "remote_temperature")),
+        422, "connection_rejected",
+    )
+    graph = _call(client, "GET", "/ui-api/devices/map").json()
+    word = _port(graph, f"dev-{eink.id}-temperature")["label"]
+    assert refused["detail"] == (
+        "„Sonoff Display“ und „fuehler-b“ hängen beide in keinem Raum, den Sie ändern dürfen. "
+        f"Verbinden Sie zuerst „Sonoff Display“ ({word}) mit der „Messquelle“ eines Ihrer Räume "
+        "oder wählen Sie statt des Fühlers die „Raumtemperatur“ eines Ihrer Räume als Quelle."
+    ), refused
+    _assert_sie_form(refused["detail"])
+
+
+def test_plant_wide_read_reads_a_free_device_but_no_missing_one(session: Session, world: World) -> None:
+    """Dieselbe Prüfung gilt für die Seite „Bediengeräte“: anlagenweit lesbar ist jedes Gerät,
+    das es gibt; eine erfundene Nummer bleibt „nicht gefunden“, ein Raumrecht bleibt im Raum."""
+    from fastapi import HTTPException
+
+    from thermoctl.domain.principal import Principal
+    from thermoctl.web.shared.controllers import require_readable_device
+
+    fuehler = _free_sensor(session)
+    admin = Principal(user_id=1, token_id=None, grants=frozenset({("device.read", None)}))
+    require_readable_device(session, admin, fuehler.id)
+    with pytest.raises(HTTPException):
+        require_readable_device(session, admin, fuehler.id + 10_000)
+    raum = Principal(user_id=1, token_id=None, grants=frozenset({("device.read", world.a.id)}))
+    require_readable_device(session, raum, world.sensor.id)
+    with pytest.raises(HTTPException):
+        require_readable_device(session, raum, fuehler.id)
 
 
 def test_a_switching_device_never_gets_a_display_line(
@@ -388,6 +568,9 @@ def test_a_display_fed_from_a_room_the_viewer_cannot_change_is_not_overwritten(
         422, "connection_rejected",
     )
     assert "schon einen Wert" in refused["detail"]
+    assert refused["detail"].startswith("„eink-bad“ zeigt über „Anzeige: Temperatur“ schon einen Wert an."), refused
+    _assert_sie_form(refused["detail"])
+    assert "'" not in refused["detail"]
     assert _channels(session, eink) == [("remote_temperature", "write", "zone_temperature", world.b.id, None)]
 
 
@@ -507,6 +690,34 @@ async def test_a_sleeping_display_gets_the_value_again_when_it_reports_until_it_
     assert session.scalar(select(func.count()).select_from(DeviceCommand)) == 0
 
 
+@pytest.mark.anyio
+async def test_the_report_resend_publishes_on_the_service_loop_from_the_database_worker(
+    session: Session, world: World
+) -> None:
+    from thermoctl.db.background import database_worker, run_database
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    service = asyncio.get_running_loop()
+    loops: list[bool] = []
+
+    class LoopRecorder(Recorder):
+        async def publishing(self, topic: str, payload: str, *, switches: bool, retained: bool = False) -> bool:
+            loops.append(asyncio.get_running_loop() is service)
+            return await super().publishing(topic, payload, switches=switches, retained=retained)
+
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=5))
+
+    async with database_worker():
+        assert await run_database(lambda: send_display_values_on_report(
+            session, LoopRecorder(), PublicationState(), "zigbee2mqtt", eink.id, JETZT
+        )) == 1
+
+    assert loops == [True]
+
+
 class FailingRecorder(Recorder):
     async def publishing(self, topic: str, payload: str, *, switches: bool, retained: bool = False) -> bool:
         await super().publishing(topic, payload, switches=switches, retained=retained)
@@ -559,6 +770,40 @@ async def test_a_report_from_a_device_without_display_channels_sends_nothing(
 ) -> None:
     recorder = Recorder()
     assert await send_display_values_on_report(session, recorder, PublicationState(), "zigbee2mqtt", world.sensor.id, JETZT) == 0
+    assert recorder.messages == []
+
+
+@pytest.mark.anyio
+async def test_a_display_that_became_an_actuator_gets_nothing_when_it_reports(
+    session: Session, world: World
+) -> None:
+    """Auch ohne Raumbezug (Hotfix 3) bleibt die Sperre: Ist das Display inzwischen irgendwo Aktor,
+    geht beim Melden nichts hinaus, obwohl der Kanal noch steht."""
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=5))
+    _assign(session, world.b, eink, "actuator")
+    _report(session, eink, {"temperature": 19.8}, JETZT)
+    recorder = Recorder()
+    assert await send_display_values_on_report(session, recorder, PublicationState(), "zigbee2mqtt", eink.id, JETZT) == 0
+    assert recorder.messages == []
+
+
+@pytest.mark.anyio
+async def test_a_display_that_is_an_actuator_somewhere_gets_nothing_when_it_reports(
+    session: Session, world: World
+) -> None:
+    """Ohne Raum geht der Wert hinaus (Hotfix 3), auf einen Aktor nie -- auch nicht beim Nachsenden."""
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=1))
+    _assign(session, world.b, eink, "actuator")
+    recorder = Recorder()
+    assert await send_display_values_on_report(session, recorder, PublicationState(), "zigbee2mqtt", eink.id, JETZT) == 0
     assert recorder.messages == []
 
 
@@ -710,7 +955,14 @@ async def test_a_sleeping_display_gets_the_humidity_again_until_it_echoes_it_wit
     assert recorder.messages[-1][1] == {"remote_humidity": 52.0, "remote_sensors_state": "enable"}
 
 
-NOT_A_DISPLAY = "Kein Anzeigewert: thermoctl schreibt in dieses Feld nichts."
+# Runde 3, B1 (Entscheidung 2CAA18F4): ein Text für Gerätekarte und Bediengeräte, wahr an beiden --
+# ortsneutral, denn er steht auch auf „Bediengeräte“ selbst. Nur die Gerätekarte sagt dazu, wo.
+CONFIG_FIELD = ("Einstellung des Geräts, kein Anzeigewert: Messwerte und Zonenwerte schickt thermoctl nur an die "
+                "Anzeige-Eingänge. Dieses Feld nimmt nur einen festen Wert an.")
+CONFIG_FIELD_IN_MAP = f"{CONFIG_FIELD} Einstellen lässt er sich auf der Seite „Bediengeräte“."
+NOT_A_DISPLAY = CONFIG_FIELD
+SWITCH_NOTE = ("Schickt thermoctl Anzeigewerte an dieses Gerät, geht hier „enable“ automatisch mit, solange "
+               "kein eigener Wert gespeichert ist.")
 
 
 def test_the_other_inputs_of_a_display_are_technical_and_honestly_blocked_before_and_after_docking(
@@ -730,7 +982,7 @@ def test_the_other_inputs_of_a_display_are_technical_and_honestly_blocked_before
         for name in ("comfort_temperature_min", "temperature_calibration"):
             port = _port(graph, property_port_id(eink.id, name))
             assert port["technical"] is True, (docked, name)
-            assert str(port["blocked_reason"]).startswith(NOT_A_DISPLAY), (docked, port)
+            assert port["blocked_reason"] == CONFIG_FIELD_IN_MAP, (docked, port)
             check = _call(client, "GET", "/ui-api/devices/map/check",
                           params={"from_id": sensor_out, "to_id": property_port_id(eink.id, name)}).json()
             assert check["ok"] is False and str(check["reason"]).startswith(NOT_A_DISPLAY), (docked, check)
@@ -1041,12 +1293,13 @@ def test_a_sensor_channel_is_refused_where_the_field_expects_another_unit(sessio
     session.add(DeviceProperty(device_id=eink.id, name="display_value", value_type="numeric",
                                is_readable=True, is_writable=True))
     session.flush()
-    with pytest.raises(ControllerChannelError, match="Anzeige-Eingang für die Luftfeuchtigkeit"):
-        configure_channel(session, eink, "display_value", "write", "sensor_humidity", source_device_id=world.sensor.id)
+    # Runde 3: An einem Anzeigegerät ist ein solches Feld eine Einstellung -- kein Messwert dorthin.
+    for kind in ("sensor_humidity", "sensor_temperature"):
+        with pytest.raises(ControllerChannelError) as config_field:
+            configure_channel(session, eink, "display_value", "write", kind, source_device_id=world.sensor.id)
+        assert str(config_field.value) == CONFIG_FIELD, kind
     configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
     configure_channel(session, eink, "remote_humidity", "write", "sensor_humidity", source_device_id=world.sensor.id)
-    with pytest.raises(ControllerChannelError, match="keine Einheit"):
-        configure_channel(session, eink, "display_value", "write", "sensor_temperature", source_device_id=world.sensor.id)
     assert [(c[0], c[2]) for c in _channels(session, eink)] == [
         ("remote_humidity", "sensor_humidity"),
         ("remote_temperature", "sensor_temperature"),
@@ -1097,8 +1350,16 @@ def test_the_controllers_page_refuses_humidity_on_a_temperature_field_with_the_r
 
 # ---- Nachbesserung S2: „Gesendet“ nur, wo das Senden den Wert nicht verwirft -----------------------
 
-NOT_SENT_ACTUATOR = ("Nicht gesendet: Das Gerät ist an anderer Stelle als Aktor eingetragen – auf einen Aktor "
-                     "schreibt thermoctl keine Anzeigewerte.")
+# Runde 3, B4: „Nicht gesendet“ nennt die Stelle und den Ausweg; eine Zone, die der Betrachter nicht
+# sehen darf, nicht beim Namen.
+NOT_SENT_ACTUATOR = ("Nicht gesendet: eink-bad ist in einer anderen Zone als Aktor eingetragen – auf einen Aktor "
+                     "schreibt thermoctl keine Anzeigewerte. Ausweg: Die Linie „Heizbefehl → eink-bad“ in der "
+                     "anderen Zone trennt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
+                     "Melden des Geräts hinaus.")
+NOT_SENT_ACTUATOR_IN_BAD = ("Nicht gesendet: eink-bad ist in Zone „Bad“ als Aktor eingetragen – auf einen Aktor "
+                            "schreibt thermoctl keine Anzeigewerte. Ausweg: In der Gerätekarte die Linie "
+                            "„Bad: Heizbefehl → eink-bad“ trennen; danach geht der Wert beim nächsten Melden des "
+                            "Geräts hinaus.")
 NOT_SENT_NO_CONTROLLER = ("Nicht gesendet: Das Gerät ist kein Bediengerät mehr – thermoctl schreibt nur "
                           "Bediengeräten Anzeigewerte.")
 
@@ -1117,10 +1378,16 @@ def test_a_display_that_became_an_actuator_says_not_sent_in_the_map(
     session.flush()
     assert _line(client, temp_in)["display_status"]["state"] == "pending"  # type: ignore[index]
     _assign(session, world.b, eink, "actuator")  # später an anderer Stelle als Aktor eingetragen
+    # Der Betrachter verwaltet nur „Wohnen“: das Bad bleibt ungenannt.
     assert _line(client, temp_in)["display_status"] == {"state": "not_sent", "text": NOT_SENT_ACTUATOR}
+    # Wer das Bad sieht, liest die Zone und genau die Linie, die er trennen muss.
+    both = _manage(client_als, world.a, world.b)
+    assert _line(both, temp_in)["display_status"] == {"state": "not_sent", "text": NOT_SENT_ACTUATOR_IN_BAD}
+    titles = [c["title"] for c in _map(both)["connections"]]  # type: ignore[attr-defined]
+    assert "Bad: Heizbefehl → eink-bad" in titles, titles
 
 
-def test_a_display_that_is_no_controller_anymore_says_not_sent(
+def test_a_display_that_lost_its_room_keeps_getting_the_value(
     client_als: Als, world: World, session: Session
 ) -> None:
     eink = _snzb(session)
@@ -1132,7 +1399,8 @@ def test_a_display_that_is_no_controller_anymore_says_not_sent(
     for row in session.scalars(select(ZoneDevice).where(ZoneDevice.device_id == eink.id)):
         session.delete(row)  # die Bediengeräte-Zuordnung ist weg, der Kanal blieb stehen
     session.flush()
-    assert _line(client, temp_in)["display_status"] == {"state": "not_sent", "text": NOT_SENT_NO_CONTROLLER}
+    # Hotfix 3: Ob das Display in einem Raum hängt, ändert nichts am Versand -- es bewegt nichts.
+    assert _line(client, temp_in)["display_status"]["state"] == "pending"  # type: ignore[index]
 
 
 def test_a_line_from_the_zone_temperature_or_setpoint_tells_its_state(
@@ -1179,9 +1447,14 @@ def test_display_state_names_why_nothing_is_sent(session: Session, world: World)
     assert display_state(session, channel, kind, JETZT, None).state == "pending"
     session.delete(controller)
     session.flush()
+    # Ohne Rolle bekommt ein Gerät, das nichts bewegt, den Wert weiter (Hotfix 3) ...
+    assert display_state(session, channel, kind, JETZT, None).state == "pending"
+    # ... eines, das etwas bewegen kann, nur als Bediengerät.
+    _with(session, eink, "switch")
     assert display_state(session, channel, kind, JETZT, None).text == NOT_SENT_NO_CONTROLLER
     _assign(session, world.b, eink, "actuator")
     assert display_state(session, channel, kind, JETZT, None).text == NOT_SENT_ACTUATOR
+    assert display_state(session, channel, kind, JETZT, None, visible_zone_ids={world.b.id}).text == NOT_SENT_ACTUATOR_IN_BAD
     # Aktor wiegt schwerer als ein externes Zigbee2MQTT: das ist der Grund, der bleibt.
     eink.is_external_zigbee = True
     session.flush()
@@ -1248,12 +1521,373 @@ def test_the_controllers_page_sends_a_humidity_only_to_a_humidity_display(
             "kind": "sensor_humidity", "source_device_id": world.sensor.id,
         })
 
-    # Ventilöffnung; ein `remote_humidity` an einem Gerät, das etwas bewegt; ein %-Feld, das keine Anzeige ist.
-    for device, prop in ((valve, "valve_opening"), (valve, "remote_humidity"), (eink, "display_brightness")):
+    # Ventilöffnung; ein `remote_humidity` an einem Gerät, das etwas bewegt; ein %-Feld, das keine Anzeige ist
+    # (am Anzeigegerät seit Runde 3 eine Einstellung des Geräts, mit deren Grund).
+    for device, prop, detail in (
+        (valve, "valve_opening", HUMIDITY_ONLY_TO_DISPLAY),
+        (valve, "remote_humidity", HUMIDITY_ONLY_TO_DISPLAY),
+        (eink, "display_brightness", CONFIG_FIELD),
+    ):
         refused = _fehler(humidity_to(device, prop), 422, "channel_invalid")
-        assert refused["detail"] == HUMIDITY_ONLY_TO_DISPLAY, prop
+        assert refused["detail"] == detail, prop
     assert _channels(session, valve) == [] and _channels(session, eink) == []
     # Die Feuchte-Anzeige des E-Ink-Fühlers nimmt den Wert weiterhin.
     saved = humidity_to(eink, "remote_humidity")
     assert saved.status_code == 200, saved.text  # type: ignore[attr-defined]
     assert _channels(session, eink) == [("remote_humidity", "write", "sensor_humidity", None, world.sensor.id)]
+
+
+# ---- Runde 3, B1: eine Regel für Gerätekarte und Bediengeräte (Entscheidung 2CAA18F4) -------------
+
+# In der Reihenfolge der Auswahl (`offered_kinds`: Fühler, Raum, fester Wert).
+DISPLAY_TEMPERATURE_KINDS = ["sensor_temperature", "zone_temperature", "zone_setpoint"]
+PLAIN_KINDS = ["sensor_temperature", "zone_temperature", "zone_setpoint", "fixed"]
+
+
+def _set(client: object, device: Device, prop: str, kind: str, **extra: object) -> object:
+    return _call(client, "POST", "/ui-api/controllers/channel", {
+        "device_id": device.id, "property_name": prop, "direction": "write", "kind": kind, **extra,
+    })
+
+
+def test_the_controllers_page_refuses_a_measured_or_zone_value_on_a_display_setting(
+    client_als: Als, world: World, session: Session
+) -> None:
+    # Vorher nahm „Bediengeräte“ die Temperatur eines Fühlers an `comfort_temperature_min` an
+    # (°C passt zu °C), während die Gerätekarte dasselbe Feld sperrte.
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    client = _manage(client_als, world.a)
+    for kind, extra in (
+        ("sensor_temperature", {"source_device_id": world.sensor.id}),
+        ("zone_temperature", {"zone_id": world.a.id}),
+        ("zone_setpoint", {"zone_id": world.a.id}),
+    ):
+        refused = _fehler(_set(client, eink, "comfort_temperature_min", kind, **extra), 422, "channel_invalid")
+        assert refused["detail"] == CONFIG_FIELD, kind
+    assert _channels(session, eink) == []
+
+
+def test_a_fixed_value_on_a_display_setting_is_allowed(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    client = _manage(client_als, world.a)
+    saved = _set(client, eink, "comfort_temperature_min", "fixed", fixed_number="18")
+    assert saved.status_code == 200, saved.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("comfort_temperature_min", "write", "fixed", None, None)]
+
+
+FIXED_MISSING = "Der feste Wert fehlt. Trage ihn unter „Fester Text“ bzw. „Feste Zahl“ ein."
+
+
+@pytest.mark.parametrize(
+    ("prop", "extra"),
+    [
+        ("comfort_temperature_min", {}),  # Zahlfeld ohne Zahl
+        ("comfort_temperature_min", {"fixed_text": "18"}),  # Zahlfeld: ein Text ersetzt die Zahl nicht
+        ("remote_sensors_state", {}),  # Textfeld ohne Text
+        ("remote_sensors_state", {"fixed_text": "   "}),  # Textfeld, nur Leerzeichen
+        ("remote_sensors_state", {"fixed_number": "3"}),  # Textfeld: eine Zahl ersetzt den Text nicht
+    ],
+)
+def test_the_controllers_page_refuses_a_fixed_value_without_the_value(
+    client_als: Als, world: World, session: Session, prop: str, extra: dict[str, str]
+) -> None:
+    # Die Oberfläche sperrt „Speichern“ vorher (`fixedValueMissing`); die Sperre bleibt hier.
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    client = _manage(client_als, world.a)
+    refused = _fehler(_set(client, eink, prop, "fixed", **extra), 422, "channel_invalid")
+    assert refused["detail"] == FIXED_MISSING
+    assert _channels(session, eink) == []
+
+
+def test_a_fixed_number_of_zero_is_a_value(client_als: Als, world: World, session: Session) -> None:
+    # „0“ ist kein leerer Wert -- weder hier noch in der Oberfläche (`fixedValueMissing`).
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    saved = _set(_manage(client_als, world.a), eink, "comfort_temperature_min", "fixed", fixed_number="0")
+    assert saved.status_code == 200, saved.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [("comfort_temperature_min", "write", "fixed", None, None)]
+
+
+def test_a_display_input_takes_only_the_values_of_its_kind(session: Session, world: World) -> None:
+    from thermoctl.domain.wall_controller_channels import ControllerChannelError, configure_channel
+
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    temperature_only = ("An die Anzeige der Temperatur schickt thermoctl nur die Temperatur eines Fühlers oder "
+                        "die Ist-Temperatur oder den Sollwert einer Zone.")
+    humidity_only = "An die Anzeige der Luftfeuchtigkeit schickt thermoctl nur die Luftfeuchtigkeit eines Fühlers."
+    for prop, kind, extra, detail in (
+        ("remote_temperature", "fixed", {"fixed_number": Decimal("20")}, temperature_only),
+        ("remote_humidity", "fixed", {"fixed_number": Decimal("50")}, humidity_only),
+        ("remote_humidity", "zone_temperature", {"zone_id": world.a.id}, humidity_only),
+    ):
+        with pytest.raises(ControllerChannelError) as refused:
+            configure_channel(session, eink, prop, "write", kind, **extra)  # type: ignore[arg-type]
+        assert str(refused.value) == detail, (prop, kind)
+    assert _channels(session, eink) == []
+    for kind, extra in (
+        ("sensor_temperature", {"source_device_id": world.sensor.id}),
+        ("zone_temperature", {"zone_id": world.a.id}),
+        ("zone_setpoint", {"zone_id": world.a.id}),
+    ):
+        configure_channel(session, eink, "remote_temperature", "write", kind, **extra)  # type: ignore[arg-type]
+        assert _channels(session, eink)[0][2] == kind
+
+
+def test_allowed_write_kinds_names_each_branch_of_the_rule(session: Session, world: World) -> None:
+    from thermoctl.domain.wall_controller_channels import allowed_write_kinds, display_inputs
+
+    eink = _snzb(session)
+    assert display_inputs(session, eink) == {"remote_temperature": "temperature", "remote_humidity": "humidity"}
+    assert allowed_write_kinds(session, eink, "remote_temperature") == (frozenset(DISPLAY_TEMPERATURE_KINDS), None)
+    assert allowed_write_kinds(session, eink, "remote_humidity") == (frozenset({"sensor_humidity"}), None)
+    for setting in ("comfort_temperature_min", "remote_sensors_state"):
+        assert allowed_write_kinds(session, eink, setting) == (frozenset({"fixed"}), CONFIG_FIELD), setting
+    # Gerät ohne Anzeige-Eingang (Drehknopf): wie ausgeliefert, ohne Luftfeuchtigkeit.
+    assert display_inputs(session, world.ctrl) == {}
+    assert allowed_write_kinds(session, world.ctrl, "external_temperature") == (frozenset(PLAIN_KINDS), None)
+
+
+def test_a_wall_controller_without_display_inputs_takes_what_it_always_took(
+    client_als: Als, world: World, session: Session
+) -> None:
+    client = _manage(client_als, world.a)
+    for kind, extra in (
+        ("sensor_temperature", {"source_device_id": world.sensor.id}),
+        ("zone_temperature", {"zone_id": world.a.id}),
+        ("zone_setpoint", {"zone_id": world.a.id}),
+        ("fixed", {"fixed_number": "20"}),
+    ):
+        saved = _set(client, world.ctrl, "external_temperature", kind, **extra)
+        assert saved.status_code == 200, (kind, saved.text)  # type: ignore[attr-defined]
+        assert _channels(session, world.ctrl)[0][2] == kind
+
+
+def test_a_stored_channel_outside_the_rule_stays_and_is_listed(
+    client_als: Als, world: World, session: Session
+) -> None:
+    # Gespeicherte Kanäle aus der Zeit vor der Regel werden weder gelöscht noch umgeschrieben.
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    sensor_kind = session.scalar(select(ChannelKind).where(ChannelKind.code == "sensor_temperature"))
+    assert sensor_kind is not None
+    session.add(ControllerChannel(device_id=eink.id, property_name="comfort_temperature_min", direction="write",
+                                  kind_id=sensor_kind.id, source_device_id=world.sensor.id))
+    session.flush()
+    client = _manage(client_als, world.a)
+    body = _call(client, "GET", "/ui-api/controllers").json()
+    shown = next(d for d in body["controllers"] if d["id"] == eink.id)
+    channel = next(c for c in shown["channels"] if c["property_name"] == "comfort_temperature_min")
+    assert (channel["kind"], channel["display_state"]) == ("sensor_temperature", None)
+    assert _channels(session, eink) == [("comfort_temperature_min", "write", "sensor_temperature", None, world.sensor.id)]
+
+
+# ---- Runde 3, B2: Bediengeräte mit denselben Wörtern und demselben Stand wie die Gerätekarte -------
+
+
+def test_the_controllers_page_names_display_inputs_rules_ranges_and_state_like_the_map(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    for name, low, high in (("temperature_calibration", "-10", "10"), ("hysteresis", "0.5000", "2.5000")):
+        session.add(DeviceProperty(device_id=eink.id, name=name, value_type="numeric", unit="°C",
+                                   min_value=Decimal(low), max_value=Decimal(high),
+                                   is_readable=True, is_writable=True))
+    zone_mit_fuehler(session, world.a, eink)
+    client = _manage(client_als, world.a)
+    temp_in = property_port_id(eink.id, "remote_temperature")
+    assert _connect(client, zone_port_id(world.a.id, "room_temperature"), temp_in).status_code == 200  # type: ignore[attr-defined]
+    create_zone_state(session, world.a).temperature_c = Decimal("21.4")
+    _fixed = _set(client, world.ctrl, "external_temperature", "fixed", fixed_number="20")
+    assert _fixed.status_code == 200, _fixed.text  # type: ignore[attr-defined]
+    session.flush()
+
+    body = _call(client, "GET", "/ui-api/controllers").json()
+    shown = next(d for d in body["controllers"] if d["id"] == eink.id)
+    props = {p["name"]: p for p in shown["properties"]}
+    # Die alten Felder bleiben (das Frontend liest sie noch).
+    assert {"name", "unit", "min_value", "max_value", "writable", "values"} <= set(props["remote_humidity"])
+    assert props["remote_temperature"]["display_label"] == "Anzeige: Temperatur"
+    assert props["remote_humidity"]["display_label"] == "Anzeige: Luftfeuchtigkeit"
+    assert props["comfort_temperature_min"]["display_label"] is None
+    # Feldtitel auf „Bediengeräte“: dieselben Wörter wie die Gerätekarte (Merge mit Karte 1EBA8B21).
+    assert props["remote_temperature"]["label"] == "Anzeige: Temperatur"
+    assert props["remote_humidity"]["label"] == "Anzeige: Luftfeuchtigkeit"
+    # Runde 4 (B4): auch die übrigen Felder des E-Ink-Geräts mit Alltagsnamen statt Rohname.
+    assert props["comfort_temperature_min"]["label"] == "Komfortbereich: untere Temperatur"
+    assert props["temperature"]["label"] == "Temperatur"
+    assert props["remote_sensors_state"]["label"] == "Fernwert anzeigen (ein/aus)"
+    assert (props["remote_temperature"]["write_kinds"], props["remote_temperature"]["write_hint"]) == (DISPLAY_TEMPERATURE_KINDS, None)
+    assert (props["remote_humidity"]["write_kinds"], props["remote_humidity"]["write_hint"]) == (["sensor_humidity"], None)
+    assert (props["comfort_temperature_min"]["write_kinds"], props["comfort_temperature_min"]["write_hint"]) == (["fixed"], CONFIG_FIELD)
+    # Nicht beschreibbar: keine Kanalart, kein Hinweis.
+    assert (props["temperature"]["write_kinds"], props["temperature"]["write_hint"]) == ([], None)
+    assert props["remote_humidity"]["range_text"] == "5 bis 95\u00a0%"
+    assert props["temperature_calibration"]["range_text"] == "−10 bis 10\u00a0°C"
+    assert props["hysteresis"]["range_text"] == "0,5 bis 2,5\u00a0°C"
+    assert props["temperature"]["range_text"] is None
+    # Derselbe Stand wie an der Linie der Gerätekarte.
+    channel = next(c for c in shown["channels"] if c["property_name"] == "remote_temperature")
+    assert channel["display_state"] == _line(client, temp_in)["display_status"]
+    assert channel["display_state"]["state"] == "pending"
+    assert channel["display_state"]["text"].startswith("Gesendet: 21,4 °C, ")
+
+    # Drehknopf ohne Anzeige-Eingang: keine Anzeige-Beschriftung, kein Stand, Kanalarten wie ausgeliefert.
+    knob = next(d for d in body["controllers"] if d["id"] == world.ctrl.id)
+    knob_prop = next(p for p in knob["properties"] if p["name"] == "external_temperature")
+    assert (knob_prop["display_label"], knob_prop["write_kinds"], knob_prop["write_hint"]) == (None, PLAIN_KINDS, None)
+    assert knob_prop["range_text"] == "0 bis 35\u00a0°C"
+    assert [c["display_state"] for c in knob["channels"]] == [None]
+
+
+def test_the_controllers_page_shows_why_an_actuator_takes_nothing_and_hides_foreign_zones(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    client = _manage(client_als, world.a)
+    temp_in = property_port_id(eink.id, "remote_temperature")
+    assert _connect(client, zone_port_id(world.a.id, "room_temperature"), temp_in).status_code == 200  # type: ignore[attr-defined]
+    _assign(session, world.b, eink, "actuator")
+    body = _call(client, "GET", "/ui-api/controllers").json()
+    shown = next(d for d in body["controllers"] if d["id"] == eink.id)
+    props = {p["name"]: p for p in shown["properties"]}
+    for name in ("remote_temperature", "comfort_temperature_min"):
+        assert props[name]["write_kinds"] == [], name
+        # Derselbe Grund wie die Standzeile: Stelle (verdeckte Zone ohne Namen) und Ausweg.
+        assert props[name]["write_hint"] == NOT_SENT_ACTUATOR, name
+    channel = next(c for c in shown["channels"] if c["property_name"] == "remote_temperature")
+    assert channel["display_state"] == {"state": "not_sent", "text": NOT_SENT_ACTUATOR}
+    assert "Bad" not in channel["display_state"]["text"]
+
+
+def test_not_sent_names_several_zones_and_hidden_ones_without_their_name() -> None:
+    from thermoctl.domain.wall_controller_channels import not_sent_actuator_text
+
+    assert not_sent_actuator_text("E-Ink", ["Bad", "Keller"], 1) == (
+        "Nicht gesendet: E-Ink ist in den Zonen „Bad“ und „Keller“ und in einer anderen Zone als Aktor "
+        "eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte. Ausweg: In der Gerätekarte die "
+        "Linien „Bad: Heizbefehl → E-Ink“ und „Keller: Heizbefehl → E-Ink“ trennen; die Linie „Heizbefehl → "
+        "E-Ink“ in der anderen Zone trennt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
+        "Melden des Geräts hinaus."
+    )
+    assert "in anderen Zonen als Aktor" in not_sent_actuator_text("E-Ink", [], 2)
+    assert "in den anderen Zonen trennt" in not_sent_actuator_text("E-Ink", [], 2)
+
+
+def test_range_text_reads_like_a_person_writes_it() -> None:
+    from thermoctl.domain.number_text import range_text
+
+    # Geschütztes Leerzeichen vor der Einheit: „°C“ und „%“ brechen nie allein in die nächste Zeile.
+    assert range_text(Decimal("5.0000"), Decimal("95.0000"), "%") == "5 bis 95\u00a0%"
+    assert range_text(Decimal("-10"), Decimal("10"), "°C") == "−10 bis 10\u00a0°C"
+    assert range_text(Decimal("0.5000"), Decimal("2.5000"), "°C") == "0,5 bis 2,5\u00a0°C"
+    assert range_text(Decimal("0"), Decimal("100"), None) == "0 bis 100"
+    assert range_text(Decimal("-0.0"), None, "K") == "ab 0\u00a0K"
+    assert range_text(None, Decimal("60"), "°C") == "bis 60\u00a0°C"
+    assert range_text(None, None, "°C") is None
+
+
+# ---- Runde 3, B6: Meldungen der Anzeige mit deutschen Anführungszeichen ----------------------------
+
+
+def test_display_messages_quote_with_german_marks(client_als: Als, world: World, session: Session) -> None:
+    from thermoctl.domain.mapping_map import VIA_ZONE_REASON
+
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _with(session, world.sensor, "humidity")
+    client = _manage(client_als, world.a)
+    refused = _fehler(_connect(client, f"dev-{world.sensor.id}-humidity", property_port_id(eink.id, "remote_temperature")),
+                      422, "connection_rejected")
+    assert refused["detail"].startswith("Passt nicht: „Anzeige: Temperatur“ von „eink-bad“ zeigt Temperatur, "), refused
+    assert "'" not in refused["detail"]
+    assert "„Raumtemperatur“" in VIA_ZONE_REASON and "'" not in VIA_ZONE_REASON
+
+
+# ---- Runde 3, Nachbesserung nach dem Kreuzreview ---------------------------------------------------
+
+
+def test_the_setting_hint_names_no_page_and_the_display_switch_says_what_goes_along(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _assign(session, world.a, eink, "controller")
+    client = _manage(client_als, world.a)
+    assert "Bediengeräte" not in CONFIG_FIELD
+    body = _call(client, "GET", "/ui-api/controllers").json()
+    props = {p["name"]: p for p in next(d for d in body["controllers"] if d["id"] == eink.id)["properties"]}
+    assert props["comfort_temperature_min"]["write_hint"] == CONFIG_FIELD
+    # `display_companions`: Ohne eigenen Kanal geht `enable` mit jedem Anzeigewert mit.
+    assert props["remote_sensors_state"]["write_hint"] == f"{CONFIG_FIELD} {SWITCH_NOTE}"
+
+
+def test_the_display_switch_note_appears_only_where_enable_can_go_along() -> None:
+    from thermoctl.domain.wall_controller_channels import CONFIG_FIELD_REASON, config_field_hint
+
+    assert config_field_hint("remote_sensors_state", ["enable", "disable"]) == f"{CONFIG_FIELD_REASON} {SWITCH_NOTE}"
+    assert config_field_hint("remote_sensors_state", []) == f"{CONFIG_FIELD_REASON} {SWITCH_NOTE}"
+    # Nimmt das Gerät kein `enable`, schickt `display_companions` nichts mit -- dann kein Satz dazu.
+    assert config_field_hint("remote_sensors_state", ["date", "off"]) == CONFIG_FIELD_REASON
+    assert config_field_hint("comfort_temperature_min", []) == CONFIG_FIELD_REASON
+
+
+def test_the_controllers_page_shows_no_state_of_a_zone_the_viewer_may_not_read(
+    client_als: Als, world: World, session: Session
+) -> None:
+    # Review R2: Der Stand („Gesendet: 19,0 °C …“) verriete den Wert einer fremden Zone. Die
+    # Gerätekarte zeichnet eine solche Linie gar nicht (`_display_connections`), hier bleibt der Kanal
+    # sichtbar, nur ohne Stand.
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    eink = _snzb(session)
+    zone_mit_fuehler(session, world.a, eink)
+    _assign(session, world.a, eink, "controller")
+    _assign(session, world.b, eink, "controller")
+    create_zone_state(session, world.b).temperature_c = Decimal("19.0")
+    configure_channel(session, eink, "remote_temperature", "write", "zone_temperature", zone_id=world.b.id)
+    session.flush()
+    states = {}
+    # Nacheinander anmelden: `client_als` meldet denselben Client jeweils neu an.
+    for who, zones in (("a", (world.a,)), ("a+b", (world.a, world.b))):
+        client = _manage(client_als, *zones)
+        body = _call(client, "GET", "/ui-api/controllers").json()
+        device = next(d for d in body["controllers"] if d["id"] == eink.id)
+        channel = next(c for c in device["channels"] if c["property_name"] == "remote_temperature")
+        states[who] = channel["display_state"]
+    assert states["a"] is None
+    assert states["a+b"] is not None and "19,0" in states["a+b"]["text"]
+
+
+@pytest.mark.parametrize(
+    ("name", "label"),
+    [
+        ("temperature", "Temperatur"),
+        ("humidity", "Luftfeuchtigkeit"),
+        ("battery", "Batterie"),
+        ("linkquality", "Funkqualität"),
+        ("comfort_temperature_min", "Komfortbereich: untere Temperatur"),
+        ("comfort_temperature_max", "Komfortbereich: obere Temperatur"),
+        ("comfort_humidity_min", "Komfortbereich: untere Luftfeuchtigkeit"),
+        ("comfort_humidity_max", "Komfortbereich: obere Luftfeuchtigkeit"),
+        ("temperature_calibration", "Korrektur der Temperatur"),
+        ("humidity_calibration", "Korrektur der Luftfeuchtigkeit"),
+        ("remote_sensors_state", "Fernwert anzeigen (ein/aus)"),
+        # Runde 3: unverändert.
+        ("remote_temperature", "Anzeige: Temperatur"),
+        ("remote_humidity", "Anzeige: Luftfeuchtigkeit"),
+        # Unbekannt: der Rohname bleibt als Rückfall erhalten.
+        ("unbekannt_xy", "Gerätefeld „unbekannt_xy“"),
+    ],
+)
+def test_every_field_of_the_display_device_has_its_everyday_name(name: str, label: str) -> None:
+    # Karte 4214B981, B4: Eine eigene Tabelle der Erwartung, nicht `FIELD_LABELS` selbst.
+    from thermoctl.web.shared.controllers import field_label
+
+    assert field_label(name) == label

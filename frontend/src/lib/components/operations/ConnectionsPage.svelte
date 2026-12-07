@@ -8,6 +8,7 @@
   import { createOperationsClient } from '$lib/operations/client';
   import { displayDetailValue, opsFailure, type OpsFailure } from '$lib/operations/logic';
   import type { Interfaces } from '$lib/operations/types';
+  import { CONNECTION_BADGE_CLASS, connectionState } from '$lib/status-words';
   import LoadGate from './LoadGate.svelte';
   import MatterSection from './MatterSection.svelte';
   import OpsPage from './OpsPage.svelte';
@@ -49,10 +50,11 @@
     {#if data}
       <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="interfaces">
         {#each data.interfaces as item (item.key)}
+          {@const state = connectionState(item.state)}
           <li class="rounded-xl border bg-card p-5" data-testid={`interface-${item.key}`}>
             <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
               <h2 class="mb-0">{item.name}</h2>
-              <Badge variant="secondary">{item.state}</Badge>
+              <Badge variant="secondary" class={CONNECTION_BADGE_CLASS[state.tone]} data-testid="interface-state">{state.text}</Badge>
             </div>
             <p class="mb-2 text-sm text-muted-foreground">{item.purpose}</p>
             <p class="mb-3 text-sm font-medium">{item.finding}</p>

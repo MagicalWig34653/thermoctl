@@ -1,5 +1,6 @@
 // Reine Logik der Kioskansicht (ohne Svelte, mit node:test prüfbar).
 
+import { formatTemperature } from '../rooms/decimal';
 import { formatInstant } from '../rooms/logic';
 import { KioskError } from './client';
 import type { KioskRoom } from './types';
@@ -144,6 +145,52 @@ export function kioskStatus(room: KioskRoom): RoomStatus {
   });
 }
 
+/** Punkt der Kachel; `null` = keiner. Bei „Betriebsart Aus“ ohne Heizanforderung passte der leere
+ *  Kreis zu keinem Wort der Legende (Karte E755E4A2). */
+export function tileDot(room: KioskRoom): 'on' | 'off' | 'unknown' | null {
+  if (room.would_heat) return 'on';
+  if (room.mode_code === 'off') return null;
+  return room.would_heat === null ? 'unknown' : 'off';
+}
+
+/** Zeile unter dem Frostschutzwert (Betriebsart Aus). Ohne verlässlichen Messwert keine Zusage. */
+export function frostLine(room: KioskRoom): string {
+  const value = `${formatTemperature(room.setpoint.temperature)} °C`;
+  if (room.temperature === null || room.sensor !== null || room.emergency !== null) {
+    return `Betriebsart Aus, Frostschutz ab ${value} eingestellt`;
+  }
+  const said = kioskStatus(room).kind === 'off';
+  return `Frostschutz hält den Raum auf mindestens ${value}${said ? '' : ' (Betriebsart Aus)'}`;
+}
+
+/** Vorlesetext der Kachel. */
+export function tileLabel(room: KioskRoom): string {
+  const status = kioskStatus(room);
+  const dot = tileDot(room);
+  const target = room.mode_code === 'off' ? 'Frostschutz' : 'Soll';
+  // Der Punkt wird nur genannt, wenn der Status ihn nicht schon sagt.
+  const heat = status.kind === 'heating' || status.kind === 'idle' || dot === null || dot === 'unknown' ? '' : `, ${heatText(room.would_heat)}`;
+  return `${room.name}: ${formatTemperature(room.temperature)} Grad, ${target} ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${heat}. Öffnen.`;
+}
+
 export function isKioskActionable(room: KioskRoom): boolean {
   return room.actions.setpoint || room.actions.boost || room.actions.cancel_override;
+}
+
+/** Die Sperre der Tafel in Alltagssprache (`room.lock` vom Server). Im Notbetrieb steht der Grund schon im
+ *  Notbetrieb-Kasten (`room.emergency`); dort bleibt nur, was ein Sollwert dann bewirkt. Aufheben bleibt
+ *  möglich, weil die Übersteuerung nach dem Notbetrieb wieder gilt (`domain/emergency_cycle.py` ignoriert
+ *  sie nur) – das sagt der Text. */
+export function lockView(
+  room: KioskRoom,
+): { title: string; text: string; override: string | null; where: string; merged: boolean } | null {
+  if (!room.lock) return null;
+  const merged = room.lock.code === 'notbetrieb' && room.emergency !== null;
+  return {
+    title: 'Sollwert gesperrt.',
+    text: merged ? 'Ein Sollwert würde nichts ändern, bis der Raumfühler wieder einen Wert meldet.' : room.lock.text,
+    override: room.lock.code === 'notbetrieb' && room.actions.cancel_override ? 'Eine laufende Übersteuerung lässt sich beenden.' : null,
+    where: 'Ändern nur in thermoctl › Raum.',
+    merged,
+  };
 }

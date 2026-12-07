@@ -35,6 +35,7 @@ from thermoctl.db.models.identity import (
     UserAccessGroup,
 )
 from thermoctl.db.models.lookup import Permission
+from thermoctl.domain.oauth import revoke_account_access
 from thermoctl.domain.ui_profile import DEFAULT_PROFILE, WebUiProfile, parse_profile
 
 
@@ -71,6 +72,13 @@ _COLLISION_CODES = (1020, 1062, 1205, 1213, 1451, 1452)
 # collision -- so the message has to name the savepoint.
 _SAVEPOINT_GONE = 1305
 
+# SQLite names its error by text only. A transaction that read first and wants to write
+# now -- while another connection committed in between -- gets "database is locked" *at once*
+# (SQLITE_BUSY_SNAPSHOT, WAL mode): its view is stale, so waiting (`busy_timeout`) cannot help.
+# The same text comes when the write lock stays taken for longer than `busy_timeout`. Both
+# mean "someone else was writing", nothing of this transaction is left, trying again is right.
+_SQLITE_BUSY_MESSAGES = ("database is locked", "database table is locked")
+
 _COLLISION_MESSAGE = (
     "Gleichzeitig hat jemand anderes etwas an der Verwaltung geändert. "
     "Es wurde nichts geändert -- bitte die Seite neu laden und es erneut versuchen."
@@ -90,6 +98,8 @@ def is_collision(exc: DBAPIError) -> bool:
         return False
     if args[0] == _SAVEPOINT_GONE:
         return len(args) > 1 and "SAVEPOINT" in str(args[1]).upper()
+    if isinstance(args[0], str):
+        return args[0] in _SQLITE_BUSY_MESSAGES
     return bool(args[0] in _COLLISION_CODES)
 
 
@@ -253,6 +263,9 @@ def set_user_active(
 ) -> None:
     """Deactivates or reactivates a user. Never deleted.
 
+    Deactivating also revokes the account's API/MCP tokens and OAuth grants for good
+    (`oauth.revoke_account_access`): reactivating must not bring them back.
+
     A deleted user would tear their audit entries down with them, or leave them
     without a name. Deactivated, it stays traceable who did what and when.
     """
@@ -267,11 +280,13 @@ def set_user_active(
         )
     user.is_active = active
     session.flush()
+    revoked = 0 if active else revoke_account_access(session, user.id)
     audit.record(
         session, source=source,
         action="user.activated" if active else "user.deactivated",
         object_type="user", object_id=str(user.id),
         summary=f"Benutzer '{user.username}' {'aktiviert' if active else 'deaktiviert'}",
+        detail=f"Token widerrufen: {revoked}" if not active else None,
         user_id=actor_id,
     )
 

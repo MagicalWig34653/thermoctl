@@ -3,7 +3,7 @@
   import { Button } from '$lib/components/ui/button';
   import { appHref } from '$lib/paths';
   import { DESTINATION_PATHS } from '$lib/dashboard/catalog';
-  import { formatInstant } from '$lib/rooms/logic';
+  import { EMPTY_ROOMS, formatInstant } from '$lib/rooms/logic';
   import { emergencyRooms, emptyState, homeLine, notSwitchingLine, plantChips } from '$lib/rooms/plant';
   import type { Rooms } from '$lib/rooms/types';
   import Notice from './Notice.svelte';
@@ -51,9 +51,9 @@
 
     {#if empty?.show}
       <div class="rounded-xl border bg-card p-6 text-center" data-testid="empty-zones">
-        <p class="mb-1 text-base font-medium">Noch keine Zone eingerichtet.</p>
-        <p class="mb-3 text-sm text-muted-foreground">Eine Zone ist ein Raum oder eine Gruppe von Räumen mit einem eigenen Sollwert. Ohne mindestens eine gibt es nichts zu regeln.</p>
-        {#if empty.canCreate}<Button href={appHref(prefix, '/uebersicht/raeume')} data-testid="create-first-zone">Erste Zone anlegen</Button>{/if}
+        <p class="mb-1 text-base font-medium">{EMPTY_ROOMS.title}</p>
+        <p class="mb-3 text-sm text-muted-foreground">{EMPTY_ROOMS.text}</p>
+        {#if empty.canCreate}<Button href={appHref(prefix, EMPTY_ROOMS.path)} data-testid="create-first-zone">{EMPTY_ROOMS.action}</Button>{/if}
       </div>
     {/if}
   {:else if line}

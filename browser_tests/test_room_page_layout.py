@@ -127,6 +127,19 @@ def test_emergency_notice_does_not_overflow(
 
 
 @pytest.mark.parametrize("width", [1280, 390])
+def test_emergency_headline_stands_on_its_own_line(
+    browser: Browser, live_server: LiveServer, room_id: int, width: int
+) -> None:
+    """UX U11: Überschrift und Erklärung des Notbetriebs liefen in einem Absatz ineinander
+    („… 10/30 min Der Raumfühler …“). Die Überschrift ist ein eigener Block."""
+    with _open_room(browser, live_server, width, room_id) as page:
+        _to_technik(page, width)
+        headline = page.locator("[role=status] > strong, [role=status] > * > strong").first
+        expect(headline).to_be_visible()
+        assert headline.evaluate("el => getComputedStyle(el).display") == "block"
+
+
+@pytest.mark.parametrize("width", [1280, 390])
 def test_technik_groups_titled(
     browser: Browser, live_server: LiveServer, room_id: int, width: int
 ) -> None:

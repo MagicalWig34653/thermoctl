@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { serverErrorText } from '../src/lib/states.ts';
 import { test } from 'node:test';
-import { modeDraftChanged, modeSetpointChanges } from '../src/lib/rooms/logic.ts';
+import { createApi } from '../src/lib/api.ts';
+import { modeDraftChanged, modeSetpointChanges, partialSaveMessage } from '../src/lib/rooms/logic.ts';
 import type { ModeSetpoint } from '../src/lib/rooms/types.ts';
 
 // „Temperaturen je Modus“ hat einen Speichern-Knopf für den ganzen Block (Karte 9FE0676D):
@@ -61,4 +63,26 @@ test('ein anderer, ungültiger oder geleerter Wert gilt als geändert', () => {
   assert.equal(modeDraftChanged('21.00', 'warm'), true);
   assert.equal(modeDraftChanged('21.00', ''), true);
   assert.equal(modeDraftChanged(null, '16'), true);
+});
+
+test('Teilfehler nennt gespeicherte und nicht gespeicherte Modi (Karte D783E1E4)', () => {
+  assert.equal(partialSaveMessage(['Komfort'], ['Nacht'], false), 'Komfort gespeichert, Nacht nicht.');
+  assert.equal(
+    partialSaveMessage(['Tag', 'Komfort'], ['Nacht', 'Frost', 'Eco'], false),
+    'Tag und Komfort gespeichert, Nacht, Frost und Eco nicht.',
+  );
+});
+
+test('bei einem Netzfehler heißt es nicht, der Wert sei nicht angekommen', () => {
+  assert.equal(partialSaveMessage(['Tag'], ['Nacht'], true), 'Tag gespeichert, Nacht unklar.');
+  assert.equal(partialSaveMessage(['Tag'], ['Nacht', 'Eco'], true), 'Tag gespeichert, Nacht unklar, Eco nicht.');
+});
+
+test('ein Serverfehler ohne Meldung zeigt nie die rohe Statuszeile', async () => {
+  const api = createApi({
+    fetch: async () => new Response('Internal Server Error', { status: 500, statusText: 'Internal Server Error' }),
+    prefix: '',
+    cookies: () => '',
+  });
+  await assert.rejects(api.put('/x', {}), { message: serverErrorText(500) });
 });

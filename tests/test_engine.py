@@ -217,3 +217,63 @@ def test_foreign_keys_are_still_enforced_alongside_the_new_pragmas(
         (enabled,) = connection.execute(text("PRAGMA foreign_keys")).one()
     assert enabled == 1
     engine.dispose()
+
+
+def test_a_file_backed_sqlite_connection_uses_the_gateway_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fixed profile from docs/konzept-gateway-updates.md (Datenbank auf dem
+    Gateway): WAL, `synchronous=FULL`, a bounded checkpoint cadence and a page
+    size matching the eMMC's 4 KiB write unit. Read back, and the pragmas traced:
+    `synchronous` already reads 2 with the bundled library default, so only the
+    trace proves the profile itself sets it."""
+    executed: list[str] = []
+    original_connect = sqlite3.dbapi2.connect
+
+    def _connect(*args: object, **kwargs: object) -> sqlite3.Connection:
+        connection = original_connect(*args, **kwargs)  # type: ignore[arg-type]
+        connection.set_trace_callback(executed.append)
+        return connection
+
+    monkeypatch.setattr(sqlite3.dbapi2, "connect", _connect)
+    engine = create_engine_from_settings(Settings(database_url=f"sqlite:///{tmp_path / 'g.db'}"))
+    with engine.connect() as connection:
+        values = {
+            name: connection.execute(text(f"PRAGMA {name}")).scalar_one()
+            for name in (
+                "journal_mode", "synchronous", "wal_autocheckpoint", "journal_size_limit",
+                "page_size",
+            )
+        }
+    engine.dispose()
+
+    assert values == {
+        "journal_mode": "wal", "synchronous": 2, "wal_autocheckpoint": 1000,
+        "journal_size_limit": 4 * 1024 * 1024, "page_size": 4096,
+    }
+    assert "PRAGMA synchronous=FULL" in executed, executed
+    # page_size only takes effect before the file's first page exists, i.e. before WAL.
+    assert executed.index("PRAGMA page_size=4096") < executed.index("PRAGMA journal_mode=WAL")
+
+
+def test_the_checkpoint_cadence_keeps_the_wal_file_bounded(tmp_path: Path) -> None:
+    """One large transaction grows the WAL past the limit; without
+    `journal_size_limit` it would keep that size for good (write volume and
+    space on the eMMC). After the next checkpoint it is cut back."""
+    database = tmp_path / "wal-limit.db"
+    engine = create_engine_from_settings(Settings(database_url=f"sqlite:///{database}"))
+    with engine.connect() as connection:
+        connection.execute(text("CREATE TABLE t (id INTEGER PRIMARY KEY, data BLOB)"))
+        connection.execute(
+            text("INSERT INTO t (data) VALUES (:data)"),
+            [{"data": b"x" * 8000} for _ in range(1000)],
+        )
+        connection.commit()
+        wal = Path(f"{database}-wal")
+        assert wal.stat().st_size > 4 * 1024 * 1024
+        for _ in range(3):
+            connection.execute(text("INSERT INTO t (data) VALUES (x'00')"))
+            connection.commit()
+        # Still open: closing the last connection would checkpoint and delete the WAL anyway.
+        assert wal.stat().st_size <= 4 * 1024 * 1024
+    engine.dispose()

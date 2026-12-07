@@ -141,7 +141,10 @@ def editable_graph(
     session: Session, principal: Principal
 ) -> tuple[MappingMap, dict[int, Zone]]:
     zones = visible_zones(session, principal, "device.manage")
-    graph = build_mapping_map(session, zones, {zone.id for zone in zones})
+    plant_wide = ("device.manage", None) in principal.grants
+    graph = build_mapping_map(
+        session, zones, {zone.id for zone in zones}, free_lines=plant_wide, free_editable=plant_wide
+    )
     return graph, {zone.id: zone for zone in zones}
 
 
@@ -165,7 +168,7 @@ def connect_ports(
     display = can_connect(first, second, graph.connections)
     out, inp = display.output, display.input
     if display.ok and out is not None and inp is not None and inp.display:
-        return _connect_display(session, principal, zones, out, inp)
+        return _connect_display(session, principal, zones, out, inp, ports)
     zone_port = next((p for p in (first, second) if p.node_kind == "zone"), None)
     if zone_port is None:
         # Erst die Regeln: Unsinn wird als Unsinn begründet, nicht als „nicht gespeichert".
@@ -254,7 +257,8 @@ def connect_ports(
 
 
 def _connect_display(
-    session: Session, principal: Principal, zones: dict[int, Zone], out: Port, inp: Port
+    session: Session, principal: Principal, zones: dict[int, Zone], out: Port, inp: Port,
+    ports: dict[str, Port],
 ) -> MapOutcome:
     """Eine Quelle an eine Anzeige: gespeichert als Bediengeräte-Kanal, nie als Aktor.
 
@@ -275,7 +279,7 @@ def _connect_display(
         )
     ) is not None:
         return no_outcome(
-            f"'{device.display_name}' zeigt über '{inp.label}' schon einen Wert an. Lösen "
+            f"„{device.display_name}“ zeigt über „{inp.label}“ schon einen Wert an. Lösen "
             "Sie die vorhandene Verbindung zuerst; ist sie hier nicht zu sehen, gehört sie zu "
             "einem Raum, den Sie nicht ändern dürfen.",
             "connection_rejected",
@@ -284,34 +288,51 @@ def _connect_display(
         # Der Graph ist aus genau diesen Zonen gebaut.
         if out.zone_id not in zones or out.slot is None:  # pragma: no cover
             return no_outcome("Anschluss nicht gefunden.", "not_found", 404)
-        zone = zones[out.zone_id]
-        kind, zone_id, source_id = DISPLAY_KIND_BY_ZONE_SLOT[out.slot], zone.id, None
+        zone: Zone | None = zones[out.zone_id]
+        kind, zone_id, source_id = DISPLAY_KIND_BY_ZONE_SLOT[out.slot], out.zone_id, None
     else:
+        if out.device_id is None:  # pragma: no cover - ein Geräte-Ausgang trägt sein Gerät
+            return no_outcome("Gerät nicht gefunden.", "not_found", 404)
+        source_name = out.node_name
         candidates = [z for z in display_zone_candidates(session, device.id) if z in zones]
-        if not candidates and out.device_id is not None:
+        if not candidates:
             # Die Anzeige hängt in keinem Raum, den der Betrachter ändern darf: dorthin, wo
             # der Fühler misst (dieselbe Rechteprüfung wie jede Zuordnung).
             candidates = [z for z in display_zone_candidates(session, out.device_id) if z in zones]
-        if not candidates:
+        # Anlagenweites Verwalten braucht keinen Raum: Die Linie hängt dann an keinem, und
+        # gesehen und gelöst wird sie mit demselben anlagenweiten Recht (Hotfix 3, Karte 4214B981:
+        # verbinden, egal ob die Geräte einem Raum zugeordnet sind).
+        if not candidates and ("device.manage", None) not in principal.grants:
+            # Ein Raumverwalter: Hier ist das Recht wirklich die Grenze.
+            own = ports.get(f"dev-{device.id}-temperature")
+            own_label = own.label if own is not None else "Temperatur"
             return no_outcome(
-                f"'{device.display_name}' hängt in keinem Raum, den Sie ändern dürfen. Ordnen Sie "
-                "das Gerät zuerst einem Raum zu (zum Beispiel als Messquelle) oder ziehen Sie die "
-                "Linie von der Ist-Temperatur eines Raums.",
+                f"„{device.display_name}“ und „{source_name}“ hängen beide in keinem Raum, den "
+                f"Sie ändern dürfen. Verbinden Sie zuerst „{device.display_name}“ ({own_label}) "
+                "mit der „Messquelle“ eines Ihrer Räume oder wählen Sie statt des Fühlers die "
+                "„Raumtemperatur“ eines Ihrer Räume als Quelle.",
                 "connection_rejected",
             )
-        if out.device_id is None:  # pragma: no cover - ein Geräte-Ausgang trägt sein Gerät
-            return no_outcome("Gerät nicht gefunden.", "not_found", 404)
         try:
             require_readable_device(session, principal, out.device_id)
         except HTTPException:
-            return no_outcome("Quellgerät nicht gefunden.", "not_found", 404)
-        zone = zones[candidates[0]]
+            # Der Name stand schon am Anschluss, den der Betrachter gezogen hat.
+            return no_outcome(
+                f"„{source_name}“ hängt in keinem Raum, den Sie sehen dürfen, und kann deshalb "
+                f"nicht Quelle für „{device.display_name}“ sein. Wählen Sie einen Fühler aus Ihren "
+                "Räumen oder die „Raumtemperatur“ eines Ihrer Räume als Quelle.",
+                "not_found",
+                404,
+            )
+        zone = zones[candidates[0]] if candidates else None
         kind, zone_id, source_id = DISPLAY_SOURCE_KIND[str(inp.kind)], None, out.device_id
     controller = session.scalar(select(DeviceRole).where(DeviceRole.code == "controller"))
     if controller is None:  # pragma: no cover - die Rollen legt die Migration an
         return no_outcome("Diese Rolle gibt es in der Anlage nicht.", "role_missing")
     try:
-        if session.scalar(
+        # Ohne Raum wird kein Raum erfunden: Die Anzeige bleibt ohne Rolle (`may_be_written`
+        # lässt ein Gerät zu, das nichts bewegt).
+        if zone is not None and session.scalar(
             select(ZoneDevice.id).where(
                 ZoneDevice.zone_id == zone.id,
                 ZoneDevice.device_id == device.id,
@@ -344,9 +365,9 @@ def disconnect_connection(
     """Löst eine gespeicherte Verbindung (Kennung aus `MappingMap.connections`)."""
     graph, zones = editable_graph(session, principal)
     connection = next((c for c in graph.connections if c.id == connection_id), None)
-    if connection is None or connection.zone_id not in zones:
+    # Eine Anzeigelinie ohne Raum (`zone_id` None) steht nur mit anlagenweitem Recht im Graphen.
+    if connection is None or not connection.editable:
         return no_outcome("Verbindung nicht gefunden.", "not_found", 404)
-    zone = zones[connection.zone_id]
     if connection.slot == DISPLAY_SLOT:
         channel = session.get(ControllerChannel, int(connection.id.removeprefix("chan-")))
         if channel is None:  # pragma: no cover - die Verbindung stammt aus derselben Sitzung
@@ -358,6 +379,10 @@ def disconnect_connection(
             ok=True,
             message=f"Verbindung gelöst: {connection_title(connection)}.{DISPLAY_DETACHED_NOTE}",
         )
+    # Nur Anzeigelinien hängen an keinem Raum; alle anderen stammen aus genau diesen Zonen.
+    if connection.zone_id is None or connection.zone_id not in zones:  # pragma: no cover
+        return no_outcome("Verbindung nicht gefunden.", "not_found", 404)
+    zone = zones[connection.zone_id]
     if connection.slot == TEMPERATURE_SOURCE:
         device = session.get(Device, connection.device_id)
         if device is None:  # pragma: no cover - die Verbindung stammt aus derselben Sitzung

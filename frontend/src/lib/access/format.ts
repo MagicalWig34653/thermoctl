@@ -57,5 +57,6 @@ export function validDays(value: string): number | null {
 export const PRESET_LABELS: Record<string, string> = {
   read_only: 'Nur lesen',
   read_write: 'Lesen und ändern',
+  tenant: 'Mieter',
 };
 export const presetLabel = (name: string): string => PRESET_LABELS[name] ?? name;

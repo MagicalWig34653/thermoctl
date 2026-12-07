@@ -4,6 +4,8 @@
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { createDevicesClient } from '$lib/devices/client';
   import { edgeSentence, plantDiagram } from '$lib/devices/diagram';
@@ -33,9 +35,9 @@
 </header>
 
 {#if query.failure && !query.data}
-  <Notice tone="error">{query.failure.message}</Notice>
+  <ErrorState message={query.failure.message} busy={query.loading} onretry={() => query.load()} />
 {:else if !query.data}
-  <p class="text-muted-foreground" role="status">Wird geladen …</p>
+  <LoadingState />
 {:else}
   <!-- Zustand als Hinweis, nicht als Pille: Eine umrandete Pille sieht aus wie ein Knopf. -->
   <div class="mb-4" data-testid="bridge">
@@ -57,7 +59,7 @@
   {#if query.failure}<div class="mb-3"><Notice tone="error">{query.failure.message}</Notice></div>{/if}
 
   {#if !query.data.zones.length}
-    <p class="text-muted-foreground">Noch keine Räume angelegt.</p>
+    <p class="text-muted-foreground">Noch kein Raum eingerichtet.</p>
   {/if}
   <!-- `grid-cols-1`: Ein langer Gerätename verbreitert sonst die Spalte samt Diagrammen. -->
   <div class="grid grid-cols-1 gap-4">
@@ -66,7 +68,7 @@
       <article class="min-w-0 rounded-xl border bg-card p-4" aria-labelledby={`plant-${z.zone_id}`} data-testid="plant-zone">
         <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id={`plant-${z.zone_id}`} class="m-0 text-lg">{z.name}</h2>
-          <a class="inline-flex min-h-10 items-center text-sm underline underline-offset-2" href={appHref(prefix, '/geraete/liste')}>Zuordnung ändern</a>
+          <a class="inline-flex min-h-10 items-center text-sm underline underline-offset-2" aria-label={`Zuordnung ändern: ${z.name}`} href={appHref(prefix, '/geraete/liste')}>Zuordnung ändern</a>
         </div>
         {#if mode === 'diagramm'}
           <FlowDiagram {diagram} title={z.name} fit />

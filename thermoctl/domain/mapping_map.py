@@ -71,9 +71,10 @@ from thermoctl.domain.thermostat_mode import (
     writes_setpoint,
 )
 from thermoctl.domain.wall_controller_channels import (
+    CONFIG_FIELD_REASON,
     SENSOR_KINDS,
     DisplayState,
-    display_input_kind,
+    display_inputs_of,
     display_state,
     may_be_written,
 )
@@ -164,14 +165,17 @@ DISPLAY_SLOT = "display"
 DISPLAY_ACTUATOR_REASON = "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind."
 
 
-# Die übrigen beschreibbaren Felder eines Anzeigegeräts (Komfortgrenzen, Kalibrierung, …): Sie
-# sehen aus wie Eingänge, thermoctl beschreibt sie aber nie. Darum technisch und gesperrt -- vor
-# und nach dem ersten Andocken gleich, statt erst nach dem Andocken offen zu wirken.
-NOT_A_DISPLAY_REASON = (
-    "Kein Anzeigewert: thermoctl schreibt in dieses Feld nichts. An diesem Gerät lassen sich nur "
-    "die Anzeige-Eingänge verbinden."
-)
-VIA_ZONE_REASON = "Diesen Eingang beschreibt thermoctl über die Zone: Verbinden Sie den Sensor mit der Messquelle der Zone und danach den Zonen-Ausgang 'Raumtemperatur' mit diesem Eingang."
+# Die übrigen beschreibbaren Felder eines Anzeigegeräts (Komfortgrenzen, Kalibrierung, …) sind
+# Einstellungen des Geräts: Sie nehmen nur einen festen Wert (Seite „Bediengeräte“), nie eine Linie.
+# Darum technisch und gesperrt -- vor und nach dem ersten Andocken gleich -- mit demselben Grund
+# wie dort (`CONFIG_FIELD_REASON`, `allowed_write_kinds`); nur die Karte sagt dazu, wo.
+CONFIG_FIELD_IN_MAP = f"{CONFIG_FIELD_REASON} Einstellen lässt er sich auf der Seite „Bediengeräte“."
+VIA_ZONE_REASON = "Diesen Eingang beschreibt thermoctl über die Zone: Verbinden Sie den Sensor mit der Messquelle der Zone und danach den Zonen-Ausgang „Raumtemperatur“ mit diesem Eingang."
+
+
+def display_input_label(kind: str) -> str:
+    """Beschriftung eines Anzeige-Eingangs („Anzeige: Temperatur“) -- Karte, Liste und Bediengeräte."""
+    return f"Anzeige: {KIND_LABELS[kind]}"
 
 
 def role_for_slot(slot: str) -> str:
@@ -280,11 +284,12 @@ class Connection:
     id: str
     out_port_id: str | None  # None: das Gerät hat keinen passenden Anschluss (siehe Tabelle)
     in_port_id: str | None
-    zone_port_id: str
+    # None nur bei einer Anzeigelinie zwischen zwei Geräten ohne Raum (Hotfix 3, Karte 4214B981).
+    zone_port_id: str | None
     device_id: int
     device_name: str
     text: str
-    zone_id: int
+    zone_id: int | None
     slot: str
     editable: bool
     # Läuft von der Zone zum Gerät (Heizbefehl, Sollwert, Raumtemperatur) statt vom Gerät zur Zone.
@@ -362,8 +367,8 @@ def can_connect(a: Port, b: Port, existing: Sequence[Connection] = ()) -> Verdic
         if inp.display:
             return Verdict(
                 False,
-                f"Passt nicht: '{inp.label}' von '{inp.node_name}' zeigt {KIND_LABELS[inp.kind]}, "
-                f"'{out.label}' von '{out.node_name}' liefert {_OUT_PHRASE[out.kind]}.",
+                f"Passt nicht: „{inp.label}“ von „{inp.node_name}“ zeigt {KIND_LABELS[inp.kind]}, "
+                f"„{out.label}“ von „{out.node_name}“ liefert {_OUT_PHRASE[out.kind]}.",
             )
         return Verdict(
             False,
@@ -454,14 +459,14 @@ def _can_connect_display(out: Port, inp: Port, existing: Sequence[Connection]) -
     """
     if out.node_kind == "zone":
         if out.slot not in DISPLAY_KIND_BY_ZONE_SLOT:  # pragma: no cover - Wertart passt sonst schon nicht
-            return Verdict(False, f"'{out.label}' ist kein Wert für eine Anzeige.")
+            return Verdict(False, f"„{out.label}“ ist kein Wert für eine Anzeige.")
         if out.blocked_reason is not None:
             return Verdict(False, out.blocked_reason)
     elif out.capability != inp.kind:
         # Erreichbar nur bei Temperatur: Luftfeuchtigkeit liefert allein die Fähigkeit `humidity`.
         return Verdict(
             False,
-            f"'{out.label}' von '{out.node_name}' ist keine gemessene Temperatur. Eine Anzeige "
+            f"„{out.label}“ von „{out.node_name}“ ist keine gemessene Temperatur. Eine Anzeige "
             "zeigt die Temperatur eines Fühlers oder die Ist-Temperatur oder den Sollwert einer Zone.",
         )
     if inp.blocked_reason is not None:
@@ -469,7 +474,7 @@ def _can_connect_display(out: Port, inp: Port, existing: Sequence[Connection]) -
     if any(c.in_port_id == inp.id for c in existing):
         return Verdict(
             False,
-            f"'{inp.label}' von '{inp.node_name}' zeigt schon einen Wert an. Lösen Sie die "
+            f"„{inp.label}“ von „{inp.node_name}“ zeigt schon einen Wert an. Lösen Sie die "
             "vorhandene Linie zuerst.",
         )
     return Verdict(True, None, out, inp)
@@ -509,12 +514,16 @@ def build_mapping_map(
     *,
     now: datetime | None = None,
     timezone_name: str | None = None,
+    free_lines: bool = False,
+    free_editable: bool = False,
 ) -> MappingMap:
     """Baut Knoten, vorhandene Verbindungen und die Ablehnungstabelle.
 
     `zones` sind die Zonen, die der Betrachter sehen darf; `editable_zone_ids` die, in denen er
     auch ändern darf (die Seite blendet die übrigen Anschlüsse als nur lesend ein). `now` und
     `timezone_name` braucht nur der Stand der Anzeigelinien (Uhrzeit der Rückmeldung).
+    `free_lines`: auch Anzeigelinien zeigen, deren Display in keinem Raum hängt (nur mit
+    anlagenweitem Leserecht); `free_editable`: diese auch ändern (anlagenweites Verwalten).
     """
     devices = list(session.scalars(select(Device).order_by(Device.display_name, Device.id)))
     capability_labels = {code: label for code, label in session.execute(select(DeviceCapability.code, DeviceCapability.label))}
@@ -584,11 +593,17 @@ def build_mapping_map(
         )
     actuator_codes = REQUIRED_CAPABILITY["actuator"][0]
 
+    # Dieselbe Grundlage wie Bediengeräte (`display_inputs`), für alle Geräte auf einmal.
+    display_inputs_by_device = {
+        device_id: display_inputs_of(props, codes_by_device.get(device_id, ()))
+        for device_id, props in properties.items()
+    }
+
     def is_display(device_id: int, prop: DeviceProperty) -> bool:
         """Ein Anzeige-Eingang: `remote_*` mit passender Einheit an einem Gerät, das nichts bewegt."""
         return (
             prop.name not in valve_properties.get(device_id, {})
-            and display_input_kind(prop.name, prop.unit, codes_by_device.get(device_id, ())) is not None
+            and prop.name in display_inputs_by_device.get(device_id, {})
         )
 
     display_devices = {
@@ -636,7 +651,7 @@ def build_mapping_map(
                 blocked = DISPLAY_ACTUATOR_REASON if device.id in actuator_anywhere else None
                 # Alltagssprache in Liste und Karte; der Rohname steht im Tooltip (und hinter
                 # „technische Werte zeigen“, das macht die Seite).
-                label = f"Anzeige: {KIND_LABELS[kind]}"
+                label = display_input_label(kind)
                 tooltip = (
                     f"Eingang: Anzeige ({prop.name}). thermoctl schickt hierhin die Temperatur eines "
                     "Fühlers oder die Ist-Temperatur oder den Sollwert einer Zone -- nur zum Ablesen."
@@ -645,8 +660,8 @@ def build_mapping_map(
                     "eines Fühlers -- nur zum Ablesen."
                 )
             elif device.id in display_devices:
-                technical, blocked = True, NOT_A_DISPLAY_REASON
-                tooltip = f"Eingang: {prop.name}. {NOT_A_DISPLAY_REASON}"
+                technical, blocked = True, CONFIG_FIELD_IN_MAP
+                tooltip = f"Eingang: {prop.name}. {CONFIG_FIELD_IN_MAP}"
             if channel is not None:
                 tooltip = (
                     f"Eingang: {'Sollwert' if channel == 'setpoint' else 'Istwert (Raumtemperatur)'} "
@@ -729,7 +744,8 @@ def build_mapping_map(
     connections = tuple(
         _connections(session, zones, editable_zone_ids, by_device, slot_labels)
         + _display_connections(
-            session, zones, editable_zone_ids, all_ports, now or utcnow(), timezone_name
+            session, zones, editable_zone_ids, all_ports, now or utcnow(), timezone_name,
+            free_lines=free_lines, free_editable=free_editable,
         )
     )
 
@@ -889,6 +905,9 @@ def _display_connections(
     ports: list[Port],
     now: datetime,
     timezone_name: str | None,
+    *,
+    free_lines: bool = False,
+    free_editable: bool = False,
 ) -> list[Connection]:
     """Die gespeicherten Anzeigelinien: Schreibkanäle auf einen Anzeige-Eingang der Karte."""
     display_ports = {
@@ -920,9 +939,13 @@ def _display_connections(
                 (z for z in display_zone_candidates(session, channel.device_id) if z in zone_by_id),
                 None,
             )
-            if anchor is None:
+            if anchor is None and not (
+                free_lines and not display_zone_candidates(session, channel.device_id)
+            ):
+                # In einem Raum, den der Betrachter nicht sieht; oder ohne Raum und ohne
+                # anlagenweites Recht.
                 continue
-            zone = zone_by_id[anchor]
+            zone = zone_by_id[anchor] if anchor is not None else None
             source_capability = SENSOR_KINDS[kind.code]
             out_id = _device_port_id(channel.source_device_id, source_capability)
             source_name = names.get(channel.source_device_id, str(channel.source_device_id))
@@ -937,17 +960,19 @@ def _display_connections(
                 id=f"chan-{channel.id}",
                 out_port_id=out_id if out_id in port_by_id else None,
                 in_port_id=port.id,
-                zone_port_id=zone_port_id(zone.id, DISPLAY_SLOT),
+                zone_port_id=zone_port_id(zone.id, DISPLAY_SLOT) if zone is not None else None,
                 device_id=channel.device_id,
                 device_name=names.get(channel.device_id, str(channel.device_id)),
                 text=text,
-                zone_id=zone.id,
+                zone_id=zone.id if zone is not None else None,
                 slot=DISPLAY_SLOT,
-                editable=zone.id in editable_zone_ids,
+                editable=zone.id in editable_zone_ids if zone is not None else free_editable,
                 from_zone=True,
                 property_name=channel.property_name,
                 in_label=port.label,
-                display_status=display_state(session, channel, kind, now, timezone_name),
+                display_status=display_state(
+                    session, channel, kind, now, timezone_name, visible_zone_ids=set(zone_by_id)
+                ),
             )
         )
     return result

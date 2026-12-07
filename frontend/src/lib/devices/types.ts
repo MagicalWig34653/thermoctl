@@ -68,11 +68,11 @@ export interface MapConnection {
   id: string;
   out_port: string | null;
   in_port: string | null;
-  zone_port: string;
+  zone_port: string | null;
   device_id: number;
   device_name: string;
   text: string;
-  zone_id: number;
+  zone_id: number | null;
   slot: string;
   editable: boolean;
   from_zone: boolean;
@@ -233,12 +233,16 @@ export interface Binding {
   command_code: string | null;
   command_name: string | null;
   step_k: string | null;
+  /** Wie man sie eintippt („0,5“); formatiert der Server. */
+  step_text: string | null;
   last_seen: string | null;
 }
 
 export interface ControllerProperty {
   id: number;
   name: string;
+  /** Derselbe Name wie in der Liste ohne Gerätefeld. */
+  label: string;
   value_type: string;
   unit: string | null;
   min_value: string | null;
@@ -250,6 +254,14 @@ export interface ControllerProperty {
   last_value: string | null;
   last_value_at: string | null;
   last_value_age_seconds: number | null;
+  /** Alltagsname eines Anzeige-Eingangs („Anzeige: Temperatur“), wie in der Gerätekarte; sonst `null`. */
+  display_label: string | null;
+  /** Quellen, die der Server an diesem Feld annimmt (Reihenfolge der Quellarten, „fixed“ zuletzt); leer, wo nichts geschrieben werden darf. */
+  write_kinds: string[];
+  /** Hinweis zur Einschränkung (etwa „Einstellung des Geräts …“) oder `null`. */
+  write_hint: string | null;
+  /** Wertebereich in Worten („5 bis 95 %“) oder `null`. */
+  range_text: string | null;
 }
 
 export interface ControllerChannel {
@@ -264,6 +276,8 @@ export interface ControllerChannel {
   source_device_id: number | null;
   fixed_text: string | null;
   fixed_number: string | null;
+  /** Nur Schreibkanal auf einem Anzeige-Eingang: ob der Wert angekommen ist (wie in der Gerätekarte). */
+  display_state: DisplayStatus | null;
 }
 
 export interface Controller {
@@ -278,6 +292,8 @@ export interface Controller {
 
 /** Gespeicherter Kanal, dessen Gerät oder Feld die Seite nicht (mehr) führt. */
 export interface OrphanedChannel {
+  /** Name des Felds wie im Gerätebereich; der Rohname steht klein darunter. */
+  field_label: string;
   id: number;
   device_name: string;
   property_name: string;

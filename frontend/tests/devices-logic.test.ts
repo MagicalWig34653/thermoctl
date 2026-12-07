@@ -106,3 +106,48 @@ test('Speicher: kaputte, fehlende und gesperrte Werte ergeben leere Voreinstellu
   assert.ok(mem[STORAGE_KEY]);
   assert.equal(loadPrefs(store).technical, true);
 });
+
+// -- Runde 3 (Karte 4214B981, B5/B6/B7): Optionstext der Liste ------------------------------
+
+import { portOption } from '../src/lib/devices/map-logic.ts';
+import { port } from './devices-fixture.ts';
+
+test('die Option nennt das Gerät, damit es nach der Wahl sichtbar bleibt', () => {
+  const p = port({ id: 'x', node_id: 'device:1', direction: 'out', label: 'Temperaturmessung' });
+  assert.equal(portOption('Thermometer Flur', p, false, false), 'Thermometer Flur – Temperaturmessung (Ausgang)');
+});
+
+test('kein doppelter Doppelpunkt beim Anzeige-Eingang', () => {
+  const p = port({ id: 'x', node_id: 'device:9', direction: 'in', label: 'Anzeige: Luftfeuchtigkeit' });
+  const text = portOption('E-Ink Bad', p, false, false);
+  assert.equal(text, 'E-Ink Bad – Anzeige: Luftfeuchtigkeit (Eingang)');
+  assert.equal(text.split(':').length - 1, 1);
+});
+
+test('„passt nicht“ steht vorn, damit es bei 390 px nicht abgeschnitten wird', () => {
+  const p = port({
+    id: 'x', node_id: 'device:9', direction: 'in', label: 'comfort_temperature_min',
+    property_name: 'comfort_temperature_min', technical: true,
+  });
+  assert.equal(portOption('E-Ink Bad', p, true, true), 'passt nicht · E-Ink Bad – comfort_temperature_min (Eingang, technisch)');
+});
+
+test('mit „technische Werte zeigen“ steht der Rohname hinter dem Alltagsnamen', () => {
+  const p = port({ id: 'x', node_id: 'device:9', direction: 'in', label: 'Anzeige: Temperatur', property_name: 'remote_temperature' });
+  assert.equal(portOption('E-Ink Bad', p, true, false), 'E-Ink Bad – Anzeige: Temperatur (remote_temperature) (Eingang)');
+});
+
+// -- Runde 4 (Karte 4214B981, B1): der eigene Anschluss in der zweiten Auswahl ---------------
+
+import { unfitForSecond } from '../src/lib/devices/map-logic.ts';
+
+test('der im ersten Anschluss gewählte Anschluss trägt in der zweiten Auswahl „passt nicht · “', () => {
+  const p = portIndex(map);
+  const first = p.get('d1.temp')!;
+  assert.equal(unfitForSecond(map, first, first), true);
+  assert.match(portOption('Thermometer Flur', first, false, unfitForSecond(map, first, first)), /^passt nicht · Thermometer Flur – /);
+  // Passendes bleibt ohne Vorsatz, Unpassendes trägt ihn, ohne ersten Anschluss nichts.
+  assert.equal(unfitForSecond(map, first, p.get('z7.source')!), false);
+  assert.equal(unfitForSecond(map, p.get('d1.hum')!, p.get('z7.source')!), true);
+  assert.equal(unfitForSecond(map, null, first), false);
+});

@@ -572,6 +572,41 @@ def revoke(session: Session, token_plaintext: str) -> None:
             revoke_access_token(session, token)
 
 
+def revoke_account_access(session: Session, user_id: int) -> int:
+    """Widerruft dauerhaft alle MCP-/API-Token und OAuth-Zugänge eines Kontos (Mieterwechsel).
+
+    Das Sperren allein macht Token nur wirkungslos, solange das Konto gesperrt ist; ein
+    Wiederaktivieren ließe sie aufleben. Offene Codes werden verbraucht, damit aus ihnen
+    kein neues Token entsteht. Kiosk-Token (Wandtablett) bleiben: sie sind kein MCP-Zugang
+    (der Adapter weist sie ab) und werden eigens verwaltet. Gibt die Zahl der widerrufenen
+    Token zurück.
+    """
+    for family in session.scalars(
+        select(OAuthRefreshToken.family).where(OAuthRefreshToken.user_id == user_id).distinct()
+    ).all():
+        _revoke_family(session, family)
+    session.execute(
+        update(OAuthAuthorizationCode)
+        .where(
+            OAuthAuthorizationCode.user_id == user_id,
+            OAuthAuthorizationCode.consumed_at.is_(None),
+        )
+        .values(consumed_at=utcnow())
+    )
+    tokens = session.scalars(
+        select(ApiToken).where(
+            ApiToken.user_id == user_id,
+            ApiToken.is_kiosk.is_(False),
+            ApiToken.revoked_at.is_(None),
+        )
+    ).all()
+    for token in tokens:
+        revoke_token(session, token)
+    session.flush()
+    _log("oauth.revoke", "ok", reason="account", user_id=user_id)
+    return len(tokens)
+
+
 def revoke_access_token(session: Session, token: ApiToken) -> None:
     """Widerruft ein OAuth-Access-Token anhand seiner Zeile (Token-Verwaltung).
 

@@ -3,20 +3,11 @@
 // steuert thermoctl über MQTT. Ein- und ausgeschaltet wird sie nur über die Startoption.
 import { encode } from 'uqr';
 import type { Failure } from '../rooms/logic';
+import { connectionState, type ConnectionTone } from '../status-words';
 import type { MatterFabric, MatterFunction, MatterState, MatterStatus } from './types';
 
-export type MatterTone = 'ok' | 'neutral' | 'warn' | 'error';
-
-const STATE_LABELS: Record<MatterState, { text: string; tone: MatterTone }> = {
-  running: { text: 'Läuft', tone: 'ok' },
-  starting: { text: 'Startet', tone: 'neutral' },
-  stopped: { text: 'Gestoppt', tone: 'warn' },
-  error: { text: 'Fehler', tone: 'error' },
-  off: { text: 'Ausgeschaltet', tone: 'neutral' },
-};
-
-export function matterStateLabel(state: MatterState): { text: string; tone: MatterTone } {
-  return STATE_LABELS[state] ?? { text: String(state), tone: 'warn' };
+export function matterStateLabel(state: MatterState): { text: string; tone: ConnectionTone } {
+  return connectionState(state);
 }
 
 export const UNKNOWN_SYSTEM = 'Unbekanntes System';

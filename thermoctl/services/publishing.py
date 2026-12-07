@@ -49,6 +49,7 @@ from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, get_settings
+from thermoctl.db.background import on_service_loop
 from thermoctl.db.models.device import ControllerChannel, Device, DeviceProperty
 from thermoctl.db.models.lookup import ChannelKind, Integration, SensorStatus
 from thermoctl.db.models.operations import Setting
@@ -66,7 +67,7 @@ from thermoctl.domain import (
     sensor_failure_policy,
 )
 from thermoctl.domain.device_payloads import thermostat_payload, toggle_payload
-from thermoctl.domain.emergency_operation import STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG
+from thermoctl.domain.emergency_operation import EMERGENCY_STAGES
 from thermoctl.domain.fault import OK
 from thermoctl.domain.fault_notice import (
     FaultNotice,
@@ -91,7 +92,11 @@ from thermoctl.domain.self_regulating import (
     handover_capable,
     valve_commands,
 )
-from thermoctl.domain.switch_commands import switch_commands, thermostat_commands
+from thermoctl.domain.switch_commands import (
+    WIRED_INTEGRATIONS,
+    switch_commands,
+    thermostat_commands,
+)
 from thermoctl.domain.wall_controller_channels import (
     REMOTE_DISPLAY_PROPERTIES,
     channel_value,
@@ -144,11 +149,6 @@ from thermoctl.services.meross_session import MerossSessionCache
 from thermoctl.services.meross_session import invalidate as invalidate_meross_session
 from thermoctl.services.notice_routing import notification_audit_action_for
 from thermoctl.services.shadow_run import derive_switch_phase_started_at, zone_actuator_assignments
-
-# Stages in which a zone's actuators are governed by the Notbetrieb vorrangtabelle
-# (plan 1.4 Rang 3/4) instead of the ordinary setpoint/hysteresis path -- the same
-# two stages `services/shadow_run.py` treats as "emergency actuator plan active".
-_EMERGENCY_STAGES = frozenset({STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG})
 
 log = logging.getLogger(__name__)
 
@@ -322,8 +322,10 @@ async def _publish_notice(
         separators=(",", ":"),
         sort_keys=True,
     )
-    await client.publishing(topics.attributes, attributes, switches=False, retained=True)
-    await client.publishing(topics.state, state, switches=False, retained=True)
+    await on_service_loop(
+        client.publishing, topics.attributes, attributes, switches=False, retained=True
+    )
+    await on_service_loop(client.publishing, topics.state, state, switches=False, retained=True)
 
 
 async def send_fault_notice(
@@ -383,7 +385,7 @@ async def send_matter_config(session: Session, client: MqttPublisher, prefix: st
             with reader.begin():
                 if not cluster.is_leader(reader, holder=cluster.instance_id()):
                     return False
-        return await client.publishing(topic, payload, switches=False, retained=True)
+        return await on_service_loop(client.publishing, topic, payload, switches=False, retained=True)
     except Exception:
         log.exception("Matter-Konfiguration konnte nicht veröffentlicht werden", extra={"topic": topic})
         return False
@@ -402,7 +404,8 @@ async def _publish_primary_state(
     armed = switching_allowed(session)
     # Availability first: it's the statement "whatever comes next is current".
     _finish_database_work(session)
-    if await client.publishing(
+    if await on_service_loop(
+        client.publishing,
         availability_topic(prefix), "online", switches=False, retained=True
     ):
         sent_count += 1
@@ -418,7 +421,8 @@ async def _publish_primary_state(
         registered = True
         for message in (armed_discovery(prefix), outdoor_discovery(prefix)):
             _finish_database_work(session)
-            if await client.publishing(
+            if await on_service_loop(
+                client.publishing,
                 message.topic, message.payload, switches=False, retained=True
             ):
                 sent_count += 1
@@ -427,7 +431,8 @@ async def _publish_primary_state(
         if registered:
             state.service_registered = True
     _finish_database_work(session)
-    if await client.publishing(
+    if await on_service_loop(
+        client.publishing,
         armed_topic(prefix), _as_text(armed), switches=False, retained=True
     ):
         sent_count += 1
@@ -438,7 +443,8 @@ async def _publish_primary_state(
         # is a different fact than "this value doesn't exist anymore".
         if outdoor_value:
             _finish_database_work(session)
-            if await client.publishing(
+            if await on_service_loop(
+                client.publishing,
                 outdoor_topic(prefix), outdoor_value, switches=False, retained=True
             ):
                 sent_count += 1
@@ -550,7 +556,7 @@ async def cycle(
         zone_sf_state = zone_sf_states.get(zone.id)
         if zone_sf_state is None:
             continue
-        if zone_sf_state.stage in _EMERGENCY_STAGES:
+        if zone_sf_state.stage in EMERGENCY_STAGES:
             emergency_active_zone_ids.add(zone.id)
         sent_count += await _send_emergency_actuators(
             session,
@@ -1017,7 +1023,7 @@ async def _send_emergency_switch(
             )
         )
 
-    if integration_code not in _WIRED_INTEGRATIONS:
+    if integration_code not in WIRED_INTEGRATIONS:
         outcome = SUPPRESSED if not armed else FAILED
         _note_command_outcome(state, notices, session, device, outcome, setting_row)
         _persist_decision(committed=False)
@@ -1147,7 +1153,7 @@ async def _send_emergency_actuators(
     it (plan item 3) before the ordinary path runs again, further down in
     the same `cycle()` call.
     """
-    active = zone_sf_state.stage in _EMERGENCY_STAGES
+    active = zone_sf_state.stage in EMERGENCY_STAGES
     policy: sensor_failure_policy.EffectivePolicy | None = None
     cycle_profile: emergency_cycle.CycleProfile | None = None
     outdoor_sample: emergency_cycle.OutdoorSample | None = None
@@ -1329,7 +1335,7 @@ async def _send_self_regulating_valves(
         error: str | None
         try:
             _finish_database_work(session)
-            executed = await client.publishing(topic, payload, switches=True)
+            executed = await on_service_loop(client.publishing, topic, payload, switches=True)
         except Exception as exc:
             # A broken broker connection must not abort the whole cycle -- other
             # zones and the rest of this cycle (shadow decisions, retention) still
@@ -1405,7 +1411,6 @@ async def _send_self_regulating_valves(
 # `session_scope` and locked the whole SQLite file for its duration, answering
 # unrelated requests with 500 and 401 (`_run_detached_meross_refresh`'s docstring in
 # `app.py` carries the same lesson for the device-list reconciliation).
-_WIRED_INTEGRATIONS = frozenset({"zigbee2mqtt", "meross"})
 
 
 def _outcome_of(result: SwitchResult) -> str:
@@ -1551,7 +1556,7 @@ async def _send_actuator_switches(
         output_heating, output_reason = output.heating, output.reason
         last_entry = state.switch_commands.get(device.id)
 
-        if command.integration_code not in _WIRED_INTEGRATIONS:
+        if command.integration_code not in WIRED_INTEGRATIONS:
             outcome = SUPPRESSED if not armed else FAILED
             _note_command_outcome(state, notices, session, device, outcome, setting_row)
             new_entry = (output_heating, armed, outcome)
@@ -1595,7 +1600,7 @@ async def _send_actuator_switches(
             actuator = Zigbee2MqttValve(session, client, base, _zigbee_address(device))
             payload = json.dumps({"state": "ON" if output_heating else "OFF"})
         else:
-            # The only other member of `_WIRED_INTEGRATIONS`. `meross_transport` is
+            # The only other member of `WIRED_INTEGRATIONS`. `meross_transport` is
             # `None` when no account is configured, a backoff from an earlier
             # rejection is still running, or the cloud rejected the sign-in this
             # cycle -- `MerossSwitch.switching()` reports that as a failed attempt
@@ -1781,7 +1786,8 @@ async def _register_zone(
         if message.topic in reported:
             continue
         _finish_database_work(session)
-        if await client.publishing(
+        if await on_service_loop(
+            client.publishing,
             message.topic, message.payload, switches=False, retained=True
         ):
             reported.append(message.topic)
@@ -1807,7 +1813,7 @@ async def _deregister_deleted(
     sent_count = 0
     for zone_id in sorted(set(state.registered) - existing):
         for topic in state.registered[zone_id]:
-            if await client.publishing(topic, "", switches=False, retained=True):
+            if await on_service_loop(client.publishing, topic, "", switches=False, retained=True):
                 sent_count += 1
         del state.registered[zone_id]
         log.info("Gelöschte Zone bei Home Assistant abgemeldet", extra={"zone_id": zone_id})
@@ -1840,7 +1846,8 @@ async def _send_controller_channels(
         message.update(display_companions(session, device, {channel.property_name}))
         payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
-        if await client.publishing(f"{base.rstrip('/')}/{_zigbee_address(device)}/set", payload, switches=False):
+        topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
+        if await on_service_loop(client.publishing, topic, payload, switches=False):
             state.controller_values[channel.id] = value
             sent += 1
     return sent
@@ -1866,7 +1873,8 @@ async def send_display_values_on_report(
     **Kein Stau:** Es gibt keine Warteschlange und keinen Eintrag im Befehlsprotokoll.
     Verpasst das Gerät auch diesen Versand, kommt die nächste Gelegenheit mit seiner
     nächsten Meldung, mit dem dann aktuellen Wert. Dieselbe Sicherung wie im Regeltakt:
-    nur auf Geräten, die Bediengerät und nirgends Aktor sind, und nie schaltend.
+    nur auf Geräten, die beschrieben werden dürfen (`may_be_written`: nirgends Aktor; ohne
+    Bediengeräte-Rolle nur, wenn sie nichts bewegen), und nie schaltend.
     """
     device = session.get(Device, device_id)
     if device is None or not may_be_written(session, device):
@@ -1901,7 +1909,7 @@ async def send_display_values_on_report(
     payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
     topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
     _finish_database_work(session)
-    if not await client.publishing(topic, payload, switches=False):
+    if not await on_service_loop(client.publishing, topic, payload, switches=False):
         return 0
     state.display_resent_at[device_id] = now
     state.controller_values.update(values)
@@ -2005,6 +2013,6 @@ async def _send_zone_state(
         # doesn't exist anymore".
         if value:
             _finish_database_work(session)
-        if value and await client.publishing(topic, value, switches=False, retained=True):
-            sent_count += 1
+            if await on_service_loop(client.publishing, topic, value, switches=False, retained=True):
+                sent_count += 1
     return sent_count

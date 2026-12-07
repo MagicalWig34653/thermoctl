@@ -121,3 +121,12 @@ def test_plant_hint_is_not_a_button_and_the_active_switch_is_marked(
         expect(on.locator("svg")).to_have_count(1)
         expect(off.locator("svg")).to_have_count(0)
         assert on.evaluate(border) != off.evaluate(border)
+
+
+def test_token_presets_keep_the_space_before_the_rights_count(handy: Page) -> None:
+    """UX U12: „Nur lesen· 3 Rechte“ – das Leerzeichen vor dem Mittelpunkt ging verloren."""
+    handy.goto("/app/personen/tokens")
+    handy.get_by_role("button", name="Token ausstellen").first.click()
+    dialog = handy.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    assert "Nur lesen · " in dialog.inner_text().replace(" ", " ")

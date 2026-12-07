@@ -14,6 +14,26 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **Anlagenbild am Handy:** Fühler, Raum und Aktor stehen bei schmaler Fläche untereinander statt
   rechts außer Sicht. Der Brückenstatus ist ein Hinweis statt einer Pille, und die gewählte
   Darstellung (Diagramm/Liste) trägt Haken und Rand.
+
+- **Wochenplan:** Kurze Zeitbereiche zeigen statt „N..“ die Temperatur („17°“); keine Beschriftung wird mehr
+  abgeschnitten, der Tooltip nennt auch die Temperatur.
+
+- **Bediengeräte:** keine Typangaben wie „numeric“ mehr, Schrittweite mit Komma, mehr
+  Gerätefelder mit Alltagsnamen.
+  Der technische Feldname steht nur noch unter „Technische Details“; unbekannte Felder heißen
+  „Weiteres Gerätefeld“; bei K steht „1 K = 1 °C Unterschied“.
+
+- **Deutsch statt Rohwerte:** Die Abzeichen unter „Verbindungen“ heißen „Läuft“, „Eingerichtet“,
+  „Ausgeschaltet“ oder „Nicht bereit“ statt `running`/`off`, und der Anlagenurlaub zeigt
+  `12.12.2026` statt `2026-12-12`.
+- **Temperaturen je Modus:** Scheitert das Speichern teilweise, steht jetzt da, welcher Modus
+  gespeichert wurde und welcher nicht; das ungültige Feld ist kräftiger umrandet. Serverfehler ohne
+  Meldung heißen nirgends mehr „Internal Server Error“.
+- **MCP für Mieter:** neue Vorauswahl „Mieter“ für Token und OAuth-Zustimmung; die Zustimmung
+  sagt, dass der Dienst die abgefragten Daten erhält.
+- **Verhalten ändert sich:** Ein Konto zu sperren widerruft jetzt dauerhaft seine API-/MCP-Token
+  und OAuth-Zugänge (Kiosk bleibt). Nach dem Aktivieren neu ausstellen.
+
 - **Bediengeräte, Verhalten ändert sich:** Werte aus Fühlern und Räumen (auch Ist- und
   Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in
   Felder passender Einheit. Bestehende solche Kanäle werden nicht mehr gesendet, bleiben aber
@@ -42,6 +62,19 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   sagt, ob der Wert angekommen ist („Angezeigt: 21,4 °C“, „Gesendet, vom Gerät noch nicht bestätigt“
   oder „Noch kein Wert der Quelle“). Nur am eigenen Zigbee2MQTT. **Beim Upgrade:** Eine Migration ergänzt die
   Kanalart „Luftfeuchtigkeit eines Geräts“ (nur eine neue Zeile).
+  Gerätekarte und „Bediengeräte“ folgen derselben Regel: An einem Anzeigegerät nimmt die
+  Temperatur-Anzeige einen Fühler, die Raumtemperatur oder den Sollwert, die Feuchte-Anzeige nur die
+  Luftfeuchtigkeit eines Fühlers, und alle übrigen Felder sind Einstellungen des Geräts, die nur einen
+  festen Wert annehmen (Meldung an beiden Stellen gleich). „Bediengeräte“ liefert dazu Beschriftung,
+  erlaubte Quellen, Hinweis, Wertebereich in Worten („5 bis 95 %“) und den Stand der Anzeige.
+  „Nicht gesendet“ nennt die Zone, in der das Gerät Aktor ist, und die Linie, die man trennen muss.
+  Auf „Bediengeräte“ heißen die Felder wie in der Gerätekarte, die Quelle bietet nur Erlaubtes, und es
+  erscheinen nur die Eingaben, die dazu passen (ein Zahlenfeld fragt nur eine Zahl, ein Feld mit
+  Auswahlwerten bietet die Auswahl); unter jeder Anzeige steht ihr Stand – außer der Kanal liest eine
+  Zone, die der Betrachter nicht sehen darf. In der Liste der Gerätekarte steht das Gerät in jeder
+  Auswahl vorn, „passt nicht“ ganz am Anfang, und eine Linie, die hinter Kacheln lief, ist sichtbar.
+  **Beim Upgrade:** Schon gespeicherte Kanäle, die die Regel jetzt ablehnen würde (etwa ein Fühler an
+  einer Komfortgrenze), bleiben bestehen; erst beim Ändern greift die Prüfung.
 - **Rechte „Betrieb der Anlage“:** Die Beschreibung sagt jetzt, dass das Recht für die
   Fernüberwachung nur liest und nichts ändert.
 - **Betriebszustand für die Fernüberwachung:** `GET /api/v1/health` liefert Betriebsart, letzte

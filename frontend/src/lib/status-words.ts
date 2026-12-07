@@ -29,10 +29,18 @@ export interface RoomFacts {
   wouldHeat: boolean | null;
 }
 
-export function windowWord(room: Pick<RoomFacts, 'windowOpen' | 'windowByTemperature' | 'windowAlarm'>): string | null {
-  if (room.windowByTemperature) return `Fenster ${VIRTUAL_WINDOW_LABEL}${room.windowAlarm ? ' · Alarm' : ''}`;
-  if (room.windowAlarm) return 'Fenster vergessen';
-  return room.windowOpen ? 'Fenster offen' : null;
+type WindowFacts = Pick<RoomFacts, 'windowOpen' | 'windowByTemperature' | 'windowAlarm'>;
+
+/** Zustand eines Fensters ohne das Wort „Fenster“ (Zeile der Raumseite). Der Alarm heißt überall „vergessen“. */
+export function windowValue(room: WindowFacts): string | null {
+  if (room.windowByTemperature) return room.windowAlarm ? `vergessen · ${VIRTUAL_WINDOW_LABEL}` : VIRTUAL_WINDOW_LABEL;
+  if (room.windowAlarm) return 'vergessen';
+  return room.windowOpen ? 'offen' : null;
+}
+
+export function windowWord(room: WindowFacts): string | null {
+  const value = windowValue(room);
+  return value === null ? null : `Fenster ${value}`;
 }
 
 /** Reihenfolge: Notbetrieb vor Fühler vor Fenster vor Betriebsart „Aus“ vor Heizanforderung.
@@ -51,3 +59,29 @@ export function statusOf(room: RoomFacts): RoomStatus {
   const reached = (compareDecimal(room.temperature, room.setpoint) ?? -1) >= 0;
   return { kind: 'idle', label: reached ? 'Im Ziel' : 'Keine Heizanforderung', attention: false };
 }
+
+// Zustandswörter einer Schnittstelle (Verbindungen, Matter-Abschnitt, Karte 4FD7E1C2).
+export type ConnectionTone = 'ok' | 'neutral' | 'warn' | 'error';
+
+const CONNECTION_STATES: Record<string, { text: string; tone: ConnectionTone }> = {
+  running: { text: 'Läuft', tone: 'ok' },
+  configured: { text: 'Eingerichtet', tone: 'neutral' },
+  off: { text: 'Ausgeschaltet', tone: 'neutral' },
+  // Adresse oder Zugangsdaten fehlen, oder die Gegenstelle antwortet nicht. Bewusst nicht „Nicht
+  // verbunden“: der Befund daneben kann „Verbunden, aber …“ heißen.
+  missing: { text: 'Nicht bereit', tone: 'warn' },
+  starting: { text: 'Startet', tone: 'neutral' },
+  stopped: { text: 'Gestoppt', tone: 'warn' },
+  error: { text: 'Fehler', tone: 'error' },
+};
+
+export function connectionState(state: string): { text: string; tone: ConnectionTone } {
+  return CONNECTION_STATES[state] ?? { text: state, tone: 'warn' };
+}
+
+export const CONNECTION_BADGE_CLASS: Record<ConnectionTone, string> = {
+  ok: 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300',
+  neutral: '',
+  warn: 'bg-amber-500/15 text-amber-900 dark:text-amber-200',
+  error: 'bg-destructive/15 text-destructive-ink',
+};

@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Badge } from '$lib/components/ui/badge';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { createDevicesClient } from '$lib/devices/client';
   import { createQuery } from '$lib/history/query.svelte';
@@ -37,9 +39,9 @@
     <p class="m-0 text-sm text-muted-foreground">Alle bekannten Geräte, Auffälliges zuerst.</p>
   </div>
   {#if survey.failure && !survey.data}
-    <Notice tone="error">{survey.failure.message}</Notice>
+    <ErrorState message={survey.failure.message} busy={survey.loading} onretry={() => survey.load()} />
   {:else if !survey.data}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <LoadingState />
   {:else}
     <div class="flex flex-wrap items-center gap-3">
       <label class="sr-only" for="survey-search">Geräte filtern</label>
