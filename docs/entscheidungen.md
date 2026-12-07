@@ -2,6 +2,28 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Raumkarte im Notbetrieb ohne Einheit, leere Anlage ohne falsche Aussage (Karten 488418A4, 4306AC92)
+
+Entscheidung:
+- **B11:** Hinter „—“ steht keine Einheit. `hasTemperature()` (`rooms/decimal.ts`) entscheidet; sie gilt für
+  Raumkarte, Kachel „Raum bedienen“ und die offene Raumseite. Der Kiosk blendet den Wert schon selbst aus.
+- **B14:** `NoRooms` (Wochenpläne, Verlauf) sagt vor der Antwort der Raumliste nichts über Rechte: Laden =
+  „Wird geladen …“, gescheiterter Abruf = Fehlermeldung mit „Erneut versuchen“ (`noRoomsPhase()`). Die Karte für
+  Konten ohne Recht erscheint erst, wenn die Liste geantwortet hat.
+- **B16:** Ein Titel („Noch kein Raum eingerichtet“) und ein Ziel (`EMPTY_ROOMS.path` = Raumliste mit
+  `?neu=1`, öffnet den Dialog) für Startseite, Wochenpläne, Verlauf, Raumliste und Anlagenseite.
+- **B17:** Beim Öffnen von „Raum anlegen“ liegt der Fokus im Feld „Anzeigename“.
+- **B18:** In der Raumliste bleibt der Platz des Knopfs „Raum anlegen“ reserviert; ob das Konto anlegen darf,
+  weiß erst die Antwort der Liste, die Kopfzeile springt dabei nicht mehr. Ein Platzhalterknopf wurde
+  verworfen: Er würde Konten ohne Recht kurz etwas versprechen.
+- **Nachforderung f-62cf6d54:** Fehlermeldung in `NoRooms` beginnt immer mit „Die Räume konnten nicht geladen werden.“,
+  der Servertext folgt (die Seite „Wochenpläne“ sagte sonst nicht, was fehlschlug). Die Raumliste zeigt die
+  Notbetrieb-Marke aus `roomStatus()` (dieselbe Quelle wie die Raumkarte, keine zweite Wortwahl). Hat das Konto kein
+  Anlegerecht, entfällt der reservierte Knopfplatz, sobald die Liste geantwortet hat (sonst leere Zeile auf dem Handy).
+  Bilder tragen den Kopf „Hier prüfen“ im Bild selbst (`_clip` in `browser_tests/test_raumkarte_norooms.py`).
+Grund: Abnahmen f-155c9fca (B9, B11) und f-ee034ed9 (B14 bis B18). Eine Aussage, die erst nach der Antwort
+stimmt, darf vorher nicht stehen.
+
 ## 2026-12-06 · Barrierefreiheit U25/U26: Hilfe als Nachbar der Überschrift, Ziel per aria-label
 
 Entscheidung: Hilfe-Knöpfe stehen neben `<h1>`–`<h3>` (Umschlag `div.flex`), nicht darin. Aktionen mit

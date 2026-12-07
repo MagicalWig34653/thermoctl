@@ -30,6 +30,12 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (`require_readable_device` mit anlagenweitem Leserecht). Tests: `tests/test_display_channel_snzb02ul.py`
   (Abschnitte Hotfix 2/3), `browser_tests/test_display_hotfix2.py`.
 
+- **Raumkarte im Notbetrieb, NoRooms (Karten 488418A4, 4306AC92):** „—“ ohne „°C“ (Raumkarte, Kachel, Raumseite);
+  `NoRooms` zeigt vor der Antwort der Raumliste „Wird geladen …“, bei Fehler „Erneut versuchen“; ein Titel und ein
+  Ziel (`?neu=1`) für „Ersten Raum anlegen“; Fokus im Feld „Anzeigename“; Kopfzeile der Raumliste springt nicht; Fehlermeldung nennt zuerst „Die Räume konnten nicht geladen werden.“;
+  Raumliste trägt am Notbetrieb-Raum die Marke „Notbetrieb“; Platz des Knopfs „Raum anlegen“ entfällt für Konten ohne Anlegerecht, sobald die Liste antwortete.
+  Tests: `frontend/tests/norooms-raumkarte.test.ts`, `browser_tests/test_raumkarte_norooms.py`. Bilder mit Kopf „Hier prüfen“ und Inventar: `docs/ux/bilder/k8-nachforderung/`.
+
 - **Add-on zieht bei jeder Freigabe automatisch nach (Karte BFDDFB23):** `.github/workflows/addon.yml`
   startet nach erfolgreichem `Docker`-Lauf eines Tags `v*`, prüft, dass `ghcr.io/…/thermoctl:<version>`
   für amd64 und arm64 existiert, und öffnet im Add-on-Repository einen Pull-Request (`config.yaml`

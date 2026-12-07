@@ -53,7 +53,7 @@ test('U20: der Kiosk-Client zeigt keine rohe Statuszeile', async () => {
 
 test('U14: leere Anlage nennt den nächsten Schritt je Ansicht', () => {
   const plan = noRoomsState('wochenplaene', true, true);
-  assert.equal(plan.title, 'Noch keine Räume angelegt');
+  assert.equal(plan.title, 'Noch kein Raum eingerichtet');
   assert.match(plan.text, /Wochenplan gehört zu einem Raum/);
   assert.equal(plan.actionLabel, 'Ersten Raum anlegen');
   assert.equal(plan.actionPath, '/uebersicht/raeume?neu=1');

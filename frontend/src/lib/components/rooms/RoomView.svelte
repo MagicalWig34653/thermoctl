@@ -5,7 +5,7 @@
   import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import { Switch } from '$lib/components/ui/switch';
-  import { formatCelsius, formatTemperature, parseTemperatureInput } from '$lib/rooms/decimal';
+  import { formatCelsius, formatTemperature, hasTemperature, parseTemperatureInput } from '$lib/rooms/decimal';
   import {
     formatAge,
     formatInstant,
@@ -325,7 +325,7 @@
           <div>
             <div class="text-xs text-muted-foreground">Ist</div>
             <div class="text-5xl leading-none font-semibold tracking-tight tabular-nums" data-testid="ist" aria-label={`Ist ${formatCelsius(istOf(room))}`}>
-              {formatTemperature(istOf(room))}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>
+              {formatTemperature(istOf(room))}{#if hasTemperature(istOf(room))}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>{/if}
             </div>
             <div class="mt-1 text-xs {line?.problem ? 'text-destructive' : 'text-muted-foreground'}" data-testid="measurement-line">
               {line?.text}

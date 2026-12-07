@@ -25,6 +25,11 @@ export function formatTemperature(value: string | null | undefined): string {
   return `${p.negative ? '−' : ''}${p.whole},${fraction}`;
 }
 
+/** Ob es einen anzeigbaren Wert gibt; nur dann steht die Einheit „°C“ dahinter (nie „— °C“). */
+export function hasTemperature(value: string | null | undefined): boolean {
+  return formatTemperature(value) !== '—';
+}
+
 export function formatCelsius(value: string | null | undefined): string {
   const text = formatTemperature(value);
   return text === '—' ? text : `${text} °C`;

@@ -44,7 +44,7 @@ def empty_page(browser: Browser, empty_server: LiveServer) -> Iterator[Page]:
 def test_empty_plant_weekly_plans_name_the_next_step(empty_page: Page) -> None:
     empty_page.goto("/app/zeit/wochenplaene")
     state = empty_page.get_by_test_id("empty-state")
-    expect(state.get_by_role("heading", name="Noch keine Räume angelegt")).to_be_visible()
+    expect(state.get_by_role("heading", name="Noch kein Raum eingerichtet")).to_be_visible()
     expect(state).to_contain_text("Ein Wochenplan gehört zu einem Raum")
     expect(state).not_to_contain_text("Keine Räume sichtbar")
     state.get_by_role("link", name="Ersten Raum anlegen").click()
@@ -54,7 +54,7 @@ def test_empty_plant_weekly_plans_name_the_next_step(empty_page: Page) -> None:
 def test_empty_plant_history_does_not_blame_the_account(empty_page: Page) -> None:
     empty_page.goto("/app/auswertung/verlauf")
     state = empty_page.get_by_test_id("empty-state")
-    expect(state.get_by_role("heading", name="Noch keine Räume angelegt")).to_be_visible()
+    expect(state.get_by_role("heading", name="Noch kein Raum eingerichtet")).to_be_visible()
     expect(state).not_to_contain_text("Für dein Konto")
     expect(state.get_by_role("link", name="Ersten Raum anlegen")).to_be_visible()
 

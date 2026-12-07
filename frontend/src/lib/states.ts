@@ -1,6 +1,7 @@
 // Gemeinsame Texte und Entscheidungen für Leer-, Lade- und Fehlerzustände (UX-Prüfung 2026-12-05,
 // U14, U16, U20, U22). Die Bausteine dazu: `components/states/` (EmptyState, LoadingState, ErrorState).
 import { buildVisibleAreas, type ServerNavItem } from './navigation';
+import { EMPTY_ROOMS } from './rooms/logic';
 
 export const LOADING_TEXT = 'Wird geladen …';
 export const RETRY_LABEL = 'Erneut versuchen';
@@ -66,6 +67,13 @@ const NO_ROOMS_TEXT = {
     'Sobald es einen Raum gibt, siehst du hier den Verlauf von Temperatur und Heizzeit.',
 } as const;
 
+/** Was `NoRooms` zeigt, bevor es etwas über die Rechte sagen darf: solange die Raumliste lädt oder
+ *  nie geantwortet hat, weder die Karte für Konten ohne Recht noch einen Knopf (UX B14). */
+export function noRoomsPhase(state: { loaded: boolean; failed: boolean }): 'loading' | 'error' | 'ready' {
+  if (state.loaded) return 'ready';
+  return state.failed ? 'error' : 'loading';
+}
+
 /** Leere Anlage: Titel, Erklärung und – wenn dieses Konto die Raumliste öffnen und Räume anlegen darf – der nächste Schritt. */
 export function noRoomsState(
   where: keyof typeof NO_ROOMS_TEXT,
@@ -74,7 +82,7 @@ export function noRoomsState(
 ): EmptyContent {
   const text = NO_ROOMS_TEXT[where];
   return canOpenRooms && canCreate
-    ? { title: 'Noch keine Räume angelegt', text, actionLabel: 'Ersten Raum anlegen', actionPath: '/uebersicht/raeume?neu=1' }
+    ? { title: EMPTY_ROOMS.title, text, actionLabel: EMPTY_ROOMS.action, actionPath: EMPTY_ROOMS.path }
     : {
         // Ohne Raumliste ist nicht zu erkennen, ob es keinen Raum gibt oder keiner freigegeben ist.
         title: 'Noch kein Raum für dein Konto sichtbar',
