@@ -63,6 +63,7 @@ def _shot(page: Page, name: str, width: int, theme: str, caption: str) -> None:
         document.body.prepend(d); }""",
         f"{phase.capitalize()} · {caption}",
     )
+    page.evaluate("window.scrollTo(0, 0)")
     page.wait_for_timeout(400)
     page.screenshot(path=f"{shots}/{name}-{phase}-{width}-{theme}.png", full_page=True)
 
@@ -126,9 +127,9 @@ def test_u25_help_button_sits_beside_the_heading(
         page.wait_for_load_state("networkidle")
         if not VORHER:
             _assert_help_beside_heading(page)
+        _shot(page, slug, width, theme, caption)
         if slug == "u25-verbund":
             _crop(page, "cluster-title", "u25-verbund-instanz", width, theme)
-        _shot(page, slug, width, theme, caption)
     finally:
         page.context.close()
 
@@ -146,9 +147,9 @@ def test_u25_room_page_headings_have_no_help_text(
         page.wait_for_load_state("networkidle")
         if not VORHER:
             _assert_help_beside_heading(page)
+        _shot(page, "u25-raum", width, theme, "Hier prüfen: Hilfe-Knöpfe neben den Überschriften der Raumseite.")
         _crop(page, "next-title", "u25-raum-naechste-phase", width, theme)
         _crop(page, "opmode-title", "u25-raum-betriebsart", width, theme)
-        _shot(page, "u25-raum", width, theme, "Hier prüfen: Hilfe-Knöpfe neben den Überschriften der Raumseite.")
     finally:
         page.context.close()
 
