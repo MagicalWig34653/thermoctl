@@ -67,6 +67,17 @@ def _shot(page: Page, name: str, width: int, theme: str, caption: str) -> None:
     page.screenshot(path=f"{shots}/{name}-{phase}-{width}-{theme}.png", full_page=True)
 
 
+def _crop(page: Page, heading_id: str, name: str, width: int, theme: str) -> None:
+    """Ausschnitt um eine Überschrift samt Hilfe-Knopf, damit die Ausrichtung beurteilt werden kann."""
+    shots = os.environ.get("THERMOCTL_SHOTS_DIR")
+    if not shots:
+        return
+    phase = os.environ.get("THERMOCTL_SHOTS_PHASE", "nachher")
+    card = page.locator(f"#{heading_id}").locator("xpath=ancestor::*[contains(@class,'rounded')][1]")
+    card.scroll_into_view_if_needed()
+    card.screenshot(path=f"{shots}/{name}-ausschnitt-{phase}-{width}-{theme}.png")
+
+
 @pytest.fixture(scope="module")
 def seeded(live_server: LiveServer) -> None:
     with live_server.session() as session:
@@ -82,6 +93,17 @@ def _assert_help_beside_heading(page: Page) -> None:
     polluted = page.get_by_role("heading", name="Hilfe zu", exact=False).all_inner_texts()
     assert not polluted, polluted
     assert page.get_by_role("button", name="Hilfe zu", exact=False).count() > 0
+    # Abnahme-Befund 3: Der Knopf sitzt mittig zur Überschrift, nicht tiefer (Außenabstand der Überschrift).
+    off = page.evaluate(
+        """() => [...document.querySelectorAll('h1,h2,h3')].flatMap((h) => {
+          const b = h.nextElementSibling;
+          if (!b || !b.matches('button[aria-label^="Hilfe zu"]')) return [];
+          const hr = h.getBoundingClientRect(), br = b.getBoundingClientRect();
+          const d = Math.abs((hr.top + hr.bottom) / 2 - (br.top + br.bottom) / 2);
+          return d > 2 ? [h.textContent + ': ' + d.toFixed(1)] : [];
+        })"""
+    )
+    assert off == [], off
 
 
 @pytest.mark.parametrize("theme", THEMES)
@@ -104,6 +126,8 @@ def test_u25_help_button_sits_beside_the_heading(
         page.wait_for_load_state("networkidle")
         if not VORHER:
             _assert_help_beside_heading(page)
+        if slug == "u25-verbund":
+            _crop(page, "cluster-title", "u25-verbund-instanz", width, theme)
         _shot(page, slug, width, theme, caption)
     finally:
         page.context.close()
@@ -122,6 +146,8 @@ def test_u25_room_page_headings_have_no_help_text(
         page.wait_for_load_state("networkidle")
         if not VORHER:
             _assert_help_beside_heading(page)
+        _crop(page, "next-title", "u25-raum-naechste-phase", width, theme)
+        _crop(page, "opmode-title", "u25-raum-betriebsart", width, theme)
         _shot(page, "u25-raum", width, theme, "Hier prüfen: Hilfe-Knöpfe neben den Überschriften der Raumseite.")
     finally:
         page.context.close()
@@ -143,6 +169,7 @@ def test_u26_people_actions_name_their_target(
             expect(row.get_by_role("button", name=f"Sperren: {PERSON}")).to_be_visible()
             # Der sichtbare Text bleibt kurz.
             expect(row.get_by_role("button", name=f"Sperren: {PERSON}")).to_have_text("Sperren")
+            expect(row.get_by_role("combobox", name=f"Gruppe: {PERSON}")).to_be_visible()
         _shot(page, "u26-personen", width, theme, "Hier prüfen: Knöpfe sehen gleich aus, heißen für Screenreader aber „… für <Person>“.")
         if not VORHER:
             row.get_by_role("button", name=f"Sperren: {PERSON}").click()
@@ -160,11 +187,16 @@ def test_u26_mode_actions_and_plant_link_name_their_target(
     page = _login(browser, live_server, width, height, theme)
     try:
         page.goto("/app/heizung/modi")
+        page.get_by_text("Wird geladen").first.wait_for(state="detached")
         if not VORHER:
             expect(page.get_by_role("button", name="Speichern: Modus Tag")).to_have_text("Speichern")
+            expect(page.get_by_role("group", name="Modus Tag")).to_be_visible()
+            for feld in ("Name", "Kürzel", "Reihenfolge"):
+                expect(page.get_by_role("textbox", name=f"{feld}: Modus Gäste")).to_be_visible()
             expect(page.get_by_role("button", name="Löschen: Modus Gäste")).to_have_text("Löschen")
         _shot(page, "u26-modi", width, theme, "Hier prüfen: Speichern/Löschen je Modus nennen den Modus im Namen.")
         page.goto("/app/geraete/anlagenbild")
+        page.get_by_text("Wird geladen").first.wait_for(state="detached")
         if not VORHER:
             expect(page.get_by_role("link", name="Zuordnung ändern: Anlagen-Bad")).to_have_text("Zuordnung ändern")
         _shot(page, "u26-anlagenbild", width, theme, "Hier prüfen: „Zuordnung ändern“ nennt den Raum im Namen.")

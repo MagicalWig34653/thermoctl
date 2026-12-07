@@ -9,6 +9,8 @@ gleichem Text bekommen `aria-label="<sichtbarer Text>[ für|:] <Ziel>"`; der Nam
 Text (WCAG 2.5.3), der sichtbare Text bleibt kurz. Hilfe in `<summary>` bleibt vorerst.
 Grund: Der Name einer Überschrift ist sonst „Titel Hilfe zu Titel“ (Doppelung in der Überschriftenliste);
 `aria-label` ist kleiner als `aria-labelledby` mit versteckten Spans und ändert kein Layout.
+Gilt auch für Felder und Auswahlen je Eintrag (Gruppe je Person; Name/Kürzel/Reihenfolge je Modus). Überschriften im
+Umschlag bekommen `m-0`: `base.css` gibt h1/h2 einen Abstand nach unten, der sonst den Knopf aus der Mitte schiebt.
 
 ## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
 

@@ -4,11 +4,11 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Barrierefreiheit: Hilfe neben der Überschrift, Aktionsnamen mit Ziel (Karten 014484C5 U25, B9B9877B U26):**
   Kein Hilfe-Knopf (`OpsHelp`/`HelpTip`) steht mehr in einer `<h1>`–`<h3>`; er sitzt als Nachbar in einem
-  Flex-Umschlag, die Überschriftenliste trägt kein „Hilfe zu …“ mehr. Bewusst offen: Hilfe in `<summary>`
+  Flex-Umschlag (Überschrift `m-0`, Abstand am Umschlag, sonst rutscht der Knopf tiefer; Test misst die Mitte), die Überschriftenliste trägt kein „Hilfe zu …“ mehr. Bewusst offen: Hilfe in `<summary>`
   (Raumseite: Sensor, Regelentscheidung, Temperaturen je Modus; PI-Karte) und in `<dt>`/Labels bleibt, weil
   ein Knopf neben `summary` das Auf-/Zuklappen anders verteilen würde. Gleichnamige Aktionen tragen ihr Ziel
   im Namen per `aria-label` (beginnt mit dem sichtbaren Text): Benutzerliste (Vorschau/Passwort setzen/Sperren/
-  Aktivieren), Token-Rechte „Speichern“, Temperaturmodi (Speichern/Löschen je Modus), Anlagenbild
+  Aktivieren und die Gruppen-Auswahl je Person), Token-Rechte „Speichern“, Temperaturmodi (Speichern/Löschen sowie Name/Kürzel/Reihenfolge je Modus, Eintrag als `role="group"` „Modus X“), Anlagenbild
   „Zuordnung ändern: Raum“. Tests: `frontend/tests/ux-barrierefreiheit.test.ts`,
   `browser_tests/test_ux_barrierefreiheit.py` (Bilder/Snapshots mit `THERMOCTL_SHOTS_DIR`/`THERMOCTL_A11Y_DIR`).
 
