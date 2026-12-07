@@ -7,6 +7,7 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { createOperationResource } from '$lib/operations/operation.svelte';
   import { roleLabel } from '$lib/cluster-role';
+  import { clientErrorText } from '$lib/states';
   import OpsHelp from './OpsHelp.svelte';
   import OpsPage from './OpsPage.svelte';
 
@@ -18,6 +19,12 @@
   const actuation = $derived(resource.data?.operation.actuation ?? null);
   const role = $derived(
     actuation ? roleLabel(actuation) : { value: cluster?.standby ? 'Standby – schaltet nicht' : 'Primär' },
+  );
+  // Ohne Recht nennt der Server nur den Mangel; der gemeinsame Satz sagt dazu, wen man fragt.
+  const failureText = $derived(
+    resource.failure?.kind === 'forbidden'
+      ? clientErrorText(403)
+      : (resource.failure?.message ?? 'Der Verbundzustand konnte nicht geladen werden.'),
   );
 </script>
 
@@ -35,6 +42,6 @@
   {:else if resource.loading}
     <LoadingState />
   {:else}
-    <ErrorState message={resource.failure?.message ?? 'Der Verbundzustand konnte nicht geladen werden.'} onretry={() => resource.refresh()} />
+    <ErrorState message={failureText} onretry={() => resource.refresh()} />
   {/if}
 </OpsPage>

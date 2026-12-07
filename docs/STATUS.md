@@ -5,7 +5,8 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Seiten laden trotz belegter SQLite-Datei (Karte 9F3B53F3, U18):** Kann die Anmeldung den
   Zeitstempel „zuletzt gesehen“ nicht schreiben, weil gerade jemand anderes schreibt, lädt die
   Seite trotzdem; der Zeitstempel kommt beim nächsten Aufruf, das Log sagt „Zeitstempel der
-  Sitzung nicht gespeichert“. Bearer-Token der REST-API sind davon nicht berührt und nicht geprüft.
+  Sitzung nicht gespeichert“. Wird das Recht entzogen, während die App offen ist, nennt die
+  Verbund-Seite, wen man fragen kann. Bearer-Token der REST-API sind davon nicht berührt und nicht geprüft.
 
 - **Anlagenbild am Handy (Karten 074D1B41 U4, 01A55B92 U10):** Ist die Fläche schmaler als die
   Zeichnung, stehen Fühler, Raum und Aktor untereinander (volle Schriftgröße, kein seitliches
@@ -253,7 +254,7 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **UX-Prüfung Rest (Karte 6D3759C5):** Teil 2 im selben Bericht: Wohnungssicht, Einrichtung, Raum „Technik“,
   Dialoge, Zustände, Tastatur, je hell/dunkel und drei Größen. Tastatur ohne Befund; Fehlerzustände mit Befunden U20 und U22.
   Behoben: U11 (Notbetrieb-Überschrift auf der Raumseite), U12 (Leerzeichen bei Token-Rechten), U13
-  (Einzahl im Raum-löschen-Dialog). Offen: U18 (Ursache klären) und U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-buendel2; Nachbesserung: Ist-Anzeige im Notbetrieb, Stufentexte am Sensor; Akzentkontrast hell und dunkel, Farbfeld, Haken, Beispiel ohne Platzhalter: k8/ux-darstellung-technik-wortwahl).
+  (Einzahl im Raum-löschen-Dialog). Offen: U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-buendel2; Nachbesserung: Ist-Anzeige im Notbetrieb, Stufentexte am Sensor; Akzentkontrast hell und dunkel, Farbfeld, Haken, Beispiel ohne Platzhalter: k8/ux-darstellung-technik-wortwahl).
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Adapter-Kopien in der Domäne (Pflege P5/P6):** Das Vorgabeprofil bestimmt allein
