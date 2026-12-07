@@ -11,13 +11,75 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Deutsch statt Rohwerte:** Die Abzeichen unter „Verbindungen“ heißen „Läuft“, „Eingerichtet“,
+  „Ausgeschaltet“ oder „Nicht bereit“ statt `running`/`off`, und der Anlagenurlaub zeigt
+  `12.12.2026` statt `2026-12-12`.
+- **Temperaturen je Modus:** Scheitert das Speichern teilweise, steht jetzt da, welcher Modus
+  gespeichert wurde und welcher nicht; das ungültige Feld ist kräftiger umrandet. Serverfehler ohne
+  Meldung heißen nirgends mehr „Internal Server Error“.
+- **MCP für Mieter:** neue Vorauswahl „Mieter“ für Token und OAuth-Zustimmung; die Zustimmung
+  sagt, dass der Dienst die abgefragten Daten erhält.
+- **Verhalten ändert sich:** Ein Konto zu sperren widerruft jetzt dauerhaft seine API-/MCP-Token
+  und OAuth-Zugänge (Kiosk bleibt). Nach dem Aktivieren neu ausstellen.
+
+- **Bediengeräte, Verhalten ändert sich:** Werte aus Fühlern und Räumen (auch Ist- und
+  Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in
+  Felder passender Einheit. Bestehende solche Kanäle werden nicht mehr gesendet, bleiben aber
+  gespeichert und sind auf „Bediengeräte“ gemeldet; dort stehen jetzt auch Kanäle ohne Gerät oder
+  Feld. Bitte nach dem Update einmal ansehen.
+- **Oberfläche am Handy und am Kiosk:** Schalter haben auf Touch-Geräten wieder ihre liegende Form,
+  die Reiter unter „Personen & Rechte“ überlappen bei 390 px nicht mehr, und der Kiosk nennt bei einer
+  Übersteuerung über den Tag hinaus auch den Tag („bis Di., 08.12., 07:37 Uhr“).
+- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für
+  höchstens 5 Minuten ein, danach regelt thermoctl wieder von selbst. Nur scharf, nicht im
+  Notbetrieb, eine Probe zur Zeit mit 10 Minuten Pause, Mindestschaltdauern bleiben; Eintrag im
+  Protokoll des Raums. Neues Recht `control.probe`; Gruppen mit „Globale Einstellungen ändern“
+  erhalten es. Neue Tabelle `control_probe` (Migration nur ergänzend).
+- **Übersicht und Raumseite aufgeräumt:** Im Standardlayout füllt „Anlagenstatus“ die Zeile unter den
+  Kennzahlen (vorher halbe Breite mit leerem Platz daneben). „Temperaturen je Modus“ hat einen
+  Speichern-Knopf für alle Modi statt einem je Modus; geänderte, noch nicht gespeicherte Felder sind
+  markiert (ein ungültiges Feld bleibt rot umrandet); „Entfernen“ ist ein schlichter Link. Wer seine
+  Übersicht schon angepasst hat, behält sein Layout.
+- **E-Ink-Fühler als Anzeige (SONOFF SNZB-02UL):** In der Gerätekarte lässt sich ein Fühler oder die
+  Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein
+  (`remote_sensors_state`) und schickt den Wert erneut, wenn sich das schlafende Batteriegerät meldet.
+  Auch die Luftfeuchtigkeit eines Fühlers lässt sich an die Feuchte-Anzeige (`remote_humidity`) andocken;
+  die übrigen Felder des Geräts (Komfortgrenzen, Kalibrierung) sind als technisch markiert und mit
+  Begründung gesperrt. Die Eingänge heißen „Anzeige: Temperatur“ und „Anzeige: Luftfeuchtigkeit“ (der
+  Feldname nur noch mit „technische Werte zeigen“, jetzt auch in der Liste). Jede Anzeige-Verbindung
+  sagt, ob der Wert angekommen ist („Angezeigt: 21,4 °C“, „Gesendet, vom Gerät noch nicht bestätigt“
+  oder „Noch kein Wert der Quelle“). Nur am eigenen Zigbee2MQTT. **Beim Upgrade:** Eine Migration ergänzt die
+  Kanalart „Luftfeuchtigkeit eines Geräts“ (nur eine neue Zeile).
+  Gerätekarte und „Bediengeräte“ folgen derselben Regel: An einem Anzeigegerät nimmt die
+  Temperatur-Anzeige einen Fühler, die Raumtemperatur oder den Sollwert, die Feuchte-Anzeige nur die
+  Luftfeuchtigkeit eines Fühlers, und alle übrigen Felder sind Einstellungen des Geräts, die nur einen
+  festen Wert annehmen (Meldung an beiden Stellen gleich). „Bediengeräte“ liefert dazu Beschriftung,
+  erlaubte Quellen, Hinweis, Wertebereich in Worten („5 bis 95 %“) und den Stand der Anzeige.
+  „Nicht gesendet“ nennt die Zone, in der das Gerät Aktor ist, und die Linie, die man trennen muss.
+  Auf „Bediengeräte“ heißen die Felder wie in der Gerätekarte, die Quelle bietet nur Erlaubtes, und es
+  erscheinen nur die Eingaben, die dazu passen (ein Zahlenfeld fragt nur eine Zahl, ein Feld mit
+  Auswahlwerten bietet die Auswahl); unter jeder Anzeige steht ihr Stand – außer der Kanal liest eine
+  Zone, die der Betrachter nicht sehen darf. In der Liste der Gerätekarte steht das Gerät in jeder
+  Auswahl vorn, „passt nicht“ ganz am Anfang, und eine Linie, die hinter Kacheln lief, ist sichtbar.
+  **Beim Upgrade:** Schon gespeicherte Kanäle, die die Regel jetzt ablehnen würde (etwa ein Fühler an
+  einer Komfortgrenze), bleiben bestehen; erst beim Ändern greift die Prüfung.
+- **Rechte „Betrieb der Anlage“:** Die Beschreibung sagt jetzt, dass das Recht für die
+  Fernüberwachung nur liest und nichts ändert.
+- **Betriebszustand für die Fernüberwachung:** `GET /api/v1/health` liefert Betriebsart, letzte
+  Regelentscheidung, Zonen ohne Messwert, Zigbee-Bridge, Batterie, Funk und offene Störungen, keine
+  Temperaturen. Neues Recht `health.read`; Gruppen mit „Globale Einstellungen ändern“ erhalten es.
+- **Gateway-Datenpunkt** (`thermoctl datenpunkt`): Sicherung und Wiederherstellung rund um Updates,
+  Bedienung in `docs/datenpunkt.md`. **Beim Upgrade zu beachten:** `thermoctl` startet den Dienst nur noch
+  ohne Argumente oder mit `serve`; unbekannte Befehle, Optionen und zusätzliche Argumente enden mit Code 2.
+- **Lesbarere Fehlertexte:** Rote Hinweise, Abzeichen und Knöpfe auf rötlichem Grund haben im hellen Schema einen
+  dunkleren Rotton und erreichen damit den geforderten Kontrast (vorher knapp 4:1).
 - **Rückfallprüfung in der CI (N−1):** Jede Änderung wird darauf geprüft, ob die vorige Freigabe noch
   mit der Datenbank läuft, die der neue Stand migriert hat (SQLite und MariaDB). Eine Migration, die
   Spalten entfernt oder umbenennt, macht die CI rot, solange sie nicht als bewusste Ausnahme gekennzeichnet
   ist. Für Betreiber ändert sich nichts. Die Regel steht in `CLAUDE.md`; dass eine Ausnahme die
   Prüfung bis zur nächsten Freigabe auch für weitere Migrationen abschaltet, ist in `docs/STATUS.md`
   offengelegt und durch einen Test belegt.
-- **Zigbee-Netzkarte** (System → Geräte → „Zigbee-Netz“): Karte des Zigbee-Netzes mit Verbindungsqualität (LQI), schwachen Stellen und Räumen, mit Abruf-Knopf (frühestens alle 300 s). Funktioniert auch mit einer externen Zigbee2MQTT-Quelle: Die Anfrage geht dann an deren Broker, und der Kopf der Seite nennt die Quelle. Das Diagramm ordnet jeden Knoten auf dem Ring seines Abstands an, benennt auch in großen Netzen alle Knoten mit ganzem Namen (lange Namen an Wortgrenzen umbrochen, Breite im Browser gemessen) ohne Überlappung und bleibt auf dem Telefon lesbar (seitlich verschiebbar statt verkleinert, anfangs auf den Koordinator zentriert, per Tastatur erreichbar und mit Pfeiltasten verschiebbar). Verbindungen laufen nicht durch fremde Knoten, wo nötig als Bogen.
+- **Zigbee-Netzkarte** (System → Geräte → „Zigbee-Netz“): Karte des Zigbee-Netzes mit Verbindungsqualität (LQI), schwachen Stellen und Räumen, mit Abruf-Knopf (frühestens alle 300 s). Funktioniert auch mit einer externen Zigbee2MQTT-Quelle: Die Anfrage geht dann an deren Broker, und der Kopf der Seite nennt die Quelle. Das Diagramm ordnet jeden Knoten auf dem Ring seines Abstands an, benennt auch in großen Netzen alle Knoten mit ganzem Namen (lange Namen an Wortgrenzen umbrochen, Breite im Browser gemessen) ohne Überlappung und passt mit 30 Geräten am Desktop ganz in den Rahmen (verkleinert, Schrift nie unter 11 px). Auf dem Telefon bleibt es lesbar: seitlich verschiebbar statt weiter verkleinert, der erste Ausschnitt zeigt die schwachen Geräte samt Namen, per Tastatur erreichbar und mit Pfeiltasten verschiebbar. Verbindungen laufen nicht durch fremde Knoten, wo nötig als Bogen. Fehler von Zigbee2MQTT, fehlendes MQTT und eine leere Karte erklären sich auf Deutsch mit Ursache und nächstem Schritt; ohne MQTT führt ein Link zu „System & Betrieb › Verbindungen“.
 - **Fensteralarm:** Eine neue Datenbankmigration erlaubt es, den letzten bestätigten Alarm über
   fehlende Messwerte hinweg zu speichern. Sobald feststeht, dass der Alarm beendet ist, sendet
   thermoctl die Entwarnung an MQTT und Matter, auch wenn der erste Regelzyklus den Fensterkontakt

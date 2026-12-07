@@ -1,5 +1,7 @@
 # Konzept für das Wohnungs-Gateway
 
+> **Überholt seit 4.12.2026.** Dieses Dokument (CM4, 232–247 €) gilt nicht mehr. Gültig ist das Hardware-Konzept im Repository thermoctl-fleet, [`docs/konzept-wohnungs-gateway.md`](https://github.com/MagicalWig34653/thermoctl-fleet/blob/main/docs/konzept-wohnungs-gateway.md) (Karte 4366C90C): Raspberry Pi CM5 mit 2 GB RAM und 64 GB eMMC auf dem Waveshare CM5-IO-WIRELESS-BASE, SONOFF Dongle Max, LTE-Modul SIM7600G-H-M.2, rund 349 € je Wohnung. Der Text unten bleibt nur als Verlauf stehen.
+
 Planungsstand 30.11.2026. Das Gateway regelt, speichert und bedient die Wohnung lokal. LTE ist der reguläre Weg für Wartung und Updates. Das Mieter-WLAN trägt lokales Matter und dient, wenn eingerichtet und mit Internetzugang, als Ersatzweg zu Fleet. Bei einem reinen Internetausfall sollen lokale Regelung und Zigbee-Taster verfügbar bleiben. Bei intaktem Wohnungs-WLAN gilt das auch für den lokalen Matter-Verkehr.
 
 ## Empfehlung

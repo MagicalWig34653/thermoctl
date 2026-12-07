@@ -17,6 +17,11 @@ Gerät, das jetzt die Heizung steuert, und was das für den Raum bedeutet.
 `zone_banner`'s Text ist bewusst nicht alarmistisch (kein "Störung", kein
 "Fehler", kein Ausrufezeichen): die Heizung tut in jeder Stufe etwas
 Sinnvolles, es ist nur nicht mehr die normale Wandfühlerregelung.
+
+Die Überschrift benutzt dieselben Wörter wie die Kiosk-Kachel (`RESIDENT_STAGE_LABELS`):
+"Fühler ohne Wert, … misst" statt des Fachworts "Ersatzquelle", "Fühler wieder da, wird
+geprüft" statt "Rückkehrprüfung" (Abnahme Karte A9957BC1). Die Betriebsseite behält die
+Fachwörter über `STAGE_LABELS`.
 """
 
 from __future__ import annotations
@@ -80,7 +85,7 @@ def zone_banner(
     between the two very different Notbetrieb texts plan Auftrag 8 asks for --
     a self-regulating thermostat is told to hold its own setpoint and left
     alone ("Thermostat regelt selbst"), a plain switch gets an actual duty
-    cycle ("Fußboden taktet"). `None` falls back to the generic "Notbetrieb
+    cycle ("Fußboden … Min. an, … Min. aus"). `None` falls back to the generic "Notbetrieb
     aktiv" wording -- a zone can reach `STAGE_NOTBETRIEB` with no armed
     actuator yet (e.g. right after activation, before the first cycle has run).
     """
@@ -90,7 +95,7 @@ def zone_banner(
         name = source_device_name or "ein anderes Thermostat"
         return ZoneEmergencyBanner(
             stage=stage,
-            headline=f"Ersatzquelle aktiv: {name}",
+            headline=f"Fühler ohne Wert, {name} misst",
             detail=(
                 f"Die übliche Temperaturmessung dieses Raums liefert gerade keinen "
                 f"aktuellen Wert. {name} übernimmt sie, bis sie sich wieder meldet."
@@ -105,7 +110,10 @@ def zone_banner(
         )
         return ZoneEmergencyBanner(
             stage=stage,
-            headline=f"Rückkehrprüfung läuft ({recovery_sample_count}/{samples})",
+            headline=(
+                f"Fühler wieder da, wird geprüft "
+                f"({recovery_sample_count} von {samples} Messwerten)"
+            ),
             detail=(
                 f"{subject} liefert wieder Werte. Sobald sich das eine Weile "
                 "bestätigt, übernimmt die normale Regelung wieder."
@@ -128,7 +136,9 @@ def zone_banner(
             on_min, off_min, outdoor = _cycle_parts(
                 switch_on_seconds, switch_off_seconds, switch_cycle_source
             )
-            headline = f"Thermostat regelt selbst; Fußboden taktet {on_min}/{off_min} min"
+            headline = (
+                f"Thermostat regelt selbst; Fußboden {on_min} Min. an, {off_min} Min. aus"
+            )
             detail += (
                 f" Der Fußboden taktet in festen Abständen ({on_min} Min. an, "
                 f"{off_min} Min. aus{outdoor})."
@@ -140,7 +150,7 @@ def zone_banner(
         )
         return ZoneEmergencyBanner(
             stage=stage,
-            headline=f"Notbetrieb: Fußboden taktet {on_minutes}/{off_minutes} min",
+            headline=f"Notbetrieb: Fußboden {on_minutes} Min. an, {off_minutes} Min. aus",
             detail=(
                 "Der Raumfühler meldet gerade keinen Wert. Die Fußbodenheizung "
                 f"läuft deshalb in festen Abständen ({on_minutes} Min. an, "
@@ -167,6 +177,20 @@ STAGE_LABELS: dict[str, str] = {
     emergency_operation.STAGE_NOTBETRIEB: "Notbetrieb",
     emergency_operation.STAGE_RUECKKEHRPRUEFUNG: "Rückkehrprüfung",
 }
+
+# Dieselben Stufen in Worten für Mitbewohner, für Kiosk und Raumkarte: was los ist, ohne
+# Fachwort. Die Erklärung (`ZoneEmergencyBanner.detail`) zeigt der geöffnete Raum.
+# Abnahme Karte A9957BC1: „Ersatzquelle“ allein war so rätselhaft wie vorher „Aus“.
+RESIDENT_STAGE_LABELS: dict[str, str] = {
+    emergency_operation.STAGE_ERSATZQUELLE: "Fühler ohne Wert, Ersatz misst",
+    emergency_operation.STAGE_NOTBETRIEB: "Notbetrieb",
+    emergency_operation.STAGE_RUECKKEHRPRUEFUNG: "Fühler wieder da, wird geprüft",
+}
+
+
+def resident_stage_label(stage: str) -> str:
+    """Stufenwort für Kiosk und Raumkarte; unbekannte Codes bleiben sichtbar."""
+    return RESIDENT_STAGE_LABELS.get(stage, STAGE_LABELS.get(stage, stage))
 
 
 def handover_status_text(

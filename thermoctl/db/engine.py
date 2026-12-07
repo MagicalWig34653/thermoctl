@@ -1,10 +1,32 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, event, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from thermoctl.config import Settings
+from thermoctl.db.datenpunkt_db import DatenpunktFehler, restore_marker
+from thermoctl.db.migration_lock import sqlite_use_lock
+
+# Fixed SQLite profile, the gateway default (docs/konzept-gateway-updates.md, "Datenbank
+# auf dem Gateway"). Applied in this order to every connection to a database file.
+SQLITE_PROFILE = (
+    # eMMC write unit. Only takes effect before the file has its first page, so it
+    # must come before WAL; an existing file keeps its size (SQLite's default is 4096).
+    "page_size=4096",
+    # See 1c below.
+    "journal_mode=WAL",
+    # A committed transaction survives a power cut. NORMAL would be faster in WAL
+    # mode but may lose the latest commits. Per connection, set explicitly instead of
+    # relying on the library's compile-time default.
+    "synchronous=FULL",
+    # Checkpoint cadence: fold the WAL back after about 4 MiB (1000 pages) ...
+    "wal_autocheckpoint=1000",
+    # ... and cut it back to that size afterwards, so one large transaction does not
+    # leave a large WAL behind for good. Replaces a periodic TRUNCATE checkpoint.
+    "journal_size_limit=4194304",
+)
 
 
 def create_engine_from_settings(settings: Settings) -> Engine:
@@ -16,7 +38,18 @@ def create_engine_from_settings(settings: Settings) -> Engine:
             "pool_timeout": settings.db_pool_timeout,
             "pool_recycle": settings.db_pool_recycle,
         }
+    # Before the first connection, held as long as the engine lives (see sqlite_use_lock).
+    use = sqlite_use_lock(settings.database_url)
+    if use is not None:
+        database = make_url(settings.database_url).database
+        if database and restore_marker(Path(database)).exists():
+            use.close()
+            raise DatenpunktFehler(
+                "Eine Datenpunkt-Wiederherstellung ist unvollständig. Sie mit derselben "
+                "Kennung wiederholen, bevor der Dienst startet."
+            )
     engine = create_engine(settings.database_url, pool_pre_ping=True, future=True, **pool_options)
+    engine._thermoctl_use_lock = use  # type: ignore[attr-defined]  # closed with the engine
     if engine.dialect.name == "sqlite":
         url = make_url(settings.database_url)
         # WAL needs a real file to put its `-wal`/`-shm` companions next to; an
@@ -83,7 +116,8 @@ def create_engine_from_settings(settings: Settings) -> Engine:
             #     inside the container's own volume -- but worth knowing if
             #     someone points `database_url` at one anyway.
             if is_file_backed:
-                cursor.execute("PRAGMA journal_mode=WAL")
+                for pragma in SQLITE_PROFILE:
+                    cursor.execute(f"PRAGMA {pragma}")
             cursor.close()
             # 2. The pysqlite driver does not begin transactions on its own and commits
             #    on its own initiative in between. This means SAVEPOINT and rollback do
@@ -108,9 +142,29 @@ def create_engine_from_settings(settings: Settings) -> Engine:
             # `BEGIN` keeps read-only work from taking a write lock it never
             # needs; `try_become_leader` avoids the one situation that actually
             # needed `BEGIN IMMEDIATE` by writing before it reads instead.
-            conn.exec_driver_sql("BEGIN")
+            # Except where a caller asks for the write lock up front (`restart_for_writing`):
+            # a transaction that already holds it cannot be overtaken by another writer.
+            immediate = conn.get_execution_options().get(_BEGIN_IMMEDIATE, False)
+            conn.exec_driver_sql("BEGIN IMMEDIATE" if immediate else "BEGIN")
 
     return engine
+
+
+_BEGIN_IMMEDIATE = "thermoctl_begin_immediate"
+
+
+def restart_for_writing(session: Session) -> None:
+    """Rolls the session back and starts its next transaction holding the write lock (SQLite).
+
+    A transaction that reads first and writes later is refused *at once* ("database is
+    locked", SQLITE_BUSY_SNAPSHOT, `busy_timeout` does not wait for it) if another
+    connection committed in between: its view is stale. After such a refusal the retry
+    must not run into the same thing -- so it takes the lock before its first read and
+    waits for it (`busy_timeout`) instead. Nothing else can commit inside it then.
+    MariaDB has no such split and ignores the option.
+    """
+    session.rollback()
+    session.connection(execution_options={_BEGIN_IMMEDIATE: True})
 
 
 def session_factory(engine: Engine) -> sessionmaker[Session]:

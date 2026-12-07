@@ -339,6 +339,20 @@ class Settings(BaseSettings):
         return f"{log}://{user}{host}:{self.mqtt_port}"
 
 
+def meross_credentials_configured(settings: Settings) -> bool:
+    """Whether a Meross account is set up at all -- email **and** password.
+
+    The single place both `services/shadow_loop.py` (whether the loop is needed) and
+    `domain/interfaces.py` (whether the interfaces page may call the reconciliation
+    "running") ask this question, so they cannot drift apart on what "configured"
+    means. An email without a password, or the reverse, cannot sign in -- reporting
+    such a half-entered account as configured would be wrong in both places. Lives
+    here rather than in `integrations/meross.py` so the domain need not import the
+    integration (Entflechten L3, B8).
+    """
+    return settings.meross_email is not None and settings.meross_password is not None
+
+
 @lru_cache
 def get_settings() -> Settings:
     """This process's settings.

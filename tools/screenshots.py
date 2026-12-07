@@ -132,7 +132,11 @@ def _capture(
                     )
                     if response is None or response.status >= 400:
                         raise RuntimeError("Kiosk-Ansicht konnte nicht geladen werden")
-                    page.get_by_role("button", name="Panel", exact=True).wait_for(timeout=10_000)
+                    # Am Panel liegen die Ansicht-Umschalter hinter „Anzeige“; die Kacheln oder
+                    # die Tafel zeigen, dass der Kiosk geladen ist.
+                    page.locator(
+                        '[data-testid="kiosk-tiles"], [data-testid="kiosk-status"]'
+                    ).first.wait_for(timeout=10_000)
                 _settle(page)
                 if view.click:
                     page.get_by_role("button", name=view.click, exact=True).click()

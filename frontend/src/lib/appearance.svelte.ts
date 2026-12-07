@@ -14,17 +14,17 @@ export const ACCENTS: readonly { id: string; label: string; hex: string }[] = [
   { id: 'rot', label: 'Rot', hex: '#dc2626' },
   { id: 'gruen', label: 'Grün', hex: '#15803d' },
   { id: 'gelb', label: 'Gelb', hex: '#eab308' },
-  { id: 'bernstein', label: 'Bernstein', hex: '#f59e0b' },
+  { id: 'bernstein', label: 'Bernstein', hex: '#ca8a04' },
   { id: 'limette', label: 'Limette', hex: '#84cc16' },
   { id: 'smaragd', label: 'Smaragd', hex: '#10b981' },
   { id: 'cyan', label: 'Cyan', hex: '#06b6d4' },
-  { id: 'himmelblau', label: 'Himmelblau', hex: '#0ea5e9' },
-  { id: 'indigo', label: 'Indigo', hex: '#4f46e5' },
-  { id: 'purpur', label: 'Purpur', hex: '#a855f7' },
+  { id: 'himmelblau', label: 'Himmelblau', hex: '#7dd3fc' },
+  { id: 'indigo', label: 'Indigo', hex: '#3730a3' },
+  { id: 'purpur', label: 'Purpur', hex: '#c084fc' },
   { id: 'magenta', label: 'Magenta', hex: '#d946ef' },
   { id: 'pink', label: 'Pink', hex: '#ec4899' },
   { id: 'rose', label: 'Rose', hex: '#f43f5e' },
-  { id: 'koralle', label: 'Koralle', hex: '#f97316' },
+  { id: 'koralle', label: 'Koralle', hex: '#ff8a65' },
   { id: 'braun', label: 'Braun', hex: '#92400e' },
   { id: 'schiefer', label: 'Schiefer', hex: '#475569' },
 ];
@@ -32,6 +32,8 @@ export const ACCENTS: readonly { id: string; label: string; hex: string }[] = [
 const THEME_KEY = 'thermoctl-theme';
 const ACCENT_KEY = 'thermoctl-accent';
 export const GLOW_KEY = 'thermoctl-glow'; // alt (ein/aus), nur noch zum Übernehmen gelesen
+/** Beschriftung des Reglers; „Glow“ ist das einzige englische Wort im Dialog (UX U15). */
+export const GLOW_LABEL = 'Leuchten';
 export const GLOW_STEP_KEY = 'thermoctl-glow-step';
 export const DEFAULT_ACCENT = ACCENTS[0].hex;
 

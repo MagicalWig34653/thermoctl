@@ -99,12 +99,13 @@ def test_readme_actuator_claim_matches_what_is_actually_wired() -> None:
     """README.md once claimed on/off decisions reach no actuator in any stage.
 
     That was true until ordinary actuators were wired to the control loop
-    (`services/publishing.py::_WIRED_INTEGRATIONS`) -- after which it was quietly
+    (`domain/switch_commands.py::WIRED_INTEGRATIONS`) -- after which it was quietly
     false for a whole release, discovered only by a release review that happened to
     read `services/publishing.py` next to the README. This ties the claim to the
     set that actually decides it, so the next integration added there cannot repeat
     that silently.
     """
+    from thermoctl.domain import switch_commands
     from thermoctl.integrations.actuators import (
         MerossSwitch,
         Zigbee2MqttThermostat,
@@ -113,7 +114,7 @@ def test_readme_actuator_claim_matches_what_is_actually_wired() -> None:
     from thermoctl.services import publishing
 
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    wired = publishing._WIRED_INTEGRATIONS
+    wired = switch_commands.WIRED_INTEGRATIONS
     if wired:
         assert "erreichen in keiner Stufe einen Aktor" not in text, (
             "README.md behauptet weiterhin, Ein/Aus-Entscheidungen erreichten "
@@ -323,7 +324,7 @@ def test_mqtt_documentation_names_every_command_and_state_topic_of_the_contract(
     leave the contract undocumented -- and a bridge author reading the page would never
     learn it exists. The topics are built by the production functions, with the zone id
     written the way the page writes it (`<id>`)."""
-    from thermoctl.integrations.mqtt.publication import command_topics, states_topics
+    from thermoctl.domain.mqtt_topics import command_topics, states_topics
 
     text = (ROOT / "docs" / "mqtt.md").read_text(encoding="utf-8")
     topics = [
@@ -344,7 +345,7 @@ def test_homebridge_documentation_topics_match_the_code() -> None:
     builds the same topics the production code builds -- not a copy of the string --
     and requires every one of them to appear in the documentation text.
     """
-    from thermoctl.integrations.mqtt.publication import command_topics, states_topics
+    from thermoctl.domain.mqtt_topics import command_topics, states_topics
 
     text = (ROOT / "docs" / "homebridge.md").read_text(encoding="utf-8")
     state = states_topics(1, "thermoctl")

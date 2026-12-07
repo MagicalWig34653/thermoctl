@@ -2,6 +2,7 @@
   "version": 1,
   "occurrences": {
     "CHANGELOG.md": [
+      "„Nicht gesendet“ nennt die Zone, in der das Gerät Aktor ist, und die Linie, die man trennen muss.",
       "- Ein Temperatursturz schaltet die Heizung nicht mehr sofort ab, sondern erst nach der Abschaltverzögerung.",
       "- **Beim Upgrade zu wissen:** Ein- und ausgeschaltet wird die Bridge weiter über die Add-on-Option",
       "- **Matter-Bridge im Home-Assistant-Add-on:** `matter_bridge` schaltet die experimentelle Bridge ein",
@@ -139,7 +140,11 @@
       "- **Behoben: Matter „Heizen“ nach „Aus“:** Kam die Bestätigung des vorherigen „Aus“ erst nach dem",
       "nächsten „Heizen“ an, verwarf die Bridge den Wunsch, und ein gleich danach gedrehter Sollwert wurde",
       "vor dem „Aus“, gefolgt von dessen Bestätigung, verwirft einen nach „Heizen“ angenommenen Sollwert nicht mehr.",
-      "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die"
+      "auf „Aus“ schalten; der Frostschutz bleibt wirksam. Bis zur Behebung: nach dem Löschen eines Raums die",
+      "Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein",
+      "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für",
+      "Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in",
+      "„Ausgeschaltet“ oder „Nicht bereit“ statt `running`/`off`, und der Anlagenurlaub zeigt"
     ],
     "README.md": [
       "(Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung, Meross-Steckdosen).",
@@ -157,6 +162,7 @@
       "wird protokolliert, **was geschaltet würde und warum**."
     ],
     "docs/STATUS.md": [
+      "(Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.",
       "### Zuordnungskarte und Ventilbetriebsarten",
       "(`shadow_decision`), schaltet aber nur, wenn alle Riegel offen sind. Eine neue Anlage startet im Trockenlauf.",
       "- **Betriebsart je Thermostatventil** (`thermostat_mode`: `controlled` / `self_regulating` / `reading_only`,",
@@ -181,7 +187,17 @@
       "Ein/Aus-Aktoren schaltet ein offenes Fenster wie bisher nicht ab (die PWA sagt das dort). Er schließt, sobald ein beteiligter Fühler eine anhaltende Erholung um mindestens 0,3 K bestätigt,",
       "Moduswunsch nur noch bei passender Bestätigung (ein verspätetes „off“ nach Aus → Heizen sperrt den Sollwert",
       "nicht mehr). Ein verspäteter Zustand von vor dem „Aus“ verwirft einen nach „Heizen“ angenommenen Sollwert",
-      "- **Matter-Bridge (unveröffentlicht, Karte A5D2FCA5):** Meldet thermoctl innerhalb der 500 ms nach „Heizen“ ein"
+      "- **Matter-Bridge (unveröffentlicht, Karte A5D2FCA5):** Meldet thermoctl innerhalb der 500 ms nach „Heizen“ ein",
+      "keine Schalt-, Thermostat-, Sollwert- oder Ventilstellungsfähigkeit.",
+      "Mindest-Ausschaltdauer und bei Mindest-Einschaltdauer > 5 Minuten. Nach einem Ausschalten bei",
+      "Thermostat, kein selbstregelndes Ventil, kein Gerät in zwei Zonen) bekommt im Sendezyklus",
+      "einer Probe, 10 Minuten danach, ohne Entscheidung, wenn die Zone schon heizt, vor Ablauf der",
+      "Zone Aktor (mit Ausweg, Runde 3), kein Bediengerät mehr (beides zuerst geprüft, wie im Versand: `may_be_written`)",
+      "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der",
+      "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil",
+      "Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender",
+      "Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),",
+      "bewegen kann, braucht die Rolle weiter, ein Aktor bekommt nie einen Schreibkanal. Ein Raumverwalter"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
@@ -194,7 +210,8 @@
       "Wochen später nicht mehr zu klären, warum ein Raum in einer bestimmten Nacht warm war.",
       "der wärmste Punkt, Heizen aus).",
       "gewöhnlichen Schaltaktor stehen darf — PI steuert dann nur diesen Schaltaktor an. Der",
-      "weitergereicht —, ebenso eine Zone ganz ohne gewöhnlichen Schaltaktor. Ein"
+      "weitergereicht —, ebenso eine Zone ganz ohne gewöhnlichen Schaltaktor. Ein",
+      "thermoctl-fleet-mcp). Schaltet **einen** gewöhnlichen Ein/Aus-Ausgang für höchstens"
     ],
     "docs/bedienung.md": [
       "## Heizung & Regelung",
@@ -219,7 +236,9 @@
       "schaltet. Das hängt von **drei getrennten Riegeln** ab, die nebeneinander stehen und nicht",
       "sie braucht mindestens zwei Zeilen und genau einen oberen Punkt, ab dem nicht mehr eingeschaltet",
       "von welchem Gerät kommt und was `thermoctl` an welchen Aktor schreiben würde, je nach",
-      "wird er nach mehr als 24 Stunden ohne Wärmeanforderung. Wird der PI-Regler ausgeschaltet"
+      "wird er nach mehr als 24 Stunden ohne Wärmeanforderung. Wird der PI-Regler ausgeschaltet",
+      "Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),",
+      "Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder"
     ],
     "docs/docker-swarm.md": [
       "# Der Aktiv-Bereitschafts-Verbund unter Docker Swarm",
@@ -276,6 +295,9 @@
       "| **6. Eine Pilotwohnung scharf schalten** | Nach Schattenvergleich und dokumentierter Freigabe den alten Schreiber deaktivieren und den neuen über dasselbe lokale Fencing freigeben. Warm- und Kaltstart ohne Internet, Geräteverlust, Netzwerkwechsel und Rollback mit echten Aktoren erproben. Beim Rückweg neuen Schreiber deaktivieren, alte kompatible DB/Backup samt danach entstandenen Änderungen abgleichen und erst dann alten Schreiber freigeben. Altstände erst nach Abnahme entfernen. |",
       "| **Schlanker Rust-Adapter** | Prototyp an genau einem EFR32MG24-NCP mit festgelegter Ember-Firmware und dokumentiertem EZSP/ASH über USB. Der NCP übernimmt Zigbee-Netz und Funk. Der Host behandelt Initialisierung, Wiederanlauf, Trust Center und Join-Fenster, Gerätedatenbank, Adresswechsel, ausgewählte ZCL-Reports und gerätespezifische Ereignisse. Erste Gerätematrix: W100 (Temperatur, Batterie und ausgewählte Tasten), ein Temperaturfühler und, wenn in der Pilotwohnung erforderlich, ein Kontakt sowie ein bestehender Heizaktor. Für den W100 die herstellerspezifischen Tasten und gegebenenfalls Anzeige/Sollwert explizit mit Hardware belegen. |"
     ],
+    "docs/konzept-wandtablet.md": [
+      "- Preise: [Geizhals NSPanel EU](https://geizhals.at/sonoff-nspanel-a2702970.html), [billiger.de](https://www.billiger.de/pricelist/3996190132-sonoff-nspanel-smart-scene-wall-switch-schaltaktor-mit-display-und-touchpanel-wifi-wandschalter), [aio.lv NSPanel Pro](https://aio.lv/en/product--sonoff-nspanel120pb--11358940.md), [Alza NSPanel Pro](https://m.alza.at/sonoff-nspanel-pro-smart-home-control-panel-120-type-gray-d13208541.htm), [Hornbach Shelly X2i](https://www.hornbach.de/p/shelly-wall-display-x2i-schwarz/12798084/), [heise-Preisvergleich Shelly X2i](https://preisvergleich.heise.de/shelly-wall-display-x2i-silber-a3688368.html)"
+    ],
     "docs/kubernetes.md": [
       "**Der Verbund setzt MariaDB voraus**, aus demselben Grund wie unter Swarm",
       "**Für wen das hier gedacht ist.** `thermoctl` steuert eine Heizung in einer bewohnten",
@@ -293,6 +315,7 @@
       "6. Jede Funktion einschließlich Thermostat in der PWA aus- und wieder einschalten. Geräteliste, Reaktionszeit und eine mögliche Wiederherstellung der bisherigen Raumzuordnung bzw. Automationen festhalten. Dieselbe Kennung muss wieder erscheinen. Die Bridge muss gekoppelt bleiben.",
       "| PI-Regelung (Beta) eingeschaltet (`pi_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |",
       "| PI-Vorsteuerung Außentemperatur (Beta) eingeschaltet (`pi_feedforward_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |",
+      "| PI-Impulsschutz eingeschaltet (`pi_pulse_guard_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |",
       "| PI-Vorsteuerung Faktor (Beta) (`pi_feedforward_gain`) | — | nicht möglich | nicht möglich | nicht möglich |",
       "| Raumregelung (`climate`) | Thermostat / Thermostat | eingeschränkt · Thermostat | eingeschränkt · `climate` | eingeschränkt · Thermostat | Ist-/Solltemperatur, Heizbedarf, Aus und Heizen. Heizen setzt thermoctl auf Automatik. Das Matter-Sollwertrad legt eine befristete Übersteuerung an. Das MQTT-Sollwertrad ändert den Modus-Sollwert, sofern gerade ein Modus wirksam ist. Ist eine feste Übersteuerung wirksam, passt MQTT deren Zieltemperatur an. MQTT bietet Automatik und Manuell getrennt. Zeitpläne sind über PWA und REST konfigurierbar, dauerhafte Modus-Sollwerte zusätzlich über MQTT. |",
       "| Regelung scharf (`binary_sensor`, Anlage) | Contact Sensor / Boolean State | eingeschränkt · Kontakt offen bei unscharf | eingeschränkt · binärer Kontaktsensor | eingeschränkt · Kontakt offen bei unscharf | „Regelung unscharf“ ist eine reine Anzeige und kann die Anlage nicht schalten. Schaltfreigabe über die PWA oder REST `/api/v1/control/armed`. |",
@@ -535,11 +558,12 @@
       "Ventilstellung",
       "Wärmer",
       "actuator",
-      "switch"
+      "switch",
+      "Stellprobe: einen Ausgang höchstens 5 Minuten einschalten"
     ],
     "thermoctl/domain/authz.py": [
-      "Globale Vorgaben und die gespeicherte Freigabe. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",
-      "Sensoren, Ventile und ihre Zuordnung zu Zonen."
+      "Sensoren, Ventile und ihre Zuordnung zu Zonen.",
+      "Globale Vorgaben und die gespeicherte Freigabe. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren. Das Recht für die Fernüberwachung liest nur den Betriebszustand und ändert nichts. Die Stellprobe schaltet einen Ausgang höchstens 5 Minuten ein, nur im scharfen Betrieb."
     ],
     "thermoctl/domain/change_log.py": [
       "gehören nicht zu dieser Zone oder sind kein Thermostat-Aktor."
@@ -562,7 +586,12 @@
     ],
     "thermoctl/domain/wall_controller_channels.py": [
       "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind.",
-      "actuator"
+      "actuator",
+      "switch",
+      "als Aktor eingetragen –",
+      "auf einen Aktor schreibt thermoctl keine Anzeigewerte.",
+      "actuator",
+      "Das Gerät hat ein Ventil, einen Stellantrieb oder ein Relais – Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte, die nichts bewegen."
     ],
     "thermoctl/domain/data_flow.py": [
       "Ein/Aus: keine Schaltfähigkeit (switch/thermostat) erfasst",
@@ -590,6 +619,9 @@
       "actuator",
       "actuator",
       "switch"
+    ],
+    "thermoctl/domain/device_payloads.py": [
+      "heat"
     ],
     "thermoctl/domain/device_classes.py": [
       "switch",
@@ -622,7 +654,8 @@
       "Lesen und schalten",
       "Läuft und nimmt Befehle entgegen — auch im Trockenlauf. Eine Zustandsmeldung bewegt nichts, und eine Anbindung, die man erst nach dem Scharfschalten ausprobieren kann, ließe sich genau dann nicht mehr gefahrlos prüfen, wenn ein Fehler noch folgenlos wäre. Die Entität „Regelung scharf“ zeigt nur den gespeicherten ersten Riegel. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",
       "Schaltsteckdosen als zweiter Aktortyp neben den Zigbee-Ventilen.",
-      "Scharf schalten kann der MCP-Server bewusst nicht — nur zurücknehmen."
+      "Scharf schalten kann der MCP-Server bewusst nicht — nur zurücknehmen.",
+      "Ausgeschaltet. Ohne sie kommen keine Messwerte an und die Anlage regelt nichts."
     ],
     "thermoctl/domain/legacy_system.py": [
       "heizung"
@@ -648,7 +681,9 @@
       "des Ventils. thermoctl beschreibt ihn über die Zone.",
       "switch",
       "switch",
-      "verbunden. 'Heizbefehl' (thermoctl entscheidet Ein/Aus) schließt 'Sollwert' und 'Raumtemperatur' (das Ventil regelt selbst) aus. Lösen Sie die vorhandene Linie zuerst."
+      "verbunden. 'Heizbefehl' (thermoctl entscheidet Ein/Aus) schließt 'Sollwert' und 'Raumtemperatur' (das Ventil regelt selbst) aus. Lösen Sie die vorhandene Linie zuerst.",
+      "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind.",
+      "actuator"
     ],
     "thermoctl/domain/pi_control.py": [
       "Ein Aktor ohne die Fähigkeit 'switch' ist der Zone zugeordnet.",
@@ -671,7 +706,8 @@
       "switch"
     ],
     "thermoctl/domain/remote_control.py": [
-      "Diese Zone ist ausgeschaltet — ein Sollwert würde nichts bewirken. Zuerst die Betriebsart ändern."
+      "Der Raumfühler meldet gerade keinen Wert. Die Heizung läuft deshalb in festen Abständen, ein Sollwert würde nichts ändern. Sobald der Raumfühler wieder meldet, geht es wieder.",
+      "Die Heizung ist hier ausgeschaltet, es gilt nur der Frostschutz. Wärmer oder kälter stellen geht wieder, sobald die Betriebsart nicht mehr „Aus“ ist."
     ],
     "thermoctl/domain/schedule.py": [
       "Für diesen Raum sind noch keine zwei Temperaturen hinterlegt -- ohne sie gibt es nichts, wozwischen ein Tag umschalten könnte."
@@ -704,6 +740,7 @@
       "thermoctl schreibt nur die gemessene Raumtemperatur (Istwert) an das Ventil, nie einen Sollwert und kein Ein/Aus. Zeitplan, Übersteuerung und Boost wirken auf dieses Ventil nicht; der Sollwert bleibt, wie er am Gerät eingestellt ist."
     ],
     "thermoctl/domain/zone_settings.py": [
+      "PI-Impulsschutz eingeschaltet",
       "PI-Regelung (Beta) eingeschaltet",
       "PI-Regelung (Beta) kann für diese Zone nicht eingeschaltet werden:",
       "PI-Vorsteuerung Außentemperatur (Beta) eingeschaltet",
@@ -723,8 +760,7 @@
       "switch"
     ],
     "thermoctl/integrations/actuators.py": [
-      "Zigbee2MQTT-Ventil",
-      "heat"
+      "Zigbee2MQTT-Ventil"
     ],
     "thermoctl/integrations/mqtt/publication.py": [
       "heat",
@@ -777,8 +813,6 @@
     "thermoctl/services/shadow_run.py": [
       "Heizen",
       "actuator",
-      "actuator",
-      "switch",
       "switch"
     ],
     "thermoctl/services/temperature_source_health.py": [
@@ -830,6 +864,29 @@
     ],
     "thermoctl/web/ui_api_rooms.py": [
       "warmth"
+    ],
+    "docs/entscheidungen.md": [
+      "Grund: Der Bediengeräte-Weg schreibt schon Werte auf Geräte und ist gegen Aktoren gesichert",
+      "Dauer später kommen — wie nach jedem anderen Ausschalten (Regel 5 gilt auch beim Frostschutz).",
+      "Grund: „Aus“ war mehrdeutig (Heizung, Betriebsart, Trockenlauf), Notbetrieb und Fenster sah",
+      "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,",
+      "Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,",
+      "Stellantrieb)“; Karte 1EBA8B21): `sensor_temperature`, `sensor_humidity`, `zone_temperature` und",
+      "„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht",
+      "Aktor“ gilt unverändert für alle. Die Ablehnung „hängen beide in keinem Raum“ bleibt nur für",
+      "Rolle war nur ein Umweg, um „schreibt nie auf einen Aktor“ zu sichern; ein Gerät ohne bewegende"
+    ],
+    "docs/konzept-esp32-panel.md": [
+      "- **Installiert wird nur nachts** (Fenster aus der Konfigurationsnachricht) und nur, wenn keine Übersteuerung vom Panel aus läuft; Bildschirm „Wird aktualisiert, bitte nicht ausschalten“.",
+      "Die Wörter sind die des Kiosks („Heizanforderung“, „Im Ziel“, „Keine Heizanforderung“, Notbetrieb in Worten, Entscheidung 2026-12-05 in [entscheidungen.md](entscheidungen.md)); der Punkt rechts oben in der Kachel ist wie dort die Heizanforderung (gefüllt = heizt).",
+      "Wichtig für den Betrieb: Die Regelung hängt **nie** am Panel. Ein Panel ohne Verbindung ändert nichts an der Heizung, und ein Befehl, der nicht ankam, wird nicht später ausgeführt, weil ein später ankommendes „wärmer“ zur falschen Zeit wirken würde.",
+      "| Broker nicht erreichbar (Gateway neu gestartet, Panel-WLAN weg, Dongle startet neu) | MQTT getrennt | letzte Werte grau mit „Stand 14:02“, Hinweis „Keine Verbindung zu thermoctl. Die Heizung regelt weiter.“ ([Mockup](#mockups)) | Plus, Minus und Knöpfe aus; **nichts wird gepuffert** und später nachgeschickt |",
+      "- **ESPHome-Konfiguration [Skirmantas-SK/esphome-projects, `esp32-p4-86-panel`](https://github.com/Skirmantas-SK/esphome-projects/tree/main/esp32-p4-86-panel)** (gelesen in Commit `a383afb99e` vom 10.9.2026, ohne Lizenzangabe): Die README nennt ETH-2RO und WIFI6-Touch-LCD-4B als passende Geräte, `smart-box-v1.yaml` kommentiert „Map the 4 physical buttons“. Im Code sind das aber **vier LVGL-Bildschirmknöpfe** (`button_1` bis `button_4`, je 275 × 156 px, `on_click` → `homeassistant.toggle`); die Datei hat keinen GPIO-Taster, ihr einziger `platform: gpio` schaltet den Audioverstärker. Sie hängt außerdem an Home Assistant (Weg A) und lädt Bilder aus dem Internet. Für Weg B taugt sie als Vorlage für Display, Touch und WLAN über den C6 (`mipi_dsi`, `esp32_hosted`), nicht für Tasten.",
+      "- **Variante „Taster an freien GPIOs im Doppelrahmen“** (aus der Karte): Neben dem Panel sitzt im 86er-Doppelrahmen ein zweiter Einsatz mit **zwei Tastern** („kühler“ und „wärmer“). Sie schalten einen freien GPIO gegen Masse, mit internem Pull-up und Entprellung in ESPHome, also **3,3 V, kein Netz**. An der WIFI6-Touch-LCD-4B nennt die Waveshare-Doku am Steckplatz P3 **GPIO2–5 und GPIO21** als frei (GPIO7/8 sind I²C, GPIO20/22/37/38 belegt). Für ETH-2RO, Guition und S3-4B ist das nicht belegt, das klärt E10. In der Firmware lösen die Taster **dieselben Befehle** aus wie die Touch-Flächen 2 und 3 (`setpoint_step`) für einen festen Raum, der in der Konfigurationsnachricht steht; thermoctl prüft dieselben Rechte und sieht keinen Unterschied, es entsteht kein zweiter Weg in thermoctl. Einsatz nur als Kleinspannungs-Taster, nicht in einem Rahmen mit 230-V-Klemmen ohne Trennung; die Leitung im Doppelrahmen legt die Elektrofachkraft. Kosten (Schätzung): 8–15 € für zwei Taster-Einsätze, Doppelrahmen und Leitung.",
+      "- Sonoff NSPanel EU: [Geizhals](https://geizhals.at/sonoff-nspanel-a2702970.html) (≈ 42–52 €), [billiger.de](https://www.billiger.de/pricelist/3996190132-sonoff-nspanel-smart-scene-wall-switch-schaltaktor-mit-display-und-touchpanel-wifi-wandschalter) (ab ≈ 44 €); Preise vom Suchergebnis, vor einer Beschaffung neu prüfen"
+    ],
+    "thermoctl/web/shared/controllers.py": [
+      "actuator"
     ]
   }
 }

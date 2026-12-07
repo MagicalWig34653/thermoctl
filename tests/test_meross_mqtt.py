@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from thermoctl.domain.device_payloads import toggle_payload
 from thermoctl.integrations import meross_mqtt as mqtt_module
 from thermoctl.integrations.meross import MerossError, MerossSession
 from thermoctl.integrations.meross_mqtt import (
@@ -25,7 +26,6 @@ from thermoctl.integrations.meross_mqtt import (
     MerossConnection,
     build_message,
     command_topic,
-    toggle_payload,
 )
 
 ACCOUNT = MerossSession(

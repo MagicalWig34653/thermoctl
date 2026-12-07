@@ -2,9 +2,11 @@
 // Keine Fachregel: Sollwert, Entscheidung, Rechte und Tagesverlauf kommen fertig vom Server.
 
 import { ApiError } from '../api';
+import { serverErrorText } from '../states';
 import { roleLabel } from '../cluster-role';
-import { sameTemperature } from './decimal';
-import type { Actions, Actuation, DaySegment, Room, RoomDetail } from './types';
+import { statusOf, windowValue, type RoomStatus } from '../status-words';
+import { parseTemperatureInput, sameTemperature } from './decimal';
+import type { Actions, Actuation, DaySegment, ModeSetpoint, Room, RoomDetail } from './types';
 
 // -- Zeit ----------------------------------------------------------------------------------
 
@@ -48,6 +50,11 @@ export function formatAge(seconds: number | null): string {
   return `vor ${Math.floor(hours / 24)} Tagen`;
 }
 
+/** Reines Datum `2026-10-16` als `16.10.2026` (ohne Zeitzonenrechnung). */
+export function formatIsoDay(iso: string): string {
+  return iso.split('-').reverse().join('.');
+}
+
 /** 390 wird zu „06:30“; 1440 zu „24:00“. */
 export function formatMinute(minute: number): string {
   const m = Math.max(0, Math.min(1440, Math.round(minute)));
@@ -69,27 +76,33 @@ export function nowPercent(nowFraction: number): number {
 
 // -- Zustand eines Raums ---------------------------------------------------------------------
 
-export type RoomStatusKind = 'sensor' | 'window' | 'off' | 'heating' | 'idle' | 'unknown';
-
-export interface RoomStatus {
-  kind: RoomStatusKind;
-  label: string;
-  /** Warnzustand (Störung, Fenster): wird auffälliger gezeichnet. */
-  attention: boolean;
-}
+/** Leerzustand der Startseite. Die Oberfläche sagt überall „Raum“ (Menü „Räume“, „Raum anlegen“);
+ *  „Zone“ ist ein Wort der Technik und taucht auf dem Einstiegsweg nicht auf (UX U21). */
+export const EMPTY_ROOMS = {
+  title: 'Noch kein Raum eingerichtet',
+  text: 'Ein Raum hat einen eigenen Sollwert und wird einzeln geregelt. Ohne mindestens einen gibt es nichts zu regeln.',
+  action: 'Ersten Raum anlegen',
+  /** Ziel des Knopfs auf der Startseite und in Wochenplänen/Verlauf: die Raumliste mit offenem Anlegedialog. */
+  path: '/uebersicht/raeume?neu=1',
+} as const;
 
 /** Neutraler Hinweis bei veraltetem Messwert: der Effekt, nicht die Ursache (kein Gerät, kein Sensorcode). */
 export const STALE_MEASUREMENT_NOTICE = 'Messwert möglicherweise nicht aktuell – die Heizung regelt weiter.';
 
-const VIRTUAL_WINDOW_LABEL = 'vermutlich offen (Temperaturverlauf)';
+/** Zweite Zeile der Raumkarte im Notbetrieb: nur, wo sie mehr sagt als das Kennzeichen
+ *  (Notsollwert des Thermostats, Fußbodentakt). Ersatzfühler und Rückkehrprüfung stehen schon oben. */
+export function cardEmergencyLine(emergency: Room['emergency']): string | null {
+  if (emergency?.stage !== 'notbetrieb' || emergency.headline === 'Notbetrieb aktiv') return null;
+  return emergency.headline;
+}
 
 export function windowStatusLabel(sensor: Room['sensor']): string {
-  if (sensor.window_open_by_temperature) {
-    return sensor.window_alarm ? `${VIRTUAL_WINDOW_LABEL} · Alarm` : VIRTUAL_WINDOW_LABEL;
-  }
-  if (sensor.window_alarm) return 'Alarm';
-  if (sensor.window_open === null) return 'unbekannt';
-  return sensor.window_open ? 'offen' : 'geschlossen';
+  const value = windowValue({
+    windowOpen: sensor.window_open === true,
+    windowByTemperature: sensor.window_open_by_temperature,
+    windowAlarm: sensor.window_alarm,
+  });
+  return value ?? (sensor.window_open === null ? 'unbekannt' : 'geschlossen');
 }
 
 export function virtualWindowHeating(room: Room): string | null {
@@ -112,34 +125,35 @@ export function virtualWindowNotice(room: Room, badgeShowsWindow: boolean): stri
   return `Fenster ${windowStatusLabel(room.sensor)}. ${heating}`;
 }
 
-/** Ein Wort für die Karte. Reihenfolge: Sensorstörung vor Fenster vor Aus vor Heizanforderung.
- *  „Heizanforderung“ ist eine Entscheidung (`decision.would_heat`), kein gemeldeter Schaltzustand.
+/** Status für Karte und Raumseite, mit den Wörtern des Kiosks (`status-words.ts`).
  *  In der Wohnungssicht (`tenant`) ist ein veralteter Messwert keine Störung der Karte: Er steht
  *  als neutraler Hinweis daneben (`measurementLine`), die Entscheidung bleibt sichtbar. */
 export function roomStatus(room: Room, tenant = false): RoomStatus {
   const neutralStale = tenant && room.measurement_stale && room.temperature_c !== null;
-  if (!neutralStale && (room.temperature_c === null || room.sensor.status_code !== 'ok')) {
-    return { kind: 'sensor', label: room.sensor.status_code === 'ok' ? 'Kein Messwert' : room.sensor.status_label, attention: true };
-  }
-  if (room.sensor.window_open_by_temperature) {
-    return { kind: 'window', label: `Fenster ${windowStatusLabel(room.sensor)}`, attention: true };
-  }
-  if (room.sensor.window_alarm) {
-    return { kind: 'window', label: 'Fenster vergessen', attention: true };
-  }
-  if (room.sensor.window_open) {
-    return { kind: 'window', label: 'Fenster offen', attention: true };
-  }
-  if (room.operating_mode.code === 'off') return { kind: 'off', label: room.operating_mode.label, attention: false };
-  if (room.decision === null) return { kind: 'unknown', label: 'Keine Entscheidung', attention: false };
-  return room.decision.would_heat
-    ? { kind: 'heating', label: 'Heizanforderung', attention: false }
-    : { kind: 'idle', label: 'Im Ziel', attention: false };
+  const sensor = room.sensor;
+  return statusOf({
+    emergencyLabel: room.emergency?.stage_label ?? null,
+    sensorLabel: neutralStale || (sensor?.status_code ?? 'ok') === 'ok' ? null : sensor.status_label,
+    temperature: room.temperature_c,
+    setpoint: room.setpoint?.temperature_c,
+    windowOpen: sensor?.window_open === true,
+    windowByTemperature: sensor?.window_open_by_temperature,
+    windowAlarm: sensor?.window_alarm,
+    modeCode: room.operating_mode?.code,
+    modeLabel: room.operating_mode?.label,
+    wouldHeat: room.decision?.would_heat ?? null,
+  });
 }
 
 /** Zeile unter der Ist-Temperatur. Wohnungssicht und veralteter Wert: neutraler Hinweis statt
  *  Gerätezustand. Sonst wie bisher: Alter der Messung bzw. der Zustand des Fühlers. */
 export function measurementLine(room: Room, tenant = false): { text: string; problem: boolean } {
+  const stage = room.emergency?.stage;
+  if (stage === 'notbetrieb') return { text: 'Kein aktueller Wert (Notbetrieb)', problem: true };
+  if (stage === 'ersatzquelle') return { text: `Ersatz misst (${formatAge(room.measured_age_seconds)})`, problem: true };
+  if (stage === 'rueckkehrpruefung') {
+    return { text: `Fühler wieder da, wird geprüft (${formatAge(room.measured_age_seconds)})`, problem: true };
+  }
   if (room.temperature_c === null) return { text: room.sensor.status_label, problem: true };
   if (tenant && room.measurement_stale) {
     return { text: `${STALE_MEASUREMENT_NOTICE} (${formatAge(room.measured_age_seconds)})`, problem: false };
@@ -173,7 +187,8 @@ export function filterRooms(rooms: readonly Room[], query: string, filter: RoomF
     const status = roomStatus(room);
     switch (filter) {
       case 'heating':
-        return status.kind === 'heating';
+        // Ohne Notfallstufe gelesen: Ein Raum auf Ersatzfühler heizt weiter.
+        return roomStatus({ ...room, emergency: null }).kind === 'heating';
       case 'override':
         return room.override !== null;
       case 'attention':
@@ -338,7 +353,7 @@ export function toFailure(error: unknown, mode: 'read' | 'write' = 'write'): Fai
     if (error.status === 404) return { ...base, kind: 'not_found' };
     if (error.status === 409) return { ...base, kind: 'conflict' };
     if (error.status === 422) return { ...base, kind: 'validation' };
-    return { ...base, kind: 'server', message: error.message || `Der Server meldet einen Fehler (${error.status}).` };
+    return { ...base, kind: 'server', message: error.message || serverErrorText(error.status) };
   }
   return { kind: 'server', message: 'Unerwarteter Fehler.', field: null, code: null };
 }
@@ -352,4 +367,99 @@ export function isTemperatureField(field: string | null): boolean {
 /** Fehler, bei denen die Seite neu gelesen werden sollte (der Zustand hat sich geändert). */
 export function shouldReload(failure: Failure): boolean {
   return failure.kind === 'conflict' || failure.kind === 'not_found' || failure.kind === 'forbidden';
+}
+
+// -- Temperaturen je Modus: ein Speichern für den ganzen Block ------------------------------
+
+export interface ModeSetpointPlan {
+  /** Zu sendende Werte (Punkt als Dezimaltrenner), in der Reihenfolge der Modi. */
+  changes: { modeId: number; value: string }[];
+  /** Felder mit ungültiger Eingabe; ist eines dabei, wird nichts gesendet. */
+  invalid: { modeId: number; message: string }[];
+}
+
+/** Weicht der Entwurf eines Felds in „Temperaturen je Modus“ vom gespeicherten Wert ab?
+ *  Ungültige Eingaben zählen als Änderung (sie sind offen), ein leeres Feld ohne
+ *  gespeicherten Wert nicht. Daran hängt die Markierung offener Felder (Abnahme B3). */
+export function modeDraftChanged(stored: string | null, draft: string | undefined): boolean {
+  if (draft === undefined) return false;
+  if (draft.trim() === '') return stored !== null;
+  const parsed = parseTemperatureInput(draft);
+  return !parsed.ok || !sameTemperature(parsed.value, stored);
+}
+
+const listNames = (names: readonly string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : (names[0] ?? '');
+
+/** Teilfehler beim Speichern des Blocks: welche Modi ankamen und welche nicht. `unsaved` beginnt
+ *  mit dem fehlgeschlagenen; blieb dessen Antwort aus (`unclear`), ist sein Stand unbekannt. */
+export function partialSaveMessage(saved: readonly string[], unsaved: readonly string[], unclear: boolean): string {
+  const open = unclear ? unsaved.slice(1) : unsaved;
+  const parts = [`${listNames(saved)} gespeichert`];
+  if (unclear) parts.push(`${unsaved[0]} unklar`);
+  if (open.length) parts.push(`${listNames(open)} nicht`);
+  return `${parts.join(', ')}.`;
+}
+
+/** Sammelt die geänderten Felder des Blocks „Temperaturen je Modus“. Ein unverändert
+ *  zurückgetippter Wert wird nicht gesendet; bei einer ungültigen Eingabe bleibt `changes`
+ *  leer, damit nicht die Hälfte gespeichert wird (Karte 9FE0676D). */
+export function modeSetpointChanges(
+  modes: readonly ModeSetpoint[],
+  drafts: Readonly<Record<number, string | undefined>>,
+): ModeSetpointPlan {
+  const changes: ModeSetpointPlan['changes'] = [];
+  const invalid: ModeSetpointPlan['invalid'] = [];
+  for (const mode of modes) {
+    const draft = drafts[mode.mode_id];
+    if (draft === undefined) continue;
+    const parsed = parseTemperatureInput(draft);
+    if (!parsed.ok) invalid.push({ modeId: mode.mode_id, message: parsed.message });
+    else if (!sameTemperature(parsed.value, mode.temperature_c)) changes.push({ modeId: mode.mode_id, value: parsed.value });
+  }
+  return { changes: invalid.length ? [] : changes, invalid };
+}
+
+
+// -- Sensor und Regelentscheidung auf der Technik-Seite (UX U19) -------------------------------
+
+/** Meldet der Fühler nichts mehr, gilt für Sensor-Karte und Regelentscheidung dieselbe Aussage wie
+ *  im Notbetrieb-Hinweis: Der Gerätestatus „In Ordnung“ allein darf ihm nicht widersprechen. */
+function inEmergency(room: Room): boolean {
+  return room.emergency?.stage === 'notbetrieb';
+}
+
+const STAGE_SENSOR_TEXT: Record<string, string> = {
+  notbetrieb: 'Meldet keinen Wert (Notbetrieb)',
+  ersatzquelle: 'Meldet keinen Wert, Ersatz misst',
+  rueckkehrpruefung: 'Meldet wieder, wird geprüft',
+};
+
+/** Ist-Wert für die große Anzeige: Im Notbetrieb gibt es keinen aktuellen (der letzte gehört nicht
+ *  als Zahl neben „Meldet keinen Wert“). Ersatzquelle und Rückkehrprüfung messen weiter. */
+export function istOf(room: Room): string | null {
+  return inEmergency(room) ? null : room.temperature_c;
+}
+
+export function sensorPanel(room: Room): { status: string; problem: boolean; stuck: 'ja' | 'nein' | null } {
+  const staged = room.emergency ? STAGE_SENSOR_TEXT[room.emergency.stage] : undefined;
+  if (staged) return { status: staged, problem: true, stuck: null };
+  const ok = room.sensor.status_code === 'ok';
+  return { status: room.sensor.status_label, problem: !ok, stuck: room.sensor.stuck ? 'ja' : 'nein' };
+}
+
+export function decisionPanel(room: Room): { result: string; reason: string; decidedAt: string } | null {
+  if (!room.decision) return null;
+  if (inEmergency(room)) {
+    return {
+      result: 'Feste Schaltzeiten statt Sollwert',
+      reason: 'Notbetrieb: Ohne Messwert wird nicht nach dem Sollwert geregelt.',
+      decidedAt: room.decision.decided_at,
+    };
+  }
+  return {
+    result: room.decision.would_heat ? 'Heizanforderung' : 'Keine Heizanforderung',
+    reason: room.decision.reason,
+    decidedAt: room.decision.decided_at,
+  };
 }

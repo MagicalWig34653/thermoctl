@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="416" viewBox="0 0 900 416" font-family="Inter, 'Helvetica Neue', Arial, sans-serif">
+<rect width="900" height="380" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#38424f"/></marker></defs>
+<text x="450" y="28" font-size="18" font-weight="600" fill="#14181d" text-anchor="middle">Weg B: Panel direkt an thermoctl über MQTT</text>
+<rect x="20" y="70" width="190" height="250" rx="14" fill="#eef3fb" stroke="#2f6fde" stroke-width="2"/>
+<text x="115" y="98" font-size="16" font-weight="700" fill="#14181d" text-anchor="middle">Wand-Panel</text>
+<text x="115" y="120" font-size="13" fill="#55606d" text-anchor="middle">ESPHome + LVGL</text>
+<text x="115" y="142" font-size="13" fill="#55606d" text-anchor="middle">Konto panel-7f3a</text>
+<text x="115" y="186" font-size="13" fill="#14181d" text-anchor="middle">Panel-WLAN (e) Dongle Max</text>
+<text x="115" y="206" font-size="13" fill="#14181d" text-anchor="middle">Rückfall (a) USB-Stick</text>
+<rect x="355" y="70" width="190" height="250" rx="14" fill="#f4f5f7" stroke="#38424f" stroke-width="2"/>
+<text x="450" y="98" font-size="16" font-weight="700" fill="#14181d" text-anchor="middle">Mosquitto</text>
+<text x="450" y="120" font-size="13" fill="#55606d" text-anchor="middle">172.16.0.1:8883, TLS</text>
+<text x="450" y="160" font-size="13" fill="#14181d" text-anchor="middle">Sperre 1: Konto je Panel,</text>
+<text x="450" y="178" font-size="13" fill="#14181d" text-anchor="middle">Schreiben nur unter</text>
+<text x="450" y="196" font-size="13" fill="#14181d" text-anchor="middle">thermoctl/panel/%u/…,</text>
+<text x="450" y="214" font-size="13" fill="#14181d" text-anchor="middle">Lesen nur eigene Räume</text>
+<rect x="690" y="70" width="190" height="250" rx="14" fill="#fff4ec" stroke="#c2530a" stroke-width="2"/>
+<text x="785" y="98" font-size="16" font-weight="700" fill="#14181d" text-anchor="middle">thermoctl</text>
+<text x="785" y="120" font-size="13" fill="#55606d" text-anchor="middle">Adapter „panel“ (neu)</text>
+<text x="785" y="160" font-size="13" fill="#14181d" text-anchor="middle">Sperre 2: Token-Rechte</text>
+<text x="785" y="178" font-size="13" fill="#14181d" text-anchor="middle">je Zone wie /kiosk-api</text>
+<text x="785" y="214" font-size="13" fill="#14181d" text-anchor="middle">set_setpoint · boost ·</text>
+<text x="785" y="232" font-size="13" fill="#14181d" text-anchor="middle">cancel_override (vorhanden)</text>
+<line x1="212" y1="250" x2="351" y2="250" stroke="#38424f" stroke-width="2" marker-end="url(#a)"/>
+<text x="282" y="242" font-size="11.5" fill="#14181d" text-anchor="middle">Befehl (3 Arten)</text>
+<line x1="549" y1="250" x2="686" y2="250" stroke="#38424f" stroke-width="2" marker-end="url(#a)"/>
+<text x="618" y="242" font-size="11.5" fill="#14181d" text-anchor="middle">mit Kennung im Topic</text>
+<line x1="686" y1="290" x2="549" y2="290" stroke="#38424f" stroke-width="2" marker-end="url(#a)"/>
+<text x="618" y="308" font-size="11.5" fill="#14181d" text-anchor="middle">Zustand · Konfig · Antwort</text>
+<line x1="351" y1="290" x2="212" y2="290" stroke="#38424f" stroke-width="2" marker-end="url(#a)"/>
+<text x="282" y="308" font-size="11.5" fill="#14181d" text-anchor="middle">nur eigene Räume</text>
+<text x="450" y="356" font-size="13" fill="#55606d" text-anchor="middle">Kein Befehl wird gepuffert oder behalten (retain). Die Regelung hängt nie am Panel.</text>
+<!--pruefen--><rect x="0" y="380" width="900" height="36" rx="0" fill="#ffffff"/><text x="12" y="403" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#14181d" font-weight="700" text-anchor="start">Hier prüfen: Datenweg: Das Panel liest Zustände und schreibt nur seine drei Befehle; thermoctl entscheidet.</text></svg>

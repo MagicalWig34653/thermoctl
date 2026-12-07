@@ -1,8 +1,9 @@
-from datetime import datetime, timedelta
+import threading
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +13,9 @@ from thermoctl.api.schemas import (
     BackupOffsetResponse,
     BoostResponse,
     ControlParametersResponse,
+    ControlProbeRequest,
+    ControlProbeResponse,
+    ControlProbeStatusResponse,
     ControlResponse,
     CreateMode,
     CreateOverride,
@@ -21,6 +25,7 @@ from thermoctl.api.schemas import (
     DeviceCommandResponse,
     DeviceResponse,
     EmergencyStateResponse,
+    HealthResponse,
     ModeResponse,
     MoveSchedulePoint,
     OverrideResponse,
@@ -129,7 +134,9 @@ from thermoctl.domain.zone_settings import (
     set_parameter,
 )
 from thermoctl.domain.zones import ZoneNameTaken, create_zone, delete_zone, update_zone
+from thermoctl.services import control_probe
 from thermoctl.services.emergency_state import zone_emergency_view
+from thermoctl.services.health_report import health_report
 
 router = APIRouter(prefix="/api/v1")
 
@@ -148,7 +155,7 @@ _bearer = HTTPBearer(auto_error=False, description="API-Token, ausgestellt unter
 
 
 def _token(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     access: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None,
 ) -> ApiToken:
     if access is None or access.scheme.lower() != "bearer":
@@ -179,7 +186,7 @@ def _token(
 
 
 def _principal(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     token: Annotated[ApiToken, Depends(_token)],
 ) -> Principal:
     return principal_for_token(session, token)
@@ -272,7 +279,7 @@ def _set_fault_notifications(
 
 @router.get("/zones", response_model=list[ZoneResponse])
 def zones(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> list[Zone]:
     return visible_zones(session, principal, "zone.read")
@@ -281,7 +288,7 @@ def zones(
 @router.get("/zones/{zone_id}", response_model=ZoneResponse)
 def zone(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> Zone:
     return _visible_zone(session, principal, zone_id)
@@ -290,7 +297,7 @@ def zone(
 @router.post("/zones", response_model=ZoneResponse, status_code=status.HTTP_201_CREATED)
 def create_zone_view(
     data: WriteZone,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> Zone:
     _permission(principal, "zone.manage")
@@ -311,7 +318,7 @@ def create_zone_view(
 def save_zone(
     zone_id: int,
     data: WriteZone,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> Zone:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -332,7 +339,7 @@ def save_zone(
 @router.delete("/zones/{zone_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_zone(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> Response:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -343,7 +350,7 @@ def remove_zone(
 
 @router.get("/modes", response_model=list[ModeResponse])
 def modes(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> list[SetpointMode]:
     _mode_access(session, principal)
@@ -355,7 +362,7 @@ def modes(
 @router.post("/modes", response_model=ModeResponse, status_code=status.HTTP_201_CREATED)
 def create_mode_view(
     data: CreateMode,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> SetpointMode:
     _permission(principal, "mode.manage")
@@ -387,7 +394,7 @@ def _setpoint_responses(session: Session, zone_id: int) -> list[SetpointResponse
 @router.get("/zones/{zone_id}/setpoints", response_model=list[SetpointResponse])
 def setpoints(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> list[SetpointResponse]:
     _visible_zone(session, principal, zone_id)
@@ -398,7 +405,7 @@ def setpoints(
 def save_setpoints(
     zone_id: int,
     data: WriteSetpoints,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> list[SetpointResponse]:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -433,7 +440,7 @@ def _schedule_responses(session: Session, zone_id: int) -> list[SchedulePointRes
 @router.get("/zones/{zone_id}/schedule", response_model=list[SchedulePointResponse])
 def schedule(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> list[SchedulePointResponse]:
     _visible_zone(session, principal, zone_id)
@@ -448,7 +455,7 @@ def schedule(
 def create_schedule_point_view(
     zone_id: int,
     data: CreateSchedulePoint,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> SchedulePointResponse:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -481,7 +488,7 @@ def create_schedule_point_view(
 def remove_schedule_point(
     zone_id: int,
     point_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> Response:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -498,7 +505,7 @@ def remove_schedule_point(
 @router.get("/zones/{zone_id}/parameters", response_model=ControlParametersResponse)
 def parameter(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ControlParametersResponse:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -509,7 +516,7 @@ def parameter(
 def save_parameter(
     zone_id: int,
     data: WriteControlParameters,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ControlParametersResponse:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -531,7 +538,7 @@ def save_single_parameter(
     zone_id: int,
     name: str,
     data: WriteParameter,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ControlParametersResponse:
     """Sets **one** control parameter and leaves the rest as they are.
@@ -571,7 +578,7 @@ def save_single_parameter(
 )
 def boost(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> BoostResponse:
     """Pulls the next switch forward.
@@ -604,7 +611,7 @@ def boost(
 
 @router.get("/devices", response_model=list[DeviceResponse])
 def devices(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> list[DeviceResponse]:
     require(principal, "device.read")
@@ -654,7 +661,7 @@ def devices(
 
 @router.get("/device-commands", response_model=list[DeviceCommandResponse])
 def device_commands(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
     zone: str | None = None,
     from_at: datetime | None = None,
@@ -710,7 +717,7 @@ def device_commands(
 )
 def zone_emergency_state(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> EmergencyStateResponse:
     """Read-only Notbetrieb state of one zone (Auftrag 8b item 3).
@@ -779,7 +786,7 @@ def zone_emergency_state(
 @router.get("/zones/{zone_id}/state", response_model=ZoneStateResponse)
 def zone_state(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ZoneStateResponse:
     _visible_zone(session, principal, zone_id)
@@ -828,7 +835,7 @@ def ich(
 def override_zone(
     zone_id: int,
     data: CreateOverride,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> object:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -866,7 +873,7 @@ def override_zone(
 @router.delete("/zones/{zone_id}/override", status_code=status.HTTP_204_NO_CONTENT)
 def delete_override(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> Response:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -887,7 +894,7 @@ def delete_override(
 
 @router.get("/vacation", response_model=VacationResponse | None)
 def get_vacation(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> object:
     _permission(principal, "zone.read")
@@ -899,7 +906,7 @@ def get_vacation(
 )
 def post_vacation(
     data: CreateVacation,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> object:
     _permission(principal, "vacation.manage")
@@ -921,7 +928,7 @@ def post_vacation(
 
 @router.delete("/vacation", status_code=status.HTTP_204_NO_CONTENT)
 def delete_vacation(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> Response:
     _permission(principal, "vacation.manage")
@@ -947,9 +954,82 @@ def _control_response(session: Session) -> ControlResponse:
     )
 
 
+@router.get("/health", response_model=HealthResponse)
+def health(
+    request: Request,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> object:
+    # Its own plant-wide permission, so the monitoring agent needs no `zone.read`.
+    _permission(principal, "health.read")
+    state = request.app.state
+    return health_report(
+        session,
+        bridge_reachable=getattr(state, "bridge_reachable", None),
+        bridge_down_since=getattr(state, "bridge_down_since", None),
+    )
+
+
+# Serializes probe starts within this process (see `control_probe_start`).
+_PROBE_START = threading.Lock()
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    # Stored naive in UTC; the fleet agent's protocol needs an explicit offset.
+    return None if value is None else value.replace(tzinfo=UTC)
+
+
+@router.post("/control-probe", response_model=ControlProbeResponse)
+def control_probe_start(
+    data: ControlProbeRequest,
+    request: Request,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> ControlProbeResponse:
+    """Stellprobe aus der Ferne (Karte E5305D78): one output on for at most five
+    minutes, then back to control. Its own plant-wide permission `control.probe`, held
+    by the fleet agent's token; every rule is in `domain/control_probe.py`. A refusal
+    is an answer (200, `accepted=false`), not an error: the caller passes it on."""
+    _permission(principal, "control.probe")
+    # Check, record and commit in one go: two callers at once would otherwise both see
+    # "no probe running". The settings row lock covers several processes on MariaDB;
+    # this lock covers the one process, and SQLite, which has no row lock.
+    with _PROBE_START:
+        result = control_probe.start_probe(
+            session,
+            output=data.output,
+            person=data.person,
+            grant_id=data.grant_id,
+            now=utcnow(),
+            # The bolt built at process start: "armed, restart missing" is still the dry run.
+            sending_allowed=bool(getattr(request.app.state, "sending_allowed", False)),
+            user_id=principal.user_id,
+            token_id=principal.token_id,
+        )
+        session.commit()
+    return ControlProbeResponse(
+        accepted=result.accepted, rejection=result.rejection, ends_at=_as_utc(result.ends_at)
+    )
+
+
+@router.get("/control-probe", response_model=ControlProbeStatusResponse)
+def control_probe_state(
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> ControlProbeStatusResponse:
+    _permission(principal, "control.probe")
+    status_now = control_probe.probe_status(session, utcnow())
+    return ControlProbeStatusResponse(
+        outputs=status_now.outputs,
+        active_output=status_now.active_output,
+        active_until=_as_utc(status_now.active_until),
+        last_switch=status_now.last_switch,
+    )
+
+
 @router.get("/control", response_model=ControlResponse)
 def control(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ControlResponse:
     # Whoever may see the plant may read this: nobody should have to guess "is this
@@ -961,7 +1041,7 @@ def control(
 @router.put("/control/armed", response_model=ControlResponse)
 def control_set_armed(
     data: SetArmed,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ControlResponse:
     """Flips the bolt that the database holds.
@@ -990,7 +1070,7 @@ def control_set_armed(
 @router.put("/control/defaults", response_model=ControlResponse)
 def control_defaults(
     data: WriteControl,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ControlResponse:
     _permission(principal, "setting.manage")
@@ -1012,7 +1092,7 @@ def control_defaults(
 @router.put("/control/solar-location", response_model=ControlResponse)
 def control_solar_location(
     data: WriteSolarLocation,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ControlResponse:
     """Switch and location for the solar forecast.
@@ -1078,7 +1158,7 @@ def _sensor_failure_defaults_response(session: Session) -> SensorFailureDefaults
 
 @router.get("/control/sensor-failure-defaults", response_model=SensorFailureDefaultsResponse)
 def sensor_failure_defaults_view(
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> SensorFailureDefaultsResponse:
     _permission(principal, "zone.read")
@@ -1088,7 +1168,7 @@ def sensor_failure_defaults_view(
 @router.put("/control/sensor-failure-defaults", response_model=SensorFailureDefaultsResponse)
 def save_sensor_failure_defaults_view(
     data: WriteSensorFailureDefaults,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> SensorFailureDefaultsResponse:
     _permission(principal, "setting.manage")
@@ -1144,7 +1224,7 @@ def _zone_sensor_failure_response(session: Session, zone: Zone) -> ZoneSensorFai
 @router.get("/zones/{zone_id}/sensor-failure", response_model=ZoneSensorFailureResponse)
 def zone_sensor_failure_view(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ZoneSensorFailureResponse:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -1156,7 +1236,7 @@ def zone_sensor_failure_view(
 def save_zone_sensor_failure_view(
     zone_id: int,
     data: WriteZoneSensorFailure,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> ZoneSensorFailureResponse:
     zone_obj = _visible_zone(session, principal, zone_id)
@@ -1204,7 +1284,7 @@ def reposition_schedule_point(
     zone_id: int,
     point_id: int,
     data: MoveSchedulePoint,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> SchedulePointResponse:
     """Moves a point to a different time -- the counterpart to dragging it in the week
@@ -1266,7 +1346,7 @@ def _pi_intervention_error(exc: pi_intervention.PiInterventionError) -> HTTPExce
 @router.get("/zones/{zone_id}/pi-state", response_model=PiStateResponse)
 def read_zone_pi_state(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> PiStateResponse:
     """I-Anteil des PI-Reglers (`zone.read`, nur Anlagensicht)."""
@@ -1281,7 +1361,7 @@ def read_zone_pi_state(
 @router.post("/zones/{zone_id}/pi-state/reset", response_model=PiStateResponse)
 def reset_zone_pi_integral(
     zone_id: int,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> PiStateResponse:
     """„I zurücksetzen“ vormerken (`zone.manage`, nur Anlagensicht); wirkt im nächsten Zyklus."""
@@ -1299,7 +1379,7 @@ def reset_zone_pi_integral(
 def set_zone_pi_integral(
     zone_id: int,
     data: WritePiIntegral,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(_principal)],
 ) -> PiStateResponse:
     """„I setzen“ vormerken (0 bis 1; `zone.manage`, nur Anlagensicht); wirkt im nächsten Zyklus."""

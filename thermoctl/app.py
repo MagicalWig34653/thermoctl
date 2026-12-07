@@ -45,6 +45,7 @@ from thermoctl.domain.modes import DomainError, update_setpoints
 from thermoctl.domain.remote_control import (
     RemoteControlError,
     boost,
+    refuse_if_locked,
     set_setpoint,
     set_temporary_setpoint,
 )
@@ -56,7 +57,7 @@ from thermoctl.domain.zone_settings import (
     set_parameter,
 )
 from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
-from thermoctl.integrations.actuators import control_armed_at_startup
+from thermoctl.integrations.actuators import MqttPublisher, control_armed_at_startup
 from thermoctl.integrations.forecast import ForecastCache
 from thermoctl.integrations.meross import UrllibJsonTransport
 from thermoctl.integrations.mqtt.client import MqttClient
@@ -81,11 +82,12 @@ from thermoctl.services.fault_dispatch import (
     audit_notice,
 )
 from thermoctl.services.gateway_health import GatewayHealth
-from thermoctl.services.ingest import process_message
+from thermoctl.services.ingest import process_message, reporting_device_id
 from thermoctl.services.meross_session import MerossSessionCache
 from thermoctl.services.publishing import (
     PublicationState,
     _send_zone_state,
+    send_display_values_on_report,
 )
 from thermoctl.services.shadow_loop import _shadow_loop, _shadow_loop_needed
 from thermoctl.services.zigbee_snapshot import scan_for_fleet, write_fleet_snapshot
@@ -182,6 +184,9 @@ def _apply(session: Session, zone: Zone, command: Command) -> None:
         # to cancel is not a rejected command.
         cancel_override(session, zone)
     elif command.kind == "mode" and command.mode_id and command.temperature is not None:
+        # Auch das Rad je Modus gehört zur Sperre: in Aus und Notbetrieb schreibt von außen
+        # keine Temperatur (`adjustment_lock`).
+        refuse_if_locked(session, zone)
         update_setpoints(
             session, zone, {command.mode_id: command.temperature},
             user_id=None, source="system",
@@ -313,6 +318,10 @@ async def _process_mqtt_message(
         if reachable is not None:
             notice = bridge_notice(app.state.bridge_reachable, reachable)
             app.state.bridge_reachable = reachable
+            if reachable:
+                app.state.bridge_down_since = None
+            elif getattr(app.state, "bridge_down_since", None) is None:
+                app.state.bridge_down_since = received_at
             if health is not None:
                 health.coordinator_changed(reachable)
     notify = await run_sql(
@@ -321,6 +330,12 @@ async def _process_mqtt_message(
         device_names=settings.z2m_external_devices if external else None,
         device_prefix=settings.external_zigbee_device_prefix() if external else "",
     )
+    if (
+        trimmed.kind == MessageKind.DEVICE_STATE
+        and trimmed.device_name is not None
+        and not external
+    ):
+        await _send_display_values(app, trimmed.device_name, base, received_at)
     if notice is not None and notify:
         await deliver(app.state.session_factory, settings, notice)
 
@@ -340,6 +355,33 @@ def _ingest_transaction(
         setting_row = session.get(Setting, 1)
         audit_notice(session, notice, setting_row)
         return setting_row is None or notice_enabled(notice.kind, setting_row)
+
+
+async def _send_display_values(app: FastAPI, name: str, base: str, now: datetime) -> None:
+    """Ein Gerät hat sich gemeldet, ist also wach: offene Anzeigewerte jetzt senden.
+
+    Für Batteriegeräte mit Anzeige (SONOFF SNZB-02UL); die Regeln stehen in
+    `send_display_values_on_report`. Nur am eigenen Zigbee2MQTT: ein externes nimmt von
+    thermoctl nur Schaltbefehle an (`MqttClient.publishing`). Nur die führende Instanz
+    sendet, wie im Regeltakt.
+    """
+    publisher = getattr(app.state, "publisher", None)
+    state: PublicationState | None = getattr(app.state, "publication_state", None)
+    if publisher is None or state is None:
+        return
+    factory = app.state.session_factory
+    await run_database(lambda: _display_transaction(factory, publisher, state, name, base, now))
+
+
+async def _display_transaction(
+    factory: sessionmaker[Session], publisher: MqttPublisher, state: PublicationState,
+    name: str, base: str, now: datetime,
+) -> None:
+    with session_scope(factory) as session:
+        device_id = reporting_device_id(session, name)
+        if device_id is None or not cluster.is_leader(session, holder=cluster.instance_id()):
+            return
+        await send_display_values_on_report(session, publisher, state, base, device_id, now)
 
 
 def _unused_setup_token_exists(session: Session) -> bool:
@@ -417,6 +459,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.gateway_health = health
     app.state.bridge_reachable = None
+    app.state.bridge_down_since = None
     app.state.publisher = None
     app.state.external_zigbee = None
     app.state.publication_state = PublicationState()
@@ -484,6 +527,7 @@ async def _background_lifespan(
     if settings.z2m_external_host is not None:
         def reset_bridge_reachability() -> None:
             app.state.bridge_reachable = None
+            app.state.bridge_down_since = None
             if health is not None:
                 health.broker_disconnected(carries_coordinator=True)
 

@@ -2,7 +2,12 @@
 
 from decimal import Decimal
 
-from thermoctl.domain.number_text import difference_text, percent_text, temperature_text
+from thermoctl.domain.number_text import (
+    difference_text,
+    humidity_text,
+    percent_text,
+    temperature_text,
+)
 
 
 def test_physical_values_round_and_use_decimal_comma_with_unit_spacing() -> None:
@@ -16,3 +21,8 @@ def test_negative_values_keep_sign_except_when_the_rounded_value_is_zero() -> No
     assert difference_text(Decimal("-0.126")) == "-0,13 K"
     assert difference_text(Decimal("-0.004")) == "0,00 K"
     assert percent_text(Decimal("-0.04")) == "0,0 %"
+
+
+def test_humidity_is_shown_in_whole_percent_like_the_display_does() -> None:
+    assert humidity_text(Decimal("47.7")) == "48 %"
+    assert humidity_text(Decimal("47.2")) == "47 %"

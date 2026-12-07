@@ -178,7 +178,7 @@ async def fetch_devices(
     for why reusing its HTTP session, not just sharing its backoff, is what matters
     here.
     """
-    # Written as an explicit narrowing check, not `credentials_configured(settings)`:
+    # Written as an explicit narrowing check, not `meross_credentials_configured(settings)`:
     # mypy cannot follow a boolean helper's implication that both fields below are set,
     # and `sign_in` needs both narrowed to `str`, not `str | None`.
     if settings.meross_email is None or settings.meross_password is None:

@@ -5,11 +5,15 @@
   import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import { Switch } from '$lib/components/ui/switch';
-  import { formatCelsius, formatTemperature, parseTemperatureInput } from '$lib/rooms/decimal';
+  import { formatCelsius, formatTemperature, hasTemperature, parseTemperatureInput } from '$lib/rooms/decimal';
   import {
     formatAge,
     formatInstant,
     isTemperatureField,
+    istOf,
+    modeDraftChanged,
+    modeSetpointChanges,
+    partialSaveMessage,
     measurementLine,
     plannedDiffers,
     roomActionsUi,
@@ -19,6 +23,8 @@
     virtualWindowNotice,
     windowStatusLabel,
     type Failure,
+    decisionPanel,
+    sensorPanel,
   } from '$lib/rooms/logic';
   import { createResource } from '$lib/rooms/resource.svelte';
   import type { OverrideEnd, Rooms, RoomDetail } from '$lib/rooms/types';
@@ -144,21 +150,63 @@
     if (ok) askReplace = false;
   }
 
-  // Modus-Sollwerte
+  // Modus-Sollwerte: ein Speichern für den ganzen Block, „Entfernen“ je Modus sofort
   let drafts = $state<Record<number, string | undefined>>({});
   const modeText = (modeId: number, stored: string | null) => drafts[modeId] ?? (stored === null ? '' : formatTemperature(stored));
-  async function saveMode(modeId: number, remove: boolean) {
-    const scope = `mode-${modeId}`;
-    let value: string | null = null;
-    if (!remove) {
-      const parsed = parseTemperatureInput(drafts[modeId] ?? '');
-      if (!parsed.ok) {
-        errors[scope] = { kind: 'validation', message: parsed.message, field: 'temperature_c', code: null };
-        return;
-      }
-      value = parsed.value;
+  // Offen ist, was vom gespeicherten Wert abweicht; daran hängen die Markierung am Feld,
+  // der Hinweis neben „Speichern“ und ob der Knopf frei ist.
+  const openModes = $derived(room ? room.modes.filter((m) => modeDraftChanged(m.temperature_c, drafts[m.mode_id])).length : 0);
+  const modesDirty = $derived(openModes > 0);
+  const modeSetpoint = (modeId: number, value: string | null) =>
+    api.put<RoomDetail>(`${base}/modes/${modeId}/setpoint`, { temperature_c: value });
+
+  async function saveModes(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy !== null || !room) return;
+    clear('modes');
+    for (const mode of room.modes) clear(`mode-${mode.mode_id}`);
+    const plan = modeSetpointChanges(room.modes, drafts);
+    for (const bad of plan.invalid) {
+      errors[`mode-${bad.modeId}`] = { kind: 'validation', message: bad.message, field: 'temperature_c', code: null };
     }
-    const ok = await run(scope, () => api.put<RoomDetail>(`${base}/modes/${modeId}/setpoint`, { temperature_c: value }), remove ? 'Temperatur entfernt.' : 'Gespeichert.');
+    if (plan.invalid.length) return;
+    if (!plan.changes.length) {
+      drafts = {};
+      return;
+    }
+    // Nacheinander (SQLite, siehe loadPage); beim ersten Fehler bleibt der Rest als Entwurf stehen.
+    busy = 'modes';
+    let saved = 0;
+    try {
+      for (const change of plan.changes) {
+        try {
+          const detail = await modeSetpoint(change.modeId, change.value);
+          if (page.data) page.adopt({ ...page.data, detail });
+          drafts[change.modeId] = undefined;
+          saved += 1;
+        } catch (error) {
+          const failure = toFailure(error);
+          errors[`mode-${change.modeId}`] = failure;
+          if (saved) {
+            const names = plan.changes.map((c) => room!.modes.find((m) => m.mode_id === c.modeId)!.name);
+            const message = partialSaveMessage(names.slice(0, saved), names.slice(saved), failure.kind === 'network');
+            errors['modes'] = { ...failure, message };
+          }
+          if (shouldReload(failure)) void page.refresh();
+          break;
+        }
+      }
+    } finally {
+      busy = null;
+    }
+    // Unverändert zurückgetippte Felder zählen nicht als offen.
+    if (saved === plan.changes.length) drafts = {};
+    if (saved === plan.changes.length) done['modes'] = saved === 1 ? 'Temperatur gespeichert.' : `${saved} Temperaturen gespeichert.`;
+  }
+
+  async function removeMode(modeId: number) {
+    clear('modes');
+    const ok = await run(`mode-${modeId}`, () => modeSetpoint(modeId, null), 'Temperatur entfernt.');
     if (ok) drafts[modeId] = undefined;
   }
 
@@ -230,7 +278,7 @@
   <header class="mb-4 flex flex-wrap items-center gap-3">
     <h1 class="m-0">{room.name}</h1>
     {#if status}
-      <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {status.attention ? 'bg-destructive/10 text-destructive' : 'bg-secondary'}">{status.label}</span>
+      <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {status.attention ? 'bg-destructive/10 text-destructive-ink' : 'bg-secondary'}">{status.label}</span>
     {/if}
     {#if ui.operatingMode.show}
       <span class="ml-auto flex gap-2">
@@ -276,8 +324,8 @@
         <div class="grid grid-cols-2 gap-4">
           <div>
             <div class="text-xs text-muted-foreground">Ist</div>
-            <div class="text-5xl leading-none font-semibold tracking-tight tabular-nums" data-testid="ist" aria-label={`Ist ${formatCelsius(room.temperature_c)}`}>
-              {formatTemperature(room.temperature_c)}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>
+            <div class="text-5xl leading-none font-semibold tracking-tight tabular-nums" data-testid="ist" aria-label={`Ist ${formatCelsius(istOf(room))}`}>
+              {formatTemperature(istOf(room))}{#if hasTemperature(istOf(room))}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>{/if}
             </div>
             <div class="mt-1 text-xs {line?.problem ? 'text-destructive' : 'text-muted-foreground'}" data-testid="measurement-line">
               {line?.text}
@@ -302,7 +350,7 @@
 
       {#if ui.step.show}
         <section class={card} aria-labelledby="step-title">
-          <h2 id="step-title" class="mb-3 flex items-center gap-1 text-base">Sollwert anpassen<HelpTip term="step" /></h2>
+          <div class="mb-3 flex items-center gap-1"><h2 id="step-title" class="m-0 text-base">Sollwert anpassen</h2><HelpTip term="step" /></div>
           <div class="flex items-center justify-center gap-4">
             <Button variant="outline" size="icon-lg" class="size-12" aria-label="Sollwert um ein halbes Grad senken" disabled={ui.step.disabled || busy !== null} onclick={() => step('down')}><Minus /></Button>
             <output class="min-w-24 text-center text-3xl font-semibold tabular-nums" aria-live="polite" data-testid="step-value">{formatTemperature(room.setpoint.temperature_c)}°</output>
@@ -318,7 +366,7 @@
 
       {#if ui.createOverride.show || ui.cancelOverride.show || room.override}
         <section class={card} aria-labelledby="override-title">
-          <h2 id="override-title" class="mb-3 flex items-center gap-1 text-base">Befristete Übersteuerung<HelpTip term="override" /></h2>
+          <div class="mb-3 flex items-center gap-1"><h2 id="override-title" class="m-0 text-base">Befristete Übersteuerung</h2><HelpTip term="override" /></div>
           {#if room.override}
             <p class="mb-3" data-testid="override-active">
               Läuft: <strong>{formatCelsius(room.override.temperature_c ?? room.setpoint.temperature_c)}</strong>
@@ -384,7 +432,7 @@
 
       {#if ui.jumpNext.show}
         <section class={card} aria-labelledby="next-title">
-          <h2 id="next-title" class="mb-2 flex items-center gap-1 text-base">Nächste Phase<HelpTip term="jump_next" /></h2>
+          <div class="mb-2 flex items-center gap-1"><h2 id="next-title" class="m-0 text-base">Nächste Phase</h2><HelpTip term="jump_next" /></div>
           {#if room.next_switch}
             <p class="mb-3" data-testid="next-switch">
               {formatInstant(room.next_switch.at, tz)}: {room.next_switch.mode_name ?? room.next_switch.reason}, {formatCelsius(room.next_switch.temperature_c)}.
@@ -409,7 +457,7 @@
 
       {#if ui.operatingMode.show}
         <section class={card} aria-labelledby="opmode-title">
-          <h2 id="opmode-title" class="mb-3 flex items-center gap-1 text-base">Betriebsart<HelpTip term="operating_mode" /></h2>
+          <div class="mb-3 flex items-center gap-1"><h2 id="opmode-title" class="m-0 text-base">Betriebsart</h2><HelpTip term="operating_mode" /></div>
           <div class="flex flex-wrap gap-2" role="group" aria-labelledby="opmode-title">
             {#each room.operating_modes as kind (kind.code)}
               <Button
@@ -455,27 +503,30 @@
     <div id="panel-tech" role="tabpanel" aria-labelledby="tab-tech" class="space-y-3 {view === 'control' ? 'hidden lg:block lg:space-y-3' : ''}">
       <details class={card} open>
         <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Sensor<HelpTip term="sensor" /></summary>
-        <dl class="mt-3 mb-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt class="text-muted-foreground">Status</dt><dd class="m-0">{tenantView && room.measurement_stale ? 'Möglicherweise nicht aktuell' : room.sensor.status_label}</dd>
+        <dl class="mt-3 mb-0 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm" data-testid="room-sensor">
+          <dt class="text-muted-foreground">Status</dt><dd class="m-0" data-problem={sensorPanel(room).problem}>{tenantView && room.measurement_stale ? 'Möglicherweise nicht aktuell' : sensorPanel(room).status}</dd>
           <dt class="text-muted-foreground">Gemessen</dt><dd class="m-0">{formatInstant(room.measured_at, tz)} ({formatAge(room.measured_age_seconds)})</dd>
           <dt class="text-muted-foreground">Fenster</dt><dd class="m-0">{windowStatusLabel(room.sensor)}</dd>
-          <dt class="text-muted-foreground">Messwert hängt</dt><dd class="m-0">{room.sensor.stuck ? 'ja' : 'nein'}</dd>
+          {#if sensorPanel(room).stuck !== null}<dt class="text-muted-foreground">Messwert hängt</dt><dd class="m-0">{sensorPanel(room).stuck}</dd>{/if}
         </dl>
       </details>
 
       <details class={card} open>
         <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Regelentscheidung<HelpTip term="decision" /></summary>
         {#if room.decision}
-          <dl class="mt-3 mb-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt class="text-muted-foreground flex items-center gap-1">Ergebnis<HelpTip term="heat_request" /></dt><dd class="m-0">{room.decision.would_heat ? 'Heizanforderung' : 'Keine Heizanforderung'}</dd>
-            <dt class="text-muted-foreground">Begründung</dt><dd class="m-0">{room.decision.reason}</dd>
-            <dt class="text-muted-foreground">Entschieden</dt><dd class="m-0">{formatInstant(room.decision.decided_at, tz)}</dd>
+          {@const verdict = decisionPanel(room)}
+          {#if verdict}
+          <dl class="mt-3 mb-0 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm" data-testid="room-decision">
+            <dt class="text-muted-foreground flex items-center gap-1">Ergebnis<HelpTip term="heat_request" /></dt><dd class="m-0">{verdict.result}</dd>
+            <dt class="text-muted-foreground">Begründung</dt><dd class="m-0">{verdict.reason}</dd>
+            <dt class="text-muted-foreground">Entschieden</dt><dd class="m-0">{formatInstant(verdict.decidedAt, tz)}</dd>
           </dl>
+          {/if}
         {:else}
           <p class="mt-3 mb-0 text-sm text-muted-foreground">Noch keine Entscheidung.</p>
         {/if}
         {#if room.emergency}
-          <div class="mt-3"><Notice tone="warn"><strong>{room.emergency.headline}</strong> {room.emergency.detail}</Notice></div>
+          <div class="mt-3"><Notice tone="warn"><strong class="block">{room.emergency.headline}</strong> {room.emergency.detail}</Notice></div>
         {/if}
       </details>
 
@@ -494,46 +545,51 @@
 
       <details class={card} open>
         <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Temperaturen je Modus<HelpTip term="mode_setpoints" /></summary>
-        <ul class="mt-3 mb-0 list-none space-y-3 p-0">
-          {#each room.modes as mode (mode.mode_id)}
-            {@const scope = `mode-${mode.mode_id}`}
-            <li>
-              <form
-                class="flex flex-wrap items-center gap-2"
-                onsubmit={(e) => {
-                  e.preventDefault();
-                  void saveMode(mode.mode_id, false);
-                }}
-                novalidate
-              >
-                <label for={`m-${mode.mode_id}`} class="min-w-20 flex-1 text-sm {mode.is_current ? 'font-semibold' : ''}">{mode.name}{mode.is_current ? ' (aktiv)' : ''}</label>
-                {#if ui.modeSetpoints.show}
-                  <input
-                    id={`m-${mode.mode_id}`}
-                    class="h-10 w-24 rounded-lg border bg-background px-3 text-sm aria-[invalid=true]:border-destructive"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    placeholder="—"
-                    value={modeText(mode.mode_id, mode.temperature_c)}
-                    oninput={(e) => (drafts[mode.mode_id] = e.currentTarget.value)}
-                    aria-invalid={fieldInvalid(scope, 'temperature_c')}
-                  />
-                  <span class="text-sm text-muted-foreground">°C</span>
-                  <span class="flex w-[11.5rem] gap-1">
-                    <Button type="submit" size="sm" class="min-h-9" disabled={busy !== null || drafts[mode.mode_id] === undefined}>Speichern</Button>
-                    {#if mode.temperature_c !== null}
-                      <Button type="button" size="sm" variant="ghost" class="min-h-9" disabled={busy !== null} onclick={() => saveMode(mode.mode_id, true)}>Entfernen</Button>
-                    {/if}
-                  </span>
-                {:else}
-                  <span id={`m-${mode.mode_id}`} class="text-sm tabular-nums">{formatCelsius(mode.temperature_c)}</span>
-                {/if}
-              </form>
-              {#if errors[scope]}<div class="mt-2"><Notice tone="error">{errors[scope]!.message}</Notice></div>{/if}
-              {#if done[scope]}<div class="mt-2"><Notice tone="success">{done[scope]}</Notice></div>{/if}
-            </li>
-          {/each}
-        </ul>
+        <form class="mt-3" onsubmit={saveModes} novalidate>
+          <ul class="m-0 list-none space-y-3 p-0">
+            {#each room.modes as mode (mode.mode_id)}
+              {@const scope = `mode-${mode.mode_id}`}
+              <li>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for={`m-${mode.mode_id}`} class="min-w-20 flex-1 text-sm {mode.is_current ? 'font-semibold' : ''}">{mode.name}{mode.is_current ? ' (aktiv)' : ''}</label>
+                  {#if ui.modeSetpoints.show}
+                    <!-- Ein Fehler hat Vorrang: ein ungültiges Feld trägt den roten Rahmen, nicht die Markierung „geändert“. -->
+                    <input
+                      id={`m-${mode.mode_id}`}
+                      class="h-10 w-24 rounded-lg border bg-background px-3 text-sm data-[changed=true]:border-2 data-[changed=true]:border-brand-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-destructive"
+                      data-changed={!fieldInvalid(scope, 'temperature_c') && modeDraftChanged(mode.temperature_c, drafts[mode.mode_id])}
+                      inputmode="decimal"
+                      autocomplete="off"
+                      placeholder="—"
+                      value={modeText(mode.mode_id, mode.temperature_c)}
+                      oninput={(e) => { drafts[mode.mode_id] = e.currentTarget.value; done['modes'] = undefined; clear('modes'); }}
+                      aria-invalid={fieldInvalid(scope, 'temperature_c')}
+                    />
+                    <span class="text-sm text-muted-foreground">°C</span>
+                    <!-- Feste Breite: die Eingabefelder stehen untereinander, auch ohne „Entfernen“. -->
+                    <span class="flex w-20 justify-start">
+                      {#if mode.temperature_c !== null}
+                        <Button type="button" size="sm" variant="link" class="min-h-9 px-1 text-brand-ink" disabled={busy !== null} aria-label={`Temperatur für ${mode.name} entfernen`} onclick={() => removeMode(mode.mode_id)}>Entfernen</Button>
+                      {/if}
+                    </span>
+                  {:else}
+                    <span id={`m-${mode.mode_id}`} class="text-sm tabular-nums">{formatCelsius(mode.temperature_c)}</span>
+                  {/if}
+                </div>
+                {#if errors[scope]}<div class="mt-2"><Notice tone="error">{errors[scope]!.message}</Notice></div>{/if}
+                {#if done[scope]}<div class="mt-2"><Notice tone="success">{done[scope]}</Notice></div>{/if}
+              </li>
+            {/each}
+          </ul>
+          {#if ui.modeSetpoints.show}
+            <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+              {#if errors['modes']}<div class="mr-auto"><Notice tone="error">{errors['modes'].message}</Notice></div>
+              {:else if done['modes']}<div class="mr-auto"><Notice tone="success">{done['modes']}</Notice></div>
+              {:else if openModes}<p class="m-0 mr-auto text-sm text-muted-foreground" data-testid="modes-open">{openModes === 1 ? '1 Änderung noch nicht gespeichert' : `${openModes} Änderungen noch nicht gespeichert`}</p>{/if}
+              <Button type="submit" size="sm" class="min-h-9" disabled={busy !== null || !modesDirty}>Speichern</Button>
+            </div>
+          {/if}
+        </form>
       </details>
 
       <RoomTechnik zoneId={room.id} />

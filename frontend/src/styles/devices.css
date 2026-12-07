@@ -99,6 +99,15 @@
 .dm-kind-command { --dm-c: var(--dm-kind-command); }
 .dm-kind-unknown { --dm-c: var(--dm-kind-unknown); }
 .dm-wire { stroke: var(--dm-c, var(--dm-kind-unknown)); }
+/* Nachzeichnung über den Kacheln: nur dort zu sehen, wo die Linie sonst verdeckt wäre. */
+.dm-wire-ghost {
+  fill: none;
+  stroke: var(--dm-c, var(--dm-kind-unknown));
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.6;
+  pointer-events: none;
+}
 
 .dm-node {
   position: absolute;
@@ -390,6 +399,11 @@
   stroke-width: 4px;
   stroke-linejoin: round;
 }
+/* Deckende Fläche unter einer Beschriftung, in der Farbe des Seitengrunds (hell und dunkel). */
+.zg-label-bg {
+  fill: var(--background);
+  pointer-events: none;
+}
 .zg-link-hit {
   stroke: transparent;
   stroke-width: 22px;
@@ -405,8 +419,9 @@
 }
 
 /* Verschiebbarer Diagrammbereich: deutlicher Fokusring (Vordergrundfarbe, in hell und dunkel
-   mindestens 3:1 zum Grund) statt des blassen Standardrings. */
+   mindestens 3:1 zum Grund) statt des blassen Standardrings. Der Bereich reicht bis an den Rand der
+   Karte; der Ring liegt deshalb innen. */
 .zg-scroll:focus-visible {
   outline: 3px solid var(--foreground);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }

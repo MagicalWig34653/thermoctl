@@ -156,7 +156,7 @@ liest mit kurzem Zeitlimit eine UTF-8-JSON-Zeile. Der Dienst sendet die Zeile un
 nach Verbindungsaufbau und schließt die Verbindung. Das Beispiel zeigt den Zustand nach Ablauf des Fensters.
 
 ```json
-{"status":"healthy","checks":{"database":true,"cycles":true,"broker":true,"coordinator":true}}
+{"status":"healthy","checks":{"database":true,"integrity":true,"cycles":true,"broker":true,"coordinator":true}}
 ```
 
 Der Watchdog bestätigt ausschließlich bei `healthy`. `observing` bedeutet, dass die
@@ -174,6 +174,9 @@ Bestätigung. Der öffentliche HTTP-Check `/healthz` behält seinen bisherigen V
 - Die Datenbankrevision wird einmal pro Sekunde geprüft. Ein Ergebnis verfällt drei
   Sekunden nach Beginn seiner Abfrage. Auch fehlende Migrationsdateien, ein fehlender
   Versionsstempel oder mehrere Stempel verhindern die Bestätigung.
+- `integrity` ist `true`, sobald `PRAGMA quick_check` einmal je Start ohne Befund lief
+  (MariaDB: immer `true`). Ein Befund bleibt bis zum nächsten Start `false`; eine gesperrte
+  Datenbank wird jede Sekunde neu gefragt.
 - Jede konfigurierte MQTT-Verbindung zählt. Auf der ausgewählten Zigbee2MQTT-Quelle
   braucht es eine Online-Meldung auf `bridge/state` und eine frische, zur Transaktions-ID
   passende Antwort auf `health_check`. Der Dienst fragt alle zehn Sekunden an, eine
@@ -211,7 +214,7 @@ Es gibt drei Wege, das Problem zu lösen:
 
 **CI-Test für die Regel (neu):** Ein Job migriert eine DB mit dem Stand N und startet danach das Abbild des Vorgängers (N−1) mit Rauchtest. Bricht das, ist die Migration nicht rückfallfähig und muss in zwei Releases aufgeteilt oder als bewusste Ausnahme gekennzeichnet werden. Das ist ein E2E-Test im Sinne der Projektregeln, kein Einheitstest. Umgesetzt als CI-Job `vorgaenger` ([tools/vorgaenger_pruefung.py](../tools/vorgaenger_pruefung.py)); die Kennzeichnung einer bewussten Ausnahme ist `n_minus_1_ausnahme = "Begründung"` in der Migration.
 
-**Datenpunkt der DB:** SQLite-eigene konsistente Kopie bei laufendem Betrieb (Online-Backup oder `VACUUM INTO`), nicht ein Datei-Kopieren der Datenbank samt `-wal`/`-shm`. Aufbewahrung: die beiden jüngsten Datenpunkte (Größe der DB mal zwei, ein Posten im Platzplan). Wie die Kopie technisch gezogen wird (CLI-Befehl in thermoctl oder Watchdog-Aufruf), entscheidet die Umsetzung. Vorhanden ist heute **kein** solcher Befehl.
+**Datenpunkt der DB:** SQLite-eigene konsistente Kopie bei laufendem Betrieb (Online-Backup oder `VACUUM INTO`), nicht ein Datei-Kopieren der Datenbank samt `-wal`/`-shm`. Aufbewahrung: die beiden jüngsten Datenpunkte. Platzplan: bis zu dreimal die Größe der DB, weil beim Erstellen kurz drei Kopien liegen. Dazu kommt nach einer Wiederherstellung der ersetzte Stand, bis der nächste Datenpunkt gelingt oder die Kopplung freigegeben wird. Der Befehl prüft den freien Platz vorher. Der [Datenpunkt-Befehl](datenpunkt.md) verwendet das SQLite-Online-Backup und prüft die Kopie mit `integrity_check`. Für MariaDB zieht er einen konsistenten nativen Dump.
 
 **Entscheidung, wann der Datenpunkt zurückgespielt wird:** nur bei fehlgeschlagener Migration (DB nicht auf `head`, Integritätsprüfung schlägt an) oder wenn der Probestart eine Migration mit dem Merkmal „nicht rückwärtskompatibel“ ausgeführt hat und noch innerhalb des Beobachtungsfensters scheitert. Danach meldet der Watchdog, wie viele Minuten Daten verloren gingen. Außerhalb dieser Fälle bleibt die DB, wie sie ist.
 
@@ -429,18 +432,32 @@ Es gibt **keine** „IoT-Datenbank“, die besser passt: Die Speziallösungen si
 
 ### Fehlerfestigkeit von SQLite, fair bewertet
 
-- **Stromverlust:** Mit WAL und `synchronous=FULL` überstehen abgeschlossene Transaktionen einen Stromverlust, unvollständige verschwinden. `NORMAL` im WAL-Modus ist schneller, kann aber die jüngsten abgeschlossenen Transaktionen verlieren (die Datei bleibt konsistent). Im Projekt ist `journal_mode=WAL` und `busy_timeout` gesetzt ([engine.py](../thermoctl/db/engine.py)); ein ausdrückliches `synchronous` steht dort nicht, es gilt die Vorgabe der SQLite-Bibliothek (bei Standardbauweise FULL). **Die Vorgabe wird im Spike auf dem Gerät ausgelesen und als Ziel `FULL` festgeschrieben.**
+- **Stromverlust:** Mit WAL und `synchronous=FULL` überstehen abgeschlossene Transaktionen einen Stromverlust, unvollständige verschwinden. `NORMAL` im WAL-Modus ist schneller, kann aber die jüngsten abgeschlossenen Transaktionen verlieren (die Datei bleibt konsistent). Im Projekt ist das Profil festgeschrieben (`SQLITE_PROFILE` in [engine.py](../thermoctl/db/engine.py), siehe [Profil](#festgeschriebenes-profil)), darunter `synchronous=FULL` ausdrücklich je Verbindung.
 - **Verlässlichkeit der Garantie:** Sie gilt nur, wenn die eMMC `fsync` ehrlich beantwortet und der Schreibcache bei Stromverlust nicht verloren geht. Ein Modul mit Schreibcache ohne Pufferung kann gegen die Zusage verstoßen. Das ist **kein SQLite-Problem**, sondern eines der Speicherwahl, und es betrifft jede Datenbank. **Test: mindestens 50 Stromunterbrechungen unter Schreiblast mit anschließender `integrity_check`** (Teil der Abnahme).
 - **WAL und Datenpunkte:** Die Datei darf nur mit der eingebauten Sicherung (Online-Backup, `VACUUM INTO`) kopiert werden, nicht als Dateikopie samt `-wal`. Das steht schon im Abschnitt Datenkonsistenz.
-- **Checkpoints und Wachstum:** Ein begrenzter Checkpoint-Takt (`wal_autocheckpoint`, periodisches `TRUNCATE`) hält die WAL-Datei klein und die Schreiblast vorhersehbar.
+- **Checkpoints und Wachstum:** Ein begrenzter Checkpoint-Takt (`wal_autocheckpoint=1000`, rund 4 MiB) und `journal_size_limit` (WAL nach dem Checkpoint wieder auf 4 MiB) halten die WAL-Datei klein und die Schreiblast vorhersehbar. Ein periodisches `TRUNCATE` ist damit nicht nötig.
 - **Ein Schreiber:** Das passt zum Gateway. Die bestehende Regelschleife schreibt, die Weboberfläche liest überwiegend. Das `busy_timeout` fängt kurze Überschneidungen ab.
-- **Selbstprüfung:** `PRAGMA quick_check` beim Start des Probestarts und `integrity_check` im Datenpunkt. Ein beschädigter Stand löst die Wiederherstellung aus dem Datenpunkt aus (siehe Datenkonsistenz).
+- **Selbstprüfung:** `PRAGMA quick_check` beim Start des Probestarts (Prüfanschluss, `checks.integrity`) und `integrity_check` im Datenpunkt. Ein beschädigter Stand wird nicht bestätigt und löst die Wiederherstellung aus dem Datenpunkt aus (siehe Datenkonsistenz; Auslöser ist der Watchdog).
 - **Schreiblast:** Größte Hebel sind Aufbewahrungsfristen der Messreihen, gebündelte Schreibvorgänge und eine Seitengröße passend zur eMMC-Blockgröße. Das wird mit der Schreibvolumenmessung verbunden.
+
+### Festgeschriebenes Profil
+
+Umgesetzt am 2026-12-04 (Karte 4CAA4342). Gilt für jede Verbindung zu einer SQLite-Datei, in dieser Reihenfolge:
+
+| PRAGMA | Wert | Zweck |
+| --- | --- | --- |
+| `page_size` | 4096 | Schreibeinheit der eMMC. Wirkt nur vor der ersten Seite einer neuen Datei, deshalb vor WAL; 4096 ist auch die SQLite-Vorgabe. |
+| `journal_mode` | WAL | Leser blockieren den Schreiber nicht; Wiederherstellung nach Abbruch. |
+| `synchronous` | FULL | Abgeschlossene Transaktionen überstehen einen Stromverlust. |
+| `wal_autocheckpoint` | 1000 Seiten | Checkpoint-Takt, rund 4 MiB. |
+| `journal_size_limit` | 4 MiB | WAL schrumpft nach einem großen Schreibvorgang wieder. |
+
+Tests: `tests/test_engine.py` (Werte und Reihenfolge, WAL-Grenze), `tests/test_gateway_health.py` (`quick_check`: intakt, gesperrt, CHECK-Verletzung, keine Datenbank), `tests/test_sqlite_stromausfall.py` (20 Schreibprozesse unter Last per SIGKILL beendet, danach `integrity_check` ohne Befund, jede bestätigte Transaktion vollständig, keine teilweise). SIGKILL prüft die Wiederherstellung von SQLite, nicht die `fsync`-Treue der eMMC; dafür bleibt der Stromunterbrechungstest am Muster.
 
 ### Folgen für das Projekt
 
 - **Nichts ändert sich am Datenbankmodell.** Das Projekt bleibt wie beschlossen datenbankagnostisch: SQLite ist die Vorgabe für das Gateway, MariaDB bleibt Wahlmöglichkeit für große Anlagen. Die N−1-Prüfung und die Datenpunkte laufen für beide.
-- **Zu ergänzen:** ein festgeschriebenes Profil für das Gateway (Journal, `synchronous`, Checkpoint-Takt, Seitengröße) in Konfiguration und Test sowie die Stromausfall-Prüfung mit `integrity_check` in der Abnahme.
+- **Umgesetzt:** das [festgeschriebene Profil](#festgeschriebenes-profil) in Code und Test, `quick_check` im Prüfanschluss, eine Stromausfall-Prüfung per Prozessabbruch in der Testsuite. **Noch offen:** die Stromunterbrechungen am Muster mit `integrity_check` in der Abnahme.
 - **Entscheidung bleibt offen, falls** der Spike zeigt, dass das gewählte eMMC-Modul `fsync`-Zusagen nicht hält. Dann hilft ein anderes Modul, keine andere Datenbank.
 
 ## Risiken und Spikes (vor der Umsetzung)
@@ -466,7 +483,7 @@ Die Hardware-Entscheidung ist gefallen (CM5 mit 64 GB, bestellt am 2.12.2026). D
 1. **Spike R1** (Labor, auf dem gelieferten CM5102064: `tryboot` bestätigen oder auf U-Boot ausweichen, Lebensdauerwerte und `fsync` prüfen) und Festlegung des Bootloader-Pfads. Karte BAC55EB3.
 2. **Lokaler Gesundheitszustand** in thermoctl (R6) implementiert und Ende zu Ende getestet. Sicherheitsreview in der Hauptsession. Karte 076F2F26.
 3. **N−1-CI-Job** (R8) gegen den aktuellen Bestand der 73 Revisionen als Ausgangsbasis. Bestehende Ausnahmen offenlegen. Karte 59CE18DD. **Umgesetzt:** CI-Job `vorgaenger`, Ausnahmen und die Lücke beim Start auf unbekannter Revision stehen in [STATUS.md](STATUS.md).
-4. **Datenpunkt** (DB, z2m, Matter) als Befehl samt Wiederherstellung und Test mit beiden Datenbanken. Karte 0C0A328C.
+4. **Datenpunkt** (DB, z2m, Matter) als [Befehl](datenpunkt.md) samt Wiederherstellung und Test mit beiden Datenbanken umgesetzt. Karte 0C0A328C.
 5. **Watchdog-Erweiterung** (Fleet-Repository): Slot-Bestätigung, Rückfallregeln, Rollback-Befehl, Audit. Karte 3593BA93.
 6. **RAUC-Bundle-Erzeugung und Fleet-Auslieferung**, lokal per Konsole/USB zuerst. Karte 862A5E97.
 7. **Verschleiß-Telemetrie:** Agent liest die Werte, Fleet zeigt sie an (Protokollerweiterung, Anzeige, Posteingangseintrag), mit Test und Anzeigebild hell und dunkel. Karte 027AE586.

@@ -4,16 +4,19 @@ import asyncio
 import json
 import logging
 import socket
+import sqlite3
 import threading
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager, closing, suppress
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import aiomqtt
 import httpx2
 import pytest
 from sqlalchemy import Engine, event, text, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 import thermoctl
@@ -21,9 +24,11 @@ from tests.helpers import create_settings, create_user, create_zone, create_zone
 from tests.test_external_zigbee import _broker, _until
 from tests.test_migrations import _alembic
 from thermoctl.app import create_app
-from thermoctl.config import get_settings
+from thermoctl.config import Settings, get_settings
+from thermoctl.db.engine import create_engine_from_settings
 from thermoctl.db.models.operations import ClusterClaim
 from thermoctl.services import gateway_health, shadow_loop, shadow_run
+from thermoctl.services.gateway_health import GatewayHealth
 
 
 @asynccontextmanager
@@ -356,3 +361,70 @@ async def test_gateway_confirmation(
             state = await _status(port)
             assert not state["checks"]["cycles"]
             await _wait_for_status(port, status="observing")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("case", ["intact", "busy", "check_violation", "not_a_database"])
+async def test_gateway_quick_check_blocks_confirmation_of_a_damaged_database(
+    tmp_path: Path, case: str, caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`PRAGMA quick_check` once at the start of a trial boot (Probestart): a
+    damaged SQLite file must never be confirmed. The watchdog then falls back,
+    and the damage is a case for restoring the Datenpunkt."""
+    database = tmp_path / "thermoctl.sqlite"
+    if case == "not_a_database":
+        database.write_bytes(b"kein SQLite" * 512)
+    else:
+        with closing(sqlite3.connect(database)) as conn, conn:
+            conn.execute("CREATE TABLE m (id INTEGER CHECK (id > 0))")
+            conn.execute("INSERT INTO m VALUES (1)")
+            if case == "check_violation":
+                conn.execute("PRAGMA ignore_check_constraints=ON")
+                conn.execute("INSERT INTO m VALUES (-1)")
+    if case == "busy":
+        # A locked database says nothing about damage: asked again, then intact.
+        real_check = gateway_health._quick_check
+        calls: list[None] = []
+
+        def busy_once(engine: Engine) -> list[str]:
+            calls.append(None)
+            if len(calls) == 1:
+                raise OperationalError("PRAGMA quick_check", {}, sqlite3.OperationalError("locked"))
+            return real_check(engine)
+
+        monkeypatch.setattr(gateway_health, "_quick_check", busy_once)
+        monkeypatch.setattr(gateway_health, "_DATABASE_POLL_SECONDS", 0.05)
+    engine = create_engine_from_settings(Settings(database_url=f"sqlite:///{database}"))
+    with closing(socket.create_server(("127.0.0.1", 0))) as sock:
+        port = sock.getsockname()[1]
+    health = GatewayHealth(1, require_coordinator=False)
+    try:
+        with caplog.at_level(logging.INFO, logger=gateway_health.__name__):
+            async with health.listen(port, engine):
+                await _until(lambda: "ohne Befund" in caplog.text or "Beschädigung" in caplog.text)
+                state = await _status(port)
+    finally:
+        engine.dispose()
+    intact = case in {"intact", "busy"}
+    assert state["checks"]["integrity"] is intact
+    if not intact:
+        assert state["status"] == "unhealthy"
+        assert {"check_violation": "CHECK constraint failed", "not_a_database": "not a database"}[
+            case
+        ] in caplog.text
+    if case == "busy":
+        assert len(calls) == 2
+        assert caplog.text.count("nicht ausführbar") == 1
+
+
+@pytest.mark.anyio
+async def test_gateway_quick_check_is_sqlite_only() -> None:
+    """MariaDB has no quick_check here (InnoDB checks its pages itself): the check
+    must pass without touching the server, or a MariaDB gateway is never confirmed."""
+    from sqlalchemy import create_engine
+
+    health = GatewayHealth(1, require_coordinator=False)
+    # No server behind it: any connection attempt would raise.
+    await health._check_integrity(create_engine("mysql+pymysql://nobody@127.0.0.1:9/none"))
+    assert health._sample(0.0)[1]["integrity"] is True

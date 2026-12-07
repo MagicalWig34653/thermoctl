@@ -1,7 +1,21 @@
 name: CI
 on:
+  # Push nur auf main: Zweige laufen über ihren Pull Request statt doppelt (CI-Lärm,
+  # Karte 94D12E76). Entwurfs-PRs bekommen keine CI; „Ready for review“ stößt sie an.
   push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Ein Zweig ohne Pull Request lässt sich bei Bedarf von Hand prüfen.
+  workflow_dispatch:
+
+# Eine Gruppe je Pull Request: Ein neuer Commit bricht den überholten Lauf ab. Außerhalb
+# eines PR ist jeder Lauf seine eigene Gruppe (run_id) -- eine gemeinsame Gruppe auf main
+# ließe GitHub einen wartenden main-Lauf durch einen neueren ersetzen, dann hätte nicht
+# mehr jeder main-Commit ein eigenes Ergebnis (wie thermoctl-fleet, ADR 2026-12-04).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,6 +29,7 @@ jobs:
   # und `docker/abbild-smoke.sh` ausgeführt: node, Abhängigkeiten der Bridge,
   # Konfigurationsfehler ohne Konfiguration, ganzer Container mit Bridge an.
   docker-build:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -38,6 +53,7 @@ jobs:
   # Python-Job hängt davon ab. Das Docker-Image baut die Oberfläche selbst
   # (eigene Node-Stufe in docker/Dockerfile); docker.yml braucht daher nichts Zusätzliches.
   frontend:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -61,6 +77,7 @@ jobs:
           if-no-files-found: error
 
   pruefen:
+    if: github.event.pull_request.draft != true
     needs: frontend
     runs-on: ubuntu-latest
     strategy:
@@ -96,8 +113,11 @@ jobs:
       # Der externe Zigbee2MQTT-Test startet zwei getrennte, authentifizierte MQTT-Broker.
       - run: npm ci --no-audit --no-fund
         working-directory: matter-bridge
+      - name: MariaDB-Client für den Datenpunkt installieren
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mariadb-client
       - name: Verbindungszeichenfolge setzen
         run: |
+          echo "THERMOCTL_DATENPUNKT_TEST_MARIADB_URL=mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test" >> "$GITHUB_ENV"
           if [ "${{ matrix.datenbank }}" = "sqlite" ]; then
             echo "THERMOCTL_TEST_DATABASE_URL=sqlite:///./test.db" >> "$GITHUB_ENV"
           else
@@ -116,11 +136,13 @@ jobs:
 
   # N−1-Prüfung (docs/konzept-gateway-updates.md, R8): Das Abbild der letzten Freigabe
   # vor diesem Stand startet mit seinem echten Entrypoint auf einer Datenbank, die dieser
-  # Stand migriert und befüllt hat -- SQLite und MariaDB. Dazu die Gegenprobe: Eine
-  # Migration, die eine Spalte umbenennt, muss die Prüfung rot machen. Scheitert der Job,
+  # Stand migriert und befüllt hat -- SQLite und MariaDB. Das lokal gebaute Abbild
+  # startet zusätzlich auf einer künstlich erweiterten DB mit unbekannter Revision.
+  # Eine Migration, die eine Spalte umbenennt, muss die Prüfung rot machen. Scheitert der Job,
   # ist eine Migration nicht rückfallfähig: in zwei Freigaben aufteilen (Expand/Contract)
   # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/vorgaenger_pruefung.py).
   vorgaenger:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -149,9 +171,20 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          load: true
+          push: false
+          tags: thermoctl-n1:ci
       # Ein Skip gilt als Fehler: Ohne Abbild oder Docker wäre der Lauf grün und bewiese
-      # nichts.
+      # nichts. Rot auch, wenn ROLLBACK_BASE_REVISION nicht der Head des Vorgängers ist
+      # (nach einer Freigabe nachziehen, docs/STATUS.md).
       - name: N−1-Prüfung samt Gegenprobe
+        env:
+          THERMOCTL_N1_TESTABBILD: thermoctl-n1:ci
         run: |
           set -o pipefail
           pytest tests/test_vorgaenger_abbild.py --no-cov -v -rsP | tee vorgaenger.log
@@ -160,6 +193,7 @@ jobs:
   # Optionale Matter-Brücke (Node-Dienst, Teil des thermoctl-Abbilds). Hier laufen ihre
   # Tests; der Abbild-Bau samt Smoke je Architektur steht im Job docker-build.
   matter-bridge:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

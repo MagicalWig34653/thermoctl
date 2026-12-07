@@ -701,6 +701,26 @@ def test_the_matter_bridge_starts_with_private_storage_below_the_data_directory(
     assert "NODE_OPTIONS" not in result.stdout
 
 
+@pytest.mark.parametrize("operator_set", [False, True])
+def test_an_unfinished_storage_restore_keeps_the_bridge_off(
+    tmp_path: Path, operator_set: bool,
+) -> None:
+    """A fresh storage directory would mean a new fabric: neither create nor use one."""
+    bin_dir, pid_dir = _bridge_dirs(tmp_path)
+    _node_attrappe(bin_dir, pid_dir)
+    speicher = tmp_path / ("eigener-speicher" if operator_set else "data/matter-bridge")
+    speicher.parent.mkdir(exist_ok=True)
+    Path(f"{speicher}.restore-pending").touch()
+    extra = {"THERMOCTL_MATTER_BRIDGE": "on", "THERMOCTL_MATTER_BRIDGE_SCRIPT": _BRIDGE_SKRIPT}
+    if operator_set:
+        extra["MATTER_BRIDGE_STORAGE_DIR"] = f"{speicher}/"
+    result = _run_bridge_entrypoint(tmp_path, bin_dir, extra)
+    assert result.returncode == 0, result.stderr
+    assert "unvollständig" in result.stderr
+    assert not (pid_dir / "node-gestartet").exists()
+    assert not speicher.exists()
+
+
 def test_an_operator_set_storage_directory_wins(tmp_path: Path) -> None:
     bin_dir, pid_dir = _bridge_dirs(tmp_path)
     _node_attrappe(bin_dir, pid_dir)

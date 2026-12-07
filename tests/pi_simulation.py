@@ -23,6 +23,7 @@ from decimal import Decimal
 
 from thermoctl.domain.pi_control import (
     NEUTRAL_MODULATOR_STATE,
+    PULSE_GUARD_SURPLUS_K,
     PiCycleInput,
     PiState,
     pi_cycle,
@@ -126,6 +127,8 @@ class Config:
     smoothing_hours: int = 3
     pi_min_on_seconds: int = 180
     pi_min_off_seconds: int = 60
+    # Impulsschutz C + A + B (Karte 87E5B330), wie `zone.pi_pulse_guard_enabled`.
+    pulse_guard: bool = False
 
 
 @dataclass(frozen=True)
@@ -223,6 +226,9 @@ def simulate(
                 surplus_decay_factor=config.surplus_decay_factor,
                 integral_separation_k=config.separation_k,
                 feedforward_duty=share_now,
+                surplus_block_k=PULSE_GUARD_SURPLUS_K if config.pulse_guard else None,
+                live_duty=config.pulse_guard,
+                pulse_credit=config.pulse_guard,
             ),
         )
         state = result.state

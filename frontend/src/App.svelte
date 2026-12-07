@@ -9,6 +9,7 @@
   import { resolveRoute } from '$lib/paths';
   import { createRouter } from '$lib/router.svelte';
   import { createSession } from '$lib/session.svelte';
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
   import Shell from '$lib/components/shell/Shell.svelte';
   import AccountView from '$lib/views/AccountView.svelte';
   import AreaView from '$lib/views/AreaView.svelte';
@@ -78,7 +79,7 @@
 <svelte:document onclick={(e) => router.handleClick(e)} />
 
 {#if session.status === 'loading'}
-  <p class="p-6 text-muted-foreground" role="status">Lade …</p>
+  <LoadingState framed />
 {:else if session.status === 'error'}
   <main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-4 sm:p-6" data-testid="session-error">
     <div class="rounded-xl border bg-card p-5 shadow-sm sm:p-6">

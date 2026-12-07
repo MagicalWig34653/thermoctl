@@ -793,3 +793,107 @@ test('Layout (Gegenlese E): eine Kennung mit „|“ bricht die Karte nicht', ()
     assert.ok(n.x + f.x0 >= l.bounds.x - 0.5 && n.x + f.x1 <= l.bounds.x + l.bounds.width + 0.5, n.id);
   }
 });
+
+// -- Runde 5: großes Netz passt bei 1280 px in den Rahmen ------------------------------------------
+
+test('Schrift (Runde 5): jede Beschriftung misst mit mindestens 13 Einheiten, beim kleinsten Maßstab also mindestens 11 px', async () => {
+  const { DIAGRAM_MIN_SCALE } = await import('../src/lib/devices/zigbee.ts');
+  const sizes = new Set<number>();
+  const spy: Z.Measure = (t, size, bold) => {
+    sizes.add(size);
+    return Z.estimateTextWidth(t, size, bold);
+  };
+  for (const { nodes, links } of [acceptanceLongNames(), acceptanceMany(), fixture('ok')]) layoutZigbeeMap(nodes, links, spy);
+  assert.ok(sizes.size > 0);
+  assert.equal(Z.NAME_SIZE, 13);
+  assert.equal(Z.SMALL_SIZE, 13, 'Raum und Hinweis so groß wie der Name');
+  for (const size of sizes) assert.ok(size * DIAGRAM_MIN_SCALE >= 11 - 1e-9, `${size} Einheiten werden ${size * DIAGRAM_MIN_SCALE} px`);
+});
+
+/** Ringe, die sich um mehr als `slack` Einheiten nach innen ziehen ließen, ohne dass sich zwei
+ *  Flächen (Symbol samt Beschriftung, 3 Einheiten Luft je Seite) überlappen. Winkel und
+ *  Beschriftungen bleiben dabei, wie das Layout sie gesetzt hat. */
+function loosePlacedRings(nodes: ZigbeeNode[], links: ZigbeeLink[], measure: Z.Measure, slack = 2): string[] {
+  const l = layoutZigbeeMap(nodes, links, measure);
+  const info = new Map(nodes.map((n) => [n.id, n]));
+  const c = l.nodes.find((p) => p.kind === 'coordinator')!;
+  const boxOf = (p: PlacedNode, x: number, y: number) => {
+    const f = Z.nodeFootprint(info.get(p.id)!, { label: p.label });
+    return { x0: x + f.x0 - 3, x1: x + f.x1 + 3, y0: y + f.top - 3, y1: y + f.bottom + 3 };
+  };
+  const hit = (a: Z.Box, b: Z.Box) => Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0) && Math.min(a.y1, b.y1) > Math.max(a.y0, b.y0);
+  const loose: string[] = [];
+  l.rings.forEach((radius, i) => {
+    const ring = i + 1;
+    const floor = Math.max(i ? l.rings[i - 1] + 90 : 0, 110);
+    if (radius - slack <= floor) return; // liegt am Mindestabstand, nicht an Überlappung
+    const inner = l.nodes.filter((p) => p.ring < ring).map((p) => boxOf(p, p.x, p.y));
+    const mine = l.nodes.filter((p) => p.ring === ring).map((p) => {
+      const a = Math.atan2(p.y - c.y, p.x - c.x);
+      const r = radius - slack;
+      return boxOf(p, c.x + Math.cos(a) * r, c.y + Math.sin(a) * r);
+    });
+    const collides = mine.some((b, k) => inner.some((o) => hit(b, o)) || mine.some((o, m) => m !== k && hit(b, o)));
+    if (!collides) loose.push(`Ring ${ring} (${radius}) ließe sich um ${slack} enger legen`);
+  });
+  return loose;
+}
+
+test('Ringe (Runde 5): jeder Ring liegt so eng, wie die Beschriftungen es zulassen (2 Einheiten enger überlappt)', () => {
+  for (const [name, { nodes, links }] of [
+    ['viele (Abnahme)', acceptanceMany()], ['lang (Abnahme)', acceptanceLongNames()], ['30', manyNodes()], ['ok', fixture('ok')],
+  ] as const) {
+    for (const measure of [Z.estimateTextWidth, wider]) assert.deepEqual(loosePlacedRings(nodes, links, measure), [], name);
+  }
+});
+
+/** Waagrechte Ausdehnung (Diagrammeinheiten) von Koordinatorsymbol und allen schwachen Knoten samt
+ *  Warnzeichen und Beschriftung: So breit muss ein Ausschnitt sein, der alle zusammen zeigt. */
+function weakSpan(nodes: ZigbeeNode[], links: ZigbeeLink[], measure: Z.Measure): { span: number; weak: string[] } {
+  const l = layoutZigbeeMap(nodes, links, measure);
+  const info = new Map(nodes.map((n) => [n.id, n]));
+  const c = l.nodes.find((p) => p.kind === 'coordinator')!;
+  let x0 = c.x - nodeRadius('coordinator');
+  let x1 = c.x + nodeRadius('coordinator');
+  const weak = l.nodes.filter((p) => p.weak);
+  for (const p of weak) {
+    const f = nodeFootprint(info.get(p.id)!, { label: p.label });
+    x0 = Math.min(x0, p.x + f.x0);
+    x1 = Math.max(x1, p.x + f.x1);
+  }
+  return { span: x1 - x0, weak: weak.map((p) => p.name) };
+}
+
+test('Anfangsausschnitt (Abnahme Runde 6): schwache Knoten liegen nah an der Senkrechten durch den Koordinator', () => {
+  // Der Diagrammbereich ist auf 390 px etwa 356 px breit (im Browser gemessen), beim kleinsten
+  // Maßstab (11/13, Schrift 11 px) also 420 Einheiten. Koordinator und alle schwachen Knoten des
+  // Abnahmenetzes (30 Geräte) passen zusammen hinein, mit geschätzter und mit breiterer Messung.
+  const VIEW_390 = 356 / (11 / 13);
+  for (const [name, net] of [['Abnahmenetz', acceptanceMany()], ['30 Knoten', manyNodes()]] as const) {
+    for (const measure of [Z.estimateTextWidth, wider]) {
+      const { span, weak } = weakSpan(net.nodes, net.links, measure);
+      assert.deepEqual(weak.sort(), ['Keller Heizung', 'Verwaist Fühler'], name);
+      assert.ok(span <= VIEW_390, `${name}: ${span.toFixed(0)} > ${VIEW_390.toFixed(0)} Einheiten`);
+    }
+  }
+  // Unter den Kindern eines Routers steht das schwache dem Koordinator waagrecht am nächsten.
+  const { nodes, links } = acceptanceMany();
+  const l = layoutZigbeeMap(nodes, links);
+  const c = l.nodes.find((p) => p.kind === 'coordinator')!;
+  const keller = l.nodes.find((p) => p.name === 'Keller Heizung')!;
+  for (const p of l.nodes.filter((q) => q.parent === keller.parent && q.id !== keller.id)) {
+    assert.ok(Math.abs(keller.x - c.x) <= Math.abs(p.x - c.x), `${p.name} liegt näher an der Mitte als Keller Heizung`);
+  }
+});
+
+test('Layout (Abnahme Runde 6): ohne schwache Knoten bleibt die Reihenfolge der Kinder wie bisher (nach Kennung)', () => {
+  const { nodes, links } = synthetic(1, 6);
+  const l = layoutZigbeeMap(nodes, links);
+  const kids = l.nodes.filter((p) => p.ring === 2);
+  const angle = (p: PlacedNode) => Math.atan2(p.y - l.height / 2, p.x - l.width / 2);
+  const byAngle = [...kids].sort((a, b) => angle(a) - angle(b)).map((p) => p.id);
+  const byId = [...kids].map((p) => p.id).sort();
+  // Im Uhrzeigersinn (SVG: y nach unten) nach Kennung, ab dem Anfang des Winkelbereichs.
+  const start = byAngle.indexOf(byId[0]);
+  assert.deepEqual([...byAngle.slice(start), ...byAngle.slice(0, start)], byId);
+});

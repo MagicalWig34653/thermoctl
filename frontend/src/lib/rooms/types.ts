@@ -40,6 +40,8 @@ export interface Decision {
 
 export interface Emergency {
   stage: string;
+  /** Stufe in Worten für Mitbewohner, dieselben wie im Kiosk. */
+  stage_label: string;
   headline: string;
   detail: string;
 }

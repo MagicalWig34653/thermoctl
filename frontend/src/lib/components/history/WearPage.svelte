@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { formatIsoDay } from '$lib/rooms/logic';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import HelpTip from '$lib/components/rooms/HelpTip.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { createQuery } from '$lib/history/query.svelte';
-  import { buildQuery, wearLabel, formatWearDay } from '$lib/history/reports';
+  import { buildQuery, wearLabel } from '$lib/history/reports';
   import { appHref } from '$lib/paths';
   import type { RelayWear } from '$lib/history/types';
 
@@ -25,11 +26,11 @@
   const data = $derived(query.data);
   const nf = new Intl.NumberFormat('de-DE');
   const pf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
-  const tone = { ok: 'bg-muted', warn: 'bg-amber-500/20', high: 'bg-destructive/20 text-destructive' } as const;
+  const tone = { ok: 'bg-muted', warn: 'bg-amber-500/20', high: 'bg-destructive/20 text-destructive-ink' } as const;
 </script>
 
 <header class="mb-6">
-  <h1 class="flex items-center gap-1">Relaisverschleiß<HelpTip term="relay_wear" /></h1>
+  <div class="mb-2 flex items-center gap-1"><h1 class="m-0">Relaisverschleiß</h1><HelpTip term="relay_wear" /></div>
   <p class="text-muted-foreground">Bestätigte Schaltwechsel je Gerät, hochgerechnet aufs Jahr.</p>
   <p class="max-w-3xl text-sm text-muted-foreground" data-testid="wear-definition">
     Ein Schaltspiel ist hier jeder erfolgreich befohlene Wechsel des Relais von Aus nach Ein oder von Ein nach Aus.
@@ -99,7 +100,7 @@
                     <tbody>
                       {#each d.days as day (day.day)}
                         <tr class="border-t">
-                          <td class="py-1">{formatWearDay(day.day)}</td>
+                          <td class="py-1">{formatIsoDay(day.day)}</td>
                           <td class="py-1 text-right tabular-nums">{day.operations}</td>
                           <td class="py-1 text-right tabular-nums">{nf.format(day.annual_projection)} / Jahr</td>
                         </tr>

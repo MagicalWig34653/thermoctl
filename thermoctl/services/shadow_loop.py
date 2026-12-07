@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from thermoctl.config import Settings, get_settings
+from thermoctl.config import Settings, get_settings, meross_credentials_configured
 from thermoctl.db.background import run_database, run_sql
 from thermoctl.db.base import utcnow
 from thermoctl.db.engine import session_scope
@@ -22,7 +22,6 @@ from thermoctl.domain.fault_notice import (
 )
 from thermoctl.domain.solar_setback import HourlyForecast
 from thermoctl.integrations.forecast import ForecastCache
-from thermoctl.integrations.meross import credentials_configured
 from thermoctl.integrations.meross_mqtt import MerossCommandTransport
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.notification import deliver
@@ -161,7 +160,7 @@ def _shadow_loop_needed(settings: Settings) -> bool:
         settings.gateway_health_port is not None
         or settings.mqtt_enabled
         or settings.z2m_external_host is not None
-        or credentials_configured(settings)
+        or meross_credentials_configured(settings)
     )
 
 

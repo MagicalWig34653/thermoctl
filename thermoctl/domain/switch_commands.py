@@ -31,6 +31,10 @@ from thermoctl.db.models.lookup import DeviceCapability, DeviceRole, Integration
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.thermostat_mode import MODE_CONTROLLED
 
+# Integrations whose actuators the control loop can really switch (an output at any other
+# integration is no output). The single definition for publishing and control_probe.
+WIRED_INTEGRATIONS = frozenset({"zigbee2mqtt", "meross"})
+
 
 @dataclass(frozen=True)
 class SwitchCommand:

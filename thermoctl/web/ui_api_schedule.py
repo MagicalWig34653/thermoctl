@@ -114,7 +114,7 @@ router = APIRouter(
     route_class=_RoomsRoute,
 )
 
-Sess = Annotated[Session, Depends(get_session)]
+Sess = Annotated[Session, Depends(get_session, scope="function")]
 Who = Annotated[Principal, Depends(current_principal)]
 
 

@@ -3,15 +3,22 @@
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Protocol
 
 from sqlalchemy.orm import Session
 
 from thermoctl.db.background import on_service_loop
 from thermoctl.db.models.operations import Setting
+from thermoctl.domain.device_payloads import (
+    THERMOSTAT_MAX_SETPOINT_C,
+    THERMOSTAT_MIN_SETPOINT_C,
+    quantized_setpoint,
+    thermostat_payload,
+    toggle_payload,
+)
 from thermoctl.integrations.meross import MerossError
-from thermoctl.integrations.meross_mqtt import MerossCommandTransport, toggle_payload
+from thermoctl.integrations.meross_mqtt import MerossCommandTransport
 from thermoctl.services import cluster
 
 
@@ -146,54 +153,6 @@ class Zigbee2MqttValve:
         return SwitchResult(True, f"Gesendet: {message}")
 
 
-# The WT-A03E and similar Zigbee2MQTT thermostatic radiator valves accept
-# `occupied_heating_setpoint` in this range and this step size only. Anything else
-# is rejected by the device -- rejecting it here as well means the caller sees the
-# reason immediately instead of a silently ignored command or a device-side error
-# that never reaches this service.
-THERMOSTAT_MIN_SETPOINT_C = Decimal("5")
-THERMOSTAT_MAX_SETPOINT_C = Decimal("30")
-_THERMOSTAT_SETPOINT_STEP_C = Decimal("0.5")
-
-
-def _quantized_setpoint(value: Decimal) -> Decimal:
-    """Rounds to the nearest step the device actually accepts."""
-    steps = (value / _THERMOSTAT_SETPOINT_STEP_C).to_integral_value(rounding=ROUND_HALF_UP)
-    return steps * _THERMOSTAT_SETPOINT_STEP_C
-
-
-def thermostat_payload(
-    on: bool, setpoint_c: Decimal, *, has_system_mode: bool
-) -> dict[str, object]:
-    """The exact payload `Zigbee2MqttThermostat.switching()` sends for this state.
-
-    Exposed as its own function so a caller that only wants to *log* what a decision
-    would send -- `services/publishing.py`'s command log entry -- writes down the same
-    JSON the adapter actually builds, not a separately maintained approximation that
-    could drift from it. `setpoint_c` is not quantised or range-checked here; the
-    adapter does that itself before calling this for the `on` case.
-    """
-    if not on:
-        return (
-            {"system_mode": "off"}
-            if has_system_mode
-            # No `system_mode`: the lowest setpoint the device accepts is the only
-            # way to tell it to stop heating. Deliberately the same bound the range
-            # check in `switching()` uses, so "off" cannot mean a value the device
-            # would refuse.
-            else {"occupied_heating_setpoint": float(THERMOSTAT_MIN_SETPOINT_C)}
-        )
-    command: dict[str, object] = {
-        "occupied_heating_setpoint": float(_quantized_setpoint(setpoint_c))
-    }
-    if has_system_mode:
-        # Only where the device knows it. Zigbee2MQTT rejects a payload with an
-        # unknown key, and it rejects it silently -- the command would simply not
-        # arrive, and the valve would stay wherever it was.
-        command["system_mode"] = "heat"
-    return command
-
-
 class Zigbee2MqttThermostat:
     """Drives a Zigbee2MQTT thermostatic radiator valve (e.g. WT-A03E).
 
@@ -281,7 +240,7 @@ def handover_payload(setpoint_c: Decimal) -> dict[str, object]:
     """
     return {
         "operating_mode": "manual",
-        "occupied_heating_setpoint": float(_quantized_setpoint(setpoint_c)),
+        "occupied_heating_setpoint": float(quantized_setpoint(setpoint_c)),
     }
 
 
@@ -379,9 +338,9 @@ class MerossSwitch:
     Checked there against real hardware: a `GET`, and since then also a `SET
     Appliance.Control.ToggleX` against four sockets (all standing at `onoff=0`, set to
     `onoff=0` -- chosen deliberately so nothing about the plant could move). All four
-    answered `SETACK` on the payload `toggle_payload` below builds, and the socket's
-    `lmTime` had advanced on a subsequent read. Payload shape, signature and
-    confirmation are therefore measured, not assumed.
+    answered `SETACK` on the payload `toggle_payload` (`domain/device_payloads.py`)
+    builds, and the socket's `lmTime` had advanced on a subsequent read. Payload shape,
+    signature and confirmation are therefore measured, not assumed.
 
     **`executed=True` means the device confirmed the command with a matching
     `SETACK` -- nothing more.** It is not a second read of the device's state after

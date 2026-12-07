@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Badge } from '$lib/components/ui/badge';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { createDevicesClient } from '$lib/devices/client';
   import { createQuery } from '$lib/history/query.svelte';
@@ -37,9 +39,9 @@
     <p class="m-0 text-sm text-muted-foreground">Alle bekannten Geräte, Auffälliges zuerst.</p>
   </div>
   {#if survey.failure && !survey.data}
-    <Notice tone="error">{survey.failure.message}</Notice>
+    <ErrorState message={survey.failure.message} busy={survey.loading} onretry={() => survey.load()} />
   {:else if !survey.data}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <LoadingState />
   {:else}
     <div class="flex flex-wrap items-center gap-3">
       <label class="sr-only" for="survey-search">Geräte filtern</label>
@@ -71,7 +73,7 @@
             {#if d.findings.length}
               <ul class="m-0 flex list-none flex-wrap gap-1 p-0" aria-label="Befunde">
                 {#each d.findings as f, i (i)}
-                  <li class="rounded-md border px-2 py-0.5 text-xs {tone(f.kind) === 'bad' ? 'border-destructive/40 bg-destructive/10 text-destructive' : tone(f.kind) === 'warn' ? 'border-amber-500/50 bg-amber-500/10' : 'bg-muted text-muted-foreground'}">{f.text}</li>
+                  <li class="rounded-md border px-2 py-0.5 text-xs {tone(f.kind) === 'bad' ? 'border-destructive/40 bg-destructive/10 text-destructive-ink' : tone(f.kind) === 'warn' ? 'border-amber-500/50 bg-amber-500/10' : 'bg-muted text-muted-foreground'}">{f.text}</li>
                 {/each}
               </ul>
             {:else}

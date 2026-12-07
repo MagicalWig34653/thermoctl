@@ -49,6 +49,8 @@ export function createDevicesClient(api: Api) {
       device_id: number; property_name: string; direction: string; kind: string;
       zone_id: number | null; source_device_id: number | null; fixed_text: string | null; fixed_number: string | null;
     }) => api.post<Controllers>('/ui-api/controllers/channel', body),
+    removeChannel: (channelId: number) =>
+      api.post<Controllers>('/ui-api/controllers/channel/remove', { channel_id: channelId }),
     button: (body: { device_id: number; action_code: string; command: string | null; step_k: string | null }) =>
       api.post<Controllers>('/ui-api/controllers/button', body),
     commands: (query: Record<string, string | number | boolean>) =>

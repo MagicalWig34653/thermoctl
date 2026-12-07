@@ -100,3 +100,46 @@ async def test_cancellation_during_sql_waits_for_cleanup_and_prevents_publicatio
     assert not published
     with database.connect() as connection:
         assert connection.execute(text("SELECT COUNT(*) FROM sample")).scalar_one() == 0
+
+
+@pytest.mark.anyio
+async def test_display_values_after_a_report_read_in_the_worker_and_send_on_the_service_loop(
+    database: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Der MQTT-Empfang läuft auf der Dienstschleife: Das Nachsenden an ein gerade
+    # waches Anzeigegerät darf dort weder lesen noch aus dem Datenbank-Thread senden.
+    from types import SimpleNamespace
+
+    from sqlalchemy.orm import sessionmaker
+
+    from thermoctl import app as app_module
+    from thermoctl.services import cluster, publishing
+
+    service = asyncio.get_running_loop()
+    threads: list[int] = []
+    sent: list[bool] = []
+
+    async def publish(*args: object, **kwargs: object) -> bool:
+        sent.append(asyncio.get_running_loop() is service)
+        return True
+
+    def reporting(session: object, name: str) -> int:
+        threads.append(get_ident())
+        return 1
+
+    async def send(session: object, client: object, *args: object) -> int:
+        await publishing.on_service_loop(publish)
+        return 1
+
+    monkeypatch.setattr(app_module, "reporting_device_id", reporting)
+    monkeypatch.setattr(app_module, "send_display_values_on_report", send)
+    monkeypatch.setattr(cluster, "is_leader", lambda *args, **kwargs: True)
+    app = SimpleNamespace(state=SimpleNamespace(
+        publisher=object(), publication_state=object(), session_factory=sessionmaker(database),
+    ))
+
+    async with database_worker():
+        await app_module._send_display_values(app, "eink", "z2m", None)  # type: ignore[arg-type]
+
+    assert threads and threads[0] != get_ident()
+    assert sent == [True]

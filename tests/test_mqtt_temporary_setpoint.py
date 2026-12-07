@@ -26,13 +26,9 @@ from thermoctl.db.base import utcnow
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.zone import Zone, ZoneSetpoint
+from thermoctl.domain.mqtt_topics import alle_topics, command_topics
 from thermoctl.integrations.mqtt.commands import CommandError, split_topic
-from thermoctl.integrations.mqtt.publication import (
-    alle_topics,
-    command_topics,
-    discovery_payload,
-    zone_discovery,
-)
+from thermoctl.integrations.mqtt.publication import discovery_payload, zone_discovery
 
 ENVIRONMENT = Settings(_env_file=None, database_url="sqlite://", secret_key="s" * 32)
 

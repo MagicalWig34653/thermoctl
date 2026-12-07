@@ -35,15 +35,15 @@ export function valuesOf(room: RoomForm | null, defaultMode: string): RoomValues
 
 /** Das erste Problem der Eingabe oder `null`. Reihenfolge wie im Formular. */
 export function validateRoomValues(values: RoomValues, limits: FormLimits): FieldProblem | null {
-  const name = values.name.trim();
-  if (!name) return { field: 'name', message: 'Bitte einen technischen Namen eingeben.' };
-  if (name.length > limits.name_limit) {
-    return { field: 'name', message: `Der technische Name darf höchstens ${limits.name_limit} Zeichen haben.` };
-  }
   const display = values.display_name.trim();
   if (!display) return { field: 'display_name', message: 'Bitte einen Anzeigenamen eingeben.' };
   if (display.length > limits.display_name_limit) {
     return { field: 'display_name', message: `Der Anzeigename darf höchstens ${limits.display_name_limit} Zeichen haben.` };
+  }
+  const name = values.name.trim();
+  if (!name) return { field: 'name', message: 'Bitte einen technischen Namen eingeben.' };
+  if (name.length > limits.name_limit) {
+    return { field: 'name', message: `Der technische Name darf höchstens ${limits.name_limit} Zeichen haben.` };
   }
   if (!values.operating_mode) return { field: 'operating_mode', message: 'Bitte eine Betriebsart auswählen.' };
   const order = values.sort_order.trim();
@@ -80,14 +80,17 @@ export interface ImpactLine {
 
 /** Was mit dem Raum verschwindet, nur die Posten mit Inhalt. */
 export function impactLines(impact: DeleteImpact): ImpactLine[] {
-  const all: ImpactLine[] = [
-    { label: 'Schaltpunkte im Wochenplan', count: impact.schedule_points },
-    { label: 'Zuordnungen von Geräten', count: impact.devices },
-    { label: 'Temperaturen je Modus', count: impact.setpoints },
-    { label: 'Übersteuerungen', count: impact.overrides },
-    { label: 'Aufgezeichnete Regelentscheidungen', count: impact.shadow_decisions },
+  // [Anzahl, Einzahl, Mehrzahl]
+  const all: [number, string, string][] = [
+    [impact.schedule_points, 'Schaltpunkt im Wochenplan', 'Schaltpunkte im Wochenplan'],
+    [impact.devices, 'Gerätezuordnung', 'Gerätezuordnungen'],
+    [impact.setpoints, 'Temperatur je Modus', 'Temperaturen je Modus'],
+    [impact.overrides, 'Übersteuerung', 'Übersteuerungen'],
+    [impact.shadow_decisions, 'aufgezeichnete Regelentscheidung', 'aufgezeichnete Regelentscheidungen'],
   ];
-  return all.filter((line) => line.count > 0);
+  return all
+    .filter(([count]) => count > 0)
+    .map(([count, one, many]) => ({ label: count === 1 ? one : many, count }));
 }
 
 export function impactTotal(impact: DeleteImpact): number {
@@ -156,4 +159,10 @@ export function roomShortcuts(
   if (has('geraete', 'liste')) out.push({ label: 'Geräte', to: '/geraete/liste' });
   if (has('geraete', 'karte')) out.push({ label: 'Datenfluss', to: '/geraete/karte' });
   return out;
+}
+
+/** Beispiel und Hinweis zum technischen Namen im Dialog „Raum anlegen“ (UX U23). */
+export const ROOM_NAME_EXAMPLE = 'wohnzimmer';
+export function roomNameHint(limit: number): string {
+  return `Kurze Kennung, zum Beispiel ${ROOM_NAME_EXAMPLE}, höchstens ${limit} Zeichen. Der Anzeigename darf frei klingen.`;
 }

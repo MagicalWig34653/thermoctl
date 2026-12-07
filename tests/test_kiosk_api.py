@@ -256,7 +256,9 @@ def test_a_failing_sensor_and_an_emergency_banner_are_reported(
     stale = sensor_status_of(session, "stale")
     state.sensor_status_id = stale.id
     session.flush()
-    banner = SimpleNamespace(headline="Notbetrieb aktiv", detail="Ersatz läuft.")
+    banner = SimpleNamespace(
+        stage="notbetrieb", headline="Notbetrieb aktiv", detail="Ersatz läuft."
+    )
     monkeypatch.setattr(
         "thermoctl.web.kiosk_api.zone_emergency_view",
         lambda *_a, **_k: SimpleNamespace(banner=banner),
@@ -264,7 +266,67 @@ def test_a_failing_sensor_and_an_emergency_banner_are_reported(
     _cookie(client, plaintext)
     room = client.get("/kiosk-api/state").json()["rooms"][0]
     assert room["sensor"] == {"code": "stale", "label": "stale"}
-    assert room["emergency"] == {"headline": "Notbetrieb aktiv", "detail": "Ersatz läuft."}
+    # Die Stufe als kurzes Wort für die Kachel der Übersicht (Karte A9957BC1).
+    assert room["emergency"] == {
+        "stage_label": "Notbetrieb", "headline": "Notbetrieb aktiv", "detail": "Ersatz läuft.",
+    }
+    assert room["window_open"] is False
+
+
+@pytest.mark.parametrize(
+    ("stage", "label"),
+    [
+        ("ersatzquelle", "Fühler ohne Wert, Ersatz misst"),
+        ("rueckkehrpruefung", "Fühler wieder da, wird geprüft"),
+        ("notbetrieb", "Notbetrieb"),
+    ],
+)
+def test_the_emergency_stage_is_named_in_residents_words(
+    client: TestClient,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    stage: str,
+    label: str,
+) -> None:
+    """Abnahme A9957BC1 (B2): Die Kachel nennt die Stufe in Worten für Mitbewohner, nicht
+    als Fachwort („Ersatzquelle“, „Rückkehrprüfung“); die Erklärung bleibt im Raum."""
+    zone, _admin_user, _token, plaintext = _setup(session)
+    create_zone_state(session, zone)
+    session.flush()
+    banner = SimpleNamespace(stage=stage, headline="Kopf", detail="Erklärung.")
+    monkeypatch.setattr(
+        "thermoctl.web.kiosk_api.zone_emergency_view",
+        lambda *_a, **_k: SimpleNamespace(banner=banner),
+    )
+    _cookie(client, plaintext)
+    room = client.get("/kiosk-api/state").json()["rooms"][0]
+    assert room["emergency"]["stage_label"] == label
+
+
+def test_an_open_window_is_reported_for_the_overview(
+    client: TestClient, session: Session
+) -> None:
+    """Der wirksame Fensterzustand (`window_open`), wie der Hinweis der Startseite."""
+    zone, _admin_user, _token, plaintext = _setup(session)
+    state = create_zone_state(session, zone)
+    state.window_open = True
+    session.flush()
+    _cookie(client, plaintext)
+    room = client.get("/kiosk-api/state").json()["rooms"][0]
+    assert room["window_open"] is True
+    # Virtueller Kontakt und Fenster-Alarm wie die Raumkarte (Karte 7F06CDBB).
+    assert room["window_open_by_temperature"] is False and room["window_alarm"] is False
+    state.window_open_by_temperature = True
+    state.window_alarm = True
+    session.flush()
+    flagged = client.get("/kiosk-api/state").json()["rooms"][0]
+    assert flagged["window_open_by_temperature"] is True and flagged["window_alarm"] is True
+    # Die Betriebsart als Code: "Aus" der Betriebsart ist nicht "keine Heizanforderung".
+    assert room["mode_code"] == zone.operating_mode.code
+    # Unbekannt (None) ist kein offenes Fenster.
+    state.window_open = None
+    session.flush()
+    assert client.get("/kiosk-api/state").json()["rooms"][0]["window_open"] is False
 
 
 def test_a_running_override_is_reported_and_cancellable(

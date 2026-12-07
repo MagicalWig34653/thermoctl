@@ -184,8 +184,10 @@ def _default_layout(access: _Access) -> list[SectionModel]:
     ]
     # Die Kachel „Anlagenstatus“ (Freigabe, Versand, Primärrolle) gehört zum Standard: wer sie
     # nicht darf, bekommt sie durch `_filtered` nicht; die festen Anlagenhinweise oben in der
-    # Übersicht hängen nicht von ihr ab.
-    summary.append(TileModel(kind="system", width=6))
+    # Übersicht hängen nicht von ihr ab. Die vier Kennzahlen füllen schon eine Zeile; die
+    # Kachel steht darunter allein und nimmt deshalb die ganze Breite (halb breit ließ sie
+    # daneben eine leere Hälfte, Karte E412DA46).
+    summary.append(TileModel(kind="system", width=12))
     today: list[TileModel] = []
     if zone_ids:
         today.append(TileModel(kind="chart", zone_id=zone_ids[0], width=8))
@@ -270,7 +272,7 @@ def _read(session: Session, principal: Principal) -> LayoutOut:
 @router.get("/dashboard")
 def read_dashboard(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     return _read(session, principal)
 
@@ -357,7 +359,7 @@ def _clear_sections(session: Session, user_id: int) -> None:
 def save_dashboard(
     body: LayoutIn,
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     return save_layout(session, principal, body)
 
@@ -402,7 +404,7 @@ def save_layout(session: Session, principal: Principal, body: LayoutIn) -> Layou
 @router.delete("/dashboard")
 def reset_dashboard(
     principal: Annotated[Principal, Depends(current_principal)],
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> LayoutOut:
     return reset_layout(session, principal)
 

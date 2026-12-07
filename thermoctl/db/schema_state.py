@@ -13,13 +13,37 @@ not. That is exactly where this case occurs.
 
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Column, Connection, Engine, String, Table, inspect, select, text
 from sqlalchemy.exc import SQLAlchemyError
+
+from thermoctl.db.base import Base
+from thermoctl.db.datenpunkt_db import restore_pending
+
+if TYPE_CHECKING:
+    from alembic.script import ScriptDirectory
 
 log = logging.getLogger(__name__)
 
 COMMAND = "alembic upgrade head"
+
+# Alembic head of the last published release before this state (v0.30.0). Only an
+# upgrade starting at this revision or after it records a rollback: Expand/Contract
+# lets the release after next drop what this one still reads, unmarked. An image
+# older than the last release must therefore never start on the upgraded schema.
+# Release step: after tagging vX, set this to the head of vX. The CI job
+# `vorgaenger` turns red until it matches the head of the previous release image.
+ROLLBACK_BASE_REVISION = "b7e2d4a1c9f3"
+
+# Written by Alembic after a completed upgrade. The pair is specific to the
+# schema that was installed before the upgrade and the stamp it left behind.
+rollback_compatibility = Table(
+    "schema_rollback_compatibility",
+    Base.metadata,
+    Column("revision", String(32), primary_key=True),
+    Column("previous_revision", String(32), nullable=False),
+)
 
 
 class SchemaMismatch(RuntimeError):
@@ -68,14 +92,52 @@ def database_state(engine: Engine) -> str | None:
     return heads[0] if heads else None
 
 
+def may_record_rollback(
+    scripts: ScriptDirectory, previous: str, base: str = ROLLBACK_BASE_REVISION
+) -> bool:
+    """Whether a completed upgrade from ``previous`` may permit a rollback to it.
+
+    Only if ``previous`` is the base or one of its descendants (a state on main
+    between two releases). Before the base, unknown, or no base in this history:
+    in doubt, no rollback.
+    """
+    from alembic.script.revision import RevisionError
+
+    try:
+        return any(
+            revision.revision == base for revision in scripts.iterate_revisions(previous, "base")
+        )
+    except RevisionError:
+        return False
+
+
+def allows_schema_rollback(
+    connection: Connection, heads: tuple[str, ...], local_head: str
+) -> bool:
+    if len(heads) != 1 or not inspect(connection).has_table(rollback_compatibility.name):
+        return False
+    return connection.scalar(
+        select(rollback_compatibility.c.previous_revision).where(
+            rollback_compatibility.c.revision == heads[0]
+        )
+    ) == local_head
+
+
 def check_schema(engine: Engine) -> None:
-    """Aborts startup if the schema is missing or lags behind the code.
+    """Require the current schema or a newer one permitting this rollback.
 
     If the head cannot be determined, only the absence of the schema is checked --
     better one check fewer than one that blocks at the wrong moment.
     """
-    state = database_state(engine)
-    if state is None:
+    with engine.connect() as connection:
+        pending = restore_pending(connection)
+    if pending:
+        raise SchemaMismatch(
+            "Eine Datenpunkt-Wiederherstellung ist unvollständig. Sie mit derselben "
+            "Kennung wiederholen, bevor der Dienst startet."
+        )
+    heads = database_heads(engine)
+    if not heads:
         if not inspect(engine).has_table("user"):
             raise SchemaMismatch(
                 f"Die Datenbank hat kein Schema. Vor dem ersten Start einmal '{COMMAND}' "
@@ -93,8 +155,17 @@ def check_schema(engine: Engine) -> None:
     if head is None:
         log.debug("Migrationsverzeichnis nicht gefunden, Versionsvergleich entfällt")
         return
-    if state != head:
-        raise SchemaMismatch(
-            f"Das Datenbankschema steht auf {state}, der Code erwartet {head}. "
-            f"'{COMMAND}' ausführen."
-        )
+    if heads == (head,):
+        return
+    with engine.connect() as connection:
+        if allows_schema_rollback(connection, heads, head):
+            log.warning("N−1-Rückfall: Code %s läuft mit Datenbankschema %s", head, heads[0])
+            return
+    raise SchemaMismatch(
+        f"Das Datenbankschema steht auf {', '.join(heads)}, der Code erwartet {head}. "
+        f"Ist die Datenbank älter: '{COMMAND}' ausführen. Ist sie neuer (Rückfall auf "
+        "eine ältere Version), fehlt eine gültige Rückfallfreigabe: Sie entsteht nur durch "
+        "ein vollständig abgeschlossenes Upgrade ohne N−1-Ausnahme und verfällt bei Stamp, "
+        "Downgrade oder einem abgebrochenen Upgrade. Dann die neuere Version wieder starten "
+        "oder die Datensicherung von vor dem Upgrade zurückspielen."
+    )

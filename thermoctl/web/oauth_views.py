@@ -17,7 +17,7 @@ from thermoctl.db.models.oauth import OAuthClient
 from thermoctl.domain.authz import PERMISSION_AREAS, Forbidden, has_permission, require
 from thermoctl.domain.oauth import OAuthError, approve, deny, load_request
 from thermoctl.domain.principal import Principal
-from thermoctl.domain.token_presets import PRESETS
+from thermoctl.domain.token_presets import PRESETS, preset_grants
 from thermoctl.web import templates
 from thermoctl.web.urls import prefixed
 
@@ -133,9 +133,11 @@ def _page(
     redirect_origin, redirect_kind = _redirect_target(pending.redirect_uri)
     areas = _choices(session, principal)
     available = {value for _, _, entries in areas for value, _, _ in entries}
-    requested = PRESETS.get(preset, PRESETS["read_only"])
-    checked = selected if selected is not None else available & requested
-    omitted = any(code not in available for code in requested)
+    name = preset if preset in PRESETS else "read_only"
+    matching = preset_grants(name, principal.grants)
+    values = {code if zone is None else f"{code}:{zone}" for code, zone in matching}
+    checked = selected if selected is not None else available & values
+    omitted = bool(PRESETS[name] - {code for code, _ in matching})
     return templates.TemplateResponse(
         request,
         "oauth_consent.html",
@@ -157,7 +159,7 @@ def _page(
 @_unframed
 async def consent_form(
     request: Request,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     request_id: str = "",
     preset: str = "read_only",
 ) -> Response:
@@ -177,7 +179,7 @@ async def consent_form(
 @_unframed
 async def consent_submit(
     request: Request,
-    session: Annotated[Session, Depends(get_session)],
+    session: Annotated[Session, Depends(get_session, scope="function")],
     request_id: Annotated[str, Form(alias="request")],
     action: Annotated[str, Form()],
     permission: Annotated[list[str] | None, Form()] = None,

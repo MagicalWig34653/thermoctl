@@ -8,6 +8,10 @@ import {
   describeFailure,
   heatText,
   isKioskActionable,
+  kioskStatus,
+  tileDot,
+  frostLine,
+  tileLabel,
   overrideText,
   replaceRoom,
 } from '../src/lib/kiosk/logic.ts';
@@ -17,13 +21,15 @@ import { appHref, internalTarget, isKioskPath } from '../src/lib/paths.ts';
 const room = (id: number, extra: Partial<KioskRoom> = {}): KioskRoom => ({
   id,
   name: `Raum ${id}`,
-  mode_label: 'auto',
+  mode_label: 'Automatik',
+  mode_code: 'auto',
   temperature: '20.50',
   measured_at: null,
   sensor: null,
   sensor_stuck: false,
   setpoint: { temperature: '21.0', reason: 'Zeitplan' },
   would_heat: null,
+  window_open: false,
   override: null,
   emergency: null,
   actions: { setpoint: false, boost: false, cancel_override: false },
@@ -92,16 +98,17 @@ test('clockText nutzt die Zeitzone der Anlage, fällt bei ungültiger zurück', 
 });
 
 test('overrideText', () => {
-  assert.equal(overrideText(null, 'UTC'), null);
-  assert.equal(overrideText({ ends_at: null, temperature: '23.0' }, 'UTC'), 'Übersteuert, ohne Ende');
-  assert.equal(overrideText({ ends_at: '2026-10-16T12:30:00+00:00', temperature: null }, 'UTC'), 'Übersteuert bis 12:30');
-  assert.equal(overrideText({ ends_at: 'kaputt', temperature: null }, 'UTC'), 'Übersteuert');
+  assert.equal(overrideText(null, 'UTC', '2026-10-16T10:00:00+00:00'), null);
+  assert.equal(overrideText({ ends_at: null, temperature: '23.0' }, 'UTC', '2026-10-16T10:00:00+00:00'), 'Übersteuert, ohne Ende');
+  assert.equal(overrideText({ ends_at: '2026-10-16T12:30:00+00:00', temperature: null }, 'UTC', '2026-10-16T10:00:00+00:00'), 'Übersteuert bis 12:30 Uhr');
+  assert.equal(overrideText({ ends_at: 'kaputt', temperature: null }, 'UTC', '2026-10-16T10:00:00+00:00'), 'Übersteuert');
 });
 
 test('heatText und isKioskActionable', () => {
   assert.equal(heatText(true), 'Heizanforderung');
-  assert.equal(heatText(false), 'Aus');
-  assert.equal(heatText(null), 'Noch nicht entschieden');
+  // Nicht mehr „Aus“: das las sich wie Heizung, Betriebsart oder Trockenlauf (Karte A9957BC1).
+  assert.equal(heatText(false), 'keine Heizanforderung');
+  assert.equal(heatText(null), 'noch nicht entschieden');
   assert.equal(isKioskActionable(room(1)), false);
   assert.equal(isKioskActionable(room(1, { actions: { setpoint: false, boost: true, cancel_override: false } })), true);
 });
@@ -121,4 +128,81 @@ test('Verweise der Hauptanwendung führen nie ohne Neuladen in den Kiosk', () =>
   assert.equal(internalTarget('https://h.example/app/kiosk', '', 'https://h.example'), null);
   assert.equal(internalTarget('https://h.example/app/raeume/3', '', 'https://h.example'), '/raeume/3');
   assert.equal(appHref('', '/kiosk'), '/app/kiosk');
+});
+
+test('kioskStatus: Klartext statt „Aus“, Hinweise vor der Heizanforderung (Karte A9957BC1)', () => {
+  const notbetrieb = { stage_label: 'Notbetrieb', headline: 'Notbetrieb: Fußboden 10 Min. an, 30 Min. aus', detail: 'x' };
+  // Reihenfolge wie die Startseite: Notbetrieb vor Fühler vor Fenster.
+  assert.deepEqual(
+    kioskStatus(room(1, { emergency: notbetrieb, sensor: { code: 'stale', label: 'Veraltet' }, window_open: true })),
+    { kind: 'emergency', label: 'Notbetrieb', attention: true },
+  );
+  assert.deepEqual(kioskStatus(room(1, { sensor: { code: 'stale', label: 'Veraltet' }, window_open: true })), {
+    kind: 'sensor',
+    label: 'Fühler: Veraltet',
+    attention: true,
+  });
+  assert.deepEqual(kioskStatus(room(1, { temperature: null })), { kind: 'sensor', label: 'Kein Messwert', attention: true });
+  assert.deepEqual(kioskStatus(room(1, { window_open: true, would_heat: true })), {
+    kind: 'window',
+    label: 'Fenster offen',
+    attention: true,
+  });
+  // Die Betriebsart „Aus“ heißt so und ist kein Hinweis.
+  assert.deepEqual(kioskStatus(room(1, { mode_code: 'off', mode_label: 'Aus', would_heat: false })), {
+    kind: 'off',
+    label: 'Betriebsart Aus',
+    attention: false,
+  });
+  assert.deepEqual(kioskStatus(room(1, { would_heat: true })), { kind: 'heating', label: 'Heizanforderung', attention: false });
+  // „Im Ziel“ nur, wenn der Messwert den Sollwert erreicht; darunter (Hysterese, Mindestdauer)
+  // sagt die Kachel wörtlich, was gilt (Kreuzreview A9957BC1: „Soll 22, Ist 21,3, Im Ziel“).
+  assert.deepEqual(kioskStatus(room(1, { would_heat: false, temperature: '21.0' })), {
+    kind: 'idle',
+    label: 'Im Ziel',
+    attention: false,
+  });
+  assert.deepEqual(kioskStatus(room(1, { would_heat: false, temperature: '22.40' })), {
+    kind: 'idle',
+    label: 'Im Ziel',
+    attention: false,
+  });
+  assert.deepEqual(kioskStatus(room(1, { would_heat: false })), {
+    kind: 'idle',
+    label: 'Keine Heizanforderung',
+    attention: false,
+  });
+  assert.deepEqual(kioskStatus(room(1)), { kind: 'unknown', label: 'Noch nicht entschieden', attention: false });
+  for (const r of [room(1, { would_heat: false }), room(1, { mode_code: 'off', mode_label: 'Aus' })]) {
+    assert.notEqual(kioskStatus(r).label, 'Aus');
+  }
+});
+
+test('tileDot: kein leerer Kreis neben „Betriebsart Aus“ (Karte E755E4A2, N3)', () => {
+  const off = { mode_code: 'off' };
+  assert.equal(tileDot(room(1, { ...off, would_heat: false })), null);
+  assert.equal(tileDot(room(1, { ...off, would_heat: null })), null);
+  // Heizt der Frostschutz, bleibt der gefüllte Punkt.
+  assert.equal(tileDot(room(1, { ...off, would_heat: true })), 'on');
+  assert.equal(tileDot(room(1, { would_heat: false })), 'off');
+  assert.equal(tileDot(room(1, { would_heat: null })), 'unknown');
+});
+
+test('frostLine: Zusage nur mit verlässlichem Messwert (Karte E755E4A2, N1)', () => {
+  const setpoint = { temperature: '16.0', reason: 'x' };
+  const off = { mode_code: 'off', setpoint };
+  assert.equal(frostLine(room(1, off)), 'Frostschutz hält den Raum auf mindestens 16,0 °C');
+  assert.equal(frostLine(room(1, { ...off, window_open: true })), 'Frostschutz hält den Raum auf mindestens 16,0 °C (Betriebsart Aus)');
+  const unsure = 'Betriebsart Aus, Frostschutz ab 16,0 °C eingestellt';
+  assert.equal(frostLine(room(1, { ...off, temperature: null })), unsure);
+  assert.equal(frostLine(room(1, { ...off, sensor: { code: 'stale', label: 'Veraltet' } })), unsure);
+  assert.equal(frostLine(room(1, { ...off, emergency: { stage_label: 'Notbetrieb', headline: 'h', detail: 'd' } })), unsure);
+});
+
+test('tileLabel: Vorlesetext nennt bei „Betriebsart Aus“ den Frostschutz, nicht „Soll“ (Karte E755E4A2)', () => {
+  const setpoint = { temperature: '16.0', reason: 'x' };
+  const off = tileLabel(room(1, { mode_code: 'off', mode_label: 'Aus', setpoint, would_heat: false }));
+  assert.match(off, /Frostschutz 16,0 Grad, Betriebsart Aus\. Öffnen\.$/);
+  assert.doesNotMatch(off, /Soll|Heizanforderung/);
+  assert.match(tileLabel(room(1, { setpoint })), /Soll 16,0 Grad/);
 });

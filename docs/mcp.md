@@ -131,6 +131,7 @@ Presets stehen im Code (`thermoctl/domain/token_presets.py`), nicht in der Daten
 |---|---|
 | Read-only | `zone.read`, `device.read`, `audit.read` |
 | Read-write | zusätzlich `override.create`, `override.cancel`, `vacation.manage`, `zone.manage`, `schedule.manage`, `setting.manage`, `control.disarm` |
+| Mieter | `zone.read`, `device.read`, `override.create`, `override.cancel`, `vacation.manage`, `schedule.manage` |
 
 - **`control.arm` steckt in keinem Preset.** Scharfschalten bleibt eine Einzelentscheidung
   und gibt es über MCP ohnehin nicht (siehe unten).
@@ -141,6 +142,35 @@ Presets stehen im Code (`thermoctl/domain/token_presets.py`), nicht in der Daten
   und `device.manage`. Wer bei `set_sensor_failure_policy` Ausgleichswerte setzen will,
   hakt `device.manage` zusätzlich an.
 - Ein Token trägt höchstens die Rechte seines Besitzers.
+
+### Mieterzugang
+
+Die Grenze ist das **Konto**: Die Vorauswahl „Mieter“ setzt nur Haken. Für die
+OAuth-Zustimmung braucht das Konto zusätzlich `token.self` (in keiner Vorauswahl). Anders als
+Read-only und Read-write hakt „Mieter“ auch raumbezogen vergebene Rechte an.
+
+Mit einem auf seine Räume beschränkten Konto:
+
+- Räume, Zustand, Sollwerte, Zeitpläne, Verlauf, Übersteuern: nur die eigenen; ein fremder
+  Raum heißt „Zone nicht gefunden“, eine fremde Änderungsnummer „gibt es nicht“.
+- Anlagenweite Angaben sind abgewiesen: `list_devices`, `read_vacation`, `read_control`,
+  `read_sensor_failure_defaults` (das Recht gilt dort nur anlagenweit).
+- `vacation.manage` gibt es nur anlagenweit: Wer es hat, setzt den Urlaub **für die ganze
+  Anlage**. In einer Anlage mit mehreren Wohnungen gehört es nicht ans Mieterkonto.
+- Nie, auch mit anlagenweitem Mieterkonto: `device_commands`, `list_changes`,
+  `set_control_parameters`, `set_fault_notifications`, die drei PI-Werkzeuge,
+  `force_dry_run`, `set_sensor_failure_defaults`, `set_sensor_failure_policy`.
+
+**Mieterwechsel:** das alte Konto unter „Personen & Rechte“ **sperren**. Das widerruft
+dauerhaft alle API-/MCP-Token und OAuth-Zugänge des Kontos samt offener Codes; erneutes
+Aktivieren belebt sie nicht. Kiosk-Zugänge (Wandtablett) bleiben und werden eigens
+widerrufen. Ein Konto weiterzugeben (nur neues Passwort) widerruft **nichts**: je Mieter ein
+eigenes Konto.
+
+**Zugang von außen (offen):** Von außen soll MCP über den Mieter-Fernzugang des
+[Fleet-Konzepts](konzept-fleet.md) laufen. Wie ein MCP-Client den dort am Proxy verlangten
+Identitätsnachweis erbringt, ist **nicht entschieden und nicht gebaut**; heute geht der
+Mieterzugang im eigenen Netz. Der Proxy sähe beim TLS-Terminieren die Inhalte im Klartext.
 
 ### OAuth-Ablauf
 
@@ -155,7 +185,9 @@ Presets stehen im Code (`thermoctl/domain/token_presets.py`), nicht in der Daten
    hier. Nötig ist das Recht `token.self`.
 4. **Zustimmung.** Die Seite nennt den Namen des Clients (frei gewählt, **nicht geprüft**)
    und die Adresse, an die zurückgeleitet wird. Für Adressen im Netz steht eine Warnung
-   da. Eine Vorauswahl (Read-only oder Read-write) setzt die Haken; angeboten werden nur
+   da. Der Dienst erhält die Daten,
+   die er abfragt — das sagt die Seite. Eine Vorauswahl (Read-only, Read-write oder Mieter)
+   setzt die Haken; angeboten werden nur
    Rechte, die der angemeldete Nutzer selbst hat. Wer „Zulassen" wählt, vergibt genau die
    angehakten Rechte, mindestens eines; „Ablehnen" schickt `access_denied` zurück.
 5. **Tausch.** Der Client tauscht den Code (gilt 5 Minuten, genau einmal) am `/token`
@@ -356,7 +388,7 @@ Die PI-Parameter stehen mit Grenzen und Wert in `read_control_parameters` und la
 Schwingneigung, ab 1,0 wird eine Nachstellzeit von mindestens 180 Minuten empfohlen; über MCP
 erscheint keine Warnung),
 `pi_surplus_decay_factor`, `pi_integral_separation_k`, `pi_feedforward_enabled`,
-`pi_feedforward_gain` und `pi_feedforward_smoothing_hours` (Bedeutung und Bereiche:
+`pi_feedforward_gain`, `pi_feedforward_smoothing_hours` und `pi_pulse_guard_enabled` (Bedeutung und Bereiche:
 [REST-Referenz](api.md#regelparameter)). `shadow_decisions` nennt je Entscheidung außerdem
 den gewünschten und wirksamen Regler, den Integralanteil vor und nach dem Zyklus, den Tastgrad
 (roh und eingefroren) und den Anteil der Vorsteuerung, jeweils als Anteil von 0 bis 1.

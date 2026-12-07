@@ -40,6 +40,11 @@ from thermoctl.db.models.device import (
 from thermoctl.db.models.lookup import DeviceCapability, DeviceRole, Integration
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.device_payloads import (
+    THERMOSTAT_MIN_SETPOINT_C,
+    thermostat_payload,
+    toggle_payload,
+)
 from thermoctl.domain.number_text import temperature_text
 from thermoctl.domain.schedule import resolved_setpoint
 from thermoctl.domain.self_regulating import SETPOINT_PROPERTY, temperature_property_name
@@ -50,8 +55,6 @@ from thermoctl.domain.thermostat_mode import (
     writes_anything,
     writes_setpoint,
 )
-from thermoctl.integrations.actuators import THERMOSTAT_MIN_SETPOINT_C, thermostat_payload
-from thermoctl.integrations.meross_mqtt import toggle_payload
 
 # Knotenarten.
 NODE_SENSOR = "sensor"
@@ -167,7 +170,7 @@ def _switch_edge(node_id: str, integration_code: str | None) -> FlowEdge:
 def _thermostat_edge(node_id: str, integration_code: str | None, writable: set[str]) -> FlowEdge:
     """Ein/Aus eines Thermostats im Modus `controlled`: dieselbe Nutzlast wie beim Senden.
 
-    Die Namen kommen aus `thermostat_payload` (`integrations/actuators.py`), nicht aus einer
+    Die Namen kommen aus `thermostat_payload` (`domain/device_payloads.py`), nicht aus einer
     zweiten Aufzählung hier.
     """
     if integration_code != INTEGRATION_ZIGBEE2MQTT:
