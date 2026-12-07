@@ -36,7 +36,7 @@
 
 <section aria-labelledby="heating-title" class="rounded-xl border bg-card p-4 sm:p-5">
   <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-    <h2 id="heating-title" class="m-0 flex items-center gap-1 text-lg">Heizzeit<HelpTip term="heating_time" /></h2>
+    <div class="flex items-center gap-1"><h2 id="heating-title" class="m-0 text-lg">Heizzeit</h2><HelpTip term="heating_time" /></div>
     <div class="flex gap-1" role="group" aria-label="Zeitraum der Heizzeit">
       {#each PERIODS as p (p.id)}
         <Button variant={period === p.id ? 'secondary' : 'outline'} size="sm" class="min-h-9" aria-pressed={period === p.id} onclick={() => (period = p.id)}>{p.label}</Button>
