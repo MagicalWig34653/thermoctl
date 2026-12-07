@@ -45,6 +45,17 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `workflow_dispatch` mit `trocken` (Vorgabe an). Logik: `tools/addon_nachziehen.py`, Test
   `tests/test_addon_nachziehen.py`. Entscheidung: `docs/entscheidungen.md`.
 
+- **Sperre von Panel und Kiosk in „Aus“ und Notbetrieb (Karte CC9B8866):** Eine Regel,
+  `domain/remote_control.adjustment_lock`, gilt für jeden Weg von außen (Kiosk, MQTT `setpoint`/
+  `temporary_setpoint`/`boost`, Matter-Rad, Bediengeräte-Kanäle und -Tasten, REST-Boost): `set_setpoint`,
+  `set_temporary_setpoint` und `boost` verweigern mit `RemoteControlError`, bevor etwas geschrieben wird.
+  `/kiosk-api/state` liefert je Raum `lock` (`code`, `text`) und setzt `actions.setpoint`/`boost` auf
+  `false`; die Tafel zeigt den Kasten „Sollwert gesperrt.“ mit Grund und dem Weg „Ändern nur in thermoctl › Raum.“ (im Notbetrieb im selben Kasten wie der Notbetrieb-Hinweis, `lockView()` in `kiosk/logic.ts`). „Übersteuerung aufheben“ (Kiosk, MQTT `cancel_override`) bleibt im Notbetrieb bewusst möglich: `emergency_cycle` ignoriert eine Übersteuerung nur, beendet sie nicht; sie gilt danach wieder. Der Kasten sagt das. Auch das Rad je Modus
+  (`command/mode/<id>`) ist gesperrt. Ein Tastendruck am Wandgerät in gesperrter Zone wird verworfen und
+  geloggt (`execute_action`), REST/MCP-Boost antwortet dort 409/Fehler. Ungesperrt bleibt die
+  Raumseite der Oberfläche und der Aufruf von REST/MCP für Modus-Temperaturen. Ersatzquelle und Rückkehrprüfung sperren nicht (regeln noch gegen
+  einen echten Messwert). Tests: `tests/test_panel_kiosk_sperre.py`, `frontend/tests/kiosk-lock.test.ts`, `browser_tests/test_kiosk.py::test_a_locked_room_says_why_and_where_to_change_it`, REST/MCP-Boost in `test_api.py`/`test_mcp.py`.
+
 - **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
   Wochenplänen und Verlauf nennt „Ersten Raum anlegen“; der Ladezustand der Anmeldung hat eine Kopfzeile
@@ -386,7 +397,7 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `5b71f2d0c9e4` = v0.29.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `b7e2d4a1c9f3` = v0.30.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere

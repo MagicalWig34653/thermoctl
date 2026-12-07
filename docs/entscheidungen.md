@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Panel und Kiosk gesperrt in „Aus“ und Notbetrieb: eine Regel in der Domäne
+
+Entscheidung: `adjustment_lock(session, zone)` in `domain/remote_control.py` ist die einzige Stelle. „Aus“
+und die Stufe `notbetrieb` sperren `set_setpoint`, `set_temporary_setpoint` und `boost` (damit alle Wege
+von außen); Ersatzquelle und Rückkehrprüfung nicht. Der Kiosk meldet die Sperre als `lock` mit Text in
+Alltagssprache. Auch `command/mode/<id>` ist gesperrt (Gegenlesen: sonst würde von außen genau die Modus-Temperatur umgeschrieben, die später wieder gilt). Tasten am Wandgerät in gesperrter Zone werden verworfen statt die Nachricht samt Messwerten abzubrechen.
+Nachbesserung nach Abnahme: „Übersteuerung aufheben“ bleibt im Notbetrieb erlaubt (der Notbetrieb ignoriert eine Übersteuerung, beendet sie aber nicht, sie gälte danach wieder); der Kasten sagt „Eine laufende Übersteuerung lässt sich beenden.“. Im Notbetrieb ein Kasten statt zwei, das Wort für den Fühler ist „Raumfühler“, „Schaltzeiten“ entfällt (meint im Projekt den Zeitplan). Der Kasten nennt den Weg „Ändern nur in thermoctl › Raum.“ (Konzept Frage 7c).
+Grund: In „Aus“ gilt immer der Frostschutz, im Notbetrieb laufen feste Schaltzeiten; ein angenommener
+Sollwert hat nichts bewirkt (oder – `set_setpoint` – still eine Modus-Temperatur umgeschrieben, die später
+wieder gilt). Zwei Wege mit je eigener Prüfung wären auseinandergelaufen (vorher prüfte nur
+`set_temporary_setpoint` „Aus“).
+
 ## 2026-12-06 · Raumkarte im Notbetrieb ohne Einheit, leere Anlage ohne falsche Aussage (Karten 488418A4, 4306AC92)
 
 Entscheidung:
