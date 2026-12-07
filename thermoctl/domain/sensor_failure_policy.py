@@ -143,6 +143,17 @@ def read_defaults(session: Session) -> Defaults:
     )
 
 
+def default_profile_id(session: Session) -> int:
+    """ID des anlagenweit geltenden Vorgabeprofils: die gewählte Anlagenvorgabe,
+    sonst das Migrationsprofil. Der einzige Ort dafür (Grundsatz 6)."""
+    defaults = read_defaults(session)
+    return (
+        defaults.profile_id
+        if defaults.profile_id is not None
+        else migration_default_profile_id(session)
+    )
+
+
 def effective_default_profile(session: Session) -> Profile:
     """Das anlagenweite Profil, das jede Zone ohne eigenes Profil erbt --
     dieselbe Herkunftsregel wie in `effective_policy` (Zone -> Anlage ->
@@ -152,13 +163,7 @@ def effective_default_profile(session: Session) -> Profile:
     anlagenweit", statt einer in jedem der drei Adapter selbst
     nachgebildeten Randbedingung (Grundsatz 6).
     """
-    defaults = read_defaults(session)
-    profile_id = (
-        defaults.profile_id
-        if defaults.profile_id is not None
-        else migration_default_profile_id(session)
-    )
-    return read_profile(session, profile_id)
+    return read_profile(session, default_profile_id(session))
 
 
 def read_zone_policy(session: Session, zone: Zone) -> ZonePolicy:

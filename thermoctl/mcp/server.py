@@ -57,8 +57,8 @@ from thermoctl.domain.sensor_failure_policy import (
     CurvePoint,
     PolicyError,
     ProfileValues,
+    default_profile_id,
     list_backup_offset_candidates,
-    migration_default_profile_id,
     read_defaults,
     read_profile,
 )
@@ -185,15 +185,6 @@ def _decimal(value: Decimal | None) -> str | None:
 def _actor(principal: Principal, token: ApiToken) -> Actor:
     """Wer im Änderungsprotokoll steht: der Besitzer des Tokens und das Token selbst."""
     return Actor(principal.user_id, token.id, "mcp")
-
-
-def _resolved_default_profile_id(session: Session) -> int:
-    defaults = read_defaults(session)
-    return (
-        defaults.profile_id
-        if defaults.profile_id is not None
-        else migration_default_profile_id(session)
-    )
 
 
 def _moment(value: datetime | None) -> str | None:
@@ -827,7 +818,7 @@ def read_control(session: Session, plaintext: str) -> dict[str, object]:
 
 
 def _sensor_failure_defaults_payload(session: Session) -> dict[str, object]:
-    profile_id = _resolved_default_profile_id(session)
+    profile_id = default_profile_id(session)
     profile = read_profile(session, profile_id)
     defaults = read_defaults(session)
     return {
@@ -878,7 +869,7 @@ def set_sensor_failure_defaults_tool(
     """
     token, principal = _log_in(session, plaintext)
     require(principal, "setting.manage")
-    profile_id = _resolved_default_profile_id(session)
+    profile_id = default_profile_id(session)
     current = read_profile(session, profile_id)
     values = ProfileValues(
         name=profile_name or current.values.name,
