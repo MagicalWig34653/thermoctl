@@ -28,6 +28,20 @@ Fühler verbergen, die seine Geräteliste ohnehin zeigt (Linos Meldung „Quellg
 PR #78 prüfte nur Fühler, die selbst Messquelle eines Raums waren. Keine zweite Prüfung: dieselbe
 Funktion gilt für Gerätekarte und „Bediengeräte“.
 
+## 2026-12-06 · SQLite-Sperre bei Schreibzugriffen: Wiederholung mit Schreibsperre, sonst 409
+
+Entscheidung (Karte 9C24BDA9): Eine Datenbankmeldung „database is locked“ (SQLite) zählt als
+Kollision (`administration.is_collision`), nicht als Serverfehler. Der Endpunkt
+`PUT /ui-api/rooms/{id}/modes/{mode}/setpoint` wiederholt einmal in einer neuen Transaktion, die
+die Schreibsperre vor dem ersten Lesen nimmt (`db.engine.restart_for_writing`, `BEGIN IMMEDIATE`),
+und antwortet sonst 409 `database_busy` mit einem Satz am Feld („… Die Datenbank war gerade belegt. Bitte in einem Moment noch einmal speichern.“ -- nicht „gleichzeitig geändert“: niemand hat die Temperatur geändert, ein hängender Schreiber hält die Sperre). Grund: SQLite verweigert einer
+Anfrage, die erst liest und dann schreibt, sofort den Schreibzugriff, wenn eine andere Verbindung
+dazwischen festgeschrieben hat; Warten (`busy_timeout`) ändert den veralteten Lesestand nicht. Verworfen:
+`BEGIN IMMEDIATE` für jede Schreibanfrage (hält die Sperre auch bei Anfragen, die nebenbei auf
+andere Verbindungen warten; Auswirkung auf alle Endpunkte nicht abgesehen) und ein dritter Versuch
+(unterscheidet sich vom zweiten nicht). Wortwahl: die Meldungen der Temperaturprüfung sagen
+„Temperatur“, wie die Karte „Temperaturen je Modus“.
+
 ## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
 
 Entscheidung (Karte BFDDFB23): `addon.yml` im Hauptrepo öffnet nach erfolgreichem `Docker`-Lauf

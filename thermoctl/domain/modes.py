@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
@@ -179,21 +180,51 @@ def _grad(value: Decimal) -> str:
 
 def check_temperature(temperature: Decimal) -> Decimal:
     if not temperature.is_finite():
-        raise DomainError("temperature_c", "Der Sollwert muss eine endliche Zahl sein.")
+        raise DomainError("temperature_c", "Die Temperatur muss eine endliche Zahl sein.")
     if temperature < MINIMUM_TEMPERATURE_C or temperature > MAXIMUM_TEMPERATURE_C:
         # Built from the constants, not copied by hand: a message that states the
         # bound again would drift from it the next time it moves.
         raise DomainError(
             "temperatur",
-            f"Der Sollwert muss zwischen {_grad(MINIMUM_TEMPERATURE_C)} und "
+            f"Die Temperatur muss zwischen {_grad(MINIMUM_TEMPERATURE_C)} und "
             f"{_grad(MAXIMUM_TEMPERATURE_C)} °C liegen.",
         )
     exponent = temperature.as_tuple().exponent
     if isinstance(exponent, int) and exponent < -1:
         raise DomainError(
-            "temperatur", "Der Sollwert darf höchstens eine Nachkommastelle haben."
+            "temperatur", "Die Temperatur darf höchstens eine Nachkommastelle haben."
         )
     return temperature.quantize(Decimal("0.1"))
+
+
+def _write_setpoint(
+    session: Session, zone_id: int, mode_id: int, temperature: Decimal
+) -> None:
+    """Sets the stored value of one mode, whether or not the row is still there.
+
+    Read-then-write races two concurrent requests: both saw "no row" and both insert
+    (primary key violation), or one removed the row after the other read it (the ORM
+    update then matches nothing). Both used to surface as a 500. Here the write is
+    an UPDATE statement; if it matches nothing the row is inserted in a savepoint, and
+    if that loses the race, the row exists now and the UPDATE is simply repeated.
+    """
+    update_row = (
+        update(ZoneSetpoint)
+        .where(ZoneSetpoint.zone_id == zone_id, ZoneSetpoint.setpoint_mode_id == mode_id)
+        .values(temperature_c=temperature)
+    )
+    if int(session.execute(update_row).rowcount):  # type: ignore[attr-defined]
+        return
+    try:
+        with session.begin_nested():
+            session.add(
+                ZoneSetpoint(
+                    zone_id=zone_id, setpoint_mode_id=mode_id, temperature_c=temperature
+                )
+            )
+            session.flush()
+    except IntegrityError:
+        session.execute(update_row)
 
 
 def update_setpoints(
@@ -216,30 +247,32 @@ def update_setpoints(
         for mode_id, temperature in values.items()
     }
     existing = {
-        row.setpoint_mode_id: row
-        for row in session.scalars(
-            select(ZoneSetpoint).where(ZoneSetpoint.zone_id == zone.id)
+        mode_id: stored
+        for mode_id, stored in session.execute(
+            select(ZoneSetpoint.setpoint_mode_id, ZoneSetpoint.temperature_c).where(
+                ZoneSetpoint.zone_id == zone.id
+            )
         )
     }
     changed = False
     for mode_id, temperature in checked_values.items():
-        row = existing.get(mode_id)
+        stored = existing.get(mode_id)
         if temperature is None:
-            if row is not None:
-                session.delete(row)
+            if stored is not None:
+                # A statement, not `session.delete(row)`: a concurrent request may have
+                # removed the row in the meantime -- the ORM delete would then fail.
+                session.execute(
+                    delete(ZoneSetpoint).where(
+                        ZoneSetpoint.zone_id == zone.id,
+                        ZoneSetpoint.setpoint_mode_id == mode_id,
+                    )
+                )
                 changed = True
             continue
-        temperature = check_temperature(temperature)
-        if row is None:
-            session.add(
-                ZoneSetpoint(
-                    zone_id=zone.id, setpoint_mode_id=mode_id, temperature_c=temperature
-                )
-            )
-            changed = True
-        elif row.temperature_c != temperature:
-            row.temperature_c = temperature
-            changed = True
+        if stored is not None and stored == temperature:
+            continue
+        _write_setpoint(session, zone.id, mode_id, temperature)
+        changed = True
     if changed:
         audit.record(
             session,
