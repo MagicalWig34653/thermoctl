@@ -5,8 +5,6 @@ import {
   channelDraft,
   draftChanged,
   fixedValueMissing,
-  typeDetail,
-  valueTypeLabel,
   type ChannelDraft,
 } from '../src/lib/devices/channel-draft';
 import type { ControllerChannel } from '../src/lib/devices/types';
@@ -190,22 +188,6 @@ test('der Hinweis am Kanal wiederholt die Standzeile nicht, nur was darüber hin
 // -- Runde 4 (Karte 4214B981, B4): der Feldtitel ohne englischen Rohtyp ------------------------
 
 
-test('die Wertart steht auf Deutsch, nie als Rohwert „numeric“', () => {
-  assert.equal(valueTypeLabel('numeric'), 'Zahl');
-  assert.equal(valueTypeLabel('binary'), 'Ein/Aus');
-  assert.equal(valueTypeLabel('enum'), 'Auswahl');
-  assert.equal(valueTypeLabel('text'), 'Text');
-  // Unbekannt: kein englischer Rohwert im Titel, dann lieber gar keine Wertart.
-  assert.equal(valueTypeLabel('composite'), null);
-});
-
-test('der Zusatz hinter dem Feldtitel: Wertart samt Einheit, ohne Einheit nur die Wertart', () => {
-  assert.equal(typeDetail(prop({ value_type: 'numeric', unit: '°C' })), '· Zahl (°C)');
-  assert.equal(typeDetail(prop({ value_type: 'enum', unit: null })), '· Auswahl');
-  assert.equal(typeDetail(prop({ value_type: 'composite', unit: '°C' })), '· (°C)');
-  assert.equal(typeDetail(prop({ value_type: 'composite', unit: null })), null);
-});
-
 // -- Runde 4 (Karte 4214B981, B5): ohne festen Wert kein Speichern ----------------------------
 
 
@@ -268,17 +250,3 @@ test('bei einer Auswahl sperrt nur „Bitte wählen“ (leer), nicht eine gewäh
   assert.equal(fixedValueMissing(fixedDraft({ text: 'enable' }), 'choice'), null);
 });
 
-test('der Zusatz hinter dem Titel: leere Einheit zählt nicht, unbekannter Typ ohne Einheit gibt nichts', () => {
-  assert.equal(typeDetail(prop({ value_type: 'numeric', unit: '' })), '· Zahl');
-  assert.equal(typeDetail(prop({ value_type: 'composite', unit: '' })), null);
-  assert.equal(typeDetail(prop({ value_type: '', unit: null })), null);
-});
-
-test('die Wertart nimmt nur eigene Schlüssel: „constructor“ und Verwandte rutschen nicht durch', () => {
-  for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
-    assert.equal(valueTypeLabel(key), null, key);
-    assert.equal(typeDetail(prop({ value_type: key, unit: null })), null, key);
-  }
-  assert.equal(valueTypeLabel(undefined), null);
-  assert.equal(valueTypeLabel(null), null);
-});

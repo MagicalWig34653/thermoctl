@@ -11,6 +11,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Bediengeräte:** keine Typangaben wie „numeric“ mehr, Schrittweite mit Komma, mehr
+  Gerätefelder mit Alltagsnamen.
+  Der technische Feldname steht nur noch unter „Technische Details“; unbekannte Felder heißen
+  „Weiteres Gerätefeld“; bei K steht „1 K = 1 °C Unterschied“.
+
 - **Deutsch statt Rohwerte:** Die Abzeichen unter „Verbindungen“ heißen „Läuft“, „Eingerichtet“,
   „Ausgeschaltet“ oder „Nicht bereit“ statt `running`/`off`, und der Anlagenurlaub zeigt
   `12.12.2026` statt `2026-12-12`.

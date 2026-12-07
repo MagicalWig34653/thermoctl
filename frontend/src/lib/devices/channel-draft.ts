@@ -101,27 +101,6 @@ export function rangeLine(p: ControllerProperty): string | null {
   return p.range_text;
 }
 
-/** Wertart eines Felds auf Deutsch. Zigbee2MQTT liefert sie englisch („numeric“); ein unbekannter
- * Rohwert erscheint nicht im Titel (null), statt dort englisch zu stehen. */
-// Eine Map statt eines Objekts: „constructor“ oder „toString“ als Typ sind keine Wertarten.
-const VALUE_TYPE_LABELS = new Map([
-  ['numeric', 'Zahl'],
-  ['binary', 'Ein/Aus'],
-  ['enum', 'Auswahl'],
-  ['text', 'Text'],
-]);
-
-export function valueTypeLabel(valueType: string | null | undefined): string | null {
-  return (valueType != null && VALUE_TYPE_LABELS.get(valueType)) || null;
-}
-
-/** Zusatz hinter dem Feldtitel („· Zahl (°C)“), null, wenn es nichts zu sagen gibt. Das „·“ steht
- * im Text, das Leerzeichen davor im Markup -- Svelte 5 streicht es am Anfang eines Elements. */
-export function typeDetail(p: ControllerProperty): string | null {
-  const parts = [valueTypeLabel(p.value_type), p.unit ? `(${p.unit})` : null].filter(Boolean);
-  return parts.length ? `· ${parts.join(' ')}` : null;
-}
-
 /** Nur Reihenfolge der Anzeige, keine Regel: Welche Arten erlaubt sind, sagt `write_kinds`. */
 const SHOW_ORDER = ['sensor_temperature', 'sensor_humidity', 'zone_temperature', 'zone_setpoint', 'fixed'];
 

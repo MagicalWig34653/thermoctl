@@ -2,6 +2,20 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-06 · Bediengeräte ohne technischen Typ; Zahlen, wie man sie eintippt
+
+Entscheidung (Karte 7E3874A8): „Was ankommt“ zeigt nur den Alltagsnamen (die Einheit steht beim
+letzten Wert), die Schrittweite der Tasten steht mit Komma ohne überzählige Nullen. Bereiche
+liefert weiter allein `range_text` (PR #57); häufige Gerätefelder bekommen Namen in `FIELD_LABELS`.
+Grund: Ein Ding, eine Stelle; #57 wurde während der Arbeit gemergt, der Rest war noch roh.
+Ergänzt nach der Abnahme (f-31039509): Der technische Feldname steht nur unter „Technische
+Details“; unbekannte Felder heißen „Weiteres Gerätefeld“ (bei mehreren durchgezählt); Zahlen
+formatiert allein `domain/number_text.py` (`step_text`).
+Beim Zusammenführen am 7.12. (PR #70): Ersetzt den Teil von Karte 4214B981 (B4), der die Wertart
+(„· Zahl (°C)“) am Titel und den Rohnamen offen zeigte; `typeDetail`/`valueTypeLabel` sind entfernt.
+Die dort ergänzten Feldnamen (E-Ink-Fühler) bleiben. Grund: U7 ist die neuere, abgenommene
+Entscheidung über dieselbe Stelle.
+
 ## 2026-12-06 · Farbfeld zeigt die Fläche, Hellmodus von Purpur/Himmelblau/Koralle nicht schlechter als vor U15
 
 Entscheidung (Abnahme f-f42c7263 Runde 2, B1 Rest und B7): Das Farbfeld im Dialog „Darstellung“ zeigt die

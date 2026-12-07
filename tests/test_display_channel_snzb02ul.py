@@ -1882,8 +1882,8 @@ def test_the_controllers_page_shows_no_state_of_a_zone_the_viewer_may_not_read(
         # Runde 3: unverändert.
         ("remote_temperature", "Anzeige: Temperatur"),
         ("remote_humidity", "Anzeige: Luftfeuchtigkeit"),
-        # Unbekannt: der Rohname bleibt als Rückfall erhalten.
-        ("unbekannt_xy", "Gerätefeld „unbekannt_xy“"),
+        # Unbekannt: ohne Rohnamen (U7), der steht unter „Technische Details“.
+        ("unbekannt_xy", "Weiteres Gerätefeld"),
     ],
 )
 def test_every_field_of_the_display_device_has_its_everyday_name(name: str, label: str) -> None:

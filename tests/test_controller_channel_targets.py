@@ -32,6 +32,7 @@ from thermoctl.db.models.device import (
     ZoneTemperatureSource,
 )
 from thermoctl.db.models.lookup import ChannelKind
+from thermoctl.domain.wall_controller import set_binding
 from thermoctl.domain.wall_controller_channels import (
     NOT_SENT_EXTERNAL,
     ControllerChannelError,
@@ -43,6 +44,7 @@ from thermoctl.services.publishing import (
     _send_controller_channels,
     send_display_values_on_report,
 )
+from thermoctl.web.shared.controllers import field_label
 
 SOURCE_KINDS = ["sensor_temperature", "sensor_humidity", "zone_temperature", "zone_setpoint"]
 
@@ -368,7 +370,7 @@ def test_a_blocked_channel_says_where_it_can_be_changed(
 
 @pytest.mark.parametrize(
     ("name", "label"),
-    [("remote_temperature", "Anzeige: Temperatur"), ("unbekannt_xy", "Gerätefeld „unbekannt_xy“")],
+    [("remote_temperature", "Anzeige: Temperatur"), ("unbekannt_xy", "Weiteres Gerätefeld")],
 )
 def test_the_list_names_the_field_in_german(
     client_als: Als, world: World, session: Session, name: str, label: str
@@ -418,7 +420,7 @@ def test_a_device_without_any_role_is_told_to_become_a_controller_again(
 
 @pytest.mark.parametrize(
     ("name", "label"),
-    [("remote_temperature", "Anzeige: Temperatur"), ("unbekannt_xy", "Gerätefeld „unbekannt_xy“")],
+    [("remote_temperature", "Anzeige: Temperatur"), ("unbekannt_xy", "Weiteres Gerätefeld")],
 )
 def test_a_field_has_the_same_name_in_the_device_area_as_in_the_list(
     client_als: Als, world: World, session: Session, name: str, label: str
@@ -427,3 +429,65 @@ def test_a_field_has_the_same_name_in_the_device_area_as_in_the_list(
     _field(session, display, name)
     entry = _property_json(_page(_manage(client_als, world.a)), display, name)
     assert entry["label"] == label
+
+
+@pytest.mark.parametrize(
+    ("minimum", "maximum", "unit", "text"),
+    [
+        ("5.0000", "30.0000", "°C", "5 bis 30 °C"),
+        ("-2.5000", "2.5000", "K", "−2,5 bis 2,5 K"),
+        ("0.0000", None, None, "ab 0"),
+        (None, "100.0000", "%", "bis 100 %"),
+        (None, None, "°C", None),
+    ],
+)
+def test_the_page_gets_the_range_in_words(
+    client_als: Als, world: World, session: Session,
+    minimum: str | None, maximum: str | None, unit: str | None, text: str | None,
+) -> None:
+    display = _controller(session, world, "wandregler")
+    prop = _field(session, display, "grenzfeld", unit)
+    prop.min_value = None if minimum is None else Decimal(minimum)
+    prop.max_value = None if maximum is None else Decimal(maximum)
+    session.flush()
+    entry = _property_json(_page(_manage(client_als, world.a)), display, "grenzfeld")
+    assert entry["range_text"] == text
+
+
+@pytest.mark.parametrize(
+    ("name", "label"),
+    [
+        ("local_temperature", "Gemessene Temperatur"),
+        ("local_temperature_calibration", "Temperatur-Korrektur"),
+        ("current_heating_setpoint", "Heiz-Sollwert"),
+        ("system_mode", "Betriebsart"),
+        ("humidity", "Luftfeuchtigkeit"),
+        ("battery", "Batterie"),
+        ("linkquality", "Funkqualität"),
+        ("child_lock", "Kindersicherung"),
+    ],
+)
+def test_common_fields_have_everyday_names(name: str, label: str) -> None:
+    assert field_label(name) == label
+
+
+def test_unknown_fields_are_told_apart_without_their_technical_name(
+    client_als: Als, world: World, session: Session
+) -> None:
+    display = _controller(session, world, "wandregler")
+    _field(session, display, "zz_unbekannt", "K")
+    _field(session, display, "aa_unbekannt", "K")
+    page = _page(_manage(client_als, world.a))
+    assert _property_json(page, display, "aa_unbekannt")["label"] == "Weiteres Gerätefeld 1"
+    assert _property_json(page, display, "zz_unbekannt")["label"] == "Weiteres Gerätefeld 2"
+
+
+def test_the_page_gets_the_step_as_one_types_it(
+    client_als: Als, world: World, session: Session
+) -> None:
+    display = _controller(session, world, "wandregler")
+    set_binding(session, display, "plus", "setpoint_up", Decimal("1.0"))
+    session.flush()
+    page = _page(_manage(client_als, world.a))
+    (entry,) = [c for c in page["controllers"] if c["id"] == display.id]
+    assert [b["step_text"] for b in entry["bindings"]] == ["1"]

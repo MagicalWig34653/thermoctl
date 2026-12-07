@@ -88,6 +88,13 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
   gemeinsamen Bausteine.
   Tests: `frontend/tests/states.test.ts`, `browser_tests/test_ux_states.py`.
 
+- **Bediengeräte in Alltagssprache (UX U7, Karte 7E3874A8):** „Was ankommt“ ohne Typangabe
+  („numeric“), Schrittweite „0,5“, mehr häufige Gerätefelder mit Alltagsnamen; Bereiche als
+  `range_text`. Unbekannte Felder heißen „Weiteres Gerätefeld“ (mehrere durchgezählt); der technische Name
+  steht nur unter „Technische Details“ (zugeklappt). Bei K steht „1 K = 1 °C Unterschied“, die
+  Schrittweite formatiert der Server (`step_text`). Tests:
+  `browser_tests/test_controller_everyday_names.py`, `tests/test_controller_channel_targets.py`.
+
 - **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
   `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
   (FastAPI 0.162 führt den Commit sonst nach dem Senden aus). Scheitert der Commit, kommt 500.
@@ -143,9 +150,8 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `sensor_humidity`. `configure_channel` lehnt alles andere ab; gespeicherte Kanäle bleiben.
   „Bediengeräte“ liest dafür aus `/ui-api/controllers` `label` (Feldtitel aus `FIELD_LABELS` in
   `web/shared/controllers.py`, dort auch Temperatur, Luftfeuchtigkeit, Komfortgrenzen, Korrekturen und
-  „Fernwert anzeigen (ein/aus)“; ein unbekanntes Feld heißt weiter „Gerätefeld“ plus Rohname in
-  Anführungszeichen; Rohname klein als „Feldname am Gerät: …“; die Wertart steht deutsch, „Zahl
-  (°C)“, ein unbekannter Rohtyp gar nicht: `typeDetail`), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
+  „Fernwert anzeigen (ein/aus)“; ein unbekanntes Feld heißt „Weiteres Gerätefeld“; der Rohname steht unter
+  „Technische Details“, eine Wertart wird nicht angezeigt, siehe U7 oben), `write_kinds` (einzige Quelle der Auswahl; eine gespeicherte, nicht mehr erlaubte
   Art bleibt mit Hinweis sichtbar, außer es ist gar nichts erlaubt -- dann nur `write_hint`),
   `range_text` („5 bis 95 %“, geschütztes Leerzeichen vor der Einheit) und je Kanal
   `display_state` (Standzeile; null, wenn der Kanal eine Zone liest, die der Betrachter nicht lesen

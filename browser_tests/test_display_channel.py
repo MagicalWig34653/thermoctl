@@ -490,9 +490,9 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
             '[data-testid="channel-write"][data-property="remote_sensors_state"]'
         ).get_by_test_id("field-title")
     ).to_have_text("Fernwert anzeigen (ein/aus)")
-    # Was ankommt: deutscher Titel, Wertart auf Deutsch, Leerzeichen vor „·“.
+    # Was ankommt: nur der Alltagsname (U7), der Rohname unter „Technische Details“.
     reading = controller.locator('[data-testid="channel-read"][data-property="temperature"]')
-    expect(reading.get_by_test_id("field-title")).to_have_text("Temperatur · Zahl (°C)")
+    expect(reading.get_by_test_id("field-title")).to_have_text("Temperatur")
     expect(reading.get_by_test_id("raw-name")).to_have_text("Feldname am Gerät: temperature")
     expect(controller).not_to_contain_text("numeric")
     expect(controller).not_to_contain_text("Gerätefeld „")
@@ -503,8 +503,8 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         scheme,
         width,
         "snzb02ul-r4-a-bediengeraete-anzeigen",
-        "„Bediengeräte“, E-Ink Bad: Feldtitel „Anzeige: Temperatur“ (Rohname klein als "
-        "„Feldname am Gerät: remote_temperature“), „erlaubt: −20 bis 60 °C“ ohne Umbruch "
+        "„Bediengeräte“, E-Ink Bad: Feldtitel „Anzeige: Temperatur“ (Rohname unter "
+        "„Technische Details“), „erlaubt: −20 bis 60 °C“ ohne Umbruch "
         "vor „°C“, nur das Feld „Quellgerät“, darunter die Standzeile „Angezeigt: …“",
         temperature,
         block="start",
@@ -514,8 +514,8 @@ def test_sensor_feeds_the_eink_display_from_the_device_map(
         scheme,
         width,
         "snzb02ul-r4-a-bediengeraete-ankommt",
-        "„Bediengeräte“, Was ankommt: Titel „Temperatur · Zahl (°C)“ (deutsch, Leerzeichen vor "
-        "„·“, kein „numeric“), darunter klein „Feldname am Gerät: temperature“",
+        "„Bediengeräte“, Was ankommt: Titel „Temperatur“ (kein "
+        "„numeric“), Feldname unter „Technische Details“ (zugeklappt)",
         reading,
         block="center",
     )
