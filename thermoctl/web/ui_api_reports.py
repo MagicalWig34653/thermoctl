@@ -75,7 +75,7 @@ from thermoctl.domain.statistics import (
     relay_operations,
 )
 from thermoctl.domain.time import local_day_start_utc, local_time
-from thermoctl.domain.zone_history_chart import GAP
+from thermoctl.domain.zone_history_series import GAP
 from thermoctl.domain.zone_settings import ParameterOutOfRange
 from thermoctl.web.shared.changes import confirmation_token
 from thermoctl.web.ui_api_rooms import (

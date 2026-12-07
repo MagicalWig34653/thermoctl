@@ -299,9 +299,16 @@ def may_be_written(session: Session, device: Device) -> bool:
 
     Hence: controller yes, actuator nowhere. Whoever really wants a device to be both
     must remove the actuator role -- and sees what they are doing while doing it.
+
+    A device that moves nothing (none of `MOVING_CAPABILITIES`, for example a display
+    sensor like the SNZB-02UL) needs no controller role: whether it hangs in a room
+    says nothing about what a written value does there (card 4214B981, hotfix 3: connect
+    regardless of rooms). A device that can move something still needs the role.
     """
-    return _has_role(session, device, "controller") and not _has_role(
-        session, device, "actuator"
+    if _has_role(session, device, "actuator"):
+        return False
+    return _has_role(session, device, "controller") or not (
+        MOVING_CAPABILITIES & set(_capability_codes(session, device))
     )
 
 

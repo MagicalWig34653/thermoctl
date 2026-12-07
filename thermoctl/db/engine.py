@@ -122,9 +122,29 @@ def create_engine_from_settings(settings: Settings) -> Engine:
             # `BEGIN` keeps read-only work from taking a write lock it never
             # needs; `try_become_leader` avoids the one situation that actually
             # needed `BEGIN IMMEDIATE` by writing before it reads instead.
-            conn.exec_driver_sql("BEGIN")
+            # Except where a caller asks for the write lock up front (`restart_for_writing`):
+            # a transaction that already holds it cannot be overtaken by another writer.
+            immediate = conn.get_execution_options().get(_BEGIN_IMMEDIATE, False)
+            conn.exec_driver_sql("BEGIN IMMEDIATE" if immediate else "BEGIN")
 
     return engine
+
+
+_BEGIN_IMMEDIATE = "thermoctl_begin_immediate"
+
+
+def restart_for_writing(session: Session) -> None:
+    """Rolls the session back and starts its next transaction holding the write lock (SQLite).
+
+    A transaction that reads first and writes later is refused *at once* ("database is
+    locked", SQLITE_BUSY_SNAPSHOT, `busy_timeout` does not wait for it) if another
+    connection committed in between: its view is stale. After such a refusal the retry
+    must not run into the same thing -- so it takes the lock before its first read and
+    waits for it (`busy_timeout`) instead. Nothing else can commit inside it then.
+    MariaDB has no such split and ignores the option.
+    """
+    session.rollback()
+    session.connection(execution_options={_BEGIN_IMMEDIATE: True})
 
 
 def session_factory(engine: Engine) -> sessionmaker[Session]:

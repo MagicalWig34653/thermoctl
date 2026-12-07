@@ -599,6 +599,10 @@ def test_which_database_errors_count_as_a_collision() -> None:
     assert not is_collision(Exception(1305, "FUNCTION db.f does not exist"))
     assert not is_collision(Exception(1305))
     assert not is_collision(Exception(1146, "Table doesn't exist"))
+    # SQLite names its error by text: another connection committed between our read and write.
+    assert is_collision(Exception("database is locked"))
+    assert is_collision(Exception("database table is locked"))
+    assert not is_collision(Exception("UNIQUE constraint failed: user.username"))
     # A driver error that carries no number at all is no collision either.
     assert not is_collision(Exception())
     assert not administration.is_collision(IntegrityError("INSERT", {}, Exception("kaputt")))

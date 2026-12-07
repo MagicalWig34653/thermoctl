@@ -411,14 +411,3 @@ def heating_periods(
         )
         for zone_id in zone_ids
     }
-
-
-def as_duration(seconds: int) -> str:
-    """`4h 05m`, `35m`, `–`. Hours and minutes, because a heating system is thought of
-    in these units; seconds would be a precision the sampling cannot actually provide."""
-    if seconds <= 0:
-        return "–"
-    minutes = round(seconds / 60)
-    if minutes < 60:
-        return f"{minutes}m"
-    return f"{minutes // 60}h {minutes % 60:02d}m"
