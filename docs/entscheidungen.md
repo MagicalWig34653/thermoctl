@@ -2,6 +2,70 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-04 · Ein SQLite-Profil für alle Dateidatenbanken, WAL-Grenze statt TRUNCATE-Takt
+
+Entscheidung: Das Gateway-Profil (`SQLITE_PROFILE` in `db/engine.py`: Seitengröße 4096, WAL,
+`synchronous=FULL`, `wal_autocheckpoint=1000`, `journal_size_limit` 4 MiB) gilt für jede
+SQLite-Datei, nicht nur auf dem Gateway; kein Schalter. Statt eines periodischen
+`wal_checkpoint(TRUNCATE)` begrenzt `journal_size_limit` die WAL-Datei nach jedem Checkpoint.
+`quick_check` läuft nur mit aktivem Prüfanschluss (dort gibt es einen Probestart), einmal je
+Start im Hintergrund; ein gesperrtes Ergebnis wird wiederholt, ein Befund nie bestätigt.
+Grund: Die Werte entsprechen der Bibliotheksvorgabe bis auf die WAL-Grenze, ein zweites Profil
+wäre ein toter Pfad. Die Grenze braucht keine eigene Aufgabe in der Schleife. 4096 ist die
+Schreibeinheit der eMMC und schon SQLite-Vorgabe, bestehende Dateien bleiben unverändert.
+
+## 2026-12-06 · Panel und Kiosk gesperrt in „Aus“ und Notbetrieb: eine Regel in der Domäne
+
+Entscheidung: `adjustment_lock(session, zone)` in `domain/remote_control.py` ist die einzige Stelle. „Aus“
+und die Stufe `notbetrieb` sperren `set_setpoint`, `set_temporary_setpoint` und `boost` (damit alle Wege
+von außen); Ersatzquelle und Rückkehrprüfung nicht. Der Kiosk meldet die Sperre als `lock` mit Text in
+Alltagssprache. Auch `command/mode/<id>` ist gesperrt (Gegenlesen: sonst würde von außen genau die Modus-Temperatur umgeschrieben, die später wieder gilt). Tasten am Wandgerät in gesperrter Zone werden verworfen statt die Nachricht samt Messwerten abzubrechen.
+Nachbesserung nach Abnahme: „Übersteuerung aufheben“ bleibt im Notbetrieb erlaubt (der Notbetrieb ignoriert eine Übersteuerung, beendet sie aber nicht, sie gälte danach wieder); der Kasten sagt „Eine laufende Übersteuerung lässt sich beenden.“. Im Notbetrieb ein Kasten statt zwei, das Wort für den Fühler ist „Raumfühler“, „Schaltzeiten“ entfällt (meint im Projekt den Zeitplan). Der Kasten nennt den Weg „Ändern nur in thermoctl › Raum.“ (Konzept Frage 7c).
+Grund: In „Aus“ gilt immer der Frostschutz, im Notbetrieb laufen feste Schaltzeiten; ein angenommener
+Sollwert hat nichts bewirkt (oder – `set_setpoint` – still eine Modus-Temperatur umgeschrieben, die später
+wieder gilt). Zwei Wege mit je eigener Prüfung wären auseinandergelaufen (vorher prüfte nur
+`set_temporary_setpoint` „Aus“).
+
+## 2026-12-06 · Raumkarte im Notbetrieb ohne Einheit, leere Anlage ohne falsche Aussage (Karten 488418A4, 4306AC92)
+
+Entscheidung:
+- **B11:** Hinter „—“ steht keine Einheit. `hasTemperature()` (`rooms/decimal.ts`) entscheidet; sie gilt für
+  Raumkarte, Kachel „Raum bedienen“ und die offene Raumseite. Der Kiosk blendet den Wert schon selbst aus.
+- **B14:** `NoRooms` (Wochenpläne, Verlauf) sagt vor der Antwort der Raumliste nichts über Rechte: Laden =
+  „Wird geladen …“, gescheiterter Abruf = Fehlermeldung mit „Erneut versuchen“ (`noRoomsPhase()`). Die Karte für
+  Konten ohne Recht erscheint erst, wenn die Liste geantwortet hat.
+- **B16:** Ein Titel („Noch kein Raum eingerichtet“) und ein Ziel (`EMPTY_ROOMS.path` = Raumliste mit
+  `?neu=1`, öffnet den Dialog) für Startseite, Wochenpläne, Verlauf, Raumliste und Anlagenseite.
+- **B17:** Beim Öffnen von „Raum anlegen“ liegt der Fokus im Feld „Anzeigename“.
+- **B18:** In der Raumliste bleibt der Platz des Knopfs „Raum anlegen“ reserviert; ob das Konto anlegen darf,
+  weiß erst die Antwort der Liste, die Kopfzeile springt dabei nicht mehr. Ein Platzhalterknopf wurde
+  verworfen: Er würde Konten ohne Recht kurz etwas versprechen.
+- **Nachforderung f-62cf6d54:** Fehlermeldung in `NoRooms` beginnt immer mit „Die Räume konnten nicht geladen werden.“,
+  der Servertext folgt (die Seite „Wochenpläne“ sagte sonst nicht, was fehlschlug). Die Raumliste zeigt die
+  Notbetrieb-Marke aus `roomStatus()` (dieselbe Quelle wie die Raumkarte, keine zweite Wortwahl). Hat das Konto kein
+  Anlegerecht, entfällt der reservierte Knopfplatz, sobald die Liste geantwortet hat (sonst leere Zeile auf dem Handy).
+  Bilder tragen den Kopf „Hier prüfen“ im Bild selbst (`_clip` in `browser_tests/test_raumkarte_norooms.py`).
+Grund: Abnahmen f-155c9fca (B9, B11) und f-ee034ed9 (B14 bis B18). Eine Aussage, die erst nach der Antwort
+stimmt, darf vorher nicht stehen.
+
+## 2026-12-06 · Barrierefreiheit U25/U26: Hilfe als Nachbar der Überschrift, Ziel per aria-label
+
+Entscheidung: Hilfe-Knöpfe stehen neben `<h1>`–`<h3>` (Umschlag `div.flex`), nicht darin. Aktionen mit
+gleichem Text bekommen `aria-label="<sichtbarer Text>[ für|:] <Ziel>"`; der Name beginnt mit dem sichtbaren
+Text (WCAG 2.5.3), der sichtbare Text bleibt kurz. Hilfe in `<summary>` bleibt vorerst.
+Grund: Der Name einer Überschrift ist sonst „Titel Hilfe zu Titel“ (Doppelung in der Überschriftenliste);
+`aria-label` ist kleiner als `aria-labelledby` mit versteckten Spans und ändert kein Layout.
+Gilt auch für Felder und Auswahlen je Eintrag (Gruppe je Person; Name/Kürzel/Reihenfolge je Modus). Überschriften im
+Umschlag bekommen `m-0`: `base.css` gibt h1/h2 einen Abstand nach unten, der sonst den Knopf aus der Mitte schiebt.
+
+## 2026-12-07 · Server-SVG-Verlauf entfernt, Rohwerte stehen in `zone_history_series`
+
+Entscheidung (Karte F8EA2F1B): `domain/zone_history_chart.py` samt `as_duration` ist gelöscht;
+`GAP`, `Sample` und `read_samples` stehen in `domain/zone_history_series.py`. Die Tests, die nur
+Zeichnung und Texte der abgeschafften Oberfläche prüften, entfallen mit.
+Grund: Seit dem Ende der Jinja-Oberfläche rief nur noch `tests/` den Zeichencode auf. Lücken und
+Unbekanntes sind über `/ui-api/history` und die Zahlenreihe getestet.
+
 ## 2026-12-06 · Verbinden ohne Raum: Display und Fühler brauchen keinen Raum (SNZB-02UL Hotfix 3)
 
 Entscheidung: Mit anlagenweitem `device.manage` wird eine Anzeigelinie auch gespeichert, wenn weder
@@ -41,6 +105,7 @@ dazwischen festgeschrieben hat; Warten (`busy_timeout`) ändert den veralteten L
 andere Verbindungen warten; Auswirkung auf alle Endpunkte nicht abgesehen) und ein dritter Versuch
 (unterscheidet sich vom zweiten nicht). Wortwahl: die Meldungen der Temperaturprüfung sagen
 „Temperatur“, wie die Karte „Temperaturen je Modus“.
+
 
 ## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
 

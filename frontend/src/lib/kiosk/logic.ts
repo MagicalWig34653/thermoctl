@@ -176,3 +176,21 @@ export function tileLabel(room: KioskRoom): string {
 export function isKioskActionable(room: KioskRoom): boolean {
   return room.actions.setpoint || room.actions.boost || room.actions.cancel_override;
 }
+
+/** Die Sperre der Tafel in Alltagssprache (`room.lock` vom Server). Im Notbetrieb steht der Grund schon im
+ *  Notbetrieb-Kasten (`room.emergency`); dort bleibt nur, was ein Sollwert dann bewirkt. Aufheben bleibt
+ *  möglich, weil die Übersteuerung nach dem Notbetrieb wieder gilt (`domain/emergency_cycle.py` ignoriert
+ *  sie nur) – das sagt der Text. */
+export function lockView(
+  room: KioskRoom,
+): { title: string; text: string; override: string | null; where: string; merged: boolean } | null {
+  if (!room.lock) return null;
+  const merged = room.lock.code === 'notbetrieb' && room.emergency !== null;
+  return {
+    title: 'Sollwert gesperrt.',
+    text: merged ? 'Ein Sollwert würde nichts ändern, bis der Raumfühler wieder einen Wert meldet.' : room.lock.text,
+    override: room.lock.code === 'notbetrieb' && room.actions.cancel_override ? 'Eine laufende Übersteuerung lässt sich beenden.' : null,
+    where: 'Ändern nur in thermoctl › Raum.',
+    merged,
+  };
+}

@@ -126,7 +126,8 @@ def test_reset_and_set_need_a_confirmation_and_stay_pending(
             actions = [
                 event.action
                 for event in session.scalars(
-                    select(AuditEvent).where(AuditEvent.object_id == str(room))
+                    select(AuditEvent)
+                    .where(AuditEvent.object_id == str(room))
                     .order_by(AuditEvent.id)
                 )
                 if event.action.startswith("pi.")

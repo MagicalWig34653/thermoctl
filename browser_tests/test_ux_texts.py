@@ -27,8 +27,15 @@ def test_connection_badges_are_german(page: Page, live_server: LiveServer) -> No
     page.goto("/app/system/verbindungen")
     badges = page.get_by_test_id("interface-state")
     expect(badges.first).to_be_visible()
-    words = {"Läuft", "Eingerichtet", "Ausgeschaltet", "Nicht bereit", "Startet",
-             "Gestoppt", "Fehler"}
+    words = {
+        "Läuft",
+        "Eingerichtet",
+        "Ausgeschaltet",
+        "Nicht bereit",
+        "Startet",
+        "Gestoppt",
+        "Fehler",
+    }
     assert {t.strip() for t in badges.all_inner_texts()} <= words
 
 

@@ -14,9 +14,7 @@ pytestmark = pytest.mark.browser
 PASSWORD = "Klein-Kennwort-123"  # noqa: S105 -- ephemeral local database only
 
 
-def test_page_without_permission_explains_what_to_do(
-    page: Page, live_server: LiveServer
-) -> None:
+def test_page_without_permission_explains_what_to_do(page: Page, live_server: LiveServer) -> None:
     with live_server.session() as session:
         create_login_user(session, "nur-lesen", PASSWORD, [("zone.read", None)])
         session.commit()

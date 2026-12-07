@@ -30,7 +30,7 @@
 </script>
 
 <header class="mb-6">
-  <h1 class="flex items-center gap-1">Relaisverschleiß<HelpTip term="relay_wear" /></h1>
+  <div class="mb-2 flex items-center gap-1"><h1 class="m-0">Relaisverschleiß</h1><HelpTip term="relay_wear" /></div>
   <p class="text-muted-foreground">Bestätigte Schaltwechsel je Gerät, hochgerechnet aufs Jahr.</p>
   <p class="max-w-3xl text-sm text-muted-foreground" data-testid="wear-definition">
     Ein Schaltspiel ist hier jeder erfolgreich befohlene Wechsel des Relais von Aus nach Ein oder von Ein nach Aus.

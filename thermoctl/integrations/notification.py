@@ -11,6 +11,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from sqlalchemy.orm import Session, sessionmaker
 
 from thermoctl.config import Settings
+from thermoctl.db.background import run_sql
 from thermoctl.db.base import utcnow
 from thermoctl.db.engine import session_scope
 from thermoctl.db.models.operations import Setting
@@ -162,12 +163,15 @@ async def deliver(
     ok, error = await _attempt_delivery(settings, notice)
     if settings.notify_webhook is None:
         return ok
-    with session_scope(session_factory) as session:
-        setting = session.get(Setting, 1)
-        if setting is not None:
-            setting.notify_last_attempt_at = utcnow()
-            setting.notify_last_ok = ok
-            setting.notify_last_error = error
+    def record_attempt() -> None:
+        with session_scope(session_factory) as session:
+            setting = session.get(Setting, 1)
+            if setting is not None:
+                setting.notify_last_attempt_at = utcnow()
+                setting.notify_last_ok = ok
+                setting.notify_last_error = error
+
+    await run_sql(record_attempt)
     return ok
 
 
