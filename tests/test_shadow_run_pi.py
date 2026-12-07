@@ -1533,7 +1533,7 @@ class TestControllerTransitionsMidHold:
     - **PI -> Hysterese** (PI becomes ineligible or is disabled mid-run): falling
       back does *not* reset how long the current physical state has held. Rule 5
       in `decide()` reads `Situation.held_for_s` from the *effective* `would_heat`
-      history (`_previous_state()`), which already includes the time PI itself
+      history (`previous_state()`), which already includes the time PI itself
       held that state -- so the hysteresis minimum, once it is the one governing
       again, is measured from when the state actually started, not from the
       moment of the fallback. A state PI just started 90s ago stays held for the

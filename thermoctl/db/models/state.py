@@ -168,7 +168,7 @@ class ShadowDecision(Base):
             "decided_at",
             "id",
         ),
-        # Für `services/shadow_run.py::_previous_state`: "neueste Zeile der Zone mit dem
+        # Für `services/shadow_run.py::previous_state`: "neueste Zeile der Zone mit dem
         # anderen `would_heat`" bzw. "neuester Rückkehr-Marker der Zone" sind Einzelzugriffe
         # (Schlüsselsuche) statt eines Durchlaufs durch die ganze Historie der Zone.
         # Für `domain/pi_view.last_reset`: "neueste Zeile der Zone, in der der I-Anteil

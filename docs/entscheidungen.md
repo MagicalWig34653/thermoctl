@@ -402,3 +402,14 @@ eigene Meldung“; eigene deutsche Meldungen des Servers bleiben. (5) Raumliste 
 Grund: Abnahme f-ee034ed9 Runde 2. Bilder: die Reihe `nf-b3-anlegedialog-*` entfällt, weil sie vor und nach
 praktisch gleich aussah; B13 zeigt den sichtbaren Unterschied (Adresse vor/nach dem Schließen). Weitere der
 rund 12 Dateien mit eigenen Lade-/Fehlerblöcken sind nicht umgestellt.
+
+
+## 2026-12-07 · Regelweg: Kopien zusammengeführt (Pflegekarte 7D71550E)
+
+Entscheidung: Die Menge der schaltbaren Integrationen, die Notbetriebsstufen und die Aktorprofil-Abfrage
+für die PI-Prüfung stehen je einmal in der Domäne (`WIRED_INTEGRATIONS`, `EMERGENCY_STAGES`,
+`zone_actuator_profiles`); `shadow_run._previous_state` heißt `previous_state`. Ein Quelltext-Test
+(`tests/test_regelweg_einmal_definiert.py`) hält es so.
+Grund: Die Kopien waren nur wegen der Importrichtung entstanden; ändert sich eine, entscheiden Oberfläche
+und Regelzyklus verschieden (neue Integration oder Notbetriebsstufe fehlt in der Stellprobe).
+

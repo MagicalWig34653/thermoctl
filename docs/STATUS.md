@@ -1,7 +1,13 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+
+- **Regelweg ohne Kopien (Pflegekarte 7D71550E, P3/P4):** `WIRED_INTEGRATIONS` (`domain/switch_commands.py`),
+  `EMERGENCY_STAGES` (`domain/emergency_operation.py`) und `zone_actuator_profiles` (`domain/zone_settings.py`)
+  stehen je einmal; `shadow_run`, `publishing` und `control_probe` benutzen sie. `shadow_run.previous_state`
+  ist öffentlich (`control_probe` importierte es privat). Kein sichtbarer Effekt. Test:
+  `tests/test_regelweg_einmal_definiert.py` (liest den Quelltext, fängt neue Kopien).
 
 - **SNZB-02UL Hotfix 3 (Karte 4214B981):** Ein Display lässt sich mit einem Fühler verbinden, egal ob
   einer von beiden einem Raum zugeordnet ist. Ein Admin (anlagenweit `device.manage`) verbindet auch

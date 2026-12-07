@@ -121,13 +121,18 @@ def control_parameters(session: Session, zone: Zone) -> ControlParameters:
 
 
 def zone_actuator_profiles(session: Session, zone: Zone) -> list[ActuatorProfile]:
-    """Every device carrying the zone's ``actuator`` role, for the PI eligibility check.
+    """Every device carrying the zone's `actuator` role -- self-regulating or not.
 
-    Deliberately duplicated rather than imported from
-    ``services.shadow_run._pi_actuator_profiles``: that module holds the already-wired
-    control loop and CLAUDE.md asks that it stay untouched by this task, and this
-    query has to run for every adapter *before* PI is switched on, not just as part of
-    a control cycle. Keep both in step by hand if the zone/device schema changes.
+    `domain.switch_commands.switch_commands()`/`thermostat_commands()` already
+    filter self-regulating devices out of their own results; `pi_eligible()` needs to
+    see them anyway, because its verdict is device-accurate rather than zone-wide
+    (the "Feststehender Zuschnitt" section of the PI specification, as amended): a
+    self-regulating valve never receives PI's `heating` decision at all, so
+    `pi_eligible()` has to know a profile is self-regulating in order to *skip* it,
+    not reject the zone for it -- while a non-self-regulating thermostat-capable
+    actuator still must reject the zone, since `thermostat_commands()` would turn
+    PI's decision into a setpoint jump. Used by the PI eligibility check and by the
+    wired control loop (`services/shadow_run.py`) alike -- one query, one meaning.
     """
     actuator_role = session.scalar(select(DeviceRole).where(DeviceRole.code == "actuator"))
     if actuator_role is None:
