@@ -975,3 +975,31 @@ def test_set_mode_setpoint_concurrent_write_is_never_500(
     session.expire_all()
     row = session.get(ZoneSetpoint, (zone.id, mode.id))
     assert (None if row is None else str(row.temperature_c)) == erwartet
+
+
+def test_set_mode_setpoint_mode_deleted_concurrently_is_not_200(
+    client_als: Als, session: Session
+) -> None:
+    """Karte A1713B0A: wird der Modus zwischen Prüfung und INSERT gelöscht, verletzt der INSERT
+    den Fremdschlüssel; das wiederholte UPDATE trifft nichts. Früher: 200, nichts gespeichert."""
+    zone = _raum(session)
+    mode = _mode(session, "tag")
+    session.query(ZoneSetpoint).filter_by(zone_id=zone.id, setpoint_mode_id=mode.id).delete()
+    session.flush()
+    client = client_als(ALLES)
+    sql = "DELETE FROM setpoint_mode WHERE ? > 0 AND id = ?"
+    if "sqlite" not in session.get_bind().dialect.name:
+        sql = sql.replace("?", "%s")
+    weg = _vor_dem_schreiben(
+        session, zone.id, mode.id,
+        sql, "SAVEPOINT",
+    )
+    try:
+        response = _call(client, "PUT", f"/ui-api/rooms/{zone.id}/modes/{mode.id}/setpoint",
+                         {"temperature_c": "22.5"})
+    finally:
+        weg()
+    assert response.status_code == 404, response.text
+    assert response.json()["code"] == "mode_not_found"
+    session.expire_all()
+    assert session.get(ZoneSetpoint, (zone.id, mode.id)) is None

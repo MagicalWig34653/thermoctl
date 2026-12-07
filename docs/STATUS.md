@@ -43,8 +43,14 @@ Letzte Aktualisierung: 2026-12-06. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Moment noch einmal speichern.“ Prüfung: `tests/test_sqlite_snapshot_http.py` (echte Dateidatenbank, zweite
   Verbindung), `browser_tests/test_room_mode_setpoints_under_load.py` (20 Runden unter
   Schreiblast). Die Servermeldungen der Temperaturprüfung sagen „Temperatur“ wie die Karte.
-  Offen: dieselbe Wiederholung für die übrigen Schreib-Endpunkte der Oberfläche; sie bekommen bei
-  Kollision im Commit jetzt 409 statt 500, wiederholt wird dort nicht.
+  Offen: dieselbe Wiederholung für die übrigen Schreib-Endpunkte der Oberfläche; 409 statt 500
+  bekommen sie nur, wenn die Kollision erst im Commit in `get_session` auftritt (nicht bei einer
+  früheren Anweisung in der Anfrage); wiederholt wird dort nicht.
+- **Modus-Sollwert verschluckt keine Fremdschlüsselverletzung mehr (Karte A1713B0A):** Wird der
+  Modus oder Raum zwischen Prüfung und INSERT gelöscht, traf das wiederholte UPDATE nichts und der
+  Endpunkt antwortete 200 ohne Speicherung. `_write_setpoint` prüft jetzt den Rowcount des zweiten
+  UPDATE und meldet sonst `DomainError("mode_id")`, der Endpunkt daraus 404 `mode_not_found`. Beim
+  zweiten Versuch wird `setpoint.write` auf der neu geladenen Zone erneut geprüft.
 - **Deutsche Statusabzeichen und Daten (Karten 4FD7E1C2, 997F798B):** „Verbindungen“ zeigt Läuft,
   Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),
   der Anlagenurlaub Daten als `12.12.2026` (`formatIsoDay`). U5 und U6 der UX-Prüfung sind behoben.

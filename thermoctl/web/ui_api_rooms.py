@@ -925,10 +925,13 @@ def set_mode_setpoint(
                 # without the lock). Karte 9C24BDA9.
                 restart_for_writing(session)
                 zone = _visible_zone(session, principal, zone_id)
+                _require(principal, "setpoint.write", zone)  # the view is new: check again
             update_setpoints(session, zone, {mode_id: value}, user_id=principal.user_id)
             session.flush()  # a collision shows here, inside the guard -- not at the commit
             break
         except DomainError as exc:
+            if exc.field == "mode_id":  # the mode (or room) vanished while we wrote
+                raise RoomApiError(404, "Modus nicht gefunden.", "mode_not_found") from exc
             raise _domain_error(exc) from exc
         except (OperationalError, IntegrityError) as exc:
             if not is_collision(exc):
