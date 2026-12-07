@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-07 · Server-SVG-Verlauf entfernt, Rohwerte stehen in `zone_history_series`
+
+Entscheidung (Karte F8EA2F1B): `domain/zone_history_chart.py` samt `as_duration` ist gelöscht;
+`GAP`, `Sample` und `read_samples` stehen in `domain/zone_history_series.py`. Die Tests, die nur
+Zeichnung und Texte der abgeschafften Oberfläche prüften, entfallen mit.
+Grund: Seit dem Ende der Jinja-Oberfläche rief nur noch `tests/` den Zeichencode auf. Lücken und
+Unbekanntes sind über `/ui-api/history` und die Zahlenreihe getestet.
+
 ## 2026-12-06 · Verbinden ohne Raum: Display und Fühler brauchen keinen Raum (SNZB-02UL Hotfix 3)
 
 Entscheidung: Mit anlagenweitem `device.manage` wird eine Anzeigelinie auch gespeichert, wenn weder
