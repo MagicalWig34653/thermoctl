@@ -190,7 +190,7 @@ def test_a_collision_while_resolving_the_cookie_is_read_again(
     assert client.get("/ui-api/account").status_code == 200
 
 
-def test_a_cookie_that_keeps_colliding_is_a_409_not_a_500(
+def test_a_cookie_that_keeps_colliding_still_loads_without_the_time_stamp(
     client_als: Als, session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = client_als(OWN)
@@ -204,7 +204,8 @@ def test_a_cookie_that_keeps_colliding_is_a_409_not_a_500(
 
     monkeypatch.setattr(session, "flush", collides_on_the_write)
 
-    assert client.get("/ui-api/account").status_code == 409
+    assert client.get("/ui-api/account").status_code == 200
+    assert not session.dirty  # der Zeitstempel ist verworfen, nicht nachgeholt
 
 
 def test_another_database_error_while_resolving_the_cookie_is_not_swallowed(
