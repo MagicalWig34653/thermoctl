@@ -10,10 +10,12 @@ from contextlib import closing
 
 import pytest
 from playwright.sync_api import Browser, Page, Route, expect
+from sqlalchemy import delete, select
 
 from browser_tests.conftest import LiveServer
 from browser_tests.live_server import _live_server
 from browser_tests.seed import create_login_user
+from thermoctl.db.models.identity import GroupPermission, UserAccessGroup
 
 READER_PASSWORD = "Klein-Kennwort-123"  # noqa: S105 -- ephemeral local database only
 
@@ -245,3 +247,51 @@ def test_cluster_view_loads_while_the_database_is_being_written(
                 admin_page.screenshot(path=f"{shots}/u18-verbund-nachher-{width}-{theme}.png")
         finally:
             writer.execute("ROLLBACK")
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize(("width", "height"), [(390, 844), (1280, 800)])
+def test_cluster_without_the_permission_says_whom_to_ask(
+    browser: Browser, empty_server: LiveServer, width: int, height: int, theme: str
+) -> None:
+    """Echte 403: Das Recht wird entzogen, während die App offen ist (die Navigation ist alt)."""
+    name = f"entzogen-{width}-{theme}"
+    with empty_server.session() as session:
+        user = create_login_user(session, name, READER_PASSWORD, [("zone.read", None)])
+        user_id = user.id
+        session.commit()
+    context = browser.new_context(
+        base_url=empty_server.base_url,
+        viewport={"width": width, "height": height},
+        color_scheme=theme,  # type: ignore[arg-type]
+    )
+    try:
+        page = context.new_page()
+        page.goto("/app/login")
+        page.get_by_label("Benutzername").fill(name)
+        page.get_by_label("Passwort", exact=True).fill(READER_PASSWORD)
+        page.get_by_role("button", name="Anmelden", exact=True).click()
+        page.wait_for_url(lambda url: "/login" not in url)
+        expect(page.get_by_role("heading", level=1)).to_be_visible()
+        with empty_server.session() as session:
+            groups = select(UserAccessGroup.access_group_id).where(
+                UserAccessGroup.user_id == user_id
+            )
+            session.execute(
+                delete(GroupPermission).where(GroupPermission.access_group_id.in_(groups))
+            )
+            session.commit()
+        with page.expect_response("**/ui-api/operation") as loaded:
+            # Ein Klick im offenen Fenster: Die App wechselt die Seite, ohne neu zu laden.
+            page.evaluate(
+                """() => { const a = document.createElement('a');
+                a.href = '/app/system/verbund'; document.body.append(a); a.click(); a.remove(); }"""
+            )
+        assert loaded.value.status == 403
+        expect(page.get_by_test_id("error-state")).to_contain_text(
+            "Dafür fehlt die Berechtigung. Bitte die Person fragen, die die Anlage verwaltet."
+        )
+        if shots := os.environ.get("THERMOCTL_SHOTS_DIR"):
+            page.screenshot(path=f"{shots}/u18-verbund-ohne-recht-{width}-{theme}.png")
+    finally:
+        context.close()
