@@ -210,8 +210,10 @@ def page_with_prefix(
 @pytest.fixture
 def admin_page_with_prefix(page_with_prefix: Page, live_server_with_prefix: LiveServer) -> Page:
     sign_in(
-        page_with_prefix, "login",
-        live_server_with_prefix.admin_username, live_server_with_prefix.admin_password,
+        page_with_prefix,
+        "login",
+        live_server_with_prefix.admin_username,
+        live_server_with_prefix.admin_password,
     )
     return page_with_prefix
 
@@ -257,7 +259,9 @@ def admin_page_direct_via_prefixed_instance(
     page_direct_via_prefixed_instance: Page, live_server_with_prefix: LiveServer
 ) -> Page:
     sign_in(
-        page_direct_via_prefixed_instance, "login",
-        live_server_with_prefix.admin_username, live_server_with_prefix.admin_password,
+        page_direct_via_prefixed_instance,
+        "login",
+        live_server_with_prefix.admin_username,
+        live_server_with_prefix.admin_password,
     )
     return page_direct_via_prefixed_instance

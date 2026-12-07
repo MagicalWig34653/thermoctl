@@ -24,7 +24,7 @@
 <OpsPage title="Verbund" description="Laufen mehrere Instanzen, ist genau eine primär. Hier steht, welche Rolle diese Instanz gerade hat.">
   {#if cluster}
     <section class="max-w-[820px] rounded-xl border bg-card p-5" aria-labelledby="cluster-title" data-testid="cluster">
-      <h2 id="cluster-title" class="mb-3 flex items-center gap-1">Diese Instanz<OpsHelp term="role" /></h2>
+      <div class="mb-3 flex items-center gap-1"><h2 id="cluster-title" class="m-0">Diese Instanz</h2><OpsHelp term="role" /></div>
       <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt class="text-muted-foreground">Kennung</dt><dd class="m-0 break-all font-mono text-xs" data-testid="cluster-id">{cluster.instance_id}</dd>
         <dt class="text-muted-foreground">Rolle</dt><dd class="m-0 font-medium" data-testid="cluster-role">{role.value}</dd>

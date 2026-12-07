@@ -37,7 +37,9 @@ from sqlalchemy.orm import Session
 from thermoctl import audit
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.schedule import SchedulePoint
+from thermoctl.db.models.sensor_failure import ZoneSensorFailureState
 from thermoctl.db.models.zone import SetpointMode, Zone
+from thermoctl.domain.emergency_operation import STAGE_NOTBETRIEB
 from thermoctl.domain.modes import check_temperature, update_setpoints
 from thermoctl.domain.schedule import (
     cancel_running_overrides,
@@ -97,19 +99,15 @@ def set_temporary_setpoint(
     three running rows, and ending "the" override uncovered the previous dial value
     instead of the schedule.
 
-    **Refuses a zone that is off.** The operating mode `off` beats every override
-    (`resolved_setpoint`): the value would be accepted and do nothing, and the dial
-    would look as if it had worked. A clear refusal is the honest answer.
+    **Refuses a locked zone** (`adjustment_lock`: operating mode off, Notbetrieb): the
+    value would be accepted and do nothing, and the dial would look as if it had worked.
+    A clear refusal is the honest answer.
 
     The temperature is checked *before* anything is ended -- a refused turn must not
     cost the zone the override it had. Ending the running ones and creating the new one
     happen under a zone lock (see below).
     """
-    if zone.operating_mode.code == "off":
-        raise RemoteControlError(
-            "Diese Zone ist ausgeschaltet — ein Sollwert würde nichts bewirken. "
-            "Zuerst die Betriebsart ändern."
-        )
+    refuse_if_locked(session, zone)
     temperature = check_temperature(temperature)
     settings = session.get(Setting, 1)
     if settings is None:
@@ -186,7 +184,10 @@ def set_setpoint(
     in that case the override itself is set to the new value. Otherwise the dial would
     jump back to the old value on the next state report and look as if it had
     swallowed the command.
+
+    Refuses a locked zone (`adjustment_lock`) before it writes anything.
     """
+    refuse_if_locked(session, zone)
     in_effect = resolved_setpoint(session, zone, now)
     if in_effect.mode_id is None:
         create_override(
@@ -220,7 +221,10 @@ def boost(
     Implemented as an override that ends exactly when the schedule point would
     normally fall. After that, the schedule takes over on its own -- nothing is left
     behind that someone would have to clean up afterward.
+
+    Refuses a locked zone (`adjustment_lock`): nothing would come of it.
     """
+    refuse_if_locked(session, zone)
     settings = session.get(Setting, 1)
     if settings is None:
         raise RemoteControlError("Die Einrichtung ist unvollständig.")
@@ -261,3 +265,48 @@ def boost(
         extra={"zone_id": zone.id, "modus": mode.code, "bis": end_at.isoformat()},
     )
     return Boost(mode.code, temperature, end_at)
+
+
+@dataclass(frozen=True)
+class AdjustmentLock:
+    """Why a zone cannot be adjusted from outside right now (`code`), in words for people."""
+
+    code: str
+    notice: str
+
+
+_LOCK_OFF = (
+    "Die Heizung ist hier ausgeschaltet, es gilt nur der Frostschutz. Wärmer oder kälter "
+    "stellen geht wieder, sobald die Betriebsart nicht mehr „Aus“ ist."
+)
+_LOCK_NOTBETRIEB = (
+    "Der Raumfühler meldet gerade keinen Wert. Die Heizung läuft deshalb in festen "
+    "Abständen, ein Sollwert würde nichts ändern. Sobald der Raumfühler wieder meldet, "
+    "geht es wieder."
+)
+
+
+def adjustment_lock(session: Session, zone: Zone) -> AdjustmentLock | None:
+    """The one rule behind every dial from outside (kiosk, MQTT, panel, Matter, buttons).
+
+    In the operating mode `off` the schedule always takes the frost protection
+    (`resolved_setpoint`), and in the Notbetrieb stage the actuator runs on fixed switching
+    times without a measurement. A setpoint, an override or a boost would be accepted, and
+    change nothing -- or, worse, rewrite a mode's temperature that applies again later. So
+    nothing is written; the refusal says why. Stages before and after (replacement source,
+    return check) still regulate against a real measurement and stay adjustable.
+    """
+    if zone.operating_mode.code == "off":
+        return AdjustmentLock("off", _LOCK_OFF)
+    stage = session.scalar(
+        select(ZoneSensorFailureState.stage).where(ZoneSensorFailureState.zone_id == zone.id)
+    )
+    if stage == STAGE_NOTBETRIEB:
+        return AdjustmentLock("notbetrieb", _LOCK_NOTBETRIEB)
+    return None
+
+
+def refuse_if_locked(session: Session, zone: Zone) -> None:
+    lock = adjustment_lock(session, zone)
+    if lock is not None:
+        raise RemoteControlError(lock.notice)

@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 
 COMMAND = "alembic upgrade head"
 
-# Alembic head of the last published release before this state (v0.29.0). Only an
+# Alembic head of the last published release before this state (v0.30.0). Only an
 # upgrade starting at this revision or after it records a rollback: Expand/Contract
 # lets the release after next drop what this one still reads, unmarked. An image
 # older than the last release must therefore never start on the upgraded schema.

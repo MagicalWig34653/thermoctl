@@ -72,6 +72,13 @@ _COLLISION_CODES = (1020, 1062, 1205, 1213, 1451, 1452)
 # collision -- so the message has to name the savepoint.
 _SAVEPOINT_GONE = 1305
 
+# SQLite names its error by text only. A transaction that read first and wants to write
+# now -- while another connection committed in between -- gets "database is locked" *at once*
+# (SQLITE_BUSY_SNAPSHOT, WAL mode): its view is stale, so waiting (`busy_timeout`) cannot help.
+# The same text comes when the write lock stays taken for longer than `busy_timeout`. Both
+# mean "someone else was writing", nothing of this transaction is left, trying again is right.
+_SQLITE_BUSY_MESSAGES = ("database is locked", "database table is locked")
+
 _COLLISION_MESSAGE = (
     "Gleichzeitig hat jemand anderes etwas an der Verwaltung geändert. "
     "Es wurde nichts geändert -- bitte die Seite neu laden und es erneut versuchen."
@@ -91,6 +98,8 @@ def is_collision(exc: DBAPIError) -> bool:
         return False
     if args[0] == _SAVEPOINT_GONE:
         return len(args) > 1 and "SAVEPOINT" in str(args[1]).upper()
+    if isinstance(args[0], str):
+        return args[0] in _SQLITE_BUSY_MESSAGES
     return bool(args[0] in _COLLISION_CODES)
 
 

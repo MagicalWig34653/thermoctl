@@ -1447,3 +1447,21 @@ def test_mcp_fault_notification_switch_needs_zone_manage_and_a_visible_zone(
     with pytest.raises(LookupError):
         server.set_fault_notifications(session, manager_of_other, zone.id, False)
     assert zone.fault_notifications_enabled is True
+
+
+def test_boost_in_a_locked_zone_is_refused_with_the_reason(session: Session) -> None:
+    """Aus sperrt (`adjustment_lock`); das Modell bekommt den Grund statt eines stillen Erfolgs."""
+    from tests.helpers import operating_mode
+    from thermoctl.db.models.override import ZoneOverride
+
+    zone = zone_with_schedule(session, "boostaus", [(1, 0, "tag-aus", Decimal("21.0"))])
+    zone.operating_mode = operating_mode(session, "off")
+    session.flush()
+    source(session, "mcp")
+    plaintext = _token(
+        session, "boostaus", [("zone.read", zone.id), ("override.create", zone.id)]
+    )
+
+    with pytest.raises(ValueError, match="ausgeschaltet"):
+        server.boost(session, plaintext, zone.id)
+    assert session.query(ZoneOverride).count() == 0

@@ -22,16 +22,12 @@ from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.sensor_failure import ZoneSensorFailureState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import control_probe as rules
-from thermoctl.domain.emergency_operation import STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG
-from thermoctl.domain.switch_commands import switch_commands
+from thermoctl.domain.emergency_operation import EMERGENCY_STAGES
+from thermoctl.domain.switch_commands import WIRED_INTEGRATIONS, switch_commands
 from thermoctl.domain.zone_settings import control_parameters
 from thermoctl.integrations.actuators import switching_allowed
-from thermoctl.services.shadow_run import _previous_state as previous_state
+from thermoctl.services.shadow_run import previous_state
 
-# Same set as `services/publishing.py::_WIRED_INTEGRATIONS`, which imports this module:
-# an output at an integration that cannot switch is no output for a probe.
-_WIRED_INTEGRATIONS = frozenset({"zigbee2mqtt", "meross"})
-_EMERGENCY_STAGES = frozenset({STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG})
 _PERSON_IN_SUMMARY = 80
 
 
@@ -62,7 +58,7 @@ def probe_outputs(session: Session) -> dict[int, Zone]:
     duplicates: set[int] = set()
     for zone in session.scalars(select(Zone).order_by(Zone.id)):
         for command in switch_commands(session, zone):
-            if command.integration_code not in _WIRED_INTEGRATIONS:
+            if command.integration_code not in WIRED_INTEGRATIONS:
                 continue
             if command.device.id in outputs and outputs[command.device.id].id != zone.id:
                 duplicates.add(command.device.id)
@@ -80,7 +76,7 @@ def _minimums(session: Session, zone: Zone) -> tuple[int, int]:
 
 def _emergency(session: Session, zone: Zone) -> bool:
     row = session.get(ZoneSensorFailureState, zone.id)
-    return row is not None and row.stage in _EMERGENCY_STAGES
+    return row is not None and row.stage in EMERGENCY_STAGES
 
 
 def _short(person: str) -> str:

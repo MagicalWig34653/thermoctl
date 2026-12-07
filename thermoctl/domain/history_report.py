@@ -1,6 +1,6 @@
 """Rohe Verlaufsreihe einer Zone für die Auswertung (Svelte-Oberfläche, CSV).
 
-Anders als `zone_history_chart` (zeichnet, höchstens 7 Tage) und `zone_history_series`
+Anders als `zone_history_series`
 (MCP, höchstens 7 Tage, nur belegte Fächer) liefert dies die Messreihe **ohne Darstellung**:
 ein dichtes Raster gleich breiter Zeitfächer, in dem jedes Fach entweder Zahlen trägt oder
 ausdrücklich leer ist.
@@ -34,8 +34,7 @@ from math import ceil, floor
 from sqlalchemy.orm import Session
 
 from thermoctl.domain import pi_view
-from thermoctl.domain.zone_history_chart import GAP, Sample, read_samples
-from thermoctl.domain.zone_history_series import _mean
+from thermoctl.domain.zone_history_series import GAP, Sample, _mean, read_samples
 
 MAX_SPAN = timedelta(days=31)
 MAX_BUCKETS = 720

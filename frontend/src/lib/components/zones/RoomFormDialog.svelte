@@ -92,6 +92,12 @@
     }
   }
 
+  // Der Fokus gehört in das erste Feld, nicht auf das Schließen-Kreuz (der Dialog setzt ihn beim
+  // Öffnen selbst, das Formular erscheint aber erst nach dem Laden der Optionen).
+  function focusOnOpen(node: HTMLInputElement) {
+    const timer = setTimeout(() => node.focus(), 0);
+    return () => clearTimeout(timer);
+  }
   // Fehler ohne Feld (Berechtigung, Sitzung, Netzwerk) stehen über den Tasten.
   const generalFailure = $derived(failure && !['name', 'display_name', 'operating_mode', 'sort_order'].includes(failure.field ?? '') ? failure : null);
 </script>
@@ -121,7 +127,7 @@
       <form class="grid gap-3" onsubmit={submit} novalidate>
         <div>
           <label class="mb-1 block text-sm font-medium" for="rf-display">Anzeigename</label>
-          <input id="rf-display" class={inputClass} bind:value={values.display_name} autocomplete="off" aria-invalid={invalid('display_name')} aria-describedby={invalid('display_name') ? 'rf-display-msg' : undefined} />
+          <input id="rf-display" {@attach focusOnOpen} class={inputClass} bind:value={values.display_name} autocomplete="off" aria-invalid={invalid('display_name')} aria-describedby={invalid('display_name') ? 'rf-display-msg' : undefined} />
           {#if invalid('display_name')}<p id="rf-display-msg" class="mt-1 mb-0 text-sm text-destructive">{message('display_name')}</p>{/if}
         </div>
         <div>

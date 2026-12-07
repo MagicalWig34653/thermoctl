@@ -46,7 +46,7 @@ from thermoctl.domain.authz import has_permission, principal_for_token, visible_
 from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.principal import Principal
-from thermoctl.domain.remote_control import RemoteControlError, set_setpoint
+from thermoctl.domain.remote_control import RemoteControlError, adjustment_lock, set_setpoint
 from thermoctl.domain.remote_control import boost as domain_boost
 from thermoctl.domain.schedule import cancel_override, resolved_setpoint, running_override
 from thermoctl.domain.zones import latest_decisions_by_zone
@@ -155,6 +155,13 @@ class ActionsOut(BaseModel):
     cancel_override: bool
 
 
+class LockOut(BaseModel):
+    """Warum die Tafel hier nichts verstellen lässt (`domain.remote_control.adjustment_lock`)."""
+
+    code: str
+    text: str
+
+
 class RoomOut(BaseModel):
     id: int
     name: str
@@ -173,6 +180,7 @@ class RoomOut(BaseModel):
     window_alarm: bool
     override: OverrideOut | None
     emergency: EmergencyOut | None
+    lock: LockOut | None
     actions: ActionsOut
 
 
@@ -217,6 +225,7 @@ def _rooms(
         running = running_override(session, zone, now)
         banner = zone_emergency_view(session, zone, now, settings).banner
         decision = decisions.get(zone.id)
+        lock = adjustment_lock(session, zone)
         rooms.append(
             RoomOut(
                 id=zone.id,
@@ -255,9 +264,10 @@ def _rooms(
                     if banner is not None
                     else None
                 ),
+                lock=LockOut(code=lock.code, text=lock.notice) if lock is not None else None,
                 actions=ActionsOut(
-                    setpoint=has_permission(principal, "setpoint.write", zone.id),
-                    boost=has_permission(principal, "override.create", zone.id),
+                    setpoint=lock is None and has_permission(principal, "setpoint.write", zone.id),
+                    boost=lock is None and has_permission(principal, "override.create", zone.id),
                     # `override.cancel` wie in der HTML-Ansicht: Aufheben kann eine
                     # fremde Übersteuerung zurücknehmen und hat dafür ein eigenes Recht.
                     cancel_override=running is not None
@@ -319,6 +329,8 @@ async def kiosk_setpoint_step(
         set_setpoint(session, zone, updated, now, token_id=principal.token_id, source="kiosk")
     except DomainError as exc:
         raise KioskApiError(422, exc.notice, "rejected") from exc
+    except RemoteControlError as exc:
+        raise KioskApiError(422, str(exc), "rejected") from exc
     return _room(session, principal, zone, now)
 
 

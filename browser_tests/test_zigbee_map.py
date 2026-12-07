@@ -147,10 +147,10 @@ def _no_horizontal_scroll(page: Page) -> None:
     assert overflow <= 0, f"Seite scrollt waagerecht um {overflow} px"
 
 
-
 def _weak_row_text_contrast(page: Page) -> float:
-    return float(page.locator("[data-row][data-weak=true] .text-muted-foreground").first.evaluate(
-        """(text) => {
+    return float(
+        page.locator("[data-row][data-weak=true] .text-muted-foreground").first.evaluate(
+            """(text) => {
             const row = text.closest('[data-row]');
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -173,7 +173,9 @@ def _weak_row_text_contrast(page: Page) -> float:
             return (Math.max(background, foreground) + .05)
                  / (Math.min(background, foreground) + .05);
         }"""
-    ))
+        )
+    )
+
 
 _MARK = """([el, plain, block]) => {
     const svgPart = el instanceof SVGGraphicsElement && !(el instanceof SVGSVGElement);
@@ -223,8 +225,14 @@ _CAPTION_PAGE = """<!doctype html><meta charset="utf-8"><style>
 
 
 def _shot(
-    page: Page, scheme: Scheme, width: int, state: str, check: str, target: Locator,
-    *, block: Literal["start", "center"] = "start",
+    page: Page,
+    scheme: Scheme,
+    width: int,
+    state: str,
+    check: str,
+    target: Locator,
+    *,
+    block: Literal["start", "center"] = "start",
 ) -> None:
     """Abnahmebild: Leiste „Hier prüfen: …“ als eigener Block ÜBER dem Fensterausschnitt (sie
     verdeckt weder Titel noch Brotkrumen), das geänderte Element magenta gestrichelt gerahmt.
@@ -536,9 +544,9 @@ def _assert_timeout_link_leads_to_broker_and_topic(page: Page, base_topic: str) 
     expect(section).to_contain_text(base_topic)
 
 
-@pytest.mark.parametrize(("scheme", "width"), [
-    (scheme, width) for width in (390, 1280) for scheme in ("light", "dark")
-])
+@pytest.mark.parametrize(
+    ("scheme", "width"), [(scheme, width) for width in (390, 1280) for scheme in ("light", "dark")]
+)
 def test_unanswered_request_says_why_it_may_be_and_what_to_do(
     browser: Browser, live_server: LiveServer, scheme: Scheme, width: int
 ) -> None:
@@ -550,9 +558,7 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
     try:
         expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         notices = page.get_by_test_id("zg-notices")
-        expect(notices).to_have_text(
-            f"{TIMEOUT_DO} {TIMEOUT_OLDER_MAP}"
-        )
+        expect(notices).to_have_text(f"{TIMEOUT_DO} {TIMEOUT_OLDER_MAP}")
         _assert_red_like_the_badge(page)
         expect(page.get_by_test_id("zg-wait")).to_contain_text("Erneut abrufbar in")
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
@@ -560,14 +566,18 @@ def test_unanswered_request_says_why_it_may_be_and_what_to_do(
         _no_horizontal_scroll(page)
         _assert_readable(notices.locator("p").first)
         _shot(
-            page, scheme, width, "zeitueberschreitung-aeltere-karte",
+            page,
+            scheme,
+            width,
+            "zeitueberschreitung-aeltere-karte",
             "Runde 8: Der Hinweis nennt die Handlung zuerst („Kein Ergebnis nach drei Minuten. "
             "Prüfen, ob …, dann erneut abrufen.“), dann „Kommt die Karte später, erscheint sie "
             "hier von selbst.“ (die Seite lädt weiter nach), zuletzt „Angezeigt wird die ältere "
             "Karte.“ (der Stand steht darüber); „System & Betrieb › Verbindungen“ ist ein Link. "
             "Abzeichen und Hinweis beide rot wie bei „Fehler“. Daneben „Erneut abrufbar in …“ "
             "beim gesperrten Knopf. (Zustand aus der Fixture, nicht live.)",
-            notices, block="center",
+            notices,
+            block="center",
         )
         _assert_timeout_link_leads_to_broker_and_topic(page, "zigbee2mqtt")
         assert errors == []
@@ -664,23 +674,33 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
         router = graph["nodes"][1]["ieeeAddr"]
         for i in range(25):
             address = f"0xa00000000000{i:04x}"
-            graph["nodes"].append({
-                "type": "EndDevice", "ieeeAddr": address,
-                "friendlyName": f"Temperaturfühler im Nebengebäude, Gerät {i + 1}",
-            })
-            graph["links"].append({
-                "sourceIeeeAddr": address, "targetIeeeAddr": router, "linkquality": 100 + i,
-            })
+            graph["nodes"].append(
+                {
+                    "type": "EndDevice",
+                    "ieeeAddr": address,
+                    "friendlyName": f"Temperaturfühler im Nebengebäude, Gerät {i + 1}",
+                }
+            )
+            graph["links"].append(
+                {
+                    "sourceIeeeAddr": address,
+                    "targetIeeeAddr": router,
+                    "linkquality": 100 + i,
+                }
+            )
     if getattr(request, "param", None) == "long":
         # Runde 4: realistische lange Namen, zwei davon nur am Ende verschieden, dazu ein
         # zweiter Router mit einer Router↔Router-Verbindung (keine Baumkante).
         graph = payload["data"]["value"]
         coordinator, router = (graph["nodes"][i]["ieeeAddr"] for i in (0, 1))
         second = "0xb000000000000001"
-        graph["nodes"].append({
-            "type": "Router", "ieeeAddr": second,
-            "friendlyName": "Zwischenstecker Arbeitszimmer Obergeschoss",
-        })
+        graph["nodes"].append(
+            {
+                "type": "Router",
+                "ieeeAddr": second,
+                "friendlyName": "Zwischenstecker Arbeitszimmer Obergeschoss",
+            }
+        )
         graph["links"] += [
             {"sourceIeeeAddr": second, "targetIeeeAddr": coordinator, "linkquality": 160},
             {"sourceIeeeAddr": second, "targetIeeeAddr": router, "linkquality": 95},
@@ -688,10 +708,13 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
         for i, name in enumerate(LONG_NAMES):
             address = f"0xb10000000000{i:04x}"
             graph["nodes"].append({"type": "EndDevice", "ieeeAddr": address, "friendlyName": name})
-            graph["links"].append({
-                "sourceIeeeAddr": address, "targetIeeeAddr": second if i % 2 else router,
-                "linkquality": 110 + 5 * i,
-            })
+            graph["links"].append(
+                {
+                    "sourceIeeeAddr": address,
+                    "targetIeeeAddr": second if i % 2 else router,
+                    "linkquality": 110 + 5 * i,
+                }
+            )
     if getattr(request, "param", None) == "empty":
         payload["data"]["value"] = {"nodes": [], "links": []}
     broker = FakeBroker(BASE_TOPIC, payload, load("fehler.json"))
@@ -714,7 +737,8 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
                 device = create_device(session, node)
                 session.add(
                     ZoneDevice(
-                        zone_id=zone.id, device_id=device.id,
+                        zone_id=zone.id,
+                        device_id=device.id,
                         device_role_id=role(session, "actuator").id,
                     )
                 )
@@ -773,7 +797,10 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         expect(page.get_by_test_id("zg-source")).to_have_text("Quelle: Zigbee2MQTT dieser Anlage")
         expect(page.get_by_test_id("zg-notices")).to_have_text(NO_MAP_NOTICE)
         _shot(
-            page, scheme, width, "keine-karte",
+            page,
+            scheme,
+            width,
+            "keine-karte",
             "Runde 8: Der Hinweis sagt „thermoctl wartet bis zu drei Minuten auf die Antwort“ "
             "(vorher „etwa eine Minute“), die feste Wartezeit von thermoctl, keine Zusage, wie "
             "lange das Netz braucht. Ohne Karte zeigt die Seite nur den Abrufknopf.",
@@ -787,7 +814,10 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         assert broker.wait_for(lambda: len(broker.requests()) == 1)
         expect(page.get_by_test_id("zg-notices")).to_have_text(REQUESTED_NOTICE)
         _shot(
-            page, scheme, width, "abruf-laeuft",
+            page,
+            scheme,
+            width,
+            "abruf-laeuft",
             "Runde 8: Der Hinweis sagt „thermoctl wartet bis zu drei Minuten“ (vorher „einige "
             "Minuten“), die feste Wartezeit von thermoctl, keine Zusage, wie lange das Netz "
             "braucht. Der Zustand „Wird abgerufen“ ist erkennbar.",
@@ -837,7 +867,10 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         if width < 1024:  # Beschriftung nur in der schmalen Ansicht sichtbar
             expect(keller.get_by_text("Raum:", exact=True)).to_be_visible()
         _shot(
-            page, scheme, width, "gruppiert",
+            page,
+            scheme,
+            width,
+            "gruppiert",
             "Runde 8: In der schmalen Ansicht heißt die Beschriftung bei einem Raum „Raum:“ und "
             "ohne Raum „Raum: —“; „Räume:“ nur bei mehreren (breit steht nur die "
             "Spaltenüberschrift „Räume“). Die Liste ist nach Räumen gruppiert (Keller, Küche, "
@@ -863,12 +896,18 @@ def test_e2e_request_shows_the_real_map_then_throttles(
         keller.get_by_role("button").first.click()
         expect(page.locator("[data-lqi-label]")).to_have_count(1)
         _no_horizontal_scroll(page)
-        side = page.locator("[data-node]").filter(has_text="Keller Heizung").locator(
-            "[data-label-side]"
-        ).get_attribute("data-label-side")
+        side = (
+            page.locator("[data-node]")
+            .filter(has_text="Keller Heizung")
+            .locator("[data-label-side]")
+            .get_attribute("data-label-side")
+        )
         where = {"above": "darüber", "below": "darunter", "left": "links", "right": "rechts"}[side]
         _shot(
-            page, scheme, width, "netzkarte",
+            page,
+            scheme,
+            width,
+            "netzkarte",
             f"Name, Raum und Hinweis von „Keller Heizung“ stehen {where}, abgewandt von der roten "
             "Verbindung; der rote gestrichelte Warnring berührt sie nicht. „Keller Heizung“ ist in "
             "der Liste angewählt, deshalb steht der LQI-Wert seiner Verbindung im Diagramm.",
@@ -912,7 +951,10 @@ def test_e2e_error_answer_from_z2m_is_shown_and_nothing_breaks(
         _assert_readable(detail)
         expect(page.locator("[data-node]")).to_have_count(0)
         _shot(
-            page, scheme, width, "fehler",
+            page,
+            scheme,
+            width,
+            "fehler",
             "Der rote Hinweis sagt auf Deutsch, dass Zigbee2MQTT die Netzkarte nicht erstellen "
             "konnte, weil der Koordinator gerade beschäftigt ist, und was zu tun ist (in ein paar "
             "Minuten erneut abrufen, sonst das Protokoll von Zigbee2MQTT prüfen). Der englische "
@@ -945,29 +987,30 @@ def test_e2e_silent_z2m_leaves_the_request_pending(
             # keine Einstellung dafür. Deshalb nur auf Wunsch (Abnahmebilder), sonst übernimmt der
             # Fixture-Test oben den Text.
             expect(page.get_by_test_id("zg-state")).to_have_text(
-                "Abruf ohne Ergebnis", timeout=195_000,
+                "Abruf ohne Ergebnis",
+                timeout=195_000,
             )
             for scheme, width in SCHEMES:
                 timed_out, shot_errors = _open(browser, server, scheme, width)
                 try:
-                    expect(timed_out.get_by_test_id("zg-state")).to_have_text(
-                        "Abruf ohne Ergebnis"
-                    )
+                    expect(timed_out.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
                     notices = timed_out.get_by_test_id("zg-notices")
-                    expect(notices).to_have_text(
-                        f"{TIMEOUT_DO} Es liegt noch keine Karte vor."
-                    )
+                    expect(notices).to_have_text(f"{TIMEOUT_DO} Es liegt noch keine Karte vor.")
                     _assert_red_like_the_badge(timed_out)
                     _no_horizontal_scroll(timed_out)
                     _shot(
-                        timed_out, scheme, width, "zeitueberschreitung",
+                        timed_out,
+                        scheme,
+                        width,
+                        "zeitueberschreitung",
                         "Runde 8: Der Hinweis nennt die Handlung zuerst („Kein Ergebnis nach drei "
                         "Minuten. Prüfen, ob …, dann erneut abrufen.“), dann „Kommt die Karte "
                         "später, erscheint sie hier von selbst.“, zuletzt „Es liegt noch keine "
                         "Karte vor.“; „System & Betrieb › Verbindungen“ ist ein Link. Abzeichen "
                         "und Hinweis beide rot wie bei „Fehler“ (echter Ablauf: thermoctl hat 180 "
                         "s gewartet). Daneben „Erneut abrufbar in …“ beim gesperrten Knopf.",
-                        notices, block="center",
+                        notices,
+                        block="center",
                     )
                     _assert_timeout_link_leads_to_broker_and_topic(timed_out, BASE_TOPIC)
                     assert shot_errors == []
@@ -1032,7 +1075,10 @@ def test_server_without_mqtt_says_so_and_offers_no_request(
         assert rects and all(h < 30 for h in rects), rects
         expect(page.get_by_test_id("zg-refresh")).to_be_disabled()
         _shot(
-            page, scheme, width, "mqtt-aus",
+            page,
+            scheme,
+            width,
+            "mqtt-aus",
             "Der Hinweis sagt, dass MQTT fehlt und deshalb keine Netzkarte abgerufen werden kann, "
             "und nennt den Weg: „System & Betrieb › Verbindungen“ ist ein unterstrichener Link, "
             "dort steht im Abschnitt „Zigbee2MQTT“, was eingeschaltet ist und was fehlt. "
@@ -1053,18 +1099,21 @@ MQTT_READER = ("zigbee-nur-lesen", "Klein-Kennwort-123")
 # Alle Pfade, die auf „Verbindungen“ führen: die Seite selbst und jeder alte Pfad, den
 # `legacy_redirects` dorthin umleitet (aus den Tabellen gelesen, damit neue Aliase mitzählen).
 _CONNECTIONS_TARGET = "/system/verbindungen"
-CONNECTIONS_PATHS = sorted({
-    legacy_redirects.APP_ROOT + _CONNECTIONS_TARGET,
-    *(
-        old
-        for table in (legacy_redirects.EXACT_TARGETS, legacy_redirects.PARAM_TARGETS)
-        for old, target in table.items()
-        if target == _CONNECTIONS_TARGET
-    ),
-})
+CONNECTIONS_PATHS = sorted(
+    {
+        legacy_redirects.APP_ROOT + _CONNECTIONS_TARGET,
+        *(
+            old
+            for table in (legacy_redirects.EXACT_TARGETS, legacy_redirects.PARAM_TARGETS)
+            for old, target in table.items()
+            if target == _CONNECTIONS_TARGET
+        ),
+    }
+)
 # Ein Bereichs-Rückfall leitet auch jeden Unterpfad um.
 CONNECTIONS_PATH_PREFIXES = sorted(
-    f"{old}/" for old, target in legacy_redirects.SECTION_FALLBACKS.items()
+    f"{old}/"
+    for old, target in legacy_redirects.SECTION_FALLBACKS.items()
     if target == _CONNECTIONS_TARGET
 )
 _LINKS_TO = """([paths, prefixes]) => [...document.querySelectorAll('a[href]')]
@@ -1122,7 +1171,10 @@ def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
         _no_horizontal_scroll(page)
         _assert_readable(notices.locator("p").first)
         _shot(
-            page, scheme, width, "mqtt-aus-ohne-rechte",
+            page,
+            scheme,
+            width,
+            "mqtt-aus-ohne-rechte",
             "Angemeldet ohne das Recht, die Anlage zu verwalten (nur Geräte lesen): Der Hinweis "
             "nennt den Weg „System & Betrieb › Verbindungen“ als Text, nicht als Link, und sagt, "
             "dass diese Seite nur die Person öffnet, die die Anlage verwaltet. „Karte neu "
@@ -1155,23 +1207,25 @@ def test_unanswered_request_tells_a_reader_the_way_without_link(
     try:
         expect(page.get_by_test_id("zg-state")).to_have_text("Abruf ohne Ergebnis")
         notices = page.get_by_test_id("zg-notices")
-        expect(notices).to_have_text(
-            f"{TIMEOUT_DO_WITHOUT_RIGHTS} {TIMEOUT_OLDER_MAP}"
-        )
+        expect(notices).to_have_text(f"{TIMEOUT_DO_WITHOUT_RIGHTS} {TIMEOUT_OLDER_MAP}")
         _assert_way_as_text_without_link(page)
         _assert_red_like_the_badge(page)
         expect(page.locator("[data-node]")).to_have_count(12)
         _no_horizontal_scroll(page)
         _assert_readable(notices.locator("p").first)
         _shot(
-            page, scheme, width, "zeitueberschreitung-ohne-rechte",
+            page,
+            scheme,
+            width,
+            "zeitueberschreitung-ohne-rechte",
             "Runde 8: Der Hinweis nennt die Handlung zuerst („Prüfen, ob …, dann erneut "
             "abrufen.“), dann „Kommt die Karte später, erscheint sie hier von selbst.“, zuletzt "
             "„Angezeigt wird die ältere Karte.“ Angemeldet ohne das Recht, die Anlage zu "
             "verwalten (nur Geräte lesen): „System & Betrieb › Verbindungen“ steht als Text, "
             "nicht als Link, mit „öffnet nur, wer die Anlage verwaltet“. Abzeichen und Hinweis "
             "beide rot wie bei „Fehler“. (Zustand aus der Fixture, nicht live.)",
-            notices, block="center",
+            notices,
+            block="center",
         )
         assert errors == []
     finally:
@@ -1179,12 +1233,21 @@ def test_unanswered_request_tells_a_reader_the_way_without_link(
 
 
 @pytest.mark.parametrize(("scheme", "width"), SCHEMES)
-@pytest.mark.parametrize(("zigbee_e2e", "count", "state"), [
-    ("many", 30, "viele-knoten"), ("empty", 0, "leer"),
-], indirect=["zigbee_e2e"])
+@pytest.mark.parametrize(
+    ("zigbee_e2e", "count", "state"),
+    [
+        ("many", 30, "viele-knoten"),
+        ("empty", 0, "leer"),
+    ],
+    indirect=["zigbee_e2e"],
+)
 def test_e2e_handles_empty_and_large_networks(
-    browser: Browser, zigbee_e2e: tuple[LiveServer, FakeBroker],
-    count: int, state: str, scheme: Scheme, width: int,
+    browser: Browser,
+    zigbee_e2e: tuple[LiveServer, FakeBroker],
+    count: int,
+    state: str,
+    scheme: Scheme,
+    width: int,
 ) -> None:
     server, _ = zigbee_e2e
     page, errors = _open(browser, server, scheme, width)
@@ -1193,9 +1256,11 @@ def test_e2e_handles_empty_and_large_networks(
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
         expect(page.locator("[data-node]")).to_have_count(count)
         if count:
-            expect(page.locator("[data-row]").get_by_text(
-                "Temperaturfühler im Nebengebäude, Gerät 1", exact=True
-            )).to_be_visible()
+            expect(
+                page.locator("[data-row]").get_by_text(
+                    "Temperaturfühler im Nebengebäude, Gerät 1", exact=True
+                )
+            ).to_be_visible()
         else:
             expect(page.get_by_test_id("zg-empty")).to_have_text(
                 "Zigbee2MQTT hat eine Karte ohne Geräte geliefert. Meist sind noch keine Geräte "
@@ -1204,7 +1269,10 @@ def test_e2e_handles_empty_and_large_networks(
         _no_horizontal_scroll(page)
         if not count:
             _shot(
-                page, scheme, width, state,
+                page,
+                scheme,
+                width,
+                state,
                 "Unter dem Kopf steht statt eines Diagramms ein Satz ohne Fachwort „Knoten“: "
                 "Zigbee2MQTT hat eine Karte ohne Geräte geliefert, vermutlich sind noch keine "
                 "Geräte gekoppelt; nächster Schritt: in Zigbee2MQTT koppeln und neu abrufen.",
@@ -1317,7 +1385,10 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
             # Abnahme Runde 6: beide schwachen Geräte samt Namen, ohne Verschieben.
             assert sorted(shown) == ["Keller Heizung", "Verwaist Fühler"], view
             _shot(
-                page, scheme, width, "viele-knoten-start",
+                page,
+                scheme,
+                width,
+                "viele-knoten-start",
                 "So öffnet sich die Karte auf dem Telefon, ohne Verschieben: oben der Hinweis "
                 "„Diagramm seitlich verschiebbar“, die Raute des Koordinators ganz sichtbar, und "
                 "beide schwachen Geräte stehen samt Namen ganz im Bild: „Keller Heizung“ mit Raum "
@@ -1348,7 +1419,10 @@ def test_e2e_many_nodes_are_all_named_readable_and_free_of_overlap(
         if SHOT_DIR:
             page.set_viewport_size({"width": width, "height": 1250})  # ganzes Diagramm im Bild
         _shot(
-            page, scheme, width, "viele-knoten",
+            page,
+            scheme,
+            width,
+            "viele-knoten",
             "Jeder Name im Bild steht ungekürzt, an Wortgrenzen umbrochen („Temperaturfühler im "
             "Nebengebäude, Gerät 7“); keine Beschriftung überdeckt eine andere"
             + (
@@ -1656,7 +1730,10 @@ def test_e2e_long_names_wrap_at_word_boundaries(
         _no_horizontal_scroll(page)
         container = page.get_by_test_id("zg-scroll")
         _shot(
-            page, scheme, width, "lange-namen",
+            page,
+            scheme,
+            width,
+            "lange-namen",
             "Namen über 24 Zeichen stehen vollständig und brechen nur an Wortgrenzen um "
             + (
                 "(„Zwischenstecker Arbeitszimmer Obergeschoss“). Erster Ausschnitt: beide "
@@ -1856,9 +1933,7 @@ def test_e2e_first_view_is_set_when_the_area_becomes_scrollable_only_after_a_res
         expect(page.get_by_test_id("zg-scroll-hint")).to_have_count(0)
 
         page.set_viewport_size({"width": 390, "height": 844})
-        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
-            "Diagramm seitlich verschiebbar"
-        )
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text("Diagramm seitlich verschiebbar")
         page.wait_for_timeout(300)
         assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
         assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
@@ -1896,9 +1971,7 @@ def test_e2e_first_view_returns_after_the_window_was_wide_in_between(
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
         expect(page.locator("[data-node]")).to_have_count(count)
         container = page.get_by_test_id("zg-scroll")
-        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
-            "Diagramm seitlich verschiebbar"
-        )
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text("Diagramm seitlich verschiebbar")
         page.wait_for_timeout(300)
         wanted = container.evaluate(_SCROLL_STATE)["scrollLeft"]
         assert wanted > 0
@@ -1913,9 +1986,7 @@ def test_e2e_first_view_returns_after_the_window_was_wide_in_between(
             assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == 0
 
         page.set_viewport_size({"width": 390, "height": 844})
-        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
-            "Diagramm seitlich verschiebbar"
-        )
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text("Diagramm seitlich verschiebbar")
         page.wait_for_timeout(300)
         assert container.evaluate(_SCROLL_STATE)["scrollLeft"] == wanted
         assert _clipped(page, "[data-node][data-kind=coordinator]", with_text=False) == []
@@ -1967,9 +2038,7 @@ def test_e2e_first_view_returns_when_the_reset_scroll_comes_after_the_shrink(
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
         expect(page.locator("[data-node]")).to_have_count(30)
         container = page.get_by_test_id("zg-scroll")
-        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
-            "Diagramm seitlich verschiebbar"
-        )
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text("Diagramm seitlich verschiebbar")
         page.wait_for_timeout(300)
         wanted = container.evaluate(_SCROLL_STATE)["scrollLeft"]
         assert wanted > 0
@@ -2001,9 +2070,7 @@ def test_e2e_first_view_returns_when_the_area_is_resized_right_after_a_key(
         expect(page.get_by_test_id("zg-state")).to_have_text("Aktuell", timeout=20_000)
         expect(page.locator("[data-node]")).to_have_count(30)
         container = page.get_by_test_id("zg-scroll")
-        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text(
-            "Diagramm seitlich verschiebbar"
-        )
+        expect(page.get_by_test_id("zg-scroll-hint")).to_have_text("Diagramm seitlich verschiebbar")
         page.wait_for_timeout(300)
         wanted = container.evaluate(_SCROLL_STATE)["scrollLeft"]
         assert wanted > 0
@@ -2110,7 +2177,10 @@ def test_e2e_diagram_region_is_reachable_and_scrollable_by_keyboard(
             "([e, x]) => e.scrollLeft > x", arg=[container.element_handle(), before]
         )
         _shot(
-            page, scheme, width, "tastatur",
+            page,
+            scheme,
+            width,
+            "tastatur",
             "Der Diagrammbereich ist per Tab fokussiert und trägt einen sichtbaren Fokusring; "
             "nach dreimal Pfeil rechts ist der Ausschnitt nach rechts verschoben, der "
             "Koordinator steht deshalb links der Mitte.",
@@ -2239,9 +2309,7 @@ EXTERNAL_BASE = "z2m-extern-e2e"
 def zigbee_e2e_external() -> Iterator[tuple[LiveServer, FakeBroker]]:
     """Zigbee2MQTT liegt auf einem eigenen Broker; der primäre MQTT-Zugang ist aus."""
     load = lambda name: json.loads((NETWORKMAP / name).read_text("utf-8"))  # noqa: E731
-    broker = FakeBroker(
-        EXTERNAL_BASE, load("schwach_und_verwaist.json"), load("fehler.json")
-    )
+    broker = FakeBroker(EXTERNAL_BASE, load("schwach_und_verwaist.json"), load("fehler.json"))
     generator = _live_server(
         "",
         extra_env={
@@ -2267,7 +2335,8 @@ def zigbee_e2e_external() -> Iterator[tuple[LiveServer, FakeBroker]]:
                 device.is_external_zigbee = True
                 session.add(
                     ZoneDevice(
-                        zone_id=zone.id, device_id=device.id,
+                        zone_id=zone.id,
+                        device_id=device.id,
                         device_role_id=role(session, "actuator").id,
                     )
                 )
@@ -2305,7 +2374,10 @@ def test_e2e_external_source_request_goes_to_the_external_broker_and_shows_the_m
         expect(source).to_be_visible()
         page.evaluate("window.scrollTo(0, 0)")
         _shot(
-            page, scheme, width, "externe-quelle",
+            page,
+            scheme,
+            width,
+            "externe-quelle",
             "Im Kopf steht „Quelle: externes Zigbee2MQTT (127.0.0.1)“: Die Karte stammt "
             "vom externen Broker.",
             source,
