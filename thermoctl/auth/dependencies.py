@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Iterator
 from typing import Annotated
 
@@ -62,6 +63,8 @@ def get_session(request: Request) -> Iterator[Session]:
         http_session.close()
 
 
+log = logging.getLogger(__name__)
+
 _RESOLVE_ATTEMPTS = 3
 
 
@@ -75,6 +78,11 @@ def _resolve_session(session: Session, cookie_value: str) -> Session_ | None:
     handling. A collision rolls the transaction back, nothing is lost: the next attempt
     reads what the other one left -- the session ended (then it is gone, 401, as for any
     ended session) or touched (then there is nothing left to write).
+
+    Where every attempt collides (SQLite: the control loop keeps the write lock, and a
+    request that has read is refused at once), the session is read once more and the time
+    stamp is left for a later request. It is bookkeeping for the session list; no expiry
+    depends on it, and a page must not fail to load over it (U18: the cluster view).
     """
     for _attempt in range(_RESOLVE_ATTEMPTS):
         entry = resolve_session(session, cookie_value)
@@ -86,12 +94,17 @@ def _resolve_session(session: Session, cookie_value: str) -> Session_ | None:
             if not is_collision(exc):
                 raise
             session.rollback()
+            collision = str(exc.orig)[:200]
             continue
         return entry
-    raise HTTPException(
-        status_code=status.HTTP_409_CONFLICT,
-        detail="Gleichzeitige Änderung an der Sitzung -- bitte erneut versuchen.",
+    log.warning(
+        "Zeitstempel der Sitzung nicht gespeichert, Datenbank belegt",
+        extra={"fehler": collision},
     )
+    entry = resolve_session(session, cookie_value)
+    if entry is not None:
+        session.expire(entry)  # drops the pending time stamp; nothing left to flush
+    return entry
 
 
 def current_principal(
