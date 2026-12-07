@@ -582,7 +582,7 @@ async def test_after_a_restart_the_state_is_sent_unconditionally(session: Sessio
 async def test_a_switch_actuator_at_a_non_wired_integration_is_reported_not_sent(
     session: Session,
 ) -> None:
-    """`_WIRED_INTEGRATIONS` today covers exactly `zigbee2mqtt` and `meross` -- a
+    """`WIRED_INTEGRATIONS` today covers exactly `zigbee2mqtt` and `meross` -- a
     switch-capability actuator at any other integration code has nothing built to
     reach it, and that must show up in the command log once armed, not silently."""
     create_settings(session)

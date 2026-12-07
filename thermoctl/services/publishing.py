@@ -66,7 +66,7 @@ from thermoctl.domain import (
     sensor_failure_policy,
 )
 from thermoctl.domain.device_payloads import thermostat_payload, toggle_payload
-from thermoctl.domain.emergency_operation import STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG
+from thermoctl.domain.emergency_operation import EMERGENCY_STAGES
 from thermoctl.domain.fault import OK
 from thermoctl.domain.fault_notice import (
     FaultNotice,
@@ -91,7 +91,11 @@ from thermoctl.domain.self_regulating import (
     handover_capable,
     valve_commands,
 )
-from thermoctl.domain.switch_commands import switch_commands, thermostat_commands
+from thermoctl.domain.switch_commands import (
+    WIRED_INTEGRATIONS,
+    switch_commands,
+    thermostat_commands,
+)
 from thermoctl.domain.wall_controller_channels import (
     REMOTE_DISPLAY_PROPERTIES,
     channel_value,
@@ -144,11 +148,6 @@ from thermoctl.services.meross_session import MerossSessionCache
 from thermoctl.services.meross_session import invalidate as invalidate_meross_session
 from thermoctl.services.notice_routing import notification_audit_action_for
 from thermoctl.services.shadow_run import derive_switch_phase_started_at, zone_actuator_assignments
-
-# Stages in which a zone's actuators are governed by the Notbetrieb vorrangtabelle
-# (plan 1.4 Rang 3/4) instead of the ordinary setpoint/hysteresis path -- the same
-# two stages `services/shadow_run.py` treats as "emergency actuator plan active".
-_EMERGENCY_STAGES = frozenset({STAGE_NOTBETRIEB, STAGE_RUECKKEHRPRUEFUNG})
 
 log = logging.getLogger(__name__)
 
@@ -550,7 +549,7 @@ async def cycle(
         zone_sf_state = zone_sf_states.get(zone.id)
         if zone_sf_state is None:
             continue
-        if zone_sf_state.stage in _EMERGENCY_STAGES:
+        if zone_sf_state.stage in EMERGENCY_STAGES:
             emergency_active_zone_ids.add(zone.id)
         sent_count += await _send_emergency_actuators(
             session,
@@ -1017,7 +1016,7 @@ async def _send_emergency_switch(
             )
         )
 
-    if integration_code not in _WIRED_INTEGRATIONS:
+    if integration_code not in WIRED_INTEGRATIONS:
         outcome = SUPPRESSED if not armed else FAILED
         _note_command_outcome(state, notices, session, device, outcome, setting_row)
         _persist_decision(committed=False)
@@ -1147,7 +1146,7 @@ async def _send_emergency_actuators(
     it (plan item 3) before the ordinary path runs again, further down in
     the same `cycle()` call.
     """
-    active = zone_sf_state.stage in _EMERGENCY_STAGES
+    active = zone_sf_state.stage in EMERGENCY_STAGES
     policy: sensor_failure_policy.EffectivePolicy | None = None
     cycle_profile: emergency_cycle.CycleProfile | None = None
     outdoor_sample: emergency_cycle.OutdoorSample | None = None
@@ -1405,7 +1404,6 @@ async def _send_self_regulating_valves(
 # `session_scope` and locked the whole SQLite file for its duration, answering
 # unrelated requests with 500 and 401 (`_run_detached_meross_refresh`'s docstring in
 # `app.py` carries the same lesson for the device-list reconciliation).
-_WIRED_INTEGRATIONS = frozenset({"zigbee2mqtt", "meross"})
 
 
 def _outcome_of(result: SwitchResult) -> str:
@@ -1551,7 +1549,7 @@ async def _send_actuator_switches(
         output_heating, output_reason = output.heating, output.reason
         last_entry = state.switch_commands.get(device.id)
 
-        if command.integration_code not in _WIRED_INTEGRATIONS:
+        if command.integration_code not in WIRED_INTEGRATIONS:
             outcome = SUPPRESSED if not armed else FAILED
             _note_command_outcome(state, notices, session, device, outcome, setting_row)
             new_entry = (output_heating, armed, outcome)
@@ -1595,7 +1593,7 @@ async def _send_actuator_switches(
             actuator = Zigbee2MqttValve(session, client, base, _zigbee_address(device))
             payload = json.dumps({"state": "ON" if output_heating else "OFF"})
         else:
-            # The only other member of `_WIRED_INTEGRATIONS`. `meross_transport` is
+            # The only other member of `WIRED_INTEGRATIONS`. `meross_transport` is
             # `None` when no account is configured, a backoff from an earlier
             # rejection is still running, or the cloud rejected the sign-in this
             # cycle -- `MerossSwitch.switching()` reports that as a failed attempt
