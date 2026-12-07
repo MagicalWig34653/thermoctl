@@ -462,7 +462,7 @@ def test_the_page_gets_the_range_in_words(
         ("current_heating_setpoint", "Heiz-Sollwert"),
         ("system_mode", "Betriebsart"),
         ("humidity", "Luftfeuchtigkeit"),
-        ("battery", "Batteriestand"),
+        ("battery", "Batterie"),
         ("linkquality", "Funkqualität"),
         ("child_lock", "Kindersicherung"),
     ],
