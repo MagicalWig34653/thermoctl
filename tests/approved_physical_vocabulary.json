@@ -2,6 +2,7 @@
   "version": 1,
   "occurrences": {
     "CHANGELOG.md": [
+      "- **Anlagenbild am Handy:** Fühler, Raum und Aktor stehen bei schmaler Fläche untereinander statt",
       "„Nicht gesendet“ nennt die Zone, in der das Gerät Aktor ist, und die Linie, die man trennen muss.",
       "- Ein Temperatursturz schaltet die Heizung nicht mehr sofort ab, sondern erst nach der Abschaltverzögerung.",
       "- **Beim Upgrade zu wissen:** Ein- und ausgeschaltet wird die Bridge weiter über die Add-on-Option",
@@ -162,6 +163,8 @@
       "wird protokolliert, **was geschaltet würde und warum**."
     ],
     "docs/STATUS.md": [
+      "Zeichnung, stehen Fühler, Raum und Aktor untereinander (volle Schriftgröße, kein seitliches",
+      "Rollen); wo nur wenig fehlt (1280 px, vorher Aktor angeschnitten), rücken die Spalten zusammen. Der Brückenstatus ist ein Hinweis statt einer Pille; Diagramm/Liste zeigt die Wahl mit",
       "(Aktor) nennt sichtbare Zonen und die zu trennende Linie „<Zone>: Heizbefehl → <Gerät>“.",
       "### Zuordnungskarte und Ventilbetriebsarten",
       "(`shadow_decision`), schaltet aber nur, wenn alle Riegel offen sind. Eine neue Anlage startet im Trockenlauf.",
@@ -214,6 +217,7 @@
       "thermoctl-fleet-mcp). Schaltet **einen** gewöhnlichen Ein/Aus-Ausgang für höchstens"
     ],
     "docs/bedienung.md": [
+      "nennt Geräte ohne Raum. Auf schmalen Bildschirmen stehen Messen, Raum und Aktor",
       "## Heizung & Regelung",
       "**Heizung & Regelung**, **System & Betrieb** und **Personen & Zugänge**. Ein Bereich",
       "**Meldungen** schaltet sechs Arten von Störungsmeldungen einzeln ein oder aus",

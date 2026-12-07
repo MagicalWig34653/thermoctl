@@ -11,6 +11,10 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Anlagenbild am Handy:** Fühler, Raum und Aktor stehen bei schmaler Fläche untereinander statt
+  rechts außer Sicht. Der Brückenstatus ist ein Hinweis statt einer Pille, und die gewählte
+  Darstellung (Diagramm/Liste) trägt Haken und Rand.
+
 - **Wochenplan:** Kurze Zeitbereiche zeigen statt „N..“ die Temperatur („17°“); keine Beschriftung wird mehr
   abgeschnitten, der Tooltip nennt auch die Temperatur.
 

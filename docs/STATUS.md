@@ -2,6 +2,12 @@
 
 Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Anlagenbild am Handy (Karten 074D1B41 U4, 01A55B92 U10):** Ist die Fläche schmaler als die
+  Zeichnung, stehen Fühler, Raum und Aktor untereinander (volle Schriftgröße, kein seitliches
+  Rollen); wo nur wenig fehlt (1280 px, vorher Aktor angeschnitten), rücken die Spalten zusammen. Der Brückenstatus ist ein Hinweis statt einer Pille; Diagramm/Liste zeigt die Wahl mit
+  Haken und Rand. Tests: `browser_tests/test_ux_mobile.py`. Andere Umschalter (Verlauf, Ereignisse,
+  Geräte) unterscheiden weiter nur durch die Füllung.
+
 - **Hintergrund-Datenbankarbeit:** Regelzyklus, MQTT-Empfang und tägliche Aufbewahrung
   nutzen einen gemeinsamen Datenbank-Thread. Synchrone Abschnitte laufen nacheinander,
   und jede Sitzung bleibt bis zum Commit oder Rollback in diesem Thread. MQTT- und
@@ -234,6 +240,8 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
   und Widersprüche. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
+  Offen: U5 bis U9 im Bericht.
+
   Offen: U4 und U7 im Bericht.
 
   Offen: U4 und U7 bis U9 im Bericht.

@@ -34,6 +34,8 @@ export interface Diagram {
 export const NODE_WIDTH = 200;
 export const NODE_HEIGHT = 56;
 export const COLUMN_GAP = 200;
+/** So eng dürfen die Spalten stehen, damit die Beschriftung noch zwischen die Kästen passt. */
+export const MIN_COLUMN_GAP = 130;
 export const ROW_GAP = 18;
 export const MARGIN = 12;
 
@@ -157,7 +159,7 @@ export interface Layout {
   edges: PlacedEdge[];
 }
 
-export function layoutDiagram(diagram: Diagram): Layout {
+export function layoutDiagram(diagram: Diagram, gap = COLUMN_GAP): Layout {
   const columns = assignColumns(diagram);
   const used = [...new Set(columns.values())].sort((a, b) => a - b);
   const index = new Map(used.map((c, i) => [c, i] as const));
@@ -168,7 +170,7 @@ export function layoutDiagram(diagram: Diagram): Layout {
     rows.set(col, row + 1);
     return {
       ...n,
-      x: MARGIN + col * (NODE_WIDTH + COLUMN_GAP),
+      x: MARGIN + col * (NODE_WIDTH + gap),
       y: MARGIN + row * (NODE_HEIGHT + ROW_GAP),
       width: NODE_WIDTH,
       height: NODE_HEIGHT,
@@ -181,7 +183,7 @@ export function layoutDiagram(diagram: Diagram): Layout {
     const count = rows.get(col) ?? 0;
     const shift = ((tallest - count) * (NODE_HEIGHT + ROW_GAP)) / 2;
     for (const n of placed) {
-      if (n.x === MARGIN + col * (NODE_WIDTH + COLUMN_GAP)) n.y += shift;
+      if (n.x === MARGIN + col * (NODE_WIDTH + gap)) n.y += shift;
     }
   }
   const byId = new Map(placed.map((n) => [n.id, n] as const));
@@ -200,8 +202,65 @@ export function layoutDiagram(diagram: Diagram): Layout {
     const path = `M ${x1} ${y1} C ${x1 + dir * bend} ${y1}, ${x2 - dir * bend} ${y2}, ${x2} ${y2}`;
     edges.push({ ...e, key: `${e.source}>${e.target}#${i}`, path, labelX: (x1 + x2) / 2, labelY: (y1 + y2) / 2 });
   });
-  const width = MARGIN * 2 + used.length * NODE_WIDTH + Math.max(0, used.length - 1) * COLUMN_GAP;
+  const width = MARGIN * 2 + used.length * NODE_WIDTH + Math.max(0, used.length - 1) * gap;
   return { width: Math.max(width, MARGIN * 2 + NODE_WIDTH), height, nodes: placed, edges };
+}
+
+const STAGE_GAP = 40;
+const ARROW_X = MARGIN + 16;
+
+/**
+ * Das Anlagenbild für schmale Flächen: die Spalten stehen als Stufen untereinander. Einzelne
+ * Kurven liefen dabei quer durch die Kästen, deshalb steht zwischen zwei Stufen ein Pfeil mit
+ * den Beschriftungen aller Verbindungen, die ihn überqueren.
+ */
+export function stackDiagram(diagram: Diagram): Layout {
+  const columns = assignColumns(diagram);
+  const stages = [...new Set(columns.values())].sort((a, b) => a - b);
+  const nodes: PlacedNode[] = [];
+  const edges: PlacedEdge[] = [];
+  let y = MARGIN;
+  stages.forEach((stage, i) => {
+    if (i > 0) {
+      const crossing = diagram.edges.filter((e) => columns.get(e.source) === stages[i - 1] && columns.get(e.target) === stage);
+      if (crossing.length) {
+        const [from, to] = [y - ROW_GAP, y - ROW_GAP + STAGE_GAP];
+        edges.push({
+          source: crossing[0].source,
+          target: crossing[0].target,
+          label: [...new Set(crossing.map((e) => e.label))].join(' · '),
+          dashed: crossing.every((e) => e.dashed),
+          key: `stage:${stage}`,
+          path: `M ${ARROW_X} ${from} L ${ARROW_X} ${to}`,
+          labelX: ARROW_X + 10,
+          labelY: (from + to) / 2,
+        });
+      }
+      y += STAGE_GAP - ROW_GAP;
+    }
+    for (const n of diagram.nodes.filter((node) => columns.get(node.id) === stage)) {
+      // Ohne Pfeil stünde ein Bediengerät wie ein weiterer Aktor unter dem Raum.
+      const alone = !diagram.edges.some((e) => e.source === n.id || e.target === n.id);
+      const detail = alone && !n.dashed ? 'zeigt an, steuert nichts' : n.detail;
+      nodes.push({ ...n, detail, x: MARGIN, y, width: NODE_WIDTH, height: NODE_HEIGHT });
+      y += NODE_HEIGHT + ROW_GAP;
+    }
+  });
+  const height = nodes.length ? y - ROW_GAP + MARGIN : 2 * MARGIN;
+  return { width: NODE_WIDTH + 2 * MARGIN, height, nodes, edges };
+}
+
+/**
+ * Das Anlagenbild für eine Fläche von `available` Pixeln (0 = noch nicht gemessen): erst
+ * rücken die Spalten zusammen, reicht auch das nicht, stehen die Stufen untereinander.
+ * Verkleinert wird nie.
+ */
+export function fitDiagram(diagram: Diagram, available: number): Layout {
+  const wide = layoutDiagram(diagram);
+  if (available <= 0 || available >= wide.width) return wide;
+  const gaps = Math.max(1, new Set(assignColumns(diagram).values()).size - 1);
+  const gap = Math.floor(COLUMN_GAP - (wide.width - available) / gaps);
+  return gap >= MIN_COLUMN_GAP ? layoutDiagram(diagram, gap) : stackDiagram(diagram);
 }
 
 /** Textfassung einer Kante für die Listenalternative des Anlagenbilds. */

@@ -1,10 +1,15 @@
 <script lang="ts">
-  import { clip, layoutDiagram, summary, type Diagram } from '$lib/devices/diagram';
+  import { clip, fitDiagram, layoutDiagram, NODE_WIDTH, summary, type Diagram } from '$lib/devices/diagram';
 
   // Gezeichnetes Diagramm (SVG) aus der strukturierten Serverantwort. Texte stehen als
   // Textknoten im SVG; es wird kein HTML eingesetzt. Die Listenalternative liefert der Aufrufer.
-  let { diagram, title }: { diagram: Diagram; title: string } = $props();
-  const layout = $derived(layoutDiagram(diagram));
+  // `fit`: Passt die breite Zeichnung nicht in die Fläche, rückt sie zusammen oder stapelt die
+  // Stufen, statt rechts außer Sicht zu liegen (Anlagenbild).
+  let { diagram, title, fit = false }: { diagram: Diagram; title: string; fit?: boolean } = $props();
+  let available = $state(0);
+  const layout = $derived(fit ? fitDiagram(diagram, available) : layoutDiagram(diagram));
+  // So schmal wird nur das gestapelte Bild: Dann steht die Pfeilbeschriftung neben dem Pfeil.
+  const stacked = $derived(fit && layout.width < 2 * NODE_WIDTH);
   const uid = $props.id();
 </script>
 
@@ -16,6 +21,7 @@
   aria-label={`${title}: Diagramm`}
   tabindex="0"
   data-testid="flow-diagram"
+  bind:clientWidth={available}
 >
   <svg
     width={layout.width}
@@ -23,7 +29,7 @@
     viewBox={`0 0 ${layout.width} ${layout.height}`}
     role="img"
     aria-labelledby={`${uid}-t`}
-    class="block"
+    class="block {stacked ? 'mx-auto' : ''}"
   >
     <title id={`${uid}-t`}>{summary(diagram, title)}</title>
     <defs>
@@ -43,14 +49,14 @@
       />
       <text
         x={e.labelX}
-        y={e.labelY - 5}
-        text-anchor="middle"
+        y={stacked ? e.labelY + 4 : e.labelY - 5}
+        text-anchor={stacked ? 'start' : 'middle'}
         font-size="11"
         class="fill-foreground stroke-background"
         stroke-width="4"
         paint-order="stroke"
       >
-        {clip(e.label, 24)}<title>{e.label}</title>
+        {clip(e.label, stacked ? 30 : 24)}<title>{e.label}</title>
       </text>
     {/each}
     {#each layout.nodes as n (n.id)}
