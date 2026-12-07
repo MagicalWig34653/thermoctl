@@ -11,6 +11,7 @@ beim nächsten Melden erneut, ohne Stau) und dass das Gerät nie Aktor wird.
 """
 # ruff: noqa: E501, F811
 
+import asyncio
 import json
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -687,6 +688,34 @@ async def test_a_sleeping_display_gets_the_value_again_when_it_reports_until_it_
 
     # Ein Anzeigewert ist kein Schaltbefehl: kein Eintrag im Befehlsprotokoll, also auch kein Fehlerstau.
     assert session.scalar(select(func.count()).select_from(DeviceCommand)) == 0
+
+
+@pytest.mark.anyio
+async def test_the_report_resend_publishes_on_the_service_loop_from_the_database_worker(
+    session: Session, world: World
+) -> None:
+    from thermoctl.db.background import database_worker, run_database
+    from thermoctl.domain.wall_controller_channels import configure_channel
+
+    service = asyncio.get_running_loop()
+    loops: list[bool] = []
+
+    class LoopRecorder(Recorder):
+        async def publishing(self, topic: str, payload: str, *, switches: bool, retained: bool = False) -> bool:
+            loops.append(asyncio.get_running_loop() is service)
+            return await super().publishing(topic, payload, switches=switches, retained=retained)
+
+    eink = _snzb(session)
+    _assign(session, world.a, eink, "controller")
+    configure_channel(session, eink, "remote_temperature", "write", "sensor_temperature", source_device_id=world.sensor.id)
+    _reading(session, world.sensor, "21.4", JETZT - timedelta(minutes=5))
+
+    async with database_worker():
+        assert await run_database(lambda: send_display_values_on_report(
+            session, LoopRecorder(), PublicationState(), "zigbee2mqtt", eink.id, JETZT
+        )) == 1
+
+    assert loops == [True]
 
 
 class FailingRecorder(Recorder):

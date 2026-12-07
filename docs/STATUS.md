@@ -2,6 +2,15 @@
 
 Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Hintergrund-Datenbankarbeit:** Regelzyklus, MQTT-Empfang und tägliche Aufbewahrung
+  nutzen einen gemeinsamen Datenbank-Thread. Synchrone Abschnitte laufen nacheinander,
+  und jede Sitzung bleibt bis zum Commit oder Rollback in diesem Thread. MQTT- und
+  Meross-Aufrufe bleiben auf der Dienst-Ereignisschleife. Beim Herunterfahren wartet
+  thermoctl den Abschluss laufender Datenbankarbeit ab, bevor es den Verbundanspruch
+  freigibt. Die Schaltfreigaben, Regelentscheidungen und Aufbewahrungsfristen gelten
+  unverändert. Tests halten echte SQL-Aufrufe an und prüfen, dass die
+  Dienst-Ereignisschleife währenddessen weiterläuft.
+
 - **SQLite-Profil für das Gateway (Karte 4CAA4342):** Jede Verbindung zu einer SQLite-Datei
   bekommt `SQLITE_PROFILE` aus `thermoctl/db/engine.py`: `page_size=4096` (vor WAL, wirkt nur auf
   neue Dateien), `journal_mode=WAL`, `synchronous=FULL`, `wal_autocheckpoint=1000`,

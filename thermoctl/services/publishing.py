@@ -49,6 +49,7 @@ from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, get_settings
+from thermoctl.db.background import on_service_loop
 from thermoctl.db.models.device import ControllerChannel, Device, DeviceProperty
 from thermoctl.db.models.lookup import ChannelKind, Integration, SensorStatus
 from thermoctl.db.models.operations import Setting
@@ -321,8 +322,10 @@ async def _publish_notice(
         separators=(",", ":"),
         sort_keys=True,
     )
-    await client.publishing(topics.attributes, attributes, switches=False, retained=True)
-    await client.publishing(topics.state, state, switches=False, retained=True)
+    await on_service_loop(
+        client.publishing, topics.attributes, attributes, switches=False, retained=True
+    )
+    await on_service_loop(client.publishing, topics.state, state, switches=False, retained=True)
 
 
 async def send_fault_notice(
@@ -382,7 +385,7 @@ async def send_matter_config(session: Session, client: MqttPublisher, prefix: st
             with reader.begin():
                 if not cluster.is_leader(reader, holder=cluster.instance_id()):
                     return False
-        return await client.publishing(topic, payload, switches=False, retained=True)
+        return await on_service_loop(client.publishing, topic, payload, switches=False, retained=True)
     except Exception:
         log.exception("Matter-Konfiguration konnte nicht veröffentlicht werden", extra={"topic": topic})
         return False
@@ -401,7 +404,8 @@ async def _publish_primary_state(
     armed = switching_allowed(session)
     # Availability first: it's the statement "whatever comes next is current".
     _finish_database_work(session)
-    if await client.publishing(
+    if await on_service_loop(
+        client.publishing,
         availability_topic(prefix), "online", switches=False, retained=True
     ):
         sent_count += 1
@@ -417,7 +421,8 @@ async def _publish_primary_state(
         registered = True
         for message in (armed_discovery(prefix), outdoor_discovery(prefix)):
             _finish_database_work(session)
-            if await client.publishing(
+            if await on_service_loop(
+                client.publishing,
                 message.topic, message.payload, switches=False, retained=True
             ):
                 sent_count += 1
@@ -426,7 +431,8 @@ async def _publish_primary_state(
         if registered:
             state.service_registered = True
     _finish_database_work(session)
-    if await client.publishing(
+    if await on_service_loop(
+        client.publishing,
         armed_topic(prefix), _as_text(armed), switches=False, retained=True
     ):
         sent_count += 1
@@ -437,7 +443,8 @@ async def _publish_primary_state(
         # is a different fact than "this value doesn't exist anymore".
         if outdoor_value:
             _finish_database_work(session)
-            if await client.publishing(
+            if await on_service_loop(
+                client.publishing,
                 outdoor_topic(prefix), outdoor_value, switches=False, retained=True
             ):
                 sent_count += 1
@@ -1328,7 +1335,7 @@ async def _send_self_regulating_valves(
         error: str | None
         try:
             _finish_database_work(session)
-            executed = await client.publishing(topic, payload, switches=True)
+            executed = await on_service_loop(client.publishing, topic, payload, switches=True)
         except Exception as exc:
             # A broken broker connection must not abort the whole cycle -- other
             # zones and the rest of this cycle (shadow decisions, retention) still
@@ -1779,7 +1786,8 @@ async def _register_zone(
         if message.topic in reported:
             continue
         _finish_database_work(session)
-        if await client.publishing(
+        if await on_service_loop(
+            client.publishing,
             message.topic, message.payload, switches=False, retained=True
         ):
             reported.append(message.topic)
@@ -1805,7 +1813,7 @@ async def _deregister_deleted(
     sent_count = 0
     for zone_id in sorted(set(state.registered) - existing):
         for topic in state.registered[zone_id]:
-            if await client.publishing(topic, "", switches=False, retained=True):
+            if await on_service_loop(client.publishing, topic, "", switches=False, retained=True):
                 sent_count += 1
         del state.registered[zone_id]
         log.info("Gelöschte Zone bei Home Assistant abgemeldet", extra={"zone_id": zone_id})
@@ -1838,7 +1846,8 @@ async def _send_controller_channels(
         message.update(display_companions(session, device, {channel.property_name}))
         payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
-        if await client.publishing(f"{base.rstrip('/')}/{_zigbee_address(device)}/set", payload, switches=False):
+        topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
+        if await on_service_loop(client.publishing, topic, payload, switches=False):
             state.controller_values[channel.id] = value
             sent += 1
     return sent
@@ -1900,7 +1909,7 @@ async def send_display_values_on_report(
     payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
     topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
     _finish_database_work(session)
-    if not await client.publishing(topic, payload, switches=False):
+    if not await on_service_loop(client.publishing, topic, payload, switches=False):
         return 0
     state.display_resent_at[device_id] = now
     state.controller_values.update(values)
@@ -2004,6 +2013,6 @@ async def _send_zone_state(
         # doesn't exist anymore".
         if value:
             _finish_database_work(session)
-        if value and await client.publishing(topic, value, switches=False, retained=True):
-            sent_count += 1
+            if await on_service_loop(client.publishing, topic, value, switches=False, retained=True):
+                sent_count += 1
     return sent_count
