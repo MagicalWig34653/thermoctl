@@ -3,6 +3,7 @@
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { createDevicesClient } from '$lib/devices/client';
   import { deviceFailure, failureText } from '$lib/devices/errors';
   import type { Controller, ControllerChannel, Controllers } from '$lib/devices/types';
@@ -181,7 +182,7 @@
 {/snippet}
 
 {#if loadError && !data}
-  <Notice tone="error">{loadError}</Notice>
+  <ErrorState message={loadError} onretry={load} />
 {:else if !data}
   <p class="text-muted-foreground" role="status">Wird geladen …</p>
 {:else}

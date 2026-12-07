@@ -8,7 +8,7 @@
 // einem unklaren Ergebnis könnte etwas an der Heizung doppelt auslösen.
 
 import { OFFLINE_WRITE_MESSAGE, classifyFailure } from './connection';
-import { errorDetail } from './states';
+import { errorDetail, UNREADABLE_ANSWER_TEXT } from './states';
 
 export const CSRF_COOKIE = 'thermoctl_csrf';
 export const CSRF_HEADER = 'X-CSRF-Token';
@@ -179,7 +179,7 @@ export function createApi(deps: ApiDeps) {
       return (await response.json()) as T;
     } catch {
       if (timedOut()) throw new ApiError('network', 0, TIMEOUT_MESSAGE);
-      throw new ApiError('http', response.status, 'Die Antwort des Servers ist kein gültiges JSON.');
+      throw new ApiError('http', response.status, UNREADABLE_ANSWER_TEXT);
     }
   }
 

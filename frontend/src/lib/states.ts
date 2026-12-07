@@ -14,6 +14,11 @@ export function serverErrorText(status: number): string {
   );
 }
 
+/** Antwort, die keine Daten enthält (etwa die HTML-Seite eines vorgeschalteten Proxys). */
+export const UNREADABLE_ANSWER_TEXT =
+  'Die Antwort des Servers war nicht lesbar. Versuche es gleich noch einmal. ' +
+  'Klappt es weiterhin nicht, sag der Person, die die Anlage betreut, Bescheid.';
+
 // Die Standardsätze, die Webserver und Rahmenwerk bei einem Fehler ohne eigene Meldung schicken.
 const GENERIC_SERVER_DETAIL =
   /^(internal server error|interner (server)?fehler|bad gateway|service unavailable|gateway time-?out)\.?$/i;

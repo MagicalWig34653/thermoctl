@@ -3,6 +3,7 @@
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import DataFlowPanel from '$lib/components/devices/DataFlowPanel.svelte';
   import DeviceMapCanvas from '$lib/components/devices/DeviceMapCanvas.svelte';
   import MapList from '$lib/components/devices/MapList.svelte';
@@ -55,7 +56,7 @@
 {#if tab === 'datenfluss'}
   <DataFlowPanel />
 {:else if query.failure && !query.data}
-  <Notice tone="error">{query.failure.message}</Notice>
+  <ErrorState message={query.failure.message} busy={query.loading} onretry={() => query.load()} />
 {:else if !query.data}
   <p class="text-muted-foreground" role="status">Wird geladen …</p>
 {:else}

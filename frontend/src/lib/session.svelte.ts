@@ -5,6 +5,7 @@
 // steht dieselbe Ansicht wieder da.
 
 import { ApiError, type Api } from './api';
+import { UNREADABLE_ANSWER_TEXT } from './states';
 import { replyTarget, type LoginReply } from './auth/target';
 import type { ServerNavItem } from './navigation';
 
@@ -41,6 +42,8 @@ export function createSession(api: Api) {
   let bootstrap = $state<Bootstrap | null>(null);
   let notice = $state<string | null>(null);
   let failure = $state<string | null>(null);
+  // Nur dann stimmen „Keine Verbindung“ und der Rat, das Netz zu prüfen.
+  let offline = $state(false);
 
   /** Wird von der API-Schicht bei 401 und ungültigem CSRF-Wert aufgerufen. */
   function expire(reason: 'unauthorized' | 'stale') {
@@ -61,7 +64,8 @@ export function createSession(api: Api) {
         // expire() hat den Zustand schon gesetzt.
         return;
       }
-      failure = error instanceof ApiError && error.kind === 'network' ? MESSAGES.network : error instanceof ApiError ? `${error.status} ${error.message}` : String(error);
+      offline = error instanceof ApiError && error.kind === 'network';
+      failure = offline ? MESSAGES.network : error instanceof ApiError ? error.message : UNREADABLE_ANSWER_TEXT;
       status = 'error';
     }
   }
@@ -125,6 +129,9 @@ export function createSession(api: Api) {
     },
     get failure() {
       return failure;
+    },
+    get offline() {
+      return offline;
     },
     load,
     login,
