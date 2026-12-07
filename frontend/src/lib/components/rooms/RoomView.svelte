@@ -350,7 +350,7 @@
 
       {#if ui.step.show}
         <section class={card} aria-labelledby="step-title">
-          <h2 id="step-title" class="mb-3 flex items-center gap-1 text-base">Sollwert anpassen<HelpTip term="step" /></h2>
+          <div class="mb-3 flex items-center gap-1"><h2 id="step-title" class="m-0 text-base">Sollwert anpassen</h2><HelpTip term="step" /></div>
           <div class="flex items-center justify-center gap-4">
             <Button variant="outline" size="icon-lg" class="size-12" aria-label="Sollwert um ein halbes Grad senken" disabled={ui.step.disabled || busy !== null} onclick={() => step('down')}><Minus /></Button>
             <output class="min-w-24 text-center text-3xl font-semibold tabular-nums" aria-live="polite" data-testid="step-value">{formatTemperature(room.setpoint.temperature_c)}°</output>
@@ -366,7 +366,7 @@
 
       {#if ui.createOverride.show || ui.cancelOverride.show || room.override}
         <section class={card} aria-labelledby="override-title">
-          <h2 id="override-title" class="mb-3 flex items-center gap-1 text-base">Befristete Übersteuerung<HelpTip term="override" /></h2>
+          <div class="mb-3 flex items-center gap-1"><h2 id="override-title" class="m-0 text-base">Befristete Übersteuerung</h2><HelpTip term="override" /></div>
           {#if room.override}
             <p class="mb-3" data-testid="override-active">
               Läuft: <strong>{formatCelsius(room.override.temperature_c ?? room.setpoint.temperature_c)}</strong>
@@ -432,7 +432,7 @@
 
       {#if ui.jumpNext.show}
         <section class={card} aria-labelledby="next-title">
-          <h2 id="next-title" class="mb-2 flex items-center gap-1 text-base">Nächste Phase<HelpTip term="jump_next" /></h2>
+          <div class="mb-2 flex items-center gap-1"><h2 id="next-title" class="m-0 text-base">Nächste Phase</h2><HelpTip term="jump_next" /></div>
           {#if room.next_switch}
             <p class="mb-3" data-testid="next-switch">
               {formatInstant(room.next_switch.at, tz)}: {room.next_switch.mode_name ?? room.next_switch.reason}, {formatCelsius(room.next_switch.temperature_c)}.
@@ -457,7 +457,7 @@
 
       {#if ui.operatingMode.show}
         <section class={card} aria-labelledby="opmode-title">
-          <h2 id="opmode-title" class="mb-3 flex items-center gap-1 text-base">Betriebsart<HelpTip term="operating_mode" /></h2>
+          <div class="mb-3 flex items-center gap-1"><h2 id="opmode-title" class="m-0 text-base">Betriebsart</h2><HelpTip term="operating_mode" /></div>
           <div class="flex flex-wrap gap-2" role="group" aria-labelledby="opmode-title">
             {#each room.operating_modes as kind (kind.code)}
               <Button

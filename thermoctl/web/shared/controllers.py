@@ -88,7 +88,14 @@ def require_readable_device(session: Session, principal: Principal, device_id: i
     Same two sources as `devices_in_zones()`: a `ZoneDevice` role or a zone's temperature
     source. Checking only the former used to 404 a room sensor the page itself had
     just offered as a channel source.
+
+    Plant-wide `device.read` reads every device, also one that hangs in no zone at all (a
+    free sensor feeding a display, card 4214B981 hotfix 2): the zone check exists to keep
+    zone-scoped principals out of other zones, not to hide unassigned devices from an admin,
+    whose device list shows them anyway.
     """
+    if ("device.read", None) in principal.grants and session.get(Device, device_id) is not None:
+        return
     zone_ids = [zone.id for zone in zones_with_permission(session, principal, "device.read")]
     if zone_ids and device_id in {
         device.id for device in devices_in_zones(session, zone_ids)

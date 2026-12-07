@@ -291,3 +291,42 @@ def test_window_longer_than_seven_days_is_refused() -> None:
         resolve_window(from_at=NOW - timedelta(days=7, minutes=1), to_at=NOW, now=NOW)
     # genau sieben Tage ist erlaubt
     assert resolve_window(from_at=NOW - timedelta(days=7), to_at=NOW, now=NOW)
+
+
+# --- Rohwerte: Sample, read_samples, GAP (früher in zone_history_chart) -----------------
+
+
+def test_the_module_offers_the_raw_reading_names_and_the_old_drawing_module_is_gone() -> None:
+    import importlib
+
+    from thermoctl.domain import zone_history_series as module
+
+    assert module.GAP == timedelta(minutes=10)
+    assert {"Sample", "read_samples"} <= set(dir(module))
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("thermoctl.domain.zone_history_chart")
+
+
+def test_read_samples_reads_one_zone_and_window_in_order_and_keeps_unknown_unknown(
+    session: Session,
+) -> None:
+    from thermoctl.domain.zone_history_series import read_samples
+
+    zone = create_zone(session, "roh")
+    other = create_zone(session, "roh-andere")
+    # Altzeile: wirksamer Soll da, Sollwert vor Absenkung und Absenkung unbekannt, kein Messwert.
+    _row(session, zone.id, START, temperature=None, scheduled=None, solar=None)
+    _row(session, zone.id, START + timedelta(minutes=5), solar="2.0", heat=True)
+    _row(session, zone.id, START + timedelta(minutes=9), solar="0.0")
+    _row(session, other.id, START + timedelta(minutes=2))
+    _row(session, zone.id, START + timedelta(hours=3))  # außerhalb
+
+    samples = read_samples(session, zone.id, START, START + timedelta(hours=1))
+
+    assert [s.at for s in samples] == [START + timedelta(minutes=m) for m in (0, 5, 9)]
+    old, heating, plain = samples
+    assert old.temperature is None and old.scheduled is None and old.solar_k is None
+    assert old.effective == 21.0
+    assert heating.heat is True and heating.solar_k == 2.0
+    assert plain.solar_k == 0.0 and plain.scheduled == 21.0 and plain.pi_integral is None
+    assert len(read_samples(session, zone.id, START, START + timedelta(hours=1), limit=2)) == 2

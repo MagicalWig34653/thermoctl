@@ -24,6 +24,65 @@ Entscheidung:
 Grund: Abnahmen f-155c9fca (B9, B11) und f-ee034ed9 (B14 bis B18). Eine Aussage, die erst nach der Antwort
 stimmt, darf vorher nicht stehen.
 
+## 2026-12-06 · Barrierefreiheit U25/U26: Hilfe als Nachbar der Überschrift, Ziel per aria-label
+
+Entscheidung: Hilfe-Knöpfe stehen neben `<h1>`–`<h3>` (Umschlag `div.flex`), nicht darin. Aktionen mit
+gleichem Text bekommen `aria-label="<sichtbarer Text>[ für|:] <Ziel>"`; der Name beginnt mit dem sichtbaren
+Text (WCAG 2.5.3), der sichtbare Text bleibt kurz. Hilfe in `<summary>` bleibt vorerst.
+Grund: Der Name einer Überschrift ist sonst „Titel Hilfe zu Titel“ (Doppelung in der Überschriftenliste);
+`aria-label` ist kleiner als `aria-labelledby` mit versteckten Spans und ändert kein Layout.
+Gilt auch für Felder und Auswahlen je Eintrag (Gruppe je Person; Name/Kürzel/Reihenfolge je Modus). Überschriften im
+Umschlag bekommen `m-0`: `base.css` gibt h1/h2 einen Abstand nach unten, der sonst den Knopf aus der Mitte schiebt.
+
+## 2026-12-07 · Server-SVG-Verlauf entfernt, Rohwerte stehen in `zone_history_series`
+
+Entscheidung (Karte F8EA2F1B): `domain/zone_history_chart.py` samt `as_duration` ist gelöscht;
+`GAP`, `Sample` und `read_samples` stehen in `domain/zone_history_series.py`. Die Tests, die nur
+Zeichnung und Texte der abgeschafften Oberfläche prüften, entfallen mit.
+Grund: Seit dem Ende der Jinja-Oberfläche rief nur noch `tests/` den Zeichencode auf. Lücken und
+Unbekanntes sind über `/ui-api/history` und die Zahlenreihe getestet.
+
+## 2026-12-06 · Verbinden ohne Raum: Display und Fühler brauchen keinen Raum (SNZB-02UL Hotfix 3)
+
+Entscheidung: Mit anlagenweitem `device.manage` wird eine Anzeigelinie auch gespeichert, wenn weder
+Display noch Fühler einem Raum zugeordnet sind; es wird kein Raum erfunden, die Linie hängt an keinem
+(`zone_id` None) und ist nur mit anlagenweitem Recht sichtbar und lösbar. `may_be_written` verlangt die
+Bediengeräte-Rolle nur noch von Geräten, die etwas bewegen können (`MOVING_CAPABILITIES`); „nirgends
+Aktor“ gilt unverändert für alle. Die Ablehnung „hängen beide in keinem Raum“ bleibt nur für
+Raumverwalter. Ersetzt die Admin-Ablehnung aus Hotfix 2.
+Grund: Linos Ziel (Review AFCB2449): Geräte verbinden, egal ob sie einem Raum zugeordnet sind. Die
+Rolle war nur ein Umweg, um „schreibt nie auf einen Aktor“ zu sichern; ein Gerät ohne bewegende
+Fähigkeit bewegt mit einem Anzeigewert nichts, mit oder ohne Raum.
+
+## 2026-12-06 · Anlagenweites Leserecht liest auch Geräte ohne Raum (SNZB-02UL Hotfix 2)
+
+Entscheidung: `require_readable_device` lässt bei anlagenweitem `device.read` jedes vorhandene
+Gerät als Quelle zu, auch eines, das in keinem Raum hängt; mit Raumrecht bleibt es bei Geräten in
+den eigenen Räumen. Die Ablehnungen der Anzeigelinie nennen Display und Fühler beim Namen und den
+nächsten Schritt (Display mit der Messquelle verbinden oder „Raumtemperatur“ als Quelle), in der
+Sie-Form der Gerätekarte (Abnahme B1: das Modul war durchgehend Sie, die Du-Form im Auftrag beruhte
+auf einer falschen Annahme). Einem Admin nennt die Meldung die Ursache ohne Rechte-Hinweis, einem
+Raumverwalter mit (B2); sie sagt „verbinden“ statt „Linie ziehen“, weil die Liste keine Linien hat.
+Grund: Die Raumprüfung soll Raumverwalter aus fremden Räumen halten, nicht einem Admin freie
+Fühler verbergen, die seine Geräteliste ohnehin zeigt (Linos Meldung „Quellgerät nicht gefunden.“).
+PR #78 prüfte nur Fühler, die selbst Messquelle eines Raums waren. Keine zweite Prüfung: dieselbe
+Funktion gilt für Gerätekarte und „Bediengeräte“.
+
+## 2026-12-06 · SQLite-Sperre bei Schreibzugriffen: Wiederholung mit Schreibsperre, sonst 409
+
+Entscheidung (Karte 9C24BDA9): Eine Datenbankmeldung „database is locked“ (SQLite) zählt als
+Kollision (`administration.is_collision`), nicht als Serverfehler. Der Endpunkt
+`PUT /ui-api/rooms/{id}/modes/{mode}/setpoint` wiederholt einmal in einer neuen Transaktion, die
+die Schreibsperre vor dem ersten Lesen nimmt (`db.engine.restart_for_writing`, `BEGIN IMMEDIATE`),
+und antwortet sonst 409 `database_busy` mit einem Satz am Feld („… Die Datenbank war gerade belegt. Bitte in einem Moment noch einmal speichern.“ -- nicht „gleichzeitig geändert“: niemand hat die Temperatur geändert, ein hängender Schreiber hält die Sperre). Grund: SQLite verweigert einer
+Anfrage, die erst liest und dann schreibt, sofort den Schreibzugriff, wenn eine andere Verbindung
+dazwischen festgeschrieben hat; Warten (`busy_timeout`) ändert den veralteten Lesestand nicht. Verworfen:
+`BEGIN IMMEDIATE` für jede Schreibanfrage (hält die Sperre auch bei Anfragen, die nebenbei auf
+andere Verbindungen warten; Auswirkung auf alle Endpunkte nicht abgesehen) und ein dritter Versuch
+(unterscheidet sich vom zweiten nicht). Wortwahl: die Meldungen der Temperaturprüfung sagen
+„Temperatur“, wie die Karte „Temperaturen je Modus“.
+
+
 ## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
 
 Entscheidung (Karte BFDDFB23): `addon.yml` im Hauptrepo öffnet nach erfolgreichem `Docker`-Lauf
@@ -384,3 +443,14 @@ eigene Meldung“; eigene deutsche Meldungen des Servers bleiben. (5) Raumliste 
 Grund: Abnahme f-ee034ed9 Runde 2. Bilder: die Reihe `nf-b3-anlegedialog-*` entfällt, weil sie vor und nach
 praktisch gleich aussah; B13 zeigt den sichtbaren Unterschied (Adresse vor/nach dem Schließen). Weitere der
 rund 12 Dateien mit eigenen Lade-/Fehlerblöcken sind nicht umgestellt.
+
+
+## 2026-12-07 · Regelweg: Kopien zusammengeführt (Pflegekarte 7D71550E)
+
+Entscheidung: Die Menge der schaltbaren Integrationen, die Notbetriebsstufen und die Aktorprofil-Abfrage
+für die PI-Prüfung stehen je einmal in der Domäne (`WIRED_INTEGRATIONS`, `EMERGENCY_STAGES`,
+`zone_actuator_profiles`); `shadow_run._previous_state` heißt `previous_state`. Ein Quelltext-Test
+(`tests/test_regelweg_einmal_definiert.py`) hält es so.
+Grund: Die Kopien waren nur wegen der Importrichtung entstanden; ändert sich eine, entscheiden Oberfläche
+und Regelzyklus verschieden (neue Integration oder Notbetriebsstufe fehlt in der Stellprobe).
+

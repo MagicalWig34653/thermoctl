@@ -64,7 +64,7 @@
       <article class="min-w-0 rounded-xl border bg-card p-4" aria-labelledby={`plant-${z.zone_id}`} data-testid="plant-zone">
         <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id={`plant-${z.zone_id}`} class="m-0 text-lg">{z.name}</h2>
-          <a class="inline-flex min-h-10 items-center text-sm underline underline-offset-2" href={appHref(prefix, '/geraete/liste')}>Zuordnung ändern</a>
+          <a class="inline-flex min-h-10 items-center text-sm underline underline-offset-2" aria-label={`Zuordnung ändern: ${z.name}`} href={appHref(prefix, '/geraete/liste')}>Zuordnung ändern</a>
         </div>
         {#if mode === 'diagramm'}
           <FlowDiagram {diagram} title={z.name} />
