@@ -67,10 +67,10 @@
       {#each modes as mode (mode.id)}
         {@const d = drafts[mode.id]}
         <li class="grid gap-2 rounded-lg border p-3">
-          <div class="grid gap-2 sm:grid-cols-[1fr_1fr_6rem]">
-            <label class="grid min-w-0 gap-1 text-sm"><span>Name</span><input class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" bind:value={d.name} /></label>
-            <label class="grid min-w-0 gap-1 text-sm"><span>Kürzel</span><input class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" bind:value={d.code} /></label>
-            <label class="grid min-w-0 gap-1 text-sm"><span>Reihenfolge</span><input inputmode="numeric" class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" bind:value={d.sort_order} /></label>
+          <div class="grid gap-2 sm:grid-cols-[1fr_1fr_6rem]" role="group" aria-label={`Modus ${mode.name}`}>
+            <label class="grid min-w-0 gap-1 text-sm"><span>Name</span><input class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" aria-label={`Name: Modus ${mode.name}`} bind:value={d.name} /></label>
+            <label class="grid min-w-0 gap-1 text-sm"><span>Kürzel</span><input class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" aria-label={`Kürzel: Modus ${mode.name}`} bind:value={d.code} /></label>
+            <label class="grid min-w-0 gap-1 text-sm"><span>Reihenfolge</span><input inputmode="numeric" class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" aria-label={`Reihenfolge: Modus ${mode.name}`} bind:value={d.sort_order} /></label>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <Button variant="outline" aria-label={`Speichern: Modus ${mode.name}`} disabled={busy} onclick={() => run(() => client.renameMode(mode.id, { code: d.code, name: d.name, sort_order: sortOf(d.sort_order) }), `„${d.name}“ gespeichert.`)}>Speichern</Button>

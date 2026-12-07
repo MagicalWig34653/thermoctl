@@ -64,3 +64,29 @@ test('U26 Temperaturmodi: Speichern und Löschen nennen den Modus', () => {
 test('U26 Anlagenbild: „Zuordnung ändern“ nennt den Raum', () => {
   assert.match(read('devices/PlantPage.svelte'), /aria-label=\{`Zuordnung ändern: \$\{z\.name\}`\}/);
 });
+
+// Abnahme-Befund 3: Die Überschrift im Umschlag trägt keinen eigenen Außenabstand (base.css gibt h1/h2
+// einen Abstand nach unten; im Flex-Umschlag würde er den Knopf nach unten schieben).
+test('U25: Überschrift neben dem Hilfe-Knopf hat m-0, der Abstand liegt am Umschlag', () => {
+  const offenders: string[] = [];
+  for (const file of svelteFiles(ROOT)) {
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/<h([1-6])\b([^>]*)>[^<]*<\/h\1>\s*(?:\{#if help\})?<(?:OpsHelp|HelpTip)\b/g)) {
+      if (!/class="[^"]*\bm-0\b/.test(m[2])) offenders.push(`${file.split('/components/')[1]}: ${m[2].trim().slice(0, 50)}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+// Abnahme-Befund 1 und 2 (U26): Felder und Auswahl je Eintrag nennen den Eintrag.
+test('U26: Gruppen-Auswahl je Benutzer nennt die Person', () => {
+  assert.match(read('access/UsersPanel.svelte'), /<select[^>]*aria-label=\{`Gruppe[ :][^`]*\$\{user\.username\}`\}/);
+});
+
+test('U26 Temperaturmodi: Felder und Eintrag nennen den Modus', () => {
+  const src = read('schedule/ModesAdmin.svelte');
+  for (const f of ['Name', 'Kürzel', 'Reihenfolge']) {
+    assert.match(src, new RegExp('aria-label=\\{`' + f + ': Modus \\$\\{mode\\.name\\}`\\}'), f);
+  }
+  assert.match(src, /role="group" aria-label=\{`Modus \$\{mode\.name\}`\}/);
+});

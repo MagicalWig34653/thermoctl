@@ -147,6 +147,7 @@
               Gruppe
               <select
                 class={field}
+                aria-label={`Gruppe: ${user.username}`}
                 value={user.group_id === null ? '' : String(user.group_id)}
                 disabled={actions.busy}
                 onchange={(e) => changeGroup(user, e.currentTarget)}
