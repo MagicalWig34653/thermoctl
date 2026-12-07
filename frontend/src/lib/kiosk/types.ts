@@ -27,6 +27,8 @@ export interface KioskRoom {
   override: { ends_at: string | null; temperature: string | null } | null;
   /** `stage_label`: kurzes Wort der Stufe für die Kachel (`RESIDENT_STAGE_LABELS`: „Notbetrieb“, „Fühler ohne Wert, Ersatz misst“ …). */
   emergency: { stage_label: string; headline: string; detail: string } | null;
+  /** Sperre der Tafel (`domain.remote_control.adjustment_lock`): „Aus“ oder Notbetrieb; `text` ist Alltagssprache vom Server. */
+  lock: { code: 'off' | 'notbetrieb'; text: string } | null;
   actions: KioskActions;
 }
 

@@ -1,12 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Ellipsis, Pencil, Plus, Trash2 } from '@lucide/svelte';
+  import { Ellipsis, Pencil, Plus, Trash2, TriangleAlert } from '@lucide/svelte';
   import { DropdownMenu } from 'bits-ui';
   import { useApp } from '$lib/context';
+  import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
   import { appHref } from '$lib/paths';
   import { formatCelsius } from '$lib/rooms/decimal';
+  import { EMPTY_ROOMS, istOf, roomStatus } from '$lib/rooms/logic';
   import { buildVisibleAreas } from '$lib/navigation';
   import { createResource } from '$lib/rooms/resource.svelte';
   import type { Rooms } from '$lib/rooms/types';
@@ -18,9 +22,29 @@
   // Server je Raum (`actions.set_operating_mode` = zone.manage in der Anlagensicht); der Server
   // prüft jeden Aufruf trotzdem erneut. Je Zeile eine sichtbare Hauptaktion (Bearbeiten, ohne
   // Verwaltungsrecht Öffnen), alles Weitere im Menü daneben.
-  const { api, prefix, session } = useApp();
+  const { api, prefix, session, router } = useApp();
   const rooms = createResource(() => api.get<Rooms>('/ui-api/rooms'));
+  // Anlegen darf nur, wem der Server es in der Anlagensicht erlaubt (`plant.may_create_zone`).
+  const canCreate = $derived(rooms.data?.plant?.may_create_zone === true);
+  // `?neu=1` (Knopf „Ersten Raum anlegen“ der leeren Anlage) öffnet den Anlegedialog, sobald die
+  // Raumliste da ist und das Konto anlegen darf; beim Schließen verschwindet der Parameter wieder.
+  let autoOpenPending = new URLSearchParams(router.search).get('neu') === '1';
   onMount(() => rooms.start());
+  $effect(() => {
+    if (!autoOpenPending || !rooms.data) return;
+    autoOpenPending = false;
+    if (canCreate) openCreate();
+    else dropNewParam();
+  });
+  $effect(() => {
+    if (!formOpen && formWasOpen) dropNewParam();
+    formWasOpen = formOpen;
+  });
+  function dropNewParam() {
+    if (new URLSearchParams(router.search).get('neu') === '1') {
+      router.navigate('/uebersicht/raeume', { replace: true, keepScroll: true });
+    }
+  }
   // Der gemeinsame Knopfring ist halbdurchsichtig (dunkel 1,7 : 1). Die Zeilenknöpfe bekommen
   // einen deckenden Rahmen in der kontrastgesicherten Akzentfarbe (WCAG 1.4.11).
   const rowFocus = 'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink';
@@ -29,6 +53,7 @@
   const areas = $derived(buildVisibleAreas(session.bootstrap?.navigation ?? []));
 
   let formOpen = $state(false);
+  let formWasOpen = false;
   let formZone = $state<number | null>(null);
   let deleteOpen = $state(false);
   let deleteZone = $state(0);
@@ -58,34 +83,47 @@
     <h1>Räume</h1>
     <p class="text-muted-foreground">Räume anlegen, umbenennen, sortieren und löschen.</p>
   </div>
-  <Button onclick={openCreate} data-testid="room-create"><Plus aria-hidden="true" />Raum anlegen</Button>
+  <!-- Platz für den Knopf bleibt reserviert: ob dieses Konto anlegen darf, weiß erst die Raumliste,
+       und die Kopfzeile soll beim Eintreffen der Antwort nicht springen. -->
+  <div class="items-start sm:justify-end {rooms.data && !canCreate ? 'hidden' : 'flex min-h-10 min-w-40'}" data-testid="room-create-slot">
+    {#if canCreate}
+      <Button onclick={openCreate} data-testid="room-create"><Plus aria-hidden="true" />Raum anlegen</Button>
+    {/if}
+  </div>
 </header>
 
 {#if notice}<div class="mb-4"><Notice tone="success">{notice}</Notice></div>{/if}
 
 {#if rooms.loading && !rooms.data}
-  <p class="text-muted-foreground" role="status">Räume werden geladen …</p>
+  <LoadingState />
 {:else if !rooms.data}
-  <div class="max-w-xl space-y-3">
-    <Notice tone="error">{rooms.failure?.message ?? 'Die Räume konnten nicht geladen werden.'}</Notice>
-    <Button variant="outline" onclick={() => rooms.refresh()}>Erneut versuchen</Button>
-  </div>
+  <ErrorState message={rooms.failure?.message ?? 'Die Räume konnten nicht geladen werden.'} onretry={() => rooms.refresh()} />
 {:else}
   {#if rooms.failure}
     <div class="mb-4"><Notice tone="warn">Aktualisieren fehlgeschlagen: {rooms.failure.message} Angezeigt ist der letzte bekannte Stand.</Notice></div>
   {/if}
   {#if list.length === 0}
-    <p class="text-muted-foreground" data-testid="rooms-empty">Es gibt noch keine Räume, die du sehen darfst.</p>
+    <p class="text-muted-foreground" data-testid="rooms-empty">
+      {canCreate
+        ? `${EMPTY_ROOMS.title}. Mit „Raum anlegen“ legst du den ersten an.`
+        : 'Noch kein Raum für dein Konto sichtbar. Vielleicht ist noch keiner angelegt oder keiner für dich freigegeben: Bitte die Person, die die Anlage verwaltet, darum.'}
+    </p>
   {:else}
     <ul class="m-0 grid max-w-3xl list-none gap-2 p-0" data-testid="room-list">
       {#each list as room (room.id)}
         {@const manage = room.actions.set_operating_mode}
         {@const links = roomShortcuts(areas, room.id)}
+        {@const status = roomStatus(room)}
         <li class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-3 sm:p-4" data-testid="room-row">
           <div class="min-w-0 flex-1 basis-48">
-            <a class="text-base font-medium" href={appHref(prefix, `/raeume/${room.id}`)} data-testid="room-name">{room.name}</a>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <a class="text-base font-medium" href={appHref(prefix, `/raeume/${room.id}`)} data-testid="room-name">{room.name}</a>
+              {#if status.attention}
+                <Badge variant="destructive" class="h-auto min-h-6 max-w-full gap-1 text-left whitespace-normal" data-testid="room-status"><TriangleAlert aria-hidden="true" />{status.label}</Badge>
+              {/if}
+            </div>
             <div class="text-sm text-muted-foreground">
-              {room.operating_mode.label} · Ist {formatCelsius(room.temperature_c)} · Soll {formatCelsius(room.setpoint.temperature_c)}
+              {room.operating_mode.label} · Ist {formatCelsius(istOf(room))} · Soll {formatCelsius(room.setpoint.temperature_c)}
             </div>
           </div>
           <div class="flex gap-2">

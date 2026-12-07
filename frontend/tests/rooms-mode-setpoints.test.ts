@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { serverErrorText } from '../src/lib/states.ts';
 import { test } from 'node:test';
 import { createApi } from '../src/lib/api.ts';
 import { modeDraftChanged, modeSetpointChanges, partialSaveMessage } from '../src/lib/rooms/logic.ts';
@@ -83,5 +84,5 @@ test('ein Serverfehler ohne Meldung zeigt nie die rohe Statuszeile', async () =>
     prefix: '',
     cookies: () => '',
   });
-  await assert.rejects(api.put('/x', {}), { message: 'Der Server meldet einen Fehler (500).' });
+  await assert.rejects(api.put('/x', {}), { message: serverErrorText(500) });
 });

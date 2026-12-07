@@ -55,17 +55,26 @@ WINDOW_QR = "MT:-24J0AFN00KA0648G00"
 WINDOW_CODE = "07494112333"
 
 _VERHOEFF_D = [
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
-    [2, 3, 4, 0, 1, 7, 8, 9, 5, 6], [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
-    [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
-    [6, 5, 9, 8, 7, 1, 0, 4, 3, 2], [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
-    [8, 7, 6, 5, 9, 3, 2, 1, 0, 4], [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
+    [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
+    [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
+    [4, 0, 1, 2, 3, 9, 5, 6, 7, 8],
+    [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+    [6, 5, 9, 8, 7, 1, 0, 4, 3, 2],
+    [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
+    [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
+    [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
 ]
 _VERHOEFF_P = [
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
-    [5, 8, 0, 3, 7, 9, 6, 1, 4, 2], [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
-    [9, 4, 5, 3, 1, 2, 6, 8, 7, 0], [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
-    [2, 7, 9, 3, 8, 0, 6, 4, 1, 5], [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
+    [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
+    [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
+    [9, 4, 5, 3, 1, 2, 6, 8, 7, 0],
+    [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+    [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
+    [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
 ]
 
 
@@ -149,9 +158,16 @@ class FakeBridge:
         entities = {} if self.entities is None else {"entities": list(self.entities)}
         return {
             **entities,
-            "ok": True, "version": 1, "online": True, "mqttConnected": True, "port": 5540,
-            "zones": list(self.zones), "commissioned": bool(self.fabrics),
-            "fabrics": list(self.fabrics), "window": dict(self.window), "pairing": pairing,
+            "ok": True,
+            "version": 1,
+            "online": True,
+            "mqttConnected": True,
+            "port": 5540,
+            "zones": list(self.zones),
+            "commissioned": bool(self.fabrics),
+            "fabrics": list(self.fabrics),
+            "window": dict(self.window),
+            "pairing": pairing,
         }
 
     def _answer(self, line: str) -> dict[str, Any]:
@@ -162,7 +178,9 @@ class FakeBridge:
                 return self._status()
             if line == "open-window" and self.fabrics:
                 self.window = {
-                    "open": True, "kind": "additional", "expiresAt": _in(self.window_seconds),
+                    "open": True,
+                    "kind": "additional",
+                    "expiresAt": _in(self.window_seconds),
                 }
                 return self._status()
             if line == "open-window":
@@ -264,8 +282,11 @@ def _open(
     page.on("pageerror", lambda exc: errors.append(f"[pageerror] {exc}"))
     page.on(
         "console",
-        lambda m: errors.append(f"[console] {m.text}")
-        if m.type == "error" and not m.text.startswith("Failed to load resource:") else None,
+        lambda m: (
+            errors.append(f"[console] {m.text}")
+            if m.type == "error" and not m.text.startswith("Failed to load resource:")
+            else None
+        ),
     )
     # Nicht `conftest.sign_in`: das wartet auf „Abmelden“, das auf 390 px in der Schublade steckt.
     page.goto("/login")
@@ -536,7 +557,9 @@ def test_window_opened_by_another_system_shows_no_code_but_can_be_closed(
 
 
 def test_device_list_refreshes_when_bridge_applies_a_change_after_the_first_read(
-    browser: Browser, matter_server: LiveServer, bridge: FakeBridge,
+    browser: Browser,
+    matter_server: LiveServer,
+    bridge: FakeBridge,
 ) -> None:
     bridge.set_commissioned_with_apple()
     bad = next(zone["id"] for zone in bridge.zones if zone["name"] == "Bad")
@@ -561,7 +584,8 @@ def test_device_list_refreshes_when_bridge_applies_a_change_after_the_first_read
         expect(devices).not_to_contain_text("Boost")
         with bridge.lock:
             bridge.entities = [
-                thermostat, {"function": "boost", "zoneId": bad, "name": "Bad Boost"},
+                thermostat,
+                {"function": "boost", "zoneId": bad, "name": "Bad Boost"},
             ]
         expect(devices).to_contain_text("Boost", timeout=8000)
     finally:

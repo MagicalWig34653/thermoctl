@@ -196,7 +196,8 @@
       "Aktor ist. Kein Weg zu einem Anzeigegerät endet in „nicht gespeichert“; Luftfeuchtigkeit an der",
       "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil",
       "Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender",
-      "Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),"
+      "Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),",
+      "bewegen kann, braucht die Rolle weiter, ein Aktor bekommt nie einen Schreibkanal. Ein Raumverwalter"
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
@@ -705,7 +706,8 @@
       "switch"
     ],
     "thermoctl/domain/remote_control.py": [
-      "Diese Zone ist ausgeschaltet — ein Sollwert würde nichts bewirken. Zuerst die Betriebsart ändern."
+      "Der Raumfühler meldet gerade keinen Wert. Die Heizung läuft deshalb in festen Abständen, ein Sollwert würde nichts ändern. Sobald der Raumfühler wieder meldet, geht es wieder.",
+      "Die Heizung ist hier ausgeschaltet, es gilt nur der Frostschutz. Wärmer oder kälter stellen geht wieder, sobald die Betriebsart nicht mehr „Aus“ ist."
     ],
     "thermoctl/domain/schedule.py": [
       "Für diesen Raum sind noch keine zwei Temperaturen hinterlegt -- ohne sie gibt es nichts, wozwischen ein Tag umschalten könnte."
@@ -811,8 +813,6 @@
     "thermoctl/services/shadow_run.py": [
       "Heizen",
       "actuator",
-      "actuator",
-      "switch",
       "switch"
     ],
     "thermoctl/services/temperature_source_health.py": [
@@ -872,7 +872,9 @@
       "Aktor oder kein Bediengerät mehr ist (der Versand verwirft dort jeden Wert, `may_be_written`,",
       "Entscheidung (Projektinhaber, Frage 54F1B44A: „An jedes Gerät ohne bewegende Fähigkeit (Ventil,",
       "Stellantrieb)“; Karte 1EBA8B21): `sensor_temperature`, `sensor_humidity`, `zone_temperature` und",
-      "„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht"
+      "„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht",
+      "Aktor“ gilt unverändert für alle. Die Ablehnung „hängen beide in keinem Raum“ bleibt nur für",
+      "Rolle war nur ein Umweg, um „schreibt nie auf einen Aktor“ zu sichern; ein Gerät ohne bewegende"
     ],
     "docs/konzept-esp32-panel.md": [
       "- **Installiert wird nur nachts** (Fenster aus der Konfigurationsnachricht) und nur, wenn keine Übersteuerung vom Panel aus läuft; Bildschirm „Wird aktualisiert, bitte nicht ausschalten“.",

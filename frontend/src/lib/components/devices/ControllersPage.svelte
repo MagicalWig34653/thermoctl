@@ -14,6 +14,7 @@
     channelPayload,
     draftChanged,
     fixedInput,
+    fixedValueMissing,
     noteBeyondStatus,
     rangeLine,
     sourceFields,
@@ -221,8 +222,8 @@
           <h3 class="m-0 text-base">Was ankommt</h3>
           {#each d.properties.filter((p) => p.readable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'read')}
-            <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read">
-              <div class="font-medium wrap-anywhere">{p.label}</div>
+            <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read" data-property={p.name}>
+              <div class="font-medium wrap-anywhere" data-testid="field-title">{p.label}</div>
               <div class="text-sm" data-testid="last-value"><span class="mr-1 text-muted-foreground">Letzter Wert:</span>{lastValueLine(p, data.timezone)}</div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -287,7 +288,10 @@
                 {#if p.write_hint && !saved?.note}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}
                 {#if stale}<p class="m-0 text-sm text-destructive" data-testid="stale-kind">{stale}</p>{/if}
                 {@render unsaved(d, p.name, 'write')}
-                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write', p.write_kinds) || !draftChanged(v, saved, 'write')} onclick={() => saveChannel(d, p.name, 'write', fixed)}>Speichern</Button></div>
+                {@const missing = fixedValueMissing(v, fixed)}
+                <!-- Bedienhilfe, kein Fehler: grau. Die eigentliche Sperre bleibt der Server. -->
+                {#if missing}<p class="m-0 text-sm text-muted-foreground" data-testid="fixed-missing">{missing}</p>{/if}
+                <div><Button variant="outline" disabled={busy || !canSaveChannel(v, 'write', p.write_kinds, fixed) || !draftChanged(v, saved, 'write')} onclick={() => saveChannel(d, p.name, 'write', fixed)}>Speichern</Button></div>
               {:else}
                 <div class="text-sm">{saved ? kindLabel(saved.kind) : 'Nicht belegt'}</div>
                 {#if p.write_hint}<p class="m-0 text-sm text-muted-foreground" data-testid="write-hint">{p.write_hint}</p>{/if}

@@ -147,6 +147,7 @@
               Gruppe
               <select
                 class={field}
+                aria-label={`Gruppe: ${user.username}`}
                 value={user.group_id === null ? '' : String(user.group_id)}
                 disabled={actions.busy}
                 onchange={(e) => changeGroup(user, e.currentTarget)}
@@ -155,20 +156,20 @@
                 {#each users.data.groups as g (g.id)}<option value={String(g.id)}>{g.name}</option>{/each}
               </select>
             </label>
-            <Button variant="outline" class="h-11" onclick={() => { previewTarget = user; previewOpen = true; }} data-testid="user-preview-open">
+            <Button variant="outline" class="h-11" aria-label={`Vorschau für ${user.username}`} onclick={() => { previewTarget = user; previewOpen = true; }} data-testid="user-preview-open">
               <Eye size={16} aria-hidden="true" />Vorschau
             </Button>
             {#if !user.is_self}
-              <Button variant="outline" class="h-11" disabled={actions.busy} onclick={() => { pwTarget = user; pw = ''; actions.clear(); pwOpen = true; }}>
+              <Button variant="outline" class="h-11" aria-label={`Passwort setzen für ${user.username}`} disabled={actions.busy} onclick={() => { pwTarget = user; pw = ''; actions.clear(); pwOpen = true; }}>
                 <KeyRound size={16} aria-hidden="true" />Passwort setzen
               </Button>
             {/if}
             {#if user.is_active}
-              <Button variant="destructive" class="h-11" disabled={actions.busy} onclick={() => { lockTarget = user; lockOpen = true; }}>
+              <Button variant="destructive" class="h-11" aria-label={`Sperren: ${user.username}`} disabled={actions.busy} onclick={() => { lockTarget = user; lockOpen = true; }}>
                 <UserX size={16} aria-hidden="true" />Sperren
               </Button>
             {:else}
-              <Button variant="outline" class="h-11" disabled={actions.busy} onclick={() => setActive(user, true)}>
+              <Button variant="outline" class="h-11" aria-label={`Aktivieren: ${user.username}`} disabled={actions.busy} onclick={() => setActive(user, true)}>
                 <UserCheck size={16} aria-hidden="true" />Aktivieren
               </Button>
             {/if}
@@ -242,7 +243,7 @@
       {#if actions.notice?.where === 'password'}<Notice tone={actions.notice.tone}>{actions.notice.text}</Notice>{/if}
       <Dialog.Footer>
         <Button type="button" variant="outline" onclick={() => (pwOpen = false)}>Abbrechen</Button>
-        <Button type="submit" disabled={actions.busy}>Passwort setzen</Button>
+        <Button type="submit" aria-label={`Passwort setzen für ${pwTarget?.username}`} disabled={actions.busy}>Passwort setzen</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>
@@ -257,6 +258,7 @@
     ? 'Du sperrst dein eigenes Konto; deine API-Tokens und KI-Zugänge werden dauerhaft widerrufen. Du kannst dich danach nicht mehr anmelden, bis jemand es wieder aktiviert.'
     : 'Die Person kann sich nicht mehr anmelden; laufende Sitzungen enden. Ihre API-Tokens und KI-Zugänge werden dauerhaft widerrufen (Wandtabletts bleiben). Das Konto bleibt erhalten und lässt sich wieder aktivieren.'}
   confirmLabel="Sperren"
+  confirmAriaLabel={`Sperren: ${lockTarget?.username ?? ''}`}
   busy={actions.busy}
   onconfirm={() => (lockTarget ? setActive(lockTarget, false) : undefined)}
 />

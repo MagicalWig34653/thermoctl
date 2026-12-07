@@ -116,8 +116,8 @@ from thermoctl.domain.sensor_failure_policy import (
     CurvePoint,
     PolicyError,
     ProfileValues,
+    default_profile_id,
     list_backup_offset_candidates,
-    migration_default_profile_id,
     read_defaults,
     read_profile,
 )
@@ -1126,18 +1126,9 @@ def control_solar_location(
 # Endpunkt dieser Datei.
 
 
-def _resolved_default_profile_id(session: Session) -> int:
-    defaults = read_defaults(session)
-    return (
-        defaults.profile_id
-        if defaults.profile_id is not None
-        else migration_default_profile_id(session)
-    )
-
-
 def _sensor_failure_defaults_response(session: Session) -> SensorFailureDefaultsResponse:
     defaults = read_defaults(session)
-    profile = read_profile(session, _resolved_default_profile_id(session))
+    profile = read_profile(session, default_profile_id(session))
     return SensorFailureDefaultsResponse(
         profile_id=profile.id,
         profile_name=profile.values.name,
@@ -1172,7 +1163,7 @@ def save_sensor_failure_defaults_view(
     principal: Annotated[Principal, Depends(_principal)],
 ) -> SensorFailureDefaultsResponse:
     _permission(principal, "setting.manage")
-    profile_id = _resolved_default_profile_id(session)
+    profile_id = default_profile_id(session)
     current = read_profile(session, profile_id)
     values = ProfileValues(
         name=data.profile_name or current.values.name,

@@ -11,6 +11,201 @@ Grund: Ein Ding, eine Stelle; #57 wurde während der Arbeit gemergt, der Rest wa
 Ergänzt nach der Abnahme (f-31039509): Der technische Feldname steht nur unter „Technische
 Details“; unbekannte Felder heißen „Weiteres Gerätefeld“ (bei mehreren durchgezählt); Zahlen
 formatiert allein `domain/number_text.py` (`step_text`).
+Beim Zusammenführen am 7.12. (PR #70): Ersetzt den Teil von Karte 4214B981 (B4), der die Wertart
+(„· Zahl (°C)“) am Titel und den Rohnamen offen zeigte; `typeDetail`/`valueTypeLabel` sind entfernt.
+Die dort ergänzten Feldnamen (E-Ink-Fühler) bleiben. Grund: U7 ist die neuere, abgenommene
+Entscheidung über dieselbe Stelle.
+
+## 2026-12-06 · Farbfeld zeigt die Fläche, Hellmodus von Purpur/Himmelblau/Koralle nicht schlechter als vor U15
+
+Entscheidung (Abnahme f-f42c7263 Runde 2, B1 Rest und B7): Das Farbfeld im Dialog „Darstellung“ zeigt die
+tatsächliche Akzentfläche des gerade gültigen Farbschemas (`presetTokens()`), nicht den Rohwert; im Dunkeln
+hebt sich damit jedes der 20 Felder mit mindestens 3 : 1 vom Dialoggrund ab (Indigo 4,16 statt 2,0; vorher
+vor U15 3,2). Im Hellmodus tragen drei Vorgabefarben einen Mindestkontrast gegen Weiß (`lightMin` in
+`ACCENTS`), die Fläche wird dazu zum Schwarz hin abgedunkelt: Purpur 3,96 (jetzt 4,13; U15 hatte 2,64),
+Himmelblau 3,2 (vorher 2,77, U15 1,67), Koralle 2,80 (U15 2,31). Haken und Schrift folgen der gezeigten Fläche.
+Grund: Der Eintrag vom selben Tag („schon vorher so“) stimmte für Purpur nicht; der Zielkonflikt
+„unterscheidbare Rohfarben“ gegen „Fläche hebt sich ab“ ist mit einer Fläche, die vom Rohwert abweicht,
+lösbar, ohne die in U15 gewählten Rohwerte zu ändern. Himmelblau liegt mit 3,2 statt 2,77, weil sonst die
+Fläche im Hellmodus zu nah an Cyan rückt (OKLab 0,066; Test).
+Offen, bewusst nicht angefasst: Im Hellmodus liegen Gelb (1,92), Limette (1,98), Cyan (2,43), Smaragd (2,54)
+und Bernstein (2,94) als Fläche unter 3 : 1; das war schon vor U15 so und ist keine Verschlechterung.
+Eine allgemeine 3-:-1-Regel im Hellmodus würde diese Farben sichtbar ändern (Gelb wird olivbraun) und ist
+eine Gestaltungsentscheidung für Lino (Frage am Board, Empfehlung: nicht ändern).
+
+## 2026-12-06 · Akzentflächen im Dunkeln mindestens 3 : 1, Haken nach Kontrast, kein Platzhalter-Beispiel
+
+Entscheidung (Abnahme f-f42c7263): `accentTokens()` hellt die Akzentfläche (`--primary`) im Dunkelmodus
+auf, bis sie sich mit mindestens 3 : 1 vom Hintergrund abhebt (WCAG 1.4.11); der Hellmodus und die
+Vorgabewerte in `ACCENTS` bleiben unverändert, die Schriftfarbe folgt der aufgehellten Fläche. Das trifft
+Indigo (1,70), dazu Braun, Schiefer und Violett (alle unter 3 : 1) und eigene Farben. Der Auswahlhaken im
+Darstellungsdialog nimmt Weiß oder Schwarz je nach Kontrast (`checkInk()`). Der technische Name in „Raum
+anlegen“ hat keinen Platzhalter mehr (er sah wie ein Wert aus); das Beispiel steht nur im Hinweis.
+Grund: Eine Regel statt eines Sonderwerts je Farbe. Verworfen: Indigo näher an Blau/Violett schieben
+(unter 0,075 OKLab, bricht den Unterscheidungstest). Der Satz „Hellmodus bleibt
+unverändert“ galt nur für diesen Eintrag und ist für Purpur, Himmelblau und Koralle überholt (siehe Eintrag
+oben: dort steht der Hellmodus-Kontrast).
+
+## 2026-12-04 · Ein SQLite-Profil für alle Dateidatenbanken, WAL-Grenze statt TRUNCATE-Takt
+
+Entscheidung: Das Gateway-Profil (`SQLITE_PROFILE` in `db/engine.py`: Seitengröße 4096, WAL,
+`synchronous=FULL`, `wal_autocheckpoint=1000`, `journal_size_limit` 4 MiB) gilt für jede
+SQLite-Datei, nicht nur auf dem Gateway; kein Schalter. Statt eines periodischen
+`wal_checkpoint(TRUNCATE)` begrenzt `journal_size_limit` die WAL-Datei nach jedem Checkpoint.
+`quick_check` läuft nur mit aktivem Prüfanschluss (dort gibt es einen Probestart), einmal je
+Start im Hintergrund; ein gesperrtes Ergebnis wird wiederholt, ein Befund nie bestätigt.
+Grund: Die Werte entsprechen der Bibliotheksvorgabe bis auf die WAL-Grenze, ein zweites Profil
+wäre ein toter Pfad. Die Grenze braucht keine eigene Aufgabe in der Schleife. 4096 ist die
+Schreibeinheit der eMMC und schon SQLite-Vorgabe, bestehende Dateien bleiben unverändert.
+
+## 2026-12-06 · Panel und Kiosk gesperrt in „Aus“ und Notbetrieb: eine Regel in der Domäne
+
+Entscheidung: `adjustment_lock(session, zone)` in `domain/remote_control.py` ist die einzige Stelle. „Aus“
+und die Stufe `notbetrieb` sperren `set_setpoint`, `set_temporary_setpoint` und `boost` (damit alle Wege
+von außen); Ersatzquelle und Rückkehrprüfung nicht. Der Kiosk meldet die Sperre als `lock` mit Text in
+Alltagssprache. Auch `command/mode/<id>` ist gesperrt (Gegenlesen: sonst würde von außen genau die Modus-Temperatur umgeschrieben, die später wieder gilt). Tasten am Wandgerät in gesperrter Zone werden verworfen statt die Nachricht samt Messwerten abzubrechen.
+Nachbesserung nach Abnahme: „Übersteuerung aufheben“ bleibt im Notbetrieb erlaubt (der Notbetrieb ignoriert eine Übersteuerung, beendet sie aber nicht, sie gälte danach wieder); der Kasten sagt „Eine laufende Übersteuerung lässt sich beenden.“. Im Notbetrieb ein Kasten statt zwei, das Wort für den Fühler ist „Raumfühler“, „Schaltzeiten“ entfällt (meint im Projekt den Zeitplan). Der Kasten nennt den Weg „Ändern nur in thermoctl › Raum.“ (Konzept Frage 7c).
+Grund: In „Aus“ gilt immer der Frostschutz, im Notbetrieb laufen feste Schaltzeiten; ein angenommener
+Sollwert hat nichts bewirkt (oder – `set_setpoint` – still eine Modus-Temperatur umgeschrieben, die später
+wieder gilt). Zwei Wege mit je eigener Prüfung wären auseinandergelaufen (vorher prüfte nur
+`set_temporary_setpoint` „Aus“).
+
+## 2026-12-06 · Raumkarte im Notbetrieb ohne Einheit, leere Anlage ohne falsche Aussage (Karten 488418A4, 4306AC92)
+
+Entscheidung:
+- **B11:** Hinter „—“ steht keine Einheit. `hasTemperature()` (`rooms/decimal.ts`) entscheidet; sie gilt für
+  Raumkarte, Kachel „Raum bedienen“ und die offene Raumseite. Der Kiosk blendet den Wert schon selbst aus.
+- **B14:** `NoRooms` (Wochenpläne, Verlauf) sagt vor der Antwort der Raumliste nichts über Rechte: Laden =
+  „Wird geladen …“, gescheiterter Abruf = Fehlermeldung mit „Erneut versuchen“ (`noRoomsPhase()`). Die Karte für
+  Konten ohne Recht erscheint erst, wenn die Liste geantwortet hat.
+- **B16:** Ein Titel („Noch kein Raum eingerichtet“) und ein Ziel (`EMPTY_ROOMS.path` = Raumliste mit
+  `?neu=1`, öffnet den Dialog) für Startseite, Wochenpläne, Verlauf, Raumliste und Anlagenseite.
+- **B17:** Beim Öffnen von „Raum anlegen“ liegt der Fokus im Feld „Anzeigename“.
+- **B18:** In der Raumliste bleibt der Platz des Knopfs „Raum anlegen“ reserviert; ob das Konto anlegen darf,
+  weiß erst die Antwort der Liste, die Kopfzeile springt dabei nicht mehr. Ein Platzhalterknopf wurde
+  verworfen: Er würde Konten ohne Recht kurz etwas versprechen.
+- **Nachforderung f-62cf6d54:** Fehlermeldung in `NoRooms` beginnt immer mit „Die Räume konnten nicht geladen werden.“,
+  der Servertext folgt (die Seite „Wochenpläne“ sagte sonst nicht, was fehlschlug). Die Raumliste zeigt die
+  Notbetrieb-Marke aus `roomStatus()` (dieselbe Quelle wie die Raumkarte, keine zweite Wortwahl). Hat das Konto kein
+  Anlegerecht, entfällt der reservierte Knopfplatz, sobald die Liste geantwortet hat (sonst leere Zeile auf dem Handy).
+  Bilder tragen den Kopf „Hier prüfen“ im Bild selbst (`_clip` in `browser_tests/test_raumkarte_norooms.py`).
+Grund: Abnahmen f-155c9fca (B9, B11) und f-ee034ed9 (B14 bis B18). Eine Aussage, die erst nach der Antwort
+stimmt, darf vorher nicht stehen.
+
+## 2026-12-06 · Barrierefreiheit U25/U26: Hilfe als Nachbar der Überschrift, Ziel per aria-label
+
+Entscheidung: Hilfe-Knöpfe stehen neben `<h1>`–`<h3>` (Umschlag `div.flex`), nicht darin. Aktionen mit
+gleichem Text bekommen `aria-label="<sichtbarer Text>[ für|:] <Ziel>"`; der Name beginnt mit dem sichtbaren
+Text (WCAG 2.5.3), der sichtbare Text bleibt kurz. Hilfe in `<summary>` bleibt vorerst.
+Grund: Der Name einer Überschrift ist sonst „Titel Hilfe zu Titel“ (Doppelung in der Überschriftenliste);
+`aria-label` ist kleiner als `aria-labelledby` mit versteckten Spans und ändert kein Layout.
+Gilt auch für Felder und Auswahlen je Eintrag (Gruppe je Person; Name/Kürzel/Reihenfolge je Modus). Überschriften im
+Umschlag bekommen `m-0`: `base.css` gibt h1/h2 einen Abstand nach unten, der sonst den Knopf aus der Mitte schiebt.
+
+## 2026-12-07 · Server-SVG-Verlauf entfernt, Rohwerte stehen in `zone_history_series`
+
+Entscheidung (Karte F8EA2F1B): `domain/zone_history_chart.py` samt `as_duration` ist gelöscht;
+`GAP`, `Sample` und `read_samples` stehen in `domain/zone_history_series.py`. Die Tests, die nur
+Zeichnung und Texte der abgeschafften Oberfläche prüften, entfallen mit.
+Grund: Seit dem Ende der Jinja-Oberfläche rief nur noch `tests/` den Zeichencode auf. Lücken und
+Unbekanntes sind über `/ui-api/history` und die Zahlenreihe getestet.
+
+## 2026-12-06 · Verbinden ohne Raum: Display und Fühler brauchen keinen Raum (SNZB-02UL Hotfix 3)
+
+Entscheidung: Mit anlagenweitem `device.manage` wird eine Anzeigelinie auch gespeichert, wenn weder
+Display noch Fühler einem Raum zugeordnet sind; es wird kein Raum erfunden, die Linie hängt an keinem
+(`zone_id` None) und ist nur mit anlagenweitem Recht sichtbar und lösbar. `may_be_written` verlangt die
+Bediengeräte-Rolle nur noch von Geräten, die etwas bewegen können (`MOVING_CAPABILITIES`); „nirgends
+Aktor“ gilt unverändert für alle. Die Ablehnung „hängen beide in keinem Raum“ bleibt nur für
+Raumverwalter. Ersetzt die Admin-Ablehnung aus Hotfix 2.
+Grund: Linos Ziel (Review AFCB2449): Geräte verbinden, egal ob sie einem Raum zugeordnet sind. Die
+Rolle war nur ein Umweg, um „schreibt nie auf einen Aktor“ zu sichern; ein Gerät ohne bewegende
+Fähigkeit bewegt mit einem Anzeigewert nichts, mit oder ohne Raum.
+
+## 2026-12-06 · Anlagenweites Leserecht liest auch Geräte ohne Raum (SNZB-02UL Hotfix 2)
+
+Entscheidung: `require_readable_device` lässt bei anlagenweitem `device.read` jedes vorhandene
+Gerät als Quelle zu, auch eines, das in keinem Raum hängt; mit Raumrecht bleibt es bei Geräten in
+den eigenen Räumen. Die Ablehnungen der Anzeigelinie nennen Display und Fühler beim Namen und den
+nächsten Schritt (Display mit der Messquelle verbinden oder „Raumtemperatur“ als Quelle), in der
+Sie-Form der Gerätekarte (Abnahme B1: das Modul war durchgehend Sie, die Du-Form im Auftrag beruhte
+auf einer falschen Annahme). Einem Admin nennt die Meldung die Ursache ohne Rechte-Hinweis, einem
+Raumverwalter mit (B2); sie sagt „verbinden“ statt „Linie ziehen“, weil die Liste keine Linien hat.
+Grund: Die Raumprüfung soll Raumverwalter aus fremden Räumen halten, nicht einem Admin freie
+Fühler verbergen, die seine Geräteliste ohnehin zeigt (Linos Meldung „Quellgerät nicht gefunden.“).
+PR #78 prüfte nur Fühler, die selbst Messquelle eines Raums waren. Keine zweite Prüfung: dieselbe
+Funktion gilt für Gerätekarte und „Bediengeräte“.
+
+## 2026-12-06 · SQLite-Sperre bei Schreibzugriffen: Wiederholung mit Schreibsperre, sonst 409
+
+Entscheidung (Karte 9C24BDA9): Eine Datenbankmeldung „database is locked“ (SQLite) zählt als
+Kollision (`administration.is_collision`), nicht als Serverfehler. Der Endpunkt
+`PUT /ui-api/rooms/{id}/modes/{mode}/setpoint` wiederholt einmal in einer neuen Transaktion, die
+die Schreibsperre vor dem ersten Lesen nimmt (`db.engine.restart_for_writing`, `BEGIN IMMEDIATE`),
+und antwortet sonst 409 `database_busy` mit einem Satz am Feld („… Die Datenbank war gerade belegt. Bitte in einem Moment noch einmal speichern.“ -- nicht „gleichzeitig geändert“: niemand hat die Temperatur geändert, ein hängender Schreiber hält die Sperre). Grund: SQLite verweigert einer
+Anfrage, die erst liest und dann schreibt, sofort den Schreibzugriff, wenn eine andere Verbindung
+dazwischen festgeschrieben hat; Warten (`busy_timeout`) ändert den veralteten Lesestand nicht. Verworfen:
+`BEGIN IMMEDIATE` für jede Schreibanfrage (hält die Sperre auch bei Anfragen, die nebenbei auf
+andere Verbindungen warten; Auswirkung auf alle Endpunkte nicht abgesehen) und ein dritter Versuch
+(unterscheidet sich vom zweiten nicht). Wortwahl: die Meldungen der Temperaturprüfung sagen
+„Temperatur“, wie die Karte „Temperaturen je Modus“.
+
+
+## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
+
+Entscheidung (Karte BFDDFB23): `addon.yml` im Hauptrepo öffnet nach erfolgreichem `Docker`-Lauf
+(`workflow_run`) einen **Pull-Request** im Add-on-Repository, keinen Direkt-Commit. Zugang: Secret
+`ADDON_TOKEN`, ein feingranularer Token, **nur** für `MagicalWig34653/thermoctl-addon`, nur
+Contents + Pull requests (Lesen/Schreiben). Fehlt es, warnt der Lauf (grüner Lauf, deutliche Anmerkung).
+Grund: `GITHUB_TOKEN` gilt nur im eigenen Repo. Ein Deploy-Key wäre noch enger, kann aber keine
+Pull-Requests öffnen und zwänge zum Direkt-Push auf `main`; die Hinweise für Betreiber (Pflicht laut
+CLAUDE.md) kann kein Skript schreiben, also braucht es die Durchsicht. Verworfen: Zieh-Modell
+(Add-on-Repo fragt zeitgesteuert nach neuen Releases) — kommt ohne Secret aus, startet aber mit
+Verzögerung und lag außerhalb des Auftrags. Das Abbild wird zusätzlich selbst auf amd64/arm64 geprüft,
+weil die Add-on-Version sonst auf ein nicht vorhandenes Abbild zeigen könnte.
+
+## 2026-12-06 · UX-Bündel U19/U21/U23/U15/U17: eine Fühleraussage, „Raum“, Anzeigename zuerst
+
+Entscheidung:
+- **U19:** Die Technik-Seite sagt im Notbetrieb eine Sache zum Fühler. Sensor-Karte: „Meldet keinen Wert
+  (Notbetrieb)“, „Messwert hängt“ entfällt; die Regelentscheidung nennt statt „Sollwert erreicht“ die
+  festen Schaltzeiten (`sensorPanel()`/`decisionPanel()` in `rooms/logic.ts`). Der Gerätestatus „In Ordnung“
+  allein gilt dort nicht mehr; ohne Notbetrieb bleibt alles wie vorher. Die Ursache (Status bleibt „ok“,
+  solange die Notbetriebs-Stufe läuft) wird nicht im Server verdeckt, nur die Anzeige ist ehrlich.
+- **U21:** Auf dem Einstiegsweg heißt es „Raum“ (Menü „Räume“, „Raum anlegen“, Räume-Liste); „Zone“ bleibt
+  ein Wort der Technik (Code, Dokumentation). Startseite: „Noch kein Raum eingerichtet“, Knopf „Ersten Raum
+  anlegen“ (`EMPTY_ROOMS`). Die Testkennung `create-first-zone` bleibt.
+- **U23:** In „Raum anlegen“ steht der Anzeigename vor dem technischen Namen; dieser trägt Beispiel
+  („wohnzimmer“) und Format („höchstens 64 Zeichen“). Eine Formatprüfung gibt es serverseitig nicht und wird
+  nicht erfunden.
+- **U15:** „Glow“ heißt „Leuchten“. Akzentfarben dürfen sich in OKLab nicht näher als 0,075 liegen
+  (Test in `frontend/tests/ux-buendel2.test.ts`); dafür wurden fünf Werte verschoben (siehe Bericht), keine
+  Farbe hinzugefügt oder entfernt.
+- **U17:** Bezeichnung und Wert in „Sensor“ und „Regelentscheidung“ stehen auf der Grundlinie
+  (`items-baseline`), auch wenn die Bezeichnung einen Hilfeknopf trägt.
+- **Nachbesserung nach Abnahme (f-155c9fca):** (B1) Im Notbetrieb zeigt die große Ist-Anzeige „—“ statt
+  der alten Messung (`istOf()`), auch auf der Kachel der Übersicht; die Zeile darunter sagt „Kein aktueller
+  Wert (Notbetrieb)“. (B2) Die Vorstufen haben eigene Sensor-Aussagen: Ersatzquelle „Meldet keinen Wert,
+  Ersatz misst“, Rückkehrprüfung „Meldet wieder, wird geprüft“; „Messwert hängt“ entfällt dort ebenfalls.
+  Die berechnete Regelentscheidung bleibt in den Vorstufen unverändert, weil dort noch gegen eine echte
+  Messung geregelt wird; nur der Notbetrieb überschreibt sie. Der Ist-Wert bleibt in den Vorstufen stehen
+  (es gibt einen Wert, die Zeile darunter nennt sein Alter). (B4) Beide Felder leer: die Meldung steht am
+  ersten Feld (Anzeigename).
+- **Nachbesserung Runde 2 (f-155c9fca):** (B8) Dieselbe Regel gilt auf der Raumkarte der Übersicht
+  („Deine Räume“, `RoomCard`) und in der Raumliste (`RoomsPage`): Im Notbetrieb steht „—“ statt des alten
+  Werts (`istOf()`). Bewusst nicht angefasst: `RoomDecisions` (Betrieb, Entscheidungen) mit eigenem
+  Raumtyp ohne Stufe, und der Kiosk, der den Wert schon selbst ausblendet. (B7) „Gemessen“ auf der
+  Technikseite zeigt den zuletzt gespeicherten Raumwert des Raums; in den Testdaten steht er auf „vor 2 Std.“.
+  Was die Messkette in den Vorstufen dort einträgt, ist nicht belegt.
+Grund: Ein Ding, ein Wort, eine Aussage (Prüfung 2026-12-05, `docs/ux/2026-12-05-ux-pruefung.md`).
+
+## 2026-12-05 · UX-Prüfung Rest: nur eindeutige Textfehler im selben PR, Wortwahl bleibt Karte
+
+Entscheidung: Behoben wurden nur Fehler, bei denen es nur eine richtige Fassung gibt (Einzahl bei genau
+einem Posten, fehlendes Leerzeichen, Überschrift auf eigener Zeile: U11 bis U13). „Glow“ (U15), Ladeansicht
+(U16) und die leere Anlage (U14) bleiben Karten, weil dort Wörter oder Aufbau zu entscheiden sind.
+Grund: Eine Wortwahl wie „Glow“ ist ein Produktbegriff und hängt an Tests und Hilfe; sie gehört nicht
+nebenbei in einen Prüf-PR (Karte 6D3759C5).
 
 ## 2026-12-05 · `get_session` committet vor der Antwort (`scope="function"`)
 
@@ -270,3 +465,60 @@ Entscheidung: neues Recht, an Gruppen mit anlagenweitem `setting.manage` vergebe
 Presets Read-only und Read-write bleiben unverändert.
 Grund: Das Überwachungs-Token soll genau dieses eine Recht tragen und bewusst
 zusammengestellt werden.
+
+## 2026-12-06 · Leer-, Lade- und Fehlerzustand: ein Baustein-Satz, 5xx in Alltagssprache
+
+Entscheidung: `frontend/src/lib/components/states/` (`EmptyState`, `NoRooms`, `LoadingState`, `ErrorState`) und
+`frontend/src/lib/states.ts` sind die eine Stelle für diese drei Zustände. Neue Ansichten benutzen sie, statt
+eigene „Lade …“-Zeilen und Fehlerkästen zu bauen. Fehler des Servers (5xx) und dessen Standardsätze
+(„Internal Server Error“, „Interner Fehler“, „Bad Gateway“ …) werden in `errorDetail()` durch
+`serverErrorText()` ersetzt („Auf dem Server ist etwas schiefgegangen (Fehler 500). Versuche es gleich noch
+einmal. …Person, die die Anlage betreut…“); eine eigene Meldung des Servers bleibt. Das ersetzt den Text
+„Der Server meldet einen Fehler (500).“ aus dem Eintrag vom 2026-12-05 (gleiche Stelle, nur der Wortlaut);
+`api.ts`, `kiosk/client.ts`, `rooms/logic.ts` und `access/errors.ts` nutzen dieselbe Funktion.
+Leere Anlage: Der Knopf „Ersten Raum anlegen“ erscheint nur, wenn die Navigation des Kontos die Raumliste
+führt (`canOpenRoomList`), sonst steht, wen man fragt. Das Wort ist „Raum“, nicht „Zone“ (U21).
+Grund: Karten U14/U16/U20/U22; vier Einzellösungen hätten die vorhandenen Abweichungen (je Seite eigener
+Ladetext, Fehler ohne Knopf) verdoppelt. Offen: weitere Seiten mit eigener „Lade …“-Zeile
+(`LoadGate`, Betrieb, Matter) und „Keine Räume sichtbar“ (Zuordnung, Datenfluss) sind noch nicht umgestellt.
+
+## 2026-12-06 · Zustände, Nachforderung der Abnahme (Karten U14/U16/U20/U22)
+
+Entscheidung: (1) `errorDetail()` ersetzt auch bei 4xx ohne eigene Meldung die englische Statuszeile
+(„Not Found“, „HTTP 404“ …) durch `clientErrorText()`; eine eigene Meldung des Servers bleibt.
+(2) Ladetext ist überall `LOADING_TEXT` („Wird geladen …“), der Wiederholknopf überall „Erneut versuchen“
+(`ErrorState`); `frontend/tests/states.test.ts` prüft den Quelltext auf „Lade …“ und „Erneut laden“.
+Betriebsseiten (`LoadGate`), Verbund, Betrieb, Raumtechnik, Matter und Schaltprotokoll nutzen die Bausteine.
+(3) Jeder Fehlertext, der zum erneuten Versuch auffordert, hat den Knopf dazu. (4) „Ersten Raum anlegen“
+führt mit `?neu=1` direkt in den Anlegedialog der Raumliste. (5) Ohne Raumliste im Konto sagt der Leerzustand
+„Noch kein Raum für dein Konto sichtbar“, weil dort nicht zu erkennen ist, ob keiner existiert oder keiner
+freigegeben ist.
+Grund: Abnahme f-ee034ed9 (B1–B5). Nicht umgestellt: die rund 20 eigenen „… wird geladen …“-Sätze mit
+Gegenstand (z. B. „Räume werden geladen …“) und der „Neu laden“ der Seitenhülle (`Lazy`), weil sie etwas
+anderes meinen.
+
+
+## 2026-12-06 · Zustände, zweite Nachforderung (Abnahme Runde 2, B8–B13)
+
+Entscheidung: (1) „Ersten Raum anlegen“, der Satz „Mit „Raum anlegen“ legst du den ersten an“, der Knopf
+„Raum anlegen“ und das Selbstöffnen des Dialogs über `?neu=1` richten sich nach `plant.may_create_zone` aus
+`/ui-api/rooms`, nicht nach dem bloßen Zugang zur Raumliste; ohne Anlegerecht steht der Satz „Noch kein Raum für
+dein Konto sichtbar …“. Bis die Antwort da ist, wird kein Knopf versprochen. (2) Beim Schließen des Dialogs, und
+wenn das Konto nicht anlegen darf, wird `?neu=1` per `replace` aus der Adresse entfernt (Neuladen öffnet nichts
+erneut). (3) 404-Text hat nur noch eine Handlungsanweisung („Bleibt es so, sag … Bescheid“); den Neuversuch
+bietet der Knopf. (4) Jede englische Standard-Statuszeile (Liste aller üblichen Reason Phrases) gilt als „ohne
+eigene Meldung“; eigene deutsche Meldungen des Servers bleiben. (5) Raumliste nutzt `LoadingState`/`ErrorState`.
+Grund: Abnahme f-ee034ed9 Runde 2. Bilder: die Reihe `nf-b3-anlegedialog-*` entfällt, weil sie vor und nach
+praktisch gleich aussah; B13 zeigt den sichtbaren Unterschied (Adresse vor/nach dem Schließen). Weitere der
+rund 12 Dateien mit eigenen Lade-/Fehlerblöcken sind nicht umgestellt.
+
+
+## 2026-12-07 · Regelweg: Kopien zusammengeführt (Pflegekarte 7D71550E)
+
+Entscheidung: Die Menge der schaltbaren Integrationen, die Notbetriebsstufen und die Aktorprofil-Abfrage
+für die PI-Prüfung stehen je einmal in der Domäne (`WIRED_INTEGRATIONS`, `EMERGENCY_STAGES`,
+`zone_actuator_profiles`); `shadow_run._previous_state` heißt `previous_state`. Ein Quelltext-Test
+(`tests/test_regelweg_einmal_definiert.py`) hält es so.
+Grund: Die Kopien waren nur wegen der Importrichtung entstanden; ändert sich eine, entscheiden Oberfläche
+und Regelzyklus verschieden (neue Integration oder Notbetriebsstufe fehlt in der Stellprobe).
+

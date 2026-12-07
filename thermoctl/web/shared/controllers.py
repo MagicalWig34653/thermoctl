@@ -88,7 +88,14 @@ def require_readable_device(session: Session, principal: Principal, device_id: i
     Same two sources as `devices_in_zones()`: a `ZoneDevice` role or a zone's temperature
     source. Checking only the former used to 404 a room sensor the page itself had
     just offered as a channel source.
+
+    Plant-wide `device.read` reads every device, also one that hangs in no zone at all (a
+    free sensor feeding a display, card 4214B981 hotfix 2): the zone check exists to keep
+    zone-scoped principals out of other zones, not to hide unassigned devices from an admin,
+    whose device list shows them anyway.
     """
+    if ("device.read", None) in principal.grants and session.get(Device, device_id) is not None:
+        return
     zone_ids = [zone.id for zone in zones_with_permission(session, principal, "device.read")]
     if zone_ids and device_id in {
         device.id for device in devices_in_zones(session, zone_ids)
@@ -225,12 +232,24 @@ FIELD_LABELS = {
     "current_heating_setpoint": "Heiz-Sollwert",
     "local_temperature": "Gemessene Temperatur",
     "local_temperature_calibration": "Temperatur-Korrektur",
-    "temperature": "Gemessene Temperatur",
-    "humidity": "Luftfeuchtigkeit",
     "system_mode": "Betriebsart",
-    "battery": "Batteriestand",
-    "linkquality": "Funkqualität",
     "child_lock": "Kindersicherung",
+    # Felder eines Fühlers mit Anzeige (SONOFF SNZB-02UL und verwandte, Karte 4214B981, B4). Die
+    # Namen sind die Feldnamen aus Zigbee2MQTT in Alltagssprache; was ein Gerät mit den
+    # Komfortgrenzen und den Korrekturen im Einzelnen tut, ist hier nicht belegt und steht deshalb
+    # nicht im Titel. Belegt ist nur `remote_sensors_state`: Erst `enable` zeigt die per
+    # `remote_*` geschickten Werte an (`wall_controller_channels.REMOTE_DISPLAY_SWITCH`).
+    "temperature": "Temperatur",
+    "humidity": "Luftfeuchtigkeit",
+    "battery": "Batterie",
+    "linkquality": "Funkqualität",
+    "comfort_temperature_min": "Komfortbereich: untere Temperatur",
+    "comfort_temperature_max": "Komfortbereich: obere Temperatur",
+    "comfort_humidity_min": "Komfortbereich: untere Luftfeuchtigkeit",
+    "comfort_humidity_max": "Komfortbereich: obere Luftfeuchtigkeit",
+    "temperature_calibration": "Korrektur der Temperatur",
+    "humidity_calibration": "Korrektur der Luftfeuchtigkeit",
+    "remote_sensors_state": "Fernwert anzeigen (ein/aus)",
 }
 
 

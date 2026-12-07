@@ -403,12 +403,19 @@ def test_a_rejection_says_what_to_do_next(
 def test_a_device_without_any_role_is_told_to_become_a_controller_again(
     client_als: Als, world: World, session: Session
 ) -> None:
+    """Ein Gerät, das etwas bewegen kann, braucht die Bediengeräte-Rolle; eines, das nichts bewegt,
+    bekommt seinen Wert auch ohne Raum (Hotfix 3, Karte 4214B981) und wird nicht gesperrt."""
     former = create_device(session, "ohne-rolle")
+    _with(session, former, "switch")
     _field(session, former, "remote_temperature")
     _stored(session, former, "remote_temperature", "sensor_temperature", world)
+    display = create_device(session, "anzeige-ohne-raum")
+    _field(session, display, "remote_temperature")
+    _stored(session, display, "remote_temperature", "sensor_temperature", world)
     everywhere = client_als([("device.read", None), ("device.manage", None), ("zone.read", None)])
-    (entry,) = _page(everywhere)["orphaned"]
-    assert "wieder als Bediengerät zuordnen" in entry["note"]
+    notes = {e["device_name"]: e["note"] for e in _page(everywhere)["orphaned"]}
+    assert "wieder als Bediengerät zuordnen" in notes["ohne-rolle"]
+    assert "Bediengerät" not in (notes.get("anzeige-ohne-raum") or "")
 
 
 @pytest.mark.parametrize(

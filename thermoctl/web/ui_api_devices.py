@@ -650,7 +650,9 @@ def show_map(
     zones = _need_zones(session, principal, "device.read")
     editable = {z.id for z in zones if has_permission(principal, "device.manage", z.id)}
     graph = build_mapping_map(
-        session, zones, editable, now=utcnow(), timezone_name=_timezone(session)[0]
+        session, zones, editable, now=utcnow(), timezone_name=_timezone(session)[0],
+        free_lines=("device.read", None) in principal.grants,
+        free_editable=("device.manage", None) in principal.grants,
     )
     return _without_hidden(
         _map_json(session, graph, zones, editable), _hidden_device_ids(session, principal)

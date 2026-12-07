@@ -1,10 +1,10 @@
-"""`shadow_run._previous_state`: bit-identical to the former full-load implementation.
+"""`shadow_run.previous_state`: bit-identical to the former full-load implementation.
 
 Grundsatz 7: this derivation feeds the minimum switch duration of the real heating
 (`held_for_s`, `phase_started_by`). The reading was changed from "load the whole
 history of the zone and walk it in Python" to a few targeted index lookups (newest row
 with the other value, newest recovery marker, oldest row of the run).
-`_reference_previous_state` below is the old implementation, verbatim;
+`_referenceprevious_state` below is the old implementation, verbatim;
 every scenario runs through both, and a seeded random comparison covers
 histories no hand-written case would think of.
 """
@@ -26,7 +26,7 @@ MARKER = shadow_run.OUTCOME_CODE_NOTBETRIEB_RUECKKEHR
 Row = tuple[int, bool, str, str]  # (seconds before NOW, would_heat, controller, outcome code)
 
 
-def _reference_previous_state(
+def _referenceprevious_state(
     session: Session, zone_id: int, now: datetime
 ) -> tuple[bool, int | None, bool | None, str | None]:
     """The implementation before the targeted lookups (unchanged logic, full load)."""
@@ -82,8 +82,8 @@ def _zone_with_history(session: Session, name: str, history: list[Row]) -> int:
 
 def _both(session: Session, zone_id: int) -> tuple[object, object]:
     return (
-        shadow_run._previous_state(session, zone_id, NOW),
-        _reference_previous_state(session, zone_id, NOW),
+        shadow_run.previous_state(session, zone_id, NOW),
+        _referenceprevious_state(session, zone_id, NOW),
     )
 
 
@@ -209,7 +209,7 @@ def test_cost_does_not_depend_on_the_length_of_the_run(session: Session) -> None
 
     event.listen(engine, "before_cursor_execute", _count)
     try:
-        assert shadow_run._previous_state(session, zone_id, NOW) == (True, 5000, True, "pi")
+        assert shadow_run.previous_state(session, zone_id, NOW) == (True, 5000, True, "pi")
     finally:
         event.remove(engine, "before_cursor_execute", _count)
     assert len(statements) == 4
@@ -239,6 +239,6 @@ def test_random_histories_match_the_reference(session: Session, seed: int) -> No
     # Insert in a random order of ids among equal instants, but oldest-to-newest by time.
     history.sort(key=lambda row: -row[0])
     zone_id = _zone_with_history(session, f"zufall-{seed}", history)
-    assert shadow_run._previous_state(session, zone_id, NOW) == _reference_previous_state(
+    assert shadow_run.previous_state(session, zone_id, NOW) == _referenceprevious_state(
         session, zone_id, NOW
     ), seed

@@ -80,9 +80,7 @@ def _shot(page: Page, name: str) -> None:
 
 
 @pytest.fixture
-def phone(
-    browser: Browser, live_server: LiveServer, console_errors: list[str]
-) -> Iterator[Page]:
+def phone(browser: Browser, live_server: LiveServer, console_errors: list[str]) -> Iterator[Page]:
     with _open_log(browser, live_server, 390, console_errors) as page:
         yield page
 
@@ -158,8 +156,10 @@ def test_every_kind_is_a_card_with_result_and_reason_in_view(phone: Page) -> Non
 
 
 def test_long_reason_is_not_truncated(phone: Page) -> None:
-    cell = phone.get_by_test_id("command-card").locator('[data-field="begruendung"]').filter(
-        has_text="Begründungsende"
+    cell = (
+        phone.get_by_test_id("command-card")
+        .locator('[data-field="begruendung"]')
+        .filter(has_text="Begründungsende")
     )
     expect(cell).to_have_count(1)
     assert cell.inner_text().strip() == LONG_REASON

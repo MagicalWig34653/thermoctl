@@ -313,3 +313,30 @@ def test_seen_actions_ignores_a_stored_future_press(session: Session) -> None:
     (seen,) = seen_actions(session, device)
 
     assert seen.last_seen == past
+
+
+@pytest.mark.parametrize("command", ["setpoint_up", "boost"])
+def test_a_button_in_a_locked_zone_does_nothing_and_does_not_raise(
+    session: Session, command: str
+) -> None:
+    """Aus sperrt (`adjustment_lock`). Eine Ausnahme hier risse die ganze Nachricht des
+    Geräts mit, auch die Messwerte darin (`ingest._execute_button_press`)."""
+    from tests.helpers import operating_mode
+
+    zone, device = _installation(session)
+    set_binding(session, device, "single_plus", command)
+    zone.operating_mode = operating_mode(session, "off")
+    session.flush()
+    before = [
+        (r.setpoint_mode_id, r.temperature_c)
+        for r in session.scalars(select(ZoneSetpoint).where(ZoneSetpoint.zone_id == zone.id))
+    ]
+
+    affected = execute_action(session, device, "single_plus", MONDAY_EIGHT)
+
+    assert affected == []
+    session.expire_all()
+    assert before == [
+        (r.setpoint_mode_id, r.temperature_c)
+        for r in session.scalars(select(ZoneSetpoint).where(ZoneSetpoint.zone_id == zone.id))
+    ]
