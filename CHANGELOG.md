@@ -11,6 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Wochenplan:** Kurze Zeitbereiche zeigen statt „N..“ die Temperatur („17°“); keine Beschriftung wird mehr
+  abgeschnitten, der Tooltip nennt auch die Temperatur.
+
 - **Bediengeräte:** keine Typangaben wie „numeric“ mehr, Schrittweite mit Komma, mehr
   Gerätefelder mit Alltagsnamen.
   Der technische Feldname steht nur noch unter „Technische Details“; unbekannte Felder heißen

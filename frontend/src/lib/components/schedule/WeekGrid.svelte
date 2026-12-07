@@ -3,6 +3,7 @@
   // sie entscheidet nichts Fachliches: jede Geste wird zu einer Absicht (`onintent`), die der
   // Server prüft. Vorschau während der Geste und der Ghost während des Speicherns sind reine Darstellung.
   import { formatCelsius } from '$lib/rooms/decimal';
+  import { fitLabel } from '$lib/schedule/fit';
   import {
     DAY_SHORT,
     DAY_NAMES,
@@ -284,6 +285,10 @@
   });
 
   const tempText = (b: Block) => (b.temperatureC ? formatCelsius(b.temperatureC) : '');
+  // Kurzform für schmale Abschnitte: „17°“; ohne Temperatur der Anfangsbuchstabe des Modus.
+  const shortText = (b: Block) =>
+    b.temperatureC ? formatCelsius(b.temperatureC).replace(/(,0)?\s*°C$/, '°') : b.modeName.slice(0, 1);
+  const titleText = (b: Block) => [range(b), b.modeName, tempText(b)].filter(Boolean).join(' · ');
   const label = (b: Block, p: Piece, isSelected: boolean) =>
     `${range(b)}, ${b.modeName}${b.temperatureC ? ', ' + formatCelsius(b.temperatureC) : ''}${
       p.first ? '' : ', setzt sich vom Vortag fort'
@@ -345,7 +350,7 @@
           >
             <button
               type="button"
-              class="absolute inset-0 flex min-w-0 touch-pan-y items-center gap-1 overflow-hidden rounded-md px-1.5 text-left text-xs font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.55)] {editable &&
+              class="peer group absolute inset-0 flex min-w-0 touch-pan-y items-center gap-1 overflow-hidden rounded-md px-1.5 text-left whitespace-nowrap data-[fit=2]:justify-center data-[fit=2]:px-0 data-[fit=2]:text-[10px] data-[fit=2]:tracking-tighter data-[fit=3]:px-0 text-xs font-medium text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.55)] {editable &&
               piece.first &&
               block.end - block.start <= DRAG_MAX
                 ? 'cursor-grab'
@@ -355,7 +360,8 @@
               tabindex={piece.first ? 0 : -1}
               aria-label={label(block, piece, isSelected)}
               aria-pressed={isSelected}
-              title="{range(block)} · {block.modeName}"
+              title={titleText(block)}
+              use:fitLabel={titleText(block)}
               onpointerdown={(e) => begin(e, weekday, block, piece, 'move')}
               onclick={() => {
                 if (ignoreClick) return;
@@ -363,14 +369,16 @@
               }}
               onkeydown={(e) => blockKeydown(e, block)}
             >
-              {#if !piece.first}<span aria-hidden="true">↤</span>{/if}
-              <span class="truncate">{block.modeName}</span>
-              {#if piece.end - piece.start >= 180}<span class="shrink-0 opacity-90">{tempText(block)}</span>{/if}
-              {#if !piece.last}<span class="ml-auto shrink-0" aria-hidden="true">↦</span>{/if}
+              {#if !piece.first}<span class="group-data-[fit=2]:hidden group-data-[fit=3]:hidden" aria-hidden="true">↤</span>{/if}
+              <span class="{tempText(block) ? 'group-data-[fit=1]:hidden' : ''} group-data-[fit=2]:hidden group-data-[fit=3]:hidden">{block.modeName}</span>
+              {#if tempText(block)}<span class="opacity-90 group-data-[fit=2]:hidden group-data-[fit=3]:hidden">{tempText(block)}</span>{/if}
+              <span class="hidden group-data-[fit=2]:inline">{shortText(block)}</span>
+              {#if !piece.last}<span class="ml-auto group-data-[fit=2]:hidden group-data-[fit=3]:hidden" aria-hidden="true">↦</span>{/if}
             </button>
+            <!-- Nur Farbe (wenige Pixel): Am Finger fingen die Griffe sonst jedes Antippen ab. -->
             {#if editable && piece.first}
               <span
-                class="absolute inset-y-0 left-0 z-10 w-[min(12px,25%)] cursor-ew-resize touch-pan-y rounded-l-md bg-black/20 hover:bg-black/40"
+                class="absolute inset-y-0 left-0 z-10 [@media(pointer:coarse)]:peer-data-[fit=3]:hidden w-[min(12px,25%)] cursor-ew-resize touch-pan-y rounded-l-md bg-black/20 hover:bg-black/40"
                 role="presentation"
                 data-grip="start"
                 onpointerdown={(e) => begin(e, weekday, block, piece, 'start')}
@@ -378,7 +386,7 @@
             {/if}
             {#if editable && piece.last}
               <span
-                class="absolute inset-y-0 right-0 z-10 w-[min(12px,25%)] cursor-ew-resize touch-pan-y rounded-r-md bg-black/20 hover:bg-black/40"
+                class="absolute inset-y-0 right-0 z-10 [@media(pointer:coarse)]:peer-data-[fit=3]:hidden w-[min(12px,25%)] cursor-ew-resize touch-pan-y rounded-r-md bg-black/20 hover:bg-black/40"
                 role="presentation"
                 data-grip="end"
                 onpointerdown={(e) => begin(e, weekday, block, piece, 'end')}

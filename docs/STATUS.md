@@ -95,6 +95,11 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Schrittweite formatiert der Server (`step_text`). Tests:
   `browser_tests/test_controller_everyday_names.py`, `tests/test_controller_channel_targets.py`.
 
+- **Kurze Abschnitte im Wochenplan (U9, Karte 24BC4191):** Jeder Zeitbereich zeigt die längste Beschriftung, die
+  ganz hineinpasst (Name + Temperatur, dann Temperatur, dann „17°“, sonst nur Farbe), nie abgeschnitten
+  (`frontend/src/lib/schedule/fit.ts`). Zeit, Modus und Temperatur stehen im Tooltip; Antippen öffnet die Details.
+  Test `browser_tests/test_week_plan_short_labels.py` (auch in der CI, Job `pruefen (sqlite)`;
+  die übrigen `browser_tests` laufen nur lokal).
 - **Schreibvorgänge committen vor der Antwort (Karte BBC553A5):** `get_session` wird überall mit
   `scope="function"` eingebunden; vorher meldeten Schreibendpunkte 200, bevor gespeichert war
   (FastAPI 0.162 führt den Commit sonst nach dem Senden aus). Scheitert der Commit, kommt 500.
@@ -229,6 +234,8 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
   und Widersprüche. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
+  Offen: U4 und U7 im Bericht.
+
   Offen: U4 und U7 bis U9 im Bericht.
 - **UX-Prüfung Rest (Karte 6D3759C5):** Teil 2 im selben Bericht: Wohnungssicht, Einrichtung, Raum „Technik“,
   Dialoge, Zustände, Tastatur, je hell/dunkel und drei Größen. Tastatur ohne Befund; Fehlerzustände mit Befunden U20 und U22.
