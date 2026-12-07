@@ -223,8 +223,15 @@ def _write_setpoint(
                 )
             )
             session.flush()
-    except IntegrityError:
-        session.execute(update_row)
+    except IntegrityError as exc:
+        if int(session.execute(update_row).rowcount):  # type: ignore[attr-defined]
+            return
+        # Not a primary key collision: no row exists even now, so the INSERT failed on a
+        # foreign key -- the mode (or the room) was deleted in between. Saying "saved"
+        # here would be wrong; nothing is stored. Karte A1713B0A.
+        raise DomainError(
+            "mode_id", "Der Modus oder Raum existiert nicht mehr."
+        ) from exc
 
 
 def update_setpoints(
