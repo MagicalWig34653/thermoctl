@@ -1,9 +1,9 @@
 """Verlauf einer Zone als Zahlenreihe -- für Adapter, die nicht zeichnen (MCP).
 
-Die Oberfläche zeichnet denselben Verlauf (`zone_history_chart`); hier steht dieselbe
+Die Oberfläche bekommt dieselben Messwerte als Daten (`/ui-api/history`); hier steht die
 Messreihe als verdichtete Liste, damit ein Modell oder ein Entwickler die Frage „warum war
 es gestern Abend kalt" mit Zahlen beantworten kann. Gelesen wird mit
-`zone_history_chart.read_samples` -- dieselben indizierten Spalten, kein zweiter Weg zu
+`read_samples` -- dieselben indizierten Spalten, kein zweiter Weg zu
 den Messwerten. Eine Woche sind rund zehntausend Zeilen; sie werden in Python verdichtet,
 nicht in SQL, damit die Auswertung datenbankagnostisch bleibt.
 
@@ -26,15 +26,101 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 from math import ceil, floor
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from thermoctl.db.models.state import ShadowDecision
+from thermoctl.domain.pi_control import INTEGRATOR_RESET
 from thermoctl.domain.time import naive_utc
-from thermoctl.domain.zone_history_chart import Sample, read_samples
 
 MAX_SPAN = timedelta(days=7)
 MIN_HOURS, MAX_HOURS = 1, 168
 DEFAULT_HOURS = 24
 MIN_POINTS, MAX_POINTS = 10, 1000
+
+# Ein Zyklus dauert rund eine Minute. Ein Stück, das länger ohne Zeile bleibt (Neustart,
+# Ausfall), gilt nicht als durchgehender Zustand: Reihen reißen dort ab.
+GAP = timedelta(minutes=10)
+
+
+@dataclass(frozen=True)
+class Sample:
+    at: datetime
+    temperature: float | None
+    effective: float | None
+    scheduled: float | None
+    heat: bool
+    # None = unbekannt: Zeilen aus der Zeit vor der Aufzeichnung tragen keine Aussage über die
+    # Absenkung. 0.0 heißt dagegen belegt: keine Absenkung.
+    solar_k: float | None = 0.0
+    # I-Anteil (0..1) nach dieser Entscheidung; None = die Zeile trägt keinen (kein PI).
+    pi_integral: float | None = None
+    # Der I-Anteil wurde in dieser Entscheidung zurückgesetzt, mit diesem Grund.
+    pi_reset: bool = False
+    pi_reset_reason: str | None = None
+
+
+def read_samples(
+    session: Session,
+    zone_id: int,
+    start: datetime,
+    end: datetime,
+    limit: int | None = None,
+) -> list[Sample]:
+    """Liest ausschließlich die indizierten Spalten einer Zone im Zeitfenster.
+
+    `limit` begrenzt die Zeilenzahl hart (die ältesten zuerst); der Aufrufer, der ein
+    Überschreiten erkennen will, fragt `limit + 1` an.
+    """
+    query = (
+        select(
+            ShadowDecision.decided_at,
+            ShadowDecision.temperature_c,
+            ShadowDecision.setpoint_c,
+            ShadowDecision.scheduled_setpoint_c,
+            ShadowDecision.would_heat,
+            ShadowDecision.solar_setback_k,
+            ShadowDecision.pi_integral_after,
+            ShadowDecision.pi_integrator_action,
+            ShadowDecision.pi_reset_reason,
+        )
+        .where(
+            ShadowDecision.zone_id == zone_id,
+            ShadowDecision.decided_at >= start,
+            ShadowDecision.decided_at <= end,
+        )
+        .order_by(ShadowDecision.decided_at, ShadowDecision.id)
+    )
+    if limit is not None:
+        query = query.limit(limit)
+    rows = session.execute(query)
+    return [
+        Sample(
+            at,
+            _float(temp),
+            _float(effective),
+            # Zeilen aus der Zeit vor der Spalte `scheduled_setpoint_c` kennen weder den
+            # Sollwert vor der Absenkung noch die Absenkung. Beides bleibt unbekannt: weder wird der
+            # wirksame Soll als dieser Sollwert ausgegeben noch "keine Absenkung" behauptet.
+            _float(scheduled),
+            heat,
+            None if scheduled is None and solar is None else _solar_value(solar),
+            _float(integral),
+            action == INTEGRATOR_RESET,
+            reason,
+        )
+        for at, temp, effective, scheduled, heat, solar, integral, action, reason in rows
+    ]
+
+
+def _float(value: Decimal | None) -> float | None:
+    return float(value) if value is not None else None
+
+
+def _solar_value(value: Decimal | None) -> float:
+    return float(value) if value is not None and value > 0 else 0.0
+
+
 DEFAULT_POINTS = 300
 
 

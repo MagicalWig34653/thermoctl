@@ -1,5 +1,9 @@
 <script lang="ts">
+  import { LOADING_TEXT } from '../states';
   import { onMount, tick } from 'svelte';
+  import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
+  import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+  import LockIcon from '@lucide/svelte/icons/lock';
   import { runtimePrefix } from '$lib/api';
   import { createAppearance, type Theme } from '$lib/appearance.svelte';
   import { formatTemperature } from '$lib/rooms/decimal';
@@ -7,9 +11,19 @@
   import { OFFLINE_HINT, bannerTextSince } from '$lib/connection';
   import { createKioskClient } from './client';
   import { createKiosk } from './controller.svelte';
-  import { ageText, clockText, heatText, INVALID_TEXT, overrideText } from './logic';
+  import { ageText, clockText, INVALID_TEXT, kioskStatus, tileDot, frostLine, tileLabel, overrideText, lockView } from './logic';
+  import { windowWord } from '../status-words';
   import type { KioskRoom, KioskState } from './types';
-  import { initialView, KIOSK_VIEWS, normalizeView, resolveView, RETURN_MS, VIEW_STORAGE_KEY, type KioskView } from './view';
+  import {
+    initialView,
+    KIOSK_VIEWS,
+    normalizeView,
+    PANEL_MAX_WIDTH,
+    resolveView,
+    RETURN_MS,
+    VIEW_STORAGE_KEY,
+    type KioskView,
+  } from './view';
 
   // Eigenständig: keine App-Hülle, kein Bootstrap der Hauptanwendung, keine Anmeldung.
   const prefix = runtimePrefix();
@@ -58,9 +72,21 @@
   if (start.remember) remember(start.view);
   let width = $state(window.innerWidth);
   const resolved = $derived(resolveView(view, width));
+  // Am Panel und auf schmalen Geräten sind Ansicht und Darstellung eingeklappt: ausgeklappt
+  // belegten Titel und vier Umschalter rund 160 von 480 px (Karte A9957BC1).
+  const compact = $derived(resolved === 'panel' || width <= PANEL_MAX_WIDTH);
+  let optionsOpen = $state(false);
+  let optionsButton = $state<HTMLButtonElement | null>(null);
+  // Beim Einklappen verschwindet der fokussierte Umschalter; der Fokus geht zurück auf „Anzeige“.
+  function closeOptions() {
+    if (!optionsOpen) return;
+    optionsOpen = false;
+    void tick().then(() => optionsButton?.focus());
+  }
   function chooseView(next: KioskView) {
     view = normalizeView(next);
     remember(view);
+    closeOptions();
     closeRoom();
   }
 
@@ -107,21 +133,46 @@
 </script>
 
 <svelte:document onvisibilitychange={() => kiosk.visibilityChanged()} />
-<svelte:window bind:innerWidth={width} />
+<svelte:window
+  bind:innerWidth={width}
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && compact) closeOptions();
+  }}
+/>
+
+{#snippet lockText(lock: NonNullable<ReturnType<typeof lockView>>)}
+  <p>
+    <span class="font-semibold">{lock.title}</span> {lock.text}
+    {#if lock.override}{lock.override}{/if}
+    {lock.where}
+  </p>
+{/snippet}
 
 {#snippet roomCard(room: KioskRoom, snapshot: KioskState)}
   {@const busy = kiosk.pendingFor(room.id) !== undefined}
   {@const error = kiosk.errorFor(room.id)}
-  {@const ov = overrideText(room.override, snapshot.timezone)}
+  {@const ov = overrideText(room.override, snapshot.timezone, snapshot.now)}
+  {@const status = kioskStatus(room)}
+  {@const lock = lockView(room)}
+  <!-- Betriebsart Aus: die Regelung nimmt immer den Frostschutz; Sollwert, Vorziehen und
+       Übersteuerung wirken dann nicht (`domain/schedule.py`). -->
+  {@const off = room.mode_code === 'off'}
+  {@const sensorChip = room.sensor !== null && status.kind !== 'sensor'}
+  {@const windowChip = (room.window_open || room.window_open_by_temperature || room.window_alarm) && status.kind !== 'window'}
     <section
       class="kiosk-card flex h-full flex-col gap-4 rounded-2xl border border-border bg-card p-5"
       aria-labelledby={`kiosk-room-${room.id}`}
       aria-busy={busy}
     >
-      <div class="flex items-start justify-between gap-3">
+      <div class="flex flex-col items-start gap-2">
         <h2 id={`kiosk-room-${room.id}`} class="text-xl font-semibold leading-tight">{room.name}</h2>
-        <span class="kiosk-chip" data-heat={room.would_heat === null ? 'unknown' : room.would_heat ? 'on' : 'off'}>
-          {heatText(room.would_heat)}
+        <span
+          class="kiosk-chip"
+          data-testid="kiosk-status"
+          data-heat={status.attention ? 'warn' : status.kind === 'heating' ? 'on' : 'off'}
+        >
+          {#if status.attention}<TriangleAlertIcon class="size-3.5 shrink-0" aria-hidden="true" />{/if}
+          {status.label}
         </span>
       </div>
 
@@ -132,9 +183,10 @@
         <p class="text-sm text-muted-foreground">{ageText(room.measured_at, snapshot.now)}</p>
       </div>
 
-      {#if room.sensor || room.sensor_stuck || room.emergency}
+      {#if sensorChip || windowChip || room.sensor_stuck || room.emergency}
         <div class="flex flex-col gap-2">
-          {#if room.sensor}<span class="kiosk-chip" data-heat="warn">Fühler: {room.sensor.label}</span>{/if}
+          {#if sensorChip}<span class="kiosk-chip" data-heat="warn">Fühler: {room.sensor?.label}</span>{/if}
+          {#if windowChip}<span class="kiosk-chip" data-heat="warn">{windowWord({ windowOpen: room.window_open, windowByTemperature: room.window_open_by_temperature, windowAlarm: room.window_alarm })}</span>{/if}
           {#if room.sensor_stuck}
             <span class="kiosk-chip" data-heat="unknown">Messwert unverändert</span>
           {/if}
@@ -142,13 +194,19 @@
             <div class="rounded-xl border border-border bg-muted p-3 text-sm">
               <p class="font-semibold">{room.emergency.headline}</p>
               <p class="text-muted-foreground">{room.emergency.detail}</p>
+              {#if lock?.merged}
+                <div class="mt-2 flex items-start gap-2 border-t border-border pt-2" data-testid="kiosk-lock" data-lock={room.lock?.code}>
+                  <LockIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  {@render lockText(lock)}
+                </div>
+              {/if}
             </div>
           {/if}
         </div>
       {/if}
 
       <div class="flex items-center justify-between gap-3">
-        {#if room.actions.setpoint}
+        {#if room.actions.setpoint && !off}
           <button
             type="button"
             class="kiosk-step kiosk-btn"
@@ -158,10 +216,10 @@
           >
         {/if}
         <div class="min-w-0 flex-1 text-center">
-          <p class="text-xs uppercase tracking-wide text-muted-foreground">Soll</p>
+          <p class="text-xs uppercase tracking-wide text-muted-foreground">{off ? 'Frostschutz' : 'Soll'}</p>
           <p class="kiosk-setpoint tabular-nums">{formatTemperature(room.setpoint.temperature)} °C</p>
         </div>
-        {#if room.actions.setpoint}
+        {#if room.actions.setpoint && !off}
           <button
             type="button"
             class="kiosk-step kiosk-btn"
@@ -171,13 +229,29 @@
           >
         {/if}
       </div>
+      <!-- „Betriebsart Aus“ nur einmal (Kennzeichen); hier steht, was stattdessen gilt. -->
       <p class="-mt-2 text-center text-sm text-muted-foreground">
-        {room.setpoint.reason} · {room.mode_label}
+        {#if off}
+          {frostLine(room)}
+        {:else}
+          {room.setpoint.reason} · {room.mode_label}
+        {/if}
       </p>
 
-      {#if ov}<p class="rounded-xl bg-muted px-3 py-2 text-center text-sm font-medium">{ov}</p>{/if}
+      {#if lock && !lock.merged}
+        <div
+          class="flex items-start gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm"
+          data-testid="kiosk-lock"
+          data-lock={room.lock?.code}
+        >
+          <LockIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {@render lockText(lock)}
+        </div>
+      {/if}
 
-      {#if room.actions.boost || room.actions.cancel_override}
+      {#if ov && !off}<p class="rounded-xl bg-muted px-3 py-2 text-center text-sm font-medium">{ov}</p>{/if}
+
+      {#if !off && (room.actions.boost || room.actions.cancel_override)}
         <div class="mt-auto flex flex-col gap-2">
           {#if room.actions.boost}
             <button type="button" class="kiosk-touch kiosk-btn px-4" disabled={busy || kiosk.offline} onclick={() => kiosk.boost(room)}>
@@ -211,9 +285,13 @@
 {/snippet}
 
 <main class="kiosk min-h-dvh bg-background text-foreground">
-  <header class="mx-auto flex max-w-[110rem] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-    <div>
-      <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">Zuhause</h1>
+  <header
+    class="mx-auto flex max-w-[110rem] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-6 {compact
+      ? 'py-2'
+      : 'py-4'}"
+  >
+    <div class="min-w-0">
+      <h1 class="font-semibold tracking-tight {compact ? 'text-xl' : 'text-2xl sm:text-3xl'}">Zuhause</h1>
       {#if data}
         <p class="text-sm text-muted-foreground">
           {clockText(data.now, data.timezone)} Uhr
@@ -223,7 +301,25 @@
         </p>
       {/if}
     </div>
-    <div class="flex flex-wrap items-center gap-2">
+    {#if compact}
+      <button
+        type="button"
+        class="kiosk-touch inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium"
+        aria-expanded={optionsOpen}
+        aria-controls="kiosk-options"
+        bind:this={optionsButton}
+        onclick={() => (optionsOpen = !optionsOpen)}
+      >
+        <SlidersHorizontalIcon class="size-4" aria-hidden="true" />
+        Anzeige
+      </button>
+    {/if}
+    <div
+      id="kiosk-options"
+      class="flex flex-wrap items-center gap-2"
+      class:w-full={compact}
+      hidden={compact && !optionsOpen}
+    >
     <div class="flex gap-1" role="group" aria-label="Ansicht">
       {#each KIOSK_VIEWS as v (v.id)}
         <button
@@ -250,7 +346,7 @@
   <div class="sr-only" role="status" aria-live="polite">{kiosk.offline ? OFFLINE_HINT : ''}</div>
 
   {#if kiosk.status === 'loading'}
-    <p class="mx-auto max-w-[110rem] px-4 py-10 text-lg text-muted-foreground sm:px-6" role="status">Lade …</p>
+    <p class="mx-auto max-w-[110rem] px-4 py-10 text-lg text-muted-foreground sm:px-6" role="status">{LOADING_TEXT}</p>
   {:else if kiosk.status === 'invalid'}
     <section class="mx-auto max-w-xl px-4 py-10 sm:px-6" aria-labelledby="kiosk-invalid">
       <h2 id="kiosk-invalid" class="mb-3 text-2xl font-semibold">Kiosk-Zugang nicht verfügbar</h2>
@@ -289,22 +385,43 @@
           {/each}
         </ul>
       {:else}
-        <ul class="kiosk-grid mx-auto grid max-w-[110rem] gap-3 px-4 pb-10 sm:px-6" aria-label="Räume" data-testid="kiosk-tiles">
+        <!-- Legende: Punkt und Warnsymbol sind sonst nirgends erklärt (Karte A9957BC1). Sie benutzt
+             dieselben Wörter wie der Status der Kachel (ein Ding, ein Wort). -->
+        <p
+          class="mx-auto mb-2 flex max-w-[110rem] flex-wrap gap-x-4 gap-y-1 px-4 text-xs text-muted-foreground sm:px-6"
+          data-testid="kiosk-legend"
+        >
+          <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="on" aria-hidden="true"></span>Heizanforderung</span>
+          <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="off" aria-hidden="true"></span>Im Ziel / Keine Heizanforderung</span>
+          <span class="inline-flex items-center gap-1.5"><span class="kiosk-dot" data-heat="unknown" aria-hidden="true"></span>Noch nicht entschieden</span>
+          <span class="inline-flex items-center gap-1.5"
+            ><TriangleAlertIcon class="kiosk-warn size-3.5" aria-hidden="true" />Hinweis: Raum antippen</span
+          >
+        </p>
+        <ul class="kiosk-grid kiosk-tiles mx-auto grid max-w-[110rem] gap-3 px-4 pb-10 sm:px-6" aria-label="Räume" data-testid="kiosk-tiles">
           {#each data.rooms as room (room.id)}
+            {@const status = kioskStatus(room)}
+            {@const heat = tileDot(room)}
             <li>
               <button
                 type="button"
-                class="kiosk-tile kiosk-btn flex h-full w-full flex-col items-stretch gap-2 p-4 text-left"
-                data-heat={room.would_heat === null ? 'unknown' : room.would_heat ? 'on' : 'off'}
-                aria-label={`${room.name}: ${formatTemperature(room.temperature)} Grad, Soll ${formatTemperature(room.setpoint.temperature)} Grad, ${heatText(room.would_heat)}. Öffnen.`}
+                class="kiosk-tile kiosk-btn flex h-full w-full flex-col items-stretch gap-1.5 p-4 text-left"
+                data-heat={heat ?? 'off'}
+                data-attention={status.attention}
+                aria-label={tileLabel(room)}
                 onclick={(e) => openRoom(room.id, e.currentTarget)}
               >
                 <span class="flex items-start justify-between gap-2">
-                  <span class="text-lg leading-tight font-semibold">{room.name}</span>
-                  <span class="kiosk-dot" data-heat={room.would_heat === null ? 'unknown' : room.would_heat ? 'on' : 'off'} aria-hidden="true"></span>
+                  <span class="min-w-0 text-lg leading-tight font-semibold break-words">{room.name}</span>
+                  {#if heat}<span class="kiosk-dot" data-heat={heat} aria-hidden="true"></span>{/if}
                 </span>
                 <span class="kiosk-tile-temp tabular-nums">{formatTemperature(room.temperature)}<span class="kiosk-unit"> °C</span></span>
-                <span class="text-sm text-muted-foreground">Soll {formatTemperature(room.setpoint.temperature)} °C · {heatText(room.would_heat)}</span>
+                <!-- Auf der Kachelfläche (--secondary) erreicht muted-foreground hell nur 4,39:1; 70 % Vordergrund 7,4:1. -->
+                <span class="text-sm text-foreground/70">{room.mode_code === 'off' ? 'Frostschutz' : 'Soll'} {formatTemperature(room.setpoint.temperature)} °C</span>
+                <span class="kiosk-tile-status inline-flex items-start gap-1.5 text-sm font-medium" data-attention={status.attention}>
+                  {#if status.attention}<TriangleAlertIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{/if}
+                  {status.label}
+                </span>
               </button>
             </li>
           {/each}
@@ -356,6 +473,17 @@
   .kiosk-tile[data-heat='on'] {
     border-color: var(--ui-accent, var(--primary));
   }
+  .kiosk-tile[data-attention='true'] {
+    border-color: var(--destructive);
+  }
+  /* Zwei Kacheln nebeneinander ab 2 × 13rem (480-px-Panel), eine auf dem Handy. */
+  .kiosk-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  }
+  .kiosk-tile-status[data-attention='true'],
+  :global(.kiosk-warn) {
+    color: var(--destructive-ink, var(--destructive));
+  }
   .kiosk-tile-temp {
     font-size: 2.5rem;
     font-weight: 600;
@@ -368,6 +496,14 @@
     margin-top: 0.3rem;
     border-radius: 999px;
     border: 2px solid var(--muted-foreground);
+  }
+  .kiosk-dot[data-heat='unknown'] {
+    border-style: dashed;
+  }
+  [data-testid='kiosk-legend'] .kiosk-dot {
+    margin-top: 0;
+    width: 0.75rem;
+    height: 0.75rem;
   }
   .kiosk-dot[data-heat='on'] {
     background: var(--ui-accent, var(--primary));
@@ -417,6 +553,7 @@
   .kiosk-chip {
     display: inline-flex;
     align-items: center;
+    gap: 0.3rem;
     align-self: flex-start;
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -433,7 +570,7 @@
   }
   .kiosk-chip[data-heat='warn'] {
     border-color: var(--destructive);
-    color: var(--destructive);
+    color: var(--destructive-ink, var(--destructive));
   }
   .kiosk-error {
     border: 1px solid var(--destructive);

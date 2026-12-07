@@ -173,17 +173,17 @@ def test_dashboard_chart_setting_and_controller_tile(
     expect(row).to_contain_text("77,0 %")
     expect(row).to_contain_text(REASON)
 
-    chart = admin_page.locator("section").filter(
-        has=admin_page.get_by_role("heading", name="Regelblick: Wohnzimmer")
-    ).last
+    chart = (
+        admin_page.locator("section")
+        .filter(has=admin_page.get_by_role("heading", name="Regelblick: Wohnzimmer"))
+        .last
+    )
     chart.scroll_into_view_if_needed()
     expect(chart.get_by_test_id("temp-line").first).to_be_attached()
     expect(chart.get_by_test_id("pi-line")).to_have_count(0)
 
     admin_page.get_by_test_id("edit-layout").click()
-    admin_page.get_by_role(
-        "button", name=re.compile("Kachel „Regelblick.*anpassen")
-    ).click()
+    admin_page.get_by_role("button", name=re.compile("Kachel „Regelblick.*anpassen")).click()
     settings.get_by_label("I-Anteil zeigen").check()
     settings.get_by_role("button", name="Fertig").click()
     admin_page.get_by_test_id("save").click()
@@ -204,9 +204,7 @@ def test_controller_row_leads_to_the_room_technik_on_a_phone(
     admin_page.goto("/app/")
     row = admin_page.get_by_test_id(f"controller-row-{zones['Büro']}")
     row.click()
-    expect(admin_page).to_have_url(
-        re.compile(rf"/app/raeume/{zones['Büro']}\?ansicht=technik$")
-    )
+    expect(admin_page).to_have_url(re.compile(rf"/app/raeume/{zones['Büro']}\?ansicht=technik$"))
     card = admin_page.get_by_test_id("room-pi")
     expect(card).to_be_in_viewport()
     expect(card.get_by_test_id("room-pi-value")).to_have_text("8,0 %")
@@ -335,9 +333,7 @@ def test_two_resets_with_the_same_timestamp_do_not_break_the_chart(
                     reason="Test.",
                     pi_integral_after=Decimal("0.2"),
                     pi_integrator_action=action,
-                    pi_reset_reason=RESET_REASON_NO_HEATING
-                    if action == INTEGRATOR_RESET
-                    else None,
+                    pi_reset_reason=RESET_REASON_NO_HEATING if action == INTEGRATOR_RESET else None,
                 )
             )
         session.commit()

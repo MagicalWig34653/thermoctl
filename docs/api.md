@@ -184,6 +184,36 @@ anonyme Lebensprüfung.
   `command_failure`. Hängender Messwert, Fensteralarm und Mietermeldung werden nicht gemeldet.
 - Keine Temperaturen, Sollwerte, Zeitpläne.
 
+### `POST /api/v1/control-probe`, `GET /api/v1/control-probe` — Stellprobe (`control.probe`)
+
+Für die Wartung aus der Ferne (der Fleet-Agent, Werkzeug `control_probe` von
+thermoctl-fleet-mcp). Schaltet **einen** gewöhnlichen Ein/Aus-Ausgang für höchstens
+5 Minuten ein; danach entscheidet die Regelung wieder — ohne weiteren Aufruf, auch nach einem
+Neustart. Der Befehl selbst geht im gewöhnlichen Sendezyklus hinaus, mit denselben Riegeln
+und im Schaltprotokoll.
+
+```json
+{"output": 17, "person": "Techniker A", "grant_id": "0123456789abcdef0123456789abcdef"}
+```
+
+Antwort immer `200` (auch bei Ablehnung), ohne Messwerte und ohne Namen:
+
+```json
+{"accepted": true, "rejection": null, "ends_at": "2026-12-04T07:35:00Z"}
+```
+
+- `output`: Nummer des Ausgangs (Geräte-Id), wie sie `GET` unter `outputs` nennt.
+- `rejection`: `trockenlauf`, `unbekannter_ausgang`, `probe_laeuft`, `pause` (10 Minuten
+  nach dem Ende der letzten Probe), `notbetrieb`, `keine_entscheidung`, `bereits_an`,
+  `mindestdauer` (Mindest-Ausschaltdauer noch nicht um oder Mindest-Einschaltdauer länger
+  als die Probe).
+- Start und Ablehnung stehen im Audit-Protokoll der Zone (für den Mieter lesbar), mit
+  Person, Freigabe und Ausgangsnummer.
+
+`GET` liefert `{"outputs": [17, 23], "active_output": 17, "active_until": "…",
+"last_switch": "executed"}`; `last_switch` ist das Ergebnis des EIN der letzten Probe
+(`executed`, `failed`, `suppressed`, `pending`).
+
 ### Steuerung
 
 `GET /api/v1/control` (`zone.read`) liefert den Betriebszustand der Anlage und die
@@ -336,7 +366,7 @@ Weboberfläche (`/ui-api/history.csv`) trägt in der Anlagensicht die Spalte `pi
  "pi_min_on_seconds": 60, "pi_min_off_seconds": 60,
  "pi_surplus_decay_factor": "1.00", "pi_integral_separation_k": "0.0",
  "pi_feedforward_enabled": false, "pi_feedforward_gain": "0.020",
- "pi_feedforward_smoothing_hours": 3}
+ "pi_feedforward_smoothing_hours": 3, "pi_pulse_guard_enabled": false}
 ```
 
 Die `pi_*`-Werte gehören zur **PI-Regelung (Beta)**, seit 0.5.0. `pi_enabled` ist je
@@ -362,7 +392,7 @@ Empfehlung gilt für Aufrufe über REST und MCP, auch wenn dort keine Warnung er
 `pi_surplus_decay_factor` = 0 lässt den Integralanteil zur Ratsche werden: Er kann im
 Messrauschen nur steigen.
 
-Fünf weitere Werte sind Beta-Erweiterungen, deren Vorgaben das bisherige Verhalten lassen:
+Sechs weitere Werte sind Beta-Erweiterungen, deren Vorgaben das bisherige Verhalten lassen:
 
 | Feld | Bereich | Vorgabe | Bedeutung |
 |---|---|---|---|
@@ -371,6 +401,7 @@ Fünf weitere Werte sind Beta-Erweiterungen, deren Vorgaben das bisherige Verhal
 | `pi_feedforward_enabled` | an/aus | aus | Vorsteuerung mit der Außentemperatur. |
 | `pi_feedforward_gain` | 0,005 bis 0,050 je K, Schritt 0,001 | 0,020 | Vorsteuerung = dieser Wert mal (Plan-Sollwert minus geglättete Außentemperatur), begrenzt auf 0 bis 1. |
 | `pi_feedforward_smoothing_hours` | 1 bis 12 h, ganzzahlig | 3 | Fenster des gleitenden Mittels der Außentemperatur. |
+| `pi_pulse_guard_enabled` | an/aus | aus | Impulsschutz: ab 0,1 K über dem Sollwert startet kein Heizimpuls, der Tastgrad gilt je Zyklus statt je Viertelstunde, und ein Impuls startet erst, wenn die geschuldete Heizzeit die Mindest-Einschaltdauer deckt. Aus = bisheriges Verhalten. |
 
 Die Vorsteuerung liest die Außentemperatur der anlagenweiten Außenfühler-Quelle
 (Einstellung „Außenfühler“). Der Plan-Sollwert ist der Sollwert vor der Sonnenabsenkung,

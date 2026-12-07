@@ -1283,11 +1283,14 @@ def test_sensor_failure_upgrade_preserves_installation(
     # `2d9bf13ae586` (SQLite-Raum-IDs, Tabellenumbau von `zone`), dann
     # `e7c1b65a3f29` (lokale und externe Zigbee-Geräte getrennt), dann
     # `ee47c3bf319d` (separate Tabelle für die N−1-Rückfallfreigabe), dann
-    # `f0a4c81d2b95` (Recht `health.read`). Every time the
+    # `f0a4c81d2b95` (Recht `health.read`), dann
+    # `a3e5c7d9f1b2` (Stellprobe: Tabelle und Recht `control.probe`), dann
+    # `b7e2d4a1c9f3` (Kanalart `sensor_humidity`, nur eine Lookup-Zeile), dann
+    # `c4d8e2f6a1b3` (PI-Impulsschutz, eine Zonenspalte). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["f0a4c81d2b95"]
+    assert scripts.get_heads() == ["c4d8e2f6a1b3"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr

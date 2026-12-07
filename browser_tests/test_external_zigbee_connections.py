@@ -21,23 +21,33 @@ def disconnected_server() -> Iterator[LiveServer]:
     # The local socket reserves the port without accepting TCP connections.
     with socket.socket() as reserved:
         reserved.bind(("127.0.0.1", 0))
-        with contextmanager(_live_server)("", extra_env={
-            "THERMOCTL_Z2M_EXTERNAL_HOST": "127.0.0.1",
-            "THERMOCTL_Z2M_EXTERNAL_PORT": str(reserved.getsockname()[1]),
-            "THERMOCTL_Z2M_EXTERNAL_BASE_TOPIC": "wohnung/zigbee",
-            "THERMOCTL_Z2M_EXTERNAL_DEVICES": '["Thermometer"]',
-            "THERMOCTL_Z2M_EXTERNAL_PASSWORD": "browsertest-secret",  # noqa: S105
-        }) as server:
+        with contextmanager(_live_server)(
+            "",
+            extra_env={
+                "THERMOCTL_Z2M_EXTERNAL_HOST": "127.0.0.1",
+                "THERMOCTL_Z2M_EXTERNAL_PORT": str(reserved.getsockname()[1]),
+                "THERMOCTL_Z2M_EXTERNAL_BASE_TOPIC": "wohnung/zigbee",
+                "THERMOCTL_Z2M_EXTERNAL_DEVICES": '["Thermometer"]',
+                "THERMOCTL_Z2M_EXTERNAL_PASSWORD": "browsertest-secret",  # noqa: S105
+            },
+        ) as server:
             with server.session() as db:
                 now = utcnow()
                 process_message(
-                    db, "zigbee2mqtt/Thermometer", b'{"temperature":21}',
-                    base="zigbee2mqtt", received_at=now,
+                    db,
+                    "zigbee2mqtt/Thermometer",
+                    b'{"temperature":21}',
+                    base="zigbee2mqtt",
+                    received_at=now,
                 )
                 process_message(
-                    db, "wohnung/zigbee/Thermometer", b'{"temperature":22}',
-                    base="wohnung/zigbee", received_at=now,
-                    device_names=("Thermometer",), device_prefix="z2m-external/browser/",
+                    db,
+                    "wohnung/zigbee/Thermometer",
+                    b'{"temperature":22}',
+                    base="wohnung/zigbee",
+                    received_at=now,
+                    device_names=("Thermometer",),
+                    device_prefix="z2m-external/browser/",
                 )
                 db.commit()
             yield server
@@ -45,7 +55,10 @@ def disconnected_server() -> Iterator[LiveServer]:
 
 @pytest.mark.parametrize("color_scheme", ["light", "dark"])
 def test_external_broker_outage_in_connections(
-    browser: Browser, disconnected_server: LiveServer, color_scheme: str, tmp_path: Path,
+    browser: Browser,
+    disconnected_server: LiveServer,
+    color_scheme: str,
+    tmp_path: Path,
 ) -> None:
     with browser.new_context(
         base_url=disconnected_server.base_url,
@@ -54,7 +67,9 @@ def test_external_broker_outage_in_connections(
     ) as context:
         page = context.new_page()
         sign_in(
-            page, "/login", disconnected_server.admin_username,
+            page,
+            "/login",
+            disconnected_server.admin_username,
             disconnected_server.admin_password,
         )
         page.goto("/app/system/verbindungen")

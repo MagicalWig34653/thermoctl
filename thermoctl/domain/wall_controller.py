@@ -37,7 +37,7 @@ from thermoctl.db.models.lookup import ControllerCommand, DeviceCapability, Devi
 from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.measurement_clock import not_in_future
-from thermoctl.domain.remote_control import boost, set_setpoint
+from thermoctl.domain.remote_control import RemoteControlError, boost, set_setpoint
 from thermoctl.domain.schedule import resolved_setpoint
 from thermoctl.domain.zones import set_operating_mode
 
@@ -259,8 +259,19 @@ def execute_action(
         )
         return []
 
+    done: list[Zone] = []
     for zone in zones:
-        _apply_to_zone(session, zone, command.code, binding.step_k, now, source)
+        try:
+            _apply_to_zone(session, zone, command.code, binding.step_k, now, source)
+        except RemoteControlError as exc:
+            # Gesperrt (`adjustment_lock`: Aus, Notbetrieb). Kein Fehler des Geräts, und eine
+            # Ausnahme risse die ganze Nachricht mit ihren Messwerten mit.
+            log.info(
+                "Tastendruck in gesperrter Zone verworfen",
+                extra={"geraet": device.display_name, "zone_id": zone.id, "grund": str(exc)},
+            )
+            continue
+        done.append(zone)
         log.info(
             "Tastendruck ausgeführt",
             extra={
@@ -270,7 +281,7 @@ def execute_action(
                 "zone_id": zone.id,
             },
         )
-    return [zone.name for zone in zones]
+    return [zone.name for zone in done]
 
 
 def _apply_to_zone(

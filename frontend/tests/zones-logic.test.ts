@@ -45,7 +45,8 @@ test('validateRoomValues: nennt das erste fehlerhafte Feld in Formularreihenfolg
   assert.equal(field({ sort_order: '1,5' }), 'sort_order');
   assert.equal(field({ sort_order: '' }), 'sort_order');
   assert.equal(field({ sort_order: String(2 ** 31) }), 'sort_order');
-  assert.equal(field({ name: '', display_name: '' }), 'name');
+  // Seit U23 steht der Anzeigename zuerst im Formular; beide leer: die Meldung kommt am ersten Feld (B4).
+  assert.equal(field({ name: '', display_name: '' }), 'display_name');
 });
 
 test('validateRoomValues: Grenzen sind erlaubt', () => {
@@ -92,13 +93,34 @@ test('impactLines: nur Posten mit Inhalt, impactTotal zählt sie zusammen', () =
     [
       [12, 'Schaltpunkte im Wochenplan'],
       [3, 'Temperaturen je Modus'],
-      [400, 'Aufgezeichnete Regelentscheidungen'],
+      [400, 'aufgezeichnete Regelentscheidungen'],
     ],
   );
   assert.equal(impactTotal(impact), 415);
   const empty = { ...impact, schedule_points: 0, setpoints: 0, shadow_decisions: 0 };
   assert.deepEqual(impactLines(empty), []);
   assert.equal(impactTotal(empty), 0);
+});
+
+test('impactLines: bei genau einem Posten steht die Einzahl', () => {
+  const one: DeleteImpact = {
+    ...impact,
+    schedule_points: 1,
+    devices: 1,
+    setpoints: 1,
+    overrides: 1,
+    shadow_decisions: 1,
+  };
+  assert.deepEqual(
+    impactLines(one).map((l) => [l.count, l.label]),
+    [
+      [1, 'Schaltpunkt im Wochenplan'],
+      [1, 'Gerätezuordnung'],
+      [1, 'Temperatur je Modus'],
+      [1, 'Übersteuerung'],
+      [1, 'aufgezeichnete Regelentscheidung'],
+    ],
+  );
 });
 
 test('noteRemaining: zählt Zeichen, nicht Bytes, und wird nie negativ', () => {

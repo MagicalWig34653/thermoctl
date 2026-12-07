@@ -7,6 +7,7 @@ from thermoctl.domain.token_presets import (
     PRESETS,
     READ_ONLY,
     READ_WRITE,
+    TENANT,
     preset_permissions,
 )
 
@@ -25,8 +26,8 @@ def test_read_write_is_read_only_plus_the_writing_mcp_permissions() -> None:
     }
 
 
-def test_the_preset_table_names_both_presets() -> None:
-    assert PRESETS == {"read_only": READ_ONLY, "read_write": READ_WRITE}
+def test_the_preset_table_names_all_presets() -> None:
+    assert PRESETS == {"read_only": READ_ONLY, "read_write": READ_WRITE, "tenant": TENANT}
 
 
 @pytest.mark.parametrize(
@@ -63,7 +64,7 @@ def test_control_disarm_is_a_plant_wide_permission_in_the_list() -> None:
     assert len(entry) == 1
     assert entry[0][2] is False
     # Neue Rechte stehen am Ende der Liste (siehe Kommentar in lookup.py).
-    assert PERMISSIONS[-2][0] == "control.disarm"
+    assert PERMISSIONS[-3][0] == "control.disarm"
 
 
 def test_control_disarm_sits_in_the_plant_operation_area() -> None:

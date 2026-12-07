@@ -33,6 +33,7 @@ export function parameters(over: Partial<RoomParameters> = {}): RoomParameters {
       surplus_decay_factor: '1.00',
       integral_separation_k: '0.00',
       feedforward_enabled: false,
+      pulse_guard_enabled: false,
       feedforward_gain: '0.02',
       feedforward_smoothing_hours: 3,
       eligible: true,

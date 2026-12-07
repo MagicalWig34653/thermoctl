@@ -61,6 +61,7 @@ Für die folgenden Reglerparameter hat die Bridge in allen drei Plattformen **ke
 | PI-Abbau bei Überschuss (Beta) (`pi_surplus_decay_factor`) | — | nicht möglich | nicht möglich | nicht möglich |
 | PI-Integraltrennung (Beta) (`pi_integral_separation_k`) | — | nicht möglich | nicht möglich | nicht möglich |
 | PI-Vorsteuerung Außentemperatur (Beta) eingeschaltet (`pi_feedforward_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |
+| PI-Impulsschutz eingeschaltet (`pi_pulse_guard_enabled`) | — | nicht möglich | nicht möglich | nicht möglich |
 | PI-Vorsteuerung Faktor (Beta) (`pi_feedforward_gain`) | — | nicht möglich | nicht möglich | nicht möglich |
 | PI-Vorsteuerung Glättung (Beta) (`pi_feedforward_smoothing_hours`) | — | nicht möglich | nicht möglich | nicht möglich |
 

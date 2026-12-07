@@ -158,6 +158,8 @@ class WriteControlParameters(BaseModel):
         default=Decimal("0.0"), ge=0, description=_range("pi_integral_separation_k")
     )
     pi_feedforward_enabled: bool = False
+    # Impulsschutz (Karte 87E5B330), ab Werk aus wie die Erweiterungen oben.
+    pi_pulse_guard_enabled: bool = False
     pi_feedforward_gain: Decimal = Field(
         default=Decimal("0.020"), ge=0, description=_range("pi_feedforward_gain")
     )
@@ -206,6 +208,36 @@ class HealthResponse(BaseModel):
     control: HealthControl
     devices: HealthDevices
     open_faults: list[HealthFault]
+
+
+class ControlProbeRequest(BaseModel):
+    """Stellprobe aus der Ferne (Karte E5305D78). `output` is the number from
+    `GET /api/v1/control-probe`; `person` and `grant_id` come from the signed fleet
+    maintenance grant the agent checked, and go into the audit log only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    output: int = Field(ge=1)
+    person: str = Field(min_length=1, max_length=255, pattern=r"^[^\x00-\x1f\x7f-\x9f]+$")
+    grant_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
+class ControlProbeResponse(BaseModel):
+    """Whether the probe was admitted -- never a reading."""
+
+    accepted: bool
+    rejection: str | None
+    ends_at: datetime | None
+
+
+class ControlProbeStatusResponse(BaseModel):
+    """Output numbers and the latest probe -- never a reading or a name.
+    `last_switch`: executed | failed | suppressed | pending (not tried yet)."""
+
+    outputs: list[int]
+    active_output: int | None
+    active_until: datetime | None
+    last_switch: str | None
 
 
 class DeviceResponse(BaseModel):

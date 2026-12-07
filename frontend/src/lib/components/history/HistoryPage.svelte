@@ -5,6 +5,7 @@
   import { ALL_ZONES, periodFromSearch, resolveHistoryZone, withZoneChoice } from '$lib/preselect';
   import { historyWording } from '$lib/history/wording';
   import Notice from '$lib/components/rooms/Notice.svelte';
+  import NoRooms from '$lib/components/states/NoRooms.svelte';
   import HeatingTime from './HeatingTime.svelte';
   import HistoryChart from './HistoryChart.svelte';
 
@@ -55,7 +56,7 @@
 {/if}
 
 {#if zones.length === 0}
-  <p class="text-muted-foreground">Für dein Konto sind keine Räume sichtbar.</p>
+  <NoRooms where="verlauf" />
 {:else}
   <div class="mb-4 flex flex-wrap items-center gap-3">
     {#if zones.length > 1}

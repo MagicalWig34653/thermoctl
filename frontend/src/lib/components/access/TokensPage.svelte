@@ -175,7 +175,7 @@
         {#each presetNames as p (p)}
           <label class="flex min-h-10 items-start gap-2 text-sm">
             <input type="radio" class="mt-0.5 size-5" name="mode" value={p} bind:group={mode} />
-            <span>{presetLabel(p)}<span class="text-muted-foreground"> · {tokens.data?.presets[p]?.length ?? 0} Rechte</span></span>
+            <span>{presetLabel(p)}<span class="text-muted-foreground">{' · '}{tokens.data?.presets[p]?.length ?? 0} Rechte</span></span>
           </label>
         {/each}
         <label class="flex min-h-10 items-start gap-2 text-sm">
@@ -207,7 +207,7 @@
     {#if actions.notice?.where === 'edit'}<Notice tone={actions.notice.tone}>{actions.notice.text}</Notice>{/if}
     <Dialog.Footer>
       <Button variant="outline" onclick={() => (editOpen = false)}>Abbrechen</Button>
-      <Button disabled={actions.busy} onclick={saveEdit}>Speichern</Button>
+      <Button aria-label={`Speichern: Rechte von ${editTarget?.name}`} disabled={actions.busy} onclick={saveEdit}>Speichern</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

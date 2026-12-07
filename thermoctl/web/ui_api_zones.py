@@ -62,7 +62,7 @@ router = APIRouter(
     route_class=_RoomsRoute,
 )
 
-Sess = Annotated[Session, Depends(get_session)]
+Sess = Annotated[Session, Depends(get_session, scope="function")]
 Prin = Annotated[Principal, Depends(current_principal)]
 
 NAME_LIMIT = 64
@@ -89,17 +89,6 @@ class RoomFormOptionsOut(BaseModel):
     display_name_limit: int
     #: `null` beim Anlegen.
     room: RoomFormOut | None
-
-
-class RoomOrderOut(BaseModel):
-    id: int
-    sort_order: int
-
-
-class RoomOrdersOut(BaseModel):
-    """Sortierwert je sichtbarem Raum, in der Reihenfolge der Räume-Liste."""
-
-    rooms: list[RoomOrderOut]
 
 
 class DeleteImpactOut(BaseModel):
@@ -276,17 +265,6 @@ def room_form(
         name_limit=NAME_LIMIT,
         display_name_limit=DISPLAY_NAME_LIMIT,
         room=_room_form(zone) if zone is not None else None,
-    )
-
-
-@router.get("/room-orders")
-def room_orders(principal: Prin, session: Sess) -> RoomOrdersOut:
-    """Sortierwert der sichtbaren Räume (Anlagensicht, `zone.read`) für die Räume-Liste."""
-    return RoomOrdersOut(
-        rooms=[
-            RoomOrderOut(id=zone.id, sort_order=zone.sort_order)
-            for zone in visible_zones(session, principal, "zone.read")
-        ]
     )
 
 
