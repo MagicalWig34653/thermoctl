@@ -46,7 +46,7 @@
 </script>
 
 <OpsPage title="Verbindungen" description="Welche Schnittstellen der Dienst nutzt, ob sie erreichbar sind und woher ihre Einstellungen kommen. Die Werte stehen in der Umgebung des Servers und werden hier nur angezeigt.">
-  <LoadGate loaded={data !== null} {loading} {failure} onretry={load}>
+  <LoadGate loaded={data !== null} {loading} {failure} onretry={load} cards>
     {#if data}
       <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="interfaces">
         {#each data.interfaces as item (item.key)}
@@ -107,6 +107,7 @@
       {/if}
     {/if}
   </LoadGate>
-  <!-- Eigener Ladezustand: ein Fehler der Bridge-Abfrage verdeckt die übrigen Verbindungen nicht. -->
-  <MatterSection {client} />
+  <!-- Eigener Ladezustand: ein Fehler der Bridge-Abfrage verdeckt die übrigen Verbindungen nicht.
+       Er lädt sofort, zeigt sich aber erst unter den fertigen Karten, sonst springt er nach unten. -->
+  <div class={loading && !data ? 'hidden' : 'contents'}><MatterSection {client} /></div>
 </OpsPage>

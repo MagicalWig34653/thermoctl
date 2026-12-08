@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-08 · Gegen Layout-Sprünge: Wissen vor dem ersten Bild, Platzhalter im Raster der Seite (U29, U30)
+
+Entscheidung: (1) `/ui-api/bootstrap` nennt `control_armed`; der Verlauf zeigt das Probebetrieb-Band damit
+sofort und nur, wenn es Räume gibt. Jede Verlaufsantwort nennt den Wert erneut und hat Vorrang. (2)
+`LoadingState cards` ist die Ladeansicht für Seiten mit Karten im zweispaltigen Raster (bisher nur
+Verbindungen); der Matter-Kasten lädt sofort, erscheint aber erst unter den fertigen Karten.
+Grund: Ein Band oder Kasten, der nach dem ersten Bild dazukommt, verschiebt Bedienelemente. Platz
+reservieren hätte im scharfen Betrieb eine Lücke gelassen, das Band unter die Auswahl zu setzen die Diagramme
+trotzdem verschoben. Weil der Wert vom App-Start veralten kann, holt der Verlauf beim Öffnen nur die Freigabe still
+neu (`session.refreshArmed`), auch wenn kein Diagramm lädt (Befund des Gegenlesens). `control_armed` bekommt
+jedes angemeldete Konto: ein Ja/Nein ohne Schreibwirkung. Test: `browser_tests/test_layout_jumps.py` (nur lokal).
+
 ## 2026-12-07 · Zustände, Restlücken U20/U22 (Karten 8DD3C1C3, 012DCF74)
 
 Entscheidung: Die Bausteine vom 2026-12-06 bleiben, vier Stellen daneben sind nachgezogen. (1) Eine Antwort ohne
