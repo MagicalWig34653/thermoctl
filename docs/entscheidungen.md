@@ -11,6 +11,16 @@ Grund: Beide Menüpunkte meinen eine andere Seite (Soll U28 der UX-Prüfung Teil
 verliert sonst den Fokus an `body` (U31); weil der rote Fehlerrahmen den Fokusrahmen überdeckt,
 hat das Passwortfeld denselben deckenden 2-px-Umriss wie die Räume-Liste. Test: `browser_tests/test_login_focus_room_loading.py` (nur lokal).
 
+## 2026-12-08 · Verbindungen: Platzhalter in Kartenhöhe, gemerkt je Fensterbreite (U30, Nachforderung)
+
+Entscheidung: `LoadingState cards` bekommt eine Höhe je Platzhalter (`lib/operations/card-heights.ts`). Nach
+dem Laden merkt sich der Browser nur die gemessenen Kartenhöhen je Fensterbreite (`localStorage`, nur Zahlen);
+beim ersten Besuch gelten die Höhen einer frischen Anlage bei 390 bzw. 1280 px.
+Grund: Die Kartenhöhe folgt aus Einrichtung und Textumbruch (170 bis 640 px) und steht erst mit der Antwort
+fest; feste 224 px ließen die Kästen auf das Doppelte wachsen (Abnahme f-0c0ce807). Texte der Karten im
+Frontend zu doppeln wurde verworfen. Grenze: Beim ersten Besuch einer anders eingerichteten Anlage oder in
+anderer Breite weichen die Höhen ab.
+
 ## 2026-12-08 · Gegen Layout-Sprünge: Wissen vor dem ersten Bild, Platzhalter im Raster der Seite (U29, U30)
 
 Entscheidung: (1) `/ui-api/bootstrap` nennt `control_armed`; der Verlauf zeigt das Probebetrieb-Band damit
@@ -34,7 +44,7 @@ Ausgang“ einer Änderung (`toFailure(…, 'read')`).
 Nachforderung Abnahme f-6d8102f2: Nach einem Schreibaufruf gilt eine unlesbare Antwort als unklarer Ausgang
 (`UNREADABLE_WRITE_TEXT`, Kiosk ohne „Serverfehler 200“). „Neu laden“ der Gerätekarte steht nur, wo es etwas
 auffrischt: nicht im Ladefehler (dort „Erneut versuchen“) und nicht im Datenfluss.
-Gegenlesen: Ein unklarer Ausgang (keine oder keine lesbare Antwort) steht als `unclear` am Fehler aus `toFailure`; Raum-, Geräte- und Zugangsseiten lesen dann neu, und das Teil-Speichern meldet „unklar“ statt „nicht“. Offen: Der 5xx-Text rät auch nach Schreibaufrufen zum neuen Versuch (Wortlaut vom 2026-12-06).
+Gegenlesen: Ein unklarer Ausgang (keine oder keine lesbare Antwort) steht als `unclear` am Fehler aus `toFailure`; Raum-, Geräte- und Zugangsseiten lesen dann neu, und das Teil-Speichern meldet „unklar“ statt „nicht“. Raum anlegen/bearbeiten mit unklarem Ausgang: Der Dialog fordert keine Prüfung, die er selbst verdeckt. Er liest neu, schließt und die Seite zeigt den Hinweis über dem Stand; nur wenn das Lesen scheitert, bleibt er mit der Eingabe offen. Kein automatisches Urteil „angelegt/nicht angelegt“ (Anzeigenamen sind nicht eindeutig, der Server kann noch arbeiten). Ein offline gar nicht gesendeter Aufruf ist nicht unklar. Nach unklarem Ausgang schickt derselbe Dialog beim nächsten Speichern die damals gesendeten Felder erneut mit (auch bei Rücknahme), aber keine anderen; „neu geladen“ gilt erst, wenn die jüngste Lesung angekommen ist. Offen: Der 5xx-Text rät auch nach Schreibaufrufen zum neuen Versuch (Wortlaut vom 2026-12-06).
 Grund: U20 und U22 waren laut Abgleich erledigt, eine Probe an der laufenden App fand diese Reste.
 
 ## 2026-12-07 · Sitzungs-Zeitstempel darf keinen Seitenaufruf scheitern lassen (Karte 9F3B53F3)
@@ -228,7 +238,6 @@ dazwischen festgeschrieben hat; Warten (`busy_timeout`) ändert den veralteten L
 andere Verbindungen warten; Auswirkung auf alle Endpunkte nicht abgesehen) und ein dritter Versuch
 (unterscheidet sich vom zweiten nicht). Wortwahl: die Meldungen der Temperaturprüfung sagen
 „Temperatur“, wie die Karte „Temperaturen je Modus“.
-
 
 ## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
 
@@ -576,7 +585,6 @@ Grund: Abnahme f-ee034ed9 (B1–B5). Nicht umgestellt: die rund 20 eigenen „�
 Gegenstand (z. B. „Räume werden geladen …“) und der „Neu laden“ der Seitenhülle (`Lazy`), weil sie etwas
 anderes meinen.
 
-
 ## 2026-12-06 · Zustände, zweite Nachforderung (Abnahme Runde 2, B8–B13)
 
 Entscheidung: (1) „Ersten Raum anlegen“, der Satz „Mit „Raum anlegen“ legst du den ersten an“, der Knopf
@@ -590,7 +598,6 @@ eigene Meldung“; eigene deutsche Meldungen des Servers bleiben. (5) Raumliste 
 Grund: Abnahme f-ee034ed9 Runde 2. Bilder: die Reihe `nf-b3-anlegedialog-*` entfällt, weil sie vor und nach
 praktisch gleich aussah; B13 zeigt den sichtbaren Unterschied (Adresse vor/nach dem Schließen). Weitere der
 rund 12 Dateien mit eigenen Lade-/Fehlerblöcken sind nicht umgestellt.
-
 
 ## 2026-12-07 · Regelweg: Kopien zusammengeführt (Pflegekarte 7D71550E)
 

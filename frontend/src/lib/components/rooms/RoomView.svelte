@@ -39,6 +39,7 @@
   import ReportCard from '$lib/components/zones/ReportCard.svelte';
   import RoomDeleteDialog from '$lib/components/zones/RoomDeleteDialog.svelte';
   import RoomFormDialog from '$lib/components/zones/RoomFormDialog.svelte';
+  import { unconfirmedRoomText } from '$lib/zones/logic';
 
   let { id }: { id: number } = $props();
   const { api, prefix, router, session } = useApp();
@@ -231,6 +232,14 @@
   let editOpen = $state(false);
   let deleteOpen = $state(false);
   let roomNotice = $state<string | null>(null);
+  let unconfirmed = $state<string | null>(null);
+
+  async function rereadAfterUnclear(name: string, created: boolean) {
+    if (!(await page.refresh())) return false;
+    roomNotice = null;
+    unconfirmed = unconfirmedRoomText(name, created);
+    return true;
+  }
 
   // Verlauf des Raums: derselbe Baustein wie unter Auswertung, Raum fest, Zeitraum wählbar.
   let historyPeriod = $state<PeriodId>('24h');
@@ -286,8 +295,8 @@
     {/if}
     {#if ui.operatingMode.show}
       <span class="ml-auto flex gap-2">
-        <Button variant="outline" onclick={() => { roomNotice = null; editOpen = true; }} data-testid="room-edit"><Pencil aria-hidden="true" />Bearbeiten</Button>
-        <Button variant="outline" onclick={() => { roomNotice = null; deleteOpen = true; }} data-testid="room-delete"><Trash2 aria-hidden="true" />Löschen</Button>
+        <Button variant="outline" onclick={() => { roomNotice = unconfirmed = null; editOpen = true; }} data-testid="room-edit"><Pencil aria-hidden="true" />Bearbeiten</Button>
+        <Button variant="outline" onclick={() => { roomNotice = unconfirmed = null; deleteOpen = true; }} data-testid="room-delete"><Trash2 aria-hidden="true" />Löschen</Button>
       </span>
     {/if}
   </header>
@@ -301,6 +310,7 @@
   {/if}
 
   {#if roomNotice}<div class="mb-4"><Notice tone="success">{roomNotice}</Notice></div>{/if}
+  {#if unconfirmed}<div class="mb-4"><Notice tone="warn">{unconfirmed}</Notice></div>{/if}
 
   {#if page.failure}
     <div class="mb-4"><Notice tone="warn">Aktualisieren fehlgeschlagen: {page.failure.message} Angezeigt ist der letzte bekannte Stand.</Notice></div>
@@ -614,6 +624,7 @@
   <RoomFormDialog
     bind:open={editOpen}
     zoneId={room.id}
+    onunclear={rereadAfterUnclear}
     ondone={(saved) => {
       roomNotice = `Raum „${saved.display_name}“ gespeichert.`;
       void page.refresh();

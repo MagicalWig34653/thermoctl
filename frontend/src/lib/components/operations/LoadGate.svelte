@@ -12,8 +12,8 @@
     failure,
     onretry,
     children,
-    cards = false,
-  }: { loaded: boolean; loading: boolean; failure: OpsFailure | null; onretry: () => void; children: Snippet; cards?: boolean } = $props();
+    cards,
+  }: { loaded: boolean; loading: boolean; failure: OpsFailure | null; onretry: () => void; children: Snippet; cards?: number[] } = $props();
 </script>
 
 {#if loaded}

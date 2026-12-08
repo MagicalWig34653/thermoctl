@@ -154,3 +154,58 @@ def test_history_corrects_an_outdated_dry_run_notice_without_any_chart(
     page.goto(f"{server.base_url}/app/auswertung/verlauf")
     expect(page.get_by_test_id("history-room")).to_be_visible()
     expect(page.get_by_test_id("history-dry-run")).to_have_count(0)
+
+
+# Oberkante und Höhe jeder Karte (Platzhalter oder fertig), von der Liste aus gemessen.
+CARD_BOXES = "els => els.map((e) => [e.offsetTop, e.offsetHeight])"
+
+
+def _loading_and_loaded(page: Page, server: LiveServer) -> tuple[list[list[int]], ...]:
+    held = _hold(page, "**/ui-api/interfaces")
+    page.goto(f"{server.base_url}/app/system/verbindungen")
+    expect(page.get_by_test_id("loading-cards")).to_be_visible()
+    page.wait_for_timeout(300)
+    loading = page.locator("[data-testid=loading-cards] > li").evaluate_all(CARD_BOXES)
+    held[0].fallback()
+    expect(page.get_by_test_id("interfaces")).to_be_visible()
+    page.wait_for_timeout(300)
+    loaded = page.locator("[data-testid=interfaces] > li").evaluate_all(CARD_BOXES)
+    page.unroute("**/ui-api/interfaces")
+    return loading, loaded
+
+
+def _assert_same_boxes(loading: list[list[int]], loaded: list[list[int]]) -> None:
+    assert len(loading) == len(loaded)
+    off = [(i, a, b) for i, (a, b) in enumerate(zip(loading, loaded, strict=True))
+           if abs(a[0] - b[0]) > 2 or abs(a[1] - b[1]) > 2]
+    assert not off, f"(Karte, [oben, hoch] beim Laden, fertig): {off}"
+
+
+@pytest.mark.parametrize("size", SIZES, ids=IDS)
+def test_connections_placeholders_have_card_size_on_first_visit(
+    page: Page, server: LiveServer, size: ViewportSize
+) -> None:
+    _open(page, server, size)
+    _assert_same_boxes(*_loading_and_loaded(page, server))
+
+
+@pytest.mark.parametrize("size", SIZES, ids=IDS)
+def test_connections_placeholders_follow_this_plant_on_the_next_visit(
+    page: Page, server: LiveServer, size: ViewportSize
+) -> None:
+    """Andere Einrichtung, andere Kartenhöhen: ab dem zweiten Besuch passen die Platzhalter."""
+    _open(page, server, size)
+
+    def longer(route: Route) -> None:
+        body = route.fetch().json()
+        body["interfaces"][0]["hint"] = "Ein zusätzlicher Hinweis dieser Anlage. " * 6
+        body["interfaces"] = body["interfaces"][:-1]
+        route.fulfill(json=body)
+
+    page.route("**/ui-api/interfaces", longer)
+    page.goto(f"{server.base_url}/app/system/verbindungen")
+    expect(page.get_by_test_id("interfaces")).to_be_visible()
+    page.wait_for_timeout(300)
+    page.unroute("**/ui-api/interfaces")
+    page.route("**/ui-api/interfaces", longer)
+    _assert_same_boxes(*_loading_and_loaded(page, server))

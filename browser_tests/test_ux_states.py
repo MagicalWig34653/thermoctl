@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from contextlib import closing
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, expect
+from playwright.sync_api import Browser, Page, Request, Route, expect
 from sqlalchemy import delete, select
 
 from browser_tests.conftest import LiveServer
@@ -459,19 +459,186 @@ def test_device_map_error_has_exactly_one_reload_button(
     )
 
 
-def test_unreadable_answer_after_saving_does_not_ask_to_save_again(admin_page: Page) -> None:
+def _create_with_unreadable_answer(page: Page, name: str, via_button: bool = False) -> None:
+    # Der Testserver läuft für alle Fälle weiter: jeder braucht seinen eigenen Raumnamen.
+    if via_button:
+        page.goto("/app/uebersicht/raeume")
+        page.get_by_test_id("room-create").click()
+    else:
+        page.goto("/app/uebersicht/raeume?neu=1")
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Anzeigename").fill(name)
+    dialog.get_by_label("Technischer Name").fill(name.lower())
+    dialog.get_by_role("button", name="Raum anlegen").click()
+
+
+def _create_with_unreadable_answer_here(page: Page, name: str) -> None:
+    page.get_by_test_id("room-create").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Anzeigename").fill(name)
+    dialog.get_by_label("Technischer Name").fill(name.lower())
+    dialog.get_by_role("button", name="Raum anlegen").click()
+
+
+def _unreadable(route: Route) -> None:
+    if route.request.method == "GET":
+        route.continue_()
+    else:
+        route.fetch()  # Der Server führt die Änderung aus, nur die Antwort geht verloren.
+        route.fulfill(status=200, content_type="text/html", body="<html></html>")
+
+
+def test_unreadable_answer_after_creating_shows_the_reread_room_list(admin_page: Page) -> None:
+    admin_page.route("**/ui-api/**", _unreadable)
+    _create_with_unreadable_answer(admin_page, "Neuraum")
+    expect(admin_page.get_by_role("dialog")).to_have_count(0)
+    expect(admin_page.get_by_text("Steht der Raum unten, ist er angelegt")).to_be_visible()
+    expect(admin_page.get_by_role("main").get_by_text("Neuraum", exact=True)).to_be_visible()
+
+
+def test_unreadable_answer_after_editing_closes_and_rereads(admin_page: Page) -> None:
+    _create_with_unreadable_answer(admin_page, "Altraum")
+    admin_page.get_by_role("button", name="Raum Altraum bearbeiten").click()
+    dialog = admin_page.get_by_role("dialog")
+    dialog.get_by_label("Anzeigename").fill("Umbenannt")
+    admin_page.route("**/ui-api/**", _unreadable)
+    dialog.get_by_role("button", name="Speichern").click()
+    expect(admin_page.get_by_role("dialog")).to_have_count(0)
+    expect(admin_page.get_by_text("hat der Server nicht bestätigt")).to_be_visible()
+    expect(admin_page.get_by_role("main").get_by_text("Umbenannt", exact=True)).to_be_visible()
+
+
+def test_unreadable_answer_after_editing_on_the_room_page_rereads_it(admin_page: Page) -> None:
+    _create_with_unreadable_answer(admin_page, "Seitenraum")
+    admin_page.get_by_role("main").get_by_role("link", name="Seitenraum").click()
+    admin_page.get_by_test_id("room-edit").click()
+    dialog = admin_page.get_by_role("dialog")
+    dialog.get_by_label("Anzeigename").fill("Seitenraum neu")
+    admin_page.route("**/ui-api/**", _unreadable)
+    dialog.get_by_role("button", name="Speichern").click()
+    expect(admin_page.get_by_role("dialog")).to_have_count(0)
+    expect(admin_page.get_by_text("hat der Server nicht bestätigt")).to_be_visible()
+    expect(admin_page.get_by_role("heading", level=1, name="Seitenraum neu")).to_be_visible()
+
+
+def test_saving_the_old_value_again_after_an_unclear_outcome_is_sent(admin_page: Page) -> None:
+    _create_with_unreadable_answer(admin_page, "Ruecknahme")
+    writes: list[str] = []
+    down = {"on": False}
+
+    def answer(route: Route) -> None:
+        if route.request.method != "GET":
+            writes.append(route.request.method)
+            if len(writes) > 1:
+                route.continue_()
+                return
+            down["on"] = True
+            _unreadable(route)
+        elif down["on"] and route.request.url.endswith("/ui-api/rooms"):
+            route.fulfill(status=500, body="x")
+        else:
+            route.continue_()
+
+    admin_page.get_by_role("button", name="Raum Ruecknahme bearbeiten").click()
+    dialog = admin_page.get_by_role("dialog")
+    dialog.get_by_label("Anzeigename").fill("Ruecknahme neu")
+    admin_page.route("**/ui-api/**", answer)
+    dialog.get_by_role("button", name="Speichern").click()
+    expect(dialog.get_by_role("alert")).to_contain_text("unklar")
+    down["on"] = False
+    dialog.get_by_label("Anzeigename").fill("Ruecknahme")
+    dialog.get_by_role("button", name="Speichern").click()
+    expect(admin_page.get_by_role("dialog")).to_have_count(0)
+    assert len(writes) == 2
+
+
+def test_late_unclear_answer_does_not_land_in_the_next_dialog(admin_page: Page) -> None:
+    held: list[Route] = []
+
     def answer(route: Route) -> None:
         if route.request.method == "GET":
             route.continue_()
         else:
-            route.fulfill(status=200, content_type="text/html", body="<html></html>")
+            held.append(route)
 
     admin_page.route("**/ui-api/**", answer)
-    admin_page.goto("/app/uebersicht/raeume?neu=1")
+    _create_with_unreadable_answer(admin_page, "Spaetraum", via_button=True)
     dialog = admin_page.get_by_role("dialog")
-    dialog.get_by_label("Anzeigename").fill("Unklarraum")
-    dialog.get_by_label("Technischer Name").fill("unklarraum")
-    dialog.get_by_role("button", name="Raum anlegen").click()
-    expect(dialog).to_contain_text("nicht lesbar")
-    expect(dialog).to_contain_text("ist unklar")
-    expect(dialog).not_to_contain_text("noch einmal")
+    dialog.get_by_role("button", name="Abbrechen").click()
+    expect(dialog).to_have_count(0)
+    admin_page.get_by_test_id("room-create").click()
+    dialog.get_by_label("Anzeigename").fill("Zweiter")
+    _unreadable(held[0])
+    # Der Hinweis zum ersten Raum erscheint auf der Seite, der zweite Dialog bleibt unberührt.
+    expect(admin_page.get_by_text("ob „Spaetraum“ angelegt wurde")).to_be_attached()
+    expect(dialog.get_by_label("Anzeigename")).to_have_value("Zweiter")
+    expect(dialog.get_by_role("alert")).to_have_count(0)
+
+
+def test_reread_notice_waits_for_the_newest_list_and_reads_once(admin_page: Page) -> None:
+    held: list[Route] = []
+    reads: list[str] = []
+    sent = {"on": False}
+
+    def answer(route: Route) -> None:
+        if route.request.method != "GET":
+            sent["on"] = True
+            _unreadable(route)
+        elif sent["on"] and route.request.url.endswith("/ui-api/rooms"):
+            held.append(route)
+        else:
+            route.continue_()
+
+    admin_page.route("**/ui-api/**", answer)
+    _create_with_unreadable_answer(admin_page, "Warteraum", via_button=True)
+    dialog = admin_page.get_by_role("dialog")
+    dialog.get_by_role("button", name="Abbrechen").click()
+    expect(dialog).to_have_count(0)
+    admin_page.wait_for_timeout(500)
+    assert len(held) == 2
+    held[0].continue_()
+    admin_page.wait_for_timeout(500)
+    expect(admin_page.get_by_text("Die Raumliste ist neu geladen")).to_have_count(0)
+    held[1].continue_()
+    expect(admin_page.get_by_text("Die Raumliste ist neu geladen")).to_be_visible()
+    expect(admin_page.get_by_role("main").get_by_text("Warteraum", exact=True)).to_be_visible()
+
+    admin_page.unroute("**/ui-api/**")
+    admin_page.route("**/ui-api/**", _unreadable)
+
+    def count(request: Request) -> None:
+        if request.method == "GET" and request.url.endswith("/ui-api/rooms"):
+            reads.append(request.url)
+
+    admin_page.on("request", count)
+    _create_with_unreadable_answer_here(admin_page, "Einmalraum")
+    expect(admin_page.get_by_role("dialog")).to_have_count(0)
+    admin_page.wait_for_timeout(500)
+    assert len(reads) == 1
+
+
+def test_unreadable_answer_keeps_the_input_while_the_list_cannot_be_read(
+    admin_page: Page,
+) -> None:
+    down = {"on": False}
+
+    def answer(route: Route) -> None:
+        if route.request.method != "GET":
+            down["on"] = True
+            _unreadable(route)
+        elif down["on"] and route.request.url.endswith("/ui-api/rooms"):
+            route.fulfill(status=500, body="x")
+        else:
+            route.continue_()
+
+    admin_page.route("**/ui-api/**", answer)
+    _create_with_unreadable_answer(admin_page, "Stauraum", via_button=True)
+    dialog = admin_page.get_by_role("dialog")
+    notice = dialog.get_by_role("alert")
+    expect(notice).to_contain_text("nicht lesbar")
+    expect(notice).to_contain_text("unklar")
+    expect(notice).not_to_contain_text("noch einmal")
+    expect(dialog.get_by_label("Anzeigename")).to_have_value("Stauraum")
+    down["on"] = False
+    dialog.get_by_role("button", name="Abbrechen").click()
+    expect(admin_page.get_by_role("main").get_by_text("Stauraum", exact=True)).to_be_visible()
