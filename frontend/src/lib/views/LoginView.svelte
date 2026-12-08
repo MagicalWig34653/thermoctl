@@ -131,6 +131,7 @@
         <Input
           id="login-password"
           bind:ref={passwordField}
+          class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink focus-visible:outline-solid"
           name="password"
           type="password"
           autocomplete="current-password"

@@ -53,6 +53,9 @@ def test_wrong_password_returns_focus_to_password_field(
     expect(page.get_by_role("alert")).to_be_visible()
     expect(password).to_be_focused()
     expect(password).to_have_value("")
+    # Der rote Fehlerrahmen überdeckt den üblichen Fokusrahmen: es braucht einen eigenen Umriss.
+    expect(password).to_have_css("outline-style", "solid")
+    expect(password).to_have_css("outline-width", "2px")
     # Direkt weitertippen und mit Enter anmelden, ohne vorher irgendwohin zu klicken.
     page.keyboard.type(server.admin_password)
     page.keyboard.press("Enter")

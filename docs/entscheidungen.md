@@ -8,7 +8,8 @@ Entscheidung: (1) Auf `/raeume/<id>` ist im Seitenmenü kein Punkt hervorgehoben
 „Räume“); Gruppe bleibt aufgeklappt, Brotkrumen und Zurück-Link bleiben. Beim Laden steht „Raum“ als `h1`.
 (2) Nach einem abgelehnten Passwort geht der Fokus ins geleerte Passwortfeld.
 Grund: Beide Menüpunkte meinen eine andere Seite (Soll U28 der UX-Prüfung Teil 3). Der gesperrte Knopf
-verliert sonst den Fokus an `body` (U31). Test: `browser_tests/test_login_focus_room_loading.py` (nur lokal).
+verliert sonst den Fokus an `body` (U31); weil der rote Fehlerrahmen den Fokusrahmen überdeckt,
+hat das Passwortfeld denselben deckenden 2-px-Umriss wie die Räume-Liste. Test: `browser_tests/test_login_focus_room_loading.py` (nur lokal).
 
 ## 2026-12-08 · Gegen Layout-Sprünge: Wissen vor dem ersten Bild, Platzhalter im Raster der Seite (U29, U30)
 
