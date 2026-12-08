@@ -14,6 +14,7 @@ export interface Bootstrap {
   ui_profile: string;
   navigation: ServerNavItem[];
   zones: { id: number; name: string; can_edit_schedule?: boolean }[];
+  control_armed?: boolean;
 }
 
 export type SessionStatus = 'loading' | 'anonymous' | 'ready' | 'error';
@@ -67,6 +68,17 @@ export function createSession(api: Api) {
       offline = error instanceof ApiError && error.kind === 'network';
       failure = offline ? MESSAGES.network : error instanceof ApiError ? error.message : UNREADABLE_ANSWER_TEXT;
       status = 'error';
+    }
+  }
+
+  /** Holt nur die Freigabe neu (sie kann sich ändern, während die App offen ist). Still: Ein
+   *  Fehler ändert nichts, und die übrigen Bootstrap-Daten bleiben unangetastet. */
+  async function refreshArmed() {
+    try {
+      const fresh = await api.get<Bootstrap>('/ui-api/bootstrap');
+      if (bootstrap) bootstrap.control_armed = fresh.control_armed;
+    } catch {
+      // 401 behandelt die API-Schicht; sonst bleibt der letzte bekannte Stand.
     }
   }
 
@@ -134,6 +146,7 @@ export function createSession(api: Api) {
       return offline;
     },
     load,
+    refreshArmed,
     login,
     finishLogin,
     logout,
