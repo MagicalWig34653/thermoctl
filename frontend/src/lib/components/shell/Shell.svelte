@@ -212,7 +212,8 @@
           {#each groupEntries as entry (entry.area.id)}
             {@const area = entry.area}
             {@const Icon = AREA_ICONS[area.id]}
-            {@const active = activeAreaId === area.id}
+            <!-- Eine Raumseite steht nicht im Menü: nichts markieren, sonst gilt „Übersicht“ (Startseite) als hier (U28). -->
+            {@const active = route.kind !== 'room' && activeAreaId === area.id}
             {#if entry.kind === 'link'}
               <a
                 data-nav-item
@@ -248,7 +249,7 @@
               <ul id="nav-sub-{area.id}" class="ml-[22px] border-l pl-2" hidden={!open}>
                 {#each entry.pages as { page, to, home } (page.id)}
                   {@const here = home
-                    ? route.kind === 'home' || route.kind === 'room'
+                    ? route.kind === 'home'
                     : route.kind === 'page' && route.areaId === area.id && route.pageId === page.id}
                   <li>
                     <a

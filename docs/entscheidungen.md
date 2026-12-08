@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-08 · Raumseite markiert im Menü nichts; Fokus nach Fehlversuch ins Passwortfeld (U28, U31)
+
+Entscheidung: (1) Auf `/raeume/<id>` ist im Seitenmenü kein Punkt hervorgehoben (weder „Übersicht“ noch
+„Räume“); Gruppe bleibt aufgeklappt, Brotkrumen und Zurück-Link bleiben. Beim Laden steht „Raum“ als `h1`.
+(2) Nach einem abgelehnten Passwort geht der Fokus ins geleerte Passwortfeld.
+Grund: Beide Menüpunkte meinen eine andere Seite (Soll U28 der UX-Prüfung Teil 3). Der gesperrte Knopf
+verliert sonst den Fokus an `body` (U31). Test: `browser_tests/test_login_focus_room_loading.py` (nur lokal).
+
 ## 2026-12-08 · Gegen Layout-Sprünge: Wissen vor dem ersten Bild, Platzhalter im Raster der Seite (U29, U30)
 
 Entscheidung: (1) `/ui-api/bootstrap` nennt `control_armed`; der Verlauf zeigt das Probebetrieb-Band damit
