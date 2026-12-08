@@ -166,3 +166,10 @@ export const ROOM_NAME_EXAMPLE = 'wohnzimmer';
 export function roomNameHint(limit: number): string {
   return `Kurze Kennung, zum Beispiel „${ROOM_NAME_EXAMPLE}“, höchstens ${limit} Zeichen.`;
 }
+
+/** Hinweis nach einem Speichern mit unklarem Ausgang; die Seite hat dann schon neu gelesen. */
+export function unconfirmedRoomText(name: string, created: boolean): string {
+  return created
+    ? `Der Server hat nicht bestätigt, ob „${name}“ angelegt wurde. Die Raumliste ist neu geladen: Steht der Raum unten, ist er angelegt. Fehlt er, leg ihn noch einmal an.`
+    : `Ob die Änderung an „${name}“ gespeichert wurde, hat der Server nicht bestätigt. Die Anzeige ist neu geladen: Prüfe sie, bevor du noch einmal änderst.`;
+}

@@ -6,8 +6,10 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Antworten und Netzausfall erscheinen deutsch; die Startseite beschuldigt das Netz nur bei einem Netzfehler.
   Jede Geräte-Seite bietet beim Ladefehler „Erneut versuchen“ (die Gerätekarte nur diesen einen Knopf;
   „Neu laden“ steht dort erst, wenn Daten geladen sind, nicht im Datenfluss). Ist nach einem Speichern die
-  Antwort unlesbar, sagt die Meldung, dass der Ausgang unklar ist, statt zum neuen Versuch zu raten, und die
-  Seite liest neu; der
+  Antwort unlesbar, sagt die Meldung, dass der Ausgang unklar ist, statt zum neuen Versuch zu raten; Raum-,
+  Geräte- und Zugangsseiten lesen neu. Beim Raum anlegen oder bearbeiten schließt danach der Dialog, und über
+  dem neu gelesenen Stand steht, was zu prüfen ist (scheitert das Lesen, bleibt der Dialog mit der Eingabe
+  offen und liest beim Schließen erneut). Der
   Text für Serverfehler (5xx) rät auch dann noch dazu. Bilder `docs/ux/bilder/f6d8-*`.
   Offen: Am Handy ist das Suchfeld der Geräteliste neben „nur Auffälliges“ sehr schmal.
 

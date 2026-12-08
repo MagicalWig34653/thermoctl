@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import * as Dialog from '$lib/components/ui/dialog';
@@ -10,15 +11,19 @@
 
   // Raum anlegen (`zoneId` null) oder bearbeiten. Die Auswahllisten und die aktuellen Werte
   // kommen beim Öffnen vom Server; gespeichert wird genau einmal je Klick, nie automatisch
-  // wiederholt. Bei Fehlern bleibt die Eingabe stehen.
+  // wiederholt. Bei Fehlern bleibt die Eingabe stehen -- außer der Ausgang ist unklar und der
+  // Aufrufer konnte neu lesen: dann schließt der Dialog und zeigt den Blick auf den Stand frei.
   let {
     open = $bindable(false),
     zoneId,
     ondone,
+    onunclear,
   }: {
     open: boolean;
     zoneId: number | null;
     ondone: (room: RoomForm, created: boolean) => void;
+    /** Liest den Stand neu; `true`, wenn das gelang und die Seite den Hinweis dazu zeigt. */
+    onunclear: (name: string, created: boolean) => Promise<boolean>;
   } = $props();
 
   const { api } = useApp();
@@ -54,8 +59,16 @@
   }
 
   $effect(() => {
-    if (open) void load();
-    else generation += 1;
+    // Nur ans Öffnen gebunden: liest die Seite dahinter neu, darf das die Eingabe nicht verwerfen.
+    if (open) untrack(() => void load());
+    else {
+      generation += 1;
+      // Blieb der Dialog nach unklarem Ausgang offen (Lesen gestört), beim Schließen erneut lesen.
+      untrack(() => {
+        if (failure?.unclear) void onunclear(options?.room?.display_name ?? values.display_name.trim(), zoneId === null);
+        failure = null;
+      });
+    }
   });
 
   const creating = $derived(zoneId === null);
@@ -79,6 +92,8 @@
       }
     }
     busy = true;
+    const mine = generation;
+    const name = options.room?.display_name ?? values.display_name.trim();
     try {
       const room = creating
         ? await client.create(createBody(values))
@@ -87,6 +102,7 @@
       ondone(room, creating);
     } catch (error) {
       failure = toFailure(error);
+      if (failure.unclear && (await onunclear(name, creating)) && mine === generation) open = false;
     } finally {
       busy = false;
     }
