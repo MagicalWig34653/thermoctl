@@ -7,7 +7,7 @@
   import { toFailure, type Failure } from '$lib/rooms/logic';
   import { createZonesClient } from '$lib/zones/client';
   import { ROOM_NAME_EXAMPLE, createBody, patchOf, roomNameHint, valuesOf, validateRoomValues } from '$lib/zones/logic';
-  import type { RoomForm, RoomFormOptions, RoomValues } from '$lib/zones/types';
+  import type { RoomForm, RoomFormOptions, RoomPatch, RoomValues } from '$lib/zones/types';
 
   // Raum anlegen (`zoneId` null) oder bearbeiten. Die Auswahllisten und die aktuellen Werte
   // kommen beim Öffnen vom Server; gespeichert wird genau einmal je Klick, nie automatisch
@@ -39,8 +39,8 @@
   let generation = 0;
   /** Unklarer Ausgang, zu dem die Seite noch nicht neu lesen konnte. */
   let pending: { name: string; created: boolean } | null = null;
-  /** Nach unklarem Ausgang kennt die Maske den Serverstand nicht: dann alle Felder senden. */
-  let stale = false;
+  /** Felder aus Versuchen mit unklarem Ausgang (siehe `patchOf`). */
+  let doubtful = new Set<keyof RoomPatch>();
 
   async function load() {
     const mine = ++generation;
@@ -50,7 +50,7 @@
     failure = null;
     problem = null;
     pending = null;
-    stale = false;
+    doubtful = new Set();
     try {
       const result = await client.form(zoneId ?? undefined);
       if (mine !== generation) return;
@@ -92,7 +92,7 @@
     if (problem) return;
     let patch = null;
     if (!creating && options.room) {
-      patch = stale ? createBody(values) : patchOf(values, options.room);
+      patch = patchOf(values, options.room, doubtful);
       if (Object.keys(patch).length === 0) {
         open = false;
         return;
@@ -115,7 +115,7 @@
         failure = result;
         if (result.unclear) {
           pending = { name, created };
-          stale = true;
+          for (const key of Object.keys(patch ?? {})) doubtful.add(key as keyof RoomPatch);
         }
       }
       if (result.unclear && (await onunclear(name, created)) && mine === generation) {

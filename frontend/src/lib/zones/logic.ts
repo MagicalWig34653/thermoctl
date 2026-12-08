@@ -62,10 +62,13 @@ export function createBody(values: RoomValues): RoomCreateBody {
   };
 }
 
-/** Nur geänderte Felder: ein Teil-Aufruf überschreibt nie, was die Maske nicht kennt. */
-export function patchOf(values: RoomValues, original: RoomForm): RoomPatch {
+/** Nur geänderte Felder: ein Teil-Aufruf überschreibt nie, was die Maske nicht kennt.
+ *  `doubtful` sind Felder aus einem Versuch mit unklarem Ausgang: ihr Serverstand ist unbekannt,
+ *  sie gehen deshalb auch dann mit, wenn sie wieder dem alten Wert gleichen (Rücknahme). */
+export function patchOf(values: RoomValues, original: RoomForm, doubtful: Iterable<keyof RoomPatch> = []): RoomPatch {
   const patch: RoomPatch = {};
   const body = createBody(values);
+  for (const key of doubtful) Object.assign(patch, { [key]: body[key] });
   if (body.name !== original.name) patch.name = body.name;
   if (body.display_name !== original.display_name) patch.display_name = body.display_name;
   if (body.operating_mode !== original.operating_mode) patch.operating_mode = body.operating_mode;
