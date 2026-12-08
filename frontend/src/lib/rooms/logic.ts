@@ -1,6 +1,7 @@
 // Reine Darstellungslogik der Raumansichten (ohne Svelte, mit node:test geprüft).
 // Keine Fachregel: Sollwert, Entscheidung, Rechte und Tagesverlauf kommen fertig vom Server.
 
+import { OFFLINE_WRITE_MESSAGE } from '../connection';
 import { ApiError } from '../api';
 import { serverErrorText } from '../states';
 import { roleLabel } from '../cluster-role';
@@ -339,6 +340,10 @@ export const NETWORK_READ_MESSAGE =
  *  Art und Ton. Es gibt keine automatische Wiederholung. */
 export function toFailure(error: unknown, mode: 'read' | 'write' = 'write'): Failure {
   if (error instanceof ApiError) {
+    // Offline wird gar nicht erst gesendet: nichts ist offen.
+    if (error.kind === 'network' && error.message === OFFLINE_WRITE_MESSAGE) {
+      return { kind: 'network', message: OFFLINE_WRITE_MESSAGE, field: null, code: null, unclear: false };
+    }
     // 'http' mit 2xx wirft die API nur, wenn die Antwort nicht lesbar war.
     const unclear = mode === 'write' && (error.kind === 'network' || (error.kind === 'http' && error.status < 300));
     const base = { message: error.message, field: error.field, code: error.code, unclear };

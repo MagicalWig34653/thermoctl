@@ -14,6 +14,8 @@ export function createResource<T>(load: () => Promise<T>) {
   let updatedAt = $state<number | null>(null);
   let fingerprint = '';
   let generation = 0;
+  /** Ausgang der jüngsten Lesung; eine überholte Lesung meldet diesen statt ihres eigenen. */
+  let latest: Promise<boolean> = Promise.resolve(false);
 
   function accept(value: T) {
     const next = JSON.stringify(value);
@@ -25,22 +27,29 @@ export function createResource<T>(load: () => Promise<T>) {
     failure = null;
   }
 
-  async function refresh(): Promise<void> {
+  async function read(): Promise<boolean> {
     const mine = ++generation;
     try {
       const value = await load();
-      if (mine !== generation) return; // eine neuere Anfrage oder ein Schreibergebnis gilt
+      if (mine !== generation) return latest; // eine neuere Anfrage oder ein Schreibergebnis gilt
       accept(value);
+      return true;
     } catch (error) {
-      if (mine !== generation) return;
+      if (mine !== generation) return latest;
       failure = toFailure(error, 'read');
+      return false;
     } finally {
       if (mine === generation) loading = false;
     }
   }
 
+  /** `true`, wenn danach ein frisch gelesener (oder geschriebener) Stand angezeigt wird. */
+  function refresh(): Promise<boolean> {
+    return (latest = read());
+  }
+
   const poller = createPoller({
-    run: refresh,
+    run: async () => void (await refresh()),
     intervalMs: POLL_MS,
     isHidden: () => document.hidden,
   });
@@ -63,6 +72,7 @@ export function createResource<T>(load: () => Promise<T>) {
     /** Ergebnis eines Schreibaufrufs übernehmen; laufende Lesungen werden verworfen. */
     adopt(value: T) {
       generation += 1;
+      latest = Promise.resolve(true);
       loading = false;
       accept(value);
     },
@@ -75,6 +85,7 @@ export function createResource<T>(load: () => Promise<T>) {
         poller.stop();
         document.removeEventListener('visibilitychange', onVisibility);
         generation += 1;
+        latest = Promise.resolve(false);
       };
     },
   };

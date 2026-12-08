@@ -37,6 +37,10 @@
   let failure = $state<Failure | null>(null);
   let problem = $state<{ field: string; message: string } | null>(null);
   let generation = 0;
+  /** Unklarer Ausgang, zu dem die Seite noch nicht neu lesen konnte. */
+  let pending: { name: string; created: boolean } | null = null;
+  /** Nach unklarem Ausgang kennt die Maske den Serverstand nicht: dann alle Felder senden. */
+  let stale = false;
 
   async function load() {
     const mine = ++generation;
@@ -45,6 +49,8 @@
     options = null;
     failure = null;
     problem = null;
+    pending = null;
+    stale = false;
     try {
       const result = await client.form(zoneId ?? undefined);
       if (mine !== generation) return;
@@ -64,10 +70,11 @@
     else {
       generation += 1;
       // Blieb der Dialog nach unklarem Ausgang offen (Lesen gestört), beim Schließen erneut lesen.
-      untrack(() => {
-        if (failure?.unclear) void onunclear(options?.room?.display_name ?? values.display_name.trim(), zoneId === null);
-        failure = null;
-      });
+      if (pending) {
+        const { name, created } = pending;
+        pending = null;
+        untrack(() => void onunclear(name, created));
+      }
     }
   });
 
@@ -85,7 +92,7 @@
     if (problem) return;
     let patch = null;
     if (!creating && options.room) {
-      patch = patchOf(values, options.room);
+      patch = stale ? createBody(values) : patchOf(values, options.room);
       if (Object.keys(patch).length === 0) {
         open = false;
         return;
@@ -94,15 +101,27 @@
     busy = true;
     const mine = generation;
     const name = options.room?.display_name ?? values.display_name.trim();
+    const created = creating;
     try {
-      const room = creating
+      const room = created
         ? await client.create(createBody(values))
         : await client.save(zoneId as number, patch ?? {});
-      open = false;
-      ondone(room, creating);
+      // Kommt die Antwort erst, nachdem der Dialog zu war, bleibt ein neuer Dialog unberührt.
+      if (mine === generation) open = false;
+      ondone(room, created);
     } catch (error) {
-      failure = toFailure(error);
-      if (failure.unclear && (await onunclear(name, creating)) && mine === generation) open = false;
+      const result = toFailure(error);
+      if (mine === generation) {
+        failure = result;
+        if (result.unclear) {
+          pending = { name, created };
+          stale = true;
+        }
+      }
+      if (result.unclear && (await onunclear(name, created)) && mine === generation) {
+        pending = null;
+        open = false;
+      }
     } finally {
       busy = false;
     }

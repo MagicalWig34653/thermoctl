@@ -235,8 +235,7 @@
   let unconfirmed = $state<string | null>(null);
 
   async function rereadAfterUnclear(name: string, created: boolean) {
-    await page.refresh();
-    if (page.failure) return false;
+    if (!(await page.refresh())) return false;
     roomNotice = null;
     unconfirmed = unconfirmedRoomText(name, created);
     return true;
@@ -293,7 +292,7 @@
     {#if ui.operatingMode.show}
       <span class="ml-auto flex gap-2">
         <Button variant="outline" onclick={() => { roomNotice = unconfirmed = null; editOpen = true; }} data-testid="room-edit"><Pencil aria-hidden="true" />Bearbeiten</Button>
-        <Button variant="outline" onclick={() => { roomNotice = null; deleteOpen = true; }} data-testid="room-delete"><Trash2 aria-hidden="true" />Löschen</Button>
+        <Button variant="outline" onclick={() => { roomNotice = unconfirmed = null; deleteOpen = true; }} data-testid="room-delete"><Trash2 aria-hidden="true" />Löschen</Button>
       </span>
     {/if}
   </header>

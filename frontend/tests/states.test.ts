@@ -7,6 +7,7 @@ import { createApi, ApiError } from '../src/lib/api.ts';
 import { accessFailure } from '../src/lib/access/errors.ts';
 import { deviceFailure, failureText } from '../src/lib/devices/errors.ts';
 import { toFailure, shouldReload } from '../src/lib/rooms/logic.ts';
+import { OFFLINE_WRITE_MESSAGE } from '../src/lib/connection.ts';
 import { createKioskClient, KioskError } from '../src/lib/kiosk/client.ts';
 import { describeFailure } from '../src/lib/kiosk/logic.ts';
 import { noRoomsState, serverErrorText, clientErrorText, errorDetail, canOpenRoomList, LOADING_TEXT } from '../src/lib/states.ts';
@@ -185,4 +186,10 @@ test('U20: nach unklarem Ausgang wird neu gelesen und nichts als sicher gescheit
   assert.equal(toFailure(new ApiError('http', 500, 'x')).unclear, false);
   assert.equal(toFailure(unreadable, 'read').unclear, false);
   assert.equal(accessFailure(new ApiError('http', 500, 'x')).reload, false);
+});
+
+test('U20: ein offline gar nicht gesendeter Schreibaufruf ist kein unklarer Ausgang', () => {
+  const failure = toFailure(new ApiError('network', 0, OFFLINE_WRITE_MESSAGE));
+  assert.equal(failure.unclear, false);
+  assert.equal(failure.message, OFFLINE_WRITE_MESSAGE);
 });

@@ -61,8 +61,7 @@
   let unconfirmed = $state<string | null>(null);
 
   async function rereadAfterUnclear(name: string, created: boolean) {
-    await rooms.refresh();
-    if (rooms.failure) return false;
+    if (!(await rooms.refresh())) return false;
     notice = null;
     unconfirmed = unconfirmedRoomText(name, created);
     return true;
