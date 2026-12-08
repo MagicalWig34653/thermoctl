@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import { browserClipboardEnv, copyText } from '$lib/operations/clipboard';
   import { Badge } from '$lib/components/ui/badge';
+  import { placeholderHeights, rememberHeights } from '$lib/operations/card-heights';
   import { createOperationsClient } from '$lib/operations/client';
   import { displayDetailValue, opsFailure, type OpsFailure } from '$lib/operations/logic';
   import type { Interfaces } from '$lib/operations/types';
@@ -20,11 +21,15 @@
   let data = $state<Interfaces | null>(null);
   let failure = $state<OpsFailure | null>(null);
   let loading = $state(true);
+  const placeholders = placeholderHeights(window.innerWidth, () => localStorage);
+  let list = $state<HTMLUListElement>();
   async function load() {
     loading = true;
     try {
       data = await client.interfaces();
       failure = null;
+      await tick();
+      if (list) rememberHeights(window.innerWidth, [...list.children].map((c) => (c as HTMLElement).offsetHeight), () => localStorage);
     } catch (error) {
       failure = opsFailure(error);
     } finally {
@@ -46,9 +51,9 @@
 </script>
 
 <OpsPage title="Verbindungen" description="Welche Schnittstellen der Dienst nutzt, ob sie erreichbar sind und woher ihre Einstellungen kommen. Die Werte stehen in der Umgebung des Servers und werden hier nur angezeigt.">
-  <LoadGate loaded={data !== null} {loading} {failure} onretry={load} cards>
+  <LoadGate loaded={data !== null} {loading} {failure} onretry={load} cards={placeholders}>
     {#if data}
-      <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="interfaces">
+      <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="interfaces" bind:this={list}>
         {#each data.interfaces as item (item.key)}
           {@const state = connectionState(item.state)}
           <li class="rounded-xl border bg-card p-5" data-testid={`interface-${item.key}`}>

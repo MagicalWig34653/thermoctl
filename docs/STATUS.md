@@ -4,7 +4,8 @@ Letzte Aktualisierung: 2026-12-08. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Keine Layout-Sprünge in Verlauf und Verbindungen (Karten AC4DE911 U29, 4C3D1EE1 U30):** Das
   Probebetrieb-Band steht im Verlauf schon beim Laden; die Verbindungen laden mit Platzhaltern im Raster
-  der fertigen Seite. Bilder `docs/ux/bilder/u29-u30/`, Test `browser_tests/test_layout_jumps.py` (nur lokal).
+  der fertigen Seite und in Kartenhöhe (beim ersten Besuch die einer frischen Anlage, danach die gemerkten
+  dieser Anlage). Bilder `docs/ux/bilder/u29-u30/`, Test `browser_tests/test_layout_jumps.py` (nur lokal).
 - **Fehlermeldungen und „Erneut versuchen“ (Karten 8DD3C1C3 U20, 012DCF74 U22):** Serverfehler, unlesbare
   Antworten und Netzausfall erscheinen deutsch; die Startseite beschuldigt das Netz nur bei einem Netzfehler.
   Jede Geräte-Seite bietet beim Ladefehler „Erneut versuchen“ (die Gerätekarte nur diesen einen Knopf;
