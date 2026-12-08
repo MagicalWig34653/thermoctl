@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-08 · Versionsstand 0.32.0 samt nachgeholter Abschnitte 0.30.0 und 0.31.0
+
+Entscheidung: Minor-Sprung auf 0.32.0 (Panel/Kiosk-Sperre ändert Verhalten). `pyproject.toml`, `__version__`
+und das API-Beispiel springen von 0.29.0 auf 0.32.0; der Block „Unveröffentlicht“ ist nach den Tags in
+0.30.0, 0.31.0 und 0.32.0 aufgeteilt. Leere Markierungsmigration `f2a6c9d4e8b1`.
+Grund: Bei 0.30.0 und 0.31.0 waren Version und CHANGELOG nicht nachgezogen; ohne eigenen Alembic-Head
+hält `docker.yml` den Tag an.
+
 ## 2026-12-08 · Raumseite markiert im Menü nichts; Fokus nach Fehlversuch ins Passwortfeld (U28, U31)
 
 Entscheidung: (1) Auf `/raeume/<id>` ist im Seitenmenü kein Punkt hervorgehoben (weder „Übersicht“ noch
