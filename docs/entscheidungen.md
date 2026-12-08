@@ -10,7 +10,10 @@ sagt „Keine Verbindung“ und rät zur Netzprüfung nur bei einem echten Netzf
 vorangestellte Statuszahl entfällt. (3) Gerätekarte, Zigbee-Netz, Bediengeräte und Raumzuordnung zeigen den
 Ladefehler mit `ErrorState`, ebenso der einzelne Raum im Datenfluss; reine Ladefehler nennen keinen „unklaren
 Ausgang“ einer Änderung (`toFailure(…, 'read')`).
-Offen (Gegenlesen): `UNREADABLE_ANSWER_TEXT` rät auch nach Schreibaufrufen zum neuen Versuch, wie der 5xx-Text.
+Nachforderung Abnahme f-6d8102f2: Nach einem Schreibaufruf gilt eine unlesbare Antwort als unklarer Ausgang
+(`UNREADABLE_WRITE_TEXT`, Kiosk ohne „Serverfehler 200“). „Neu laden“ der Gerätekarte steht nur, wo es etwas
+auffrischt: nicht im Ladefehler (dort „Erneut versuchen“) und nicht im Datenfluss.
+Offen: Der 5xx-Text rät auch nach Schreibaufrufen zum neuen Versuch (Wortlaut vom 2026-12-06).
 Grund: U20 und U22 waren laut Abgleich erledigt, eine Probe an der laufenden App fand diese Reste.
 
 ## 2026-12-07 · Sitzungs-Zeitstempel darf keinen Seitenaufruf scheitern lassen (Karte 9F3B53F3)

@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApi } from '../src/lib/api.ts';
-import { createKioskClient } from '../src/lib/kiosk/client.ts';
+import { createKioskClient, KioskError } from '../src/lib/kiosk/client.ts';
+import { describeFailure } from '../src/lib/kiosk/logic.ts';
 import { noRoomsState, serverErrorText, clientErrorText, errorDetail, canOpenRoomList, LOADING_TEXT } from '../src/lib/states.ts';
 
 const ROH = /Internal Server Error|Interner Fehler|Bad Gateway|Service Unavailable|HTTP 5/i;
@@ -148,4 +149,22 @@ test('U20: eine Antwort ohne JSON wird ohne Fachwort erklärt (App und Kiosk)', 
   for (const call of [() => createApi(deps).get('/x'), () => createKioskClient(deps).state()]) {
     await assert.rejects(call(), (e: Error) => /nicht lesbar/.test(e.message) && !/JSON/.test(e.message));
   }
+});
+
+test('U20: nach einem Schreibaufruf ohne lesbare Antwort gilt der Ausgang als unklar', async () => {
+  const fetch = (async () => new Response('<html></html>', { status: 200 })) as unknown as typeof globalThis.fetch;
+  const deps = { fetch, prefix: '', cookies: () => 'thermoctl_csrf=a; thermoctl_kiosk_csrf=a' };
+  const api = createApi(deps);
+  const kiosk = createKioskClient(deps);
+  for (const call of [() => api.post('/x', {}), () => api.put('/x', {}), () => api.delete('/x'), () => kiosk.boost(1)]) {
+    await assert.rejects(call(), (e: Error) => /nicht lesbar.*unklar/.test(e.message) && !/noch einmal/.test(e.message));
+  }
+});
+
+test('U20: der Kiosk behauptet bei unlesbarer Antwort weder „Serverfehler 200“ noch ein Scheitern', () => {
+  const unreadable = new KioskError('http', 200, 'x');
+  const write = describeFailure(unreadable, 'boost');
+  assert.match(write.message, /nicht lesbar.*unklar/);
+  assert.equal(write.refresh, true);
+  assert.match(describeFailure(unreadable, 'load').message, /nicht lesbar.*weiter versucht/);
 });

@@ -19,6 +19,11 @@ export const UNREADABLE_ANSWER_TEXT =
   'Die Antwort des Servers war nicht lesbar. Versuche es gleich noch einmal. ' +
   'Klappt es weiterhin nicht, sag der Person, die die Anlage betreut, Bescheid.';
 
+/** Dasselbe nach einem Schreibaufruf: Die Änderung kann durch sein, also nicht blind wiederholen. */
+export const UNREADABLE_WRITE_TEXT =
+  'Die Antwort des Servers war nicht lesbar. Ob die Änderung angekommen ist, ist unklar – ' +
+  'bitte den Zustand prüfen, bevor du es erneut versuchst.';
+
 // Die Standardsätze, die Webserver und Rahmenwerk bei einem Fehler ohne eigene Meldung schicken.
 const GENERIC_SERVER_DETAIL =
   /^(internal server error|interner (server)?fehler|bad gateway|service unavailable|gateway time-?out)\.?$/i;
