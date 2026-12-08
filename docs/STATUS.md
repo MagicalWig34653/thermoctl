@@ -4,7 +4,10 @@ Letzte Aktualisierung: 2026-12-07. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Fehlermeldungen und „Erneut versuchen“ (Karten 8DD3C1C3 U20, 012DCF74 U22):** Serverfehler, unlesbare
   Antworten und Netzausfall erscheinen deutsch; die Startseite beschuldigt das Netz nur bei einem Netzfehler.
-  Jede Geräte-Seite bietet beim Ladefehler „Erneut versuchen“. Bilder `docs/ux/bilder/f6d8-*`.
+  Jede Geräte-Seite bietet beim Ladefehler „Erneut versuchen“ (die Gerätekarte nur diesen einen Knopf;
+  „Neu laden“ steht dort erst, wenn Daten geladen sind, nicht im Datenfluss). Ist nach einem Speichern die
+  Antwort unlesbar, sagt die Meldung, dass der Ausgang unklar ist, statt zum neuen Versuch zu raten; der
+  Text für Serverfehler (5xx) rät auch dann noch dazu. Bilder `docs/ux/bilder/f6d8-*`.
   Offen: Am Handy ist das Suchfeld der Geräteliste neben „nur Auffälliges“ sehr schmal.
 
 - **Seiten laden trotz belegter SQLite-Datei (Karte 9F3B53F3, U18):** Kann die Anmeldung den
