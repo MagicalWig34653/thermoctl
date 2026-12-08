@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { createApi } from '../src/lib/api.ts';
+import { createApi, ApiError } from '../src/lib/api.ts';
+import { accessFailure } from '../src/lib/access/errors.ts';
+import { deviceFailure, failureText } from '../src/lib/devices/errors.ts';
+import { toFailure, shouldReload } from '../src/lib/rooms/logic.ts';
 import { createKioskClient, KioskError } from '../src/lib/kiosk/client.ts';
 import { describeFailure } from '../src/lib/kiosk/logic.ts';
 import { noRoomsState, serverErrorText, clientErrorText, errorDetail, canOpenRoomList, LOADING_TEXT } from '../src/lib/states.ts';
@@ -167,4 +170,19 @@ test('U20: der Kiosk behauptet bei unlesbarer Antwort weder â€žServerfehler 200â
   assert.match(write.message, /nicht lesbar.*unklar/);
   assert.equal(write.refresh, true);
   assert.match(describeFailure(unreadable, 'load').message, /nicht lesbar.*weiter versucht/);
+});
+
+test('U20: nach unklarem Ausgang wird neu gelesen und nichts als sicher gescheitert gemeldet', () => {
+  const unreadable = new ApiError('http', 200, 'x');
+  for (const error of [unreadable, new ApiError('network', 0, 'x')]) {
+    assert.equal(toFailure(error).unclear, true);
+    assert.equal(deviceFailure(error).reload, true);
+    assert.match(failureText(deviceFailure(error)), /Ansicht wird neu gelesen/);
+    assert.equal(accessFailure(error).reload, true);
+  }
+  assert.equal(shouldReload(toFailure(unreadable)), true);
+  // Ein Serverfehler oder ein Lesefehler ist kein unklarer Schreibausgang.
+  assert.equal(toFailure(new ApiError('http', 500, 'x')).unclear, false);
+  assert.equal(toFailure(unreadable, 'read').unclear, false);
+  assert.equal(accessFailure(new ApiError('http', 500, 'x')).reload, false);
 });

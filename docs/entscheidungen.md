@@ -13,7 +13,7 @@ Ausgang“ einer Änderung (`toFailure(…, 'read')`).
 Nachforderung Abnahme f-6d8102f2: Nach einem Schreibaufruf gilt eine unlesbare Antwort als unklarer Ausgang
 (`UNREADABLE_WRITE_TEXT`, Kiosk ohne „Serverfehler 200“). „Neu laden“ der Gerätekarte steht nur, wo es etwas
 auffrischt: nicht im Ladefehler (dort „Erneut versuchen“) und nicht im Datenfluss.
-Offen: Der 5xx-Text rät auch nach Schreibaufrufen zum neuen Versuch (Wortlaut vom 2026-12-06).
+Gegenlesen: Ein unklarer Ausgang (keine oder keine lesbare Antwort) steht als `unclear` am Fehler aus `toFailure`; Raum-, Geräte- und Zugangsseiten lesen dann neu, und das Teil-Speichern meldet „unklar“ statt „nicht“. Offen: Der 5xx-Text rät auch nach Schreibaufrufen zum neuen Versuch (Wortlaut vom 2026-12-06).
 Grund: U20 und U22 waren laut Abgleich erledigt, eine Probe an der laufenden App fand diese Reste.
 
 ## 2026-12-07 · Sitzungs-Zeitstempel darf keinen Seitenaufruf scheitern lassen (Karte 9F3B53F3)
