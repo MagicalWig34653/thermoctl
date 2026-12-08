@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { passkeySupported } from '$lib/access/passkey';
   import { appHref } from '$lib/paths';
   import { fetchPasskeysOffered, passkeyLogin, passkeyLoginMessage } from '$lib/auth/login';
@@ -16,6 +16,7 @@
 
   let username = $state('');
   let password = $state('');
+  let passwordField = $state<HTMLInputElement | null>(null);
   let error = $state<string | null>(null);
   let pending = $state(false);
   let passkeysOffered = $state(false);
@@ -64,6 +65,9 @@
     password = '';
     if (result.error !== null) {
       error = result.error;
+      // Der geleerte Knopf ist gesperrt und verliert den Fokus; ohne das landet er auf `body` (U31).
+      await tick();
+      passwordField?.focus();
     } else if (result.target !== null) {
       leave(result.target);
     } else {
@@ -126,6 +130,8 @@
         <Label for="login-password">Passwort</Label>
         <Input
           id="login-password"
+          bind:ref={passwordField}
+          class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink focus-visible:outline-solid"
           name="password"
           type="password"
           autocomplete="current-password"

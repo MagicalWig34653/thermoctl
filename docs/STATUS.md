@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-08. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Fokus nach falschem Passwort, Raumseite beim Laden (Karten E84EC093 U31, 8D309B85 U28):** Nach einem
+  Fehlversuch steht der Cursor im Passwortfeld. Die Raumseite zeigt beim Laden die Überschrift „Raum“, und das
+  Menü markiert auf ihr nichts. Bilder `docs/ux/bilder/u31-u28/`, Test
+  `browser_tests/test_login_focus_room_loading.py` (nur lokal).
 - **Keine Layout-Sprünge in Verlauf und Verbindungen (Karten AC4DE911 U29, 4C3D1EE1 U30):** Das
   Probebetrieb-Band steht im Verlauf schon beim Laden; die Verbindungen laden mit Platzhaltern im Raster
   der fertigen Seite und in Kartenhöhe (beim ersten Besuch die einer frischen Anlage, danach die gemerkten

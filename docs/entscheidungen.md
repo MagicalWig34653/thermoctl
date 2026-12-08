@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-08 · Raumseite markiert im Menü nichts; Fokus nach Fehlversuch ins Passwortfeld (U28, U31)
+
+Entscheidung: (1) Auf `/raeume/<id>` ist im Seitenmenü kein Punkt hervorgehoben (weder „Übersicht“ noch
+„Räume“); Gruppe bleibt aufgeklappt, Brotkrumen und Zurück-Link bleiben. Beim Laden steht „Raum“ als `h1`.
+(2) Nach einem abgelehnten Passwort geht der Fokus ins geleerte Passwortfeld.
+Grund: Beide Menüpunkte meinen eine andere Seite (Soll U28 der UX-Prüfung Teil 3). Der gesperrte Knopf
+verliert sonst den Fokus an `body` (U31); weil der rote Fehlerrahmen den Fokusrahmen überdeckt,
+hat das Passwortfeld denselben deckenden 2-px-Umriss wie die Räume-Liste. Test: `browser_tests/test_login_focus_room_loading.py` (nur lokal).
+
 ## 2026-12-08 · Verbindungen: Platzhalter in Kartenhöhe, gemerkt je Fensterbreite (U30, Nachforderung)
 
 Entscheidung: `LoadingState cards` bekommt eine Höhe je Platzhalter (`lib/operations/card-heights.ts`). Nach
@@ -229,7 +238,6 @@ dazwischen festgeschrieben hat; Warten (`busy_timeout`) ändert den veralteten L
 andere Verbindungen warten; Auswirkung auf alle Endpunkte nicht abgesehen) und ein dritter Versuch
 (unterscheidet sich vom zweiten nicht). Wortwahl: die Meldungen der Temperaturprüfung sagen
 „Temperatur“, wie die Karte „Temperaturen je Modus“.
-
 
 ## 2026-12-06 · Add-on nachziehen: Pull-Request aus dem Hauptrepo, feingranularer Token
 
@@ -577,7 +585,6 @@ Grund: Abnahme f-ee034ed9 (B1–B5). Nicht umgestellt: die rund 20 eigenen „�
 Gegenstand (z. B. „Räume werden geladen …“) und der „Neu laden“ der Seitenhülle (`Lazy`), weil sie etwas
 anderes meinen.
 
-
 ## 2026-12-06 · Zustände, zweite Nachforderung (Abnahme Runde 2, B8–B13)
 
 Entscheidung: (1) „Ersten Raum anlegen“, der Satz „Mit „Raum anlegen“ legst du den ersten an“, der Knopf
@@ -591,7 +598,6 @@ eigene Meldung“; eigene deutsche Meldungen des Servers bleiben. (5) Raumliste 
 Grund: Abnahme f-ee034ed9 Runde 2. Bilder: die Reihe `nf-b3-anlegedialog-*` entfällt, weil sie vor und nach
 praktisch gleich aussah; B13 zeigt den sichtbaren Unterschied (Adresse vor/nach dem Schließen). Weitere der
 rund 12 Dateien mit eigenen Lade-/Fehlerblöcken sind nicht umgestellt.
-
 
 ## 2026-12-07 · Regelweg: Kopien zusammengeführt (Pflegekarte 7D71550E)
 
