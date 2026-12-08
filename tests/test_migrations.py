@@ -1286,11 +1286,12 @@ def test_sensor_failure_upgrade_preserves_installation(
     # `f0a4c81d2b95` (Recht `health.read`), dann
     # `a3e5c7d9f1b2` (Stellprobe: Tabelle und Recht `control.probe`), dann
     # `b7e2d4a1c9f3` (Kanalart `sensor_humidity`, nur eine Lookup-Zeile), dann
-    # `c4d8e2f6a1b3` (PI-Impulsschutz, eine Zonenspalte). Every time the
+    # `c4d8e2f6a1b3` (PI-Impulsschutz, eine Zonenspalte), dann `f2a6c9d4e8b1`
+    # (leere Markierung der Freigabe 0.32.0). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["c4d8e2f6a1b3"]
+    assert scripts.get_heads() == ["f2a6c9d4e8b1"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr

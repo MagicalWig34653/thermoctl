@@ -9,19 +9,35 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
-## Unveröffentlicht
+## 0.32.0 — 2026-12-08
 
+- **Panel und Kiosk in „Aus“ und Notbetrieb, Verhalten ändert sich:** Ein Raum in „Aus“ oder im Notbetrieb
+  nimmt von außen (Kiosk, Wandgerät, MQTT) keinen Sollwert, keinen Boost und keine Modus-Temperatur mehr an;
+  der Kiosk sagt, warum.
+- **Anmeldung und Raumseite:** Nach einem falschen Passwort steht der Cursor wieder im Passwortfeld. Die
+  Raumseite hat schon beim Laden eine Überschrift, und das Menü markiert dort nicht mehr die Startseite.
+- **Fehler und Laden in Alltagssprache:** Unlesbare Antworten und Startfehler heißen nicht mehr wie
+  Technikmeldungen, die Geräte-Seiten bieten „Erneut versuchen“, und nach einem Speichern mit unklarem Ausgang
+  sagt die Oberfläche das und liest neu.
+- **Ruhigeres Laden:** Verlauf und Verbindungen springen beim Laden nicht mehr.
+- **Notbetrieb und leere Anlage:** Hinter „—“ steht keine Einheit mehr; ohne Räume behauptet die Oberfläche
+  vor der Antwort nichts über fehlende Rechte.
+- **Barrierefreiheit:** Hilfe-Knöpfe stehen neben den Überschriften, gleich lautende Knöpfe nennen dem
+  Screenreader ihr Ziel, Akzentfarben heben sich im Dunkeln deutlicher ab.
+- **Seiten laden auch bei belegter SQLite-Datei;** Datenbankarbeit im Hintergrund blockiert den Dienst nicht
+  mehr. **Beim Upgrade:** SQLite-Dateien laufen jetzt einheitlich im WAL-Betrieb mit `synchronous=FULL`.
+- **Beim Upgrade:** Eine leere Markierungsmigration kennzeichnet diese Freigabe; am Schema ändert sich nichts.
 - **Anlagenbild am Handy:** Fühler, Raum und Aktor stehen bei schmaler Fläche untereinander statt
   rechts außer Sicht. Der Brückenstatus ist ein Hinweis statt einer Pille, und die gewählte
   Darstellung (Diagramm/Liste) trägt Haken und Rand.
-
 - **Wochenplan:** Kurze Zeitbereiche zeigen statt „N..“ die Temperatur („17°“); keine Beschriftung wird mehr
   abgeschnitten, der Tooltip nennt auch die Temperatur.
-
 - **Bediengeräte:** keine Typangaben wie „numeric“ mehr, Schrittweite mit Komma, mehr
   Gerätefelder mit Alltagsnamen.
   Der technische Feldname steht nur noch unter „Technische Details“; unbekannte Felder heißen
   „Weiteres Gerätefeld“; bei K steht „1 K = 1 °C Unterschied“.
+
+## 0.31.0 — 2026-12-07
 
 - **Deutsch statt Rohwerte:** Die Abzeichen unter „Verbindungen“ heißen „Läuft“, „Eingerichtet“,
   „Ausgeschaltet“ oder „Nicht bereit“ statt `running`/`off`, und der Anlagenurlaub zeigt
@@ -29,11 +45,13 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **Temperaturen je Modus:** Scheitert das Speichern teilweise, steht jetzt da, welcher Modus
   gespeichert wurde und welcher nicht; das ungültige Feld ist kräftiger umrandet. Serverfehler ohne
   Meldung heißen nirgends mehr „Internal Server Error“.
+
+## 0.30.0 — 2026-12-06
+
 - **MCP für Mieter:** neue Vorauswahl „Mieter“ für Token und OAuth-Zustimmung; die Zustimmung
   sagt, dass der Dienst die abgefragten Daten erhält.
 - **Verhalten ändert sich:** Ein Konto zu sperren widerruft jetzt dauerhaft seine API-/MCP-Token
   und OAuth-Zugänge (Kiosk bleibt). Nach dem Aktivieren neu ausstellen.
-
 - **Bediengeräte, Verhalten ändert sich:** Werte aus Fühlern und Räumen (auch Ist- und
   Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in
   Felder passender Einheit. Bestehende solche Kanäle werden nicht mehr gesendet, bleiben aber

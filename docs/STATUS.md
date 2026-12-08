@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-08. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Versionsstand 0.32.0 vorbereitet, noch nicht veröffentlicht:** Version, CHANGELOG und die leere
+  Markierungsmigration `f2a6c9d4e8b1` stehen. Nach dem Tag `v0.32.0` muss `ROLLBACK_BASE_REVISION` auf
+  diesen Head (sonst wird `vorgaenger` rot).
 - **Fokus nach falschem Passwort, Raumseite beim Laden (Karten E84EC093 U31, 8D309B85 U28):** Nach einem
   Fehlversuch steht der Cursor im Passwortfeld. Die Raumseite zeigt beim Laden die Überschrift „Raum“, und das
   Menü markiert auf ihr nichts. Bilder `docs/ux/bilder/u31-u28/`, Test

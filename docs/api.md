@@ -163,7 +163,7 @@ anonyme Lebensprüfung.
 
 ```json
 {
-  "version": "0.29.0",
+  "version": "0.32.0",
   "mode": "armed",
   "control": {"last_decision": "2026-12-04T07:29:00Z", "zones": 6,
               "zones_with_heat_demand": 2, "zones_without_reading": 0},
