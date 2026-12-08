@@ -14,6 +14,7 @@ export interface Bootstrap {
   ui_profile: string;
   navigation: ServerNavItem[];
   zones: { id: number; name: string; can_edit_schedule?: boolean }[];
+  control_armed?: boolean;
 }
 
 export type SessionStatus = 'loading' | 'anonymous' | 'ready' | 'error';

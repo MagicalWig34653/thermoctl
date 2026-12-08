@@ -12,14 +12,15 @@
     failure,
     onretry,
     children,
-  }: { loaded: boolean; loading: boolean; failure: OpsFailure | null; onretry: () => void; children: Snippet } = $props();
+    cards = false,
+  }: { loaded: boolean; loading: boolean; failure: OpsFailure | null; onretry: () => void; children: Snippet; cards?: boolean } = $props();
 </script>
 
 {#if loaded}
   {#if failure}<div class="mb-4"><Notice tone="warn">{failure.message}</Notice></div>{/if}
   {@render children()}
 {:else if loading}
-  <LoadingState />
+  <LoadingState {cards} />
 {:else}
   <ErrorState message={failure?.message ?? 'Die Daten konnten nicht geladen werden.'} {onretry} />
 {/if}

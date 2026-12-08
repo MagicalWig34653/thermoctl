@@ -2,10 +2,11 @@
 
 from collections.abc import Callable
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from tests.helpers import create_zone
+from tests.helpers import create_settings, create_zone
 
 Als = Callable[[list[tuple[str, int | None]]], TestClient]
 
@@ -90,3 +91,14 @@ def test_app_and_static_get_nosniff_but_no_framing_ban(client) -> None:
         assert "frame-ancestors" not in response.headers.get("Content-Security-Policy", "")
     # `/login` ist nur noch eine Umleitung (kein Svelte-Pfad): ohne Folgen der Umleitung geprüft.
     assert "X-Content-Type-Options" not in client.get("/login", follow_redirects=False).headers
+
+
+@pytest.mark.parametrize("armed", [False, True])
+def test_bootstrap_says_whether_the_plant_is_armed(
+    client_als: Als, session: Session, armed: bool
+) -> None:
+    """Der Verlauf braucht das vor dem ersten Diagramm, sonst springt das Band (U29)."""
+    create_settings(session).control_armed = armed
+    session.commit()
+    body = client_als([("zone.read", None)]).get("/ui-api/bootstrap").json()
+    assert body["control_armed"] is armed

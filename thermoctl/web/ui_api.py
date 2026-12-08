@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
+from thermoctl.db.models.operations import Setting
 from thermoctl.domain.administration import ConcurrentChange, serialized_change
 from thermoctl.domain.authz import has_permission, visible_zones
 from thermoctl.domain.credentials.sessions import COOKIE_NAME, resolve_session, revoke_session
@@ -58,6 +59,9 @@ class BootstrapOut(BaseModel):
     ui_profile: str
     navigation: list[NavItemOut]
     zones: list[ZoneOut]
+    # Probebetrieb-Band im Verlauf: ohne diese Angabe stünde es erst nach dem ersten Diagramm da
+    # und schöbe die Seite nach unten (U29). Jede Verlaufsantwort nennt den Wert erneut.
+    control_armed: bool
 
 
 @router.post("/csrf-probe")
@@ -73,6 +77,7 @@ def bootstrap(
 ) -> BootstrapOut:
     """Wer ist angemeldet, was sieht diese Person. Ohne Sitzung 401 (JSON, keine
     Weiterleitung), damit die Oberfläche selbst zur Anmeldung führen kann."""
+    settings = session.get(Setting, 1)
     return BootstrapOut(
         user_id=principal.user_id,
         ui_profile=principal.ui_profile.value,
@@ -88,6 +93,7 @@ def bootstrap(
             )
             for z in visible_zones(session, principal, "zone.read")
         ],
+        control_armed=bool(settings and settings.control_armed),
     )
 
 

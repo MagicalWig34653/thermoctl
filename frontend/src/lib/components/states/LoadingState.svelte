@@ -3,7 +3,8 @@
   // noch keine Navigation); sonst nur der ruhige Hinweis innerhalb einer Seite.
   import { LOADING_TEXT } from '$lib/states';
 
-  let { framed = false }: { framed?: boolean } = $props();
+  // `cards`: Platzhalter im Raster der fertigen Seite (zweispaltig ab `lg`), damit nichts springt.
+  let { framed = false, cards = false }: { framed?: boolean; cards?: boolean } = $props();
 </script>
 
 {#if framed}
@@ -18,6 +19,18 @@
       </div>
     </main>
   </div>
+{:else if cards}
+  <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="loading-cards" aria-busy="true">
+    {#each [0, 1, 2, 3] as i (i)}
+      <li class="h-56 rounded-xl border bg-card p-5">
+        {#if i === 0}<p class="m-0 mb-3 text-muted-foreground" role="status">{LOADING_TEXT}</p>{/if}
+        <div class="grid gap-3" aria-hidden="true">
+          <div class="h-5 w-1/2 animate-pulse rounded-lg bg-muted-foreground/15"></div>
+          <div class="h-20 animate-pulse rounded-lg bg-muted-foreground/15"></div>
+        </div>
+      </li>
+    {/each}
+  </ul>
 {:else}
   <p class="m-0 text-muted-foreground" role="status">{LOADING_TEXT}</p>
 {/if}

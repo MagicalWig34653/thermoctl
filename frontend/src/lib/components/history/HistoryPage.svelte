@@ -13,8 +13,10 @@
   const zones = $derived(session.bootstrap?.zones ?? []);
   const tenant = $derived(session.bootstrap?.ui_profile === 'tenant');
   const w = $derived(historyWording(tenant));
-  // Ob die Anlage scharf ist, meldet der Verlauf selbst (`control_armed`); der erste geladene genügt.
-  let armed = $state<boolean | null>(null);
+  // Ob die Anlage scharf ist, steht schon beim ersten Bild fest (Bootstrap), damit das Band nichts
+  // nachträglich verschiebt. Jeder geladene Verlauf meldet den frischen Wert und hat Vorrang.
+  let loaded = $state<boolean | null>(null);
+  const armed = $derived(loaded ?? session.bootstrap?.control_armed);
 
   // Vorwahl aus der Adresse (`?zone=`, `?period=`): nur sichtbare Räume und bekannte Zeiträume.
   // Standard ist EIN Raum (der erste sichtbare), damit die Seite am Handy nicht aus einem Stapel
@@ -40,7 +42,7 @@
   <p class="text-muted-foreground">Verlauf der Raumtemperaturen mit Sollwerten und Heizanforderung, dazu die Heizzeit je Raum.</p>
 </header>
 
-{#if armed === false}
+{#if armed === false && zones.length > 0}
   <div class="mb-4 max-w-3xl" data-testid="history-dry-run">
     <Notice tone="warn"><strong>{w.dryRun.title}</strong> {w.dryRun.text}</Notice>
   </div>
@@ -93,7 +95,7 @@
             heading="h2"
             onLoaded={(ms, controlArmed) => {
               if (firstLoadMs === null) firstLoadMs = ms;
-              armed = controlArmed;
+              loaded = controlArmed;
             }}
           />
         </li>
