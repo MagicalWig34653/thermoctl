@@ -14,12 +14,13 @@ from playwright.sync_api import Page, Route, ViewportSize, expect
 
 from browser_tests.conftest import sign_in
 from browser_tests.live_server import LiveServer, _live_server
-from browser_tests.seed import create_schedule_zone
+from browser_tests.seed import create_login_tenant_user, create_schedule_zone
 
 pytestmark = pytest.mark.browser
 
 SIZES: list[ViewportSize] = [{"width": 390, "height": 844}, {"width": 1280, "height": 900}]
 IDS = ["390", "1280"]
+TENANT = ("mieterin", "Mieter-Passwort-1234")
 
 
 @pytest.fixture(scope="module")
@@ -29,6 +30,7 @@ def server() -> Iterator[LiveServer]:
     try:
         with live.session() as session:
             create_schedule_zone(session, "Wohnzimmer")
+            create_login_tenant_user(session, *TENANT, permissions=[])
             session.commit()
         yield live
     finally:
@@ -96,3 +98,16 @@ def test_room_page_has_heading_while_loading_and_does_not_mark_the_start_page(
     expect(current).to_have_count(0)
     loaded = heading.bounding_box()
     assert loaded and abs(loaded["y"] - top["y"]) <= 6, (top, loaded)
+
+
+def test_account_without_rooms_has_no_current_menu_link_on_a_room_address(
+    page: Page, server: LiveServer
+) -> None:
+    # Ohne Räume ist „Übersicht“ ein einzelner Link, nicht eine Gruppe: eigener Codepfad.
+    sign_in(page, f"{server.base_url}/login", *TENANT)
+    current = page.locator("#app-sidebar [aria-current='page']")
+    expect(current).to_have_text("Übersicht")
+    page.goto(f"{server.base_url}/app/raeume/1")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Raum nicht gefunden")
+    expect(page.locator("#nav-sub-uebersicht")).to_have_count(0)
+    expect(current).to_have_count(0)
