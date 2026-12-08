@@ -4,6 +4,7 @@
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { toFailure } from '$lib/rooms/logic';
   import {
     DIAGRAM_MIN_SCALE, EMPTY_MAP_TEXT, KIND_LABEL, LQI_NOTE, absoluteTime, canRefresh, createZigbeeClient, formatRemaining,
@@ -268,7 +269,7 @@
 </header>
 
 {#if loadError && !map}
-  <Notice tone="error">{loadError}</Notice>
+  <ErrorState message={loadError} onretry={() => { loadError = null; void load(); }} />
 {:else if !map}
   <p class="text-muted-foreground" role="status">Wird geladen …</p>
 {:else}

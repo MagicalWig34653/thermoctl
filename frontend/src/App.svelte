@@ -83,10 +83,10 @@
 {:else if session.status === 'error'}
   <main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-4 sm:p-6" data-testid="session-error">
     <div class="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
-      <h1 class="mb-2">Keine Verbindung</h1>
+      <h1 class="mb-2">{session.offline ? 'Keine Verbindung' : 'Laden nicht möglich'}</h1>
       <p class="mb-1 text-destructive" role="alert">{session.failure}</p>
       <p class="mb-4 text-sm text-muted-foreground">
-        Prüfe die Netzwerkverbindung und versuche es gleich noch einmal. Es wurde nichts geändert.
+        {session.offline ? 'Prüfe die Netzwerkverbindung und versuche es gleich noch einmal. ' : ''}Es wurde nichts geändert.
       </p>
       <Button onclick={() => session.load()}>Erneut versuchen</Button>
     </div>

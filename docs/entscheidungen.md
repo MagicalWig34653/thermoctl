@@ -2,6 +2,17 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-07 · Zustände, Restlücken U20/U22 (Karten 8DD3C1C3, 012DCF74)
+
+Entscheidung: Die Bausteine vom 2026-12-06 bleiben, vier Stellen daneben sind nachgezogen. (1) Eine Antwort ohne
+lesbare Daten heißt `UNREADABLE_ANSWER_TEXT` (App und Kiosk), nicht „kein gültiges JSON“. (2) Die Startfehlerseite
+sagt „Keine Verbindung“ und rät zur Netzprüfung nur bei einem echten Netzfehler, sonst „Laden nicht möglich“; die
+vorangestellte Statuszahl entfällt. (3) Gerätekarte, Zigbee-Netz, Bediengeräte und Raumzuordnung zeigen den
+Ladefehler mit `ErrorState`, ebenso der einzelne Raum im Datenfluss; reine Ladefehler nennen keinen „unklaren
+Ausgang“ einer Änderung (`toFailure(…, 'read')`).
+Offen (Gegenlesen): `UNREADABLE_ANSWER_TEXT` rät auch nach Schreibaufrufen zum neuen Versuch, wie der 5xx-Text.
+Grund: U20 und U22 waren laut Abgleich erledigt, eine Probe an der laufenden App fand diese Reste.
+
 ## 2026-12-07 · Sitzungs-Zeitstempel darf keinen Seitenaufruf scheitern lassen (Karte 9F3B53F3)
 
 Entscheidung: Kollidiert das Schreiben von `last_seen_at` bei jedem Versuch, wird die Sitzung noch

@@ -141,3 +141,11 @@ test('B11: jede Statuszeile ohne eigene Meldung wird deutsch, auch seltene', asy
   assert.equal(errorDetail(415, 'Unsupported Media Type'), clientErrorText(415));
   assert.equal(errorDetail(412, 'Dieser Stand ist veraltet.'), 'Dieser Stand ist veraltet.');
 });
+
+test('U20: eine Antwort ohne JSON wird ohne Fachwort erklärt (App und Kiosk)', async () => {
+  const fetch = (async () => new Response('<html></html>', { status: 200 })) as unknown as typeof globalThis.fetch;
+  const deps = { fetch, prefix: '', cookies: () => '' };
+  for (const call of [() => createApi(deps).get('/x'), () => createKioskClient(deps).state()]) {
+    await assert.rejects(call(), (e: Error) => /nicht lesbar/.test(e.message) && !/JSON/.test(e.message));
+  }
+});

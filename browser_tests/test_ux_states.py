@@ -14,7 +14,11 @@ from sqlalchemy import delete, select
 
 from browser_tests.conftest import LiveServer
 from browser_tests.live_server import _live_server
-from browser_tests.seed import create_login_user
+from browser_tests.seed import (
+    create_login_user,
+    create_schedule_zone,
+    create_temperature_device,
+)
 from thermoctl.db.models.identity import GroupPermission, UserAccessGroup
 
 READER_PASSWORD = "Klein-Kennwort-123"  # noqa: S105 -- ephemeral local database only
@@ -295,3 +299,139 @@ def test_cluster_without_the_permission_says_whom_to_ask(
             page.screenshot(path=f"{shots}/u18-verbund-ohne-recht-{width}-{theme}.png")
     finally:
         context.close()
+
+
+@pytest.mark.parametrize(
+    ("path", "api"),
+    [
+        ("/app/geraete/karte", "**/ui-api/devices/map"),
+        ("/app/geraete/bediengeraete", "**/ui-api/controllers"),
+        ("/app/geraete/zigbee", "**/ui-api/zigbee-map"),
+    ],
+)
+def test_every_device_page_offers_the_retry(admin_page: Page, path: str, api: str) -> None:
+    admin_page.route(api, lambda route: route.fulfill(status=500, body="Internal Server Error"))
+    admin_page.goto(path)
+    state = admin_page.get_by_test_id("error-state")
+    expect(state).to_contain_text("noch einmal")
+    admin_page.unroute(api)
+    state.get_by_role("button", name="Erneut versuchen").click()
+    expect(admin_page.get_by_test_id("error-state")).to_have_count(0)
+
+
+def test_room_assignment_load_error_offers_the_retry(
+    admin_page: Page, live_server: LiveServer
+) -> None:
+    with live_server.session() as session:
+        create_schedule_zone(session, "Zuordnungsraum")
+        session.commit()
+    api = "**/ui-api/zones/*/devices"
+    admin_page.route(api, lambda route: route.fulfill(status=500, body="Internal Server Error"))
+    admin_page.goto("/app/geraete/liste")
+    admin_page.get_by_role("button", name="Zuordnung je Raum").click()
+    admin_page.locator("main li button[aria-pressed]").first.click()
+    state = admin_page.get_by_test_id("error-state")
+    expect(state).to_contain_text("noch einmal")
+    admin_page.unroute(api)
+    state.get_by_role("button", name="Erneut versuchen").click()
+    expect(admin_page.get_by_test_id("error-state")).to_have_count(0)
+    assignment = admin_page.get_by_test_id("zone-assignment")
+    expect(assignment.get_by_role("heading", level=2)).to_be_visible()
+
+
+def test_unreadable_answer_is_explained_without_jargon(admin_page: Page) -> None:
+    admin_page.route(
+        "**/ui-api/devices",
+        lambda route: route.fulfill(status=200, content_type="text/html", body="<html></html>"),
+    )
+    admin_page.goto("/app/geraete/liste")
+    state = admin_page.get_by_test_id("error-state")
+    expect(state).to_contain_text("nicht lesbar")
+    expect(state).not_to_contain_text("JSON")
+
+
+def test_server_error_on_start_does_not_blame_the_network(page: Page) -> None:
+    api = "**/ui-api/bootstrap"
+    page.route(api, lambda route: route.fulfill(status=500, body="Internal Server Error"))
+    page.goto("/app/")
+    card = page.get_by_test_id("session-error")
+    expect(card.get_by_role("heading", name="Laden nicht möglich")).to_be_visible()
+    expect(card.get_by_role("alert")).to_have_text(re.compile(r"^Auf dem Server ist etwas"))
+    expect(card).not_to_contain_text("Netzwerkverbindung")
+    page.unroute(api)
+    card.get_by_role("button", name="Erneut versuchen").click()
+    expect(page.get_by_test_id("session-error")).to_have_count(0)
+
+
+def test_retry_on_devices_loads_the_list(admin_page: Page, live_server: LiveServer) -> None:
+    with live_server.session() as session:
+        create_temperature_device(session, "Fühler Neuversuch")
+        session.commit()
+    api = "**/ui-api/devices"
+    admin_page.route(api, lambda route: route.fulfill(status=500, body="Internal Server Error"))
+    admin_page.goto("/app/geraete/liste")
+    state = admin_page.get_by_test_id("error-state")
+    expect(state).to_be_visible()
+    expect(admin_page.get_by_text("Fühler Neuversuch")).to_have_count(0)
+    admin_page.unroute(api)
+    state.get_by_role("button", name="Erneut versuchen").click()
+    expect(admin_page.get_by_text("Fühler Neuversuch").first).to_be_visible()
+
+
+def _room(live_server: LiveServer, name: str) -> None:
+    with live_server.session() as session:
+        create_schedule_zone(session, name)
+        session.commit()
+
+
+def _open_assignment(page: Page) -> None:
+    page.goto("/app/geraete/liste")
+    page.get_by_role("button", name="Zuordnung je Raum").click()
+    page.locator("main li button[aria-pressed]").first.click()
+
+
+def test_lost_connection_while_loading_does_not_claim_an_unclear_change(
+    admin_page: Page, live_server: LiveServer
+) -> None:
+    _room(live_server, "Netzraum")
+    for api, show in (
+        ("**/ui-api/controllers", lambda: admin_page.goto("/app/geraete/bediengeraete")),
+        ("**/ui-api/zones/*/devices", lambda: _open_assignment(admin_page)),
+    ):
+        admin_page.route(api, lambda route: route.abort())
+        show()
+        state = admin_page.get_by_test_id("error-state")
+        expect(state).to_contain_text("nicht erreichbar")
+        expect(state).not_to_contain_text("Änderung")
+        admin_page.unroute(api)
+
+
+def test_retry_shows_that_something_happens(admin_page: Page) -> None:
+    api = "**/ui-api/controllers"
+    admin_page.route(api, lambda route: route.fulfill(status=500, body="x"))
+    admin_page.goto("/app/geraete/bediengeraete")
+    button = admin_page.get_by_role("button", name="Erneut versuchen")
+    expect(button).to_be_visible()
+    held: list[Route] = []  # die Antwort bleibt offen: so lange muss „Wird geladen …“ stehen
+    admin_page.unroute(api)
+    admin_page.route(api, lambda route: held.append(route))
+    button.click()
+    expect(admin_page.get_by_text("Wird geladen …")).to_be_visible()
+    held[0].continue_()
+    expect(admin_page.get_by_text("Wird geladen …")).to_have_count(0)
+
+
+def test_single_room_data_flow_error_offers_the_retry(
+    admin_page: Page, live_server: LiveServer
+) -> None:
+    _room(live_server, "Flussraum")
+    api = re.compile(r".*/ui-api/zones/\d+/data-flow$")
+    admin_page.route(api, lambda route: route.fulfill(status=500, body="x"))
+    admin_page.goto("/app/geraete/karte?tab=datenfluss")
+    rooms = admin_page.locator("section[aria-labelledby=flow-title] select")
+    rooms.select_option(label="Flussraum")
+    state = admin_page.get_by_test_id("error-state")
+    expect(state).to_contain_text("noch einmal")
+    admin_page.unroute(api)
+    state.get_by_role("button", name="Erneut versuchen").click()
+    expect(admin_page.get_by_test_id("flow-zone")).to_contain_text("Flussraum")

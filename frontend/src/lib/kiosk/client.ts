@@ -12,7 +12,7 @@
 //    nach einem unklaren Ergebnis könnte die Heizung doppelt verstellen.
 
 import { CSRF_HEADER, readCookie } from '../api';
-import { errorDetail } from '../states';
+import { errorDetail, UNREADABLE_ANSWER_TEXT } from '../states';
 import type { KioskRoom, KioskState } from './types';
 
 export const KIOSK_CSRF_COOKIE = 'thermoctl_kiosk_csrf';
@@ -109,7 +109,7 @@ export function createKioskClient(deps: KioskClientDeps) {
     try {
       return (await response.json()) as T;
     } catch {
-      throw new KioskError('http', response.status, 'Die Antwort des Servers ist kein gültiges JSON.');
+      throw new KioskError('http', response.status, UNREADABLE_ANSWER_TEXT);
     }
   }
 

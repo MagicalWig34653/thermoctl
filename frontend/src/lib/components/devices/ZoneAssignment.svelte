@@ -3,8 +3,10 @@
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
+  import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { createDevicesClient } from '$lib/devices/client';
   import { deviceFailure, failureText } from '$lib/devices/errors';
+  import { toFailure } from '$lib/rooms/logic';
   import { bindableControllers, buttonBody, draftChanged, draftKey, draftOf, type ButtonDraft } from '$lib/devices/buttons';
   import type { ZoneDevices } from '$lib/devices/types';
   import { addableSources, NO_SOURCE_TEXT, removeStep, SOURCES_HINT, sourcesTitle } from '$lib/devices/sources';
@@ -30,7 +32,7 @@
       loadError = null;
     } catch (error) {
       if (mine !== generation) return;
-      loadError = deviceFailure(error).message;
+      loadError = toFailure(error, 'read').message;
     }
   }
   onMount(() => {
@@ -144,7 +146,7 @@
 
 <section aria-labelledby="zone-title" class="grid gap-4" data-testid="zone-assignment">
   {#if loadError && !data}
-    <Notice tone="error">{loadError}</Notice>
+    <ErrorState message={loadError} onretry={() => { loadError = null; void load(); }} />
   {:else if !data}
     <p class="text-muted-foreground" role="status">Wird geladen …</p>
   {:else}
