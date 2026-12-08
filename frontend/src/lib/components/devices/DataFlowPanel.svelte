@@ -4,7 +4,6 @@
   import { Button } from '$lib/components/ui/button';
   import ErrorState from '$lib/components/states/ErrorState.svelte';
   import LoadingState from '$lib/components/states/LoadingState.svelte';
-  import Notice from '$lib/components/rooms/Notice.svelte';
   import { createDevicesClient } from '$lib/devices/client';
   import { failureText, deviceFailure } from '$lib/devices/errors';
   import { FLOW_NOTE, flowDiagram } from '$lib/devices/diagram';
@@ -73,7 +72,7 @@
         <Button variant={mode === 'liste' ? 'secondary' : 'outline'} aria-pressed={mode === 'liste'} onclick={() => (mode = 'liste')}>Liste</Button>
       </div>
     </div>
-    {#if single.failure && chosen !== null}<Notice tone="error">{single.failure.message}</Notice>{/if}
+    {#if single.failure && chosen !== null}<ErrorState message={single.failure.message} busy={single.loading} onretry={() => single.load()} />{/if}
     {#if choosing}<p class="text-muted-foreground" role="status">Wird geladen …</p>{/if}
     {#each shown as z (z.zone.id)}
       <article class="min-w-0 rounded-xl border bg-card p-4" data-testid="flow-zone">

@@ -376,3 +376,62 @@ def test_retry_on_devices_loads_the_list(admin_page: Page, live_server: LiveServ
     admin_page.unroute(api)
     state.get_by_role("button", name="Erneut versuchen").click()
     expect(admin_page.get_by_text("Fühler Neuversuch").first).to_be_visible()
+
+
+def _room(live_server: LiveServer, name: str) -> None:
+    with live_server.session() as session:
+        create_schedule_zone(session, name)
+        session.commit()
+
+
+def _open_assignment(page: Page) -> None:
+    page.goto("/app/geraete/liste")
+    page.get_by_role("button", name="Zuordnung je Raum").click()
+    page.locator("main li button[aria-pressed]").first.click()
+
+
+def test_lost_connection_while_loading_does_not_claim_an_unclear_change(
+    admin_page: Page, live_server: LiveServer
+) -> None:
+    _room(live_server, "Netzraum")
+    for api, show in (
+        ("**/ui-api/controllers", lambda: admin_page.goto("/app/geraete/bediengeraete")),
+        ("**/ui-api/zones/*/devices", lambda: _open_assignment(admin_page)),
+    ):
+        admin_page.route(api, lambda route: route.abort())
+        show()
+        state = admin_page.get_by_test_id("error-state")
+        expect(state).to_contain_text("nicht erreichbar")
+        expect(state).not_to_contain_text("Änderung")
+        admin_page.unroute(api)
+
+
+def test_retry_shows_that_something_happens(admin_page: Page) -> None:
+    api = "**/ui-api/controllers"
+    admin_page.route(api, lambda route: route.fulfill(status=500, body="x"))
+    admin_page.goto("/app/geraete/bediengeraete")
+    button = admin_page.get_by_role("button", name="Erneut versuchen")
+    expect(button).to_be_visible()
+    held: list[Route] = []  # die Antwort bleibt offen: so lange muss „Wird geladen …“ stehen
+    admin_page.unroute(api)
+    admin_page.route(api, lambda route: held.append(route))
+    button.click()
+    expect(admin_page.get_by_text("Wird geladen …")).to_be_visible()
+    held[0].continue_()
+    expect(admin_page.get_by_text("Wird geladen …")).to_have_count(0)
+
+
+def test_single_room_data_flow_error_offers_the_retry(
+    admin_page: Page, live_server: LiveServer
+) -> None:
+    _room(live_server, "Flussraum")
+    api = re.compile(r".*/ui-api/zones/\d+/data-flow$")
+    admin_page.route(api, lambda route: route.fulfill(status=500, body="x"))
+    admin_page.goto("/app/geraete/karte?tab=datenfluss")
+    rooms = admin_page.locator("section[aria-labelledby=flow-title] select")
+    rooms.select_option(label="Flussraum")
+    state = admin_page.get_by_test_id("error-state")
+    expect(state).to_contain_text("noch einmal")
+    admin_page.unroute(api)
+    state.get_by_role("button", name="Erneut versuchen").click()
+    expect(admin_page.get_by_test_id("flow-zone")).to_contain_text("Flussraum")

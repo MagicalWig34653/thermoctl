@@ -269,7 +269,7 @@
 </header>
 
 {#if loadError && !map}
-  <ErrorState message={loadError} onretry={load} />
+  <ErrorState message={loadError} onretry={() => { loadError = null; void load(); }} />
 {:else if !map}
   <p class="text-muted-foreground" role="status">Wird geladen …</p>
 {:else}
