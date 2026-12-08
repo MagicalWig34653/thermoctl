@@ -71,6 +71,17 @@ export function createSession(api: Api) {
     }
   }
 
+  /** Holt nur die Freigabe neu (sie kann sich ändern, während die App offen ist). Still: Ein
+   *  Fehler ändert nichts, und die übrigen Bootstrap-Daten bleiben unangetastet. */
+  async function refreshArmed() {
+    try {
+      const fresh = await api.get<Bootstrap>('/ui-api/bootstrap');
+      if (bootstrap) bootstrap.control_armed = fresh.control_armed;
+    } catch {
+      // 401 behandelt die API-Schicht; sonst bleibt der letzte bekannte Stand.
+    }
+  }
+
   /** Übernimmt eine soeben eröffnete Sitzung (Cookie ist gesetzt): Bootstrap laden.
    *  Liefert null bei Erfolg, sonst die Meldung. */
   async function finishLogin(): Promise<string | null> {
@@ -135,6 +146,7 @@ export function createSession(api: Api) {
       return offline;
     },
     load,
+    refreshArmed,
     login,
     finishLogin,
     logout,

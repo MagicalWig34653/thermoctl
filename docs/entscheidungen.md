@@ -10,8 +10,9 @@ sofort und nur, wenn es Räume gibt. Jede Verlaufsantwort nennt den Wert erneut 
 Verbindungen); der Matter-Kasten lädt sofort, erscheint aber erst unter den fertigen Karten.
 Grund: Ein Band oder Kasten, der nach dem ersten Bild dazukommt, verschiebt Bedienelemente. Platz
 reservieren hätte im scharfen Betrieb eine Lücke gelassen, das Band unter die Auswahl zu setzen die Diagramme
-trotzdem verschoben. Grenze: Ändert jemand die Freigabe während der Sitzung, gilt im Verlauf bis zum
-ersten Diagramm noch der alte Wert. Test: `browser_tests/test_layout_jumps.py` (nur lokal).
+trotzdem verschoben. Weil der Wert vom App-Start veralten kann, holt der Verlauf beim Öffnen nur die Freigabe still
+neu (`session.refreshArmed`), auch wenn kein Diagramm lädt (Befund des Gegenlesens). `control_armed` bekommt
+jedes angemeldete Konto: ein Ja/Nein ohne Schreibwirkung. Test: `browser_tests/test_layout_jumps.py` (nur lokal).
 
 ## 2026-12-07 · Zustände, Restlücken U20/U22 (Karten 8DD3C1C3, 012DCF74)
 

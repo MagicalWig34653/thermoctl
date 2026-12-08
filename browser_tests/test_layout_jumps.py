@@ -134,3 +134,23 @@ def test_history_without_rooms_shows_no_dry_run_notice(page: Page, server: LiveS
     expect(page.get_by_role("heading", name="Temperatur & Heizzeit")).to_be_visible()
     expect(page.get_by_text("Noch kein Raum").first).to_be_visible()
     expect(page.get_by_test_id("history-dry-run")).to_have_count(0)
+
+
+def test_history_corrects_an_outdated_dry_run_notice_without_any_chart(
+    page: Page, server: LiveServer
+) -> None:
+    """Wird scharf geschaltet, während die App offen ist, darf der Verlauf nicht weiter „steuert
+    nichts“ behaupten, auch wenn kein Diagramm lädt."""
+    _open(page, server, SIZES[1])
+    calls: list[int] = []
+
+    def armed_after_start(route: Route) -> None:
+        body = route.fetch().json()
+        calls.append(1)
+        route.fulfill(json={**body, "control_armed": len(calls) > 1})
+
+    page.route("**/ui-api/bootstrap", armed_after_start)
+    _hold(page, "**/ui-api/history?*")
+    page.goto(f"{server.base_url}/app/auswertung/verlauf")
+    expect(page.get_by_test_id("history-room")).to_be_visible()
+    expect(page.get_by_test_id("history-dry-run")).to_have_count(0)

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import { PERIODS, type PeriodId } from '$lib/history/format';
@@ -17,6 +18,7 @@
   // nachträglich verschiebt. Jeder geladene Verlauf meldet den frischen Wert und hat Vorrang.
   let loaded = $state<boolean | null>(null);
   const armed = $derived(loaded ?? session.bootstrap?.control_armed);
+  onMount(() => void session.refreshArmed());
 
   // Vorwahl aus der Adresse (`?zone=`, `?period=`): nur sichtbare Räume und bekannte Zeiträume.
   // Standard ist EIN Raum (der erste sichtbare), damit die Seite am Handy nicht aus einem Stapel
