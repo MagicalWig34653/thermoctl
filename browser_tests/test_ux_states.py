@@ -448,6 +448,8 @@ def test_device_map_error_has_exactly_one_reload_button(
     admin_page.goto(f"/app/geraete/karte?tab={tab}")
     expect(admin_page.get_by_role("button", name="Erneut versuchen")).to_have_count(1)
     expect(admin_page.get_by_role("button", name="Neu laden")).to_have_count(buttons)
+    # Auch der Screenreader bekommt keinen zweiten, falschen Fehlertext.
+    expect(admin_page.get_by_text("Unerwarteter Fehler")).to_have_count(0)
     admin_page.unroute(api)
     admin_page.get_by_role("button", name="Erneut versuchen").click()
     expect(admin_page.get_by_test_id("error-state")).to_have_count(0)
