@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-08 · Verbindungen: Platzhalter in Kartenhöhe, gemerkt je Fensterbreite (U30, Nachforderung)
+
+Entscheidung: `LoadingState cards` bekommt eine Höhe je Platzhalter (`lib/operations/card-heights.ts`). Nach
+dem Laden merkt sich der Browser nur die gemessenen Kartenhöhen je Fensterbreite (`localStorage`, nur Zahlen);
+beim ersten Besuch gelten die Höhen einer frischen Anlage bei 390 bzw. 1280 px.
+Grund: Die Kartenhöhe folgt aus Einrichtung und Textumbruch (170 bis 640 px) und steht erst mit der Antwort
+fest; feste 224 px ließen die Kästen auf das Doppelte wachsen (Abnahme f-0c0ce807). Texte der Karten im
+Frontend zu doppeln wurde verworfen. Grenze: Beim ersten Besuch einer anders eingerichteten Anlage oder in
+anderer Breite weichen die Höhen ab.
+
 ## 2026-12-08 · Gegen Layout-Sprünge: Wissen vor dem ersten Bild, Platzhalter im Raster der Seite (U29, U30)
 
 Entscheidung: (1) `/ui-api/bootstrap` nennt `control_armed`; der Verlauf zeigt das Probebetrieb-Band damit
