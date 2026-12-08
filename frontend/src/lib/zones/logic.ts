@@ -62,10 +62,13 @@ export function createBody(values: RoomValues): RoomCreateBody {
   };
 }
 
-/** Nur geänderte Felder: ein Teil-Aufruf überschreibt nie, was die Maske nicht kennt. */
-export function patchOf(values: RoomValues, original: RoomForm): RoomPatch {
+/** Nur geänderte Felder: ein Teil-Aufruf überschreibt nie, was die Maske nicht kennt.
+ *  `doubtful` sind Felder aus einem Versuch mit unklarem Ausgang: ihr Serverstand ist unbekannt,
+ *  sie gehen deshalb auch dann mit, wenn sie wieder dem alten Wert gleichen (Rücknahme). */
+export function patchOf(values: RoomValues, original: RoomForm, doubtful: Iterable<keyof RoomPatch> = []): RoomPatch {
   const patch: RoomPatch = {};
   const body = createBody(values);
+  for (const key of doubtful) Object.assign(patch, { [key]: body[key] });
   if (body.name !== original.name) patch.name = body.name;
   if (body.display_name !== original.display_name) patch.display_name = body.display_name;
   if (body.operating_mode !== original.operating_mode) patch.operating_mode = body.operating_mode;
@@ -165,4 +168,11 @@ export function roomShortcuts(
 export const ROOM_NAME_EXAMPLE = 'wohnzimmer';
 export function roomNameHint(limit: number): string {
   return `Kurze Kennung, zum Beispiel „${ROOM_NAME_EXAMPLE}“, höchstens ${limit} Zeichen.`;
+}
+
+/** Hinweis nach einem Speichern mit unklarem Ausgang; die Seite hat dann schon neu gelesen. */
+export function unconfirmedRoomText(name: string, created: boolean): string {
+  return created
+    ? `Der Server hat nicht bestätigt, ob „${name}“ angelegt wurde. Die Raumliste ist neu geladen: Steht der Raum unten, ist er angelegt. Fehlt er, leg ihn noch einmal an.`
+    : `Ob die Änderung an „${name}“ gespeichert wurde, hat der Server nicht bestätigt. Die Anzeige ist neu geladen: Prüfe sie, bevor du noch einmal änderst.`;
 }

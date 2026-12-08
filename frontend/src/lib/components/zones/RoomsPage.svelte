@@ -14,7 +14,7 @@
   import { buildVisibleAreas } from '$lib/navigation';
   import { createResource } from '$lib/rooms/resource.svelte';
   import type { Rooms } from '$lib/rooms/types';
-  import { roomShortcuts } from '$lib/zones/logic';
+  import { roomShortcuts, unconfirmedRoomText } from '$lib/zones/logic';
   import RoomDeleteDialog from './RoomDeleteDialog.svelte';
   import RoomFormDialog from './RoomFormDialog.svelte';
 
@@ -58,21 +58,29 @@
   let deleteOpen = $state(false);
   let deleteZone = $state(0);
   let notice = $state<string | null>(null);
+  let unconfirmed = $state<string | null>(null);
+
+  async function rereadAfterUnclear(name: string, created: boolean) {
+    if (!(await rooms.refresh())) return false;
+    notice = null;
+    unconfirmed = unconfirmedRoomText(name, created);
+    return true;
+  }
 
   const list = $derived(rooms.data?.rooms ?? []);
 
   function openCreate() {
-    notice = null;
+    notice = unconfirmed = null;
     formZone = null;
     formOpen = true;
   }
   function openEdit(id: number) {
-    notice = null;
+    notice = unconfirmed = null;
     formZone = id;
     formOpen = true;
   }
   function openDelete(id: number) {
-    notice = null;
+    notice = unconfirmed = null;
     deleteZone = id;
     deleteOpen = true;
   }
@@ -93,6 +101,7 @@
 </header>
 
 {#if notice}<div class="mb-4"><Notice tone="success">{notice}</Notice></div>{/if}
+{#if unconfirmed}<div class="mb-4"><Notice tone="warn">{unconfirmed}</Notice></div>{/if}
 
 {#if rooms.loading && !rooms.data}
   <LoadingState />
@@ -168,6 +177,7 @@
 <RoomFormDialog
   bind:open={formOpen}
   zoneId={formZone}
+  onunclear={rereadAfterUnclear}
   ondone={(room, created) => {
     notice = created ? `Raum „${room.display_name}“ angelegt.` : `Raum „${room.display_name}“ gespeichert.`;
     void rooms.refresh();
