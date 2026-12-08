@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { createApi } from '../src/lib/api.ts';
-import { createKioskClient } from '../src/lib/kiosk/client.ts';
+import { createApi, ApiError } from '../src/lib/api.ts';
+import { accessFailure } from '../src/lib/access/errors.ts';
+import { deviceFailure, failureText } from '../src/lib/devices/errors.ts';
+import { toFailure, shouldReload } from '../src/lib/rooms/logic.ts';
+import { createKioskClient, KioskError } from '../src/lib/kiosk/client.ts';
+import { describeFailure } from '../src/lib/kiosk/logic.ts';
 import { noRoomsState, serverErrorText, clientErrorText, errorDetail, canOpenRoomList, LOADING_TEXT } from '../src/lib/states.ts';
 
 const ROH = /Internal Server Error|Interner Fehler|Bad Gateway|Service Unavailable|HTTP 5/i;
@@ -148,4 +152,37 @@ test('U20: eine Antwort ohne JSON wird ohne Fachwort erklärt (App und Kiosk)', 
   for (const call of [() => createApi(deps).get('/x'), () => createKioskClient(deps).state()]) {
     await assert.rejects(call(), (e: Error) => /nicht lesbar/.test(e.message) && !/JSON/.test(e.message));
   }
+});
+
+test('U20: nach einem Schreibaufruf ohne lesbare Antwort gilt der Ausgang als unklar', async () => {
+  const fetch = (async () => new Response('<html></html>', { status: 200 })) as unknown as typeof globalThis.fetch;
+  const deps = { fetch, prefix: '', cookies: () => 'thermoctl_csrf=a; thermoctl_kiosk_csrf=a' };
+  const api = createApi(deps);
+  const kiosk = createKioskClient(deps);
+  for (const call of [() => api.post('/x', {}), () => api.put('/x', {}), () => api.delete('/x'), () => kiosk.boost(1)]) {
+    await assert.rejects(call(), (e: Error) => /nicht lesbar.*unklar/.test(e.message) && !/noch einmal/.test(e.message));
+  }
+});
+
+test('U20: der Kiosk behauptet bei unlesbarer Antwort weder „Serverfehler 200“ noch ein Scheitern', () => {
+  const unreadable = new KioskError('http', 200, 'x');
+  const write = describeFailure(unreadable, 'boost');
+  assert.match(write.message, /nicht lesbar.*unklar/);
+  assert.equal(write.refresh, true);
+  assert.match(describeFailure(unreadable, 'load').message, /nicht lesbar.*weiter versucht/);
+});
+
+test('U20: nach unklarem Ausgang wird neu gelesen und nichts als sicher gescheitert gemeldet', () => {
+  const unreadable = new ApiError('http', 200, 'x');
+  for (const error of [unreadable, new ApiError('network', 0, 'x')]) {
+    assert.equal(toFailure(error).unclear, true);
+    assert.equal(deviceFailure(error).reload, true);
+    assert.match(failureText(deviceFailure(error)), /Ansicht wird neu gelesen/);
+    assert.equal(accessFailure(error).reload, true);
+  }
+  assert.equal(shouldReload(toFailure(unreadable)), true);
+  // Ein Serverfehler oder ein Lesefehler ist kein unklarer Schreibausgang.
+  assert.equal(toFailure(new ApiError('http', 500, 'x')).unclear, false);
+  assert.equal(toFailure(unreadable, 'read').unclear, false);
+  assert.equal(accessFailure(new ApiError('http', 500, 'x')).reload, false);
 });

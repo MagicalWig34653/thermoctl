@@ -435,3 +435,43 @@ def test_single_room_data_flow_error_offers_the_retry(
     admin_page.unroute(api)
     state.get_by_role("button", name="Erneut versuchen").click()
     expect(admin_page.get_by_test_id("flow-zone")).to_contain_text("Flussraum")
+
+
+@pytest.mark.parametrize(
+    ("tab", "api", "buttons"),
+    [("karte", "**/ui-api/devices/map", 0), ("datenfluss", "**/ui-api/zones/data-flow", 0)],
+)
+def test_device_map_error_has_exactly_one_reload_button(
+    admin_page: Page, tab: str, api: str, buttons: int
+) -> None:
+    admin_page.route(api, lambda route: route.fulfill(status=500, body="x"))
+    admin_page.goto(f"/app/geraete/karte?tab={tab}")
+    expect(admin_page.get_by_role("button", name="Erneut versuchen")).to_have_count(1)
+    expect(admin_page.get_by_role("button", name="Neu laden")).to_have_count(buttons)
+    # Auch der Screenreader bekommt keinen zweiten, falschen Fehlertext.
+    expect(admin_page.get_by_text("Unerwarteter Fehler")).to_have_count(0)
+    admin_page.unroute(api)
+    admin_page.get_by_role("button", name="Erneut versuchen").click()
+    expect(admin_page.get_by_test_id("error-state")).to_have_count(0)
+    # Wo die Karte geladen ist, bleibt „Neu laden“ zum Auffrischen; im Datenfluss lädt es nichts.
+    expect(admin_page.get_by_role("button", name="Neu laden")).to_have_count(
+        1 if tab == "karte" else 0
+    )
+
+
+def test_unreadable_answer_after_saving_does_not_ask_to_save_again(admin_page: Page) -> None:
+    def answer(route: Route) -> None:
+        if route.request.method == "GET":
+            route.continue_()
+        else:
+            route.fulfill(status=200, content_type="text/html", body="<html></html>")
+
+    admin_page.route("**/ui-api/**", answer)
+    admin_page.goto("/app/uebersicht/raeume?neu=1")
+    dialog = admin_page.get_by_role("dialog")
+    dialog.get_by_label("Anzeigename").fill("Unklarraum")
+    dialog.get_by_label("Technischer Name").fill("unklarraum")
+    dialog.get_by_role("button", name="Raum anlegen").click()
+    expect(dialog).to_contain_text("nicht lesbar")
+    expect(dialog).to_contain_text("ist unklar")
+    expect(dialog).not_to_contain_text("noch einmal")

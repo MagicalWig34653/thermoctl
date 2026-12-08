@@ -324,6 +324,8 @@ export interface Failure {
   field: string | null;
   /** Serverseitiger Fehlercode, z. B. `override_running`. */
   code: string | null;
+  /** Schreibaufruf mit offenem Ausgang: keine oder keine lesbare Antwort. */
+  unclear?: boolean;
 }
 
 /** Netzfehler beim Schreiben: Ob die Änderung ankam, ist unklar. Beim Lesen wurde nichts geändert. */
@@ -337,7 +339,9 @@ export const NETWORK_READ_MESSAGE =
  *  Art und Ton. Es gibt keine automatische Wiederholung. */
 export function toFailure(error: unknown, mode: 'read' | 'write' = 'write'): Failure {
   if (error instanceof ApiError) {
-    const base = { message: error.message, field: error.field, code: error.code };
+    // 'http' mit 2xx wirft die API nur, wenn die Antwort nicht lesbar war.
+    const unclear = mode === 'write' && (error.kind === 'network' || (error.kind === 'http' && error.status < 300));
+    const base = { message: error.message, field: error.field, code: error.code, unclear };
     if (error.kind === 'unauthorized' || error.stale) {
       return { ...base, kind: 'session', message: 'Die Sitzung ist abgelaufen. Bitte erneut anmelden – die Eingabe wurde nicht gesendet.' };
     }
@@ -366,7 +370,7 @@ export function isTemperatureField(field: string | null): boolean {
 
 /** Fehler, bei denen die Seite neu gelesen werden sollte (der Zustand hat sich geändert). */
 export function shouldReload(failure: Failure): boolean {
-  return failure.kind === 'conflict' || failure.kind === 'not_found' || failure.kind === 'forbidden';
+  return !!failure.unclear || failure.kind === 'conflict' || failure.kind === 'not_found' || failure.kind === 'forbidden';
 }
 
 // -- Temperaturen je Modus: ein Speichern für den ganzen Block ------------------------------

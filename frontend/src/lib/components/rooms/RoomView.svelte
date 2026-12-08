@@ -189,7 +189,7 @@
           errors[`mode-${change.modeId}`] = failure;
           if (saved) {
             const names = plan.changes.map((c) => room!.modes.find((m) => m.mode_id === c.modeId)!.name);
-            const message = partialSaveMessage(names.slice(0, saved), names.slice(saved), failure.kind === 'network');
+            const message = partialSaveMessage(names.slice(0, saved), names.slice(saved), !!failure.unclear);
             errors['modes'] = { ...failure, message };
           }
           if (shouldReload(failure)) void page.refresh();

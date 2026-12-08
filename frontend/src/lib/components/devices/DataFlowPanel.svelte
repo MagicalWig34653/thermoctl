@@ -5,7 +5,6 @@
   import ErrorState from '$lib/components/states/ErrorState.svelte';
   import LoadingState from '$lib/components/states/LoadingState.svelte';
   import { createDevicesClient } from '$lib/devices/client';
-  import { failureText, deviceFailure } from '$lib/devices/errors';
   import { FLOW_NOTE, flowDiagram } from '$lib/devices/diagram';
   import type { FlowZone } from '$lib/devices/types';
   import { createQuery } from '$lib/history/query.svelte';
@@ -41,7 +40,6 @@
       untrack(() => choose(String(wanted)));
     }
   });
-  const failure = $derived(flow.failure ? deviceFailure(flow.failure) : null);
   const shown = $derived.by((): FlowZone[] => {
     if (chosen === null) return flow.data?.zones ?? [];
     return single.data && single.data.zone.id === chosen ? [single.data] : [];
@@ -104,5 +102,4 @@
       </article>
     {/each}
   {/if}
-  <span class="sr-only">{failure ? failureText(failure) : ''}</span>
 </section>

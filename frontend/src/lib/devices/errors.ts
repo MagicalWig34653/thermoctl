@@ -15,11 +15,11 @@ export const UNCLEAR_WRITE = 'Die Ansicht wird neu gelesen.';
 
 export function deviceFailure(error: unknown): DeviceFailure {
   const base = toFailure(error);
-  const reload = base.kind === 'network' || base.kind === 'conflict' || base.kind === 'not_found' || base.kind === 'forbidden';
+  const reload = !!base.unclear || base.kind === 'conflict' || base.kind === 'not_found' || base.kind === 'forbidden';
   return { ...base, reload, isConflict: base.kind === 'conflict' };
 }
 
 /** Text zum Anzeigen: bei unklarem Ausgang wird der Lesehinweis ergänzt. */
 export function failureText(failure: DeviceFailure): string {
-  return failure.kind === 'network' ? `${failure.message} ${UNCLEAR_WRITE}` : failure.message;
+  return failure.unclear ? `${failure.message} ${UNCLEAR_WRITE}` : failure.message;
 }

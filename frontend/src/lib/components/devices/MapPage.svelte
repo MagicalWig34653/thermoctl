@@ -50,7 +50,10 @@
   {#each tabs as t (t.id)}
     <Button variant={tab === t.id ? 'secondary' : 'outline'} aria-pressed={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</Button>
   {/each}
-  <Button variant="ghost" disabled={query.loading} onclick={() => query.load()}>Neu laden</Button>
+  <!-- Nur wo es etwas auffrischt: Im Ladefehler steht „Erneut versuchen“, der Datenfluss lädt selbst. -->
+  {#if tab !== 'datenfluss' && query.data}
+    <Button variant="ghost" disabled={query.loading} onclick={() => query.load()}>Neu laden</Button>
+  {/if}
 </div>
 
 {#if tab === 'datenfluss'}

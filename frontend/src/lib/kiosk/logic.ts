@@ -73,6 +73,17 @@ export function describeFailure(error: unknown, action: KioskAction): FailureOut
         refresh: action !== 'load',
       };
     default:
+      // 2xx ohne lesbaren Inhalt: weder gescheitert noch ein „Serverfehler 200“.
+      if (error.status < 300) {
+        return {
+          message:
+            action === 'load'
+              ? 'Die Antwort des Servers war nicht lesbar. Es wird weiter versucht.'
+              : 'Die Antwort des Servers war nicht lesbar. Ob die Änderung angekommen ist, ist unklar; die Anzeige wird geprüft.',
+          invalid: false,
+          refresh: action !== 'load',
+        };
+      }
       return {
         message: `${what} ließ sich nicht ausführen (Serverfehler ${error.status}). Die Anzeige wird geprüft.`,
         invalid: false,
