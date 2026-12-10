@@ -28,13 +28,13 @@ log = logging.getLogger(__name__)
 
 COMMAND = "alembic upgrade head"
 
-# Alembic head of the last published release before this state (v0.31.0). Only an
+# Alembic head of the last published release before this state (v0.32.0). Only an
 # upgrade starting at this revision or after it records a rollback: Expand/Contract
 # lets the release after next drop what this one still reads, unmarked. An image
 # older than the last release must therefore never start on the upgraded schema.
 # Release step: after tagging vX, set this to the head of vX. The CI job
 # `vorgaenger` turns red until it matches the head of the previous release image.
-ROLLBACK_BASE_REVISION = "c4d8e2f6a1b3"
+ROLLBACK_BASE_REVISION = "f2a6c9d4e8b1"
 
 # Written by Alembic after a completed upgrade. The pair is specific to the
 # schema that was installed before the upgrade and the stamp it left behind.
