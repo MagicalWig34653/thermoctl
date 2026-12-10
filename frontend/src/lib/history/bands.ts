@@ -1,6 +1,6 @@
 // Sonnenabsenkung im Verlauf: was gezeichnet wird, damit die Zeichnung nichts behauptet.
 //
-// Regel (wie im Alt-Verlauf, `zone_history_chart.solar_*_for`): Ein Band hat genau die Breite der
+// Regel (wie im Alt-Verlauf): Ein Band hat genau die Breite der
 // Zeitspanne, die es belegt -- keine Mindestbreite, die Zeit vortäuscht. Ist die Spanne so schmal,
 // dass sie als Fläche kaum zu sehen ist, bleibt das Band dünn (oder entfällt ganz, wenn es kleiner
 // als ein Bruchteil eines Bildpunkts ist) und ein Dreieck über dem Diagramm zeigt, dass hier

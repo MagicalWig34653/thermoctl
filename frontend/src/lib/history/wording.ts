@@ -1,7 +1,6 @@
-// Beschriftungen des Verlaufs in zwei Fassungen, wie in der Alt-Oberfläche
-// (`domain/zone_history_chart.py`: TECHNICAL und TENANT). Beide sagen dasselbe und belegen
-// dasselbe; die Wohnungssicht lässt nur die Fachsprache weg. Keine Fassung behauptet eine Wirkung
-// im Raum: „Heizanforderung“ bleibt eine Anforderung.
+// Beschriftungen des Verlaufs in zwei Fassungen: TECHNICAL und TENANT. Beide sagen dasselbe und
+// belegen dasselbe; die Wohnungssicht lässt nur die Fachsprache weg. Keine Fassung behauptet eine
+// Wirkung im Raum: „Heizanforderung“ bleibt eine Anforderung.
 //
 // Bewusst nicht „Zielwert laut Zeitplan“: die Spalte hält den Sollwert VOR der Sonnenabsenkung,
 // und der folgt außer dem Zeitplan auch einer Übersteuerung, dem Urlaub und der Betriebsart Aus.
@@ -53,8 +52,8 @@ export const TECHNICAL: HistoryWording = {
   descriptions: {
     actual: 'Mittel der gemessenen Raumtemperatur je Zeitabschnitt.',
     range: 'Kleinster und größter Messwert je Zeitabschnitt.',
-    scheduled: 'Sollwert aus dem Wochenplan.',
-    effective: 'Sollwert, der tatsächlich galt (nach Übersteuerung, Urlaub, Sonnenabsenkung).',
+    scheduled: 'Sollwert vor der Sonnenabsenkung, etwa aus Wochenplan, Übersteuerung, Urlaub oder Betriebsart Aus.',
+    effective: 'Sollwert, der tatsächlich galt, also nach der Sonnenabsenkung.',
     heating: 'Anteil der Regelentscheidungen mit Heizanforderung.',
     solar: 'Zeiten, in denen der Sollwert wegen Sonneneinstrahlung gesenkt wurde.',
     pi: 'I-Anteil des PI-Reglers, Achse rechts von 0 bis 100 %.',

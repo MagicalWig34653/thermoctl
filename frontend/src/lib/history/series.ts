@@ -248,15 +248,6 @@ export const DEFAULT_FLAGS: SeriesFlags = {
   pi: true,
 };
 
-export const SERIES: readonly { key: keyof SeriesFlags; label: string; description: string }[] = [
-  { key: 'actual', label: 'Messwert', description: 'Mittel der gemessenen Raumtemperatur je Zeitabschnitt.' },
-  { key: 'range', label: 'Min./Max.', description: 'Kleinster und größter Messwert je Zeitabschnitt.' },
-  { key: 'scheduled', label: 'Geplant', description: 'Sollwert aus dem Wochenplan.' },
-  { key: 'effective', label: 'Wirksam', description: 'Sollwert, der tatsächlich galt (nach Übersteuerung, Urlaub, Sonnenabsenkung).' },
-  { key: 'heating', label: 'Heizanforderung', description: 'Anteil der Regelentscheidungen mit Heizanforderung.' },
-  { key: 'solar', label: 'Sonnenabsenkung', description: 'Zeiten, in denen der Sollwert wegen Sonneneinstrahlung gesenkt wurde.' },
-];
-
 /** Hat die Reihe im Ausschnitt überhaupt eine Messung? (Für den Leerzustand.) */
 export function hasAnyMeasurement(points: readonly Point[]): boolean {
   return points.some((p) => p.temp !== null);
