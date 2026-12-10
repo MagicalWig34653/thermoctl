@@ -285,3 +285,23 @@ def test_cycling_through_all_choices_logs_no_console_errors(new_page: Callable[.
     for label in ("Alle Räume", "Kinderzimmer", "Wohnzimmer", "Alle Räume"):
         _room_select(page).select_option(label=label)
         expect(_room_select(page).locator("option:checked")).to_have_text(label)
+
+
+def test_series_popover_stays_inside_the_phone_screen(new_page: Callable[..., Page]) -> None:
+    """Karte 6E6E7473: Die Beschreibungen der Datenreihen sind länger als der Platz am Handy;
+    das Popover scrollt dann in sich, statt oben aus dem Bildschirm zu ragen."""
+    page = new_page()
+    _open(page)
+    trigger = page.get_by_role("button", name="Datenreihen einstellen").first
+    trigger.evaluate("el => el.scrollIntoView({block: 'center'})")
+    trigger.click()
+    popover = page.locator("[data-popover-content]")
+    expect(popover).to_be_visible()
+    page.wait_for_timeout(500)
+    box = popover.bounding_box()
+    assert box is not None
+    assert box["y"] >= 0 and box["y"] + box["height"] <= PHONE["height"], box
+    # Alles bleibt erreichbar: die letzte Reihe lässt sich ins Bild scrollen.
+    last = popover.get_by_role("switch").last
+    last.scroll_into_view_if_needed()
+    expect(last).to_be_in_viewport()

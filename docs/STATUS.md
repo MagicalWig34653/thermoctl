@@ -1,7 +1,10 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-08. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-11. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Verlauf, Datenreihe „Geplant“ (Karte 6E6E7473):** Die Beschreibung heißt „Sollwert vor der
+  Sonnenabsenkung, etwa aus Wochenplan, Übersteuerung, Urlaub oder Betriebsart Aus.“; „Wirksam“ ist der Wert
+  danach. Bilder `docs/ux/bilder/verlauf-geplant/`.
 - **Versionsstand 0.32.0 vorbereitet, noch nicht veröffentlicht:** Version, CHANGELOG und die leere
   Markierungsmigration `f2a6c9d4e8b1` stehen. Nach dem Tag `v0.32.0` muss `ROLLBACK_BASE_REVISION` auf
   diesen Head (sonst wird `vorgaenger` rot).

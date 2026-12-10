@@ -508,7 +508,7 @@
           <Popover.Content
             sideOffset={8}
             collisionPadding={12}
-            class="z-50 w-80 max-w-[calc(100vw-24px)] rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg"
+            class="z-50 max-h-[var(--bits-popover-content-available-height)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg"
           >
             <h3 class="mb-1 text-sm">Diagramm anpassen</h3>
             <p class="mb-3 text-muted-foreground">Wähle die sichtbaren Datenreihen.</p>

@@ -13,6 +13,7 @@ import {
   DEFAULT_FLAGS,
 } from '../src/lib/history/series.ts';
 import type { Bucket } from '../src/lib/history/types.ts';
+import { seriesList, TECHNICAL, TENANT } from '../src/lib/history/wording.ts';
 
 const T0 = Date.UTC(2026, 9, 1, 0, 0, 0);
 const bucket = (i: number, over: Partial<Bucket> = {}): Bucket => ({
@@ -138,4 +139,19 @@ test('temperatureValues: nur eingeschaltete Reihen bestimmen die Achse', () => {
   assert.ok(temperatureValues(pts, view, DEFAULT_FLAGS).includes(25));
   assert.ok(!temperatureValues(pts, view, { ...DEFAULT_FLAGS, effective: false }).includes(25));
   assert.deepEqual(temperatureValues(pts, view, { ...DEFAULT_FLAGS, actual: false, range: false, scheduled: false, effective: false }), []);
+});
+
+// Karte 6E6E7473: „Geplant“ ist der Sollwert vor der Sonnenabsenkung. Er folgt nicht nur dem
+// Wochenplan, sondern auch Übersteuerung, Urlaub und Betriebsart Aus.
+test('Beschreibung „Geplant“ nennt nicht allein den Wochenplan', () => {
+  for (const w of [TECHNICAL, TENANT]) {
+    const text = seriesList(w).find((s) => s.key === 'scheduled')!.description;
+    for (const source of [/(Wochen|Zeit)plan/, /Urlaub/, /Betriebsart Aus/, /Übersteuerung|von Hand/]) {
+      assert.match(text, source);
+    }
+  }
+  assert.match(TECHNICAL.descriptions.scheduled, /vor der Sonnenabsenkung/);
+  // „Wirksam“ unterscheidet sich nur durch die Sonnenabsenkung; Übersteuerung und Urlaub
+  // stecken schon in „Geplant“.
+  assert.doesNotMatch(TECHNICAL.descriptions.effective, /Übersteuerung|Urlaub/);
 });
