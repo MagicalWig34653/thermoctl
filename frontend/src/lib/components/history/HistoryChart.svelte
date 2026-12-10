@@ -479,6 +479,7 @@
   class="rounded-xl border bg-card {expanded ? 'hist-full' : ''} {compact ? 'p-3' : 'p-4 sm:p-5'}"
   aria-labelledby="{uid}-title"
   aria-busy={loading}
+  data-loading={loading || undefined}
   role={expanded ? 'dialog' : undefined}
   aria-modal={expanded ? 'true' : undefined}
 >
@@ -585,7 +586,14 @@
       <Button variant="outline" size="sm" onclick={() => load(view, zoneId)}>Erneut versuchen</Button>
     </div>
   {:else if !history}
-    <p class="m-0 py-10 text-center text-muted-foreground" role="status">
+    <!-- Platz für das fertige Diagramm samt Werten (am Handy 860 px, sonst 557 px bei der Demo-Anlage), damit
+         die Karten darunter beim Füllen nicht aus dem Bild rutschen (U34). Das kompakte Diagramm der Raumseite
+         lädt erst bei Sichtbarkeit und behält seine Höhe. -->
+    <p
+      class="m-0 py-10 text-center text-muted-foreground {compact ? '' : 'min-h-[53.5rem] sm:min-h-[34.8rem]'}"
+      role="status"
+      data-loading
+    >
       {enabled ? 'Verlauf wird geladen …' : 'Verlauf wird geladen, sobald die Karte sichtbar ist.'}
     </p>
   {:else}

@@ -38,7 +38,7 @@
     {#if account.error && !account.data}
       <Notice tone="error">{account.error}</Notice>
     {:else if !account.data}
-      <p class="m-0 text-muted-foreground" role="status">Wird geladen …</p>
+      <p class="m-0 text-muted-foreground" role="status" data-loading>Wird geladen …</p>
     {:else}
       <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt class="text-muted-foreground">Name</dt><dd class="m-0">{account.data.display_name || account.data.username}</dd>

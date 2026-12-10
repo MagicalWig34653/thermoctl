@@ -271,7 +271,7 @@
 {#if loadError && !map}
   <ErrorState message={loadError} onretry={() => { loadError = null; void load(); }} />
 {:else if !map}
-  <p class="text-muted-foreground" role="status">Wird geladen …</p>
+  <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
 {:else}
   <!-- Zwei Spalten ab sm: links Zustand, Quelle und Stand (umbrechen in ihrer Spalte), rechts oben
        „Karte neu abrufen“. So steht der Knopf in jedem Zustand an derselben Stelle, auch wenn der

@@ -148,7 +148,7 @@
   {#if loadError && !data}
     <ErrorState message={loadError} onretry={() => { loadError = null; void load(); }} />
   {:else if !data}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else}
     <div>
       <h2 id="zone-title" class="m-0">{data.zone.name}</h2>

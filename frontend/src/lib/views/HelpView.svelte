@@ -94,7 +94,7 @@
 <h2 class="mb-3 text-xl">Glossar</h2>
 
 {#if loading && !glossary}
-  <p class="text-muted-foreground" role="status">Glossar wird geladen …</p>
+  <p class="text-muted-foreground" role="status" data-loading>Glossar wird geladen …</p>
 {:else if !glossary}
   <div class="max-w-xl space-y-3">
     <Notice tone="error">{failure?.message ?? 'Das Glossar konnte nicht geladen werden.'}</Notice>

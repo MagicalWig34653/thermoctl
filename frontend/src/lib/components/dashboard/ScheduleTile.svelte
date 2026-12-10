@@ -25,7 +25,7 @@
   {#if !data && preview.failure}
     <p class="m-0 text-sm text-destructive" role="alert">{preview.failure.message}</p>
   {:else if !data}
-    <p class="m-0 text-sm text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="m-0 text-sm text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else}
     {#if current}
       <p class="m-0 text-sm">Jetzt <strong class="tabular-nums">{formatCelsius(current.temperature_c)}</strong>{current.mode_name ? ` · ${current.mode_name}` : ''}</p>

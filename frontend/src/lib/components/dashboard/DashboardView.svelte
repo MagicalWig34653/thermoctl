@@ -328,7 +328,7 @@
 <p id="dash-move-hint" class="sr-only">Zum Verschieben ziehen oder mit den Pfeiltasten bewegen.</p>
 
 {#if loadingAll}
-  <p class="text-muted-foreground" role="status">Dashboard wird geladen …</p>
+  <p class="text-muted-foreground" role="status" data-loading>Dashboard wird geladen …</p>
 {:else if failedAll}
   <div class="max-w-xl space-y-3">
     <Notice tone="error">{layout.failure?.message ?? rooms.failure?.message ?? 'Das Dashboard konnte nicht geladen werden.'}</Notice>

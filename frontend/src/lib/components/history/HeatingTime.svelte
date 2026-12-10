@@ -45,7 +45,7 @@
   </div>
 
   {#if query.loading && !data}
-    <p class="m-0 text-muted-foreground" role="status">Heizzeit wird geladen …</p>
+    <p class="m-0 text-muted-foreground" role="status" data-loading>Heizzeit wird geladen …</p>
   {:else if !data}
     <div class="space-y-3">
       <Notice tone="error">{query.failure?.message ?? 'Die Heizzeit konnte nicht geladen werden.'}</Notice>

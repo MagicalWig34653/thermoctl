@@ -30,7 +30,7 @@
 </script>
 
 {#await promise}
-  <div class="min-h-[40vh]" aria-busy="true" aria-live="polite">
+  <div class="min-h-[40vh]" aria-busy="true" aria-live="polite" data-loading>
     <p class="m-0 text-sm text-muted-foreground" role="status">Wird geladen …</p>
   </div>
 {:then mod}

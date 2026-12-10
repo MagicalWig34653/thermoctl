@@ -72,7 +72,7 @@
 </script>
 
 {#if loading}
-  {#if !hideWhenEmpty}<p class="text-sm text-muted-foreground" role="status">Meldeoptionen werden geladen …</p>{/if}
+  {#if !hideWhenEmpty}<p class="text-sm text-muted-foreground" role="status" data-loading>Meldeoptionen werden geladen …</p>{/if}
 {:else if loadFailure}
   {#if !hideWhenEmpty || loadFailure.kind === 'network' || loadFailure.kind === 'server'}
     <section class="grid w-full max-w-[820px] gap-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="report-title-{idSuffix}">

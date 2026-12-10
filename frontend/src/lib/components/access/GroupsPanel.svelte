@@ -120,7 +120,7 @@
   {:else if groups.error && !groups.data}
     <Notice tone="error">{groups.error}</Notice>
   {:else if !groups.data}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else}
     {#if groups.error}<Notice tone="error">{groups.error}</Notice>{/if}
     <div class="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">

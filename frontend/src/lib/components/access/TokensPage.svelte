@@ -112,7 +112,7 @@
   {:else if tokens.error && !tokens.data}
     <Notice tone="error">{tokens.error}</Notice>
   {:else if !tokens.data}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else}
     {#if tokens.error}<Notice tone="error">{tokens.error}</Notice>{/if}
     {#if !tokens.data.tokens.length}

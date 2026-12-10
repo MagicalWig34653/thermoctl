@@ -127,7 +127,7 @@
   {:else if users.error && !users.data}
     <Notice tone="error">{users.error}</Notice>
   {:else if !users.data}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else}
     {#if users.error}<Notice tone="error">{users.error}</Notice>{/if}
     <ul class="m-0 grid list-none gap-3 p-0" data-testid="user-list">

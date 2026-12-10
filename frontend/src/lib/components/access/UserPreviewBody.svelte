@@ -47,7 +47,7 @@
   {:else if preview.error && !preview.data}
     <Notice tone="error">{preview.error}</Notice>
   {:else if !preview.data}
-    <p class="text-muted-foreground" role="status">Vorschau wird geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Vorschau wird geladen …</p>
   {:else}
     <p class="m-0 text-sm text-muted-foreground">
       Gruppenprofil: {profileLabel(preview.data.ui_profile)}. Es bestimmt nur die Startseite, nicht was sichtbar ist – das entscheiden allein die Rechte.

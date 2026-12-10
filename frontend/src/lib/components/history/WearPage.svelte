@@ -45,7 +45,7 @@
 </div>
 
 {#if query.loading && !data}
-  <p class="text-muted-foreground" role="status">Verschleiß wird geladen …</p>
+  <p class="text-muted-foreground" role="status" data-loading>Verschleiß wird geladen …</p>
 {:else if !data}
   <div class="max-w-xl space-y-3">
     <Notice tone="error">{query.failure?.message ?? 'Der Verschleiß konnte nicht geladen werden.'}</Notice>

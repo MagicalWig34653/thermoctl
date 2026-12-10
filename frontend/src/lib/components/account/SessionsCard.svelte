@@ -50,7 +50,7 @@
   {#if sessions.error && !sessions.data}
     <Notice tone="error">{sessions.error}</Notice>
   {:else if !sessions.data}
-    <p class="m-0 text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="m-0 text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else}
     <ul class="m-0 grid list-none gap-2 p-0" data-testid="session-list">
       {#each sessions.data as s (s.id)}

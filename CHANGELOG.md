@@ -9,6 +9,15 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
+## Unveröffentlicht
+
+- **Handy: nichts springt mehr beim Laden (U34):** Auf den 11 Seiten, die am Handy über CLS 0,1 lagen, sind es
+  jetzt weniger als 0,06. Die Fußzeile erscheint erst nach dem Laden, der Verlauf reserviert Platz fürs Diagramm.
+- **Schalter „Aus“ im hellen Modus erkennbar (U24):** Die ausgeschaltete Spur ist deutlich grau; im
+  Kiosk-Dialog steht „Aus“ bzw. „Ein“ daneben.
+
+---
+
 ## 0.32.0 — 2026-12-08
 
 - **Panel und Kiosk in „Aus“ und Notbetrieb, Verhalten ändert sich:** Ein Raum in „Aus“ oder im Notbetrieb

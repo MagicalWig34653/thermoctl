@@ -86,7 +86,7 @@
 </script>
 
 {#if editor.loading && !plan}
-  <p class="text-muted-foreground" role="status">Wochenplan wird geladen …</p>
+  <p class="text-muted-foreground" role="status" data-loading>Wochenplan wird geladen …</p>
 {:else if !plan}
   <div class="max-w-xl space-y-3">
     <Notice tone="error">{editor.loadError ?? 'Der Wochenplan konnte nicht geladen werden.'}</Notice>

@@ -61,7 +61,7 @@
 {:else if query.failure && !query.data}
   <ErrorState message={query.failure.message} busy={query.loading} onretry={() => query.load()} />
 {:else if !query.data}
-  <p class="text-muted-foreground" role="status">Wird geladen …</p>
+  <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
 {:else}
   {#if query.failure}<div class="mb-3"><Notice tone="error">{query.failure.message}</Notice></div>{/if}
   {#if tab === 'karte'}

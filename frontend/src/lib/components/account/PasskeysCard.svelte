@@ -74,7 +74,7 @@
   {#if passkeys.error && !passkeys.data}
     <Notice tone="error">{passkeys.error}</Notice>
   {:else if !passkeys.data}
-    <p class="m-0 text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="m-0 text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else if !passkeys.data.available}
     <p class="m-0 text-sm text-muted-foreground">Passkeys sind für diese Installation nicht eingerichtet.</p>
   {:else}

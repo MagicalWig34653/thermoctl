@@ -303,7 +303,7 @@
 {/if}
 
 <!-- Bei offener Schublade (Handy) ist der Seiteninhalt inert: Tab bleibt in der Schublade. -->
-<div class="lg:ml-64" inert={mobile && drawer}>
+<div class="group/shell lg:ml-64" inert={mobile && drawer}>
   <header
     class="app-topbar sticky top-0 z-20 flex h-[60px] items-center justify-between gap-3 border-b px-4 sm:px-7"
   >
@@ -355,7 +355,11 @@
       {@render children()}
     </fieldset>
   </main>
-  <footer class="mx-auto w-full max-w-6xl px-4 pb-6 text-xs text-muted-foreground sm:px-7">
+  <!-- Solange die Seite lädt (`data-loading`), ist die Fußzeile unsichtbar, nimmt aber ihren Platz: Sie stünde
+       sonst sichtbar unter dem kurzen Platzhalter und rutschte beim Füllen aus dem Bild (CLS 0,08, U34). -->
+  <footer
+    class="mx-auto w-full max-w-6xl px-4 pb-6 text-xs text-muted-foreground group-has-[[data-loading]]/shell:invisible sm:px-7"
+  >
     thermoctl steht unter der AGPL-3.0. <SourceLink />
   </footer>
 </div>

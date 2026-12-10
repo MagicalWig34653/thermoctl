@@ -17,7 +17,7 @@
   {#if error && !preview}
     <p class="m-0 text-sm text-destructive" role="alert">{error}</p>
   {:else if !preview}
-    <p class="m-0 text-sm text-muted-foreground" role="status">Vorschau wird geladen …</p>
+    <p class="m-0 text-sm text-muted-foreground" role="status" data-loading>Vorschau wird geladen …</p>
   {:else if !parts.length}
     <p class="m-0 text-sm text-muted-foreground">Keine Schaltzeiten in den nächsten Stunden.</p>
   {:else}

@@ -71,7 +71,7 @@
       </div>
     </div>
     {#if single.failure && chosen !== null}<ErrorState message={single.failure.message} busy={single.loading} onretry={() => single.load()} />{/if}
-    {#if choosing}<p class="text-muted-foreground" role="status">Wird geladen …</p>{/if}
+    {#if choosing}<p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>{/if}
     {#each shown as z (z.zone.id)}
       <article class="min-w-0 rounded-xl border bg-card p-4" data-testid="flow-zone">
         <h3 class="m-0 text-base">{z.zone.name}</h3>

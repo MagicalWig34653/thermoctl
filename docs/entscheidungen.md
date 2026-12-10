@@ -2,6 +2,20 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-10 · Fußzeile erst nach dem Laden sichtbar, Platzhalter reserviert Platz; Schalter „Aus“ mit eigener Farbe (U34, U24)
+
+Entscheidung: (1) Jede Ladeanzeige in der Oberfläche trägt `data-loading`; die Fußzeile der Hülle ist unsichtbar
+(`invisible`, nimmt ihren Platz), solange irgendwo eines steht (`group-has-[[data-loading]]`). Neue Ladehinweise
+bekommen das Attribut. (2) Der Platzhalter des Verlaufs (nicht der kompakte der Raumseite) reserviert die Höhe des
+fertigen Diagramms (53,5 rem am Handy, 34,8 rem ab 640 px, Maß der Demo-Anlage). (3) Die Spur eines
+ausgeschalteten Schalters ist `muted-foreground` (hell wie dunkel, mindestens 3 : 1), im Kiosk-Dialog steht „Aus“/„Ein“
+daneben; andere Schalter bekommen nur die Farbe, kein Wort.
+Grund: Die Fußzeile verursachte auf fast jeder Seite 0,08 (sichtbar unter kurzem Platzhalter, beim Füllen aus
+dem Bild). Platz je Seite zu reservieren hätte alle 28 Seiten angefasst. Grenze: Eine Anlage mit weniger
+Verlaufswerten springt beim Füllen des Verlaufs immer noch ein Stück (Reserve ist eine Schätzung).
+Messwerkzeug `tools/ux_belege_laden.py` kennt `UX_NUR_UEBERGANG` und `UX_VARIANTEN`. Test:
+`browser_tests/test_mobile_loading_shifts.py`, `test_switch_off_visible.py` (nur lokal).
+
 ## 2026-12-08 · Versionsstand 0.32.0 samt nachgeholter Abschnitte 0.30.0 und 0.31.0
 
 Entscheidung: Minor-Sprung auf 0.32.0 (Panel/Kiosk-Sperre ändert Verhalten). `pyproject.toml`, `__version__`

@@ -60,7 +60,7 @@
   {#if loadError && !modes}
     <Notice tone="error">{loadError}</Notice>
   {:else if !modes}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else}
     {#if message}<div class="mb-3"><Notice tone={message.tone}>{message.text}</Notice></div>{/if}
     <ul class="m-0 grid list-none gap-3 p-0">

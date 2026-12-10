@@ -185,7 +185,7 @@
 {#if loadError && !data}
   <ErrorState message={loadError} onretry={() => { loadError = null; void load(); }} />
 {:else if !data}
-  <p class="text-muted-foreground" role="status">Wird geladen …</p>
+  <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
 {:else}
   {#if loadError}<div class="mb-3"><Notice tone="error">{loadError}</Notice></div>{/if}
   {#if !data.controllers.length}

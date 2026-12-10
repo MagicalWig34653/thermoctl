@@ -272,7 +272,7 @@
   <header class="mb-4 flex min-h-9 items-center">
     <h1 class="m-0">Raum</h1>
   </header>
-  <p class="text-muted-foreground" role="status">Raum wird geladen …</p>
+  <p class="text-muted-foreground" role="status" data-loading>Raum wird geladen …</p>
 {:else if !room || !ui || !data}
   <div class="max-w-xl space-y-3">
     {#if page.failure?.kind === 'not_found'}

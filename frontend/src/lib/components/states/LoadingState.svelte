@@ -21,7 +21,7 @@
     </main>
   </div>
 {:else if cards}
-  <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="loading-cards" aria-busy="true">
+  <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="loading-cards" aria-busy="true" data-loading>
     {#each cards as height, i (i)}
       <li class="overflow-hidden rounded-xl border bg-card p-5" style:height={`${height}px`}>
         {#if i === 0}<p class="m-0 mb-3 text-muted-foreground" role="status">{LOADING_TEXT}</p>{/if}
@@ -33,5 +33,5 @@
     {/each}
   </ul>
 {:else}
-  <p class="m-0 text-muted-foreground" role="status">{LOADING_TEXT}</p>
+  <p class="m-0 text-muted-foreground" role="status" data-loading>{LOADING_TEXT}</p>
 {/if}

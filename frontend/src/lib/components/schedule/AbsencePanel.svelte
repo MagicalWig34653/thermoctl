@@ -69,7 +69,7 @@
   {#if loadError && !info}
     <Notice tone="error">{loadError}</Notice>
   {:else if !info}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else}
     {#if message}<div class="mb-3"><Notice tone={message.tone}>{message.text}</Notice></div>{/if}
     {#if info.absence}

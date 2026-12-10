@@ -25,7 +25,7 @@
   {#if !data && heating.failure}
     <p class="m-0 text-sm text-destructive" role="alert">{heating.failure.message}</p>
   {:else if !data}
-    <p class="m-0 text-sm text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="m-0 text-sm text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else if !zone}
     <p class="m-0 text-sm text-muted-foreground">Keine Daten für diesen Zeitraum.</p>
   {:else}

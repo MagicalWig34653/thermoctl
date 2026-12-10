@@ -88,7 +88,7 @@
   {:else if kiosk.error && !kiosk.data}
     <Notice tone="error">{kiosk.error}</Notice>
   {:else if !kiosk.data}
-    <p class="text-muted-foreground" role="status">Wird geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
   {:else}
     {#if kiosk.error}<Notice tone="error">{kiosk.error}</Notice>{/if}
     {#if !kiosk.data.tokens.length}<p class="m-0 text-muted-foreground">Noch kein Kiosk-Zugang ausgestellt.</p>{/if}
@@ -142,6 +142,7 @@
       </fieldset>
       <div class="flex items-center gap-3">
         <Switch id="kiosk-control" bind:checked={control} />
+        <span class="w-7 text-sm font-medium" data-testid="kiosk-control-state" aria-hidden="true">{control ? 'Ein' : 'Aus'}</span>
         <label for="kiosk-control" class="text-sm">Das Tablett darf Sollwerte ändern</label>
       </div>
       <label class="grid gap-1 text-sm font-medium">Gültig

@@ -149,7 +149,7 @@
     </Dialog.Header>
 
     {#if loading}
-      <p class="m-0 text-muted-foreground" role="status">Wird geladen …</p>
+      <p class="m-0 text-muted-foreground" role="status" data-loading>Wird geladen …</p>
     {:else if loadFailure}
       <Notice tone="error">{loadFailure.message}</Notice>
       <Dialog.Footer>

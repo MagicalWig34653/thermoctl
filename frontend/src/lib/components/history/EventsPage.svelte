@@ -156,7 +156,7 @@
 {#if tab === 'audit'}
   {@const data = audit.data}
   {#if audit.loading && !data}
-    <p class="text-muted-foreground" role="status">Protokoll wird geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Protokoll wird geladen …</p>
   {:else if !data}
     <div class="max-w-xl space-y-3">
       <Notice tone="error">{audit.failure?.message ?? 'Das Protokoll konnte nicht geladen werden.'}</Notice>
@@ -234,7 +234,7 @@
 {:else}
   {@const data = changes.data}
   {#if changes.loading && !data}
-    <p class="text-muted-foreground" role="status">Änderungen werden geladen …</p>
+    <p class="text-muted-foreground" role="status" data-loading>Änderungen werden geladen …</p>
   {:else if !data}
     <div class="max-w-xl space-y-3">
       <Notice tone="error">{changes.failure?.message ?? 'Die Änderungen konnten nicht geladen werden.'}</Notice>

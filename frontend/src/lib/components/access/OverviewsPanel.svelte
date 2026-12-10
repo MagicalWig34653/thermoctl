@@ -127,7 +127,7 @@
       {:else if templates.error && !templates.data}
         <Notice tone="error">{templates.error}</Notice>
       {:else if !templates.data}
-        <p class="text-muted-foreground" role="status">Wird geladen …</p>
+        <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
       {:else}
         {#if templates.data.templates.length === 0}
           <p class="m-0 text-sm text-muted-foreground" data-testid="no-templates">Es gibt noch keine Vorlage.</p>
@@ -178,7 +178,7 @@
       {#if users.error && !users.data}
         <Notice tone="error">{users.error}</Notice>
       {:else if !users.data}
-        <p class="text-muted-foreground" role="status">Wird geladen …</p>
+        <p class="text-muted-foreground" role="status" data-loading>Wird geladen …</p>
       {:else}
         <ul class="m-0 grid list-none gap-3 p-0" data-testid="overview-users">
           {#each users.data.users as user (user.id)}
