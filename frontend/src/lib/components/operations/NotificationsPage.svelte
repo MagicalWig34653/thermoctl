@@ -34,11 +34,14 @@
     if (!store.data) return;
     for (const { key } of KINDS) draft[key] = store.data.notifications[key];
   }
-  onMount(async () => {
+  // Auch beim erneuten Versuch erst füllen, dann zeigen: Das Formular darf nie ohne Werte erscheinen.
+  async function load() {
+    ready = false;
     await store.load();
     reset();
     ready = true;
-  });
+  }
+  onMount(load);
   const dirty = $derived(store.data !== null && KINDS.some(({ key }) => draft[key] !== store.data!.notifications[key]));
 
   async function submit() {
@@ -77,7 +80,7 @@
 </script>
 
 <OpsPage title="Meldungen" description="Welche Ereignisse als Meldung hinausgehen. Die Adresse des Empfängers steht in der Umgebung des Servers und wird nie angezeigt.">
-  <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={() => store.load().then(reset)}>
+  <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={load}>
     {#if store.data}
       {@const n = store.data.notifications}
       <FormCard id="notify-kinds" title="Meldungsarten" description="Jede Art lässt sich einzeln ein- und ausschalten.">

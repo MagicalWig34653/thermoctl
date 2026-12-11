@@ -41,6 +41,23 @@ _TRACK_CONTRAST = """
 """
 
 
+# Knopf gegen die Spur: Die Stellung allein trägt den Zustand dort, wo kein Wort daneben steht.
+_THUMB_CONTRAST = """
+(el) => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgb = (css) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = css;
+    cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
+  const lum = (c) => { const f = c.map((v) => { v /= 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const thumb = el.querySelector('[data-slot=switch-thumb]');
+  const a = lum(rgb(getComputedStyle(thumb).backgroundColor)), b = lum(rgb(getComputedStyle(el).backgroundColor));
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+"""
+
+
 @pytest.mark.parametrize("width", [390, 1280])
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_a_switched_off_switch_is_recognisable(
@@ -63,6 +80,7 @@ def test_a_switched_off_switch_is_recognisable(
         expect(switch).not_to_be_checked()
 
         assert switch.evaluate(_TRACK_CONTRAST) >= MIN_TRACK_CONTRAST
+        assert switch.evaluate(_THUMB_CONTRAST) >= MIN_TRACK_CONTRAST
         expect(dialog.get_by_test_id("kiosk-control-state")).to_have_text("Aus")
 
         switch.click()

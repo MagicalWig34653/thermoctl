@@ -11,7 +11,6 @@ Blockfarben sind Mischungen dazwischen.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from decimal import Decimal
 from typing import Literal
 
@@ -19,18 +18,12 @@ import pytest
 from playwright.sync_api import Browser, Page, Route, expect
 
 from browser_tests.conftest import sign_in
-from browser_tests.live_server import LiveServer, _live_server
+from browser_tests.live_server import LiveServer
 from browser_tests.seed import _builtin_mode, create_schedule_zone
 from tests.helpers import create_zone
 from thermoctl.db.models.schedule import SchedulePoint
 
 pytestmark = pytest.mark.browser
-
-
-@pytest.fixture(scope="module")
-def live_server() -> Iterator[LiveServer]:
-    """Eigener Server mit genau einem Raum: Der Wochenplan zeigt dann diesen Plan."""
-    yield from _live_server("")
 
 
 @pytest.fixture(scope="module")

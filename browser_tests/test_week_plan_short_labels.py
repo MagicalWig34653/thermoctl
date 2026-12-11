@@ -7,13 +7,12 @@ Gemessen wird im echten Browser: Keine Beschriftung ist abgeschnitten, der zweis
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
 from typing import Literal
 
 import pytest
 from playwright.sync_api import Browser, expect
 
-from browser_tests.live_server import LiveServer, _live_server
+from browser_tests.live_server import LiveServer
 from browser_tests.seed import create_schedule_zone
 from thermoctl.db.models.schedule import SchedulePoint
 
@@ -25,11 +24,6 @@ _CLIPPED = """buttons => buttons.filter(b =>
     || [...b.querySelectorAll('span')].some(e => e.getClientRects().length
         && e.getBoundingClientRect().right > b.getBoundingClientRect().right + 0.5)
 ).map(b => b.dataset.piece + ' ' + b.innerText)"""
-
-
-@pytest.fixture(scope="module")
-def live_server() -> Iterator[LiveServer]:
-    yield from _live_server("")
 
 
 @pytest.fixture(scope="module")

@@ -23,8 +23,7 @@ pytestmark = pytest.mark.browser
 
 @pytest.fixture(scope="module")
 def live_server() -> Iterator[LiveServer]:
-    """Eigener Server: Das Standardlayout gilt nur, solange niemand die Übersicht gespeichert
-    hat -- auf dem geteilten Server tut das `test_dashboard_admin.py`."""
+    """Der Server der Datei, hier schon mit einem Raum für das Standardlayout."""
     generator = _live_server("")
     server = next(generator)
     with server.session() as session:

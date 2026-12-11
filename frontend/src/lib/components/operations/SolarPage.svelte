@@ -43,11 +43,14 @@
     maxText = toInput(fieldOf(MAX)?.value ?? '');
     aheadText = toInput(fieldOf(AHEAD)?.value ?? '');
   }
-  onMount(async () => {
+  // Auch beim erneuten Versuch erst füllen, dann zeigen: Das Formular darf nie ohne Werte erscheinen.
+  async function load() {
+    ready = false;
     await store.load();
     reset();
     ready = true;
-  });
+  }
+  onMount(load);
 
   const locationDirty = $derived(
     store.data !== null &&
@@ -92,7 +95,7 @@
 </script>
 
 <OpsPage title="Sonnenabsenkung" description="Sonnenwärme mitdenken: Vor sonnigen Stunden wird der Sollwert etwas abgesenkt, damit nicht unnötig geheizt wird.">
-  <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={() => store.load().then(reset)}>
+  <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={load}>
     {#if store.data}
       <FormCard id="solar-location" title="Aktivierung und Standort" description="Breiten- und Längengrad der Anlage bestimmen die Sonnenstunden. Ob die Werte zulässig sind, prüft der Server beim Speichern." help="solar">
         <ToggleRow id="solar-enabled" label="Sonnenabsenkung nutzen" description={enabled ? 'Eingeschaltet' : 'Ausgeschaltet'} bind:checked={enabled} disabled={!store.data.may_edit} error={errorAt(locationSaver.failure, 'enabled')} />

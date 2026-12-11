@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import closing
 
@@ -132,6 +133,9 @@ def test_operations_page_loading_and_error_use_the_shared_blocks(admin_page: Pag
     admin_page.unroute("**/ui-api/settings")
     state.get_by_role("button", name="Erneut versuchen").click()
     expect(admin_page.get_by_test_id("error-state")).to_have_count(0)
+    # Bis zum gefüllten Formular warten: Es erschien einmal vor seinen Werten und warf dabei
+    # eine Ausnahme, die nur auffiel, wenn die Antwort vor dem Testende kam.
+    expect(admin_page.get_by_label("Zeitzone der Anlage")).to_have_value("Europe/Berlin")
 
 
 def test_cluster_error_offers_the_retry_it_asks_for(admin_page: Page) -> None:
@@ -592,9 +596,14 @@ def test_reread_notice_waits_for_the_newest_list_and_reads_once(admin_page: Page
     admin_page.route("**/ui-api/**", answer)
     _create_with_unreadable_answer(admin_page, "Warteraum", via_button=True)
     dialog = admin_page.get_by_role("dialog")
+    # Erst abbrechen, wenn die Antwort angekommen ist: Wer schneller klickt, löst nur eine
+    # Lesung aus statt zwei (Antwort und Schließen).
+    expect(dialog.get_by_role("alert")).to_contain_text("unklar")
     dialog.get_by_role("button", name="Abbrechen").click()
     expect(dialog).to_have_count(0)
-    admin_page.wait_for_timeout(500)
+    deadline = time.monotonic() + 5
+    while len(held) < 2 and time.monotonic() < deadline:
+        admin_page.wait_for_timeout(50)
     assert len(held) == 2
     held[0].continue_()
     admin_page.wait_for_timeout(500)
