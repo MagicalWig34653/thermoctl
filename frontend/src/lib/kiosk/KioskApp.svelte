@@ -34,10 +34,16 @@
     isHidden: () => document.hidden,
   });
 
+  // Geräteuhr für „seit wann“: ein stehender Streifen muss nach Mitternacht den Tag nennen.
+  let nowMs = $state(Date.now());
   onMount(() => {
     document.title = 'Kiosk – thermoctl';
     kiosk.start();
-    return () => kiosk.stop();
+    const tickTimer = setInterval(() => (nowMs = Date.now()), 30_000);
+    return () => {
+      clearInterval(tickTimer);
+      kiosk.stop();
+    };
   });
 
   const THEMES: { id: Theme; label: string }[] = [
@@ -152,7 +158,7 @@
 {#snippet offlineStrip(spacing: string)}
   <!-- Seit wann: heute nur die Uhrzeit, sonst mit Tag; Vergleich in der Zeitzone der Anlage. -->
   <p class="kiosk-offline max-w-[110rem] rounded-xl px-5 py-4 text-xl font-semibold {spacing}" data-testid="kiosk-offline">
-    {bannerTextSince(formatInstant(kiosk.lastOk ?? data?.now ?? null, data?.timezone ?? '', new Date()))}.
+    {bannerTextSince(formatInstant(kiosk.lastOk ?? data?.now ?? null, data?.timezone ?? '', new Date(nowMs)))}.
     <span class="block text-base font-normal">{OFFLINE_HINT}: Bedienen ist gesperrt, bis die Verbindung wieder steht.</span>
   </p>
 {/snippet}

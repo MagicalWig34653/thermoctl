@@ -4,7 +4,8 @@ Letzte Aktualisierung: 2026-12-11. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Kiosk, Raumdialog ohne Verbindung (Karte 8FEF88D9):** Der Dialog zeigt denselben roten Streifen wie die
   Übersicht („Keine Verbindung“, Bedienen gesperrt); es steht immer nur einer im Dokument. Der Streifen nennt
-  den Tag, wenn der Ausfall vor heute begann (`formatInstant`, Zeitzone der Anlage). Browsertests in
+  den Tag, wenn der Ausfall vor heute begann (`formatInstant`, Zeitzone der Anlage); die Geräteuhr tickt alle 30 s,
+  damit auch ein über Mitternacht stehender Streifen den Tag nachträgt. Browsertests in
   `browser_tests/test_kiosk.py` (nur lokal).
 - **Browsertests im Sammellauf (Karte CCEB9853):** Jede Testdatei startet ihren eigenen Server mit frischer
   Datenbank (`browser_tests/conftest.py`, `live_server` je Modul). Vorher teilten sich alle einen; eine im Test
