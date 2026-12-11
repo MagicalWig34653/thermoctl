@@ -8,22 +8,15 @@ unaufdringlicher Link-Knopf. Geprüft im echten Browser mit echtem Server: zwei 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
 
 import pytest
 from playwright.sync_api import Locator, Page, Route, expect
 
 from browser_tests.conftest import LiveServer
 from browser_tests.contrast import TEXT_CONTRAST
-from browser_tests.live_server import _live_server
 from browser_tests.seed import create_schedule_zone
 
 pytestmark = pytest.mark.browser
-
-
-@pytest.fixture(scope="module")
-def live_server() -> Iterator[LiveServer]:
-    yield from _live_server("")
 
 
 @pytest.fixture

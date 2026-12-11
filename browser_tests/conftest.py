@@ -28,8 +28,15 @@ from browser_tests.live_server import (
 )
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def live_server() -> Iterator[LiveServer]:
+    """Ein eigener Server samt frischer Datenbank je Testdatei.
+
+    Nicht auf `session` stellen: Tests ändern bleibenden Zustand. Speichert einer die
+    Übersicht des Admin-Kontos (`test_dashboard_admin.py`, `test_pi_integral.py`),
+    erscheinen dort keine neuen Räume mehr -- jede spätere Datei, die ihren Raum auf der
+    Übersicht sucht, wurde im Sammellauf rot und war einzeln grün.
+    """
     yield from _live_server("")
 
 

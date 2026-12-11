@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-11 · Browsertests: ein Server je Testdatei
+
+Entscheidung (Karte CCEB9853): Die Vorrichtung `live_server` gilt je Modul, nicht je Sitzung. Verworfen:
+jeden Test, der bleibenden Zustand schreibt (gespeicherte Übersicht), hinter sich aufräumen zu lassen -- der
+nächste, der es vergisst, macht wieder fremde Dateien rot -- und Wiederholen roter Tests.
+Grund: Im Sammellauf waren 9 Tests rot, die einzeln grün waren. Kosten: je Datei ein Serverstart von
+wenigen Sekunden.
+
 ## 2026-12-11 · Kiosk offline nennt immer den Tag; Bits-Kontrollkästchen entfernt (Nachreview #44)
 
 Entscheidung: (1) Ohne Verbindung steht am Streifen „Übersteuert bis …“ immer der Tag, auch wenn er laut

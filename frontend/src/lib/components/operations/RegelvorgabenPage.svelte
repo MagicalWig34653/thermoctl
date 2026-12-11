@@ -38,11 +38,14 @@
     draft = draftFromFields(store.data.defaults);
     timezone = store.data.timezone;
   }
-  onMount(async () => {
+  // Auch beim erneuten Versuch erst füllen, dann zeigen: Das Formular darf nie ohne Werte erscheinen.
+  async function load() {
+    ready = false;
     await store.load();
     reset();
     ready = true;
-  });
+  }
+  onMount(load);
 
   const fields = $derived(store.data?.defaults ?? []);
   const byName = $derived(new Map(fields.map((f) => [f.name, f])));
@@ -77,7 +80,7 @@
 </script>
 
 <OpsPage title="Regelvorgaben" description="Vorgaben für die ganze Anlage. Räume übernehmen sie, solange sie keinen eigenen Wert haben.">
-  <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={() => store.load().then(reset)}>
+  <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={load}>
     {#if store.data}
       <FormCard id="regelvorgaben" title="Anlagenvorgaben" description="Eine Änderung gilt für alle Räume ohne eigenen Wert. Die Sonnenabsenkung hat eine eigene Seite.">
         {#each GROUPS as group, gi (group.title)}
