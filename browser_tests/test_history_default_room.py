@@ -21,7 +21,12 @@ from playwright.sync_api import Browser, BrowserContext, Page, ViewportSize, exp
 
 from browser_tests.conftest import _record_console_error
 from browser_tests.live_server import LiveServer, _live_server
-from browser_tests.seed import create_login_user, create_schedule_zone, seed_history
+from browser_tests.seed import (
+    create_login_tenant_user,
+    create_login_user,
+    create_schedule_zone,
+    seed_history,
+)
 
 pytestmark = pytest.mark.browser
 
@@ -62,6 +67,7 @@ def setup() -> Iterator[Setup]:
                 session, "zwei_raeume", PASSWORD, [("zone.read", schlaf), ("zone.read", kinder)]
             )
             create_login_user(session, "ein_raum", PASSWORD, [("zone.read", kinder)])
+            create_login_tenant_user(session, "mieterin", PASSWORD, [("zone.read", kinder)])
             session.commit()
         yield result
     finally:
@@ -301,7 +307,36 @@ def test_series_popover_stays_inside_the_phone_screen(new_page: Callable[..., Pa
     box = popover.bounding_box()
     assert box is not None
     assert box["y"] >= 0 and box["y"] + box["height"] <= PHONE["height"], box
-    # Alles bleibt erreichbar: die letzte Reihe lässt sich ins Bild scrollen.
+    # Dass unten noch etwas kommt, muss man sehen: Der Hinweis führt zur letzten Reihe.
     last = popover.get_by_role("switch").last
-    last.scroll_into_view_if_needed()
+    expect(last).not_to_be_in_viewport()
+    more = popover.get_by_role("button", name="Weitere Datenreihen")
+    expect(more).to_be_in_viewport()
+    more.click()
     expect(last).to_be_in_viewport()
+    expect(more).to_be_hidden()
+
+
+def test_help_at_the_planned_setpoint_names_every_source(new_page: Callable[..., Page]) -> None:
+    """Nachforderung zu Karte 6E6E7473: Das „?“ nannte weiter nur den Wochenplan."""
+    page = new_page()
+    _open(page)
+    page.get_by_role("button", name="Hilfe zu Geplanter Sollwert").first.click()
+    popover = page.locator("[data-popover-content]")
+    expect(popover).to_contain_text("vor der Sonnenabsenkung")
+    expect(popover).to_contain_text("Übersteuerung, Urlaub oder Betriebsart Aus")
+    expect(popover).not_to_contain_text("was der Wochenplan jetzt vorsieht")
+
+
+def test_help_in_the_tenant_view_uses_the_words_next_to_it(
+    new_page: Callable[..., Page],
+) -> None:
+    page = new_page(user="mieterin")
+    _open(page)
+    page.get_by_role("button", name="Hilfe zu Zielwert ohne Sonnenabsenkung").first.click()
+    popover = page.locator("[data-popover-content]")
+    expect(popover).to_contain_text("wie ihn Zeitplan, Abwesenheit, Urlaub")
+    expect(popover).not_to_contain_text("Sollwert")
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Hilfe zu Tatsächlicher Zielwert").first.click()
+    expect(popover).to_contain_text("nach dem die Regelung gearbeitet hat")

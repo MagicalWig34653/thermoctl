@@ -11,9 +11,11 @@ Letzte Aktualisierung: 2026-12-11. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Kiosk, Streifen „Übersteuert bis …“ (Karte 15834BF3, Nachreview #44):** Endet die Übersteuerung nicht
   heute, steht der Tag dabei; ohne Verbindung immer. Das ungenutzte, am Touchgerät verzerrte Bauteil
   `ui/checkbox` ist entfernt. Browsertests in `browser_tests/test_kiosk.py` (nur lokal).
-- **Verlauf, Datenreihe „Geplant“ (Karte 6E6E7473):** Die Beschreibung heißt „Sollwert vor der
-  Sonnenabsenkung, etwa aus Wochenplan, Übersteuerung, Urlaub oder Betriebsart Aus.“; „Wirksam“ ist der Wert
-  danach. Bilder `docs/ux/bilder/verlauf-geplant/`.
+- **Verlauf, „Geplant“ (Karte 6E6E7473):** Datenreihe und Hilfe an „Geplanter Sollwert“ (Verlauf und
+  Raumseite) sagen denselben Satz: „Sollwert vor der Sonnenabsenkung, etwa aus Wochenplan, Übersteuerung,
+  Urlaub oder Betriebsart Aus.“ Die Wohnungssicht nimmt für Titel und Text der Hilfe dieselben Wörter wie
+  ihre Kennzahlen („Zielwert“). Ist das Popover „Datenreihen“ höher als der Platz, steht darunter der Knopf
+  „Weitere Datenreihen“. Browsertests `browser_tests/test_history_default_room.py` (nur lokal).
 - **Versionsstand 0.32.0 vorbereitet, noch nicht veröffentlicht:** Version, CHANGELOG und die leere
   Markierungsmigration `f2a6c9d4e8b1` stehen. Nach dem Tag `v0.32.0` muss `ROLLBACK_BASE_REVISION` auf
   diesen Head (sonst wird `vorgaenger` rot).

@@ -11,6 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Verlauf, Hilfe an „Geplanter Sollwert“:** Das „?“ erklärt den Wert jetzt auch bei Übersteuerung, Urlaub
+  und „Aus“ richtig. In der Wohnungssicht heißt die Hilfe wie der Wert daneben („Zielwert“). Passen die
+  Datenreihen nicht ins Fenster, führt „Weitere Datenreihen“ zu den übrigen.
 - **Regelvorgaben: „Erneut versuchen“ funktioniert wieder:** Schlug das Laden fehl, erschien das Formular
   nach dem erneuten Versuch gar nicht. Sonnenabsenkung, Außenfühler und Meldungen zeigen ihr Formular jetzt
   ebenfalls erst, wenn die Werte da sind.

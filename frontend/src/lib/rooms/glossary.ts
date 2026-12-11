@@ -1,6 +1,8 @@
 // Kurze Erklärungen für Begriffe, die ohne Vorwissen nicht selbsterklärend sind
 // (Hilfe-Icons mit Popover). Bewusst knapp; das Glossar bleibt die ausführliche Quelle.
 
+import { TECHNICAL, TENANT } from '../history/wording';
+
 export interface Term {
   title: string;
   text: string;
@@ -17,8 +19,12 @@ export const TERMS: Record<string, Term> = {
   },
   planned: {
     title: 'Geplanter Sollwert',
-    text: 'Das, was der Wochenplan jetzt vorsieht. Weicht der wirksame Sollwert davon ab, greift gerade etwas anderes ein, etwa eine Übersteuerung.',
+    // Derselbe Satz wie an der Datenreihe „Geplant“ im Verlauf: ein Wert, eine Erklärung.
+    text: `${TECHNICAL.descriptions.scheduled} Der wirksame Sollwert ist der Wert danach.`,
   },
+  // Wohnungssicht des Verlaufs: dort heißen beide Werte „Zielwert“.
+  planned_tenant: { title: TENANT.names.scheduled, text: TENANT.descriptions.scheduled },
+  effective_tenant: { title: TENANT.names.effective, text: TENANT.descriptions.effective },
   heat_request: {
     title: 'Heizanforderung',
     text: 'Das Ergebnis der letzten Regelentscheidung: Der Raum ist zu kalt und sollte geheizt werden. Es sagt nicht, dass ein Gerät tatsächlich geschaltet hat – dafür zählt die Freigabe der Anlage.',
