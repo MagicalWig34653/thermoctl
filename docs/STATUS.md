@@ -7,7 +7,9 @@ Letzte Aktualisierung: 2026-12-11. Diese Datei sagt, was **jetzt** gilt. Verlauf
   gespeicherte Übersicht des Admin-Kontos versteckte dort die Räume späterer Dateien. Voller Lauf:
   `pytest -c browser_tests/pytest.ini browser_tests`, rund 25 Minuten, nur lokal.
 - **Einstellungsseiten nach „Erneut versuchen“ (Karte CCEB9853):** Regelvorgaben, Sonnenabsenkung,
-  Außenfühler und Meldungen zeigen das Formular erst, wenn es gefüllt ist.
+  Außenfühler und Meldungen zeigen das Formular erst, wenn es gefüllt ist. Kaputt war nur die erste Seite.
+  Browsertests (nur lokal): `browser_tests/test_ux_states.py` (Regelvorgaben),
+  `browser_tests/test_operations_retry.py` (die drei anderen).
 - **Kiosk, Streifen „Übersteuert bis …“ (Karte 15834BF3, Nachreview #44):** Endet die Übersteuerung nicht
   heute, steht der Tag dabei; ohne Verbindung immer. Das ungenutzte, am Touchgerät verzerrte Bauteil
   `ui/checkbox` ist entfernt. Browsertests in `browser_tests/test_kiosk.py` (nur lokal).
