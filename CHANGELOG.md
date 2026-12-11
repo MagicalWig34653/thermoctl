@@ -15,8 +15,7 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   und „Aus“ richtig. In der Wohnungssicht heißt die Hilfe wie der Wert daneben („Zielwert“). Passen die
   Datenreihen nicht ins Fenster, führt „Weitere Datenreihen“ zu den übrigen.
 - **Regelvorgaben: „Erneut versuchen“ funktioniert wieder:** Schlug das Laden fehl, erschien das Formular
-  nach dem erneuten Versuch gar nicht. Sonnenabsenkung, Außenfühler und Meldungen zeigen ihr Formular jetzt
-  ebenfalls erst, wenn die Werte da sind.
+  nach dem erneuten Versuch gar nicht. Sonnenabsenkung, Außenfühler und Meldungen waren nicht betroffen.
 - **Kiosk ohne Verbindung:** Bei einer laufenden Übersteuerung steht der Tag jetzt immer dabei, damit ein
   stehengebliebener Stand von gestern nicht wie heute aussieht.
 - **Handy: nichts springt mehr beim Laden (U34):** Auf den 11 Seiten, die am Handy über CLS 0,1 lagen, sind es
