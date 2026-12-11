@@ -22,11 +22,14 @@
   function reset() {
     choice = store.data?.outdoor.source_device_id == null ? '' : String(store.data.outdoor.source_device_id);
   }
-  onMount(async () => {
+  // Auch beim erneuten Versuch erst füllen, dann zeigen: Das Formular darf nie ohne Werte erscheinen.
+  async function load() {
+    ready = false;
     await store.load();
     reset();
     ready = true;
-  });
+  }
+  onMount(load);
 
   const saved = $derived(store.data?.outdoor.source_device_id == null ? '' : String(store.data!.outdoor.source_device_id));
   const dirty = $derived(choice !== saved);
@@ -45,7 +48,7 @@
 </script>
 
 <OpsPage title="Außenfühler" description="Welches Gerät die Außentemperatur liefert. Sie fließt in Fenster-Alarm und Notbetrieb ein.">
-  <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={() => store.load().then(reset)}>
+  <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={load}>
     {#if store.data}
       {@const reading = store.data.outdoor.reading}
       <FormCard id="outdoor-reading" title="Aktuelle Außentemperatur" help="outdoor">
