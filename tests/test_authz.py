@@ -201,3 +201,77 @@ def test_a_token_whose_owner_is_gone_carries_no_permissions(session: Session) ->
     principal = principal_for_token(session, token)
     assert principal.grants == frozenset()
     assert not has_permission(principal, "zone.read", None)
+
+
+# --- Mutationslücken (Karte 9DA046F3) --------------------------------------------------------
+
+
+def test_the_profile_comes_only_from_the_users_own_groups(session: Session) -> None:
+    from thermoctl.db.models.identity import AccessGroup
+    from thermoctl.domain.ui_profile import WebUiProfile
+
+    mieter = user_with_permissions(
+        session, "mieter", [("zone.read", None)], ui_profile=WebUiProfile.TENANT
+    )
+    # Eine Admin-Gruppe, in der er nicht ist, und ein anderer Benutzer in einer Admin-Gruppe.
+    session.add(AccessGroup(name="fremde-gruppe", ui_profile=WebUiProfile.ADMIN.value))
+    user_with_permissions(session, "admin", [("zone.read", None)], ui_profile=WebUiProfile.ADMIN)
+    session.flush()
+
+    assert principal_for_user(session, mieter).ui_profile is WebUiProfile.TENANT
+
+    admin = user_with_permissions(
+        session, "admin2", [("zone.read", None)], ui_profile=WebUiProfile.ADMIN
+    )
+    user_with_permissions(session, "mieter2", [("zone.read", None)], ui_profile=WebUiProfile.TENANT)
+    assert principal_for_user(session, admin).ui_profile is WebUiProfile.ADMIN
+
+
+def test_an_inactive_user_gets_the_default_profile_not_the_group_one(session: Session) -> None:
+    from thermoctl.domain.ui_profile import DEFAULT_PROFILE, WebUiProfile
+
+    mieter = user_with_permissions(
+        session, "mieter", [("zone.read", None)], ui_profile=WebUiProfile.TENANT
+    )
+    assert DEFAULT_PROFILE is WebUiProfile.ADMIN
+    mieter.is_active = False
+    session.flush()
+    assert principal_for_user(session, mieter).ui_profile is DEFAULT_PROFILE
+
+
+def test_zone_scope_is_plant_wide_or_a_set_of_zones() -> None:
+    from dataclasses import FrozenInstanceError
+
+    from thermoctl.domain.authz import ZoneScope
+
+    anlage = ZoneScope(None)
+    assert anlage.plant_wide is True
+    assert anlage.covers(None) is True
+    assert anlage.covers(7) is True
+
+    raeume = ZoneScope(frozenset({1, 2}))
+    assert raeume.plant_wide is False
+    assert raeume.covers(1) is True
+    assert raeume.covers(3) is False
+    assert raeume.covers(None) is False
+    with pytest.raises(FrozenInstanceError):
+        raeume.zone_ids = None  # type: ignore[misc]
+
+
+def test_permission_scope_collects_only_zones_of_that_permission(session: Session) -> None:
+    from thermoctl.domain.authz import Principal, permission_scope
+    from thermoctl.domain.ui_profile import DEFAULT_PROFILE
+
+    p = Principal(
+        user_id=1, token_id=None, ui_profile=DEFAULT_PROFILE,
+        grants=frozenset({("a", 1), ("a", 2), ("b", 3)}),
+    )
+    scope = permission_scope(p, "a")
+    assert scope is not None and scope.zone_ids == frozenset({1, 2})
+    assert permission_scope(p, "c") is None
+    wide = Principal(
+        user_id=1, token_id=None, ui_profile=DEFAULT_PROFILE,
+        grants=frozenset({("a", None), ("a", 1)}),
+    )
+    scope = permission_scope(wide, "a")
+    assert scope is not None and scope.plant_wide

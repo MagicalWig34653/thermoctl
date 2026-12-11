@@ -763,3 +763,182 @@ def test_a_change_without_a_collision_is_committed(session: Session) -> None:
     session.expire_all()
 
     assert session.scalar(select(AccessGroup).where(AccessGroup.name == "fertig")) is not None
+
+
+# --- Mutationslücken (Karte 9DA046F3): was die Läufe vom 2026-12-11 überleben ließen ---------
+
+
+def test_a_single_argument_sqlite_error_is_read_by_its_text() -> None:
+    """Ein SQLite-Fehler hat genau ein Argument; das erste ist der Text."""
+    from sqlalchemy.exc import OperationalError
+
+    import thermoctl.domain.administration as administration
+
+    assert administration.is_collision(OperationalError("S", {}, Exception("database is locked")))
+    assert not administration.is_collision(OperationalError("S", {}, Exception("disk I/O error")))
+
+
+def test_a_collision_is_logged_with_the_database_error_cut_to_200_characters(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    import thermoctl.domain.administration as administration
+
+    exc = OperationalError("S", {}, Exception("x" * 300))
+    with caplog.at_level("WARNING"):
+        administration._collision(exc)
+    assert caplog.records[-1].fehler == str(exc.orig)[:200]
+    assert len(caplog.records[-1].fehler) == 200
+
+    ohne_orig = OperationalError("S", {}, Exception("y"))
+    ohne_orig.orig = None  # type: ignore[assignment]
+    ohne_orig.args = ("z" * 300,)
+    with caplog.at_level("WARNING"):
+        administration._collision(ohne_orig)
+    assert caplog.records[-1].fehler == str(ohne_orig)[:200]
+    assert len(caplog.records[-1].fehler) == 200
+
+
+def test_serialized_change_answers_only_a_collision_with_concurrent_change(
+    session: Session,
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    from thermoctl.domain.administration import serialized_change
+
+    with pytest.raises(ConcurrentChange):
+        with serialized_change(session):
+            raise OperationalError("S", {}, Exception(1213, "deadlock"))
+    with pytest.raises(OperationalError):
+        with serialized_change(session):
+            raise OperationalError("S", {}, Exception(1146, "Table doesn't exist"))
+
+
+def test_a_locking_read_answers_a_collision_but_passes_other_errors_on(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    import thermoctl.domain.administration as administration
+
+    def collide(*_a: object, **_k: object) -> None:
+        raise OperationalError("S", {}, Exception(1213, "deadlock"))
+
+    def other(*_a: object, **_k: object) -> None:
+        raise OperationalError("S", {}, Exception(1146, "Table doesn't exist"))
+
+    monkeypatch.setattr(session, "execute", collide)
+    with pytest.raises(ConcurrentChange):
+        administration._locked(session, select(User))
+    monkeypatch.setattr(session, "execute", other)
+    with pytest.raises(OperationalError):
+        administration._locked(session, select(User))
+
+
+def test_holders_include_inactive_accounts(session: Session) -> None:
+    """Inaktive zählen mit: sonst ließe sich „einziger Inhaber“ durch Deaktivieren herstellen."""
+    from thermoctl.domain.administration import holders_of, is_sole_holder
+
+    aktiv = user_with_permissions(session, "aktiv", [("user.manage", None)])
+    inaktiv = user_with_permissions(session, "inaktiv", [("user.manage", None)])
+    inaktiv.is_active = False
+    session.flush()
+
+    assert holders_of(session, "user.manage") == {aktiv.id, inaktiv.id}
+    assert is_sole_holder(session, aktiv.id) is False
+    allein = user_with_permissions(session, "allein", [("group.manage", None)])
+    assert is_sole_holder(session, allein.id, "group.manage") is True
+
+
+def test_the_refusal_names_the_permission_and_what_it_manages(session: Session) -> None:
+    nutzer = user_with_permissions(session, "n", [("user.manage", None)])
+    with pytest.raises(AdministrationError) as fehler:
+        set_user_active(session, nutzer, False, actor_id=None)
+    assert "Recht user.manage." in str(fehler.value)
+    assert "niemand mehr Benutzer verwalten" in str(fehler.value)
+
+    gruppen = user_with_permissions(session, "g", [("group.manage", None)])
+    with pytest.raises(AdministrationError) as fehler:
+        set_user_active(session, gruppen, False, actor_id=None)
+    assert "Recht group.manage." in str(fehler.value)
+    assert "niemand mehr Gruppen und Rechte verwalten" in str(fehler.value)
+
+
+def test_deactivating_revokes_tokens_and_reactivating_does_not(session: Session) -> None:
+    user_with_permissions(session, "zweiter", [("user.manage", None)])
+    konto = user_with_permissions(session, "konto", [("user.manage", None)])
+    token = token_with_permissions(session, konto, [("zone.read", None)])
+
+    set_user_active(session, konto, False, actor_id=None)
+    assert token.revoked_at is not None
+    ereignis = session.scalar(
+        select(AuditEvent).where(AuditEvent.action == "user.deactivated")
+    )
+    assert ereignis is not None and ereignis.detail == "Token widerrufen: 1"
+
+    frisch = token_with_permissions(session, create_user(session, "frisch"), [("zone.read", None)])
+    jemand = frisch.user_id
+    nutzer = session.get(User, jemand)
+    assert nutzer is not None
+    nutzer.is_active = False
+    session.flush()
+    set_user_active(session, nutzer, True, actor_id=None)
+    assert frisch.revoked_at is None
+    aktiviert = session.scalar(
+        select(AuditEvent).where(AuditEvent.action == "user.activated")
+    )
+    assert aktiviert is not None and aktiviert.detail is None
+
+
+def test_setting_the_same_ui_profile_again_writes_nothing(session: Session) -> None:
+    from thermoctl.domain.administration import set_group_ui_profile
+    from thermoctl.domain.ui_profile import WebUiProfile
+
+    gruppe = AccessGroup(name="profil", ui_profile=WebUiProfile.ADMIN.value)
+    session.add(gruppe)
+    session.flush()
+
+    set_group_ui_profile(session, gruppe, WebUiProfile.ADMIN, actor_id=None)
+    assert session.scalar(
+        select(AuditEvent).where(AuditEvent.action == "group.ui_profile_changed")
+    ) is None
+
+    set_group_ui_profile(session, gruppe, WebUiProfile.TENANT, actor_id=None)
+    assert gruppe.ui_profile == "tenant"
+    assert session.scalar(
+        select(AuditEvent).where(AuditEvent.action == "group.ui_profile_changed")
+    ) is not None
+
+
+def test_granting_the_same_permission_twice_returns_the_existing_entry(
+    session: Session,
+) -> None:
+    zone = create_zone(session, "bad")
+    ensure_permission(session, "zone.read", zone_scoped=True)
+    ensure_permission(session, "user.manage", zone_scoped=False)
+    gruppe = create_group(session, name="doppelt", description=None, actor_id=None)
+
+    anlage = grant_permission(session, gruppe, "user.manage", None, actor_id=None)
+    assert grant_permission(session, gruppe, "user.manage", None, actor_id=None) is anlage
+    raum = grant_permission(session, gruppe, "zone.read", zone.id, actor_id=None)
+    assert grant_permission(session, gruppe, "zone.read", zone.id, actor_id=None) is raum
+    andere = create_zone(session, "kueche")
+    assert grant_permission(session, gruppe, "zone.read", andere.id, actor_id=None) is not raum
+    assert len(session.scalars(
+        select(GroupPermission).where(GroupPermission.access_group_id == gruppe.id)
+    ).all()) == 3
+
+
+def test_revoking_a_token_twice_changes_nothing_the_second_time(session: Session) -> None:
+    from thermoctl.domain.administration import revoke_token
+
+    token = token_with_permissions(session, create_user(session, "t"), [("zone.read", None)])
+    revoke_token(session, token, actor_id=None)
+    erster = token.revoked_at
+    assert erster is not None
+    revoke_token(session, token, actor_id=None)
+    assert token.revoked_at == erster
+    assert len(session.scalars(
+        select(AuditEvent).where(AuditEvent.action == "token.revoked")
+    ).all()) == 1

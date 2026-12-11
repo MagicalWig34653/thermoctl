@@ -7,7 +7,7 @@
 module-path = "thermoctl/auth/kiosk.py"
 timeout = 20.0
 excluded-modules = []
-test-command = ".venv/bin/python -m pytest --no-cov tests/test_kiosk.py"
+test-command = ".venv/bin/python -m pytest --no-cov tests/test_kiosk.py tests/test_kiosk_api.py tests/test_csrf.py tests/test_ui_api_security_gaps.py"
 [cosmic-ray.distributor]
 name = "local"
 [cosmic-ray.distributor.local]
