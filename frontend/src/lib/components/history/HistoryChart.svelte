@@ -669,11 +669,11 @@
       {#if reading}
         <dl class="m-0 flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <div>
-            <dt class="flex items-center gap-1 text-muted-foreground">{tenant ? w.names.effective : 'Wirksamer Sollwert'}<HelpTip term="setpoint" /></dt>
+            <dt class="flex items-center gap-1 text-muted-foreground">{tenant ? w.names.effective : 'Wirksamer Sollwert'}<HelpTip term={tenant ? 'effective_tenant' : 'setpoint'} /></dt>
             <dd class="m-0 font-medium tabular-nums">{formatRange(reading.raw.effective_min_c, reading.raw.effective_max_c)}</dd>
           </div>
           <div>
-            <dt class="flex items-center gap-1 text-muted-foreground">{tenant ? w.names.scheduled : 'Geplanter Sollwert'}<HelpTip term="planned" /></dt>
+            <dt class="flex items-center gap-1 text-muted-foreground">{tenant ? w.names.scheduled : 'Geplanter Sollwert'}<HelpTip term={tenant ? 'planned_tenant' : 'planned'} /></dt>
             <dd class="m-0 font-medium tabular-nums">{formatRange(reading.raw.scheduled_min_c, reading.raw.scheduled_max_c)}</dd>
           </div>
           {#if piShown}

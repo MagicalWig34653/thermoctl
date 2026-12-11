@@ -162,3 +162,9 @@ test('Beschreibung „Geplant“ nennt nicht allein den Wochenplan', () => {
 test('Hilfe an „Geplanter Sollwert“ sagt dasselbe wie die Reihe „Geplant“', () => {
   assert.ok(TERMS.planned.text.startsWith(TECHNICAL.descriptions.scheduled), TERMS.planned.text);
 });
+
+// In der Wohnungssicht heißt der Wert „Zielwert …“; das „?“ daneben muss so heißen und dasselbe sagen.
+test('Hilfe in der Wohnungssicht heißt wie die Kennzahl und sagt dasselbe wie die Reihe', () => {
+  assert.deepEqual(TERMS.planned_tenant, { title: TENANT.names.scheduled, text: TENANT.descriptions.scheduled });
+  assert.deepEqual(TERMS.effective_tenant, { title: TENANT.names.effective, text: TENANT.descriptions.effective });
+});
