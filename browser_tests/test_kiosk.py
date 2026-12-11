@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 import pytest
 from playwright.sync_api import Browser, expect
@@ -13,9 +14,10 @@ from sqlalchemy import select
 
 from browser_tests import seed
 from browser_tests.conftest import LiveServer, _record_console_error, sign_in
-from tests.helpers import sensor_status_of
+from tests.helpers import sensor_status_of, source
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.lookup import OperatingMode
+from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.kiosk import issue_kiosk_token
@@ -198,9 +200,13 @@ def test_room_card_and_kiosk_use_the_same_status_words(
     for room, word in words.items():
         card = page.get_by_role("link", name=f"{room}-{suffix}, Details öffnen")
         expect(card).to_contain_text(word)
-    # Im Notbetrieb eine Aussage auf der Karte, nicht Kennzeichen plus fast gleiche Zeile.
+    # Das Kennzeichen nur einmal; die Zeile darunter wiederholt es nicht, sondern nennt das
+    # Alter des Ersatzwerts (docs/entscheidungen.md, U-Bündel 2, B2/B8).
     ersatz = page.get_by_role("link", name=f"Ersatz-{suffix}, Details öffnen")
-    expect(ersatz.get_by_text(re.compile("misst"))).to_have_count(1)
+    expect(ersatz.get_by_text(words["Ersatz"], exact=True)).to_have_count(1)
+    expect(ersatz.get_by_test_id("measurement-line")).to_have_text(
+        re.compile(r"^Ersatz misst \(.+\)$")
+    )
     page.goto(f"/kiosk/{plaintext}")
     page.goto("/app/kiosk?ansicht=panel")
     tiles = page.get_by_test_id("kiosk-tiles")
@@ -336,4 +342,88 @@ def test_a_locked_room_says_why_and_where_to_change_it(
     expect(lock).to_contain_text("Sollwert gesperrt.")
     expect(lock).to_contain_text("Ändern nur in thermoctl › Raum.")
     expect(page.get_by_role("button", name=re.compile("Sollwert .* anheben"))).to_have_count(0)
+    context.close()
+
+
+def _override_until(live_server: LiveServer, zone_name: str, ends_in: timedelta) -> None:
+    now = datetime.now(UTC).replace(tzinfo=None, second=0, microsecond=0)
+    with live_server.session() as session:
+        zone = session.scalar(select(Zone).where(Zone.name == zone_name))
+        assert zone is not None
+        session.add(
+            ZoneOverride(
+                zone_id=zone.id,
+                temperature_c=Decimal("17.0"),
+                starts_at=now,
+                ends_at=now + ends_in,
+                source_id=source(session).id,
+            )
+        )
+        session.commit()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_room_dialog_names_the_day_of_a_longer_override(
+    browser: Browser, live_server: LiveServer, scheme: Literal["light", "dark"]
+) -> None:
+    """Nachtrag U1: Endet die Übersteuerung nicht heute, nennt der Streifen den Tag."""
+    name = f"Uebermorgen-{scheme}"
+    plaintext = _issue(live_server, name)
+    _override_until(live_server, name, timedelta(days=3))
+    context = browser.new_context(
+        base_url=live_server.base_url,
+        viewport={"width": 480, "height": 480},
+        has_touch=True,
+        color_scheme=scheme,
+    )
+    errors: list[str] = []
+    page = context.new_page()
+    page.on("console", lambda message: _record_console_error(errors, message))
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    page.get_by_test_id("kiosk-tiles").get_by_role("button", name=re.compile(f"^{name}:")).click()
+    strip = page.get_by_role("dialog").get_by_text(re.compile("^Übersteuert bis"))
+    expect(strip).to_have_text(
+        re.compile(r"^Übersteuert bis (Mo|Di|Mi|Do|Fr|Sa|So)\., \d\d\.\d\d\., \d\d:\d\d Uhr$")
+    )
+    context.close()
+    assert not errors, errors
+
+
+def test_an_offline_kiosk_always_names_the_day_of_an_override(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    """Ohne Verbindung bleibt die Serverzeit stehen: „bis 07:37 Uhr“ von gestern läse sich wie
+    heute. Offline steht deshalb immer der Tag dabei."""
+    name = "Funkloch"
+    plaintext = _issue(live_server, name)
+    _override_until(live_server, name, timedelta(minutes=5))
+    context = browser.new_context(
+        base_url=live_server.base_url, viewport={"width": 480, "height": 480}, has_touch=True
+    )
+    page = context.new_page()
+    page.clock.install()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    zone = ZoneInfo(page.request.get("/kiosk-api/state").json()["timezone"])
+    if datetime.now(zone).date() != (datetime.now(zone) + timedelta(minutes=5)).date():
+        pytest.skip("Kurz vor Mitternacht endet die Übersteuerung nicht mehr heute.")
+    tile = page.get_by_test_id("kiosk-tiles").get_by_role("button", name=re.compile(f"^{name}:"))
+    tile.click()
+    strip = page.get_by_role("dialog").get_by_text(re.compile("^Übersteuert bis"))
+    expect(strip).to_have_text(re.compile(r"^Übersteuert bis \d\d:\d\d Uhr$"))
+    page.get_by_role("button", name="Zurück zur Übersicht").click()
+
+    context.route("**/kiosk-api/**", lambda route: route.abort())
+    banner = page.get_by_test_id("kiosk-offline")
+    # Erst der zweite Fehlschlag in Folge gilt als unterbrochen (Takt 20 s).
+    for _ in range(4):
+        page.clock.run_for(21_000)
+        if banner.is_visible():
+            break
+    expect(banner).to_be_visible()
+    tile.click()
+    expect(strip).to_have_text(
+        re.compile(r"^Übersteuert bis (Mo|Di|Mi|Do|Fr|Sa|So)\., \d\d\.\d\d\., \d\d:\d\d Uhr$")
+    )
     context.close()

@@ -197,7 +197,7 @@ Hinweise:
 
 ## Übernommener Quellcode (nicht aus npm)
 
-- `src/lib/components/ui/**` (Komponenten accordion, alert, badge, button, card, checkbox, dialog, input, label,
+- `src/lib/components/ui/**` (Komponenten accordion, alert, badge, button, card, dialog, input, label,
   separator, switch, table, tabs, textarea): shadcn-svelte-Vorlagen, Lizenz MIT (Copyright shadcn / Hunter Johnston),
   per Kopie aus der UI-Konzeptdemo (`svelte-demo/src/lib/components/ui`) übernommen. Sie bauen auf `bits-ui`,
   `tailwind-variants`, `tailwind-merge`, `clsx` auf (siehe Tabelle oben). Die Lizenz wurde hier nicht aus dem

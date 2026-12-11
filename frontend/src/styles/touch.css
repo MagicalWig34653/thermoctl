@@ -7,8 +7,8 @@
    Ausgenommen sind nur Links im Fließtext (`p a`): Dort ist Zeilenhöhe typografisch gewollt.
    Messung und Ausnahmen: browser_tests/test_touch_targets.py. */
 @media (pointer: coarse) {
-  /* Schalter und Bits-Kontrollkästchen sind Knöpfe, behalten aber ihre Form (Trefferfläche: unten). */
-  button:not([data-slot='switch'], [data-slot='checkbox']),
+  /* Schalter sind Knöpfe, behalten aber ihre Form (Trefferfläche: unten). */
+  button:not([data-slot='switch']),
   select,
   textarea,
   [role='tab'],
@@ -42,10 +42,9 @@
     min-height: 44px;
   }
 
-  /* Schalter und Kontrollkästchen (Bits UI): die Trefferfläche reicht über ein Pseudoelement
-     über die sichtbare Kontur hinaus, damit diese gleich bleibt. */
-  [data-slot='switch']::after,
-  [data-slot='checkbox']::after {
+  /* Schalter (Bits UI): die Trefferfläche reicht über ein Pseudoelement über die sichtbare
+     Kontur hinaus, damit diese gleich bleibt. */
+  [data-slot='switch']::after {
     inset-block: -14px;
   }
 }

@@ -151,7 +151,7 @@
 {#snippet roomCard(room: KioskRoom, snapshot: KioskState)}
   {@const busy = kiosk.pendingFor(room.id) !== undefined}
   {@const error = kiosk.errorFor(room.id)}
-  {@const ov = overrideText(room.override, snapshot.timezone, snapshot.now)}
+  {@const ov = overrideText(room.override, snapshot.timezone, kiosk.offline ? null : snapshot.now)}
   {@const status = kioskStatus(room)}
   {@const lock = lockView(room)}
   <!-- Betriebsart Aus: die Regelung nimmt immer den Frostschutz; Sollwert, Vorziehen und
