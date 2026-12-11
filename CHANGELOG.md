@@ -11,9 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
-- **Einstellungsseiten: „Erneut versuchen“ funktioniert wieder:** Schlug das Laden von Regelvorgaben,
-  Sonnenabsenkung, Außentemperatur oder Benachrichtigungen fehl, konnte das Formular nach dem erneuten Versuch
-  leer bleiben (bei den Regelvorgaben erschien es gar nicht). Jetzt erscheint es erst, wenn die Werte da sind.
+- **Regelvorgaben: „Erneut versuchen“ funktioniert wieder:** Schlug das Laden fehl, erschien das Formular
+  nach dem erneuten Versuch gar nicht. Sonnenabsenkung, Außenfühler und Meldungen zeigen ihr Formular jetzt
+  ebenfalls erst, wenn die Werte da sind.
 - **Kiosk ohne Verbindung:** Bei einer laufenden Übersteuerung steht der Tag jetzt immer dabei, damit ein
   stehengebliebener Stand von gestern nicht wie heute aussieht.
 - **Handy: nichts springt mehr beim Laden (U34):** Auf den 11 Seiten, die am Handy über CLS 0,1 lagen, sind es
