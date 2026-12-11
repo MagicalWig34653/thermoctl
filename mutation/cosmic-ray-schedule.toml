@@ -16,7 +16,7 @@
 module-path = "thermoctl/domain/schedule.py"
 timeout = 10.0
 excluded-modules = []
-test-command = ".venv/bin/python -m pytest --no-cov tests/test_domain_schedule.py tests/test_schedule_views.py tests/test_domain_race.py tests/test_remote_control.py"
+test-command = ".venv/bin/python -m pytest --no-cov tests/test_domain_schedule.py tests/test_schedule_views.py tests/test_domain_race.py tests/test_remote_control.py tests/test_ui_api_schedule.py tests/test_ui_api_schedule_blocks.py tests/test_schedule_plan_clock.py tests/test_schedule_real_time.py"
 
 [cosmic-ray.distributor]
 name = "local"
