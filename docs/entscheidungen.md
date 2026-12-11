@@ -17,7 +17,8 @@ Entscheidung: (1) Jede Ladeanzeige in der Oberfläche trägt `data-loading`; die
 (`invisible`, nimmt ihren Platz), solange irgendwo eines steht (`group-has-[[data-loading]]`). Neue Ladehinweise
 bekommen das Attribut. (2) Der Platzhalter des Verlaufs (nicht der kompakte der Raumseite) reserviert die Höhe des
 fertigen Diagramms (53,5 rem am Handy, 34,8 rem ab 640 px, Maß der Demo-Anlage). (3) Die Spur eines
-ausgeschalteten Schalters ist `muted-foreground` (hell wie dunkel, mindestens 3 : 1), im Kiosk-Dialog steht „Aus“/„Ein“
+ausgeschalteten Schalters ist hell `muted-foreground` (4,8 : 1 zum Grund), dunkel `oklch(0.58 0.015 286)` (4,6 : 1 zum Grund,
+Knopf zur Spur 4,1 : 1; mit `muted-foreground` waren es nur 2,5 : 1, Abnahme f-3190a1ed), im Kiosk-Dialog steht „Aus“/„Ein“
 daneben; andere Schalter bekommen nur die Farbe, kein Wort.
 Grund: Die Fußzeile verursachte auf fast jeder Seite 0,08 (sichtbar unter kurzem Platzhalter, beim Füllen aus
 dem Bild). Platz je Seite zu reservieren hätte alle 28 Seiten angefasst. Grenze: Eine Anlage mit weniger
