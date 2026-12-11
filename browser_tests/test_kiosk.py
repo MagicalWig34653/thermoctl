@@ -9,7 +9,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 import pytest
-from playwright.sync_api import Browser, expect
+from playwright.sync_api import Browser, BrowserContext, Page, expect
 from sqlalchemy import select
 
 from browser_tests import seed
@@ -425,5 +425,69 @@ def test_an_offline_kiosk_always_names_the_day_of_an_override(
     tile.click()
     expect(strip).to_have_text(
         re.compile(r"^Übersteuert bis (Mo|Di|Mi|Do|Fr|Sa|So)\., \d\d\.\d\d\., \d\d:\d\d Uhr$")
+    )
+    context.close()
+
+
+def _go_offline(page: Page, context: BrowserContext, jump: str | None = None) -> None:
+    """Kappt die Verbindung (optional nach einem Zeitsprung) und wartet auf die Offline-Meldung."""
+    context.route("**/kiosk-api/**", lambda route: route.abort())
+    if jump is not None:
+        page.clock.fast_forward(jump)
+    banner = page.get_by_test_id("kiosk-offline")
+    for _ in range(4):
+        page.clock.run_for(21_000)
+        if banner.is_visible():
+            break
+    expect(banner).to_be_visible()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_room_dialog_says_why_the_buttons_are_disabled_when_offline(
+    browser: Browser, live_server: LiveServer, scheme: Literal["light", "dark"]
+) -> None:
+    """Karte 8FEF88D9: Der Dialog deckt den Streifen der Übersicht zu; ohne eigenen Hinweis
+    stehen dort ausgegraute Knöpfe ohne Begründung."""
+    name = f"Funkloch-dialog-{scheme}"
+    plaintext = _issue(live_server, name)
+    context = browser.new_context(
+        base_url=live_server.base_url,
+        viewport={"width": 480, "height": 480},
+        has_touch=True,
+        color_scheme=scheme,
+    )
+    page = context.new_page()
+    page.clock.install()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    tile = page.get_by_test_id("kiosk-tiles").get_by_role("button", name=re.compile(f"^{name}:"))
+    _go_offline(page, context)
+    tile.click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    strip = dialog.get_by_test_id("kiosk-offline")
+    expect(strip).to_be_visible()
+    expect(strip).to_contain_text("Verbindung unterbrochen")
+    expect(strip).to_contain_text("Keine Verbindung")
+    expect(page.get_by_test_id("kiosk-offline")).to_have_count(1)
+    context.close()
+
+
+def test_an_outage_since_yesterday_names_the_day(browser: Browser, live_server: LiveServer) -> None:
+    """Beginnt der Ausfall vor heute, steht neben der Uhrzeit der Tag (Wochentag, Datum)."""
+    name = "Funkloch-gestern"
+    plaintext = _issue(live_server, name)
+    context = browser.new_context(
+        base_url=live_server.base_url, viewport={"width": 480, "height": 480}, has_touch=True
+    )
+    page = context.new_page()
+    page.clock.install()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    _go_offline(page, context, jump="26:00:00")
+    page.get_by_test_id("kiosk-tiles").get_by_role("button", name=re.compile(f"^{name}:")).click()
+    strip = page.get_by_role("dialog").get_by_test_id("kiosk-offline")
+    expect(strip).to_contain_text(
+        re.compile(r"seit (Mo|Di|Mi|Do|Fr|Sa|So)\., \d\d\.\d\d\., \d\d:\d\d Uhr")
     )
     context.close()

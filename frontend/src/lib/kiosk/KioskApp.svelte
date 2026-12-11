@@ -7,6 +7,7 @@
   import { runtimePrefix } from '$lib/api';
   import { createAppearance, type Theme } from '$lib/appearance.svelte';
   import { formatTemperature } from '$lib/rooms/decimal';
+  import { formatInstant } from '$lib/rooms/logic';
   import SourceLink from '$lib/components/shell/SourceLink.svelte';
   import { OFFLINE_HINT, bannerTextSince } from '$lib/connection';
   import { createKioskClient } from './client';
@@ -145,6 +146,14 @@
     <span class="font-semibold">{lock.title}</span> {lock.text}
     {#if lock.override}{lock.override}{/if}
     {lock.where}
+  </p>
+{/snippet}
+
+{#snippet offlineStrip(spacing: string)}
+  <!-- Seit wann: heute nur die Uhrzeit, sonst mit Tag; Vergleich in der Zeitzone der Anlage. -->
+  <p class="kiosk-offline max-w-[110rem] rounded-xl px-5 py-4 text-xl font-semibold {spacing}" data-testid="kiosk-offline">
+    {bannerTextSince(formatInstant(kiosk.lastOk ?? data?.now ?? null, data?.timezone ?? '', new Date()))}.
+    <span class="block text-base font-normal">{OFFLINE_HINT}: Bedienen ist gesperrt, bis die Verbindung wieder steht.</span>
   </p>
 {/snippet}
 
@@ -367,11 +376,9 @@
       </button>
     </section>
   {:else if data}
-    {#if kiosk.offline}
-      <p class="kiosk-offline mx-4 mb-4 max-w-[110rem] rounded-xl px-5 py-4 text-xl font-semibold sm:mx-6" data-testid="kiosk-offline">
-        {bannerTextSince(`${clockText(kiosk.lastOk ?? data.now, data.timezone)} Uhr`)}.
-        <span class="block text-base font-normal">{OFFLINE_HINT}: Bedienen ist gesperrt, bis die Verbindung wieder steht.</span>
-      </p>
+    <!-- Der Raumdialog deckt den Streifen zu und zeigt ihn selbst: immer nur einer im Dokument. -->
+    {#if kiosk.offline && !openRoomData}
+      {@render offlineStrip('mx-4 mb-4 sm:mx-6')}
     {/if}
     {#if data.rooms.length === 0}
       <p class="mx-auto max-w-[110rem] px-4 py-6 text-lg text-muted-foreground sm:px-6">
@@ -443,6 +450,7 @@
                 </button>
                 <SourceLink class="text-xs text-muted-foreground" />
               </div>
+              {#if kiosk.offline}{@render offlineStrip('')}{/if}
               {@render roomCard(openRoomData, data)}
             </div>
           </div>

@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-11. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Kiosk, Raumdialog ohne Verbindung (Karte 8FEF88D9):** Der Dialog zeigt denselben roten Streifen wie die
+  Übersicht („Keine Verbindung“, Bedienen gesperrt); es steht immer nur einer im Dokument. Der Streifen nennt
+  den Tag, wenn der Ausfall vor heute begann (`formatInstant`, Zeitzone der Anlage). Browsertests in
+  `browser_tests/test_kiosk.py` (nur lokal).
 - **Browsertests im Sammellauf (Karte CCEB9853):** Jede Testdatei startet ihren eigenen Server mit frischer
   Datenbank (`browser_tests/conftest.py`, `live_server` je Modul). Vorher teilten sich alle einen; eine im Test
   gespeicherte Übersicht des Admin-Kontos versteckte dort die Räume späterer Dateien. Voller Lauf:

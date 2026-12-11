@@ -648,3 +648,10 @@ für die PI-Prüfung stehen je einmal in der Domäne (`WIRED_INTEGRATIONS`, `EME
 Grund: Die Kopien waren nur wegen der Importrichtung entstanden; ändert sich eine, entscheiden Oberfläche
 und Regelzyklus verschieden (neue Integration oder Notbetriebsstufe fehlt in der Stellprobe).
 
+
+## 2026-12-11 · Kiosk: Offline-Streifen auch im Raumdialog (Karte 8FEF88D9)
+
+Entscheidung: Ein Snippet `offlineStrip` in `KioskApp.svelte` zeigt den Streifen in der Übersicht und im
+Raumdialog (nie beide zugleich); die Uhrzeit läuft über `formatInstant`, das den Tag nennt, wenn der Ausfall
+vor heute begann. Keine zweite Textquelle.
+Grund: Der Dialog deckt die Übersicht zu; ausgegraute Knöpfe ohne Begründung ließen Bediener raten.
