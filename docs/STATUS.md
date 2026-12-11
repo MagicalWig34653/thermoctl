@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-11. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Kiosk, Streifen „Übersteuert bis …“ (Karte 15834BF3, Nachreview #44):** Endet die Übersteuerung nicht
+  heute, steht der Tag dabei; ohne Verbindung immer. Das ungenutzte, am Touchgerät verzerrte Bauteil
+  `ui/checkbox` ist entfernt. Browsertests in `browser_tests/test_kiosk.py` (nur lokal).
 - **Verlauf, Datenreihe „Geplant“ (Karte 6E6E7473):** Die Beschreibung heißt „Sollwert vor der
   Sonnenabsenkung, etwa aus Wochenplan, Übersteuerung, Urlaub oder Betriebsart Aus.“; „Wirksam“ ist der Wert
   danach. Bilder `docs/ux/bilder/verlauf-geplant/`.

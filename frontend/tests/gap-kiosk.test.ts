@@ -95,3 +95,8 @@ test('Endet die Übersteuerung an einem anderen Tag, steht der Tag dabei', () =>
     'Übersteuert bis Di., 08.12., 07:37 Uhr',
   );
 });
+
+test('Ohne verlässliche Serverzeit (offline) steht der Tag immer dabei', () => {
+  const override = { temperature: '17.0', ends_at: '2026-12-05T06:37:00+00:00' };
+  assert.equal(overrideText(override, 'Europe/Berlin', null), 'Übersteuert bis Sa., 05.12., 07:37 Uhr');
+});

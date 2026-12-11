@@ -11,6 +11,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Kiosk ohne Verbindung:** Bei einer laufenden Übersteuerung steht der Tag jetzt immer dabei, damit ein
+  stehengebliebener Stand von gestern nicht wie heute aussieht.
 - **Handy: nichts springt mehr beim Laden (U34):** Auf den 11 Seiten, die am Handy über CLS 0,1 lagen, sind es
   jetzt weniger als 0,06. Die Fußzeile erscheint erst nach dem Laden, der Verlauf reserviert Platz fürs Diagramm.
 - **Schalter „Aus“ im hellen Modus erkennbar (U24):** Die ausgeschaltete Spur ist deutlich grau; im

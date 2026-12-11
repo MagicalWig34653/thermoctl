@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-11 · Kiosk offline nennt immer den Tag; Bits-Kontrollkästchen entfernt (Nachreview #44)
+
+Entscheidung: (1) Ohne Verbindung steht am Streifen „Übersteuert bis …“ immer der Tag, auch wenn er laut
+letzter Serverzeit heute wäre. (2) Das Bauteil `ui/checkbox` ist gelöscht; Kontrollkästchen sind native
+`input` in einem `label` (44 px über `touch.css`).
+Grund: (1) Die Serverzeit steht offline still, die Uhr des Wandtabletts soll nicht entscheiden. (2) Es wurde
+nirgends benutzt und war am Touchgerät verzerrt (gemessen 44 × 16 px sichtbar, Trefferfläche 66 × 42 px).
+Test: `browser_tests/test_kiosk.py` (nur lokal), `frontend/tests/gap-kiosk.test.ts`.
+
 ## 2026-12-10 · Fußzeile erst nach dem Laden sichtbar, Platzhalter reserviert Platz; Schalter „Aus“ mit eigener Farbe (U34, U24)
 
 Entscheidung: (1) Jede Ladeanzeige in der Oberfläche trägt `data-loading`; die Fußzeile der Hülle ist unsichtbar

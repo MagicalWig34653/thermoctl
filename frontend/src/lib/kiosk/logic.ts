@@ -124,11 +124,13 @@ export function clockText(iso: string, timezone: string): string {
 }
 
 /** Text zur laufenden Übersteuerung, z. B. „Übersteuert bis 14:30 Uhr“. Endet sie nicht am Tag von
- *  `now` (Serverzeit), steht der Tag dabei; gleiche Schreibweise wie auf der Raumseite. */
-export function overrideText(override: KioskRoom['override'], timezone: string, now: string): string | null {
+ *  `now` (Serverzeit), steht der Tag dabei; gleiche Schreibweise wie auf der Raumseite. `now` ist
+ *  `null`, wenn die Verbindung fehlt: Die letzte Serverzeit kann dann von gestern sein, also steht
+ *  der Tag immer dabei. */
+export function overrideText(override: KioskRoom['override'], timezone: string, now: string | null): string | null {
   if (override === null) return null;
   if (override.ends_at === null) return 'Übersteuert, ohne Ende';
-  const until = formatInstant(override.ends_at, timezone, new Date(now));
+  const until = formatInstant(override.ends_at, timezone, new Date(now ?? 0));
   return until === '—' ? 'Übersteuert' : `Übersteuert bis ${until}`;
 }
 
