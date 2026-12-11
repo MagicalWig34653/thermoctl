@@ -14,6 +14,7 @@ import {
 } from '../src/lib/history/series.ts';
 import type { Bucket } from '../src/lib/history/types.ts';
 import { seriesList, TECHNICAL, TENANT } from '../src/lib/history/wording.ts';
+import { TERMS } from '../src/lib/rooms/glossary.ts';
 
 const T0 = Date.UTC(2026, 9, 1, 0, 0, 0);
 const bucket = (i: number, over: Partial<Bucket> = {}): Bucket => ({
@@ -154,4 +155,10 @@ test('Beschreibung „Geplant“ nennt nicht allein den Wochenplan', () => {
   // „Wirksam“ unterscheidet sich nur durch die Sonnenabsenkung; Übersteuerung und Urlaub
   // stecken schon in „Geplant“.
   assert.doesNotMatch(TECHNICAL.descriptions.effective, /Übersteuerung|Urlaub/);
+});
+
+// Das „?“ an „Geplanter Sollwert“ (Verlauf und Raumseite) erklärt denselben Wert wie die Reihe
+// „Geplant“ und muss dasselbe sagen.
+test('Hilfe an „Geplanter Sollwert“ sagt dasselbe wie die Reihe „Geplant“', () => {
+  assert.ok(TERMS.planned.text.startsWith(TECHNICAL.descriptions.scheduled), TERMS.planned.text);
 });

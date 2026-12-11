@@ -1,6 +1,8 @@
 // Kurze Erklärungen für Begriffe, die ohne Vorwissen nicht selbsterklärend sind
 // (Hilfe-Icons mit Popover). Bewusst knapp; das Glossar bleibt die ausführliche Quelle.
 
+import { TECHNICAL } from '../history/wording';
+
 export interface Term {
   title: string;
   text: string;
@@ -17,7 +19,8 @@ export const TERMS: Record<string, Term> = {
   },
   planned: {
     title: 'Geplanter Sollwert',
-    text: 'Das, was der Wochenplan jetzt vorsieht. Weicht der wirksame Sollwert davon ab, greift gerade etwas anderes ein, etwa eine Übersteuerung.',
+    // Derselbe Satz wie an der Datenreihe „Geplant“ im Verlauf: ein Wert, eine Erklärung.
+    text: `${TECHNICAL.descriptions.scheduled} Der wirksame Sollwert ist der Wert danach.`,
   },
   heat_request: {
     title: 'Heizanforderung',

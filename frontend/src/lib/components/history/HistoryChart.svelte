@@ -7,6 +7,7 @@
   import { Popover } from 'bits-ui';
   import {
     ChartNoAxesCombined,
+    ChevronDown,
     Download,
     Maximize2,
     Minimize2,
@@ -465,6 +466,32 @@
           pickedResets.map((m) => ` I-Anteil zurückgesetzt: ${m.reason}`).join('')
       : '',
   );
+
+  // Am Handy passen nicht alle Datenreihen ins Popover. Solange unten noch etwas kommt, sagt das
+  // ein Knopf; ohne ihn endet die Liste so sauber, dass niemand weiterscrollt.
+  let seriesMore = $state(false);
+  let seriesScroll: HTMLElement | null = null;
+  function watchSeries(node: HTMLElement) {
+    const update = () => (seriesMore = node.scrollHeight - node.scrollTop - node.clientHeight > 4);
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    node.addEventListener('scroll', update, { passive: true });
+    seriesScroll = node;
+    return {
+      destroy() {
+        observer.disconnect();
+        node.removeEventListener('scroll', update);
+        seriesScroll = null;
+      },
+    };
+  }
+  function showLastSeries() {
+    if (!seriesScroll) return;
+    // Erst den Fokus setzen: Der Knopf verschwindet gleich, die Tastatur soll nicht ins Leere fallen.
+    const switches = seriesScroll.querySelectorAll<HTMLElement>('[role="switch"]');
+    switches[switches.length - 1]?.focus({ preventScroll: true });
+    seriesScroll.scrollTop = seriesScroll.scrollHeight;
+  }
 </script>
 
 <svelte:window onkeydown={onWindowKey} />
@@ -508,8 +535,9 @@
           <Popover.Content
             sideOffset={8}
             collisionPadding={12}
-            class="z-50 max-h-[var(--bits-popover-content-available-height)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border bg-popover p-4 text-sm text-popover-foreground shadow-lg"
+            class="z-50 flex max-h-[var(--bits-popover-content-available-height)] w-80 max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl border bg-popover text-sm text-popover-foreground shadow-lg"
           >
+            <div class="min-h-0 overflow-y-auto p-4" use:watchSeries>
             <h3 class="mb-1 text-sm">Diagramm anpassen</h3>
             <p class="mb-3 text-muted-foreground">Wähle die sichtbaren Datenreihen.</p>
             <ul class="m-0 flex list-none flex-col gap-3 p-0">
@@ -527,6 +555,16 @@
                 </li>
               {/each}
             </ul>
+            </div>
+            {#if seriesMore}
+              <button
+                type="button"
+                class="flex min-h-11 shrink-0 items-center justify-center gap-1.5 border-t bg-muted text-sm font-medium"
+                onclick={showLastSeries}
+              >
+                <ChevronDown size={16} aria-hidden="true" />Weitere Datenreihen
+              </button>
+            {/if}
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>

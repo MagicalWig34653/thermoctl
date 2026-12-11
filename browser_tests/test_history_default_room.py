@@ -301,7 +301,22 @@ def test_series_popover_stays_inside_the_phone_screen(new_page: Callable[..., Pa
     box = popover.bounding_box()
     assert box is not None
     assert box["y"] >= 0 and box["y"] + box["height"] <= PHONE["height"], box
-    # Alles bleibt erreichbar: die letzte Reihe lässt sich ins Bild scrollen.
+    # Dass unten noch etwas kommt, muss man sehen: Der Hinweis führt zur letzten Reihe.
     last = popover.get_by_role("switch").last
-    last.scroll_into_view_if_needed()
+    expect(last).not_to_be_in_viewport()
+    more = popover.get_by_role("button", name="Weitere Datenreihen")
+    expect(more).to_be_in_viewport()
+    more.click()
     expect(last).to_be_in_viewport()
+    expect(more).to_be_hidden()
+
+
+def test_help_at_the_planned_setpoint_names_every_source(new_page: Callable[..., Page]) -> None:
+    """Nachforderung zu Karte 6E6E7473: Das „?“ nannte weiter nur den Wochenplan."""
+    page = new_page()
+    _open(page)
+    page.get_by_role("button", name="Hilfe zu Geplanter Sollwert").first.click()
+    popover = page.locator("[data-popover-content]")
+    expect(popover).to_contain_text("vor der Sonnenabsenkung")
+    expect(popover).to_contain_text("Übersteuerung, Urlaub oder Betriebsart Aus")
+    expect(popover).not_to_contain_text("was der Wochenplan jetzt vorsieht")
