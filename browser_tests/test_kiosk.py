@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -490,4 +491,90 @@ def test_an_outage_since_yesterday_names_the_day(browser: Browser, live_server: 
     expect(strip).to_contain_text(
         re.compile(r"seit (Mo|Di|Mi|Do|Fr|Sa|So)\., \d\d\.\d\d\., \d\d:\d\d Uhr")
     )
+    context.close()
+
+
+def _issue_measured(live_server: LiveServer, zone_name: str) -> str:
+    """Ein Raum mit echtem Messwert, damit Bilder nicht „Kein Messwert“ zeigen."""
+    plaintext = _issue(live_server, zone_name)
+    now = datetime.now(UTC).replace(tzinfo=None, second=0, microsecond=0)
+    with live_server.session() as session:
+        zone = session.scalar(select(Zone).where(Zone.name == zone_name))
+        assert zone is not None
+        session.add(
+            ZoneState(
+                zone_id=zone.id,
+                temperature_c=Decimal("19.5"),
+                measured_at=now,
+                sensor_status_id=sensor_status_of(session).id,
+                window_open=False,
+                updated_at=now,
+            )
+        )
+        session.add(
+            ShadowDecision(
+                decided_at=now,
+                zone_id=zone.id,
+                setpoint_reason="Zeitplan",
+                would_heat=True,
+                outcome_code="an",
+                reason="Unter Sollwert.",
+            )
+        )
+        session.commit()
+    return plaintext
+
+
+def test_a_standing_offline_strip_names_the_day_after_midnight(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    """Das Panel bleibt über Nacht stehen: Der Streifen erscheint heute ohne Tag und nennt ihn,
+    sobald die Geräteuhr den Tag wechselt, ohne dass jemand etwas antippt."""
+    plaintext = _issue_measured(live_server, "Standuhr")
+    context = browser.new_context(
+        base_url=live_server.base_url, viewport={"width": 480, "height": 480}, has_touch=True
+    )
+    page = context.new_page()
+    page.clock.install()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    _go_offline(page, context)
+    strip = page.get_by_test_id("kiosk-offline")
+    expect(strip).to_contain_text(re.compile(r"seit \d\d:\d\d Uhr\."))
+    page.clock.fast_forward("26:00:00")
+    page.clock.run_for(31_000)
+    expect(strip).to_contain_text(
+        re.compile(r"seit (Mo|Di|Mi|Do|Fr|Sa|So)\., \d\d\.\d\d\., \d\d:\d\d Uhr")
+    )
+    context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_offline_dialog_pictures_for_the_card(
+    browser: Browser, live_server: LiveServer, scheme: Literal["light", "dark"]
+) -> None:
+    """Bilder für die Abnahme (Karte 8FEF88D9): Raum mit Messwert, gesperrte Knöpfe sichtbar,
+    Ausfall seit gestern. Schreibt nach THERMOCTL_BILDER, sonst nur Prüfung."""
+    name = f"Messwert-{scheme}"
+    plaintext = _issue_measured(live_server, name)
+    context = browser.new_context(
+        base_url=live_server.base_url,
+        viewport={"width": 480, "height": 860},
+        has_touch=True,
+        color_scheme=scheme,
+    )
+    page = context.new_page()
+    page.clock.install()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    _go_offline(page, context, jump="26:00:00")
+    out = os.environ.get("THERMOCTL_BILDER")
+    if out:
+        page.screenshot(path=f"{out}/uebersicht-seit-gestern-{scheme}.png")
+    page.get_by_test_id("kiosk-tiles").get_by_role("button", name=re.compile(f"^{name}:")).click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_test_id("kiosk-offline")).to_contain_text("seit ")
+    expect(dialog.get_by_role("button", name="Nächste Schaltung vorziehen")).to_be_disabled()
+    if out:
+        page.screenshot(path=f"{out}/dialog-seit-gestern-{scheme}.png")
     context.close()
