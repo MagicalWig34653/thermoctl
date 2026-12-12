@@ -19,7 +19,7 @@ def _token_schritt(tmp_path: Path, token: str, trocken: str) -> tuple[int, str, 
     ausgabe.touch()
     bericht.touch()
     lauf = subprocess.run(  # noqa: S603 -- Skript aus dem eigenen Workflow
-        ["bash", "-e", "-o", "pipefail", "-c", skript],  # noqa: S607
+        ["bash", "-e", "-c", skript],  # noqa: S607
         env={
             "PATH": os.environ["PATH"],
             "ADDON_TOKEN": token,
@@ -52,3 +52,9 @@ def test_mit_token_oder_trocken_laeuft_es_weiter(
     code, _, ausgabe, _ = _token_schritt(tmp_path, token=token, trocken=trocken)
     assert code == 0
     assert ausgabe.strip() == f"da={da}"
+
+
+def test_trockenlauf_oeffnet_keinen_pull_request() -> None:
+    schritte = yaml.safe_load(_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["nachziehen"]["steps"]
+    schritt = next(s for s in schritte if "gh pr create" in s.get("run", ""))
+    assert schritt["if"] == "steps.tag.outputs.trocken != 'true'"

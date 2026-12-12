@@ -114,8 +114,9 @@ jobs:
               echo "Entweder das Secret ADDON_TOKEN anlegen (siehe Kopf von addon.yml) und diesen Lauf wiederholen,"
               echo "oder von Hand: im Checkout von thermoctl"
               echo '```sh'
+              echo "git fetch --tags"
               echo "git show $TAG:CHANGELOG.md > /tmp/app-changelog.md"
-              echo "python -m tools.addon_nachziehen --addon <Checkout von thermoctl-addon> --tag $TAG --app-changelog /tmp/app-changelog.md"
+              echo "uv run python -m tools.addon_nachziehen --addon <Checkout von thermoctl-addon> --tag $TAG --app-changelog /tmp/app-changelog.md"
               echo '```'
               echo "und dort einen Pull-Request öffnen."
             } >> "$GITHUB_STEP_SUMMARY"
@@ -139,7 +140,8 @@ jobs:
             git -C addon diff
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Pull-Request im Add-on-Repository && steps.tag.outputs.trocken != 'true'
+      - name: Pull-Request im Add-on-Repository
+        if: steps.tag.outputs.trocken != 'true'
         env:
           GH_TOKEN: ${{ secrets.ADDON_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
