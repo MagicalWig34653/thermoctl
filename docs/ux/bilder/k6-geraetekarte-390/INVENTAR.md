@@ -2,10 +2,10 @@
 
 | Zustand | Bild | Anhang |
 |---|---|---|
-| Gespeicherter Kanal auf „Nicht belegt“ (B3), dunkel, 1280 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-entfernen-1280-dark.png | Brain |
-| Gespeicherter Kanal auf „Nicht belegt“ (B3), hell, 1280 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-entfernen-1280-light.png | Brain |
-| Gespeicherter Kanal auf „Nicht belegt“ (B3), dunkel, 390 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-entfernen-390-dark.png | Brain |
-| Gespeicherter Kanal auf „Nicht belegt“ (B3), hell, 390 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-entfernen-390-light.png | Brain |
+| Bediengeräte, Wandregler Wohnzimmer, „Heiz-Sollwert“: gespeicherte Verwendung auf „Nicht belegt“ (B3, B6), dunkel, 1280 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-entfernen-1280-dark.png | Brain |
+| Bediengeräte, Wandregler Wohnzimmer, „Heiz-Sollwert“: gespeicherte Verwendung auf „Nicht belegt“ (B3, B6), hell, 1280 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-entfernen-1280-light.png | Brain |
+| Bediengeräte, Wandregler Wohnzimmer, „Heiz-Sollwert“: gespeicherte Verwendung auf „Nicht belegt“ (B3, B6), dunkel, 390 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-entfernen-390-dark.png | Brain |
+| Bediengeräte, Wandregler Wohnzimmer, „Heiz-Sollwert“: gespeicherte Verwendung auf „Nicht belegt“ (B3, B6), hell, 390 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-entfernen-390-light.png | Brain |
 | Bediengeräte, unbelegt, nachher, dunkel, 1280 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-nachher-1280-dark.png | Brain |
 | Bediengeräte, unbelegt, nachher, hell, 1280 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-nachher-1280-light.png | Brain |
 | Bediengeräte, unbelegt, nachher, dunkel, 390 px | docs/ux/bilder/k6-geraetekarte-390/bediengeraete-nachher-390-dark.png | Brain |

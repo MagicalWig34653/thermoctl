@@ -149,7 +149,8 @@ def test_stored_use_is_removed_by_choosing_nicht_belegt(
         "„Speichern“ entfernt die gespeicherte Belegung. Du wirst vorher gefragt."
     )
     _shot(page, card, "bediengeraete-entfernen", width, theme,
-          "Gespeicherte „Verwendung“ auf „Nicht belegt“: „Speichern“ geht und sagt, was passiert")
+          "Geräte › Bediengeräte, Wandregler Wohnzimmer, „Was ankommt › Heiz-Sollwert“: "
+          "gespeicherte „Verwendung“ auf „Nicht belegt“, „Speichern“ geht und sagt, was passiert")
     card.get_by_role("button", name="Speichern").click()
     dialog = page.get_by_role("dialog").or_(page.get_by_role("alertdialog"))
     expect(dialog).to_contain_text("entfernen")
