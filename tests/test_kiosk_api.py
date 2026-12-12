@@ -608,3 +608,45 @@ def test_the_redeem_link_and_the_html_kiosk_are_unchanged(
     assert redeemed.status_code == 303
     assert redeemed.headers["location"].endswith("/kiosk")
     assert client.get("/kiosk").status_code == 200
+
+
+def _kiosk_request(cookie: str, *, header: str | None, field: str | None):  # type: ignore[no-untyped-def]
+    from urllib.parse import urlencode
+
+    from starlette.requests import Request
+
+    body = urlencode({"csrf_token": field}).encode() if field is not None else b""
+    headers = [
+        (b"content-type", b"application/x-www-form-urlencoded"),
+        (b"cookie", f"{KIOSK_COOKIE_NAME}={cookie}".encode()),
+    ]
+    if header is not None:
+        headers.append((b"x-csrf-token", header.encode()))
+    sent = [False]
+
+    async def receive() -> dict[str, object]:
+        if sent[0]:
+            return {"type": "http.disconnect"}
+        sent[0] = True
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    scope = {"type": "http", "method": "POST", "path": "/", "headers": headers, "query_string": b""}
+    return Request(scope, receive)
+
+
+def test_the_kiosk_csrf_check_accepts_the_token_from_a_form_field() -> None:
+    """Ein Formularfeld ohne Header genügt; ein falsches oder fehlendes nicht."""
+    import asyncio
+
+    from fastapi import HTTPException
+
+    from thermoctl.auth.kiosk import kiosk_csrf_protection
+
+    gut = csrf_token("geheim", get_settings().secret_key.get_secret_value())
+    asyncio.run(kiosk_csrf_protection(_kiosk_request("geheim", header=None, field=gut)))
+    asyncio.run(kiosk_csrf_protection(_kiosk_request("geheim", header=gut, field=None)))
+    with pytest.raises(HTTPException) as fehler:
+        asyncio.run(kiosk_csrf_protection(_kiosk_request("geheim", header=None, field="falsch")))
+    assert fehler.value.status_code == 403
+    with pytest.raises(HTTPException):
+        asyncio.run(kiosk_csrf_protection(_kiosk_request("geheim", header=None, field=None)))

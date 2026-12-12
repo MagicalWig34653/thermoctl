@@ -1431,3 +1431,38 @@ def test_on_off_zone_targets_the_normal_setpoint_not_the_frost_value() -> None:
     assert e.reason_code != REASON_CODE_FROST_OVERRIDES_WINDOW
     assert "21,0 °C" in e.reason
     assert "EIN/AUS" in e.reason
+
+
+@pytest.mark.parametrize(
+    ("window_open", "on_off_only", "noted"),
+    [(True, True, True), (True, False, False), (False, True, False)],
+)
+def test_the_on_off_window_note_needs_both_an_open_window_and_only_on_off_actuators(
+    window_open: bool, on_off_only: bool, noted: bool
+) -> None:
+    e = decide(_lage(window_open=window_open, on_off_actuators_only=on_off_only))
+
+    assert ("EIN/AUS-Aktor" in e.reason) is noted
+
+
+@pytest.mark.parametrize(("status", "starts"), [("ok", True), ("veraltet", False)])
+def test_frost_override_behind_an_open_window_names_a_failed_sensor_differently(
+    status: str, starts: bool
+) -> None:
+    e = decide(_lage(window_open=True, measured_c=Decimal("10.0"), sensor_status=status))
+
+    assert e.heating is True
+    assert ("Zusätzlich Ausnahmeregel" in e.reason) is not starts
+
+
+def test_a_running_heater_far_below_the_band_says_below_not_inside() -> None:
+    e = decide(_lage(measured_c=Decimal("15.0"), heating_now=True))
+
+    assert "unter Soll" in e.reason
+
+
+def test_an_idle_heater_exactly_on_the_upper_band_edge_is_inside_the_hysteresis() -> None:
+    e = decide(_lage(measured_c=Decimal("21.5"), heating_now=False))
+
+    assert e.heating is False
+    assert "innerhalb der Hysterese" in e.reason

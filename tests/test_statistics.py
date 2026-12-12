@@ -15,6 +15,7 @@ from tests.helpers import command_outcome, create_zone, source
 from thermoctl.db.models.state import DeviceCommand, ShadowDecision
 from thermoctl.domain.statistics import (
     DEFAULT_ASSUMED_RELAY_LIFETIME_OPERATIONS,
+    PERIODS,
     DayValue,
     RelayDayValue,
     RelayDeviceStatistics,
@@ -669,3 +670,9 @@ def test_pi_switching_model_derives_the_table_and_rounds_the_ratio_half_up() -> 
     # 262.800 / 210.240 = 1,25 exakt; 262.800 / 105.120 = 2,5 -- keine Gleitkommaabweichung.
     assert str(pi_switching_model(210_240).worst_case_ratio) == "1.25"
     assert str(pi_switching_model(1_000_000).worst_case_ratio) == "0.26"
+
+
+def test_every_offered_period_is_labelled_and_keyed_with_the_days_it_covers() -> None:
+    assert {key: (label, days) for key, (label, days) in PERIODS.items()} == {
+        key: (f"{key} Tage", int(key)) for key in ("7", "30", "90")
+    }

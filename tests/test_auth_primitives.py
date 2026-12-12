@@ -81,3 +81,11 @@ def test_stored_hash_contains_no_plaintext() -> None:
     assert plaintext not in hash_value
     assert len(hash_value) == 64
     assert all(character in "0123456789abcdef" for character in hash_value)
+
+
+def test_a_token_prefix_stays_eight_characters_because_stored_tokens_have_eight() -> None:
+    """The prefix is how a presented token finds its row; another length would
+    silently lock out every token issued before."""
+    _plaintext, prefix, _hash = new_token()
+
+    assert len(prefix) == 8

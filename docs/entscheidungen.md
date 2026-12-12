@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-12 · Versionsstand 0.33.0
+
+Entscheidung: Minor-Sprung auf 0.33.0, leere Markierungsmigration `a7d3f1c9b5e2`, sonst kein neuer Mechanismus.
+`ROLLBACK_BASE_REVISION` bleibt `f2a6c9d4e8b1` (Head von v0.32.0).
+Grund: Wie bei 0.32.0 hielte `docker.yml` den Tag ohne eigenen Alembic-Head an. Minor statt Patch, weil jede
+Freigabe seit 0.30.0 ein Minor-Sprung war.
+
 ## 2026-12-11 · Browsertests: ein Server je Testdatei
 
 Entscheidung (Karte CCEB9853): Die Vorrichtung `live_server` gilt je Modul, nicht je Sitzung. Verworfen:
@@ -674,3 +681,9 @@ Entscheidung: Der Entwurf eines nicht gespeicherten Lesekanals hat `kind = NOT_A
 bietet den Eintrag „Nicht belegt“; Speichern erst mit echter Verwendung. Grund: Die Vorwahl „Sollwert der Zone“
 sah wie eine Belegung aus, die es nicht gibt (wie beim Schreibfeld „Quelle“). An einem gespeicherten Kanal
 heißt „Nicht belegt“ speichern: Belegung entfernen, über denselben Dialog wie „Kanal entfernen“.
+
+## 2026-12-12: Mutationsmessung nur mit Zeitgrenze über der Testlaufzeit
+
+Entscheidung: Die Zeitgrenze einer cosmic-ray-Konfiguration liegt deutlich über der Laufzeit des unveränderten
+Testbefehls; nach jedem Lauf wird geprüft, ob an Tests oder an der Zeit getötet wurde. Grund: 10 s bei 27 s
+Laufzeit ergaben „null Überlebende“ für `schedule`.
