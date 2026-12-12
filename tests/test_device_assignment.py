@@ -843,3 +843,20 @@ def test_a_lost_race_on_the_same_sensor_is_reported_as_already_assigned(
         add_temperature_source(session, zone, sensor, actor_id=None)
     monkeypatch.undo()
     assert source_device_ids(session, zone) == [sensor.id]
+
+
+def test_temperature_sources_are_appended_in_order_per_zone(session: Session) -> None:
+    source(session)
+    zone = create_zone(session, "reihenfolge")
+    other = create_zone(session, "andere-zone")
+    sensors = [
+        _with_capability(session, f"fuehler-{number}", "temperature") for number in range(5)
+    ]
+    for sensor in sensors[:2]:
+        add_temperature_source(session, other, sensor, actor_id=None)
+
+    entries = [
+        add_temperature_source(session, zone, sensor, actor_id=None) for sensor in sensors[2:]
+    ]
+
+    assert [entry.sort_order for entry in entries] == [0, 1, 2]

@@ -655,3 +655,9 @@ Entscheidung: Ein Snippet `offlineStrip` in `KioskApp.svelte` zeigt den Streifen
 Raumdialog (nie beide zugleich); die Uhrzeit läuft über `formatInstant`, das den Tag nennt, wenn der Ausfall
 vor heute begann. Keine zweite Textquelle.
 Grund: Der Dialog deckt die Übersicht zu; ausgegraute Knöpfe ohne Begründung ließen Bediener raten.
+
+## 2026-12-12: Mutationsmessung nur mit Zeitgrenze über der Testlaufzeit
+
+Entscheidung: Die Zeitgrenze einer cosmic-ray-Konfiguration liegt deutlich über der Laufzeit des unveränderten
+Testbefehls; nach jedem Lauf wird geprüft, ob an Tests oder an der Zeit getötet wurde. Grund: 10 s bei 27 s
+Laufzeit ergaben „null Überlebende“ für `schedule`.

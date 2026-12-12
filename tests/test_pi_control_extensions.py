@@ -20,11 +20,14 @@ from thermoctl.domain.pi_control import (
     NEUTRAL_PI_STATE,
     RESET_REASON_FROST,
     RESET_REASON_TIME_GAP,
+    ModulatorState,
     PiCycleInput,
     PiState,
     pi_arithmetic,
     pi_cycle,
     reset_pi_state,
+    window_modulate,
+    window_start_for,
 )
 
 KP = Decimal("0.5")
@@ -417,3 +420,27 @@ class TestStuckHighOnlyAboveTheSetpointDeficit:
     def test_zero_error_at_saturation_leaves_it_unchanged(self) -> None:
         _u, integral = _arith("0.9", "0", feedforward_duty=Decimal("0.2"))
         assert integral == Decimal("0.9")
+
+
+def test_the_surplus_block_forgives_the_whole_positive_remainder_and_no_more() -> None:
+    now = _at(12, 0)
+    state = ModulatorState(
+        on=False, held_for_s=10_000, remainder_s=Decimal(100),
+        window_start=window_start_for(now), frozen_duty=Decimal("0.5"),
+    )
+
+    result = window_modulate(
+        state, now=now, u_raw=Decimal("0.5"), dt_seconds=Decimal(60),
+        pi_min_on_seconds=300, pi_min_off_seconds=300,
+        error_k=Decimal("-1"), surplus_block_k=Decimal("0.5"),
+    )
+
+    assert result.state.on is False
+    assert result.state.remainder_s == 0
+
+
+def test_the_pulse_guards_are_off_unless_asked_for() -> None:
+    cycle = _input(_at(12, 0), "0.5")
+
+    assert cycle.live_duty is False
+    assert cycle.pulse_credit is False

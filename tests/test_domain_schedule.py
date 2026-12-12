@@ -14,10 +14,10 @@ from tests.helpers import (
     source,
     zone_with_schedule,
 )
-from thermoctl.db.models.operations import AuditEvent
+from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.schedule import SchedulePoint
-from thermoctl.db.models.zone import SetpointMode
+from thermoctl.db.models.zone import SetpointMode, ZoneSetpoint
 from thermoctl.domain import schedule as schedule_module
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.schedule import (
@@ -28,6 +28,7 @@ from thermoctl.domain.schedule import (
     ScheduleError,
     Setpoint,
     cancel_override,
+    cancel_running_overrides,
     cancel_vacation,
     change_schedule_point_mode,
     copy_schedule_day,
@@ -36,17 +37,23 @@ from thermoctl.domain.schedule import (
     create_vacation,
     current_or_upcoming_vacation,
     current_point,
+    delete_schedule_block,
+    duplicate_schedule_block,
+    empty_day_modes,
     frost_protection_temperature,
     jump_to_next_switch,
+    move_schedule_block,
     move_schedule_point,
     next_point,
     next_switch,
     paint_schedule_interval,
+    resize_schedule_block,
     resolved_setpoint,
     running_override,
     running_vacation,
     schedule_forecast,
     schedule_snapshot,
+    set_schedule_day_times,
     time_of_day_in_minutes,
     undo_schedule_gesture,
     week_segments,
@@ -2192,3 +2199,500 @@ def test_the_forecast_shows_the_older_override_taking_over_again(
     assert all(
         segment.setpoint.temperature_c == Decimal("17.0") for segment in spaeter
     ), [str(segment.setpoint.temperature_c) for segment in spaeter]
+
+
+# --- Mutationslücken (Nachmessung 2026-12-12) --------------------------------
+
+
+def _ring(session: Session, *points: tuple[int, int, str]):
+    """A zone with exactly these stored points; modes are named by their code."""
+    create_settings(session)
+    source(session)
+    zone = create_zone(session, "ring")
+    modes: dict[str, SetpointMode] = {}
+    for weekday, minute, code in points:
+        if code not in modes:
+            modes[code] = create_mode(session, f"ring-{code}", code)
+        _stored_point(session, zone.id, weekday, minute, modes[code].id)
+    return zone, modes
+
+
+def _last_detail(session: Session) -> str:
+    return session.scalars(
+        select(AuditEvent.detail).order_by(AuditEvent.id.desc()).limit(1)
+    ).one()
+
+
+def test_undo_is_not_blocked_by_an_unrelated_audit_entry(session: Session) -> None:
+    zone, modes = _ring(session, (1, 0, "a"), (3, 0, "b"))
+    gesture = paint_schedule_interval(
+        session, zone, weekday=1, start_minute=360, end_minute=480,
+        mode_id=modes["b"].id, user_id=None,
+    )
+    assert gesture is not None
+    before, after, revision = gesture
+    session.add(
+        AuditEvent(
+            source_id=source(session).id, action="update", object_type="zone",
+            object_id="999", summary="etwas anderes",
+        )
+    )
+    session.flush()
+
+    undo_schedule_gesture(
+        session, zone, before=before, expected_after=after,
+        expected_revision=revision, user_id=None,
+    )
+
+    assert _stored_snapshot(session, zone.id) == before
+
+
+@pytest.mark.parametrize(("start", "end"), [(1440, 1440), (100, 0)])
+def test_painting_names_the_out_of_range_time_instead_of_blaming_midnight(
+    session: Session, start: int, end: int
+) -> None:
+    zone, modes = _ring(session, (1, 0, "a"))
+
+    with pytest.raises(ScheduleError, match="gültigen Zeitraum"):
+        paint_schedule_interval(
+            session, zone, weekday=1, start_minute=start, end_minute=end,
+            mode_id=modes["a"].id, user_id=None,
+        )
+
+
+def test_copying_a_day_that_only_differs_by_a_redundant_switch_changes_nothing(
+    session: Session,
+) -> None:
+    zone, _modes = _ring(session, (1, 0, "a"), (1, 600, "a"), (2, 0, "a"))
+
+    assert copy_schedule_day(
+        session, zone, source_weekday=1, target_weekdays=[2], user_id=None
+    ) is None
+
+
+def test_widening_a_block_cannot_swallow_a_one_minute_neighbour(session: Session) -> None:
+    zone, _modes = _ring(session, (1, 0, "c"), (1, 599, "b"), (1, 600, "a"), (1, 700, "b"))
+
+    with pytest.raises(ScheduleError) as error:
+        resize_schedule_block(
+            session, zone, weekday=1, start_minute=600, end_minute=700,
+            new_start_minute=599, new_end_minute=700, adjacent=True, user_id=None,
+        )
+
+    assert error.value.field == "overlap"
+
+
+def test_a_block_cannot_be_moved_or_copied_over_an_existing_switch(session: Session) -> None:
+    zone, _modes = _ring(session, (1, 0, "a"), (1, 100, "b"), (3, 650, "c"), (3, 800, "a"))
+
+    for change in (move_schedule_block, duplicate_schedule_block):
+        with pytest.raises(ScheduleError) as error:
+            change(
+                session, zone, weekday=1, start_minute=0, end_minute=100,
+                to_weekday=3, to_start_minute=600, user_id=None,
+            )
+        assert error.value.field == "overlap"
+
+
+def test_resizing_a_block_records_the_old_and_the_new_range(session: Session) -> None:
+    zone, _modes = _ring(session, (1, 0, "a"), (3, 600, "b"), (3, 660, "a"))
+
+    resize_schedule_block(
+        session, zone, weekday=3, start_minute=600, end_minute=660,
+        new_start_minute=630, new_end_minute=660, adjacent=False, user_id=None,
+    )
+
+    assert _last_detail(session) == "Mi 10:00–Mi 11:00 → Mi 10:30–Mi 11:00"
+
+
+@pytest.mark.parametrize(
+    ("points", "weekday", "start", "end", "label"),
+    [
+        (((7, 1410, "a"), (1, 60, "b")), 7, 1410, 1500, "So 23:30–Mo 01:00"),
+        (((1, 65, "a"), (2, 0, "b")), 1, 65, 1440, "Mo 01:05–Di 00:00"),
+        (((2, 65, "a"), (3, 0, "b")), 2, 65, 1440, "Di 01:05–Mi 00:00"),
+        (((3, 65, "a"), (3, 700, "b")), 3, 65, 700, "Mi 01:05–Mi 11:40"),
+        (((1, 1439, "a"), (2, 60, "b")), 1, 1439, 1500, "Mo 23:59–Di 01:00"),
+        (((1, 65, "a"), (1, 1439, "b")), 1, 65, 1439, "Mo 01:05–Mo 23:59"),
+    ],
+)
+def test_a_deleted_block_is_recorded_with_its_weekdays_and_times(
+    session: Session, points, weekday: int, start: int, end: int, label: str
+) -> None:
+    zone, _modes = _ring(session, *points)
+
+    delete_schedule_block(
+        session, zone, weekday=weekday, start_minute=start, end_minute=end, user_id=None
+    )
+
+    assert _last_detail(session) == label
+
+
+def test_an_empty_block_range_is_rejected_as_a_time_range(session: Session) -> None:
+    zone, _modes = _ring(session, (1, 600, "a"), (1, 700, "b"))
+
+    with pytest.raises(ScheduleError) as error:
+        delete_schedule_block(
+            session, zone, weekday=1, start_minute=600, end_minute=600, user_id=None
+        )
+
+    assert error.value.field == "time_range"
+
+
+@pytest.mark.parametrize("weekday", [1, 7])
+def test_day_times_can_be_set_on_the_first_and_last_weekday(
+    session: Session, weekday: int
+) -> None:
+    zone, modes = _ring(session, (weekday, 360, "a"), (weekday, 1320, "b"))
+
+    set_schedule_day_times(
+        session, zone, weekday=weekday, first_minute=420, second_minute=1260, user_id=None
+    )
+
+    assert _stored_snapshot(session, zone.id) == (
+        (weekday, 420, modes["a"].id),
+        (weekday, 1260, modes["b"].id),
+    )
+
+
+@pytest.mark.parametrize("weekday", [0, 8])
+def test_day_times_reject_a_weekday_outside_the_calendar(
+    session: Session, weekday: int
+) -> None:
+    zone, _modes = _ring(session, (1, 360, "a"))
+
+    with pytest.raises(ScheduleError) as error:
+        set_schedule_day_times(
+            session, zone, weekday=weekday, first_minute=420, second_minute=1260, user_id=None
+        )
+
+    assert error.value.field == "weekday"
+
+
+def test_an_empty_day_never_offers_frost_protection_even_if_it_is_warmest(
+    session: Session,
+) -> None:
+    create_settings(session)
+    zone = create_zone(session, "leer")
+    frost_id = session.get(Setting, 1).frost_protection_mode_id
+    warm = create_mode(session, "warm", "A-warm")
+    cool = create_mode(session, "cool", "Z-kühl")
+    for mode_id, temperature in ((frost_id, "30.0"), (warm.id, "21.0"), (cool.id, "18.0")):
+        session.add(
+            ZoneSetpoint(
+                zone_id=zone.id, setpoint_mode_id=mode_id, temperature_c=Decimal(temperature)
+            )
+        )
+    session.flush()
+
+    assert empty_day_modes(session, zone) == ((warm.id, "A-warm"), (cool.id, "Z-kühl"))
+
+
+def test_changing_a_points_mode_records_both_mode_names(session: Session) -> None:
+    zone, _modes = _ring(session, (1, 360, "Nacht"))
+    other = create_mode(session, "tag", "Tag")
+    stored = session.scalars(select(SchedulePoint)).one()
+
+    change_schedule_point_mode(session, zone, stored, mode_id=other.id, user_id=None)
+
+    assert _last_detail(session) == "Nacht → Tag"
+
+
+def test_an_override_starting_this_instant_is_cancelled_with_the_running_ones(
+    session: Session,
+) -> None:
+    create_settings(session)
+    zone = create_zone(session, "jetzt")
+    now = datetime(2026, 8, 31, 10, 0)
+    entry = create_override(
+        session, zone, temperature_c=Decimal("22.0"), ends_at=None, source="web",
+        user_id=None, token_id=None, now=now,
+    )
+
+    assert cancel_running_overrides(session, zone, now) == [entry]
+    assert entry.cancelled_at == now
+
+
+def test_a_setback_equal_to_frost_protection_is_not_reported_as_raised(
+    session: Session,
+) -> None:
+    create_settings(session)
+    source(session)
+    zone = create_zone(session, "urlaub")
+    frost = frost_protection_temperature(session, zone)
+    now = datetime(2026, 8, 31, 10, 0)
+    create_vacation(
+        session, start_date=date(2026, 8, 31), end_date=date(2026, 9, 2),
+        setback_temperature_c=frost, timezone_name="Europe/Berlin", now=now,
+    )
+
+    result = resolved_setpoint(session, zone, now)
+
+    assert result.temperature_c == frost
+    assert result.reason == "Urlaubsbetrieb — Absenkung"
+
+
+def test_a_block_starting_at_the_last_minute_of_a_day_can_be_moved_and_deleted(
+    session: Session,
+) -> None:
+    zone, modes = _ring(session, (1, 0, "a"), (1, 1439, "b"), (2, 10, "a"))
+
+    move_schedule_block(
+        session, zone, weekday=1, start_minute=1439, end_minute=1450,
+        to_weekday=3, to_start_minute=1439, user_id=None,
+    )
+    delete_schedule_block(
+        session, zone, weekday=3, start_minute=1439, end_minute=1450, user_id=None
+    )
+
+    assert {mode for _day, _minute, mode in _stored_snapshot(session, zone.id)} == {
+        modes["a"].id
+    }
+
+
+def test_a_block_address_with_weekday_zero_names_the_weekday(session: Session) -> None:
+    zone, _modes = _ring(session, (1, 0, "a"), (1, 600, "b"))
+
+    with pytest.raises(ScheduleError) as error:
+        delete_schedule_block(
+            session, zone, weekday=0, start_minute=600, end_minute=700, user_id=None
+        )
+
+    assert error.value.field == "weekday"
+
+
+def test_a_block_address_before_midnight_is_a_time_range_error(session: Session) -> None:
+    zone, _modes = _ring(session, (1, 0, "a"), (1, 600, "b"))
+
+    with pytest.raises(ScheduleError) as error:
+        delete_schedule_block(
+            session, zone, weekday=1, start_minute=-1, end_minute=600, user_id=None
+        )
+
+    assert error.value.field == "time_range"
+
+
+def test_moving_a_whole_week_block_keeps_its_mode(session: Session) -> None:
+    zone, modes = _ring(session, (1, 600, "a"))
+
+    move_schedule_block(
+        session, zone, weekday=1, start_minute=600, end_minute=600 + MINUTES_PER_WEEK,
+        to_weekday=2, to_start_minute=600, user_id=None,
+    )
+
+    assert _stored_snapshot(session, zone.id) == ((2, 600, modes["a"].id),)
+
+
+def test_resizing_a_whole_week_block_to_its_own_size_changes_nothing(
+    session: Session,
+) -> None:
+    zone, _modes = _ring(session, (1, 600, "a"))
+
+    assert resize_schedule_block(
+        session, zone, weekday=1, start_minute=600, end_minute=600 + MINUTES_PER_WEEK,
+        new_start_minute=600, new_end_minute=600 + MINUTES_PER_WEEK,
+        adjacent=False, user_id=None,
+    ) is None
+
+
+@pytest.mark.parametrize(("new_start", "new_end"), [(601, 700), (600, 699)])
+def test_a_block_can_be_shrunk_by_a_single_minute(
+    session: Session, new_start: int, new_end: int
+) -> None:
+    zone, modes = _ring(session, (1, 0, "a"), (1, 600, "b"), (1, 700, "c"))
+
+    resize_schedule_block(
+        session, zone, weekday=1, start_minute=600, end_minute=700,
+        new_start_minute=new_start, new_end_minute=new_end, adjacent=False, user_id=None,
+    )
+
+    assert (1, new_start, modes["b"].id) in _stored_snapshot(session, zone.id)
+
+
+def test_a_growing_end_stops_one_minute_before_the_neighbour_would_vanish(
+    session: Session,
+) -> None:
+    zone, modes = _ring(session, (1, 0, "a"), (1, 600, "b"), (1, 700, "c"), (1, 730, "a"))
+
+    with pytest.raises(ScheduleError) as error:
+        resize_schedule_block(
+            session, zone, weekday=1, start_minute=600, end_minute=700,
+            new_start_minute=600, new_end_minute=730, adjacent=True, user_id=None,
+        )
+    assert error.value.field == "overlap"
+
+    resize_schedule_block(
+        session, zone, weekday=1, start_minute=600, end_minute=700,
+        new_start_minute=600, new_end_minute=729, adjacent=True, user_id=None,
+    )
+    assert (1, 729, modes["c"].id) in _stored_snapshot(session, zone.id)
+
+
+def test_a_late_evening_block_is_recorded_with_its_hour(session: Session) -> None:
+    zone, _modes = _ring(session, (1, 1380, "a"), (1, 1400, "b"))
+
+    delete_schedule_block(
+        session, zone, weekday=1, start_minute=1380, end_minute=1400, user_id=None
+    )
+
+    assert _last_detail(session) == "Mo 23:00–Mo 23:20"
+
+
+@pytest.mark.parametrize(("first", "second"), [(0, 600), (600, 0), (1439, 600), (600, 1439)])
+def test_day_times_accept_the_first_and_last_minute_of_a_day(
+    session: Session, first: int, second: int
+) -> None:
+    zone, _modes = _ring(session, (1, 360, "a"), (1, 1320, "b"))
+
+    set_schedule_day_times(
+        session, zone, weekday=1, first_minute=first, second_minute=second, user_id=None
+    )
+
+    assert {minute for _day, minute, _mode in _stored_snapshot(session, zone.id)} == {
+        first, second
+    }
+
+
+@pytest.mark.parametrize(("first", "second"), [(-1, 600), (600, -1), (1440, 600), (600, 1440)])
+def test_day_times_reject_a_time_outside_the_day(
+    session: Session, first: int, second: int
+) -> None:
+    zone, _modes = _ring(session, (1, 360, "a"), (1, 1320, "b"))
+
+    with pytest.raises(ScheduleError) as error:
+        set_schedule_day_times(
+            session, zone, weekday=1, first_minute=first, second_minute=second, user_id=None
+        )
+
+    assert error.value.field == "time_of_day"
+
+
+def test_ending_overrides_leaves_other_zones_and_just_expired_ones_alone(
+    session: Session,
+) -> None:
+    create_settings(session)
+    zone = create_zone(session, "eigen")
+    other = create_zone(session, "fremd")
+    now = datetime(2026, 8, 31, 10, 0)
+    ids = {}
+    for name, target, ends_at in (
+        ("expired", zone, now), ("running", zone, None), ("foreign", other, None)
+    ):
+        ids[name] = create_override(
+            session, target, temperature_c=Decimal("22.0"), ends_at=ends_at, source="web",
+            user_id=None, token_id=None, now=now - timedelta(hours=1),
+        )
+
+    assert cancel_running_overrides(session, zone, now) == [ids["running"]]
+    assert ids["foreign"].cancelled_at is None
+    assert ids["expired"].cancelled_at is None
+
+
+def test_a_vacation_records_its_source_and_ends_exactly_at_its_end(
+    session: Session,
+) -> None:
+    create_settings(session)
+    source(session, "api")
+    web = source(session, "web")
+    vacation = create_vacation(
+        session, start_date=date(2026, 9, 1), end_date=date(2026, 9, 2),
+        setback_temperature_c=Decimal("17.0"), timezone_name="Europe/Berlin",
+        now=datetime(2026, 8, 31, 10, 0),
+    )
+
+    assert vacation.source_id == web.id
+    assert current_or_upcoming_vacation(
+        session, vacation.ends_at - timedelta(seconds=1)
+    ) == vacation
+    assert current_or_upcoming_vacation(session, vacation.ends_at) is None
+
+
+def test_undo_ignores_audit_entries_that_only_look_like_this_schedule(
+    session: Session,
+) -> None:
+    zone, modes = _ring(session, (1, 0, "a"), (3, 0, "b"))
+    gesture = paint_schedule_interval(
+        session, zone, weekday=1, start_minute=360, end_minute=480,
+        mode_id=modes["b"].id, user_id=None,
+    )
+    assert gesture is not None
+    before, after, revision = gesture
+    for object_type, object_id in (
+        ("zone", str(zone.id)),
+        ("zone", f"{zone.id}:1"),
+        ("schedule_point", f"{zone.id + 99}:1"),
+    ):
+        session.add(
+            AuditEvent(
+                source_id=source(session).id, action="update", object_type=object_type,
+                object_id=object_id, summary="etwas anderes",
+            )
+        )
+    session.flush()
+
+    undo_schedule_gesture(
+        session, zone, before=before, expected_after=after,
+        expected_revision=revision, user_id=None,
+    )
+
+    assert _stored_snapshot(session, zone.id) == before
+
+
+def test_a_copied_block_ending_at_a_switch_leaves_that_switch_alone(
+    session: Session,
+) -> None:
+    zone, modes = _ring(session, (1, 0, "a"), (1, 100, "b"), (3, 700, "c"), (3, 800, "a"))
+
+    duplicate_schedule_block(
+        session, zone, weekday=1, start_minute=0, end_minute=100,
+        to_weekday=3, to_start_minute=600, user_id=None,
+    )
+
+    assert (3, 700, modes["c"].id) in _stored_snapshot(session, zone.id)
+
+
+def test_a_block_cannot_be_copied_around_a_switch_on_the_first_day(
+    session: Session,
+) -> None:
+    zone, _modes = _ring(session, (2, 0, "a"), (2, 100, "b"), (1, 650, "c"), (1, 800, "a"))
+
+    with pytest.raises(ScheduleError) as error:
+        duplicate_schedule_block(
+            session, zone, weekday=2, start_minute=0, end_minute=100,
+            to_weekday=1, to_start_minute=600, user_id=None,
+        )
+
+    assert error.value.field == "overlap"
+
+
+def test_a_block_starting_at_midnight_is_recorded_on_its_own_day(session: Session) -> None:
+    zone, _modes = _ring(session, (2, 0, "a"), (2, 60, "b"))
+
+    delete_schedule_block(
+        session, zone, weekday=2, start_minute=0, end_minute=60, user_id=None
+    )
+
+    assert _last_detail(session) == "Di 00:00–Di 01:00"
+
+
+def test_a_far_away_switch_does_not_stop_a_growing_end(session: Session) -> None:
+    zone, modes = _ring(session, (1, 50, "a"), (1, 100, "b"), (1, 230, "c"))
+
+    resize_schedule_block(
+        session, zone, weekday=1, start_minute=50, end_minute=100,
+        new_start_minute=50, new_end_minute=140, adjacent=True, user_id=None,
+    )
+
+    assert (1, 140, modes["b"].id) in _stored_snapshot(session, zone.id)
+
+
+def test_a_growing_end_cannot_swallow_a_one_minute_neighbour(session: Session) -> None:
+    zone, _modes = _ring(session, (1, 50, "a"), (1, 100, "b"), (1, 101, "c"))
+
+    with pytest.raises(ScheduleError) as error:
+        resize_schedule_block(
+            session, zone, weekday=1, start_minute=50, end_minute=100,
+            new_start_minute=50, new_end_minute=101, adjacent=True, user_id=None,
+        )
+
+    assert error.value.field == "overlap"

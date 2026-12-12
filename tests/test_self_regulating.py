@@ -22,11 +22,16 @@ from tests.helpers import (
     role,
     source,
 )
-from thermoctl.db.models.device import DeviceCapabilityLink, DeviceProperty, ZoneDevice
+from thermoctl.db.models.device import (
+    DeviceCapabilityLink,
+    DeviceProperty,
+    DevicePropertyValue,
+    ZoneDevice,
+)
 from thermoctl.db.models.lookup import DeviceCapability
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import ZoneSetpoint
-from thermoctl.domain.self_regulating import valve_commands
+from thermoctl.domain.self_regulating import handover_capable, valve_commands
 
 NOW = datetime(2026, 8, 31, 8, 0)
 
@@ -414,3 +419,128 @@ def test_a_reading_only_valve_without_a_reading_gets_nothing(session: Session) -
     create_zone_state(session, zone)
 
     assert valve_commands(session, zone, NOW) == []
+
+
+@pytest.mark.parametrize(
+    ("properties", "modes", "capable"),
+    [
+        (("occupied_heating_setpoint", "operating_mode"), (), True),
+        (("occupied_heating_setpoint", "operating_mode"), ("schedule", "manual"), True),
+        (("occupied_heating_setpoint", "operating_mode"), ("schedule",), False),
+        (("occupied_heating_setpoint",), (), False),
+        (("operating_mode",), (), False),
+    ],
+)
+def test_handover_needs_both_properties_and_manual_among_the_declared_modes(
+    session: Session,
+    properties: tuple[str, ...],
+    modes: tuple[str, ...],
+    capable: bool,
+) -> None:
+    _zone, valve = _zone_with_valve(session, "uebergabe", properties=properties)
+    declared = session.scalars(
+        select(DeviceProperty).where(
+            DeviceProperty.device_id == valve.id, DeviceProperty.name == "operating_mode"
+        )
+    ).one_or_none()
+    # A value of another property must not count for `operating_mode`.
+    other = session.scalars(
+        select(DeviceProperty).where(DeviceProperty.device_id == valve.id)
+    ).first()
+    if declared is not None and modes:
+        for value in modes:
+            session.add(DevicePropertyValue(property_id=declared.id, value=value))
+    if other is not None and declared is not None and other.id != declared.id:
+        session.add(DevicePropertyValue(property_id=other.id, value="off"))
+    session.flush()
+
+    assert handover_capable(session, valve) is capable
+
+
+@pytest.mark.parametrize(
+    ("first_mode", "first_properties"),
+    [("self_regulating", ()), ("reading_only", ("occupied_heating_setpoint",))],
+)
+def test_a_valve_that_gets_no_command_does_not_hide_the_next_one(
+    session: Session, first_mode: str, first_properties: tuple[str, ...]
+) -> None:
+    zone, _first = _zone_with_valve(
+        session, "zwei", thermostat_mode=first_mode, properties=first_properties
+    )
+    second = create_device(session, "zwei-ventil-2")
+    session.add(
+        DeviceCapabilityLink(
+            device_id=second.id, capability_id=_capability(session, "thermostat").id
+        )
+    )
+    session.add(
+        ZoneDevice(
+            zone_id=zone.id,
+            device_id=second.id,
+            device_role_id=role(session, "actuator").id,
+            thermostat_mode="self_regulating",
+            sort_order=5,
+        )
+    )
+    _property(session, second.id, "occupied_heating_setpoint")
+
+    commands = valve_commands(session, zone, NOW)
+
+    assert [command.device.id for command in commands] == [second.id]
+
+
+def test_a_valve_that_cannot_take_the_setpoint_does_not_hide_the_next_one(
+    session: Session,
+) -> None:
+    zone, first = _zone_with_valve(session, "eng", properties=())
+    _property(session, first.id, "occupied_heating_setpoint", maximum="10")
+    second = create_device(session, "eng-ventil-2")
+    session.add(
+        DeviceCapabilityLink(
+            device_id=second.id, capability_id=_capability(session, "thermostat").id
+        )
+    )
+    session.add(
+        ZoneDevice(
+            zone_id=zone.id,
+            device_id=second.id,
+            device_role_id=role(session, "actuator").id,
+            thermostat_mode="self_regulating",
+            sort_order=5,
+        )
+    )
+    _property(session, second.id, "occupied_heating_setpoint")
+
+    assert [command.device.id for command in valve_commands(session, zone, NOW)] == [second.id]
+
+
+def test_a_reading_only_valve_with_a_command_does_not_hide_the_next_one(
+    session: Session,
+) -> None:
+    zone, first = _zone_with_valve(
+        session,
+        "lesen",
+        thermostat_mode="reading_only",
+        properties=("external_temperature_input",),
+    )
+    create_zone_state(session, zone).temperature_c = Decimal("19.5")
+    second = create_device(session, "lesen-ventil-2")
+    session.add(
+        DeviceCapabilityLink(
+            device_id=second.id, capability_id=_capability(session, "thermostat").id
+        )
+    )
+    session.add(
+        ZoneDevice(
+            zone_id=zone.id,
+            device_id=second.id,
+            device_role_id=role(session, "actuator").id,
+            thermostat_mode="self_regulating",
+            sort_order=5,
+        )
+    )
+    _property(session, second.id, "occupied_heating_setpoint")
+
+    commands = valve_commands(session, zone, NOW)
+
+    assert [command.device.id for command in commands] == [first.id, second.id]

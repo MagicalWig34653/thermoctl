@@ -920,9 +920,9 @@ Neu aus der Svelte-Umstellung:
 - **Mutationsmessungen (neu gefahren 2026-12-11/12, Karte 9DA046F3):** Überlebende vorher → nachher (cosmic-ray mit
   Operatorfilter der Konfiguration; kein `INCOMPETENT`; Prüfsumme jedes Moduls vor/nach dem Lauf gleich):
   - `authz` 15 → 0 (von 166).
-  - `schedule` 794 → 0 (von 3778): Die Überlebenden kamen daher, dass der Testbefehl die UI-API-Tests
-    (`test_ui_api_schedule*.py`, Plan-Uhr, Echtzeit) nicht enthielt; Befehl ergänzt, alle 794 früheren Überlebenden
-    mit dem neuen Befehl erneut gelaufen und getötet. Alle übrigen Mutanten wurden schon vom kleineren Befehl getötet.
+  - `schedule` 794 → 71 (von 3778), alle gleichwertig; 122 echte Lücken mit neuen Tests geschlossen, 602 schon durch
+    die ergänzten UI-API-Tests, 4 Endlosschleifen an der Zeitgrenze. Die frühere Angabe „794 → 0“ war falsch (Grenze
+    10 s unter der Laufzeit des Testbefehls). Einzelnachweis: `mutation/cosmic-ray-remeasure-2026-12-12.md`.
   - `auth-kiosk` 14 → 0 (von 25): Messung lief gegen die falsche Testdatei (jetzt `test_kiosk_api.py`, `test_csrf.py`);
     der letzte Überlebende (`kiosk.py:82`, CSRF-Token aus dem Formularfeld) ist durch einen Test geschlossen.
   - `auth-sessions` 16 → 2 (von 182), beide gleichwertig: `:76` Schlüsselwort-Marker `*`, `:105` `populate_existing`.
@@ -933,11 +933,9 @@ Neu aus der Svelte-Umstellung:
     Absturz bei `None` gegen `int` ist durch `test_mixed_plant_wide_and_zone_permissions_can_be_set_together` getötet).
   Neue Tests: Abschnitt „Mutationslücken“ in `tests/test_administration.py`, `test_authz.py`, `test_auth_sessions.py`,
   `test_kiosk_api.py`.
-- **Weitere Mutationskonfigurationen (Regelkette, `-auth-csrf`, `-auth-tokens` u. a.):** nicht neu gemessen. Die Entfernung
-  der Alt-Oberfläche hat die Regelketten-Module (`control_decision`, `deviation`, `pi_control`, `emergency_*`, `shadow_run`
-  u. a.) nicht verändert; ihre Messungen gelten weiter. Für die `auth-*`-Module gilt: Der Testbefehl nennt teils nicht alle
-  Testdateien, die das Modul berühren (Stichprobe per Import: `-auth-csrf`, `-auth-tokens`, `-auth-dependencies`);
-  ein Neulauf mit ergänztem Befehl ist als Folgekarte vorgeschlagen.
+- **Regelkette und übrige `auth-*`** (2026-12-12, gleicher Nachweis): geänderte Zeilen neu gemessen, Rest belegt
+  unverändert; Lücken mit Tests geschlossen. **Offen: `shadow_run`**, 304 von 699 Mutanten überleben den Testbefehl
+  der Konfiguration und sind nicht einzeln bewertet.
 - **Praxistest an Sonderfällen:** Passkey-Registrierung mit echtem Authenticator, Ingress-Betrieb unter Home Assistant
   und Touchgeräte (Zuordnungskarte, Wochenplan, Kiosk) sind nicht gesondert abgenommen; die Oberfläche im
   Alltag sieht laut Projektinhaber sehr gut aus.
@@ -1316,6 +1314,6 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
 
 ## Als Nächstes
 
-1. **Mutationsläufe `-auth-csrf`, `-auth-tokens`, `-auth-dependencies`** mit ergänztem Testbefehl neu fahren (Folgekarte).
+1. **`shadow_run`-Überlebende bewerten** (Testbefehl erweitern, Lücken schließen; Folgekarte).
 2. **Notbetrieb abnehmen** (Plan Abschnitt 4; Wandfühler abklemmen, Ersatzquelle, Übergabe, Rückkehr).
 3. Offene Entscheidungen oben (Fehlversuchszähler, Einrichtungsseite, Audit-Verdachtsliste, `AbsencePanel`) entscheiden.
