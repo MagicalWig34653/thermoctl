@@ -114,8 +114,10 @@ export function fitView(box: Rect | null, size: Size, pad = 24): View | null {
 
 /** Startansicht: einpassen, aber nie kleiner als `minK`. Passt die Karte lesbar hinein, ist es
  *  `fitView`; sonst (schmaler Container, mobil) bleibt der Maßstab lesbar und die Karte beginnt
- *  links oben im Container -- verschoben wird per Wischen. Nichts liegt winzig in einer Ecke. */
-export function readableView(box: Rect | null, size: Size, pad = 16, minK = 0.55): View | null {
+ *  links oben im Container -- verschoben wird per Wischen. Nichts liegt winzig in einer Ecke.
+ *  `minK` 0,45 (vorher 0,55): Zwei Spalten (Fühler, Räume) passen bei 390 px gerade noch ganz
+ *  hinein (Karte 174EAAEE); mit 0,55 war die rechte Spalte abgeschnitten („Heizbefeh“). */
+export function readableView(box: Rect | null, size: Size, pad = 16, minK = 0.45): View | null {
   const fit = fitView(box, size, pad);
   if (!fit || !box || box.w <= 0 || box.h <= 0 || fit.k >= minK) return fit;
   return { k: minK, x: pad - box.x * minK, y: pad - box.y * minK };
@@ -168,11 +170,45 @@ export function autoLayout(
   return out;
 }
 
+/** Spaltenhöhe der automatischen Anordnung: Auf schmalen Containern (Handy) brechen lange
+ *  Spalten nicht um -- eine dritte Teilspalte läge außerhalb des Bilds und wäre abgeschnitten;
+ *  gewischt wird dann senkrecht. Gemerkte Positionen bleiben davon unberührt. */
+export function columnHeightFor(containerWidth: number): number {
+  return containerWidth > 0 && containerWidth < 600 ? Infinity : 900;
+}
+
 /** Gemerkte Positionen haben Vorrang; Knoten ohne gemerkte Position kommen aus der
- *  automatischen Anordnung. */
-export function resolvePlacement(auto: Placement, saved: Placement): Placement {
+ *  automatischen Anordnung. Die hängt von der Breite ab (`columnHeightFor`), gemerkt wird aber
+ *  für Handy und PC gemeinsam: Mit `heightOf` rückt jeder nicht gemerkte Knoten deshalb so weit
+ *  nach unten, bis er nichts verdeckt. Gemerkte bleiben exakt stehen; `dragging` verdrängt
+ *  während des Ziehens noch nichts. */
+export function resolvePlacement(
+  auto: Placement,
+  saved: Placement,
+  heightOf?: (id: string) => number,
+  dragging: string | null = null,
+): Placement {
   const out: Placement = {};
   for (const id of Object.keys(auto)) out[id] = saved[id] ?? auto[id];
+  if (!heightOf) return out;
+  const gap = 16;
+  const placed: Rect[] = Object.keys(auto)
+    .filter((id) => saved[id] && id !== dragging)
+    .map((id) => ({ ...out[id], w: NODE_W, h: heightOf(id) }));
+  if (!placed.length) return out;
+  for (const id of Object.keys(auto)) {
+    if (saved[id]) continue;
+    const h = heightOf(id);
+    const { x } = out[id];
+    let { y } = out[id];
+    for (;;) {
+      const hit = placed.find((r) => x < r.x + r.w && r.x < x + NODE_W && y < r.y + r.h && r.y < y + h);
+      if (!hit) break;
+      y = hit.y + hit.h + gap;
+    }
+    out[id] = { x, y };
+    placed.push({ x, y, w: NODE_W, h });
+  }
   return out;
 }
 

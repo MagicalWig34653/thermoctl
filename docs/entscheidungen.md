@@ -663,6 +663,25 @@ Raumdialog (nie beide zugleich); die Uhrzeit läuft über `formatInstant`, das d
 vor heute begann. Keine zweite Textquelle.
 Grund: Der Dialog deckt die Übersicht zu; ausgegraute Knöpfe ohne Begründung ließen Bediener raten.
 
+
+## 2026-12-12 · Gerätekarte auf dem Handy: Spalten nicht umbrechen, Mindestmaßstab 45 % (Karte 174EAAEE)
+
+Entscheidung: Bei Containern unter 600 px ordnet `autoLayout` ohne Nebenspalten an (`columnHeightFor`), und
+`readableView` nimmt 0,45 statt 0,55 als Untergrenze. Verworfen: alles auf einmal einpassen (Maßstab ca. 0,3,
+unlesbar) und nur den Maßstab senken (die Räume brechen dann in eine dritte Spalte um, die weiter abgeschnitten ist).
+Grund: Lesbarkeit und vollständige Spalten zugleich.
+Weil die automatische Anordnung damit von der Breite abhängt, gemerkte Positionen aber für alle Geräte gelten,
+weichen nicht gemerkte Karten den gemerkten nach unten aus (beim Ziehen erst nach dem Loslassen). Verworfen:
+getrennte Positionen je Gerätebreite (zweiter Speicher, Schemaänderung) und beim ersten Verschieben alle
+Positionen festschreiben (das Handy-Layout stünde dann am PC).
+
+## 2026-12-12 · Bediengeräte: „Verwendung“ ist ohne gespeicherten Kanal „Nicht belegt“ (Karte 34308446)
+
+Entscheidung: Der Entwurf eines nicht gespeicherten Lesekanals hat `kind = NOT_ASSIGNED` (leer), die Auswahl
+bietet den Eintrag „Nicht belegt“; Speichern erst mit echter Verwendung. Grund: Die Vorwahl „Sollwert der Zone“
+sah wie eine Belegung aus, die es nicht gibt (wie beim Schreibfeld „Quelle“). An einem gespeicherten Kanal
+heißt „Nicht belegt“ speichern: Belegung entfernen, über denselben Dialog wie „Kanal entfernen“.
+
 ## 2026-12-12: Mutationsmessung nur mit Zeitgrenze über der Testlaufzeit
 
 Entscheidung: Die Zeitgrenze einer cosmic-ray-Konfiguration liegt deutlich über der Laufzeit des unveränderten
