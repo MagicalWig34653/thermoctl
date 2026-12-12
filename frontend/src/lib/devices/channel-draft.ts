@@ -5,6 +5,9 @@
 import type { ControllerChannel, ControllerProperty } from './types';
 
 export const READ_KINDS = ['zone_setpoint', 'operating_mode'];
+/** Auswahlwert „Nicht belegt“: Vorbelegung, wo nichts gespeichert ist (nie eine Art, die wie eine
+ * Belegung aussähe). Speichern bleibt gesperrt, bis eine echte Verwendung gewählt ist. */
+export const NOT_ASSIGNED = '';
 
 export type ChannelDraft = { kind: string; zone: string; source: string; text: string; number: string };
 
@@ -13,7 +16,7 @@ export type ChannelDraft = { kind: string; zone: string; source: string; text: s
  * Klick auf Speichern legte sie an. */
 export function channelDraft(c: ControllerChannel | undefined, dir: 'read' | 'write'): ChannelDraft {
   return {
-    kind: c?.kind ?? (dir === 'read' ? READ_KINDS[0] : ''),
+    kind: c?.kind ?? NOT_ASSIGNED,
     zone: c?.zone_id != null ? String(c.zone_id) : '',
     source: c?.source_device_id != null ? String(c.source_device_id) : '',
     text: c?.fixed_text ?? '',
@@ -38,7 +41,7 @@ export function canSaveChannel(
   allowed?: readonly string[],
   fixed?: FixedInput,
 ): boolean {
-  if (dir === 'read') return d.zone !== '';
+  if (dir === 'read') return d.kind !== NOT_ASSIGNED && d.zone !== '';
   // Beim Schreiben ist `fixed` Pflicht (Überladung oben): Ein Aufruf ohne die Eingabeart des
   // Felds könnte die Prüfung des festen Werts sonst stillschweigend überspringen.
   if (fixedValueMissing(d, fixed ?? 'both') !== null) return false;
@@ -144,4 +147,21 @@ export function noteBeyondStatus(c: ControllerChannel): string | null {
   const status = c.display_state;
   if (status?.state !== 'not_sent' || !c.note.startsWith(status.text)) return c.note;
   return c.note.slice(status.text.length).trim() || null;
+}
+
+/** Was „Speichern“ bei „Was ankommt“ tut, und der Satz darunter: warum es gesperrt ist oder
+ * dass es entfernt. „Nicht belegt“ an einem gespeicherten Kanal heißt: Belegung entfernen. */
+export function readSave(
+  d: ChannelDraft,
+  c: ControllerChannel | undefined,
+): { action: 'save' | 'remove' | null; hint: string | null } {
+  if (!draftChanged(d, c, 'read')) return { action: null, hint: null };
+  if (d.kind === NOT_ASSIGNED) {
+    if (!c) return { action: null, hint: 'Wähle eine Verwendung, dann lässt sich speichern.' };
+    return c.removable
+      ? { action: 'remove', hint: '„Speichern“ entfernt die gespeicherte Belegung. Du wirst vorher gefragt.' }
+      : { action: null, hint: 'Die Belegung entfernen darfst du hier nicht. Wähle eine Verwendung, um sie zu ändern.' };
+  }
+  if (!canSaveChannel(d, 'read')) return { action: null, hint: 'Wähle einen Raum, dann lässt sich speichern.' };
+  return { action: 'save', hint: null };
 }
