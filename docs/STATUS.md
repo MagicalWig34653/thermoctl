@@ -917,16 +917,27 @@ Neu aus der Svelte-Umstellung:
   über die endgültige Form steht aus.
 - **Der Fehlversuchszähler der Anmeldung liegt im Prozessspeicher** und gilt je Instanz (mehrere Prozesse bzw. beide
   Instanzen im Verbund zählen getrennt; ein Neustart setzt ihn zurück).
-- **Mutationsmessungen (neu gefahren 2026-12-11, Karte 9DA046F3):** Überlebende vorher → nachher (cosmic-ray, Operatorfilter
-  der Konfiguration, kein `INCOMPETENT`, Prüfsumme der Module vor/nach dem Lauf gleich):
-  `administration` 60 → 33 (von 718; Rest gleichwertig: `*` als Schlüsselwort-Marker, `limit(1)`, Sortierschlüssel `or 0`,
-  `is` → `==` auf Enum, `assert … and …`), `authz` 15 → 0 (von 166), `auth-sessions` 16 → 2 (von 182; `with_for_update`-Option
-  `populate_existing`, Schlüsselwort-Marker), `auth-kiosk` 14 → 1 (von 25; die Messung lief gegen die falsche Testdatei, der
-  Testbefehl nennt jetzt `test_kiosk_api.py` und `test_csrf.py`). `schedule`: 794 von 3778 überlebten, fast alle weil der Testbefehl
-  die UI-API-Tests (`test_ui_api_schedule*.py`) nicht enthielt, die `resize_schedule_block`, `set_schedule_day_times` u. a. prüfen;
-  Befehl ergänzt. Stichprobe mit dem neuen Befehl: 113 der 113 bisher überlebenden Mutanten getötet; **der vollständige Neulauf
-  von `schedule` steht aus** (die Überlebenden brauchen je ~10 s, rund 2 h Laufzeit). Neue Tests: `tests/test_administration.py`,
-  `test_authz.py`, `test_auth_sessions.py` (Abschnitt „Mutationslücken“).
+- **Mutationsmessungen (neu gefahren 2026-12-11/12, Karte 9DA046F3):** Überlebende vorher → nachher (cosmic-ray mit
+  Operatorfilter der Konfiguration; kein `INCOMPETENT`; Prüfsumme jedes Moduls vor/nach dem Lauf gleich):
+  - `authz` 15 → 0 (von 166).
+  - `schedule` 794 → 0 (von 3778): Die Überlebenden kamen daher, dass der Testbefehl die UI-API-Tests
+    (`test_ui_api_schedule*.py`, Plan-Uhr, Echtzeit) nicht enthielt; Befehl ergänzt, alle 794 früheren Überlebenden
+    mit dem neuen Befehl erneut gelaufen und getötet. Alle übrigen Mutanten wurden schon vom kleineren Befehl getötet.
+  - `auth-kiosk` 14 → 0 (von 25): Messung lief gegen die falsche Testdatei (jetzt `test_kiosk_api.py`, `test_csrf.py`);
+    der letzte Überlebende (`kiosk.py:82`, CSRF-Token aus dem Formularfeld) ist durch einen Test geschlossen.
+  - `auth-sessions` 16 → 2 (von 182), beide gleichwertig: `:76` Schlüsselwort-Marker `*`, `:105` `populate_existing`.
+  - `administration` 60 → 24 (von 718), Rest einzeln als gleichwertig begründet: 12 × Schlüsselwort-Marker `*`
+    (`Mul`→`Div` ändert nichts), `:283` Zähler `revoked` wird bei `active` nicht gelesen, `:314`/`:504` `limit(1)`→`limit(2)`
+    (Ergebnis nur als Wahrheitswert), `:447` `is`→`==` auf einem Enum, `:560` `assert … and …` (nur Typhinweis),
+    `:621`/`:631` Sortierschlüssel nur zur Reihenfolge gleicher Rechte (das Ergebnis ist von der Reihenfolge unabhängig; der
+    Absturz bei `None` gegen `int` ist durch `test_mixed_plant_wide_and_zone_permissions_can_be_set_together` getötet).
+  Neue Tests: Abschnitt „Mutationslücken“ in `tests/test_administration.py`, `test_authz.py`, `test_auth_sessions.py`,
+  `test_kiosk_api.py`.
+- **Weitere Mutationskonfigurationen (Regelkette, `-auth-csrf`, `-auth-tokens` u. a.):** nicht neu gemessen. Die Entfernung
+  der Alt-Oberfläche hat die Regelketten-Module (`control_decision`, `deviation`, `pi_control`, `emergency_*`, `shadow_run`
+  u. a.) nicht verändert; ihre Messungen gelten weiter. Für die `auth-*`-Module gilt: Der Testbefehl nennt teils nicht alle
+  Testdateien, die das Modul berühren (Stichprobe per Import: `-auth-csrf`, `-auth-tokens`, `-auth-dependencies`);
+  ein Neulauf mit ergänztem Befehl ist als Folgekarte vorgeschlagen.
 - **Praxistest an Sonderfällen:** Passkey-Registrierung mit echtem Authenticator, Ingress-Betrieb unter Home Assistant
   und Touchgeräte (Zuordnungskarte, Wochenplan, Kiosk) sind nicht gesondert abgenommen; die Oberfläche im
   Alltag sieht laut Projektinhaber sehr gut aus.
@@ -1305,7 +1316,6 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
 
 ## Als Nächstes
 
-1. **`schedule`-Mutationslauf vollständig neu fahren** (siehe oben, Konfiguration ist angepasst) und die übrigen Läufe
-   (`-control-decision`, `-deviation` u. a.) mit dem Testbefehl auf fehlende UI-API-Tests prüfen.
+1. **Mutationsläufe `-auth-csrf`, `-auth-tokens`, `-auth-dependencies`** mit ergänztem Testbefehl neu fahren (Folgekarte).
 2. **Notbetrieb abnehmen** (Plan Abschnitt 4; Wandfühler abklemmen, Ersatzquelle, Übergabe, Rückkehr).
 3. Offene Entscheidungen oben (Fehlversuchszähler, Einrichtungsseite, Audit-Verdachtsliste, `AbsencePanel`) entscheiden.
