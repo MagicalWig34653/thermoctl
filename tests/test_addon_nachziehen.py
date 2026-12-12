@@ -158,3 +158,27 @@ def test_kommandozeile_trockenlauf(tmp_path: Path) -> None:
     )
     assert lauf.returncode == 0, lauf.stderr
     assert "0.31.0" in lauf.stdout
+
+
+def test_sprung_ueber_versionen_traegt_jede_ein(tmp_path: Path) -> None:
+    # Stand 12.12.2026: Add-on auf 0.30.0, veröffentlicht 0.33.0 -- die Hinweise aus 0.31.0
+    # und 0.32.0 dürfen beim Sprung nicht verloren gehen.
+    addon = _addon(tmp_path)
+    haupt = tmp_path / "haupt.md"
+    haupt.write_text(
+        "# Änderungen\n\n## Unveröffentlicht\n\n- Später.\n\n## 0.33.0 — x\n\n- Drei.\n\n"
+        "## 0.32.0 — x\n\n- Zwei.\n\n---\n\n## 0.31.0 — x\n\n- Eins.\n\n## 0.30.0 — x\n\n- Alt.\n",
+        encoding="utf-8",
+    )
+    lauf = subprocess.run(  # noqa: S603 -- fester Befehl, Testdaten
+        [sys.executable, "-m", "tools.addon_nachziehen", "--addon", str(addon),
+         "--tag", "v0.32.0", "--app-changelog", str(haupt), "--ohne-pruefung"],
+        cwd=WURZEL, capture_output=True, text=True, check=False,
+    )
+    assert lauf.returncode == 0, lauf.stderr
+    neu = (addon / "thermoctl" / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert neu.index("## 0.32.0") < neu.index("## 0.31.0") < neu.index("## 0.30.0")
+    assert "Zwei." in neu and "Eins." in neu
+    assert "---" not in neu  # Trennlinie der Anwendung gehört nicht in den Add-on-Eintrag
+    assert "Drei." not in neu and "Später." not in neu and "Alt." not in neu
+    assert 'version: "0.32.0"' in (addon / "thermoctl" / "config.yaml").read_text(encoding="utf-8")
