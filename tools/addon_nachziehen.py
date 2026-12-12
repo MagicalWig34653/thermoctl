@@ -118,7 +118,7 @@ def nachziehen(
         changelog.write_text(neu_changelog, encoding="utf-8")
         if pruefung:
             lauf = subprocess.run(  # noqa: S603 -- fester Befehl, Pfad aus dem Checkout
-                [sys.executable, str(addon / "pruefe-konfiguration.py")],
+                [sys.executable, "pruefe-konfiguration.py"],
                 cwd=addon, check=False,
             )
             if lauf.returncode != 0:
