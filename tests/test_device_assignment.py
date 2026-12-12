@@ -295,6 +295,7 @@ def test_detaching_a_foreign_assignment_is_refused_in_the_domain(
 
 
 
+@pytest.mark.needs_frontend
 def test_the_plant_diagram_offers_no_drop_targets(client_als, session: Session) -> None:
     """Counter-check: on the plant diagram, a drop target would be a promise the
     page does not keep -- there are no forms there that could submit it."""

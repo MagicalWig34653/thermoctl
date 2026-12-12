@@ -162,6 +162,7 @@ def test_an_expired_token_is_rejected(client: TestClient, session: Session) -> N
 
 
 
+@pytest.mark.needs_frontend
 def test_the_cancel_button_is_hidden_without_a_running_override(
     client: TestClient, session: Session
 ) -> None:
@@ -316,6 +317,7 @@ def _kiosk_page(client: TestClient, session: Session) -> str:
     return response.text
 
 
+@pytest.mark.needs_frontend
 def test_the_kiosk_uses_neither_of_the_two_app_shells(
     client: TestClient, session: Session
 ) -> None:
@@ -330,6 +332,7 @@ def test_the_kiosk_uses_neither_of_the_two_app_shells(
         assert marker not in page, marker
 
 
+@pytest.mark.needs_frontend
 def test_the_kiosk_carries_no_loading_bar(client: TestClient, session: Session) -> None:
     """Bewusst kein Ladebalken: das Tablett lädt sich alle 20 Sekunden selbst neu,
     ein bei jedem Durchgang aufblitzender Balken wäre reine Unruhe an der Wand."""

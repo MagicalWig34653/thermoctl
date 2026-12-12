@@ -322,6 +322,7 @@ def _point(session: Session, zone_id: int, day: int, minute: int, mode_id: int) 
 
 
 
+@pytest.mark.needs_frontend
 def test_without_schedule_manage_no_bar_can_be_dragged(
     client_als, session: Session
 ) -> None:

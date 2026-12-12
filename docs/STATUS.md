@@ -934,8 +934,11 @@ Neu aus der Svelte-Umstellung:
   Neue Tests: Abschnitt „Mutationslücken“ in `tests/test_administration.py`, `test_authz.py`, `test_auth_sessions.py`,
   `test_kiosk_api.py`.
 - **Regelkette und übrige `auth-*`** (2026-12-12, gleicher Nachweis): geänderte Zeilen neu gemessen, Rest belegt
-  unverändert; Lücken mit Tests geschlossen. **Offen: `shadow_run`**, 304 von 699 Mutanten überleben den Testbefehl
-  der Konfiguration und sind nicht einzeln bewertet.
+  unverändert; Lücken mit Tests geschlossen. `shadow_run`: 304 → 27 von 699, alle gleichwertig (Testbefehl der
+  Konfiguration erweitert, Lücken in `tests/test_shadow_run_mutation_gaps.py`).
+- **Mutationsläufe ohne gebaute Oberfläche:** Tests, die die SPA brauchen, tragen den Marker `needs_frontend`;
+  die betroffenen Konfigurationen schließen ihn aus. Sonst scheitert schon der unveränderte Code mit 503 und
+  jeder Mutant gilt als getötet.
 - **Praxistest an Sonderfällen:** Passkey-Registrierung mit echtem Authenticator, Ingress-Betrieb unter Home Assistant
   und Touchgeräte (Zuordnungskarte, Wochenplan, Kiosk) sind nicht gesondert abgenommen; die Oberfläche im
   Alltag sieht laut Projektinhaber sehr gut aus.
@@ -1314,6 +1317,5 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
 
 ## Als Nächstes
 
-1. **`shadow_run`-Überlebende bewerten** (Testbefehl erweitern, Lücken schließen; Folgekarte).
-2. **Notbetrieb abnehmen** (Plan Abschnitt 4; Wandfühler abklemmen, Ersatzquelle, Übergabe, Rückkehr).
-3. Offene Entscheidungen oben (Fehlversuchszähler, Einrichtungsseite, Audit-Verdachtsliste, `AbsencePanel`) entscheiden.
+1. **Notbetrieb abnehmen** (Plan Abschnitt 4; Wandfühler abklemmen, Ersatzquelle, Übergabe, Rückkehr).
+2. Offene Entscheidungen oben (Fehlversuchszähler, Einrichtungsseite, Audit-Verdachtsliste, `AbsencePanel`) entscheiden.

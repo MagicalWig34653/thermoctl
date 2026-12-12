@@ -15,7 +15,9 @@ Unveränderter Code: 35 s (Last 14), 51 s (Last 285); Grenze 300 s.
 | mit neuen Tests (`test_domain_schedule.py`) | 724 | 4 | 71 |
 
 Die 4 Zeitüberschreitungen (`:1718`, `:1732` zweimal, `:1734`) sind echte Endlosschleifen: der
-Vorschau-Zeiger rückt nicht mehr vor.
+Vorschau-Zeiger rückt nicht mehr vor. Unter den 724 an rotem Test gescheiterten enden 3 (`:512`, `:513`,
+`:623`, je `**`) mit einem pytest-internen Fehler beim Ausgeben einer riesigen Zahl; getötet sind sie
+trotzdem.
 
 Die 71 Überlebenden, alle gleichwertig (Zeile × Anzahl):
 
@@ -28,8 +30,10 @@ Die 71 Überlebenden, alle gleichwertig (Zeile × Anzahl):
   `:326×2`, `:333×2` (Quelltag auf sich selbst kopiert ist die Identität), `:339`, `:340×2`, `:351×2`.
 - Verschiebung ist an der Stelle nie 0: `:631×2`, `:642×2`.
 - Ersatzwert nur für den unmöglichen Fall „weder Temperatur noch Modus“: `:1478×2`.
-- Sicherheitsdeckel gegen Endlosschleifen (`_MAX_FORECAST_SWITCHES`), in 24 h unerreichbar:
-  `:1624×10 :1721×4 :1723×2`.
+- Sicherheitsdeckel gegen Endlosschleifen (`_MAX_FORECAST_SWITCHES`, 672): `:1624×10 :1721×4 :1723×2`.
+  Er greift erst bei mehr als 672 Schaltungen in 24 h. Minutengenaue Punkte ließen so einen Plan
+  theoretisch zu; bedienbar angelegt wird er nicht, und kein Test baut ihn. Streng genommen also nicht
+  gleichwertig, sondern bewusst ungetestet.
 - Gleiche Grenze, gleiches Ergebnis: `:1697`, `:1729×2`, `:1732`, `:1734`.
 - `+1 s` Rundungspuffer → 0 oder 2 s, Punkte liegen mindestens 1 min auseinander: `:1894×2`.
 
@@ -53,7 +57,7 @@ wo Tests des Moduls entfernt wurden, das ganze Modul (`device_assignment`, `swit
 | `credentials/tokens` | 54 | 3 | 3: `:13×2` Schreibabstand 59/61 s (Stellwert), `:19` `*`-Marker |
 | `credentials/passwords` | 8 | 0 | – |
 | `credentials/secrets` | 17 | 1 | 1: `:9` (`9 // 2 == 8 // 2`) |
-| `services/shadow_run` | 699 | 304 | **offen: nicht einzeln bewertet** (Lauf mit allen Tests rund 170 s je Mutant) |
+| `services/shadow_run` | 699 | 304 | 27, alle gleichwertig (s. u.) |
 
 Die alte Messung gilt weiter (kein Mutant auf geänderten Zeilen, keine Tests entfernt): `deviation`,
 `pi_feedforward`, `emergency_actuator_plan`, `emergency_cycle`, `emergency_operation`, `emergency_prior`,
@@ -61,3 +65,33 @@ Die alte Messung gilt weiter (kein Mutant auf geänderten Zeilen, keine Tests en
 `room_temperature`.
 Vergleichsstände: `2d939b5b` (Stufen 1-4), `9529c93c` (PI), `0ecea3ff` (Notbetrieb), `95e03fe0`
 (Raumtemperatur).
+
+## `services/shadow_run.py`
+
+Voller Lauf aller 699 Mutanten mit `mutation/cosmic-ray-shadow-run.toml` in sechs Teilläufen:
+**672 an rotem Test gescheitert, 27 überlebt, 0 Zeitüberschreitungen, 0 `INCOMPETENT`**; Prüfsumme des
+Moduls vorher und nachher gleich. Unveränderter Testbefehl: rund 60 s, Zeitgrenze 300 s.
+
+Von den zuvor 304 Überlebenden töten rund 210 schon vorhandene Tests außerhalb des alten Testbefehls; die
+übrigen Lücken schließt `tests/test_shadow_run_mutation_gaps.py`.
+
+Die 27 Überlebenden, alle gleichwertig (Zeile × Anzahl):
+
+- `.limit(1)` → `2` vor `.first()`/`.scalar()`: `:181 :192 :205 :1349 :1357 :1956`.
+- `switches[0]` / `source_devices[0]` → `[-1]`, an der Stelle genau ein Eintrag: `:288 :597`.
+- `window_open` ist `bool | None`, `is not False` ≡ `!= False`: `:314`.
+- Eine offene Störung schließt nur mit `episode_ended`: `:614`.
+- `frozen=True` → `False`, niemand schreibt in den Wert: `:658`.
+- Bei Gleichheit wird derselbe Zeitstempel zugewiesen: `:776`, `:1314`.
+- Der Ersatzwert wird nur in der Stufe `ersatzquelle` gelesen: `:809`.
+- Schlüsselwort-Marker `*` → `/`, Aufrufer benutzen Namen: `:1090 :1519 :1634 :2253`.
+- Vorgabewert, den der einzige Aufrufer immer übergibt: `:1520 :1635 :1636`.
+- `previous` wird nur mit vorhandenem Zustand gelesen und dort überschrieben: `:1536×2`.
+- `previous_armed` ist `bool | None`: `<= False` und `== False` ≡ `is False`: `:1716×2`.
+- Weicht `effective_heating` ab, gibt es immer einen PI-Zusatz: `:2176×2`.
+
+Nicht im Testbefehl: `tests/test_gateway_health.py`. Sein Fall `db_hang` wird unter Last rot und hatte im
+ersten vollen Lauf einen Mutanten fälschlich als getötet gezählt.
+
+Messfalle: Unter Python 3.15 ordnet `coverage` mit dem Vorgabekern (`sysmon`) jede Zeile nur dem ersten
+Test zu. Wer je Mutant Tests nach Abdeckung auswählt, braucht `COVERAGE_CORE=ctrace`.

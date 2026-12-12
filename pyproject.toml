@@ -142,4 +142,5 @@ addopts = "-q --cov=thermoctl --cov-report=term-missing --ignore-glob='* [0-9].p
 markers = [
     "migration: läuft Alembic als Unterprozess",
     "packaging: baut ein Wheel und sieht hinein",
+    "needs_frontend: braucht die gebaute Oberfläche; Mutationskonfigurationen schließen diese Tests aus",
 ]
