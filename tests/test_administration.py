@@ -942,3 +942,37 @@ def test_revoking_a_token_twice_changes_nothing_the_second_time(session: Session
     assert len(session.scalars(
         select(AuditEvent).where(AuditEvent.action == "token.revoked")
     ).all()) == 1
+
+
+def test_mixed_plant_wide_and_zone_permissions_can_be_set_together(session: Session) -> None:
+    """Dasselbe Recht ganz und für einen Raum: Sortieren darf nicht an None/int scheitern."""
+    zone = create_zone(session, "bad")
+    ensure_permission(session, "zone.read", zone_scoped=True)
+    gruppe = create_group(session, name="gemischt", description=None, actor_id=None)
+
+    wanted = {("zone.read", None), ("zone.read", zone.id)}
+    assert set_group_permissions(session, gruppe, wanted, actor_id=None) == (2, 0)
+    assert set_group_permissions(session, gruppe, set(), actor_id=None) == (0, 2)
+
+
+def test_the_refusal_names_the_first_of_two_guarded_permissions(session: Session) -> None:
+    beides = user_with_permissions(
+        session, "beides", [("user.manage", None), ("group.manage", None)]
+    )
+    with pytest.raises(AdministrationError) as fehler:
+        set_user_active(session, beides, False, actor_id=None)
+    assert "Recht user.manage." in str(fehler.value)
+    assert "Benutzer verwalten" in str(fehler.value)
+
+
+def test_a_two_argument_sqlite_error_is_read_by_its_first_argument() -> None:
+    from sqlalchemy.exc import OperationalError
+
+    import thermoctl.domain.administration as administration
+
+    assert administration.is_collision(
+        OperationalError("S", {}, Exception("database is locked", "Zusatz"))
+    )
+    assert not administration.is_collision(
+        OperationalError("S", {}, Exception("anderes", "database is locked"))
+    )
