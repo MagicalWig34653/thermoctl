@@ -126,8 +126,10 @@ Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Add-on zieht bei jeder Freigabe automatisch nach (Karte BFDDFB23):** `.github/workflows/addon.yml`
   startet nach erfolgreichem `Docker`-Lauf eines Tags `v*`, prüft, dass `ghcr.io/…/thermoctl:<version>`
   für amd64 und arm64 existiert, und öffnet im Add-on-Repository einen Pull-Request (`config.yaml`
-  `version`, neuer CHANGELOG-Abschnitt, `pruefe-konfiguration.py`). Gemergt wird von Hand, nachdem
-  der Punkt „PRÜFEN“ (Hinweise für Betreiber) ersetzt ist. Braucht das Secret `ADDON_TOKEN` (nur dieses
+  `version`, je ein CHANGELOG-Abschnitt für die neue und jede übersprungene Version,
+  `pruefe-konfiguration.py`). **Stand 2026-12-12:** `ADDON_TOKEN` ist nicht angelegt, der Lauf zu v0.33.0 hat
+  deshalb nur gewarnt; das Add-on steht noch auf 0.30.0. Gemergt wird von Hand, nachdem
+  jeder Punkt „PRÜFEN“ (Hinweise für Betreiber, einer je Version) ersetzt ist. Braucht das Secret `ADDON_TOKEN` (nur dieses
   Repository); fehlt es, warnt der Lauf deutlich und nichts wird nachgezogen. Probelauf:
   `workflow_dispatch` mit `trocken` (Vorgabe an). Logik: `tools/addon_nachziehen.py`, Test
   `tests/test_addon_nachziehen.py`. Entscheidung: `docs/entscheidungen.md`.

@@ -151,4 +151,4 @@ jobs:
           git push "https://x-access-token:${GH_TOKEN}@github.com/${ADDON_REPO}.git" "$branch"
           gh pr create --repo "$ADDON_REPO" --head "$branch" --base main \
             --title "Add-on $VERSION: zeigt auf thermoctl:$VERSION" \
-            --body "Automatisch aus dem Release v$VERSION von thermoctl (Abbild ghcr.io/magicalwig34653/thermoctl:$VERSION ist veröffentlicht). **Vor dem Merge:** den Punkt PRÜFEN im CHANGELOG durch die Hinweise für Betreiber ersetzen und DOCS.md gegenlesen."
+            --body "Automatisch aus dem Release v$VERSION von thermoctl (Abbild ghcr.io/magicalwig34653/thermoctl:$VERSION ist veröffentlicht). **Vor dem Merge:** jeden Punkt PRÜFEN im CHANGELOG (einer je Version) durch die Hinweise für Betreiber ersetzen und DOCS.md gegenlesen."

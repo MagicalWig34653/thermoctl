@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-12 · Add-on-CHANGELOG nennt jede übersprungene Version
+
+Entscheidung (Karte BFDDFB23): `tools/addon_nachziehen.py` legt neben dem Abschnitt der Zielversion je einen
+für jede Version an, die zwischen der Add-on-Version und dem Ziel liegt.
+Grund: Das Add-on stand bei Freigabe 0.33.0 noch auf 0.30.0; die Hinweise aus 0.31.0 und 0.32.0 (geändertes
+Verhalten am Panel) wären verloren gegangen.
+
 ## 2026-12-12 · Versionsstand 0.33.0
 
 Entscheidung: Minor-Sprung auf 0.33.0, leere Markierungsmigration `a7d3f1c9b5e2`, sonst kein neuer Mechanismus.
