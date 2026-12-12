@@ -20,7 +20,8 @@ OVERLAPS = """() => {
   const r = [...document.querySelectorAll('.dm-node')].map((n) => n.getBoundingClientRect());
   let hits = 0;
   r.forEach((a, i) => r.slice(i + 1).forEach((b) => {
-    if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits++;
+    if (a.left < b.right - 1 && b.left < a.right - 1
+        && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits++;
   }));
   return { nodes: r.length, hits };
 }"""
@@ -82,7 +83,7 @@ def _shot(page: Page, target: Locator, name: str, width: int, theme: str, captio
 def _at(page: Page, name: str) -> str:
     """Weltposition der Karte (Stil des Knotens), unabhängig von Zoom und Verschiebung."""
     grip = page.get_by_role("button", name=f"{name} verschieben (Pfeiltasten)", exact=True)
-    return grip.evaluate("g => g.closest('.dm-node').getAttribute('style')")
+    return str(grip.evaluate("g => g.closest('.dm-node').getAttribute('style')"))
 
 
 def _open_map(page: Page) -> Locator:
