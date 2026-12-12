@@ -5,9 +5,12 @@ Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Gerätekarte bei 390 px, Bediengeräte „Nicht belegt“ (Karten 174EAAEE, 34308446):** Auf schmalen Containern
   (< 600 px) bricht die automatische Anordnung Spalten nicht mehr um (`columnHeightFor`), und die Startansicht
   (`readableView`) bleibt ab 45 % lesbar statt 55 %: Fühler- und Raumspalte stehen ganz im Bild, die dritte Spalte
-  erreicht man per Wischen. Gemerkte Positionen und „Als Vorgabe für alle speichern“ bleiben unberührt. Die
+  erreicht man per Wischen. Gemerkte Positionen (auch die Vorgabe für alle) stehen auf Handy und PC an derselben Stelle; nicht
+  gemerkte Karten rücken nach unten, bis sie nichts verdecken (`resolvePlacement`). Die
   „Verwendung“ unter „Was ankommt“ steht ohne gespeicherten Kanal auf „Nicht belegt“ (`NOT_ASSIGNED`); Speichern
-  bleibt gesperrt, bis eine Verwendung gewählt ist. Tests `frontend/tests/devices-geometry.test.ts`,
+  bleibt gesperrt, bis eine Verwendung gewählt ist, und darunter steht, was fehlt. An einem gespeicherten
+  Kanal entfernt „Nicht belegt“ plus „Speichern“ die Belegung (mit Rückfrage). Browsertest (nur lokal)
+  `browser_tests/test_geraetekarte_gemerkt.py`. Tests `frontend/tests/devices-geometry.test.ts`,
   `controller-drafts.test.ts`; Bilder und Inventar `docs/ux/bilder/k6-geraetekarte-390/`.
 - **Kiosk, Raumdialog ohne Verbindung (Karte 8FEF88D9):** Der Dialog zeigt denselben roten Streifen wie die
   Übersicht („Keine Verbindung“, Bedienen gesperrt); es steht immer nur einer im Dokument. Der Streifen nennt

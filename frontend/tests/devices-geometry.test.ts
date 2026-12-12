@@ -142,3 +142,36 @@ test('schmaler Container bricht Spalten nicht um: drei Spalten wären bei 390 px
   const v = readableView(box, { w: 342, h: 680 })!;
   assert.ok((box.x + box.w) * v.k + v.x <= 342);
 });
+
+test('gemerkte Positionen überlappen nie, auch zwischen Handy und PC (Abnahme f-1aaaa7b3 B1)', async () => {
+  const g = await import('../src/lib/devices/geometry.ts');
+  const port = (id: string, direction: 'in' | 'out') => ({ ...sensor.ports[0], id, direction });
+  const mk = (id: string, kind: string, directions: ('in' | 'out')[]) =>
+    ({ ...sensor, id, kind, ports: directions.map((d, i) => port(`${id}.${i}`, d)) }) as typeof sensor;
+  const nodes = [
+    ...[1, 2, 3, 4, 5, 6].map((i) => mk(`device:${i}`, 'device', ['out'])),
+    ...[1, 2, 3, 4, 5, 6].map((i) => mk(`zone:${i}`, 'zone', ['in', 'in', 'out', 'out', 'out'])),
+    ...[11, 12, 13, 14, 15, 16, 17].map((i) => mk(`device:${i}`, 'device', ['in'])),
+  ];
+  const height = (id: string) => g.nodeHeight(g.visiblePorts(nodes.find((n) => n.id === id)!, false).length, false);
+  const overlaps = (at: Record<string, { x: number; y: number }>) => {
+    const r = g.nodeRects(nodes, at, new Set(), false);
+    let n = 0;
+    r.forEach((a, i) => r.slice(i + 1).forEach((b) => {
+      if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) n++;
+    }));
+    return n;
+  };
+  const wide = g.autoLayout(nodes, new Set(), false, g.columnHeightFor(1200));
+  const narrow = g.autoLayout(nodes, new Set(), false, g.columnHeightFor(342));
+  for (const [from, to] of [[wide, narrow], [narrow, wide]]) {
+    for (const node of nodes) {
+      const saved = { [node.id]: { x: from[node.id].x + 9, y: from[node.id].y + 9 } };
+      const at = g.resolvePlacement(to, saved, height);
+      assert.deepEqual(at[node.id], saved[node.id], 'gemerkte Position bleibt exakt');
+      assert.equal(overlaps(at), 0, `Überlappung nach Verschieben von ${node.id}`);
+    }
+  }
+  // Ohne Gemerktes bleibt die automatische Anordnung unverändert.
+  assert.deepEqual(g.resolvePlacement(wide, {}, height), wide);
+});

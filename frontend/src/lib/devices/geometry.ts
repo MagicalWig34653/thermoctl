@@ -178,10 +178,37 @@ export function columnHeightFor(containerWidth: number): number {
 }
 
 /** Gemerkte Positionen haben Vorrang; Knoten ohne gemerkte Position kommen aus der
- *  automatischen Anordnung. */
-export function resolvePlacement(auto: Placement, saved: Placement): Placement {
+ *  automatischen Anordnung. Die hängt von der Breite ab (`columnHeightFor`), gemerkt wird aber
+ *  für Handy und PC gemeinsam: Mit `heightOf` rückt jeder nicht gemerkte Knoten deshalb so weit
+ *  nach unten, bis er nichts verdeckt. Gemerkte bleiben exakt stehen; `dragging` verdrängt
+ *  während des Ziehens noch nichts. */
+export function resolvePlacement(
+  auto: Placement,
+  saved: Placement,
+  heightOf?: (id: string) => number,
+  dragging: string | null = null,
+): Placement {
   const out: Placement = {};
   for (const id of Object.keys(auto)) out[id] = saved[id] ?? auto[id];
+  if (!heightOf) return out;
+  const gap = 16;
+  const placed: Rect[] = Object.keys(auto)
+    .filter((id) => saved[id] && id !== dragging)
+    .map((id) => ({ ...out[id], w: NODE_W, h: heightOf(id) }));
+  if (!placed.length) return out;
+  for (const id of Object.keys(auto)) {
+    if (saved[id]) continue;
+    const h = heightOf(id);
+    const { x } = out[id];
+    let { y } = out[id];
+    for (;;) {
+      const hit = placed.find((r) => x < r.x + r.w && r.x < x + NODE_W && y < r.y + r.h && r.y < y + h);
+      if (!hit) break;
+      y = hit.y + hit.h + gap;
+    }
+    out[id] = { x, y };
+    placed.push({ x, y, w: NODE_W, h });
+  }
   return out;
 }
 

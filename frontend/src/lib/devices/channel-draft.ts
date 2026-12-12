@@ -148,3 +148,20 @@ export function noteBeyondStatus(c: ControllerChannel): string | null {
   if (status?.state !== 'not_sent' || !c.note.startsWith(status.text)) return c.note;
   return c.note.slice(status.text.length).trim() || null;
 }
+
+/** Was „Speichern“ bei „Was ankommt“ tut, und der Satz darunter: warum es gesperrt ist oder
+ * dass es entfernt. „Nicht belegt“ an einem gespeicherten Kanal heißt: Belegung entfernen. */
+export function readSave(
+  d: ChannelDraft,
+  c: ControllerChannel | undefined,
+): { action: 'save' | 'remove' | null; hint: string | null } {
+  if (!draftChanged(d, c, 'read')) return { action: null, hint: null };
+  if (d.kind === NOT_ASSIGNED) {
+    if (!c) return { action: null, hint: 'Wähle eine Verwendung, dann lässt sich speichern.' };
+    return c.removable
+      ? { action: 'remove', hint: '„Speichern“ entfernt die gespeicherte Belegung. Du wirst vorher gefragt.' }
+      : { action: null, hint: 'Die Belegung entfernen darfst du hier nicht. Wähle eine Verwendung, um sie zu ändern.' };
+  }
+  if (!canSaveChannel(d, 'read')) return { action: null, hint: 'Wähle einen Raum, dann lässt sich speichern.' };
+  return { action: 'save', hint: null };
+}

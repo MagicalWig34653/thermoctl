@@ -20,6 +20,7 @@
     fixedValueMissing,
     noteBeyondStatus,
     rangeLine,
+    readSave,
     sourceFields,
     staleKindHint,
     writeKindOptions,
@@ -225,6 +226,8 @@
           <h3 class="m-0 text-base">Was ankommt</h3>
           {#each d.properties.filter((p) => p.readable) as p (p.id)}
             {@const v = draftOf(d, p.name, 'read')}
+            {@const stored = channelOf(d, p.name, 'read')}
+            {@const save = readSave(v, stored)}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="channel-read" data-property={p.name}>
               <div class="font-medium wrap-anywhere" data-testid="field-title">{p.label}</div>
               <div class="text-sm" data-testid="last-value"><span class="mr-1 text-muted-foreground">Letzter Wert:</span>{lastValueLine(p, data.timezone)}</div>
@@ -234,8 +237,12 @@
                     <select class={input} bind:value={v.kind}><option value={NOT_ASSIGNED}>Nicht belegt</option>{#each READ_KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}</select></label>
                   <label class="grid gap-1 text-sm"><span>Raum</span>
                     <select class={input} bind:value={v.zone}><option value="">Bitte wählen</option>{#each manageableZones as z (z.id)}<option value={String(z.id)}>{z.name}</option>{/each}</select></label>
-                  <Button variant="outline" disabled={busy || !canSaveChannel(v, 'read') || !draftChanged(v, channelOf(d, p.name, 'read'), 'read')} onclick={() => saveChannel(d, p.name, 'read')}>Speichern</Button>
+                  <Button variant="outline" disabled={busy || !save.action} onclick={() => {
+                    if (save.action === 'save') void saveChannel(d, p.name, 'read');
+                    else if (stored) askRemoval(key(d, p.name, 'read'), stored.id, d.name, stored.kind, 'read');
+                  }}>Speichern</Button>
                 </div>
+                {#if save.hint}<p class="m-0 text-sm text-muted-foreground" data-testid="save-hint">{save.hint}</p>{/if}
                 {@render unsaved(d, p.name, 'read')}
               {:else}
                 <div class="text-sm">{channelOf(d, p.name, 'read') ? kindLabel(channelOf(d, p.name, 'read')!.kind) : 'Nicht belegt'}</div>

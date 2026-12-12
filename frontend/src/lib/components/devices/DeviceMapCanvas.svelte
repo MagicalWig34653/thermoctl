@@ -48,7 +48,11 @@
   const collapsed = $derived(new Set(collapsedIds));
   const ports = $derived(portIndex(map));
   const shown = $derived(map.nodes.filter((n) => matchesSearch(n, query)));
-  const placement = $derived(resolvePlacement(autoLayout(map.nodes, collapsed, technical, columnHeightFor(size.w)), pos));
+  let dragging = $state<string | null>(null); // gezogener Knoten: verdrängt erst beim Loslassen
+  const heights = $derived(new Map(map.nodes.map((n) => [n.id, nodeHeight(visiblePorts(n, technical).length, collapsed.has(n.id))])));
+  const placement = $derived(resolvePlacement(
+    autoLayout(map.nodes, collapsed, technical, columnHeightFor(size.w)), pos, (id) => heights.get(id) ?? 0, dragging,
+  ));
   const anchorOf = $derived(anchors(shown, placement, collapsed, technical));
   const lines = $derived(drawnLines(map, new Set(Object.keys(anchorOf)), ports));
   const box = $derived(bounds(nodeRects(shown, placement, collapsed, technical)));
@@ -255,6 +259,7 @@
     } else if (mode.kind === 'node') {
       if (!mode.moved && Math.hypot(dx, dy) < 4) return;
       mode.moved = true;
+      dragging = mode.node;
       userView = true;
       pos = { ...pos, [mode.node]: { x: mode.origin.x + dx / view.k, y: mode.origin.y + dy / view.k } };
     } else if (mode.kind === 'wire') {
@@ -284,6 +289,7 @@
     if (e.pointerId !== current.id) return;
     mode = null;
     panning = false;
+    dragging = null;
     if (current.kind === 'pan' || current.kind === 'node') {
       persist();
       return;
@@ -305,6 +311,7 @@
     if (mode?.kind === 'pinch' && touches.size < 2) mode = null;
     mode = null;
     panning = false;
+    dragging = null;
     dragFrom = null;
     hover = null;
   }
@@ -342,6 +349,7 @@
     dragFrom = null;
     mode = null;
     panning = false;
+    dragging = null;
     selectedLine = null;
     confirmDisconnect = false;
     hover = null;

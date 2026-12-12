@@ -262,3 +262,21 @@ test('bei einer Auswahl sperrt nur „Bitte wählen“ (leer), nicht eine gewäh
   assert.equal(fixedValueMissing(fixedDraft({ text: 'enable' }), 'choice'), null);
 });
 
+
+test('„Nicht belegt“ bei gespeichertem Kanal entfernt ihn; gesperrtes Speichern nennt den Grund (Abnahme B3)', async () => {
+  const { readSave } = await import('../src/lib/devices/channel-draft');
+  const stored = { ...saved, kind: 'zone_setpoint', zone_id: 3, removable: true };
+  const cleared = { ...channelDraft(stored, 'read'), kind: NOT_ASSIGNED };
+  assert.deepEqual(readSave(cleared, stored), {
+    action: 'remove', hint: '„Speichern“ entfernt die gespeicherte Belegung. Du wirst vorher gefragt.',
+  });
+  assert.deepEqual(readSave(cleared, { ...stored, removable: false }), {
+    action: null, hint: 'Die Belegung entfernen darfst du hier nicht. Wähle eine Verwendung, um sie zu ändern.',
+  });
+  const fresh = channelDraft(undefined, 'read');
+  assert.deepEqual(readSave(fresh, undefined), { action: null, hint: null });
+  assert.equal(readSave({ ...fresh, zone: '3' }, undefined).hint, 'Wähle eine Verwendung, dann lässt sich speichern.');
+  assert.equal(readSave({ ...fresh, kind: 'operating_mode' }, undefined).hint, 'Wähle einen Raum, dann lässt sich speichern.');
+  assert.deepEqual(readSave({ ...fresh, kind: 'operating_mode', zone: '3' }, undefined), { action: 'save', hint: null });
+  assert.deepEqual(readSave(channelDraft(stored, 'read'), stored), { action: null, hint: null });
+});
