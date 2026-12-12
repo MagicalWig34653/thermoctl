@@ -33,9 +33,9 @@ Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Urlaub oder Betriebsart Aus.“ Die Wohnungssicht nimmt für Titel und Text der Hilfe dieselben Wörter wie
   ihre Kennzahlen („Zielwert“). Ist das Popover „Datenreihen“ höher als der Platz, steht darunter der Knopf
   „Weitere Datenreihen“. Browsertests `browser_tests/test_history_default_room.py` (nur lokal).
-- **Versionsstand 0.33.0 vorbereitet, noch nicht veröffentlicht (Karte E915F95C):** Version, CHANGELOG und die
-  leere Markierungsmigration `a7d3f1c9b5e2` stehen; `tools/freigabe_pruefung.py` ist grün. Nach dem Tag
-  `v0.33.0` muss `ROLLBACK_BASE_REVISION` auf diesen Head (sonst wird `vorgaenger` rot), danach Add-on nachziehen.
+- **Version 0.33.0 ist veröffentlicht (2026-12-12); die Rückfallbasis ist nachgezogen:**
+  `ROLLBACK_BASE_REVISION` = `a7d3f1c9b5e2` (Head von `v0.33.0`). Den Stand des Add-on-Repositories
+  prüft dieser Eintrag nicht.
 - **Fokus nach falschem Passwort, Raumseite beim Laden (Karten E84EC093 U31, 8D309B85 U28):** Nach einem
   Fehlversuch steht der Cursor im Passwortfeld. Die Raumseite zeigt beim Laden die Überschrift „Raum“, und das
   Menü markiert auf ihr nichts. Bilder `docs/ux/bilder/u31-u28/`, Test
@@ -509,7 +509,7 @@ Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `f2a6c9d4e8b1` = v0.32.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `a7d3f1c9b5e2` = v0.33.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
