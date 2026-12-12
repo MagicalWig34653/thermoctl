@@ -114,8 +114,10 @@ export function fitView(box: Rect | null, size: Size, pad = 24): View | null {
 
 /** Startansicht: einpassen, aber nie kleiner als `minK`. Passt die Karte lesbar hinein, ist es
  *  `fitView`; sonst (schmaler Container, mobil) bleibt der Maßstab lesbar und die Karte beginnt
- *  links oben im Container -- verschoben wird per Wischen. Nichts liegt winzig in einer Ecke. */
-export function readableView(box: Rect | null, size: Size, pad = 16, minK = 0.55): View | null {
+ *  links oben im Container -- verschoben wird per Wischen. Nichts liegt winzig in einer Ecke.
+ *  `minK` 0,45 (vorher 0,55): Zwei Spalten (Fühler, Räume) passen bei 390 px gerade noch ganz
+ *  hinein (Karte 174EAAEE); mit 0,55 war die rechte Spalte abgeschnitten („Heizbefeh“). */
+export function readableView(box: Rect | null, size: Size, pad = 16, minK = 0.45): View | null {
   const fit = fitView(box, size, pad);
   if (!fit || !box || box.w <= 0 || box.h <= 0 || fit.k >= minK) return fit;
   return { k: minK, x: pad - box.x * minK, y: pad - box.y * minK };
@@ -166,6 +168,13 @@ export function autoLayout(
   const midCols = fill(groups.mid, NODE_W + gapX, 1);
   fill(groups.right, NODE_W + gapX + (midCols - 1) * (NODE_W + gapSub) + NODE_W + gapX, 1);
   return out;
+}
+
+/** Spaltenhöhe der automatischen Anordnung: Auf schmalen Containern (Handy) brechen lange
+ *  Spalten nicht um -- eine dritte Teilspalte läge außerhalb des Bilds und wäre abgeschnitten;
+ *  gewischt wird dann senkrecht. Gemerkte Positionen bleiben davon unberührt. */
+export function columnHeightFor(containerWidth: number): number {
+  return containerWidth > 0 && containerWidth < 600 ? Infinity : 900;
 }
 
 /** Gemerkte Positionen haben Vorrang; Knoten ohne gemerkte Position kommen aus der

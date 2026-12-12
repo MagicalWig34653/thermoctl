@@ -1,7 +1,14 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-11. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Gerätekarte bei 390 px, Bediengeräte „Nicht belegt“ (Karten 174EAAEE, 34308446):** Auf schmalen Containern
+  (< 600 px) bricht die automatische Anordnung Spalten nicht mehr um (`columnHeightFor`), und die Startansicht
+  (`readableView`) bleibt ab 45 % lesbar statt 55 %: Fühler- und Raumspalte stehen ganz im Bild, die dritte Spalte
+  erreicht man per Wischen. Gemerkte Positionen und „Als Vorgabe für alle speichern“ bleiben unberührt. Die
+  „Verwendung“ unter „Was ankommt“ steht ohne gespeicherten Kanal auf „Nicht belegt“ (`NOT_ASSIGNED`); Speichern
+  bleibt gesperrt, bis eine Verwendung gewählt ist. Tests `frontend/tests/devices-geometry.test.ts`,
+  `controller-drafts.test.ts`; Bilder und Inventar `docs/ux/bilder/k6-geraetekarte-390/`.
 - **Kiosk, Raumdialog ohne Verbindung (Karte 8FEF88D9):** Der Dialog zeigt denselben roten Streifen wie die
   Übersicht („Keine Verbindung“, Bedienen gesperrt); es steht immer nur einer im Dokument. Der Streifen nennt
   den Tag, wenn der Ausfall vor heute begann (`formatInstant`, Zeitzone der Anlage); die Geräteuhr tickt alle 30 s,

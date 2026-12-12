@@ -114,8 +114,31 @@ test('Startansicht bleibt lesbar: schmaler Container beginnt links oben statt wi
   const wide = readableView(box, { w: 1400, h: 1000 })!;
   assert.deepEqual(wide, fitView(box, { w: 1400, h: 1000 }, 16));
   const narrow = readableView(box, { w: 342, h: 680 })!;
-  assert.equal(narrow.k, 0.55);
-  assert.equal(narrow.x, 16 + 100 * 0.55);
-  assert.equal(narrow.y, 16 - 20 * 0.55);
+  assert.equal(narrow.k, 0.45);
+  assert.equal(narrow.x, 16 + 100 * 0.45);
+  assert.equal(narrow.y, 16 - 20 * 0.45);
   assert.equal(readableView(box, { w: 0, h: 0 }), null);
+});
+
+test('Startansicht bei 390 px zeigt zwei Spalten ganz (Karte 174EAAEE): rechter Rand liegt im Container', async () => {
+  const { readableView, NODE_W } = await import('../src/lib/devices/geometry.ts');
+  // Fühler links, Räume in der Mitte: zwei Spalten mit 150 px Abstand, 342 px breiter Kartenbereich.
+  const box = { x: 0, y: 0, w: 2 * NODE_W + 150, h: 900 };
+  const size = { w: 342, h: 680 };
+  const v = readableView(box, size)!;
+  assert.ok((box.x + box.w) * v.k + v.x <= size.w, `rechter Rand ${(box.x + box.w) * v.k + v.x} > ${size.w}`);
+  assert.ok(v.x >= 0, 'linker Rand sichtbar');
+  assert.ok(v.k >= 0.45, 'bleibt lesbar');
+});
+
+test('schmaler Container bricht Spalten nicht um: drei Spalten wären bei 390 px abgeschnitten (Karte 174EAAEE)', async () => {
+  const { columnHeightFor, autoLayout, nodeRects, bounds, readableView } = await import('../src/lib/devices/geometry.ts');
+  assert.equal(columnHeightFor(1280), 900);
+  assert.equal(columnHeightFor(342), Infinity);
+  const many = Array.from({ length: 12 }, (_, i) => ({ ...sensor, id: `device:${100 + i}` }));
+  const at = autoLayout(many, new Set(), false, columnHeightFor(342));
+  assert.equal(new Set(Object.values(at).map((p) => p.x)).size, 1, 'eine Spalte statt Nebenspalten');
+  const box = bounds(nodeRects(many, at, new Set(), false))!;
+  const v = readableView(box, { w: 342, h: 680 })!;
+  assert.ok((box.x + box.w) * v.k + v.x <= 342);
 });

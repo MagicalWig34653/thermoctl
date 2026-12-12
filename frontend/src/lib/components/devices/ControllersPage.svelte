@@ -10,6 +10,7 @@
   import type { Controller, ControllerChannel, Controllers } from '$lib/devices/types';
   import { lastValueLine } from '$lib/devices/last-value';
   import {
+    NOT_ASSIGNED,
     READ_KINDS,
     canSaveChannel,
     channelDraft,
@@ -230,7 +231,7 @@
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                   <label class="grid gap-1 text-sm"><span>Verwendung</span>
-                    <select class={input} bind:value={v.kind}>{#each READ_KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}</select></label>
+                    <select class={input} bind:value={v.kind}><option value={NOT_ASSIGNED}>Nicht belegt</option>{#each READ_KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}</select></label>
                   <label class="grid gap-1 text-sm"><span>Raum</span>
                     <select class={input} bind:value={v.zone}><option value="">Bitte wählen</option>{#each manageableZones as z (z.id)}<option value={String(z.id)}>{z.name}</option>{/each}</select></label>
                   <Button variant="outline" disabled={busy || !canSaveChannel(v, 'read') || !draftChanged(v, channelOf(d, p.name, 'read'), 'read')} onclick={() => saveChannel(d, p.name, 'read')}>Speichern</Button>

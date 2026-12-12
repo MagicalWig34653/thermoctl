@@ -655,3 +655,17 @@ Entscheidung: Ein Snippet `offlineStrip` in `KioskApp.svelte` zeigt den Streifen
 Raumdialog (nie beide zugleich); die Uhrzeit läuft über `formatInstant`, das den Tag nennt, wenn der Ausfall
 vor heute begann. Keine zweite Textquelle.
 Grund: Der Dialog deckt die Übersicht zu; ausgegraute Knöpfe ohne Begründung ließen Bediener raten.
+
+
+## 2026-12-12 · Gerätekarte auf dem Handy: Spalten nicht umbrechen, Mindestmaßstab 45 % (Karte 174EAAEE)
+
+Entscheidung: Bei Containern unter 600 px ordnet `autoLayout` ohne Nebenspalten an (`columnHeightFor`), und
+`readableView` nimmt 0,45 statt 0,55 als Untergrenze. Verworfen: alles auf einmal einpassen (Maßstab ca. 0,3,
+unlesbar) und nur den Maßstab senken (die Räume brechen dann in eine dritte Spalte um, die weiter abgeschnitten ist).
+Grund: Lesbarkeit und vollständige Spalten zugleich; gemerkte Positionen haben weiter Vorrang.
+
+## 2026-12-12 · Bediengeräte: „Verwendung“ ist ohne gespeicherten Kanal „Nicht belegt“ (Karte 34308446)
+
+Entscheidung: Der Entwurf eines nicht gespeicherten Lesekanals hat `kind = NOT_ASSIGNED` (leer), die Auswahl
+bietet den Eintrag „Nicht belegt“; Speichern erst mit echter Verwendung. Grund: Die Vorwahl „Sollwert der Zone“
+sah wie eine Belegung aus, die es nicht gibt (wie beim Schreibfeld „Quelle“).

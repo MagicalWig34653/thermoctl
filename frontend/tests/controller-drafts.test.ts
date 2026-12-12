@@ -5,6 +5,7 @@ import {
   channelDraft,
   draftChanged,
   fixedValueMissing,
+  NOT_ASSIGNED,
   type ChannelDraft,
 } from '../src/lib/devices/channel-draft';
 import type { ControllerChannel } from '../src/lib/devices/types';
@@ -34,10 +35,21 @@ test('erst eine gewählte Quelle macht Speichern möglich', () => {
 
 test('was ankommt, braucht wie bisher einen Raum', () => {
   const draft = channelDraft(undefined, 'read');
-  assert.equal(draft.kind, 'zone_setpoint');
+  draft.kind = 'zone_setpoint';
   assert.equal(canSaveChannel(draft, 'read'), false);
   draft.zone = '3';
   assert.equal(canSaveChannel(draft, 'read'), true);
+});
+
+test('Verwendung ist ohne gespeicherten Kanal „Nicht belegt“ (Karte 34308446), Gespeichertes bleibt', () => {
+  const fresh = channelDraft(undefined, 'read');
+  assert.equal(fresh.kind, NOT_ASSIGNED);
+  assert.equal(NOT_ASSIGNED, '');
+  // „Nicht belegt“ lässt sich nicht speichern, auch nicht mit Raum.
+  assert.equal(canSaveChannel({ ...fresh, zone: '3' }, 'read'), false);
+  assert.equal(draftChanged(fresh, undefined, 'read'), false);
+  // Ein gespeicherter Wert wird nie überschrieben.
+  assert.equal(channelDraft({ ...saved, kind: 'operating_mode' }, 'read').kind, 'operating_mode');
 });
 
 // -- Runde 3 (Karte 4214B981, B2): eine Regel, ein Name -------------------------------------

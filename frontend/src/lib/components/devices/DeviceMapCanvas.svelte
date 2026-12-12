@@ -5,7 +5,7 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import type { MapActions } from '$lib/devices/map-actions.svelte';
   import {
-    HEAD_H, MAX_ZOOM, MIN_ZOOM, NODE_W, ROW_H, anchors, autoLayout, bounds, clampZoom, curvePath, fitView,
+    HEAD_H, MAX_ZOOM, MIN_ZOOM, NODE_W, ROW_H, anchors, autoLayout, bounds, clampZoom, columnHeightFor, curvePath, fitView,
     foldAll, matchesSearch, nodeHeight, nodeRects, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
     type Placement, type Point, type View,
   } from '$lib/devices/geometry';
@@ -48,7 +48,7 @@
   const collapsed = $derived(new Set(collapsedIds));
   const ports = $derived(portIndex(map));
   const shown = $derived(map.nodes.filter((n) => matchesSearch(n, query)));
-  const placement = $derived(resolvePlacement(autoLayout(map.nodes, collapsed, technical), pos));
+  const placement = $derived(resolvePlacement(autoLayout(map.nodes, collapsed, technical, columnHeightFor(size.w)), pos));
   const anchorOf = $derived(anchors(shown, placement, collapsed, technical));
   const lines = $derived(drawnLines(map, new Set(Object.keys(anchorOf)), ports));
   const box = $derived(bounds(nodeRects(shown, placement, collapsed, technical)));
