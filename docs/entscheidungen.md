@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-12 · Ohne ADDON_TOKEN wird „Add-on mitziehen“ rot
+
+Entscheidung (Karte DCF8D59D): Ein scharfer Lauf ohne das Secret endet mit Fehler und nennt den Handweg;
+ersetzt „warnt, grüner Lauf“ aus dem Eintrag vom 6.12. Trockenläufe bleiben grün.
+Grund: Eine Freigabe ist erst fertig, wenn das Add-on dieselbe Version hat; die grüne Warnung wurde übersehen.
+
 ## 2026-12-12 · Versionsstand 0.33.0
 
 Entscheidung: Minor-Sprung auf 0.33.0, leere Markierungsmigration `a7d3f1c9b5e2`, sonst kein neuer Mechanismus.
@@ -291,7 +297,7 @@ andere Verbindungen warten; Auswirkung auf alle Endpunkte nicht abgesehen) und e
 Entscheidung (Karte BFDDFB23): `addon.yml` im Hauptrepo öffnet nach erfolgreichem `Docker`-Lauf
 (`workflow_run`) einen **Pull-Request** im Add-on-Repository, keinen Direkt-Commit. Zugang: Secret
 `ADDON_TOKEN`, ein feingranularer Token, **nur** für `MagicalWig34653/thermoctl-addon`, nur
-Contents + Pull requests (Lesen/Schreiben). Fehlt es, warnt der Lauf (grüner Lauf, deutliche Anmerkung).
+Contents + Pull requests (Lesen/Schreiben). Fehlt es: siehe Eintrag vom 12.12. (roter Lauf).
 Grund: `GITHUB_TOKEN` gilt nur im eigenen Repo. Ein Deploy-Key wäre noch enger, kann aber keine
 Pull-Requests öffnen und zwänge zum Direkt-Push auf `main`; die Hinweise für Betreiber (Pflicht laut
 CLAUDE.md) kann kein Skript schreiben, also braucht es die Durchsicht. Verworfen: Zieh-Modell

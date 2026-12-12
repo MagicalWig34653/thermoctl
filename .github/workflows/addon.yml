@@ -12,8 +12,8 @@ name: Add-on mitziehen
 # Berechtigung: Ein GITHUB_TOKEN gilt nur im eigenen Repository. Für das Add-on-Repository
 # braucht es ein Secret ADDON_TOKEN: ein feingranularer Token, nur für
 # MagicalWig34653/thermoctl-addon, nur Contents + Pull requests: Read and write.
-# Fehlt es, endet der Lauf mit einer deutlichen Warnung (kein stilles Überspringen, aber
-# auch keine rote Freigabe) und der Mensch zieht das Add-on von Hand nach.
+# Fehlt es, wird ein scharfer Lauf rot und nennt den Handweg: Eine Freigabe ist erst fertig,
+# wenn das Add-on dieselbe Version hat.
 on:
   workflow_run:
     workflows: [Docker]
@@ -97,6 +97,7 @@ jobs:
         env:
           ADDON_TOKEN: ${{ secrets.ADDON_TOKEN }}
           TROCKEN: ${{ steps.tag.outputs.trocken }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           if [ -n "$ADDON_TOKEN" ]; then
             echo "da=true" >> "$GITHUB_OUTPUT"
@@ -104,22 +105,29 @@ jobs:
             # Das Add-on-Repository ist öffentlich: lesen und rechnen geht ohne Token.
             echo "da=false" >> "$GITHUB_OUTPUT"
           else
-            msg="Secret ADDON_TOKEN fehlt: Das Add-on wurde NICHT nachgezogen. Von Hand nachziehen oder das Secret anlegen und diesen Lauf (workflow_dispatch) wiederholen."
-            echo "::warning title=Add-on nicht nachgezogen::$msg"
-            echo "### Add-on nicht nachgezogen" >> "$GITHUB_STEP_SUMMARY"
-            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
-            echo "da=false" >> "$GITHUB_OUTPUT"
-            echo "abbruch=true" >> "$GITHUB_OUTPUT"
+            msg="Secret ADDON_TOKEN fehlt: Das Add-on wurde NICHT nachgezogen, die Freigabe $TAG ist damit nicht fertig."
+            echo "::error title=Add-on nicht nachgezogen::$msg Anleitung in der Zusammenfassung des Laufs."
+            {
+              echo "### Add-on nicht nachgezogen"
+              echo "$msg"
+              echo
+              echo "Entweder das Secret ADDON_TOKEN anlegen (siehe Kopf von addon.yml) und diesen Lauf wiederholen,"
+              echo "oder von Hand: im Checkout von thermoctl"
+              echo '```sh'
+              echo "git show $TAG:CHANGELOG.md > /tmp/app-changelog.md"
+              echo "python -m tools.addon_nachziehen --addon <Checkout von thermoctl-addon> --tag $TAG --app-changelog /tmp/app-changelog.md"
+              echo '```'
+              echo "und dort einen Pull-Request öffnen."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
       - uses: actions/checkout@v4
-        if: steps.token.outputs.abbruch != 'true'
         with:
           repository: ${{ env.ADDON_REPO }}
           path: addon
           token: ${{ secrets.ADDON_TOKEN || github.token }}
           persist-credentials: false
       - name: Add-on nachziehen
-        if: steps.token.outputs.abbruch != 'true'
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
@@ -131,8 +139,7 @@ jobs:
             git -C addon diff
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Pull-Request im Add-on-Repository
-        if: steps.token.outputs.abbruch != 'true' && steps.tag.outputs.trocken != 'true'
+      - name: Pull-Request im Add-on-Repository && steps.tag.outputs.trocken != 'true'
         env:
           GH_TOKEN: ${{ secrets.ADDON_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}

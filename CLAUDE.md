@@ -187,6 +187,7 @@ Ein Release ist deshalb erst abgeschlossen, wenn **beide** Repositories stehen:
    der CI-Job `vorgaenger` beim nächsten Commit rot (`docs/STATUS.md`, Rückfall);
    Das Nachziehen im Add-on-Repository beginnt automatisch (`.github/workflows/addon.yml`,
    Pull-Request nach erfolgreichem `Docker`-Lauf); der Mensch ersetzt darin „PRÜFEN“ und merged.
+   Die Freigabe ist erst fertig, wenn das Add-on dieselbe Version hat; ohne `ADDON_TOKEN` ist der Lauf rot.
 2. dort: `version` in `thermoctl/config.yaml` auf dieselbe Nummer, ein Abschnitt im
    Add-on-`CHANGELOG.md` (was in der Anwendung neu ist, **und** was ein Betreiber beim
    Upgrade wissen muss), `DOCS.md` nachgezogen, falls eine Aussage darin falsch geworden
