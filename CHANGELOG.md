@@ -11,6 +11,10 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+---
+
+## 0.33.0 — 2026-12-12
+
 - **Verlauf, Hilfe an „Geplanter Sollwert“:** Das „?“ erklärt den Wert jetzt auch bei Übersteuerung, Urlaub
   und „Aus“ richtig. In der Wohnungssicht heißt die Hilfe wie der Wert daneben („Zielwert“). Passen die
   Datenreihen nicht ins Fenster, führt „Weitere Datenreihen“ zu den übrigen.
@@ -18,10 +22,14 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   nach dem erneuten Versuch gar nicht. Sonnenabsenkung, Außenfühler und Meldungen waren nicht betroffen.
 - **Kiosk ohne Verbindung:** Bei einer laufenden Übersteuerung steht der Tag jetzt immer dabei, damit ein
   stehengebliebener Stand von gestern nicht wie heute aussieht.
+- **Kiosk, Raumdialog ohne Verbindung:** Auch der geöffnete Raum zeigt jetzt „Keine Verbindung“ und sperrt das
+  Bedienen. Hat der Ausfall vor heute begonnen, steht der Tag dabei.
 - **Handy: nichts springt mehr beim Laden (U34):** Auf den 11 Seiten, die am Handy über CLS 0,1 lagen, sind es
   jetzt weniger als 0,06. Die Fußzeile erscheint erst nach dem Laden, der Verlauf reserviert Platz fürs Diagramm.
 - **Schalter „Aus“ im hellen Modus erkennbar (U24):** Die ausgeschaltete Spur ist deutlich grau; im
   Kiosk-Dialog steht „Aus“ bzw. „Ein“ daneben.
+- **Verlauf, „Geplanter Sollwert“:** Die Datenreihe nennt alle Quellen statt nur den Wochenplan.
+- **Beim Upgrade:** Eine leere Markierungsmigration kennzeichnet diese Freigabe; am Schema ändert sich nichts.
 
 ---
 
