@@ -137,26 +137,70 @@ def test_map_fits_the_first_screen(
     page.wait_for_timeout(300)
     top, bottom, size, screen = page.evaluate(SURFACE)
     assert bottom <= screen, f"Karte abgeschnitten: {top:.0f}..{bottom:.0f} bei {screen}px"
-    assert size >= 320 and screen - bottom <= 24, f"Karte füllt den Rest nicht: {size:.0f}px"
+    assert size >= 300 and screen - bottom <= 72, f"Karte füllt den Rest nicht: {size:.0f}px"
     expect(page.get_by_role("button", name="Liste", exact=True)).to_be_in_viewport()
     page.context.close()
 
 
-def test_every_target_on_the_map_is_at_least_24px(
-    browser: Browser, demo_server: LiveServer
+# Gemessen wird, was auf dem Bildschirm liegt: Kästen von „Einklappen“ und Griff, Breite der Linien.
+CHROME = """() => {
+  const box = (e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); };
+  const min = (q) => Math.min(...[...document.querySelectorAll(q)].map(box));
+  const wire = document.querySelector('.dm-wire-hit');
+  return { collapse: min('.dm-collapse'), grip: min('.dm-grip'), port: min('.dm-port'),
+    wire: parseFloat(getComputedStyle(wire).strokeWidth) * wire.getScreenCTM().a };
+}"""
+
+
+def _zoom_out(page: Page, how: str) -> None:
+    if how == "fit":
+        page.get_by_role("button", name="Einpassen").tap()
+    elif how == "smaller":
+        page.get_by_role("button", name="Karte verkleinern").tap()
+    page.wait_for_timeout(200)
+
+
+@pytest.mark.parametrize("how", ["start", "smaller", "fit"])
+@pytest.mark.parametrize("width,height", [(390, 844), (375, 667)])
+def test_map_chrome_is_at_least_24px_at_every_zoom(
+    browser: Browser, demo_server: LiveServer, width: int, height: int, how: str
 ) -> None:
-    """Auch „Einklappen“, der Griff und die Verbindungslinien, nicht nur die Anschlüsse."""
-    page = _open(browser, demo_server, 390, "light")
-    small = page.evaluate("""() =>
-      [...document.querySelectorAll('[data-testid=map-surface] button')]
-      .map((e) => [e.getAttribute('aria-label'), e.getBoundingClientRect()])
-      .filter(([, r]) => Math.min(r.width, r.height) < 23.9).map(([l]) => l)""")
-    assert small == [], f"zu kleine Ziele: {small[:5]} ({len(small)})"
-    wire = page.locator(".dm-wire-hit").first.evaluate(
-        "e => parseFloat(getComputedStyle(e).strokeWidth) * e.getScreenCTM().a"
-    )
-    assert wire >= 23.9, f"Linie nur {wire:.1f}px breit"
+    """„Einklappen“, Griff und Linien immer; Anschlüsse in der Startansicht. Verkleinert dürfen
+    Anschlüsse darunter liegen, weil ein Tipp dort erst vergrößert (Entscheidung 13.12.2026)."""
+    page = _open(browser, demo_server, width, "light", height)
+    _zoom_out(page, how)
+    sizes = page.evaluate(CHROME)
+    print(width, height, how, page.get_by_test_id("zoom-label").inner_text(), sizes)
+    for name in ("collapse", "grip", "wire"):
+        assert sizes[name] >= 23.9, f"{how}: {name} nur {sizes[name]:.1f}px"
+    if how == "start":
+        assert sizes["port"] >= 23.9, f"Anschluss nur {sizes['port']:.1f}px"
     page.context.close()
+
+
+@pytest.mark.parametrize("how", ["smaller", "fit"])
+@pytest.mark.parametrize("width,height", [(390, 844), (375, 667)])
+def test_tap_on_a_small_port_zooms_first(
+    browser: Browser, demo_server: LiveServer, width: int, height: int, how: str
+) -> None:
+    page = _open(browser, demo_server, width, "light", height)
+    _zoom_out(page, how)
+    port = page.locator('.dm-port[data-dir="out"]:not([disabled])').first
+    port.tap()
+    expect(page.get_by_test_id("zoom-label")).to_have_text("75 %")
+    expect(page.locator('.dm-port[data-state="active"]')).to_have_count(0)
+    page.context.close()
+
+
+def test_the_hint_covers_no_part_of_the_map(browser: Browser, demo_server: LiveServer) -> None:
+    for height in (844, 667):
+        page = _open(browser, demo_server, 390, "light", height)
+        surface = page.get_by_test_id("map-surface").bounding_box()
+        hint = page.get_by_test_id("map-status").bounding_box()
+        assert surface and hint
+        assert hint["y"] >= surface["y"] + surface["height"], "Hinweis liegt über der Karte"
+        assert hint["y"] + hint["height"] <= height, "Hinweis unter dem ersten Bildschirm"
+        page.context.close()
 
 
 ON_WIRE = """() => { for (const e of document.querySelectorAll('.dm-wire-hit')) {

@@ -16,6 +16,8 @@ export const FOOT_H = 8;
 export const PORT_SIZE = 32;
 export const MIN_ZOOM = 0.2;
 export const MAX_ZOOM = 2;
+/** Kleinster Maßstab der Startansicht; darunter ist man in der Übersicht. */
+export const MIN_READABLE_ZOOM = 0.45;
 /** Kleinste Trefferfläche eines Anschlusses auf dem Bildschirm (Karte 361BEAD1, WCAG 2.5.8). */
 export const PORT_MIN_PX = 24;
 /** Ab diesem Maßstab liegen die Zeilen `PORT_MIN_PX` auseinander. Darunter vergrößert ein
@@ -24,7 +26,13 @@ export const TAP_ZOOM = PORT_MIN_PX / ROW_H;
 /** Kantenlänge eines Anschlusses in Weltkoordinaten beim Maßstab `k`: auf dem Bildschirm
  *  mindestens `PORT_MIN_PX`, unter der Startansicht (0,45) nicht weiter wachsend. */
 export function portHitSize(k: number): number {
-  return Math.max(PORT_SIZE, PORT_MIN_PX / Math.max(k, 0.45));
+  return Math.max(PORT_SIZE, PORT_MIN_PX / Math.max(k, MIN_READABLE_ZOOM));
+}
+
+/** Dasselbe für „Einklappen“, Griff und Linien: in jedem Maßstab `PORT_MIN_PX` auf dem Bildschirm.
+ *  Anschlüsse wachsen nicht mit, denn unter `TAP_ZOOM` vergrößert ein Antippen erst. */
+export function chromeHitSize(k: number): number {
+  return PORT_MIN_PX / k;
 }
 
 export interface Point {
@@ -127,7 +135,7 @@ export function fitView(box: Rect | null, size: Size, pad = 24): View | null {
  *  links oben im Container -- verschoben wird per Wischen. Nichts liegt winzig in einer Ecke.
  *  `minK` 0,45 (vorher 0,55): Zwei Spalten (Fühler, Räume) passen bei 390 px gerade noch ganz
  *  hinein (Karte 174EAAEE); mit 0,55 war die rechte Spalte abgeschnitten („Heizbefeh“). */
-export function readableView(box: Rect | null, size: Size, pad = 16, minK = 0.45): View | null {
+export function readableView(box: Rect | null, size: Size, pad = 16, minK = MIN_READABLE_ZOOM): View | null {
   const fit = fitView(box, size, pad);
   if (!fit || !box || box.w <= 0 || box.h <= 0 || fit.k >= minK) return fit;
   return { k: minK, x: pad - box.x * minK, y: pad - box.y * minK };
