@@ -1,7 +1,14 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-13. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **UX-Restpunkte Handy (Karten D7CFA93F, 9FE0676D, 361BEAD1):** „Neue Zeit anlegen“ steht als Knopf
+  unmittelbar unter dem Wochenraster (springt wie bisher zum Formular). Deaktivierte Primärknöpfe haben
+  mindestens 4,5:1. Gerätekarte: Anschlüsse mindestens 24 px, unter 75 % vergrößert ein Antippen erst
+  (nicht gespeichert), am Handy stehen Einklappen, Anordnung und „technische Werte“ hinter „Mehr“.
+  Browsertests (nur lokal) `test_device_map_touch.py`, `test_schedule_form_jump.py`,
+  `test_disabled_button_contrast.py`; Bilder `docs/ux/bilder/ux-rest-*.png`. Offen: sechs Tests in
+  `browser_tests/test_kiosk.py` sind lokal auch ohne diese Änderung rot.
 - **Gerätekarte bei 390 px, Bediengeräte „Nicht belegt“ (Karten 174EAAEE, 34308446):** Auf schmalen Containern
   (< 600 px) bricht die automatische Anordnung Spalten nicht mehr um (`columnHeightFor`), und die Startansicht
   (`readableView`) bleibt ab 45 % lesbar statt 55 %: Fühler- und Raumspalte stehen ganz im Bild, die dritte Spalte

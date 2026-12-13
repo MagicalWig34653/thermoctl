@@ -139,7 +139,7 @@ gilt bis zum nächsten Schaltpunkt. Darüber steht eine Vorschau der nächsten 2
   Minuten, mit Umschalt 5; hoch/runter auf den Vor- bzw. Folgetag), Alt + Pfeile ändern Ende
   bzw. Beginn, Enter oder Leertaste öffnen den Inspektor, Rücktaste oder Entf löschen den
   Block, Strg/Cmd + Z nimmt zurück, mit Umschalt wird wiederholt.
-- **Ohne Zeiger oder Touch:** das Formular „Neue Zeit anlegen“ unter der Vorschau legt einen
+- **Ohne Zeiger oder Touch:** der Knopf „Neue Zeit anlegen“ direkt unter dem Plan führt zum Formular unter der Vorschau; es legt einen
   Schaltpunkt (Tag, Uhrzeit, Modus) oder einen Zeitraum innerhalb eines Tages an. Per
   Tastatur lassen sich Blöcke verschieben und kürzen; eine neue Zeit entsteht dort über
   dieses Formular.
@@ -270,6 +270,9 @@ Gestrichelt ist, was fehlt. Ob gerade wirklich geschrieben wird oder nur im Troc
 entschieden, zeigt die Seite nicht. Das **Anlagenbild** gruppiert die Geräte je Raum und
 nennt Geräte ohne Raum. Auf schmalen Bildschirmen stehen Messen, Raum und Aktor
 untereinander.
+
+Am Handy vergrößert das Antippen eines Anschlusspunkts in der Übersicht zuerst die Karte; verbunden wird
+im vergrößerten Zustand. Einklappen, Anordnung und „technische Werte“ stehen dort hinter „Mehr“.
 
 ![Gerätekarte mit Raumfühlern links, Räumen in der Mitte und Heizkreisen rechts, verbunden durch Linien](bilder/anlage-geraetekarte.png)
 

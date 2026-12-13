@@ -16,6 +16,16 @@ export const FOOT_H = 8;
 export const PORT_SIZE = 32;
 export const MIN_ZOOM = 0.2;
 export const MAX_ZOOM = 2;
+/** Kleinste Trefferfläche eines Anschlusses auf dem Bildschirm (Karte 361BEAD1, WCAG 2.5.8). */
+export const PORT_MIN_PX = 24;
+/** Ab diesem Maßstab liegen die Zeilen `PORT_MIN_PX` auseinander. Darunter vergrößert ein
+ *  Antippen erst, statt zu verbinden. */
+export const TAP_ZOOM = PORT_MIN_PX / ROW_H;
+/** Kantenlänge eines Anschlusses in Weltkoordinaten beim Maßstab `k`: auf dem Bildschirm
+ *  mindestens `PORT_MIN_PX`, unter der Startansicht (0,45) nicht weiter wachsend. */
+export function portHitSize(k: number): number {
+  return Math.max(PORT_SIZE, PORT_MIN_PX / Math.max(k, 0.45));
+}
 
 export interface Point {
   x: number;

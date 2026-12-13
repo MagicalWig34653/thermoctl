@@ -175,3 +175,13 @@ test('gemerkte Positionen überlappen nie, auch zwischen Handy und PC (Abnahme f
   // Ohne Gemerktes bleibt die automatische Anordnung unverändert.
   assert.deepEqual(g.resolvePlacement(wide, {}, height), wide);
 });
+
+test('Anschlusspunkte: Trefferfläche mindestens 24 px auf dem Bildschirm (Karte 361BEAD1)', async () => {
+  const { PORT_SIZE, ROW_H, TAP_ZOOM, portHitSize } = await import('../src/lib/devices/geometry.ts');
+  for (const k of [0.45, 0.55, 0.7, 0.75, 1, 2]) assert.ok(portHitSize(k) * k >= 24 - 1e-9, `k=${k}`);
+  assert.equal(portHitSize(1), PORT_SIZE);
+  // Weiter herausgezoomt wächst die Fläche nicht endlos.
+  assert.equal(portHitSize(0.2), portHitSize(0.45));
+  // Ab TAP_ZOOM liegen die Zeilen mindestens 24 px auseinander: nichts überlappt.
+  assert.ok(ROW_H * TAP_ZOOM >= 24);
+});
