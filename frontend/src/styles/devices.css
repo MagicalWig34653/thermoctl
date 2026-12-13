@@ -40,6 +40,12 @@
   -webkit-user-select: none;
   cursor: grab;
 }
+/* Handy: Die ganze Zeichenfläche liegt im ersten Bildschirm; `--dm-top` misst die Komponente. */
+@media (max-width: 639px) {
+  .dm-surface {
+    height: clamp(320px, calc(100dvh - var(--dm-top, 280px) - 8px), 800px);
+  }
+}
 .dm-surface[data-panning='true'] {
   cursor: grabbing;
 }
@@ -88,8 +94,10 @@
   pointer-events: stroke;
   cursor: pointer;
 }
-.dm-wire-hit:focus-visible {
+.dm-wire-hit:focus {
   outline: none;
+}
+.dm-wire-hit:focus-visible {
   stroke: color-mix(in srgb, var(--ring) 55%, transparent);
 }
 .dm-kind-temperature { --dm-c: var(--dm-kind-temperature); }
@@ -237,6 +245,20 @@
 @media (pointer: coarse) {
   .dm-world {
     --dm-port-size: var(--dm-port-hit);
+  }
+  /* Auch Linien, Griff und „Einklappen“ sind auf dem Bildschirm mindestens 24 px groß. */
+  .dm-world .dm-wire-hit {
+    stroke-width: var(--dm-port-hit);
+  }
+  .dm-world .dm-grip {
+    min-height: var(--dm-port-hit);
+  }
+  .dm-world .dm-collapse {
+    flex-basis: max(44px, var(--dm-port-hit));
+    height: var(--dm-port-hit);
+    align-self: flex-start;
+    /* Wächst nach oben in den Abstand zum Nachbarn, nicht in die erste Anschlusszeile. */
+    margin-top: min(0px, calc(var(--dm-head-h) - var(--dm-port-hit) - 8px));
   }
 }
 .dm-port {

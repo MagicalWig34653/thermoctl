@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-13 · Gerätekarte am Handy: Zeichenfläche im ersten Bildschirm, nicht der ganze Inhalt (Karte 361BEAD1)
+
+Entscheidung: Unter 640 px reicht die Zeichenfläche bis zum unteren Bildschirmrand (Oberkante wird
+gemessen, mindestens 320 px hoch); Suche und Legende stehen zusätzlich hinter „Mehr“. „Passt in den ersten
+Bildschirm“ meint die Fläche: Der Inhalt bleibt ab 45 % lesbar und wird gewischt, „Einpassen“ zeigt alles.
+Am Touch sind auch Linien, Griff und „Einklappen“ mindestens 24 px; ein Wischen auf einer Linie
+verschiebt, ein Antippen wählt. 44 px sind nicht erreichbar, ohne Nachbarzeilen zu überdecken.
+Grund: Alles auf einmal einzupassen wurde schon verworfen (Maßstab ca. 0,3, Karte 174EAAEE).
+
 ## 2026-12-13 · Dongle-Max-Konzept auf `main`: Panel-Netz `/28`, Routing für ICMP belegt (Karten 71B7A377, 5EEFBAB1)
 
 Entscheidung: Das Konzept (`konzept-dongle-max.md`, vorher nur auf dem Branch `docs/dongle-max-konzept`, PR #17
