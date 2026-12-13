@@ -187,4 +187,7 @@ def test_line_tap_selects_and_swipe_on_a_line_pans(
     x, y = page.evaluate(ON_WIRE)
     page.touchscreen.tap(x, y)
     expect(page.get_by_test_id("line-panel")).to_be_in_viewport()
+    # Der Fokus vom Antippen zieht keinen Rahmen um die Linie (die Auswahl zeigt die dicke Linie).
+    ring = page.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
+    assert ring == "none", f"Rahmen um die angetippte Linie: {ring}"
     page.context.close()

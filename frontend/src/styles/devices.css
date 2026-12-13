@@ -94,8 +94,10 @@
   pointer-events: stroke;
   cursor: pointer;
 }
-.dm-wire-hit:focus-visible {
+.dm-wire-hit:focus {
   outline: none;
+}
+.dm-wire-hit:focus-visible {
   stroke: color-mix(in srgb, var(--ring) 55%, transparent);
 }
 .dm-kind-temperature { --dm-c: var(--dm-kind-temperature); }
