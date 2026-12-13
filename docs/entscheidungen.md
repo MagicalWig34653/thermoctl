@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-13 · Dongle-Max-Konzept auf `main`: Panel-Netz `/28`, Routing für ICMP belegt (Karten 71B7A377, 5EEFBAB1)
+
+Entscheidung: Das Konzept (`konzept-dongle-max.md`, vorher nur auf dem Branch `docs/dongle-max-konzept`, PR #17
+geschlossen) liegt auf `main`. Strecke Gateway–Dongle `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/28` (Linos
+Vorgabe vom 5.12. abends), Technikerfenster `T.2` für den Dongle und `T.16/28` für die Panels. Routing vom AP ist für
+ICMP gesehen; Messung M4 prüft nur noch TCP (MQTT, HTTP) und die Firewall des Gateways.
+Grund: Wand-Panel-Konzept und Fleet-Spezifikation 19.3 verwiesen auf einen Messplan, den es nur auf einem Branch gab,
+und führten das Panel-Netz noch als `/16`. Das alte Hardware-Konzept bleibt als überholt stehen und wird nicht mehr
+ergänzt. Offen: WireGuard am Dongle direkt an Fleet (Option) gegen das Technikerfenster abwägen.
+
 ## 2026-12-13 · Anschlusspunkte am Touch: erst vergrößern, dann verbinden (Karte 361BEAD1)
 
 Entscheidung: Am Touch haben Anschlüsse auf dem Bildschirm mindestens 24 px (`portHitSize`); mit der Maus
