@@ -1,4 +1,4 @@
-"""Wochenplan am Handy: Der Link „Zeit per Formular anlegen“ steht direkt unter dem Plan."""
+"""Wochenplan am Handy: „Neue Zeit anlegen“ steht unmittelbar unter dem Raster."""
 
 from __future__ import annotations
 
@@ -42,6 +42,11 @@ def test_form_link_is_visible_on_a_phone_without_scrolling_far_and_focuses_the_f
     # Sichtbar innerhalb von höchstens anderthalb Bildschirmhöhen, nicht erst ~1500 px tiefer.
     top = link.evaluate("el => el.getBoundingClientRect().top + window.scrollY")
     assert top < 1.5 * PHONE["height"], f"Link liegt bei {top}px"
+    grid_bottom = admin_page.get_by_test_id("week-grid").evaluate(
+        "el => el.getBoundingClientRect().bottom + window.scrollY"
+    )
+    assert 0 <= top - grid_bottom <= 24, f"{top - grid_bottom}px zwischen Raster und Einstieg"
+    expect(link).to_have_text("Neue Zeit anlegen")
     _shot(admin_page, "handy-plan.png")
     link.scroll_into_view_if_needed()
     _shot(admin_page, "handy-link.png")
@@ -69,11 +74,11 @@ def test_form_link_on_desktop(admin_page: Page, live_server: LiveServer) -> None
 def test_form_link_is_legible_in_light_and_dark(
     admin_page: Page, live_server: LiveServer, scheme: str
 ) -> None:
-    """Der Link steht in Akzentfarbe; im Dunkeln lag Türkis auf fast Schwarz bei 3,6:1."""
+    """Der Einstieg muss hell wie dunkel lesbar sein."""
     admin_page.emulate_media(color_scheme=scheme)  # type: ignore[arg-type]
     admin_page.set_viewport_size(PHONE)
     _open_plan(admin_page, live_server, f"Kontrast-Raum {scheme}")
     link = admin_page.get_by_test_id("new-time-jump")
     expect(link).to_be_visible()
     ratio = link.evaluate(TEXT_CONTRAST)
-    assert ratio >= 4.5, f"Link „Zeit per Formular anlegen“ ({scheme}): {ratio:.2f}:1"
+    assert ratio >= 4.5, f"Einstieg „Neue Zeit anlegen“ ({scheme}): {ratio:.2f}:1"

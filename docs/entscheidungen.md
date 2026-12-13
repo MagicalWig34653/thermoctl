@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-13 · Anschlusspunkte am Touch: erst vergrößern, dann verbinden (Karte 361BEAD1)
+
+Entscheidung: Am Touch haben Anschlüsse auf dem Bildschirm mindestens 24 px (`portHitSize`); mit der Maus
+bleiben die Flächen zeilenhoch (sonst träfe ein Klick verkleinert den Nachbarn, bei 70 % also 22 px). Liegen die Zeilen enger
+(Maßstab unter 75 %), vergrößert ein Antippen mit Finger oder Stift nur und verbindet nicht; die
+Vergrößerung wird nicht gespeichert. Seltene Werkzeuge stehen am Handy hinter „Mehr“. Verworfen: höhere
+Zeilen auf schmalen Bildschirmen (gemerkte Positionen gelten für Handy und PC und würden sich
+überdecken) und eine Startansicht mit 75 % (die Raumspalte wäre abgeschnitten, Karte 174EAAEE).
+Grund: Bei 45 % sind die Zeilen 14 px hoch; größere Flächen allein würden einander überlappen.
+
 ## 2026-12-12 · Ohne ADDON_TOKEN wird „Add-on mitziehen“ rot
 
 Entscheidung (Karte DCF8D59D): Ein scharfer Lauf ohne das Secret endet mit Fehler und nennt den Handweg;

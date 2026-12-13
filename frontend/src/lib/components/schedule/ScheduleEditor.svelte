@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Redo2, Undo2 } from '@lucide/svelte';
+  import { Plus, Redo2, Undo2 } from '@lucide/svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
@@ -168,23 +168,21 @@
         onhistory={history}
       />
 
+      {#if plan.can_edit}
+        <Button
+          variant="outline"
+          class="mt-3 min-h-11"
+          data-testid="new-time-jump"
+          onclick={() => jumpToNewTimeForm((id) => document.getElementById(id))}
+        >
+          <Plus size={16} aria-hidden="true" />Neue Zeit anlegen
+        </Button>
+      {/if}
+
       <div class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span>Der Plan ist ein Ring: Jeder Zeitbereich gilt bis zum nächsten.</span>
         <span role="status" aria-live="polite" data-testid="status">{editor.busy ? 'Wird gespeichert …' : editor.status}</span>
       </div>
-      {#if plan.can_edit}
-        <p class="mt-2 mb-0 text-sm">
-          <button
-            type="button"
-            class="min-h-11 rounded-md px-1 text-brand-ink underline underline-offset-4"
-            data-testid="new-time-jump"
-            onclick={() => jumpToNewTimeForm((id) => document.getElementById(id))}
-          >
-            Zeit per Formular anlegen
-          </button>
-          <span class="text-muted-foreground">– statt zu ziehen, mit Tag und Uhrzeit.</span>
-        </p>
-      {/if}
       <p class="mt-2 mb-0 text-xs text-muted-foreground" data-testid="tz-hint">
         Zeiten gelten in der Ortszeit der Anlage ({zoneLabel(plan.timezone)}). Bei der Umstellung auf Sommer- oder Winterzeit
         ordnet der Server die Schaltzeiten zu.

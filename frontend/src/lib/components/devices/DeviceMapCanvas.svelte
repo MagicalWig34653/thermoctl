@@ -5,8 +5,8 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import type { MapActions } from '$lib/devices/map-actions.svelte';
   import {
-    HEAD_H, MAX_ZOOM, MIN_ZOOM, NODE_W, ROW_H, anchors, autoLayout, bounds, clampZoom, columnHeightFor, curvePath, fitView,
-    foldAll, matchesSearch, nodeHeight, nodeRects, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
+    HEAD_H, MAX_ZOOM, MIN_ZOOM, NODE_W, ROW_H, TAP_ZOOM, anchors, autoLayout, bounds, clampZoom, columnHeightFor, curvePath, fitView,
+    foldAll, matchesSearch, nodeHeight, nodeRects, portHitSize, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
     type Placement, type Point, type View,
   } from '$lib/devices/geometry';
   import { drawnLines, nodeDeviceId, portIndex, portLabel, rejectionReason, valvesOfDevice, zoneName } from '$lib/devices/map-logic';
@@ -32,6 +32,7 @@
   let unsent = false; // lokale Änderungen, die der Server noch nicht bestätigt hat
   let syncState = $state<SyncState>({ status: 'idle', source: null, hasDefault: false, mayDefault: false, message: null });
   let confirm = $state<'default' | 'remove' | null>(null);
+  let more = $state(false); // Handy: selten gebrauchte Werkzeuge aufgeklappt
   const sync = new LayoutSync({
     get client() {
       return client;
@@ -173,7 +174,7 @@
 
   // -- Zeigerbedienung ---------------------------------------------------------------------
   type Mode =
-    | { kind: 'pan'; id: number; sx: number; sy: number; start: View }
+    | { kind: 'pan'; id: number; sx: number; sy: number; start: View; zoomTo?: string }
     | { kind: 'pinch'; start: View; d0: number; c0: Point }
     | { kind: 'node'; id: number; node: string; sx: number; sy: number; origin: Point; moved: boolean }
     | { kind: 'wire'; id: number; from: string; sx: number; sy: number; moved: boolean };
@@ -225,6 +226,13 @@
     if (port) {
       const el = port as HTMLButtonElement;
       if (el.disabled) return;
+      // Übersicht am Touch: Zeilen liegen enger als eine Fingerkuppe. Antippen vergrößert erst,
+      // Wischen verschiebt wie auf dem Hintergrund -- verbunden wird nur vergrößert.
+      if (e.pointerType !== 'mouse' && view.k < TAP_ZOOM) {
+        mode = { kind: 'pan', id: e.pointerId, sx: p.x, sy: p.y, start: view, zoomTo: port.dataset.port! };
+        surface!.setPointerCapture(e.pointerId);
+        return;
+      }
       mode = { kind: 'wire', id: e.pointerId, from: port.dataset.port!, sx: p.x, sy: p.y, moved: false };
       surface!.setPointerCapture(e.pointerId);
       return;
@@ -254,6 +262,10 @@
     const dx = p.x - mode.sx;
     const dy = p.y - mode.sy;
     if (mode.kind === 'pan') {
+      if (mode.zoomTo) {
+        if (Math.hypot(dx, dy) < 6) return;
+        mode.zoomTo = undefined;
+      }
       userView = true;
       view = { ...mode.start, x: mode.start.x + dx, y: mode.start.y + dy };
     } else if (mode.kind === 'node') {
@@ -290,6 +302,10 @@
     mode = null;
     panning = false;
     dragging = null;
+    if (current.kind === 'pan' && current.zoomTo) {
+      zoomToPort(current.zoomTo); // nur ein Blick, keine gespeicherte Anordnung
+      return;
+    }
     if (current.kind === 'pan' || current.kind === 'node') {
       persist();
       return;
@@ -390,6 +406,13 @@
     view = zoomAround(view, { x: size.w / 2, y: size.h / 2 }, factor);
     persist();
   }
+  /** Vergrößert auf `TAP_ZOOM` und rückt den Anschluss in die Mitte der Karte. */
+  function zoomToPort(id: string) {
+    const at = anchorOf[id];
+    if (!at) return;
+    userView = true;
+    view = { k: TAP_ZOOM, x: size.w / 2 - at.x * TAP_ZOOM, y: size.h / 2 - at.y * TAP_ZOOM };
+  }
   function fitNow() {
     userView = false;
     fitAll = true;
@@ -483,7 +506,11 @@
       <Button variant="outline" size="icon" aria-label="Karte vergrößern" disabled={view.k >= MAX_ZOOM} onclick={() => zoomBy(1.25)}><Plus size={16} aria-hidden="true" /></Button>
       <Button variant="outline" class="max-sm:size-10 max-sm:px-0" aria-label="Einpassen" title="Alles einpassen" onclick={fitNow}><Maximize size={16} aria-hidden="true" /><span class="max-sm:sr-only">Einpassen</span></Button>
       <Button variant="outline" class="max-sm:size-10 max-sm:px-0" aria-label="Automatisch anordnen" title="Ordnet die Karten neu an und merkt sich das als Ihre Anordnung." onclick={arrange}><RotateCcw size={16} aria-hidden="true" /><span class="max-sm:sr-only">Automatisch anordnen</span></Button>
+      <Button variant="outline" class="min-h-10 sm:hidden" data-testid="map-more" aria-expanded={more} aria-controls="dm-more" onclick={() => (more = !more)}>
+        {more ? 'Weniger' : 'Mehr'}
+      </Button>
     </div>
+    <div id="dm-more" class={more ? 'contents' : 'contents max-sm:hidden'}>
     <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Karten ein- und ausklappen">
       <Button variant="outline" class="min-h-10" data-testid="fold-collapse" onclick={() => foldEverything(true)}>Alle einklappen</Button>
       <Button variant="outline" class="min-h-10" data-testid="fold-expand" onclick={() => foldEverything(false)}>Alle ausklappen</Button>
@@ -509,6 +536,7 @@
       <input type="checkbox" class="size-4" checked={technical} onchange={(e) => setTechnical(e.currentTarget.checked)} />
       technische Werte zeigen
     </label>
+    </div>
   </div>
 
   <p class="m-0 text-sm text-muted-foreground" role="status" data-testid="layout-status" data-state={syncState.status} data-source={syncState.source ?? ''}>
@@ -533,6 +561,7 @@
       <span class={kindClass(code)}><i></i>{label}</span>
     {/each}
     <span>Ausgang rechts (voller Punkt) → Eingang links (hohler Punkt)</span>
+    {#if editable}<span class="hidden pointer-coarse:inline">In der Übersicht: Punkt antippen vergrößert, dann verbinden.</span>{/if}
   </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -549,7 +578,7 @@
     onpointerup={onSurfaceUp}
     onpointercancel={onCancel}
   >
-    <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
+    <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`} style:--dm-port-hit={`${portHitSize(view.k)}px`}>
       <svg class="dm-wires" aria-hidden="false" role="group" aria-label="Verbindungen">
         {#each lines as line (line.id)}
           {@const a = anchorOf[line.out]}
