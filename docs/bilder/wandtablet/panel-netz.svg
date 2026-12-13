@@ -5,7 +5,7 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
     </marker>
   </defs>
-  <text x="20" y="30" font-size="17" font-weight="bold" fill="#222">Pilotaufbau (5.12.2026): Panels im WLAN des Dongle Max, Zigbee über Ethernet</text>
+  <text x="20" y="30" font-size="17" font-weight="bold" fill="#222">Pilotaufbau (Stand 13.12.2026): Panels im WLAN des Dongle Max, Zigbee über Ethernet</text>
 
   <!-- Wand-Panels -->
   <rect x="20" y="70" width="170" height="120" rx="10" fill="#fdf1e6" stroke="#b5651d" stroke-width="2"/>
@@ -20,7 +20,7 @@
   <text x="244" y="118" text-anchor="middle" font-size="11" fill="#b5651d">Dongle-WLAN</text>
   <text x="244" y="150" text-anchor="middle" font-size="11" fill="#b5651d">2,4 GHz, Klasse B,</text>
   <text x="244" y="164" text-anchor="middle" font-size="11" fill="#b5651d">ein Passwort</text>
-  <text x="244" y="178" text-anchor="middle" font-size="11" fill="#b5651d">Ziel 172.20/16</text>
+  <text x="244" y="178" text-anchor="middle" font-size="11" fill="#b5651d">Ziel 172.20.0.0/28</text>
 
   <!-- Dongle -->
   <rect x="300" y="60" width="230" height="200" rx="12" fill="#f4f6f8" stroke="#6b7680" stroke-width="2"/>
