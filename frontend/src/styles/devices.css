@@ -232,6 +232,13 @@
   color: var(--muted-foreground);
   font-style: italic;
 }
+/* Größere Trefferfläche nur für den Finger: Dort vergrößert ein Antippen in der Übersicht erst.
+   Die Maus verbindet sofort, ihre Flächen dürfen die Nachbarzeile nicht überdecken. */
+@media (pointer: coarse) {
+  .dm-world {
+    --dm-port-size: var(--dm-port-hit);
+  }
+}
 .dm-port {
   position: absolute;
   /* Mitte bleibt die Zeilenmitte, auch wenn die Fläche beim Herauszoomen wächst. */

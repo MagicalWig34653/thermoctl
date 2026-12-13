@@ -578,7 +578,7 @@
     onpointerup={onSurfaceUp}
     onpointercancel={onCancel}
   >
-    <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`} style:--dm-port-size={`${portHitSize(view.k)}px`}>
+    <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`} style:--dm-port-hit={`${portHitSize(view.k)}px`}>
       <svg class="dm-wires" aria-hidden="false" role="group" aria-label="Verbindungen">
         {#each lines as line (line.id)}
           {@const a = anchorOf[line.out]}

@@ -4,7 +4,7 @@ Letzte Aktualisierung: 2026-12-13. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **UX-Restpunkte Handy (Karten D7CFA93F, 9FE0676D, 361BEAD1):** „Neue Zeit anlegen“ steht als Knopf
   unmittelbar unter dem Wochenraster (springt wie bisher zum Formular). Deaktivierte Primärknöpfe haben
-  mindestens 4,5:1. Gerätekarte: Anschlüsse mindestens 24 px, unter 75 % vergrößert ein Antippen erst
+  mindestens 4,5:1. Gerätekarte: Anschlüsse am Touch mindestens 24 px (Maus unverändert), unter 75 % vergrößert ein Antippen erst
   (nicht gespeichert), am Handy stehen Einklappen, Anordnung und „technische Werte“ hinter „Mehr“.
   Browsertests (nur lokal) `test_device_map_touch.py`, `test_schedule_form_jump.py`,
   `test_disabled_button_contrast.py`; Bilder `docs/ux/bilder/ux-rest-*.png`. Offen: sechs Tests in

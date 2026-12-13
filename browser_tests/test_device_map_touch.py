@@ -52,7 +52,7 @@ def _open(browser: Browser, server: LiveServer, width: int, theme: str) -> Page:
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
-@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("width", [390])
 def test_ports_are_at_least_24px(
     browser: Browser, demo_server: LiveServer, width: int, theme: str
 ) -> None:
@@ -101,4 +101,19 @@ def test_all_tools_visible_on_desktop(browser: Browser, demo_server: LiveServer)
     expect(page.get_by_test_id("map-more")).to_be_hidden()
     expect(page.get_by_test_id("fold-collapse")).to_be_visible()
     expect(page.get_by_test_id("layout-reset")).to_be_visible()
+    page.context.close()
+
+
+def test_mouse_hit_areas_never_overlap(browser: Browser, demo_server: LiveServer) -> None:
+    """Mit der Maus verbindet ein Klick sofort: Flächen benachbarter Anschlüsse dürfen sich
+    auch verkleinert nicht überdecken, sonst trifft man die Nachbarzeile."""
+    page = _open(browser, demo_server, 1280, "light")
+    for _ in range(2):
+        page.get_by_role("button", name="Karte verkleinern").click()
+    overlaps = page.evaluate("""() => {
+      const r = [...document.querySelectorAll('.dm-port')].map((e) => e.getBoundingClientRect());
+      return r.filter((a, i) => r.slice(i + 1).some((b) => a.left < b.right - 0.5
+        && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)).length;
+    }""")
+    assert overlaps == 0, f"{overlaps} Anschlüsse überdecken einen Nachbarn"
     page.context.close()

@@ -4,7 +4,8 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
 ## 2026-12-13 · Anschlusspunkte am Touch: erst vergrößern, dann verbinden (Karte 361BEAD1)
 
-Entscheidung: Anschlüsse haben auf dem Bildschirm mindestens 24 px (`portHitSize`). Liegen die Zeilen enger
+Entscheidung: Am Touch haben Anschlüsse auf dem Bildschirm mindestens 24 px (`portHitSize`); mit der Maus
+bleiben die Flächen zeilenhoch (sonst träfe ein Klick verkleinert den Nachbarn, bei 70 % also 22 px). Liegen die Zeilen enger
 (Maßstab unter 75 %), vergrößert ein Antippen mit Finger oder Stift nur und verbindet nicht; die
 Vergrößerung wird nicht gespeichert. Seltene Werkzeuge stehen am Handy hinter „Mehr“. Verworfen: höhere
 Zeilen auf schmalen Bildschirmen (gemerkte Positionen gelten für Handy und PC und würden sich
