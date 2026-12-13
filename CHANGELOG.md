@@ -11,6 +11,10 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Gerätekarte am Handy:** Die Karte liegt ganz im ersten Bildschirm, Suche und Legende stehen hinter „Mehr“.
+  „Einklappen“, Verschiebegriff und Verbindungslinien sind mindestens 24 px groß; Wischen auf einer Linie
+  verschiebt die Karte.
+
 ---
 
 ## 0.33.0 — 2026-12-12

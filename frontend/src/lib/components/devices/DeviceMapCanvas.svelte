@@ -27,6 +27,8 @@
   let size = $state({ w: 0, h: 0 });
   let ready = $state(false);
   let surface: HTMLDivElement | undefined = $state();
+  let root: HTMLDivElement | undefined = $state();
+  let panel: HTMLDivElement | undefined = $state();
   let prefsLoaded = false;
   let touched = false; // vor der Antwort des Servers schon etwas geändert: dann gilt die eigene Änderung
   let unsent = false; // lokale Änderungen, die der Server noch nicht bestätigt hat
@@ -143,6 +145,13 @@
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    // Am Handy reicht die Karte bis zum unteren Rand des ersten Bildschirms (`devices.css`).
+    // Beobachtet wird die ganze Ansicht: Auch eine Zeile über der Karte verschiebt sie.
+    // Aufgeklappt („Mehr“) bleibt die Höhe stehen, sonst schrumpfte die Karte.
+    const fill = new ResizeObserver(() => {
+      if (!more) el.style.setProperty('--dm-top', `${el.getBoundingClientRect().top + window.scrollY}px`);
+    });
+    fill.observe(root!);
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = el.getBoundingClientRect();
@@ -154,6 +163,7 @@
     el.addEventListener('wheel', wheel, { passive: false });
     return () => {
       observer.disconnect();
+      fill.disconnect();
       el.removeEventListener('wheel', wheel);
     };
   });
@@ -174,7 +184,7 @@
 
   // -- Zeigerbedienung ---------------------------------------------------------------------
   type Mode =
-    | { kind: 'pan'; id: number; sx: number; sy: number; start: View; zoomTo?: string }
+    | { kind: 'pan'; id: number; sx: number; sy: number; start: View; tap?: () => void } // tap: nicht gewischt
     | { kind: 'pinch'; start: View; d0: number; c0: Point }
     | { kind: 'node'; id: number; node: string; sx: number; sy: number; origin: Point; moved: boolean }
     | { kind: 'wire'; id: number; from: string; sx: number; sy: number; moved: boolean };
@@ -196,12 +206,22 @@
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
+  function select(id: string) {
+    selectedLine = id;
+    confirmDisconnect = false;
+  }
+  // Die Karte füllt am Handy den Bildschirm, die Auswahl darunter wäre sonst unsichtbar.
+  $effect(() => {
+    panel?.scrollIntoView({ block: 'nearest' });
+  });
+
   function onSurfaceDown(e: PointerEvent) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const target = e.target as Element;
     const grip = target.closest<HTMLElement>('[data-grip]');
     const port = target.closest<HTMLElement>('[data-port]');
-    const interactive = target.closest('.dm-collapse, .dm-wire-hit, .dm-hud-notice');
+    const wire = target.closest<SVGElement>('.dm-wire-hit');
+    const interactive = target.closest('.dm-collapse, .dm-hud-notice') ?? (e.pointerType === 'mouse' ? wire : null);
     const p = local(e);
     // Zwei Finger bedeuten immer Zoomen, auch wenn einer auf einer Schaltfläche oder Linie liegt.
     if (e.pointerType === 'touch') {
@@ -217,6 +237,13 @@
       }
     }
     if (interactive) return;
+    if (wire) {
+      // Am Touch sind die Linien breit: Antippen wählt, Wischen verschiebt trotzdem die Karte.
+      const id = wire.dataset.line!;
+      mode = { kind: 'pan', id: e.pointerId, sx: p.x, sy: p.y, start: view, tap: () => select(id) };
+      surface!.setPointerCapture(e.pointerId);
+      return;
+    }
     if (grip && !port) {
       const id = grip.dataset.grip!;
       mode = { kind: 'node', id: e.pointerId, node: id, sx: p.x, sy: p.y, origin: placement[id], moved: false };
@@ -229,7 +256,8 @@
       // Übersicht am Touch: Zeilen liegen enger als eine Fingerkuppe. Antippen vergrößert erst,
       // Wischen verschiebt wie auf dem Hintergrund -- verbunden wird nur vergrößert.
       if (e.pointerType !== 'mouse' && view.k < TAP_ZOOM) {
-        mode = { kind: 'pan', id: e.pointerId, sx: p.x, sy: p.y, start: view, zoomTo: port.dataset.port! };
+        const to = port.dataset.port!;
+        mode = { kind: 'pan', id: e.pointerId, sx: p.x, sy: p.y, start: view, tap: () => zoomToPort(to) };
         surface!.setPointerCapture(e.pointerId);
         return;
       }
@@ -262,9 +290,9 @@
     const dx = p.x - mode.sx;
     const dy = p.y - mode.sy;
     if (mode.kind === 'pan') {
-      if (mode.zoomTo) {
+      if (mode.tap) {
         if (Math.hypot(dx, dy) < 6) return;
-        mode.zoomTo = undefined;
+        mode.tap = undefined;
       }
       userView = true;
       view = { ...mode.start, x: mode.start.x + dx, y: mode.start.y + dy };
@@ -302,8 +330,8 @@
     mode = null;
     panning = false;
     dragging = null;
-    if (current.kind === 'pan' && current.zoomTo) {
-      zoomToPort(current.zoomTo); // nur ein Blick, keine gespeicherte Anordnung
+    if (current.kind === 'pan' && current.tap) {
+      current.tap(); // nur ein Blick oder eine Auswahl, keine gespeicherte Anordnung
       return;
     }
     if (current.kind === 'pan' || current.kind === 'node') {
@@ -490,13 +518,13 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-<div class="grid grid-cols-[minmax(0,1fr)] gap-3" data-testid="device-map">
+<div class="grid grid-cols-[minmax(0,1fr)] gap-3" data-testid="device-map" bind:this={root}>
   <div class="dm-toolbar">
     <label class="sr-only" for="dm-search">Gerätekarte durchsuchen</label>
     <input
       id="dm-search"
       type="search"
-      class="h-10 min-w-48 flex-1 rounded-lg border bg-background px-3 sm:max-w-xs"
+      class={['h-10 min-w-48 flex-1 rounded-lg border bg-background px-3 sm:max-w-xs', !more && !query && 'max-sm:hidden']}
       placeholder="Gerät oder Raum suchen …"
       bind:value={query}
     />
@@ -556,12 +584,11 @@
     </Notice>
   {/if}
 
-  <div class="dm-legend max-sm:text-xs" aria-label="Legende">
+  <div class={['dm-legend max-sm:text-xs', !more && 'max-sm:hidden!']} aria-label="Legende">
     {#each kindLegend as [code, label] (code)}
       <span class={kindClass(code)}><i></i>{label}</span>
     {/each}
     <span>Ausgang rechts (voller Punkt) → Eingang links (hohler Punkt)</span>
-    {#if editable}<span class="hidden pointer-coarse:inline">In der Übersicht: Punkt antippen vergrößert, dann verbinden.</span>{/if}
   </div>
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -593,9 +620,10 @@
                 tabindex="0"
                 aria-label={`Verbindung ${line.title}`}
                 aria-pressed={selectedLine === line.id}
+                data-line={line.id}
                 d={curvePath(a, b)}
-                onclick={() => { selectedLine = line.id; confirmDisconnect = false; }}
-                onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectedLine = line.id; confirmDisconnect = false; } }}
+                onclick={() => select(line.id)}
+                onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(line.id); } }}
               ><title>{line.title}</title></path>
             </g>
           {/if}
@@ -685,11 +713,12 @@
       <div class="dm-hud-status" role="status" aria-live="polite" data-testid="map-status">
         {#if originPort}
           <strong>{originPort.label}</strong> gewählt.
-          {#if hoverReason}<span class="text-destructive">Passt nicht: {hoverReason}</span>{:else}Zweiten Anschluss wählen oder ziehen. Esc bricht ab.{/if}
+          {#if hoverReason}<span class="text-destructive">Passt nicht: {hoverReason}</span>{:else}<span class="pointer-coarse:hidden">Zweiten Anschluss wählen oder ziehen. Esc bricht ab.</span><span class="hidden pointer-coarse:inline">Zweiten Punkt antippen; erneut antippen bricht ab.</span>{/if}
         {:else if !editable}
           Nur Ansicht: Für das Verbinden fehlt die Berechtigung.
         {:else}
-          Zum Verbinden einen Anschluss ziehen oder nacheinander zwei Anschlüsse wählen.
+          <span class="pointer-coarse:hidden">Zum Verbinden einen Anschluss ziehen oder nacheinander zwei Anschlüsse wählen.</span>
+          <span class="hidden pointer-coarse:inline">{view.k < TAP_ZOOM ? 'Punkt antippen: erst vergrößern, dann verbinden.' : 'Zum Verbinden nacheinander zwei Punkte antippen.'}</span>
         {/if}
       </div>
     </div>
@@ -701,7 +730,7 @@
   </div>
 
   {#if selected}
-    <div class="grid gap-2 rounded-xl border bg-card p-3 sm:flex sm:items-center sm:justify-between" data-testid="line-panel">
+    <div class="grid gap-2 rounded-xl border bg-card p-3 sm:flex sm:items-center sm:justify-between" data-testid="line-panel" bind:this={panel}>
       <div class="min-w-0">
         <p class="m-0 font-medium">{selected.title}</p>
         {#if selected.display_status}
