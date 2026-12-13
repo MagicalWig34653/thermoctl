@@ -12,8 +12,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 ## Unveröffentlicht
 
 - **Gerätekarte am Handy:** Die Karte liegt ganz im ersten Bildschirm, Suche und Legende stehen hinter „Mehr“.
-  „Einklappen“, Verschiebegriff und Verbindungslinien sind mindestens 24 px groß; Wischen auf einer Linie
-  verschiebt die Karte.
+  „Einklappen“, Verschiebegriff und Verbindungslinien sind in jedem Maßstab mindestens 24 px groß.
+  Anschlusspunkte sind es ab 45 %; verkleinert vergrößert ein Antippen zuerst. Wischen auf einer Linie
+  verschiebt die Karte. Der Bedienhinweis steht unter der Karte.
 
 ---
 

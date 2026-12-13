@@ -43,7 +43,29 @@
 /* Handy: Die ganze Zeichenfläche liegt im ersten Bildschirm; `--dm-top` misst die Komponente. */
 @media (max-width: 639px) {
   .dm-surface {
-    height: clamp(320px, calc(100dvh - var(--dm-top, 280px) - 8px), 800px);
+    /* 3.75rem: der Hinweis unter der Karte (3rem) samt Abständen. */
+    height: clamp(300px, calc(100dvh - var(--dm-top, 280px) - 3.75rem), 800px);
+  }
+  /* Der Hinweis steht unter der Karte, nicht über ihren letzten Zeilen. Feste Höhe: Beim Wechsel
+     des Texts darf sich nichts unter dem Finger bewegen. Meldungen schweben weiter darüber. */
+  .dm-frame .dm-hud {
+    position: static;
+    margin-top: 4px;
+  }
+  .dm-frame .dm-hud-status {
+    align-self: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    column-gap: 0.25em;
+    height: 3rem;
+    overflow: hidden;
+  }
+  .dm-frame .dm-hud-notice {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: calc(3rem + 12px);
   }
 }
 .dm-surface[data-panning='true'] {
@@ -246,19 +268,27 @@
   .dm-world {
     --dm-port-size: var(--dm-port-hit);
   }
-  /* Auch Linien, Griff und „Einklappen“ sind auf dem Bildschirm mindestens 24 px groß. */
+  /* Linien, Griff und „Einklappen“ sind in jedem Maßstab auf dem Bildschirm mindestens 24 px groß.
+     Griff und „Einklappen“ wachsen nach oben, nicht in die erste Anschlusszeile. */
   .dm-world .dm-wire-hit {
-    stroke-width: var(--dm-port-hit);
+    stroke-width: var(--dm-chrome-hit);
+  }
+  /* Wo sich die Flächen verkleinert überdecken, gewinnt der Anschluss: Sein Antippen vergrößert nur. */
+  .dm-world .dm-port {
+    z-index: 1;
+  }
+  .dm-world .dm-grip,
+  .dm-world .dm-collapse {
+    align-self: flex-start;
+    height: max(calc(var(--dm-head-h) - 8px), var(--dm-chrome-hit));
+    margin-top: calc(var(--dm-head-h) - 8px - max(calc(var(--dm-head-h) - 8px), var(--dm-chrome-hit)));
   }
   .dm-world .dm-grip {
-    min-height: var(--dm-port-hit);
+    justify-content: flex-end;
+    padding-bottom: 2px;
   }
   .dm-world .dm-collapse {
-    flex-basis: max(44px, var(--dm-port-hit));
-    height: var(--dm-port-hit);
-    align-self: flex-start;
-    /* Wächst nach oben in den Abstand zum Nachbarn, nicht in die erste Anschlusszeile. */
-    margin-top: min(0px, calc(var(--dm-head-h) - var(--dm-port-hit) - 8px));
+    flex-basis: max(44px, var(--dm-chrome-hit));
   }
 }
 .dm-port {
@@ -358,6 +388,9 @@
 
 /* Meldungen und Hinweise liegen über der Fläche und verschieben das Layout nie: Während eines
    Ziehens darf sich nichts unter dem Zeiger bewegen. */
+.dm-frame {
+  position: relative;
+}
 .dm-hud {
   position: absolute;
   left: 8px;

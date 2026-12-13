@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-13 · Gerätekarte am Handy: Ausnahme von 24 px nur für Anschlüsse im verkleinerten Zustand (Karte 361BEAD1)
+
+Entscheidung (Brain, Nachforderung der Abnahme f-cbddf5c3): Verkleinert (unter 45 %, nach „Einpassen“ oder
+„Verkleinern“) dürfen Anschlusspunkte am Touch unter 24 px liegen (gemessen 19,2 px bei 36 %, 10,7 px bei
+20 %), weil ein Antippen dort erst vergrößert und nichts verbindet; „Liste“ ist die Alternative. „Einklappen“,
+Griff und Linien sind in jedem Maßstab mindestens 24 px groß. Ihre Flächen überdecken sich verkleinert;
+Anschlüsse liegen oben, und ein Wisch auf einem Griff verschiebt dort die Karte statt der Kachel.
+Grund: Mitwachsende Anschlüsse würden sich vollständig überlappen; das Antippen zum Vergrößern ist sicher.
+
 ## 2026-12-13 · Verweise auf das überholte Hardware-Konzept nur markiert (Karte 5EEFBAB1)
 
 Entscheidung: Verweise führen auf das Wohnungs-Gateway-Konzept in thermoctl-fleet. Wo `konzept-hardware.md`
@@ -14,8 +23,7 @@ Grund: Die PDF vom 5.12. nannte Beilagen als „nicht auf main“ und verlinkte 
 Entscheidung: Unter 640 px reicht die Zeichenfläche bis zum unteren Bildschirmrand (Oberkante wird
 gemessen, mindestens 320 px hoch); Suche und Legende stehen zusätzlich hinter „Mehr“. „Passt in den ersten
 Bildschirm“ meint die Fläche: Der Inhalt bleibt ab 45 % lesbar und wird gewischt, „Einpassen“ zeigt alles.
-Am Touch sind auch Linien, Griff und „Einklappen“ mindestens 24 px; ein Wischen auf einer Linie
-verschiebt, ein Antippen wählt. 44 px sind nicht erreichbar, ohne Nachbarzeilen zu überdecken.
+Am Touch wählt ein Antippen auf einer Linie, ein Wischen verschiebt (Größen: Eintrag oben). 44 px sind nicht erreichbar, ohne Nachbarzeilen zu überdecken.
 Grund: Alles auf einmal einzupassen wurde schon verworfen (Maßstab ca. 0,3, Karte 174EAAEE).
 
 ## 2026-12-13 · Dongle-Max-Konzept auf `main`: Panel-Netz `/28`, Routing für ICMP belegt (Karten 71B7A377, 5EEFBAB1)

@@ -273,7 +273,8 @@ untereinander.
 
 Am Handy vergrößert das Antippen eines Anschlusspunkts in der Übersicht zuerst die Karte; verbunden wird
 im vergrößerten Zustand. Die Karte reicht dort bis zum unteren Rand des ersten Bildschirms; Suche,
-Legende, Einklappen, Anordnung und „technische Werte“ stehen hinter „Mehr“. Eine Linie tippt man an, um sie
+Legende, Einklappen, Anordnung und „technische Werte“ stehen hinter „Mehr“. Nach „Einpassen“ oder „Verkleinern“ sind die Anschlusspunkte
+klein; ein Antippen vergrößert dann zuerst. Eine Linie tippt man an, um sie
 zu trennen (die Auswahl erscheint unter der Karte), Wischen verschiebt die Karte auch auf einer Linie. Wer
 lieber nicht in der Karte arbeitet, verbindet unter „Liste“.
 

@@ -6,7 +6,7 @@
   import type { MapActions } from '$lib/devices/map-actions.svelte';
   import {
     HEAD_H, MAX_ZOOM, MIN_ZOOM, NODE_W, ROW_H, TAP_ZOOM, anchors, autoLayout, bounds, clampZoom, columnHeightFor, curvePath, fitView,
-    foldAll, matchesSearch, nodeHeight, nodeRects, portHitSize, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
+    chromeHitSize, foldAll, MIN_READABLE_ZOOM, matchesSearch, nodeHeight, nodeRects, portHitSize, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
     type Placement, type Point, type View,
   } from '$lib/devices/geometry';
   import { drawnLines, nodeDeviceId, portIndex, portLabel, rejectionReason, valvesOfDevice, zoneName } from '$lib/devices/map-logic';
@@ -244,7 +244,8 @@
       surface!.setPointerCapture(e.pointerId);
       return;
     }
-    if (grip && !port) {
+    // Verkleinert überdecken die Griffe am Touch fast die ganze Karte: Wischen verschiebt dann die Karte.
+    if (grip && !port && (e.pointerType === 'mouse' || view.k >= MIN_READABLE_ZOOM)) {
       const id = grip.dataset.grip!;
       mode = { kind: 'node', id: e.pointerId, node: id, sx: p.x, sy: p.y, origin: placement[id], moved: false };
       surface!.setPointerCapture(e.pointerId);
@@ -591,117 +592,124 @@
     <span>Ausgang rechts (voller Punkt) → Eingang links (hohler Punkt)</span>
   </div>
 
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div
-    bind:this={surface}
-    class="dm-surface"
-    role="group"
-    aria-label="Gerätekarte"
-    data-testid="map-surface"
-    data-panning={panning}
-    data-ready={ready}
-    onpointerdown={onSurfaceDown}
-    onpointermove={onSurfaceMove}
-    onpointerup={onSurfaceUp}
-    onpointercancel={onCancel}
-  >
-    <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`} style:--dm-port-hit={`${portHitSize(view.k)}px`}>
-      <svg class="dm-wires" aria-hidden="false" role="group" aria-label="Verbindungen">
-        {#each lines as line (line.id)}
-          {@const a = anchorOf[line.out]}
-          {@const b = anchorOf[line.in]}
-          {#if a && b}
-            <g class={kindClass(line.kind)}>
-              <path class="dm-wire" data-testid="wire" data-line={line.id} data-out={line.out} data-in={line.in} data-selected={selectedLine === line.id} d={curvePath(a, b)} />
-              <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-              <path
-                class="dm-wire-hit"
-                role="button"
-                tabindex="0"
-                aria-label={`Verbindung ${line.title}`}
-                aria-pressed={selectedLine === line.id}
-                data-line={line.id}
-                d={curvePath(a, b)}
-                onclick={() => select(line.id)}
-                onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(line.id); } }}
-              ><title>{line.title}</title></path>
-            </g>
-          {/if}
-        {/each}
-        {#if draftPath && originPort}
-          <g class={kindClass(originPort.kind)}><path class="dm-wire" data-draft="true" data-testid="draft-wire" d={draftPath} /></g>
-        {/if}
-      </svg>
-
-      {#each shown as node (node.id)}
-        {@const at = placement[node.id]}
-        {@const list = visiblePorts(node, technical)}
-        {@const shut = collapsed.has(node.id)}
-        {@const valves = node.kind === 'device' ? valvesOfDevice(map, nodeDeviceId(node)) : []}
-        {#if at}
-          <section
-            class="dm-node"
-            data-testid="map-node"
-            data-node={node.id}
-            data-kind={node.kind}
-            style:left={`${at.x}px`}
-            style:top={`${at.y}px`}
-            style:height={`${nodeHeight(list.length, shut)}px`}
-            aria-label={node.name}
-          >
-            <div class="dm-node-body"></div>
-            <div class="dm-head">
-              <button type="button" class="dm-grip" data-grip={node.id} aria-label={`${node.name} verschieben (Pfeiltasten)`} onkeydown={(e) => nudge(e, node.id)}>
-                <span class="dm-title" title={node.name}>{node.name}</span>
-                <span class="dm-sub">
-                  {node.kind === 'zone' ? 'Raum' : 'Gerät'}{#each valves as v (v.assignment_id)} · {v.mode_label}{/each}
-                </span>
-              </button>
-              <button type="button" class="dm-collapse" aria-expanded={!shut} aria-label={`${node.name} ${shut ? 'ausklappen' : 'einklappen'}`} onclick={() => toggle(node.id)}>
-                {#if shut}<ChevronRight size={16} aria-hidden="true" />{:else}<ChevronDown size={16} aria-hidden="true" />{/if}
-              </button>
-            </div>
-            {#if !shut}
-              {#each list as port, i (port.id)}
-                {@const state = portState(port)}
-                <div class="dm-row" data-dir={port.direction} data-technical={port.technical} style:top={`${HEAD_H + i * ROW_H}px`}>
-                  <span class="dm-label" title={port.tooltip || port.label}>{portLabel(port, technical)}</span>
-                  <button
-                    type="button"
-                    class="dm-port {kindClass(port.kind)}"
-                    data-port={port.id}
-                    data-testid="port"
-                    data-dir={port.direction}
-                    data-technical={port.technical}
-                    data-state={state}
-                    disabled={!editable || port.technical}
-                    aria-label={`${port.direction === 'out' ? 'Ausgang' : 'Eingang'} ${port.label} von ${node.name}${port.technical ? ' (technisch)' : ''}${state === 'unfit' ? ' – passt nicht' : ''}`}
-                    aria-pressed={picked === port.id}
-                    title={portTitle(port)}
-                    onkeydown={(e) => onPortKey(e, port.id)}
-                    onpointerenter={() => (hover = port.id)}
-                    onpointerleave={() => (hover = null)}
-                    onfocus={() => (hover = port.id)}
-                    onblur={() => (hover = null)}
-                  ><span class="dm-dot"></span></button>
-                </div>
-              {/each}
+  <div class="dm-frame">
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      bind:this={surface}
+      class="dm-surface"
+      role="group"
+      aria-label="Gerätekarte"
+      data-testid="map-surface"
+      data-panning={panning}
+      data-ready={ready}
+      onpointerdown={onSurfaceDown}
+      onpointermove={onSurfaceMove}
+      onpointerup={onSurfaceUp}
+      onpointercancel={onCancel}
+    >
+      <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`} style:--dm-port-hit={`${portHitSize(view.k)}px`} style:--dm-chrome-hit={`${chromeHitSize(view.k)}px`}>
+        <svg class="dm-wires" aria-hidden="false" role="group" aria-label="Verbindungen">
+          {#each lines as line (line.id)}
+            {@const a = anchorOf[line.out]}
+            {@const b = anchorOf[line.in]}
+            {#if a && b}
+              <g class={kindClass(line.kind)}>
+                <path class="dm-wire" data-testid="wire" data-line={line.id} data-out={line.out} data-in={line.in} data-selected={selectedLine === line.id} d={curvePath(a, b)} />
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <path
+                  class="dm-wire-hit"
+                  role="button"
+                  tabindex="0"
+                  aria-label={`Verbindung ${line.title}`}
+                  aria-pressed={selectedLine === line.id}
+                  data-line={line.id}
+                  d={curvePath(a, b)}
+                  onclick={() => select(line.id)}
+                  onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(line.id); } }}
+                ><title>{line.title}</title></path>
+              </g>
             {/if}
-          </section>
-        {/if}
-      {/each}
-      <!-- Eine Linie zwischen zwei Kacheln derselben Spalte (etwa Fühler → Anzeige) läuft hinter
-           den Kacheln und wäre unsichtbar: dieselben Kurven noch einmal gestrichelt darüber,
-           ohne Zeiger und ohne Vorlesetext (die Linie selbst trägt beides). -->
-      <svg class="dm-wires dm-wires-over" aria-hidden="true">
-        {#each lines as line (line.id)}
-          {@const a = anchorOf[line.out]}
-          {@const b = anchorOf[line.in]}
-          {#if a && b}
-            <g class={kindClass(line.kind)}><path class="dm-wire-ghost" data-line={line.id} d={curvePath(a, b)} /></g>
+          {/each}
+          {#if draftPath && originPort}
+            <g class={kindClass(originPort.kind)}><path class="dm-wire" data-draft="true" data-testid="draft-wire" d={draftPath} /></g>
+          {/if}
+        </svg>
+
+        {#each shown as node (node.id)}
+          {@const at = placement[node.id]}
+          {@const list = visiblePorts(node, technical)}
+          {@const shut = collapsed.has(node.id)}
+          {@const valves = node.kind === 'device' ? valvesOfDevice(map, nodeDeviceId(node)) : []}
+          {#if at}
+            <section
+              class="dm-node"
+              data-testid="map-node"
+              data-node={node.id}
+              data-kind={node.kind}
+              style:left={`${at.x}px`}
+              style:top={`${at.y}px`}
+              style:height={`${nodeHeight(list.length, shut)}px`}
+              aria-label={node.name}
+            >
+              <div class="dm-node-body"></div>
+              <div class="dm-head">
+                <button type="button" class="dm-grip" data-grip={node.id} aria-label={`${node.name} verschieben (Pfeiltasten)`} onkeydown={(e) => nudge(e, node.id)}>
+                  <span class="dm-title" title={node.name}>{node.name}</span>
+                  <span class="dm-sub">
+                    {node.kind === 'zone' ? 'Raum' : 'Gerät'}{#each valves as v (v.assignment_id)} · {v.mode_label}{/each}
+                  </span>
+                </button>
+                <button type="button" class="dm-collapse" aria-expanded={!shut} aria-label={`${node.name} ${shut ? 'ausklappen' : 'einklappen'}`} onclick={() => toggle(node.id)}>
+                  {#if shut}<ChevronRight size={16} aria-hidden="true" />{:else}<ChevronDown size={16} aria-hidden="true" />{/if}
+                </button>
+              </div>
+              {#if !shut}
+                {#each list as port, i (port.id)}
+                  {@const state = portState(port)}
+                  <div class="dm-row" data-dir={port.direction} data-technical={port.technical} style:top={`${HEAD_H + i * ROW_H}px`}>
+                    <span class="dm-label" title={port.tooltip || port.label}>{portLabel(port, technical)}</span>
+                    <button
+                      type="button"
+                      class="dm-port {kindClass(port.kind)}"
+                      data-port={port.id}
+                      data-testid="port"
+                      data-dir={port.direction}
+                      data-technical={port.technical}
+                      data-state={state}
+                      disabled={!editable || port.technical}
+                      aria-label={`${port.direction === 'out' ? 'Ausgang' : 'Eingang'} ${port.label} von ${node.name}${port.technical ? ' (technisch)' : ''}${state === 'unfit' ? ' – passt nicht' : ''}`}
+                      aria-pressed={picked === port.id}
+                      title={portTitle(port)}
+                      onkeydown={(e) => onPortKey(e, port.id)}
+                      onpointerenter={() => (hover = port.id)}
+                      onpointerleave={() => (hover = null)}
+                      onfocus={() => (hover = port.id)}
+                      onblur={() => (hover = null)}
+                    ><span class="dm-dot"></span></button>
+                  </div>
+                {/each}
+              {/if}
+            </section>
           {/if}
         {/each}
-      </svg>
+        <!-- Eine Linie zwischen zwei Kacheln derselben Spalte (etwa Fühler → Anzeige) läuft hinter
+             den Kacheln und wäre unsichtbar: dieselben Kurven noch einmal gestrichelt darüber,
+             ohne Zeiger und ohne Vorlesetext (die Linie selbst trägt beides). -->
+        <svg class="dm-wires dm-wires-over" aria-hidden="true">
+          {#each lines as line (line.id)}
+            {@const a = anchorOf[line.out]}
+            {@const b = anchorOf[line.in]}
+            {#if a && b}
+              <g class={kindClass(line.kind)}><path class="dm-wire-ghost" data-line={line.id} d={curvePath(a, b)} /></g>
+            {/if}
+          {/each}
+        </svg>
+      </div>
+      {#if !ready}
+        <div class="dm-empty" role="status">Karte wird vorbereitet …</div>
+      {:else if !shown.length}
+        <div class="dm-empty">{map.nodes.length ? 'Keine Geräte oder Räume zur Suche gefunden.' : 'Es gibt noch keine Geräte oder Räume.'}</div>
+      {/if}
     </div>
     <div class="dm-hud">
       {#if actions.notice}
@@ -722,11 +730,6 @@
         {/if}
       </div>
     </div>
-    {#if !ready}
-      <div class="dm-empty" role="status">Karte wird vorbereitet …</div>
-    {:else if !shown.length}
-      <div class="dm-empty">{map.nodes.length ? 'Keine Geräte oder Räume zur Suche gefunden.' : 'Es gibt noch keine Geräte oder Räume.'}</div>
-    {/if}
   </div>
 
   {#if selected}
