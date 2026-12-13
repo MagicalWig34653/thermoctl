@@ -10,6 +10,7 @@ Letzte Aktualisierung: 2026-12-13. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Nachgezogen nach der Abnahme (13.12.2026): Verweise im Wand-Panel- und ESP32-Panel-Konzept zeigen auf das Dokument,
   das Schaubild trägt Datum, „NEU“-Markierung und Prüfhinweis; die PDF „NEUESTE-FASSUNG-…-r7“ an Karte 71B7A377
   (mit `/16`) ist überholt.
+  Runde 2: Verweise auf Messplan und Technikerzugang im Wand-Panel- und ESP32-Panel-Konzept zeigen auf `konzept-dongle-max.md`.
 - **UX-Restpunkte Handy (Karten D7CFA93F, 9FE0676D, 361BEAD1):** „Neue Zeit anlegen“ steht als Knopf
   unmittelbar unter dem Wochenraster (springt wie bisher zum Formular). Deaktivierte Primärknöpfe haben
   mindestens 4,5:1. Gerätekarte: Anschlüsse am Touch mindestens 24 px (Maus unverändert), unter 75 % vergrößert ein Antippen erst

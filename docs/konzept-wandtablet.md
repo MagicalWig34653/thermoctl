@@ -29,7 +29,7 @@ Planungsstand 5.12.2026, Fassung 4b (Karte 5E4E7658). **Fassung 4b** setzt die N
 | --- | --- | --- |
 | Access Point und Mieter-WLAN auf einem Funkchip gleichzeitig | Der Broadcom-Chip der Compute Modules (CYW43455) unterstützt einen virtuellen AP neben dem Client, aber nur auf demselben Kanal, den der Mieter-Router bestimmt. Ein Bericht beschreibt Firmware-Abstürze im gleichzeitigen Betrieb unter Raspberry Pi OS Trixie. | Deshalb war in Fassung 3 ein zweiter USB-WLAN-Stick vorgesehen. Mit dem Dongle-AP ist das CM5-WLAN **nur Client**, die Frage entfällt. |
 | **ESP32-Panels sind 2,4-GHz-Geräte** | Der ESP32 hat nur einen 2,4-GHz-Funkteil. Ein 5-GHz-Access-Point ist für sie unsichtbar. | Der Dongle-AP funkt auf 2,4 GHz, wie die Panels. |
-| 2,4 GHz mit Zigbee | WLAN-AP und Zigbee teilen das Band. Hängt der Dongle am Ethernet, wählt er laut SONOFF seinen WLAN-Kanal selbst so, dass er dem Zigbee-Kanal ausweicht („Channel Energy Scan“). | Zigbee-Kanal 25 oder 26 bleibt; ob der Dongle dazu passend wählt und Zigbee unter AP-Last stabil bleibt, misst M7 im Pilot (Messplan des Gateway-Konzepts). |
+| 2,4 GHz mit Zigbee | WLAN-AP und Zigbee teilen das Band. Hängt der Dongle am Ethernet, wählt er laut SONOFF seinen WLAN-Kanal selbst so, dass er dem Zigbee-Kanal ausweicht („Channel Energy Scan“). | Zigbee-Kanal 25 oder 26 bleibt; ob der Dongle dazu passend wählt und Zigbee unter AP-Last stabil bleibt, misst M7 im Pilot ([Messplan im Dongle-Max-Konzept](konzept-dongle-max.md)). |
 | Metallkasten | Der Dongle sitzt außerhalb des Kastens. | Keine zusätzliche Antennenführung für das Panel-WLAN. |
 
 ### Der Access Point
@@ -122,7 +122,7 @@ Frage des Projektinhabers im Review der Fassung 2 (2.12.2026): „Könnte das WL
 
 ### Technikerzugang zu den Panel-Netzen (Fassung 4b)
 
-Der Projektinhaber möchte über den WireGuard-Tunnel des Technikers das Netz zwischen Dongle und Gateway erreichen, wenn möglich auch das zwischen Dongle und Panel. Der Vorschlag steht vollständig im Gateway-Konzept (Abschnitt „Technikerzugang über WireGuard“) und in der Fleet-Spezifikation, hier die Folgen für die Panels:
+Der Projektinhaber möchte über den WireGuard-Tunnel des Technikers das Netz zwischen Dongle und Gateway erreichen, wenn möglich auch das zwischen Dongle und Panel. Der Vorschlag steht vollständig im [Dongle-Max-Konzept](konzept-dongle-max.md) (Abschnitt „Technikerzugang über WireGuard“) und in der Fleet-Spezifikation, hier die Folgen für die Panels:
 
 - **Strecke Gateway–Dongle: geht.** Während einer Freigabe leitet das Gateway Verbindungen des Technikers auf die Strecke weiter, etwa zur Web-Konsole des Dongles. Den Zigbee-Port leitet es nie weiter, weil der Dongle dort nur eine Verbindung annimmt.
 - **Panel-Netz: nur bei echtem Routing (M4).** Routet der Dongle, erreicht der Techniker die Panels, etwa die ESPHome-Seite eines NSPanel EU; für das NSPanel Pro wird erst ein Port freigegeben, wenn feststeht, welchen seine Fernwartung braucht. Setzt der Dongle Adressen um, ist das Panel-Netz vom Gateway aus nicht erreichbar; dann helfen nur die Protokolle von Listener und Kiosk am Gateway und der Werktisch.
@@ -286,7 +286,7 @@ Was am Dongle und am Gateway gemessen wird (M1 bis M10), steht mit Aufbau, Dauer
 - **L7 „Gerät entfernen“:** Konto bzw. Kiosk-Token sind weg, das Panel kommt noch ins WLAN, zeigt aber keinen Zustand mehr. Wechsel des WLAN-Passworts: alle Panels der Wohnung sind danach wieder verbunden.
 - **L8 Anzeige und Dauerbetrieb:** Anzeige aus und Aufwachen bei Berührung, Dauerbetrieb eine Woche am Werktisch.
 
-**Pilot, keine Vorbedingung:** M1 (Werkseinrichtung des Dongles, kein offener Hotspot nach Stromausfall), M7 (Funk nebeneinander) und M8 (USB-Strom) aus dem Gateway-Messplan. Bei M7 zeigt sich auch, ob der AP drei Panels und einen Laptop gleichzeitig trägt; eine Herstellerangabe dazu fehlt. Dazu prüfen die Panels im Pilot:
+**Pilot, keine Vorbedingung:** M1 (Werkseinrichtung des Dongles, kein offener Hotspot nach Stromausfall), M7 (Funk nebeneinander) und M8 (USB-Strom) aus dem [Messplan des Dongle-Max-Konzepts](konzept-dongle-max.md). Bei M7 zeigt sich auch, ob der AP drei Panels und einen Laptop gleichzeitig trägt; eine Herstellerangabe dazu fehlt. Dazu prüfen die Panels im Pilot:
 
 - **P1 Einbau:** Passt das Gerät in die echte Dose der Wohnung (Schraubabstand, Tiefe), und liegt dort ein Neutralleiter?
 - **P2 Kaltstart:** Gateway, Panel und Mieter-Router in allen Reihenfolgen.
