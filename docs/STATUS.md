@@ -1,10 +1,11 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-13. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Kiosk-Offline-Browsertests stabil (Karte B1DFEEDE):** Die roten Tests in `browser_tests/test_kiosk.py` kappten die
   Verbindung, bevor die erste Antwort da war (unter Last); ohne Stand zeigt die Ansicht „Keine Daten“ ohne Streifen.
-  `_go_offline` wartet jetzt auf die erste Ansicht und spult bis zur Meldung weiter. Nur Testcode.
+  `_go_offline` wartet jetzt auf die erste Ansicht und spult bis zur Meldung weiter; `expect` wartet in dieser Datei
+  bis 30 s statt 5 s, weil die erste Antwort auf voller Maschine länger braucht. Nur Testcode.
 - **Gerätekarte am Handy (Karte 361BEAD1):** Die Zeichenfläche liegt ganz im ersten Bildschirm (390×844 und
   375×667), Suche und Legende stehen hinter „Mehr“, der Hinweis unter der Karte. „Einklappen“, Griff und Linien
   sind am Touch in jedem Maßstab mindestens 24 px; Anschlüsse nur ab 45 % (verkleinert darunter, Antippen

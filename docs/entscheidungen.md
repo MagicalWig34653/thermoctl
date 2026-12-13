@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-14 · Kiosk-Browsertests: 30 s Obergrenze für `expect`
+
+Entscheidung (Karte B1DFEEDE): `browser_tests/test_kiosk.py` hebt `expect` je Modul von 5 s auf 30 s und setzt
+danach zurück. Verworfen: Einzelwerte an jedem Warten (der nächste Test vergisst sie), Retries, Skips.
+Grund: Nach dem Kappen-Fix vom 13.12. blieb das Warten auf die erste Antwort bei 5 s; bei 7 s Verzögerung rot.
+
 ## 2026-12-13 · Gerätekarte am Handy: Ausnahme von 24 px nur für Anschlüsse im verkleinerten Zustand (Karte 361BEAD1)
 
 Entscheidung (Brain, Nachforderung der Abnahme f-cbddf5c3): Verkleinert (unter 45 %, nach „Einpassen“ oder
