@@ -44,6 +44,8 @@ Die Abnahme für den Internetausfall prüft eine **bereits gekoppelte** Bridge b
 
 ## Matter over Thread mit dem Dongle Max
 
+**Zurückgestellt seit 5.12.2026.** Im Pilot ist Thread nicht vorgesehen: Matter läuft über das WLAN des CM5 im Mieter-WLAN, der Funkchip des Dongle Max macht nur Zigbee, und der Dongle spannt das WLAN für die Wand-Panels auf ([Dongle-Konzept](konzept-dongle-max.md)). Der folgende Abschnitt beschreibt, wie Thread wieder hinzukäme.
+
 **Thread ist eine zusätzliche Option, kein Kernbestandteil.** Das Gateway ist ohne Thread vollständig: Zigbee über z2m, Matter über IP ins Mieter-WLAN. Border Router und Thread-Firmware werden nur eingerichtet, wenn eine Wohnung Thread-Geräte bekommt. Ohne sie läuft auf dem Gateway kein zusätzlicher Dienst, und die Abnahme des Kerns hängt nicht an Thread.
 
 Raumgeräte mit Matter over Thread (Fühler, Fensterkontakte, Heizkörperthermostate) kann das Gateway **ohne Mieter-WLAN** anbinden. Der SONOFF Dongle Max (EFR32MG24) läuft dazu mit Thread-RCP-Firmware am USB-Port. Auf dem Gateway läuft ein OpenThread Border Router (`ot-br-posix`) und baut ein eigenes Thread-Netz pro Wohnung auf. thermoctl nimmt die Geräte als Matter-Controller in die eigene Fabric auf. Fühler und Stellbefehle laufen dann über das Thread-Funknetz direkt zum Gateway. Regelung, Fensterlogik und Notbetrieb hängen weder vom WLAN noch vom Internet ab, genau wie bei Zigbee. Netzschlüssel und Datensatz des Thread-Netzes erzeugt das Gateway pro Wohnung. Sie liegen wie die übrigen Geräteschlüssel lokal und gehen nur verschlüsselt ins Fleet-Backup, nie in Logs oder Inventar. [OpenThread Border Router](https://openthread.io/guides/border-router), [SONOFF Dongle-M](https://dongle.sonoff.tech/guide/dongle-m/donglem-getting-started/)

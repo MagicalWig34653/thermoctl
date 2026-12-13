@@ -380,7 +380,7 @@ Wechselkurs für die Umrechnung grob 1 USD ≈ 0,86 €; vor einer Bestellung ne
 
 ### Messplan für ein bis zwei Geräte
 
-Vorbedingung wie in Fassung 4b: **M4, M5 und M6 bestanden** (Gateway-Messplan). L1, L2 und L6 aus Fassung 4b laufen hier mit dem P4-Panel statt dem NSPanel; sie werden nicht wiederholt beschrieben. Neu für dieses Konzept:
+Vorbedingung wie in Fassung 4b: **M4, M5 und M6 bestanden** ([Messplan im Dongle-Konzept](konzept-dongle-max.md)). L1, L2 und L6 aus Fassung 4b laufen hier mit dem P4-Panel statt dem NSPanel; sie werden nicht wiederholt beschrieben. Neu für dieses Konzept:
 
 | Nr. | Was | Aufbau | Erfolgskriterium | Gerät | Wo |
 | --- | --- | --- | --- | --- | --- |

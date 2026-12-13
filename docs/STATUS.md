@@ -2,6 +2,11 @@
 
 Letzte Aktualisierung: 2026-12-13. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Dongle-Max-Konzept auf `main` (Karten 71B7A377, 5EEFBAB1):** [konzept-dongle-max.md](konzept-dongle-max.md) mit Messplan
+  M1 bis M10 und den Bildern (vorher nur auf dem Branch `docs/dongle-max-konzept`). Panel-Netz `172.20.0.0/28` statt
+  `/16`, Technikerfenster `T.2` und `T.16/28`; Routing vom AP für ICMP gesehen, M4 misst nur noch TCP und die
+  Firewall. Die Firewall der Netzwerkbuchse für den Dongle steht im Image von thermoctl-fleet. Nur Doku, kein
+  Code. Offen: WireGuard am Dongle direkt an Fleet gegen das Technikerfenster abwägen.
 - **UX-Restpunkte Handy (Karten D7CFA93F, 9FE0676D, 361BEAD1):** „Neue Zeit anlegen“ steht als Knopf
   unmittelbar unter dem Wochenraster (springt wie bisher zum Formular). Deaktivierte Primärknöpfe haben
   mindestens 4,5:1. Gerätekarte: Anschlüsse am Touch mindestens 24 px (Maus unverändert), unter 75 % vergrößert ein Antippen erst
