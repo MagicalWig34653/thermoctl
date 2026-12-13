@@ -23,9 +23,9 @@
   <rect x="230" y="110" width="160" height="110" rx="8" fill="#e3eefb" stroke="#1f5fa8" stroke-width="2"/>
   <text x="310" y="134" text-anchor="middle" font-weight="bold" fill="#1f5fa8">ESP32-D0WDR2</text>
   <text x="310" y="154" text-anchor="middle">Access Point für die</text>
-  <text x="310" y="170" text-anchor="middle">Wand-Panels, WLAN-Client,</text>
-  <text x="310" y="186" text-anchor="middle">Ethernet, Web-Konsole,</text>
-  <text x="310" y="202" text-anchor="middle">TCP-Seriell-Brücke</text>
+  <text x="310" y="170" text-anchor="middle">Wand-Panels, WLAN-</text>
+  <text x="310" y="186" text-anchor="middle">Client, Ethernet,</text>
+  <text x="310" y="202" text-anchor="middle">Web-Konsole, TCP-Seriell</text>
 
   <!-- MG24 -->
   <rect x="470" y="110" width="170" height="110" rx="8" fill="#e6f4e7" stroke="#2e7d32" stroke-width="2"/>
