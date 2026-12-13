@@ -52,6 +52,18 @@ Entscheidung (Karte DCF8D59D): Ein scharfer Lauf ohne das Secret endet mit Fehle
 ersetzt „warnt, grüner Lauf“ aus dem Eintrag vom 6.12. Trockenläufe bleiben grün.
 Grund: Eine Freigabe ist erst fertig, wenn das Add-on dieselbe Version hat; die grüne Warnung wurde übersehen.
 
+## 2026-12-13 · Versionsstand 0.34.0
+
+Entscheidung: Minor-Sprung auf 0.34.0, leere Markierungsmigration `c4e7a19f3b62`, sonst kein neuer Mechanismus.
+`ROLLBACK_BASE_REVISION` bleibt bis zur Veröffentlichung `a7d3f1c9b5e2` (Head von v0.33.0).
+Grund: Muster wie 0.33.0; `docker.yml` hielte den Tag ohne eigenen Alembic-Head an.
+
+## 2026-12-13 · Kiosk-Offline-Browsertests
+
+Entscheidung (Karte B1DFEEDE): Verbindung erst kappen, wenn die erste Ansicht steht (`_go_offline`); keine Retries
+oder Skips, keine Änderung am Kiosk.
+Grund: Ohne erste Antwort zeigt der Kiosk zu Recht „Keine Daten“; der Fehler lag im Test.
+
 ## 2026-12-12 · Versionsstand 0.33.0
 
 Entscheidung: Minor-Sprung auf 0.33.0, leere Markierungsmigration `a7d3f1c9b5e2`, sonst kein neuer Mechanismus.

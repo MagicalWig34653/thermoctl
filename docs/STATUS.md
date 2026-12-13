@@ -58,9 +58,9 @@ Letzte Aktualisierung: 2026-12-13. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Urlaub oder Betriebsart Aus.“ Die Wohnungssicht nimmt für Titel und Text der Hilfe dieselben Wörter wie
   ihre Kennzahlen („Zielwert“). Ist das Popover „Datenreihen“ höher als der Platz, steht darunter der Knopf
   „Weitere Datenreihen“. Browsertests `browser_tests/test_history_default_room.py` (nur lokal).
-- **Version 0.33.0 ist veröffentlicht (2026-12-12); die Rückfallbasis ist nachgezogen:**
-  `ROLLBACK_BASE_REVISION` = `a7d3f1c9b5e2` (Head von `v0.33.0`). Den Stand des Add-on-Repositories
-  prüft dieser Eintrag nicht.
+- **Version 0.34.0 ist vorbereitet (2026-12-13):** leere Markierungsmigration `c4e7a19f3b62`.
+  `ROLLBACK_BASE_REVISION` = `a7d3f1c9b5e2` (Head von `v0.33.0`) wird nach der Veröffentlichung nachgezogen. Den
+  Stand des Add-on-Repositories prüft dieser Eintrag nicht.
 - **Fokus nach falschem Passwort, Raumseite beim Laden (Karten E84EC093 U31, 8D309B85 U28):** Nach einem
   Fehlversuch steht der Cursor im Passwortfeld. Die Raumseite zeigt beim Laden die Überschrift „Raum“, und das
   Menü markiert auf ihr nichts. Bilder `docs/ux/bilder/u31-u28/`, Test

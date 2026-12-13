@@ -9,12 +9,20 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
-## Unveröffentlicht
+## 0.34.0 — 2026-12-13
 
-- **Gerätekarte am Handy:** Die Karte liegt ganz im ersten Bildschirm, Suche und Legende stehen hinter „Mehr“.
-  „Einklappen“, Verschiebegriff und Verbindungslinien sind in jedem Maßstab mindestens 24 px groß.
-  Anschlusspunkte sind es ab 45 %; verkleinert vergrößert ein Antippen zuerst. Wischen auf einer Linie
-  verschiebt die Karte. Der Bedienhinweis steht unter der Karte.
+- **Gerätekarte am Handy, Startansicht:** Die Karte liegt ganz im ersten Bildschirm, Suche und Legende stehen
+  hinter „Mehr“, der Bedienhinweis unter der Karte. Fühler- und Raumspalte stehen ganz im Bild, die dritte Spalte
+  erreicht man per Wischen; gemerkte Positionen stehen auf Handy und PC an derselben Stelle.
+- **Gerätekarte, Treffflächen am Touch:** „Einklappen“, Verschiebegriff und Verbindungslinien sind in jedem
+  Maßstab mindestens 24 px groß, Anschlusspunkte ab 45 %; verkleinert vergrößert ein Antippen zuerst. Wischen auf
+  einer Linie verschiebt die Karte.
+- **Bediengeräte, „Nicht belegt“:** Ohne gespeicherten Kanal steht die Verwendung auf „Nicht belegt“; Speichern
+  bleibt gesperrt, bis eine Verwendung gewählt ist, und darunter steht, was fehlt. An einem gespeicherten Kanal
+  entfernt „Nicht belegt“ plus „Speichern“ die Belegung (mit Rückfrage).
+- **Wochenplan am Handy:** „Neue Zeit anlegen“ steht direkt unter dem Wochenraster.
+- **Gesperrte Knöpfe lesbar:** Deaktivierte Primärknöpfe haben mindestens 4,5:1 Kontrast.
+- **Beim Upgrade:** Eine leere Markierungsmigration kennzeichnet diese Freigabe; am Schema ändert sich nichts.
 
 ---
 
