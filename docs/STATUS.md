@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-13. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Kiosk-Offline-Browsertests stabil (Karte B1DFEEDE):** Die roten Tests in `browser_tests/test_kiosk.py` kappten die
+  Verbindung, bevor die erste Antwort da war (unter Last); ohne Stand zeigt die Ansicht „Keine Daten“ ohne Streifen.
+  `_go_offline` wartet jetzt auf die erste Ansicht und spult bis zur Meldung weiter. Nur Testcode.
 - **Gerätekarte am Handy (Karte 361BEAD1):** Die Zeichenfläche liegt ganz im ersten Bildschirm (390×844 und
   375×667), Suche und Legende stehen hinter „Mehr“, der Hinweis unter der Karte. „Einklappen“, Griff und Linien
   sind am Touch in jedem Maßstab mindestens 24 px; Anschlüsse nur ab 45 % (verkleinert darunter, Antippen
@@ -23,8 +26,7 @@ Letzte Aktualisierung: 2026-12-13. Diese Datei sagt, was **jetzt** gilt. Verlauf
   mindestens 4,5:1. Gerätekarte: Anschlüsse am Touch ab 45 % mindestens 24 px (Maus unverändert), unter 75 % vergrößert ein Antippen erst
   (nicht gespeichert).
   Browsertests (nur lokal) `test_device_map_touch.py`, `test_schedule_form_jump.py`,
-  `test_disabled_button_contrast.py`; Bilder `docs/ux/bilder/ux-rest-*.png`. Offen: sechs Tests in
-  `browser_tests/test_kiosk.py` sind lokal auch ohne diese Änderung rot.
+  `test_disabled_button_contrast.py`; Bilder `docs/ux/bilder/ux-rest-*.png`.
 - **Gerätekarte bei 390 px, Bediengeräte „Nicht belegt“ (Karten 174EAAEE, 34308446):** Auf schmalen Containern
   (< 600 px) bricht die automatische Anordnung Spalten nicht mehr um (`columnHeightFor`), und die Startansicht
   (`readableView`) bleibt ab 45 % lesbar statt 55 %: Fühler- und Raumspalte stehen ganz im Bild, die dritte Spalte

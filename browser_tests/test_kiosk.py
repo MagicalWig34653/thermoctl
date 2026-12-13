@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -415,14 +416,7 @@ def test_an_offline_kiosk_always_names_the_day_of_an_override(
     expect(strip).to_have_text(re.compile(r"^Übersteuert bis \d\d:\d\d Uhr$"))
     page.get_by_role("button", name="Zurück zur Übersicht").click()
 
-    context.route("**/kiosk-api/**", lambda route: route.abort())
-    banner = page.get_by_test_id("kiosk-offline")
-    # Erst der zweite Fehlschlag in Folge gilt als unterbrochen (Takt 20 s).
-    for _ in range(4):
-        page.clock.run_for(21_000)
-        if banner.is_visible():
-            break
-    expect(banner).to_be_visible()
+    _go_offline(page, context)
     tile.click()
     expect(strip).to_have_text(
         re.compile(r"^Übersteuert bis (Mo|Di|Mi|Do|Fr|Sa|So)\., \d\d\.\d\d\., \d\d:\d\d Uhr$")
@@ -432,15 +426,43 @@ def test_an_offline_kiosk_always_names_the_day_of_an_override(
 
 def _go_offline(page: Page, context: BrowserContext, jump: str | None = None) -> None:
     """Kappt die Verbindung (optional nach einem Zeitsprung) und wartet auf die Offline-Meldung."""
+    # Erst wenn die erste Antwort da ist: vorher gibt es keinen Stand, der veralten könnte, die
+    # Ansicht zeigt dann „Keine Daten“ ohne Streifen (Karte B1DFEEDE, unter Last der Normalfall).
+    expect(page.get_by_test_id("kiosk-tiles")).to_be_visible()
     context.route("**/kiosk-api/**", lambda route: route.abort())
     if jump is not None:
         page.clock.fast_forward(jump)
     banner = page.get_by_test_id("kiosk-offline")
-    for _ in range(4):
+    # Erst der zweite Fehlschlag in Folge gilt als unterbrochen. Läuft beim Vorspulen der vorige
+    # Abruf noch (Last), lässt der Takt den Schlag aus; deshalb bis zur Meldung weiterspulen.
+    deadline = time.monotonic() + 30
+    while not banner.is_visible() and time.monotonic() < deadline:
         page.clock.run_for(21_000)
-        if banner.is_visible():
-            break
+        page.wait_for_timeout(100)
     expect(banner).to_be_visible()
+
+
+def test_going_offline_waits_for_the_first_answer(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    """Karte B1DFEEDE: Kommt die erste Antwort erst spät (volle Maschine), darf das Kappen
+    nicht davor passieren. Sonst steht „Keine Daten“ da und der Streifen erscheint nie."""
+    plaintext = _issue(live_server, "Spaetstarter")
+    context = browser.new_context(
+        base_url=live_server.base_url, viewport={"width": 480, "height": 480}, has_touch=True
+    )
+    page = context.new_page()
+    page.clock.install()
+    page.add_init_script(
+        """const echt = window.fetch;
+        window.fetch = (...args) => String(args[0]).includes('/kiosk-api/state')
+          ? new Promise((weiter) => setTimeout(weiter, 3000)).then(() => echt(...args))
+          : echt(...args);"""
+    )
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    _go_offline(page, context)
+    context.close()
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
