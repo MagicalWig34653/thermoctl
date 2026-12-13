@@ -11,6 +11,13 @@ Griff und Linien sind in jedem Maßstab mindestens 24 px groß. Ihre Flächen ü
 Anschlüsse liegen oben, und ein Wisch auf einem Griff verschiebt dort die Karte statt der Kachel.
 Grund: Mitwachsende Anschlüsse würden sich vollständig überlappen; das Antippen zum Vergrößern ist sicher.
 
+## 2026-12-13 · Verweise auf das überholte Hardware-Konzept nur markiert (Karte 5EEFBAB1)
+
+Entscheidung: Verweise führen auf das Wohnungs-Gateway-Konzept in thermoctl-fleet. Wo `konzept-hardware.md`
+als Quelle stehen bleibt (Speicher, Mobilfunk, Historie), steht „überholt seit 4.12.2026“ dabei. Die ESP32-PDF
+wird aus dem Markdown neu erzeugt, relative Links zeigen auf `main` statt auf lokale Pfade.
+Grund: Die PDF vom 5.12. nannte Beilagen als „nicht auf main“ und verlinkte einen gelöschten Branch.
+
 ## 2026-12-13 · Gerätekarte am Handy: Zeichenfläche im ersten Bildschirm, nicht der ganze Inhalt (Karte 361BEAD1)
 
 Entscheidung: Unter 640 px reicht die Zeichenfläche bis zum unteren Bildschirmrand (Oberkante wird

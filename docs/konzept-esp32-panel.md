@@ -350,7 +350,7 @@ Ein 15-W-Netzteil reicht laut Pilotmessung E1 für mehrere Panels; bis dahin gil
 
 ### WLAN-Einbindung in die Netzvarianten (a) bis (e)
 
-| Variante (Fassung 4b / Gateway-Konzept) | Folge für ESP32-Panels |
+| Variante (Fassung 4b / Dongle-Max-Konzept) | Folge für ESP32-Panels |
 | --- | --- |
 | **(e) Dongle-AP**, Empfehlung | Panels ins 2,4-GHz-WLAN des Dongle Max, ein Passwort je Wohnung; S3 und P4 (C6) funken auf 2,4 GHz und passen. Erreichbar am Gateway nur `172.16.0.1`: MQTT-Listener (8883, TLS) und Kiosk-Port (8443) mit `/panel-api/pair` und `/panel-firmware/…`. Bei NAT im Dongle (M4) gehen alle Verbindungen vom Panel aus; genau so ist diese Schnittstelle gebaut (Panel abonniert, holt Updates selbst). |
 | **(a) USB-WLAN-Stick am Gateway**, Rückfall | Panels in dessen WPA3-Netz mit Schlüssel je Gerät; ESP-IDF kann WPA3-SAE als Client. Schnittstelle unverändert, Adresse des Gateways im Stick-Netz statt `172.16.0.1`, deshalb steht die Adresse in den Laufzeitwerten, nicht im Abbild. |
