@@ -1050,6 +1050,8 @@ class NotificationsOut(BaseModel):
     token_configured: bool
     # Nur Schema und Rechner (`_masked`): genug, um den Empfänger wiederzuerkennen.
     recipient_hint: str | None
+    # `umgebung`: Startwert vom Server gilt; `oberflaeche`: er ist hier übergangen worden.
+    recipient_source: Literal["umgebung", "oberflaeche"] | None
 
 
 class SettingsOut(BaseModel):
@@ -1219,6 +1221,13 @@ def _settings_out(session: Session, principal: Principal) -> SettingsOut:
             last_error=row.notify_last_error,
             webhook_configured=recipient.notify_webhook is not None,
             token_configured=recipient.notify_webhook_token is not None,
+            recipient_source=(
+                # Nur erklären, wenn der Server überhaupt eine Vorgabe hat.
+                ("oberflaeche" if get_settings().notify_webhook else None)
+                if row.notify_webhook is not None
+                else "umgebung" if recipient.notify_webhook
+                else None
+            ),
             recipient_hint=(
                 _masked(_WEBHOOK_VARIABLE, recipient.notify_webhook)
                 if recipient.notify_webhook and has_permission(principal, "setting.manage")

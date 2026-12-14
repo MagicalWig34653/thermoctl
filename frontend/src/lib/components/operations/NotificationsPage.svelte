@@ -129,7 +129,10 @@
       <FormCard id="notify-test" title="Empfänger und Testmeldung" description="Prüft den Weg bis zum Empfänger mit einer echten Meldung.">
         <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt class="flex items-center gap-1 text-muted-foreground">Webhook<OpsHelp term="webhook" /></dt>
-          <dd class="m-0 break-all" data-testid="webhook-state">{n.webhook_configured ? ['hinterlegt', n.recipient_hint].filter(Boolean).join(' · ') : 'nicht hinterlegt'}</dd>
+          <dd class="m-0 min-w-0" data-testid="webhook-state">
+            {n.webhook_configured ? 'hinterlegt' : 'nicht hinterlegt'}
+            {#if n.recipient_hint}<span class="block break-words">{n.recipient_hint}</span>{/if}
+          </dd>
           <dt class="text-muted-foreground">Token</dt>
           <dd class="m-0" data-testid="token-state">{n.token_configured ? 'hinterlegt' : 'keiner'}</dd>
           <dt class="text-muted-foreground">Letzter Versuch</dt>
@@ -138,6 +141,15 @@
           </dd>
           {#if n.last_error}<dt class="text-muted-foreground">Fehler</dt><dd class="m-0 break-words">{n.last_error}</dd>{/if}
         </dl>
+        {#if n.recipient_source === 'umgebung'}
+          <p class="m-0 pt-2 text-sm text-muted-foreground" data-testid="recipient-source">
+            Vorgabe aus der Server-Einrichtung (Umgebungsvariable oder Add-on-Option).{store.data.may_edit ? ' Sobald du hier speicherst oder löschst, gilt nur noch diese Seite.' : ''}
+          </p>
+        {:else if n.recipient_source === 'oberflaeche'}
+          <p class="m-0 pt-2 text-sm text-muted-foreground" data-testid="recipient-source">
+            {n.webhook_configured ? 'Auf dieser Seite gespeichert.' : 'Auf dieser Seite gelöscht.'} Eine Vorgabe aus der Server-Einrichtung (Umgebungsvariable oder Add-on-Option) wird nicht mehr beachtet.
+          </p>
+        {/if}
         {#if !n.webhook_configured}
           <div class="pt-3">
             <Notice tone="info">Ohne hinterlegten Webhook gibt es nichts zu testen.{store.data.may_edit ? ' Trage unten die Adresse des Empfängers ein.' : ''}</Notice>

@@ -60,6 +60,13 @@ def _einstellung(session: Session) -> Setting:
     return row
 
 
+def _einstellung_lesen(session: Session) -> Setting:
+    session.expire_all()
+    row = session.get(Setting, 1)
+    assert row is not None
+    return row
+
+
 def test_save_test_notification_arrives_and_no_secret_comes_back(
     client_als: Als, session: Session, empfaenger: Empfaenger
 ) -> None:
@@ -205,3 +212,34 @@ def test_read_only_sees_that_there_is_a_recipient_but_not_where(
     answer = client_als([("zone.read", None)]).get("/ui-api/settings")
     assert answer.json()["notifications"]["webhook_configured"] is True
     assert "intern.example" not in answer.text
+
+
+def test_the_page_says_where_the_recipient_comes_from(
+    client_als: Als, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _einstellung(session)
+    client = client_als(RECHTE)
+
+    def herkunft() -> str | None:
+        value = client.get("/ui-api/settings").json()["notifications"]["recipient_source"]
+        return str(value) if value is not None else None
+
+    get_settings.cache_clear()
+    assert herkunft() is None
+    # ohne Vorgabe vom Server gibt es nach dem Speichern nichts zu erklären
+    _call(client, "PUT", ROUTE, {"url": "http://seite.example.invalid/x"})
+    assert herkunft() is None
+    row = _einstellung_lesen(session)
+    row.notify_webhook = row.notify_webhook_token = None
+    session.commit()
+    monkeypatch.setenv("THERMOCTL_NOTIFY_WEBHOOK", "http://umgebung.example.invalid/x")
+    get_settings.cache_clear()
+    try:
+        assert herkunft() == "umgebung"
+        _call(client, "PUT", ROUTE, {"url": "http://seite.example.invalid/x"})
+        assert herkunft() == "oberflaeche"
+        # auch nach dem Löschen: die Vorgabe wird nicht mehr beachtet, und das steht da
+        _call(client, "PUT", ROUTE, {"url": ""})
+        assert herkunft() == "oberflaeche"
+    finally:
+        get_settings.cache_clear()
