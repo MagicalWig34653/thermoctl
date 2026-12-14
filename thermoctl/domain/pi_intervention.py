@@ -166,7 +166,7 @@ def _request(
         )
         session.flush()
     except OperationalError as exc:
-        if not _database_busy(exc):
+        if not is_collision(exc):
             raise
         session.rollback()
         log.warning(
@@ -175,11 +175,6 @@ def _request(
         )
         raise PiInterventionError("busy", _BUSY) from exc
     return _view(session, zone, state)
-
-
-def _database_busy(exc: OperationalError) -> bool:
-    """Eine Sperre oder ein Zusammenstoß mit einer anderen Transaktion -- nichts Kaputtes."""
-    return is_collision(exc) or "database is locked" in str(exc.orig)
 
 
 def request_reset(

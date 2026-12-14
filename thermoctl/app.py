@@ -15,7 +15,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.datastructures import MutableHeaders, QueryParams
 from starlette.middleware.gzip import GZipMiddleware
@@ -29,11 +29,17 @@ from thermoctl.auth.dependencies import NotLoggedIn, StalePage
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.background import database_worker, run_database, run_sql
 from thermoctl.db.base import utcnow
-from thermoctl.db.engine import create_engine_from_settings, session_factory, session_scope
+from thermoctl.db.engine import (
+    create_engine_from_settings,
+    restart_for_writing,
+    session_factory,
+    session_scope,
+)
 from thermoctl.db.models.credential import SetupToken
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.db.schema_state import SchemaMismatch, check_schema
+from thermoctl.domain.administration import is_collision
 from thermoctl.domain.authz import Forbidden
 from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.fault_notice import (
@@ -197,28 +203,30 @@ def _apply(session: Session, zone: Zone, command: Command) -> None:
         )
 
 
-_RECORD_CHANGED = 1020  # MariaDB/MySQL: "Record has changed since last read in table ..."
-
-
-def _is_stale_snapshot(exc: OperationalError) -> bool:
-    return exc.orig is not None and exc.orig.args[:1] == (_RECORD_CHANGED,)
-
-
 async def _handle_command(
-    app: FastAPI, settings: Settings, topic: str, payload: bytes
+    app: FastAPI, settings: Settings, topic: str, payload: bytes, *, retry: bool = False
 ) -> None:
     """One command in its own session -- executed, then its zone's state reported back."""
     await run_database(lambda: _command_transaction(
-        app.state.session_factory, getattr(app.state, "publisher", None), settings, topic, payload
+        app.state.session_factory, getattr(app.state, "publisher", None), settings, topic, payload,
+        retry=retry,
     ))
 
 
 async def _command_transaction(
     factory: sessionmaker[Session], publisher: MqttClient | None,
-    settings: Settings, topic: str, payload: bytes,
+    settings: Settings, topic: str, payload: bytes, *, retry: bool,
 ) -> None:
     with session_scope(factory) as session:
+        if retry:
+            # SQLite: take the write lock before reading, or the second attempt can be
+            # overtaken the same way as the first.
+            restart_for_writing(session)
         zone = _execute_command(session, topic, payload, settings)
+        # Commit before reporting: a collision surfaces at the latest here, so nothing is
+        # ever published that did not happen, and the retry's write lock is not held
+        # across the publishing.
+        session.commit()
         # Respond immediately, still in the same session. The climate card in Home
         # Assistant is not optimistic: it waits for the state and shows the old one
         # until then. If it only arrived on the next control cycle, the mode just
@@ -251,9 +259,17 @@ async def _command_transaction(
             # setpoint and `override_active: false` right after a successful command
             # (the defect `create_override`'s docstring describes), and the bridge
             # fell back to the old value until the next control cycle.
-            await _send_zone_state(
-                session, publisher, zone, settings.mqtt_prefix, utcnow()
-            )
+            try:
+                await _send_zone_state(
+                    session, publisher, zone, settings.mqtt_prefix, utcnow()
+                )
+            except OperationalError as exc:
+                if not is_collision(exc):
+                    raise
+                # The command is committed: it must not be repeated just because its
+                # answer could not be read. The next control cycle reports the state.
+                session.rollback()
+                log.warning("Zustand nach Befehl nicht gemeldet", extra={"topic": topic})
 
 
 async def _process_mqtt_message(
@@ -272,19 +288,17 @@ async def _process_mqtt_message(
     if not external and ist_command(topic, settings.mqtt_prefix):
         try:
             await _handle_command(app, settings, topic, payload)
-        except OperationalError as exc:
-            if not _is_stale_snapshot(exc):
+        except (OperationalError, IntegrityError) as exc:
+            if not is_collision(exc):
                 raise
-            # Two instances (or two commands) met on the same zone: MariaDB with
-            # snapshot isolation refuses a locking read of a row the other session has
-            # committed since this transaction's snapshot (1020) and ends the transaction.
-            # Nothing of this attempt is left; a second one in a fresh session starts
-            # after the other's commit and sees it. Once -- a second failure is real.
+            # The database was busy with someone else (another command, the control loop,
+            # a second instance) and the transaction is gone. Nothing of this attempt is
+            # left; a second one in a fresh session. Once -- a second failure is real.
             log.info(
                 "Befehl kollidierte mit einem gleichzeitigen -- zweiter Versuch",
                 extra={"topic": topic},
             )
-            await _handle_command(app, settings, topic, payload)
+            await _handle_command(app, settings, topic, payload, retry=True)
         return
 
     if not external and settings.z2m_external_host is not None:

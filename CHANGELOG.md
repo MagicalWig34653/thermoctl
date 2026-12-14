@@ -11,6 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **MQTT-Befehle bei belegter Datenbank:** Ein Befehl (Home Assistant, Matter-Bridge), der auf eine gerade belegte
+  Datenbank trifft, wird einmal wiederholt statt verworfen. Gleiches doppelt angelegt gibt auch unter SQLite den
+  Hinweis „gleichzeitig geändert“ statt eines Serverfehlers.
 - **Erstinstallation:** Die nach Anleitung ausgefüllte `.env.example` startet wieder (vorher 12 Fehler, weil
   Kommentare als Werte ankamen). Eine ältere `.env` mit Zeilen wie `NAME=   # Kommentar` hat dasselbe Problem.
 

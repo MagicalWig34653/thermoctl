@@ -62,6 +62,7 @@ from thermoctl.domain.absence import (
     running_absences,
     start_absence,
 )
+from thermoctl.domain.administration import is_collision
 from thermoctl.domain.authz import has_permission, visible_zones
 from thermoctl.domain.modes import (
     DomainError,
@@ -412,9 +413,6 @@ def _version(session: Session, zone_id: int) -> str:
     return str(_current_schedule_revision(session, zone_id) or 0)
 
 
-_RECORD_CHANGED = 1020  # MariaDB/MySQL: "Record has changed since last read in table ..."
-
-
 def _lock_zone(session: Session, zone_id: int) -> bool:
     """Sperrt die Zonenzeile und prüft, dass der Plan seit dem Anfang der Transaktion
     unverändert blieb; `False`, wenn eine gleichzeitige Geste dazwischen festgeschrieben hat.
@@ -453,9 +451,9 @@ def _lock_zone(session: Session, zone_id: int) -> bool:
         ]
     except OperationalError as exc:
         # MariaDB mit `innodb_snapshot_isolation` (Standard seit 11.6) meldet die überholte
-        # Zeile selbst: 1020 "Record has changed since last read". Dasselbe wie ein
-        # abweichender Stand -- eine Geste hat dazwischen festgeschrieben.
-        if exc.orig is not None and exc.orig.args[:1] == (_RECORD_CHANGED,):
+        # Zeile selbst. Dasselbe wie ein abweichender Stand -- eine Geste hat dazwischen
+        # festgeschrieben (oder hält die Zeile gerade: ebenfalls neu laden).
+        if is_collision(exc):
             return False
         raise
     return seen == current
