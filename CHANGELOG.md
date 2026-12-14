@@ -9,6 +9,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
+## Unveröffentlicht
+
+- **Erstinstallation:** Die nach Anleitung ausgefüllte `.env.example` startet wieder (vorher 12 Fehler, weil
+  Kommentare als Werte ankamen). Eine ältere `.env` mit Zeilen wie `NAME=   # Kommentar` hat dasselbe Problem.
+
 ## 0.34.0 — 2026-12-13
 
 - **Gerätekarte am Handy, Startansicht:** Die Karte liegt ganz im ersten Bildschirm, Suche und Legende stehen

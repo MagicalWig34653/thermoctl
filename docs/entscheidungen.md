@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-14 · `.env.example`: nur Pflichtzeilen aktiv (Karte 57DC2EC8)
+
+Entscheidung: In `.env.example` sind nur `THERMOCTL_DATABASE_URL` und `THERMOCTL_SECRET_KEY` aktiv (leer, zum
+Ausfüllen). Jede andere Einstellung steht auskommentiert, Erklärungen in eigener Zeile. Kein Code, der leere oder
+kommentarartige Werte in `Settings()` wegfiltert.
+Grund: Docker Compose macht aus `NAME=   # Kommentar` den Wert „# Kommentar“; die Vorgaben stehen im Code und
+brauchen keine aktive Zeile. Ein Filter würde echte Werte mit `#` (Passwörter) gefährden.
+
 ## 2026-12-13 · Gerätekarte am Handy: Ausnahme von 24 px nur für Anschlüsse im verkleinerten Zustand (Karte 361BEAD1)
 
 Entscheidung (Brain, Nachforderung der Abnahme f-cbddf5c3): Verkleinert (unter 45 %, nach „Einpassen“ oder
