@@ -11,7 +11,8 @@ Gemeinsamer Nenner: Nach jedem Commit schreibt der Schreiber die Stapelnummer in
 Datei und zwingt sie mit `fsync` auf den Speicher. Damit gilt nach dem Stromzug: Jede Nummer in
 dieser Datei war fuer SQLite schon bestaetigt, also muss der ganze Stapel in der Datenbank
 stehen. Ein Stapel in der Datenbank ohne Nummer ist erlaubt (Strom weg zwischen Commit und
-Eintrag); ein halber Stapel nie.
+Eintrag); ein halber Stapel nie. Die Datei liegt auf demselben Modul wie die Datenbank: Den Fall
+"fsync bestaetigt, nichts gespeichert" sieht nur ein Zeuge ausserhalb (`--extern-hoechster-stapel`).
 
 Verbindung zur Datenbank immer ueber `create_engine_from_settings` -- also mit dem
 festgeschriebenen Profil der Anwendung (`SQLITE_PROFILE`). Pruefen liest `synchronous` und
@@ -44,7 +45,7 @@ from thermoctl.db.engine import create_engine_from_settings
 
 REQUIRED_ROUNDS = 50
 ROWS_PER_BATCH = 5
-PAYLOAD_BYTES = 3000  # dreissig bis vierzig Seiten je Commit, damit WAL und Checkpoint arbeiten
+PAYLOAD_BYTES = 3000  # gemessen: etwa 8 WAL-Seiten je Commit, die Grenze von 1000 nach rund 125
 _SYNCHRONOUS = {0: "OFF", 1: "NORMAL", 2: "FULL", 3: "EXTRA"}
 
 
@@ -63,12 +64,15 @@ def _engine(database: Path) -> Any:
     )
 
 
-def _payload(batch: int) -> bytes:
-    return bytes([batch % 256]) * PAYLOAD_BYTES
+def _payload(batch: int, row: int) -> bytes:
+    """Content that names its own place, so swapped rows or pages cannot pass as intact."""
+    return (f"{batch}.{row}.".encode() * PAYLOAD_BYTES)[:PAYLOAD_BYTES]
 
 
 def _append_durably(path: Path, data: str) -> None:
     created = not path.exists()
+    if not created and path.stat().st_size and not path.read_bytes().endswith(b"\n"):
+        data = "\n" + data  # tail torn by a power cut: keep the next entry on its own line
     with path.open("ab") as handle:
         handle.write(data.encode())
         handle.flush()
@@ -93,9 +97,6 @@ def _confirmed_batches(ledger: Path) -> set[int]:
 def schreiben(database: Path, max_batches: int | None = None) -> None:
     """Write numbered batches in separate transactions until killed (or `max_batches`)."""
     ledger = ledger_path(database)
-    if ledger.exists() and not ledger.read_bytes().endswith(b"\n") and ledger.stat().st_size:
-        # Tail torn by the last power cut: close the line so the next number stays its own.
-        _append_durably(ledger, "\n")
     engine = _engine(database)
     try:
         with engine.connect() as connection:
@@ -115,28 +116,31 @@ def schreiben(database: Path, max_batches: int | None = None) -> None:
                 connection.execute(
                     text("INSERT INTO load (batch, row, payload) VALUES (:batch, :row, :payload)"),
                     [
-                        {"batch": batch, "row": row, "payload": _payload(batch)}
+                        {"batch": batch, "row": row, "payload": _payload(batch, row)}
                         for row in range(ROWS_PER_BATCH)
                     ],
                 )
                 connection.commit()
                 _append_durably(ledger, f"{batch}\n")
+                print(batch, flush=True)  # witness outside the device, after commit and ledger
                 written += 1
     finally:
         engine.dispose()
 
 
-def _check(database: Path) -> dict[str, Any]:
+def _check(database: Path, external_highest: int | None) -> dict[str, Any]:
     result: dict[str, Any] = {
         "synchronous": None,
         "journal_mode": None,
         "integrity_check": None,
         "bestaetigt": 0,
+        "hoechster_stapel": 0,
         "befund": [],
     }
     findings: list[str] = result["befund"]
     confirmed = _confirmed_batches(ledger_path(database))
     result["bestaetigt"] = len(confirmed)
+    result["hoechster_stapel"] = max(confirmed, default=0)
     if not database.exists():
         findings.append(f"Datenbank fehlt: {database}")
         return result
@@ -155,8 +159,10 @@ def _check(database: Path) -> dict[str, Any]:
             )
             damaged = {
                 batch
-                for batch, payload in connection.execute(text("SELECT batch, payload FROM load"))
-                if payload != _payload(batch)
+                for batch, row, payload in connection.execute(
+                    text("SELECT batch, row, payload FROM load")
+                )
+                if payload != _payload(batch, row)
             }
     except SQLAlchemyError as error:
         findings.append(f"Datenbank nicht lesbar oder ohne Lasttabelle: {type(error).__name__}")
@@ -179,17 +185,41 @@ def _check(database: Path) -> dict[str, Any]:
         if count != ROWS_PER_BATCH
     )
     findings.extend(f"Stapel {batch} beschaedigt (Inhalt weicht ab)" for batch in sorted(damaged))
+    if external_highest is not None and max(counts, default=0) < external_highest:
+        findings.append(
+            f"Datenbank endet bei Stapel {max(counts, default=0)}, ausserhalb des Geraets "
+            f"war Stapel {external_highest} gemeldet"
+        )
     return result
 
 
-def pruefen(database: Path) -> dict[str, Any]:
-    """Check once after a restart, append the result to the protocol, return it."""
-    result = _check(database)
+def _read_protocol(protocol: Path) -> tuple[list[dict[str, Any]], int]:
+    """Records of the protocol and the number of lines torn by a power cut (skipped)."""
+    records: list[dict[str, Any]] = []
+    torn = 0
+    for line in protocol.read_text().splitlines() if protocol.exists() else []:
+        try:
+            records.append(json.loads(line))
+        except json.JSONDecodeError:
+            torn += 1
+    return records, torn
+
+
+def pruefen(database: Path, external_highest: int | None = None) -> dict[str, Any]:
+    """Check once after a restart, append the result to the protocol, return it.
+
+    A round only counts (`gueltig`) if the writer confirmed new batches since the last round;
+    otherwise nothing was interrupted under load and the check proves nothing.
+    `external_highest` is the highest batch number seen on a witness outside the device.
+    """
+    result = _check(database, external_highest)
     protocol = protocol_path(database)
-    rounds = len(protocol.read_text().splitlines()) if protocol.exists() else 0
+    previous, _ = _read_protocol(protocol)
     record = {
-        "runde": rounds + 1,
+        "runde": len(previous) + 1,
         "zeit": datetime.now(UTC).isoformat(timespec="seconds"),
+        "gueltig": result["hoechster_stapel"]
+        > max((entry.get("hoechster_stapel", 0) for entry in previous), default=0),
         **result,
     }
     _append_durably(protocol, json.dumps(record, ensure_ascii=False) + "\n")
@@ -198,13 +228,16 @@ def pruefen(database: Path) -> dict[str, Any]:
 
 def bericht(database: Path) -> int:
     protocol = protocol_path(database)
-    records = (
-        [json.loads(line) for line in protocol.read_text().splitlines()]
-        if protocol.exists()
-        else []
-    )
-    bad = [record for record in records if record.get("befund")]
+    all_records, torn = _read_protocol(protocol)
+    records = [record for record in all_records if record.get("gueltig", True)]
+    bad = [record for record in all_records if record.get("befund")]
     print(f"{len(records)} von {REQUIRED_ROUNDS} Runden geprüft, {len(bad)} mit Befund")
+    if len(all_records) != len(records):
+        print(
+            f"{len(all_records) - len(records)} Runden ohne neue bestätigte Stapel, nicht gezählt"
+        )
+    if torn:
+        print(f"{torn} abgerissene Protokollzeile(n) übersprungen")
     for record in bad:
         print(f"  Runde {record['runde']}: " + "; ".join(record["befund"]))
     if bad:
@@ -224,14 +257,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("befehl", choices=("schreiben", "pruefen", "bericht"))
     parser.add_argument("--datenbank", type=Path, required=True)
+    parser.add_argument(
+        "--extern-hoechster-stapel",
+        type=int,
+        help="höchste Stapelnummer, die ein Beobachter außerhalb des Geräts gesehen hat (pruefen)",
+    )
     args = parser.parse_args(argv)
     if args.befehl == "schreiben":
         schreiben(args.datenbank)
         return 0  # pragma: no cover -- runs until killed
     if args.befehl == "pruefen":
-        record = pruefen(args.datenbank)
+        record = pruefen(args.datenbank, args.extern_hoechster_stapel)
         print(json.dumps(record, ensure_ascii=False, indent=2))
-        return 1 if record["befund"] else 0
+        if record["befund"]:
+            return 1
+        return 0 if record["gueltig"] else 2  # 2: kein Fortschritt, Runde zählt nicht
     return bericht(args.datenbank)
 
 

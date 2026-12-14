@@ -12,7 +12,7 @@ echter Stromzug zeigt, ob eine bestätigte Transaktion auch auf dem Speicher ank
 
 **Bestanden:** mindestens 50 Runden, keine davon mit Befund. Befund heißt: `integrity_check` nicht `ok`, `synchronous`
 nicht `FULL`, `journal_mode` nicht `wal`, ein bestätigter Stapel fehlt, ein Stapel steht nur zum Teil oder mit
-falschem Inhalt in der Datenbank. **Nicht bestanden:** ein Befund in irgendeiner Runde. Dann ersetzt man das
+falschem Inhalt in der Datenbank, oder die Datenbank endet vor der Stapelnummer, die ein Beobachter außerhalb des Geräts gesehen hat. **Nicht bestanden:** ein Befund in irgendeiner Runde. Dann ersetzt man das
 eMMC-Modul, nicht die Datenbank (Konzept, Risiko R9).
 
 ## Werkzeug
@@ -24,6 +24,9 @@ zurück. Nach jedem Commit schreibt der Schreiber die Stapelnummer in `<datenban
 sie mit `fsync` auf den Speicher: Was dort steht, war für SQLite bestätigt und muss nach dem Stromzug da sein. Ein
 Stapel in der Datenbank ohne Eintrag ist erlaubt, ein halber nie. Jede Prüfung hängt eine Zeile an
 `<datenbank>.stromprobe-protokoll.jsonl` (Runde, Zeit, Werte, Befund); das ist das Messprotokoll.
+**Eine Runde zählt nur, wenn der Schreiber seit der vorigen Runde neue Stapel bestätigt hat** (`gueltig`); sonst
+ist nichts unter Last unterbrochen worden. `pruefen` endet dann mit 2, der `bericht` zählt die Runde nicht. 50
+Aufrufe ohne Stromzug ergeben also kein „bestanden“.
 
 ## Ablauf
 
@@ -32,13 +35,17 @@ Stapel in der Datenbank ohne Eintrag ist erlaubt, ein halber nie. Jede Prüfung 
    Datenträger der Anlage verwenden (`/data/stromprobe.sqlite`), nicht `thermoctl.sqlite`. Die Anlage selbst nicht
    anrühren: Das Muster darf für diesen Test an keiner laufenden Anlage hängen.
 2. **Schreiblast starten:** `python /data/stromunterbrechung_pruefung.py schreiben --datenbank /data/stromprobe.sqlite`.
-   Warten, bis der Zähler der Datei `.stromprobe-ledger` steigt.
+   Die Ausgabe (eine Stapelnummer je Commit) **am Host mitschreiben**, nicht auf dem Gerät, etwa
+   `docker exec … schreiben … | tee stapel.log` oder über `ssh`/serielle Konsole. Sie ist der Zeuge außerhalb des Prüflings.
+   Läuft die Last, die Last kurz halten (1 bis 3 Minuten je Runde): Die Tabelle wächst um etwa 15 KB je Commit, jede
+   Prüfung liest sie ganz.
 3. **Strom ziehen**, hart, am Netzteil. Zeitpunkt variieren (mal kurz nach dem Start, mal nach Minuten, mal
-   unmittelbar nach einem Checkpoint: die WAL-Datei erreicht ihre Grenze nach etwa 4 MiB, also nach rund 300
-   Commits).
+   unmittelbar nach einem Checkpoint: ein Commit schreibt etwa 8 WAL-Seiten, die Grenze `wal_autocheckpoint=1000`
+   ist also nach rund 125 Commits erreicht).
 4. **Wieder einstecken, Gerät starten lassen, dann einmal:**
-   `python /data/stromunterbrechung_pruefung.py pruefen --datenbank /data/stromprobe.sqlite`. Ausgang 0 heißt
-   ohne Befund. Danach weiter bei 2 (der Schreiber setzt hinter dem höchsten Stapel fort).
+   `python /data/stromunterbrechung_pruefung.py pruefen --datenbank /data/stromprobe.sqlite --extern-hoechster-stapel <N>`
+   mit der höchsten Nummer aus dem Host-Mitschnitt für `<N>`. Ausgang 0 heißt ohne Befund und gültig, 1 Befund, 2
+   keine neuen Stapel. Die Ausgabe (JSON) ebenfalls am Host sichern. Danach weiter bei 2 (der Schreiber setzt hinter dem höchsten Stapel fort).
 5. **Nach 50 Runden:** `... bericht --datenbank ...`. Das Messprotokoll (`.jsonl`) zur Karte legen.
 
 Bei einem Befund nicht weitermachen und die Datenbankdatei samt `-wal` und `-shm` sichern, bevor jemand das Gerät
@@ -53,6 +60,10 @@ neu startet oder die Datei öffnet (ein zweiter Start kann den WAL-Stand wegschr
   `fsync` bis zum Speicher durchgereicht wird.
 
 ## Grenzen
+
+- Bestätigungsdatei, Protokoll und Datenbank liegen auf demselben Modul. Bestätigt das Modul `fsync`, ohne zu speichern,
+  gehen alle drei im selben Cache verloren, und die Prüfung sieht einen konsistenten älteren Stand. Das erkennt nur der
+  Zeuge außerhalb des Geräts (`--extern-hoechster-stapel`); ohne ihn belegt der Lauf nur die Wiederherstellung und die Ordnung.
 
 - Ein Lauf ohne Befund beweist die Ehrlichkeit des Moduls nicht, er macht eine Täuschung unwahrscheinlicher. 50 Runden
   sind die Abnahmeschwelle der Entscheidung vom 2.12., keine Garantie.

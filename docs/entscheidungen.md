@@ -13,6 +13,9 @@ Grund: Die Ausgabe des Schreibers (wie im SIGKILL-Test) geht mit dem Strom verlo
 vorhanden“ braucht eine Quelle, die selbst den Stromzug übersteht. Das Werkzeug liegt unter `tools/`, nicht im
 Paket: Es wird einmal am Muster gebraucht und soll nicht ins Abbild. Der SIGKILL-Test bleibt für die Suite, das
 Werkzeug ersetzt ihn nicht.
+Nachtrag nach Gegenlesen: Eine Runde zählt nur, wenn seit der vorigen neue Stapel bestätigt wurden (sonst
+ergäben 50 Aufrufe ohne Stromzug „bestanden“); die Datei liegt auf demselben Modul wie die Datenbank, deshalb gibt es
+zusätzlich die Stapelnummer am Host (`--extern-hoechster-stapel`) als Zeugen außerhalb des Geräts.
 
 ## 2026-12-14 · Empfänger der Meldungen: Datenbank, Umgebung nur als Startwert (Karte 2EDD88FC)
 
