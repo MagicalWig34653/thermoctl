@@ -290,6 +290,9 @@ export interface Notifications {
   last_ok: boolean | null;
   last_error: string | null;
   webhook_configured: boolean;
+  token_configured: boolean;
+  /** Nur Schema und Rechner der Adresse; der Rest kommt nie zurück. */
+  recipient_hint: string | null;
 }
 
 export type NotificationKey =

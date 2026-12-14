@@ -658,8 +658,16 @@ Dienst selbst und funktioniert deshalb auch ohne Internetzugang.
 ## 10. Benachrichtigungen
 
 Fällt ein Sensor aus, ist die Zigbee2MQTT-Brücke nicht mehr erreichbar, oder scheitert ein
-Schaltbefehl an einem Aktor, schreibt der Dienst eine Warnung ins Log. Steht in `.env`
-zusätzlich eine Webhook-Adresse, geht dieselbe Meldung als JSON dorthin:
+Schaltbefehl an einem Aktor, schreibt der Dienst eine Warnung ins Log. Ist zusätzlich ein
+Empfänger (Webhook-Adresse) eingerichtet, geht dieselbe Meldung als JSON dorthin.
+
+**Einrichten unter „System & Betrieb → Meldungen“** (Recht `setting.manage`): Adresse und,
+falls der Empfänger einen verlangt, Token speichern, dann „Testmeldung senden“. Beides wird
+nie wieder angezeigt (die Adresse nur als Schema und Rechner). Eine neue Adresse ersetzt auch
+den Token. Die Werte liegen in der Datenbank -- ein Datenbank-Backup enthält sie.
+
+Die beiden Variablen (Add-on: `notify_webhook`, `notify_webhook_token`) sind nur noch der
+**Startwert**: Sie gelten, bis in der Oberfläche etwas gespeichert oder gelöscht wurde.
 
 ```dotenv
 THERMOCTL_NOTIFY_WEBHOOK=https://…/hooks/heizung

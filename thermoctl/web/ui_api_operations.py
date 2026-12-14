@@ -53,6 +53,7 @@ from thermoctl.db.models.zone import Zone
 from thermoctl.domain import integration_functions, matter_bridge, pi_view
 from thermoctl.domain.authz import has_permission, visible_zones
 from thermoctl.domain.device_assignment import CapabilityMissing
+from thermoctl.domain.fault_notice import with_recipient
 from thermoctl.domain.interfaces import homebridge_zone_configs, overview
 from thermoctl.domain.outdoor import outdoor_reading, set_outdoor_temperature_source
 from thermoctl.domain.plant_settings import (
@@ -1034,7 +1035,7 @@ class OutdoorOut(BaseModel):
 
 class NotificationsOut(BaseModel):
     """Kanäle und Ergebnis des letzten Versuchs. Die Webhook-Adresse und das Token stehen
-    nie hier -- nur, ob ein Webhook in der Umgebung gesetzt ist."""
+    nie hier -- nur, ob sie hinterlegt sind."""
 
     sensor_faults: bool
     bridge_faults: bool
@@ -1046,6 +1047,9 @@ class NotificationsOut(BaseModel):
     last_ok: bool | None
     last_error: str | None
     webhook_configured: bool
+    token_configured: bool
+    # Nur Schema und Rechner (`_masked`): genug, um den Empfänger wiederzuerkennen.
+    recipient_hint: str | None
 
 
 class SettingsOut(BaseModel):
@@ -1144,6 +1148,7 @@ def _settings_out(session: Session, principal: Principal) -> SettingsOut:
         else None
     )
     reading = outdoor_reading(session, row, utcnow())
+    recipient = with_recipient(session, get_settings())
     return SettingsOut(
         may_edit=has_permission(principal, "setting.manage"),
         defaults=[
@@ -1212,7 +1217,13 @@ def _settings_out(session: Session, principal: Principal) -> SettingsOut:
             last_attempt_at=_iso(row.notify_last_attempt_at),
             last_ok=row.notify_last_ok,
             last_error=row.notify_last_error,
-            webhook_configured=get_settings().notify_webhook is not None,
+            webhook_configured=recipient.notify_webhook is not None,
+            token_configured=recipient.notify_webhook_token is not None,
+            recipient_hint=(
+                _masked(_WEBHOOK_VARIABLE, recipient.notify_webhook)
+                if recipient.notify_webhook and has_permission(principal, "setting.manage")
+                else None
+            ),
         ),
     )
 
@@ -1405,7 +1416,7 @@ def save_outdoor_source(body: OutdoorSourceIn, principal: Prin, session: Sess) -
 def save_notifications(body: NotificationsIn, principal: Prin, session: Sess) -> SettingsOut:
     """Welche der sechs Meldungsarten hinausgehen -- schreibt wie `save_notification_preferences`
     direkt auf die Einstellungszeile (dort gibt es keine Domänenfunktion) und protokolliert
-    genauso. Webhook-Adresse und Token sind Umgebung und hier nicht schreibbar."""
+    genauso. Adresse und Token haben einen eigenen Aufruf (`save_notification_recipient`)."""
     _need(principal, "setting.manage")
     row = _settings_or_error(session)
     row.notify_sensor_faults = body.sensor_faults
@@ -1427,6 +1438,91 @@ def save_notifications(body: NotificationsIn, principal: Prin, session: Sess) ->
     return _settings_out(session, principal)
 
 
+class NotificationRecipientIn(BaseModel):
+    """`None` lässt unverändert, `""` löscht. Die Werte werden nie zurückgegeben."""
+
+    url: str | None = None
+    token: str | None = None
+
+
+def _check_recipient(url: str | None, token: str | None) -> None:
+    """Keine Fehlermeldung zitiert die Eingabe -- beides ist geheim."""
+    if url:
+        try:
+            parts = urlsplit(url)
+            valid = (
+                parts.scheme in ("http", "https")
+                and bool(parts.hostname)
+                and "@" not in parts.netloc
+                and (parts.port is None or parts.port > 0)
+            )
+        except ValueError:
+            valid = False
+        if not valid or len(url) > 2048 or not all("!" <= c <= "~" for c in url):
+            raise RoomApiError(
+                422,
+                "Bitte eine Adresse mit http:// oder https:// angeben, ohne Leerzeichen "
+                "und ohne Benutzername.",
+                "validation",
+                "url",
+            )
+    # Der Token geht als HTTP-Kopfzeile hinaus: nur sichtbare ASCII-Zeichen.
+    if token and (len(token) > 512 or not all("!" <= c <= "~" for c in token)):
+        raise RoomApiError(
+            422,
+            "Der Token darf höchstens 512 Zeichen lang sein und weder Leerzeichen noch "
+            "Umlaute enthalten.",
+            "validation",
+            "token",
+        )
+
+
+@router.put("/settings/notifications/recipient")
+def save_notification_recipient(
+    body: NotificationRecipientIn, principal: Prin, session: Sess
+) -> SettingsOut:
+    """Adresse und Token des Empfängers setzen, ändern, löschen (nur schreibbar).
+
+    Eine neue oder gelöschte Adresse ersetzt auch den Token: Er ginge sonst an eine
+    Gegenstelle, für die er nie gedacht war.
+    """
+    _need(principal, "setting.manage")
+    url, token = body.url, body.token
+    if url is None and token is None:
+        raise RoomApiError(422, "Es wurde nichts eingegeben.", "validation", "url")
+    _check_recipient(url, token)
+    row = _settings_or_error(session)
+    current = with_recipient(session, get_settings())
+    if token and (url == "" or (url is None and current.notify_webhook is None)):
+        raise RoomApiError(
+            422, "Ein Token braucht eine Adresse.", "validation", "token"
+        )
+    if url is not None:
+        row.notify_webhook = url
+        row.notify_webhook_token = token or ""
+        summary = "Empfänger der Meldungen gespeichert" if url else "Empfänger gelöscht"
+    else:
+        row.notify_webhook_token = token
+        summary = "Token für den Empfänger der Meldungen " + (
+            "gespeichert" if token else "gelöscht"
+        )
+    # Das Ergebnis des letzten Versuchs gehört zum vorigen Empfänger.
+    row.notify_last_attempt_at = None
+    row.notify_last_ok = None
+    row.notify_last_error = None
+    audit.record(
+        session,
+        source="web",
+        action="update",
+        object_type="setting",
+        object_id="1",
+        summary=summary,
+        user_id=principal.user_id,
+        token_id=principal.token_id,
+    )
+    return _settings_out(session, principal)
+
+
 @router.post("/settings/notifications/test")
 async def send_test_notification(principal: Prin, session: Sess) -> NotificationTestOut:
     """Testmeldung: echter Versand über den Webhook-Weg, mit
@@ -1435,6 +1531,7 @@ async def send_test_notification(principal: Prin, session: Sess) -> Notification
     _need(principal, "setting.manage")
     env_settings = get_settings()
     row = _settings_or_error(session)
+    env_settings = with_recipient(session, env_settings)
     if env_settings.notify_webhook is None:
         raise RoomApiError(
             409, "Ohne hinterlegten Webhook gibt es nichts zu testen.", "no_webhook"

@@ -15,7 +15,7 @@ from thermoctl.db.background import run_sql
 from thermoctl.db.base import utcnow
 from thermoctl.db.engine import session_scope
 from thermoctl.db.models.operations import Setting
-from thermoctl.domain.fault_notice import NOTICE_KIND_TEST, FaultNotice
+from thermoctl.domain.fault_notice import NOTICE_KIND_TEST, FaultNotice, with_recipient
 
 log = logging.getLogger(__name__)
 
@@ -85,12 +85,14 @@ def _send_webhook(settings: Settings, notice: FaultNotice) -> int:
         return int(response.status)
 
 
-def _short_reason(exc: BaseException) -> str:
+def _short_reason(exc: BaseException, settings: Settings | None = None) -> str:
     """A short, operator-facing reason for `notify_last_error` -- never the
     webhook's token (it never appears in an exception's text, it lives only in the
     request header) and hard-truncated regardless, since this text ends up
     unfiltered in the interface."""
     text = str(exc).strip() or exc.__class__.__name__
+    if settings is not None:
+        text = _redact(text, settings)
     if len(text) > _MAX_ERROR_LENGTH:
         text = text[: _MAX_ERROR_LENGTH - 1].rstrip() + "…"
     return text
@@ -120,7 +122,7 @@ async def _attempt_delivery(settings: Settings, notice: FaultNotice) -> tuple[bo
             "Störungsmeldung konnte nicht an den Webhook gesendet werden",
             extra={"schluessel": notice.key},
         )
-        return False, _short_reason(exc)
+        return False, _short_reason(exc, settings)
     return True, None
 
 
@@ -160,6 +162,12 @@ async def deliver(
     the Notbetrieb dispatch (`fault_dispatch::_deliver_emergency_notice`) uses it to decide
     whether its one repeated attempt is still due.
     """
+
+    def read_recipient() -> Settings:
+        with session_scope(session_factory) as session:
+            return with_recipient(session, settings)
+
+    settings = await run_sql(read_recipient)
     ok, error = await _attempt_delivery(settings, notice)
     if settings.notify_webhook is None:
         return ok
@@ -208,18 +216,22 @@ class WebhookTestResult:
     error: str | None
 
 
-def _scrub(text: str, settings: Settings) -> str:
-    """Removes the webhook token from a piece of text, then shortens it.
+def _redact(text: str, settings: Settings) -> str:
+    """Removes the webhook address and token from a piece of text.
 
-    The token only ever leaves as an `Authorization` header, never as part of a URL
-    or a message thermoctl itself builds -- this exists as a second line of defence
-    in case a future `urllib` exception ever echoes the request back verbatim.
+    Neither is part of any message thermoctl builds itself -- this is the second line of
+    defence for an `urllib` exception that echoes the request back, since that text is
+    shown in the interface.
     """
-    if settings.notify_webhook_token is not None:
-        token = settings.notify_webhook_token.get_secret_value()
-        if token:
-            text = text.replace(token, "***")
-    return text[:_ERROR_TEXT_LIMIT]
+    token = settings.notify_webhook_token
+    for secret in (settings.notify_webhook, token.get_secret_value() if token else None):
+        if secret:
+            text = text.replace(secret, "***")
+    return text
+
+
+def _scrub(text: str, settings: Settings) -> str:
+    return _redact(text, settings)[:_ERROR_TEXT_LIMIT]
 
 
 async def send_test(settings: Settings) -> WebhookTestResult:

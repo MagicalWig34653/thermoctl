@@ -113,7 +113,7 @@ export function settings(over: Partial<Settings> = {}): Settings {
     outdoor: { source_device_id: null, source_device_name: null, reading: { status: 'keine_quelle', temperature_c: null, measured_at: null }, devices: [] },
     notifications: {
       sensor_faults: true, bridge_faults: true, command_failures: true, stuck_sensor: false, window_alarm: false, tenant_reports: false,
-      last_attempt_at: null, last_ok: null, last_error: null, webhook_configured: true,
+      last_attempt_at: null, last_ok: null, last_error: null, webhook_configured: true, token_configured: false, recipient_hint: 'https://hook.example.invalid/…',
     },
     ...over,
   };

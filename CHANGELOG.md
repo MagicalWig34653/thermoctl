@@ -11,6 +11,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Empfänger der Störungsmeldungen in der Oberfläche:** „System & Betrieb → Meldungen“ setzt, ändert und löscht
+  Webhook-Adresse und Token; beide werden nie wieder vollständig angezeigt. **Beim Upgrade:** Nichts zu tun.
+  `THERMOCTL_NOTIFY_WEBHOOK(_TOKEN)` bzw. die Add-on-Optionen `notify_webhook(_token)` sind jetzt nur noch der
+  Startwert; sobald in der Oberfläche gespeichert oder gelöscht wurde, gilt das dort Gespeicherte. Die Werte liegen
+  dann in der Datenbank (und in deren Backup). Neue Migration (zwei Spalten, nur ergänzend).
 - **MQTT-Befehle bei belegter Datenbank:** Ein Befehl (Home Assistant, Matter-Bridge), der auf eine gerade belegte
   Datenbank trifft, wird einmal wiederholt statt verworfen. Gleiches doppelt angelegt gibt auch unter SQLite den
   Hinweis „gleichzeitig geändert“ statt eines Serverfehlers.

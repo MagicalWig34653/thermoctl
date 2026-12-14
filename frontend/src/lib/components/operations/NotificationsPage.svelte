@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Button } from '$lib/components/ui/button';
+  import * as Dialog from '$lib/components/ui/dialog';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { useApp } from '$lib/context';
   import { formatInstant } from '$lib/rooms/logic';
@@ -16,6 +17,7 @@
   import ToggleRow from './ToggleRow.svelte';
 
   const { api } = useApp();
+  const field = 'h-11 w-full min-w-0 rounded-lg border bg-background px-3';
   const store = createSettingsStore(api);
   const saver = createSaver();
   const KINDS: { key: NotificationKey; label: string; description: string }[] = [
@@ -55,6 +57,38 @@
     }
   }
 
+  // Empfänger: nur schreibbar. Die Felder starten leer und werden nach dem Speichern geleert.
+  const recipientSaver = createSaver();
+  let url = $state('');
+  let token = $state('');
+  let confirmDelete = $state(false);
+  const configured = $derived(store.data?.notifications.webhook_configured ?? false);
+  const canSave = $derived(url.trim() !== '' || (configured && token.trim() !== ''));
+  const fieldError = (name: string) =>
+    recipientSaver.failure?.kind === 'validation' && recipientSaver.failure.field === name ? recipientSaver.failure.message : null;
+
+  async function saveRecipient(body: { url?: string; token?: string }, done: string) {
+    const result = await recipientSaver.run(() => store.client.saveRecipient(body), () => done);
+    if (result) {
+      store.adopt(result);
+      url = '';
+      token = '';
+      outcome = null;
+    }
+  }
+  function submitRecipient(event: SubmitEvent) {
+    event.preventDefault();
+    if (!canSave) return;
+    const body: { url?: string; token?: string } = {};
+    if (url.trim() !== '') body.url = url.trim();
+    if (token.trim() !== '') body.token = token.trim();
+    void saveRecipient(body, 'Empfänger gespeichert.');
+  }
+  async function deleteRecipient() {
+    confirmDelete = false;
+    await saveRecipient({ url: '' }, 'Empfänger gelöscht.');
+  }
+
   // Test-Versand: sendet wirklich über den Webhook. Einmal je Klick, nie automatisch erneut.
   let testing = $state(false);
   let outcome = $state<TestOutcome | null>(null);
@@ -79,7 +113,7 @@
   }
 </script>
 
-<OpsPage title="Meldungen" description="Welche Ereignisse als Meldung hinausgehen. Die Adresse des Empfängers steht in der Umgebung des Servers und wird nie angezeigt.">
+<OpsPage title="Meldungen" description="Welche Ereignisse als Meldung hinausgehen. Der Empfänger wird hier eingerichtet; Adresse und Token werden nie wieder vollständig angezeigt.">
   <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={load}>
     {#if store.data}
       {@const n = store.data.notifications}
@@ -95,7 +129,9 @@
       <FormCard id="notify-test" title="Empfänger und Testmeldung" description="Prüft den Weg bis zum Empfänger mit einer echten Meldung.">
         <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt class="flex items-center gap-1 text-muted-foreground">Webhook<OpsHelp term="webhook" /></dt>
-          <dd class="m-0" data-testid="webhook-state">{n.webhook_configured ? 'hinterlegt' : 'nicht hinterlegt'}</dd>
+          <dd class="m-0 break-all" data-testid="webhook-state">{n.webhook_configured ? ['hinterlegt', n.recipient_hint].filter(Boolean).join(' · ') : 'nicht hinterlegt'}</dd>
+          <dt class="text-muted-foreground">Token</dt>
+          <dd class="m-0" data-testid="token-state">{n.token_configured ? 'hinterlegt' : 'keiner'}</dd>
           <dt class="text-muted-foreground">Letzter Versuch</dt>
           <dd class="m-0" data-testid="last-attempt">
             {#if n.last_attempt_at === null}noch keiner{:else}{formatInstant(n.last_attempt_at, store.data.timezone)} · {n.last_ok ? 'zugestellt' : 'fehlgeschlagen'}{/if}
@@ -103,7 +139,52 @@
           {#if n.last_error}<dt class="text-muted-foreground">Fehler</dt><dd class="m-0 break-words">{n.last_error}</dd>{/if}
         </dl>
         {#if !n.webhook_configured}
-          <Notice tone="info">Ohne hinterlegten Webhook gibt es nichts zu testen. Die Adresse wird in der Umgebung des Servers gesetzt.</Notice>
+          <div class="pt-3">
+            <Notice tone="info">Ohne hinterlegten Webhook gibt es nichts zu testen.{store.data.may_edit ? ' Trage unten die Adresse des Empfängers ein.' : ''}</Notice>
+          </div>
+        {/if}
+        {#if store.data.may_edit}
+          <form onsubmit={submitRecipient} class="grid gap-3 pt-2" novalidate>
+            <div class="grid gap-1 text-sm">
+              <label class="font-medium" for="recipient-url">{n.webhook_configured ? 'Neue Adresse' : 'Adresse'}</label>
+              <input id="recipient-url" class={field} type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…" bind:value={url}
+                aria-invalid={fieldError('url') !== null} aria-describedby="recipient-url-hint recipient-url-error" />
+              <span id="recipient-url-hint" class="text-xs text-muted-foreground">{n.webhook_configured ? 'Leer lassen, um die gespeicherte Adresse zu behalten.' : 'Beginnt mit http:// oder https://.'}</span>
+              <span id="recipient-url-error" class="text-destructive empty:hidden">{fieldError('url')}</span>
+            </div>
+            <div class="grid gap-1 text-sm">
+              <label class="font-medium" for="recipient-token">{n.token_configured ? 'Neuer Token' : 'Token (freiwillig)'}</label>
+              <input id="recipient-token" class={field} type="password" autocomplete="new-password" bind:value={token}
+                aria-invalid={fieldError('token') !== null} aria-describedby="recipient-token-hint recipient-token-error" />
+              <span id="recipient-token-hint" class="text-xs text-muted-foreground">Nur nötig, wenn der Empfänger einen verlangt. Bei einer neuen Adresse neu eingeben, der alte Token wird nicht übernommen.</span>
+              <span id="recipient-token-error" class="text-destructive empty:hidden">{fieldError('token')}</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <Button type="submit" disabled={recipientSaver.busy || !canSave}>{recipientSaver.busy ? 'Wird gespeichert …' : 'Empfänger speichern'}</Button>
+              {#if n.token_configured}
+                <Button type="button" variant="outline" disabled={recipientSaver.busy} onclick={() => saveRecipient({ token: '' }, 'Token entfernt.')}>Token entfernen</Button>
+              {/if}
+              {#if n.webhook_configured}
+                <Button type="button" variant="outline" disabled={recipientSaver.busy} onclick={() => (confirmDelete = true)}>Empfänger löschen</Button>
+              {/if}
+            </div>
+            {#if generalError(recipientSaver.failure, (name) => name === 'url' || name === 'token')}
+              <Notice tone="error">{recipientSaver.failure?.message}</Notice>
+            {/if}
+            {#if recipientSaver.done}<Notice tone="success">{recipientSaver.done}</Notice>{/if}
+          </form>
+          <Dialog.Root bind:open={confirmDelete}>
+            <Dialog.Content>
+              <Dialog.Header>
+                <Dialog.Title>Empfänger löschen?</Dialog.Title>
+                <Dialog.Description>Adresse und Token werden entfernt. Danach gehen keine Meldungen mehr hinaus, bis eine neue Adresse eingetragen ist.</Dialog.Description>
+              </Dialog.Header>
+              <Dialog.Footer>
+                <Button type="button" variant="outline" onclick={() => (confirmDelete = false)}>Abbrechen</Button>
+                <Button type="button" variant="destructive" onclick={deleteRecipient}>Löschen</Button>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog.Root>
         {/if}
         {#if store.data.may_edit}
           <div class="pt-2">

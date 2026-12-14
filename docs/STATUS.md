@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Empfänger der Meldungen in der Oberfläche (Karte 2EDD88FC):** Adresse und Token unter „Meldungen“, nur
+  schreibbar; die Umgebungsvariablen sind Startwert. Offen beim nächsten Release: Beschreibung der Add-on-Optionen
+  `notify_webhook(_token)` im Add-on-Repository als „Startwert“ nachziehen. Meross-Zugang weiterhin nur Umgebung.
 - **Eine Kollisionsregel (Karte 1D0465F8):** „Datenbank belegt“ erkennt nur noch `administration.is_collision`.
   Ein MQTT-Befehl, der darauf trifft (SQLite „database is locked“, MariaDB 1213 u. a.), wird einmal wiederholt
   statt verworfen und erst nach dem Festschreiben beantwortet. Geprüft mit echtem mosquitto und echten Sperren
