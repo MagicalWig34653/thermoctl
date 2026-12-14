@@ -293,6 +293,8 @@ export interface Notifications {
   token_configured: boolean;
   /** Nur Schema und Rechner der Adresse; der Rest kommt nie zurück. */
   recipient_hint: string | null;
+  /** `umgebung`: Startwert vom Server gilt; `oberflaeche`: er ist hier übergangen worden. */
+  recipient_source: 'umgebung' | 'oberflaeche' | null;
 }
 
 export type NotificationKey =

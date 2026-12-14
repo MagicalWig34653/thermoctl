@@ -6,7 +6,8 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
 Entscheidung: `setting.notify_webhook(_token)`; NULL = nie gesetzt (Umgebung gilt), leer = gelöscht. Einzige Stelle
 ist `domain/fault_notice.with_recipient`, durch die Versand und Anzeige gehen. Eine neue Adresse verwirft den Token.
-Anzeige nur gekürzt (`_masked`, wie „Schnittstellen“) und nur mit `setting.manage`. Verworfen: Kopie der Umgebung in
+Anzeige nur gekürzt (`_masked`, wie „Schnittstellen“) und nur mit `setting.manage`.
+Hat der Server eine Vorgabe, sagt die Seite, ob sie gilt oder hier übergangen wurde (`recipient_source`). Verworfen: Kopie der Umgebung in
 die Datenbank beim Start (braucht einen Merker, damit Gelöschtes gelöscht bleibt); Verschlüsselung in der Datenbank
 (neue Abhängigkeit, der Schlüssel läge daneben).
 Grund: Meldungen ohne Serverzugriff einrichten; ein Weg statt zwei; der alte Token soll nie an eine neue Adresse gehen.

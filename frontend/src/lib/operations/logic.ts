@@ -663,9 +663,8 @@ export interface TestOutcome {
 }
 
 export function testOutcomeFromResult(result: NotificationTest): TestOutcome {
-  const seconds = result.duration_seconds.toLocaleString('de-DE', { maximumFractionDigits: 2 });
   if (result.ok) {
-    return { tone: 'success', sent: true, text: `Testmeldung zugestellt (${seconds} s${result.status_code !== null ? `, Status ${result.status_code}` : ''}).` };
+    return { tone: 'success', sent: true, text: 'Testmeldung zugestellt.' };
   }
   const detail = result.error ? ` ${result.error}` : '';
   const named = result.error !== null && result.status_code !== null && result.error.includes(String(result.status_code));

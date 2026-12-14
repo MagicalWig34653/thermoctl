@@ -3,8 +3,8 @@
 Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Empfänger der Meldungen in der Oberfläche (Karte 2EDD88FC):** Adresse und Token unter „Meldungen“, nur
-  schreibbar; die Umgebungsvariablen sind Startwert. Offen beim nächsten Release: Beschreibung der Add-on-Optionen
-  `notify_webhook(_token)` im Add-on-Repository als „Startwert“ nachziehen. Meross-Zugang weiterhin nur Umgebung.
+  schreibbar; die Umgebungsvariablen sind Startwert, und die Seite sagt, ob er noch gilt. Das Add-on-Repository
+  beschreibt das bereits (PR #4, „ab der Version nach 0.34.0“). Meross-Zugang weiterhin nur Umgebung.
 - **Toter Frontend-Code entfernt (Karte A8AB08B8):** Raumsuche und -filter hatten seit dem Dashboard keine
   Oberfläche und sind gelöscht, ebenso Exporte ohne Aufrufer. Keine sichtbare Änderung; Begründung in
   `docs/entscheidungen.md`.

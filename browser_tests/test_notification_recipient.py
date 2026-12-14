@@ -67,7 +67,7 @@ def test_recipient_round_trip(
         page.get_by_label("Adresse", exact=True).fill(f"{empfaenger.url}/hooks/GEHEIMPFAD")
         page.get_by_label("Token (freiwillig)").fill("geheim-token-1")
         page.get_by_role("button", name="Empfänger speichern").click()
-        expect(state).to_have_text(f"hinterlegt · {empfaenger.url}/…")
+        expect(state).to_have_text(f"hinterlegt {empfaenger.url}/…")
         expect(page.get_by_test_id("token-state")).to_have_text("hinterlegt")
         expect(page.get_by_label("Neue Adresse", exact=True)).to_have_value("")
         page.get_by_test_id("send-test").click()
