@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApiError } from '../src/lib/api.ts';
 import { deviceFailure, failureText } from '../src/lib/devices/errors.ts';
-import { connectionStatus, drawnLines, modeLabel, nodeDeviceId, portIndex, portLabel, rejectionReason, undrawnConnections, valvesOfDevice } from '../src/lib/devices/map-logic.ts';
+import { drawnLines, modeLabel, nodeDeviceId, portIndex, portLabel, rejectionReason, undrawnConnections, valvesOfDevice } from '../src/lib/devices/map-logic.ts';
 import { EMPTY_PREFS, STORAGE_KEY, loadPrefs, parsePrefs, savePrefs } from '../src/lib/devices/storage.ts';
 import { map, sensor } from './devices-fixture.ts';
 
@@ -49,8 +49,6 @@ test('eine Anzeigelinie trägt ihren Stand in Titel und Vorlesetext der Karte', 
   assert.equal(line.title, 'Fühler Wohnzimmer → Messquelle – Gesendet: 21,4 °C, vom Gerät noch nicht bestätigt.');
   // Linien ohne Anzeige bleiben, wie sie sind.
   assert.equal(drawnLines(map, new Set(p.keys()), p)[0].title, 'Fühler Wohnzimmer → Messquelle');
-  assert.equal(connectionStatus(shown.connections[0]), status.text);
-  assert.equal(connectionStatus(map.connections[0]), null);
 });
 
 test('Betriebsart und Ventile stammen aus den Serverdaten', () => {

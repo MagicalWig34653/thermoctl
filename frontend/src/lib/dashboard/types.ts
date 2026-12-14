@@ -34,20 +34,6 @@ export const MAX_TILES_PER_SECTION = 30;
 export const MAX_TITLE_LENGTH = 80;
 export const MAX_NOTE_LENGTH = 500;
 
-export const TILE_KINDS: readonly TileKind[] = [
-  'room',
-  'chart',
-  'metric',
-  'agenda',
-  'schedule',
-  'heating',
-  'devices',
-  'system',
-  'note',
-  'shortcut',
-  'control',
-  'controller',
-];
 export const METRICS: readonly Metric[] = ['rooms', 'heating', 'issues', 'outdoor'];
 export const DESTINATIONS: readonly Destination[] = [
   'schedule',
@@ -60,7 +46,6 @@ export const DESTINATIONS: readonly Destination[] = [
   'account',
 ];
 export const WIDTHS: readonly Width[] = [3, 4, 6, 8, 12];
-export const PERIODS_DAYS: readonly PeriodDays[] = [1, 7, 30, 90];
 
 export interface Tile {
   kind: TileKind;

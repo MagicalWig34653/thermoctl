@@ -170,36 +170,6 @@ export function plannedDiffers(room: Room): boolean {
   return !sameTemperature(planned, room.setpoint.temperature_c);
 }
 
-// -- Suche und Filter ------------------------------------------------------------------------
-
-export type RoomFilter = 'all' | 'heating' | 'override' | 'attention';
-
-export const FILTERS: readonly { id: RoomFilter; label: string }[] = [
-  { id: 'all', label: 'Alle' },
-  { id: 'heating', label: 'Heizt' },
-  { id: 'override', label: 'Übersteuert' },
-  { id: 'attention', label: 'Störung' },
-];
-
-export function filterRooms(rooms: readonly Room[], query: string, filter: RoomFilter): Room[] {
-  const needle = query.trim().toLocaleLowerCase('de');
-  return rooms.filter((room) => {
-    if (needle && !room.name.toLocaleLowerCase('de').includes(needle)) return false;
-    const status = roomStatus(room);
-    switch (filter) {
-      case 'heating':
-        // Ohne Notfallstufe gelesen: Ein Raum auf Ersatzfühler heizt weiter.
-        return roomStatus({ ...room, emergency: null }).kind === 'heating';
-      case 'override':
-        return room.override !== null;
-      case 'attention':
-        return status.attention || room.emergency !== null;
-      default:
-        return true;
-    }
-  });
-}
-
 // -- Anlagenstatus: drei getrennte Zustände ---------------------------------------------------
 
 export interface ActuationRow {

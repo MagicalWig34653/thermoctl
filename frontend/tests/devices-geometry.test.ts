@@ -2,10 +2,23 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   FOOT_H, HEAD_H, NODE_W, ROW_H, anchors, autoLayout, bounds, clampZoom, columnOf, curvePath, fitView,
-  matchesSearch, nodeHeight, nodeRects, pathEnds, portCenter, resolvePlacement, toScreen, toWorld,
+  matchesSearch, nodeHeight, nodeRects, portCenter, resolvePlacement, toWorld,
   visiblePorts, zoomAround,
 } from '../src/lib/devices/geometry.ts';
 import { sensor, valve, zone } from './devices-fixture.ts';
+
+/** Anfang und Ende eines Pfads aus `curvePath`. */
+function pathEnds(d: string) {
+  const m = /^M(-?[\d.]+),(-?[\d.]+) C-?[\d.]+,-?[\d.]+ -?[\d.]+,-?[\d.]+ (-?[\d.]+),(-?[\d.]+)$/.exec(d);
+  if (!m) return null;
+  return { start: { x: Number(m[1]), y: Number(m[2]) }, end: { x: Number(m[3]), y: Number(m[4]) } };
+}
+
+/** Weltpunkt → Pixel im Container, die Umkehrung von `toWorld`. */
+const toScreen = (view: { x: number; y: number; k: number }, p: { x: number; y: number }) => ({
+  x: view.x + p.x * view.k,
+  y: view.y + p.y * view.k,
+});
 
 test('Portmitte: Ausgang rechte, Eingang linke Kante, Zeilenmitte', () => {
   const o = { x: 100, y: 40 };

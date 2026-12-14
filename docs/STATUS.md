@@ -5,6 +5,9 @@ Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Empfänger der Meldungen in der Oberfläche (Karte 2EDD88FC):** Adresse und Token unter „Meldungen“, nur
   schreibbar; die Umgebungsvariablen sind Startwert. Offen beim nächsten Release: Beschreibung der Add-on-Optionen
   `notify_webhook(_token)` im Add-on-Repository als „Startwert“ nachziehen. Meross-Zugang weiterhin nur Umgebung.
+- **Toter Frontend-Code entfernt (Karte A8AB08B8):** Raumsuche und -filter hatten seit dem Dashboard keine
+  Oberfläche und sind gelöscht, ebenso Exporte ohne Aufrufer. Keine sichtbare Änderung; Begründung in
+  `docs/entscheidungen.md`.
 - **Eine Kollisionsregel (Karte 1D0465F8):** „Datenbank belegt“ erkennt nur noch `administration.is_collision`.
   Ein MQTT-Befehl, der darauf trifft (SQLite „database is locked“, MariaDB 1213 u. a.), wird einmal wiederholt
   statt verworfen und erst nach dem Festschreiben beantwortet. Geprüft mit echtem mosquitto und echten Sperren

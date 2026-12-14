@@ -10,6 +10,15 @@ Anzeige nur gekürzt (`_masked`, wie „Schnittstellen“) und nur mit `setting.
 die Datenbank beim Start (braucht einen Merker, damit Gelöschtes gelöscht bleibt); Verschlüsselung in der Datenbank
 (neue Abhängigkeit, der Schlüssel läge daneben).
 Grund: Meldungen ohne Serverzugriff einrichten; ein Weg statt zwei; der alte Token soll nie an eine neue Adresse gehen.
+
+## 2026-12-14 · Raumsuche und Raumfilter bleiben weg (Karte A8AB08B8)
+
+Entscheidung: `FILTERS`/`filterRooms` und die übrigen Exporte ohne Aufrufer im Frontend sind gelöscht. Reine
+Testhilfen stehen in den Testdateien, nicht in `frontend/src`.
+Grund: Rewrite-Parität verlangt keine Suche: Die alten Jinja-Seiten (`start.html`, `tenant_start.html`,
+`zones.html`) hatten keine. Die SPA hatte sie nur kurz (`d4423932` bis `31f92ea2`, seit dem Dashboard ohne
+Oberfläche). Soll sie zurück, ist das eine neue Funktion mit eigener Karte.
+
 ## 2026-12-14 · „Datenbank belegt“ wird an genau einer Stelle erkannt (Karte 1D0465F8)
 
 Entscheidung: `domain/administration.is_collision` ist die einzige Regel; kein anderes Modul nennt MariaDB-Nummern

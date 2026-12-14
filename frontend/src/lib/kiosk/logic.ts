@@ -186,10 +186,6 @@ export function tileLabel(room: KioskRoom): string {
   return `${room.name}: ${formatTemperature(room.temperature)} Grad, ${target} ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${heat}. Öffnen.`;
 }
 
-export function isKioskActionable(room: KioskRoom): boolean {
-  return room.actions.setpoint || room.actions.boost || room.actions.cancel_override;
-}
-
 /** Die Sperre der Tafel in Alltagssprache (`room.lock` vom Server). Im Notbetrieb steht der Grund schon im
  *  Notbetrieb-Kasten (`room.emergency`); dort bleibt nur, was ein Sollwert dann bewirkt. Aufheben bleibt
  *  möglich, weil die Übersteuerung nach dem Notbetrieb wieder gilt (`domain/emergency_cycle.py` ignoriert

@@ -224,7 +224,7 @@ Jede Zeile: Alttest -> was keine neue Prüfung hat. Rechte-, Sichtbarkeits- und 
 | `test_vacation_views` | cancelling_ends_the_running_vacation | Lücke: Audit-Ereignis (object_type vacation, action update) beim Beenden wird in /ui-api nicht geprüft; UAS prüft nur ChangeLog vacation_cancel und cancelled_at. Funktion vorhanden (domain.schedule.cancel_vacation ruft audit.record). Typ: Test |
 | `test_web_tokens_presets` | zone_scoped_permission_can_be_selected_without_widening | Lücke: (a) available[] mit zone_id-Eintrag für ein zonengebundenes Recht wird nicht geprüft (UAA vergleicht nur Codes eines anlagenweiten Besitzers); (b) der gespeicherte ApiTokenPermission.zone_id bei Ausgabe aus gehaltenem Zonenrecht wird nicht geprüft, test_a_token_can_never_carry_more_than_its_issuer prüft nur 201. Die Nicht-Ausweitung selbst ist abgedeckt (UAA::test_a_token_can_never_carry_more_than_its_issuer). Typ: Test |
 | `test_zone_history_chart` | partial_route_and_zone_isolation | Anonym 401, fremde und unbekannte Zone gleiches 404, ohne Leserecht 404: UAR::test_history_and_csv_without_session_are_401, test_history_foreign_and_unknown_zone_are_the_same_404, test_history_without_any_read_right_is_404_not_an_existence_hint. Mieter 403 -> GEÄNDERT (UAR::test_history_tenant_profile_may_read_own_zone, Verlauf ist zone.read je Zone, ui_api_reports.py-Docstring). Lücke: ungültige Eingabe auf fremder Zone muss 404 statt 422 liefern (erst Recht, dann Eingabe); Code tut das (_visible_zone vor _moment), kein Test. Typ: Test |
-| `test_zone_history_honesty` | a_changing_setback_is_labelled_with_its_range_not_its_maximum | Lücke: Bucket liefert nur solar_setback_k = max(); kein Minimum, die Oberfläche (formatSetback) zeigt bei wechselnder Absenkung im Fach den Höchstwert statt Bereich (history_report._bucket). Typ: Funktion |
+| `test_zone_history_honesty` | a_changing_setback_is_labelled_with_its_range_not_its_maximum | Lücke: Bucket liefert nur solar_setback_k = max(); kein Minimum, die Oberfläche zeigt bei wechselnder Absenkung im Fach den Höchstwert statt Bereich (history_report._bucket). Typ: Funktion |
 | `test_zone_history_honesty` | a_setback_shorter_than_a_pixel_gets_a_marker_but_no_stretched_band | Lücke: HistoryChart.svelte zeichnet Solar-/Heiz-/Lückenrechtecke mit Math.max(1, Breite) (also Mindestbreite) plus 4-px-Balken; Regel "kein verbreitertes Band, dafür Marker" ist nicht umgesetzt und nicht getestet (kein Komponententest). Typ: Funktion |
 | `test_zone_history_honesty` | a_ten_minute_setback_in_seven_days_has_a_thin_band_and_a_marker | Lücke: wie zuvor, dünnes Band samt Dreiecksmarker in der neuen Grafik weder vorhanden noch getestet; nur Datenwert solar_setback_k pro Fach vorhanden. Typ: Funktion |
 | `test_zone_history_honesty` | drawn_widths_carry_no_minimum_that_would_claim_time | Lücke: Zeichenbreiten ohne Mindestbreite; HistoryChart.svelte setzt Math.max(1, w) bei Lücken, Solar, Heizung und Math.max(1.5, ..) bei Höhe. Weder Regel noch Test. Typ: Funktion |
@@ -1284,7 +1284,7 @@ Kürzel: UAS = tests/test_ui_api_schedule.py, UAR = tests/test_ui_api_reports.py
 
 |---|---|---|
 
-| a_changing_setback_is_labelled_with_its_range_not_its_maximum | FEHLT | Lücke: Bucket liefert nur solar_setback_k = max(); kein Minimum, die Oberfläche (formatSetback) zeigt bei wechselnder Absenkung im Fach den Höchstwert statt Bereich (history_report._bucket). Typ: Funktion |
+| a_changing_setback_is_labelled_with_its_range_not_its_maximum | FEHLT | Lücke: Bucket liefert nur solar_setback_k = max(); kein Minimum, die Oberfläche zeigt bei wechselnder Absenkung im Fach den Höchstwert statt Bereich (history_report._bucket). Typ: Funktion |
 
 | a_setback_shorter_than_a_pixel_gets_a_marker_but_no_stretched_band | FEHLT | Lücke: HistoryChart.svelte zeichnet Solar-/Heiz-/Lückenrechtecke mit Math.max(1, Breite) (also Mindestbreite) plus 4-px-Balken; Regel "kein verbreitertes Band, dafür Marker" ist nicht umgesetzt und nicht getestet (kein Komponententest). Typ: Funktion |
 
@@ -1294,11 +1294,11 @@ Kürzel: UAS = tests/test_ui_api_schedule.py, UAR = tests/test_ui_api_reports.py
 
 | drawn_widths_carry_no_minimum_that_would_claim_time | FEHLT | Lücke: Zeichenbreiten ohne Mindestbreite; HistoryChart.svelte setzt Math.max(1, w) bei Lücken, Solar, Heizung und Math.max(1.5, ..) bei Höhe. Weder Regel noch Test. Typ: Funktion |
 
-| legacy_rows_are_marked_unknown_and_never_reported_as_no_setback | ERSETZT | UAR::test_history_gaps_stay_gaps_and_values_are_exact (Altzeile: solar_setback_k None, nicht "0"; Sollwertfehlen bleibt null) und frontend/tests/history-scales.test.ts "formatSetback: unbekannt (null) ist nicht keine (0)" |
+| legacy_rows_are_marked_unknown_and_never_reported_as_no_setback | ERSETZT | UAR::test_history_gaps_stay_gaps_and_values_are_exact (Altzeile: solar_setback_k None, nicht "0"; Sollwertfehlen bleibt null) und frontend/tests/history-scales.test.ts "formatSetbackRange: unbekannt (null) ist nicht keine (0)" |
 
 | the_curve_legend_says_up_to_and_not_a_fixed_length | ENTFÄLLT | Legendentext; die UI zeigt die Fachbreite aus resolution_seconds (UAR::test_history_gaps_stay_gaps_and_values_are_exact: 60 s) und "Mittel aus N Messungen"; keine Regel außerhalb des Textes |
 
-| the_legend_of_a_mixed_window_has_no_statement_of_none | ERSETZT | Je Fach null (unbekannt) vs "0" (keine): UAR::test_history_gaps_stay_gaps_and_values_are_exact + history-scales.test.ts (formatSetback). Mischung innerhalb eines Fachs (max über nur bekannte Zeilen) nicht eigens getestet, Randfall |
+| the_legend_of_a_mixed_window_has_no_statement_of_none | ERSETZT | Je Fach null (unbekannt) vs "0" (keine): UAR::test_history_gaps_stay_gaps_and_values_are_exact + history-scales.test.ts (formatSetbackRange). Mischung innerhalb eines Fachs (max über nur bekannte Zeilen) nicht eigens getestet, Randfall |
 
 | the_legend_of_the_24_hour_window_names_three_minutes | GEÄNDERT | 24 h löst jetzt in 120 s auf (history_report.resolve_resolution), Beleg UAR::test_resolve_resolution_rules; Legendentext "3 Minuten" entfällt |
 

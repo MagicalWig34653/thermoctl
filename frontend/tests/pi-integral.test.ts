@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { CATALOG, entryOf } from '../src/lib/dashboard/catalog.ts';
 import { makeTile, updateTile } from '../src/lib/dashboard/draft.ts';
 import { tileTitle } from '../src/lib/dashboard/tiles.ts';
-import { TILE_KINDS } from '../src/lib/dashboard/types.ts';
 import { buildPoints, DEFAULT_FLAGS, gapSpans, piTime, runs } from '../src/lib/history/series.ts';
 import { seriesList, TECHNICAL, TENANT } from '../src/lib/history/wording.ts';
 import type { Bucket } from '../src/lib/history/types.ts';
@@ -95,8 +94,6 @@ test('Katalog: Regler-Kachel nur für die Anlagensicht, ohne eigenen Raum', () =
   assert.equal(entry.adminOnly, true);
   assert.equal(entry.plantView, true);
   assert.equal(entry.needsZone, false);
-  assert.ok(TILE_KINDS.includes('controller'));
-  assert.equal(CATALOG.length, TILE_KINDS.length);
   assert.equal(tileTitle({ kind: 'controller', title: '' }), 'Regler');
 });
 

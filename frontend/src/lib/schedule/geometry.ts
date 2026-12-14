@@ -203,12 +203,6 @@ export function blockStartingAt(blocks: readonly Block[], ref: BlockRef | null):
   return ref ? (blocks.find((b) => b.weekday === ref.weekday && b.start === ref.start) ?? null) : null;
 }
 
-/** Block, der die Minute (eines Wochentags) überdeckt. */
-export function blockAt(blocks: readonly Block[], weekday: number, minute: number): Block | null {
-  const at = weekMinute(weekday, minute);
-  return blocks.find((b) => mod(at - absOf(b), WEEK) < b.end - b.start) ?? null;
-}
-
 /** Der erste Block (ohne `except`), der innerhalb von [start, start + Länge) beginnt -- „dort ist besetzt“. */
 export function collision(
   blocks: readonly Block[],
