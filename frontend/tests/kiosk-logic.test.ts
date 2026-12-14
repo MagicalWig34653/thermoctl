@@ -7,7 +7,6 @@ import {
   clockText,
   describeFailure,
   heatText,
-  isKioskActionable,
   kioskStatus,
   tileDot,
   frostLine,
@@ -104,13 +103,11 @@ test('overrideText', () => {
   assert.equal(overrideText({ ends_at: 'kaputt', temperature: null }, 'UTC', '2026-10-16T10:00:00+00:00'), 'Übersteuert');
 });
 
-test('heatText und isKioskActionable', () => {
+test('heatText', () => {
   assert.equal(heatText(true), 'Heizanforderung');
   // Nicht mehr „Aus“: das las sich wie Heizung, Betriebsart oder Trockenlauf (Karte A9957BC1).
   assert.equal(heatText(false), 'keine Heizanforderung');
   assert.equal(heatText(null), 'noch nicht entschieden');
-  assert.equal(isKioskActionable(room(1)), false);
-  assert.equal(isKioskActionable(room(1, { actions: { setpoint: false, boost: true, cancel_override: false } })), true);
 });
 
 test('Router: /app/kiosk wird als Kiosk erkannt, bevor irgendetwas anderes läuft', () => {

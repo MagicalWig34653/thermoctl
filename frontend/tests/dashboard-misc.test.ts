@@ -7,8 +7,13 @@ import { CATALOG, clampPeriod, matchesQuery, periodsFor } from '../src/lib/dashb
 import { CONFLICT_MESSAGE, NETWORK_MESSAGE, dashboardFailure, fieldLabel } from '../src/lib/dashboard/errors.ts';
 import { pointerBefore, sectionMove, tileMove } from '../src/lib/dashboard/keyboard.ts';
 import { agendaItems, metricValue, tileTitle } from '../src/lib/dashboard/tiles.ts';
-import { TILE_KINDS } from '../src/lib/dashboard/types.ts';
 import type { Room, Rooms } from '../src/lib/rooms/types.ts';
+
+/** Alle Werte von `TileKind`; der Katalog muss jeden genau einmal führen. */
+const TILE_KINDS = [
+  'room', 'chart', 'metric', 'agenda', 'schedule', 'heating',
+  'devices', 'system', 'note', 'shortcut', 'control', 'controller',
+];
 
 const http = (status: number, message: string, code: string | null = null, field: string | null = null) =>
   new ApiError('http', status, message, false, code, field);

@@ -254,13 +254,6 @@ export const AREAS: readonly NavArea[] = [
   },
 ];
 
-/** Konto und Hilfe stehen getrennt am unteren Rand, nicht unter den sieben Bereichen. */
-export const ACCOUNT_PATHS = ['/account'] as const;
-
-/** Alte HTML-Seiten für Konto und Hilfe (nicht Teil von `bootstrap.navigation`). */
-export const HELP_PATH = '/glossar';
-export const PASSKEYS_PATH = '/passkeys';
-
 export interface VisibleLink {
   path: string;
   label: string;

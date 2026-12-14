@@ -84,20 +84,8 @@ function num(v: number): string {
   return String(Math.round(v * 100) / 100);
 }
 
-/** Endpunkte, die ein Pfad aus `curvePath` hat (für Tests und Prüfungen). */
-export function pathEnds(d: string): { start: Point; end: Point } | null {
-  const m = /^M(-?[\d.]+),(-?[\d.]+) C-?[\d.]+,-?[\d.]+ -?[\d.]+,-?[\d.]+ (-?[\d.]+),(-?[\d.]+)$/.exec(d);
-  if (!m) return null;
-  return { start: { x: Number(m[1]), y: Number(m[2]) }, end: { x: Number(m[3]), y: Number(m[4]) } };
-}
-
 export function clampZoom(k: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k));
-}
-
-/** Weltpunkt → Pixel im Container. */
-export function toScreen(view: View, p: Point): Point {
-  return { x: view.x + p.x * view.k, y: view.y + p.y * view.k };
 }
 
 /** Pixel im Container → Weltpunkt. */

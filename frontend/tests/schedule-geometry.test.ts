@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   absOf,
-  blockAt,
   blockStartingAt,
   blocksOf,
   collision,
@@ -136,8 +135,6 @@ test('Block über Mitternacht und Wochennaht', () => {
   const late = blocks.find((b) => b.modeId === 1)!;
   assert.deepEqual([late.weekday, late.start, late.end], [7, 1320, 1320 + 120 + 60]);
   assert.deepEqual(late.pieces.map((p) => [p.weekday, p.start, p.end]), [[7, 1320, 1440], [1, 0, 60]]);
-  assert.equal(blockAt(blocks, 1, 30), late);
-  assert.equal(blockAt(blocks, 1, 60)?.modeId, 2);
   assert.equal(blockStartingAt(blocks, { weekday: 7, start: 1320, end: 0 }), late);
 });
 
