@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-14 · `.env.example`: nur Pflichtzeilen aktiv (Karte 57DC2EC8)
+
+Entscheidung: In `.env.example` sind nur `THERMOCTL_DATABASE_URL` und `THERMOCTL_SECRET_KEY` aktiv (leer, zum
+Ausfüllen). Jede andere Einstellung steht auskommentiert, Erklärungen in eigener Zeile. Kein Code, der leere oder
+kommentarartige Werte in `Settings()` wegfiltert.
+Grund: Docker Compose macht aus `NAME=   # Kommentar` den Wert „# Kommentar“; die Vorgaben stehen im Code und
+brauchen keine aktive Zeile. Ein Filter würde echte Werte mit `#` (Passwörter) gefährden.
+
 ## 2026-12-14 · Kiosk-Browsertests: 30 s Obergrenze für `expect`
 
 Entscheidung (Karte B1DFEEDE): `browser_tests/test_kiosk.py` hebt `expect` je Modul von 5 s auf 30 s und setzt

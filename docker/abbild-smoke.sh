@@ -19,7 +19,9 @@
 #   4. Der ganze Container mit THERMOCTL_MATTER_BRIDGE=on und absichtlich leerer
 #      Bridge-Konfiguration: die Bridge meldet ihren Fehler im Log, thermoctl läuft
 #      trotzdem weiter und beantwortet /healthz (Absturz der Bridge stoppt thermoctl nicht).
-#   5. Start wie im Add-on, zuerst mit deaktivierter Bridge, dann mit einer Zone, privatem
+#   5. Erstinstallation nach Anleitung: docker/compose.beispiel.yml mit der ausgefüllten
+#      .env.example startet bis /healthz.
+#   6. Start wie im Add-on, zuerst mit deaktivierter Bridge, dann mit einer Zone, privatem
 #      Mosquitto-Broker und abweichendem Matter-Port. Nach Neustart bleibt der Code einmalig.
 #
 # Zugangsdaten entstehen zufällig zur Laufzeit. Container-Logs bleiben intern, damit
@@ -65,7 +67,15 @@ optionshelfer="$name-optionen"
 netz="$name-netz"
 daten="$name-daten"
 broker="$name-broker"
+anleitung="$name-anleitung"
+anleitung_ordner="$(mktemp -d)"
+anleitung_compose() {
+    docker compose -p "$anleitung" --project-directory "$anleitung_ordner" \
+        -f "$anleitung_ordner/compose.yml" -f "$anleitung_ordner/smoke.yml" "$@"
+}
 aufraeumen() {
+    anleitung_compose down -v >/dev/null 2>&1 || :
+    rm -rf "$anleitung_ordner"
     docker rm -f -v "$compose" "$addon" "$broker" "$optionshelfer" >/dev/null 2>&1 || :
     docker volume rm "$daten" >/dev/null 2>&1 || :
     docker network rm "$netz" >/dev/null 2>&1 || :
@@ -144,8 +154,23 @@ docker exec --user "$benutzer" "$kennung" sh -ec '
     [ -z "$(find /data -maxdepth 1 -name ".vor-wiederherstellung-*")" ]
 '
 
-echo "-- 5. Add-on-Start mit und ohne Matter-Bridge"
+echo "-- 5. Erstinstallation nach Anleitung: compose.beispiel.yml und ausgefüllte .env.example"
 docker rm -f -v "$compose" >/dev/null
+quelle="$(cd "$(dirname "$0")/.." && pwd)"
+cp "$quelle/docker/compose.beispiel.yml" "$anleitung_ordner/compose.yml"
+# Ausgefüllt werden nur die beiden Pflichtzeilen; sonst bleibt die Vorlage, wie sie ist.
+sed -e 's|^THERMOCTL_DATABASE_URL=$|THERMOCTL_DATABASE_URL=sqlite:////data/thermoctl.db|' \
+    -e "s|^THERMOCTL_SECRET_KEY=\$|THERMOCTL_SECRET_KEY=$(zufall 32)|" \
+    "$quelle/.env.example" >"$anleitung_ordner/.env"
+# Nur für den Smoke: das geprüfte Abbild statt `latest`, kein belegter Port auf dem Host.
+printf 'services:\n  thermoctl:\n    image: %s\n    platform: %s\n    pull_policy: never\n    ports: !reset []\n' \
+    "$abbild" "$plattform" >"$anleitung_ordner/smoke.yml"
+anleitung_compose up -d >/dev/null
+kennung="$(anleitung_compose ps -aq thermoctl)"
+warte "Erstinstallation nach Anleitung antwortet auf /healthz" gesund
+anleitung_compose down -v >/dev/null
+
+echo "-- 6. Add-on-Start mit und ohne Matter-Bridge"
 kennung="$addon"
 docker network create --internal --ipv6 "$netz" >/dev/null
 docker volume create "$daten" >/dev/null
