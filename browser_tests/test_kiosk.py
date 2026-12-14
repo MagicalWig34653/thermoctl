@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import time
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -25,6 +26,16 @@ from thermoctl.db.models.zone import Zone
 from thermoctl.domain.kiosk import issue_kiosk_token
 
 pytestmark = pytest.mark.browser
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _wait_for_a_busy_machine() -> Iterator[None]:
+    """Fast jede Prüfung hier wartet auf die erste Antwort von `/kiosk-api/state`. Auf voller
+    Maschine dauert die länger als Playwrights 5 s (Karte B1DFEEDE); 30 s wie bei Klicks.
+    Nur die Obergrenze: Erfüllte Prüfungen laufen sofort weiter."""
+    expect.set_options(timeout=30_000)
+    yield
+    expect.set_options(timeout=None)
 
 
 def _issue(live_server: LiveServer, zone_name: str) -> str:
@@ -442,12 +453,13 @@ def _go_offline(page: Page, context: BrowserContext, jump: str | None = None) ->
     expect(banner).to_be_visible()
 
 
+@pytest.mark.parametrize("delay_ms", [3000, 7000])
 def test_going_offline_waits_for_the_first_answer(
-    browser: Browser, live_server: LiveServer
+    browser: Browser, live_server: LiveServer, delay_ms: int
 ) -> None:
     """Karte B1DFEEDE: Kommt die erste Antwort erst spät (volle Maschine), darf das Kappen
     nicht davor passieren. Sonst steht „Keine Daten“ da und der Streifen erscheint nie."""
-    plaintext = _issue(live_server, "Spaetstarter")
+    plaintext = _issue(live_server, f"Spaetstarter-{delay_ms}")
     context = browser.new_context(
         base_url=live_server.base_url, viewport={"width": 480, "height": 480}, has_touch=True
     )
@@ -456,8 +468,8 @@ def test_going_offline_waits_for_the_first_answer(
     page.add_init_script(
         """const echt = window.fetch;
         window.fetch = (...args) => String(args[0]).includes('/kiosk-api/state')
-          ? new Promise((weiter) => setTimeout(weiter, 3000)).then(() => echt(...args))
-          : echt(...args);"""
+          ? new Promise((weiter) => setTimeout(weiter, DELAY)).then(() => echt(...args))
+          : echt(...args);""".replace("DELAY", str(delay_ms))
     )
     page.goto(f"/kiosk/{plaintext}")
     page.goto("/app/kiosk?ansicht=panel")
