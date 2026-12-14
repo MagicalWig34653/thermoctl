@@ -30,7 +30,7 @@ Stapel in der Datenbank ohne Eintrag ist erlaubt, ein halber nie. Jede Prüfung 
 1. **Vorbereiten.** Werkzeug in den laufenden Container kopieren
    (`docker cp tools/stromunterbrechung_pruefung.py <container>:/data/`). Eine **eigene** Datenbankdatei auf dem
    Datenträger der Anlage verwenden (`/data/stromprobe.sqlite`), nicht `thermoctl.sqlite`. Die Anlage selbst nicht
-   anrühren; wer die Probe auf einem Muster mit laufender Heizung fährt, schaltet die Regelung vorher aus.
+   anrühren: Das Muster darf für diesen Test an keiner laufenden Anlage hängen.
 2. **Schreiblast starten:** `python /data/stromunterbrechung_pruefung.py schreiben --datenbank /data/stromprobe.sqlite`.
    Warten, bis der Zähler der Datei `.stromprobe-ledger` steigt.
 3. **Strom ziehen**, hart, am Netzteil. Zeitpunkt variieren (mal kurz nach dem Start, mal nach Minuten, mal
