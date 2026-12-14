@@ -1874,7 +1874,8 @@ async def _send_controller_channels(
             continue
         payload_value: object = float(value) if isinstance(value, Decimal) else value
         message = {channel.property_name: payload_value}
-        message.update(display_companions(session, device, {channel.property_name}))
+        # The switch first: Zigbee2MQTT applies the keys in this order.
+        message = {**display_companions(session, device, {channel.property_name}), **message}
         payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
         topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
@@ -1936,7 +1937,7 @@ async def send_display_values_on_report(
         values[channel.id] = value
     if not message:
         return 0
-    message.update(display_companions(session, device, set(message)))
+    message = {**display_companions(session, device, set(message)), **message}
     payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
     topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
     _finish_database_work(session)

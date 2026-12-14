@@ -105,6 +105,7 @@ from thermoctl.domain.wall_controller_channels import (
     display_state,
     remove_channel,
 )
+from thermoctl.domain.zigbee_identity import identity_hints
 from thermoctl.integrations.mqtt.zigbee2mqtt import namespaced_device_id
 from thermoctl.services.zigbee_snapshot import request_map
 from thermoctl.web.shared.controllers import (
@@ -433,6 +434,7 @@ def show_devices(
     """Alle Geräte mit Befunden, Auffälliges zuerst (wie die HTML-Seite; `device.read`)."""
     _need(principal, "device.read")
     survey, defaults = build_device_survey(session)
+    hints = identity_hints(session)
     return {
         "timezone": defaults.timezone if defaults is not None else None,
         "without_zone": sum(1 for entry in survey if not entry.zones),
@@ -443,6 +445,7 @@ def show_devices(
                 "model": entry.model,
                 "integration": entry.integration,
                 "is_group": entry.ist_group,
+                "identity_hint": hints.get(entry.device_id),
                 "capabilities": entry.capabilities,
                 "quiet_capabilities": entry.quiet_capabilities,
                 "zones": entry.zones,

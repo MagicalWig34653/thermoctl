@@ -2,6 +2,13 @@
 
 Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Zigbee-Geräte werden an der IEEE-Adresse erkannt (Karte AFB93230):** Umbenennen in Zigbee2MQTT behält Gerät,
+  Raumrolle, Kanäle und Verlauf; Befehle gehen an den neuen Namen. Bestehende Doppeleinträge aus der Zeit davor
+  werden unter „Geräte“ angezeigt, nicht zusammengeführt; einmal auf den alten Namen zurückbenennen und dann neu
+  übernimmt den alten Eintrag (der neue darf noch nirgends zugeordnet sein). Beim externen Zigbee2MQTT muss der neue
+  Name zusätzlich in `THERMOCTL_Z2M_EXTERNAL_DEVICES` stehen. Der Schalter `remote_sensors_state: enable` ging schon
+  in derselben Nachricht mit und steht jetzt vor dem Fernwert; `disable` sendet thermoctl nur aus einem eigenen Kanal.
+  Am echten Sonoff-Display noch nicht geprüft. Migration `e1b7c93a5d20` (eine Spalte).
 - **Empfänger der Meldungen in der Oberfläche (Karte 2EDD88FC):** Adresse und Token unter „Meldungen“, nur
   schreibbar; die Umgebungsvariablen sind Startwert, und die Seite sagt, ob er noch gilt. Das Add-on-Repository
   beschreibt das bereits (PR #4, „ab der Version nach 0.34.0“). Meross-Zugang weiterhin nur Umgebung.
