@@ -69,6 +69,9 @@
               <strong class="min-w-0 break-words">{d.name}</strong>
               {#if d.is_group}<Badge variant="outline">Gruppe</Badge>{/if}
             </div>
+            {#if d.identity_hint}
+              <p class="m-0 rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-1 text-sm" data-testid="identity-hint">{d.identity_hint}</p>
+            {/if}
             <div class="text-sm text-muted-foreground">{d.model ?? 'Modell unbekannt'}{#if d.integration} · {d.integration}{/if}</div>
             {#if d.findings.length}
               <ul class="m-0 flex list-none flex-wrap gap-1 p-0" aria-label="Befunde">

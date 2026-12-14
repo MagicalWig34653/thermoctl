@@ -255,6 +255,10 @@ Raum** legt pro Raum die Temperaturfühler fest (beliebig viele; die Raumtempera
 Mittelwert der verwertbaren, ein Thermostat taugt nicht als Fühler), ordnet Geräte zu (per Auswahlfeld) und
 tauscht ein Gerät aus; dort steht auch die Tastenzuordnung.
 
+Zigbee-Geräte erkennt thermoctl an ihrer IEEE-Adresse: Umbenennen in Zigbee2MQTT behält Raum, Kanäle und
+Verlauf. Einträge, die nicht mehr in der Geräteliste stehen (etwa Doppeleinträge aus früheren Versionen), tragen
+unter **Geräte** einen Hinweis mit dem nächsten Schritt; zusammengeführt wird nichts von selbst.
+
 ![Geräteliste mit Suchfeld und Karten je Gerät, Auffälliges zuerst](bilder/anlage-geraete.png)
 
 ### Gerätekarte, Datenfluss und Anlagenbild

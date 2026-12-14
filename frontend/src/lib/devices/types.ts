@@ -13,6 +13,7 @@ export interface SurveyDevice {
   model: string | null;
   integration: string | null;
   is_group: boolean;
+  identity_hint: string | null;
   capabilities: string[];
   quiet_capabilities: string[];
   zones: string[];

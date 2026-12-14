@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-14 · Zigbee-Geräte: Identität ist die IEEE-Adresse, `external_id` bleibt der Name (Karte AFB93230)
+
+Entscheidung: Neue Spalte `device.ieee_address`; `external_id` bleibt der aktuelle Z2M-Name (das Topic) und folgt
+dem Umbenennen. Gehört der Name inzwischen anderer bekannter Hardware, wird die alte Zeile auf `~<id>~<name>`
+beiseitegestellt statt zusammengeführt. Neue Hardware unter demselben Namen (alte nicht mehr in der Liste) behält
+wie bisher die Zuordnung. Zusammengelegt wird nur, wenn die zweite Zeile nirgends zugeordnet ist: die Zeile, die
+eine Zustandsmeldung vor der neuen Liste angelegt hat, oder das Zurückbenennen auf den alten Namen.
+Grund: Ein Ersetzen von `external_id` durch die Adresse bräche die N−1-Regel (die Vorversion sucht nach dem Namen),
+und Befehle dürfen nie an andere Hardware gehen.
+
 ## 2026-12-14 · Stromunterbrechungstest: ein Werkzeug mit Bestätigungsdatei, nichts am Profil (Karte 4CAA4342)
 
 Entscheidung: Profil, `quick_check` und `integrity_check` bleiben, wie am 4.12. entschieden (kein zweites Profil,
