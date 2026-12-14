@@ -12,6 +12,11 @@ Versionskonflikt, nicht nur 1020. Ein MQTT-Befehl wird bei jeder Kollision einma
 Schreibsperre vorab (wie beim Sollwert, 6.12.), und vor der Zustandsmeldung festgeschrieben.
 Grund: Fünf eigene Listen liefen auseinander; ein MQTT-Befehl ging bei „database is locked“ oder 1213 verloren.
 
+## 2026-12-14 · CI-Artefakt `frontend-app`: 1 Tag Aufbewahrung (Pflege f-9614e764)
+
+Entscheidung: `retention-days: 1`, ohne `continue-on-error`, weil spätere Jobs desselben Laufs das Artefakt laden.
+Grund: Der Actions-Speicher war voll; ohne Angabe bleibt ein Artefakt 90 Tage liegen.
+
 ## 2026-12-14 · `.env.example`: nur Pflichtzeilen aktiv (Karte 57DC2EC8)
 
 Entscheidung: In `.env.example` sind nur `THERMOCTL_DATABASE_URL` und `THERMOCTL_SECRET_KEY` aktiv (leer, zum
