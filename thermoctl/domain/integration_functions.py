@@ -8,7 +8,6 @@ Einstellung überlebt so, dass eine Voraussetzung vorübergehend fehlt.
 Nichts davon wirkt auf die Regelung: Es bestimmt nur, was die Matter-Bridge anbietet.
 """
 
-import sqlite3
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
@@ -347,14 +346,7 @@ def save_function(
             set_function(session, principal, integration, code, zone_id, enabled)
             session.commit()
         except (IntegrityError, OperationalError) as exc:
-            sqlite_code = getattr(exc.orig, "sqlite_errorcode", None)
-            sqlite_collision = sqlite_code is not None and (
-                (sqlite_code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
-                or sqlite_code in (
-                    sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY, sqlite3.SQLITE_CONSTRAINT_UNIQUE,
-                )
-            )
-            if not (sqlite_collision or is_collision(exc)):
+            if not is_collision(exc):
                 raise
             session.rollback()
             if attempt == 1:

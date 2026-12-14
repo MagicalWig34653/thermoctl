@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Eine Kollisionsregel (Karte 1D0465F8):** „Datenbank belegt“ erkennt nur noch `administration.is_collision`.
+  Ein MQTT-Befehl, der darauf trifft (SQLite „database is locked“, MariaDB 1213 u. a.), wird einmal wiederholt
+  statt verworfen und erst nach dem Festschreiben beantwortet. Geprüft mit echtem mosquitto und echten Sperren
+  (`tests/test_mqtt_command_collision.py`, braucht Docker); nicht an der echten Anlage.
 - **`.env.example` startet wieder (Karte 57DC2EC8):** Nach Anleitung kopiert und ausgefüllt brach der Start mit
   12 Fehlern ab (Docker Compose liest einen Kommentar hinter einem leeren Wert als Wert). Aktiv sind nur noch die
   beiden Pflichtzeilen, alles andere ist auskommentiert, Kommentare stehen in eigener Zeile. Die

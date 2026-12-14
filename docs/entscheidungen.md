@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-14 · „Datenbank belegt“ wird an genau einer Stelle erkannt (Karte 1D0465F8)
+
+Entscheidung: `domain/administration.is_collision` ist die einzige Regel; kein anderes Modul nennt MariaDB-Nummern
+oder SQLite-Sperr-Codes (`tests/test_one_collision_rule.py`). Sie umfasst SQLite BUSY/LOCKED samt erweiterter Codes
+und eine gerade vergebene Kennung (PRIMARYKEY/UNIQUE, Gegenstück zu 1062) -- auch für die Verwaltung, die darauf
+unter SQLite jetzt 409 statt 500 antwortet. Zeitplan (`_lock_zone`) wertet damit jede Kollision als
+Versionskonflikt, nicht nur 1020. Ein MQTT-Befehl wird bei jeder Kollision einmal wiederholt, auf SQLite mit
+Schreibsperre vorab (wie beim Sollwert, 6.12.), und vor der Zustandsmeldung festgeschrieben.
+Grund: Fünf eigene Listen liefen auseinander; ein MQTT-Befehl ging bei „database is locked“ oder 1213 verloren.
+
 ## 2026-12-14 · `.env.example`: nur Pflichtzeilen aktiv (Karte 57DC2EC8)
 
 Entscheidung: In `.env.example` sind nur `THERMOCTL_DATABASE_URL` und `THERMOCTL_SECRET_KEY` aktiv (leer, zum

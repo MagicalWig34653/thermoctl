@@ -339,6 +339,8 @@ def _plain_scope(monkeypatch: pytest.MonkeyPatch) -> None:
         yield factory()  # type: ignore[operator,misc]
 
     monkeypatch.setattr(app_module, "session_scope", scope)
+    # Der zweite Versuch rollt sonst ebenso zurück, um die Schreibsperre zu nehmen.
+    monkeypatch.setattr(app_module, "restart_for_writing", lambda _session: None)
 
 
 @pytest.mark.anyio
