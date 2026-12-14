@@ -75,6 +75,8 @@ jobs:
           name: frontend-app
           path: thermoctl/web/static/app
           if-no-files-found: error
+          # Nur für die folgenden Jobs desselben Laufs; der Actions-Speicher ist knapp.
+          retention-days: 1
 
   pruefen:
     if: github.event.pull_request.draft != true

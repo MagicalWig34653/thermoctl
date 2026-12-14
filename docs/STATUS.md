@@ -2,6 +2,8 @@
 
 Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **CI-Artefakt `frontend-app` wird nur einen Tag aufgehoben** (Pflege 14.12.). Ein Lauf, der später als nach einem
+  Tag nur in seinen fehlgeschlagenen Jobs neu gestartet wird, braucht „Re-run all jobs“.
 - **`.env.example` startet wieder (Karte 57DC2EC8):** Nach Anleitung kopiert und ausgefüllt brach der Start mit
   12 Fehlern ab (Docker Compose liest einen Kommentar hinter einem leeren Wert als Wert). Aktiv sind nur noch die
   beiden Pflichtzeilen, alles andere ist auskommentiert, Kommentare stehen in eigener Zeile. Die

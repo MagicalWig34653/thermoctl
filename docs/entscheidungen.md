@@ -2,6 +2,11 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-14 · CI-Artefakt `frontend-app`: 1 Tag Aufbewahrung (Pflege f-9614e764)
+
+Entscheidung: `retention-days: 1`, ohne `continue-on-error`, weil spätere Jobs desselben Laufs das Artefakt laden.
+Grund: Der Actions-Speicher war voll; ohne Angabe bleibt ein Artefakt 90 Tage liegen.
+
 ## 2026-12-14 · `.env.example`: nur Pflichtzeilen aktiv (Karte 57DC2EC8)
 
 Entscheidung: In `.env.example` sind nur `THERMOCTL_DATABASE_URL` und `THERMOCTL_SECRET_KEY` aktiv (leer, zum
