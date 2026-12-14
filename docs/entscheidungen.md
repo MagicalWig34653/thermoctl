@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-14 · Stromunterbrechungstest: ein Werkzeug mit Bestätigungsdatei, nichts am Profil (Karte 4CAA4342)
+
+Entscheidung: Profil, `quick_check` und `integrity_check` bleiben, wie am 4.12. entschieden (kein zweites Profil,
+kein Schalter). Für die ≥ 50 echten Stromunterbrechungen am Muster gibt es `tools/stromunterbrechung_pruefung.py`
+und `docs/stromunterbrechung-abnahme.md`, nicht ausgeführt. Der Schreiber trägt jede bestätigte Stapelnummer
+nach dem Commit mit `fsync` in eine eigene Datei ein, die Prüfung verlangt jeden eingetragenen Stapel vollständig
+in der Datenbank; die Prüfung liest `synchronous` und `journal_mode` von der echten Verbindung zurück.
+Grund: Die Ausgabe des Schreibers (wie im SIGKILL-Test) geht mit dem Strom verloren, der Nachweis „bestätigt, also
+vorhanden“ braucht eine Quelle, die selbst den Stromzug übersteht. Das Werkzeug liegt unter `tools/`, nicht im
+Paket: Es wird einmal am Muster gebraucht und soll nicht ins Abbild. Der SIGKILL-Test bleibt für die Suite, das
+Werkzeug ersetzt ihn nicht.
+
 ## 2026-12-14 · Empfänger der Meldungen: Datenbank, Umgebung nur als Startwert (Karte 2EDD88FC)
 
 Entscheidung: `setting.notify_webhook(_token)`; NULL = nie gesetzt (Umgebung gilt), leer = gelöscht. Einzige Stelle
