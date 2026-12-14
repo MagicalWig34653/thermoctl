@@ -259,9 +259,17 @@ async def _command_transaction(
             # setpoint and `override_active: false` right after a successful command
             # (the defect `create_override`'s docstring describes), and the bridge
             # fell back to the old value until the next control cycle.
-            await _send_zone_state(
-                session, publisher, zone, settings.mqtt_prefix, utcnow()
-            )
+            try:
+                await _send_zone_state(
+                    session, publisher, zone, settings.mqtt_prefix, utcnow()
+                )
+            except OperationalError as exc:
+                if not is_collision(exc):
+                    raise
+                # The command is committed: it must not be repeated just because its
+                # answer could not be read. The next control cycle reports the state.
+                session.rollback()
+                log.warning("Zustand nach Befehl nicht gemeldet", extra={"topic": topic})
 
 
 async def _process_mqtt_message(

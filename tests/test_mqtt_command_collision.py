@@ -132,16 +132,25 @@ async def test_a_command_still_takes_effect_when_sqlite_says_database_is_locked(
     settings = get_settings().model_copy(update={"database_url": f"sqlite:///{path}"})
     engine = create_engine_from_settings(settings)
     refused: list[str] = []
-    overtaken: list[bool] = []
+    overtaking: list[str] = []
+    armed: list[bool] = []
 
     def overtake(conn, cursor, statement, *_: object) -> None:  # type: ignore[no-untyped-def]
-        if not overtaken and statement.startswith(WRITES):
-            overtaken.append(True)
-            # Eine andere Verbindung schreibt fest, nachdem der Befehl schon gelesen hat.
-            other = sqlite3.connect(path)
-            with other:
-                other.execute("UPDATE actor_source SET label = label || ' '")
-            other.close()
+        if statement.startswith("BEGIN"):
+            armed[:] = [True]
+        elif armed and statement.startswith(WRITES):
+            armed.clear()
+            # Eine andere Verbindung will festschreiben, nachdem der Befehl schon gelesen hat
+            # -- bei jedem Versuch.
+            other = sqlite3.connect(path, timeout=0)
+            try:
+                with other:
+                    other.execute("UPDATE actor_source SET label = label || ' '")
+                overtaking.append("durch")
+            except sqlite3.OperationalError:
+                overtaking.append("abgeprallt")
+            finally:
+                other.close()
 
     try:
         Base.metadata.create_all(engine)
@@ -155,6 +164,8 @@ async def test_a_command_still_takes_effect_when_sqlite_says_database_is_locked(
         await _send_temporary_setpoint(engine, broker_port, zone_id)
 
         assert refused == ["database is locked"]
+        # Der zweite Versuch hält die Schreibsperre schon beim Lesen: nicht mehr überholbar.
+        assert overtaking == ["durch", "abgeprallt"]
         assert _overrides(engine, zone_id) == [Decimal("23.5")]
     finally:
         engine.dispose()

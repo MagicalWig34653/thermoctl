@@ -7,6 +7,7 @@ Brücke setzt dagegen eine befristete Übersteuerung. Beides muss nebeneinander 
 
 import contextlib
 import logging
+import sqlite3
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -410,3 +411,23 @@ async def test_another_database_error_is_not_repeated(
             f"thermoctl/zones/{zone.id}/command/temporary_setpoint", b"23.5",
         )
     assert len(calls) == 1
+
+
+@pytest.mark.anyio
+async def test_a_busy_database_while_reporting_does_not_run_the_command_again(
+    session: Session, monkeypatch: pytest.MonkeyPatch, _plain_scope: None
+) -> None:
+    """The command is committed by then; repeating it would apply it twice."""
+    zone = _zone_with_schedule_all_day(session)
+
+    async def busy(*_a: object, **_k: object) -> int:
+        raise OperationalError("SELECT ...", {}, sqlite3.OperationalError("database is locked"))
+
+    monkeypatch.setattr(app_module, "_send_zone_state", busy)
+
+    await _process_mqtt_message(
+        _app(session, Mitschrift()), ENVIRONMENT,
+        f"thermoctl/zones/{zone.id}/command/temporary_setpoint", b"23.5",
+    )
+
+    assert len(_overrides(session, zone)) == 1
