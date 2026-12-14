@@ -431,3 +431,24 @@ async def test_a_busy_database_while_reporting_does_not_run_the_command_again(
     )
 
     assert len(_overrides(session, zone)) == 1
+
+
+@pytest.mark.anyio
+async def test_another_database_error_while_reporting_is_not_swallowed(
+    session: Session, monkeypatch: pytest.MonkeyPatch, _plain_scope: None
+) -> None:
+    zone = _zone_with_schedule_all_day(session)
+    calls: list[int] = []
+
+    async def broken(*_a: object, **_k: object) -> int:
+        calls.append(1)
+        raise _operational_error(2013)
+
+    monkeypatch.setattr(app_module, "_send_zone_state", broken)
+
+    with pytest.raises(OperationalError):
+        await _process_mqtt_message(
+            _app(session, Mitschrift()), ENVIRONMENT,
+            f"thermoctl/zones/{zone.id}/command/temporary_setpoint", b"23.5",
+        )
+    assert len(calls) == 1
