@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initialView, normalizeView, PANEL_MAX_WIDTH, PANEL_QUERY, resolveView } from '../src/lib/kiosk/view.ts';
+import { initialView, normalizeView, PANEL_MAX_WIDTH, resolveView } from '../src/lib/kiosk/view.ts';
 
 test('unbekannte Werte werden auto, nie ein Fehler', () => {
   assert.equal(normalizeView('panel'), 'panel');
@@ -14,7 +14,6 @@ test('auto entscheidet nach Breite mit der Grenze des Alt-Kiosks (ab 600 px Tafe
   assert.equal(resolveView('auto', PANEL_MAX_WIDTH), 'panel');
   assert.equal(resolveView('auto', 600), 'tafel');
   assert.equal(resolveView('auto', 1512), 'tafel');
-  assert.match(PANEL_QUERY, /599\.98px/);
 });
 
 test('feste Ansichten ändert die Breite nicht', () => {

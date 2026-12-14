@@ -53,11 +53,6 @@ export interface DrawnLine {
   kind: string | null;
 }
 
-/** Stand einer Anzeigelinie (angezeigt, gesendet, kein Wert) -- `null` bei allen anderen Linien. */
-export function connectionStatus(c: MapConnection): string | null {
-  return c.display_status?.text ?? null;
-}
-
 /** Die Linien der Karte, deren beide Anschlüsse sichtbar sind; eine Anzeigelinie trägt ihren
  *  Stand im Titel (Tooltip). */
 export function drawnLines(map: DeviceMap, visible: ReadonlySet<string>, ports: Map<string, MapPort>): DrawnLine[] {

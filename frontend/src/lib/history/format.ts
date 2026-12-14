@@ -22,14 +22,6 @@ export function formatRange(min: string | null, max: string | null): string {
   return `${formatTemperature(min)}–${formatCelsius(max)}`;
 }
 
-export function formatSetback(value: string | null): string {
-  if (value === null) return 'unbekannt';
-  const c = compareDecimal(value, '0');
-  if (c === null) return 'unbekannt';
-  if (c === 0) return 'keine';
-  return `${formatTemperature(value)} K`;
-}
-
 /** Absenkung eines Fachs als Spanne: „2,0 K“, wenn sie gleich blieb, sonst „0,5 bis 3,0 K“.
  *  Nur den Höchstwert zu nennen würde ihn für das ganze Fach behaupten. `unit` ist „K“ oder „Grad“. */
 export function formatSetbackRange(min: string | null, max: string | null, unit = 'K', unknown = 'unbekannt'): string {

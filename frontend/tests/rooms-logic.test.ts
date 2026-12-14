@@ -7,7 +7,6 @@ import {
   measurementLine,
   cardEmergencyLine,
   STALE_MEASUREMENT_NOTICE,
-  filterRooms,
   isTemperatureField,
   nowPercent,
   formatAge,
@@ -146,19 +145,6 @@ test('plannedDiffers vergleicht Decimal-Strings exakt', () => {
   assert.equal(plannedDiffers(room({ decision: null })), false);
 });
 
-test('filterRooms: Suche und Filter', () => {
-  const rooms = [
-    room({ id: 1, name: 'Wohnzimmer' }),
-    room({ id: 2, name: 'Küche', decision: { ...room().decision!, would_heat: false }, override: { id: 9, temperature_c: '23', starts_at: 'x', ends_at: null } }),
-    room({ id: 3, name: 'Bad', temperature_c: null }),
-  ];
-  assert.deepEqual(filterRooms(rooms, 'KÜ', 'all').map((r) => r.id), [2]);
-  assert.deepEqual(filterRooms(rooms, '', 'heating').map((r) => r.id), [1]);
-  assert.deepEqual(filterRooms(rooms, '', 'override').map((r) => r.id), [2]);
-  assert.deepEqual(filterRooms(rooms, '', 'attention').map((r) => r.id), [3]);
-  assert.deepEqual(filterRooms(rooms, 'zzz', 'all'), []);
-});
-
 test('Anlagenstatus: drei getrennte Zustände', () => {
   const armedNotSending = { control_armed: true, sending_allowed: false, cluster_standby: false, state: 'armed_restart_missing' as const };
   const rows = actuationRows(armedNotSending);
@@ -271,9 +257,8 @@ test('nowPercent: der Server liefert Prozent, nicht einen Bruchteil', () => {
   assert.equal(nowPercent(Number.NaN), 0);
 });
 
-test('Notbetrieb verdrängt weder den Filter „Heizt“ noch den Fensterhinweis der Startseite', () => {
+test('Notbetrieb verdrängt den Fensterhinweis der Startseite nicht', () => {
   const emergency = { stage: 'ersatzquelle', stage_label: 'Fühler ohne Wert, Ersatz misst', headline: 'Kopf', detail: '' };
-  assert.equal(filterRooms([room({ emergency })], '', 'heating').length, 1);
   const open = room({ emergency, sensor: { ...room().sensor, window_open: true } });
   const items = agendaItems({ rooms: [open], timezone: 'Europe/Berlin' } as unknown as Rooms);
   assert.deepEqual(items.map((i) => i.text), ['Fenster offen', 'Kopf']);

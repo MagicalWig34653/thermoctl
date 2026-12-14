@@ -247,8 +247,3 @@ export const DEFAULT_FLAGS: SeriesFlags = {
   solar: true,
   pi: true,
 };
-
-/** Hat die Reihe im Ausschnitt überhaupt eine Messung? (Für den Leerzustand.) */
-export function hasAnyMeasurement(points: readonly Point[]): boolean {
-  return points.some((p) => p.temp !== null);
-}
