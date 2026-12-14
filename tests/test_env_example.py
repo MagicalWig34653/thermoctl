@@ -6,6 +6,7 @@ what `env_file:` does to it) and the resulting environment into `Settings()`.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -66,3 +67,34 @@ def test_filled_in_example_file_starts_settings(
         monkeypatch.setenv(name, value)
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
     assert settings.database_url == DATABASE_URL
+
+
+COMMENTED = re.findall(
+    r"^# (THERMOCTL_[A-Z0-9_]+)=(.*)$",
+    (ROOT / ".env.example").read_text(encoding="utf-8"),
+    re.MULTILINE,
+)
+
+
+@pytest.mark.parametrize(("name", "value"), COMMENTED, ids=[name for name, _ in COMMENTED])
+def test_removing_the_hash_keeps_the_service_startable(
+    name: str, value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file header says: remove the `#` to change a setting.
+
+    Doing only that must not break the start, and a setting with a default must
+    show exactly that default.
+    """
+    for existing in list(os.environ):
+        if existing.startswith("THERMOCTL_"):
+            monkeypatch.delenv(existing)
+    monkeypatch.setenv("THERMOCTL_DATABASE_URL", DATABASE_URL)
+    monkeypatch.setenv("THERMOCTL_SECRET_KEY", SECRET_KEY)
+    monkeypatch.setenv(name, value)
+
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+
+    field = name.removeprefix("THERMOCTL_").lower()
+    default = Settings.model_fields[field].default
+    if default not in (None, "", ()):
+        assert getattr(settings, field) == default

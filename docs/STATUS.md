@@ -4,7 +4,8 @@ Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **`.env.example` startet wieder (Karte 57DC2EC8):** Nach Anleitung kopiert und ausgefüllt brach der Start mit
   12 Fehlern ab (Docker Compose liest einen Kommentar hinter einem leeren Wert als Wert). Aktiv sind nur noch die
-  beiden Pflichtzeilen, alles andere ist auskommentiert, Kommentare stehen in eigener Zeile.
+  beiden Pflichtzeilen, alles andere ist auskommentiert, Kommentare stehen in eigener Zeile. Die
+  auskommentierten Zeilen tragen die Vorgabe aus dem Code; nur das `#` zu entfernen verhindert den Start nicht.
   `tests/test_env_example.py` und Schritt 5 in `docker/abbild-smoke.sh` prüfen das. Wer eine alte `.env` hat: Zeilen
   der Form `NAME=   # Kommentar` entfernen oder auskommentieren.
 - **Kiosk-Offline-Browsertests stabil (Karte B1DFEEDE):** Die roten Tests in `browser_tests/test_kiosk.py` kappten die
