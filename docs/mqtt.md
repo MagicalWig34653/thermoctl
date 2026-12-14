@@ -424,9 +424,9 @@ Je Zone eine Nachricht auf `homeassistant/climate/thermoctl_zone_<id>/config`, d
 Topics oben zeigt. Alle Zonen erscheinen als ein Gerät `thermoctl` mit je einer
 Climate-Entität.
 
-**Die Abmeldung gehört dazu**: Eine gelöschte Zone bekommt eine leere Nutzlast auf
-demselben Config-Topic. Ohne sie bleibt sie in Home Assistant als Leiche stehen — der Teil,
-den man beim ersten Bauen vergisst.
+**Die Abmeldung gehört dazu**: Eine gelöschte Zone bekommt eine leere Nutzlast auf allen
+ihren Config-Topics (Thermostat, Knöpfe, Sensoren, Zahlen; Abschnitt 6). Ohne sie bleibt
+sie in Home Assistant als Leiche stehen — der Teil, den man beim ersten Bauen vergisst.
 
 Je Zone kommen außerdem drei `binary_sensor`-Entitäten hinzu: `sensor_fault`
 („Sensorstörung", bereits vorhanden), `window_alarm` („Fenster vergessen offen",
@@ -521,7 +521,21 @@ Schaltbefehl (Abschnitt 4a). Der Parameter am Client heißt deshalb `switches` u
 
 ## 6. Abgemeldet wird nur, was es nicht mehr gibt
 
-Eine gelöschte Zone bekommt die leere Nutzlast auf ihrem Config-Topic. Der Wechsel zurück
+Eine gelöschte Zone bekommt im nächsten Regelzyklus eine leere, aufbewahrte Nutzlast auf
+jedem ihrer Config-Topics. War der Broker nicht erreichbar oder der Dienst beim Löschen
+schon neu gestartet, wird das nachgeholt: Welche Zonen gelöscht wurden, steht im
+Audit-Protokoll, und jeder Dienststart sendet deren Abmeldung einmal erneut.
+
+Drei Grenzen:
+
+- Gesendet wird mit QoS 0. Geht die Verbindung unbemerkt beim Senden verloren, holt erst
+  der nächste Dienststart die Abmeldung nach.
+- War der Dienst seit dem Löschen eines **Modus** neu gestartet, ist dessen Zahleneingabe
+  einer gelöschten Zone nicht mehr ableitbar und bleibt am Broker liegen.
+- Wurde das MQTT-Präfix geändert, werden die unter dem alten Präfix angemeldeten Einträge
+  nicht abgemeldet.
+
+Der Wechsel zurück
 in den Trockenlauf meldet dagegen **nicht** ab — er benennt nur um. Abmelden und
 Neuanmelden bei jedem Umschalten ließe die Entität in Home Assistant kurz verschwinden, und
 Verlaufsdaten und Automatisierungen liefen dort ins Leere.

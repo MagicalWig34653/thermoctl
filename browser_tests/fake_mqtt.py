@@ -68,6 +68,7 @@ class FakeBroker:
         self._lock = threading.Lock()
         self._clients: list[tuple[socket.socket, list[str]]] = []
         self.published: list[tuple[str, bytes]] = []  # alles, was Clients veröffentlicht haben
+        self.retained: dict[str, bytes] = {}  # was ein echter Broker aufbewahren würde
         self.client_ids: list[str] = []
         self.subscriptions: list[str] = []
         self._closed = False
@@ -159,6 +160,12 @@ class FakeBroker:
                     at = 2 + size + (2 if (first >> 1) & 3 else 0)
                     if (first >> 1) & 3:
                         sock.sendall(_packet(0x40, body[2 + size : at]))  # PUBACK
+                    if first & 1:  # RETAIN: leere Nutzlast löscht den Eintrag
+                        with self._lock:
+                            if body[at:]:
+                                self.retained[topic] = body[at:]
+                            else:
+                                self.retained.pop(topic, None)
                     self._on_publish(topic, body[at:])
                 elif kind == 12:  # PINGREQ
                     sock.sendall(_packet(0xD0, b""))
