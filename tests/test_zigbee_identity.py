@@ -326,3 +326,17 @@ def test_a_listed_device_without_a_description_is_never_taken_for_a_placeholder(
     assert _count(session) == 2
     assert (_by_name(session, "B").id, _by_name(session, "A").id) == (a.id, b.id)
     assert _values(session, b.id) == [Decimal("18")]
+
+
+def test_new_hardware_on_the_name_of_a_renamed_device_gets_its_own_entry(session: Session) -> None:
+    """In einer Liste: „A“ heißt jetzt „B“, und neue Hardware heißt „A“."""
+    _list(session, ("A", IEEE))
+    device = _by_name(session, "A")
+    zone_id = _assign(session, device)
+
+    _list(session, ("A", OTHER), ("B", IEEE), minute=1)
+
+    assert _count(session) == 2
+    assert (device.external_id, _zones(session, device.id)) == ("B", [zone_id])
+    newcomer = _by_name(session, "A")
+    assert (newcomer.ieee_address, _zones(session, newcomer.id)) == (OTHER, [])
