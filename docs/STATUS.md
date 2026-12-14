@@ -132,7 +132,8 @@ Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf
   schon (`sqlite_backup`). Tests: `test_engine.py` (Profil, WAL-Grenze),
   `test_gateway_health.py` (quick_check), `test_sqlite_stromausfall.py` (20 harte Abbrüche per
   SIGKILL unter Schreiblast, danach `integrity_check` und alle bestätigten Transaktionen vollständig).
-  **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3; SIGKILL prüft
+  **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3, vorbereitet mit
+  `tools/stromunterbrechung_pruefung.py` und `docs/stromunterbrechung-abnahme.md` (nicht ausgeführt); SIGKILL prüft
   nicht, ob die eMMC `fsync` ehrlich beantwortet. Die Wiederherstellung bei Befund
   (`datenpunkt wiederherstellen --grund db-beschaedigt`) löst der Watchdog im Fleet-Repository aus.
 

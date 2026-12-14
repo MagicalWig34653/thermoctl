@@ -457,7 +457,7 @@ Tests: `tests/test_engine.py` (Werte und Reihenfolge, WAL-Grenze), `tests/test_g
 ### Folgen für das Projekt
 
 - **Nichts ändert sich am Datenbankmodell.** Das Projekt bleibt wie beschlossen datenbankagnostisch: SQLite ist die Vorgabe für das Gateway, MariaDB bleibt Wahlmöglichkeit für große Anlagen. Die N−1-Prüfung und die Datenpunkte laufen für beide.
-- **Umgesetzt:** das [festgeschriebene Profil](#festgeschriebenes-profil) in Code und Test, `quick_check` im Prüfanschluss, eine Stromausfall-Prüfung per Prozessabbruch in der Testsuite. **Noch offen:** die Stromunterbrechungen am Muster mit `integrity_check` in der Abnahme.
+- **Umgesetzt:** das [festgeschriebene Profil](#festgeschriebenes-profil) in Code und Test, `quick_check` im Prüfanschluss, eine Stromausfall-Prüfung per Prozessabbruch in der Testsuite. Werkzeug und Plan für die Stromunterbrechungen am Muster stehen bereit ([Abnahmeplan](stromunterbrechung-abnahme.md), `tools/stromunterbrechung_pruefung.py`). **Noch offen:** die ≥ 50 Läufe am Muster mit `integrity_check` in der Abnahme.
 - **Entscheidung bleibt offen, falls** der Spike zeigt, dass das gewählte eMMC-Modul `fsync`-Zusagen nicht hält. Dann hilft ein anderes Modul, keine andere Datenbank.
 
 ## Risiken und Spikes (vor der Umsetzung)
