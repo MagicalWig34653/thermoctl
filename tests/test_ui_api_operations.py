@@ -1694,7 +1694,9 @@ def test_test_notification_reports_success_and_failure_and_honours_the_cooldown(
     assert shown.json()["notifications"]["webhook_configured"] is True
     assert shown.json()["notifications"]["last_error"] == "HTTP 500"
     for text in (first.text, second.text, shown.text):
-        assert "T0K3N" not in text and "geheimes-token" not in text and "hook.example" not in text
+        assert "T0K3N" not in text and "geheimes-token" not in text and "key=abc" not in text
+    # Mit Verwaltungsrecht: nur Schema und Rechner, wie auf „Schnittstellen“.
+    assert shown.json()["notifications"]["recipient_hint"] == "https://hook.example.invalid/…"
     # Ein Fehlertext mit URL-Resten (ohne Status) gelangt nie ins Audit.
     results.append(
         notification.WebhookTestResult(
@@ -1838,9 +1840,12 @@ def test_secrets_are_never_part_of_any_output_model() -> None:
         field
         for _, model in inspect.getmembers(ui_api_operations, inspect.isclass)
         if issubclass(model, BaseModel) and model.__module__ == ui_api_operations.__name__
+        # Eingabemodell: nimmt Adresse und Token entgegen, gibt nie etwas zurück.
+        and model is not ui_api_operations.NotificationRecipientIn
         for field in model.model_fields
     }
     names.discard("webhook_configured")  # nur das Flag, nie der Wert
+    names.discard("token_configured")  # ebenso
     for forbidden in ("password", "passwort", "secret", "token", "webhook", "api_key"):
         assert not any(forbidden in name for name in names), forbidden
 

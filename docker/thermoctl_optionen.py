@@ -251,6 +251,7 @@ def translate(options: dict[str, Any]) -> dict[str, str]:
         if isinstance(matter_bridge, bool) else None,
         "THERMOCTL_MEROSS_EMAIL": options.get("meross_email"),
         "THERMOCTL_MEROSS_PASSWORD": options.get("meross_password"),
+        # Nur Startwert: was in der Oberfläche gespeichert ist, gilt (`with_recipient`).
         "THERMOCTL_NOTIFY_WEBHOOK": options.get("notify_webhook"),
         "THERMOCTL_NOTIFY_WEBHOOK_TOKEN": options.get("notify_webhook_token"),
         "THERMOCTL_MCP_TOKEN": options.get("mcp_token"),

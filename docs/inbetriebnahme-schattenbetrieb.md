@@ -91,7 +91,7 @@ Teilprojekt 2:
 
 ## 5. Wenn eine Störung gemeldet wird
 
-Optional lässt sich ein Webhook eintragen (`THERMOCTL_NOTIFY_WEBHOOK`, siehe
+Optional lässt sich unter „System & Betrieb → Meldungen“ ein Webhook eintragen (siehe
 [self-hosting.md](self-hosting.md)). Gemeldet wird der **Wechsel** in eine Störung und die
 Entwarnung — nicht der Zustand, sonst käme die Meldung in jedem Zyklus.
 

@@ -7,7 +7,7 @@ from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain.fault_notice import notice_enabled
+from thermoctl.domain.fault_notice import notice_enabled, with_recipient
 from thermoctl.domain.plant_settings import settings as control_settings
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.problem_report import build_report
@@ -43,8 +43,9 @@ async def submit_report(
     )
 
     env_settings = get_settings()
+    recipient = with_recipient(session, env_settings)
     row = control_settings(session)
-    if env_settings.notify_webhook is None or not notice_enabled(notice.kind, row):
+    if recipient.notify_webhook is None or not notice_enabled(notice.kind, row):
         return (
             "Die Meldung wurde aufgenommen. Eine automatische Weiterleitung "
             "ist für diese Anlage nicht eingerichtet."

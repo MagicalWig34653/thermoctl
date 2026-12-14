@@ -41,6 +41,9 @@ export function createOperationsClient(api: Api) {
       api.put<Settings>('/ui-api/settings/outdoor-source', { device_id: deviceId }),
     saveNotifications: (body: Record<NotificationKey, boolean>) =>
       api.put<Settings>('/ui-api/settings/notifications', body),
+    /** `url`/`token` weglassen = unverändert, `""` = löschen. */
+    saveRecipient: (body: { url?: string; token?: string }) =>
+      api.put<Settings>('/ui-api/settings/notifications/recipient', body),
     testNotification: () => api.post<NotificationTest>('/ui-api/settings/notifications/test'),
     interfaces: () => api.get<Interfaces>('/ui-api/interfaces'),
     matter: () => api.get<MatterStatus>('/ui-api/matter'),

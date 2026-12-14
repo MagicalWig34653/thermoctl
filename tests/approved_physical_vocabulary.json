@@ -473,7 +473,7 @@
       "Docker Swarm, [docs/kubernetes.md](kubernetes.md) für Kubernetes — beide bauen auf",
       "Heizkörperthermostat neben einem Meross-Schalter im selben Raum. Ein Thermostatventil",
       "Nachbildungen gleichzeitig startet (Swarm ignoriert `depends_on`, ein Kubernetes",
-      "Schaltbefehl an einem Aktor, schreibt der Dienst eine Warnung ins Log. Steht in `.env`",
+      "Schaltbefehl an einem Aktor, schreibt der Dienst eine Warnung ins Log. Ist zusätzlich ein",
       "Thermostatventil ohne eigene Regelung bekäme die PI-Entscheidung als Sollwertsprung",
       "Ventil **neben** einem gewöhnlichen Schaltaktor schließt die Zone nicht mehr aus, PI",
       "die ruhigere Wahl, wenn der Dienst wirklich heizt.",

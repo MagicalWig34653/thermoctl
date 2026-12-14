@@ -96,7 +96,7 @@ export const OPS_TERMS: Record<string, Term> = {
   },
   webhook: {
     title: 'Webhook',
-    text: 'Die Adresse, an die Meldungen gesendet werden. Sie steht in der Umgebung des Servers und wird hier nie angezeigt oder geändert.',
+    text: 'Die Adresse, an die Meldungen gesendet werden. Sie lässt sich hier setzen und ändern, wird aber nie wieder vollständig angezeigt.',
   },
   test_send: {
     title: 'Testmeldung',
