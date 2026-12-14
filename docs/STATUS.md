@@ -6,6 +6,9 @@ Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Ein MQTT-Befehl, der darauf trifft (SQLite „database is locked“, MariaDB 1213 u. a.), wird einmal wiederholt
   statt verworfen und erst nach dem Festschreiben beantwortet. Geprüft mit echtem mosquitto und echten Sperren
   (`tests/test_mqtt_command_collision.py`, braucht Docker); nicht an der echten Anlage.
+- **Gelöschte Räume verschwinden auch nach Ausfällen aus Home Assistant (Karte 7B171141):** Der Regelzyklus sendet
+  die leeren Config-Nachrichten nach, wenn der Broker beim Löschen fehlte oder der Dienst neu gestartet ist (Quelle:
+  Audit-Protokoll). Grenzen: `docs/mqtt.md`, Abschnitt 6.
 - **CI-Artefakt `frontend-app` wird nur einen Tag aufgehoben** (Pflege 14.12.). Ein Lauf, der später als nach einem
   Tag nur in seinen fehlgeschlagenen Jobs neu gestartet wird, braucht „Re-run all jobs“.
 - **`.env.example` startet wieder (Karte 57DC2EC8):** Nach Anleitung kopiert und ausgefüllt brach der Start mit

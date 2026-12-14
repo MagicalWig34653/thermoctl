@@ -12,6 +12,14 @@ Versionskonflikt, nicht nur 1020. Ein MQTT-Befehl wird bei jeder Kollision einma
 Schreibsperre vorab (wie beim Sollwert, 6.12.), und vor der Zustandsmeldung festgeschrieben.
 Grund: Fünf eigene Listen liefen auseinander; ein MQTT-Befehl ging bei „database is locked“ oder 1213 verloren.
 
+## 2026-12-14 · Gelöschte Räume bei Home Assistant: Gedächtnis ist das Audit-Protokoll (Karte 7B171141)
+
+Entscheidung: Der Regelzyklus meldet jede Zone ab, die laut Audit-Protokoll (`zone`/`delete`) oder
+Prozessgedächtnis gelöscht ist, und gilt sie erst als erledigt, wenn alle Nachrichten hinausgingen. Verworfen:
+eigene Tabelle (Migration für dasselbe Wissen), Senden direkt beim Löschen (zweiter Sendeweg, dasselbe
+Nachhol-Problem), Aufräumen per Abo auf `homeassistant/#`.
+Grund: Das Protokoll wird nie gekürzt, Zonen-Kennungen werden nie neu vergeben.
+
 ## 2026-12-14 · CI-Artefakt `frontend-app`: 1 Tag Aufbewahrung (Pflege f-9614e764)
 
 Entscheidung: `retention-days: 1`, ohne `continue-on-error`, weil spätere Jobs desselben Laufs das Artefakt laden.

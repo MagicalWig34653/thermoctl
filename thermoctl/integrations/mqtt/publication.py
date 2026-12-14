@@ -151,11 +151,6 @@ def zone_discovery(
     )
 
 
-def discovery_removal(zone_id: int, prefix: str = "thermoctl") -> DiscoveryMessage:
-    """Builds the empty discovery message for removing a zone."""
-    return DiscoveryMessage(discovery_config_topic(zone_id, prefix), "")
-
-
 def boost_discovery(
     zone_id: int, zone_name: str, prefix: str = "thermoctl"
 ) -> DiscoveryMessage:
