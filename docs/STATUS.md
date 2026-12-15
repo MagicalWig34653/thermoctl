@@ -2,6 +2,8 @@
 
 Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
+  `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
 - **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
   „unbekannt = nicht sichtbar“; REST, Oberfläche, Wandtablett und MCP übersetzen nur das `None` in ihren Fehler
   (`tests/test_one_room_lookup.py`). Keine sichtbare Änderung.

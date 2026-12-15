@@ -669,17 +669,6 @@ def _label_for(weekday: int, minute: int) -> str:
     return f"{_DAYS[weekday]} {minute // 60:02d}:{minute % 60:02d}"
 
 
-def time_of_day_in_minutes(time_of_day: str) -> int:
-    """Converts local `HH:MM` form input into the DB representation."""
-    parts = time_of_day.strip().split(":")
-    if len(parts) != 2 or not all(part.isdigit() for part in parts):
-        raise ScheduleError("time_of_day", "Bitte eine gültige Uhrzeit eingeben.")
-    hour, minute = (int(part) for part in parts)
-    if hour > 23 or minute > 59:
-        raise ScheduleError("time_of_day", "Bitte eine gültige Uhrzeit eingeben.")
-    return hour * 60 + minute
-
-
 def week_segments(
     points: list[SchedulePoint], mode_names: dict[int, str]
 ) -> list[DaySegment]:

@@ -143,16 +143,6 @@ def test_an_unknown_mode_is_rejected_in_the_domain(session: Session) -> None:
     assert errors.value.field == "mode_id"
 
 
-@pytest.mark.parametrize(
-    "input_value", ["kein Doppelpunkt", "aa:bb", "6:00:00", "", "25:00", "6:60"]
-)
-def test_nonsensical_times_are_rejected(input_value: str) -> None:
-    from thermoctl.domain.schedule import time_of_day_in_minutes
-
-    with pytest.raises(ScheduleError):
-        time_of_day_in_minutes(input_value)
-
-
 def test_a_time_slot_taken_concurrently_while_moving(
     session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

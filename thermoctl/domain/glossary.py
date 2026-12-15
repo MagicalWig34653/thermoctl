@@ -12,8 +12,8 @@ entsteht, ist abgeleitet:
 Wer einen Begriff ändert, ändert ihn deshalb in der JSON-Datei und lässt danach
 `python -m tools.glossar_erzeugen` laufen.
 
-Dieses Modul ist reine Logik: Es liest nur die eine, mitgelieferte Datei (oder einen
-übergebenen Pfad) und kennt weder Datenbank noch Netz noch Uhr (Grundsatz 6).
+Dieses Modul ist reine Logik: Es liest nur die eine, mitgelieferte Datei und kennt weder
+Datenbank noch Netz noch Uhr (Grundsatz 6).
 `parse_glossary` prüft *strenger*, als das Lesen es bräuchte -- Pflichtfelder,
 doppelte Begriffe, tote Verweise, unbekannte Felder. Der Grund: ein Glossar, das beim
 ersten Öffnen einer Seite mit einem Fehler scheitert oder stillschweigend einen
@@ -26,7 +26,6 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib import resources
-from pathlib import Path
 
 #: Die Bereiche, in die sich die Begriffe einordnen. Reihenfolge = Reihenfolge in der
 #: Übersicht der Docs; ein Begriff mit einem anderen Bereich ist ein Tippfehler.
@@ -244,15 +243,6 @@ def parse_glossary(data: object) -> Glossary:
             seen_links.add(target)
 
     return Glossary(entries=tuple(sorted(entries, key=lambda item: (item.sort_key, item.id))))
-
-
-def load_glossary(path: Path) -> Glossary:
-    """Liest und prüft eine Glossar-Datei."""
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        raise GlossaryError(f"{path.name}: kein gültiges JSON ({exc}).") from exc
-    return parse_glossary(data)
 
 
 @lru_cache(maxsize=1)

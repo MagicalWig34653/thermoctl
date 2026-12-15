@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-15 · Drei weitere nur von Tests benutzte Funktionen gelöscht (Karte D2460053)
+
+Entscheidung: `schedule.time_of_day_in_minutes`, `schema_state.database_state` und `glossary.load_glossary` sind
+gelöscht, nicht nach `tests/` verschoben: Ihre Tests prüften nur sie selbst. Der Test auf die leere Datenbankdatei
+prüft jetzt `database_heads`.
+Grund: Keine Aufrufer in Paket, `migrations/`, `tools/`, `docker/`, `mutation/` und Frontend; die Eingaben kommen
+als Minutenzahl, das Glossar lädt `default_glossary`.
+
 ## 2026-12-15 · Raumsuche: eine Regel in der Domäne, die Fehler bleiben je Adapter (Karte C9DB756B)
 
 Entscheidung: `domain/authz.visible_zone(session, principal, zone_id, code)` liefert den Raum oder `None`; REST

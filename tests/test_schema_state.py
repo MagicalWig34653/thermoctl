@@ -16,7 +16,7 @@ from thermoctl.db.schema_state import (
     COMMAND,
     SchemaMismatch,
     check_schema,
-    database_state,
+    database_heads,
 )
 
 
@@ -81,8 +81,8 @@ def test_schema_without_a_stamp_is_not_a_reason_to_refuse_starting(
     assert "nicht über Alembic" in caplog.text
 
 
-def test_database_state_reports_an_empty_file_as_unknown(tmp_path) -> None:
-    assert database_state(_empty_database(tmp_path, "blank.db")) is None
+def test_an_empty_file_has_no_recorded_head(tmp_path) -> None:
+    assert database_heads(_empty_database(tmp_path, "blank.db")) == ()
 
 
 def test_the_migration_head_finds_the_real_revision() -> None:

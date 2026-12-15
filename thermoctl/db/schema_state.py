@@ -86,12 +86,6 @@ def database_heads(engine: Engine) -> tuple[str, ...]:
         return ()
 
 
-def database_state(engine: Engine) -> str | None:
-    """The recorded revision for the startup check, or None without a stamp."""
-    heads = database_heads(engine)
-    return heads[0] if heads else None
-
-
 def may_record_rollback(
     scripts: ScriptDirectory, previous: str, base: str = ROLLBACK_BASE_REVISION
 ) -> bool:
