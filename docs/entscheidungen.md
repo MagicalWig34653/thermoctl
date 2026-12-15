@@ -2,6 +2,19 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-14 · Altsystem-Leser und nur von Tests benutzte Namen entfernt (Karte A54CB744)
+
+Entscheidung: `domain/legacy_data.py` (Leser für den alten Nachtstunden-Blob) und `domain/legacy_system.py` (Leser
+für die alten MQTT-Topics) sind gelöscht, ebenso `control_probe.REJECTIONS`, `web.forms.password_form_error`,
+`mqtt_topics.alle_topics`, `token_presets.preset_permissions`, `sensor_failure_policy.read_zone_policy` (mit
+`ZonePolicy`) und `read_backup_offset`. Was Tests davon als Hilfe brauchten (`alle_topics`, `preset_permissions`,
+Ausgleich lesen), steht jetzt in `tests/helpers.py`. Die Sichtbarkeitsprüfung für Räume gibt es in der Weboberfläche
+nur noch als `ui_api_rooms._visible_zone`; die Zeitplan-Schnittstelle benutzt sie (vorher eine zweite Kopie
+`_visible`). `mcp/server.py` hat eine eigene `_visible_zone` mit MCP-Fehlern und bleibt.
+Grund: Das Altsystem ist abgelöst; außerhalb von `tests/` importiert nichts diese Namen (geprüft: Paket,
+`matter-bridge/`, `tools/`, `docker/`, `mutation/`, Add-on-Repository). Vor dem Löschen ein Test, der ihr Fehlen und
+die einzige Sichtbarkeitsprüfung festhält (`tests/test_keine_toten_pfade.py`). Die Wiederherstellung steht in Git.
+
 ## 2026-12-14 · Zigbee-Geräte: Identität ist die IEEE-Adresse, `external_id` bleibt der Name (Karte AFB93230)
 
 Entscheidung: Neue Spalte `device.ieee_address`; `external_id` bleibt der aktuelle Z2M-Name (das Topic) und folgt

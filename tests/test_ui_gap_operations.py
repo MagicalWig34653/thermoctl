@@ -21,6 +21,7 @@ from tests.helpers import (
     create_settings,
     create_zone,
     role,
+    zone_contract_topics,
 )
 from thermoctl.config import Settings
 from thermoctl.db.base import utcnow
@@ -35,7 +36,7 @@ from thermoctl.db.models.sensor_failure import (
 from thermoctl.db.models.state import ShadowDecision
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import emergency_operation
-from thermoctl.domain.mqtt_topics import alle_topics, command_topics, states_topics
+from thermoctl.domain.mqtt_topics import command_topics, states_topics
 from thermoctl.web import ui_api_operations
 
 Als = Callable[[list[tuple[str, int | None]]], TestClient]
@@ -242,7 +243,7 @@ def test_all_six_homebridge_topics_are_the_ones_publication_py_builds(
             "setTargetHeatingCoolingState": command.operating_mode,
         }
         # Jedes angezeigte Thema gehört zum Vertrag der echten Veröffentlichung.
-        assert set(shown.values()) <= set(alle_topics(zone.id, prefix))
+        assert set(shown.values()) <= set(zone_contract_topics(zone.id, prefix))
         assert all(topic.startswith(f"{prefix}/zones/{zone.id}/") for topic in shown.values())
         # Lesen läuft über state/, Schreiben über command/ -- nie vertauscht.
         for name, topic in shown.items():

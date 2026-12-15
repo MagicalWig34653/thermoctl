@@ -6,7 +6,14 @@ from decimal import Decimal as D
 import pytest
 from sqlalchemy import create_engine, select
 
-from tests.helpers import capability, create_device, create_settings, create_zone, role
+from tests.helpers import (
+    capability,
+    create_device,
+    create_settings,
+    create_zone,
+    role,
+    stored_backup_offset,
+)
 from tests.test_migrations import _alembic
 from thermoctl.db.models.device import DeviceCapabilityLink, ZoneDevice
 from thermoctl.db.models.operations import Setting
@@ -17,10 +24,8 @@ from thermoctl.domain.sensor_failure_policy import (
     ProfileValues,
     effective_policy,
     migration_default_profile_id,
-    read_backup_offset,
     read_defaults,
     read_profile,
-    read_zone_policy,
     save_backup_offset,
     save_defaults,
     save_profile,
@@ -65,7 +70,7 @@ def test_inheritance_and_sources_are_independent(session, policy):
     assert result.emergency_setpoint_c == D("18") and result.enabled
     save_zone_policy(session, zone, enabled=False, profile_id=None, emergency_setpoint_c=None)
     assert effective_policy(session, zone).emergency_setpoint_c == D("21.5")
-    assert read_zone_policy(session, zone).profile_id is None
+    assert zone.sensor_failure_profile_id is None
     assert read_defaults(session).profile_id == profile.id
     with pytest.raises(FrozenInstanceError):
         result.enabled = False
@@ -271,14 +276,14 @@ def test_offset_belongs_to_assignment_and_none_means_zero(session):
     )
     session.add(second)
     session.flush()
-    assert read_backup_offset(session, first.id) == D("0")
+    assert stored_backup_offset(session, first.id) == D("0")
     save_backup_offset(session, first.id, D("-2.35"))
     session.flush()
     session.expire_all()
-    assert read_backup_offset(session, first.id) == D("-2.35")
-    assert read_backup_offset(session, second.id) == D("0")
+    assert stored_backup_offset(session, first.id) == D("-2.35")
+    assert stored_backup_offset(session, second.id) == D("0")
     save_backup_offset(session, first.id, None)
-    assert read_backup_offset(session, first.id) == D("0")
+    assert stored_backup_offset(session, first.id) == D("0")
 
 
 @pytest.mark.parametrize(
@@ -303,12 +308,12 @@ def test_offset_rejects_unrepresentable_values_without_rounding(session, value):
     with pytest.raises(PolicyError) as error:
         save_backup_offset(session, row.id, value)
     assert error.value.field == "temperature_backup_offset_k"
-    assert read_backup_offset(session, row.id) == D("0")
+    assert stored_backup_offset(session, row.id) == D("0")
 
 
 def test_missing_assignment(session):
     with pytest.raises(PolicyError, match="Zuordnung"):
-        read_backup_offset(session, 9999)
+        save_backup_offset(session, 9999, D("1"))
 
 
 def test_zone_settings_domain_connection(session, policy):
