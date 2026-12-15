@@ -39,7 +39,7 @@ from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import change_log, pi_intervention, pi_view
 from thermoctl.domain.administration import is_collision
-from thermoctl.domain.authz import Forbidden, has_permission, visible_zones
+from thermoctl.domain.authz import Forbidden, has_permission, visible_zone, visible_zones
 from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.fault import OK
 from thermoctl.domain.modes import DomainError, step_setpoint, update_setpoints
@@ -438,11 +438,9 @@ def _dec(value: Decimal | None) -> str | None:
     return format(value, "f") if value is not None else None
 
 
-def _visible_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
+def visible_zone_or_404(session: Session, principal: Principal, zone_id: int) -> Zone:
     """Unbekannt und nicht sichtbar sind ununterscheidbar."""
-    zone = next(
-        (z for z in visible_zones(session, principal, "zone.read") if z.id == zone_id), None
-    )
+    zone = visible_zone(session, principal, zone_id)
     if zone is None:
         raise RoomApiError(404, "Raum nicht gefunden.", "not_found")
     return zone
@@ -842,7 +840,7 @@ def show_room(
     principal: Annotated[Principal, Depends(current_principal)],
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     return _detail(session, principal, zone, utcnow())
 
 
@@ -857,7 +855,7 @@ def create_room_override(
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Übersteuerung anlegen, mit Protokolleintrag wie bei MCP."""
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     _require(principal, "override.create", zone)
     temperature = _temperature(body.temperature_c)
     now = utcnow()
@@ -889,7 +887,7 @@ def cancel_room_override(
     principal: Annotated[Principal, Depends(current_principal)],
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     _require(principal, "override.cancel", zone)
     recorded = change_log.cancel_override(session, _actor(principal), zone)
     if recorded.result is None:
@@ -910,7 +908,7 @@ def set_mode_setpoint(
 ) -> RoomDetailOut:
     """Ein Modus-Sollwert wie im Formular `/zones/{id}/setpoints` (nur Anlagensicht);
     `null` löscht den Sollwert dieses Modus."""
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     _require(principal, "setpoint.write", zone)
     if session.get(SetpointMode, mode_id) is None:
         raise RoomApiError(404, "Modus nicht gefunden.", "mode_not_found")
@@ -925,7 +923,7 @@ def set_mode_setpoint(
                 # nobody can overtake it (MariaDB answers the same way, 1020/1213, and does
                 # without the lock). Karte 9C24BDA9.
                 restart_for_writing(session)
-                zone = _visible_zone(session, principal, zone_id)
+                zone = visible_zone_or_404(session, principal, zone_id)
                 _require(principal, "setpoint.write", zone)  # the view is new: check again
             update_setpoints(session, zone, {mode_id: value}, user_id=principal.user_id)
             session.flush()  # a collision shows here, inside the guard -- not at the commit
@@ -962,7 +960,7 @@ def step_room_setpoint(
 ) -> RoomDetailOut:
     """Der Thermostat-Schritt (ein halbes Grad) auf den Sollwert des Modus, wie
     dem früheren `adjust_thermostat`; kein Übersteuern."""
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     _require(principal, "setpoint.write", zone)
     now = utcnow()
     require_setting(session)
@@ -995,7 +993,7 @@ def change_operating_mode(
 ) -> RoomDetailOut:
     """Betriebsart wechseln (`domain.zones.set_operating_mode`). In der früheren HTML-Oberfläche
     geht das nur im Raumformular (`zone.manage`, Anlagensicht); hier dieselben Bedingungen."""
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     _require(principal, "zone.manage", zone)
     try:
         set_operating_mode(session, zone, body.code, actor_id=principal.user_id)
@@ -1012,7 +1010,7 @@ def jump_room_to_next_switch(
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """Nächste Phase vorziehen (`domain.schedule.jump_to_next_switch`)."""
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     _require(principal, "override.create", zone)
     now = utcnow()
     require_setting(session)
@@ -1051,7 +1049,7 @@ def reset_room_pi_integral(
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """„I zurücksetzen“ vormerken; der nächste Regelzyklus übernimmt es (nur Verwalter)."""
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     try:
         pi_intervention.request_reset(session, principal, zone, source="web")
     except Forbidden as exc:
@@ -1069,7 +1067,7 @@ def set_room_pi_integral(
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     """„I setzen“ vormerken (0 bis 1); der nächste Regelzyklus übernimmt es (nur Verwalter)."""
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     try:
         pi_intervention.request_set(session, principal, zone, body.value, source="web")
     except Forbidden as exc:

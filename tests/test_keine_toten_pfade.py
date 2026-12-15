@@ -43,4 +43,4 @@ def test_the_schedule_api_shares_the_room_visibility_check() -> None:
     schedule = importlib.import_module("thermoctl.web.ui_api_schedule")
 
     assert not hasattr(schedule, "_visible")
-    assert schedule._visible_zone is rooms._visible_zone
+    assert schedule.visible_zone_or_404 is rooms.visible_zone_or_404

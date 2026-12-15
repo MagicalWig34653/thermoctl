@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-15 · Raumsuche: eine Regel in der Domäne, die Fehler bleiben je Adapter (Karte C9DB756B)
+
+Entscheidung: `domain/authz.visible_zone(session, principal, zone_id, code)` liefert den Raum oder `None`; REST
+(404 „Zone nicht gefunden“), Weboberfläche und Wandtablett (404 „Raum nicht gefunden.“) und MCP (`LookupError`)
+behalten ihre Antworten. `ui_api_rooms.visible_zone_or_404` ist öffentlich, weil drei Module sie importieren.
+Ersetzt den Satz im Eintrag vom 14.12., MCP habe eine eigene Suche: Nur die Fehlerübersetzung ist dort eigen.
+Grund: Dieselbe Regel stand sechsmal (auch Wandtablett, Geräte und Problemmeldungen, nicht nur REST/UI/MCP).
+
 ## 2026-12-15 · Einstellungszeile: ein Zugriff, das Fehlerverhalten bleibt beim Aufrufer (Karte 22EC600B)
 
 Entscheidung: `domain/setting_row.read_setting` liefert die Zeile oder `None`, `lock_setting` sperrt sie; niemand

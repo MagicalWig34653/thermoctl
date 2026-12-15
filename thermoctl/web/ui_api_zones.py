@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
 from thermoctl.db.models.lookup import OperatingMode
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain.authz import visible_zones
+from thermoctl.domain.authz import visible_zone, visible_zones
 from thermoctl.domain.glossary import AREAS, default_glossary
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.principal import Principal
@@ -348,12 +348,10 @@ def delete_room(zone_id: int, principal: Prin, session: Sess) -> DeletedOut:
 
 def _reportable_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
     """`report.create` dieser Zone; wer die Zone nur lesen darf, bekommt 403, sonst 404."""
-    zone = next(
-        (z for z in visible_zones(session, principal, "report.create") if z.id == zone_id), None
-    )
+    zone = visible_zone(session, principal, zone_id, "report.create")
     if zone is not None:
         return zone
-    if any(z.id == zone_id for z in visible_zones(session, principal, "zone.read")):
+    if visible_zone(session, principal, zone_id) is not None:
         raise _forbidden()
     raise RoomApiError(404, "Raum nicht gefunden.", "not_found")
 

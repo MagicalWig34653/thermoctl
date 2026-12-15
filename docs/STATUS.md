@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
+  „unbekannt = nicht sichtbar“; REST, Oberfläche, Wandtablett und MCP übersetzen nur das `None` in ihren Fehler
+  (`tests/test_one_room_lookup.py`). Keine sichtbare Änderung.
 - **Ein Zugriff auf die Einstellungszeile (Karte 22EC600B):** `domain/setting_row.py` ist die einzige Stelle,
   die die Zeile holt oder sperrt (`tests/test_one_setting_access.py`). Keine sichtbare Änderung.
 - **Altsystem-Leser und Nur-Test-Namen entfernt (Karte A54CB744):** `legacy_data`, `legacy_system` und ein paar

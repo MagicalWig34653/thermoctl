@@ -28,25 +28,31 @@ def _calls_visible_zones(node: ast.AST) -> bool:
     return isinstance(node, ast.Call) and getattr(node.func, "id", "") == "visible_zones"
 
 
-def _compares_an_id(node: ast.AST) -> bool:
-    return any(
-        isinstance(part, ast.Compare)
-        and isinstance(part.ops[0], ast.Eq)
-        and any(
-            isinstance(side, ast.Attribute) and side.attr == "id"
-            for side in (part.left, *part.comparators)
-        )
-        for part in ast.walk(node)
-    )
+def _picks_by_id(node: ast.GeneratorExp | ast.ListComp | ast.SetComp) -> bool:
+    """`x.id == ...` als Bedingung oder Ergebnis, mit `x` aus `visible_zones(...)`."""
+    for generator in node.generators:
+        if not _calls_visible_zones(generator.iter) or not isinstance(generator.target, ast.Name):
+            continue
+        for part in (*generator.ifs, node.elt):
+            if (
+                isinstance(part, ast.Compare)
+                and isinstance(part.ops[0], ast.Eq)
+                and any(
+                    isinstance(side, ast.Attribute)
+                    and side.attr == "id"
+                    and getattr(side.value, "id", "") == generator.target.id
+                    for side in (part.left, *part.comparators)
+                )
+            ):
+                return True
+    return False
 
 
 def _own_lookups(path: Path) -> list[str]:
     return [
         f"{path.relative_to(PACKAGE)}:{node.lineno}"
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-        if isinstance(node, (ast.GeneratorExp, ast.ListComp, ast.SetComp))
-        and any(_calls_visible_zones(generator.iter) for generator in node.generators)
-        and _compares_an_id(node)
+        if isinstance(node, (ast.GeneratorExp, ast.ListComp, ast.SetComp)) and _picks_by_id(node)
     ]
 
 

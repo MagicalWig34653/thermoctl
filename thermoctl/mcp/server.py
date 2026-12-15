@@ -28,6 +28,7 @@ from thermoctl.domain.authz import (
     principal_for_token,
     require,
     require_scope,
+    visible_zone,
     visible_zones,
 )
 from thermoctl.domain.change_log import Actor, ChangeAlreadyEffective, ChangeLogError, ChangeView
@@ -164,14 +165,7 @@ def _log_in(session: Session, plaintext: str) -> tuple[ApiToken, Principal]:
 
 
 def _visible_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
-    zone = next(
-        (
-            entry
-            for entry in visible_zones(session, principal, "zone.read")
-            if entry.id == zone_id
-        ),
-        None,
-    )
+    zone = visible_zone(session, principal, zone_id)
     if zone is None:
         raise LookupError("Zone nicht gefunden")
     require(principal, "zone.read", zone_id)

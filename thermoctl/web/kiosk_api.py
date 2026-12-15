@@ -41,7 +41,7 @@ from thermoctl.db.base import utcnow
 from thermoctl.db.models.lookup import SensorStatus
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain.authz import has_permission, principal_for_token, visible_zones
+from thermoctl.domain.authz import has_permission, principal_for_token, visible_zone, visible_zones
 from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.principal import Principal
@@ -280,9 +280,7 @@ def _rooms(
 
 def _zone(session: Session, principal: Principal, zone_id: int) -> Zone:
     """Unbekannt und nicht erlaubt sind ununterscheidbar -- auch im Wortlaut."""
-    zone = next(
-        (z for z in visible_zones(session, principal, "zone.read") if z.id == zone_id), None
-    )
+    zone = visible_zone(session, principal, zone_id)
     if zone is None:
         raise KioskApiError(404, "Raum nicht gefunden.", "not_found")
     return zone

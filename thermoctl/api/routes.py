@@ -72,6 +72,7 @@ from thermoctl.domain.authz import (
     principal_for_token,
     require,
     require_scope,
+    visible_zone,
     visible_zones,
 )
 from thermoctl.domain.credentials.tokens import resolve_token
@@ -193,10 +194,7 @@ def _principal(
 
 
 def _visible_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
-    zone = next(
-        (z for z in visible_zones(session, principal, "zone.read") if z.id == zone_id),
-        None,
-    )
+    zone = visible_zone(session, principal, zone_id)
     if zone is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone nicht gefunden")
     return zone

@@ -125,8 +125,8 @@ from thermoctl.web.ui_api_rooms import (
     _dec,
     _iso,
     _RoomsRoute,
-    _visible_zone,
     require_setting,
+    visible_zone_or_404,
 )
 
 router = APIRouter(
@@ -157,7 +157,7 @@ def _need(principal: Principal, permission: str) -> None:
 
 
 def _need_zone_manage(session: Session, principal: Principal, zone_id: int) -> Zone:
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     if not has_permission(principal, "zone.manage", zone.id):
         raise _forbidden()
     return zone

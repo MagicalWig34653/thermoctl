@@ -85,8 +85,8 @@ from thermoctl.web.ui_api_rooms import (
     _actor,
     _iso,
     _RoomsRoute,
-    _visible_zone,
     pi_reset_out,
+    visible_zone_or_404,
 )
 
 router = APIRouter(
@@ -236,7 +236,7 @@ def _history(
     end: str,
     resolution: int | None,
 ) -> tuple[HistoryOut, history_report.HistoryReport]:
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     timezone_name, settings = _timezone(session)
     try:
         report = history_report.history_report(
@@ -422,7 +422,7 @@ class HeatingTimeOut(BaseModel):
 
 def _selected_zones(session: Session, principal: Principal, zone_id: int | None) -> list[Zone]:
     if zone_id is not None:
-        return [_visible_zone(session, principal, zone_id)]
+        return [visible_zone_or_404(session, principal, zone_id)]
     return visible_zones(session, principal, "zone.read")
 
 
