@@ -24,6 +24,10 @@ REMOVED_NAMES = [
     ("thermoctl.domain.sensor_failure_policy", "read_zone_policy"),
     ("thermoctl.domain.sensor_failure_policy", "ZonePolicy"),
     ("thermoctl.domain.sensor_failure_policy", "read_backup_offset"),
+    # Karte D2460053
+    ("thermoctl.domain.schedule", "time_of_day_in_minutes"),
+    ("thermoctl.db.schema_state", "database_state"),
+    ("thermoctl.domain.glossary", "load_glossary"),
 ]
 
 
