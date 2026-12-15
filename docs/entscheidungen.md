@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-15 · Pflege-Runde: nur Befunde, keine Umsetzung
+
+Entscheidung: `docs/pflege-2026-12-15.md` hält drei Aufräumkarten fest (Einstellungszeile, Raum-Sichtbarkeit, drei
+Nur-Test-Namen); der Branch `k7/sqlite-profil-4caa4342` bringt nur die STATUS-Zeile, sie ist übernommen.
+Grund: Pflege-Takt, nur lesen und planen; Umsetzung je Karte als eigener Auftrag.
+
 ## 2026-12-14 · Altsystem-Leser und nur von Tests benutzte Namen entfernt (Karte A54CB744)
 
 Entscheidung: `domain/legacy_data.py` (Leser für den alten Nachtstunden-Blob) und `domain/legacy_system.py` (Leser
