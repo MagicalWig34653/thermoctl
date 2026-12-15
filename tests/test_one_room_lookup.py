@@ -25,7 +25,9 @@ UNKNOWN = 999_999
 
 
 def _calls_visible_zones(node: ast.AST) -> bool:
-    return isinstance(node, ast.Call) and getattr(node.func, "id", "") == "visible_zones"
+    if not isinstance(node, ast.Call):
+        return False
+    return getattr(node.func, "id", getattr(node.func, "attr", "")) == "visible_zones"
 
 
 def _picks_by_id(node: ast.GeneratorExp | ast.ListComp | ast.SetComp) -> bool:
@@ -84,7 +86,10 @@ def test_unknown_and_invisible_rooms_are_both_no_room(session: Session) -> None:
 def test_every_adapter_answers_unknown_and_invisible_rooms_alike(
     client: TestClient, session: Session
 ) -> None:
-    """Über die echten Wege: REST mit Token, Oberfläche mit Sitzung, MCP mit Token."""
+    """Über die echten Wege: REST mit Token, Oberfläche mit Sitzung, MCP mit Token.
+
+    Das Wandtablett prüft dasselbe in `test_kiosk_api.py`.
+    """
     create_settings(session)
     own = create_zone(session, "eigener-raum")
     foreign = create_zone(session, "fremder-raum")

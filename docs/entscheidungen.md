@@ -16,7 +16,7 @@ Entscheidung: `domain/authz.visible_zone(session, principal, zone_id, code)` lie
 (404 „Zone nicht gefunden“), Weboberfläche und Wandtablett (404 „Raum nicht gefunden.“) und MCP (`LookupError`)
 behalten ihre Antworten. `ui_api_rooms.visible_zone_or_404` ist öffentlich, weil drei Module sie importieren.
 Ersetzt den Satz im Eintrag vom 14.12., MCP habe eine eigene Suche: Nur die Fehlerübersetzung ist dort eigen.
-Grund: Dieselbe Regel stand sechsmal (auch Wandtablett, Geräte und Problemmeldungen, nicht nur REST/UI/MCP).
+Grund: Dieselbe Regel stand in sechs Modulen (auch Wandtablett, Geräte und Problemmeldungen, nicht nur REST/UI/MCP).
 
 ## 2026-12-15 · Einstellungszeile: ein Zugriff, das Fehlerverhalten bleibt beim Aufrufer (Karte 22EC600B)
 
