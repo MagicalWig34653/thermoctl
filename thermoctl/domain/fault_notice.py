@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from thermoctl.config import Settings
 from thermoctl.db.models.operations import Setting
+from thermoctl.domain.setting_row import read_setting
 
 # The three notice kinds a `FaultNotice` can carry -- named, not loose strings, so
 # the gate below and every caller (including the interface, which offers a switch
@@ -456,7 +457,7 @@ def with_recipient(session: Session, settings: Settings) -> Settings:
     NULL ist. Eine leere Zeichenkette heißt „gelöscht“ und verdrängt sie ebenfalls.
     Jeder Versand und jede Anzeige muss durch diese Funktion.
     """
-    row = session.get(Setting, 1)
+    row = read_setting(session)
     update: dict[str, object] = {}
     if row is not None and row.notify_webhook is not None:
         update["notify_webhook"] = row.notify_webhook or None

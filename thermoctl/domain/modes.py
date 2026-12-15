@@ -6,10 +6,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
+from thermoctl.domain.setting_row import read_setting
 
 # The project's one setpoint bound. It applies to mode setpoints as well as to
 # overrides, and to all four adapters -- interface, REST, MCP and the Home Assistant
@@ -126,7 +126,7 @@ def delete_guard(session: Session, mode: SetpointMode) -> str | None:
     important mode would get the meaningless message 'the application needs it'
     instead of the reason that actually matters: it is the fallback on sensor failure.
     """
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     if settings is not None and settings.frost_protection_mode_id == mode.id:
         return (
             "Der Frostschutzmodus kann nicht gelöscht werden — er ist die Rückfallebene, "

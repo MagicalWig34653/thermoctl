@@ -32,6 +32,7 @@ from thermoctl.domain.measurement_clock import not_in_future
 from thermoctl.domain.outdoor import outdoor_reading
 from thermoctl.domain.reading import Reading, readings_from_payload
 from thermoctl.domain.room_temperature import RoomTemperature, SensorInput, room_temperature
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.wall_controller import execute_action
 from thermoctl.domain.wall_controller_channels import apply_read_channels
 from thermoctl.domain.window_alarm import window_alarm_state
@@ -638,7 +639,7 @@ def advance_zone_state(session: Session, now: datetime) -> None:
         select(DeviceRole).where(DeviceRole.code == "window_contact")
     )
     status_ids = {status.code: status.id for status in session.scalars(select(SensorStatus))}
-    setting_row = session.get(Setting, 1)
+    setting_row = read_setting(session)
     assert setting_row is not None, "setting-Zeile fehlt — Einrichtung unvollständig"
     # Computed once per cycle, not once per zone: there is exactly one outside for
     # the whole plant, and `window_alarm_state` below needs the same reading for

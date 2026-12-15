@@ -63,7 +63,6 @@ from thermoctl.db.models.device import (
 )
 from thermoctl.db.models.lookup import DeviceCapability, Integration, SensorStatus
 from thermoctl.db.models.measurement import DeviceHealth
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
@@ -121,6 +120,7 @@ from thermoctl.domain.sensor_failure_policy import (
     read_defaults,
     read_profile,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.time import local_time
 from thermoctl.domain.zone_settings import (
     PARAMETERS,
@@ -730,7 +730,7 @@ def zone_emergency_state(
     contract.
     """
     zone_obj = _visible_zone(session, principal, zone_id)
-    settings_row = session.get(Setting, 1)
+    settings_row = read_setting(session)
     view = zone_emergency_view(session, zone_obj, utcnow(), settings_row)
     return EmergencyStateResponse(
         zone_id=view.zone_id,

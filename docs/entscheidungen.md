@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-15 · Einstellungszeile: ein Zugriff, das Fehlerverhalten bleibt beim Aufrufer (Karte 22EC600B)
+
+Entscheidung: `domain/setting_row.read_setting` liefert die Zeile oder `None`, `lock_setting` sperrt sie; niemand
+sonst fragt `Setting` selbst ab (`tests/test_one_setting_access.py`). Was bei fehlender Zeile gilt (503,
+`PolicyError`, `ControlError`, Vorgabewert, `assert`), bleibt je Aufrufer. Die beiden gleichen 503-Helfer der
+Weboberfläche sind `ui_api_rooms.require_setting`. Angelegt wird die Zeile weiter nur von `setup.py`.
+Grund: 54 eigene Zugriffe; eine gemeinsame Fehlerklasse hätte sichtbare Antworten geändert.
+
 ## 2026-12-15 · Pflege-Runde: nur Befunde, keine Umsetzung
 
 Entscheidung: `docs/pflege-2026-12-15.md` hält drei Aufräumkarten fest (Einstellungszeile, Raum-Sichtbarkeit, drei

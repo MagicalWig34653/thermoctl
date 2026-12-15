@@ -23,11 +23,11 @@ from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import Device, ZoneDevice, ZoneTemperatureSource
 from thermoctl.db.models.lookup import CommandOutcome, Integration, SensorStatus
 from thermoctl.db.models.measurement import DeviceHealth
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.state import DeviceCommand, ShadowDecision, ZoneState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.device_survey import SILENT_WITHOUT_DEFAULTS_SECONDS, findings, liveness
 from thermoctl.domain.fault import OK, VERALTET
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.services.device_commands import EXECUTED, FAILED
 from thermoctl.services.meross_discovery import INTEGRATION_CODE as MEROSS_INTEGRATION_CODE
 
@@ -90,7 +90,7 @@ def _control(session: Session) -> tuple[dict[str, Any], list[dict[str, Any]]]:
 
 
 def _devices(session: Session, bridge_reachable: bool | None) -> dict[str, Any]:
-    defaults = session.get(Setting, 1)
+    defaults = read_setting(session)
     timeout = (
         defaults.default_sensor_timeout_seconds
         if defaults is not None
@@ -196,7 +196,7 @@ def health_report(
     bridge_reachable: bool | None,
     bridge_down_since: datetime | None,
 ) -> dict[str, Any]:
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     control, faults = _control(session)
     if bridge_reachable is False and bridge_down_since is not None:
         # Plant-wide fault: there is no room to name.

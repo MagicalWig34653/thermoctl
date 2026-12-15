@@ -125,8 +125,8 @@ from thermoctl.web.ui_api_rooms import (
     _dec,
     _iso,
     _RoomsRoute,
-    _settings_or_error,
     _visible_zone,
+    require_setting,
 )
 
 router = APIRouter(
@@ -945,7 +945,7 @@ def _control_error(exc: ControlError) -> RoomApiError:
 def show_operation(request: Request, principal: Prin, session: Sess) -> OperationOut:
     """Betrieb lesen: wer die Anlage sehen darf, darf das lesen."""
     _need(principal, "zone.read")
-    row = _settings_or_error(session)
+    row = require_setting(session)
     zones = visible_zones(session, principal, "zone.read")
     return OperationOut(
         actuation=_operation_actuation(request, session, row),
@@ -965,7 +965,7 @@ def set_armed(request: Request, body: ArmedIn, principal: Prin, session: Sess) -
     beim Prozessstart, und eine Freigabe im laufenden Betrieb öffnet ihn nicht.
     """
     _need(principal, "control.arm")
-    row = _settings_or_error(session)
+    row = require_setting(session)
     try:
         changed = arm(
             session,
@@ -1253,7 +1253,7 @@ def show_settings(principal: Prin, session: Sess) -> SettingsOut:
     """Einstellungen lesen: `zone.read` anlagenweit; `may_edit` sagt, ob der
     Principal speichern darf."""
     _need(principal, "zone.read")
-    _settings_or_error(session)
+    require_setting(session)
     return _settings_out(session, principal)
 
 
@@ -1261,7 +1261,7 @@ def show_settings(principal: Prin, session: Sess) -> SettingsOut:
 def save_defaults(body: DefaultsIn, principal: Prin, session: Sess) -> SettingsOut:
     """Regelvorgaben und Zeitzone (`domain.plant_settings.save_settings`)."""
     _need(principal, "setting.manage")
-    _settings_or_error(session)
+    require_setting(session)
     values = _known_fields(body.values, {**LIMITS, **TEMPORARY_SETPOINT_LIMITS})
     try:
         save_settings(
@@ -1284,7 +1284,7 @@ def save_solar(body: SolarLocationIn, principal: Prin, session: Sess) -> Setting
     Regelvorgaben nicht halb geschrieben zurück, weil sie gar nicht im selben Aufruf stehen.
     """
     _need(principal, "setting.manage")
-    _settings_or_error(session)
+    require_setting(session)
     try:
         save_solar_location(
             session,
@@ -1302,7 +1302,7 @@ def save_solar(body: SolarLocationIn, principal: Prin, session: Sess) -> Setting
 @router.put("/settings/window-alarm")
 def save_window_alarm(body: ThresholdsIn, principal: Prin, session: Sess) -> SettingsOut:
     _need(principal, "setting.manage")
-    _settings_or_error(session)
+    require_setting(session)
     values = _known_fields(body.values, WINDOW_ALARM_LIMITS)
     try:
         save_window_alarm_settings(
@@ -1316,7 +1316,7 @@ def save_window_alarm(body: ThresholdsIn, principal: Prin, session: Sess) -> Set
 @router.put("/settings/window-temp-drop")
 def save_window_temp_drop(body: ThresholdsIn, principal: Prin, session: Sess) -> SettingsOut:
     _need(principal, "setting.manage")
-    _settings_or_error(session)
+    require_setting(session)
     values = _known_fields(body.values, WINDOW_TEMP_DROP_LIMITS)
     try:
         save_window_temp_drop_settings(
@@ -1335,7 +1335,7 @@ def save_sensor_failure(
     (`domain.plant_settings.save_sensor_failure_plant_defaults`,
     prüft alles vor dem ersten Schreiben)."""
     _need(principal, "setting.manage")
-    _settings_or_error(session)
+    require_setting(session)
     current = effective_default_profile(session)
     texts = {
         name: _text(getattr(body, name))
@@ -1406,7 +1406,7 @@ def save_sensor_failure(
 def save_outdoor_source(body: OutdoorSourceIn, principal: Prin, session: Sess) -> SettingsOut:
     """Außentemperatur-Quelle setzen oder lösen (`domain.outdoor`)."""
     _need(principal, "setting.manage")
-    row = _settings_or_error(session)
+    row = require_setting(session)
     device: Device | None = None
     if body.device_id is not None:
         device = session.get(Device, body.device_id)
@@ -1427,7 +1427,7 @@ def save_notifications(body: NotificationsIn, principal: Prin, session: Sess) ->
     direkt auf die Einstellungszeile (dort gibt es keine Domänenfunktion) und protokolliert
     genauso. Adresse und Token haben einen eigenen Aufruf (`save_notification_recipient`)."""
     _need(principal, "setting.manage")
-    row = _settings_or_error(session)
+    row = require_setting(session)
     row.notify_sensor_faults = body.sensor_faults
     row.notify_bridge_faults = body.bridge_faults
     row.notify_command_failures = body.command_failures
@@ -1500,7 +1500,7 @@ def save_notification_recipient(
     if url is None and token is None:
         raise RoomApiError(422, "Es wurde nichts eingegeben.", "validation", "url")
     _check_recipient(url, token)
-    row = _settings_or_error(session)
+    row = require_setting(session)
     current = with_recipient(session, get_settings())
     if token and (url == "" or (url is None and current.notify_webhook is None)):
         raise RoomApiError(
@@ -1539,7 +1539,7 @@ async def send_test_notification(principal: Prin, session: Sess) -> Notification
     (409/429); ein fehlgeschlagener Versand ist eine Antwort (`ok: false`), kein Fehler."""
     _need(principal, "setting.manage")
     env_settings = get_settings()
-    row = _settings_or_error(session)
+    row = require_setting(session)
     env_settings = with_recipient(session, env_settings)
     if env_settings.notify_webhook is None:
         raise RoomApiError(

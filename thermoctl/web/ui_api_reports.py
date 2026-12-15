@@ -67,6 +67,7 @@ from thermoctl.domain.change_log import (
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.schedule import ScheduleError
 from thermoctl.domain.sensor_failure_policy import PolicyError
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.statistics import (
     DEFAULT_ASSUMED_RELAY_LIFETIME_OPERATIONS,
     PERIODS,
@@ -148,7 +149,7 @@ def _page(value: str) -> int:
 
 
 def _timezone(session: Session) -> tuple[str, Setting | None]:
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     return (settings.timezone if settings is not None else "UTC"), settings
 
 

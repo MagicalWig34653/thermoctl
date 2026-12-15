@@ -54,6 +54,7 @@ from thermoctl.domain.schedule import (
     next_switch,
     resolved_setpoint,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.ui_profile import WebUiProfile
 from thermoctl.domain.zone_settings import on_off_actuators_only
 from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
@@ -456,8 +457,8 @@ def _actor(principal: Principal) -> change_log.Actor:
     return change_log.Actor(principal.user_id, principal.token_id, "web")
 
 
-def _settings_or_error(session: Session) -> Setting:
-    settings = session.get(Setting, 1)
+def require_setting(session: Session) -> Setting:
+    settings = read_setting(session)
     if settings is None:
         raise RoomApiError(503, "Die Einrichtung ist unvollständig.", "setup_incomplete")
     return settings
@@ -635,7 +636,7 @@ def _actuation(request: Request, session: Session, settings: Setting) -> Actuati
 def _detail(
     session: Session, principal: Principal, zone: Zone, now: datetime
 ) -> RoomDetailOut:
-    settings = _settings_or_error(session)
+    settings = require_setting(session)
     rooms, context = _rooms(session, principal, [zone], now, settings)
     room = rooms[0]
     stored = {
@@ -782,7 +783,7 @@ def list_rooms(
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomsOut:
     zones = visible_zones(session, principal, "zone.read")
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     if settings is None:
         if zones:
             raise RoomApiError(503, "Die Einrichtung ist unvollständig.", "setup_incomplete")
@@ -964,7 +965,7 @@ def step_room_setpoint(
     zone = _visible_zone(session, principal, zone_id)
     _require(principal, "setpoint.write", zone)
     now = utcnow()
-    _settings_or_error(session)
+    require_setting(session)
     shown = resolved_setpoint(session, zone, now)
     fallback = shown.temperature_c if shown.mode_id == body.mode_id else None
     try:
@@ -1014,7 +1015,7 @@ def jump_room_to_next_switch(
     zone = _visible_zone(session, principal, zone_id)
     _require(principal, "override.create", zone)
     now = utcnow()
-    _settings_or_error(session)
+    require_setting(session)
     try:
         override = jump_to_next_switch(
             session,

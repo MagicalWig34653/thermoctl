@@ -9,7 +9,6 @@ from typing import Protocol
 from sqlalchemy.orm import Session
 
 from thermoctl.db.background import on_service_loop
-from thermoctl.db.models.operations import Setting
 from thermoctl.domain.device_payloads import (
     THERMOSTAT_MAX_SETPOINT_C,
     THERMOSTAT_MIN_SETPOINT_C,
@@ -17,6 +16,7 @@ from thermoctl.domain.device_payloads import (
     thermostat_payload,
     toggle_payload,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.integrations.meross import MerossError
 from thermoctl.integrations.meross_mqtt import MerossCommandTransport
 from thermoctl.services import cluster
@@ -93,7 +93,7 @@ def control_armed_at_startup(session: Session) -> bool:
     intent a correctly-armed, currently-leading process gets to see reflected in its
     frozen bolt, immediately instead of never.
     """
-    setting = session.get(Setting, 1)
+    setting = read_setting(session)
     return setting is not None and setting.control_armed
 
 
@@ -114,7 +114,7 @@ def switching_allowed(session: Session) -> bool:
     lost the claim to a stale timeout partway through a long cycle -- the next
     actuator this cycle reaches must still refuse to switch.
     """
-    setting = session.get(Setting, 1)
+    setting = read_setting(session)
     if setting is None or not setting.control_armed:
         return False
     return cluster.is_leader(session, holder=cluster.instance_id())

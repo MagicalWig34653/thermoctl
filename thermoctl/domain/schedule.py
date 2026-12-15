@@ -15,6 +15,7 @@ from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.vacation import Vacation
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain.modes import check_temperature
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.time import (
     local_day_start_utc,
     local_time,
@@ -240,7 +241,7 @@ def paint_schedule_interval(
         )
     if session.get(SetpointMode, mode_id) is None:
         raise ScheduleError("mode_id", "Dieser Modus ist nicht bekannt.")
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     if settings is None:  # pragma: no cover - setup and every normal request guarantee it
         raise RuntimeError("Die Grundeinstellungen fehlen.")
 
@@ -417,7 +418,7 @@ def _block_entries(session: Session, zone: Zone) -> tuple[list[SchedulePoint], d
 
 
 def _frost_mode(session: Session) -> int:
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     if settings is None:  # pragma: no cover - setup and every normal request guarantee it
         raise RuntimeError("Die Grundeinstellungen fehlen.")
     return settings.frost_protection_mode_id
@@ -849,7 +850,7 @@ def empty_day_modes(session: Session, zone: Zone) -> tuple[tuple[int, str], tupl
     control, not a stretch of a daily routine. `None` if the zone has fewer than two
     usable setpoints.
     """
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     frost_id = settings.frost_protection_mode_id if settings is not None else None
     rows = session.execute(
         select(SetpointMode.id, SetpointMode.name, ZoneSetpoint.temperature_c)
@@ -1398,7 +1399,7 @@ def frost_protection_temperature(
     The fallback of 16 degrees applies when the frost mode has no setpoint for this
     zone -- a plant that is not fully set up should still not freeze.
     """
-    settings = ctx.settings if ctx is not None else session.get(Setting, 1)
+    settings = ctx.settings if ctx is not None else read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollstaendig"
     return temperature_for_mode(
         session, zone, settings.frost_protection_mode_id, ctx
@@ -1581,7 +1582,7 @@ def resolved_setpoint(
     up front instead of one query per zone per helper -- the precedence and every
     branch here are unchanged, only where the data comes from.
     """
-    settings = ctx.settings if ctx is not None else session.get(Setting, 1)
+    settings = ctx.settings if ctx is not None else read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollstaendig"
     frost_id = settings.frost_protection_mode_id
     frost_temp = frost_protection_temperature(session, zone, ctx)
@@ -1697,7 +1698,7 @@ def schedule_forecast(
     if cursor >= window_end:
         return segments
 
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollstaendig"
     points = list(
         session.scalars(select(SchedulePoint).where(SchedulePoint.zone_id == zone.id))
@@ -1839,7 +1840,7 @@ def end_of_next_switch(
     clock-change cases (repeated and skipped hour), is `next_switch_utc`. The result
     is always after `now_utc`, never in the past.
     """
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     configured_timezone = settings.timezone if settings is not None else "Europe/Berlin"
     points = list(
         session.scalars(select(SchedulePoint).where(SchedulePoint.zone_id == zone.id))
@@ -1889,7 +1890,7 @@ def next_switch(session: Session, zone: Zone, now_utc: datetime) -> NextSwitch |
     at = end_of_next_switch(session, zone, now_utc)
     if at is None:
         return None
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollstaendig"
     setpoint = _schedule_setpoint(session, zone, settings, at + timedelta(seconds=1))
     if setpoint is None:

@@ -1,4 +1,4 @@
-"""Die Einstellungszeile (`setting`, genau eine Zeile) wird an genau einer Stelle geholt (Karte 22EC600B).
+"""Die Einstellungszeile (`setting`) wird an genau einer Stelle geholt (Karte 22EC600B).
 
 Vorher stand `session.get(Setting, 1)` über vierzig Dateien verteilt, samt gleicher Helfer in
 den Adaptern. Geprüft wird der Syntaxbaum, damit Kommentare den Aufruf weiter nennen dürfen.

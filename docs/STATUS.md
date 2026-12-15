@@ -2,6 +2,8 @@
 
 Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Ein Zugriff auf die Einstellungszeile (Karte 22EC600B):** `domain/setting_row.py` ist die einzige Stelle,
+  die die Zeile holt oder sperrt (`tests/test_one_setting_access.py`). Keine sichtbare Änderung.
 - **Altsystem-Leser und Nur-Test-Namen entfernt (Karte A54CB744):** `legacy_data`, `legacy_system` und ein paar
   Funktionen, die nur ihre eigenen Tests aufriefen, sind gelöscht; die Zeitplan-Schnittstelle benutzt die
   Sichtbarkeitsprüfung der Räume statt einer Kopie. Keine sichtbare Änderung; Begründung in `docs/entscheidungen.md`.
