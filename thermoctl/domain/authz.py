@@ -200,6 +200,17 @@ def visible_zones(session: Session, principal: Principal, code: str) -> list[Zon
     )
 
 
+def visible_zone(
+    session: Session, principal: Principal, zone_id: int, code: str = "zone.read"
+) -> Zone | None:
+    """The one room lookup: unknown and not visible are both ``None``.
+
+    Every adapter turns that into its own "not found", so a response never reveals
+    whether a room exists.
+    """
+    return next((z for z in visible_zones(session, principal, code) if z.id == zone_id), None)
+
+
 @dataclass(frozen=True)
 class ZoneScope:
     """Wie weit ein raumbezogenes Recht reicht: über die ganze Anlage oder nur über Räume.

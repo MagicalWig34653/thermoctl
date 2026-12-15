@@ -36,7 +36,6 @@ from thermoctl.db.engine import (
     session_scope,
 )
 from thermoctl.db.models.credential import SetupToken
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.db.schema_state import SchemaMismatch, check_schema
 from thermoctl.domain.administration import is_collision
@@ -56,6 +55,7 @@ from thermoctl.domain.remote_control import (
     set_temporary_setpoint,
 )
 from thermoctl.domain.schedule import cancel_override
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.zigbee_map import ZigbeeMapState, zigbee_map_state
 from thermoctl.domain.zone_settings import (
     ParameterOutOfRange,
@@ -366,7 +366,7 @@ def _ingest_transaction(
         )
         if notice is None:
             return False
-        setting_row = session.get(Setting, 1)
+        setting_row = read_setting(session)
         audit_notice(session, notice, setting_row)
         return setting_row is None or notice_enabled(notice.kind, setting_row)
 

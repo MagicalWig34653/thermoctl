@@ -18,11 +18,11 @@ from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.db.models.control_probe import ControlProbe
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.sensor_failure import ZoneSensorFailureState
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import control_probe as rules
 from thermoctl.domain.emergency_operation import EMERGENCY_STAGES
+from thermoctl.domain.setting_row import lock_setting
 from thermoctl.domain.switch_commands import WIRED_INTEGRATIONS, switch_commands
 from thermoctl.domain.zone_settings import control_parameters
 from thermoctl.integrations.actuators import switching_allowed
@@ -99,7 +99,7 @@ def start_probe(
     for the zone, so the tenant reads them in the log of their own rooms."""
     # One start at a time across processes: the plant's single settings row stays
     # locked until the caller commits (MariaDB; on SQLite see the route's lock).
-    session.execute(select(Setting.id).where(Setting.id == 1).with_for_update()).all()
+    lock_setting(session)
     zone = probe_outputs(session).get(output)
     running = session.scalar(
         select(func.count()).select_from(ControlProbe).where(

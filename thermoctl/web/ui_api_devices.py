@@ -56,6 +56,7 @@ from thermoctl.domain.authz import (
     ZoneScope,
     has_permission,
     require_scope,
+    visible_zone,
     visible_zones,
 )
 from thermoctl.domain.data_flow import build_data_flow
@@ -176,7 +177,7 @@ def _need_zones(session: Session, principal: Principal, permission: str) -> list
 
 def _zone_for(session: Session, principal: Principal, zone_id: int, permission: str) -> Zone:
     """Unbekannt und nicht sichtbar (`device.read`/`zone.manage`) sind ununterscheidbar."""
-    zone = next((z for z in visible_zones(session, principal, permission) if z.id == zone_id), None)
+    zone = visible_zone(session, principal, zone_id, permission)
     if zone is None:
         raise _not_found("Raum")
     return zone

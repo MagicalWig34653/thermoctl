@@ -63,7 +63,6 @@ from thermoctl.db.models.device import (
 )
 from thermoctl.db.models.lookup import DeviceCapability, Integration, SensorStatus
 from thermoctl.db.models.measurement import DeviceHealth
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
@@ -73,6 +72,7 @@ from thermoctl.domain.authz import (
     principal_for_token,
     require,
     require_scope,
+    visible_zone,
     visible_zones,
 )
 from thermoctl.domain.credentials.tokens import resolve_token
@@ -121,6 +121,7 @@ from thermoctl.domain.sensor_failure_policy import (
     read_defaults,
     read_profile,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.time import local_time
 from thermoctl.domain.zone_settings import (
     PARAMETERS,
@@ -193,10 +194,7 @@ def _principal(
 
 
 def _visible_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
-    zone = next(
-        (z for z in visible_zones(session, principal, "zone.read") if z.id == zone_id),
-        None,
-    )
+    zone = visible_zone(session, principal, zone_id)
     if zone is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone nicht gefunden")
     return zone
@@ -730,7 +728,7 @@ def zone_emergency_state(
     contract.
     """
     zone_obj = _visible_zone(session, principal, zone_id)
-    settings_row = session.get(Setting, 1)
+    settings_row = read_setting(session)
     view = zone_emergency_view(session, zone_obj, utcnow(), settings_row)
     return EmergencyStateResponse(
         zone_id=view.zone_id,

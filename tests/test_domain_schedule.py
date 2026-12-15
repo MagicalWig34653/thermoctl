@@ -54,7 +54,6 @@ from thermoctl.domain.schedule import (
     schedule_forecast,
     schedule_snapshot,
     set_schedule_day_times,
-    time_of_day_in_minutes,
     undo_schedule_gesture,
     week_segments,
 )
@@ -93,13 +92,8 @@ def test_schedule_value_objects_are_immutable_with_documented_defaults() -> None
         segment.end_minute = 1440
 
 
-def test_week_constant_and_time_parser_preserve_real_calendar_values() -> None:
+def test_week_constant_preserves_real_calendar_values() -> None:
     assert MINUTES_PER_WEEK == 10080
-    assert time_of_day_in_minutes("12:34") == 754
-    assert time_of_day_in_minutes("23:59") == 1439
-    for invalid in ("24:00", "12:60", "12", "12:x"):
-        with pytest.raises(ScheduleError):
-            time_of_day_in_minutes(invalid)
 
 
 def test_calendar_helpers_represent_thursday_afternoon_without_aliasing() -> None:

@@ -1,7 +1,14 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
+  `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
+- **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
+  „unbekannt = nicht sichtbar“; REST, Oberfläche, Wandtablett und MCP übersetzen nur das `None` in ihren Fehler
+  (`tests/test_one_room_lookup.py`). Keine sichtbare Änderung.
+- **Ein Zugriff auf die Einstellungszeile (Karte 22EC600B):** `domain/setting_row.py` ist die einzige Stelle,
+  die die Zeile holt oder sperrt (`tests/test_one_setting_access.py`). Keine sichtbare Änderung.
 - **Altsystem-Leser und Nur-Test-Namen entfernt (Karte A54CB744):** `legacy_data`, `legacy_system` und ein paar
   Funktionen, die nur ihre eigenen Tests aufriefen, sind gelöscht; die Zeitplan-Schnittstelle benutzt die
   Sichtbarkeitsprüfung der Räume statt einer Kopie. Keine sichtbare Änderung; Begründung in `docs/entscheidungen.md`.
@@ -143,7 +150,8 @@ Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `test_gateway_health.py` (quick_check), `test_sqlite_stromausfall.py` (20 harte Abbrüche per
   SIGKILL unter Schreiblast, danach `integrity_check` und alle bestätigten Transaktionen vollständig).
   **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3, vorbereitet mit
-  `tools/stromunterbrechung_pruefung.py` und `docs/stromunterbrechung-abnahme.md` (nicht ausgeführt); SIGKILL prüft
+  `tools/stromunterbrechung_pruefung.py` und `docs/stromunterbrechung-abnahme.md` (nicht ausgeführt; am 15.12. gegengeprüft: Profil, `quick_check` und `integrity_check` sind umgesetzt und die
+  zugehörigen Tests grün, Karte 4CAA4342 bleibt nur wegen dieses Hardware-Laufs offen); SIGKILL prüft
   nicht, ob die eMMC `fsync` ehrlich beantwortet. Die Wiederherstellung bei Befund
   (`datenpunkt wiederherstellen --grund db-beschaedigt`) löst der Watchdog im Fleet-Repository aus.
 

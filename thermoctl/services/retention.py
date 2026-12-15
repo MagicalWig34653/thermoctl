@@ -6,15 +6,15 @@ from sqlalchemy.orm import Session
 
 from thermoctl.db.models.change_log import ChangeLog
 from thermoctl.db.models.measurement import Measurement
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.sensor_failure import ActuatorDecision, SensorFailureSourceComparison
 from thermoctl.db.models.state import DeviceCommand, ShadowDecision
 from thermoctl.domain.oauth import purge_expired
+from thermoctl.domain.setting_row import read_setting
 
 log = logging.getLogger(__name__)
 
 # Bekannter, dokumentierter Vorbehalt (v0.8.1, siehe docs/STATUS.md): Beide
-# Funktionen hier lesen vor jedem Löschblock (`session.get(Setting, 1)`,
+# Funktionen hier lesen vor jedem Löschblock (`read_setting(session)`,
 # die anschließende SELECT-Auswahl der zu löschenden IDs) und schreiben erst
 # danach. Unter SQLite hält eine Transaktion, die zuerst liest, nur eine
 # SHARED-Sperre; will sie danach schreiben, muss sie auf eine RESERVED-Sperre
@@ -36,7 +36,7 @@ def delete_old_measurements(session: Session, now: datetime, *, batch_size: int 
     """Deletes expired measurements in short, database-agnostic blocks."""
     if batch_size <= 0:
         raise ValueError("Blockgröße muss größer als null sein")
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollständig"
     if settings.measurement_retention_days == 0:
         return 0
@@ -66,7 +66,7 @@ def delete_old_shadow_decisions(
     """Deletes expired shadow decisions in short, database-agnostic blocks."""
     if batch_size <= 0:
         raise ValueError("Blockgröße muss größer als null sein")
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollständig"
 
     limit = now - timedelta(days=settings.shadow_decision_retention_days)
@@ -126,7 +126,7 @@ def delete_old_device_commands(session: Session, now: datetime, *, batch_size: i
     """Löscht Schaltprotokoll-Einträge, die älter sind als `command_log_retention_days`."""
     if batch_size <= 0:
         raise ValueError("Blockgröße muss größer als null sein")
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollständig"
 
     limit = now - timedelta(days=settings.command_log_retention_days)
@@ -157,7 +157,7 @@ def trim_device_commands_to_size(session: Session, *, batch_size: int = 5000) ->
     """
     if batch_size <= 0:
         raise ValueError("Blockgröße muss größer als null sein")
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollständig"
 
     limit_bytes = settings.command_log_max_mb * 1024 * 1024
@@ -196,7 +196,7 @@ def delete_old_sensor_failure_source_comparisons(
     """
     if batch_size <= 0:
         raise ValueError("Blockgröße muss größer als null sein")
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollständig"
 
     limit = now - timedelta(days=settings.shadow_decision_retention_days)
@@ -237,7 +237,7 @@ def delete_old_actuator_decisions(
     """
     if batch_size <= 0:
         raise ValueError("Blockgröße muss größer als null sein")
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollständig"
 
     limit = now - timedelta(days=settings.shadow_decision_retention_days)

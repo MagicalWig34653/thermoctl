@@ -20,6 +20,7 @@ from thermoctl.domain.fault_notice import (
     NOTICE_KIND_WINDOW_ALARM,
     FaultNotice,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.solar_setback import HourlyForecast
 from thermoctl.integrations.forecast import ForecastCache
 from thermoctl.integrations.meross_mqtt import MerossCommandTransport
@@ -101,7 +102,7 @@ async def _solar_forecast(
 
 def _forecast_location(factory: sessionmaker[Session]) -> tuple[Decimal, Decimal] | None:
     with session_scope(factory) as session:
-        settings = session.get(Setting, 1)
+        settings = read_setting(session)
         if settings is None or not settings.solar_forecast_enabled:
             return None
         latitude, longitude = settings.solar_forecast_latitude, settings.solar_forecast_longitude
@@ -116,7 +117,7 @@ async def _shadow_interval_s(session_factory: sessionmaker[Session]) -> int:
 
 def _read_shadow_interval(session_factory: sessionmaker[Session]) -> int:
     with session_scope(session_factory) as session:
-        settings = session.get(Setting, 1)
+        settings = read_setting(session)
         return (
             settings.shadow_interval_seconds
             if settings is not None
@@ -126,7 +127,7 @@ def _read_shadow_interval(session_factory: sessionmaker[Session]) -> int:
 
 def _claim_leadership(factory: sessionmaker[Session], holder: str) -> bool:
     with session_scope(factory) as session:
-        timeout_seconds = cluster.takeover_timeout_seconds(session.get(Setting, 1))
+        timeout_seconds = cluster.takeover_timeout_seconds(read_setting(session))
         return cluster.try_become_leader(session, holder=holder, timeout_seconds=timeout_seconds)
 
 
@@ -253,7 +254,7 @@ async def _shadow_loop(app: FastAPI) -> None:
         nonlocal next_retention
         command_notices: list[FaultNotice] = []
         with session_scope(factory) as session:
-            setting_row = session.get(Setting, 1)
+            setting_row = read_setting(session)
             before = _sensor_states(session)
             stuck_before = _stuck_states(session)
             advance_zone_state(session, now)

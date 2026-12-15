@@ -24,6 +24,10 @@ REMOVED_NAMES = [
     ("thermoctl.domain.sensor_failure_policy", "read_zone_policy"),
     ("thermoctl.domain.sensor_failure_policy", "ZonePolicy"),
     ("thermoctl.domain.sensor_failure_policy", "read_backup_offset"),
+    # Karte D2460053
+    ("thermoctl.domain.schedule", "time_of_day_in_minutes"),
+    ("thermoctl.db.schema_state", "database_state"),
+    ("thermoctl.domain.glossary", "load_glossary"),
 ]
 
 
@@ -43,4 +47,4 @@ def test_the_schedule_api_shares_the_room_visibility_check() -> None:
     schedule = importlib.import_module("thermoctl.web.ui_api_schedule")
 
     assert not hasattr(schedule, "_visible")
-    assert schedule._visible_zone is rooms._visible_zone
+    assert schedule.visible_zone_or_404 is rooms.visible_zone_or_404

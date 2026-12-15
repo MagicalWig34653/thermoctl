@@ -14,8 +14,8 @@ from thermoctl.config import Settings
 from thermoctl.db.background import run_sql
 from thermoctl.db.base import utcnow
 from thermoctl.db.engine import session_scope
-from thermoctl.db.models.operations import Setting
 from thermoctl.domain.fault_notice import NOTICE_KIND_TEST, FaultNotice, with_recipient
+from thermoctl.domain.setting_row import read_setting
 
 log = logging.getLogger(__name__)
 
@@ -173,7 +173,7 @@ async def deliver(
         return ok
     def record_attempt() -> None:
         with session_scope(session_factory) as session:
-            setting = session.get(Setting, 1)
+            setting = read_setting(session)
             if setting is not None:
                 setting.notify_last_attempt_at = utcnow()
                 setting.notify_last_ok = ok

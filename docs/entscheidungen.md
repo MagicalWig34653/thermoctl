@@ -2,6 +2,36 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-15 · Drei weitere nur von Tests benutzte Funktionen gelöscht (Karte D2460053)
+
+Entscheidung: `schedule.time_of_day_in_minutes`, `schema_state.database_state` und `glossary.load_glossary` sind
+gelöscht, nicht nach `tests/` verschoben: Ihre Tests prüften nur sie selbst. Der Test auf die leere Datenbankdatei
+prüft jetzt `database_heads`.
+Grund: Keine Aufrufer in Paket, `migrations/`, `tools/`, `docker/`, `mutation/` und Frontend; die Eingaben kommen
+als Minutenzahl, das Glossar lädt `default_glossary`.
+
+## 2026-12-15 · Raumsuche: eine Regel in der Domäne, die Fehler bleiben je Adapter (Karte C9DB756B)
+
+Entscheidung: `domain/authz.visible_zone(session, principal, zone_id, code)` liefert den Raum oder `None`; REST
+(404 „Zone nicht gefunden“), Weboberfläche und Wandtablett (404 „Raum nicht gefunden.“) und MCP (`LookupError`)
+behalten ihre Antworten. `ui_api_rooms.visible_zone_or_404` ist öffentlich, weil drei Module sie importieren.
+Ersetzt den Satz im Eintrag vom 14.12., MCP habe eine eigene Suche: Nur die Fehlerübersetzung ist dort eigen.
+Grund: Dieselbe Regel stand in sechs Modulen (auch Wandtablett, Geräte und Problemmeldungen, nicht nur REST/UI/MCP).
+
+## 2026-12-15 · Einstellungszeile: ein Zugriff, das Fehlerverhalten bleibt beim Aufrufer (Karte 22EC600B)
+
+Entscheidung: `domain/setting_row.read_setting` liefert die Zeile oder `None`, `lock_setting` sperrt sie; niemand
+sonst fragt `Setting` selbst ab (`tests/test_one_setting_access.py`). Was bei fehlender Zeile gilt (503,
+`PolicyError`, `ControlError`, Vorgabewert, `assert`), bleibt je Aufrufer. Die beiden gleichen 503-Helfer der
+Weboberfläche sind `ui_api_rooms.require_setting`. Angelegt wird die Zeile weiter nur von `setup.py`.
+Grund: 54 eigene Zugriffe; eine gemeinsame Fehlerklasse hätte sichtbare Antworten geändert.
+
+## 2026-12-15 · Pflege-Runde: nur Befunde, keine Umsetzung
+
+Entscheidung: `docs/pflege-2026-12-15.md` hält drei Aufräumkarten fest (Einstellungszeile, Raum-Sichtbarkeit, drei
+Nur-Test-Namen); der Branch `k7/sqlite-profil-4caa4342` bringt nur die STATUS-Zeile, sie ist übernommen.
+Grund: Pflege-Takt, nur lesen und planen; Umsetzung je Karte als eigener Auftrag.
+
 ## 2026-12-14 · Altsystem-Leser und nur von Tests benutzte Namen entfernt (Karte A54CB744)
 
 Entscheidung: `domain/legacy_data.py` (Leser für den alten Nachtstunden-Blob) und `domain/legacy_system.py` (Leser

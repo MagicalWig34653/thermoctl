@@ -51,7 +51,6 @@ from sqlalchemy.orm import Session
 
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
 from thermoctl.db.base import utcnow
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import change_log
@@ -107,7 +106,8 @@ from thermoctl.web.ui_api_rooms import (
     _iso,
     _RoomsRoute,
     _temperature,
-    _visible_zone,
+    require_setting,
+    visible_zone_or_404,
 )
 
 router = APIRouter(
@@ -374,16 +374,9 @@ def _need(principal: Principal, permission: str, zone: Zone | None = None) -> No
 
 
 def _editable_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     _need(principal, "schedule.manage", zone)
     return zone
-
-
-def _settings(session: Session) -> Setting:
-    settings = session.get(Setting, 1)
-    if settings is None:
-        raise RoomApiError(503, "Die Einrichtung ist unvollständig.", "setup_incomplete")
-    return settings
 
 
 def _schedule_error(exc: ScheduleError) -> RoomApiError:
@@ -511,7 +504,7 @@ def _empty_day_modes(session: Session, zone: Zone) -> list[DayModeOut] | None:
 
 
 def _schedule(session: Session, principal: Principal, zone: Zone) -> ScheduleOut:
-    settings = _settings(session)
+    settings = require_setting(session)
     session.flush()
     points = zone_points(session, zone.id)
     modes = _modes(session)
@@ -648,15 +641,15 @@ def _point_change(
 
 @router.get("/schedule/{zone_id}")
 def show_schedule(zone_id: int, principal: Who, session: Sess) -> ScheduleOut:
-    return _schedule(session, principal, _visible_zone(session, principal, zone_id))
+    return _schedule(session, principal, visible_zone_or_404(session, principal, zone_id))
 
 
 @router.get("/schedule/{zone_id}/preview")
 def show_preview(zone_id: int, principal: Who, session: Sess) -> PreviewOut:
     """Die nächsten 24 Stunden (`domain.schedule.schedule_forecast`): Betriebsart,
     Übersteuerung, Urlaub und Plan in der Rangfolge der Regelung."""
-    zone = _visible_zone(session, principal, zone_id)
-    settings = _settings(session)
+    zone = visible_zone_or_404(session, principal, zone_id)
+    settings = require_setting(session)
     now = utcnow()
     names = {mode.id: mode.name for mode in _modes(session)}
     segments = schedule_forecast(session, zone, now)
@@ -1016,7 +1009,7 @@ def copy_week(zone_id: int, body: CopyWeekIn, principal: Who, session: Sess) -> 
     gibt oder das der Principal nicht beschreiben darf, antwortet gleich (404) -- ohne
     Hinweis, welches von beidem zutrifft. Die Quelle braucht nur `zone.read`, wie bei der
     HTML-Übernahme (dort in umgekehrter Richtung: das Ziel holt sich den Plan)."""
-    source = _visible_zone(session, principal, zone_id)
+    source = visible_zone_or_404(session, principal, zone_id)
     writable = {z.id: z for z in visible_zones(session, principal, "schedule.manage")}
     ids = [t.zone_id for t in body.targets]
     # Quelle und alle schreibbaren Ziele in fester Reihenfolge sperren (kein Deadlock zweier
@@ -1096,7 +1089,7 @@ def _snapshot(raw: Any) -> ScheduleSnapshot:
 
 
 def _vacation_state(session: Session, principal: Principal) -> VacationStateOut:
-    settings = _settings(session)
+    settings = require_setting(session)
     now = utcnow()
     entry = current_or_upcoming_vacation(session, now)
     return VacationStateOut(
@@ -1137,7 +1130,7 @@ def show_vacation(principal: Who, session: Sess) -> VacationStateOut:
 @router.post("/vacation")
 def set_vacation(body: VacationIn, principal: Who, session: Sess) -> VacationStateOut:
     _need(principal, "vacation.manage")
-    settings = _settings(session)
+    settings = require_setting(session)
     start = _date(body.start_date, "start_date")
     end = _date(body.end_date, "end_date")
     temperature = _temperature(body.setback_temperature_c)
@@ -1178,7 +1171,7 @@ def end_vacation(principal: Who, session: Sess) -> VacationStateOut:
 
 
 def _absence_state(session: Session, principal: Principal) -> AbsenceStateOut:
-    settings = _settings(session)
+    settings = require_setting(session)
     eligible = visible_zones(session, principal, "override.create")
     entry = running_absence(session, principal.user_id, utcnow())
     # Ein inzwischen entzogenes zone.read darf den Raumnamen im laufenden Banner nicht
@@ -1215,7 +1208,7 @@ def show_absence(principal: Who, session: Sess) -> AbsenceStateOut:
 def begin_absence(body: AbsenceIn, principal: Who, session: Sess) -> AbsenceStateOut:
     """„Ich bin bis <Datum> weg": die eigenen Räume (`override.create`) sparsamer
     regeln. Die Räume bestimmt allein der Server, nicht der Aufrufer."""
-    settings = _settings(session)
+    settings = require_setting(session)
     zones = visible_zones(session, principal, "override.create")
     if not zones:
         raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")

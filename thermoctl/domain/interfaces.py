@@ -26,11 +26,11 @@ from thermoctl.config import Settings, meross_credentials_configured
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.device import Device
 from thermoctl.db.models.lookup import Integration
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import matter_bridge
 from thermoctl.domain.fault_notice import with_recipient
 from thermoctl.domain.mqtt_topics import command_topics, states_topics
+from thermoctl.domain.setting_row import read_setting
 
 
 @dataclass(frozen=True)
@@ -374,7 +374,7 @@ def overview(
     # --- Notifications ---------------------------------------------------------
     recipient = with_recipient(session, settings)
     hat_webhook = recipient.notify_webhook is not None
-    row = session.get(Setting, 1)
+    row = read_setting(session)
 
     def origin(stored: str | None, set_value: object) -> str:
         if stored is not None:

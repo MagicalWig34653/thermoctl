@@ -18,6 +18,7 @@ from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.sensor_failure import SensorFailureCurvePoint, SensorFailureProfile
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.setting_row import read_setting
 
 Source = Literal["Zone", "Anlage", "Vorgabe"]
 
@@ -73,7 +74,7 @@ class EffectivePolicy:
 
 
 def _settings(session: Session) -> Setting:
-    row = session.get(Setting, 1)
+    row = read_setting(session)
     if row is None:
         raise PolicyError("setting", "Anlageneinstellungen fehlen: Einrichtung unvollständig.")
     return row

@@ -19,10 +19,10 @@ from thermoctl import audit
 from thermoctl.db.models.device import ZoneDevice, ZoneTemperatureSource
 from thermoctl.db.models.integration_function import IntegrationFunction, IntegrationFunctionZone
 from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.administration import is_collision
 from thermoctl.domain.principal import Principal
+from thermoctl.domain.setting_row import read_setting
 
 MATTER = "matter"
 Level = Literal["room", "plant"]
@@ -186,7 +186,7 @@ def _unavailable(session: Session, code: str, zones: list[Zone]) -> dict[int | N
                 )
         return reasons
     if code == "outdoor_temperature":
-        row = session.get(Setting, 1)
+        row = read_setting(session)
         if row is None or row.outdoor_temperature_source_device_id is None:
             return {None: "Keine Außentemperatur-Quelle zugeordnet."}
     return {}

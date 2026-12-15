@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 from thermoctl import audit
 from thermoctl.db.models.device import DeviceCapabilityLink, ZoneDevice
 from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.pi_control import ActuatorProfile, PiEligibility, pi_eligible
 from thermoctl.domain.sensor_failure_policy import (
@@ -17,6 +16,7 @@ from thermoctl.domain.sensor_failure_policy import (
     save_zone_policy,
     validate_zone_timing,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.thermostat_mode import switches
 
 MAXIMUM_VALVE_PROTECTION_INTERVAL_DAYS = 3650
@@ -87,7 +87,7 @@ def control_parameters(session: Session, zone: Zone) -> ControlParameters:
     place, and a change to the default affects every zone that has not explicitly
     overridden it.
     """
-    e = session.get(Setting, 1)
+    e = read_setting(session)
     assert e is not None, "setting-Zeile fehlt — Einrichtung unvollstaendig"
     return ControlParameters(
         hysteresis_k=_or_standard(zone.hysteresis_k, e.default_hysteresis_k),
@@ -179,7 +179,7 @@ def pi_eligibility(
     wired control loop then falls back to hysteresis on its own -- but nothing here
     may let someone switch PI on for a zone that does not qualify in the first place.
     """
-    row = session.get(Setting, 1)
+    row = read_setting(session)
     assert row is not None, "setting-Zeile fehlt — Einrichtung unvollstaendig"
     return pi_eligible(
         zone_actuator_profiles(session, zone),

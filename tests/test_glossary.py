@@ -13,7 +13,6 @@ Drei Arten von Tests, aus drei Gründen:
   Hand verändert).
 """
 
-import json
 import re
 from copy import deepcopy
 from decimal import Decimal
@@ -32,7 +31,6 @@ from thermoctl.domain.glossary import (
     Glossary,
     GlossaryError,
     default_glossary,
-    load_glossary,
     parse_glossary,
     render_markdown,
 )
@@ -269,31 +267,6 @@ def test_parsing_does_not_modify_its_input() -> None:
     before = deepcopy(data)
     parse_glossary(data)
     assert data == before
-
-
-# --------------------------------------------------------------------------------------
-# Laden aus Datei
-# --------------------------------------------------------------------------------------
-
-
-def test_load_glossary_reads_a_file(tmp_path: Path) -> None:
-    path = tmp_path / "g.json"
-    path.write_text(json.dumps(_data(_entry())), encoding="utf-8")
-    assert load_glossary(path).get("alpha").term == "Alpha"
-
-
-def test_load_glossary_reports_invalid_json_as_a_glossary_error(tmp_path: Path) -> None:
-    path = tmp_path / "kaputt.json"
-    path.write_text("{ nicht json", encoding="utf-8")
-    with pytest.raises(GlossaryError, match="kein gültiges JSON"):
-        load_glossary(path)
-
-
-def test_load_glossary_validates_what_it_reads(tmp_path: Path) -> None:
-    path = tmp_path / "g.json"
-    path.write_text(json.dumps(_data(_entry(area="Wetter"))), encoding="utf-8")
-    with pytest.raises(GlossaryError, match="Bereich"):
-        load_glossary(path)
 
 
 # --------------------------------------------------------------------------------------

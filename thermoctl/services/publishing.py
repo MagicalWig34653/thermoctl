@@ -93,6 +93,7 @@ from thermoctl.domain.self_regulating import (
     handover_capable,
     valve_commands,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.switch_commands import (
     WIRED_INTEGRATIONS,
     switch_commands,
@@ -511,7 +512,7 @@ async def cycle(
     # (`notification_audit_action`) needs to know whether the notice kind is
     # switched on at the moment the fault is recorded, and `setting` does not
     # change mid-cycle.
-    setting_row = session.get(Setting, 1)
+    setting_row = read_setting(session)
 
     if client is None:
         # External-only mode must not enable an existing Meross actuator.

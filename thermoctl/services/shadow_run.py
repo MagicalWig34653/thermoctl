@@ -78,6 +78,7 @@ from thermoctl.domain.pi_feedforward import (
     smoothed_outdoor,
 )
 from thermoctl.domain.schedule import Setpoint, resolved_setpoint, running_vacation
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.solar_setback import HourlyForecast, sun_expected
 from thermoctl.domain.solar_setback import apply as apply_solar_setback
 from thermoctl.domain.temperature_source_health import (
@@ -2001,7 +2002,7 @@ def _process_zone(
     now: datetime,
     forecast: list[HourlyForecast] | None = None,
 ) -> ShadowDecision:
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollständig"
 
     state = session.get(ZoneState, zone.id)
