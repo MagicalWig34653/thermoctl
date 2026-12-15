@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-14. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Altsystem-Leser und Nur-Test-Namen entfernt (Karte A54CB744):** `legacy_data`, `legacy_system` und ein paar
+  Funktionen, die nur ihre eigenen Tests aufriefen, sind gelöscht; die Zeitplan-Schnittstelle benutzt die
+  Sichtbarkeitsprüfung der Räume statt einer Kopie. Keine sichtbare Änderung; Begründung in `docs/entscheidungen.md`.
 - **Zigbee-Geräte werden an der IEEE-Adresse erkannt (Karte AFB93230):** Umbenennen in Zigbee2MQTT behält Gerät,
   Raumrolle, Kanäle und Verlauf; Befehle gehen an den neuen Namen. Bestehende Doppeleinträge aus der Zeit davor
   werden unter „Geräte“ angezeigt, nicht zusammengeführt; einmal auf den alten Namen zurückbenennen und dann neu

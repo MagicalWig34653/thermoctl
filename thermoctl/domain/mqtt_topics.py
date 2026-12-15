@@ -13,7 +13,7 @@ the integration to know them.
 """
 
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -155,12 +155,3 @@ def armed_topic(prefix: str = "thermoctl") -> str:
 def availability_topic(prefix: str = "thermoctl") -> str:
     """Builds the service's shared last-will topic."""
     return f"{prefix_of(prefix)}/availability"
-
-
-def alle_topics(zone_id: int, prefix: str = "thermoctl") -> tuple[str, ...]:
-    """Returns all zone-related topics for contract checks."""
-    state = asdict(states_topics(zone_id, prefix)).values()
-    command = asdict(command_topics(zone_id, prefix)).values()
-    notices = asdict(fault_notice_topics(zone_id, prefix)).values()
-    window_alarm = asdict(window_alarm_topics(zone_id, prefix)).values()
-    return (*state, *command, *notices, *window_alarm)

@@ -107,6 +107,7 @@ from thermoctl.web.ui_api_rooms import (
     _iso,
     _RoomsRoute,
     _temperature,
+    _visible_zone,
 )
 
 router = APIRouter(
@@ -367,23 +368,13 @@ class ModeIn(BaseModel):
 # -- Hilfen: Rechte und Zonen -----------------------------------------------------------
 
 
-def _visible(session: Session, principal: Principal, zone_id: int) -> Zone:
-    """Unbekannt und nicht lesbar sind ununterscheidbar."""
-    zone = next(
-        (z for z in visible_zones(session, principal, "zone.read") if z.id == zone_id), None
-    )
-    if zone is None:
-        raise RoomApiError(404, "Raum nicht gefunden.", "not_found")
-    return zone
-
-
 def _need(principal: Principal, permission: str, zone: Zone | None = None) -> None:
     if not has_permission(principal, permission, zone.id if zone is not None else None):
         raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
 
 
 def _editable_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
-    zone = _visible(session, principal, zone_id)
+    zone = _visible_zone(session, principal, zone_id)
     _need(principal, "schedule.manage", zone)
     return zone
 
@@ -657,14 +648,14 @@ def _point_change(
 
 @router.get("/schedule/{zone_id}")
 def show_schedule(zone_id: int, principal: Who, session: Sess) -> ScheduleOut:
-    return _schedule(session, principal, _visible(session, principal, zone_id))
+    return _schedule(session, principal, _visible_zone(session, principal, zone_id))
 
 
 @router.get("/schedule/{zone_id}/preview")
 def show_preview(zone_id: int, principal: Who, session: Sess) -> PreviewOut:
     """Die nächsten 24 Stunden (`domain.schedule.schedule_forecast`): Betriebsart,
     Übersteuerung, Urlaub und Plan in der Rangfolge der Regelung."""
-    zone = _visible(session, principal, zone_id)
+    zone = _visible_zone(session, principal, zone_id)
     settings = _settings(session)
     now = utcnow()
     names = {mode.id: mode.name for mode in _modes(session)}
@@ -1025,7 +1016,7 @@ def copy_week(zone_id: int, body: CopyWeekIn, principal: Who, session: Sess) -> 
     gibt oder das der Principal nicht beschreiben darf, antwortet gleich (404) -- ohne
     Hinweis, welches von beidem zutrifft. Die Quelle braucht nur `zone.read`, wie bei der
     HTML-Übernahme (dort in umgekehrter Richtung: das Ziel holt sich den Plan)."""
-    source = _visible(session, principal, zone_id)
+    source = _visible_zone(session, principal, zone_id)
     writable = {z.id: z for z in visible_zones(session, principal, "schedule.manage")}
     ids = [t.zone_id for t in body.targets]
     # Quelle und alle schreibbaren Ziele in fester Reihenfolge sperren (kein Deadlock zweier

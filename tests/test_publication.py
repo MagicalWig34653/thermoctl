@@ -7,11 +7,11 @@ from typing import Any
 import pytest
 from aiomqtt import Topic
 
+from tests.helpers import zone_contract_topics
 from thermoctl.domain import mqtt_topics
 from thermoctl.domain.mqtt_topics import (
     CommandTopics,
     StateTopics,
-    alle_topics,
     availability_topic,
     command_topics,
     fault_notice_topics,
@@ -78,7 +78,7 @@ def test_discovery_config_topic_is_unique_per_instance_and_zone() -> None:
 def test_a_zone_name_with_an_umlaut_does_not_end_up_in_the_topic() -> None:
     name = _zone_name()
     assert name == "Über Küche"
-    topics = alle_topics(17, "haus_nord")
+    topics = zone_contract_topics(17, "haus_nord")
     assert all(name not in topic for topic in topics)
     assert all(not ({"+", "#", "\0"} & set(topic)) for topic in topics)
 

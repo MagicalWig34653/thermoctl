@@ -443,18 +443,17 @@ def test_change_log_round_trip_over_http_with_two_tokens(session: Session) -> No
     """
     from decimal import Decimal
 
-    from tests.helpers import create_settings, create_zone, source
-    from thermoctl.domain.token_presets import preset_permissions
+    from tests.helpers import create_settings, create_zone, preset_grants_plantwide, source
 
     create_settings(session)
     source(session, "mcp")
     zone = create_zone(session, "http-protokoll")
-    owner = user_with_permissions(session, "http-owner", preset_permissions("read_write"))
+    owner = user_with_permissions(session, "http-owner", preset_grants_plantwide("read_write"))
     _row, read_only = issue_token(
-        session, owner, "nur-lesen", preset_permissions("read_only"), None
+        session, owner, "nur-lesen", preset_grants_plantwide("read_only"), None
     )
     _row, read_write = issue_token(
-        session, owner, "lesen-schreiben", preset_permissions("read_write"), None
+        session, owner, "lesen-schreiben", preset_grants_plantwide("read_write"), None
     )
     app = create_mcp_asgi_app(_settings("port"), _SharedSession(session))
     headers = {

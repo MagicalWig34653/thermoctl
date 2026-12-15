@@ -1,18 +1,5 @@
 
 
-from thermoctl.domain.credentials.passwords import PasswordTooShort
-from thermoctl.web.forms import (
-    FormError,
-    password_form_error,
-)
-
-
-def test_password_too_short_becomes_a_form_error_on_the_password_field() -> None:
-    errors = password_form_error(PasswordTooShort("Mindestens 12 Zeichen."))
-
-    assert errors == FormError("password", "Mindestens 12 Zeichen.")
-
-
 def test_error_classes_survive_being_raised_through_multiple_layers() -> None:
     """A frozen dataclass used as an exception breaks as soon as Python tries to
     attach a traceback to it.
