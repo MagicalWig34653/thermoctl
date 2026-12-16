@@ -1,4 +1,4 @@
-"""Release-Wächter: Jede Freigabe trägt einen eigenen Alembic-head, und die Basis stimmt.
+"""Release-Wächter: Version, eigener Alembic-head je Freigabe und Rückfallbasis stimmen.
 
 ``ROLLBACK_BASE_REVISION`` (thermoctl/db/schema_state.py) erkennt eine Freigabe nur an
 ihrer Schema-Revision. Hat eine Freigabe N keine eigene Migration, ist head(N) gleich
@@ -10,6 +10,8 @@ Läuft in .github/workflows/docker.yml bei jedem Tag ``v*`` vor Bau und Push. De
 bestimmt den vorigen Freigabe-Tag (der letzte ``v[0-9]*``-Tag vor ``HEAD``) und dessen head
 selbst aus git, ohne Datenbank und ohne Checkout, und verlangt:
 
+* jeder Freigabe-Tag auf ``HEAD`` heißt ``v`` + ``__version__`` — sonst meldet das Abbild
+  eine andere Version als die, unter der es ausgeliefert wird (so geschehen bei v0.35.0);
 * genau einen head in diesem Stand und im vorigen Tag;
 * ``ROLLBACK_BASE_REVISION`` == head(voriger Tag) — sonst ist die Basis veraltet, und ein
   Vergleich nur gegen sie sähe eine Freigabe ohne eigene Migration als eigenständig an;
@@ -22,6 +24,7 @@ anhalten. Aufruf aus der Wurzel des Repositorys::
 """
 
 import io
+import re
 import subprocess
 import sys
 import tarfile
@@ -79,6 +82,24 @@ def _ein_kopf(kopfe: list[str], stand: str) -> str | None:
     return None
 
 
+def _version_passt(repo: Path) -> bool:
+    text = (repo / "thermoctl" / "__init__.py").read_text(encoding="utf-8")
+    treffer = re.search(r'^__version__ = "([^"]+)"', text, re.MULTILINE)
+    version = treffer.group(1) if treffer else "?"
+    falsch = [
+        tag
+        for tag in _git_ausgabe(repo, "tag", "--points-at", "HEAD", "-l", TAG_MUSTER).split()
+        if tag != f"v{version}"
+    ]
+    if falsch:
+        print(
+            f"Freigabe angehalten: Tag {', '.join(falsch)}, aber thermoctl/__init__.py sagt "
+            f'__version__ = "{version}". Version dort und in pyproject.toml anheben, den '
+            "Abschnitt in CHANGELOG.md benennen und den Tag auf diesen Stand setzen."
+        )
+    return not falsch
+
+
 def pruefen(repo: Path, basis: str) -> int:
     """0, wenn ``repo`` freigegeben werden darf (siehe Modulbeschreibung), sonst 1."""
     kopf = _ein_kopf(
@@ -98,7 +119,7 @@ def pruefen(repo: Path, basis: str) -> int:
     vorgaenger_kopf = _ein_kopf(kopfe_von_tag(repo, tag), f"voriger Tag {tag}")
     if vorgaenger_kopf is None:
         return 1
-    ergebnis = 0
+    ergebnis = 0 if _version_passt(repo) else 1
     if basis != vorgaenger_kopf:
         print(
             f"Freigabe angehalten: Rückfallbasis veraltet: ROLLBACK_BASE_REVISION ist {basis}, "

@@ -9,8 +9,17 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
-## Unveröffentlicht
+## 0.35.0 — 2026-12-15
 
+Das veröffentlichte Abbild `0.35.0` nennt sich in `/healthz` noch `0.34.0`; die Version wurde erst nach dem Tag
+angehoben.
+
+**Beim Upgrade:** Zwei Datenbankmigrationen, beide nur ergänzend (`e1b7c93a5d20`: eine Spalte für die
+IEEE-Adresse; `b8d2f4a6c1e9`: zwei Spalten für den Meldungsempfänger). Keine neuen Pflichteinstellungen.
+
+- **Zigbee-Geräte** werden an der IEEE-Adresse erkannt: Umbenennen in Zigbee2MQTT behält Gerät, Raumrolle, Kanäle
+  und Verlauf. Am echten Sonoff-Display noch nicht geprüft.
+- **Gelöschte Räume** werden auch nach Ausfall oder Neustart bei Home Assistant abgemeldet.
 - **Empfänger der Störungsmeldungen in der Oberfläche:** „System & Betrieb → Meldungen“ setzt, ändert und löscht
   Webhook-Adresse und Token; beide werden nie wieder vollständig angezeigt. **Beim Upgrade:** Nichts zu tun.
   `THERMOCTL_NOTIFY_WEBHOOK(_TOKEN)` bzw. die Add-on-Optionen `notify_webhook(_token)` sind jetzt nur noch der
