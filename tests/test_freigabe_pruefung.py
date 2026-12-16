@@ -43,8 +43,13 @@ def _stand(
     repo: Path,
     revisionen: dict[str, str | tuple[str, ...] | None],
     tag: str | None = None,
+    version: str | None = None,
 ) -> None:
     """Legt die Migrationen an, committet und setzt optional einen Tag."""
+    (repo / "thermoctl").mkdir(exist_ok=True)
+    (repo / "thermoctl" / "__init__.py").write_text(
+        f'__version__ = "{version or (tag or "v0.0.0")[1:]}"\n', encoding="utf-8"
+    )
     for revision, vorgaenger in revisionen.items():
         (repo / "migrations" / "versions" / f"{revision}.py").write_text(
             f"revision = {revision!r}\ndown_revision = {vorgaenger!r}\n", encoding="utf-8"
@@ -108,6 +113,20 @@ def test_stale_base_is_stopped_with_own_migration(
     ausgabe = capsys.readouterr().out
     assert "Rückfallbasis veraltet" in ausgabe
     assert "keine eigene Migration" not in ausgabe
+
+
+def test_tag_that_the_application_does_not_report_is_stopped(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Der Fall v0.35.0: getaggt, aber das Abbild meldet noch 0.34.0."""
+    repo = _repo(tmp_path)
+    _stand(repo, {"aaa111": None}, tag="v0.34.0")
+    _stand(repo, {"bbb222": "aaa111"}, tag="v0.35.0", version="0.34.0")
+
+    assert freigabe_pruefung.pruefen(repo, basis="aaa111") == 1
+    ausgabe = capsys.readouterr().out
+    assert "v0.35.0" in ausgabe and '__version__ = "0.34.0"' in ausgabe
+    assert "pyproject.toml" in ausgabe and "CHANGELOG.md" in ausgabe
 
 
 def test_without_previous_release_tag_it_stops(

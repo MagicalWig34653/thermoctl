@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-16 · Freigabe-Tag muss der Version der Anwendung entsprechen (Karte BD95CBA5)
+
+Entscheidung: `tools/freigabe_pruefung.py` (läuft in `docker.yml` vor Bau und Push) hält zusätzlich an, wenn ein Tag
+`v*` auf `HEAD` nicht `v` + `__version__` heißt. `tests/test_package.py` sichert weiter, dass `pyproject.toml` und
+`CHANGELOG.md` zu `__version__` passen. Der Tag `v0.35.0` bleibt, wie er ist: kein Umsetzen, keine Neuveröffentlichung.
+Grund: v0.35.0 wurde getaggt, während die Anwendung noch 0.34.0 meldete; kein Schritt verglich Tag und Version.
+
 ## 2026-12-15 · Drei weitere nur von Tests benutzte Funktionen gelöscht (Karte D2460053)
 
 Entscheidung: `schedule.time_of_day_in_minutes`, `schema_state.database_state` und `glossary.load_glossary` sind

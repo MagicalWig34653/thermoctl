@@ -1,7 +1,10 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **`main` meldet 0.35.0, der Tag muss zur Version passen (Karte BD95CBA5):** Das veröffentlichte Abbild `0.35.0`
+  nennt sich weiter `0.34.0` (`/healthz`), bis zur nächsten Freigabe. `tools/freigabe_pruefung.py` hält einen Tag
+  `v*`, der nicht `__version__` entspricht, vor dem Bau an.
 - **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
   `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
 - **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
@@ -97,9 +100,9 @@ Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Urlaub oder Betriebsart Aus.“ Die Wohnungssicht nimmt für Titel und Text der Hilfe dieselben Wörter wie
   ihre Kennzahlen („Zielwert“). Ist das Popover „Datenreihen“ höher als der Platz, steht darunter der Knopf
   „Weitere Datenreihen“. Browsertests `browser_tests/test_history_default_room.py` (nur lokal).
-- **Version 0.34.0 ist veröffentlicht (2026-12-13); die Rückfallbasis ist nachgezogen:**
-  `ROLLBACK_BASE_REVISION` = `c4e7a19f3b62` (Head von `v0.34.0`). Den Stand des Add-on-Repositories
-  prüft dieser Eintrag nicht.
+- **Version 0.35.0 ist veröffentlicht (2026-12-15); die Rückfallbasis ist nachgezogen:**
+  `ROLLBACK_BASE_REVISION` = `e1b7c93a5d20` (Head von `v0.35.0`). Das Add-on steht seit dem 2026-12-16 auf 0.35.0
+  (PR #5 im Add-on-Repository, von Hand).
 - **Fokus nach falschem Passwort, Raumseite beim Laden (Karten E84EC093 U31, 8D309B85 U28):** Nach einem
   Fehlversuch steht der Cursor im Passwortfeld. Die Raumseite zeigt beim Laden die Überschrift „Raum“, und das
   Menü markiert auf ihr nichts. Bilder `docs/ux/bilder/u31-u28/`, Test
@@ -193,10 +196,10 @@ Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf
   startet nach erfolgreichem `Docker`-Lauf eines Tags `v*`, prüft, dass `ghcr.io/…/thermoctl:<version>`
   für amd64 und arm64 existiert, und öffnet im Add-on-Repository einen Pull-Request (`config.yaml`
   `version`, je ein CHANGELOG-Abschnitt für die neue und jede übersprungene Version,
-  `pruefe-konfiguration.py`). **Stand 2026-12-12:** `ADDON_TOKEN` ist nicht angelegt, der Lauf zu v0.33.0 hat
-  deshalb nur gewarnt; das Add-on steht noch auf 0.30.0. Gemergt wird von Hand, nachdem
+  `pruefe-konfiguration.py`). **Stand 2026-12-16:** `ADDON_TOKEN` ist nicht angelegt, der Lauf wird deshalb rot
+  und das Add-on wird von Hand nachgezogen. Gemergt wird von Hand, nachdem
   jeder Punkt „PRÜFEN“ (Hinweise für Betreiber, einer je Version) ersetzt ist. Braucht das Secret `ADDON_TOKEN` (nur dieses
-  Repository); fehlt es, warnt der Lauf deutlich und nichts wird nachgezogen. Probelauf:
+  Repository); fehlt es, ist ein scharfer Lauf rot und nennt den Handweg. Probelauf:
   `workflow_dispatch` mit `trocken` (Vorgabe an). Logik: `tools/addon_nachziehen.py`, Test
   `tests/test_addon_nachziehen.py`. Entscheidung: `docs/entscheidungen.md`.
 
@@ -577,7 +580,7 @@ Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `c4e7a19f3b62` = v0.34.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `e1b7c93a5d20` = v0.35.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
@@ -586,7 +589,8 @@ Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf
   jede Freigabe einen eigenen Alembic-Head trägt, denn die Basis erkennt Freigaben allein an
   ihrer Revision (v0.26.0 bis v0.28.0 teilen sich `a4d9c7e2b815`; ein Sprung über eine solche
   Freigabe begänne an der Basis und vermerkte einen Rückfall). Deshalb hält `docker.yml` bei
-  einem Tag `v*` vor Bau und Push an (`tools/freigabe_pruefung.py`): Der Wächter liest den
+  einem Tag `v*` vor Bau und Push an (`tools/freigabe_pruefung.py`, auch wenn der Tag nicht `v` + `__version__`
+  heißt): Der Wächter liest den
   Head des vorigen Freigabe-Tags selbst aus git und hält an, wenn der Head dieses Stands
   derselbe ist (Abhilfe: leere Markierungsmigration vor dem Tag, `CLAUDE.md`,
   Release-Schritt 1), wenn `ROLLBACK_BASE_REVISION` nicht dieser Head ist (Basis veraltet),
