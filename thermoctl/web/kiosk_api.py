@@ -39,16 +39,16 @@ from thermoctl.auth.dependencies import get_session
 from thermoctl.auth.kiosk import kiosk_csrf_protection, kiosk_token_from_cookie
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.lookup import SensorStatus
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain.authz import has_permission, principal_for_token, visible_zones
+from thermoctl.domain.authz import has_permission, principal_for_token, visible_zone, visible_zones
 from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.remote_control import RemoteControlError, adjustment_lock, set_setpoint
 from thermoctl.domain.remote_control import boost as domain_boost
 from thermoctl.domain.schedule import cancel_override, resolved_setpoint, running_override
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.zones import latest_decisions_by_zone
 from thermoctl.services.emergency_state import zone_emergency_view
 from thermoctl.web.shared.kiosk import THERMOSTAT_STEP
@@ -114,7 +114,7 @@ def kiosk_principal(request: Request, session: Sess) -> Principal:
         raise KioskApiError(
             401, "Dieser Kiosk-Zugang ist nicht mehr gültig.", "kiosk_token_invalid"
         )
-    if session.get(Setting, 1) is None:
+    if read_setting(session) is None:
         # Ohne Einrichtung gibt es nichts zu regeln -- und `resolved_setpoint` bräche ab.
         raise KioskApiError(503, "Die Einrichtung ist unvollständig.", "setup_incomplete")
     return principal_for_token(session, token)
@@ -204,7 +204,7 @@ def _rooms(
 ) -> list[RoomOut]:
     """Die Räume wie `kiosk_views._dashboard` sie zeigt, nur als Daten."""
     zone_ids = [zone.id for zone in zones]
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None  # `kiosk_principal` hat das schon geprüft
     states = {
         zone_id: (state, sensor_status)
@@ -280,9 +280,7 @@ def _rooms(
 
 def _zone(session: Session, principal: Principal, zone_id: int) -> Zone:
     """Unbekannt und nicht erlaubt sind ununterscheidbar -- auch im Wortlaut."""
-    zone = next(
-        (z for z in visible_zones(session, principal, "zone.read") if z.id == zone_id), None
-    )
+    zone = visible_zone(session, principal, zone_id)
     if zone is None:
         raise KioskApiError(404, "Raum nicht gefunden.", "not_found")
     return zone
@@ -303,7 +301,7 @@ def _room(session: Session, principal: Principal, zone: Zone, now: datetime) -> 
 @router.get("/state")
 async def kiosk_state(session: Sess, principal: Prin) -> StateOut:
     now = utcnow()
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     assert settings is not None  # `kiosk_principal` hat das schon geprüft
     return StateOut(
         now=_iso(now) or "",

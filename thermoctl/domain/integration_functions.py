@@ -8,7 +8,6 @@ Einstellung überlebt so, dass eine Voraussetzung vorübergehend fehlt.
 Nichts davon wirkt auf die Regelung: Es bestimmt nur, was die Matter-Bridge anbietet.
 """
 
-import sqlite3
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
@@ -20,10 +19,10 @@ from thermoctl import audit
 from thermoctl.db.models.device import ZoneDevice, ZoneTemperatureSource
 from thermoctl.db.models.integration_function import IntegrationFunction, IntegrationFunctionZone
 from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.administration import is_collision
 from thermoctl.domain.principal import Principal
+from thermoctl.domain.setting_row import read_setting
 
 MATTER = "matter"
 Level = Literal["room", "plant"]
@@ -187,7 +186,7 @@ def _unavailable(session: Session, code: str, zones: list[Zone]) -> dict[int | N
                 )
         return reasons
     if code == "outdoor_temperature":
-        row = session.get(Setting, 1)
+        row = read_setting(session)
         if row is None or row.outdoor_temperature_source_device_id is None:
             return {None: "Keine Außentemperatur-Quelle zugeordnet."}
     return {}
@@ -347,14 +346,7 @@ def save_function(
             set_function(session, principal, integration, code, zone_id, enabled)
             session.commit()
         except (IntegrityError, OperationalError) as exc:
-            sqlite_code = getattr(exc.orig, "sqlite_errorcode", None)
-            sqlite_collision = sqlite_code is not None and (
-                (sqlite_code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
-                or sqlite_code in (
-                    sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY, sqlite3.SQLITE_CONSTRAINT_UNIQUE,
-                )
-            )
-            if not (sqlite_collision or is_collision(exc)):
+            if not is_collision(exc):
                 raise
             session.rollback()
             if attempt == 1:

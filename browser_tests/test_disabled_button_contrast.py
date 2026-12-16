@@ -4,7 +4,7 @@ Gemessen wird im echten Browser auf der Raumseite (Speichern, Übersteuerung, No
 usw.), hell und dunkel, Desktop und Handy. Der Kontrast ist der tatsächlich sichtbare:
 Beschriftung und Knopffläche werden mit der Deckkraft des Elements gegen den Seiten-
 hintergrund gemischt (nicht nur die berechnete Farbe gelesen). Verlangt wird
-Text/Fläche >= 3:1, ein sichtbarer Umriss (Knopffläche oder Rand gegen die Seite
+Text/Fläche >= 4,5:1 (WCAG AA), ein sichtbarer Umriss (Knopffläche oder Rand gegen die Seite
 >= 1,5:1) und ein klarer Unterschied zum aktiven Zustand.
 """
 
@@ -22,7 +22,7 @@ from browser_tests.seed import create_schedule_zone
 
 pytestmark = pytest.mark.browser
 
-MIN_TEXT_CONTRAST = 3.0
+MIN_TEXT_CONTRAST = 4.5
 MIN_OUTLINE_CONTRAST = 1.5
 
 _MEASURE = """

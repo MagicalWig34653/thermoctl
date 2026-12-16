@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import re
+import time
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -24,6 +26,16 @@ from thermoctl.db.models.zone import Zone
 from thermoctl.domain.kiosk import issue_kiosk_token
 
 pytestmark = pytest.mark.browser
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _wait_for_a_busy_machine() -> Iterator[None]:
+    """Fast jede Prüfung hier wartet auf die erste Antwort von `/kiosk-api/state`. Auf voller
+    Maschine dauert die länger als Playwrights 5 s (Karte B1DFEEDE); 30 s wie bei Klicks.
+    Nur die Obergrenze: Erfüllte Prüfungen laufen sofort weiter."""
+    expect.set_options(timeout=30_000)
+    yield
+    expect.set_options(timeout=None)
 
 
 def _issue(live_server: LiveServer, zone_name: str) -> str:
@@ -415,14 +427,7 @@ def test_an_offline_kiosk_always_names_the_day_of_an_override(
     expect(strip).to_have_text(re.compile(r"^Übersteuert bis \d\d:\d\d Uhr$"))
     page.get_by_role("button", name="Zurück zur Übersicht").click()
 
-    context.route("**/kiosk-api/**", lambda route: route.abort())
-    banner = page.get_by_test_id("kiosk-offline")
-    # Erst der zweite Fehlschlag in Folge gilt als unterbrochen (Takt 20 s).
-    for _ in range(4):
-        page.clock.run_for(21_000)
-        if banner.is_visible():
-            break
-    expect(banner).to_be_visible()
+    _go_offline(page, context)
     tile.click()
     expect(strip).to_have_text(
         re.compile(r"^Übersteuert bis (Mo|Di|Mi|Do|Fr|Sa|So)\., \d\d\.\d\d\., \d\d:\d\d Uhr$")
@@ -432,15 +437,44 @@ def test_an_offline_kiosk_always_names_the_day_of_an_override(
 
 def _go_offline(page: Page, context: BrowserContext, jump: str | None = None) -> None:
     """Kappt die Verbindung (optional nach einem Zeitsprung) und wartet auf die Offline-Meldung."""
+    # Erst wenn die erste Antwort da ist: vorher gibt es keinen Stand, der veralten könnte, die
+    # Ansicht zeigt dann „Keine Daten“ ohne Streifen (Karte B1DFEEDE, unter Last der Normalfall).
+    expect(page.get_by_test_id("kiosk-tiles")).to_be_visible()
     context.route("**/kiosk-api/**", lambda route: route.abort())
     if jump is not None:
         page.clock.fast_forward(jump)
     banner = page.get_by_test_id("kiosk-offline")
-    for _ in range(4):
+    # Erst der zweite Fehlschlag in Folge gilt als unterbrochen. Läuft beim Vorspulen der vorige
+    # Abruf noch (Last), lässt der Takt den Schlag aus; deshalb bis zur Meldung weiterspulen.
+    deadline = time.monotonic() + 30
+    while not banner.is_visible() and time.monotonic() < deadline:
         page.clock.run_for(21_000)
-        if banner.is_visible():
-            break
+        page.wait_for_timeout(100)
     expect(banner).to_be_visible()
+
+
+@pytest.mark.parametrize("delay_ms", [3000, 7000])
+def test_going_offline_waits_for_the_first_answer(
+    browser: Browser, live_server: LiveServer, delay_ms: int
+) -> None:
+    """Karte B1DFEEDE: Kommt die erste Antwort erst spät (volle Maschine), darf das Kappen
+    nicht davor passieren. Sonst steht „Keine Daten“ da und der Streifen erscheint nie."""
+    plaintext = _issue(live_server, f"Spaetstarter-{delay_ms}")
+    context = browser.new_context(
+        base_url=live_server.base_url, viewport={"width": 480, "height": 480}, has_touch=True
+    )
+    page = context.new_page()
+    page.clock.install()
+    page.add_init_script(
+        """const echt = window.fetch;
+        window.fetch = (...args) => String(args[0]).includes('/kiosk-api/state')
+          ? new Promise((weiter) => setTimeout(weiter, DELAY)).then(() => echt(...args))
+          : echt(...args);""".replace("DELAY", str(delay_ms))
+    )
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=panel")
+    _go_offline(page, context)
+    context.close()
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])

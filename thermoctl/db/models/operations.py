@@ -264,6 +264,11 @@ class Setting(Base):
     # operator-facing reason on failure -- deliberately shortened, and never the
     # webhook's token or its full address, because this column is shown back in
     # the interface (see `integrations/notification.py::deliver`).
+    # Empfänger der Störungsmeldungen, in der Oberfläche gesetzt und nie zurückgegeben.
+    # NULL: nie gesetzt, die Umgebung liefert den Startwert. "": gelöscht. Gelesen nur
+    # über `integrations.notification.with_recipient`.
+    notify_webhook: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    notify_webhook_token: Mapped[str | None] = mapped_column(String(512), nullable=True)
     notify_last_attempt_at: Mapped[datetime | None] = mapped_column(
         DateTime, nullable=True
     )

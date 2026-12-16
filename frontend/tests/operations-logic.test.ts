@@ -385,6 +385,7 @@ test('Test-Versand: ok:false wird ehrlich als Fehlschlag gezeigt', () => {
   const named = testOutcomeFromResult({ ok: false, status_code: 500, duration_seconds: 0.1, error: 'Die Gegenstelle antwortete mit Status 500.' });
   assert.equal(named.text, 'Versand fehlgeschlagen. Die Gegenstelle antwortete mit Status 500.');
   const ok = testOutcomeFromResult({ ok: true, status_code: 204, duration_seconds: 0.25, error: null });
+  assert.equal(ok.text, 'Testmeldung zugestellt.');
   assert.equal(ok.tone, 'success');
 });
 

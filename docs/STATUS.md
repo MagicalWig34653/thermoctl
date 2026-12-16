@@ -1,7 +1,71 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-15. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
+  `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
+- **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
+  „unbekannt = nicht sichtbar“; REST, Oberfläche, Wandtablett und MCP übersetzen nur das `None` in ihren Fehler
+  (`tests/test_one_room_lookup.py`). Keine sichtbare Änderung.
+- **Ein Zugriff auf die Einstellungszeile (Karte 22EC600B):** `domain/setting_row.py` ist die einzige Stelle,
+  die die Zeile holt oder sperrt (`tests/test_one_setting_access.py`). Keine sichtbare Änderung.
+- **Altsystem-Leser und Nur-Test-Namen entfernt (Karte A54CB744):** `legacy_data`, `legacy_system` und ein paar
+  Funktionen, die nur ihre eigenen Tests aufriefen, sind gelöscht; die Zeitplan-Schnittstelle benutzt die
+  Sichtbarkeitsprüfung der Räume statt einer Kopie. Keine sichtbare Änderung; Begründung in `docs/entscheidungen.md`.
+- **Zigbee-Geräte werden an der IEEE-Adresse erkannt (Karte AFB93230):** Umbenennen in Zigbee2MQTT behält Gerät,
+  Raumrolle, Kanäle und Verlauf; Befehle gehen an den neuen Namen. Bestehende Doppeleinträge aus der Zeit davor
+  werden unter „Geräte“ angezeigt, nicht zusammengeführt; einmal auf den alten Namen zurückbenennen und dann neu
+  übernimmt den alten Eintrag (der neue darf noch nirgends zugeordnet sein). Beim externen Zigbee2MQTT muss der neue
+  Name zusätzlich in `THERMOCTL_Z2M_EXTERNAL_DEVICES` stehen. Der Schalter `remote_sensors_state: enable` ging schon
+  in derselben Nachricht mit und steht jetzt vor dem Fernwert; `disable` sendet thermoctl nur aus einem eigenen Kanal.
+  Am echten Sonoff-Display noch nicht geprüft. Migration `e1b7c93a5d20` (eine Spalte).
+- **Empfänger der Meldungen in der Oberfläche (Karte 2EDD88FC):** Adresse und Token unter „Meldungen“, nur
+  schreibbar; die Umgebungsvariablen sind Startwert, und die Seite sagt, ob er noch gilt. Das Add-on-Repository
+  beschreibt das bereits (PR #4, „ab der Version nach 0.34.0“). Meross-Zugang weiterhin nur Umgebung.
+- **Toter Frontend-Code entfernt (Karte A8AB08B8):** Raumsuche und -filter hatten seit dem Dashboard keine
+  Oberfläche und sind gelöscht, ebenso Exporte ohne Aufrufer. Keine sichtbare Änderung; Begründung in
+  `docs/entscheidungen.md`.
+- **Eine Kollisionsregel (Karte 1D0465F8):** „Datenbank belegt“ erkennt nur noch `administration.is_collision`.
+  Ein MQTT-Befehl, der darauf trifft (SQLite „database is locked“, MariaDB 1213 u. a.), wird einmal wiederholt
+  statt verworfen und erst nach dem Festschreiben beantwortet. Geprüft mit echtem mosquitto und echten Sperren
+  (`tests/test_mqtt_command_collision.py`, braucht Docker); nicht an der echten Anlage.
+- **Gelöschte Räume verschwinden auch nach Ausfällen aus Home Assistant (Karte 7B171141):** Der Regelzyklus sendet
+  die leeren Config-Nachrichten nach, wenn der Broker beim Löschen fehlte oder der Dienst neu gestartet ist (Quelle:
+  Audit-Protokoll). Grenzen: `docs/mqtt.md`, Abschnitt 6.
+- **CI-Artefakt `frontend-app` wird nur einen Tag aufgehoben** (Pflege 14.12.). Ein Lauf, der später als nach einem
+  Tag nur in seinen fehlgeschlagenen Jobs neu gestartet wird, braucht „Re-run all jobs“.
+- **`.env.example` startet wieder (Karte 57DC2EC8):** Nach Anleitung kopiert und ausgefüllt brach der Start mit
+  12 Fehlern ab (Docker Compose liest einen Kommentar hinter einem leeren Wert als Wert). Aktiv sind nur noch die
+  beiden Pflichtzeilen, alles andere ist auskommentiert, Kommentare stehen in eigener Zeile. Die
+  auskommentierten Zeilen tragen die Vorgabe aus dem Code; nur das `#` zu entfernen verhindert den Start nicht.
+  `tests/test_env_example.py` und Schritt 5 in `docker/abbild-smoke.sh` prüfen das. Wer eine alte `.env` hat: Zeilen
+  der Form `NAME=   # Kommentar` entfernen oder auskommentieren.
+- **Kiosk-Offline-Browsertests stabil (Karte B1DFEEDE):** Die roten Tests in `browser_tests/test_kiosk.py` kappten die
+  Verbindung, bevor die erste Antwort da war (unter Last); ohne Stand zeigt die Ansicht „Keine Daten“ ohne Streifen.
+  `_go_offline` wartet jetzt auf die erste Ansicht und spult bis zur Meldung weiter; `expect` wartet in dieser Datei
+  bis 30 s statt 5 s, weil die erste Antwort auf voller Maschine länger braucht. Nur Testcode.
+- **Gerätekarte am Handy (Karte 361BEAD1):** Die Zeichenfläche liegt ganz im ersten Bildschirm (390×844 und
+  375×667), Suche und Legende stehen hinter „Mehr“, der Hinweis unter der Karte. „Einklappen“, Griff und Linien
+  sind am Touch in jedem Maßstab mindestens 24 px; Anschlüsse nur ab 45 % (verkleinert darunter, Antippen
+  vergrößert dann erst). „Liste“ bleibt als Alternative. Browsertests (nur lokal) `browser_tests/test_device_map_touch.py`; Bilder
+  `docs/ux/bilder/karte361-*.png`.
+- **Dongle-Max-Konzept auf `main` (Karten 71B7A377, 5EEFBAB1):** [konzept-dongle-max.md](konzept-dongle-max.md) mit Messplan
+  M1 bis M10 und den Bildern (vorher nur auf dem Branch `docs/dongle-max-konzept`). Panel-Netz `172.20.0.0/28` statt
+  `/16`, Technikerfenster `T.2` und `T.16/28`; Routing vom AP für ICMP gesehen, M4 misst nur noch TCP und die
+  Firewall. Die Firewall der Netzwerkbuchse für den Dongle steht im Image von thermoctl-fleet. Nur Doku, kein
+  Code. Offen: WireGuard am Dongle direkt an Fleet gegen das Technikerfenster abwägen.
+  Nachgezogen nach der Abnahme (13.12.2026): Verweise im Wand-Panel- und ESP32-Panel-Konzept zeigen auf das Dokument,
+  das Schaubild trägt Datum, „NEU“-Markierung und Prüfhinweis; die PDF „NEUESTE-FASSUNG-…-r7“ an Karte 71B7A377
+  (mit `/16`) ist überholt.
+  Runde 2: Verweise auf Messplan und Technikerzugang im Wand-Panel- und ESP32-Panel-Konzept zeigen auf `konzept-dongle-max.md`.
+  Runde 3: Netzplan im Wand-Panel-Konzept zeigt `172.20.0.0/28` mit Stand 13.12.2026; Routing-Tabelle und USB-Rückfall
+  verweisen auf `konzept-dongle-max.md`, der Hardware-Link auf das Gateway-Konzept in thermoctl-fleet.
+- **UX-Restpunkte Handy (Karten D7CFA93F, 9FE0676D, 361BEAD1):** „Neue Zeit anlegen“ steht als Knopf
+  unmittelbar unter dem Wochenraster (springt wie bisher zum Formular). Deaktivierte Primärknöpfe haben
+  mindestens 4,5:1. Gerätekarte: Anschlüsse am Touch ab 45 % mindestens 24 px (Maus unverändert), unter 75 % vergrößert ein Antippen erst
+  (nicht gespeichert).
+  Browsertests (nur lokal) `test_device_map_touch.py`, `test_schedule_form_jump.py`,
+  `test_disabled_button_contrast.py`; Bilder `docs/ux/bilder/ux-rest-*.png`.
 - **Gerätekarte bei 390 px, Bediengeräte „Nicht belegt“ (Karten 174EAAEE, 34308446):** Auf schmalen Containern
   (< 600 px) bricht die automatische Anordnung Spalten nicht mehr um (`columnHeightFor`), und die Startansicht
   (`readableView`) bleibt ab 45 % lesbar statt 55 %: Fühler- und Raumspalte stehen ganz im Bild, die dritte Spalte
@@ -33,8 +97,8 @@ Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Urlaub oder Betriebsart Aus.“ Die Wohnungssicht nimmt für Titel und Text der Hilfe dieselben Wörter wie
   ihre Kennzahlen („Zielwert“). Ist das Popover „Datenreihen“ höher als der Platz, steht darunter der Knopf
   „Weitere Datenreihen“. Browsertests `browser_tests/test_history_default_room.py` (nur lokal).
-- **Version 0.33.0 ist veröffentlicht (2026-12-12); die Rückfallbasis ist nachgezogen:**
-  `ROLLBACK_BASE_REVISION` = `a7d3f1c9b5e2` (Head von `v0.33.0`). Den Stand des Add-on-Repositories
+- **Version 0.34.0 ist veröffentlicht (2026-12-13); die Rückfallbasis ist nachgezogen:**
+  `ROLLBACK_BASE_REVISION` = `c4e7a19f3b62` (Head von `v0.34.0`). Den Stand des Add-on-Repositories
   prüft dieser Eintrag nicht.
 - **Fokus nach falschem Passwort, Raumseite beim Laden (Karten E84EC093 U31, 8D309B85 U28):** Nach einem
   Fehlversuch steht der Cursor im Passwortfeld. Die Raumseite zeigt beim Laden die Überschrift „Raum“, und das
@@ -85,7 +149,9 @@ Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf
   schon (`sqlite_backup`). Tests: `test_engine.py` (Profil, WAL-Grenze),
   `test_gateway_health.py` (quick_check), `test_sqlite_stromausfall.py` (20 harte Abbrüche per
   SIGKILL unter Schreiblast, danach `integrity_check` und alle bestätigten Transaktionen vollständig).
-  **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3; SIGKILL prüft
+  **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3, vorbereitet mit
+  `tools/stromunterbrechung_pruefung.py` und `docs/stromunterbrechung-abnahme.md` (nicht ausgeführt; am 15.12. gegengeprüft: Profil, `quick_check` und `integrity_check` sind umgesetzt und die
+  zugehörigen Tests grün, Karte 4CAA4342 bleibt nur wegen dieses Hardware-Laufs offen); SIGKILL prüft
   nicht, ob die eMMC `fsync` ehrlich beantwortet. Die Wiederherstellung bei Befund
   (`datenpunkt wiederherstellen --grund db-beschaedigt`) löst der Watchdog im Fleet-Repository aus.
 
@@ -274,7 +340,7 @@ Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf
   OAuth, Hinweis bei der Zustimmung ([MCP-Server](mcp.md), „Mieterzugang“). **Offen:** Zugang
   von außen (Identitätsnachweis am Proxy).
 
-- **Konzept Wand-Panel mit eigenem Display im WLAN des Dongle Max (Karte 5E4E7658, Fassung 4b vom 5.12.2026, nur Konzept, Variante vom Projektinhaber in Frage 76556C5D gewählt: Dongle-AP, Zigbee über Ethernet, USB für Strom und Rückfall):** [konzept-wandtablet.md](konzept-wandtablet.md). Hauptweg Sonoff NSPanel EU mit offener Firmware (ESPHome) über die vorhandene MQTT-Schnittstelle, zum Vergleich NSPanel Pro und Shelly Wall Display X2i (Android, Kiosk-Ansicht im Browser) und ein ESP32-S3-Panel 480 × 480 als Bankmuster; die Tablett-Linie bleibt Rückfall. **Netz (neu, Entscheidung des Projektinhabers im Review 26FC3E4D):** Die Panels kommen ins WLAN des Sonoff Dongle Max (Dauer-AP der Werksfirmware, ein Passwort je Wohnung, „Internet Connection“), der Dongle hängt per Ethernet (Zigbee über TCP, Panel-Netz) und USB-C (Strom, Zigbee-Rückfall) am CM5 (Fassung 4b nach der Notiz des Projektinhabers zu Review 4574EB2B), beide Netze Klasse B (Strecke `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/16`), ob der Dongle-AP zum Gateway routet, ist offen (M4), der Techniker erreicht über WireGuard und ein `/24`-Fenster je Gateway die Konsole des Dongles und nur bei Routing die Panels (M10), ein Neustart des Dongle-ESP32 unterbricht mit dem Panel-WLAN auch Zigbee (M6), das CM5-WLAN ist nur Client im Mieter-WLAN, Thread entfällt. Der zweite USB-WLAN-Stick entfällt und bleibt Rückfall: Vor dem ersten Panel müssen die Labormessungen M4, M5 und M6 (Weiterleitung NAT oder Routing, Erreichbarkeit samt Web-Konsole des Dongles, Zigbee über Ethernet neben dem AP) bestanden sein; fällt M4 oder M5 durch, gilt der Stick, fällt M6 über Ethernet durch, läuft Zigbee über USB. M7 und M8 laufen im Pilot. Weil sich die Panels einer Wohnung ein WLAN-Passwort teilen, empfiehlt das Konzept TLS für MQTT-Listener und Kiosk-Port. Neu zu bauen wären Panel-Konten am Broker, Konfigurationsnachricht, Seite „Wand-Panels“, Panel-Netz am Gateway (Firewall, DNS, TLS). Nichts davon ist umgesetzt, bestellt oder im Labor geprüft. Offen sind vier Fragen des Projektinhabers (Netzwerkkabel am Einbauort, Pilotgerät, offene Firmware, Neutralleiter); die Frage nach dem zweiten Stick ist beantwortet. Bewertung und Messplan im Gateway-Konzept, Abschnitt Dongle Max (Branch `docs/dongle-max-konzept`, Karte 71B7A377).
+- **Konzept Wand-Panel mit eigenem Display im WLAN des Dongle Max (überholt in Teilen, siehe 13.12.: Panel-Netz jetzt `172.20.0.0/28` statt `/16`, Messplan liegt in `konzept-dongle-max.md` auf `main`; Karte 5E4E7658, Fassung 4b vom 5.12.2026, nur Konzept, Variante vom Projektinhaber in Frage 76556C5D gewählt: Dongle-AP, Zigbee über Ethernet, USB für Strom und Rückfall):** [konzept-wandtablet.md](konzept-wandtablet.md). Hauptweg Sonoff NSPanel EU mit offener Firmware (ESPHome) über die vorhandene MQTT-Schnittstelle, zum Vergleich NSPanel Pro und Shelly Wall Display X2i (Android, Kiosk-Ansicht im Browser) und ein ESP32-S3-Panel 480 × 480 als Bankmuster; die Tablett-Linie bleibt Rückfall. **Netz (neu, Entscheidung des Projektinhabers im Review 26FC3E4D):** Die Panels kommen ins WLAN des Sonoff Dongle Max (Dauer-AP der Werksfirmware, ein Passwort je Wohnung, „Internet Connection“), der Dongle hängt per Ethernet (Zigbee über TCP, Panel-Netz) und USB-C (Strom, Zigbee-Rückfall) am CM5 (Fassung 4b nach der Notiz des Projektinhabers zu Review 4574EB2B), beide Netze Klasse B (Strecke `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/16`, überholt: seit 13.12. `172.20.0.0/28`), ob der Dongle-AP zum Gateway routet, ist offen (M4), der Techniker erreicht über WireGuard und ein `/24`-Fenster je Gateway die Konsole des Dongles und nur bei Routing die Panels (M10), ein Neustart des Dongle-ESP32 unterbricht mit dem Panel-WLAN auch Zigbee (M6), das CM5-WLAN ist nur Client im Mieter-WLAN, Thread entfällt. Der zweite USB-WLAN-Stick entfällt und bleibt Rückfall: Vor dem ersten Panel müssen die Labormessungen M4, M5 und M6 (Weiterleitung NAT oder Routing, Erreichbarkeit samt Web-Konsole des Dongles, Zigbee über Ethernet neben dem AP) bestanden sein; fällt M4 oder M5 durch, gilt der Stick, fällt M6 über Ethernet durch, läuft Zigbee über USB. M7 und M8 laufen im Pilot. Weil sich die Panels einer Wohnung ein WLAN-Passwort teilen, empfiehlt das Konzept TLS für MQTT-Listener und Kiosk-Port. Neu zu bauen wären Panel-Konten am Broker, Konfigurationsnachricht, Seite „Wand-Panels“, Panel-Netz am Gateway (Firewall, DNS, TLS). Nichts davon ist umgesetzt, bestellt oder im Labor geprüft. Offen sind vier Fragen des Projektinhabers (Netzwerkkabel am Einbauort, Pilotgerät, offene Firmware, Neutralleiter); die Frage nach dem zweiten Stick ist beantwortet. Bewertung und Messplan in [konzept-dongle-max.md](konzept-dongle-max.md) (Karte 71B7A377).
 - **Fühler- und Raumwerte nur an passende Felder (Karte 1EBA8B21):** Schreibkanäle aus Fühlern und
   Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender
   Einheit (ohne Einheit: keine). Ältere Fehlgriffe bleiben gespeichert, werden nicht gesendet und
@@ -511,7 +577,7 @@ Letzte Aktualisierung: 2026-12-12. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `a7d3f1c9b5e2` = v0.33.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `c4e7a19f3b62` = v0.34.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
@@ -946,8 +1012,11 @@ Neu aus der Svelte-Umstellung:
   Neue Tests: Abschnitt „Mutationslücken“ in `tests/test_administration.py`, `test_authz.py`, `test_auth_sessions.py`,
   `test_kiosk_api.py`.
 - **Regelkette und übrige `auth-*`** (2026-12-12, gleicher Nachweis): geänderte Zeilen neu gemessen, Rest belegt
-  unverändert; Lücken mit Tests geschlossen. **Offen: `shadow_run`**, 304 von 699 Mutanten überleben den Testbefehl
-  der Konfiguration und sind nicht einzeln bewertet.
+  unverändert; Lücken mit Tests geschlossen. `shadow_run`: 304 → 27 von 699, alle gleichwertig (Testbefehl der
+  Konfiguration erweitert, Lücken in `tests/test_shadow_run_mutation_gaps.py`).
+- **Mutationsläufe ohne gebaute Oberfläche:** Tests, die die SPA brauchen, tragen den Marker `needs_frontend`;
+  die betroffenen Konfigurationen schließen ihn aus. Sonst scheitert schon der unveränderte Code mit 503 und
+  jeder Mutant gilt als getötet.
 - **Praxistest an Sonderfällen:** Passkey-Registrierung mit echtem Authenticator, Ingress-Betrieb unter Home Assistant
   und Touchgeräte (Zuordnungskarte, Wochenplan, Kiosk) sind nicht gesondert abgenommen; die Oberfläche im
   Alltag sieht laut Projektinhaber sehr gut aus.
@@ -1326,6 +1395,5 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
 
 ## Als Nächstes
 
-1. **`shadow_run`-Überlebende bewerten** (Testbefehl erweitern, Lücken schließen; Folgekarte).
-2. **Notbetrieb abnehmen** (Plan Abschnitt 4; Wandfühler abklemmen, Ersatzquelle, Übergabe, Rückkehr).
-3. Offene Entscheidungen oben (Fehlversuchszähler, Einrichtungsseite, Audit-Verdachtsliste, `AbsencePanel`) entscheiden.
+1. **Notbetrieb abnehmen** (Plan Abschnitt 4; Wandfühler abklemmen, Ersatzquelle, Übergabe, Rückkehr).
+2. Offene Entscheidungen oben (Fehlversuchszähler, Einrichtungsseite, Audit-Verdachtsliste, `AbsencePanel`) entscheiden.

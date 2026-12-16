@@ -13,7 +13,14 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from tests.helpers import create_device, create_settings, create_zone, source, user_with_permissions
+from tests.helpers import (
+    create_device,
+    create_settings,
+    create_zone,
+    source,
+    stored_backup_offset,
+    user_with_permissions,
+)
 from thermoctl.db.models.device import DeviceCapabilityLink, ZoneDevice
 from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
 from thermoctl.db.models.operations import AuditEvent
@@ -27,7 +34,6 @@ from thermoctl.domain.sensor_failure_policy import (
     PolicyError,
     ProfileValues,
     migration_default_profile_id,
-    read_backup_offset,
     read_defaults,
     read_profile,
 )
@@ -157,7 +163,7 @@ def test_save_sensor_failure_backup_offset_writes_an_audit_entry(session: Sessio
 
     save_sensor_failure_backup_offset(session, assignment_id, D("1.5"), user_id=user.id)
 
-    assert read_backup_offset(session, assignment_id) == D("1.5")
+    assert stored_backup_offset(session, assignment_id) == D("1.5")
     event = session.scalars(
         select(AuditEvent).where(AuditEvent.object_type == "zone_device")
     ).one()
@@ -172,5 +178,5 @@ def test_clearing_a_backup_offset_with_none_is_audited_too(session: Session) -> 
 
     save_sensor_failure_backup_offset(session, assignment_id, None, user_id=None)
 
-    assert read_backup_offset(session, assignment_id) == D("0")
+    assert stored_backup_offset(session, assignment_id) == D("0")
     assert session.query(AuditEvent).count() == 2

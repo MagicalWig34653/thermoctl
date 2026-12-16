@@ -600,6 +600,7 @@ def test_an_expired_token_is_401(client: TestClient, session: Session) -> None:
         assert _call(client, method, path, body, _csrf(plaintext)).status_code == 401, path
 
 
+@pytest.mark.needs_frontend
 def test_the_redeem_link_and_the_html_kiosk_are_unchanged(
     client: TestClient, session: Session
 ) -> None:

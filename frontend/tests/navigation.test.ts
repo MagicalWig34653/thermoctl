@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  ACCOUNT_PATHS,
   AREAS,
   areaPath,
   buildVisibleAreas,
@@ -26,6 +25,9 @@ test('Python-Datei wird vollständig gelesen (Schutz gegen leeren Parser)', () =
   assert.ok(items.length >= 24, `nur ${items.length} Einträge gefunden`);
   assert.equal(new Set(items.map((i) => i.path)).size, items.length, 'Pfade im Server nicht eindeutig');
 });
+
+/** Konto und Hilfe stehen getrennt am unteren Rand, nicht unter den sieben Bereichen. */
+const ACCOUNT_PATHS = ['/account'];
 
 test('jeder Server-Pfad erscheint genau einmal in einem Bereich (oder im Konto)', () => {
   const placed = [...AREAS.flatMap((a) => a.pages.flatMap((p) => p.paths)), ...ACCOUNT_PATHS];

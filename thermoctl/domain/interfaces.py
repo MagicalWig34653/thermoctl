@@ -28,7 +28,9 @@ from thermoctl.db.models.device import Device
 from thermoctl.db.models.lookup import Integration
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import matter_bridge
+from thermoctl.domain.fault_notice import with_recipient
 from thermoctl.domain.mqtt_topics import command_topics, states_topics
+from thermoctl.domain.setting_row import read_setting
 
 
 @dataclass(frozen=True)
@@ -370,7 +372,14 @@ def overview(
     )
 
     # --- Notifications ---------------------------------------------------------
-    hat_webhook = settings.notify_webhook is not None
+    recipient = with_recipient(session, settings)
+    hat_webhook = recipient.notify_webhook is not None
+    row = read_setting(session)
+
+    def origin(stored: str | None, set_value: object) -> str:
+        if stored is not None:
+            return "Datenbank"
+        return "Umgebung" if set_value else "Standard"
     items.append(
         Interface(
             "benachrichtigung",
@@ -384,11 +393,12 @@ def overview(
                 "und in der Oberfläche."
             ),
             [
-                Detail("Webhook", settings.notify_webhook or "—",
-                       "Umgebung" if hat_webhook else "Standard",
+                Detail("Webhook", recipient.notify_webhook or "—",
+                       origin(row.notify_webhook if row else None, hat_webhook),
                        "THERMOCTL_NOTIFY_WEBHOOK"),
-                Detail("Token", _yes_no(settings.notify_webhook_token is not None),
-                       "Umgebung" if settings.notify_webhook_token else "Standard",
+                Detail("Token", _yes_no(recipient.notify_webhook_token is not None),
+                       origin(row.notify_webhook_token if row else None,
+                              recipient.notify_webhook_token),
                        "THERMOCTL_NOTIFY_WEBHOOK_TOKEN"),
             ],
         )

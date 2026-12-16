@@ -4,11 +4,19 @@
 # perfektes Ergebnis. Vorher einen .venv-Symlink anlegen und hinterher prüfen,
 # dass kein test_outcome INCOMPETENT ist. Siehe CLAUDE.md.
 # Zweite Hälfte des in cosmic-ray-control-decision.toml dokumentierten Gesamtlaufs.
+# Stand 2026-12-12: 699 Mutanten, 27 überlebende, alle gleichwertig
+# (mutation/cosmic-ray-remeasure-2026-12-12.md).
 [cosmic-ray]
 module-path = "thermoctl/services/shadow_run.py"
-timeout = 10.0
+# Der unveränderte Testbefehl läuft rund 60 s. Eine Zeitgrenze darunter meldet jeden
+# Mutanten als getötet, ohne dass ein Test rot wird.
+timeout = 300.0
 excluded-modules = []
-test-command = ".venv/bin/python -m pytest --no-cov tests/test_shadow_run.py tests/test_shadow_run_solar.py tests/test_shadow_run_pi.py"
+# Die Regelschleife wird weit über ihre eigenen Testdateien hinaus geprüft; mit nur
+# tests/test_shadow_run{,_solar,_pi}.py blieben 304 von 699 Mutanten übrig (2026-12-12).
+# Nicht tests/test_gateway_health.py: dessen db_hang-Fall wird unter Last rot und zählte so
+# überlebende Mutanten als getötet.
+test-command = ".venv/bin/python -m pytest --no-cov -x -q -p no:cacheprovider -m 'not needs_frontend' tests/test_shadow_run_mutation_gaps.py tests/test_shadow_run.py tests/test_shadow_run_pi.py tests/test_shadow_run_solar.py tests/test_shadow_run_sensor_failure.py tests/test_shadow_run_pi_feedforward.py tests/test_shadow_run_previous_state.py tests/test_shadow_run_pi_pulse_guard.py tests/test_multi_sensor_regelpfad.py tests/test_publishing_notbetrieb_versand.py tests/test_pi_manual_intervention.py tests/test_emergency_state.py tests/test_api.py"
 
 [cosmic-ray.distributor]
 name = "local"

@@ -154,7 +154,7 @@ test('Rücknahme: andere 409 (bereits zurückgenommen), 403, Sitzung, Netzwerk -
   assert.equal(classifyRevertError(new Error('boom')).kind, 'message');
 });
 
-import { describeBucket, formatHeat, formatRange, formatResolution, formatSetback, periodMs } from '../src/lib/history/format.ts';
+import { describeBucket, formatHeat, formatRange, formatResolution, formatSetbackRange, periodMs } from '../src/lib/history/format.ts';
 
 test('formatRange: gleiche Grenzen einmal, verschiedene als Spanne, ohne Float-Rundung', () => {
   assert.equal(formatRange('20.50', '20.5'), '20,5 °C');
@@ -163,11 +163,11 @@ test('formatRange: gleiche Grenzen einmal, verschiedene als Spanne, ohne Float-R
   assert.equal(formatRange('19.999', '19.999'), '19,999 °C');
 });
 
-test('formatSetback: unbekannt (null) ist nicht „keine“ (0)', () => {
-  assert.equal(formatSetback(null), 'unbekannt');
-  assert.equal(formatSetback('0'), 'keine');
-  assert.equal(formatSetback('0.0'), 'keine');
-  assert.equal(formatSetback('1.5'), '1,5 K');
+test('formatSetbackRange: unbekannt (null) ist nicht „keine“ (0), Spanne nur bei Wechsel', () => {
+  assert.equal(formatSetbackRange(null, null), 'unbekannt');
+  assert.equal(formatSetbackRange('0', '0.0'), 'keine');
+  assert.equal(formatSetbackRange('1.5', '1.50'), '1,5 K');
+  assert.equal(formatSetbackRange('0.5', '3.0'), '0,5 bis 3,0 K');
 });
 
 test('formatHeat, formatResolution, periodMs', () => {

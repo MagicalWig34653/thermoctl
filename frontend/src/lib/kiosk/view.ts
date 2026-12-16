@@ -21,7 +21,6 @@ export const KIOSK_VIEWS: readonly { id: KioskView; label: string; hint: string 
 
 export const VIEW_STORAGE_KEY = 'thermoctl.kiosk.ansicht';
 /** Wie am Alt-Kiosk: „ab 600 px die Tafel“, `max-width: 599.98px` ist das Panel. */
-export const PANEL_QUERY = '(max-width: 599.98px)';
 export const PANEL_MAX_WIDTH = 599.98;
 export const RETURN_MS = 45_000;
 

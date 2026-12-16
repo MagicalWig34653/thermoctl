@@ -11,6 +11,32 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Empfänger der Störungsmeldungen in der Oberfläche:** „System & Betrieb → Meldungen“ setzt, ändert und löscht
+  Webhook-Adresse und Token; beide werden nie wieder vollständig angezeigt. **Beim Upgrade:** Nichts zu tun.
+  `THERMOCTL_NOTIFY_WEBHOOK(_TOKEN)` bzw. die Add-on-Optionen `notify_webhook(_token)` sind jetzt nur noch der
+  Startwert; sobald in der Oberfläche gespeichert oder gelöscht wurde, gilt das dort Gespeicherte. Die Werte liegen
+  dann in der Datenbank (und in deren Backup). Neue Migration (zwei Spalten, nur ergänzend).
+- **MQTT-Befehle bei belegter Datenbank:** Ein Befehl (Home Assistant, Matter-Bridge), der auf eine gerade belegte
+  Datenbank trifft, wird einmal wiederholt statt verworfen. Gleiches doppelt angelegt gibt auch unter SQLite den
+  Hinweis „gleichzeitig geändert“ statt eines Serverfehlers.
+- **Erstinstallation:** Die nach Anleitung ausgefüllte `.env.example` startet wieder (vorher 12 Fehler, weil
+  Kommentare als Werte ankamen). Eine ältere `.env` mit Zeilen wie `NAME=   # Kommentar` hat dasselbe Problem.
+
+## 0.34.0 — 2026-12-13
+
+- **Gerätekarte am Handy, Startansicht:** Die Karte liegt ganz im ersten Bildschirm, Suche und Legende stehen
+  hinter „Mehr“, der Bedienhinweis unter der Karte. Fühler- und Raumspalte stehen ganz im Bild, die dritte Spalte
+  erreicht man per Wischen; gemerkte Positionen stehen auf Handy und PC an derselben Stelle.
+- **Gerätekarte, Treffflächen am Touch:** „Einklappen“, Verschiebegriff und Verbindungslinien sind in jedem
+  Maßstab mindestens 24 px groß, Anschlusspunkte ab 45 %; verkleinert vergrößert ein Antippen zuerst. Wischen auf
+  einer Linie verschiebt die Karte.
+- **Bediengeräte, „Nicht belegt“:** Ohne gespeicherten Kanal steht die Verwendung auf „Nicht belegt“; Speichern
+  bleibt gesperrt, bis eine Verwendung gewählt ist, und darunter steht, was fehlt. An einem gespeicherten Kanal
+  entfernt „Nicht belegt“ plus „Speichern“ die Belegung (mit Rückfrage).
+- **Wochenplan am Handy:** „Neue Zeit anlegen“ steht direkt unter dem Wochenraster.
+- **Gesperrte Knöpfe lesbar:** Deaktivierte Primärknöpfe haben mindestens 4,5:1 Kontrast.
+- **Beim Upgrade:** Eine leere Markierungsmigration kennzeichnet diese Freigabe; am Schema ändert sich nichts.
+
 ---
 
 ## 0.33.0 — 2026-12-12

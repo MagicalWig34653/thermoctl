@@ -43,7 +43,6 @@ from thermoctl.db.models.dashboard import DashboardTemplate
 from thermoctl.db.models.identity import AccessGroup, GroupPermission, User, UserAccessGroup
 from thermoctl.db.models.lookup import Permission
 from thermoctl.db.models.oauth import OAuthClient
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.passkey import UserPasskey
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.administration import (
@@ -78,6 +77,7 @@ from thermoctl.domain.kiosk import KioskError, issue_kiosk_token, kiosk_scope
 from thermoctl.domain.oauth import revoke_access_token as revoke_oauth_access_token
 from thermoctl.domain.passkey import PasskeyError, remove_passkey
 from thermoctl.domain.principal import Principal
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.token_presets import PRESETS, preset_grants
 from thermoctl.domain.ui_profile import WebUiProfile, parse_profile
 from thermoctl.web.shared.login import TooManyAttempts, reset_failures, throttled_attempt
@@ -1165,7 +1165,7 @@ def list_kiosk_tokens(
     tokens = session.scalars(
         select(ApiToken).where(ApiToken.is_kiosk.is_(True)).order_by(ApiToken.name)
     ).all()
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     return KioskTokensOut(
         tokens=[_kiosk_out(session, t, names) for t in tokens],
         timezone=settings.timezone if settings is not None else "UTC",

@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 564" font-family="Helvetica, Arial, sans-serif" font-size="13">
   <rect width="900" height="520" fill="#ffffff"/>
   <defs>
     <marker id="pf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
     </marker>
   </defs>
-  <text x="20" y="30" font-size="17" font-weight="bold" fill="#222">Pilotaufbau (5.12.2026): Panels im WLAN des Dongle Max, Zigbee über Ethernet</text>
+  <text x="20" y="30" font-size="17" font-weight="bold" fill="#222">Pilotaufbau (Stand 13.12.2026): Panels im WLAN des Dongle Max, Zigbee über Ethernet</text>
 
   <!-- Wand-Panels -->
   <rect x="20" y="70" width="170" height="120" rx="10" fill="#fdf1e6" stroke="#b5651d" stroke-width="2"/>
@@ -20,7 +20,8 @@
   <text x="244" y="118" text-anchor="middle" font-size="11" fill="#b5651d">Dongle-WLAN</text>
   <text x="244" y="150" text-anchor="middle" font-size="11" fill="#b5651d">2,4 GHz, Klasse B,</text>
   <text x="244" y="164" text-anchor="middle" font-size="11" fill="#b5651d">ein Passwort</text>
-  <text x="244" y="178" text-anchor="middle" font-size="11" fill="#b5651d">Ziel 172.20/16</text>
+  <rect x="170" y="196" width="124" height="20" rx="4" fill="#fff3b0" stroke="#b5651d"/>
+  <text x="232" y="210" text-anchor="middle" font-size="12" font-weight="bold" fill="#7a3f00">NEU: Ziel 172.20/28</text>
 
   <!-- Dongle -->
   <rect x="300" y="60" width="230" height="200" rx="12" fill="#f4f6f8" stroke="#6b7680" stroke-width="2"/>
@@ -83,4 +84,6 @@
   <text x="20" y="350" font-size="12" fill="#333">Panel-Netz nur bei Routing (M4).</text>
   <text x="20" y="490" font-size="12" fill="#333">Kommt LTE später dazu, läuft es am M.2-Steckplatz des Carriers. Der Ethernet-Anschluss des Carriers ist mit dem Dongle belegt;</text>
   <text x="20" y="508" font-size="12" fill="#333">Servicezugang vor Ort über USB-C und serielle Konsole, bei Bedarf USB-Ethernet-Adapter des Technikers.</text>
+  <rect x="10" y="520" width="880" height="34" rx="6" fill="#fff3b0" stroke="#b5651d"/>
+  <text x="20" y="541" font-size="12" font-weight="bold" fill="#7a3f00">Hier prüfen (gelb = neu seit 5.12.2026): Das Netz für die Wand-Panels ist jetzt 172.20.0.0/28 (vorher /16), Stand 13.12.</text>
 </svg>

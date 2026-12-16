@@ -2,7 +2,7 @@
 
 Planungsstand 5.12.2026, **Fassung 3b** nach der dritten Abnahme (ersetzt Fassung 3; geändert: jedes Bild mit „Hier prüfen“-Zeile und Legende, Bild „abgelehnt“ als Frostschutz, Sperre in Aus und Notbetrieb als Abweichung vom Kiosk beschrieben, Seite „Wand-Panels“ in Handygröße. Fassung 3 änderte gegenüber Fassung 2: Kontrast „Neu koppeln“, Tasterprüfung auf der Bestellliste, Betriebsart im Raumbild sichtbar (Aus, Notbetrieb), klarer Satz bei „Zu viele Eingaben“, Erststart mit Hotspot-Passwort am Bildschirm, nächste Schaltung am 480er-Raumbild, eigenes Bild der Seite „Wand-Panels“, Web-Bluetooth-Vermerk mit Quelle). Karte C9797F38. **Nur Konzept:** kein Code, nichts bestellt, nichts eingebaut. Preise sind Listen- oder Straßenpreise vom Recherchetag, mit Quelle, und vor einer Beschaffung neu zu prüfen.
 
-Dieses Konzept ist die **Vertiefung von Weg 1 („MQTT für ESP32-Panels“)** aus dem [Wand-Panel-Konzept, Fassung 4b](https://github.com/MagicalWig34653/thermoctl/blob/t3/wandtablet-steuerungskonzept/docs/konzept-wandtablet.md) (Karte 5E4E7658) und benutzt das Panel-Netz aus dem [Dongle-Max-Abschnitt des Gateway-Konzepts](https://github.com/MagicalWig34653/thermoctl/blob/docs/dongle-max-konzept/docs/konzept-hardware.md) (Karte 71B7A377). Beide liegen noch im Review und sind nicht auf `main`. Was dort entschieden oder vorgeschlagen ist, gilt hier unverändert und wird nur verwiesen: Panel-WLAN des Dongle Max als Variante (e), USB-WLAN-Stick als Rückfall (a), Klasse-B-Adressen, TLS am Panel-Listener, Messungen M1 bis M10 und Labortests L1 bis L8. Neu in diesem Konzept sind:
+Dieses Konzept ist die **Vertiefung von Weg 1 („MQTT für ESP32-Panels“)** aus dem [Wand-Panel-Konzept](konzept-wandtablet.md) (Karte 5E4E7658) und benutzt das Panel-Netz aus dem [Dongle-Max-Konzept](konzept-dongle-max.md) (Karte 71B7A377), das auch den Messplan enthält. Beide liegen auf `main`; das Panel-Netz ist seit dem 13.12.2026 `172.20.0.0/28`. Was dort entschieden oder vorgeschlagen ist, gilt hier unverändert und wird nur verwiesen: Panel-WLAN des Dongle Max als Variante (e), USB-WLAN-Stick als Rückfall (a), Klasse-B-Adressen, TLS am Panel-Listener, Messungen M1 bis M10 und Labortests L1 bis L8. Neu in diesem Konzept sind:
 
 1. die Abwägung **(A) Panel über Home Assistant** gegen **(B) Panel direkt an thermoctl**,
 2. die **MQTT-Panel-Schnittstelle** im Einzelnen (Topics, Nutzlast, Rechte, Grenzen, Offline-Verhalten, Abgleich mit dem Kiosk-Token),
@@ -350,7 +350,7 @@ Ein 15-W-Netzteil reicht laut Pilotmessung E1 für mehrere Panels; bis dahin gil
 
 ### WLAN-Einbindung in die Netzvarianten (a) bis (e)
 
-| Variante (Fassung 4b / Gateway-Konzept) | Folge für ESP32-Panels |
+| Variante (Fassung 4b / Dongle-Max-Konzept) | Folge für ESP32-Panels |
 | --- | --- |
 | **(e) Dongle-AP**, Empfehlung | Panels ins 2,4-GHz-WLAN des Dongle Max, ein Passwort je Wohnung; S3 und P4 (C6) funken auf 2,4 GHz und passen. Erreichbar am Gateway nur `172.16.0.1`: MQTT-Listener (8883, TLS) und Kiosk-Port (8443) mit `/panel-api/pair` und `/panel-firmware/…`. Bei NAT im Dongle (M4) gehen alle Verbindungen vom Panel aus; genau so ist diese Schnittstelle gebaut (Panel abonniert, holt Updates selbst). |
 | **(a) USB-WLAN-Stick am Gateway**, Rückfall | Panels in dessen WPA3-Netz mit Schlüssel je Gerät; ESP-IDF kann WPA3-SAE als Client. Schnittstelle unverändert, Adresse des Gateways im Stick-Netz statt `172.16.0.1`, deshalb steht die Adresse in den Laufzeitwerten, nicht im Abbild. |
@@ -380,7 +380,7 @@ Wechselkurs für die Umrechnung grob 1 USD ≈ 0,86 €; vor einer Bestellung ne
 
 ### Messplan für ein bis zwei Geräte
 
-Vorbedingung wie in Fassung 4b: **M4, M5 und M6 bestanden** (Gateway-Messplan). L1, L2 und L6 aus Fassung 4b laufen hier mit dem P4-Panel statt dem NSPanel; sie werden nicht wiederholt beschrieben. Neu für dieses Konzept:
+Vorbedingung wie in Fassung 4b: **M4, M5 und M6 bestanden** ([Messplan im Dongle-Konzept](konzept-dongle-max.md)). L1, L2 und L6 aus Fassung 4b laufen hier mit dem P4-Panel statt dem NSPanel; sie werden nicht wiederholt beschrieben. Neu für dieses Konzept:
 
 | Nr. | Was | Aufbau | Erfolgskriterium | Gerät | Wo |
 | --- | --- | --- | --- | --- | --- |
@@ -435,4 +435,4 @@ Abgerufen am 5.12.2026.
 - ESPHome Updates: [Managed Updates via HTTP Request](https://esphome.io/components/update/http_request/), [OTA über HTTP Request](https://esphome.io/components/ota/http_request/), [OTA-Übersicht](https://esphome.io/components/ota/index.html)
 - Mosquitto: [Dynamic Security](https://mosquitto.org/documentation/dynamic-security/) (Musterrechte mit `%u`/`%c`), [ACL-Datei](https://mosquitto.org/documentation/plugins/acl-file/)
 - Strom: [Mean Well HDR-15-24 bei Bürklin](https://www.buerklin.com/en/Power-supply-24-VDC-630-mA-15-W-HDR-15-24/p/62C1514) (25,69 € netto), [Raspberry Pi 15 W USB-C bei iFixit](https://www.ifixit.com/en-eu/products/raspberry-pi-15w-usb-c-power-supply) (8,95 €), [The Pi Hut](https://thepihut.com/collections/raspberry-pi/products/raspberry-pi-psu-eu)
-- Im Repository: [mqtt.md](mqtt.md), [`domain/kiosk.py`](../thermoctl/domain/kiosk.py), [`domain/modes.py`](../thermoctl/domain/modes.py), `thermoctl/web/kiosk_api.py` (`setpoint-step`), [entscheidungen.md](entscheidungen.md); Wand-Panel-Konzept Fassung 4b (Branch `t3/wandtablet-steuerungskonzept`), Dongle-Max-Abschnitt (Branch `docs/dongle-max-konzept`)
+- Im Repository: [mqtt.md](mqtt.md), [`domain/kiosk.py`](../thermoctl/domain/kiosk.py), [`domain/modes.py`](../thermoctl/domain/modes.py), `thermoctl/web/kiosk_api.py` (`setpoint-step`), [entscheidungen.md](entscheidungen.md); [Wand-Panel-Konzept](konzept-wandtablet.md), [Dongle-Max-Konzept](konzept-dongle-max.md) (beide auf `main`)

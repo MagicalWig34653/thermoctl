@@ -8,7 +8,6 @@ from thermoctl.domain.token_presets import (
     READ_ONLY,
     READ_WRITE,
     TENANT,
-    preset_permissions,
 )
 
 ALL_CODES = {code for code, _description, _zone_scoped in PERMISSIONS}
@@ -45,18 +44,6 @@ def test_dangerous_permissions_are_in_no_preset(forbidden: str) -> None:
 def test_every_preset_permission_exists_as_a_real_permission() -> None:
     for name, codes in PRESETS.items():
         assert codes <= ALL_CODES, f"{name}: unbekannt {sorted(codes - ALL_CODES)}"
-
-
-def test_preset_permissions_returns_plant_wide_grants_sorted() -> None:
-    grants = preset_permissions("read_only")
-    assert grants == [("audit.read", None), ("device.read", None), ("zone.read", None)]
-    assert {code for code, _ in preset_permissions("read_write")} == READ_WRITE
-    assert all(zone_id is None for _code, zone_id in preset_permissions("read_write"))
-
-
-def test_an_unknown_preset_raises_key_error() -> None:
-    with pytest.raises(KeyError):
-        preset_permissions("admin")
 
 
 def test_control_disarm_is_a_plant_wide_permission_in_the_list() -> None:

@@ -7,6 +7,7 @@ Brücke setzt dagegen eine befristete Übersteuerung. Beides muss nebeneinander 
 
 import contextlib
 import logging
+import sqlite3
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -17,7 +18,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from tests.helpers import create_mode, create_settings, create_zone, operating_mode, source
+from tests.helpers import (
+    create_mode,
+    create_settings,
+    create_zone,
+    operating_mode,
+    source,
+    zone_contract_topics,
+)
 from tests.test_publishing import Mitschrift
 from thermoctl import app as app_module
 from thermoctl.app import _execute_command, _process_mqtt_message
@@ -26,7 +34,7 @@ from thermoctl.db.base import utcnow
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.zone import Zone, ZoneSetpoint
-from thermoctl.domain.mqtt_topics import alle_topics, command_topics
+from thermoctl.domain.mqtt_topics import command_topics
 from thermoctl.integrations.mqtt.commands import CommandError, split_topic
 from thermoctl.integrations.mqtt.publication import discovery_payload, zone_discovery
 
@@ -71,7 +79,7 @@ def test_an_unusable_temporary_setpoint_is_refused_by_the_parser(
 def test_the_topic_belongs_to_the_command_tree_and_the_contract() -> None:
     topic = command_topics(17, "haus_nord").temporary_setpoint
     assert topic == "haus_nord/zones/17/command/temporary_setpoint"
-    assert topic in alle_topics(17, "haus_nord")
+    assert topic in zone_contract_topics(17, "haus_nord")
 
 
 def test_home_assistant_discovery_keeps_using_the_setpoint_topic() -> None:
@@ -339,6 +347,8 @@ def _plain_scope(monkeypatch: pytest.MonkeyPatch) -> None:
         yield factory()  # type: ignore[operator,misc]
 
     monkeypatch.setattr(app_module, "session_scope", scope)
+    # Der zweite Versuch rollt sonst ebenso zurück, um die Schreibsperre zu nehmen.
+    monkeypatch.setattr(app_module, "restart_for_writing", lambda _session: None)
 
 
 @pytest.mark.anyio
@@ -401,6 +411,47 @@ async def test_another_database_error_is_not_repeated(
         raise _operational_error(2013)
 
     monkeypatch.setattr(app_module, "_execute_command", broken)
+
+    with pytest.raises(OperationalError):
+        await _process_mqtt_message(
+            _app(session, Mitschrift()), ENVIRONMENT,
+            f"thermoctl/zones/{zone.id}/command/temporary_setpoint", b"23.5",
+        )
+    assert len(calls) == 1
+
+
+@pytest.mark.anyio
+async def test_a_busy_database_while_reporting_does_not_run_the_command_again(
+    session: Session, monkeypatch: pytest.MonkeyPatch, _plain_scope: None
+) -> None:
+    """The command is committed by then; repeating it would apply it twice."""
+    zone = _zone_with_schedule_all_day(session)
+
+    async def busy(*_a: object, **_k: object) -> int:
+        raise OperationalError("SELECT ...", {}, sqlite3.OperationalError("database is locked"))
+
+    monkeypatch.setattr(app_module, "_send_zone_state", busy)
+
+    await _process_mqtt_message(
+        _app(session, Mitschrift()), ENVIRONMENT,
+        f"thermoctl/zones/{zone.id}/command/temporary_setpoint", b"23.5",
+    )
+
+    assert len(_overrides(session, zone)) == 1
+
+
+@pytest.mark.anyio
+async def test_another_database_error_while_reporting_is_not_swallowed(
+    session: Session, monkeypatch: pytest.MonkeyPatch, _plain_scope: None
+) -> None:
+    zone = _zone_with_schedule_all_day(session)
+    calls: list[int] = []
+
+    async def broken(*_a: object, **_k: object) -> int:
+        calls.append(1)
+        raise _operational_error(2013)
+
+    monkeypatch.setattr(app_module, "_send_zone_state", broken)
 
     with pytest.raises(OperationalError):
         await _process_mqtt_message(

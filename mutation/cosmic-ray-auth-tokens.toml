@@ -7,7 +7,9 @@
 module-path = "thermoctl/domain/credentials/tokens.py"
 timeout = 20.0
 excluded-modules = []
-test-command = ".venv/bin/python -m pytest --no-cov tests/test_tokens.py tests/test_kiosk.py tests/test_api.py tests/test_authz.py"
+# Ohne gebaute Oberfläche scheitern Tests mit 503 schon am unveränderten Code, dann
+# gälte jeder Mutant als getötet. Deshalb ohne sie (Marker needs_frontend).
+test-command = ".venv/bin/python -m pytest --no-cov -m 'not needs_frontend' tests/test_tokens.py tests/test_kiosk.py tests/test_api.py tests/test_authz.py"
 [cosmic-ray.distributor]
 name = "local"
 [cosmic-ray.distributor.local]

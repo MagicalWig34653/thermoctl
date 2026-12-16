@@ -1,7 +1,5 @@
 from dataclasses import dataclass
 
-from thermoctl.domain.credentials.passwords import PasswordTooShort
-
 
 # Deliberately NOT `frozen=True`: Python attaches its traceback to an exception when
 # it's raised, and a frozen dataclass refuses exactly that. The bug only surfaces once
@@ -14,10 +12,3 @@ class FormError(Exception):
 
     field: str
     notice: str
-
-
-def password_form_error(
-    errors: PasswordTooShort, field: str = "password"
-) -> FormError:
-    """Attributes a too-short password to the password field of the given form."""
-    return FormError(field=field, notice=str(errors))

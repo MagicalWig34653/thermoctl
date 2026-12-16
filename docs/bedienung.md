@@ -139,7 +139,7 @@ gilt bis zum nächsten Schaltpunkt. Darüber steht eine Vorschau der nächsten 2
   Minuten, mit Umschalt 5; hoch/runter auf den Vor- bzw. Folgetag), Alt + Pfeile ändern Ende
   bzw. Beginn, Enter oder Leertaste öffnen den Inspektor, Rücktaste oder Entf löschen den
   Block, Strg/Cmd + Z nimmt zurück, mit Umschalt wird wiederholt.
-- **Ohne Zeiger oder Touch:** das Formular „Neue Zeit anlegen“ unter der Vorschau legt einen
+- **Ohne Zeiger oder Touch:** der Knopf „Neue Zeit anlegen“ direkt unter dem Plan führt zum Formular unter der Vorschau; es legt einen
   Schaltpunkt (Tag, Uhrzeit, Modus) oder einen Zeitraum innerhalb eines Tages an. Per
   Tastatur lassen sich Blöcke verschieben und kürzen; eine neue Zeit entsteht dort über
   dieses Formular.
@@ -255,6 +255,10 @@ Raum** legt pro Raum die Temperaturfühler fest (beliebig viele; die Raumtempera
 Mittelwert der verwertbaren, ein Thermostat taugt nicht als Fühler), ordnet Geräte zu (per Auswahlfeld) und
 tauscht ein Gerät aus; dort steht auch die Tastenzuordnung.
 
+Zigbee-Geräte erkennt thermoctl an ihrer IEEE-Adresse: Umbenennen in Zigbee2MQTT behält Raum, Kanäle und
+Verlauf. Einträge, die nicht mehr in der Geräteliste stehen (etwa Doppeleinträge aus früheren Versionen), tragen
+unter **Geräte** einen Hinweis mit dem nächsten Schritt; zusammengeführt wird nichts von selbst.
+
 ![Geräteliste mit Suchfeld und Karten je Gerät, Auffälliges zuerst](bilder/anlage-geraete.png)
 
 ### Gerätekarte, Datenfluss und Anlagenbild
@@ -270,6 +274,13 @@ Gestrichelt ist, was fehlt. Ob gerade wirklich geschrieben wird oder nur im Troc
 entschieden, zeigt die Seite nicht. Das **Anlagenbild** gruppiert die Geräte je Raum und
 nennt Geräte ohne Raum. Auf schmalen Bildschirmen stehen Messen, Raum und Aktor
 untereinander.
+
+Am Handy vergrößert das Antippen eines Anschlusspunkts in der Übersicht zuerst die Karte; verbunden wird
+im vergrößerten Zustand. Die Karte reicht dort bis zum unteren Rand des ersten Bildschirms; Suche,
+Legende, Einklappen, Anordnung und „technische Werte“ stehen hinter „Mehr“. Nach „Einpassen“ oder „Verkleinern“ sind die Anschlusspunkte
+klein; ein Antippen vergrößert dann zuerst. Eine Linie tippt man an, um sie
+zu trennen (die Auswahl erscheint unter der Karte), Wischen verschiebt die Karte auch auf einer Linie. Wer
+lieber nicht in der Karte arbeitet, verbindet unter „Liste“.
 
 ![Gerätekarte mit Raumfühlern links, Räumen in der Mitte und Heizkreisen rechts, verbunden durch Linien](bilder/anlage-geraetekarte.png)
 

@@ -593,6 +593,8 @@ async def test_the_display_value_is_sent_with_the_remote_display_switched_on(
     assert recorder.messages == [
         ("zigbee2mqtt/eink-bad/set", {"remote_temperature": 21.4, "remote_sensors_state": "enable"}, False)
     ]
+    # Der Schalter steht vor dem Wert: Zigbee2MQTT arbeitet die Schlüssel der Reihe nach ab.
+    assert list(recorder.messages[0][1]) == ["remote_sensors_state", "remote_temperature"]
     # Unverändert: nichts erneut.
     await _send_controller_channels(session, recorder, state, "zigbee2mqtt", JETZT)
     assert len(recorder.messages) == 1

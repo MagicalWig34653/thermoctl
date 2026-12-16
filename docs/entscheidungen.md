@@ -2,6 +2,191 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-15 · Drei weitere nur von Tests benutzte Funktionen gelöscht (Karte D2460053)
+
+Entscheidung: `schedule.time_of_day_in_minutes`, `schema_state.database_state` und `glossary.load_glossary` sind
+gelöscht, nicht nach `tests/` verschoben: Ihre Tests prüften nur sie selbst. Der Test auf die leere Datenbankdatei
+prüft jetzt `database_heads`.
+Grund: Keine Aufrufer in Paket, `migrations/`, `tools/`, `docker/`, `mutation/` und Frontend; die Eingaben kommen
+als Minutenzahl, das Glossar lädt `default_glossary`.
+
+## 2026-12-15 · Raumsuche: eine Regel in der Domäne, die Fehler bleiben je Adapter (Karte C9DB756B)
+
+Entscheidung: `domain/authz.visible_zone(session, principal, zone_id, code)` liefert den Raum oder `None`; REST
+(404 „Zone nicht gefunden“), Weboberfläche und Wandtablett (404 „Raum nicht gefunden.“) und MCP (`LookupError`)
+behalten ihre Antworten. `ui_api_rooms.visible_zone_or_404` ist öffentlich, weil drei Module sie importieren.
+Ersetzt den Satz im Eintrag vom 14.12., MCP habe eine eigene Suche: Nur die Fehlerübersetzung ist dort eigen.
+Grund: Dieselbe Regel stand in sechs Modulen (auch Wandtablett, Geräte und Problemmeldungen, nicht nur REST/UI/MCP).
+
+## 2026-12-15 · Einstellungszeile: ein Zugriff, das Fehlerverhalten bleibt beim Aufrufer (Karte 22EC600B)
+
+Entscheidung: `domain/setting_row.read_setting` liefert die Zeile oder `None`, `lock_setting` sperrt sie; niemand
+sonst fragt `Setting` selbst ab (`tests/test_one_setting_access.py`). Was bei fehlender Zeile gilt (503,
+`PolicyError`, `ControlError`, Vorgabewert, `assert`), bleibt je Aufrufer. Die beiden gleichen 503-Helfer der
+Weboberfläche sind `ui_api_rooms.require_setting`. Angelegt wird die Zeile weiter nur von `setup.py`.
+Grund: 54 eigene Zugriffe; eine gemeinsame Fehlerklasse hätte sichtbare Antworten geändert.
+
+## 2026-12-15 · Pflege-Runde: nur Befunde, keine Umsetzung
+
+Entscheidung: `docs/pflege-2026-12-15.md` hält drei Aufräumkarten fest (Einstellungszeile, Raum-Sichtbarkeit, drei
+Nur-Test-Namen); der Branch `k7/sqlite-profil-4caa4342` bringt nur die STATUS-Zeile, sie ist übernommen.
+Grund: Pflege-Takt, nur lesen und planen; Umsetzung je Karte als eigener Auftrag.
+
+## 2026-12-14 · Altsystem-Leser und nur von Tests benutzte Namen entfernt (Karte A54CB744)
+
+Entscheidung: `domain/legacy_data.py` (Leser für den alten Nachtstunden-Blob) und `domain/legacy_system.py` (Leser
+für die alten MQTT-Topics) sind gelöscht, ebenso `control_probe.REJECTIONS`, `web.forms.password_form_error`,
+`mqtt_topics.alle_topics`, `token_presets.preset_permissions`, `sensor_failure_policy.read_zone_policy` (mit
+`ZonePolicy`) und `read_backup_offset`. Was Tests davon als Hilfe brauchten (`alle_topics`, `preset_permissions`,
+Ausgleich lesen), steht jetzt in `tests/helpers.py`. Die Sichtbarkeitsprüfung für Räume gibt es in der Weboberfläche
+nur noch als `ui_api_rooms._visible_zone`; die Zeitplan-Schnittstelle benutzt sie (vorher eine zweite Kopie
+`_visible`). `mcp/server.py` hat eine eigene `_visible_zone` mit MCP-Fehlern und bleibt.
+Grund: Das Altsystem ist abgelöst; außerhalb von `tests/` importiert nichts diese Namen (geprüft: Paket,
+`matter-bridge/`, `tools/`, `docker/`, `mutation/`, Add-on-Repository). Vor dem Löschen ein Test, der ihr Fehlen und
+die einzige Sichtbarkeitsprüfung festhält (`tests/test_keine_toten_pfade.py`). Die Wiederherstellung steht in Git.
+
+## 2026-12-14 · Zigbee-Geräte: Identität ist die IEEE-Adresse, `external_id` bleibt der Name (Karte AFB93230)
+
+Entscheidung: Neue Spalte `device.ieee_address`; `external_id` bleibt der aktuelle Z2M-Name (das Topic) und folgt
+dem Umbenennen. Gehört der Name inzwischen anderer bekannter Hardware, wird die alte Zeile auf `~<id>~<name>`
+beiseitegestellt statt zusammengeführt. Neue Hardware unter demselben Namen (alte nicht mehr in der Liste) behält
+wie bisher die Zuordnung. Zusammengelegt wird nur, wenn die zweite Zeile nirgends zugeordnet ist: die Zeile, die
+eine Zustandsmeldung vor der neuen Liste angelegt hat, oder das Zurückbenennen auf den alten Namen.
+Grund: Ein Ersetzen von `external_id` durch die Adresse bräche die N−1-Regel (die Vorversion sucht nach dem Namen),
+und Befehle dürfen nie an andere Hardware gehen.
+
+## 2026-12-14 · Stromunterbrechungstest: ein Werkzeug mit Bestätigungsdatei, nichts am Profil (Karte 4CAA4342)
+
+Entscheidung: Profil, `quick_check` und `integrity_check` bleiben, wie am 4.12. entschieden (kein zweites Profil,
+kein Schalter). Für die ≥ 50 echten Stromunterbrechungen am Muster gibt es `tools/stromunterbrechung_pruefung.py`
+und `docs/stromunterbrechung-abnahme.md`, nicht ausgeführt. Der Schreiber trägt jede bestätigte Stapelnummer
+nach dem Commit mit `fsync` in eine eigene Datei ein, die Prüfung verlangt jeden eingetragenen Stapel vollständig
+in der Datenbank; die Prüfung liest `synchronous` und `journal_mode` von der echten Verbindung zurück.
+Grund: Die Ausgabe des Schreibers (wie im SIGKILL-Test) geht mit dem Strom verloren, der Nachweis „bestätigt, also
+vorhanden“ braucht eine Quelle, die selbst den Stromzug übersteht. Das Werkzeug liegt unter `tools/`, nicht im
+Paket: Es wird einmal am Muster gebraucht und soll nicht ins Abbild. Der SIGKILL-Test bleibt für die Suite, das
+Werkzeug ersetzt ihn nicht.
+Nachtrag nach Gegenlesen: Eine Runde zählt nur, wenn seit der vorigen neue Stapel bestätigt wurden (sonst
+ergäben 50 Aufrufe ohne Stromzug „bestanden“); die Datei liegt auf demselben Modul wie die Datenbank, deshalb gibt es
+zusätzlich die Stapelnummer am Host (`--extern-hoechster-stapel`) als Zeugen außerhalb des Geräts.
+
+## 2026-12-14 · Empfänger der Meldungen: Datenbank, Umgebung nur als Startwert (Karte 2EDD88FC)
+
+Entscheidung: `setting.notify_webhook(_token)`; NULL = nie gesetzt (Umgebung gilt), leer = gelöscht. Einzige Stelle
+ist `domain/fault_notice.with_recipient`, durch die Versand und Anzeige gehen. Eine neue Adresse verwirft den Token.
+Anzeige nur gekürzt (`_masked`, wie „Schnittstellen“) und nur mit `setting.manage`.
+Hat der Server eine Vorgabe, sagt die Seite, ob sie gilt oder hier übergangen wurde (`recipient_source`). Verworfen: Kopie der Umgebung in
+die Datenbank beim Start (braucht einen Merker, damit Gelöschtes gelöscht bleibt); Verschlüsselung in der Datenbank
+(neue Abhängigkeit, der Schlüssel läge daneben).
+Grund: Meldungen ohne Serverzugriff einrichten; ein Weg statt zwei; der alte Token soll nie an eine neue Adresse gehen.
+
+## 2026-12-14 · Raumsuche und Raumfilter bleiben weg (Karte A8AB08B8)
+
+Entscheidung: `FILTERS`/`filterRooms` und die übrigen Exporte ohne Aufrufer im Frontend sind gelöscht. Reine
+Testhilfen stehen in den Testdateien, nicht in `frontend/src`.
+Grund: Rewrite-Parität verlangt keine Suche: Die alten Jinja-Seiten (`start.html`, `tenant_start.html`,
+`zones.html`) hatten keine. Die SPA hatte sie nur kurz (`d4423932` bis `31f92ea2`, seit dem Dashboard ohne
+Oberfläche). Soll sie zurück, ist das eine neue Funktion mit eigener Karte.
+
+## 2026-12-14 · „Datenbank belegt“ wird an genau einer Stelle erkannt (Karte 1D0465F8)
+
+Entscheidung: `domain/administration.is_collision` ist die einzige Regel; kein anderes Modul nennt MariaDB-Nummern
+oder SQLite-Sperr-Codes (`tests/test_one_collision_rule.py`). Sie umfasst SQLite BUSY/LOCKED samt erweiterter Codes
+und eine gerade vergebene Kennung (PRIMARYKEY/UNIQUE, Gegenstück zu 1062) -- auch für die Verwaltung, die darauf
+unter SQLite jetzt 409 statt 500 antwortet. Zeitplan (`_lock_zone`) wertet damit jede Kollision als
+Versionskonflikt, nicht nur 1020. Ein MQTT-Befehl wird bei jeder Kollision einmal wiederholt, auf SQLite mit
+Schreibsperre vorab (wie beim Sollwert, 6.12.), und vor der Zustandsmeldung festgeschrieben.
+Grund: Fünf eigene Listen liefen auseinander; ein MQTT-Befehl ging bei „database is locked“ oder 1213 verloren.
+
+## 2026-12-14 · Gelöschte Räume bei Home Assistant: Gedächtnis ist das Audit-Protokoll (Karte 7B171141)
+
+Entscheidung: Der Regelzyklus meldet jede Zone ab, die laut Audit-Protokoll (`zone`/`delete`) oder
+Prozessgedächtnis gelöscht ist, und gilt sie erst als erledigt, wenn alle Nachrichten hinausgingen. Verworfen:
+eigene Tabelle (Migration für dasselbe Wissen), Senden direkt beim Löschen (zweiter Sendeweg, dasselbe
+Nachhol-Problem), Aufräumen per Abo auf `homeassistant/#`.
+Grund: Das Protokoll wird nie gekürzt, Zonen-Kennungen werden nie neu vergeben.
+
+## 2026-12-14 · CI-Artefakt `frontend-app`: 1 Tag Aufbewahrung (Pflege f-9614e764)
+
+Entscheidung: `retention-days: 1`, ohne `continue-on-error`, weil spätere Jobs desselben Laufs das Artefakt laden.
+Grund: Der Actions-Speicher war voll; ohne Angabe bleibt ein Artefakt 90 Tage liegen.
+
+## 2026-12-14 · `.env.example`: nur Pflichtzeilen aktiv (Karte 57DC2EC8)
+
+Entscheidung: In `.env.example` sind nur `THERMOCTL_DATABASE_URL` und `THERMOCTL_SECRET_KEY` aktiv (leer, zum
+Ausfüllen). Jede andere Einstellung steht auskommentiert, Erklärungen in eigener Zeile. Kein Code, der leere oder
+kommentarartige Werte in `Settings()` wegfiltert.
+Grund: Docker Compose macht aus `NAME=   # Kommentar` den Wert „# Kommentar“; die Vorgaben stehen im Code und
+brauchen keine aktive Zeile. Ein Filter würde echte Werte mit `#` (Passwörter) gefährden.
+
+## 2026-12-14 · Kiosk-Browsertests: 30 s Obergrenze für `expect`
+
+Entscheidung (Karte B1DFEEDE): `browser_tests/test_kiosk.py` hebt `expect` je Modul von 5 s auf 30 s und setzt
+danach zurück. Verworfen: Einzelwerte an jedem Warten (der nächste Test vergisst sie), Retries, Skips.
+Grund: Nach dem Kappen-Fix vom 13.12. blieb das Warten auf die erste Antwort bei 5 s; bei 7 s Verzögerung rot.
+
+## 2026-12-13 · Gerätekarte am Handy: Ausnahme von 24 px nur für Anschlüsse im verkleinerten Zustand (Karte 361BEAD1)
+
+Entscheidung (Brain, Nachforderung der Abnahme f-cbddf5c3): Verkleinert (unter 45 %, nach „Einpassen“ oder
+„Verkleinern“) dürfen Anschlusspunkte am Touch unter 24 px liegen (gemessen 19,2 px bei 36 %, 10,7 px bei
+20 %), weil ein Antippen dort erst vergrößert und nichts verbindet; „Liste“ ist die Alternative. „Einklappen“,
+Griff und Linien sind in jedem Maßstab mindestens 24 px groß. Ihre Flächen überdecken sich verkleinert;
+Anschlüsse liegen oben, und ein Wisch auf einem Griff verschiebt dort die Karte statt der Kachel.
+Grund: Mitwachsende Anschlüsse würden sich vollständig überlappen; das Antippen zum Vergrößern ist sicher.
+
+## 2026-12-13 · Verweise auf das überholte Hardware-Konzept nur markiert (Karte 5EEFBAB1)
+
+Entscheidung: Verweise führen auf das Wohnungs-Gateway-Konzept in thermoctl-fleet. Wo `konzept-hardware.md`
+als Quelle stehen bleibt (Speicher, Mobilfunk, Historie), steht „überholt seit 4.12.2026“ dabei. Die ESP32-PDF
+wird aus dem Markdown neu erzeugt, relative Links zeigen auf `main` statt auf lokale Pfade.
+Grund: Die PDF vom 5.12. nannte Beilagen als „nicht auf main“ und verlinkte einen gelöschten Branch.
+
+## 2026-12-13 · Gerätekarte am Handy: Zeichenfläche im ersten Bildschirm, nicht der ganze Inhalt (Karte 361BEAD1)
+
+Entscheidung: Unter 640 px reicht die Zeichenfläche bis zum unteren Bildschirmrand (Oberkante wird
+gemessen, mindestens 320 px hoch); Suche und Legende stehen zusätzlich hinter „Mehr“. „Passt in den ersten
+Bildschirm“ meint die Fläche: Der Inhalt bleibt ab 45 % lesbar und wird gewischt, „Einpassen“ zeigt alles.
+Am Touch wählt ein Antippen auf einer Linie, ein Wischen verschiebt (Größen: Eintrag oben). 44 px sind nicht erreichbar, ohne Nachbarzeilen zu überdecken.
+Grund: Alles auf einmal einzupassen wurde schon verworfen (Maßstab ca. 0,3, Karte 174EAAEE).
+
+## 2026-12-13 · Dongle-Max-Konzept auf `main`: Panel-Netz `/28`, Routing für ICMP belegt (Karten 71B7A377, 5EEFBAB1)
+
+Entscheidung: Das Konzept (`konzept-dongle-max.md`, vorher nur auf dem Branch `docs/dongle-max-konzept`, PR #17
+geschlossen) liegt auf `main`. Strecke Gateway–Dongle `172.16.0.0/16`, Panel-Netz Ziel `172.20.0.0/28` (Linos
+Vorgabe vom 5.12. abends), Technikerfenster `T.2` für den Dongle und `T.16/28` für die Panels. Routing vom AP ist für
+ICMP gesehen; Messung M4 prüft nur noch TCP (MQTT, HTTP) und die Firewall des Gateways.
+Grund: Wand-Panel-Konzept und Fleet-Spezifikation 19.3 verwiesen auf einen Messplan, den es nur auf einem Branch gab,
+und führten das Panel-Netz noch als `/16`. Das alte Hardware-Konzept bleibt als überholt stehen und wird nicht mehr
+ergänzt. Offen: WireGuard am Dongle direkt an Fleet (Option) gegen das Technikerfenster abwägen.
+
+## 2026-12-13 · Anschlusspunkte am Touch: erst vergrößern, dann verbinden (Karte 361BEAD1)
+
+Entscheidung: Am Touch haben Anschlüsse auf dem Bildschirm mindestens 24 px (`portHitSize`); mit der Maus
+bleiben die Flächen zeilenhoch (sonst träfe ein Klick verkleinert den Nachbarn, bei 70 % also 22 px). Liegen die Zeilen enger
+(Maßstab unter 75 %), vergrößert ein Antippen mit Finger oder Stift nur und verbindet nicht; die
+Vergrößerung wird nicht gespeichert. Seltene Werkzeuge stehen am Handy hinter „Mehr“. Verworfen: höhere
+Zeilen auf schmalen Bildschirmen (gemerkte Positionen gelten für Handy und PC und würden sich
+überdecken) und eine Startansicht mit 75 % (die Raumspalte wäre abgeschnitten, Karte 174EAAEE).
+Grund: Bei 45 % sind die Zeilen 14 px hoch; größere Flächen allein würden einander überlappen.
+
+## 2026-12-12 · Ohne ADDON_TOKEN wird „Add-on mitziehen“ rot
+
+Entscheidung (Karte DCF8D59D): Ein scharfer Lauf ohne das Secret endet mit Fehler und nennt den Handweg;
+ersetzt „warnt, grüner Lauf“ aus dem Eintrag vom 6.12. Trockenläufe bleiben grün.
+Grund: Eine Freigabe ist erst fertig, wenn das Add-on dieselbe Version hat; die grüne Warnung wurde übersehen.
+
+## 2026-12-13 · Versionsstand 0.34.0
+
+Entscheidung: Minor-Sprung auf 0.34.0, leere Markierungsmigration `c4e7a19f3b62`, sonst kein neuer Mechanismus.
+`ROLLBACK_BASE_REVISION` bleibt bis zur Veröffentlichung `a7d3f1c9b5e2` (Head von v0.33.0).
+Grund: Muster wie 0.33.0; `docker.yml` hielte den Tag ohne eigenen Alembic-Head an.
+
+## 2026-12-13 · Kiosk-Offline-Browsertests
+
+Entscheidung (Karte B1DFEEDE): Verbindung erst kappen, wenn die erste Ansicht steht (`_go_offline`); keine Retries
+oder Skips, keine Änderung am Kiosk.
+Grund: Ohne erste Antwort zeigt der Kiosk zu Recht „Keine Daten“; der Fehler lag im Test.
+
 ## 2026-12-12 · Add-on-CHANGELOG nennt jede übersprungene Version
 
 Entscheidung (Karte BFDDFB23): `tools/addon_nachziehen.py` legt neben dem Abschnitt der Zielversion je einen
@@ -298,7 +483,7 @@ andere Verbindungen warten; Auswirkung auf alle Endpunkte nicht abgesehen) und e
 Entscheidung (Karte BFDDFB23): `addon.yml` im Hauptrepo öffnet nach erfolgreichem `Docker`-Lauf
 (`workflow_run`) einen **Pull-Request** im Add-on-Repository, keinen Direkt-Commit. Zugang: Secret
 `ADDON_TOKEN`, ein feingranularer Token, **nur** für `MagicalWig34653/thermoctl-addon`, nur
-Contents + Pull requests (Lesen/Schreiben). Fehlt es, warnt der Lauf (grüner Lauf, deutliche Anmerkung).
+Contents + Pull requests (Lesen/Schreiben). Fehlt es: siehe Eintrag vom 12.12. (roter Lauf).
 Grund: `GITHUB_TOKEN` gilt nur im eigenen Repo. Ein Deploy-Key wäre noch enger, kann aber keine
 Pull-Requests öffnen und zwänge zum Direkt-Push auf `main`; die Hinweise für Betreiber (Pflicht laut
 CLAUDE.md) kann kein Skript schreiben, also braucht es die Durchsicht. Verworfen: Zieh-Modell

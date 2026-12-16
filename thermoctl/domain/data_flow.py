@@ -38,7 +38,6 @@ from thermoctl.db.models.device import (
     ZoneTemperatureSource,
 )
 from thermoctl.db.models.lookup import DeviceCapability, DeviceRole, Integration
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.device_payloads import (
     THERMOSTAT_MIN_SETPOINT_C,
@@ -48,6 +47,7 @@ from thermoctl.domain.device_payloads import (
 from thermoctl.domain.number_text import temperature_text
 from thermoctl.domain.schedule import resolved_setpoint
 from thermoctl.domain.self_regulating import SETPOINT_PROPERTY, temperature_property_name
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.thermostat_mode import (
     MODE_LABELS,
     switches,
@@ -232,7 +232,7 @@ def build_data_flow(session: Session, zone: Zone, now: datetime) -> DataFlowGrap
         nodes.append(FlowNode("sensor", NODE_MISSING, "Keine Messquelle"))
 
     detail = None
-    if session.get(Setting, 1) is not None:
+    if read_setting(session) is not None:
         resolved = resolved_setpoint(session, zone, now)
         detail = f"{temperature_text(resolved.temperature_c)}: {resolved.reason}"
     nodes.append(

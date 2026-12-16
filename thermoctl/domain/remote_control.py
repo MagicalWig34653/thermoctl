@@ -35,7 +35,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.sensor_failure import ZoneSensorFailureState
 from thermoctl.db.models.zone import SetpointMode, Zone
@@ -50,6 +49,7 @@ from thermoctl.domain.schedule import (
     running_override,
     temperature_for_mode,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.time import schedule_clock
 
 log = logging.getLogger(__name__)
@@ -109,7 +109,7 @@ def set_temporary_setpoint(
     """
     refuse_if_locked(session, zone)
     temperature = check_temperature(temperature)
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     if settings is None:
         raise RemoteControlError("Die Einrichtung ist unvollständig.")
 
@@ -225,7 +225,7 @@ def boost(
     Refuses a locked zone (`adjustment_lock`): nothing would come of it.
     """
     refuse_if_locked(session, zone)
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     if settings is None:
         raise RemoteControlError("Die Einrichtung ist unvollständig.")
 

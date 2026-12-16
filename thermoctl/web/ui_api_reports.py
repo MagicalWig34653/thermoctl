@@ -67,6 +67,7 @@ from thermoctl.domain.change_log import (
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.schedule import ScheduleError
 from thermoctl.domain.sensor_failure_policy import PolicyError
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.statistics import (
     DEFAULT_ASSUMED_RELAY_LIFETIME_OPERATIONS,
     PERIODS,
@@ -84,8 +85,8 @@ from thermoctl.web.ui_api_rooms import (
     _actor,
     _iso,
     _RoomsRoute,
-    _visible_zone,
     pi_reset_out,
+    visible_zone_or_404,
 )
 
 router = APIRouter(
@@ -148,7 +149,7 @@ def _page(value: str) -> int:
 
 
 def _timezone(session: Session) -> tuple[str, Setting | None]:
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     return (settings.timezone if settings is not None else "UTC"), settings
 
 
@@ -235,7 +236,7 @@ def _history(
     end: str,
     resolution: int | None,
 ) -> tuple[HistoryOut, history_report.HistoryReport]:
-    zone = _visible_zone(session, principal, zone_id)
+    zone = visible_zone_or_404(session, principal, zone_id)
     timezone_name, settings = _timezone(session)
     try:
         report = history_report.history_report(
@@ -421,7 +422,7 @@ class HeatingTimeOut(BaseModel):
 
 def _selected_zones(session: Session, principal: Principal, zone_id: int | None) -> list[Zone]:
     if zone_id is not None:
-        return [_visible_zone(session, principal, zone_id)]
+        return [visible_zone_or_404(session, principal, zone_id)]
     return visible_zones(session, principal, "zone.read")
 
 

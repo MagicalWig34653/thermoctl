@@ -29,12 +29,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from thermoctl.db.models.identity import User
-from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone
 from thermoctl.domain.fault_notice import NOTICE_KIND_TENANT_REPORT, FaultNotice
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.schedule import resolved_setpoint
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.time import age_in_words, local_time
 
 #: Die vier Fälle, die ein Mieter ohne technische Kenntnis auseinanderhalten kann.
@@ -122,7 +122,7 @@ def build_report(
     if kind_code not in labels:
         raise DomainError("kind", "Bitte eine Problemart auswählen.")
 
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     timezone_name = settings.timezone if settings is not None else "UTC"
     state = session.scalars(
         select(ZoneState).where(ZoneState.zone_id == zone.id)

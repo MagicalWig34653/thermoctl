@@ -2,10 +2,23 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   FOOT_H, HEAD_H, NODE_W, ROW_H, anchors, autoLayout, bounds, clampZoom, columnOf, curvePath, fitView,
-  matchesSearch, nodeHeight, nodeRects, pathEnds, portCenter, resolvePlacement, toScreen, toWorld,
+  matchesSearch, nodeHeight, nodeRects, portCenter, resolvePlacement, toWorld,
   visiblePorts, zoomAround,
 } from '../src/lib/devices/geometry.ts';
 import { sensor, valve, zone } from './devices-fixture.ts';
+
+/** Anfang und Ende eines Pfads aus `curvePath`. */
+function pathEnds(d: string) {
+  const m = /^M(-?[\d.]+),(-?[\d.]+) C-?[\d.]+,-?[\d.]+ -?[\d.]+,-?[\d.]+ (-?[\d.]+),(-?[\d.]+)$/.exec(d);
+  if (!m) return null;
+  return { start: { x: Number(m[1]), y: Number(m[2]) }, end: { x: Number(m[3]), y: Number(m[4]) } };
+}
+
+/** Weltpunkt → Pixel im Container, die Umkehrung von `toWorld`. */
+const toScreen = (view: { x: number; y: number; k: number }, p: { x: number; y: number }) => ({
+  x: view.x + p.x * view.k,
+  y: view.y + p.y * view.k,
+});
 
 test('Portmitte: Ausgang rechte, Eingang linke Kante, Zeilenmitte', () => {
   const o = { x: 100, y: 40 };
@@ -174,4 +187,14 @@ test('gemerkte Positionen überlappen nie, auch zwischen Handy und PC (Abnahme f
   }
   // Ohne Gemerktes bleibt die automatische Anordnung unverändert.
   assert.deepEqual(g.resolvePlacement(wide, {}, height), wide);
+});
+
+test('Anschlusspunkte: Trefferfläche mindestens 24 px auf dem Bildschirm (Karte 361BEAD1)', async () => {
+  const { PORT_SIZE, ROW_H, TAP_ZOOM, portHitSize } = await import('../src/lib/devices/geometry.ts');
+  for (const k of [0.45, 0.55, 0.7, 0.75, 1, 2]) assert.ok(portHitSize(k) * k >= 24 - 1e-9, `k=${k}`);
+  assert.equal(portHitSize(1), PORT_SIZE);
+  // Weiter herausgezoomt wächst die Fläche nicht endlos.
+  assert.equal(portHitSize(0.2), portHitSize(0.45));
+  // Ab TAP_ZOOM liegen die Zeilen mindestens 24 px auseinander: nichts überlappt.
+  assert.ok(ROW_H * TAP_ZOOM >= 24);
 });

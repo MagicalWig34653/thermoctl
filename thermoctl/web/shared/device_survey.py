@@ -23,6 +23,7 @@ from thermoctl.domain.device_survey import (
     findings,
     liveness,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.services.meross_discovery import INTEGRATION_CODE as MEROSS_INTEGRATION_CODE
 
 
@@ -58,7 +59,7 @@ def build_device_survey(session: Session) -> tuple[list[DeviceSurvey], Setting |
     ):
         zones[device_id].add(display_name)
 
-    defaults = session.get(Setting, 1)
+    defaults = read_setting(session)
     silent_after = (
         defaults.default_sensor_timeout_seconds
         if defaults is not None

@@ -15,6 +15,7 @@ those rules are the actual reason for this module:
 """
 
 import logging
+import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
@@ -77,7 +78,12 @@ _SAVEPOINT_GONE = 1305
 # (SQLITE_BUSY_SNAPSHOT, WAL mode): its view is stale, so waiting (`busy_timeout`) cannot help.
 # The same text comes when the write lock stays taken for longer than `busy_timeout`. Both
 # mean "someone else was writing", nothing of this transaction is left, trying again is right.
+# Its extended codes carry the reason in the low byte, a taken key is the pendant of 1062.
 _SQLITE_BUSY_MESSAGES = ("database is locked", "database table is locked")
+_SQLITE_BUSY_CODES = (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+_SQLITE_KEY_TAKEN_CODES = (
+    sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY, sqlite3.SQLITE_CONSTRAINT_UNIQUE,
+)
 
 _COLLISION_MESSAGE = (
     "Gleichzeitig hat jemand anderes etwas an der Verwaltung geändert. "
@@ -90,9 +96,15 @@ log = logging.getLogger(__name__)
 def is_collision(exc: DBAPIError) -> bool:
     """Whether this database error is the aftermath of a concurrent change (see above).
 
-    Public for the places that cannot answer "try again" with a 409 -- the login, the
-    resolving of a session cookie -- and decide for themselves what a collision means there.
+    The one rule for "the database was busy, trying again is right" -- MariaDB and SQLite.
+    No other module names an error code (`tests/test_one_collision_rule.py`). What a
+    collision means -- 409, a second attempt, a shrug -- each caller decides itself.
     """
+    sqlite_code = getattr(exc.orig, "sqlite_errorcode", None)
+    if sqlite_code is not None and (
+        sqlite_code & 0xFF in _SQLITE_BUSY_CODES or sqlite_code in _SQLITE_KEY_TAKEN_CODES
+    ):
+        return True
     args = exc.orig.args if exc.orig is not None else ()
     if not args:
         return False

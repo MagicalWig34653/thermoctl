@@ -23,7 +23,9 @@ module-path = "thermoctl/domain/schedule.py"
 # Kopie des Repositorys pro Teillauf.
 timeout = 300.0
 excluded-modules = []
-test-command = ".venv/bin/python -m pytest --no-cov -x -q -p no:cacheprovider tests/test_ui_api_schedule.py tests/test_ui_api_schedule_blocks.py tests/test_domain_schedule.py tests/test_schedule_views.py tests/test_domain_race.py tests/test_remote_control.py tests/test_schedule_plan_clock.py tests/test_schedule_real_time.py"
+# Ohne gebaute Oberfläche scheitern Tests mit 503 schon am unveränderten Code, dann
+# gälte jeder Mutant als getötet. Deshalb ohne sie (Marker needs_frontend).
+test-command = ".venv/bin/python -m pytest --no-cov -m 'not needs_frontend' -x -q -p no:cacheprovider tests/test_ui_api_schedule.py tests/test_ui_api_schedule_blocks.py tests/test_domain_schedule.py tests/test_schedule_views.py tests/test_domain_race.py tests/test_remote_control.py tests/test_schedule_plan_clock.py tests/test_schedule_real_time.py"
 
 [cosmic-ray.distributor]
 name = "local"

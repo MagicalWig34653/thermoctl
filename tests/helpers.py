@@ -5,6 +5,7 @@ introduces new entities adds its own creation function here.
 """
 
 from collections.abc import Sequence
+from dataclasses import astuple
 from datetime import datetime
 from decimal import Decimal
 
@@ -16,7 +17,7 @@ from sqlalchemy.orm import Session
 from starlette.routing import BaseRoute
 
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission
-from thermoctl.db.models.device import Device, ZoneTemperatureSource
+from thermoctl.db.models.device import Device, ZoneDevice, ZoneTemperatureSource
 from thermoctl.db.models.identity import AccessGroup, GroupPermission, User, UserAccessGroup
 from thermoctl.db.models.lookup import (
     COMMAND_OUTCOMES,
@@ -38,6 +39,13 @@ from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.sensor_failure import SensorFailureProfile
 from thermoctl.db.models.state import DeviceCommand, ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
+from thermoctl.domain.mqtt_topics import (
+    command_topics,
+    fault_notice_topics,
+    states_topics,
+    window_alarm_topics,
+)
+from thermoctl.domain.token_presets import PRESETS
 from thermoctl.domain.ui_profile import WebUiProfile
 
 # A violated CHECK constraint arrives as a different exception depending on the
@@ -523,3 +531,25 @@ def seed_switch_command(
     session.add(entry)
     session.flush()
     return entry
+
+
+def zone_contract_topics(zone_id: int, prefix: str = "thermoctl") -> tuple[str, ...]:
+    """Alle zonenbezogenen MQTT-Themen -- die Vertragsprüfung der Tests."""
+    return (
+        *astuple(states_topics(zone_id, prefix)),
+        *astuple(command_topics(zone_id, prefix)),
+        *astuple(fault_notice_topics(zone_id, prefix)),
+        *astuple(window_alarm_topics(zone_id, prefix)),
+    )
+
+
+def preset_grants_plantwide(name: str) -> list[tuple[str, None]]:
+    """Die Rechte eines Presets als anlagenweite `(Code, None)`-Paare, sortiert."""
+    return [(code, None) for code in sorted(PRESETS[name])]
+
+
+def stored_backup_offset(session: Session, assignment_id: int) -> Decimal:
+    """Der gespeicherte Temperaturausgleich einer Zuordnung (0, wenn keiner gesetzt ist)."""
+    value = session.get(ZoneDevice, assignment_id)
+    assert value is not None
+    return value.temperature_backup_offset_k or Decimal("0")

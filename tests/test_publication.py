@@ -7,11 +7,11 @@ from typing import Any
 import pytest
 from aiomqtt import Topic
 
+from tests.helpers import zone_contract_topics
 from thermoctl.domain import mqtt_topics
 from thermoctl.domain.mqtt_topics import (
     CommandTopics,
     StateTopics,
-    alle_topics,
     availability_topic,
     command_topics,
     fault_notice_topics,
@@ -24,7 +24,6 @@ from thermoctl.integrations.mqtt.publication import (
     DiscoveryMessage,
     discovery_config_topic,
     discovery_payload,
-    discovery_removal,
     fault_notice_discovery,
     outdoor_discovery,
     window_alarm_discovery,
@@ -79,7 +78,7 @@ def test_discovery_config_topic_is_unique_per_instance_and_zone() -> None:
 def test_a_zone_name_with_an_umlaut_does_not_end_up_in_the_topic() -> None:
     name = _zone_name()
     assert name == "Über Küche"
-    topics = alle_topics(17, "haus_nord")
+    topics = zone_contract_topics(17, "haus_nord")
     assert all(name not in topic for topic in topics)
     assert all(not ({"+", "#", "\0"} & set(topic)) for topic in topics)
 
@@ -147,12 +146,11 @@ def test_one_device_per_zone_under_the_service() -> None:
     assert first["device"]["via_device"] == second["device"]["via_device"]
 
 
-def test_removal_uses_the_same_config_topic_and_an_empty_payload() -> None:
+def test_the_climate_config_topic_carries_prefix_and_zone_id() -> None:
     message = zone_discovery(17, _zone_name(), prefix="haus_nord")
     assert message == DiscoveryMessage(
         "homeassistant/climate/haus_nord_zone_17/config", message.payload
     )
-    assert discovery_removal(17, "haus_nord") == DiscoveryMessage(message.topic, "")
 
 
 def test_sensor_fault_is_a_persistent_problem_entity_for_automations() -> None:

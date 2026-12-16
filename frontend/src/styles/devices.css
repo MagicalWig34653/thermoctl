@@ -40,6 +40,34 @@
   -webkit-user-select: none;
   cursor: grab;
 }
+/* Handy: Die ganze Zeichenfläche liegt im ersten Bildschirm; `--dm-top` misst die Komponente. */
+@media (max-width: 639px) {
+  .dm-surface {
+    /* 3.75rem: der Hinweis unter der Karte (3rem) samt Abständen. */
+    height: clamp(300px, calc(100dvh - var(--dm-top, 280px) - 3.75rem), 800px);
+  }
+  /* Der Hinweis steht unter der Karte, nicht über ihren letzten Zeilen. Feste Höhe: Beim Wechsel
+     des Texts darf sich nichts unter dem Finger bewegen. Meldungen schweben weiter darüber. */
+  .dm-frame .dm-hud {
+    position: static;
+    margin-top: 4px;
+  }
+  .dm-frame .dm-hud-status {
+    align-self: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    column-gap: 0.25em;
+    height: 3rem;
+    overflow: hidden;
+  }
+  .dm-frame .dm-hud-notice {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: calc(3rem + 12px);
+  }
+}
 .dm-surface[data-panning='true'] {
   cursor: grabbing;
 }
@@ -88,8 +116,10 @@
   pointer-events: stroke;
   cursor: pointer;
 }
-.dm-wire-hit:focus-visible {
+.dm-wire-hit:focus {
   outline: none;
+}
+.dm-wire-hit:focus-visible {
   stroke: color-mix(in srgb, var(--ring) 55%, transparent);
 }
 .dm-kind-temperature { --dm-c: var(--dm-kind-temperature); }
@@ -232,9 +262,39 @@
   color: var(--muted-foreground);
   font-style: italic;
 }
+/* Größere Trefferfläche nur für den Finger: Dort vergrößert ein Antippen in der Übersicht erst.
+   Die Maus verbindet sofort, ihre Flächen dürfen die Nachbarzeile nicht überdecken. */
+@media (pointer: coarse) {
+  .dm-world {
+    --dm-port-size: var(--dm-port-hit);
+  }
+  /* Linien, Griff und „Einklappen“ sind in jedem Maßstab auf dem Bildschirm mindestens 24 px groß.
+     Griff und „Einklappen“ wachsen nach oben, nicht in die erste Anschlusszeile. */
+  .dm-world .dm-wire-hit {
+    stroke-width: var(--dm-chrome-hit);
+  }
+  /* Wo sich die Flächen verkleinert überdecken, gewinnt der Anschluss: Sein Antippen vergrößert nur. */
+  .dm-world .dm-port {
+    z-index: 1;
+  }
+  .dm-world .dm-grip,
+  .dm-world .dm-collapse {
+    align-self: flex-start;
+    height: max(calc(var(--dm-head-h) - 8px), var(--dm-chrome-hit));
+    margin-top: calc(var(--dm-head-h) - 8px - max(calc(var(--dm-head-h) - 8px), var(--dm-chrome-hit)));
+  }
+  .dm-world .dm-grip {
+    justify-content: flex-end;
+    padding-bottom: 2px;
+  }
+  .dm-world .dm-collapse {
+    flex-basis: max(44px, var(--dm-chrome-hit));
+  }
+}
 .dm-port {
   position: absolute;
-  top: 0;
+  /* Mitte bleibt die Zeilenmitte, auch wenn die Fläche beim Herauszoomen wächst. */
+  top: calc((var(--dm-row-h) - var(--dm-port-size)) / 2);
   box-sizing: border-box;
   width: var(--dm-port-size);
   height: var(--dm-port-size);
@@ -328,6 +388,9 @@
 
 /* Meldungen und Hinweise liegen über der Fläche und verschieben das Layout nie: Während eines
    Ziehens darf sich nichts unter dem Zeiger bewegen. */
+.dm-frame {
+  position: relative;
+}
 .dm-hud {
   position: absolute;
   left: 8px;

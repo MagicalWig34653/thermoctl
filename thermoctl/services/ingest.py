@@ -5,10 +5,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from thermoctl.db.models.device import (
+    ControllerBinding,
+    ControllerChannel,
     Device,
     DeviceCapabilityLink,
     DeviceProperty,
@@ -30,6 +32,7 @@ from thermoctl.domain.measurement_clock import not_in_future
 from thermoctl.domain.outdoor import outdoor_reading
 from thermoctl.domain.reading import Reading, readings_from_payload
 from thermoctl.domain.room_temperature import RoomTemperature, SensorInput, room_temperature
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.wall_controller import execute_action
 from thermoctl.domain.wall_controller_channels import apply_read_channels
 from thermoctl.domain.window_alarm import window_alarm_state
@@ -96,6 +99,112 @@ def _device(session: Session, name: str, received_at: datetime, device_prefix: s
     return device
 
 
+def _identified_device(
+    session: Session,
+    name: str,
+    address: str,
+    present: set[str],
+    received_at: datetime,
+    device_prefix: str,
+) -> Device:
+    """The row of this hardware, carried over to the name it has now.
+
+    `external_id` is the topic commands go to, so it must never point at other
+    hardware: a row whose name now belongs to another known device is moved out of
+    the way (`~<id>~<name>`), not merged and not commanded.
+    """
+    integration = _integration(session)
+    external_id = namespaced_device_id(device_prefix, name)
+    origin = (
+        Device.integration_id == integration.id,
+        Device.is_external_zigbee == bool(device_prefix),
+    )
+    holder = session.scalar(select(Device).where(*origin, Device.external_id == external_id))
+    known = session.scalar(
+        select(Device).where(*origin, Device.ieee_address == address).order_by(Device.id).limit(1)
+    )
+    # The hardware of the name's current row is not in the list any more (or unknown).
+    holder_gone = holder is not None and (
+        holder.ieee_address is None or holder.ieee_address not in present
+    )
+    if known is None:
+        if holder is not None and holder_gone:
+            # First sighting after the update, or replaced hardware under the same name.
+            holder.ieee_address = address
+            return holder
+        if holder is not None:
+            _move_aside(session, holder)
+        device = _device(session, name, received_at, device_prefix)
+        device.ieee_address = address
+        return device
+    if holder is not None and holder is not known:
+        stub = holder.ieee_address is None and holder.model is None
+        if stub and not _described(session, holder.id) and not _configured(
+            session, holder.id
+        ):
+            # A state message under the new name arrived before the device list.
+            _absorb(session, known, holder)
+        elif holder_gone and _configured(session, holder.id) and not _configured(session, known.id):
+            # Someone gave the hardware back the name of the configured entry.
+            _absorb(session, holder, known)
+            holder.ieee_address = address
+            return holder
+        else:
+            _move_aside(session, holder)
+    if known.external_id != external_id:
+        log.info(
+            "Zigbee-Gerät umbenannt", extra={"geraet": name, "vorher": known.display_name}
+        )
+        known.external_id = external_id
+        session.flush()
+    return known
+
+
+def _move_aside(session: Session, device: Device) -> None:
+    device.external_id = f"~{device.id}~{device.external_id}"[: Device.external_id.type.length]
+    session.flush()
+
+
+def _described(session: Session, device_id: int) -> bool:
+    """Whether a device list has ever described this row (a state message never does)."""
+    return any(
+        session.scalar(select(model.device_id).where(model.device_id == device_id).limit(1))
+        for model in (DeviceProperty, DeviceCapabilityLink)
+    )
+
+
+def _configured(session: Session, device_id: int) -> bool:
+    """Whether someone has assigned this device to anything."""
+    return any(
+        session.scalar(select(column).where(column == device_id).limit(1))
+        for column in (
+            ZoneDevice.device_id,
+            ZoneTemperatureSource.device_id,
+            ControllerChannel.device_id,
+            ControllerChannel.source_device_id,
+            ControllerBinding.device_id,
+        )
+    )
+
+
+def _absorb(session: Session, keep: Device, drop: Device) -> None:
+    """Removes an unconfigured second row of the same hardware, keeping its history."""
+    session.execute(
+        update(Measurement).where(Measurement.device_id == drop.id).values(device_id=keep.id)
+    )
+    _delete_description(session, drop.id)
+    session.execute(delete(DeviceHealth).where(DeviceHealth.device_id == drop.id))
+    session.delete(drop)
+    session.flush()
+
+
+def _delete_description(session: Session, device_id: int) -> None:
+    session.execute(delete(DeviceCapabilityLink).where(DeviceCapabilityLink.device_id == device_id))
+    old_ids = select(DeviceProperty.id).where(DeviceProperty.device_id == device_id)
+    session.execute(delete(DevicePropertyValue).where(DevicePropertyValue.property_id.in_(old_ids)))
+    session.execute(delete(DeviceProperty).where(DeviceProperty.device_id == device_id))
+
+
 def _process_device_list(
     session: Session,
     payload: bytes,
@@ -113,10 +222,13 @@ def _process_device_list(
         capability.code: capability for capability in session.scalars(select(DeviceCapability))
     }
     unknown_ones: set[str] = set()
+    # From the whole list, not only the selected names: a renamed device is still there.
+    present = {description.address for description in descriptions if description.address}
     for description in descriptions:
         if device_names is None or description.name in device_names:
             _save_description(
-                session, description, received_at, capabilities, unknown_ones, device_prefix,
+                session, description, present, received_at, capabilities, unknown_ones,
+                device_prefix,
             )
     for code in sorted(unknown_ones):
         log.warning(
@@ -128,12 +240,18 @@ def _process_device_list(
 def _save_description(
     session: Session,
     description: DeviceDescription,
+    present: set[str],
     received_at: datetime,
     capabilities: dict[str, DeviceCapability],
     unknown_ones: set[str],
     device_prefix: str,
 ) -> None:
-    device = _device(session, description.name, received_at, device_prefix)
+    if description.address is None:  # a group has no hardware address
+        device = _device(session, description.name, received_at, device_prefix)
+    else:
+        device = _identified_device(
+            session, description.name, description.address, present, received_at, device_prefix,
+        )
     device.display_name = _device_display_name(description.name, device_prefix)
     device.model = description.model
     device.is_group = description.ist_group
@@ -143,16 +261,13 @@ def _save_description(
         # During ingest itself the value is already set (_geraet).
         device.first_seen_at = received_at
 
-    session.execute(delete(DeviceCapabilityLink).where(DeviceCapabilityLink.device_id == device.id))
+    _delete_description(session, device.id)
     for code in description.capabilities:
         capability = capabilities.get(code)
         if capability is None:
             unknown_ones.add(code)
             continue
         session.add(DeviceCapabilityLink(device_id=device.id, capability_id=capability.id))
-    old_ids = select(DeviceProperty.id).where(DeviceProperty.device_id == device.id)
-    session.execute(delete(DevicePropertyValue).where(DevicePropertyValue.property_id.in_(old_ids)))
-    session.execute(delete(DeviceProperty).where(DeviceProperty.device_id == device.id))
     for property_description in description.properties:
         property_model = DeviceProperty(
             device_id=device.id,
@@ -524,7 +639,7 @@ def advance_zone_state(session: Session, now: datetime) -> None:
         select(DeviceRole).where(DeviceRole.code == "window_contact")
     )
     status_ids = {status.code: status.id for status in session.scalars(select(SensorStatus))}
-    setting_row = session.get(Setting, 1)
+    setting_row = read_setting(session)
     assert setting_row is not None, "setting-Zeile fehlt — Einrichtung unvollständig"
     # Computed once per cycle, not once per zone: there is exactly one outside for
     # the whole plant, and `window_alarm_state` below needs the same reading for

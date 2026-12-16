@@ -41,18 +41,6 @@ REJECT_NO_DECISION = "keine_entscheidung"
 REJECT_ALREADY_ON = "bereits_an"
 REJECT_MINIMUM_DURATION = "mindestdauer"
 
-REJECTIONS = (
-    REJECT_DRY_RUN,
-    REJECT_UNKNOWN_OUTPUT,
-    REJECT_BUSY,
-    REJECT_PAUSE,
-    REJECT_EMERGENCY,
-    REJECT_NO_DECISION,
-    REJECT_ALREADY_ON,
-    REJECT_MINIMUM_DURATION,
-)
-
-
 @dataclass(frozen=True)
 class AdmissionSituation:
     """Everything the decision to start a probe looks at.

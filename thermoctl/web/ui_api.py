@@ -19,11 +19,11 @@ from sqlalchemy.orm import Session
 
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
-from thermoctl.db.models.operations import Setting
 from thermoctl.domain.administration import ConcurrentChange, serialized_change
 from thermoctl.domain.authz import has_permission, visible_zones
 from thermoctl.domain.credentials.sessions import COOKIE_NAME, resolve_session, revoke_session
 from thermoctl.domain.principal import Principal
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.web.navigation import visible_navigation
 from thermoctl.web.shared.login import ERROR_MESSAGE, attempt_login, set_session_cookies
 from thermoctl.web.urls import cookie_path, safe_return_to
@@ -77,7 +77,7 @@ def bootstrap(
 ) -> BootstrapOut:
     """Wer ist angemeldet, was sieht diese Person. Ohne Sitzung 401 (JSON, keine
     Weiterleitung), damit die Oberfläche selbst zur Anmeldung führen kann."""
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     return BootstrapOut(
         user_id=principal.user_id,
         ui_profile=principal.ui_profile.value,

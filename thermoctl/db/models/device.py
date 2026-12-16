@@ -41,6 +41,10 @@ class Device(Base):
     is_external_zigbee: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
+    # Zigbee only: the hardware address. `external_id` stays the current Zigbee2MQTT
+    # name (the MQTT topic) and follows a rename; this column says which row it is.
+    # Not unique: rows from before the column existed have none.
+    ieee_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
     display_name: Mapped[str] = mapped_column(String(128), nullable=False)
     model: Mapped[str | None] = mapped_column(String(128), nullable=True)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

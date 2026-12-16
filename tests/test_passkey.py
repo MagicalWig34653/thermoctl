@@ -296,6 +296,7 @@ def test_a_nonsensical_login_is_refused_uniformly(
         assert response.json()["notice"] == "Die Anmeldung war nicht erfolgreich."
 
 
+@pytest.mark.needs_frontend
 def test_logging_in_through_the_http_route(
     client: TestClient, session: Session, mit_passkeys: None
 ) -> None:

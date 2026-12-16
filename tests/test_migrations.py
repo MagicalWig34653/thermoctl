@@ -1288,11 +1288,14 @@ def test_sensor_failure_upgrade_preserves_installation(
     # `b7e2d4a1c9f3` (Kanalart `sensor_humidity`, nur eine Lookup-Zeile), dann
     # `c4d8e2f6a1b3` (PI-Impulsschutz, eine Zonenspalte), dann `f2a6c9d4e8b1`
     # (leere Markierung der Freigabe 0.32.0), dann `a7d3f1c9b5e2`
-    # (leere Markierung der Freigabe 0.33.0). Every time the
+    # (leere Markierung der Freigabe 0.33.0), dann `c4e7a19f3b62`
+    # (leere Markierung der Freigabe 0.34.0), dann `b8d2f4a6c1e9`
+    # (Empfänger der Meldungen in der Oberfläche), dann `e1b7c93a5d20`
+    # (IEEE-Adresse der Zigbee-Geräte). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["a7d3f1c9b5e2"]
+    assert scripts.get_heads() == ["e1b7c93a5d20"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr

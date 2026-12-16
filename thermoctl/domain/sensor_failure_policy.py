@@ -18,6 +18,7 @@ from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.sensor_failure import SensorFailureCurvePoint, SensorFailureProfile
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.setting_row import read_setting
 
 Source = Literal["Zone", "Anlage", "Vorgabe"]
 
@@ -63,13 +64,6 @@ class Defaults:
 
 
 @dataclass(frozen=True)
-class ZonePolicy:
-    enabled: bool
-    profile_id: int | None
-    emergency_setpoint_c: Decimal | None
-
-
-@dataclass(frozen=True)
 class EffectivePolicy:
     profile: Profile
     profile_source: Source
@@ -80,7 +74,7 @@ class EffectivePolicy:
 
 
 def _settings(session: Session) -> Setting:
-    row = session.get(Setting, 1)
+    row = read_setting(session)
     if row is None:
         raise PolicyError("setting", "Anlageneinstellungen fehlen: Einrichtung unvollständig.")
     return row
@@ -164,15 +158,6 @@ def effective_default_profile(session: Session) -> Profile:
     nachgebildeten Randbedingung (Grundsatz 6).
     """
     return read_profile(session, default_profile_id(session))
-
-
-def read_zone_policy(session: Session, zone: Zone) -> ZonePolicy:
-    """Unaufgelöste Überschreibungen für spätere Konfigurationsadapter."""
-    return ZonePolicy(
-        zone.sensor_failure_enabled,
-        zone.sensor_failure_profile_id,
-        zone.sensor_failure_emergency_setpoint_c,
-    )
 
 
 def effective_policy(session: Session, zone: Zone) -> EffectivePolicy:
@@ -362,11 +347,6 @@ def _assignment(session: Session, assignment_id: int) -> ZoneDevice:
             "Temperaturausgleich ist nur für Thermostat-Aktor-Zuordnungen zulässig.",
         )
     return row
-
-
-def read_backup_offset(session: Session, assignment_id: int) -> Decimal:
-    value = _assignment(session, assignment_id).temperature_backup_offset_k
-    return Decimal("0") if value is None else value
 
 
 @dataclass(frozen=True)

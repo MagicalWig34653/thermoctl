@@ -1,6 +1,6 @@
 [project]
 name = "thermoctl"
-version = "0.33.0"
+version = "0.34.0"
 requires-python = ">=3.14"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
@@ -142,4 +142,5 @@ addopts = "-q --cov=thermoctl --cov-report=term-missing --ignore-glob='* [0-9].p
 markers = [
     "migration: läuft Alembic als Unterprozess",
     "packaging: baut ein Wheel und sieht hinein",
+    "needs_frontend: braucht die gebaute Oberfläche; Mutationskonfigurationen schließen diese Tests aus",
 ]

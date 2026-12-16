@@ -35,6 +35,7 @@ from thermoctl.domain.sensor_failure_policy import (
 from thermoctl.domain.sensor_failure_policy import save_backup_offset as _save_backup_offset
 from thermoctl.domain.sensor_failure_policy import save_defaults as _save_defaults
 from thermoctl.domain.sensor_failure_policy import save_profile as _save_profile
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.zone_settings import (
     BY_NAME,
     ParameterDescription,
@@ -241,7 +242,7 @@ GANZZAHLIG = frozenset(field for field in LIMITS if not _is_decimal_zone_mirror(
 
 
 def settings(session: Session) -> Setting:
-    row = session.get(Setting, 1)
+    row = read_setting(session)
     if row is None:  # pragma: no cover - only on incomplete setup
         raise ControlError("", "Die Einrichtung ist unvollständig.")
     return row

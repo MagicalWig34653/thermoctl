@@ -25,7 +25,8 @@ swallowed.
 
 **Only what no longer exists gets deregistered.** A deleted zone gets the empty payload
 on each of its config topics; otherwise a thermostat that belongs to nobody anymore
-would stay behind in Home Assistant.
+would stay behind in Home Assistant. The audit log remembers deleted zones across
+restarts (`_deregister_deleted`).
 
 **`send_fault_notice` below is deliberately not gated by `domain.fault_notice.
 notice_enabled`.** That switch governs the generic delivery path (log and webhook,
@@ -52,7 +53,7 @@ from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, ge
 from thermoctl.db.background import on_service_loop
 from thermoctl.db.models.device import ControllerChannel, Device, DeviceProperty
 from thermoctl.db.models.lookup import ChannelKind, Integration, SensorStatus
-from thermoctl.db.models.operations import Setting
+from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.db.models.sensor_failure import (
     ActuatorDecision,
     ActuatorEmergencyState,
@@ -92,6 +93,7 @@ from thermoctl.domain.self_regulating import (
     handover_capable,
     valve_commands,
 )
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.switch_commands import (
     WIRED_INTEGRATIONS,
     switch_commands,
@@ -186,6 +188,8 @@ class PublicationState:
 
     registered: dict[int, list[str]] = field(default_factory=dict)
     service_registered: bool = False
+    # Gelöschte Zonen, deren Abmeldung in diesem Prozess vollständig hinausging.
+    removed: set[int] = field(default_factory=set)
     external_zigbee_generation: int = 0
     controller_values: dict[int, object] = field(default_factory=dict)
     # Je Gerät: wann ihm zuletzt Anzeigewerte geschickt wurden, weil es sich gerade meldete
@@ -278,28 +282,29 @@ def _as_text(value: object) -> str:
     return str(value)
 
 
-def _discovery_messages(session: Session, zone: Zone, prefix: str) -> list[DiscoveryMessage]:
+def _discovery_messages(
+    session: Session, zone_id: int, name: str, prefix: str
+) -> list[DiscoveryMessage]:
     """Everything that appears for a zone in Home Assistant."""
-    name = zone.display_name
     messages = [
-        zone_discovery(zone.id, name, prefix=prefix),
-        boost_discovery(zone.id, name, prefix),
-        cancel_override_discovery(zone.id, name, prefix),
-        override_active_discovery(zone.id, name, prefix),
-        fault_notice_discovery(zone.id, name, prefix),
-        window_alarm_discovery(zone.id, name, prefix),
-        window_temperature_detected_discovery(zone.id, name, prefix),
-        timestamp_discovery(zone.id, name, "last_switch", "Letzte Schaltung", prefix),
+        zone_discovery(zone_id, name, prefix=prefix),
+        boost_discovery(zone_id, name, prefix),
+        cancel_override_discovery(zone_id, name, prefix),
+        override_active_discovery(zone_id, name, prefix),
+        fault_notice_discovery(zone_id, name, prefix),
+        window_alarm_discovery(zone_id, name, prefix),
+        window_temperature_detected_discovery(zone_id, name, prefix),
+        timestamp_discovery(zone_id, name, "last_switch", "Letzte Schaltung", prefix),
         timestamp_discovery(
-            zone.id, name, "next_switch", "Nächster Moduswechsel", prefix
+            zone_id, name, "next_switch", "Nächster Moduswechsel", prefix
         ),
     ]
     for mode in session.scalars(select(SetpointMode).order_by(SetpointMode.sort_order)):
-        messages.append(mode_discovery(zone.id, name, mode.id, mode.name, prefix))
+        messages.append(mode_discovery(zone_id, name, mode.id, mode.name, prefix))
     for description in PARAMETERS:
         messages.append(
             parameter_discovery(
-                zone.id, name, description.name, description.label,
+                zone_id, name, description.name, description.label,
                 description.minimum, description.maximum, description.step,
                 description.unit, prefix,
             )
@@ -452,7 +457,9 @@ async def _publish_primary_state(
     for zone in zones:
         sent_count += await _register_zone(session, client, state, zone, prefix)
 
-    sent_count += await _deregister_deleted(client, state, {zone.id for zone in zones})
+    sent_count += await _deregister_deleted(
+        session, client, state, {zone.id for zone in zones}, prefix
+    )
     for zone in zones:
         sent_count += await _send_zone_state(session, client, zone, prefix, now)
     return sent_count
@@ -505,7 +512,7 @@ async def cycle(
     # (`notification_audit_action`) needs to know whether the notice kind is
     # switched on at the moment the fault is recorded, and `setting` does not
     # change mid-cycle.
-    setting_row = session.get(Setting, 1)
+    setting_row = read_setting(session)
 
     if client is None:
         # External-only mode must not enable an existing Meross actuator.
@@ -1782,7 +1789,7 @@ async def _register_zone(
 ) -> int:
     sent_count = 0
     reported = state.registered.setdefault(zone.id, [])
-    for message in _discovery_messages(session, zone, prefix):
+    for message in _discovery_messages(session, zone.id, zone.display_name, prefix):
         if message.topic in reported:
             continue
         _finish_database_work(session)
@@ -1801,22 +1808,47 @@ async def _register_zone(
 
 
 async def _deregister_deleted(
+    session: Session,
     client: MqttPublisher,
     state: PublicationState,
     existing: set[int],
+    prefix: str,
 ) -> int:
     """The only reason to deregister: the zone doesn't exist anymore.
 
     Without this, a thermostat that nobody operates anymore would stay behind in Home
     Assistant — it would keep showing the last known value forever.
+
+    Which zones are gone comes from the audit log besides this process's memory: the
+    memory is empty after a restart, the retained registrations at the broker are not.
+    Zone ids are never reused (`sqlite_autoincrement`). A zone only counts as removed
+    once every message went out; otherwise the next cycle tries again.
     """
+    audited = {
+        int(object_id)
+        for object_id in session.scalars(
+            select(AuditEvent.object_id).where(
+                AuditEvent.object_type == "zone", AuditEvent.action == "delete"
+            )
+        )
+        if object_id is not None
+    }
     sent_count = 0
-    for zone_id in sorted(set(state.registered) - existing):
-        for topic in state.registered[zone_id]:
+    for zone_id in sorted((set(state.registered) | audited) - existing - state.removed):
+        # Both: what this run sent (also modes deleted since) and what can be derived.
+        topics = set(state.registered.get(zone_id, []))
+        # Only the topics matter here, the name is never sent.
+        topics.update(m.topic for m in _discovery_messages(session, zone_id, "-", prefix))
+        sent = 0
+        for topic in sorted(topics):
+            _finish_database_work(session)
             if await on_service_loop(client.publishing, topic, "", switches=False, retained=True):
-                sent_count += 1
-        del state.registered[zone_id]
-        log.info("Gelöschte Zone bei Home Assistant abgemeldet", extra={"zone_id": zone_id})
+                sent += 1
+        sent_count += sent
+        if sent == len(topics):
+            state.removed.add(zone_id)
+            state.registered.pop(zone_id, None)
+            log.info("Gelöschte Zone bei Home Assistant abgemeldet", extra={"zone_id": zone_id})
     return sent_count
 
 
@@ -1843,7 +1875,8 @@ async def _send_controller_channels(
             continue
         payload_value: object = float(value) if isinstance(value, Decimal) else value
         message = {channel.property_name: payload_value}
-        message.update(display_companions(session, device, {channel.property_name}))
+        # The switch first: Zigbee2MQTT applies the keys in this order.
+        message = {**display_companions(session, device, {channel.property_name}), **message}
         payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
         topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
@@ -1905,7 +1938,7 @@ async def send_display_values_on_report(
         values[channel.id] = value
     if not message:
         return 0
-    message.update(display_companions(session, device, set(message)))
+    message = {**display_companions(session, device, set(message)), **message}
     payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
     topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
     _finish_database_work(session)

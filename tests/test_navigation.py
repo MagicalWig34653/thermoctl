@@ -17,31 +17,52 @@ STRICTER_THAN_ENDPOINT = {
 }
 
 
-def _permission_checks(endpoint: str) -> set[str]:
-    """Alle Rechtecodes, die der Endpunkt oder die Hilfen seines Moduls nennen."""
-    module_name, function_name = endpoint.rsplit(".", 1)
-    module = importlib.import_module(module_name)
-    getattr(module, function_name)  # der Endpunkt muss existieren
-    tree = ast.parse(inspect.getsource(module))
-    functions = {
+def _module_functions(module_name: str) -> tuple[dict[str, ast.AST], dict[str, tuple[str, str]]]:
+    """Funktionen eines Moduls und dessen Importe aus eigenen Modulen (`Name -> (Modul, Name)`)."""
+    tree = ast.parse(inspect.getsource(importlib.import_module(module_name)))
+    functions: dict[str, ast.AST] = {
         node.name: node
         for node in tree.body
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
+    imported = {
+        alias.asname or alias.name: (node.module, alias.name)
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom)
+        and node.module is not None
+        and node.module.startswith("thermoctl.")
+        for alias in node.names
+    }
+    return functions, imported
+
+
+def _permission_checks(endpoint: str) -> set[str]:
+    """Alle Rechtecodes, die der Endpunkt oder die Hilfen seines Moduls nennen.
+
+    Hilfen aus einem anderen eigenen Modul zählen mit, wenn der Endpunkt sie importiert
+    (die Sichtbarkeitsprüfung der Räume wird von der Zeitplan-Schnittstelle mitbenutzt).
+    """
+    module_name, function_name = endpoint.rsplit(".", 1)
+    getattr(importlib.import_module(module_name), function_name)  # der Endpunkt muss existieren
     found: set[str] = set()
-    pending = [function_name]
-    visited: set[str] = set()
+    pending = [(module_name, function_name)]
+    visited: set[tuple[str, str]] = set()
     while pending:
-        name = pending.pop()
-        if name in visited or name not in functions:
+        current = pending.pop()
+        if current in visited:
             continue
-        visited.add(name)
+        visited.add(current)
+        module, name = current
+        functions, imported = _module_functions(module)
+        if name not in functions:
+            continue
         for node in ast.walk(functions[name]):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if _PERMISSION.match(node.value):
                     found.add(node.value)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-                pending.append(node.func.id)
+                callee = node.func.id
+                pending.append(imported.get(callee, (module, callee)))
     return found
 
 

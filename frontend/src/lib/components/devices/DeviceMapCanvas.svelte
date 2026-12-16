@@ -5,8 +5,8 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import type { MapActions } from '$lib/devices/map-actions.svelte';
   import {
-    HEAD_H, MAX_ZOOM, MIN_ZOOM, NODE_W, ROW_H, anchors, autoLayout, bounds, clampZoom, columnHeightFor, curvePath, fitView,
-    foldAll, matchesSearch, nodeHeight, nodeRects, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
+    HEAD_H, MAX_ZOOM, MIN_ZOOM, NODE_W, ROW_H, TAP_ZOOM, anchors, autoLayout, bounds, clampZoom, columnHeightFor, curvePath, fitView,
+    chromeHitSize, foldAll, MIN_READABLE_ZOOM, matchesSearch, nodeHeight, nodeRects, portHitSize, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
     type Placement, type Point, type View,
   } from '$lib/devices/geometry';
   import { drawnLines, nodeDeviceId, portIndex, portLabel, rejectionReason, valvesOfDevice, zoneName } from '$lib/devices/map-logic';
@@ -27,11 +27,14 @@
   let size = $state({ w: 0, h: 0 });
   let ready = $state(false);
   let surface: HTMLDivElement | undefined = $state();
+  let root: HTMLDivElement | undefined = $state();
+  let panel: HTMLDivElement | undefined = $state();
   let prefsLoaded = false;
   let touched = false; // vor der Antwort des Servers schon etwas geändert: dann gilt die eigene Änderung
   let unsent = false; // lokale Änderungen, die der Server noch nicht bestätigt hat
   let syncState = $state<SyncState>({ status: 'idle', source: null, hasDefault: false, mayDefault: false, message: null });
   let confirm = $state<'default' | 'remove' | null>(null);
+  let more = $state(false); // Handy: selten gebrauchte Werkzeuge aufgeklappt
   const sync = new LayoutSync({
     get client() {
       return client;
@@ -142,6 +145,13 @@
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    // Am Handy reicht die Karte bis zum unteren Rand des ersten Bildschirms (`devices.css`).
+    // Beobachtet wird die ganze Ansicht: Auch eine Zeile über der Karte verschiebt sie.
+    // Aufgeklappt („Mehr“) bleibt die Höhe stehen, sonst schrumpfte die Karte.
+    const fill = new ResizeObserver(() => {
+      if (!more) el.style.setProperty('--dm-top', `${el.getBoundingClientRect().top + window.scrollY}px`);
+    });
+    fill.observe(root!);
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = el.getBoundingClientRect();
@@ -153,6 +163,7 @@
     el.addEventListener('wheel', wheel, { passive: false });
     return () => {
       observer.disconnect();
+      fill.disconnect();
       el.removeEventListener('wheel', wheel);
     };
   });
@@ -173,7 +184,7 @@
 
   // -- Zeigerbedienung ---------------------------------------------------------------------
   type Mode =
-    | { kind: 'pan'; id: number; sx: number; sy: number; start: View }
+    | { kind: 'pan'; id: number; sx: number; sy: number; start: View; tap?: () => void } // tap: nicht gewischt
     | { kind: 'pinch'; start: View; d0: number; c0: Point }
     | { kind: 'node'; id: number; node: string; sx: number; sy: number; origin: Point; moved: boolean }
     | { kind: 'wire'; id: number; from: string; sx: number; sy: number; moved: boolean };
@@ -195,12 +206,22 @@
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
+  function select(id: string) {
+    selectedLine = id;
+    confirmDisconnect = false;
+  }
+  // Die Karte füllt am Handy den Bildschirm, die Auswahl darunter wäre sonst unsichtbar.
+  $effect(() => {
+    panel?.scrollIntoView({ block: 'nearest' });
+  });
+
   function onSurfaceDown(e: PointerEvent) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const target = e.target as Element;
     const grip = target.closest<HTMLElement>('[data-grip]');
     const port = target.closest<HTMLElement>('[data-port]');
-    const interactive = target.closest('.dm-collapse, .dm-wire-hit, .dm-hud-notice');
+    const wire = target.closest<SVGElement>('.dm-wire-hit');
+    const interactive = target.closest('.dm-collapse, .dm-hud-notice') ?? (e.pointerType === 'mouse' ? wire : null);
     const p = local(e);
     // Zwei Finger bedeuten immer Zoomen, auch wenn einer auf einer Schaltfläche oder Linie liegt.
     if (e.pointerType === 'touch') {
@@ -216,7 +237,15 @@
       }
     }
     if (interactive) return;
-    if (grip && !port) {
+    if (wire) {
+      // Am Touch sind die Linien breit: Antippen wählt, Wischen verschiebt trotzdem die Karte.
+      const id = wire.dataset.line!;
+      mode = { kind: 'pan', id: e.pointerId, sx: p.x, sy: p.y, start: view, tap: () => select(id) };
+      surface!.setPointerCapture(e.pointerId);
+      return;
+    }
+    // Verkleinert überdecken die Griffe am Touch fast die ganze Karte: Wischen verschiebt dann die Karte.
+    if (grip && !port && (e.pointerType === 'mouse' || view.k >= MIN_READABLE_ZOOM)) {
       const id = grip.dataset.grip!;
       mode = { kind: 'node', id: e.pointerId, node: id, sx: p.x, sy: p.y, origin: placement[id], moved: false };
       surface!.setPointerCapture(e.pointerId);
@@ -225,6 +254,14 @@
     if (port) {
       const el = port as HTMLButtonElement;
       if (el.disabled) return;
+      // Übersicht am Touch: Zeilen liegen enger als eine Fingerkuppe. Antippen vergrößert erst,
+      // Wischen verschiebt wie auf dem Hintergrund -- verbunden wird nur vergrößert.
+      if (e.pointerType !== 'mouse' && view.k < TAP_ZOOM) {
+        const to = port.dataset.port!;
+        mode = { kind: 'pan', id: e.pointerId, sx: p.x, sy: p.y, start: view, tap: () => zoomToPort(to) };
+        surface!.setPointerCapture(e.pointerId);
+        return;
+      }
       mode = { kind: 'wire', id: e.pointerId, from: port.dataset.port!, sx: p.x, sy: p.y, moved: false };
       surface!.setPointerCapture(e.pointerId);
       return;
@@ -254,6 +291,10 @@
     const dx = p.x - mode.sx;
     const dy = p.y - mode.sy;
     if (mode.kind === 'pan') {
+      if (mode.tap) {
+        if (Math.hypot(dx, dy) < 6) return;
+        mode.tap = undefined;
+      }
       userView = true;
       view = { ...mode.start, x: mode.start.x + dx, y: mode.start.y + dy };
     } else if (mode.kind === 'node') {
@@ -290,6 +331,10 @@
     mode = null;
     panning = false;
     dragging = null;
+    if (current.kind === 'pan' && current.tap) {
+      current.tap(); // nur ein Blick oder eine Auswahl, keine gespeicherte Anordnung
+      return;
+    }
     if (current.kind === 'pan' || current.kind === 'node') {
       persist();
       return;
@@ -390,6 +435,13 @@
     view = zoomAround(view, { x: size.w / 2, y: size.h / 2 }, factor);
     persist();
   }
+  /** Vergrößert auf `TAP_ZOOM` und rückt den Anschluss in die Mitte der Karte. */
+  function zoomToPort(id: string) {
+    const at = anchorOf[id];
+    if (!at) return;
+    userView = true;
+    view = { k: TAP_ZOOM, x: size.w / 2 - at.x * TAP_ZOOM, y: size.h / 2 - at.y * TAP_ZOOM };
+  }
   function fitNow() {
     userView = false;
     fitAll = true;
@@ -467,13 +519,13 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-<div class="grid grid-cols-[minmax(0,1fr)] gap-3" data-testid="device-map">
+<div class="grid grid-cols-[minmax(0,1fr)] gap-3" data-testid="device-map" bind:this={root}>
   <div class="dm-toolbar">
     <label class="sr-only" for="dm-search">Gerätekarte durchsuchen</label>
     <input
       id="dm-search"
       type="search"
-      class="h-10 min-w-48 flex-1 rounded-lg border bg-background px-3 sm:max-w-xs"
+      class={['h-10 min-w-48 flex-1 rounded-lg border bg-background px-3 sm:max-w-xs', !more && !query && 'max-sm:hidden']}
       placeholder="Gerät oder Raum suchen …"
       bind:value={query}
     />
@@ -483,7 +535,11 @@
       <Button variant="outline" size="icon" aria-label="Karte vergrößern" disabled={view.k >= MAX_ZOOM} onclick={() => zoomBy(1.25)}><Plus size={16} aria-hidden="true" /></Button>
       <Button variant="outline" class="max-sm:size-10 max-sm:px-0" aria-label="Einpassen" title="Alles einpassen" onclick={fitNow}><Maximize size={16} aria-hidden="true" /><span class="max-sm:sr-only">Einpassen</span></Button>
       <Button variant="outline" class="max-sm:size-10 max-sm:px-0" aria-label="Automatisch anordnen" title="Ordnet die Karten neu an und merkt sich das als Ihre Anordnung." onclick={arrange}><RotateCcw size={16} aria-hidden="true" /><span class="max-sm:sr-only">Automatisch anordnen</span></Button>
+      <Button variant="outline" class="min-h-10 sm:hidden" data-testid="map-more" aria-expanded={more} aria-controls="dm-more" onclick={() => (more = !more)}>
+        {more ? 'Weniger' : 'Mehr'}
+      </Button>
     </div>
+    <div id="dm-more" class={more ? 'contents' : 'contents max-sm:hidden'}>
     <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Karten ein- und ausklappen">
       <Button variant="outline" class="min-h-10" data-testid="fold-collapse" onclick={() => foldEverything(true)}>Alle einklappen</Button>
       <Button variant="outline" class="min-h-10" data-testid="fold-expand" onclick={() => foldEverything(false)}>Alle ausklappen</Button>
@@ -509,6 +565,7 @@
       <input type="checkbox" class="size-4" checked={technical} onchange={(e) => setTechnical(e.currentTarget.checked)} />
       technische Werte zeigen
     </label>
+    </div>
   </div>
 
   <p class="m-0 text-sm text-muted-foreground" role="status" data-testid="layout-status" data-state={syncState.status} data-source={syncState.source ?? ''}>
@@ -528,123 +585,131 @@
     </Notice>
   {/if}
 
-  <div class="dm-legend max-sm:text-xs" aria-label="Legende">
+  <div class={['dm-legend max-sm:text-xs', !more && 'max-sm:hidden!']} aria-label="Legende">
     {#each kindLegend as [code, label] (code)}
       <span class={kindClass(code)}><i></i>{label}</span>
     {/each}
     <span>Ausgang rechts (voller Punkt) → Eingang links (hohler Punkt)</span>
   </div>
 
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div
-    bind:this={surface}
-    class="dm-surface"
-    role="group"
-    aria-label="Gerätekarte"
-    data-testid="map-surface"
-    data-panning={panning}
-    data-ready={ready}
-    onpointerdown={onSurfaceDown}
-    onpointermove={onSurfaceMove}
-    onpointerup={onSurfaceUp}
-    onpointercancel={onCancel}
-  >
-    <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`}>
-      <svg class="dm-wires" aria-hidden="false" role="group" aria-label="Verbindungen">
-        {#each lines as line (line.id)}
-          {@const a = anchorOf[line.out]}
-          {@const b = anchorOf[line.in]}
-          {#if a && b}
-            <g class={kindClass(line.kind)}>
-              <path class="dm-wire" data-testid="wire" data-line={line.id} data-out={line.out} data-in={line.in} data-selected={selectedLine === line.id} d={curvePath(a, b)} />
-              <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-              <path
-                class="dm-wire-hit"
-                role="button"
-                tabindex="0"
-                aria-label={`Verbindung ${line.title}`}
-                aria-pressed={selectedLine === line.id}
-                d={curvePath(a, b)}
-                onclick={() => { selectedLine = line.id; confirmDisconnect = false; }}
-                onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectedLine = line.id; confirmDisconnect = false; } }}
-              ><title>{line.title}</title></path>
-            </g>
-          {/if}
-        {/each}
-        {#if draftPath && originPort}
-          <g class={kindClass(originPort.kind)}><path class="dm-wire" data-draft="true" data-testid="draft-wire" d={draftPath} /></g>
-        {/if}
-      </svg>
-
-      {#each shown as node (node.id)}
-        {@const at = placement[node.id]}
-        {@const list = visiblePorts(node, technical)}
-        {@const shut = collapsed.has(node.id)}
-        {@const valves = node.kind === 'device' ? valvesOfDevice(map, nodeDeviceId(node)) : []}
-        {#if at}
-          <section
-            class="dm-node"
-            data-testid="map-node"
-            data-node={node.id}
-            data-kind={node.kind}
-            style:left={`${at.x}px`}
-            style:top={`${at.y}px`}
-            style:height={`${nodeHeight(list.length, shut)}px`}
-            aria-label={node.name}
-          >
-            <div class="dm-node-body"></div>
-            <div class="dm-head">
-              <button type="button" class="dm-grip" data-grip={node.id} aria-label={`${node.name} verschieben (Pfeiltasten)`} onkeydown={(e) => nudge(e, node.id)}>
-                <span class="dm-title" title={node.name}>{node.name}</span>
-                <span class="dm-sub">
-                  {node.kind === 'zone' ? 'Raum' : 'Gerät'}{#each valves as v (v.assignment_id)} · {v.mode_label}{/each}
-                </span>
-              </button>
-              <button type="button" class="dm-collapse" aria-expanded={!shut} aria-label={`${node.name} ${shut ? 'ausklappen' : 'einklappen'}`} onclick={() => toggle(node.id)}>
-                {#if shut}<ChevronRight size={16} aria-hidden="true" />{:else}<ChevronDown size={16} aria-hidden="true" />{/if}
-              </button>
-            </div>
-            {#if !shut}
-              {#each list as port, i (port.id)}
-                {@const state = portState(port)}
-                <div class="dm-row" data-dir={port.direction} data-technical={port.technical} style:top={`${HEAD_H + i * ROW_H}px`}>
-                  <span class="dm-label" title={port.tooltip || port.label}>{portLabel(port, technical)}</span>
-                  <button
-                    type="button"
-                    class="dm-port {kindClass(port.kind)}"
-                    data-port={port.id}
-                    data-testid="port"
-                    data-dir={port.direction}
-                    data-technical={port.technical}
-                    data-state={state}
-                    disabled={!editable || port.technical}
-                    aria-label={`${port.direction === 'out' ? 'Ausgang' : 'Eingang'} ${port.label} von ${node.name}${port.technical ? ' (technisch)' : ''}${state === 'unfit' ? ' – passt nicht' : ''}`}
-                    aria-pressed={picked === port.id}
-                    title={portTitle(port)}
-                    onkeydown={(e) => onPortKey(e, port.id)}
-                    onpointerenter={() => (hover = port.id)}
-                    onpointerleave={() => (hover = null)}
-                    onfocus={() => (hover = port.id)}
-                    onblur={() => (hover = null)}
-                  ><span class="dm-dot"></span></button>
-                </div>
-              {/each}
+  <div class="dm-frame">
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      bind:this={surface}
+      class="dm-surface"
+      role="group"
+      aria-label="Gerätekarte"
+      data-testid="map-surface"
+      data-panning={panning}
+      data-ready={ready}
+      onpointerdown={onSurfaceDown}
+      onpointermove={onSurfaceMove}
+      onpointerup={onSurfaceUp}
+      onpointercancel={onCancel}
+    >
+      <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`} style:--dm-port-hit={`${portHitSize(view.k)}px`} style:--dm-chrome-hit={`${chromeHitSize(view.k)}px`}>
+        <svg class="dm-wires" aria-hidden="false" role="group" aria-label="Verbindungen">
+          {#each lines as line (line.id)}
+            {@const a = anchorOf[line.out]}
+            {@const b = anchorOf[line.in]}
+            {#if a && b}
+              <g class={kindClass(line.kind)}>
+                <path class="dm-wire" data-testid="wire" data-line={line.id} data-out={line.out} data-in={line.in} data-selected={selectedLine === line.id} d={curvePath(a, b)} />
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <path
+                  class="dm-wire-hit"
+                  role="button"
+                  tabindex="0"
+                  aria-label={`Verbindung ${line.title}`}
+                  aria-pressed={selectedLine === line.id}
+                  data-line={line.id}
+                  d={curvePath(a, b)}
+                  onclick={() => select(line.id)}
+                  onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(line.id); } }}
+                ><title>{line.title}</title></path>
+              </g>
             {/if}
-          </section>
-        {/if}
-      {/each}
-      <!-- Eine Linie zwischen zwei Kacheln derselben Spalte (etwa Fühler → Anzeige) läuft hinter
-           den Kacheln und wäre unsichtbar: dieselben Kurven noch einmal gestrichelt darüber,
-           ohne Zeiger und ohne Vorlesetext (die Linie selbst trägt beides). -->
-      <svg class="dm-wires dm-wires-over" aria-hidden="true">
-        {#each lines as line (line.id)}
-          {@const a = anchorOf[line.out]}
-          {@const b = anchorOf[line.in]}
-          {#if a && b}
-            <g class={kindClass(line.kind)}><path class="dm-wire-ghost" data-line={line.id} d={curvePath(a, b)} /></g>
+          {/each}
+          {#if draftPath && originPort}
+            <g class={kindClass(originPort.kind)}><path class="dm-wire" data-draft="true" data-testid="draft-wire" d={draftPath} /></g>
+          {/if}
+        </svg>
+
+        {#each shown as node (node.id)}
+          {@const at = placement[node.id]}
+          {@const list = visiblePorts(node, technical)}
+          {@const shut = collapsed.has(node.id)}
+          {@const valves = node.kind === 'device' ? valvesOfDevice(map, nodeDeviceId(node)) : []}
+          {#if at}
+            <section
+              class="dm-node"
+              data-testid="map-node"
+              data-node={node.id}
+              data-kind={node.kind}
+              style:left={`${at.x}px`}
+              style:top={`${at.y}px`}
+              style:height={`${nodeHeight(list.length, shut)}px`}
+              aria-label={node.name}
+            >
+              <div class="dm-node-body"></div>
+              <div class="dm-head">
+                <button type="button" class="dm-grip" data-grip={node.id} aria-label={`${node.name} verschieben (Pfeiltasten)`} onkeydown={(e) => nudge(e, node.id)}>
+                  <span class="dm-title" title={node.name}>{node.name}</span>
+                  <span class="dm-sub">
+                    {node.kind === 'zone' ? 'Raum' : 'Gerät'}{#each valves as v (v.assignment_id)} · {v.mode_label}{/each}
+                  </span>
+                </button>
+                <button type="button" class="dm-collapse" aria-expanded={!shut} aria-label={`${node.name} ${shut ? 'ausklappen' : 'einklappen'}`} onclick={() => toggle(node.id)}>
+                  {#if shut}<ChevronRight size={16} aria-hidden="true" />{:else}<ChevronDown size={16} aria-hidden="true" />{/if}
+                </button>
+              </div>
+              {#if !shut}
+                {#each list as port, i (port.id)}
+                  {@const state = portState(port)}
+                  <div class="dm-row" data-dir={port.direction} data-technical={port.technical} style:top={`${HEAD_H + i * ROW_H}px`}>
+                    <span class="dm-label" title={port.tooltip || port.label}>{portLabel(port, technical)}</span>
+                    <button
+                      type="button"
+                      class="dm-port {kindClass(port.kind)}"
+                      data-port={port.id}
+                      data-testid="port"
+                      data-dir={port.direction}
+                      data-technical={port.technical}
+                      data-state={state}
+                      disabled={!editable || port.technical}
+                      aria-label={`${port.direction === 'out' ? 'Ausgang' : 'Eingang'} ${port.label} von ${node.name}${port.technical ? ' (technisch)' : ''}${state === 'unfit' ? ' – passt nicht' : ''}`}
+                      aria-pressed={picked === port.id}
+                      title={portTitle(port)}
+                      onkeydown={(e) => onPortKey(e, port.id)}
+                      onpointerenter={() => (hover = port.id)}
+                      onpointerleave={() => (hover = null)}
+                      onfocus={() => (hover = port.id)}
+                      onblur={() => (hover = null)}
+                    ><span class="dm-dot"></span></button>
+                  </div>
+                {/each}
+              {/if}
+            </section>
           {/if}
         {/each}
-      </svg>
+        <!-- Eine Linie zwischen zwei Kacheln derselben Spalte (etwa Fühler → Anzeige) läuft hinter
+             den Kacheln und wäre unsichtbar: dieselben Kurven noch einmal gestrichelt darüber,
+             ohne Zeiger und ohne Vorlesetext (die Linie selbst trägt beides). -->
+        <svg class="dm-wires dm-wires-over" aria-hidden="true">
+          {#each lines as line (line.id)}
+            {@const a = anchorOf[line.out]}
+            {@const b = anchorOf[line.in]}
+            {#if a && b}
+              <g class={kindClass(line.kind)}><path class="dm-wire-ghost" data-line={line.id} d={curvePath(a, b)} /></g>
+            {/if}
+          {/each}
+        </svg>
+      </div>
+      {#if !ready}
+        <div class="dm-empty" role="status">Karte wird vorbereitet …</div>
+      {:else if !shown.length}
+        <div class="dm-empty">{map.nodes.length ? 'Keine Geräte oder Räume zur Suche gefunden.' : 'Es gibt noch keine Geräte oder Räume.'}</div>
+      {/if}
     </div>
     <div class="dm-hud">
       {#if actions.notice}
@@ -656,23 +721,19 @@
       <div class="dm-hud-status" role="status" aria-live="polite" data-testid="map-status">
         {#if originPort}
           <strong>{originPort.label}</strong> gewählt.
-          {#if hoverReason}<span class="text-destructive">Passt nicht: {hoverReason}</span>{:else}Zweiten Anschluss wählen oder ziehen. Esc bricht ab.{/if}
+          {#if hoverReason}<span class="text-destructive">Passt nicht: {hoverReason}</span>{:else}<span class="pointer-coarse:hidden">Zweiten Anschluss wählen oder ziehen. Esc bricht ab.</span><span class="hidden pointer-coarse:inline">Zweiten Punkt antippen; erneut antippen bricht ab.</span>{/if}
         {:else if !editable}
           Nur Ansicht: Für das Verbinden fehlt die Berechtigung.
         {:else}
-          Zum Verbinden einen Anschluss ziehen oder nacheinander zwei Anschlüsse wählen.
+          <span class="pointer-coarse:hidden">Zum Verbinden einen Anschluss ziehen oder nacheinander zwei Anschlüsse wählen.</span>
+          <span class="hidden pointer-coarse:inline">{view.k < TAP_ZOOM ? 'Punkt antippen: erst vergrößern, dann verbinden.' : 'Zum Verbinden nacheinander zwei Punkte antippen.'}</span>
         {/if}
       </div>
     </div>
-    {#if !ready}
-      <div class="dm-empty" role="status">Karte wird vorbereitet …</div>
-    {:else if !shown.length}
-      <div class="dm-empty">{map.nodes.length ? 'Keine Geräte oder Räume zur Suche gefunden.' : 'Es gibt noch keine Geräte oder Räume.'}</div>
-    {/if}
   </div>
 
   {#if selected}
-    <div class="grid gap-2 rounded-xl border bg-card p-3 sm:flex sm:items-center sm:justify-between" data-testid="line-panel">
+    <div class="grid gap-2 rounded-xl border bg-card p-3 sm:flex sm:items-center sm:justify-between" data-testid="line-panel" bind:this={panel}>
       <div class="min-w-0">
         <p class="m-0 font-medium">{selected.title}</p>
         {#if selected.display_status}

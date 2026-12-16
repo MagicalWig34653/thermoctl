@@ -45,12 +45,3 @@ def preset_grants(name: str, held: Iterable[tuple[str, int | None]]) -> set[tupl
         for code, zone_id in held
         if code in PRESETS[name] and (zone_id is None or name in ROOM_BOUND_PRESETS)
     }
-
-
-def preset_permissions(name: str) -> list[tuple[str, None]]:
-    """Die Rechte eines Presets als `(Code, zone_id)`-Paare, anlagenweit, sortiert.
-
-    Raises `KeyError` bei einem unbekannten Preset: ein Tippfehler darf nicht still
-    ein Token ohne Rechte ergeben.
-    """
-    return [(code, None) for code in sorted(PRESETS[name])]

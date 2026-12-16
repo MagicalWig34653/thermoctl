@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import Session_
 from thermoctl.db.models.identity import User
-from thermoctl.db.models.operations import Setting
 from thermoctl.domain.credentials.secrets import hash_secret, new_secret
+from thermoctl.domain.setting_row import read_setting
 
 COOKIE_NAME = "thermoctl_session"
 
@@ -23,7 +23,7 @@ def session_lifetime_s(session: Session) -> int:
     Falls back to ``DEFAULT_SESSION_LIFETIME_S`` as long as setup has not run yet
     and the row is therefore missing.
     """
-    settings = session.get(Setting, 1)
+    settings = read_setting(session)
     if settings is None:
         return DEFAULT_SESSION_LIFETIME_S
     return settings.session_lifetime_seconds
