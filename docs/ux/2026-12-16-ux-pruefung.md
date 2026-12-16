@@ -6,18 +6,18 @@ Anlage, kein Code geändert.
 ## Schon erledigt (nicht noch einmal gemeldet)
 
 Die Karte wurde am 2026-12-05 schon einmal geprüft (`2026-12-05-ux-pruefung.md`), samt Teil 2 und 3.
-U1 bis U34 sind laut `abgleich-2026-12-07.md` erledigt oder behoben. Offen bleiben davon nur
-der Hörtest mit VoiceOver (Karte 0F705CC5) und die Abgleichskarte AF73E832.
+U1 bis U34 sind laut `abgleich-2026-12-07.md` erledigt oder behoben; die Abgleichskarte AF73E832 steht seit
+dem 16.12. am Board auf erledigt. Offen bleibt der Hörtest mit VoiceOver (Karte 0F705CC5).
 
 ## Jetzt geprüft
 
 Alle Ansichten aus `tools/screenshot_views.py` (ohne Einrichtung) plus Verbindungen, Fenster, Sonne, Konto,
 Bediengeräte, Datenfluss; Verwaltung, Wohnung, Wandtablett; 1280 und 390 px, hell und dunkel. Neu seit dem
-10.12. mit Zuständen: Empfänger der Meldungen (leer, ungültig, gespeichert, Test gescheitert, Token entfernt).
+10.12. mit Zuständen: Empfänger der Meldungen (leer, ungültig, gespeichert, Test gescheitert, Token entfernt, Ladefehler: deutsche Meldung mit „Erneut versuchen“, ohne Befund).
 
 Ohne Befund: kein waagerechtes Scrollen der Seite, keine eigenen Dunkel-Befunde.
 
-Nicht geprüft: Einrichtung (unverändert seit Teil 2), Ladefehler der Meldungsseite, Lade-Zustände, Tastatur,
+Nicht geprüft: Einrichtung (unverändert seit Teil 2), Lade-Zustände, Tastatur,
 Screenreader, Konto ohne Rechte über die Mietersicht hinaus, echtes Gerät.
 
 ## Befunde
