@@ -436,7 +436,8 @@ Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (Kommentar in `pyproject.toml`).
 - **Entflechten L3 abgeschlossen (B8 Karte AE3F9417, B9 Karte 1475ECA9):** Die Domäne importiert
   nichts mehr aus `integrations`, `services`, `auth` oder den Adaptern;
-  `tests/test_domain_layering.py` hält das ohne Ausnahme fest. Die Anmeldemechanik
+  `tests/test_domain_layering.py` hält das ohne Ausnahme fest (auch für `from thermoctl import …`
+  und relative Importe). Die Anmeldemechanik
   (Passwort-Hashes, Geheimnisse, Sitzungen, API-Tokens) liegt in `domain/credentials/`;
   `thermoctl.auth` enthält nur noch den FastAPI-Teil (`dependencies`, `csrf`, Kiosk-Cookie) und
   baut darauf auf.
@@ -483,11 +484,10 @@ Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`
   ist nicht angebunden (thermoctl misst keinen Luftdruck). Test:
   `tests/test_display_channel_snzb02ul.py`, Browser `browser_tests/test_display_channel.py`.
-- **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
-  `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
-  Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
+- **Entflechten L3, Ablageorte aus B8 (Karte AE3F9417):** Der MQTT-Topic-Vertrag liegt in
+  `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
   `integrations/mqtt/publication.py`), die Gerätepayloads (Thermostat, Meross-Toggle) in
-  `domain/device_payloads.py`, `meross_credentials_configured` in `config.py`. Reine Verschiebung.
+  `domain/device_payloads.py`, `meross_credentials_configured` in `config.py`.
   Offen: L4 (wartet auf Freigabe).
 - **Beschreibung des Rechtebereichs „Betrieb der Anlage“ (Karte 0DC50CB8):** nennt
   `health.read` als reines Leserecht (`domain/authz.py`).
