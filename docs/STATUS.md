@@ -56,7 +56,10 @@ Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf
   M1 bis M10 und den Bildern (vorher nur auf dem Branch `docs/dongle-max-konzept`). Panel-Netz `172.20.0.0/28` statt
   `/16`, Technikerfenster `T.2` und `T.16/28`; Routing vom AP für ICMP gesehen, M4 misst nur noch TCP und die
   Firewall. Die Firewall der Netzwerkbuchse für den Dongle steht im Image von thermoctl-fleet. Nur Doku, kein
-  Code. Offen: WireGuard am Dongle direkt an Fleet gegen das Technikerfenster abwägen.
+  Code.
+  **WireGuard am Dongle abgewogen (16.12.2026, Karte 888FABCF):** Empfehlung Technikerfenster, der
+  WireGuard-Client des Dongles bleibt leer; Linos Bestätigung steht aus. Offen: die Fleet-Spezifikation 19.3
+  nennt „WireGuard nicht eingerichtet“ noch nicht in der Werkseinrichtung.
   Nachgezogen nach der Abnahme (13.12.2026): Verweise im Wand-Panel- und ESP32-Panel-Konzept zeigen auf das Dokument,
   das Schaubild trägt Datum, „NEU“-Markierung und Prüfhinweis; die PDF „NEUESTE-FASSUNG-…-r7“ an Karte 71B7A377
   (mit `/16`) ist überholt.

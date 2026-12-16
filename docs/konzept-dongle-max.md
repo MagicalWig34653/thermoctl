@@ -13,9 +13,10 @@ Messplan hier voraussetzen. Gegenüber dem Branch-Stand gilt neu (**die PDF „N
 - **Routing per ICMP gesehen** (Lino, 5.12.2026): M4 misst nur noch TCP (MQTT, HTTP) und die Firewall.
 - **Firewall der Netzwerkbuchse steht im Image** (13.12.2026, Sicherheitsprüfung im Gateway-Konzept,
   thermoctl-fleet `docs/konzept-wohnungs-gateway.md` Abschnitt 14).
-- Offen und unverändert: WireGuard direkt vom Dongle an Fleet als Option (Lino, 5.12.2026) ist
-  noch nicht gegen das Technikerfenster abgewogen; die Panel-Wahl (NSPanel EU oder Waveshare) steht im
-  Wand-Panel-Konzept.
+- **WireGuard direkt vom Dongle an Fleet** (Option, Lino, 5.12.2026) ist am 16.12.2026 gegen das
+  Technikerfenster abgewogen (Karte 888FABCF, [unten](#wireguard-direkt-am-dongle-oder-technikerfenster-stand-16122026)):
+  Empfehlung Technikerfenster, der WireGuard-Client des Dongles bleibt leer. Die Panel-Wahl (NSPanel EU oder
+  Waveshare) steht im Wand-Panel-Konzept.
 
 
 Anlass sind zwei Hinweise von Lino. Am 3.12.2026: Der Dongle Max mit zwei Antennen könne Zigbee und Thread gleichzeitig sowie WLAN-Client und Access Point gleichzeitig. Am 4.12.2026 im Review 26FC3E4D: „Doch dauer AP gibt es. Ich kann SSID, Passwort und Internet Access konfigurieren. Ich hatte als Idee dann an das WLAN vom Dongle-M das Panel kommt und darüber ggf. Internet bekommt und zum Gateway kommt (müsste untersucht werden ob die Adressbereiche geroutet werden). Der Dongle hängt dann per Ethernet und USB C am Gateway. Das Onboard WLAN des CM5 kann dann für das optionale Mieter WLAN und Matter over WLAN genutzt werden. Thread wird ja dann nicht mehr gebraucht und somit kann der Chip sich komplett auf Zigbee konzentrieren.“
@@ -119,6 +120,28 @@ Das CM5 selbst (`172.16.0.1`) braucht kein Gegenstück; der Techniker erreicht e
 
 - **Was bleibt:** Freigabe je Einsatz mit Grund und Frist, Protokoll auf Hub und Gateway, Widerruf (Fleet-Konzept). Die eingeschränkte Shell aus der Ferne ([Gateway-Updates](konzept-gateway-updates.md), Entscheidung 9) ändert sich nicht. Der Vorschlag öffnet nur Netzwege. Die Umsetzung gehört in die Fleet-Spezifikation; M10 prüft sie.
 
+## WireGuard direkt am Dongle oder Technikerfenster (Stand 16.12.2026)
+
+Die Werksfirmware hat einen eigenen WireGuard-Client. Die Alternative zum Technikerfenster wäre: Jeder Dongle baut selbst einen Tunnel zum Fleet-Hub auf, und der Techniker erreicht die Web-Konsole unter der Tunneladresse des Dongles.
+
+**Was SONOFF dazu schreibt** (Anleitung Stand 12.9.2025, abgerufen am 16.12.2026): Man fügt den Inhalt einer `client.conf` in das WireGuard-Feld des Dongles ein, der Dongle verbindet sich als Gegenstelle mit der öffentlichen Adresse des Servers. Beschrieben ist das nur für Home Assistant. **Nicht beschrieben** sind: Schlüsselerzeugung am Gerät, die einzelnen Felder (`AllowedIPs`, Keepalive), welche Ports durch den Tunnel erreichbar sind, ob die IP Whitelist dort gilt, gleichzeitiger Betrieb mit Dauer-AP und Zigbee über Ethernet, und ein Weg, den Tunnel aus der Ferne ein- oder auszuschalten.
+
+| Kriterium | Technikerfenster (über das Gateway) | WireGuard am Dongle |
+| --- | --- | --- |
+| Weg ins Internet | Tunnel des Gateways, den es ohnehin gibt | Ebenfalls über das Gateway: Der Dongle hängt nur an dessen Netzwerkbuchse. Das CM5 muss Verkehr von `eth0` nach LTE oder Mieter-WLAN weiterleiten. |
+| Gateway aus oder ohne Uplink | Konsole nicht erreichbar | ebenso nicht erreichbar |
+| Agent oder Tunnel des Gateways gestört, Gateway läuft | Konsole nicht erreichbar | erreichbar, solange die Weiterleitung im CM5 noch arbeitet |
+| Freigabe mit Frist | Das Gateway prüft die signierte Freigabe selbst und baut die Weiterleitung danach ab | Tunnel steht dauerhaft; die Frist setzt nur der Hub durch (die Fleet-Spezifikation 19.3 verlangt mehr als das) |
+| Schlüssel | Kein neuer Schlüssel | Zweiter Peer je Wohnung; die `client.conf` enthält den privaten Schlüssel und entsteht nach heutiger Doku außerhalb des Dongles (Fleet-Spezifikation 14: Der Schlüssel entsteht am Gerät) |
+| Zigbee-Port 6638 | Wird nie weitergeleitet | Ob er durch den Tunnel offen ist, ist unbekannt; sperren könnte ihn sicher nur der Hub |
+| Panel-Netz | über `T.16/28`, nur bei Routing (M4) | nicht belegt; das Fenster wäre trotzdem nötig |
+| Aufwand in Fleet | Fenster je Gateway, NETMAP, Firewall, M10 | Kein Fenster für die Konsole (jeder Dongle hat eine eigene Tunneladresse), dafür Peer, Schlüssel und Gerätetausch je Dongle und eine Messung des Tunnels neben M6 |
+| Regelkette | ESP32 unverändert | Der ESP32, der Zigbee übersetzt, verschlüsselt zusätzlich einen Tunnel |
+
+**Empfehlung: Technikerfenster, kein WireGuard am Dongle.** Der Haupterwartung an einen eigenen Tunnel, den Dongle auch dann zu erreichen, wenn das Gateway nicht geht, hält der Aufbau nicht stand: Ohne Gateway hat der Dongle keinen Weg ins Internet. Ein eigener Weg am Gateway vorbei hieße Mieter-WLAN oder Mieter-LAN am Dongle, und beides ist ausgeschlossen. Übrig bleibt der schmale Fall „Agent gestört, Weiterleitung läuft“, erkauft mit einem dauerhaft offenen Zugang auf die Konsole eines Geräts in der Regelkette. Das WireGuard-Feld bleibt bei der Werkseinrichtung leer.
+
+**Neu prüfen**, wenn ein Dongle ohne Gateway an seinem Standort betrieben werden soll (die Variante „nur Cloud“ ist seit dem 4.12.2026 nicht gewählt) oder wenn Konsolen-Zugriffe bei gestörtem Agenten im Pilot tatsächlich fehlen.
+
 ## Warum nicht MultiPAN (Stand 3.12.2026, weiter gültig)
 
 MultiPAN teilt den einen Funkteil des MG24 in Zeitscheiben. SONOFF schreibt am 23.11.2026, die Kommunikation sei „time-shared rather than truly simultaneous“, und die aktuelle Firmware löse „nicht alle MultiPAN-Stabilitätsprobleme“. Auf dem Gateway kämen `cpcd`, `zigbeed` und `otbr-agent` in die Zigbee-Kette, beide Netze müssten auf demselben Kanal funken, und Zigbee2MQTT schreibt „Multiprotocol firmware is not supported“. Home Assistant führt Multiprotocol seit 2024 als experimentell. Mit dem Wegfall von Thread ist die Frage für den Pilot erledigt.
@@ -139,7 +162,7 @@ MultiPAN teilt den einen Funkteil des MG24 in Zeitscheiben. SONOFF schreibt am 2
 2. **Bedingung für das erste Panel in einer Wohnung:** M4, M5 und M6 im Labor bestanden. Fällt M4 oder M5 durch, gilt der Rückfall (a) mit dem USB-WLAN-Stick; der Stick wird nicht vorab bestellt. Fällt M6 über Ethernet durch, läuft Zigbee über USB, und M6 wird am USB wiederholt; fällt es auch dort durch, gilt ebenfalls (a). M7 und M8 laufen im Pilot mit und sind keine Vorbedingung. Die Zigbee-Basis (M3) läuft sofort, bis M6 bestanden ist am USB.
 3. **Technikerzugang** zur Strecke Gateway–Dongle über WireGuard wie oben, zum Panel-Netz nur bei echtem Routing. Vorbedingung für die Freischaltung ist M10, nicht für das erste Panel.
 4. **Thread entfällt.** MultiPAN wird nicht gemessen. Kommt Thread zurück, dann mit getrenntem Funkteil.
-5. **Werkseinrichtung je Dongle** (Fleet-Spezifikation, Abschnitt Werkseinrichtung): Konsolen-Passwort, AP-Passwort je Wohnung, „Internet Connection“ an, AP aus, solange die Wohnung kein Panel hat, feste Adresse `172.16.0.2/16` auf Ethernet, IP Whitelist nur `172.16.0.1`, Auto-Update, eWeLink-Remote, MQTT und Webhooks der Konsole aus. Passwörter liegen wie die übrigen Gerätegeheimnisse lokal und nur verschlüsselt im Fleet-Backup, nie in Logs oder im Repository.
+5. **Werkseinrichtung je Dongle** (Fleet-Spezifikation, Abschnitt Werkseinrichtung): Konsolen-Passwort, AP-Passwort je Wohnung, „Internet Connection“ an, AP aus, solange die Wohnung kein Panel hat, feste Adresse `172.16.0.2/16` auf Ethernet, IP Whitelist nur `172.16.0.1`, Auto-Update, eWeLink-Remote, MQTT und Webhooks der Konsole aus, WireGuard nicht eingerichtet. Passwörter liegen wie die übrigen Gerätegeheimnisse lokal und nur verschlüsselt im Fleet-Backup, nie in Logs oder im Repository.
 
 **Ehrlich zur Reife:** Lino hatte recht, die Fassung vom 3.12. lag beim Dauer-AP falsch. Der Dauer-AP mit Passwort und Weiterleitung ist eine dokumentierte Herstellerfunktion, und Linos Aufteilung löst zwei Probleme auf einmal: Das CM5 muss nicht mehr AP und Client auf einem Funkteil sein, und der Zigbee-Chip bekommt den einfachsten Modus. Unbelegt sind die Technik der Weiterleitung, die Verschlüsselungsart, ob sich der Adressbereich des AP einstellen lässt, und ob Zigbee über Ethernet neben dem AP stabil läuft. Mit Linos Wunsch, Zigbee über Ethernet zu führen, wiegt der letzte Punkt schwerer als vorher, weil der ESP32 jetzt in der Regelkette steht; der USB-Rückfall fängt das ab. Das sind Labormessungen von Stunden bis wenigen Tagen, keine Grundsatzfragen.
 
@@ -149,7 +172,7 @@ Aufbau, Dauer und Ort jeder Messung stehen nur hier; das Wand-Panel-Konzept verw
 
 | Nr. | Was | Aufbau | Erfolgskriterium | Wo |
 | --- | --- | --- | --- | --- |
-| M1 | Werkseinrichtung des Dongles | Dongle neu, Telefon sucht `SONOFF_Dongle-M_*`, dann Einrichtung nach Liste | Nach der Einrichtung verlangt der AP das neue Passwort, die Konsole ihr eigenes. Auto-Update, eWeLink-Remote, MQTT und Webhooks sind aus. Nach Stromausfall und Neustart bleibt alles so, kein offener Hotspot. | Pilot |
+| M1 | Werkseinrichtung des Dongles | Dongle neu, Telefon sucht `SONOFF_Dongle-M_*`, dann Einrichtung nach Liste | Nach der Einrichtung verlangt der AP das neue Passwort, die Konsole ihr eigenes. Auto-Update, eWeLink-Remote, MQTT und Webhooks sind aus, WireGuard ist nicht eingerichtet. Nach Stromausfall und Neustart bleibt alles so, kein offener Hotspot. | Pilot |
 | M2 | Antennenzuordnung | Beide SMA-Buchsen nacheinander mit und ohne Antenne, LQI in Zigbee2MQTT und WLAN-RSSI | Zuordnung Buchse ↔ Chip dokumentiert | Pilot |
 | M3 | Zigbee-Basis | 3 Räume, W100 und Fühler, 7 Tage, Zigbee über Ethernet (bis M6 bestanden ist am USB) | Kein Koordinator-Neustart, Ausfallquote der Messwerte unter 1 %, Taste bis Schaltentscheidung unter 2 s | Pilot |
 | M4 | Panel-Netz: NAT oder Routing für TCP und die Firewall (ICMP-Routing ist von Lino gesehen und wird nicht neu gemessen) | Laptop und ein Panel im Dongle-WLAN, CM5 mit Mitschnitt auf eth0 und der Firewall des Gateways geladen (`nftables.conf` mit der Regel für die Strecke), einmal mit Internet, einmal mit getrenntem LTE und Mieter-WLAN | TCP-Verbindungen zu 8883 (MQTT) und 8443 (HTTP, Kiosk) kommen durch die Regel; Quelladresse dokumentiert (Dongle = NAT, Panel = Routing); jede andere Quelle und jeder andere Port wird verworfen. Adressbereich, DHCP, DNS und WPA-Stufe des Dongle-WLANs dokumentiert, ebenso ob sich der Bereich auf `172.20.0.0/28` stellen lässt. Panel erreicht MQTT-Listener und Kiosk auch ohne Internet. Panel erreicht ohne Freigabe kein Internet. | Labor, Vorbedingung fürs erste Panel |
@@ -162,6 +185,7 @@ Aufbau, Dauer und Ort jeder Messung stehen nur hier; das Wand-Panel-Konzept verw
 
 ## Quellen (abgerufen am 3.12. und 5.12.2026)
 
+- SONOFF Dongle-M über [WireGuard](https://dongle.sonoff.tech/guide/dongle-m/wireguard/) (Stand 12.9.2025, abgerufen am 16.12.2026)
 - SONOFF Dongle-M: [Einstieg](https://dongle.sonoff.tech/guide/dongle-m/donglem-getting-started/), [Hardware-Spezifikation](https://dongle.sonoff.tech/guide/dongle-m/hardware-specification-dongle-m/), [Stromversorgung und Anschluss](https://dongle.sonoff.tech/guide/dongle-m/power_supply_and_connection/), [Web-Konsole (AP Settings, Internet Connection, Ethernet- und WLAN-Einstellungen, Kanal, IP Whitelist, Neustarts)](https://dongle.sonoff.tech/guide/dongle-m/web_console/), [ESP32-Firmware-Versionshinweise](https://dongle.sonoff.tech/guide/dongle-m/donglem_esp32_firmware_release_notes/), [Firmware flashen](https://dongle.sonoff.tech/guide/dongle-m/firmware_flashing_guide/), [FAQ](https://dongle.sonoff.tech/guide/dongle-m/donglem_faq/)
 - SONOFF-Blog: [MultiPAN in Home Assistant](https://sonoff.tech/blogs/news/how-to-use-multipan-in-home-assistant-with-sonoff-dongle) (11.7.2025, Antworten vom 17.8. und 23.11.2026), [Multiprotocol is Not Dead](https://sonoff.tech/blogs/news/multiprotocol-is-not-dead-zbdongle-e-revives-zigbee-thread-potential) (14.7.2025)
 - CNX Software: [Dongle Max (Dongle-M)](https://www.cnx-software.com/2025/09/17/sonoff-dongle-max-dongle-m-poe-based-zigbee-thread-gateway-esp32-mg24/), [Test mit Zigbee über TCP (27.1.2026)](https://www.cnx-software.com/2026/01/27/sonoff-dongle-max-dongle-m-review-a-zigbee-thread-poe-usb-and-wifi-adapter-tested-with-home-assistant/)

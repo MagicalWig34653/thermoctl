@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-16 · Dongle Max: Technikerfenster statt eigenem WireGuard am Dongle (Empfehlung, Karte 888FABCF)
+
+Entscheidung: Das Konzept empfiehlt, den Dongle nur über das Technikerfenster des Gateways zu erreichen; der
+WireGuard-Client der Werksfirmware bleibt leer (`konzept-dongle-max.md`). Linos Bestätigung steht aus.
+Grund: Der Dongle kommt nur über das Gateway ins Internet, ein eigener Tunnel hilft also nicht beim Ausfall des
+Gateways. Er stünde dauerhaft, ohne Frist am Gerät, mit zweitem Schlüssel je Wohnung.
+
 ## 2026-12-16 · Freigabe-Tag muss der Version der Anwendung entsprechen (Karte BD95CBA5)
 
 Entscheidung: `tools/freigabe_pruefung.py` (läuft in `docker.yml` vor Bau und Push) hält zusätzlich an, wenn ein Tag
