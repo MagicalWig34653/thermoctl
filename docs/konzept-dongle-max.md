@@ -124,16 +124,16 @@ Das CM5 selbst (`172.16.0.1`) braucht kein Gegenstück; der Techniker erreicht e
 
 Die Werksfirmware hat einen eigenen WireGuard-Client. Die Alternative zum Technikerfenster wäre: Jeder Dongle baut selbst einen Tunnel zum Fleet-Hub auf, und der Techniker erreicht die Web-Konsole unter der Tunneladresse des Dongles.
 
-**Was SONOFF dazu schreibt** (Anleitung Stand 12.9.2025, abgerufen am 16.12.2026): Man fügt den Inhalt einer `client.conf` in das WireGuard-Feld des Dongles ein, der Dongle verbindet sich als Gegenstelle mit der öffentlichen Adresse des Servers. Beschrieben ist das nur für Home Assistant. **Nicht beschrieben** sind: Schlüsselerzeugung am Gerät, die einzelnen Felder (`AllowedIPs`, Keepalive), welche Ports durch den Tunnel erreichbar sind, ob die IP Whitelist dort gilt, gleichzeitiger Betrieb mit Dauer-AP und Zigbee über Ethernet, und ein Weg, den Tunnel aus der Ferne ein- oder auszuschalten.
+**Was SONOFF dazu schreibt** (Anleitung Stand 12.9.2025, abgerufen am 16.12.2026): Man fügt den Inhalt einer `client.conf` in das WireGuard-Feld des Dongles ein, der Dongle verbindet sich als Gegenstelle mit der öffentlichen Adresse des Servers. Die Anleitung zeigt nur den Weg mit Home Assistant und nennt als Zweck, Zigbee aus der Ferne einzubinden. **Nicht beschrieben** sind: Schlüsselerzeugung am Gerät, die einzelnen Felder (`AllowedIPs`, Keepalive), welche Ports durch den Tunnel erreichbar sind, ob die IP Whitelist dort gilt, gleichzeitiger Betrieb mit Dauer-AP und Zigbee über Ethernet, und ein Weg, den Tunnel aus der Ferne ein- oder auszuschalten.
 
 | Kriterium | Technikerfenster (über das Gateway) | WireGuard am Dongle |
 | --- | --- | --- |
 | Weg ins Internet | Tunnel des Gateways, den es ohnehin gibt | Ebenfalls über das Gateway: Der Dongle hängt nur an dessen Netzwerkbuchse. Das CM5 muss Verkehr von `eth0` nach LTE oder Mieter-WLAN weiterleiten. |
 | Gateway aus oder ohne Uplink | Konsole nicht erreichbar | ebenso nicht erreichbar |
 | Agent oder Tunnel des Gateways gestört, Gateway läuft | Konsole nicht erreichbar | erreichbar, solange die Weiterleitung im CM5 noch arbeitet |
-| Freigabe mit Frist | Das Gateway prüft die signierte Freigabe selbst und baut die Weiterleitung danach ab | Tunnel steht dauerhaft; die Frist setzt nur der Hub durch (die Fleet-Spezifikation 19.3 verlangt mehr als das) |
+| Freigabe mit Frist | Das Gateway prüft die signierte Freigabe selbst und baut die Weiterleitung danach ab | Tunnel steht dauerhaft; die Frist setzt der Hub durch (die Fleet-Spezifikation 19.3 verlangt mehr als das), oder das Gateway öffnet die Weiterleitung zum Hub nur während der Freigabe. Dann entfällt der Vorteil bei gestörtem Agenten. |
 | Schlüssel | Kein neuer Schlüssel | Zweiter Peer je Wohnung; die `client.conf` enthält den privaten Schlüssel und entsteht nach heutiger Doku außerhalb des Dongles (Fleet-Spezifikation 14: Der Schlüssel entsteht am Gerät) |
-| Zigbee-Port 6638 | Wird nie weitergeleitet | Ob er durch den Tunnel offen ist, ist unbekannt; sperren könnte ihn sicher nur der Hub |
+| Zigbee-Port 6638 | Wird nie weitergeleitet | Durch den Tunnel erreichbar, das ist der beschriebene Zweck. Ob die IP Whitelist dort sperrt, ist offen; sicher sperren kann ihn nur der Hub |
 | Panel-Netz | über `T.16/28`, nur bei Routing (M4) | nicht belegt; das Fenster wäre trotzdem nötig |
 | Aufwand in Fleet | Fenster je Gateway, NETMAP, Firewall, M10 | Kein Fenster für die Konsole (jeder Dongle hat eine eigene Tunneladresse), dafür Peer, Schlüssel und Gerätetausch je Dongle und eine Messung des Tunnels neben M6 |
 | Regelkette | ESP32 unverändert | Der ESP32, der Zigbee übersetzt, verschlüsselt zusätzlich einen Tunnel |
