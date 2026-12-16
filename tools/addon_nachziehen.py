@@ -9,10 +9,11 @@ des Add-on-Repositorys (``MagicalWig34653/thermoctl-addon``)::
         --app-changelog CHANGELOG.md [--trocken] [--ohne-pruefung]
 
 Er ändert nur ``thermoctl/config.yaml`` (Zeile ``version``) und ``thermoctl/CHANGELOG.md``
-(neuer Abschnitt vor der vorigen Version) und startet danach ``pruefe-konfiguration.py``
-des Add-ons. Was ein Betreiber beim Upgrade wissen muss, kann kein Skript beurteilen: Der
-Abschnitt enthält deshalb den Anwendungs-Abschnitt wörtlich und einen ``PRÜFEN``-Hinweis,
-den der Mensch im Pull-Request ersetzt. ``--trocken`` schreibt nichts.
+(je ein Abschnitt für die neue und jede übersprungene Version)
+und startet danach ``pruefe-konfiguration.py`` des Add-ons. Was ein Betreiber beim Upgrade
+wissen muss, kann kein Skript beurteilen: Der Abschnitt enthält deshalb den Anwendungs-Abschnitt
+wörtlich und einen ``PRÜFEN``-Hinweis, den der Mensch im Pull-Request ersetzt. ``--trocken``
+schreibt nichts.
 """
 
 import argparse
@@ -60,7 +61,14 @@ def anwendungs_abschnitt(changelog: str, version: str) -> str:
         return ""
     rest = changelog[treffer.end():]
     ende = re.search(r"^## ", rest, re.MULTILINE)
-    return (rest[: ende.start()] if ende else rest).strip()
+    abschnitt = (rest[: ende.start()] if ende else rest).strip()
+    return abschnitt.removesuffix("---").rstrip()
+
+
+def uebersprungene_versionen(app_changelog: str, alt: str, neu: str) -> list[str]:
+    """Versionen mit Abschnitt in der Anwendung zwischen ``alt`` und ``neu``, aufsteigend."""
+    gefunden = _ABSCHNITT.findall(app_changelog)
+    return sorted((v for v in gefunden if _zahlen(alt) < _zahlen(v) < _zahlen(neu)), key=_zahlen)
 
 
 def changelog_eintragen(changelog: str, version: str, abschnitt: str) -> str:
@@ -96,19 +104,21 @@ def nachziehen(
     config = addon / "thermoctl" / "config.yaml"
     changelog = addon / "thermoctl" / "CHANGELOG.md"
     config_text = config.read_text(encoding="utf-8")
-    if _zahlen(version) <= _zahlen(aktuelle_version(config_text)):
-        raise ValueError(
-            f"{version} ist nicht neuer als die Add-on-Version {aktuelle_version(config_text)}"
-        )
-    abschnitt = anwendungs_abschnitt(app_changelog.read_text(encoding="utf-8"), version)
+    alt = aktuelle_version(config_text)
+    if _zahlen(version) <= _zahlen(alt):
+        raise ValueError(f"{version} ist nicht neuer als die Add-on-Version {alt}")
+    app = app_changelog.read_text(encoding="utf-8")
     neu_config = config_version_setzen(config_text, version)
-    neu_changelog = changelog_eintragen(changelog.read_text(encoding="utf-8"), version, abschnitt)
+    neu_changelog = changelog.read_text(encoding="utf-8")
+    # Aufsteigend: jeder Eintrag landet vor dem vorigen, die Zielversion steht oben.
+    for v in [*uebersprungene_versionen(app, alt, version), version]:
+        neu_changelog = changelog_eintragen(neu_changelog, v, anwendungs_abschnitt(app, v))
     if not trocken:
         config.write_text(neu_config, encoding="utf-8")
         changelog.write_text(neu_changelog, encoding="utf-8")
         if pruefung:
             lauf = subprocess.run(  # noqa: S603 -- fester Befehl, Pfad aus dem Checkout
-                [sys.executable, str(addon / "pruefe-konfiguration.py")],
+                [sys.executable, "pruefe-konfiguration.py"],
                 cwd=addon, check=False,
             )
             if lauf.returncode != 0:
