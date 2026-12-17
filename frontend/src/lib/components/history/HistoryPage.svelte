@@ -5,6 +5,7 @@
   import { PERIODS, type PeriodId } from '$lib/history/format';
   import { ALL_ZONES, periodFromSearch, resolveHistoryZone, withZoneChoice } from '$lib/preselect';
   import { historyWording } from '$lib/history/wording';
+  import { isPhone, watchPhone } from '$lib/phone';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import NoRooms from '$lib/components/states/NoRooms.svelte';
   import HeatingTime from './HeatingTime.svelte';
@@ -19,6 +20,10 @@
   let loaded = $state<boolean | null>(null);
   const armed = $derived(loaded ?? session.bootstrap?.control_armed);
   onMount(() => void session.refreshArmed());
+
+  // Am Handy ist die Erklärung eingeklappt, sonst stünde vor Raumwahl und Diagramm nur Text.
+  let phone = $state(isPhone());
+  onMount(() => watchPhone((now) => (phone = now)));
 
   // Vorwahl aus der Adresse (`?zone=`, `?period=`): nur sichtbare Räume und bekannte Zeiträume.
   // Standard ist EIN Raum (der erste sichtbare), damit die Seite am Handy nicht aus einem Stapel
@@ -52,10 +57,13 @@
 
 {#if w.help}
   <section class="mb-4 max-w-3xl text-sm text-muted-foreground" aria-label="So liest du den Verlauf" data-testid="history-help">
-    <p class="mt-0">{w.help.intro}</p>
-    <ul class="m-0 grid list-disc gap-1 pl-5">
-      {#each w.help.bullets as line (line)}<li>{line}</li>{/each}
-    </ul>
+    <details open={!phone}>
+      <summary class="cursor-pointer py-2 font-medium text-foreground sm:hidden">So liest du den Verlauf</summary>
+      <p class="mt-0">{w.help.intro}</p>
+      <ul class="m-0 grid list-disc gap-1 pl-5">
+        {#each w.help.bullets as line (line)}<li>{line}</li>{/each}
+      </ul>
+    </details>
   </section>
 {/if}
 

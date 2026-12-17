@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import ssl
 import time
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
@@ -18,13 +19,6 @@ from thermoctl.domain.fault_notice import NOTICE_KIND_TEST, FaultNotice, with_re
 from thermoctl.domain.setting_row import read_setting
 
 log = logging.getLogger(__name__)
-
-# `notify_last_error` is shown back in the interface (part two of this feature) --
-# a webhook's own error text is not a trustworthy source of truth and must not
-# grow unbounded there. Hard cutoff, not a smart summary: simple, and it can never
-# itself become the source of an oversized value.
-_MAX_ERROR_LENGTH = 200
-
 
 class _NoRedirectHandler(HTTPRedirectHandler):
     """Refuses every redirect a webhook answers with.
@@ -85,17 +79,26 @@ def _send_webhook(settings: Settings, notice: FaultNotice) -> int:
         return int(response.status)
 
 
-def _short_reason(exc: BaseException, settings: Settings | None = None) -> str:
-    """A short, operator-facing reason for `notify_last_error` -- never the
-    webhook's token (it never appears in an exception's text, it lives only in the
-    request header) and hard-truncated regardless, since this text ends up
-    unfiltered in the interface."""
-    text = str(exc).strip() or exc.__class__.__name__
-    if settings is not None:
-        text = _redact(text, settings)
-    if len(text) > _MAX_ERROR_LENGTH:
-        text = text[: _MAX_ERROR_LENGTH - 1].rstrip() + "…"
-    return text
+def _reason(exc: Exception) -> str:
+    """What the operator reads (test button and `notify_last_error`): German, with a next step.
+
+    Fixed texts only, so neither the address, the token nor anything the far end sent can
+    end up in the interface. The technical text goes to the log."""
+    if isinstance(exc, HTTPError):
+        if 300 <= exc.code < 400:
+            return (
+                f"Der Empfänger leitet weiter (Status {exc.code}). Die direkte Adresse eintragen."
+            )
+        return (
+            f"Der Empfänger hat die Meldung abgelehnt (Status {exc.code}). "
+            "Adresse und Token prüfen."
+        )
+    cause = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(cause, TimeoutError):
+        return "Der Empfänger antwortet nicht (Zeitüberschreitung). Adresse prüfen."
+    if isinstance(cause, ssl.SSLCertVerificationError):
+        return "Das Zertifikat des Empfängers wird nicht anerkannt. Adresse prüfen."
+    return "Empfänger nicht erreichbar. Adresse prüfen."
 
 
 async def _attempt_delivery(settings: Settings, notice: FaultNotice) -> tuple[bool, str | None]:
@@ -122,7 +125,7 @@ async def _attempt_delivery(settings: Settings, notice: FaultNotice) -> tuple[bo
             "Störungsmeldung konnte nicht an den Webhook gesendet werden",
             extra={"schluessel": notice.key},
         )
-        return False, _short_reason(exc, settings)
+        return False, _reason(exc)
     return True, None
 
 
@@ -195,19 +198,11 @@ _TEST_NOTICE = FaultNotice(
     text="Dies ist eine Testmeldung. Keine Störung liegt vor.",
 )
 
-# How much of a failed webhook's own text ends up in the answer shown to the
-# operator. The far end is not a trusted source -- capped, so a webhook that
-# answers with megabytes of HTML cannot turn a settings page into a problem of
-# its own, and short enough that nothing worth hiding fits in it either.
-_ERROR_TEXT_LIMIT = 200
-
-
 @dataclass(frozen=True)
 class WebhookTestResult:
     """What came back from a real send attempt against the configured webhook.
 
-    Meant for display, not for logs: `error` is already short and, where a
-    webhook token is configured, already has it removed -- see `_scrub`.
+    Meant for display, not for logs: `error` is one of the fixed texts of `_reason`.
     """
 
     ok: bool
@@ -220,18 +215,14 @@ def _redact(text: str, settings: Settings) -> str:
     """Removes the webhook address and token from a piece of text.
 
     Neither is part of any message thermoctl builds itself -- this is the second line of
-    defence for an `urllib` exception that echoes the request back, since that text is
-    shown in the interface.
+    defence for an `urllib` exception that echoes the request back, since that text goes
+    to the log.
     """
     token = settings.notify_webhook_token
     for secret in (settings.notify_webhook, token.get_secret_value() if token else None):
         if secret:
             text = text.replace(secret, "***")
     return text
-
-
-def _scrub(text: str, settings: Settings) -> str:
-    return _redact(text, settings)[:_ERROR_TEXT_LIMIT]
 
 
 async def send_test(settings: Settings) -> WebhookTestResult:
@@ -252,31 +243,18 @@ async def send_test(settings: Settings) -> WebhookTestResult:
             ok=False,
             status_code=None,
             duration_seconds=0.0,
-            error="Kein Webhook hinterlegt.",
+            error="Keine Adresse hinterlegt.",
         )
     start = time.monotonic()
     try:
         status_code = await asyncio.to_thread(_send_webhook, settings, _TEST_NOTICE)
-    except HTTPError as exc:
-        return WebhookTestResult(
-            ok=False,
-            status_code=exc.code,
-            duration_seconds=time.monotonic() - start,
-            error=f"Die Gegenstelle antwortete mit Status {exc.code}.",
-        )
-    except URLError as exc:
-        return WebhookTestResult(
-            ok=False,
-            status_code=None,
-            duration_seconds=time.monotonic() - start,
-            error=_scrub(str(exc.reason), settings),
-        )
     except Exception as exc:  # noqa: BLE001 -- an unfamiliar failure still needs an answer
+        log.warning("Testmeldung gescheitert: %s", _redact(str(exc), settings))
         return WebhookTestResult(
             ok=False,
-            status_code=None,
+            status_code=exc.code if isinstance(exc, HTTPError) else None,
             duration_seconds=time.monotonic() - start,
-            error=_scrub(str(exc), settings),
+            error=_reason(exc),
         )
     return WebhookTestResult(
         ok=True,

@@ -1543,7 +1543,7 @@ async def send_test_notification(principal: Prin, session: Sess) -> Notification
     env_settings = with_recipient(session, env_settings)
     if env_settings.notify_webhook is None:
         raise RoomApiError(
-            409, "Ohne hinterlegten Webhook gibt es nichts zu testen.", "no_webhook"
+            409, "Ohne Adresse gibt es nichts zu testen.", "no_webhook"
         )
     last_attempt = row.notify_last_attempt_at
     now = utcnow()

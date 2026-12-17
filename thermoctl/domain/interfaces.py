@@ -384,16 +384,16 @@ def overview(
         Interface(
             "benachrichtigung",
             "Benachrichtigungen",
-            "Meldet Störungen an einen Webhook — ausgefallene Sensoren, stille Brücke.",
+            "Meldet Störungen an einen Empfänger — ausgefallene Sensoren, stille Brücke.",
             "configured" if hat_webhook else "off",
             (
-                "Störungen gehen an den hinterlegten Webhook."
+                "Störungen gehen an den hinterlegten Empfänger."
                 if hat_webhook
-                else "Kein Webhook hinterlegt. Störungen stehen dann nur im Protokoll "
+                else "Kein Empfänger hinterlegt. Störungen stehen dann nur im Protokoll "
                 "und in der Oberfläche."
             ),
             [
-                Detail("Webhook", recipient.notify_webhook or "—",
+                Detail("Adresse", recipient.notify_webhook or "—",
                        origin(row.notify_webhook if row else None, hat_webhook),
                        "THERMOCTL_NOTIFY_WEBHOOK"),
                 Detail("Token", _yes_no(recipient.notify_webhook_token is not None),

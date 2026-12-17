@@ -656,7 +656,7 @@
                 <button type="button" class="dm-grip" data-grip={node.id} aria-label={`${node.name} verschieben (Pfeiltasten)`} onkeydown={(e) => nudge(e, node.id)}>
                   <span class="dm-title" title={node.name}>{node.name}</span>
                   <span class="dm-sub">
-                    {node.kind === 'zone' ? 'Raum' : 'Gerät'}{#each valves as v (v.assignment_id)} · {v.mode_label}{/each}
+                    {node.kind === 'zone' ? 'Raum' : 'Gerät'}{#each valves as v (v.assignment_id)}{' '}· {v.mode_label}{/each}
                   </span>
                 </button>
                 <button type="button" class="dm-collapse" aria-expanded={!shut} aria-label={`${node.name} ${shut ? 'ausklappen' : 'einklappen'}`} onclick={() => toggle(node.id)}>

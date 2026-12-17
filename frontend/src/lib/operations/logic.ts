@@ -674,7 +674,7 @@ export function testOutcomeFromResult(result: NotificationTest): TestOutcome {
 
 export function testOutcomeFromFailure(failure: Failure): TestOutcome {
   if (failure.code === 'no_webhook') {
-    return { tone: 'info', sent: false, text: 'Es ist kein Webhook hinterlegt. Es wurde nichts gesendet.' };
+    return { tone: 'info', sent: false, text: 'Es ist keine Adresse hinterlegt. Es wurde nichts gesendet.' };
   }
   if (failure.code === 'cooldown') {
     return { tone: 'warn', sent: false, text: 'Bitte kurz warten: Der letzte Versuch war gerade eben. Es wurde nichts gesendet.' };

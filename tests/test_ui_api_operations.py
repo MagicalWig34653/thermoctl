@@ -1750,7 +1750,7 @@ def test_interfaces_never_return_a_secret(
         assert secret not in response.text, secret
     body = response.json()
     by_key = {item["key"]: item for item in body["interfaces"]}
-    webhook = next(d for d in by_key["benachrichtigung"]["details"] if d["name"] == "Webhook")
+    webhook = next(d for d in by_key["benachrichtigung"]["details"] if d["name"] == "Adresse")
     assert webhook["value"] == "https://hook.example.invalid:8443/…"
     assert webhook["variable"] == "THERMOCTL_NOTIFY_WEBHOOK"
     token = next(d for d in by_key["benachrichtigung"]["details"] if d["name"] == "Token")
@@ -1773,7 +1773,7 @@ def test_interfaces_without_a_webhook_show_the_placeholder_unchanged(
     monkeypatch.setattr(ui_api_operations, "get_settings", lambda: _env())
     body = client_als(ALLES).get("/ui-api/interfaces").json()
     notifications = next(i for i in body["interfaces"] if i["key"] == "benachrichtigung")
-    assert next(d for d in notifications["details"] if d["name"] == "Webhook")["value"] == "—"
+    assert next(d for d in notifications["details"] if d["name"] == "Adresse")["value"] == "—"
     assert body["homebridge_broker_configured"] is False
 
 
@@ -1787,7 +1787,7 @@ def test_an_unparseable_webhook_is_reported_as_set_without_its_text(
     response = client_als(ALLES).get("/ui-api/interfaces")
     assert "nicht-parsbar-geheim" not in response.text
     notifications = next(i for i in response.json()["interfaces"] if i["key"] == "benachrichtigung")
-    webhook = next(d for d in notifications["details"] if d["name"] == "Webhook")
+    webhook = next(d for d in notifications["details"] if d["name"] == "Adresse")
     assert webhook["value"] == "hinterlegt"
 
 

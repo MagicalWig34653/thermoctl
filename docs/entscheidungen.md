@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-17 · Datenfluss am Handy: Liste zuerst, Diagramm unverändert (Karte 20BA19AC)
+
+Entscheidung: Unter 640 px Breite beginnt der Datenfluss mit „Liste“; „Diagramm“ bleibt wählbar und rollt seitlich
+wie bisher (Eintrag vom 5.12.). Die Verlaufserklärung ist dort eingeklappt.
+Grund: Ein abgeschnittenes Diagramm als erstes Bild verbirgt die rechte Hälfte; ein zweites Layout wäre Redesign.
+
+## 2026-12-17 · Versandfehler: feste deutsche Sätze an einer Stelle (Karte C7EDD632)
+
+Entscheidung: `notification._reason` übersetzt die Ausnahme in feste Sätze für Testknopf, echten Versand und
+`notify_last_error`; der technische Text geht nur ins Protokoll.
+Grund: Zwei Wege hatten eigene Fehlertexte; feste Sätze können weder Adresse noch Token noch Fremdtext zeigen.
+
 ## 2026-12-16 · Dongle Max: Technikerfenster statt eigenem WireGuard am Dongle (Empfehlung, Karte 888FABCF)
 
 Entscheidung: Das Konzept empfiehlt, den Dongle nur über das Technikerfenster des Gateways zu erreichen; der

@@ -392,7 +392,7 @@ test('Test-Versand: ok:false wird ehrlich als Fehlschlag gezeigt', () => {
 test('Test-Versand: 409 no_webhook und 429 cooldown senden nichts', () => {
   const no = testOutcomeFromFailure(opsFailure(new ApiError('http', 409, 'x', false, 'no_webhook')));
   assert.equal(no.sent, false);
-  assert.match(no.text, /kein Webhook/);
+  assert.match(no.text, /keine Adresse/);
   const cool = testOutcomeFromFailure(opsFailure(new ApiError('http', 429, 'x', false, 'cooldown')));
   assert.equal(cool.sent, false);
   assert.equal(cool.tone, 'warn');
