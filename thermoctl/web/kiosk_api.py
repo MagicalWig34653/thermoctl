@@ -23,7 +23,6 @@ führen könnte.
 
 from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
-from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -52,6 +51,7 @@ from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.zones import latest_decisions_by_zone
 from thermoctl.services.emergency_state import zone_emergency_view
 from thermoctl.web.shared.kiosk import THERMOSTAT_STEP
+from thermoctl.web.ui_api_rooms import decimal_text
 
 
 class KioskApiError(Exception):
@@ -195,10 +195,6 @@ def _iso(moment: datetime | None) -> str | None:
     return moment.replace(tzinfo=UTC).isoformat() if moment is not None else None
 
 
-def _dec(value: Decimal | None) -> str | None:
-    return format(value, "f") if value is not None else None
-
-
 def _rooms(
     session: Session, principal: Principal, zones: list[Zone], now: datetime
 ) -> list[RoomOut]:
@@ -232,7 +228,7 @@ def _rooms(
                 name=zone.display_name,
                 mode_label=zone.operating_mode.label,
                 mode_code=zone.operating_mode.code,
-                temperature=_dec(state.temperature_c) if state is not None else None,
+                temperature=decimal_text(state.temperature_c) if state is not None else None,
                 measured_at=_iso(state.measured_at) if state is not None else None,
                 # Nur der Zustand, der nicht "ok" ist, wie in der HTML-Ansicht.
                 sensor=(
@@ -250,7 +246,8 @@ def _rooms(
                 window_alarm=bool(state and state.window_alarm),
                 override=(
                     OverrideOut(
-                        ends_at=_iso(running.ends_at), temperature=_dec(running.temperature_c)
+                        ends_at=_iso(running.ends_at),
+                        temperature=decimal_text(running.temperature_c),
                     )
                     if running is not None
                     else None

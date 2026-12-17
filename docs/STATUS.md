@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Aufgeräumt (Karten 51DD9C34, 6E1CCA8A):** eine Löschschleife in der Aufbewahrung, die kopierten Helfer der
+  Web-Adapter (Rechte-Absage, `audit.read`-Bereich, Dezimaltext) je einmal in `web/ui_api_rooms.py`. Verhalten
+  unverändert.
 - **Zwei Darstellungsfehler behoben (Karten 1FDA35D0, 1046F5F6), unveröffentlicht:** Pfeile in „Heute relevant“
   bleiben in der Kachel, lange Zeilen werden gekürzt; Relaisverschleiß zeigt unter 1024 px je Gerät eine Karte mit
   allen Werten statt der abgeschnittenen Tabelle. Nachgezogen aus der Abnahme: Der Verschleiß zeigt beim Laden

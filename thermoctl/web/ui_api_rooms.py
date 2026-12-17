@@ -39,7 +39,14 @@ from thermoctl.db.models.state import ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import change_log, pi_intervention, pi_view
 from thermoctl.domain.administration import is_collision
-from thermoctl.domain.authz import Forbidden, has_permission, visible_zone, visible_zones
+from thermoctl.domain.authz import (
+    Forbidden,
+    ZoneScope,
+    has_permission,
+    require_scope,
+    visible_zone,
+    visible_zones,
+)
 from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.fault import OK
 from thermoctl.domain.modes import DomainError, step_setpoint, update_setpoints
@@ -245,7 +252,7 @@ def _pi(
     reset = pi_view.last_reset(session, zone.id)
     pending = pi_intervention.read_state(session, principal, zone).pending
     return PiOut(
-        integral=_dec(state.pi_integral) if state is not None else None,
+        integral=decimal_text(state.pi_integral) if state is not None else None,
         last_reset=(
             pi_reset_out(cast("str", _iso(reset.at)), reset.reason) if reset is not None else None
         ),
@@ -253,7 +260,7 @@ def _pi(
             PiPendingOut(
                 reason=pending.reason,
                 reason_label=PI_FALLBACK_LABELS.get(pending.reason),
-                integral=cast("str", _dec(pending.integral)),
+                integral=cast("str", decimal_text(pending.integral)),
             )
             if pending is not None
             else None
@@ -434,7 +441,8 @@ def _iso(moment: datetime | None) -> str | None:
     return moment.replace(tzinfo=UTC).isoformat() if moment is not None else None
 
 
-def _dec(value: Decimal | None) -> str | None:
+def decimal_text(value: Decimal | None) -> str | None:
+    """Zahl als Dezimalzeichenkette ohne Exponent, `None` bleibt `None`."""
     return format(value, "f") if value is not None else None
 
 
@@ -446,9 +454,22 @@ def visible_zone_or_404(session: Session, principal: Principal, zone_id: int) ->
     return zone
 
 
-def _require(principal: Principal, permission: str, zone: Zone) -> None:
-    if not has_permission(principal, permission, zone.id):
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
+def forbidden() -> RoomApiError:
+    return RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
+
+
+def need(principal: Principal, permission: str, zone: Zone | None = None) -> None:
+    """403 ohne das Recht; ohne `zone` zählt nur das anlagenweite."""
+    if not has_permission(principal, permission, zone.id if zone is not None else None):
+        raise forbidden()
+
+
+def audit_scope(principal: Principal) -> ZoneScope:
+    """Der Bereich von `audit.read` (anlagenweit oder Räume); ohne das Recht 403."""
+    try:
+        return require_scope(principal, "audit.read")
+    except Forbidden:
+        raise forbidden() from None
 
 
 def _actor(principal: Principal) -> change_log.Actor:
@@ -506,7 +527,7 @@ def _rooms(
                 operating_mode=NamedOut(
                     code=zone.operating_mode.code, label=zone.operating_mode.label
                 ),
-                temperature_c=_dec(state.temperature_c) if state is not None else None,
+                temperature_c=decimal_text(state.temperature_c) if state is not None else None,
                 measured_at=_iso(measured),
                 measured_age_seconds=(
                     max(0, int((now - measured).total_seconds())) if measured is not None else None
@@ -535,7 +556,7 @@ def _rooms(
                 override=(
                     OverrideOut(
                         id=override.id,
-                        temperature_c=_dec(override.temperature_c),
+                        temperature_c=decimal_text(override.temperature_c),
                         starts_at=cast("str", _iso(override.starts_at)),
                         ends_at=_iso(override.ends_at),
                     )
@@ -548,7 +569,7 @@ def _rooms(
                         outcome_code=decision.outcome_code,
                         reason=pi_view.reason_for(principal, decision.reason),
                         decided_at=cast("str", _iso(decision.decided_at)),
-                        planned_setpoint_c=_dec(decision.scheduled_setpoint_c),
+                        planned_setpoint_c=decimal_text(decision.scheduled_setpoint_c),
                     )
                     if decision is not None
                     else None
@@ -573,7 +594,7 @@ def _rooms(
                             / 100
                         ),
                         mode_name=str(segment["mode_name"]),
-                        temperature_c=_dec(segment["temperature"]),
+                        temperature_c=decimal_text(segment["temperature"]),
                         warmth=float(segment["warmth"]),
                     )
                     for segment in tracks.get(zone.id, [])
@@ -595,7 +616,7 @@ def _outdoor(
     fresh = reading.status == OK and reading.temperature_c is not None
     return OutdoorOut(
         status=reading.status,
-        temperature_c=_dec(reading.temperature_c) if fresh else None,
+        temperature_c=decimal_text(reading.temperature_c) if fresh else None,
         measured_at=_iso(reading.measured_at),
     )
 
@@ -656,7 +677,7 @@ def _detail(
                 mode_id=mode.id,
                 code=mode.code,
                 name=mode.name,
-                temperature_c=_dec(stored.get(mode.id)),
+                temperature_c=decimal_text(stored.get(mode.id)),
                 is_current=mode.id == room.setpoint.mode_id,
             )
             for mode in modes
@@ -856,7 +877,7 @@ def create_room_override(
 ) -> RoomDetailOut:
     """Übersteuerung anlegen, mit Protokolleintrag wie bei MCP."""
     zone = visible_zone_or_404(session, principal, zone_id)
-    _require(principal, "override.create", zone)
+    need(principal, "override.create", zone)
     temperature = _temperature(body.temperature_c)
     now = utcnow()
     end_at: datetime | None
@@ -888,7 +909,7 @@ def cancel_room_override(
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> RoomDetailOut:
     zone = visible_zone_or_404(session, principal, zone_id)
-    _require(principal, "override.cancel", zone)
+    need(principal, "override.cancel", zone)
     recorded = change_log.cancel_override(session, _actor(principal), zone)
     if recorded.result is None:
         raise RoomApiError(409, "Für diesen Raum läuft keine Übersteuerung.", "no_override")
@@ -909,7 +930,7 @@ def set_mode_setpoint(
     """Ein Modus-Sollwert wie im Formular `/zones/{id}/setpoints` (nur Anlagensicht);
     `null` löscht den Sollwert dieses Modus."""
     zone = visible_zone_or_404(session, principal, zone_id)
-    _require(principal, "setpoint.write", zone)
+    need(principal, "setpoint.write", zone)
     if session.get(SetpointMode, mode_id) is None:
         raise RoomApiError(404, "Modus nicht gefunden.", "mode_not_found")
     value = _temperature(body.temperature_c) if body.temperature_c is not None else None
@@ -924,7 +945,7 @@ def set_mode_setpoint(
                 # without the lock). Karte 9C24BDA9.
                 restart_for_writing(session)
                 zone = visible_zone_or_404(session, principal, zone_id)
-                _require(principal, "setpoint.write", zone)  # the view is new: check again
+                need(principal, "setpoint.write", zone)  # the view is new: check again
             update_setpoints(session, zone, {mode_id: value}, user_id=principal.user_id)
             session.flush()  # a collision shows here, inside the guard -- not at the commit
             break
@@ -961,7 +982,7 @@ def step_room_setpoint(
     """Der Thermostat-Schritt (ein halbes Grad) auf den Sollwert des Modus, wie
     dem früheren `adjust_thermostat`; kein Übersteuern."""
     zone = visible_zone_or_404(session, principal, zone_id)
-    _require(principal, "setpoint.write", zone)
+    need(principal, "setpoint.write", zone)
     now = utcnow()
     require_setting(session)
     shown = resolved_setpoint(session, zone, now)
@@ -994,7 +1015,7 @@ def change_operating_mode(
     """Betriebsart wechseln (`domain.zones.set_operating_mode`). In der früheren HTML-Oberfläche
     geht das nur im Raumformular (`zone.manage`, Anlagensicht); hier dieselben Bedingungen."""
     zone = visible_zone_or_404(session, principal, zone_id)
-    _require(principal, "zone.manage", zone)
+    need(principal, "zone.manage", zone)
     try:
         set_operating_mode(session, zone, body.code, actor_id=principal.user_id)
     except UnknownOperatingMode as exc:
@@ -1011,7 +1032,7 @@ def jump_room_to_next_switch(
 ) -> RoomDetailOut:
     """Nächste Phase vorziehen (`domain.schedule.jump_to_next_switch`)."""
     zone = visible_zone_or_404(session, principal, zone_id)
-    _require(principal, "override.create", zone)
+    need(principal, "override.create", zone)
     now = utcnow()
     require_setting(session)
     try:
@@ -1053,7 +1074,7 @@ def reset_room_pi_integral(
     try:
         pi_intervention.request_reset(session, principal, zone, source="web")
     except Forbidden as exc:
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden") from exc
+        raise forbidden() from exc
     except pi_intervention.PiInterventionError as exc:
         raise _pi_error(exc) from exc
     return _detail(session, principal, zone, utcnow())
@@ -1071,7 +1092,7 @@ def set_room_pi_integral(
     try:
         pi_intervention.request_set(session, principal, zone, body.value, source="web")
     except Forbidden as exc:
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden") from exc
+        raise forbidden() from exc
     except pi_intervention.PiInterventionError as exc:
         raise _pi_error(exc) from exc
     return _detail(session, principal, zone, utcnow())

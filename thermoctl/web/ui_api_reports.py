@@ -49,7 +49,7 @@ from thermoctl.domain.audit_query import (
     scoped_actions,
     scoped_source_codes,
 )
-from thermoctl.domain.authz import Forbidden, ZoneScope, require_scope, visible_zones
+from thermoctl.domain.authz import Forbidden, ZoneScope, visible_zones
 from thermoctl.domain.change_log import (
     CHANGE_TYPES,
     MAX_LIMIT,
@@ -85,6 +85,8 @@ from thermoctl.web.ui_api_rooms import (
     _actor,
     _iso,
     _RoomsRoute,
+    audit_scope,
+    forbidden,
     pi_reset_out,
     visible_zone_or_404,
 )
@@ -101,14 +103,6 @@ _CSV_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
 # -- Hilfen -----------------------------------------------------------------------------
-
-
-def _audit(principal: Principal) -> ZoneScope:
-    """Der Bereich von `audit.read` (anlagenweit oder Räume); ohne das Recht 403."""
-    try:
-        return require_scope(principal, "audit.read")
-    except Forbidden:
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden") from None
 
 
 def _num(value: float | None) -> str | None:
@@ -438,7 +432,7 @@ def show_heating_time(
     Tage ohne Messzeilen erscheinen als 0; die Lücke ist hier nicht von „nicht geheizt"
     unterscheidbar (siehe `domain/statistics.heating_periods`)."""
     if not any(code == "zone.read" for code, _zone in principal.grants):
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
+        raise forbidden()
     timezone_name, settings = _timezone(session)
     zones = _selected_zones(session, principal, zone_id)
     now = utcnow()
@@ -503,7 +497,7 @@ def show_relay_wear(
 ) -> RelayWearOut:
     """Bestätigte Schaltwechsel je Gerät und Tag samt Hochrechnung (`audit.read`; beschränkt
     auf Räume nur deren Geräte)."""
-    scope = _audit(principal)
+    scope = audit_scope(principal)
     timezone_name, settings = _timezone(session)
     zones = _selected_zones(session, principal, zone_id)
     if scope.zone_ids is not None:
@@ -614,7 +608,7 @@ def show_audit(
     page: str = "1",
 ) -> AuditOut:
     """Das Protokoll mit Filtern und Seiten (50 je Seite), neueste zuerst."""
-    scope = _audit(principal)
+    scope = audit_scope(principal)
     from_day, to_day, needle = _audit_filters(from_date, to_date, q)
     number = _page(page)
     timezone_name, _settings = _timezone(session)
@@ -679,7 +673,7 @@ def export_audit_csv(
     q: str = "",
 ) -> Response:
     """Die gefilterten Ereignisse als CSV (höchstens `MAX_EXPORT_ROWS`, sonst Hinweiszeile)."""
-    scope = _audit(principal)
+    scope = audit_scope(principal)
     from_day, to_day, needle = _audit_filters(from_date, to_date, q)
     timezone_name, _settings = _timezone(session)
     rows, truncated = export_audit(
@@ -816,7 +810,7 @@ def show_changes(
     page: str = "1",
 ) -> ChangesOut:
     """Das Änderungsprotokoll (50 je Seite), neueste zuerst."""
-    scope = _audit(principal)
+    scope = audit_scope(principal)
     from_day, to_day = _day(from_date, "from_date"), _day(to_date, "to_date")
     if from_day is not None and to_day is not None and to_day < from_day:
         raise _invalid("Das Bis-Datum darf nicht vor dem Von-Datum liegen.", "to_date")
@@ -856,7 +850,7 @@ def show_change(
     principal: Annotated[Principal, Depends(current_principal)],
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> ChangeOut:
-    scope = _audit(principal)
+    scope = audit_scope(principal)
     return _change(_existing_change(session, change_id, scope))
 
 
@@ -895,7 +889,7 @@ def revert(
 ) -> RevertOut:
     """Nimmt eine Änderung zurück. Ohne `force` bei Konflikt: 409 mit `conflicts` und
     `force_token`; mit `force` und genau diesem Token wird trotzdem zurückgesetzt."""
-    scope = _audit(principal)
+    scope = audit_scope(principal)
     if scope.zone_ids is not None:
         # Auf Räume beschränkt: der Eintrag muss im Bereich liegen, bevor irgendetwas über
         # ihn verraten wird (Konflikt, Zustand) -- sonst 404. Anlagenweit gibt es nichts zu
@@ -914,7 +908,7 @@ def revert(
     except ChangeNotFound:
         raise RoomApiError(404, "Änderung nicht gefunden.", "not_found") from None
     except Forbidden:
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden") from None
+        raise forbidden() from None
     except ChangeConflict as exc:
         raise RoomApiError(
             409,

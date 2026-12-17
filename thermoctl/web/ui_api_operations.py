@@ -122,9 +122,11 @@ from thermoctl.web.ui_api_rooms import (
     ActuationOut,
     RoomApiError,
     _actuation,
-    _dec,
     _iso,
     _RoomsRoute,
+    decimal_text,
+    forbidden,
+    need,
     require_setting,
     visible_zone_or_404,
 )
@@ -146,20 +148,10 @@ Number = str | int | None
 # -- Rechte -----------------------------------------------------------------------------
 
 
-def _forbidden() -> RoomApiError:
-    return RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
-
-
-def _need(principal: Principal, permission: str) -> None:
-    """Anlagenweites Recht (wie `authz.require` in den Views)."""
-    if not has_permission(principal, permission):
-        raise _forbidden()
-
-
 def _need_zone_manage(session: Session, principal: Principal, zone_id: int) -> Zone:
     zone = visible_zone_or_404(session, principal, zone_id)
     if not has_permission(principal, "zone.manage", zone.id):
-        raise _forbidden()
+        raise forbidden()
     return zone
 
 
@@ -416,7 +408,7 @@ def _parameters(session: Session, principal: Principal, zone: Zone) -> Parameter
         sensor_failure=ZoneSensorFailureOut(
             own_enabled=zone.sensor_failure_enabled,
             own_profile_id=zone.sensor_failure_profile_id,
-            own_emergency_setpoint_c=_dec(zone.sensor_failure_emergency_setpoint_c),
+            own_emergency_setpoint_c=decimal_text(zone.sensor_failure_emergency_setpoint_c),
             effective_profile_id=policy.profile.id,
             effective_profile_name=policy.profile.values.name,
             profile_source=policy.profile_source,
@@ -493,7 +485,7 @@ def save_parameters(
     if body.backup_offsets is not None and not may_manage_backup_offsets:
         # Das Formular zeigt die Felder ohne `device.manage` gar nicht; ein JSON-Aufruf
         # würde sie sonst still ignorieren. Hier wird ausdrücklich verweigert.
-        raise _forbidden()
+        raise forbidden()
 
     # Ausgangslage: der gespeicherte Stand. Was gesendet wurde, ersetzt ihn.
     values: dict[str, str] = {
@@ -843,7 +835,7 @@ def _operation_rooms(
 
     def plant(value: Decimal | None) -> str | None:
         """PI-Zahlen sind Anlagentechnik (`pi_view.visible_to`)."""
-        return _dec(value) if pi_numbers else None
+        return decimal_text(value) if pi_numbers else None
 
     rooms: list[OperationRoomOut] = []
     for zone in zones:
@@ -855,7 +847,7 @@ def _operation_rooms(
             OperationRoomOut(
                 id=zone.id,
                 name=zone.display_name,
-                temperature_c=_dec(state.temperature_c) if state is not None else None,
+                temperature_c=decimal_text(state.temperature_c) if state is not None else None,
                 setpoint_c=format(setpoint.temperature_c, "f"),
                 setpoint_reason=setpoint.reason,
                 decision=(
@@ -865,11 +857,11 @@ def _operation_rooms(
                         previous_would_heat=decision.previous_would_heat,
                         outcome_code=decision.outcome_code,
                         reason=pi_view.reason_for(principal, decision.reason),
-                        temperature_c=_dec(decision.temperature_c),
-                        setpoint_c=_dec(decision.setpoint_c),
+                        temperature_c=decimal_text(decision.temperature_c),
+                        setpoint_c=decimal_text(decision.setpoint_c),
                         setpoint_reason=decision.setpoint_reason,
-                        planned_setpoint_c=_dec(decision.scheduled_setpoint_c),
-                        solar_setback_k=_dec(decision.solar_setback_k),
+                        planned_setpoint_c=decimal_text(decision.scheduled_setpoint_c),
+                        solar_setback_k=decimal_text(decision.solar_setback_k),
                         requested_controller=decision.requested_controller,
                         effective_controller=decision.effective_controller,
                         controller_fallback_reason=decision.controller_fallback_reason,
@@ -898,10 +890,12 @@ def _operation_rooms(
                     sensor_timeout_seconds=view.sensor_timeout_seconds,
                     recovery_sample_count=view.recovery_sample_count,
                     recovery_samples=view.recovery_samples,
-                    emergency_setpoint_c=_dec(view.emergency_setpoint_c),
+                    emergency_setpoint_c=decimal_text(view.emergency_setpoint_c),
                     outdoor_status_text=view.outdoor_status_text,
                     outdoor_temperature_c=(
-                        _dec(view.outdoor.temperature_c) if view.outdoor is not None else None
+                        decimal_text(view.outdoor.temperature_c)
+                        if view.outdoor is not None
+                        else None
                     ),
                     actuators=[
                         EmergencyActuatorOut(
@@ -923,7 +917,7 @@ def _operation_rooms(
                             device_id=comparison.device_id,
                             device_name=comparison.device_name,
                             sample_count=comparison.sample_count,
-                            mean_deviation_k=_dec(comparison.mean_deviation_k),
+                            mean_deviation_k=decimal_text(comparison.mean_deviation_k),
                             suggested_offset_text=comparison.suggested_offset_text,
                         )
                         for comparison in view.comparisons
@@ -944,7 +938,7 @@ def _control_error(exc: ControlError) -> RoomApiError:
 @router.get("/operation")
 def show_operation(request: Request, principal: Prin, session: Sess) -> OperationOut:
     """Betrieb lesen: wer die Anlage sehen darf, darf das lesen."""
-    _need(principal, "zone.read")
+    need(principal, "zone.read")
     row = require_setting(session)
     zones = visible_zones(session, principal, "zone.read")
     return OperationOut(
@@ -964,7 +958,7 @@ def set_armed(request: Request, body: ArmedIn, principal: Prin, session: Sess) -
     (`app.state.sending_allowed`) wird hier weder gelesen noch geschrieben: Er entsteht
     beim Prozessstart, und eine Freigabe im laufenden Betrieb öffnet ihn nicht.
     """
-    _need(principal, "control.arm")
+    need(principal, "control.arm")
     row = require_setting(session)
     try:
         changed = arm(
@@ -1165,8 +1159,8 @@ def _settings_out(session: Session, principal: Principal) -> SettingsOut:
         timezone=row.timezone,
         solar=SolarOut(
             enabled=row.solar_forecast_enabled,
-            latitude=_dec(row.solar_forecast_latitude),
-            longitude=_dec(row.solar_forecast_longitude),
+            latitude=decimal_text(row.solar_forecast_latitude),
+            longitude=decimal_text(row.solar_forecast_longitude),
         ),
         window_alarm=_number_fields(
             row, WINDOW_ALARM_LIMITS, WINDOW_ALARM_LABELS, WINDOW_ALARM_GANZZAHLIG
@@ -1199,7 +1193,7 @@ def _settings_out(session: Session, principal: Principal) -> SettingsOut:
             ),
             reading=OutdoorReadingOut(
                 status=reading.status,
-                temperature_c=_dec(reading.temperature_c),
+                temperature_c=decimal_text(reading.temperature_c),
                 measured_at=_iso(reading.measured_at),
             ),
             devices=[
@@ -1252,7 +1246,7 @@ def _known_fields(values: dict[str, str | int], allowed: dict[str, Any]) -> dict
 def show_settings(principal: Prin, session: Sess) -> SettingsOut:
     """Einstellungen lesen: `zone.read` anlagenweit; `may_edit` sagt, ob der
     Principal speichern darf."""
-    _need(principal, "zone.read")
+    need(principal, "zone.read")
     require_setting(session)
     return _settings_out(session, principal)
 
@@ -1260,7 +1254,7 @@ def show_settings(principal: Prin, session: Sess) -> SettingsOut:
 @router.put("/settings/defaults")
 def save_defaults(body: DefaultsIn, principal: Prin, session: Sess) -> SettingsOut:
     """Regelvorgaben und Zeitzone (`domain.plant_settings.save_settings`)."""
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     require_setting(session)
     values = _known_fields(body.values, {**LIMITS, **TEMPORARY_SETPOINT_LIMITS})
     try:
@@ -1283,7 +1277,7 @@ def save_solar(body: SolarLocationIn, principal: Prin, session: Sess) -> Setting
     Getrennt von den Regelvorgaben (wie REST): ein abgelehnter Standort lässt die
     Regelvorgaben nicht halb geschrieben zurück, weil sie gar nicht im selben Aufruf stehen.
     """
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     require_setting(session)
     try:
         save_solar_location(
@@ -1301,7 +1295,7 @@ def save_solar(body: SolarLocationIn, principal: Prin, session: Sess) -> Setting
 
 @router.put("/settings/window-alarm")
 def save_window_alarm(body: ThresholdsIn, principal: Prin, session: Sess) -> SettingsOut:
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     require_setting(session)
     values = _known_fields(body.values, WINDOW_ALARM_LIMITS)
     try:
@@ -1315,7 +1309,7 @@ def save_window_alarm(body: ThresholdsIn, principal: Prin, session: Sess) -> Set
 
 @router.put("/settings/window-temp-drop")
 def save_window_temp_drop(body: ThresholdsIn, principal: Prin, session: Sess) -> SettingsOut:
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     require_setting(session)
     values = _known_fields(body.values, WINDOW_TEMP_DROP_LIMITS)
     try:
@@ -1334,7 +1328,7 @@ def save_sensor_failure(
     """Notbetrieb der Anlage: Profil, Kurve, Rückkehr und Notsollwert als **eine** Einheit
     (`domain.plant_settings.save_sensor_failure_plant_defaults`,
     prüft alles vor dem ersten Schreiben)."""
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     require_setting(session)
     current = effective_default_profile(session)
     texts = {
@@ -1405,7 +1399,7 @@ def save_sensor_failure(
 @router.put("/settings/outdoor-source")
 def save_outdoor_source(body: OutdoorSourceIn, principal: Prin, session: Sess) -> SettingsOut:
     """Außentemperatur-Quelle setzen oder lösen (`domain.outdoor`)."""
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     row = require_setting(session)
     device: Device | None = None
     if body.device_id is not None:
@@ -1426,7 +1420,7 @@ def save_notifications(body: NotificationsIn, principal: Prin, session: Sess) ->
     """Welche der sechs Meldungsarten hinausgehen -- schreibt wie `save_notification_preferences`
     direkt auf die Einstellungszeile (dort gibt es keine Domänenfunktion) und protokolliert
     genauso. Adresse und Token haben einen eigenen Aufruf (`save_notification_recipient`)."""
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     row = require_setting(session)
     row.notify_sensor_faults = body.sensor_faults
     row.notify_bridge_faults = body.bridge_faults
@@ -1495,7 +1489,7 @@ def save_notification_recipient(
     Eine neue oder gelöschte Adresse ersetzt auch den Token: Er ginge sonst an eine
     Gegenstelle, für die er nie gedacht war.
     """
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     url, token = body.url, body.token
     if url is None and token is None:
         raise RoomApiError(422, "Es wurde nichts eingegeben.", "validation", "url")
@@ -1537,7 +1531,7 @@ async def send_test_notification(principal: Prin, session: Sess) -> Notification
     """Testmeldung: echter Versand über den Webhook-Weg, mit
     derselben Sperrzeit. Ohne Webhook oder innerhalb der Sperrzeit wird nichts gesendet
     (409/429); ein fehlgeschlagener Versand ist eine Antwort (`ok: false`), kein Fehler."""
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     env_settings = get_settings()
     row = require_setting(session)
     env_settings = with_recipient(session, env_settings)
@@ -1598,10 +1592,10 @@ class MatterWindowIn(BaseModel):
 
 
 def _need_matter(principal: Principal) -> None:
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     # Fail-closed: nur die Anlagensicht, auch wenn später ein drittes Profil dazukommt.
     if principal.ui_profile is not WebUiProfile.ADMIN:
-        raise _forbidden()
+        raise forbidden()
 
 
 def _need_matter_confirmation(body: MatterConfirmationIn) -> None:
@@ -1789,7 +1783,7 @@ def _masked(name: str | None, value: str) -> str:
 @router.get("/interfaces")
 def show_interfaces(request: Request, principal: Prin, session: Sess) -> InterfacesOut:
     """Schnittstellen lesen: `setting.manage`; Zonennamen nur für sichtbare Zonen."""
-    _need(principal, "setting.manage")
+    need(principal, "setting.manage")
     env_settings = get_settings()
     external = getattr(request.app.state, "external_zigbee", None)
     items = overview(
