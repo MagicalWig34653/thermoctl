@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Verbindungspool ist fest (Karte 040B6304), unveröffentlicht:** Die vier `THERMOCTL_DB_POOL_*`/`_MAX_OVERFLOW`
+  sind entfernt, die Werte stehen in `db/engine.py::POOL_OPTIONS`. Die übrigen geprüften Namen bleiben Variablen
+  (Begründung in `docs/entscheidungen.md`).
 - **Zwei Darstellungsfehler behoben (Karten 1FDA35D0, 1046F5F6), unveröffentlicht:** Pfeile in „Heute relevant“
   bleiben in der Kachel, lange Zeilen werden gekürzt; Relaisverschleiß zeigt unter 1024 px je Gerät eine Karte mit
   allen Werten statt der abgeschnittenen Tabelle. Nachgezogen aus der Abnahme: Der Verschleiß zeigt beim Laden
@@ -964,7 +967,7 @@ Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Fenstererkennung über den Temperaturverlauf löst schon bei einem einzelnen Fühler aus (konservativ, auch durch Zugluft). REST
   `POST|PUT /api/v1/zones` lehnt das alte Feld `temperature_source_device_id` mit 422 ab.
 - **Messbarkeit (seit 0.22.0):** Anfragedauer (`dauer_ms`, `pool_checked_out`) und eine Messung der Schleifenverzögerung
-  gehen ins Log (`thermoctl/observability.py`); der DB-Pool ist über `THERMOCTL_DB_POOL_*` einstellbar, das Frontend bricht Anfragen nach
+  gehen ins Log (`thermoctl/observability.py`); der DB-Pool hat feste Werte (`db/engine.py::POOL_OPTIONS`), das Frontend bricht Anfragen nach
   30 s ab. Die Schleifenwarnung hat die Ursache sichtbar gemacht (siehe Antwortzeit oben).
 - **Bekannte Folgearbeiten (Antwortzeit), nicht begonnen:** Regelschleife, MQTT-Ingest und Aufräumlauf laufen weiter als synchrone DB-Arbeit
   in `async def` (`services/shadow_loop.py`, `app.py`) und blockieren die Ereignisschleife, solange sie arbeiten; per `asyncio.to_thread` auszulagern ist

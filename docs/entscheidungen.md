@@ -918,3 +918,11 @@ Laufzeit ergaben „null Überlebende“ für `schedule`.
 Entscheidung: In der Oberfläche, in Versandfehlern, im Änderungsprotokoll und in der Anleitung heißt das Ziel der
 Meldungen überall „Adresse“, nicht „Empfänger“ oder „Webhook“. Variablennamen (`THERMOCTL_NOTIFY_WEBHOOK`) bleiben.
 Grund: ein Wort für eine Sache (Abnahme f-9b6e85e7, F6).
+
+## 2026-12-17: Welche internen Stellschrauben feste Werte sind (Karte 040B6304)
+
+Entscheidung: Die vier Pool-Werte der Datenbank sind Konstanten (`db/engine.py::POOL_OPTIONS`). Umgebungsvariablen
+bleiben `LOOP_MONITOR_ENABLED`, `GATEWAY_HEALTH_WINDOW_SECONDS` und `GATEWAY_HEALTH_REQUIRE_LOCAL_ZIGBEE` (Tests
+setzen sie; das Zigbee-Kriterium braucht ein Betreiber ohne lokalen Koordinator) sowie `MEROSS_API_BASE` (US-/AP-Konten
+müssen die Region setzen, der Client folgt keiner Umleitung).
+Grund: Server-Vorgabe „interne Stellschrauben fest im Code“; fest wird nur, was kein Betreiber vor dem Start festlegt.

@@ -11,6 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Verbindungspool fest eingestellt:** `THERMOCTL_DB_POOL_SIZE`, `_MAX_OVERFLOW`, `_POOL_TIMEOUT` und `_POOL_RECYCLE`
+  gibt es nicht mehr; es gelten die bisherigen Vorgaben (10, 20, 30 s, 1800 s). Wer eine davon gesetzt hat: Sie wird
+  ohne Fehlermeldung ignoriert und kann aus `.env` bzw. dem `env`-Feld des Add-ons weg.
 - **Meldungen:** Schlägt die Testmeldung oder ein Versand fehl, steht der Grund auf Deutsch mit nächstem Schritt da
   (der technische Text steht im Protokoll). „Token entfernen“ fragt vorher nach. Wohin die Meldungen gehen,
   heißt überall „Adresse“ (statt „Empfänger“ und „Webhook“).
