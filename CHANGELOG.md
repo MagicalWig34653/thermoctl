@@ -9,6 +9,28 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
+## 0.36.0 — 2026-12-17
+
+Aufräum- und Absicherungsfreigabe; an der Bedienung ändert sich nichts.
+
+**Beim Upgrade:** Nichts zu tun. Eine leere Markierungsmigration (`f3a8c6d2b714`) kennzeichnet diese Freigabe; am
+Schema ändert sich nichts, keine neuen Einstellungen.
+
+- **Anzeige der Version:** Das Abbild meldet in `/healthz` die Version, unter der es getaggt ist (0.35.0 nannte sich
+  dort noch 0.34.0). Der Freigabe-Wächter hält einen Tag an, der nicht zur Version der Anwendung passt.
+- **Weniger Doppelcode:** Die Raumsuche („unbekannt = nicht sichtbar“) und der Zugriff auf die Einstellungszeile
+  stehen je einmal in der Domäne, REST, Oberfläche, Wandtablett und MCP benutzen dieselbe Regel; die Antworten und
+  Fehlermeldungen bleiben, wie sie waren.
+- **Altlasten entfernt:** Die Leser für Altsystem-Daten und mehrere nur von Tests benutzte Funktionen sind gelöscht.
+- **Schichtung abgesichert:** Ein Test hält fest, dass die Domäne nicht aus den Adaptern importiert (auch
+  `from thermoctl import …` und relative Importe).
+- **Add-on nachziehen:** Das Werkzeug zum Nachziehen des Add-on-Repositorys findet `pruefe-konfiguration.py` auch bei
+  relativem Pfad und schreibt je übersprungener Version einen CHANGELOG-Abschnitt.
+- **Dokumentation:** Konzept für den Zigbee-Dongle am Gateway (Technikerfenster statt WireGuard am Dongle), Pflege-Runde
+  vom 15.12., Vorher/Nachher-Tafeln zum Kontrast.
+
+---
+
 ## 0.35.0 — 2026-12-15
 
 Das veröffentlichte Abbild `0.35.0` nennt sich in `/healthz` noch `0.34.0`; die Version wurde erst nach dem Tag

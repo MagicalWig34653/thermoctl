@@ -1,10 +1,11 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **`main` meldet 0.35.0, der Tag muss zur Version passen (Karte BD95CBA5):** Das veröffentlichte Abbild `0.35.0`
-  nennt sich weiter `0.34.0` (`/healthz`), bis zur nächsten Freigabe. `tools/freigabe_pruefung.py` hält einen Tag
-  `v*`, der nicht `__version__` entspricht, vor dem Bau an.
+- **Freigabe 0.36.0 ist vorbereitet, noch nicht getaggt (Karte 7ECC1AAE):** Version 0.36.0 in `thermoctl/__init__.py`
+  und `pyproject.toml`, CHANGELOG-Abschnitt, leere Markierungsmigration `f3a8c6d2b714`. Tag, Release und Rückfallbasis
+  (`ROLLBACK_BASE_REVISION` auf `f3a8c6d2b714`) folgen nach dem Tag, danach das Add-on. `tools/freigabe_pruefung.py`
+  hält einen Tag `v*`, der nicht `__version__` entspricht, vor dem Bau an.
 - **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
   `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
 - **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
