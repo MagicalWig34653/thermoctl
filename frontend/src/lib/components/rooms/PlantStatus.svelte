@@ -28,7 +28,7 @@
   const line = $derived(home ? homeLine(home) : null);
 </script>
 
-<section aria-label="Anlagenhinweise" class="space-y-3" data-testid="plant-status">
+<section aria-label="Anlagenhinweise" class="flex flex-col gap-3" data-testid="plant-status">
   {#if plant}
     {#if stopped}
       <div data-testid="not-switching" data-reason={stopped.reason}><Notice tone="warn">{stopped.text}</Notice></div>
@@ -38,7 +38,8 @@
           {#each chips as chip (chip.id)}
             <li class="rounded-full border px-3 py-1 text-xs {chipCls[chip.tone]}" title={chip.title} data-testid={`chip-${chip.id}`}>
               {#if chip.id === 'vacation'}
-                <a class="underline-offset-2 hover:underline" href={appHref(prefix, DESTINATION_PATHS.absence)}>{chip.text}</a>
+                <!-- Trefferfläche (44 px am Touch) ragt über die Form hinaus, statt sie aufzublasen. -->
+                <a class="underline-offset-2 hover:underline pointer-coarse:-mx-3 pointer-coarse:-my-3.5 pointer-coarse:px-3" href={appHref(prefix, DESTINATION_PATHS.absence)}>{chip.text}</a>
               {:else}{chip.text}{/if}
             </li>
           {/each}

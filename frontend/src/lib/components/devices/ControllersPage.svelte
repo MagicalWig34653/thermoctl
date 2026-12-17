@@ -324,7 +324,7 @@
           {#each d.bindings as b (b.action)}
             {@const v = buttonDraft(d, b.action)}
             <div class="mt-2 grid gap-2 rounded-lg border p-3" data-testid="binding">
-              <div class="font-medium">Taste {b.action}{#if b.last_seen}<span class="text-sm font-normal text-muted-foreground"> · zuletzt {formatInstant(b.last_seen, data.timezone)}</span>{/if}</div>
+              <div class="font-medium">Taste {b.action}{#if b.last_seen}<span class="text-sm font-normal text-muted-foreground">{' '}· zuletzt {formatInstant(b.last_seen, data.timezone)}</span>{/if}</div>
               {#if d.manageable}
                 <div class="grid gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
                   <label class="grid gap-1 text-sm"><span>Aktion</span>

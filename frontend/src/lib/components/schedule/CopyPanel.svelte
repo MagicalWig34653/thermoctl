@@ -82,7 +82,7 @@
                 checked={picked.includes(target.id)}
                 onchange={() => toggle(target.id)}
               />
-              <span>{target.name}{#if target.has_plan}<span class="text-sm text-muted-foreground"> · hat einen Plan</span>{/if}</span>
+              <span>{target.name}{#if target.has_plan}<span class="text-sm text-muted-foreground">{' '}· hat einen Plan</span>{/if}</span>
             </label>
           {/each}
         </fieldset>

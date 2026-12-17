@@ -62,6 +62,7 @@
   let url = $state('');
   let token = $state('');
   let confirmDelete = $state(false);
+  let confirmToken = $state(false);
   const configured = $derived(store.data?.notifications.webhook_configured ?? false);
   const canSave = $derived(url.trim() !== '' || (configured && token.trim() !== ''));
   const fieldError = (name: string) =>
@@ -84,12 +85,16 @@
     if (token.trim() !== '') body.token = token.trim();
     void saveRecipient(body, 'Empfänger gespeichert.');
   }
+  async function removeToken() {
+    confirmToken = false;
+    await saveRecipient({ token: '' }, 'Token entfernt.');
+  }
   async function deleteRecipient() {
     confirmDelete = false;
     await saveRecipient({ url: '' }, 'Empfänger gelöscht.');
   }
 
-  // Test-Versand: sendet wirklich über den Webhook. Einmal je Klick, nie automatisch erneut.
+  // Test-Versand: sendet wirklich an den Empfänger. Einmal je Klick, nie automatisch erneut.
   let testing = $state(false);
   let outcome = $state<TestOutcome | null>(null);
   async function sendTest() {
@@ -127,8 +132,8 @@
       </FormCard>
 
       <FormCard id="notify-test" title="Empfänger und Testmeldung" description="Prüft den Weg bis zum Empfänger mit einer echten Meldung.">
-        <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt class="flex items-center gap-1 text-muted-foreground">Webhook<OpsHelp term="webhook" /></dt>
+        <dl class="m-0 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm">
+          <dt class="flex items-center gap-1 text-muted-foreground">Adresse<OpsHelp term="webhook" /></dt>
           <dd class="m-0 min-w-0" data-testid="webhook-state">
             {n.webhook_configured ? 'hinterlegt' : 'nicht hinterlegt'}
             {#if n.recipient_hint}<span class="block break-words">{n.recipient_hint}</span>{/if}
@@ -152,7 +157,7 @@
         {/if}
         {#if !n.webhook_configured}
           <div class="pt-3">
-            <Notice tone="info">Ohne hinterlegten Webhook gibt es nichts zu testen.{store.data.may_edit ? ' Trage unten die Adresse des Empfängers ein.' : ''}</Notice>
+            <Notice tone="info">Ohne Adresse gibt es nichts zu testen.{store.data.may_edit ? ' Trage unten die Adresse des Empfängers ein.' : ''}</Notice>
           </div>
         {/if}
         {#if store.data.may_edit}
@@ -174,7 +179,7 @@
             <div class="flex flex-wrap gap-2">
               <Button type="submit" disabled={recipientSaver.busy || !canSave}>{recipientSaver.busy ? 'Wird gespeichert …' : 'Empfänger speichern'}</Button>
               {#if n.token_configured}
-                <Button type="button" variant="outline" disabled={recipientSaver.busy} onclick={() => saveRecipient({ token: '' }, 'Token entfernt.')}>Token entfernen</Button>
+                <Button type="button" variant="outline" disabled={recipientSaver.busy} onclick={() => (confirmToken = true)}>Token entfernen</Button>
               {/if}
               {#if n.webhook_configured}
                 <Button type="button" variant="outline" disabled={recipientSaver.busy} onclick={() => (confirmDelete = true)}>Empfänger löschen</Button>
@@ -185,6 +190,18 @@
             {/if}
             {#if recipientSaver.done}<Notice tone="success">{recipientSaver.done}</Notice>{/if}
           </form>
+          <Dialog.Root bind:open={confirmToken}>
+            <Dialog.Content>
+              <Dialog.Header>
+                <Dialog.Title>Token entfernen?</Dialog.Title>
+                <Dialog.Description>Meldungen gehen danach ohne Token an den Empfänger. Der alte Token lässt sich nicht mehr anzeigen; verlangt der Empfänger einen, muss er neu eingegeben werden.</Dialog.Description>
+              </Dialog.Header>
+              <Dialog.Footer>
+                <Button type="button" variant="outline" onclick={() => (confirmToken = false)}>Abbrechen</Button>
+                <Button type="button" variant="destructive" onclick={removeToken}>Entfernen</Button>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog.Root>
           <Dialog.Root bind:open={confirmDelete}>
             <Dialog.Content>
               <Dialog.Header>

@@ -2,6 +2,12 @@
 
 Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **UX-Befunde F2 bis F8 behoben (Karten C7EDD632, 20BA19AC), unveröffentlicht:** Versandfehler deutsch mit nächstem
+  Schritt (`integrations/notification.py::_reason`, Technik nur im Protokoll; ein vorher gespeicherter englischer Text
+  bleibt bis zum nächsten Versuch), Rückfrage bei „Token entfernen“, „Adresse“/„Empfänger“ statt „Webhook“; am Handy
+  Datenfluss zuerst als Liste, Verlaufserklärung eingeklappt, Urlaubs-Hinweis klein, Leerzeichen vor „·“
+  (`frontend/tests/mittelpunkt-leerzeichen.test.ts`). Browsertest `browser_tests/test_ux_meldungen_handy.py` (nur
+  lokal). F1 (Wandtablett, Karte 0995CCA7) ist offen.
 - **Freigabe 0.36.0 ist vorbereitet, noch nicht getaggt (Karte 7ECC1AAE):** Version 0.36.0 in `thermoctl/__init__.py`
   und `pyproject.toml`, CHANGELOG-Abschnitt, leere Markierungsmigration `f3a8c6d2b714`. Tag, Release und Rückfallbasis
   (`ROLLBACK_BASE_REVISION` auf `f3a8c6d2b714`) folgen nach dem Tag, danach das Add-on. `tools/freigabe_pruefung.py`

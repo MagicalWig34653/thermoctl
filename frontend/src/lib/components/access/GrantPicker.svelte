@@ -44,8 +44,8 @@
         onchange={() => (selected = toggleGrant(selected, g.code, g.zone_id))}
       />
       <span>
-        {g.description}{#if g.zone_id !== null}<span class="text-muted-foreground"> · nur {zoneName(g.zone_id)}</span>{/if}
-        {#if g.foreign}<span class="text-destructive"> · dieses Recht hast du nicht (mehr)</span>{/if}
+        {g.description}{#if g.zone_id !== null}<span class="text-muted-foreground">{' '}· nur {zoneName(g.zone_id)}</span>{/if}
+        {#if g.foreign}<span class="text-destructive">{' '}· dieses Recht hast du nicht (mehr)</span>{/if}
       </span>
     </label>
   {/each}

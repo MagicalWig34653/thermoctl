@@ -692,7 +692,7 @@ Abschnitt 4.
 
 Ein **Testknopf** unter „Einstellungen" schickt eine gekennzeichnete Testmeldung über
 denselben Weg wie eine echte und zeigt Statuscode, Dauer und im Fehlerfall den Grund
-unmittelbar auf der Seite; ohne hinterlegten Webhook wird er nicht angeboten. Daneben
+unmittelbar auf der Seite; ohne Adresse des Empfängers wird er nicht angeboten. Daneben
 steht der **Zustellzustand**: wann zuletzt versucht, mit welchem Ergebnis.
 
 Antwortet der Webhook nicht, wird das protokolliert und sonst nichts. Die Regelung läuft
