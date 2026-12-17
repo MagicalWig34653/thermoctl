@@ -190,10 +190,6 @@ ABGEBILDETE_FELDER: dict[str, str] = {
 #: whatever this script would otherwise fill in.
 BEWUSST_AUSGELASSEN: dict[str, str] = {
     "fleet_zigbee_snapshot": "Gateway-Option für einen lokalen Fleet-Agenten.",
-    "db_pool_size": "Feintuning des Verbindungspools; über das freie `env`-Feld erreichbar.",
-    "db_max_overflow": "Feintuning des Verbindungspools; über das freie `env`-Feld erreichbar.",
-    "db_pool_timeout": "Feintuning des Verbindungspools; über das freie `env`-Feld erreichbar.",
-    "db_pool_recycle": "Feintuning des Verbindungspools; über das freie `env`-Feld erreichbar.",
     "loop_monitor_enabled": "Diagnosehilfe, standardmäßig an; über das freie `env`-Feld "
     "abschaltbar.",
     "bind_host": "Container-intern; die Supervisor-Ingress-Anbindung legt das fest.",

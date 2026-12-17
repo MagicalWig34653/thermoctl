@@ -446,13 +446,10 @@ wenn der Dienst länger als 500 ms nichts anderes tun konnte. Einstellungen:
 
 | Variable | Vorgabe | Bedeutung |
 |---|---|---|
-| `THERMOCTL_DB_POOL_SIZE` | 10 | Dauerhaft gehaltene Verbindungen (nur MariaDB; SQLite ignoriert die vier Pool-Werte) |
-| `THERMOCTL_DB_MAX_OVERFLOW` | 20 | Zusätzliche Verbindungen bei Spitzen |
-| `THERMOCTL_DB_POOL_TIMEOUT` | 30 | Sekunden Wartezeit auf eine freie Verbindung, danach Fehler |
-| `THERMOCTL_DB_POOL_RECYCLE` | 1800 | Sekunden, nach denen eine Verbindung erneuert wird |
 | `THERMOCTL_LOOP_MONITOR_ENABLED` | true | Schleifenmesser ein/aus |
 
-Im Home-Assistant-Add-on gehören diese Werte in das freie `env`-Feld.
+Im Home-Assistant-Add-on gehört dieser Wert in das freie `env`-Feld. Der Verbindungspool für MariaDB ist
+fest eingestellt (10 Verbindungen, 20 zusätzlich, 30 s Wartezeit, Erneuerung nach 1800 s).
 
 ## 7a. Ein Wandtablet
 
