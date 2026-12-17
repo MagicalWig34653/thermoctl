@@ -5,6 +5,7 @@
   import { Button } from '$lib/components/ui/button';
   import HelpTip from '$lib/components/rooms/HelpTip.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
+  import LoadingState from '$lib/components/states/LoadingState.svelte';
   import { createQuery } from '$lib/history/query.svelte';
   import { buildQuery, wearLabel } from '$lib/history/reports';
   import { appHref } from '$lib/paths';
@@ -84,7 +85,7 @@
 </div>
 
 {#if query.loading && !data}
-  <p class="text-muted-foreground" role="status" data-loading>Verschleiß wird geladen …</p>
+  <LoadingState table={wide ? 3 : undefined} cards={wide ? undefined : [240, 240, 240]} />
 {:else if !data}
   <div class="max-w-xl space-y-3">
     <Notice tone="error">{query.failure?.message ?? 'Der Verschleiß konnte nicht geladen werden.'}</Notice>
@@ -130,7 +131,7 @@
             <th scope="col" class="px-3 py-2 font-medium">Raum</th>
             <th scope="col" class="px-3 py-2 text-right font-medium">Schaltwechsel</th>
             <th scope="col" class="px-3 py-2 text-right font-medium">Pro Jahr (geschätzt)</th>
-            <th scope="col" class="px-3 py-2 text-right font-medium">% der Lebensdauer je Jahr</th>
+            <th scope="col" class="w-48 px-3 py-2 text-right font-medium">% der Lebensdauer je Jahr</th>
             <th scope="col" class="px-3 py-2 text-right font-medium">Lebensdauer</th>
             <th scope="col" class="px-3 py-2 font-medium">Stufe</th>
           </tr>

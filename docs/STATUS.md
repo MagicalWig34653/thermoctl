@@ -4,7 +4,10 @@ Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Zwei Darstellungsfehler behoben (Karten 1FDA35D0, 1046F5F6), unveröffentlicht:** Pfeile in „Heute relevant“
   bleiben in der Kachel, lange Zeilen werden gekürzt; Relaisverschleiß zeigt unter 1024 px je Gerät eine Karte mit
-  allen Werten statt der abgeschnittenen Tabelle. Browsertest `browser_tests/test_ux_kachel_verschleiss.py` (nur lokal).
+  allen Werten statt der abgeschnittenen Tabelle. Nachgezogen aus der Abnahme: Der Verschleiß zeigt beim Laden
+  Platzhalter in Form der Karten bzw. der Tabelle (`LoadingState`, neue Variante `table`),
+  gekürzte Einträge in „Heute relevant“ tragen den vollen Text als Titel, die Spalte „% der
+  Lebensdauer je Jahr“ bricht nur noch zweizeilig um. Browsertest `browser_tests/test_ux_kachel_verschleiss.py` (nur lokal).
 - **UX-Befunde F2 bis F8 behoben (Karten C7EDD632, 20BA19AC), unveröffentlicht:** Versandfehler deutsch mit nächstem
   Schritt (`integrations/notification.py::_reason`, Technik nur im Protokoll; ein vorher gespeicherter englischer Text
   bleibt bis zum nächsten Versuch), Rückfrage bei „Token entfernen“, überall „Adresse“ (nicht „Empfänger“/„Webhook“); am Handy
