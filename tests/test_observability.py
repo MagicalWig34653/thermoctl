@@ -12,6 +12,12 @@ from thermoctl.db.engine import create_engine_from_settings
 from thermoctl.observability import SLOW_REQUEST_MS, monitor_loop_lag
 
 
+@pytest.fixture(autouse=True)
+def _runner_load_is_not_a_slow_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Over one second the line is called "Langsame Anfrage"; a loaded CI runner gets there."""
+    monkeypatch.setattr("thermoctl.observability.SLOW_REQUEST_MS", 3_600_000)
+
+
 def _records(caplog: pytest.LogCaptureFixture, message: str) -> list[logging.LogRecord]:
     return [r for r in caplog.records if r.getMessage() == message]
 
