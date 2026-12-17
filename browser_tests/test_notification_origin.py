@@ -79,7 +79,7 @@ def test_origin_of_the_recipient(
     bild(page, "6-startwert")
 
     page.get_by_label("Neue Adresse", exact=True).fill("https://meldungen.example.invalid/neu")
-    page.get_by_role("button", name="Empfänger speichern").click()
+    page.get_by_role("button", name="Adresse speichern").click()
     expect(source).to_contain_text("Auf dieser Seite gespeichert")
     bild(page, "7-hier-gespeichert")
 
@@ -92,7 +92,7 @@ def test_origin_of_the_recipient(
         viewer.screenshot(path=str(Path(target) / f"8-ohne-recht-{width}-{scheme}.png"))
     viewer.context.close()
 
-    page.get_by_role("button", name="Empfänger löschen").click()
+    page.get_by_role("button", name="Adresse löschen").click()
     page.get_by_role("button", name="Löschen", exact=True).click()
     expect(source).to_contain_text("Auf dieser Seite gelöscht")
     bild(page, "9-hier-geloescht")

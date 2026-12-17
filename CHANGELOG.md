@@ -9,6 +9,39 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
+## Unveröffentlicht
+
+- **Verbindungspool fest eingestellt:** `THERMOCTL_DB_POOL_SIZE`, `_MAX_OVERFLOW`, `_POOL_TIMEOUT` und `_POOL_RECYCLE`
+  gibt es nicht mehr; es gelten die bisherigen Vorgaben (10, 20, 30 s, 1800 s). Wer eine davon gesetzt hat: Sie wird
+  ohne Fehlermeldung ignoriert und kann aus `.env` bzw. dem `env`-Feld des Add-ons weg.
+- **Meldungen:** Schlägt die Testmeldung oder ein Versand fehl, steht der Grund auf Deutsch mit nächstem Schritt da
+  (der technische Text steht im Protokoll). „Token entfernen“ fragt vorher nach. Wohin die Meldungen gehen,
+  heißt überall „Adresse“ (statt „Empfänger“ und „Webhook“).
+- **Am Handy:** Der Datenfluss beginnt mit der Liste, die Erklärung im Verlauf ist eingeklappt, „Urlaub geplant“ ist
+  so klein wie am Desktop. In Listen fehlt das Leerzeichen vor dem Punkt nicht mehr.
+
+## 0.36.0 — 2026-12-17
+
+Aufräum- und Absicherungsfreigabe; an der Bedienung ändert sich nichts.
+
+**Beim Upgrade:** Nichts zu tun. Eine leere Markierungsmigration (`f3a8c6d2b714`) kennzeichnet diese Freigabe; am
+Schema ändert sich nichts, keine neuen Einstellungen.
+
+- **Anzeige der Version:** Das Abbild meldet in `/healthz` die Version, unter der es getaggt ist (0.35.0 nannte sich
+  dort noch 0.34.0). Der Freigabe-Wächter hält einen Tag an, der nicht zur Version der Anwendung passt.
+- **Weniger Doppelcode:** Die Raumsuche („unbekannt = nicht sichtbar“) und der Zugriff auf die Einstellungszeile
+  stehen je einmal in der Domäne, REST, Oberfläche, Wandtablett und MCP benutzen dieselbe Regel; die Antworten und
+  Fehlermeldungen bleiben, wie sie waren.
+- **Altlasten entfernt:** Die Leser für Altsystem-Daten und mehrere nur von Tests benutzte Funktionen sind gelöscht.
+- **Schichtung abgesichert:** Ein Test hält fest, dass die Domäne nicht aus den Adaptern importiert (auch
+  `from thermoctl import …` und relative Importe).
+- **Add-on nachziehen:** Das Werkzeug zum Nachziehen des Add-on-Repositorys findet `pruefe-konfiguration.py` auch bei
+  relativem Pfad und schreibt je übersprungener Version einen CHANGELOG-Abschnitt.
+- **Dokumentation:** Konzept für den Zigbee-Dongle am Gateway (Technikerfenster statt WireGuard am Dongle), Pflege-Runde
+  vom 15.12., Vorher/Nachher-Tafeln zum Kontrast.
+
+---
+
 ## 0.35.0 — 2026-12-15
 
 Das veröffentlichte Abbild `0.35.0` nennt sich in `/healthz` noch `0.34.0`; die Version wurde erst nach dem Tag

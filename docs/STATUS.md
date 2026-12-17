@@ -1,10 +1,24 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **`main` meldet 0.35.0, der Tag muss zur Version passen (Karte BD95CBA5):** Das veröffentlichte Abbild `0.35.0`
-  nennt sich weiter `0.34.0` (`/healthz`), bis zur nächsten Freigabe. `tools/freigabe_pruefung.py` hält einen Tag
-  `v*`, der nicht `__version__` entspricht, vor dem Bau an.
+- **Verbindungspool ist fest (Karte 040B6304), unveröffentlicht:** Die vier `THERMOCTL_DB_POOL_*`/`_MAX_OVERFLOW`
+  sind entfernt, die Werte stehen in `db/engine.py::POOL_OPTIONS`. Die übrigen geprüften Namen bleiben Variablen
+  (Begründung in `docs/entscheidungen.md`).
+- **Zwei Darstellungsfehler behoben (Karten 1FDA35D0, 1046F5F6), unveröffentlicht:** Pfeile in „Heute relevant“
+  bleiben in der Kachel, lange Zeilen werden gekürzt; Relaisverschleiß zeigt unter 1024 px je Gerät eine Karte mit
+  allen Werten statt der abgeschnittenen Tabelle. Nachgezogen aus der Abnahme: Der Verschleiß zeigt beim Laden
+  Platzhalter in Form der Karten bzw. der Tabelle (`LoadingState`, neue Variante `table`),
+  gekürzte Einträge in „Heute relevant“ tragen den vollen Text als Titel, die Spalte „% der
+  Lebensdauer je Jahr“ bricht nur noch zweizeilig um. Browsertest `browser_tests/test_ux_kachel_verschleiss.py` (nur lokal).
+- **UX-Befunde F2 bis F8 behoben (Karten C7EDD632, 20BA19AC), unveröffentlicht:** Versandfehler deutsch mit nächstem
+  Schritt (`integrations/notification.py::_reason`, Technik nur im Protokoll; ein vorher gespeicherter englischer Text
+  bleibt bis zum nächsten Versuch), Rückfrage bei „Token entfernen“, überall „Adresse“ (nicht „Empfänger“/„Webhook“); am Handy
+  Datenfluss zuerst als Liste, Verlaufserklärung eingeklappt, Urlaubs-Hinweis klein, Leerzeichen vor „·“
+  (`frontend/tests/mittelpunkt-leerzeichen.test.ts`). Browsertest `browser_tests/test_ux_meldungen_handy.py` (nur
+  lokal). F1 (Wandtablett, Karte 0995CCA7) ist offen.
+- **Version 0.36.0 ist veröffentlicht (2026-12-17); die Rückfallbasis ist nachgezogen:** `ROLLBACK_BASE_REVISION` =
+  `f3a8c6d2b714` (Head von `v0.36.0`). Ob das Add-on schon nachgezogen ist, ist hier nicht geprüft.
 - **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
   `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
 - **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
@@ -103,9 +117,6 @@ Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Urlaub oder Betriebsart Aus.“ Die Wohnungssicht nimmt für Titel und Text der Hilfe dieselben Wörter wie
   ihre Kennzahlen („Zielwert“). Ist das Popover „Datenreihen“ höher als der Platz, steht darunter der Knopf
   „Weitere Datenreihen“. Browsertests `browser_tests/test_history_default_room.py` (nur lokal).
-- **Version 0.35.0 ist veröffentlicht (2026-12-15); die Rückfallbasis ist nachgezogen:**
-  `ROLLBACK_BASE_REVISION` = `e1b7c93a5d20` (Head von `v0.35.0`). Das Add-on steht seit dem 2026-12-16 auf 0.35.0
-  (PR #5 im Add-on-Repository, von Hand).
 - **Fokus nach falschem Passwort, Raumseite beim Laden (Karten E84EC093 U31, 8D309B85 U28):** Nach einem
   Fehlversuch steht der Cursor im Passwortfeld. Die Raumseite zeigt beim Laden die Überschrift „Raum“, und das
   Menü markiert auf ihr nichts. Bilder `docs/ux/bilder/u31-u28/`, Test
@@ -436,7 +447,8 @@ Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (Kommentar in `pyproject.toml`).
 - **Entflechten L3 abgeschlossen (B8 Karte AE3F9417, B9 Karte 1475ECA9):** Die Domäne importiert
   nichts mehr aus `integrations`, `services`, `auth` oder den Adaptern;
-  `tests/test_domain_layering.py` hält das ohne Ausnahme fest. Die Anmeldemechanik
+  `tests/test_domain_layering.py` hält das ohne Ausnahme fest (auch für `from thermoctl import …`
+  und relative Importe). Die Anmeldemechanik
   (Passwort-Hashes, Geheimnisse, Sitzungen, API-Tokens) liegt in `domain/credentials/`;
   `thermoctl.auth` enthält nur noch den FastAPI-Teil (`dependencies`, `csrf`, Kiosk-Cookie) und
   baut darauf auf.
@@ -483,11 +495,10 @@ Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Grenzen: nur am eigenen Zigbee2MQTT (ein externes nimmt nur Schaltbefehle an); `remote_pressure`
   ist nicht angebunden (thermoctl misst keinen Luftdruck). Test:
   `tests/test_display_channel_snzb02ul.py`, Browser `browser_tests/test_display_channel.py`.
-- **Entflechten L3, Teil B8 (Karte AE3F9417):** Die Domäne importiert nichts mehr aus
-  `integrations`, `services` oder den Adaptern; `tests/test_domain_layering.py` hält das fest.
-  Der MQTT-Topic-Vertrag liegt in `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
+- **Entflechten L3, Ablageorte aus B8 (Karte AE3F9417):** Der MQTT-Topic-Vertrag liegt in
+  `domain/mqtt_topics.py` (die Home-Assistant-Discovery bleibt in
   `integrations/mqtt/publication.py`), die Gerätepayloads (Thermostat, Meross-Toggle) in
-  `domain/device_payloads.py`, `meross_credentials_configured` in `config.py`. Reine Verschiebung.
+  `domain/device_payloads.py`, `meross_credentials_configured` in `config.py`.
   Offen: L4 (wartet auf Freigabe).
 - **Beschreibung des Rechtebereichs „Betrieb der Anlage“ (Karte 0DC50CB8):** nennt
   `health.read` als reines Leserecht (`domain/authz.py`).
@@ -583,7 +594,7 @@ Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `e1b7c93a5d20` = v0.35.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `f3a8c6d2b714` = v0.36.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
@@ -956,7 +967,7 @@ Letzte Aktualisierung: 2026-12-16. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Fenstererkennung über den Temperaturverlauf löst schon bei einem einzelnen Fühler aus (konservativ, auch durch Zugluft). REST
   `POST|PUT /api/v1/zones` lehnt das alte Feld `temperature_source_device_id` mit 422 ab.
 - **Messbarkeit (seit 0.22.0):** Anfragedauer (`dauer_ms`, `pool_checked_out`) und eine Messung der Schleifenverzögerung
-  gehen ins Log (`thermoctl/observability.py`); der DB-Pool ist über `THERMOCTL_DB_POOL_*` einstellbar, das Frontend bricht Anfragen nach
+  gehen ins Log (`thermoctl/observability.py`); der DB-Pool hat feste Werte (`db/engine.py::POOL_OPTIONS`), das Frontend bricht Anfragen nach
   30 s ab. Die Schleifenwarnung hat die Ursache sichtbar gemacht (siehe Antwortzeit oben).
 - **Bekannte Folgearbeiten (Antwortzeit), nicht begonnen:** Regelschleife, MQTT-Ingest und Aufräumlauf laufen weiter als synchrone DB-Arbeit
   in `async def` (`services/shadow_loop.py`, `app.py`) und blockieren die Ereignisschleife, solange sie arbeiten; per `asyncio.to_thread` auszulagern ist

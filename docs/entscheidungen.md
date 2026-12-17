@@ -2,6 +2,25 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-17 · Relaisverschleiß unter 1024 px: Karte je Gerät (Karte 1046F5F6)
+
+Entscheidung: Wie im Schaltprotokoll steht unter 1024 px je Gerät eine Karte mit allen Werten; darüber bleibt die
+Tabelle. Tageswerte und Stufe sind je ein Baustein für beide Ansichten.
+Grund: Die Tabelle braucht 44rem; seitwärts wischen ohne Hinweis versteckte Lebensdauer und Stufe. Gleiche Schwelle
+wie im Schaltprotokoll, kein zweites Muster.
+
+## 2026-12-17 · Datenfluss am Handy: Liste zuerst, Diagramm unverändert (Karte 20BA19AC)
+
+Entscheidung: Unter 640 px Breite beginnt der Datenfluss mit „Liste“; „Diagramm“ bleibt wählbar und rollt seitlich
+wie bisher (Eintrag vom 5.12.). Die Verlaufserklärung ist dort eingeklappt.
+Grund: Ein abgeschnittenes Diagramm als erstes Bild verbirgt die rechte Hälfte; ein zweites Layout wäre Redesign.
+
+## 2026-12-17 · Versandfehler: feste deutsche Sätze an einer Stelle (Karte C7EDD632)
+
+Entscheidung: `notification._reason` übersetzt die Ausnahme in feste Sätze für Testknopf, echten Versand und
+`notify_last_error`; der technische Text geht nur ins Protokoll.
+Grund: Zwei Wege hatten eigene Fehlertexte; feste Sätze können weder Adresse noch Token noch Fremdtext zeigen.
+
 ## 2026-12-16 · Dongle Max: Technikerfenster statt eigenem WireGuard am Dongle (Empfehlung, Karte 888FABCF)
 
 Entscheidung: Das Konzept empfiehlt, den Dongle nur über das Technikerfenster des Gateways zu erreichen; der
@@ -893,3 +912,17 @@ heißt „Nicht belegt“ speichern: Belegung entfernen, über denselben Dialog 
 Entscheidung: Die Zeitgrenze einer cosmic-ray-Konfiguration liegt deutlich über der Laufzeit des unveränderten
 Testbefehls; nach jedem Lauf wird geprüft, ob an Tests oder an der Zeit getötet wurde. Grund: 10 s bei 27 s
 Laufzeit ergaben „null Überlebende“ für `schedule`.
+
+## 2026-12-17: Meldungen gehen an eine „Adresse“
+
+Entscheidung: In der Oberfläche, in Versandfehlern, im Änderungsprotokoll und in der Anleitung heißt das Ziel der
+Meldungen überall „Adresse“, nicht „Empfänger“ oder „Webhook“. Variablennamen (`THERMOCTL_NOTIFY_WEBHOOK`) bleiben.
+Grund: ein Wort für eine Sache (Abnahme f-9b6e85e7, F6).
+
+## 2026-12-17: Welche internen Stellschrauben feste Werte sind (Karte 040B6304)
+
+Entscheidung: Die vier Pool-Werte der Datenbank sind Konstanten (`db/engine.py::POOL_OPTIONS`). Umgebungsvariablen
+bleiben `LOOP_MONITOR_ENABLED`, `GATEWAY_HEALTH_WINDOW_SECONDS` und `GATEWAY_HEALTH_REQUIRE_LOCAL_ZIGBEE` (Tests
+setzen sie; das Zigbee-Kriterium braucht ein Betreiber ohne lokalen Koordinator) sowie `MEROSS_API_BASE` (US-/AP-Konten
+müssen die Region setzen, der Client folgt keiner Umleitung).
+Grund: Server-Vorgabe „interne Stellschrauben fest im Code“; fest wird nur, was kein Betreiber vor dem Start festlegt.

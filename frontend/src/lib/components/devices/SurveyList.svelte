@@ -72,7 +72,7 @@
             {#if d.identity_hint}
               <p class="m-0 rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-1 text-sm" data-testid="identity-hint">{d.identity_hint}</p>
             {/if}
-            <div class="text-sm text-muted-foreground">{d.model ?? 'Modell unbekannt'}{#if d.integration} · {d.integration}{/if}</div>
+            <div class="text-sm text-muted-foreground">{d.model ?? 'Modell unbekannt'}{#if d.integration}{' '}· {d.integration}{/if}</div>
             {#if d.findings.length}
               <ul class="m-0 flex list-none flex-wrap gap-1 p-0" aria-label="Befunde">
                 {#each d.findings as f, i (i)}
@@ -84,8 +84,8 @@
             {/if}
             <div class="text-sm text-muted-foreground">
               {#if d.last_heard}Zuletzt gehört: {formatInstant(d.last_heard, survey.data.timezone ?? 'UTC')}{/if}
-              {#if d.battery_percent !== null} · Batterie {Math.round(Number(d.battery_percent))} %{/if}
-              {#if d.radio_quality !== null} · LQI {d.radio_quality}{/if}
+              {#if d.battery_percent !== null}{' '}· Batterie {Math.round(Number(d.battery_percent))} %{/if}
+              {#if d.radio_quality !== null}{' '}· LQI {d.radio_quality}{/if}
             </div>
             <div class="text-sm">
               {#if d.zones.length}<span class="text-muted-foreground">Räume:</span> {d.zones.join(', ')}{:else}<span class="text-muted-foreground">Keinem Raum zugeordnet.</span>{/if}

@@ -29,15 +29,20 @@ SQLITE_PROFILE = (
 )
 
 
+# Connection pool for server databases (MariaDB), deliberately not configurable:
+# recycle stays below the server's idle timeout. SQLite keeps SQLAlchemy's own pool.
+POOL_OPTIONS = {
+    "pool_size": 10,
+    "max_overflow": 20,
+    "pool_timeout": 30,
+    "pool_recycle": 1800,
+}
+
+
 def create_engine_from_settings(settings: Settings) -> Engine:
     pool_options: dict[str, int] = {}
     if make_url(settings.database_url).get_backend_name() != "sqlite":
-        pool_options = {
-            "pool_size": settings.db_pool_size,
-            "max_overflow": settings.db_max_overflow,
-            "pool_timeout": settings.db_pool_timeout,
-            "pool_recycle": settings.db_pool_recycle,
-        }
+        pool_options = POOL_OPTIONS
     # Before the first connection, held as long as the engine lives (see sqlite_use_lock).
     use = sqlite_use_lock(settings.database_url)
     if use is not None:

@@ -95,11 +95,11 @@ export const OPS_TERMS: Record<string, Term> = {
     text: 'Das Gerät, dessen Temperatur als Außentemperatur gilt. Sie fließt in Fenster-Alarm und Notbetrieb ein.',
   },
   webhook: {
-    title: 'Webhook',
-    text: 'Die Adresse, an die Meldungen gesendet werden. Sie lässt sich hier setzen und ändern, wird aber nie wieder vollständig angezeigt.',
+    title: 'Adresse für Meldungen',
+    text: 'Dorthin werden die Meldungen gesendet. Die Adresse lässt sich hier setzen und ändern, wird aber nie wieder vollständig angezeigt.',
   },
   test_send: {
     title: 'Testmeldung',
-    text: 'Sendet wirklich eine Meldung über den hinterlegten Webhook. Kurz nach einem Versuch ist ein neuer gesperrt.',
+    text: 'Sendet wirklich eine Meldung an die Adresse. Kurz nach einem Versuch ist ein neuer gesperrt.',
   },
 };

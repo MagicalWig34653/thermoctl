@@ -402,7 +402,7 @@ beiden hat gerade tatsächlich entschieden, was gilt.
 
 Bekannter, unaufgelöster Grenzfall: Meldet die Zigbee2MQTT-Brücke einen
 Zustandswechsel (erreichbar/nicht erreichbar), verarbeiten ihn derzeit **beide**
-Instanzen — inklusive je eines eigenen Webhook-Versands, falls einer eingerichtet
+Instanzen — inklusive je eines eigenen Meldungsversands, falls eine Adresse eingerichtet
 ist. Selten genug (die Brücke fällt nicht laufend aus), dass dies bewusst offen
 gelassen wurde, statt die Nachrichtenverarbeitung zusätzlich zu verzweigen.
 
@@ -446,13 +446,10 @@ wenn der Dienst länger als 500 ms nichts anderes tun konnte. Einstellungen:
 
 | Variable | Vorgabe | Bedeutung |
 |---|---|---|
-| `THERMOCTL_DB_POOL_SIZE` | 10 | Dauerhaft gehaltene Verbindungen (nur MariaDB; SQLite ignoriert die vier Pool-Werte) |
-| `THERMOCTL_DB_MAX_OVERFLOW` | 20 | Zusätzliche Verbindungen bei Spitzen |
-| `THERMOCTL_DB_POOL_TIMEOUT` | 30 | Sekunden Wartezeit auf eine freie Verbindung, danach Fehler |
-| `THERMOCTL_DB_POOL_RECYCLE` | 1800 | Sekunden, nach denen eine Verbindung erneuert wird |
 | `THERMOCTL_LOOP_MONITOR_ENABLED` | true | Schleifenmesser ein/aus |
 
-Im Home-Assistant-Add-on gehören diese Werte in das freie `env`-Feld.
+Im Home-Assistant-Add-on gehört dieser Wert in das freie `env`-Feld. Der Verbindungspool für MariaDB ist
+fest eingestellt (10 Verbindungen, 20 zusätzlich, 30 s Wartezeit, Erneuerung nach 1800 s).
 
 ## 7a. Ein Wandtablet
 
@@ -658,11 +655,11 @@ Dienst selbst und funktioniert deshalb auch ohne Internetzugang.
 ## 10. Benachrichtigungen
 
 Fällt ein Sensor aus, ist die Zigbee2MQTT-Brücke nicht mehr erreichbar, oder scheitert ein
-Schaltbefehl an einem Aktor, schreibt der Dienst eine Warnung ins Log. Ist zusätzlich ein
-Empfänger (Webhook-Adresse) eingerichtet, geht dieselbe Meldung als JSON dorthin.
+Schaltbefehl an einem Aktor, schreibt der Dienst eine Warnung ins Log. Ist zusätzlich eine
+Adresse eingerichtet, geht dieselbe Meldung als JSON dorthin.
 
 **Einrichten unter „System & Betrieb → Meldungen“** (Recht `setting.manage`): Adresse und,
-falls der Empfänger einen verlangt, Token speichern, dann „Testmeldung senden“. Beides wird
+falls die Adresse einen verlangt, Token speichern, dann „Testmeldung senden“. Beides wird
 nie wieder angezeigt (die Adresse nur als Schema und Rechner). Eine neue Adresse ersetzt auch
 den Token. Die Werte liegen in der Datenbank -- ein Datenbank-Backup enthält sie.
 
@@ -681,8 +678,8 @@ echte.
 
 **Vier Arten lassen sich unter „Einstellungen" einzeln abschalten**: Sensorstörung
 (samt Entwarnung), Brücke oder Broker weg, gescheiterter Schaltbefehl, und ein Messwert,
-der sich länger als eingestellt nicht bewegt. Alle vier sind ab Werk an. Wer den Webhook
-stilllegt, verliert deswegen nicht den zugehörigen Problemsensor in Home Assistant — die
+der sich länger als eingestellt nicht bewegt. Alle vier sind ab Werk an. Wer die Adresse
+löscht, verliert deswegen nicht den zugehörigen Problemsensor in Home Assistant — die
 beiden Meldewege sind unabhängig.
 
 Die vierte Art ist bewusst **keine** Sensorstörung: Die Zone regelt unverändert mit dem
@@ -692,17 +689,17 @@ Abschnitt 4.
 
 Ein **Testknopf** unter „Einstellungen" schickt eine gekennzeichnete Testmeldung über
 denselben Weg wie eine echte und zeigt Statuscode, Dauer und im Fehlerfall den Grund
-unmittelbar auf der Seite; ohne hinterlegten Webhook wird er nicht angeboten. Daneben
+unmittelbar auf der Seite; ohne eingetragene Adresse wird er nicht angeboten. Daneben
 steht der **Zustellzustand**: wann zuletzt versucht, mit welchem Ergebnis.
 
-Antwortet der Webhook nicht, wird das protokolliert und sonst nichts. Die Regelung läuft
-weiter — eine Heizungssteuerung, die stehenbleibt, weil ein Webhook hängt, ist schlimmer
+Antwortet die Adresse nicht, wird das protokolliert und sonst nichts. Die Regelung läuft
+weiter — eine Heizungssteuerung, die stehenbleibt, weil eine Adresse hängt, ist schlimmer
 als eine, die eine Meldung verliert.
 
 ## 11. Was der Dienst über Sie nach außen gibt
 
 Keine Telemetrie. Ausgehende Verbindungen entstehen erst durch eine hinterlegte
-Konfiguration: zum MQTT-Broker, zu einem Webhook, zur Meross-Cloud bei eingetragenem
+Konfiguration: zum MQTT-Broker, zur Adresse für Meldungen, zur Meross-Cloud bei eingetragenem
 Meross-Konto oder zu Open-Meteo, wenn Sonnenprognose und Standort in den Einstellungen
 gesetzt sind. Die Meross-Wolke wird dann stündlich nach neuen Geräten gefragt. MQTT,
-Webhook und Meross stehen in `.env`; die Sonnenprognose wird in der Oberfläche aktiviert.
+Die Adresse für Meldungen (Startwert) und Meross stehen in `.env`; die Sonnenprognose wird in der Oberfläche aktiviert.

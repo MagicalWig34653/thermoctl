@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { useApp } from '$lib/context';
+  import { isPhone } from '$lib/phone';
   import { Button } from '$lib/components/ui/button';
   import ErrorState from '$lib/components/states/ErrorState.svelte';
   import LoadingState from '$lib/components/states/LoadingState.svelte';
@@ -17,7 +18,8 @@
   // Ein einzelner Raum kommt vom eigenen Endpunkt (`/zones/{id}/data-flow`), nicht aus der Gesamtliste.
   let chosen = $state<number | null>(null);
   const single = createQuery(() => client.zoneDataFlow(chosen!));
-  let mode = $state<'diagramm' | 'liste'>('diagramm');
+  // Am Handy ist das Diagramm breiter als der Schirm (es rollt seitlich): dort beginnt die Liste.
+  let mode = $state<'diagramm' | 'liste'>(isPhone() ? 'liste' : 'diagramm');
   onMount(() => {
     flow.load();
     return () => {
@@ -85,7 +87,7 @@
             <ul class="m-0 mt-2 flex list-none flex-wrap gap-2 p-0" aria-label="Beteiligte">
               {#each z.nodes as n (n.id)}
                 <li class="rounded-lg border bg-muted px-2 py-1 text-sm">
-                  <span class="font-medium">{n.label}</span>{#if n.detail}<span class="text-muted-foreground"> · {n.detail}</span>{/if}
+                  <span class="font-medium">{n.label}</span>{#if n.detail}<span class="text-muted-foreground">{' '}· {n.detail}</span>{/if}
                 </li>
               {/each}
             </ul>

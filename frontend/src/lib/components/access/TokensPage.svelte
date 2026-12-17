@@ -134,7 +134,7 @@
           <p class="m-0 text-sm">
             <span class="text-muted-foreground">Rechte:</span> {grantSummary(t.permissions)}
             {#if !sameGrants(t.permissions, t.effective)}
-              <span class="text-muted-foreground"> · wirksam derzeit: {grantSummary(t.effective)}</span>
+              <span class="text-muted-foreground">{' '}· wirksam derzeit: {grantSummary(t.effective)}</span>
             {/if}
           </p>
           {#if t.state === 'active'}

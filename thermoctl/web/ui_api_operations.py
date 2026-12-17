@@ -1509,10 +1509,10 @@ def save_notification_recipient(
     if url is not None:
         row.notify_webhook = url
         row.notify_webhook_token = token or ""
-        summary = "Empfänger der Meldungen gespeichert" if url else "Empfänger gelöscht"
+        summary = "Adresse für Meldungen gespeichert" if url else "Adresse für Meldungen gelöscht"
     else:
         row.notify_webhook_token = token
-        summary = "Token für den Empfänger der Meldungen " + (
+        summary = "Token für Meldungen " + (
             "gespeichert" if token else "gelöscht"
         )
     # Das Ergebnis des letzten Versuchs gehört zum vorigen Empfänger.
@@ -1543,7 +1543,7 @@ async def send_test_notification(principal: Prin, session: Sess) -> Notification
     env_settings = with_recipient(session, env_settings)
     if env_settings.notify_webhook is None:
         raise RoomApiError(
-            409, "Ohne hinterlegten Webhook gibt es nichts zu testen.", "no_webhook"
+            409, "Ohne Adresse gibt es nichts zu testen.", "no_webhook"
         )
     last_attempt = row.notify_last_attempt_at
     now = utcnow()

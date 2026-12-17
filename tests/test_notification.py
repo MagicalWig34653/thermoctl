@@ -2,10 +2,12 @@ import asyncio
 import contextlib
 import json
 import logging
+import ssl
 from collections.abc import Iterator
+from email.message import Message
 from pathlib import Path
 from typing import Any
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
 import pytest
@@ -181,7 +183,7 @@ def test_send_test_without_a_webhook_reports_that_plainly_instead_of_raising() -
 
     assert result.ok is False
     assert result.status_code is None
-    assert result.error == "Kein Webhook hinterlegt."
+    assert result.error == "Keine Adresse hinterlegt."
 
 
 def test_send_test_reports_the_status_code_of_a_successful_call(
@@ -221,14 +223,14 @@ def test_send_test_reports_the_status_code_of_a_failed_call(
 
     assert result.ok is False
     assert result.status_code == 404
-    assert result.error == "Die Gegenstelle antwortete mit Status 404."
+    assert result.error == (
+        "Die Adresse hat die Meldung abgelehnt (Status 404). Adresse und Token prüfen."
+    )
 
 
 def test_send_test_reports_an_unreachable_host_without_a_status_code(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from urllib.error import URLError
-
     def _open(request: Request, timeout: int) -> _Response:
         raise URLError("Name oder Dienst nicht bekannt")
 
@@ -240,7 +242,7 @@ def test_send_test_reports_an_unreachable_host_without_a_status_code(
 
     assert result.ok is False
     assert result.status_code is None
-    assert "nicht bekannt" in (result.error or "")
+    assert result.error == "Adresse nicht erreichbar. Bitte prüfen."
 
 
 def test_send_test_scrubs_the_token_and_shortens_an_unfamiliar_error(
@@ -446,3 +448,50 @@ def test_the_webhook_network_call_never_sees_an_open_write_transaction(
     )
 
     assert violation_seen is False
+
+
+@pytest.mark.parametrize(
+    ("failure", "expected"),
+    [
+        (
+            ConnectionRefusedError(61, "Connection refused"),
+            "Adresse nicht erreichbar. Bitte prüfen.",
+        ),
+        (
+            TimeoutError("timed out"),
+            "Die Adresse antwortet nicht (Zeitüberschreitung). Bitte prüfen.",
+        ),
+        (
+            ssl.SSLCertVerificationError("certificate verify failed"),
+            "Das Zertifikat der Adresse wird nicht anerkannt. Bitte prüfen.",
+        ),
+        (
+            HTTPError("https://example.invalid", 302, "Found", Message(), None),
+            "Die Adresse leitet weiter (Status 302). Die direkte Adresse eintragen.",
+        ),
+    ],
+)
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_failure_reasons_are_german_in_both_paths_and_the_technical_text_goes_to_the_log(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failure: Exception,
+    expected: str,
+    wrapped: bool,
+) -> None:
+    """F2 (UX-Prüfung 16.12.): die Seite zeigt Deutsch mit nächstem Schritt, der englische
+    Text steht nur im Protokoll -- beim Testknopf wie beim echten Versand."""
+    raised = URLError(failure) if wrapped and not isinstance(failure, HTTPError) else failure
+
+    def _open(request: Request, timeout: int) -> _Response:
+        raise raised
+
+    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    settings = _settings(notify_webhook="https://example.invalid/meldung")
+
+    result = asyncio.run(notification.send_test(settings))
+    reason = notification._reason(raised)
+
+    assert result.error == expected
+    assert reason == expected
+    assert str(failure) in caplog.text

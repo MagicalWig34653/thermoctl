@@ -5,10 +5,17 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.pool import QueuePool
 
 from thermoctl.config import Settings
 from thermoctl.db.engine import create_engine_from_settings
 from thermoctl.observability import SLOW_REQUEST_MS, monitor_loop_lag
+
+
+@pytest.fixture(autouse=True)
+def _runner_load_is_not_a_slow_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Over one second the line is called "Langsame Anfrage"; a loaded CI runner gets there."""
+    monkeypatch.setattr("thermoctl.observability.SLOW_REQUEST_MS", 3_600_000)
 
 
 def _records(caplog: pytest.LogCaptureFixture, message: str) -> list[logging.LogRecord]:
@@ -84,26 +91,19 @@ def test_loop_monitor_is_silent_without_block(caplog: pytest.LogCaptureFixture) 
     assert not _records(caplog, "Ereignisschleife blockiert")
 
 
-def test_pool_settings_reach_server_databases(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured: dict[str, object] = {}
-
-    def fake_create_engine(url: str, **kwargs: object):  # type: ignore[no-untyped-def]
-        captured.update(kwargs)
-        return create_engine("sqlite://")
-
-    monkeypatch.setattr("thermoctl.db.engine.create_engine", fake_create_engine)
+def test_pool_values_are_fixed_on_server_databases(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A real engine (lazy, no server needed); the former variables no longer do anything."""
+    for name in ("DB_POOL_SIZE", "DB_MAX_OVERFLOW", "DB_POOL_TIMEOUT", "DB_POOL_RECYCLE"):
+        monkeypatch.setenv(f"THERMOCTL_{name}", "7")
     settings = Settings(
         _env_file=None,
         database_url="mysql+pymysql://u:p@localhost/db",
         secret_key="t" * 32,
-        db_pool_size=7,
-        db_max_overflow=3,
-        db_pool_timeout=11,
-        db_pool_recycle=99,
     )
-    create_engine_from_settings(settings)
-    assert (captured["pool_size"], captured["max_overflow"]) == (7, 3)
-    assert (captured["pool_timeout"], captured["pool_recycle"]) == (11, 99)
+    pool = create_engine_from_settings(settings).pool
+    assert isinstance(pool, QueuePool)
+    assert (pool.size(), pool._max_overflow) == (10, 20)
+    assert (pool.timeout(), pool._recycle) == (30, 1800)
 
 
 def test_pool_settings_are_not_passed_to_sqlite(monkeypatch: pytest.MonkeyPatch) -> None:
