@@ -386,15 +386,15 @@ Grundlage für die Kalibrierung, kein Wert, der sich von selbst übernimmt.
 
 **Meldungen** schaltet sechs Arten von Störungsmeldungen einzeln ein oder aus
 (Sensorstörung, Brücke/Broker weg, gescheiterter Schaltbefehl, festhängender Messwert,
-Fenster vergessen offen, Problemmeldung aus einer Wohnung). Ein Testknopf prüft einen
-eingetragenen Empfänger, ohne auf eine echte Störung zu warten. „Token entfernen“ und
-„Empfänger löschen“ fragen vorher nach.
+Fenster vergessen offen, Problemmeldung aus einer Wohnung). Ein Testknopf prüft eine
+eingetragene Adresse, ohne auf eine echte Störung zu warten. „Token entfernen“ und
+„Adresse löschen“ fragen vorher nach.
 
 ![Meldungen mit den sechs ein- und ausschaltbaren Meldungsarten](bilder/anlage-meldungen.png)
 
 **Ausfallbenachrichtigungen je Raum:** Unter **Raum → Raumtechnik → Gruppe „Benachrichtigungen“**
 lässt sich für einen einzelnen Raum einstellen, ob Störungen dieses Raums gemeldet werden
-(Vorgabe: an). Steht der Schalter auf aus, entfällt **nur die Benachrichtigung** an den Empfänger: Sensorstörung,
+(Vorgabe: an). Steht der Schalter auf aus, entfällt **nur die Benachrichtigung** an die Adresse: Sensorstörung,
 Notbetrieb, festhängender Messwert, offenes Fenster und gescheiterte Schaltbefehle an Geräte dieses
 Raums werden dann nicht mehr hinausgeschickt. Die Störung selbst bleibt sichtbar — in der Oberfläche,
 im Schaltprotokoll; Home Assistant wird vom Schalter nicht berührt. Das Audit-Log verzeichnet die Meldung als unterdrückt.

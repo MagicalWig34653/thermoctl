@@ -60,13 +60,13 @@ def test_recipient_round_trip(
         bild("1-leer")
 
         page.get_by_label("Adresse", exact=True).fill("hook.ohne.schema/GEHEIMPFAD")
-        page.get_by_role("button", name="Empfänger speichern").click()
+        page.get_by_role("button", name="Adresse speichern").click()
         expect(page.get_by_text("Bitte eine Adresse mit http://")).to_be_visible()
         bild("2-fehler")
 
         page.get_by_label("Adresse", exact=True).fill(f"{empfaenger.url}/hooks/GEHEIMPFAD")
         page.get_by_label("Token (freiwillig)").fill("geheim-token-1")
-        page.get_by_role("button", name="Empfänger speichern").click()
+        page.get_by_role("button", name="Adresse speichern").click()
         expect(state).to_have_text(f"hinterlegt {empfaenger.url}/…")
         expect(page.get_by_test_id("token-state")).to_have_text("hinterlegt")
         expect(page.get_by_label("Neue Adresse", exact=True)).to_have_value("")
@@ -79,7 +79,7 @@ def test_recipient_round_trip(
         assert "geheim-token" not in page.content()
         bild("3-gespeichert-und-getestet")
 
-        page.get_by_role("button", name="Empfänger löschen").click()
+        page.get_by_role("button", name="Adresse löschen").click()
         expect(page.get_by_role("dialog")).to_be_visible()
         target = os.environ.get("UX_BILDER")
         if target:

@@ -4,7 +4,7 @@ Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **UX-Befunde F2 bis F8 behoben (Karten C7EDD632, 20BA19AC), unveröffentlicht:** Versandfehler deutsch mit nächstem
   Schritt (`integrations/notification.py::_reason`, Technik nur im Protokoll; ein vorher gespeicherter englischer Text
-  bleibt bis zum nächsten Versuch), Rückfrage bei „Token entfernen“, „Adresse“/„Empfänger“ statt „Webhook“; am Handy
+  bleibt bis zum nächsten Versuch), Rückfrage bei „Token entfernen“, überall „Adresse“ (nicht „Empfänger“/„Webhook“); am Handy
   Datenfluss zuerst als Liste, Verlaufserklärung eingeklappt, Urlaubs-Hinweis klein, Leerzeichen vor „·“
   (`frontend/tests/mittelpunkt-leerzeichen.test.ts`). Browsertest `browser_tests/test_ux_meldungen_handy.py` (nur
   lokal). F1 (Wandtablett, Karte 0995CCA7) ist offen.

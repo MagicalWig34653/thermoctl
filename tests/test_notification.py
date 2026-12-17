@@ -224,7 +224,7 @@ def test_send_test_reports_the_status_code_of_a_failed_call(
     assert result.ok is False
     assert result.status_code == 404
     assert result.error == (
-        "Der Empfänger hat die Meldung abgelehnt (Status 404). Adresse und Token prüfen."
+        "Die Adresse hat die Meldung abgelehnt (Status 404). Adresse und Token prüfen."
     )
 
 
@@ -242,7 +242,7 @@ def test_send_test_reports_an_unreachable_host_without_a_status_code(
 
     assert result.ok is False
     assert result.status_code is None
-    assert result.error == "Empfänger nicht erreichbar. Adresse prüfen."
+    assert result.error == "Adresse nicht erreichbar. Bitte prüfen."
 
 
 def test_send_test_scrubs_the_token_and_shortens_an_unfamiliar_error(
@@ -455,19 +455,19 @@ def test_the_webhook_network_call_never_sees_an_open_write_transaction(
     [
         (
             ConnectionRefusedError(61, "Connection refused"),
-            "Empfänger nicht erreichbar. Adresse prüfen.",
+            "Adresse nicht erreichbar. Bitte prüfen.",
         ),
         (
             TimeoutError("timed out"),
-            "Der Empfänger antwortet nicht (Zeitüberschreitung). Adresse prüfen.",
+            "Die Adresse antwortet nicht (Zeitüberschreitung). Bitte prüfen.",
         ),
         (
             ssl.SSLCertVerificationError("certificate verify failed"),
-            "Das Zertifikat des Empfängers wird nicht anerkannt. Adresse prüfen.",
+            "Das Zertifikat der Adresse wird nicht anerkannt. Bitte prüfen.",
         ),
         (
             HTTPError("https://example.invalid", 302, "Found", Message(), None),
-            "Der Empfänger leitet weiter (Status 302). Die direkte Adresse eintragen.",
+            "Die Adresse leitet weiter (Status 302). Die direkte Adresse eintragen.",
         ),
     ],
 )

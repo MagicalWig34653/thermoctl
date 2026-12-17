@@ -1509,10 +1509,10 @@ def save_notification_recipient(
     if url is not None:
         row.notify_webhook = url
         row.notify_webhook_token = token or ""
-        summary = "Empfänger der Meldungen gespeichert" if url else "Empfänger gelöscht"
+        summary = "Adresse für Meldungen gespeichert" if url else "Adresse für Meldungen gelöscht"
     else:
         row.notify_webhook_token = token
-        summary = "Token für den Empfänger der Meldungen " + (
+        summary = "Token für Meldungen " + (
             "gespeichert" if token else "gelöscht"
         )
     # Das Ergebnis des letzten Versuchs gehört zum vorigen Empfänger.

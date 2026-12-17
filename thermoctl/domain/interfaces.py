@@ -384,12 +384,12 @@ def overview(
         Interface(
             "benachrichtigung",
             "Benachrichtigungen",
-            "Meldet Störungen an einen Empfänger — ausgefallene Sensoren, stille Brücke.",
+            "Meldet Störungen an eine Adresse — ausgefallene Sensoren, stille Brücke.",
             "configured" if hat_webhook else "off",
             (
-                "Störungen gehen an den hinterlegten Empfänger."
+                "Störungen gehen an die hinterlegte Adresse."
                 if hat_webhook
-                else "Kein Empfänger hinterlegt. Störungen stehen dann nur im Protokoll "
+                else "Keine Adresse hinterlegt. Störungen stehen dann nur im Protokoll "
                 "und in der Oberfläche."
             ),
             [
