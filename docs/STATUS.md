@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Aufgeräumt (Karten 51DD9C34, 6E1CCA8A):** eine Löschschleife in der Aufbewahrung, die kopierten Helfer der
+  Web-Adapter (Rechte-Absage, `audit.read`-Bereich, Dezimaltext) je einmal in `web/ui_api_rooms.py`. Verhalten
+  unverändert.
 - **Verbindungspool ist fest (Karte 040B6304), unveröffentlicht:** Die vier `THERMOCTL_DB_POOL_*`/`_MAX_OVERFLOW`
   sind entfernt, die Werte stehen in `db/engine.py::POOL_OPTIONS`. Die übrigen geprüften Namen bleiben Variablen
   (Begründung in `docs/entscheidungen.md`).

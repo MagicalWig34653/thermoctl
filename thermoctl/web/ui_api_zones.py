@@ -52,8 +52,8 @@ from thermoctl.domain.zones import (
     zone_dependencies,
 )
 from thermoctl.web.shared.report import submit_report
-from thermoctl.web.ui_api_operations import Number, _forbidden, _need, _need_zone_manage, _text
-from thermoctl.web.ui_api_rooms import NamedOut, RoomApiError, _RoomsRoute
+from thermoctl.web.ui_api_operations import Number, _need_zone_manage, _text
+from thermoctl.web.ui_api_rooms import NamedOut, RoomApiError, _RoomsRoute, forbidden, need
 
 router = APIRouter(
     prefix="/ui-api",
@@ -246,7 +246,7 @@ def room_form(
     """Auswahllisten und (mit `zone_id`) die aktuellen Werte für das Raumformular."""
     zone: Zone | None = None
     if zone_id is None:
-        _need(principal, "zone.manage")
+        need(principal, "zone.manage")
     else:
         zone = _need_zone_manage(session, principal, zone_id)
     return RoomFormOptionsOut(
@@ -263,7 +263,7 @@ def room_form(
 @router.post("/rooms", status_code=201)
 def create_room(body: RoomCreateIn, principal: Prin, session: Sess) -> RoomFormOut:
     """Raum anlegen (`domain.zones.create_zone`)."""
-    _need(principal, "zone.manage")
+    need(principal, "zone.manage")
     name = _checked_name(body.name)
     display_name = _checked_display_name(body.display_name)
     mode_id = _checked_operating_mode(session, body.operating_mode)
@@ -352,7 +352,7 @@ def _reportable_zone(session: Session, principal: Principal, zone_id: int) -> Zo
     if zone is not None:
         return zone
     if visible_zone(session, principal, zone_id) is not None:
-        raise _forbidden()
+        raise forbidden()
     raise RoomApiError(404, "Raum nicht gefunden.", "not_found")
 
 

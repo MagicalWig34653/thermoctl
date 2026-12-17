@@ -49,7 +49,7 @@ from thermoctl.db.models.map_layout import (
 from thermoctl.domain.authz import has_permission, visible_zones
 from thermoctl.domain.principal import Principal
 from thermoctl.web.ui_api_devices import _hidden_device_ids
-from thermoctl.web.ui_api_rooms import RoomApiError, _RoomsRoute
+from thermoctl.web.ui_api_rooms import RoomApiError, _RoomsRoute, forbidden
 
 router = APIRouter(
     prefix="/ui-api",
@@ -117,7 +117,7 @@ def _visible_keys(session: Session, principal: Principal) -> frozenset[str]:
     """Die Schlüssel der Knoten, die die Karte diesem Principal zeigt (wie `/devices/map`)."""
     zones = visible_zones(session, principal, "device.read")
     if not zones and not has_permission(principal, "device.read"):
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
+        raise forbidden()
     hidden = _hidden_device_ids(session, principal)
     keys = {f"zone-{zone.id}" for zone in zones}
     keys.update(
@@ -334,7 +334,7 @@ def reset_layout(
 
 def _need_default_right(principal: Principal) -> None:
     if not _may_set_default(principal):
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
+        raise forbidden()
 
 
 @router.put("/devices/map/layout/default")

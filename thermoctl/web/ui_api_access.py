@@ -82,7 +82,7 @@ from thermoctl.domain.token_presets import PRESETS, preset_grants
 from thermoctl.domain.ui_profile import WebUiProfile, parse_profile
 from thermoctl.web.shared.login import TooManyAttempts, reset_failures, throttled_attempt
 from thermoctl.web.shared.tokens import replace_token_grants, token_grants
-from thermoctl.web.ui_api_rooms import RoomApiError, _iso, _RoomsRoute
+from thermoctl.web.ui_api_rooms import RoomApiError, _iso, _RoomsRoute, need
 
 router = APIRouter(
     prefix="/ui-api",
@@ -98,14 +98,9 @@ _MAX_PASSWORD = 1024
 # -- Hilfen -----------------------------------------------------------------------------
 
 
-def _need(principal: Principal, code: str) -> None:
-    if not has_permission(principal, code):
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
-
-
 def _admin(principal: Principal, code: str) -> None:
     """Nur das Recht entscheidet (das Gruppenprofil sperrt nichts)."""
-    _need(principal, code)
+    need(principal, code)
 
 
 def _uid(principal: Principal) -> int:

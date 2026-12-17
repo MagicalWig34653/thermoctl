@@ -53,9 +53,7 @@ from thermoctl.domain import pi_view
 from thermoctl.domain import zigbee_map as zmap
 from thermoctl.domain.authz import (
     Forbidden,
-    ZoneScope,
     has_permission,
-    require_scope,
     visible_zone,
     visible_zones,
 )
@@ -135,6 +133,10 @@ from thermoctl.web.ui_api_rooms import (
     RoomApiError,
     _iso,
     _RoomsRoute,
+    audit_scope,
+    decimal_text,
+    forbidden,
+    need,
 )
 
 router = APIRouter(
@@ -153,25 +155,15 @@ _CONFLICT_CODES = frozenset({"stale", "already_assigned", "actuator_in_other_zon
 # -- Hilfen -----------------------------------------------------------------------------
 
 
-def _forbidden() -> RoomApiError:
-    return RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
-
-
 def _not_found(what: str) -> RoomApiError:
     return RoomApiError(404, f"{what} nicht gefunden.", "not_found")
-
-
-def _need(principal: Principal, permission: str) -> None:
-    """Anlagenweites Recht (ohne Zone)."""
-    if not has_permission(principal, permission):
-        raise _forbidden()
 
 
 def _need_zones(session: Session, principal: Principal, permission: str) -> list[Zone]:
     """Die Zonen mit diesem Recht; ohne irgendein Recht ein 403 statt einer leeren Liste."""
     zones = visible_zones(session, principal, permission)
     if not zones and not has_permission(principal, permission):
-        raise _forbidden()
+        raise forbidden()
     return zones
 
 
@@ -187,7 +179,7 @@ def _manage_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
     """Sichtbar mit `device.read` (sonst 404), dann `device.manage` je Zone (sonst 403)."""
     zone = _zone_for(session, principal, zone_id, "device.read")
     if not has_permission(principal, "device.manage", zone.id):
-        raise _forbidden()
+        raise forbidden()
     return zone
 
 
@@ -369,7 +361,7 @@ def show_zigbee_map(
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Letzte Zigbee-Netzkarte dieser Instanz (`device.read`, Anlagensicht)."""
-    _need(principal, "device.read")
+    need(principal, "device.read")
     _no_store(response)
     return _zigbee_map_body(request, session)
 
@@ -386,11 +378,11 @@ async def refresh_zigbee_map(
     Eine Anfrage, kein Schaltbefehl: `switches=False`, also auch im Trockenlauf erlaubt und
     ohne jede Ventilbewegung. Nach 300 s frühestens wieder.
     """
-    _need(principal, "device.manage")
+    need(principal, "device.manage")
     # Die Antwort trägt die ganze Karte samt Raumnamen -- genau das, was das GET nur mit
     # anlagenweitem `device.read` liefert. Ohne diese zweite Prüfung wäre der Abruf ein Umweg
     # an der Lesesperre vorbei (Gegenlesen, Befund 1).
-    _need(principal, "device.read")
+    need(principal, "device.read")
     _no_store(response)
     state = zmap.zigbee_map_state(request.app)
     wait = state.retry_after_s()
@@ -433,7 +425,7 @@ def show_devices(
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Alle Geräte mit Befunden, Auffälliges zuerst (wie die HTML-Seite; `device.read`)."""
-    _need(principal, "device.read")
+    need(principal, "device.read")
     survey, defaults = build_device_survey(session)
     hints = identity_hints(session)
     return {
@@ -475,7 +467,7 @@ def show_plant(
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> Json:
     """Welches Gerät tut was, wo -- `device.read`, Zonen nach `zone.read`."""
-    _need(principal, "device.read")
+    need(principal, "device.read")
     diagram = plant_diagram(session, visible_zones(session, principal, "zone.read"))
     return {
         "bridge": getattr(request.app.state, "bridge_reachable", None),
@@ -1011,7 +1003,7 @@ def _bind(session: Session, principal: Principal, device: Device, body: ButtonIn
     """Tastenbelegung setzen oder (ohne Befehl) löschen; gilt in jeder Zone des Geräts."""
     for zone in controller_zones(session, device):
         if not has_permission(principal, "device.manage", zone.id):
-            raise _forbidden()
+            raise forbidden()
     action = body.action_code.strip()
     if not action:
         raise _invalid("Keine Aktion angegeben.", "action_code")
@@ -1084,8 +1076,8 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "label": labels[prop.name],
                         "value_type": prop.value_type,
                         "unit": prop.unit,
-                        "min_value": _num(prop.min_value),
-                        "max_value": _num(prop.max_value),
+                        "min_value": decimal_text(prop.min_value),
+                        "max_value": decimal_text(prop.max_value),
                         "readable": prop.is_readable,
                         "writable": prop.is_writable,
                         "values": values.get(prop.id, []),  # type: ignore[attr-defined]
@@ -1116,7 +1108,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         "zone_id": channel.zone_id,
                         "source_device_id": channel.source_device_id,
                         "fixed_text": channel.fixed_text,
-                        "fixed_number": _num(channel.fixed_number),
+                        "fixed_number": decimal_text(channel.fixed_number),
                         "display_state": (
                             _display_state_json(
                                 display_state(
@@ -1191,10 +1183,6 @@ def _display_state_json(state: DisplayState) -> Json:
     return {"state": state.state, "text": state.text}
 
 
-def _num(value: Decimal | None) -> str | None:
-    return format(value, "f") if value is not None else None
-
-
 def _last_value(prop: DeviceProperty) -> str | None:
     """Der zuletzt gemeldete Wert als Text: die Zahl ohne überzählige Nullen, sonst der Text."""
     if prop.last_value_number is not None:
@@ -1252,7 +1240,7 @@ def set_channel(
         if body.source_device_id is not None:
             require_readable_device(session, principal, body.source_device_id)
     except Forbidden:
-        raise _forbidden() from None
+        raise forbidden() from None
     except HTTPException:
         raise _not_found("Quellgerät") from None
     number = _decimal(body.fixed_number, "fixed_number")
@@ -1330,14 +1318,6 @@ def _command(principal: Principal, entry: CommandLogEntry) -> Json:
     }
 
 
-def _audit(principal: Principal) -> ZoneScope:
-    """Der Bereich von `audit.read` (anlagenweit oder Räume); ohne das Recht 403."""
-    try:
-        return require_scope(principal, "audit.read")
-    except Forbidden:
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden") from None
-
-
 @router.get("/device-commands")
 def show_device_commands(
     principal: Annotated[Principal, Depends(current_principal)],
@@ -1350,7 +1330,7 @@ def show_device_commands(
 ) -> Json:
     """Jeder gesendete oder zurückgehaltene Befehl an einen Aktor (`audit.read`; auf Räume
     beschränkt nur die Einträge dieser Räume, Einträge ohne Raum nur anlagenweit)."""
-    scope = _audit(principal)
+    scope = audit_scope(principal)
     from_day, to_day = _day(from_date, "from_date"), _day(to_date, "to_date")
     if from_day is not None and to_day is not None and to_day < from_day:
         raise _invalid("Das Bis-Datum darf nicht vor dem Von-Datum liegen.", "to_date")

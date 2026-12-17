@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-18 · Aufbewahrung und Web-Helfer: je eine Stelle (Karten 51DD9C34, 6E1CCA8A)
+
+Entscheidung: Die sechs Löschungen nach Alter laufen durch `services/retention._delete_in_blocks`; die Kürzung des
+Schaltprotokolls nach Größe bleibt eigen (andere Abbruchbedingung). `forbidden`, `need`, `audit_scope` und
+`decimal_text` stehen in `web/ui_api_rooms` neben `RoomApiError` (`tests/test_one_copy_helpers.py`). Eigen bleiben die
+Fehler von Wandtablett, REST und MCP, die auffüllende Zahlenausgabe `ui_api_operations._num` und die
+Fließkommaausgabe `ui_api_reports._num`: Sie verhalten sich anders.
+Grund: Kopien ohne Unterschied; Antworten und Reihenfolge des Löschens sind unverändert.
+
 ## 2026-12-17 · Relaisverschleiß unter 1024 px: Karte je Gerät (Karte 1046F5F6)
 
 Entscheidung: Wie im Schaltprotokoll steht unter 1024 px je Gerät eine Karte mit allen Werten; darüber bleibt die

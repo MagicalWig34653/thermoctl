@@ -101,11 +101,13 @@ from thermoctl.web.shared.schedule import undo_payload, undo_token
 from thermoctl.web.ui_api_rooms import (
     RoomApiError,
     _actor,
-    _dec,
     _domain_error,
     _iso,
     _RoomsRoute,
     _temperature,
+    decimal_text,
+    forbidden,
+    need,
     require_setting,
     visible_zone_or_404,
 )
@@ -368,14 +370,9 @@ class ModeIn(BaseModel):
 # -- Hilfen: Rechte und Zonen -----------------------------------------------------------
 
 
-def _need(principal: Principal, permission: str, zone: Zone | None = None) -> None:
-    if not has_permission(principal, permission, zone.id if zone is not None else None):
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
-
-
 def _editable_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
     zone = visible_zone_or_404(session, principal, zone_id)
-    _need(principal, "schedule.manage", zone)
+    need(principal, "schedule.manage", zone)
     return zone
 
 
@@ -540,7 +537,7 @@ def _schedule(session: Session, principal: Principal, zone: Zone) -> ScheduleOut
                 mode_id=s.mode_id,
                 mode_name=s.mode_name,
                 point_id=s.point_id,
-                temperature_c=_dec(stored.get(s.mode_id)),
+                temperature_c=decimal_text(stored.get(s.mode_id)),
                 warmth=warmth_fraction(stored.get(s.mode_id)),
             )
             for s in week_segments(points, names)
@@ -550,7 +547,7 @@ def _schedule(session: Session, principal: Principal, zone: Zone) -> ScheduleOut
                 id=m.id,
                 code=m.code,
                 name=m.name,
-                temperature_c=_dec(stored.get(m.id)),
+                temperature_c=decimal_text(stored.get(m.id)),
                 warmth=warmth_fraction(stored.get(m.id)),
             )
             for m in modes
@@ -1123,13 +1120,13 @@ def _date(text: str, field: str) -> date:
 
 @router.get("/vacation")
 def show_vacation(principal: Who, session: Sess) -> VacationStateOut:
-    _need(principal, "zone.read")
+    need(principal, "zone.read")
     return _vacation_state(session, principal)
 
 
 @router.post("/vacation")
 def set_vacation(body: VacationIn, principal: Who, session: Sess) -> VacationStateOut:
-    _need(principal, "vacation.manage")
+    need(principal, "vacation.manage")
     settings = require_setting(session)
     start = _date(body.start_date, "start_date")
     end = _date(body.end_date, "end_date")
@@ -1160,7 +1157,7 @@ def set_vacation(body: VacationIn, principal: Who, session: Sess) -> VacationSta
 
 @router.delete("/vacation")
 def end_vacation(principal: Who, session: Sess) -> VacationStateOut:
-    _need(principal, "vacation.manage")
+    need(principal, "vacation.manage")
     recorded = change_log.cancel_vacation(session, _actor(principal), now=utcnow())
     if recorded.result is None:
         raise RoomApiError(409, "Es läuft oder plant gerade kein Urlaub.", "no_vacation")
@@ -1211,7 +1208,7 @@ def begin_absence(body: AbsenceIn, principal: Who, session: Sess) -> AbsenceStat
     settings = require_setting(session)
     zones = visible_zones(session, principal, "override.create")
     if not zones:
-        raise RoomApiError(403, "Dafür fehlt die Berechtigung.", "forbidden")
+        raise forbidden()
     temperature = _temperature(body.temperature_c)
     ends_at = local_day_start_utc(_date(body.return_on, "return_on"), settings.timezone)
     try:
@@ -1264,7 +1261,7 @@ def _modes_out(session: Session) -> ModesOut:
 
 
 def _mode_admin(principal: Principal) -> None:
-    _need(principal, "mode.manage")
+    need(principal, "mode.manage")
 
 
 def _mode_of(session: Session, mode_id: int) -> SetpointMode:
