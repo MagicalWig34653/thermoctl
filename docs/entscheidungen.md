@@ -905,3 +905,9 @@ heißt „Nicht belegt“ speichern: Belegung entfernen, über denselben Dialog 
 Entscheidung: Die Zeitgrenze einer cosmic-ray-Konfiguration liegt deutlich über der Laufzeit des unveränderten
 Testbefehls; nach jedem Lauf wird geprüft, ob an Tests oder an der Zeit getötet wurde. Grund: 10 s bei 27 s
 Laufzeit ergaben „null Überlebende“ für `schedule`.
+
+## 2026-12-17: Meldungen gehen an eine „Adresse“
+
+Entscheidung: In der Oberfläche, in Versandfehlern, im Änderungsprotokoll und in der Anleitung heißt das Ziel der
+Meldungen überall „Adresse“, nicht „Empfänger“ oder „Webhook“. Variablennamen (`THERMOCTL_NOTIFY_WEBHOOK`) bleiben.
+Grund: ein Wort für eine Sache (Abnahme f-9b6e85e7, F6).

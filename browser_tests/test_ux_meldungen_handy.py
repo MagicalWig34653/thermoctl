@@ -7,6 +7,7 @@ Mit `UX_BILDER=<Verzeichnis>` legt der Lauf je Befund, Breite und Farbschema ein
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal
@@ -108,11 +109,16 @@ def test_meldungen(oeffne, demo: LiveServer, width: int, scheme: Scheme) -> None
 
     # F2: deutsch, mit nächstem Schritt
     expect(page.get_by_test_id("test-outcome")).to_contain_text(
-        "Empfänger nicht erreichbar. Adresse prüfen."
+        "Adresse nicht erreichbar. Bitte prüfen."
     )
     expect(page.locator("main")).not_to_contain_text("Errno")
     # F6: ein Wort, Beschriftung und Wert auf einer Linie
-    expect(page.locator("main")).not_to_contain_text("Webhook")
+    expect(page.locator("main")).not_to_contain_text(re.compile("Webhook|Empfänger"))
+    page.get_by_role("button", name="Adresse löschen").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("Adresse löschen?")
+    expect(dialog).not_to_contain_text("Empfänger")
+    dialog.get_by_role("button", name="Abbrechen").click()
     versatz = page.get_by_test_id("webhook-state").evaluate(
         """dd => {
           const oben = node => {
@@ -150,6 +156,8 @@ def test_token_entfernen(oeffne, demo: LiveServer, width: int, scheme: Scheme) -
     dialog.get_by_role("button", name="Entfernen", exact=True).click()
     expect(page.get_by_test_id("token-state")).to_have_text("keiner")
     expect(page.get_by_text("Token entfernt.")).to_be_visible()
+    page.wait_for_timeout(500)
+    bild(page, "f3-token-entfernt", width, scheme)
 
 
 def test_datenfluss(oeffne, width: int, scheme: Scheme) -> None:

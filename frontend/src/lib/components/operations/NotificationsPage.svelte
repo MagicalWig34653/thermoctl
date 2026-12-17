@@ -57,7 +57,7 @@
     }
   }
 
-  // Empfänger: nur schreibbar. Die Felder starten leer und werden nach dem Speichern geleert.
+  // Adresse und Token: nur schreibbar. Die Felder starten leer und werden nach dem Speichern geleert.
   const recipientSaver = createSaver();
   let url = $state('');
   let token = $state('');
@@ -83,7 +83,7 @@
     const body: { url?: string; token?: string } = {};
     if (url.trim() !== '') body.url = url.trim();
     if (token.trim() !== '') body.token = token.trim();
-    void saveRecipient(body, 'Empfänger gespeichert.');
+    void saveRecipient(body, 'Adresse gespeichert.');
   }
   async function removeToken() {
     confirmToken = false;
@@ -91,10 +91,10 @@
   }
   async function deleteRecipient() {
     confirmDelete = false;
-    await saveRecipient({ url: '' }, 'Empfänger gelöscht.');
+    await saveRecipient({ url: '' }, 'Adresse gelöscht.');
   }
 
-  // Test-Versand: sendet wirklich an den Empfänger. Einmal je Klick, nie automatisch erneut.
+  // Test-Versand: sendet wirklich an die Adresse. Einmal je Klick, nie automatisch erneut.
   let testing = $state(false);
   let outcome = $state<TestOutcome | null>(null);
   async function sendTest() {
@@ -118,7 +118,7 @@
   }
 </script>
 
-<OpsPage title="Meldungen" description="Welche Ereignisse als Meldung hinausgehen. Der Empfänger wird hier eingerichtet; Adresse und Token werden nie wieder vollständig angezeigt.">
+<OpsPage title="Meldungen" description="Welche Ereignisse als Meldung hinausgehen. Adresse und Token werden hier eingerichtet und nie wieder vollständig angezeigt.">
   <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={load}>
     {#if store.data}
       {@const n = store.data.notifications}
@@ -131,7 +131,7 @@
         {/if}
       </FormCard>
 
-      <FormCard id="notify-test" title="Empfänger und Testmeldung" description="Prüft den Weg bis zum Empfänger mit einer echten Meldung.">
+      <FormCard id="notify-test" title="Adresse und Testmeldung" description="Prüft den Weg bis zur Adresse mit einer echten Meldung.">
         <dl class="m-0 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm">
           <dt class="flex items-center gap-1 text-muted-foreground">Adresse<OpsHelp term="webhook" /></dt>
           <dd class="m-0 min-w-0" data-testid="webhook-state">
@@ -157,7 +157,7 @@
         {/if}
         {#if !n.webhook_configured}
           <div class="pt-3">
-            <Notice tone="info">Ohne Adresse gibt es nichts zu testen.{store.data.may_edit ? ' Trage unten die Adresse des Empfängers ein.' : ''}</Notice>
+            <Notice tone="info">Ohne Adresse gibt es nichts zu testen.{store.data.may_edit ? ' Trage sie unten ein.' : ''}</Notice>
           </div>
         {/if}
         {#if store.data.may_edit}
@@ -173,16 +173,16 @@
               <label class="font-medium" for="recipient-token">{n.token_configured ? 'Neuer Token' : 'Token (freiwillig)'}</label>
               <input id="recipient-token" class={field} type="password" autocomplete="new-password" bind:value={token}
                 aria-invalid={fieldError('token') !== null} aria-describedby="recipient-token-hint recipient-token-error" />
-              <span id="recipient-token-hint" class="text-xs text-muted-foreground">Nur nötig, wenn der Empfänger einen verlangt. Bei einer neuen Adresse neu eingeben, der alte Token wird nicht übernommen.</span>
+              <span id="recipient-token-hint" class="text-xs text-muted-foreground">Nur nötig, wenn die Adresse einen verlangt. Bei einer neuen Adresse neu eingeben, der alte Token wird nicht übernommen.</span>
               <span id="recipient-token-error" class="text-destructive empty:hidden">{fieldError('token')}</span>
             </div>
             <div class="flex flex-wrap gap-2">
-              <Button type="submit" disabled={recipientSaver.busy || !canSave}>{recipientSaver.busy ? 'Wird gespeichert …' : 'Empfänger speichern'}</Button>
+              <Button type="submit" disabled={recipientSaver.busy || !canSave}>{recipientSaver.busy ? 'Wird gespeichert …' : 'Adresse speichern'}</Button>
               {#if n.token_configured}
                 <Button type="button" variant="outline" disabled={recipientSaver.busy} onclick={() => (confirmToken = true)}>Token entfernen</Button>
               {/if}
               {#if n.webhook_configured}
-                <Button type="button" variant="outline" disabled={recipientSaver.busy} onclick={() => (confirmDelete = true)}>Empfänger löschen</Button>
+                <Button type="button" variant="outline" disabled={recipientSaver.busy} onclick={() => (confirmDelete = true)}>Adresse löschen</Button>
               {/if}
             </div>
             {#if generalError(recipientSaver.failure, (name) => name === 'url' || name === 'token')}
@@ -194,7 +194,7 @@
             <Dialog.Content>
               <Dialog.Header>
                 <Dialog.Title>Token entfernen?</Dialog.Title>
-                <Dialog.Description>Meldungen gehen danach ohne Token an den Empfänger. Der alte Token lässt sich nicht mehr anzeigen; verlangt der Empfänger einen, muss er neu eingegeben werden.</Dialog.Description>
+                <Dialog.Description>Meldungen gehen danach ohne Token an die Adresse. Der alte Token lässt sich nicht mehr anzeigen; verlangt die Adresse einen, muss er neu eingegeben werden.</Dialog.Description>
               </Dialog.Header>
               <Dialog.Footer>
                 <Button type="button" variant="outline" onclick={() => (confirmToken = false)}>Abbrechen</Button>
@@ -205,7 +205,7 @@
           <Dialog.Root bind:open={confirmDelete}>
             <Dialog.Content>
               <Dialog.Header>
-                <Dialog.Title>Empfänger löschen?</Dialog.Title>
+                <Dialog.Title>Adresse löschen?</Dialog.Title>
                 <Dialog.Description>Adresse und Token werden entfernt. Danach gehen keine Meldungen mehr hinaus, bis eine neue Adresse eingetragen ist.</Dialog.Description>
               </Dialog.Header>
               <Dialog.Footer>

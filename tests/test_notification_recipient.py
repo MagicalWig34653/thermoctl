@@ -95,7 +95,7 @@ def test_save_test_notification_arrives_and_no_secret_comes_back(
     session.expire_all()
     audit = session.scalars(select(AuditEvent)).all()
     protokoll = " ".join(f"{e.action} {e.summary} {e.detail}" for e in audit)
-    assert "Empfänger" in protokoll
+    assert "Adresse für Meldungen gespeichert" in protokoll
     for text in [*(a.text for a in antworten), protokoll]:
         assert "GEHEIMPFAD" not in text
         assert "geheim-token" not in text

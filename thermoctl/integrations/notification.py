@@ -87,18 +87,18 @@ def _reason(exc: Exception) -> str:
     if isinstance(exc, HTTPError):
         if 300 <= exc.code < 400:
             return (
-                f"Der Empfänger leitet weiter (Status {exc.code}). Die direkte Adresse eintragen."
+                f"Die Adresse leitet weiter (Status {exc.code}). Die direkte Adresse eintragen."
             )
         return (
-            f"Der Empfänger hat die Meldung abgelehnt (Status {exc.code}). "
+            f"Die Adresse hat die Meldung abgelehnt (Status {exc.code}). "
             "Adresse und Token prüfen."
         )
     cause = exc.reason if isinstance(exc, URLError) else exc
     if isinstance(cause, TimeoutError):
-        return "Der Empfänger antwortet nicht (Zeitüberschreitung). Adresse prüfen."
+        return "Die Adresse antwortet nicht (Zeitüberschreitung). Bitte prüfen."
     if isinstance(cause, ssl.SSLCertVerificationError):
-        return "Das Zertifikat des Empfängers wird nicht anerkannt. Adresse prüfen."
-    return "Empfänger nicht erreichbar. Adresse prüfen."
+        return "Das Zertifikat der Adresse wird nicht anerkannt. Bitte prüfen."
+    return "Adresse nicht erreichbar. Bitte prüfen."
 
 
 async def _attempt_delivery(settings: Settings, notice: FaultNotice) -> tuple[bool, str | None]:

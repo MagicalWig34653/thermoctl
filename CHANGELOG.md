@@ -12,8 +12,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 ## Unveröffentlicht
 
 - **Meldungen:** Schlägt die Testmeldung oder ein Versand fehl, steht der Grund auf Deutsch mit nächstem Schritt da
-  (der technische Text steht im Protokoll). „Token entfernen“ fragt vorher nach. Die Seite sagt „Empfänger“ und
-  „Adresse“ statt zusätzlich „Webhook“.
+  (der technische Text steht im Protokoll). „Token entfernen“ fragt vorher nach. Wohin die Meldungen gehen,
+  heißt überall „Adresse“ (statt „Empfänger“ und „Webhook“).
 - **Am Handy:** Der Datenfluss beginnt mit der Liste, die Erklärung im Verlauf ist eingeklappt, „Urlaub geplant“ ist
   so klein wie am Desktop. In Listen fehlt das Leerzeichen vor dem Punkt nicht mehr.
 
