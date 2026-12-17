@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-17 · Relaisverschleiß unter 1024 px: Karte je Gerät (Karte 1046F5F6)
+
+Entscheidung: Wie im Schaltprotokoll steht unter 1024 px je Gerät eine Karte mit allen Werten; darüber bleibt die
+Tabelle. Tageswerte und Stufe sind je ein Baustein für beide Ansichten.
+Grund: Die Tabelle braucht 44rem; seitwärts wischen ohne Hinweis versteckte Lebensdauer und Stufe. Gleiche Schwelle
+wie im Schaltprotokoll, kein zweites Muster.
+
 ## 2026-12-17 · Datenfluss am Handy: Liste zuerst, Diagramm unverändert (Karte 20BA19AC)
 
 Entscheidung: Unter 640 px Breite beginnt der Datenfluss mit „Liste“; „Diagramm“ bleibt wählbar und rollt seitlich
