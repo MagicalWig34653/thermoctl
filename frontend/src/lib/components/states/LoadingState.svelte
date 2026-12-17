@@ -4,8 +4,8 @@
   import { LOADING_TEXT } from '$lib/states';
 
   // `cards`: Höhen der Platzhalter im Raster der fertigen Seite (zweispaltig ab `lg`), damit beim
-  // Laden nichts wächst oder rutscht.
-  let { framed = false, cards }: { framed?: boolean; cards?: number[] } = $props();
+  // Laden nichts wächst oder rutscht. `table`: Kopfzeile und so viele Zeilen, wo eine Tabelle folgt.
+  let { framed = false, cards, table }: { framed?: boolean; cards?: number[]; table?: number } = $props();
 </script>
 
 {#if framed}
@@ -32,6 +32,19 @@
       </li>
     {/each}
   </ul>
+{:else if table}
+  <div class="overflow-hidden rounded-xl border bg-card" data-testid="loading-table" aria-busy="true" data-loading>
+    <p class="m-0 bg-muted/50 px-3 py-3 text-sm text-muted-foreground" role="status">{LOADING_TEXT}</p>
+    <div aria-hidden="true">
+      {#each { length: table }, i (i)}
+        <div class="grid grid-cols-[2fr_1fr_1fr_1fr] gap-6 border-t px-3 py-7">
+          {#each { length: 4 }, j (j)}
+            <div class="h-5 animate-pulse rounded-lg bg-muted-foreground/15"></div>
+          {/each}
+        </div>
+      {/each}
+    </div>
+  </div>
 {:else}
   <p class="m-0 text-muted-foreground" role="status" data-loading>{LOADING_TEXT}</p>
 {/if}

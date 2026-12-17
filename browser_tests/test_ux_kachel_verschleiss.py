@@ -13,7 +13,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, Page, Route, expect
 from sqlalchemy import select
 
 from browser_tests.conftest import LiveServer, sign_in
@@ -131,6 +131,10 @@ def test_agenda_arrows_stay_inside_the_tile(page_for, width: int, scheme: str) -
         box = arrow.bounding_box()
         assert box is not None, index
         assert box["x"] + box["width"] <= right + 0.5, (index, box, right)
+    # Gekürzt wird nur die Anzeige: der volle Text steht am Eintrag selbst.
+    emergency = links.filter(has_text="Notbetrieb:").first
+    title = emergency.get_attribute("title")
+    assert title is not None and title.endswith("30 Min. aus"), title
 
 
 def test_relay_wear_shows_lifetime_and_stage(page_for, width: int, scheme: str) -> None:
@@ -158,6 +162,9 @@ def test_relay_wear_shows_lifetime_and_stage(page_for, width: int, scheme: str) 
             "Lebensdauer",
             "Stufe",
         ]
+        percent = main.get_by_role("columnheader", name="% der Lebensdauer je Jahr")
+        head = percent.bounding_box()
+        assert head is not None and head["height"] <= 60, head  # höchstens zwei Zeilen
         return
     # Handy: je Gerät alle Werte, nichts seitwärts zu wischen, Tageswerte bleiben erreichbar.
     cards = main.get_by_test_id("wear-card")
@@ -179,3 +186,25 @@ def test_relay_wear_shows_lifetime_and_stage(page_for, width: int, scheme: str) 
     if path := _shot_path("verschleiss-tageswerte", width, scheme):
         page.screenshot(path=path)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_relay_wear_loading_shows_placeholders_shaped_like_the_result(
+    page_for, width: int, scheme: str
+) -> None:
+    page = page_for("/app")
+    held: list[Route] = []
+    page.route("**/ui-api/relay-wear*", lambda route: held.append(route))
+    page.goto("/app/auswertung/verschleiss")
+    shape = page.get_by_test_id("loading-table" if width >= 1280 else "loading-cards")
+    expect(shape).to_be_visible()
+    expect(shape.get_by_role("status")).to_have_text("Wird geladen …")
+    blocks = shape.locator(".animate-pulse")
+    assert blocks.count() >= 6, blocks.count()
+    box = shape.bounding_box()
+    assert box is not None and box["x"] >= 0 and box["x"] + box["width"] <= width, box
+    if path := _shot_path("verschleiss-laden", width, scheme):
+        page.wait_for_timeout(300)
+        page.screenshot(path=path)
+    held[0].continue_()
+    expect(shape).to_have_count(0)
+    page.get_by_text("Heizkreis Bad").first.wait_for()
