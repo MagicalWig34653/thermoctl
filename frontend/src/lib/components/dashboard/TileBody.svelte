@@ -57,7 +57,7 @@
     {#if items.length === 0}
       <p class="m-0 text-sm text-muted-foreground">Heute ist nichts Auffälliges zu sehen.</p>
     {:else}
-      <ul class="m-0 grid list-none gap-1 p-0">
+      <ul class="m-0 grid list-none grid-cols-1 gap-1 p-0">
         {#each items as item, i (`${item.roomId}-${i}`)}
           <li>
             <a class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted" href={appHref(prefix, `/raeume/${item.roomId}`)}>

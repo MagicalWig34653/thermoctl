@@ -22,12 +22,51 @@
     void period;
     query.load();
   });
-  onMount(() => () => query.cancel());
+  // Wie im Schaltprotokoll: erst ab dieser Breite passt die Tabelle, darunter steht je Gerät eine Karte.
+  const wideQuery = typeof window === 'undefined' ? null : window.matchMedia('(min-width: 1024px)');
+  let wide = $state(wideQuery?.matches ?? true);
+  onMount(() => {
+    const update = () => (wide = wideQuery?.matches ?? true);
+    wideQuery?.addEventListener('change', update);
+    return () => {
+      wideQuery?.removeEventListener('change', update);
+      query.cancel();
+    };
+  });
   const data = $derived(query.data);
   const nf = new Intl.NumberFormat('de-DE');
   const pf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
   const tone = { ok: 'bg-muted', warn: 'bg-amber-500/20', high: 'bg-destructive/20 text-destructive-ink' } as const;
 </script>
+
+{#snippet stage(d: RelayWear['devices'][number])}
+  {@const w = wearLabel(d.wear_level)}
+  <span class="rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap {tone[w.tone]}">{w.label}</span>
+{/snippet}
+
+{#snippet dayValues(d: RelayWear['devices'][number])}
+  <details data-testid="wear-days">
+    <summary class="min-h-11 cursor-pointer py-3 text-xs text-muted-foreground lg:min-h-9 lg:py-1">Tageswerte ({d.days.length} {d.days.length === 1 ? 'Tag' : 'Tage'})</summary>
+    <table class="mt-1 w-full max-w-md border-collapse text-xs">
+      <thead>
+        <tr class="text-left text-muted-foreground">
+          <th scope="col" class="py-1 font-medium">Tag</th>
+          <th scope="col" class="py-1 text-right font-medium">Wechsel</th>
+          <th scope="col" class="py-1 text-right font-medium">Tageswert hochgerechnet</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each d.days as day (day.day)}
+          <tr class="border-t">
+            <td class="py-1">{formatIsoDay(day.day)}</td>
+            <td class="py-1 text-right tabular-nums">{day.operations}</td>
+            <td class="py-1 text-right tabular-nums">{nf.format(day.annual_projection)} / Jahr</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </details>
+{/snippet}
 
 <header class="mb-6">
   <div class="mb-2 flex items-center gap-1"><h1 class="m-0">Relaisverschleiß</h1><HelpTip term="relay_wear" /></div>
@@ -59,6 +98,29 @@
       <a class="underline" href={appHref(prefix, '/auswertung/ereignisse')}>Schaltprotokoll unter „Ereignisse“ ansehen</a>
     </p>
   {:else}
+    {#if !wide}
+      <ul class="m-0 grid list-none grid-cols-1 gap-3 p-0" role="list" aria-label="Relaisverschleiß, letzte {period} Tage" data-testid="wear-list">
+        {#each data.devices as d (`${d.zone_id}-${d.device_name}`)}
+          <li class="rounded-xl border bg-card p-4" data-testid="wear-card">
+            <h2 class="m-0 text-sm font-medium wrap-anywhere">{d.device_name}</h2>
+            <p class="m-0 mb-2 text-sm wrap-anywhere text-muted-foreground">{d.zone_name}</p>
+            <dl class="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm">
+              <dt class="text-muted-foreground">Schaltwechsel</dt>
+              <dd class="m-0 text-right tabular-nums">{nf.format(d.operations_total)}</dd>
+              <dt class="text-muted-foreground">Pro Jahr (geschätzt)</dt>
+              <dd class="m-0 text-right tabular-nums">{nf.format(d.annual_projection)}</dd>
+              <dt class="text-muted-foreground">% der Lebensdauer je Jahr</dt>
+              <dd class="m-0 text-right tabular-nums" data-testid="wear-percent">{pf.format(d.lifetime_percent_per_year)} %</dd>
+              <dt class="text-muted-foreground">Lebensdauer</dt>
+              <dd class="m-0 text-right tabular-nums">{d.lifetime_years === null ? '—' : `${pf.format(d.lifetime_years)} Jahre`}</dd>
+              <dt class="text-muted-foreground">Stufe</dt>
+              <dd class="m-0 text-right">{@render stage(d)}</dd>
+            </dl>
+            {@render dayValues(d)}
+          </li>
+        {/each}
+      </ul>
+    {:else}
     <div class="overflow-x-auto rounded-xl border">
       <table class="w-full min-w-[44rem] border-collapse text-sm" data-testid="wear-table">
         <caption class="sr-only">Relaisverschleiß, letzte {period} Tage; angenommene Lebensdauer {nf.format(data.assumed_lifetime_operations)} Schaltwechsel</caption>
@@ -75,7 +137,6 @@
         </thead>
         <tbody>
           {#each data.devices as d (`${d.zone_id}-${d.device_name}`)}
-            {@const w = wearLabel(d.wear_level)}
             <tr class="border-t">
               <th scope="row" class="px-3 py-2 text-left font-medium">{d.device_name}</th>
               <td class="px-3 py-2">{d.zone_name}</td>
@@ -83,37 +144,18 @@
               <td class="px-3 py-2 text-right tabular-nums">{nf.format(d.annual_projection)}</td>
               <td class="px-3 py-2 text-right tabular-nums" data-testid="wear-percent">{pf.format(d.lifetime_percent_per_year)} %</td>
               <td class="px-3 py-2 text-right tabular-nums">{d.lifetime_years === null ? '—' : `${pf.format(d.lifetime_years)} Jahre`}</td>
-              <td class="px-3 py-2"><span class="rounded-md px-1.5 py-0.5 text-xs {tone[w.tone]}">{w.label}</span></td>
+              <td class="px-3 py-2">{@render stage(d)}</td>
             </tr>
             <tr class="border-t-0">
               <td colspan="7" class="px-3 pt-0 pb-2">
-                <details data-testid="wear-days">
-                  <summary class="min-h-9 cursor-pointer py-1 text-xs text-muted-foreground">Tageswerte ({d.days.length} {d.days.length === 1 ? 'Tag' : 'Tage'})</summary>
-                  <table class="mt-1 w-full max-w-md border-collapse text-xs">
-                    <thead>
-                      <tr class="text-left text-muted-foreground">
-                        <th scope="col" class="py-1 font-medium">Tag</th>
-                        <th scope="col" class="py-1 text-right font-medium">Wechsel</th>
-                        <th scope="col" class="py-1 text-right font-medium">Tageswert hochgerechnet</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {#each d.days as day (day.day)}
-                        <tr class="border-t">
-                          <td class="py-1">{formatIsoDay(day.day)}</td>
-                          <td class="py-1 text-right tabular-nums">{day.operations}</td>
-                          <td class="py-1 text-right tabular-nums">{nf.format(day.annual_projection)} / Jahr</td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
-                </details>
+                {@render dayValues(d)}
               </td>
             </tr>
           {/each}
         </tbody>
       </table>
     </div>
+    {/if}
     <p class="mt-3 text-xs text-muted-foreground">
       Annahme: {nf.format(data.assumed_lifetime_operations)} Schaltwechsel Lebensdauer je Relais. Das ist eine Schätzung, keine Herstellerangabe.
       Die Jahreszahl ist der Tagesdurchschnitt des gewählten Zeitraums mal 365; der heutige Tag ist noch unvollständig.
