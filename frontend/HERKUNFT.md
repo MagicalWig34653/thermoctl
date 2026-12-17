@@ -29,7 +29,7 @@ Swagger UI für `/docs` (`thermoctl/web/static/HERKUNFT.md`).
 | `tailwindcss` | 4.3.3 | MIT | Entwicklung/Build |
 | `tsx` | 4.23.15 | MIT | Entwicklung/Build |
 | `typescript` | 5.9.3 | Apache-2.0 | Entwicklung/Build |
-| `vite` | 8.3.4 | MIT | Entwicklung/Build |
+| `vite` | 8.4.4 | MIT | Entwicklung/Build |
 
 ## Alle Pakete im Lockfile (inkl. transitiver)
 
@@ -71,23 +71,24 @@ Swagger UI für `/docs` (`thermoctl/web/static/HERKUNFT.md`).
 | `@jridgewell/sourcemap-codec` | 1.6.0 | MIT |
 | `@jridgewell/trace-mapping` | 0.3.31 | MIT |
 | `@lucide/svelte` | 1.57.0 | ISC |
-| `@oxc-project/types` | 0.154.0 | MIT |
-| `@rolldown/binding-android-arm-eabi` | 1.2.14 | MIT |
-| `@rolldown/binding-android-arm64` | 1.2.14 | MIT |
-| `@rolldown/binding-darwin-arm64` | 1.2.14 | MIT |
-| `@rolldown/binding-darwin-x64` | 1.2.14 | MIT |
-| `@rolldown/binding-freebsd-x64` | 1.2.14 | MIT |
-| `@rolldown/binding-linux-arm-gnueabihf` | 1.2.14 | MIT |
-| `@rolldown/binding-linux-arm64-gnu` | 1.2.14 | MIT |
-| `@rolldown/binding-linux-arm64-musl` | 1.2.14 | MIT |
-| `@rolldown/binding-linux-ppc64-gnu` | 1.2.14 | MIT |
-| `@rolldown/binding-linux-s390x-gnu` | 1.2.14 | MIT |
-| `@rolldown/binding-linux-x64-gnu` | 1.2.14 | MIT |
-| `@rolldown/binding-linux-x64-musl` | 1.2.14 | MIT |
-| `@rolldown/binding-openharmony-arm64` | 1.2.14 | MIT |
-| `@rolldown/binding-win32-arm64-msvc` | 1.2.14 | MIT |
-| `@rolldown/binding-win32-x64-msvc` | 1.2.14 | MIT |
-| `@rolldown/pluginutils` | 1.0.1 | MIT |
+| `@oxc-project/types` | 0.163.0 | MIT |
+| `@rolldown/binding-android-arm-eabi` | 1.5.1 | MIT |
+| `@rolldown/binding-android-arm64` | 1.5.1 | MIT |
+| `@rolldown/binding-darwin-arm64` | 1.5.1 | MIT |
+| `@rolldown/binding-darwin-x64` | 1.5.1 | MIT |
+| `@rolldown/binding-freebsd-x64` | 1.5.1 | MIT |
+| `@rolldown/binding-linux-arm-gnueabihf` | 1.5.1 | MIT |
+| `@rolldown/binding-linux-arm64-gnu` | 1.5.1 | MIT |
+| `@rolldown/binding-linux-arm64-musl` | 1.5.1 | MIT |
+| `@rolldown/binding-linux-ppc64-gnu` | 1.5.1 | MIT |
+| `@rolldown/binding-linux-s390x-gnu` | 1.5.1 | MIT |
+| `@rolldown/binding-linux-x64-gnu` | 1.5.1 | MIT |
+| `@rolldown/binding-linux-x64-musl` | 1.5.1 | MIT |
+| `@rolldown/binding-openharmony-arm64` | 1.5.1 | MIT |
+| `@rolldown/binding-wasm32-wasi` | 1.5.1 | MIT |
+| `@rolldown/binding-win32-arm64-msvc` | 1.5.1 | MIT |
+| `@rolldown/binding-win32-x64-msvc` | 1.5.1 | MIT |
+| `@rolldown/pluginutils` | 1.1.2 | MIT |
 | `@sveltejs/acorn-typescript` | 1.0.13 | MIT |
 | `@sveltejs/load-config` | 0.2.3 | MIT |
 | `@sveltejs/vite-plugin-svelte` | 7.3.1 | MIT |
@@ -105,6 +106,12 @@ Swagger UI für `/docs` (`thermoctl/web/static/HERKUNFT.md`).
 | `@tailwindcss/oxide-linux-x64-gnu` | 4.3.3 | MIT |
 | `@tailwindcss/oxide-linux-x64-musl` | 4.3.3 | MIT |
 | `@tailwindcss/oxide-wasm32-wasi` | 4.3.3 | MIT |
+| `@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/core` | 1.11.1 | MIT |
+| `@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/runtime` | 1.11.1 | MIT |
+| `@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/wasi-threads` | 1.2.2 | MIT |
+| `@tailwindcss/oxide-wasm32-wasi/node_modules/@napi-rs/wasm-runtime` | 1.1.4 | MIT |
+| `@tailwindcss/oxide-wasm32-wasi/node_modules/@tybys/wasm-util` | 0.10.2 | MIT |
+| `@tailwindcss/oxide-wasm32-wasi/node_modules/tslib` | 2.8.1 | 0BSD |
 | `@tailwindcss/oxide-win32-arm64-msvc` | 4.3.3 | MIT |
 | `@tailwindcss/oxide-win32-x64-msvc` | 4.3.3 | MIT |
 | `@tailwindcss/vite` | 4.3.3 | MIT |
@@ -147,17 +154,18 @@ Swagger UI für `/docs` (`thermoctl/web/static/HERKUNFT.md`).
 | `magic-string` | 1.4.3 | MIT |
 | `mri` | 1.2.0 | MIT |
 | `nanoid` | 3.3.20 | MIT |
+| `napi-windows-process-start-time` | 0.1.0 | MIT |
 | `obug` | 2.2.1 | MIT |
 | `picocolors` | 1.1.1 | ISC |
 | `picomatch` | 4.0.7 | MIT |
-| `postcss` | 8.5.30 | MIT |
+| `postcss` | 8.5.35 | MIT |
 | `prettier` | 3.9.10 | MIT |
 | `prettier-plugin-svelte` | 4.1.1 | MIT |
 | `readdirp` | 4.1.2 | MIT |
-| `rolldown` | 1.2.14 | MIT |
+| `rolldown` | 1.5.1 | MIT |
 | `runed` | 0.35.1 | MIT |
 | `sade` | 1.8.1 | MIT |
-| `source-map-js` | 1.2.2 | BSD-3-Clause |
+| `source-map-js` | 1.3.0 | BSD-3-Clause |
 | `style-to-object` | 1.0.14 | MIT |
 | `svelte` | 5.57.2 | MIT |
 | `svelte-check` | 4.7.6 | MIT |
@@ -175,7 +183,7 @@ Swagger UI für `/docs` (`thermoctl/web/static/HERKUNFT.md`).
 | `typescript` | 5.9.3 | Apache-2.0 |
 | `undici-types` | 8.9.0 | MIT |
 | `uqr` | 0.1.3 | MIT |
-| `vite` | 8.3.4 | MIT |
+| `vite` | 8.4.4 | MIT |
 | `vite/node_modules/lightningcss` | 1.33.0 | MPL-2.0 |
 | `vite/node_modules/lightningcss-android-arm64` | 1.33.0 | MPL-2.0 |
 | `vite/node_modules/lightningcss-darwin-arm64` | 1.33.0 | MPL-2.0 |
