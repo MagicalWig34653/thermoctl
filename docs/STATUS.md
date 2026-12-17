@@ -8,10 +8,8 @@ Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Datenfluss zuerst als Liste, Verlaufserklärung eingeklappt, Urlaubs-Hinweis klein, Leerzeichen vor „·“
   (`frontend/tests/mittelpunkt-leerzeichen.test.ts`). Browsertest `browser_tests/test_ux_meldungen_handy.py` (nur
   lokal). F1 (Wandtablett, Karte 0995CCA7) ist offen.
-- **Freigabe 0.36.0 ist vorbereitet, noch nicht getaggt (Karte 7ECC1AAE):** Version 0.36.0 in `thermoctl/__init__.py`
-  und `pyproject.toml`, CHANGELOG-Abschnitt, leere Markierungsmigration `f3a8c6d2b714`. Tag, Release und Rückfallbasis
-  (`ROLLBACK_BASE_REVISION` auf `f3a8c6d2b714`) folgen nach dem Tag, danach das Add-on. `tools/freigabe_pruefung.py`
-  hält einen Tag `v*`, der nicht `__version__` entspricht, vor dem Bau an.
+- **Version 0.36.0 ist veröffentlicht (2026-12-17); die Rückfallbasis ist nachgezogen:** `ROLLBACK_BASE_REVISION` =
+  `f3a8c6d2b714` (Head von `v0.36.0`). Ob das Add-on schon nachgezogen ist, ist hier nicht geprüft.
 - **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
   `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
 - **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
@@ -110,9 +108,6 @@ Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Urlaub oder Betriebsart Aus.“ Die Wohnungssicht nimmt für Titel und Text der Hilfe dieselben Wörter wie
   ihre Kennzahlen („Zielwert“). Ist das Popover „Datenreihen“ höher als der Platz, steht darunter der Knopf
   „Weitere Datenreihen“. Browsertests `browser_tests/test_history_default_room.py` (nur lokal).
-- **Version 0.35.0 ist veröffentlicht (2026-12-15); die Rückfallbasis ist nachgezogen:**
-  `ROLLBACK_BASE_REVISION` = `e1b7c93a5d20` (Head von `v0.35.0`). Das Add-on steht seit dem 2026-12-16 auf 0.35.0
-  (PR #5 im Add-on-Repository, von Hand).
 - **Fokus nach falschem Passwort, Raumseite beim Laden (Karten E84EC093 U31, 8D309B85 U28):** Nach einem
   Fehlversuch steht der Cursor im Passwortfeld. Die Raumseite zeigt beim Laden die Überschrift „Raum“, und das
   Menü markiert auf ihr nichts. Bilder `docs/ux/bilder/u31-u28/`, Test
@@ -590,7 +585,7 @@ Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `e1b7c93a5d20` = v0.35.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `f3a8c6d2b714` = v0.36.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
