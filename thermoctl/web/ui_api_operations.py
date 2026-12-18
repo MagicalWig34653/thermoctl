@@ -36,6 +36,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Literal, cast
 from urllib.parse import urlsplit
 
+from anyio import from_thread
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, StrictBool, StrictInt
 from sqlalchemy import select
@@ -55,6 +56,7 @@ from thermoctl.domain.authz import has_permission, visible_zones
 from thermoctl.domain.device_assignment import CapabilityMissing
 from thermoctl.domain.fault_notice import with_recipient
 from thermoctl.domain.interfaces import homebridge_zone_configs, overview
+from thermoctl.domain.meross_account import with_account
 from thermoctl.domain.outdoor import outdoor_reading, set_outdoor_temperature_source
 from thermoctl.domain.plant_settings import (
     GANZZAHLIG,
@@ -109,6 +111,7 @@ from thermoctl.domain.zones import latest_decisions_by_zone
 from thermoctl.integrations import notification
 from thermoctl.services import cluster, publishing
 from thermoctl.services.emergency_state import zone_emergency_view
+from thermoctl.services.meross_refresh import _start_meross_refresh
 from thermoctl.web.forms import FormError
 from thermoctl.web.shared.control import PI_FALLBACK_LABELS, TEST_COOLDOWN
 from thermoctl.web.shared.zone_parameters import (
@@ -1524,6 +1527,145 @@ def save_notification_recipient(
         token_id=principal.token_id,
     )
     return _settings_out(session, principal)
+
+
+class MerossAccountOut(BaseModel):
+    """Das Konto, das gilt -- ohne Passwort, nur ob eines hinterlegt ist."""
+
+    email: str | None
+    api_base: str
+    password_configured: bool
+    source: Literal["umgebung", "oberflaeche"] | None
+
+
+class MerossAccountIn(BaseModel):
+    """Fehlende und leere Adresse/E-Mail lassen unverändert; löschen geht nur als Ganzes."""
+
+    api_base: str | None = None
+    email: str | None = None
+    password: str | None = None
+
+
+def _meross_out(session: Session) -> MerossAccountOut:
+    env = get_settings()
+    account = with_account(session, env)
+    row = require_setting(session)
+    env_account = env.meross_email is not None or env.meross_password is not None
+    stored = row.meross_email is not None or row.meross_password is not None
+    return MerossAccountOut(
+        email=account.meross_email,
+        api_base=account.meross_api_base,
+        password_configured=account.meross_password is not None,
+        # Wie beim Empfänger: nur erklären, wenn der Server überhaupt eine Vorgabe hat.
+        source=(("oberflaeche" if stored else "umgebung") if env_account else None),
+    )
+
+
+def _check_meross(api_base: str | None, email: str | None, password: str | None) -> None:
+    """Keine Fehlermeldung zitiert die Eingabe."""
+    if api_base:
+        try:
+            parts = urlsplit(api_base)
+            # Klartext nur zum eigenen Rechner: Die Anmeldung trägt das Passwort.
+            valid = (
+                (parts.scheme == "https" or parts.hostname in ("127.0.0.1", "localhost"))
+                and parts.scheme in ("http", "https")
+                and bool(parts.hostname)
+                and "@" not in parts.netloc
+                and not parts.query
+                and not parts.fragment
+                and (parts.port is None or parts.port > 0)
+            )
+        except ValueError:
+            valid = False
+        if not valid or len(api_base) > 2048 or not all("!" <= c <= "~" for c in api_base):
+            raise RoomApiError(
+                422,
+                "Bitte eine Adresse mit https:// angeben, ohne Leerzeichen und ohne "
+                "Benutzername.",
+                "validation",
+                "api_base",
+            )
+    if email and (len(email) > 254 or "@" not in email[1:-1] or any(c.isspace() for c in email)):
+        raise RoomApiError(422, "Bitte eine gültige E-Mail-Adresse angeben.", "validation", "email")
+    if password is not None and not 0 < len(password) <= 512:
+        raise RoomApiError(
+            422, "Das Passwort muss 1 bis 512 Zeichen lang sein.", "validation", "password"
+        )
+
+
+@router.get("/settings/meross")
+def show_meross_account(principal: Prin, session: Sess) -> MerossAccountOut:
+    need(principal, "setting.manage")
+    return _meross_out(session)
+
+
+def _meross_audit(session: Session, principal: Principal, summary: str) -> None:
+    audit.record(
+        session, source="web", action="update", object_type="setting", object_id="1",
+        summary=summary, user_id=principal.user_id, token_id=principal.token_id,
+    )
+
+
+def _reconcile_without_loop(request: Request) -> None:
+    """Die Regelschleife gleicht ein geändertes Konto selbst ab. Läuft sie nicht (beim
+    Start war nichts eingerichtet), stößt das Speichern den Abgleich selbst an."""
+    if not getattr(request.app.state, "shadow_loop_running", False):
+        from_thread.run_sync(_start_meross_refresh, request.app, utcnow())
+
+
+@router.put("/settings/meross")
+def save_meross_account(
+    body: MerossAccountIn, request: Request, principal: Prin, session: Sess
+) -> MerossAccountOut:
+    """Meross-Konto setzen oder ändern. Das Passwort ist nur schreibbar."""
+    need(principal, "setting.manage")
+    api_base = (body.api_base or "").strip() or None
+    email = (body.email or "").strip() or None
+    password = body.password
+    if api_base is None and email is None and password is None:
+        raise RoomApiError(422, "Es wurde nichts eingegeben.", "validation", "email")
+    _check_meross(api_base, email, password)
+    row = require_setting(session)
+    current = with_account(session, get_settings())
+    if email is None and current.meross_email is None:
+        raise RoomApiError(422, "Bitte auch die E-Mail-Adresse angeben.", "validation", "email")
+    if password is None:
+        if current.meross_password is None:
+            raise RoomApiError(422, "Bitte auch das Passwort angeben.", "validation", "password")
+        # Das gespeicherte Passwort geht nie an eine Gegenstelle, für die es nicht gedacht war.
+        if api_base is not None and api_base != current.meross_api_base:
+            raise RoomApiError(
+                422,
+                "Bei einer neuen Adresse bitte das Passwort neu eingeben.",
+                "validation",
+                "password",
+            )
+    if api_base is not None:
+        row.meross_api_base = api_base
+    if email is not None:
+        row.meross_email = email
+    if password is not None:
+        row.meross_password = password
+        # Ein hier gespeichertes Passwort bleibt an seiner Adresse, auch wenn sich die
+        # Vorgabe des Servers später ändert.
+        row.meross_api_base = api_base or current.meross_api_base
+    _meross_audit(session, principal, "Meross-Konto gespeichert")
+    session.commit()  # Der Abgleich liest in einer eigenen Sitzung.
+    _reconcile_without_loop(request)
+    return _meross_out(session)
+
+
+@router.delete("/settings/meross")
+def delete_meross_account(principal: Prin, session: Sess) -> MerossAccountOut:
+    """Löscht das Konto; eine Vorgabe aus der Umgebung gilt danach nicht mehr."""
+    need(principal, "setting.manage")
+    row = require_setting(session)
+    row.meross_api_base = None
+    row.meross_email = ""
+    row.meross_password = ""
+    _meross_audit(session, principal, "Meross-Konto gelöscht")
+    return _meross_out(session)
 
 
 @router.post("/settings/notifications/test")

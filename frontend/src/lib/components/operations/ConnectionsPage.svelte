@@ -11,11 +11,12 @@
   import type { Interfaces } from '$lib/operations/types';
   import { CONNECTION_BADGE_CLASS, connectionState } from '$lib/status-words';
   import LoadGate from './LoadGate.svelte';
+  import MerossAccountCard from './MerossAccountCard.svelte';
   import MatterSection from './MatterSection.svelte';
   import OpsPage from './OpsPage.svelte';
 
-  // Schnittstellen und ihr Zustand, nur lesend. Zugangsdaten stehen in der Umgebung des Servers
-  // und erscheinen hier nie im Klartext, nur als „hinterlegt“.
+  // Schnittstellen und ihr Zustand. Passwörter und Token erscheinen nie im Klartext, nur als
+  // „hinterlegt“; änderbar ist hier allein das Meross-Konto.
   const { api, prefix } = useApp();
   const client = createOperationsClient(api);
   let data = $state<Interfaces | null>(null);
@@ -50,7 +51,7 @@
   onMount(() => () => timers.forEach((t) => clearTimeout(t)));
 </script>
 
-<OpsPage title="Verbindungen" description="Welche Schnittstellen der Dienst nutzt, ob sie erreichbar sind und woher ihre Einstellungen kommen. Die Werte stehen in der Umgebung des Servers und werden hier nur angezeigt.">
+<OpsPage title="Verbindungen" description="Welche Schnittstellen der Dienst nutzt, ob sie erreichbar sind und woher ihre Einstellungen kommen. Das Meross-Konto lässt sich weiter unten ändern, die übrigen Werte kommen aus der Server-Einrichtung.">
   <LoadGate loaded={data !== null} {loading} {failure} onretry={load} cards={placeholders}>
     {#if data}
       <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="interfaces" bind:this={list}>
@@ -79,6 +80,8 @@
           </li>
         {/each}
       </ul>
+
+      <MerossAccountCard {client} onchanged={load} />
 
       {#if data.homebridge_zones.length}
         <section class="max-w-[820px] rounded-xl border bg-card p-5" aria-labelledby="hb-title" data-testid="homebridge">

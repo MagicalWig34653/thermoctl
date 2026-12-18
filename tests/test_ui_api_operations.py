@@ -1842,10 +1842,12 @@ def test_secrets_are_never_part_of_any_output_model() -> None:
         if issubclass(model, BaseModel) and model.__module__ == ui_api_operations.__name__
         # Eingabemodell: nimmt Adresse und Token entgegen, gibt nie etwas zurück.
         and model is not ui_api_operations.NotificationRecipientIn
+        and model is not ui_api_operations.MerossAccountIn
         for field in model.model_fields
     }
     names.discard("webhook_configured")  # nur das Flag, nie der Wert
     names.discard("token_configured")  # ebenso
+    names.discard("password_configured")  # ebenso
     for forbidden in ("password", "passwort", "secret", "token", "webhook", "api_key"):
         assert not any(forbidden in name for name in names), forbidden
 

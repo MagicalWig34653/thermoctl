@@ -4,12 +4,16 @@
 import asyncio
 import logging
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING
 
-from thermoctl.config import get_settings
+from sqlalchemy.orm import Session, sessionmaker
+
+from thermoctl.config import Settings, get_settings
 from thermoctl.db.background import run_sql
 from thermoctl.db.engine import session_scope
 from thermoctl.domain.device_survey import MEROSS_RECONCILE_INTERVAL_SECONDS
+from thermoctl.domain.meross_account import with_account
 from thermoctl.services.meross_discovery import fetch_devices as fetch_meross_devices
 from thermoctl.services.meross_discovery import save_devices as save_meross_devices
 from thermoctl.services.meross_session import MerossSessionCache
@@ -29,6 +33,12 @@ _running_meross_refreshes: set[asyncio.Task[None]] = set()
 # device page derives its Meross silence threshold from the same interval -- one
 # constant instead of two that could drift apart.
 MEROSS_REFRESH_S = float(MEROSS_RECONCILE_INTERVAL_SECONDS)
+
+
+def effective_settings(factory: sessionmaker[Session], settings: Settings) -> Settings:
+    """Die Einstellungen mit dem Meross-Konto, das gilt (Oberfläche vor Umgebung)."""
+    with session_scope(factory) as session:
+        return with_account(session, settings)
 
 
 def _start_meross_refresh(app: FastAPI, now: datetime) -> None:
@@ -61,7 +71,10 @@ async def _run_detached_meross_refresh(app: FastAPI, now: datetime) -> None:
     # other too. `getattr`, not a direct attribute read: this also runs in tests that
     # assemble an app without running through the full lifespan.
     meross_cache = getattr(app.state, "meross_session_cache", None) or MerossSessionCache()
-    devices = await fetch_meross_devices(get_settings(), transport, meross_cache, now)
+    settings = await run_sql(
+        partial(effective_settings, app.state.session_factory, get_settings())
+    )
+    devices = await fetch_meross_devices(settings, transport, meross_cache, now)
     if devices is None:
         return
     def save() -> int:

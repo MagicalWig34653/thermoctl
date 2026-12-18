@@ -269,6 +269,11 @@ class Setting(Base):
     # über `integrations.notification.with_recipient`.
     notify_webhook: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     notify_webhook_token: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    # Meross-Konto aus der Oberfläche; NULL/"" wie beim Empfänger oben. Gelesen nur über
+    # `domain.meross_account.with_account`; das Passwort wird nie zurückgegeben.
+    meross_api_base: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    meross_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    meross_password: Mapped[str | None] = mapped_column(String(512), nullable=True)
     notify_last_attempt_at: Mapped[datetime | None] = mapped_column(
         DateTime, nullable=True
     )

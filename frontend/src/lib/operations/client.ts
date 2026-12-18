@@ -3,7 +3,7 @@
 // unklarem Ausgang könnte eine Freigabe oder einen Regelparameter doppelt setzen.
 import type { Api } from '../api';
 import type {
-  ArmedResult, Interfaces, MatterFunctions, MatterStatus, NotificationKey, NotificationTest, Operation, ParametersPatch,
+  ArmedResult, Interfaces, MatterFunctions, MatterStatus, MerossAccount, MerossAccountBody, NotificationKey, NotificationTest, Operation, ParametersPatch,
   RoomParameters, Settings,
 } from './types';
 
@@ -45,6 +45,10 @@ export function createOperationsClient(api: Api) {
     saveRecipient: (body: { url?: string; token?: string }) =>
       api.put<Settings>('/ui-api/settings/notifications/recipient', body),
     testNotification: () => api.post<NotificationTest>('/ui-api/settings/notifications/test'),
+    meross: () => api.get<MerossAccount>('/ui-api/settings/meross'),
+    /** Weggelassene Felder bleiben unverändert. */
+    saveMeross: (body: MerossAccountBody) => api.put<MerossAccount>('/ui-api/settings/meross', body),
+    deleteMeross: () => api.delete<MerossAccount>('/ui-api/settings/meross'),
     interfaces: () => api.get<Interfaces>('/ui-api/interfaces'),
     matter: () => api.get<MatterStatus>('/ui-api/matter'),
     /** Kopplungsfenster für ein weiteres System öffnen (`true`) oder vorzeitig schließen (`false`). */

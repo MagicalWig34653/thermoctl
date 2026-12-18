@@ -40,8 +40,12 @@ from thermoctl.services.fault_dispatch import (
 )
 from thermoctl.services.gateway_health import GatewayHealth
 from thermoctl.services.ingest import advance_zone_state
-from thermoctl.services.meross_refresh import MEROSS_REFRESH_S, _start_meross_refresh
-from thermoctl.services.meross_session import MerossSessionCache, ensure_transport
+from thermoctl.services.meross_refresh import (
+    MEROSS_REFRESH_S,
+    _start_meross_refresh,
+    effective_settings,
+)
+from thermoctl.services.meross_session import MerossSessionCache, account_of, ensure_transport
 from thermoctl.services.notice_routing import notice_deliverable
 from thermoctl.services.publishing import cycle as publication_cycle
 from thermoctl.services.publishing import (
@@ -194,6 +198,9 @@ async def _shadow_loop(app: FastAPI) -> None:
     # Right on the first pass: whoever has just entered credentials should see their
     # sockets without waiting an hour.
     next_meross = started
+    # Ein in der Oberfläche geändertes Konto wird sofort abgeglichen, nicht erst in
+    # einer Stunde.
+    meross_account: tuple[str, str | None, str | None] | None = None
     holder = cluster.instance_id()
     # Claims leadership before the loop's first sleep, not after it. Without this, a
     # freshly started instance reports itself in Bereitschaft (the room overview's
@@ -353,10 +360,16 @@ async def _shadow_loop(app: FastAPI) -> None:
             meross_http = getattr(app.state, "meross_transport", None)
             meross_cache = getattr(app.state, "meross_session_cache", None)
             publisher = getattr(app.state, "publisher", None)
+            meross_settings = await run_sql(
+                partial(effective_settings, factory, get_settings())
+            )
+            if meross_account not in (None, account_of(meross_settings)):
+                next_meross = now
+            meross_account = account_of(meross_settings)
             zigbee_publisher = getattr(app.state, "external_zigbee", None)
             if publisher is not None and meross_http is not None:
                 meross_transport = await ensure_transport(
-                    get_settings(), meross_http, meross_cache or MerossSessionCache(), now
+                    meross_settings, meross_http, meross_cache or MerossSessionCache(), now
                 )
             notices_and_flags, emergency_dispatches = await run_database(
                 partial(

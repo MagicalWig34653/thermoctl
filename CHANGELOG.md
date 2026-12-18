@@ -9,6 +9,14 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
+## Unveröffentlicht
+
+- **Meross-Konto in der Oberfläche:** E-Mail, Passwort und Adresse unter „System & Betrieb → Verbindungen“
+  setzen, ändern und löschen; das Passwort wird nie angezeigt. Ein geändertes Konto gilt ohne Neustart. Die
+  Variablen `THERMOCTL_MEROSS_*` sind nur noch der Startwert. Neue Migration `d3a9f1c7b5e2` (drei Spalten).
+
+---
+
 ## 0.37.0 — 2026-12-18
 
 **Beim Upgrade:** Die vier Variablen `THERMOCTL_DB_POOL_SIZE`, `_MAX_OVERFLOW`, `_POOL_TIMEOUT` und `_POOL_RECYCLE`

@@ -29,6 +29,7 @@ from thermoctl.db.models.lookup import Integration
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import matter_bridge
 from thermoctl.domain.fault_notice import with_recipient
+from thermoctl.domain.meross_account import with_account
 from thermoctl.domain.mqtt_topics import command_topics, states_topics
 from thermoctl.domain.setting_row import read_setting
 
@@ -407,8 +408,9 @@ def overview(
     # --- Meross --------------------------------------------------------------
     # `hat_meross` braucht E-Mail **und** Passwort -- der Abgleich (services/
     # meross_discovery.py) kann sich mit nur der Hälfte gar nicht erst anmelden.
-    email_hinterlegt = settings.meross_email is not None
-    hat_meross = meross_credentials_configured(settings)
+    account = with_account(session, settings)
+    email_hinterlegt = account.meross_email is not None
+    hat_meross = meross_credentials_configured(account)
     meross_integration = session.scalar(
         select(Integration).where(Integration.code == "meross")
     )
@@ -425,7 +427,7 @@ def overview(
         )
         is not None
     )
-    if not email_hinterlegt and settings.meross_password is None:
+    if not email_hinterlegt and account.meross_password is None:
         meross_state, meross_finding = "off", "Keine Zugangsdaten hinterlegt."
     elif not hat_meross:
         meross_state, meross_finding = (
@@ -452,12 +454,15 @@ def overview(
             meross_state,
             meross_finding,
             [
-                Detail("Konto", settings.meross_email or "—",
-                       "Umgebung" if email_hinterlegt else "Standard", "THERMOCTL_MEROSS_EMAIL"),
-                Detail("Passwort", _yes_no(settings.meross_password is not None),
-                       "Umgebung" if settings.meross_password else "Standard",
+                Detail("Konto", account.meross_email or "—",
+                       origin(row.meross_email if row else None, account.meross_email),
+                       "THERMOCTL_MEROSS_EMAIL"),
+                Detail("Passwort", _yes_no(account.meross_password is not None),
+                       origin(row.meross_password if row else None, account.meross_password),
                        "THERMOCTL_MEROSS_PASSWORD"),
-                Detail("Wolke", settings.meross_api_base, "Standard",
+                Detail("Adresse", account.meross_api_base,
+                       origin(row.meross_api_base if row else None,
+                              "meross_api_base" in settings.model_fields_set),
                        "THERMOCTL_MEROSS_API_BASE"),
             ],
             hint=(
