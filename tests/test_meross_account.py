@@ -205,6 +205,7 @@ def test_change_delete_and_environment_as_start_value(
         ({**NEU, "api_base": "http://iotx-eu.meross.com"}, "api_base"),
         ({**NEU, "api_base": "https://user:geheim@meross.com"}, "api_base"),
         ({**NEU, "api_base": "meross.com"}, "api_base"),
+        ({**NEU, "api_base": "https://meross.com:99999"}, "api_base"),
     ],
 )
 def test_invalid_input_is_rejected_without_quoting_it(
@@ -307,8 +308,8 @@ def test_sql_errors_never_carry_the_values(settings: Settings) -> None:
     engine.dispose()
 
 
-@pytest.mark.parametrize("fails", [False, True])
-def test_a_sign_in_overtaken_by_a_new_account_leaves_no_trace(fails: bool) -> None:
+@pytest.mark.parametrize("outcome", ["ok", "rejected", "offline"])
+def test_a_sign_in_overtaken_by_a_new_account_leaves_no_trace(outcome: str) -> None:
     cache = MerossSessionCache()
     now = utcnow()
     alt = Settings(meross_email="a@example.org", meross_password="eins")  # type: ignore[arg-type]
@@ -319,7 +320,9 @@ def test_a_sign_in_overtaken_by_a_new_account_leaves_no_trace(fails: bool) -> No
             self, url: str, body: Mapping[str, object], headers: Mapping[str, str]
         ) -> Mapping[str, object]:
             adopt_account(cache, neu)  # jemand speichert, während die Anmeldung läuft
-            if fails:
+            if outcome == "offline":
+                raise OSError("Netz weg")
+            if outcome == "rejected":
                 return {"apiStatus": 1004, "info": "falsches Passwort"}
             return await super().post_json(url, body, headers)
 
