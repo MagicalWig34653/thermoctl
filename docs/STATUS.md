@@ -3,7 +3,9 @@
 Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Version 0.37.0 ist veröffentlicht (2026-12-18, Karte 98A15E56); die Rückfallbasis ist nachgezogen:**
-  `ROLLBACK_BASE_REVISION` = `8d5ea2859b7d` (Head von `v0.37.0`). Das Add-on folgt per PR im Add-on-Repository.
+  `ROLLBACK_BASE_REVISION` = `8d5ea2859b7d` (Head von `v0.37.0`). Das Add-on steht auf 0.37.0
+  (PR #7 im Add-on-Repository, von Hand: Im Hauptrepository fehlt das Secret `ADDON_TOKEN`, „Add-on mitziehen“
+  ist deshalb rot).
 - **Aufgeräumt (Karten 51DD9C34, 6E1CCA8A):** eine Löschschleife in der Aufbewahrung, die kopierten Helfer der
   Web-Adapter (Rechte-Absage, `audit.read`-Bereich, Dezimaltext) je einmal in `web/ui_api_rooms.py`. Verhalten
   unverändert.
