@@ -127,7 +127,8 @@ def test_tiles_and_room_dialog_show_no_value_in_notbetrieb(
             re.compile("^Bad: kein aktueller Wert, Soll ")
         )
         # Räume mit Messung bleiben unverändert, auch der mit Ersatzquelle.
-        expect(tiles.get_by_role("button", name=re.compile("^Küche:"))).to_contain_text(re.compile(r"19,5\s*°C"))
+        kueche = tiles.get_by_role("button", name=re.compile("^Küche:"))
+        expect(kueche).to_contain_text(re.compile(r"19,5\s*°C"))
         flur = tiles.get_by_role("button", name=re.compile("^Flur:"))
         expect(flur).to_contain_text(re.compile(r"21,5\s*°C"))
         expect(flur).not_to_contain_text("Kein aktueller Wert")
