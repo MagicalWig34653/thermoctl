@@ -23,6 +23,7 @@ from thermoctl.db.models.measurement import DeviceHealth, Measurement
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.device_assignment import source_device_ids
 from thermoctl.domain.device_classes import (
     DeviceDescription,
     descriptions_from_bridge_list,
@@ -511,17 +512,6 @@ def process_message(
         )
 
 
-def zone_sensor_device_ids(session: Session, zone_id: int) -> list[int]:
-    """The zone's input sensors in display order (`zone_temperature_source`)."""
-    return list(
-        session.scalars(
-            select(ZoneTemperatureSource.device_id)
-            .where(ZoneTemperatureSource.zone_id == zone_id)
-            .order_by(ZoneTemperatureSource.sort_order, ZoneTemperatureSource.id)
-        )
-    )
-
-
 def _latest_temperature(
     session: Session, device_id: int, temperature: DeviceCapability | None, now: datetime
 ) -> Measurement | None:
@@ -580,7 +570,7 @@ def zone_room_temperature(
         select(DeviceCapability).where(DeviceCapability.code == "temperature")
     )
     return _zone_room(
-        session, zone_sensor_device_ids(session, zone.id), temperature, now, timeout_s
+        session, source_device_ids(session, zone), temperature, now, timeout_s
     ).room
 
 
@@ -646,7 +636,7 @@ def advance_zone_state(session: Session, now: datetime) -> None:
     # every zone evaluated this cycle.
     outdoor = outdoor_reading(session, setting_row, now)
     for zone in session.scalars(select(Zone)):
-        sensor_ids = zone_sensor_device_ids(session, zone.id)
+        sensor_ids = source_device_ids(session, zone)
         timeout_s = control_parameters(session, zone).sensor_timeout_seconds
         zone_room = _zone_room(session, sensor_ids, temperature, now, timeout_s)
         room = zone_room.room

@@ -57,3 +57,26 @@ def test_a_decimal_becomes_text_in_one_place() -> None:
         )
 
     assert len(_sites(web, plain_optional)) == 1
+
+
+def _defs(name: str) -> list[str]:
+    """Dateien, in denen eine Funktion dieses Namens definiert wird."""
+    files = sorted(PACKAGE.rglob("*.py"))
+    return [
+        str(p.relative_to(PACKAGE))
+        for p in files
+        for n in _nodes(p)
+        if isinstance(n, ast.FunctionDef) and n.name == name
+    ]
+
+
+def test_the_rule_and_emergency_path_have_one_copy_each() -> None:
+    """Karte 06F23FFE: Regel- und Notfallweg benutzen die Domänenfassung."""
+    assert _defs("running_override") == ["domain/schedule.py"]
+    assert _defs("_effective_override") == []
+    assert _defs("switch_state") == ["domain/statistics.py"]
+    assert _defs("_switch_state") == [] and _defs("commanded_state") == []
+    assert _defs("source_device_ids") == ["domain/device_assignment.py"]
+    assert _defs("zone_sensor_device_ids") == []
+    assert _defs("moment_taken") == ["domain/schedule.py"]
+    assert _defs("_moment_taken") == [] and _defs("_slot_taken") == []

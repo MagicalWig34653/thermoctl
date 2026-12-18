@@ -99,7 +99,7 @@ def test_a_time_slot_taken_concurrently(
     import thermoctl.domain.schedule as schedule_modul
 
     # The occupancy check says 'free' — as it would for a second request at the same moment.
-    monkeypatch.setattr(schedule_modul, "_moment_taken", lambda *a, **k: False)
+    monkeypatch.setattr(schedule_modul, "moment_taken", lambda *a, **k: False)
     with pytest.raises(ScheduleError):
         create_schedule_point(
             session, zone, weekday=1, minute=360, mode_id=mode.id,
@@ -169,7 +169,7 @@ def test_a_time_slot_taken_concurrently_while_moving(
     session.flush()
     import thermoctl.domain.schedule as schedule_modul
 
-    monkeypatch.setattr(schedule_modul, "_moment_taken", lambda *a, **k: False)
+    monkeypatch.setattr(schedule_modul, "moment_taken", lambda *a, **k: False)
     with pytest.raises(ScheduleError) as fehler:
         schedule_modul.move_schedule_point(
             session, zone, moving, weekday=1, minute=420, user_id=None

@@ -852,7 +852,7 @@ def test_painting_the_ring_mode_with_only_one_weekly_point_is_a_no_op(
     assert _stored_snapshot(session, zone.id) == before
 
 
-def test_moment_taken_matches_all_three_coordinates(session: Session) -> None:
+def testmoment_taken_matches_all_three_coordinates(session: Session) -> None:
     create_settings(session)
     first_zone = create_zone(session, "moment-first-zone")
     second_zone = create_zone(session, "moment-second-zone")
@@ -860,10 +860,10 @@ def test_moment_taken_matches_all_three_coordinates(session: Session) -> None:
     _stored_point(session, first_zone.id, 7, 1439, mode.id)
     _stored_point(session, second_zone.id, 6, 1438, mode.id)
 
-    assert schedule_module._moment_taken(session, first_zone.id, 7, 1439)
-    assert not schedule_module._moment_taken(session, first_zone.id, 6, 1439)
-    assert not schedule_module._moment_taken(session, first_zone.id, 7, 1438)
-    assert not schedule_module._moment_taken(session, second_zone.id, 7, 1439)
+    assert schedule_module.moment_taken(session, first_zone.id, 7, 1439)
+    assert not schedule_module.moment_taken(session, first_zone.id, 6, 1439)
+    assert not schedule_module.moment_taken(session, first_zone.id, 7, 1438)
+    assert not schedule_module.moment_taken(session, second_zone.id, 7, 1439)
 
 
 @pytest.mark.parametrize("weekday", [1, 7])

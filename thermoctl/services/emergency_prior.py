@@ -32,7 +32,6 @@ an exact send time.
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 
 from sqlalchemy import select
@@ -41,34 +40,10 @@ from sqlalchemy.orm import Session
 from thermoctl.db.models.lookup import CommandOutcome
 from thermoctl.db.models.state import DeviceCommand
 from thermoctl.domain.emergency_cycle import PriorPhaseHint
+from thermoctl.domain.statistics import switch_state
 from thermoctl.services.device_commands import EXECUTED
 
 SWITCH_COMMAND = "switch"
-
-
-def commanded_state(payload: str) -> bool | None:
-    """The on/off state a logged `switch` payload asked for, or `None` if the
-    payload is not one this service wrote (Zigbee2MQTT `{"state": "ON"}` or Meross
-    `{"togglex": {"channel": 0, "onoff": 1}}`)."""
-    try:
-        data = json.loads(payload)
-    except ValueError:
-        return None
-    if not isinstance(data, dict):
-        return None
-    state = data.get("state")
-    if state == "ON":
-        return True
-    if state == "OFF":
-        return False
-    togglex = data.get("togglex")
-    if isinstance(togglex, dict):
-        onoff = togglex.get("onoff")
-        if onoff == 1:
-            return True
-        if onoff == 0:
-            return False
-    return None
 
 
 def entry_prior_hint(
@@ -92,7 +67,7 @@ def entry_prior_hint(
         ).first()
     if row is None:
         return None
-    on = commanded_state(row.payload)
+    on = switch_state(row.payload)
     if on is None:
         return None
     elapsed = int((now - row.sent_at).total_seconds())

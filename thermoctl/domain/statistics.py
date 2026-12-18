@@ -184,7 +184,7 @@ class RelayDeviceStatistics:
         return "normal"
 
 
-def _switch_state(payload: str) -> bool | None:
+def switch_state(payload: str) -> bool | None:
     """Read today's Zigbee2MQTT or Meross on/off payload; unknown shapes stay unknown."""
     try:
         value = json.loads(payload)
@@ -300,12 +300,12 @@ def relay_operations(
             .order_by(DeviceCommand.sent_at.desc(), DeviceCommand.id.desc())
             .limit(1)
         ).first()
-        previous_state = _switch_state(previous[0].payload) if previous is not None else None
+        previous_state = switch_state(previous[0].payload) if previous is not None else None
         counts: dict[date, int] = defaultdict(int)
         for command, outcome in commands:
             if outcome != "executed":
                 continue
-            state = _switch_state(command.payload)
+            state = switch_state(command.payload)
             if state is None:
                 continue
             if previous_state is not None and state != previous_state:

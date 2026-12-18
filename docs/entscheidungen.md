@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-18 · Regel- und Notfallweg: vier Kopien auf je eine Domänenstelle (Karte 06F23FFE)
+
+Entscheidung: `domain.schedule.running_override` (statt `shadow_run._effective_override`),
+`domain.statistics.switch_state` (statt `emergency_prior.commanded_state`),
+`domain.device_assignment.source_device_ids` (statt `ingest.zone_sensor_device_ids`) und
+`domain.schedule.moment_taken` (statt `ui_api_schedule._slot_taken`). `tests/test_one_copy_helpers.py` hält fest,
+dass jede nur einmal definiert ist.
+Grund: Zeilengleiche Kopien; im Regelweg läuft sonst eine Korrektur an einer Stelle an der anderen vorbei.
+Verhalten unverändert.
+
 ## 2026-12-18 · Aufbewahrung und Web-Helfer: je eine Stelle (Karten 51DD9C34, 6E1CCA8A)
 
 Entscheidung: Die sechs Löschungen nach Alter laufen durch `services/retention._delete_in_blocks`; die Kürzung des

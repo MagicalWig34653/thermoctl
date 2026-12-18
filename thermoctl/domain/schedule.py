@@ -707,7 +707,7 @@ def week_segments(
     return segments
 
 
-def _moment_taken(session: Session, zone_id: int, weekday: int, minute: int) -> bool:
+def moment_taken(session: Session, zone_id: int, weekday: int, minute: int) -> bool:
     """Its own function instead of an embedded query — same as with the zone names.
 
     This makes the race condition testable that the check right after it guards
@@ -744,7 +744,7 @@ def create_schedule_point(
         raise ScheduleError("time_of_day", "Bitte eine gültige Uhrzeit eingeben.")
     if session.get(SetpointMode, mode_id) is None:
         raise ScheduleError("mode_id", "Dieser Modus ist nicht bekannt.")
-    if _moment_taken(session, zone.id, weekday, minute):
+    if moment_taken(session, zone.id, weekday, minute):
         raise ScheduleError("time_of_day", "Zu diesem Zeitpunkt gibt es bereits einen Punkt.")
     point = SchedulePoint(
         zone_id=zone.id,
@@ -800,7 +800,7 @@ def move_schedule_point(
         raise ScheduleError("time_of_day", "Bitte eine gültige Uhrzeit eingeben.")
     if point.weekday == weekday and point.minute_of_day == minute:
         return point
-    if _moment_taken(session, zone.id, weekday, minute):
+    if moment_taken(session, zone.id, weekday, minute):
         raise ScheduleError("time_of_day", "Zu diesem Zeitpunkt gibt es bereits einen Punkt.")
 
     before = _label_for(point.weekday, point.minute_of_day)
