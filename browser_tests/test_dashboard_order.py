@@ -15,6 +15,7 @@ from playwright.sync_api import Browser, Page, expect
 from browser_tests.conftest import LiveServer
 from browser_tests.live_server import _live_server
 from browser_tests.seed import create_notbetrieb_zone, create_schedule_zone
+from tools.screenshot_seed import seed_demo
 
 pytestmark = pytest.mark.browser
 
@@ -135,4 +136,60 @@ def test_desktop_keeps_the_arrows_at_the_sections_only(
     page.reload()
     expect(page.get_by_test_id("edit-layout")).to_be_visible()
     assert _headings(page) == ["Auf einen Blick", "Deine Räume", "Dein Tag"]
+    page.close()
+
+
+@pytest.fixture
+def demo_server() -> Iterator[LiveServer]:
+    """Die Demodaten mit Trockenlauf, Urlaub und Notbetrieb über der Übersicht."""
+    for server in _live_server(""):
+        with server.session() as session:
+            seed_demo(session, server.admin_password)
+        yield server
+
+
+def _move_rooms_up(page: Page) -> None:
+    page.get_by_test_id("edit-layout").tap()
+    page.get_by_role("button", name="Nach oben: Deine Räume").tap()
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_phone_shows_what_cancel_save_and_reset_answer(
+    browser: Browser, demo_server: LiveServer, theme: str
+) -> None:
+    """Rückfragen und Fehler dürfen nicht unter dem Bildrand stehen, sonst wirkt der Knopf tot."""
+    page = _login(browser, demo_server, PHONE, theme)
+    _move_rooms_up(page)
+
+    page.get_by_test_id("cancel").tap()
+    for name in ("confirm-cancel", "cancel", "save"):
+        expect(page.get_by_test_id(name)).to_be_in_viewport(ratio=1)
+    page.get_by_role("button", name="Weiter bearbeiten").tap()
+
+    page.route("**/ui-api/dashboard", lambda route: route.abort()
+               if route.request.method == "PUT" else route.continue_())
+    page.get_by_test_id("save").tap()
+    expect(page.get_by_test_id("dash-failure")).to_be_in_viewport(ratio=1)
+    expect(page.get_by_test_id("save")).to_be_in_viewport(ratio=1)
+    page.unroute("**/ui-api/dashboard")
+
+    page.get_by_test_id("save").tap()
+    expect(page.get_by_test_id("edit-bar")).to_have_count(0)
+    page.get_by_test_id("edit-layout").tap()
+    page.get_by_test_id("reset").tap()
+    expect(page.get_by_test_id("confirm-reset")).to_be_in_viewport(ratio=1)
+    page.close()
+
+
+def test_phone_list_says_that_the_order_counts_everywhere(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    page = _login(browser, live_server, PHONE, "light")
+    page.get_by_test_id("edit-layout").tap()
+    order = page.get_by_test_id("section-order")
+    expect(order).to_contain_text("Gilt auf allen Geräten, auch am Rechner.")
+    # Der Hinweis zum Entfernen gehört zur Leiste, nicht unter die Liste (dort gibt es keins).
+    hint = page.get_by_text("Entfernen nimmt nur die Kachel").bounding_box()
+    listing = order.bounding_box()
+    assert hint is not None and listing is not None and hint["y"] < listing["y"], (hint, listing)
     page.close()

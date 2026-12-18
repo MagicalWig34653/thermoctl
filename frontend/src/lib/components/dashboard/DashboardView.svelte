@@ -74,6 +74,7 @@
   let settingsKey = $state<string | null>(null);
   let highlight = $state<string | null>(null);
   let barEl = $state<HTMLElement | null>(null);
+  let messagesEl = $state<HTMLElement | null>(null);
 
   const data = $derived(rooms.data);
   // Räume aus der frischen Raumliste (Rechte gelten bei jedem Abruf), nicht aus dem Bootstrap.
@@ -300,6 +301,11 @@
     }
   }
 
+  $effect(() => {
+    if (![confirm, dash.failure, dash.info].some(Boolean)) return;
+    void tick().then(() => messagesEl?.scrollIntoView({ block: 'nearest' }));
+  });
+
   function onWindowKey(e: KeyboardEvent) {
     if (!dash.editing || galleryOpen || settingsOpen) return;
     const action = historyKey({ key: e.key, altKey: e.altKey, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, target: e.target as Element | null });
@@ -365,11 +371,55 @@
             <Button onclick={save} disabled={dash.saving || !dash.dirty} data-testid="save">{dash.saving ? 'Speichert …' : 'Speichern'}</Button>
           </div>
         </div>
+        <!-- Direkt unter den Knöpfen und beim Erscheinen ins Bild geholt: am Handy stehen sie sonst
+             unter dem Bildrand, und „Abbrechen“ oder „Speichern“ wirken tot. -->
+        <div class="scroll-mt-20 scroll-mb-4" bind:this={messagesEl}>
+          {#if confirm === 'cancel'}
+            <div class="mt-2"><Notice tone="warn">
+              Nicht gespeicherte Änderungen verwerfen?
+              <span class="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" variant="destructive" onclick={cancel} data-testid="confirm-cancel">Verwerfen</Button>
+                <Button size="sm" variant="outline" onclick={() => (confirm = null)}>Weiter bearbeiten</Button>
+              </span>
+            </Notice></div>
+          {:else if confirm === 'reset'}
+            <div class="mt-2"><Notice tone="warn">
+              {foreign ? 'Die gespeicherte Anordnung dieser Übersicht' : 'Deine gespeicherte Anordnung'} wird gelöscht und das Standardlayout gilt sofort. Räume bleiben unverändert.
+              <span class="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" variant="destructive" onclick={reset} data-testid="confirm-reset">Standard wiederherstellen</Button>
+                <Button size="sm" variant="outline" onclick={() => (confirm = null)}>Zurück</Button>
+              </span>
+            </Notice></div>
+          {/if}
+
+          {#if dash.failure}
+            <div class="mt-2" data-testid="dash-failure">
+              <Notice tone={dash.failure.kind === 'conflict' ? 'warn' : 'error'}>
+                {dash.failure.message}
+                {#if dash.conflict}
+                  <span class="mt-1 block text-xs">Jemand hat das Layout gespeichert, seit du mit dem Anpassen begonnen hast. Dein Entwurf ist noch da.</span>
+                  <span class="mt-2 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onclick={() => dash.reloadKeepingDraft()} data-testid="conflict-reload">Neu laden, Entwurf behalten</Button>
+                    <Button size="sm" variant="outline" onclick={() => dash.discardForServer()} data-testid="conflict-discard">Entwurf verwerfen</Button>
+                  </span>
+                {/if}
+              </Notice>
+            </div>
+          {/if}
+          {#if dash.problems.length > 1}
+            <ul class="mx-2 mt-2 mb-0 list-disc pl-5 text-sm text-destructive" data-testid="problems">
+              {#each dash.problems as p, i (i)}<li>{p.message}</li>{/each}
+            </ul>
+          {/if}
+          {#if dash.info}<div class="mt-2"><Notice tone="info">{dash.info}</Notice></div>{/if}
+        </div>
+        <p class="m-0 mt-1 px-2 text-xs text-muted-foreground">Entfernen nimmt nur die Kachel aus der Übersicht; Räume bleiben unverändert.</p>
         <!-- Am Handy liegen die Abschnitte mehrere Bildschirme auseinander; hier steht ihre
              Reihenfolge beisammen. Gleicher Entwurf wie die Pfeile an den Überschriften. -->
         {#if dash.draft.length > 1}
           <div class="mt-3 border-t px-2 pt-2 md:hidden" data-testid="section-order">
             <p class="m-0 text-sm font-medium" id="dash-order-label">Reihenfolge der Abschnitte</p>
+            <p class="m-0 text-xs text-muted-foreground">Gilt auf allen Geräten, auch am Rechner.</p>
             <ol class="m-0 mt-1 list-none space-y-1 p-0" aria-labelledby="dash-order-label">
               {#each dash.draft as section, i (section.key)}
                 {@const name = section.title || 'Ohne Titel'}
@@ -382,46 +432,6 @@
             </ol>
           </div>
         {/if}
-        <p class="m-0 mt-1 px-2 text-xs text-muted-foreground">Entfernen nimmt nur die Kachel aus der Übersicht; Räume bleiben unverändert.</p>
-
-        {#if confirm === 'cancel'}
-          <div class="mt-2"><Notice tone="warn">
-            Nicht gespeicherte Änderungen verwerfen?
-            <span class="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" variant="destructive" onclick={cancel} data-testid="confirm-cancel">Verwerfen</Button>
-              <Button size="sm" variant="outline" onclick={() => (confirm = null)}>Weiter bearbeiten</Button>
-            </span>
-          </Notice></div>
-        {:else if confirm === 'reset'}
-          <div class="mt-2"><Notice tone="warn">
-            {foreign ? 'Die gespeicherte Anordnung dieser Übersicht' : 'Deine gespeicherte Anordnung'} wird gelöscht und das Standardlayout gilt sofort. Räume bleiben unverändert.
-            <span class="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" variant="destructive" onclick={reset} data-testid="confirm-reset">Standard wiederherstellen</Button>
-              <Button size="sm" variant="outline" onclick={() => (confirm = null)}>Zurück</Button>
-            </span>
-          </Notice></div>
-        {/if}
-
-        {#if dash.failure}
-          <div class="mt-2" data-testid="dash-failure">
-            <Notice tone={dash.failure.kind === 'conflict' ? 'warn' : 'error'}>
-              {dash.failure.message}
-              {#if dash.conflict}
-                <span class="mt-1 block text-xs">Jemand hat das Layout gespeichert, seit du mit dem Anpassen begonnen hast. Dein Entwurf ist noch da.</span>
-                <span class="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onclick={() => dash.reloadKeepingDraft()} data-testid="conflict-reload">Neu laden, Entwurf behalten</Button>
-                  <Button size="sm" variant="outline" onclick={() => dash.discardForServer()} data-testid="conflict-discard">Entwurf verwerfen</Button>
-                </span>
-              {/if}
-            </Notice>
-          </div>
-        {/if}
-        {#if dash.problems.length > 1}
-          <ul class="mx-2 mt-2 mb-0 list-disc pl-5 text-sm text-destructive" data-testid="problems">
-            {#each dash.problems as p, i (i)}<li>{p.message}</li>{/each}
-          </ul>
-        {/if}
-        {#if dash.info}<div class="mt-2"><Notice tone="info">{dash.info}</Notice></div>{/if}
       </div>
     {/if}
 
