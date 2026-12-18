@@ -2,10 +2,8 @@
 
 Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Freigabe 0.37.0 (Karte 98A15E56):** Version 0.37.0 in `thermoctl/__init__.py` und `pyproject.toml`,
-  CHANGELOG-Abschnitt, leere Markierungsmigration `8d5ea2859b7d`. Ein erster Tag `v0.37.0` ohne diese Schritte wurde vom
-  Freigabe-Wächter angehalten und samt Release zurückgenommen. Nach dem Tag: `ROLLBACK_BASE_REVISION` auf `8d5ea2859b7d`,
-  danach das Add-on.
+- **Version 0.37.0 ist veröffentlicht (2026-12-18, Karte 98A15E56); die Rückfallbasis ist nachgezogen:**
+  `ROLLBACK_BASE_REVISION` = `8d5ea2859b7d` (Head von `v0.37.0`). Das Add-on folgt per PR im Add-on-Repository.
 - **Aufgeräumt (Karten 51DD9C34, 6E1CCA8A):** eine Löschschleife in der Aufbewahrung, die kopierten Helfer der
   Web-Adapter (Rechte-Absage, `audit.read`-Bereich, Dezimaltext) je einmal in `web/ui_api_rooms.py`. Verhalten
   unverändert.
@@ -24,8 +22,6 @@ Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Datenfluss zuerst als Liste, Verlaufserklärung eingeklappt, Urlaubs-Hinweis klein, Leerzeichen vor „·“
   (`frontend/tests/mittelpunkt-leerzeichen.test.ts`). Browsertest `browser_tests/test_ux_meldungen_handy.py` (nur
   lokal). F1 (Wandtablett, Karte 0995CCA7) ist offen.
-- **Version 0.36.0 ist veröffentlicht (2026-12-17); die Rückfallbasis ist nachgezogen:** `ROLLBACK_BASE_REVISION` =
-  `f3a8c6d2b714` (Head von `v0.36.0`). Ob das Add-on schon nachgezogen ist, ist hier nicht geprüft.
 - **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
   `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
 - **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
@@ -601,7 +597,7 @@ Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `f3a8c6d2b714` = v0.36.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `8d5ea2859b7d` = v0.37.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
