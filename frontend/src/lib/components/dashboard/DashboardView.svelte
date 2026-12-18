@@ -168,7 +168,7 @@
     if (fromList) void focusOrderButton(section.key, dir);
     else void focusHandle(`[data-handle-section="${section.key}"]`);
   }
-  // Ganz oben oder unten ist die Richtung gesperrt: der Fokus bleibt an derselben Zeile.
+  // At the top or bottom that direction is disabled: keep the focus in the same row.
   async function focusOrderButton(key: string, dir: -1 | 1) {
     await tick();
     const row = document.querySelector(`[data-order="${key}"]`);
@@ -265,7 +265,7 @@
 
   async function startEdit() {
     if (!dash.enter()) return;
-    confirm = null; // keine Rückfrage vom letzten Mal
+    confirm = null; // no question left over from last time
     announcement = 'Anpassungsmodus. Kacheln lassen sich ziehen oder mit den Pfeiltasten am Griff verschieben.';
     await tick();
     barEl?.focus();
@@ -372,8 +372,8 @@
             <Button onclick={save} disabled={dash.saving || !dash.dirty} data-testid="save">{dash.saving ? 'Speichert …' : 'Speichern'}</Button>
           </div>
         </div>
-        <!-- Direkt unter den Knöpfen und beim Erscheinen ins Bild geholt: am Handy stehen sie sonst
-             unter dem Bildrand, und „Abbrechen“ oder „Speichern“ wirken tot. -->
+        <!-- Right below the buttons and scrolled into view when they appear: on a phone they would
+             sit below the fold and make cancel and save look dead. -->
         <div class="max-md:scroll-mt-20 scroll-mb-4" bind:this={messagesEl}>
           {#if confirm === 'cancel'}
             <div class="mt-2"><Notice tone="warn">
@@ -415,8 +415,8 @@
           {#if dash.info}<div class="mt-2"><Notice tone="info">{dash.info}</Notice></div>{/if}
         </div>
         <p class="m-0 mt-1 px-2 text-xs text-muted-foreground">Entfernen nimmt nur die Kachel aus der Übersicht; Räume bleiben unverändert.</p>
-        <!-- Am Handy liegen die Abschnitte mehrere Bildschirme auseinander; hier steht ihre
-             Reihenfolge beisammen. Gleicher Entwurf wie die Pfeile an den Überschriften. -->
+        <!-- On a phone the sections are screens apart; this keeps their order in one place.
+             Same draft as the arrows next to the headings. -->
         {#if dash.draft.length > 1}
           <div class="mt-3 border-t px-2 pt-2 md:hidden" data-testid="section-order">
             <p class="m-0 text-sm font-medium" id="dash-order-label">Reihenfolge der Abschnitte</p>

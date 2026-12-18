@@ -1,8 +1,8 @@
-"""Reihenfolge der Übersicht am Handy anpassen (Karte BED736B4).
+"""Reordering the overview on a phone (card BED736B4).
 
-Die Abschnitte ließen sich schon verschieben, am Handy aber nur an ihren Überschriften: „Deine
-Räume“ lag im Anpassen-Modus rund 3 000 px tief, „Speichern“ wieder ganz oben. Der
-Anpassen-Modus zeigt dort deshalb die Reihenfolge als kurze Liste neben „Speichern“.
+Sections could already be moved, but on a phone only at their headings: the rooms section sat
+about 3000 px down in edit mode while the save button was at the top. Edit mode therefore shows
+the order there as a short list next to the save button.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ PHONE = {"width": 390, "height": 844}
 
 @pytest.fixture
 def live_server() -> Iterator[LiveServer]:
-    """Je Test ein eigener Server: Jeder Test speichert die Übersicht."""
+    """One server per test: every test saves the overview."""
     generator = _live_server("")
     server = next(generator)
     with server.session() as session:
@@ -66,7 +66,7 @@ def test_phone_moves_rooms_to_the_top_without_scrolling_and_keeps_it(
 
     order = page.get_by_test_id("section-order")
     expect(order.get_by_role("listitem")).to_have_count(3)
-    # Liste und „Speichern“ stehen zusammen im ersten Bildschirm, mit Fingerzielen.
+    # List and save button share the first screen, with touch-sized targets.
     for target in (order, page.get_by_test_id("save")):
         box = target.bounding_box()
         assert box is not None and box["y"] + box["height"] <= PHONE["height"], box
@@ -79,11 +79,11 @@ def test_phone_moves_rooms_to_the_top_without_scrolling_and_keeps_it(
     up.tap()
     expect(up).to_be_focused()
     up.tap()
-    # Ganz oben ist „nach oben“ gesperrt: der Fokus bleibt an der Zeile.
+    # At the top "up" is disabled: the focus stays in the row.
     expect(up).to_be_disabled()
     expect(page.get_by_role("button", name="Nach unten: Deine Räume")).to_be_focused()
     expect(page.get_by_test_id("announcer")).to_contain_text("Position 1 von 3")
-    # Am Handy gibt es die Pfeile nur in der Liste, nicht noch einmal an den Überschriften.
+    # On a phone the arrows exist in the list only, not again at the headings.
     expect(page.get_by_role("button", name="Abschnitt nach oben")).to_have_count(0)
 
     page.get_by_test_id("save").tap()
@@ -105,7 +105,7 @@ def test_phone_moves_rooms_to_the_top_without_scrolling_and_keeps_it(
 def test_phone_order_list_is_on_screen_below_many_notices(
     browser: Browser, live_server: LiveServer
 ) -> None:
-    """Warnhinweise über der Übersicht dürfen Liste und „Speichern“ nicht wegschieben."""
+    """Warnings above the overview must not push the list and the save button away."""
     with live_server.session() as session:
         for name in ("Flur", "Keller", "Dachboden"):
             create_notbetrieb_zone(session, name)
@@ -116,7 +116,7 @@ def test_phone_order_list_is_on_screen_below_many_notices(
     expect(page.get_by_test_id("section-order")).to_be_visible()
     for target in (page.get_by_test_id("save"), page.get_by_test_id("section-order")):
         expect(target).to_be_in_viewport(ratio=1)
-    # Unter der festen Kopfzeile, nicht dahinter.
+    # Below the fixed header, not behind it.
     box = page.get_by_test_id("edit-bar").bounding_box()
     assert box is not None and box["y"] >= 60, box
     page.close()
@@ -125,7 +125,7 @@ def test_phone_order_list_is_on_screen_below_many_notices(
 def test_desktop_keeps_the_arrows_at_the_sections_only(
     browser: Browser, live_server: LiveServer
 ) -> None:
-    """Am Rechner bleibt es beim Verschieben an den Überschriften; keine zweite Bedienung."""
+    """On a desktop sections are moved at their headings; there is no second control."""
     page = _login(browser, live_server, {"width": 1280, "height": 900}, "light")
     page.get_by_test_id("edit-layout").click()
     expect(page.get_by_test_id("edit-bar")).to_be_visible()
@@ -141,7 +141,7 @@ def test_desktop_keeps_the_arrows_at_the_sections_only(
 
 @pytest.fixture
 def demo_server() -> Iterator[LiveServer]:
-    """Die Demodaten mit Trockenlauf, Urlaub und Notbetrieb über der Übersicht."""
+    """Demo data with dry run, vacation and emergency warnings above the overview."""
     for server in _live_server(""):
         with server.session() as session:
             seed_demo(session, server.admin_password)
@@ -157,7 +157,7 @@ def _move_rooms_up(page: Page) -> None:
 def test_phone_shows_what_cancel_save_and_reset_answer(
     browser: Browser, demo_server: LiveServer, theme: str
 ) -> None:
-    """Rückfragen und Fehler dürfen nicht unter dem Bildrand stehen, sonst wirkt der Knopf tot."""
+    """Questions and errors must not sit below the fold, or the button looks dead."""
     page = _login(browser, demo_server, PHONE, theme)
     _move_rooms_up(page)
 
@@ -188,7 +188,7 @@ def test_phone_list_says_that_the_order_counts_everywhere(
     page.get_by_test_id("edit-layout").tap()
     order = page.get_by_test_id("section-order")
     expect(order).to_contain_text("Gilt auf allen Geräten, auch am Rechner.")
-    # Der Hinweis zum Entfernen gehört zur Leiste, nicht unter die Liste (dort gibt es keins).
+    # The removal hint belongs to the toolbar, not below the list (nothing to remove there).
     hint = page.get_by_text("Entfernen nimmt nur die Kachel").bounding_box()
     listing = order.bounding_box()
     assert hint is not None and listing is not None and hint["y"] < listing["y"], (hint, listing)
