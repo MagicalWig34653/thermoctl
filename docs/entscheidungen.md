@@ -18,6 +18,8 @@ Entscheidung: Unter 768 px zeigt die Anpassen-Leiste die Abschnitte als Liste mi
 kein neuer Endpunkt. Die Standard-Reihenfolge bleibt, wie sie ist: Lino hat „anpassbar“ gewählt, nicht „Räume zuerst“.
 Offen: Jede gespeicherte Anordnung nimmt neue Räume nicht mehr von selbst auf, auch eine nur umsortierte.
 Grund: Das Umsortieren gab es schon, „Deine Räume“ lag am Telefon aber rund 3 000 px tief und „Speichern“ oben.
+Nach der Abnahme: Die Anordnung gilt weiter je Benutzer, nicht je Gerät; die Liste sagt das. Rückfragen und
+Meldungen der Leiste stehen direkt unter den Knöpfen und werden ins Bild gescrollt.
 
 ## 2026-12-18 · Meross-Konto wie die Adresse der Meldungen (Karte 53DB05D4)
 
