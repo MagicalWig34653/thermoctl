@@ -180,3 +180,74 @@ def test_board_shows_no_value_in_emergency_mode(
         expect(page.get_by_role("region", name="Flur")).to_contain_text(re.compile(r"21,5\s*°C"))
     finally:
         page.context.close()
+
+
+@pytest.fixture(scope="module")
+def unmeasured_link(live_server: LiveServer) -> str:
+    """A room whose sensor never reported, next to one with a reading."""
+    now = datetime.now(UTC).replace(tzinfo=None, second=0, microsecond=0)
+    with live_server.session() as session:
+        cellar = seed.create_schedule_zone(session, "Keller")
+        study = seed.create_schedule_zone(session, "Büro")
+        session.add(
+            ZoneState(
+                zone_id=study.id,
+                temperature_c=Decimal("21.0"),
+                measured_at=now,
+                sensor_status_id=sensor_status_of(session).id,
+                updated_at=now,
+            )
+        )
+        session.add(
+            ShadowDecision(
+                decided_at=now,
+                zone_id=study.id,
+                setpoint_reason="Zeitplan",
+                would_heat=False,
+                outcome_code="aus",
+                reason="Sollwert erreicht",
+            )
+        )
+        admin = session.scalar(select(User).where(User.username == live_server.admin_username))
+        assert admin is not None
+        _token, plaintext = issue_kiosk_token(
+            session,
+            admin,
+            "Browsertest-Ohne-Messung",
+            [cellar.id, study.id],
+            control_allowed=True,
+            expires_at=None,
+        )
+        session.commit()
+    return plaintext
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("size", SIZES, ids=["desktop", "phone"])
+def test_room_without_any_reading_shows_no_value(
+    browser: Browser,
+    live_server: LiveServer,
+    unmeasured_link: str,
+    size: tuple[int, int],
+    theme: str,
+) -> None:
+    page = _open(browser, live_server, unmeasured_link, "panel", size, theme)
+    try:
+        tiles = page.get_by_test_id("kiosk-tiles")
+        cellar = tiles.get_by_role("button", name=re.compile("^Keller:"))
+        expect(cellar).to_be_visible()
+        _shot(
+            page,
+            "unmeasured",
+            size,
+            theme,
+            "Kacheln. Hier prüfen: der Keller hat noch nie gemessen, also keine Zahl.",
+        )
+        expect(cellar).to_contain_text("—")
+        expect(cellar).to_contain_text("Kein aktueller Wert")
+        expect(cellar).not_to_contain_text(re.compile(r"—\s*°C"))
+        expect(cellar).to_have_accessible_name(re.compile("^Keller: kein aktueller Wert, "))
+        study = tiles.get_by_role("button", name=re.compile("^Büro:"))
+        expect(study).to_contain_text(re.compile(r"21,0\s*°C"))
+    finally:
+        page.context.close()
