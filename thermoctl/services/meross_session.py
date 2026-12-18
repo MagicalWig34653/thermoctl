@@ -177,6 +177,11 @@ def adopt_account(cache: MerossSessionCache, settings: Settings) -> None:
     cache.account = account
 
 
+def superseded(cache: MerossSessionCache, settings: Settings) -> bool:
+    """Ob während eines Wartens auf die Wolke ein anderes Konto übernommen wurde."""
+    return cache.account != account_of(settings)
+
+
 def invalidate(cache: MerossSessionCache) -> None:
     """Marks the cached connection bad. The next `ensure_transport()` signs in again."""
     cache.invalid = True
@@ -307,6 +312,8 @@ async def ensure_transport(
         )
         connection = MerossConnection.build(account)
     except MerossError as exc:
+        if superseded(cache, settings):
+            return None
         log.error(
             "Meross-Anmeldung abgelehnt -- Aktoren bleiben diesen Zyklus unerreichbar",
             extra={"grund": str(exc)},
@@ -318,6 +325,8 @@ async def ensure_transport(
         record_rejection(cache, now, exc)
         return None
     except OSError as exc:
+        if superseded(cache, settings):
+            return None
         # `urllib.error.URLError` (DNS failure, refused connection) and `TimeoutError`
         # are `OSError`s and are not wrapped in `MerossError` by the transport. Left
         # uncaught they escaped into `shadow_loop::_shadow_loop`, which runs this *before*
@@ -334,6 +343,8 @@ async def ensure_transport(
         record_network_failure(cache, now, exc)
         return None
 
+    if superseded(cache, settings):
+        return None
     cache.connection = connection
     cache.invalid = False
     record_login(cache, now, account)

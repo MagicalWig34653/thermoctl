@@ -36,6 +36,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Literal, cast
 from urllib.parse import urlsplit
 
+from anyio import from_thread
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, StrictBool, StrictInt
 from sqlalchemy import select
@@ -1610,11 +1611,11 @@ def _reconcile_without_loop(request: Request) -> None:
     """Die Regelschleife gleicht ein geändertes Konto selbst ab. Läuft sie nicht (beim
     Start war nichts eingerichtet), stößt das Speichern den Abgleich selbst an."""
     if not getattr(request.app.state, "shadow_loop_running", False):
-        _start_meross_refresh(request.app, utcnow())
+        from_thread.run_sync(_start_meross_refresh, request.app, utcnow())
 
 
 @router.put("/settings/meross")
-async def save_meross_account(
+def save_meross_account(
     body: MerossAccountIn, request: Request, principal: Prin, session: Sess
 ) -> MerossAccountOut:
     """Meross-Konto setzen oder ändern. Das Passwort ist nur schreibbar."""
@@ -1646,6 +1647,9 @@ async def save_meross_account(
         row.meross_email = email
     if password is not None:
         row.meross_password = password
+        # Ein hier gespeichertes Passwort bleibt an seiner Adresse, auch wenn sich die
+        # Vorgabe des Servers später ändert.
+        row.meross_api_base = api_base or current.meross_api_base
     _meross_audit(session, principal, "Meross-Konto gespeichert")
     session.commit()  # Der Abgleich liest in einer eigenen Sitzung.
     _reconcile_without_loop(request)

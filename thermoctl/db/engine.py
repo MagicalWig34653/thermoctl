@@ -53,7 +53,11 @@ def create_engine_from_settings(settings: Settings) -> Engine:
                 "Eine Datenpunkt-Wiederherstellung ist unvollständig. Sie mit derselben "
                 "Kennung wiederholen, bevor der Dienst startet."
             )
-    engine = create_engine(settings.database_url, pool_pre_ping=True, future=True, **pool_options)
+    # Fehlertexte landen im Protokoll: ohne die Werte, denn darunter sind Zugangsdaten.
+    engine = create_engine(
+        settings.database_url, pool_pre_ping=True, future=True, hide_parameters=True,
+        **pool_options,
+    )
     engine._thermoctl_use_lock = use  # type: ignore[attr-defined]  # closed with the engine
     if engine.dialect.name == "sqlite":
         url = make_url(settings.database_url)

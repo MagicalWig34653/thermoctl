@@ -53,6 +53,7 @@ from thermoctl.services.meross_session import (
     invalidate,
     record_login,
     record_rejection,
+    superseded,
     valid_http_session,
 )
 
@@ -202,10 +203,13 @@ async def fetch_devices(
             )
         except MerossError as exc:
             log.error("Meross-Geräteliste nicht abrufbar", extra={"grund": str(exc)})
-            record_rejection(cache, now, exc)
+            if not superseded(cache, settings):
+                record_rejection(cache, now, exc)
             return None
         except Exception:
             log.exception("Meross-Geräteliste nicht abrufbar")
+            return None
+        if superseded(cache, settings):
             return None
         # The sign-in itself succeeded -- proof the account and the cloud-side limit
         # are fine, whatever happens to the device-list call below, and worth sharing
@@ -220,9 +224,11 @@ async def fetch_devices(
         # (e.g. revoked from the Meross app since) -- mark it bad so the *next* call,
         # from either caller, signs in again instead of reusing a token that just
         # failed.
-        invalidate(cache)
+        if not superseded(cache, settings):
+            invalidate(cache)
         return None
     except Exception:
         log.exception("Meross-Geräteliste nicht abrufbar")
         return None
-    return devices
+    # Die Liste eines inzwischen ersetzten Kontos wird nicht mehr gespeichert.
+    return None if superseded(cache, settings) else devices

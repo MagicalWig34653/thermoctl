@@ -16,20 +16,22 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from tests.helpers import create_settings, source
 from tests.test_ui_api_operations import _call, _fehler
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.base import utcnow
+from thermoctl.db.engine import create_engine_from_settings
 from thermoctl.db.models.device import Device
 from thermoctl.db.models.lookup import Integration
 from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.domain.meross_account import with_account
 from thermoctl.services import shadow_loop
+from thermoctl.services.meross_discovery import fetch_devices
 from thermoctl.services.meross_refresh import _run_detached_meross_refresh
-from thermoctl.services.meross_session import MerossSessionCache, ensure_transport
+from thermoctl.services.meross_session import MerossSessionCache, adopt_account, ensure_transport
 
 Als = Callable[[list[tuple[str, int | None]]], TestClient]
 
@@ -126,16 +128,16 @@ def test_saved_account_reaches_the_reconciliation_and_no_password_comes_back(
     audit = session.scalars(select(AuditEvent)).all()
     protokoll = " ".join(f"{e.action} {e.summary} {e.detail}" for e in audit)
     assert "Meross-Konto gespeichert" in protokoll
-    for text in [*(a.text for a in antworten), protokoll]:
-        assert "geheim-passwort" not in text
-        assert _md5("geheim-passwort-1") not in text
+    for inhalt in [*(a.text for a in antworten), protokoll]:
+        assert "geheim-passwort" not in inhalt
+        assert _md5("geheim-passwort-1") not in inhalt
     meross = next(
         i for i in antworten[-1].json()["interfaces"] if i["key"] == "meross"
     )
     assert [(d["name"], d["value"], d["source"]) for d in meross["details"]] == [
         ("Konto", "neu@example.org", "Datenbank"),
         ("Passwort", "hinterlegt", "Datenbank"),
-        ("Adresse", STANDARD, "Standard"),
+        ("Adresse", STANDARD, "Datenbank"),
     ]
 
 
@@ -284,3 +286,47 @@ def test_an_account_from_the_interface_starts_the_loop_after_a_restart(
 
     assert not shadow_loop._shadow_loop_needed(get_settings())
     assert shadow_loop._shadow_loop_needed(_effektiv(session))
+
+
+def test_a_saved_password_stays_with_the_address_it_was_saved_for(
+    client_als: Als, session: Session, anlage: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _call(client_als(RECHTE), "PUT", ROUTE, NEU)
+
+    monkeypatch.setenv("THERMOCTL_MEROSS_API_BASE", "https://anderswo.example.org")
+    get_settings.cache_clear()
+
+    assert _effektiv(session).meross_api_base == STANDARD
+
+
+def test_sql_errors_never_carry_the_values(settings: Settings) -> None:
+    engine = create_engine_from_settings(settings)
+    with pytest.raises(Exception) as error, engine.connect() as connection:  # noqa: PT011
+        connection.execute(text("SELECT * FROM fehlt WHERE x = :x"), {"x": "geheim-passwort"})
+    assert "geheim-passwort" not in str(error.value)
+    engine.dispose()
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_sign_in_overtaken_by_a_new_account_leaves_no_trace(fails: bool) -> None:
+    cache = MerossSessionCache()
+    now = utcnow()
+    alt = Settings(meross_email="a@example.org", meross_password="eins")  # type: ignore[arg-type]
+    neu = Settings(meross_email="b@example.org", meross_password="zwei")  # type: ignore[arg-type]
+
+    class Ueberholt(Wolke):
+        async def post_json(
+            self, url: str, body: Mapping[str, object], headers: Mapping[str, str]
+        ) -> Mapping[str, object]:
+            adopt_account(cache, neu)  # jemand speichert, während die Anmeldung läuft
+            if fails:
+                return {"apiStatus": 1004, "info": "falsches Passwort"}
+            return await super().post_json(url, body, headers)
+
+    async def lauf() -> None:
+        assert await ensure_transport(alt, Ueberholt(), cache, now) is None
+        cache.account = None
+        assert await fetch_devices(alt, Ueberholt(), cache, now) is None
+
+    asyncio.run(lauf())
+    assert cache.http_session is None and cache.retry_after is None
