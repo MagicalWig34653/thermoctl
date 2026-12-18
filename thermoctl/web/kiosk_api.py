@@ -142,7 +142,7 @@ class OverrideOut(BaseModel):
 
 
 class EmergencyOut(BaseModel):
-    # Code der Stufe: Die Anzeige blendet im Notbetrieb den alten Messwert aus (`istOf`).
+    # Stage code: in emergency mode the display hides the stale reading (`istOf`).
     stage: str
     # Kurzes Wort der Stufe ("Notbetrieb", "Ersatzquelle", "Rückkehrprüfung") für die
     # Kachel der Übersicht; Überschrift und Erklärung stehen im geöffneten Raum.

@@ -1,6 +1,6 @@
-"""Karte 0995CCA7: Im Notbetrieb zeigt das Wandtablett keinen alten Messwert als aktuell.
+"""Card 0995CCA7: in emergency mode the wall tablet shows no stale reading as current.
 
-Kacheln, Raumdialog und Tafel. Bilder mit `THERMOCTL_SHOTS_DIR` (und `THERMOCTL_SHOTS_PHASE`).
+Tiles, room dialog and board. Screenshots with `THERMOCTL_SHOTS_DIR` (and `THERMOCTL_SHOTS_PHASE`).
 """
 
 from __future__ import annotations
@@ -29,13 +29,13 @@ THEMES = ["light", "dark"]
 def kiosk_link(live_server: LiveServer) -> str:
     now = datetime.now(UTC).replace(tzinfo=None, second=0, microsecond=0)
     with live_server.session() as session:
-        bad = seed.create_notbetrieb_zone(session, "Bad")
-        # Ersatzquelle misst weiter: ihr Wert bleibt stehen.
-        flur = seed.create_stage_zone(session, "Flur", "ersatzquelle", "Ersatzfühler")
-        kueche = seed.create_schedule_zone(session, "Küche")
+        bathroom = seed.create_notbetrieb_zone(session, "Bad")
+        # The replacement source keeps measuring, so its value stays.
+        hallway = seed.create_stage_zone(session, "Flur", "ersatzquelle", "Ersatzfühler")
+        kitchen = seed.create_schedule_zone(session, "Küche")
         session.add(
             ZoneState(
-                zone_id=kueche.id,
+                zone_id=kitchen.id,
                 temperature_c=Decimal("19.5"),
                 measured_at=now,
                 sensor_status_id=sensor_status_of(session).id,
@@ -45,7 +45,7 @@ def kiosk_link(live_server: LiveServer) -> str:
         session.add(
             ShadowDecision(
                 decided_at=now,
-                zone_id=kueche.id,
+                zone_id=kitchen.id,
                 setpoint_reason="Zeitplan",
                 would_heat=False,
                 outcome_code="aus",
@@ -58,7 +58,7 @@ def kiosk_link(live_server: LiveServer) -> str:
             session,
             admin,
             "Browsertest-Notbetrieb",
-            [bad.id, flur.id, kueche.id],
+            [bathroom.id, hallway.id, kitchen.id],
             control_allowed=True,
             expires_at=None,
         )
@@ -89,9 +89,10 @@ def _shot(page: Page, name: str, size: tuple[int, int], theme: str, caption: str
         return
     phase = os.environ.get("THERMOCTL_SHOTS_PHASE", "nachher")
     os.makedirs(shots, exist_ok=True)
-    # Unten angeheftet, damit der Raumdialog (deckt die Seite zu) die Zeile nicht verdeckt.
+    # Pinned to the bottom so the room dialog (covers the page) does not hide the caption.
     page.evaluate(
-        """(t) => { const d = document.createElement('div'); d.id = 'bildzeile'; d.textContent = t;
+        """(t) => { const d = document.createElement('div');
+        d.id = 'shot-caption'; d.textContent = t;
         d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#fff3b0;'
           + 'color:#000;padding:8px 12px;font:600 14px system-ui;border-top:2px solid #c9a400';
         document.body.append(d); }""",
@@ -99,46 +100,46 @@ def _shot(page: Page, name: str, size: tuple[int, int], theme: str, caption: str
     )
     page.wait_for_timeout(400)
     page.screenshot(path=f"{shots}/{name}-{phase}-{size[0]}-{theme}.png")
-    page.evaluate("document.getElementById('bildzeile').remove()")
+    page.evaluate("document.getElementById('shot-caption').remove()")
 
 
 @pytest.mark.parametrize("theme", THEMES)
-@pytest.mark.parametrize("size", SIZES, ids=["desktop", "handy"])
-def test_tiles_and_room_dialog_show_no_value_in_notbetrieb(
+@pytest.mark.parametrize("size", SIZES, ids=["desktop", "phone"])
+def test_tiles_and_room_dialog_show_no_value_in_emergency_mode(
     browser: Browser, live_server: LiveServer, kiosk_link: str, size: tuple[int, int], theme: str
 ) -> None:
     page = _open(browser, live_server, kiosk_link, "panel", size, theme)
     try:
         tiles = page.get_by_test_id("kiosk-tiles")
-        bad = tiles.get_by_role("button", name=re.compile("^Bad:"))
-        expect(bad).to_be_visible()
+        bathroom = tiles.get_by_role("button", name=re.compile("^Bad:"))
+        expect(bathroom).to_be_visible()
         _shot(
             page,
-            "kacheln",
+            "tiles",
             size,
             theme,
             "Kacheln. Hier prüfen: im Bad ist der Fühler ausgefallen, also keine Zahl.",
         )
-        expect(bad).to_contain_text("—")
-        expect(bad).to_contain_text("Kein aktueller Wert")
-        expect(bad).not_to_contain_text("21,5")
-        expect(bad).not_to_contain_text(re.compile(r"—\s*°C"))
-        expect(bad).to_have_accessible_name(
+        expect(bathroom).to_contain_text("—")
+        expect(bathroom).to_contain_text("Kein aktueller Wert")
+        expect(bathroom).not_to_contain_text("21,5")
+        expect(bathroom).not_to_contain_text(re.compile(r"—\s*°C"))
+        expect(bathroom).to_have_accessible_name(
             re.compile("^Bad: kein aktueller Wert, Soll ")
         )
-        # Räume mit Messung bleiben unverändert, auch der mit Ersatzquelle.
-        kueche = tiles.get_by_role("button", name=re.compile("^Küche:"))
-        expect(kueche).to_contain_text(re.compile(r"19,5\s*°C"))
-        flur = tiles.get_by_role("button", name=re.compile("^Flur:"))
-        expect(flur).to_contain_text(re.compile(r"21,5\s*°C"))
-        expect(flur).not_to_contain_text("Kein aktueller Wert")
+        # Rooms with a reading stay unchanged, including the one on a replacement source.
+        kitchen = tiles.get_by_role("button", name=re.compile("^Küche:"))
+        expect(kitchen).to_contain_text(re.compile(r"19,5\s*°C"))
+        hallway = tiles.get_by_role("button", name=re.compile("^Flur:"))
+        expect(hallway).to_contain_text(re.compile(r"21,5\s*°C"))
+        expect(hallway).not_to_contain_text("Kein aktueller Wert")
 
-        bad.click()
+        bathroom.click()
         dialog = page.get_by_role("dialog")
         expect(dialog).to_be_visible()
         _shot(
             page,
-            "raum",
+            "room",
             size,
             theme,
             "Raum geöffnet. Hier prüfen: statt der alten Temperatur steht „Kein aktueller Wert“.",
@@ -152,30 +153,30 @@ def test_tiles_and_room_dialog_show_no_value_in_notbetrieb(
 
 
 @pytest.mark.parametrize("theme", THEMES)
-@pytest.mark.parametrize("size", SIZES, ids=["desktop", "handy"])
-def test_board_shows_no_value_in_notbetrieb(
+@pytest.mark.parametrize("size", SIZES, ids=["desktop", "phone"])
+def test_board_shows_no_value_in_emergency_mode(
     browser: Browser, live_server: LiveServer, kiosk_link: str, size: tuple[int, int], theme: str
 ) -> None:
     page = _open(browser, live_server, kiosk_link, "tafel", size, theme)
     try:
-        bad = page.get_by_role("region", name="Bad", exact=True)
-        expect(bad).to_be_visible()
+        bathroom = page.get_by_role("region", name="Bad", exact=True)
+        expect(bathroom).to_be_visible()
         if size[0] < 600:
-            bad.scroll_into_view_if_needed()
+            bathroom.scroll_into_view_if_needed()
         _shot(
             page,
-            "tafel",
+            "board",
             size,
             theme,
             "Tafel. Hier prüfen: das Bad zeigt „—“ und „Kein aktueller Wert“.",
         )
-        expect(bad.get_by_label("Ist-Temperatur: kein aktueller Wert")).to_have_text("—")
-        expect(bad.get_by_text("Kein aktueller Wert", exact=True)).to_be_visible()
-        expect(bad).not_to_contain_text("21,5")
-        expect(bad).not_to_contain_text("vor 2 Std.")
-        kueche = page.get_by_role("region", name="Küche")
-        expect(kueche).to_contain_text(re.compile(r"19,5\s*°C"))
-        expect(kueche).to_contain_text("gerade eben")
+        expect(bathroom.get_by_label("Ist-Temperatur: kein aktueller Wert")).to_have_text("—")
+        expect(bathroom.get_by_text("Kein aktueller Wert", exact=True)).to_be_visible()
+        expect(bathroom).not_to_contain_text("21,5")
+        expect(bathroom).not_to_contain_text("vor 2 Std.")
+        kitchen = page.get_by_role("region", name="Küche")
+        expect(kitchen).to_contain_text(re.compile(r"19,5\s*°C"))
+        expect(kitchen).to_contain_text("gerade eben")
         expect(page.get_by_role("region", name="Flur")).to_contain_text(re.compile(r"21,5\s*°C"))
     finally:
         page.context.close()

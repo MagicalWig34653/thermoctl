@@ -3,7 +3,7 @@
 Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **UX-Befund F1 behoben (Karte 0995CCA7):** Im Notbetrieb zeigt das Wandtablett (Kacheln, Raumdialog, Tafel) „—“
-  und „Kein aktueller Wert“ statt der alten Temperatur. Browsertest `browser_tests/test_kiosk_notbetrieb.py` (nur
+  und „Kein aktueller Wert“ statt der alten Temperatur. Browsertest `browser_tests/test_kiosk_emergency_value.py` (nur
   lokal).
 - **Übersicht am Telefon umsortierbar (Karte BED736B4):** Im Anpassen-Modus Liste „Reihenfolge der Abschnitte“
   mit Auf/Ab neben „Speichern“ (unter 768 px; darüber wie bisher an den Überschriften). Standard-Reihenfolge

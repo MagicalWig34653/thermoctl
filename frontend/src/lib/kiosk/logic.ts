@@ -142,12 +142,12 @@ export function heatText(wouldHeat: boolean | null): string {
   return 'noch nicht entschieden';
 }
 
-/** Ist-Wert der Kachel und der Tafel, nach der Regel der Raumliste (`istOf`). */
-export function kioskIst(room: KioskRoom): string | null {
+/** Actual temperature for tiles and board, by the rule of the room list (`istOf`). */
+export function kioskActualTemperature(room: KioskRoom): string | null {
   return istOf({ emergency: room.emergency, temperature_c: room.temperature });
 }
 
-/** Steht statt Alter bzw. Zahl, wenn der Fühler ausgefallen ist (`kioskIst` liefert nichts). */
+/** Shown instead of the reading's age when the sensor failed (no actual temperature). */
 export const NO_VALUE_TEXT = 'Kein aktueller Wert';
 
 /** Status für Chip und Kachel, mit den Wörtern der Raumkarte (`status-words.ts`). */
@@ -191,7 +191,7 @@ export function tileLabel(room: KioskRoom): string {
   const target = room.mode_code === 'off' ? 'Frostschutz' : 'Soll';
   // Der Punkt wird nur genannt, wenn der Status ihn nicht schon sagt.
   const heat = status.kind === 'heating' || status.kind === 'idle' || dot === null || dot === 'unknown' ? '' : `, ${heatText(room.would_heat)}`;
-  const value = kioskIst(room);
+  const value = kioskActualTemperature(room);
   const current = value === null ? 'kein aktueller Wert' : `${formatTemperature(value)} Grad`;
   return `${room.name}: ${current}, ${target} ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${heat}. Öffnen.`;
 }
