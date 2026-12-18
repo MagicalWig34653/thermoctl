@@ -7,6 +7,7 @@ import {
   clockText,
   describeFailure,
   heatText,
+  kioskIst,
   kioskStatus,
   tileDot,
   frostLine,
@@ -128,7 +129,7 @@ test('Verweise der Hauptanwendung führen nie ohne Neuladen in den Kiosk', () =>
 });
 
 test('kioskStatus: Klartext statt „Aus“, Hinweise vor der Heizanforderung (Karte A9957BC1)', () => {
-  const notbetrieb = { stage_label: 'Notbetrieb', headline: 'Notbetrieb: Fußboden 10 Min. an, 30 Min. aus', detail: 'x' };
+  const notbetrieb = { stage: 'notbetrieb', stage_label: 'Notbetrieb', headline: 'Notbetrieb: Fußboden 10 Min. an, 30 Min. aus', detail: 'x' };
   // Reihenfolge wie die Startseite: Notbetrieb vor Fühler vor Fenster.
   assert.deepEqual(
     kioskStatus(room(1, { emergency: notbetrieb, sensor: { code: 'stale', label: 'Veraltet' }, window_open: true })),
@@ -193,7 +194,7 @@ test('frostLine: Zusage nur mit verlässlichem Messwert (Karte E755E4A2, N1)', (
   const unsure = 'Betriebsart Aus, Frostschutz ab 16,0 °C eingestellt';
   assert.equal(frostLine(room(1, { ...off, temperature: null })), unsure);
   assert.equal(frostLine(room(1, { ...off, sensor: { code: 'stale', label: 'Veraltet' } })), unsure);
-  assert.equal(frostLine(room(1, { ...off, emergency: { stage_label: 'Notbetrieb', headline: 'h', detail: 'd' } })), unsure);
+  assert.equal(frostLine(room(1, { ...off, emergency: { stage: 'notbetrieb', stage_label: 'Notbetrieb', headline: 'h', detail: 'd' } })), unsure);
 });
 
 test('tileLabel: Vorlesetext nennt bei „Betriebsart Aus“ den Frostschutz, nicht „Soll“ (Karte E755E4A2)', () => {
@@ -202,4 +203,15 @@ test('tileLabel: Vorlesetext nennt bei „Betriebsart Aus“ den Frostschutz, ni
   assert.match(off, /Frostschutz 16,0 Grad, Betriebsart Aus\. Öffnen\.$/);
   assert.doesNotMatch(off, /Soll|Heizanforderung/);
   assert.match(tileLabel(room(1, { setpoint })), /Soll 16,0 Grad/);
+});
+
+test('kioskIst: im Notbetrieb kein aktueller Wert, mit Ersatzquelle schon (Karte 0995CCA7)', () => {
+  const emergency = (stage: string) => ({ stage, stage_label: stage, headline: 'h', detail: 'd' });
+  const failed = room(1, { emergency: emergency('notbetrieb') });
+  assert.equal(kioskIst(failed), null);
+  assert.equal(kioskIst(room(1)), '20.50');
+  assert.equal(kioskIst(room(1, { emergency: emergency('ersatzquelle') })), '20.50');
+  assert.equal(kioskIst(room(1, { emergency: emergency('rueckkehrpruefung') })), '20.50');
+  assert.match(tileLabel(failed), /^Raum 1: kein aktueller Wert, Soll 21,0 Grad/);
+  assert.match(tileLabel(room(1)), /^Raum 1: 20,5 Grad, /);
 });

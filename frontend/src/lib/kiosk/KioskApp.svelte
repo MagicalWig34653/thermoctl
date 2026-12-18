@@ -6,13 +6,13 @@
   import LockIcon from '@lucide/svelte/icons/lock';
   import { runtimePrefix } from '$lib/api';
   import { createAppearance, type Theme } from '$lib/appearance.svelte';
-  import { formatTemperature } from '$lib/rooms/decimal';
+  import { formatTemperature, hasTemperature } from '$lib/rooms/decimal';
   import { formatInstant } from '$lib/rooms/logic';
   import SourceLink from '$lib/components/shell/SourceLink.svelte';
   import { OFFLINE_HINT, bannerTextSince } from '$lib/connection';
   import { createKioskClient } from './client';
   import { createKiosk } from './controller.svelte';
-  import { ageText, clockText, INVALID_TEXT, kioskStatus, tileDot, frostLine, tileLabel, overrideText, lockView } from './logic';
+  import { ageText, clockText, INVALID_TEXT, kioskIst, NO_VALUE_TEXT, kioskStatus, tileDot, frostLine, tileLabel, overrideText, lockView } from './logic';
   import { windowWord } from '../status-words';
   import type { KioskRoom, KioskState } from './types';
   import {
@@ -172,6 +172,7 @@
   <!-- Betriebsart Aus: die Regelung nimmt immer den Frostschutz; Sollwert, Vorziehen und
        Übersteuerung wirken dann nicht (`domain/schedule.py`). -->
   {@const off = room.mode_code === 'off'}
+  {@const ist = kioskIst(room)}
   {@const sensorChip = room.sensor !== null && status.kind !== 'sensor'}
   {@const windowChip = (room.window_open || room.window_open_by_temperature || room.window_alarm) && status.kind !== 'window'}
     <section
@@ -192,10 +193,11 @@
       </div>
 
       <div>
-        <p class="kiosk-temp tabular-nums" aria-label={`Ist-Temperatur ${formatTemperature(room.temperature)} Grad`}>
-          {formatTemperature(room.temperature)}<span class="kiosk-unit"> °C</span>
+        <p class="kiosk-temp tabular-nums" aria-label={hasTemperature(ist) ? `Ist-Temperatur ${formatTemperature(ist)} Grad` : 'Ist-Temperatur: kein aktueller Wert'}>
+          {formatTemperature(ist)}{#if hasTemperature(ist)}<span class="kiosk-unit"> °C</span>{/if}
         </p>
-        <p class="text-sm text-muted-foreground">{ageText(room.measured_at, snapshot.now)}</p>
+        <!-- Ohne Wert gehört auch dessen Alter nicht hin. -->
+        <p class="text-sm text-muted-foreground">{ist === null ? NO_VALUE_TEXT : ageText(room.measured_at, snapshot.now)}</p>
       </div>
 
       {#if sensorChip || windowChip || room.sensor_stuck || room.emergency}
@@ -415,6 +417,7 @@
           {#each data.rooms as room (room.id)}
             {@const status = kioskStatus(room)}
             {@const heat = tileDot(room)}
+            {@const ist = kioskIst(room)}
             <li>
               <button
                 type="button"
@@ -428,7 +431,8 @@
                   <span class="min-w-0 text-lg leading-tight font-semibold break-words">{room.name}</span>
                   {#if heat}<span class="kiosk-dot" data-heat={heat} aria-hidden="true"></span>{/if}
                 </span>
-                <span class="kiosk-tile-temp tabular-nums">{formatTemperature(room.temperature)}<span class="kiosk-unit"> °C</span></span>
+                <span class="kiosk-tile-temp tabular-nums">{formatTemperature(ist)}{#if hasTemperature(ist)}<span class="kiosk-unit"> °C</span>{/if}</span>
+                {#if ist === null}<span class="text-sm font-medium">{NO_VALUE_TEXT}</span>{/if}
                 <!-- Auf der Kachelfläche (--secondary) erreicht muted-foreground hell nur 4,39:1; 70 % Vordergrund 7,4:1. -->
                 <span class="text-sm text-foreground/70">{room.mode_code === 'off' ? 'Frostschutz' : 'Soll'} {formatTemperature(room.setpoint.temperature)} °C</span>
                 <span class="kiosk-tile-status inline-flex items-start gap-1.5 text-sm font-medium" data-attention={status.attention}>

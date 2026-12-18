@@ -142,6 +142,8 @@ class OverrideOut(BaseModel):
 
 
 class EmergencyOut(BaseModel):
+    # Code der Stufe: Die Anzeige blendet im Notbetrieb den alten Messwert aus (`istOf`).
+    stage: str
     # Kurzes Wort der Stufe ("Notbetrieb", "Ersatzquelle", "Rückkehrprüfung") für die
     # Kachel der Übersicht; Überschrift und Erklärung stehen im geöffneten Raum.
     stage_label: str
@@ -254,6 +256,7 @@ def _rooms(
                 ),
                 emergency=(
                     EmergencyOut(
+                        stage=banner.stage,
                         stage_label=resident_stage_label(banner.stage),
                         headline=banner.headline,
                         detail=banner.detail,

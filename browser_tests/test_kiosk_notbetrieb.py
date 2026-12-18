@@ -1,0 +1,180 @@
+"""Karte 0995CCA7: Im Notbetrieb zeigt das Wandtablett keinen alten Messwert als aktuell.
+
+Kacheln, Raumdialog und Tafel. Bilder mit `THERMOCTL_SHOTS_DIR` (und `THERMOCTL_SHOTS_PHASE`).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import pytest
+from playwright.sync_api import Browser, Page, expect
+from sqlalchemy import select
+
+from browser_tests import seed
+from browser_tests.live_server import LiveServer
+from tests.helpers import sensor_status_of
+from thermoctl.db.models.identity import User
+from thermoctl.db.models.state import ShadowDecision, ZoneState
+from thermoctl.domain.kiosk import issue_kiosk_token
+
+SIZES = [(1280, 800), (390, 844)]
+THEMES = ["light", "dark"]
+
+
+@pytest.fixture(scope="module")
+def kiosk_link(live_server: LiveServer) -> str:
+    now = datetime.now(UTC).replace(tzinfo=None, second=0, microsecond=0)
+    with live_server.session() as session:
+        bad = seed.create_notbetrieb_zone(session, "Bad")
+        # Ersatzquelle misst weiter: ihr Wert bleibt stehen.
+        flur = seed.create_stage_zone(session, "Flur", "ersatzquelle", "Ersatzfühler")
+        kueche = seed.create_schedule_zone(session, "Küche")
+        session.add(
+            ZoneState(
+                zone_id=kueche.id,
+                temperature_c=Decimal("19.5"),
+                measured_at=now,
+                sensor_status_id=sensor_status_of(session).id,
+                updated_at=now,
+            )
+        )
+        session.add(
+            ShadowDecision(
+                decided_at=now,
+                zone_id=kueche.id,
+                setpoint_reason="Zeitplan",
+                would_heat=False,
+                outcome_code="aus",
+                reason="Sollwert erreicht",
+            )
+        )
+        admin = session.scalar(select(User).where(User.username == live_server.admin_username))
+        assert admin is not None
+        _token, plaintext = issue_kiosk_token(
+            session,
+            admin,
+            "Browsertest-Notbetrieb",
+            [bad.id, flur.id, kueche.id],
+            control_allowed=True,
+            expires_at=None,
+        )
+        session.commit()
+    return plaintext
+
+
+def _open(
+    browser: Browser, live: LiveServer, token: str, view: str, size: tuple[int, int], theme: str
+) -> Page:
+    context = browser.new_context(
+        base_url=live.base_url,
+        viewport={"width": size[0], "height": size[1]},
+        color_scheme=theme,  # type: ignore[arg-type]
+        has_touch=size[0] < 600,
+        is_mobile=size[0] < 600,
+    )
+    page = context.new_page()
+    page.goto(f"/kiosk/{token}")
+    page.goto(f"/app/kiosk?ansicht={view}")
+    expect(page.get_by_role("heading", name="Zuhause")).to_be_visible()
+    return page
+
+
+def _shot(page: Page, name: str, size: tuple[int, int], theme: str, caption: str) -> None:
+    shots = os.environ.get("THERMOCTL_SHOTS_DIR")
+    if not shots:
+        return
+    phase = os.environ.get("THERMOCTL_SHOTS_PHASE", "nachher")
+    os.makedirs(shots, exist_ok=True)
+    # Unten angeheftet, damit der Raumdialog (deckt die Seite zu) die Zeile nicht verdeckt.
+    page.evaluate(
+        """(t) => { const d = document.createElement('div'); d.id = 'bildzeile'; d.textContent = t;
+        d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#fff3b0;'
+          + 'color:#000;padding:8px 12px;font:600 14px system-ui;border-top:2px solid #c9a400';
+        document.body.append(d); }""",
+        f"{phase.capitalize()} · Wandtablett, {caption}",
+    )
+    page.wait_for_timeout(400)
+    page.screenshot(path=f"{shots}/{name}-{phase}-{size[0]}-{theme}.png")
+    page.evaluate("document.getElementById('bildzeile').remove()")
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("size", SIZES, ids=["desktop", "handy"])
+def test_tiles_and_room_dialog_show_no_value_in_notbetrieb(
+    browser: Browser, live_server: LiveServer, kiosk_link: str, size: tuple[int, int], theme: str
+) -> None:
+    page = _open(browser, live_server, kiosk_link, "panel", size, theme)
+    try:
+        tiles = page.get_by_test_id("kiosk-tiles")
+        bad = tiles.get_by_role("button", name=re.compile("^Bad:"))
+        expect(bad).to_be_visible()
+        _shot(
+            page,
+            "kacheln",
+            size,
+            theme,
+            "Kacheln. Hier prüfen: im Bad ist der Fühler ausgefallen, also keine Zahl.",
+        )
+        expect(bad).to_contain_text("—")
+        expect(bad).to_contain_text("Kein aktueller Wert")
+        expect(bad).not_to_contain_text("21,5")
+        expect(bad).not_to_contain_text(re.compile(r"—\s*°C"))
+        expect(bad).to_have_accessible_name(
+            re.compile("^Bad: kein aktueller Wert, Soll ")
+        )
+        # Räume mit Messung bleiben unverändert, auch der mit Ersatzquelle.
+        expect(tiles.get_by_role("button", name=re.compile("^Küche:"))).to_contain_text(re.compile(r"19,5\s*°C"))
+        flur = tiles.get_by_role("button", name=re.compile("^Flur:"))
+        expect(flur).to_contain_text(re.compile(r"21,5\s*°C"))
+        expect(flur).not_to_contain_text("Kein aktueller Wert")
+
+        bad.click()
+        dialog = page.get_by_role("dialog")
+        expect(dialog).to_be_visible()
+        _shot(
+            page,
+            "raum",
+            size,
+            theme,
+            "Raum geöffnet. Hier prüfen: statt der alten Temperatur steht „Kein aktueller Wert“.",
+        )
+        expect(dialog.get_by_label("Ist-Temperatur: kein aktueller Wert")).to_have_text("—")
+        expect(dialog.get_by_text("Kein aktueller Wert", exact=True)).to_be_visible()
+        expect(dialog).not_to_contain_text("21,5")
+        expect(dialog).not_to_contain_text("vor 2 Std.")
+    finally:
+        page.context.close()
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("size", SIZES, ids=["desktop", "handy"])
+def test_board_shows_no_value_in_notbetrieb(
+    browser: Browser, live_server: LiveServer, kiosk_link: str, size: tuple[int, int], theme: str
+) -> None:
+    page = _open(browser, live_server, kiosk_link, "tafel", size, theme)
+    try:
+        bad = page.get_by_role("region", name="Bad", exact=True)
+        expect(bad).to_be_visible()
+        if size[0] < 600:
+            bad.scroll_into_view_if_needed()
+        _shot(
+            page,
+            "tafel",
+            size,
+            theme,
+            "Tafel. Hier prüfen: das Bad zeigt „—“ und „Kein aktueller Wert“.",
+        )
+        expect(bad.get_by_label("Ist-Temperatur: kein aktueller Wert")).to_have_text("—")
+        expect(bad.get_by_text("Kein aktueller Wert", exact=True)).to_be_visible()
+        expect(bad).not_to_contain_text("21,5")
+        expect(bad).not_to_contain_text("vor 2 Std.")
+        kueche = page.get_by_role("region", name="Küche")
+        expect(kueche).to_contain_text(re.compile(r"19,5\s*°C"))
+        expect(kueche).to_contain_text("gerade eben")
+        expect(page.get_by_role("region", name="Flur")).to_contain_text(re.compile(r"21,5\s*°C"))
+    finally:
+        page.context.close()
