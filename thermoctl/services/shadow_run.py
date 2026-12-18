@@ -47,6 +47,7 @@ from thermoctl.domain.control_decision import (
     Situation,
     decide,
 )
+from thermoctl.domain.device_assignment import source_device_ids
 from thermoctl.domain.fault import NO_SOURCE, OK, VERALTET
 from thermoctl.domain.measurement_clock import not_in_future
 from thermoctl.domain.number_text import difference_text, percent_text
@@ -77,7 +78,12 @@ from thermoctl.domain.pi_feedforward import (
     feedforward_duty,
     smoothed_outdoor,
 )
-from thermoctl.domain.schedule import Setpoint, resolved_setpoint, running_vacation
+from thermoctl.domain.schedule import (
+    Setpoint,
+    resolved_setpoint,
+    running_override,
+    running_vacation,
+)
 from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.solar_setback import HourlyForecast, sun_expected
 from thermoctl.domain.solar_setback import apply as apply_solar_setback
@@ -95,7 +101,7 @@ from thermoctl.domain.zone_settings import (
     zone_actuator_profiles,
 )
 from thermoctl.services.emergency_prior import entry_prior_hint
-from thermoctl.services.ingest import zone_room_temperature, zone_sensor_device_ids
+from thermoctl.services.ingest import zone_room_temperature
 from thermoctl.services.temperature_source_health import zone_candidates
 
 log = logging.getLogger(__name__)
@@ -399,25 +405,6 @@ def _with_solar_setback(
     )
 
 
-def _effective_override(session: Session, zone: Zone, now: datetime) -> ZoneOverride | None:
-    """The override currently in force, if any -- same query `resolved_setpoint()`
-    uses, but keeping the row itself: `_process_zone` needs the plain boolean for
-    `Situation.override_active` (as before), and the PI wiring below needs the
-    override's own id for its setpoint-context key (section 2 of the PI
-    specification), which a boolean cannot give it.
-    """
-    return session.scalars(
-        select(ZoneOverride)
-        .where(
-            ZoneOverride.zone_id == zone.id,
-            ZoneOverride.cancelled_at.is_(None),
-            ZoneOverride.starts_at <= now,
-            (ZoneOverride.ends_at.is_(None) | (ZoneOverride.ends_at > now)),
-        )
-        .order_by(ZoneOverride.created_at.desc(), ZoneOverride.id.desc())
-    ).first()
-
-
 # --------------------------------------------------------------------------- #
 # Notbetrieb (Auftrag 7a of `lokal/plaene/0.11.0-notbetrieb.md`): assembles the
 # already-built, tested-in-isolation domain modules
@@ -579,7 +566,7 @@ def _persist_episode(
         # sensor both columns are filled as they always were.
         source_devices = [
             device
-            for device_id in zone_sensor_device_ids(session, zone.id)
+            for device_id in source_device_ids(session, zone)
             if (device := session.get(Device, device_id)) is not None
         ]
         row = SensorFailureEpisode(
@@ -2070,7 +2057,7 @@ def _process_zone(
         setpoint, frost_c, zone, parameter, settings, forecast, now
     )
 
-    override = _effective_override(session, zone, now)
+    override = running_override(session, zone, now)
     override_active = override is not None
     # Deliberately not folded into `override_active`/`Situation`: the project owner's
     # explicit requirement is that window handling, sensor-failure fallback, minimum

@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import create_device, create_settings, create_zone, seed_switch_command
 from thermoctl.domain.emergency_cycle import PriorPhaseHint
-from thermoctl.services.emergency_prior import commanded_state, entry_prior_hint
+from thermoctl.domain.statistics import switch_state
+from thermoctl.services.emergency_prior import entry_prior_hint
 
 NOW = datetime(2026, 10, 1, 12, 0, 0)
 
@@ -29,7 +30,7 @@ NOW = datetime(2026, 10, 1, 12, 0, 0)
     ],
 )
 def test_commanded_state_reads_both_payload_shapes(payload: str, expected: bool | None) -> None:
-    assert commanded_state(payload) is expected
+    assert switch_state(payload) is expected
 
 
 def _fixture(session: Session):  # type: ignore[no-untyped-def]

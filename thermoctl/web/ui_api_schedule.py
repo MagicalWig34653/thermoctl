@@ -85,6 +85,7 @@ from thermoctl.domain.schedule import (
     delete_schedule_point,
     duplicate_schedule_block,
     empty_day_modes,
+    moment_taken,
     move_schedule_block,
     paint_schedule_interval,
     resize_schedule_block,
@@ -457,24 +458,10 @@ def _point_of(session: Session, zone: Zone, point_id: int) -> SchedulePoint:
     return point
 
 
-def _slot_taken(session: Session, zone: Zone, weekday: int, minute: int) -> bool:
-    """Nur zur Einordnung der Fehlerart (Überschneidung); entschieden hat die Domäne."""
-    return (
-        session.scalar(
-            select(SchedulePoint.id).where(
-                SchedulePoint.zone_id == zone.id,
-                SchedulePoint.weekday == weekday,
-                SchedulePoint.minute_of_day == minute,
-            )
-        )
-        is not None
-    )
-
-
 def _point_error(
     session: Session, zone: Zone, exc: ScheduleError, weekday: int, minute: int
 ) -> RoomApiError:
-    if exc.field == "time_of_day" and _slot_taken(session, zone, weekday, minute):
+    if exc.field == "time_of_day" and moment_taken(session, zone.id, weekday, minute):
         return RoomApiError(409, exc.notice, "overlap", exc.field)
     return _schedule_error(exc)
 

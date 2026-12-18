@@ -30,12 +30,12 @@ from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone, ZoneSetpoint
+from thermoctl.domain.device_assignment import source_device_ids
 from thermoctl.services import shadow_run
 from thermoctl.services.ingest import (
     advance_zone_state,
     process_message,
     zone_room_temperature,
-    zone_sensor_device_ids,
 )
 
 DATENPFAD = Path(__file__).parent / "daten" / "anlage-beispiele.json"
@@ -642,7 +642,7 @@ def _add_drop(
 
 def test_a_drop_at_exactly_the_threshold_opens_the_window(session: Session) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "sturz-an-schwelle-zone")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     _add_drop(
         session, device_id, temperature.id, EMPFANGEN_AM, Decimal("22.0") - _DROP_THRESHOLD_K
     )
@@ -659,7 +659,7 @@ def test_a_drop_at_exactly_the_threshold_opens_the_window(session: Session) -> N
 
 def test_a_drop_just_under_the_threshold_does_not_open_the_window(session: Session) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "sturz-knapp-darunter-zone")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     _add_drop(
         session,
         device_id,
@@ -681,7 +681,7 @@ def test_a_slow_cooldown_does_not_open_the_window(session: Session) -> None:
     """The room drifting down a few tenths of a Kelvin once heating stops must
     never be mistaken for an opened window."""
     zone, _settings, temperature = _temp_drop_zone(session, "langsames-auskuehlen-zone")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     start = EMPFANGEN_AM - timedelta(minutes=3 * _DROP_WINDOW_MINUTES)
     for step, value in enumerate(("21.00", "20.95", "20.90", "20.85")):
         _add_reading(
@@ -703,7 +703,7 @@ def test_the_end_of_a_heating_phase_does_not_open_the_window(session: Session) -
     levelling off as the heater switches off -- the room never actually falls,
     so this must not read as a dropped, opened-window temperature."""
     zone, _settings, temperature = _temp_drop_zone(session, "heizphasenende-zone")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     start = EMPFANGEN_AM - timedelta(minutes=3 * _DROP_WINDOW_MINUTES)
     for step, value in enumerate(("20.50", "20.90", "21.00", "21.00")):
         _add_reading(
@@ -722,7 +722,7 @@ def test_the_end_of_a_heating_phase_does_not_open_the_window(session: Session) -
 
 def test_too_few_readings_in_the_history_does_not_open_the_window(session: Session) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "zu-wenig-messwerte-zone")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     # Only reaches back a few minutes, short of what the comparison needs.
     _add_reading(
         session,
@@ -773,7 +773,7 @@ def test_a_reporting_gap_mid_window_still_yields_a_correct_result(session: Sessi
     those, without needing anything from inside the gap itself, and still reach
     the correct verdict."""
     zone, _settings, temperature = _temp_drop_zone(session, "meldeluecke-zone")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     start = EMPFANGEN_AM - timedelta(minutes=3 * _DROP_WINDOW_MINUTES)
     _add_reading(session, device_id, temperature.id, Decimal("22.0"), start)
     _add_reading(
@@ -827,7 +827,7 @@ def test_virtual_window_delays_the_heating_effect_and_keeps_exemptions(
             zone_id=zone.id, device_id=actuator.id, device_role_id=role(session, "actuator").id,
             thermostat_mode=thermostat_mode,
         ))
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     _add_drop(session, device_id, temperature.id, opened_at, Decimal("20"))
 
     for minute in (0, 59, 60):
@@ -865,7 +865,7 @@ def test_virtual_window_requires_a_usable_room_temperature(
     settings.window_alarm_open_minutes = 5
     outdoor = create_device(session, "aussenfuehler-fenster-fuehlerausfall")
     settings.outdoor_temperature_source_device_id = outdoor.id
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     low = Decimal("20")
     _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, low)
 
@@ -900,7 +900,7 @@ def test_only_a_participating_sensor_with_confirmed_recovery_can_close_the_windo
 ) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "fenster-erholung")
     opened_at = EMPFANGEN_AM
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     other = create_device(session, "nicht-abgekuehlter-fuehler")
     _attach(session, zone, other, order=1)
     _add_drop(session, device_id, temperature.id, opened_at, Decimal("20"))
@@ -933,7 +933,7 @@ def test_recovered_virtual_contact_ignores_the_old_drop_over_the_full_history(
     session: Session, high_outlier: bool,
 ) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "fenster-kein-flattern")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     other = create_device(session, "stabiler-fuehler")
     _attach(session, zone, other, order=1)
     _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("18"))
@@ -974,7 +974,7 @@ def test_new_drop_can_reopen_a_virtual_contact_shortly_after_recovery(
 ) -> None:
     zone, settings, temperature = _temp_drop_zone(session, "fenster-erneutes-lueften")
     settings.window_temp_drop_heating_off_minutes = 15
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     other = create_device(session, "zweiter-fuehler")
     _attach(session, zone, other, order=1)
     _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("18"))
@@ -1012,7 +1012,7 @@ def test_virtual_contact_recovery_clock_follows_the_detection_configuration(
     session: Session, change: str,
 ) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "fenster-erholung-konfiguration")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("18"))
     advance_zone_state(session, EMPFANGEN_AM)
     closed_at = EMPFANGEN_AM + timedelta(minutes=3)
@@ -1045,7 +1045,7 @@ def test_single_low_outlier_cannot_fake_recovery_of_an_uninvolved_sensor(
     session: Session,
 ) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "fenster-ausreisser")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     other = create_device(session, "fuehler-mit-ausreisser")
     _attach(session, zone, other, order=1)
     _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("20"))
@@ -1067,7 +1067,7 @@ def test_maximum_duration_closes_even_after_a_restart_and_starts_silence(
     zone, settings, temperature = _temp_drop_zone(session, "fenster-hoechstdauer")
     settings.window_temp_drop_max_suspected_minutes = 60
     settings.window_temp_drop_silence_minutes = 15
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     opened_at = EMPFANGEN_AM
     _add_drop(session, device_id, temperature.id, opened_at, Decimal("20"))
     advance_zone_state(session, opened_at)
@@ -1105,7 +1105,7 @@ def test_a_real_window_contact_governs_exclusively_even_when_it_reads_unknown(
     temperature guess must not step in during that outage, however steep the
     zone's own recent temperature drop looks."""
     zone, _settings, temperature = _temp_drop_zone(session, "kontakt-und-temperatur-zone")
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     _add_drop(
         session,
         device_id,
@@ -1163,7 +1163,7 @@ def test_the_switch_off_never_opens_the_window_from_temperature_alone(
 ) -> None:
     zone, _settings, temperature = _temp_drop_zone(session, "schalter-aus-zone")
     zone.window_temp_drop_detection_enabled = False
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     _add_drop(
         session,
         device_id,
@@ -1186,7 +1186,7 @@ def test_the_cold_window_alarm_counts_from_the_heating_effect(session: Session) 
     setting_row.window_alarm_outdoor_threshold_c = Decimal("5.0")
     outdoor_device = create_device(session, "aussenfuehler-temp-erkennung")
     setting_row.outdoor_temperature_source_device_id = outdoor_device.id
-    device_id = zone_sensor_device_ids(session, zone.id)[0]
+    device_id = source_device_ids(session, zone)[0]
     _add_drop(session, device_id, temperature.id, EMPFANGEN_AM, Decimal("20"))
 
     for minute, effective, alarm in ((0, False, False), (59, False, False),
