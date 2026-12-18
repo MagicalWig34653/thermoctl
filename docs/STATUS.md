@@ -5,6 +5,10 @@ Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **UX-Befund F1 behoben (Karte 0995CCA7):** Im Notbetrieb zeigt das Wandtablett (Kacheln, Raumdialog, Tafel) „—“
   und „Kein aktueller Wert“ statt der alten Temperatur. Browsertest `browser_tests/test_kiosk_notbetrieb.py` (nur
   lokal).
+- **Übersicht am Telefon umsortierbar (Karte BED736B4):** Im Anpassen-Modus Liste „Reihenfolge der Abschnitte“
+  mit Auf/Ab neben „Speichern“ (unter 768 px; darüber wie bisher an den Überschriften). Standard-Reihenfolge
+  unverändert. Offen: Eine gespeicherte Anordnung nimmt neue Räume nicht von selbst auf. Browsertest
+  `browser_tests/test_dashboard_order.py` (nur lokal).
 - **Meross-Konto in der Oberfläche (Karte 53DB05D4):** unter „Verbindungen“, Passwort nur schreibbar, Umgebung nur
   Startwert, gilt ohne Neustart. Migration `d3a9f1c7b5e2` (noch nicht freigegeben). Nur gegen eine Attrappe der
   Meross-Wolke geprüft, nicht am echten Konto.
