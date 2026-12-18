@@ -11,6 +11,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+- **Übersicht am Telefon umsortieren:** Im Anpassen-Modus steht die Reihenfolge der Abschnitte als
+  kurze Liste mit Pfeilen neben „Speichern“; bisher lagen die Pfeile nur an den Überschriften,
+  mehrere Bildschirme weit unten.
 - **Meross-Konto in der Oberfläche:** E-Mail, Passwort und Adresse unter „System & Betrieb → Verbindungen“
   setzen, ändern und löschen; das Passwort wird nie angezeigt. Ein geändertes Konto gilt ohne Neustart. Die
   Variablen `THERMOCTL_MEROSS_*` sind nur noch der Startwert. Neue Migration `d3a9f1c7b5e2` (drei Spalten).

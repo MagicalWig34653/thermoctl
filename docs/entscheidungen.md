@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-18 · Übersicht am Telefon: Reihenfolge als Liste im Anpassen-Modus (Karte BED736B4)
+
+Entscheidung: Unter 768 px zeigt die Anpassen-Leiste die Abschnitte als Liste mit Auf/Ab; die Pfeile an den
+Überschriften entfallen dort (Ziehen am Griff bleibt). Darüber unverändert. Gleicher Entwurf, gleiches Speichern,
+kein neuer Endpunkt. Die Standard-Reihenfolge bleibt, wie sie ist: Lino hat „anpassbar“ gewählt, nicht „Räume zuerst“.
+Offen: Jede gespeicherte Anordnung nimmt neue Räume nicht mehr von selbst auf, auch eine nur umsortierte.
+Grund: Das Umsortieren gab es schon, „Deine Räume“ lag am Telefon aber rund 3 000 px tief und „Speichern“ oben.
+
 ## 2026-12-18 · Meross-Konto wie die Adresse der Meldungen (Karte 53DB05D4)
 
 Entscheidung: `setting.meross_api_base/_email/_password`, Umgebung nur Startwert (NULL = nie gesetzt, leer = gelöscht),
