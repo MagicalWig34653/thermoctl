@@ -1,20 +1,24 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-17. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Freigabe 0.37.0 (Karte 98A15E56):** Version 0.37.0 in `thermoctl/__init__.py` und `pyproject.toml`,
+  CHANGELOG-Abschnitt, leere Markierungsmigration `8d5ea2859b7d`. Ein erster Tag `v0.37.0` ohne diese Schritte wurde vom
+  Freigabe-Wächter angehalten und samt Release zurückgenommen. Nach dem Tag: `ROLLBACK_BASE_REVISION` auf `8d5ea2859b7d`,
+  danach das Add-on.
 - **Aufgeräumt (Karten 51DD9C34, 6E1CCA8A):** eine Löschschleife in der Aufbewahrung, die kopierten Helfer der
   Web-Adapter (Rechte-Absage, `audit.read`-Bereich, Dezimaltext) je einmal in `web/ui_api_rooms.py`. Verhalten
   unverändert.
-- **Verbindungspool ist fest (Karte 040B6304), unveröffentlicht:** Die vier `THERMOCTL_DB_POOL_*`/`_MAX_OVERFLOW`
+- **Verbindungspool ist fest (Karte 040B6304):** Die vier `THERMOCTL_DB_POOL_*`/`_MAX_OVERFLOW`
   sind entfernt, die Werte stehen in `db/engine.py::POOL_OPTIONS`. Die übrigen geprüften Namen bleiben Variablen
   (Begründung in `docs/entscheidungen.md`).
-- **Zwei Darstellungsfehler behoben (Karten 1FDA35D0, 1046F5F6), unveröffentlicht:** Pfeile in „Heute relevant“
+- **Zwei Darstellungsfehler behoben (Karten 1FDA35D0, 1046F5F6):** Pfeile in „Heute relevant“
   bleiben in der Kachel, lange Zeilen werden gekürzt; Relaisverschleiß zeigt unter 1024 px je Gerät eine Karte mit
   allen Werten statt der abgeschnittenen Tabelle. Nachgezogen aus der Abnahme: Der Verschleiß zeigt beim Laden
   Platzhalter in Form der Karten bzw. der Tabelle (`LoadingState`, neue Variante `table`),
   gekürzte Einträge in „Heute relevant“ tragen den vollen Text als Titel, die Spalte „% der
   Lebensdauer je Jahr“ bricht nur noch zweizeilig um. Browsertest `browser_tests/test_ux_kachel_verschleiss.py` (nur lokal).
-- **UX-Befunde F2 bis F8 behoben (Karten C7EDD632, 20BA19AC), unveröffentlicht:** Versandfehler deutsch mit nächstem
+- **UX-Befunde F2 bis F8 behoben (Karten C7EDD632, 20BA19AC):** Versandfehler deutsch mit nächstem
   Schritt (`integrations/notification.py::_reason`, Technik nur im Protokoll; ein vorher gespeicherter englischer Text
   bleibt bis zum nächsten Versuch), Rückfrage bei „Token entfernen“, überall „Adresse“ (nicht „Empfänger“/„Webhook“); am Handy
   Datenfluss zuerst als Liste, Verlaufserklärung eingeklappt, Urlaubs-Hinweis klein, Leerzeichen vor „·“

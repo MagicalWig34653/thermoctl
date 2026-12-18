@@ -9,16 +9,27 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
-## Unveröffentlicht
+## 0.37.0 — 2026-12-18
 
-- **Verbindungspool fest eingestellt:** `THERMOCTL_DB_POOL_SIZE`, `_MAX_OVERFLOW`, `_POOL_TIMEOUT` und `_POOL_RECYCLE`
-  gibt es nicht mehr; es gelten die bisherigen Vorgaben (10, 20, 30 s, 1800 s). Wer eine davon gesetzt hat: Sie wird
-  ohne Fehlermeldung ignoriert und kann aus `.env` bzw. dem `env`-Feld des Add-ons weg.
+**Beim Upgrade:** Die vier Variablen `THERMOCTL_DB_POOL_SIZE`, `_MAX_OVERFLOW`, `_POOL_TIMEOUT` und `_POOL_RECYCLE`
+können aus `.env` bzw. dem `env`-Feld des Add-ons weg (siehe unten). Sonst ist nichts zu tun. Eine leere
+Markierungsmigration (`8d5ea2859b7d`) kennzeichnet diese Freigabe; am Schema ändert sich nichts.
+
+- **Verschleiß:** Beim Laden stehen Platzhalter in der Form der Karten bzw. der Tabelle; gekürzte Einträge in „Heute
+  relevant“ zeigen den vollen Text beim Darüberfahren, und die Pfeile bleiben in der Kachel.
+- **Relaisverschleiß am Handy:** Unter 1024 px steht je Gerät eine Karte mit allen Werten statt der abgeschnittenen
+  Tabelle.
 - **Meldungen:** Schlägt die Testmeldung oder ein Versand fehl, steht der Grund auf Deutsch mit nächstem Schritt da
   (der technische Text steht im Protokoll). „Token entfernen“ fragt vorher nach. Wohin die Meldungen gehen,
   heißt überall „Adresse“ (statt „Empfänger“ und „Webhook“).
 - **Am Handy:** Der Datenfluss beginnt mit der Liste, die Erklärung im Verlauf ist eingeklappt, „Urlaub geplant“ ist
   so klein wie am Desktop. In Listen fehlt das Leerzeichen vor dem Punkt nicht mehr.
+- **Verbindungspool fest eingestellt:** Die vier `THERMOCTL_DB_POOL_*`-Variablen gibt es nicht mehr; es gelten die
+  bisherigen Vorgaben (10, 20, 30 s, 1800 s). Wer eine davon gesetzt hat: Sie wird ohne Fehlermeldung ignoriert.
+- **Aufgeräumt und Abhängigkeiten:** Eine Löschschleife in der Aufbewahrung und je eine Stelle für die Helfer der
+  Oberfläche, Verhalten unverändert. Vite 8.4.4 (nur Bau der Oberfläche).
+
+---
 
 ## 0.36.0 — 2026-12-17
 
