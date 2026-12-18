@@ -265,6 +265,7 @@
 
   async function startEdit() {
     if (!dash.enter()) return;
+    confirm = null; // keine Rückfrage vom letzten Mal
     announcement = 'Anpassungsmodus. Kacheln lassen sich ziehen oder mit den Pfeiltasten am Griff verschieben.';
     await tick();
     barEl?.focus();
@@ -373,7 +374,7 @@
         </div>
         <!-- Direkt unter den Knöpfen und beim Erscheinen ins Bild geholt: am Handy stehen sie sonst
              unter dem Bildrand, und „Abbrechen“ oder „Speichern“ wirken tot. -->
-        <div class="scroll-mt-20 scroll-mb-4" bind:this={messagesEl}>
+        <div class="max-md:scroll-mt-20 scroll-mb-4" bind:this={messagesEl}>
           {#if confirm === 'cancel'}
             <div class="mt-2"><Notice tone="warn">
               Nicht gespeicherte Änderungen verwerfen?

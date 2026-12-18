@@ -193,3 +193,19 @@ def test_phone_list_says_that_the_order_counts_everywhere(
     listing = order.bounding_box()
     assert hint is not None and listing is not None and hint["y"] < listing["y"], (hint, listing)
     page.close()
+
+
+def test_discarding_after_a_conflict_leaves_no_old_question(
+    browser: Browser, live_server: LiveServer
+) -> None:
+    page = _login(browser, live_server, PHONE, "light")
+    _move_rooms_up(page)
+    page.route("**/ui-api/dashboard", lambda route: route.fulfill(status=409, json={})
+               if route.request.method == "PUT" else route.continue_())
+    page.get_by_test_id("save").tap()
+    page.get_by_test_id("cancel").tap()
+    page.get_by_test_id("conflict-discard").tap()
+    page.get_by_test_id("edit-layout").tap()
+    expect(page.get_by_test_id("edit-bar")).to_be_visible()
+    expect(page.get_by_test_id("confirm-cancel")).to_have_count(0)
+    page.close()
