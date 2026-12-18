@@ -88,7 +88,7 @@ successful sign-in from either side is visible to the other.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from thermoctl.config import Settings
@@ -148,6 +148,33 @@ class MerossSessionCache:
     # its own `info` text, never the account's email or password (principle 2).
     # Cleared by `record_success()`.
     last_rejection: str | None = None
+    # Das Konto (Adresse, E-Mail, Passwort), zu dem alles oben gehört -- `adopt_account`.
+    account: tuple[str, str | None, str | None] | None = field(default=None, repr=False)
+
+
+def account_of(settings: Settings) -> tuple[str, str | None, str | None]:
+    password = settings.meross_password
+    return (
+        settings.meross_api_base,
+        settings.meross_email,
+        password.get_secret_value() if password else None,
+    )
+
+
+def adopt_account(cache: MerossSessionCache, settings: Settings) -> None:
+    """Verwirft Sitzung und Wartezeit, sobald ein anderes Konto gilt.
+
+    Beide Anmelder rufen das zuerst: Eine Sitzung des alten Kontos gälte sonst noch
+    `SESSION_TTL` lang, und seine Ablehnung hielte das neue auf.
+    """
+    account = account_of(settings)
+    if cache.account is not None and cache.account != account:
+        cache.connection = None
+        cache.http_session = None
+        cache.expires_at = None
+        cache.invalid = False
+        record_success(cache)
+    cache.account = account
 
 
 def invalidate(cache: MerossSessionCache) -> None:
@@ -243,6 +270,7 @@ async def ensure_transport(
     `UrllibJsonTransport`, 20 seconds). `None` means no attempt should be made this
     cycle: no account is configured, or the cloud refused the sign-in.
     """
+    adopt_account(cache, settings)
     # Written as an explicit narrowing check, not `meross_credentials_configured(settings)`:
     # mypy cannot follow a boolean helper's implication that both fields below are
     # set, and `sign_in` needs both narrowed to `str`, not `str | None` (the same

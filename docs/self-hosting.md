@@ -652,6 +652,18 @@ Unter `/docs` liegt eine Swagger-Oberfläche: jeder Weg der REST-Schnittstelle z
 Anklicken, mit **Authorize** oben rechts für das API-Token. Sie kommt vollständig aus dem
 Dienst selbst und funktioniert deshalb auch ohne Internetzugang.
 
+## Meross-Konto
+
+**Einrichten unter „System & Betrieb → Verbindungen“, Karte „Meross-Konto“** (Recht
+`setting.manage`): E-Mail und Passwort speichern, danach werden die Steckdosen abgeglichen.
+Die Adresse der Meross-Wolke (`https://iotx-eu.meross.com`) nur ändern, wenn das Konto in
+einer anderen Region liegt; dann muss das Passwort neu eingegeben werden. Das Passwort wird
+nie wieder angezeigt. Es liegt in der Datenbank -- ein Datenbank-Backup enthält es.
+
+`THERMOCTL_MEROSS_EMAIL`, `_PASSWORD` und `_API_BASE` (Add-on: `meross_email`,
+`meross_password`) sind nur noch der **Startwert**: Sie gelten, bis in der Oberfläche etwas
+gespeichert oder gelöscht wurde.
+
 ## 10. Benachrichtigungen
 
 Fällt ein Sensor aus, ist die Zigbee2MQTT-Brücke nicht mehr erreichbar, oder scheitert ein

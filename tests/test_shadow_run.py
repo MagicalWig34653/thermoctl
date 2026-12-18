@@ -2738,7 +2738,8 @@ async def test_the_shadow_loop_commits_before_a_slow_meross_reconciliation_retur
     # suspends, so nothing scheduled via `create_task` inside the loop got to run
     # before this point) -- proof that the detached reconciliation really was started,
     # not merely never reached.
-    await real_sleep(0)
+    # Der Abgleich liest zuerst das Konto aus der Datenbank, also mehr als ein Umlauf.
+    await asyncio.wait_for(entered.wait(), 5)
     assert entered.is_set()
 
     # Cleanup: release the transport and let the still-running detached task finish

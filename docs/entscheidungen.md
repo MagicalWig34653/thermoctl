@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-18 · Meross-Konto wie die Adresse der Meldungen (Karte 53DB05D4)
+
+Entscheidung: `setting.meross_api_base/_email/_password`, Umgebung nur Startwert (NULL = nie gesetzt, leer = gelöscht),
+einzige Lesestelle `domain/meross_account.with_account`, Passwort nur schreibbar, im Klartext in der Datenbank wie der
+Token. Eingabe auf „Verbindungen“. Eine neue Adresse verlangt das Passwort neu; sie muss `https` sein (Klartext nur
+zum eigenen Rechner). Sitzung und Wartezeit werden verworfen, sobald ein anderes Konto gilt
+(`meross_session.adopt_account`); die Schleife gleicht dann sofort ab, ohne laufende Schleife stößt das Speichern es an.
+Ersetzt den Stand „Meross-Zugang nur Umgebung“.
+Grund: Ein Weg wie bei den Meldungen; das alte Passwort darf nie an eine neue Gegenstelle gehen.
+
 ## 2026-12-18 · Regel- und Notfallweg: vier Kopien auf je eine Domänenstelle (Karte 06F23FFE)
 
 Entscheidung: `domain.schedule.running_override` (statt `shadow_run._effective_override`),

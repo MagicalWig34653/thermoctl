@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Meross-Konto in der Oberfläche (Karte 53DB05D4):** unter „Verbindungen“, Passwort nur schreibbar, Umgebung nur
+  Startwert, gilt ohne Neustart. Migration `d3a9f1c7b5e2` (noch nicht freigegeben). Nur gegen eine Attrappe der
+  Meross-Wolke geprüft, nicht am echten Konto.
 - **Version 0.37.0 ist veröffentlicht (2026-12-18, Karte 98A15E56); die Rückfallbasis ist nachgezogen:**
   `ROLLBACK_BASE_REVISION` = `8d5ea2859b7d` (Head von `v0.37.0`). Das Add-on steht auf 0.37.0
   (PR #7 im Add-on-Repository, von Hand: Im Hauptrepository fehlt das Secret `ADDON_TOKEN`, „Add-on mitziehen“
@@ -43,7 +46,7 @@ Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Am echten Sonoff-Display noch nicht geprüft. Migration `e1b7c93a5d20` (eine Spalte).
 - **Empfänger der Meldungen in der Oberfläche (Karte 2EDD88FC):** Adresse und Token unter „Meldungen“, nur
   schreibbar; die Umgebungsvariablen sind Startwert, und die Seite sagt, ob er noch gilt. Das Add-on-Repository
-  beschreibt das bereits (PR #4, „ab der Version nach 0.34.0“). Meross-Zugang weiterhin nur Umgebung.
+  beschreibt das bereits (PR #4, „ab der Version nach 0.34.0“).
 - **Toter Frontend-Code entfernt (Karte A8AB08B8):** Raumsuche und -filter hatten seit dem Dashboard keine
   Oberfläche und sind gelöscht, ebenso Exporte ohne Aufrufer. Keine sichtbare Änderung; Begründung in
   `docs/entscheidungen.md`.

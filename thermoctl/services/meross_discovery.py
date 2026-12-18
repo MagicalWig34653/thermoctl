@@ -48,6 +48,7 @@ from thermoctl.integrations.meross import (
 )
 from thermoctl.services.meross_session import (
     MerossSessionCache,
+    adopt_account,
     backoff_active,
     invalidate,
     record_login,
@@ -178,6 +179,7 @@ async def fetch_devices(
     for why reusing its HTTP session, not just sharing its backoff, is what matters
     here.
     """
+    adopt_account(cache, settings)
     # Written as an explicit narrowing check, not `meross_credentials_configured(settings)`:
     # mypy cannot follow a boolean helper's implication that both fields below are set,
     # and `sign_in` needs both narrowed to `str`, not `str | None`.

@@ -1,0 +1,286 @@
+"""Meross-Konto (Adresse, E-Mail, Passwort) aus der Oberfläche (Karte 53DB05D4).
+
+Die Wolke ist eine Attrappe des `JsonTransport`; alles davor ist der echte Weg.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hashlib
+import json
+from base64 import b64decode
+from collections.abc import Callable, Mapping
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from tests.helpers import create_settings, source
+from tests.test_ui_api_operations import _call, _fehler
+from thermoctl.config import Settings, get_settings
+from thermoctl.db.base import utcnow
+from thermoctl.db.models.device import Device
+from thermoctl.db.models.lookup import Integration
+from thermoctl.db.models.operations import AuditEvent, Setting
+from thermoctl.domain.meross_account import with_account
+from thermoctl.services import shadow_loop
+from thermoctl.services.meross_refresh import _run_detached_meross_refresh
+from thermoctl.services.meross_session import MerossSessionCache, ensure_transport
+
+Als = Callable[[list[tuple[str, int | None]]], TestClient]
+
+RECHTE: list[tuple[str, int | None]] = [("setting.manage", None), ("zone.read", None)]
+ROUTE = "/ui-api/settings/meross"
+STANDARD = "https://iotx-eu.meross.com"
+NEU = {"email": "neu@example.org", "password": "geheim-passwort-1"}
+
+
+class Wolke:
+    """Merkt sich, wohin mit welchem Konto angemeldet wurde."""
+
+    def __init__(self) -> None:
+        self.logins: list[tuple[str, str, str]] = []
+
+    async def post_json(
+        self, url: str, body: Mapping[str, object], headers: Mapping[str, str]
+    ) -> Mapping[str, object]:
+        if url.endswith("/signIn"):
+            sent = json.loads(b64decode(str(body["params"])))
+            self.logins.append((url.split("/v1/")[0], sent["email"], sent["password"]))
+            return {"apiStatus": 0, "data": {"token": "t", "key": "k", "userid": "1",
+                                             "mqttDomain": "mqtt-eu.meross.com"}}
+        return {"apiStatus": 0, "data": [{"uuid": "u1", "devName": "Steckdose Bad"}]}
+
+
+def _md5(text: str) -> str:
+    return hashlib.md5(text.encode()).hexdigest()  # noqa: S324
+
+
+@pytest.fixture(autouse=True)
+def ohne_umgebung(monkeypatch: pytest.MonkeyPatch) -> Any:
+    for name in ("EMAIL", "PASSWORD", "API_BASE"):
+        monkeypatch.delenv(f"THERMOCTL_MEROSS_{name}", raising=False)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def anlage(session: Session) -> None:
+    source(session, "web")
+    create_settings(session)
+    session.add(Integration(code="meross", label="Meross"))
+    session.commit()
+
+
+def _effektiv(session: Session) -> Settings:
+    session.expire_all()
+    return with_account(session, get_settings())
+
+
+@pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
+def test_without_the_right_nothing_works(
+    client_als: Als, session: Session, anlage: None, method: str
+) -> None:
+    client = client_als([("zone.read", None)])
+
+    response = _call(client, method, ROUTE, NEU if method == "PUT" else None)
+
+    assert response.status_code == 403, response.text
+    assert _effektiv(session).meross_email is None
+
+
+def test_saved_account_reaches_the_reconciliation_and_no_password_comes_back(
+    client_als: Als, session: Session, anlage: None
+) -> None:
+    client = client_als(RECHTE)
+    wolke = Wolke()
+    client.app.state.session_factory = sessionmaker(session.get_bind())  # type: ignore[attr-defined]
+    client.app.state.meross_transport = wolke  # type: ignore[attr-defined]
+    client.app.state.meross_session_cache = MerossSessionCache()  # type: ignore[attr-defined]
+
+    saved = _call(client, "PUT", ROUTE, NEU)
+    assert saved.status_code == 200, saved.text
+    assert saved.json() == {
+        "email": "neu@example.org",
+        "api_base": STANDARD,
+        "password_configured": True,
+        "source": None,
+    }
+    asyncio.run(_run_detached_meross_refresh(client.app, utcnow()))  # type: ignore[arg-type]
+
+    assert wolke.logins[-1] == (STANDARD, "neu@example.org", _md5("geheim-passwort-1"))
+    session.expire_all()
+    assert [d.display_name for d in session.scalars(select(Device))] == ["Steckdose Bad"]
+    antworten = [
+        saved,
+        client.get(ROUTE),
+        client.get("/ui-api/settings"),
+        client.get("/ui-api/interfaces"),
+    ]
+    assert all(a.status_code == 200 for a in antworten)
+    audit = session.scalars(select(AuditEvent)).all()
+    protokoll = " ".join(f"{e.action} {e.summary} {e.detail}" for e in audit)
+    assert "Meross-Konto gespeichert" in protokoll
+    for text in [*(a.text for a in antworten), protokoll]:
+        assert "geheim-passwort" not in text
+        assert _md5("geheim-passwort-1") not in text
+    meross = next(
+        i for i in antworten[-1].json()["interfaces"] if i["key"] == "meross"
+    )
+    assert [(d["name"], d["value"], d["source"]) for d in meross["details"]] == [
+        ("Konto", "neu@example.org", "Datenbank"),
+        ("Passwort", "hinterlegt", "Datenbank"),
+        ("Adresse", STANDARD, "Standard"),
+    ]
+
+
+def test_a_changed_account_drops_the_cached_session_and_backoff(anlage: None) -> None:
+    cache = MerossSessionCache()
+    wolke = Wolke()
+    now = utcnow()
+    alt = Settings(meross_email="a@example.org", meross_password="eins")  # type: ignore[arg-type]
+    neu = Settings(meross_email="a@example.org", meross_password="zwei")  # type: ignore[arg-type]
+
+    async def lauf() -> None:
+        assert await ensure_transport(alt, wolke, cache, now) is not None
+        assert await ensure_transport(alt, wolke, cache, now) is not None
+        assert len(wolke.logins) == 1
+        cache.retry_after = now + timedelta(minutes=30)
+        assert await ensure_transport(neu, wolke, cache, now) is not None
+
+    asyncio.run(lauf())
+    assert [password for _, _, password in wolke.logins] == [_md5("eins"), _md5("zwei")]
+
+
+def test_change_delete_and_environment_as_start_value(
+    client_als: Als, session: Session, anlage: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("THERMOCTL_MEROSS_EMAIL", "env@example.org")
+    monkeypatch.setenv("THERMOCTL_MEROSS_PASSWORD", "env-passwort")
+    get_settings.cache_clear()
+    client = client_als(RECHTE)
+    assert client.get(ROUTE).json()["source"] == "umgebung"
+
+    # nur das Passwort, dann nur die E-Mail: der Rest bleibt
+    _call(client, "PUT", ROUTE, {"password": "neu"})
+    changed = _call(client, "PUT", ROUTE, {"email": "zwei@example.org"}).json()
+    assert changed["source"] == "oberflaeche"
+    effektiv = _effektiv(session)
+    assert effektiv.meross_email == "zwei@example.org"
+    assert effektiv.meross_password is not None
+    assert effektiv.meross_password.get_secret_value() == "neu"
+
+    other = {"api_base": "https://iotx-us.meross.com", "password": "us"}
+    assert _call(client, "PUT", ROUTE, other).status_code == 200
+    assert _effektiv(session).meross_api_base == "https://iotx-us.meross.com"
+
+    deleted = _call(client, "DELETE", ROUTE)
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json() == {
+        "email": None,
+        "api_base": STANDARD,
+        "password_configured": False,
+        "source": "oberflaeche",
+    }
+    # Gelöscht bleibt gelöscht, auch wenn der Server noch eine Vorgabe hat.
+    effektiv = _effektiv(session)
+    assert effektiv.meross_email is None and effektiv.meross_password is None
+
+
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        ({}, "email"),
+        ({"email": "kein-at", "password": "x"}, "email"),
+        ({"email": "a@example.org"}, "password"),
+        ({"password": "x"}, "email"),
+        ({"email": "a@example.org", "password": ""}, "password"),
+        ({**NEU, "api_base": "http://iotx-eu.meross.com"}, "api_base"),
+        ({**NEU, "api_base": "https://user:geheim@meross.com"}, "api_base"),
+        ({**NEU, "api_base": "meross.com"}, "api_base"),
+    ],
+)
+def test_invalid_input_is_rejected_without_quoting_it(
+    client_als: Als, session: Session, anlage: None, body: dict[str, str], field: str
+) -> None:
+    response = _call(client_als(RECHTE), "PUT", ROUTE, body)
+
+    _fehler(response, 422, "validation", field)
+    assert "geheim" not in response.text
+    assert _effektiv(session).meross_email is None
+
+
+def test_the_password_never_follows_to_a_new_address(
+    client_als: Als, session: Session, anlage: None
+) -> None:
+    client = client_als(RECHTE)
+    _call(client, "PUT", ROUTE, NEU)
+
+    response = _call(client, "PUT", ROUTE, {"api_base": "https://anderswo.example.org"})
+
+    _fehler(response, 422, "validation", "password")
+    assert _effektiv(session).meross_api_base == STANDARD
+
+
+def test_the_running_loop_reconciles_right_after_a_change(
+    client_als: Als, session: Session, anlage: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = client_als(RECHTE)
+    app = client.app
+    app.state.session_factory = sessionmaker(session.get_bind())  # type: ignore[attr-defined]
+    app.state.meross_transport = Wolke()  # type: ignore[attr-defined]
+    app.state.meross_session_cache = MerossSessionCache()  # type: ignore[attr-defined]
+    accounts: list[str | None] = []
+    monkeypatch.setattr(
+        shadow_loop,
+        "_start_meross_refresh",
+        lambda app, now: accounts.append(_effektiv(session).meross_email),
+    )
+
+    async def interval(_factory: object) -> float:
+        return 0.01
+
+    monkeypatch.setattr(shadow_loop, "_shadow_interval_s", interval)
+
+    async def bis(anzahl: int) -> None:
+        for _ in range(500):
+            if len(accounts) >= anzahl:
+                return
+            await asyncio.sleep(0.01)
+        raise AssertionError(f"nur {accounts}")
+
+    async def lauf() -> None:
+        task = asyncio.create_task(shadow_loop._shadow_loop(app))  # type: ignore[arg-type]
+        try:
+            await bis(1)  # der erste Durchlauf gleicht immer ab
+            await asyncio.sleep(0.1)
+            assert len(accounts) == 1
+            row = session.get(Setting, 1)
+            assert row is not None
+            row.meross_email, row.meross_password = "neu@example.org", "x"
+            session.commit()
+            await bis(2)
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    asyncio.run(lauf())
+    assert accounts == [None, "neu@example.org"]
+
+
+def test_an_account_from_the_interface_starts_the_loop_after_a_restart(
+    session: Session, anlage: None
+) -> None:
+    row = session.get(Setting, 1)
+    assert row is not None
+    row.meross_email, row.meross_password = "neu@example.org", "x"
+    session.commit()
+
+    assert not shadow_loop._shadow_loop_needed(get_settings())
+    assert shadow_loop._shadow_loop_needed(_effektiv(session))

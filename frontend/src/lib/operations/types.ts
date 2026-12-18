@@ -297,6 +297,20 @@ export interface Notifications {
   recipient_source: 'umgebung' | 'oberflaeche' | null;
 }
 
+export interface MerossAccount {
+  email: string | null;
+  api_base: string;
+  password_configured: boolean;
+  /** Wie `Notifications.recipient_source`. */
+  source: 'umgebung' | 'oberflaeche' | null;
+}
+
+export interface MerossAccountBody {
+  email?: string;
+  password?: string;
+  api_base?: string;
+}
+
 export type NotificationKey =
   | 'sensor_faults'
   | 'bridge_faults'

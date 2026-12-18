@@ -7,6 +7,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
+from functools import partial
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request, Response
@@ -89,6 +90,7 @@ from thermoctl.services.fault_dispatch import (
 )
 from thermoctl.services.gateway_health import GatewayHealth
 from thermoctl.services.ingest import process_message, reporting_device_id
+from thermoctl.services.meross_refresh import effective_settings
 from thermoctl.services.meross_session import MerossSessionCache
 from thermoctl.services.publishing import (
     PublicationState,
@@ -564,7 +566,12 @@ async def _background_lifespan(
         settings.mqtt_enabled or settings.z2m_external_host is not None
     ):
         background_tasks.append(asyncio.create_task(scan_for_fleet(app, settings)))
-    if _shadow_loop_needed(settings):
+    # Mit dem Konto aus der Oberfläche: Auch allein danach muss die Schleife laufen.
+    loop_needed = _shadow_loop_needed(
+        await run_sql(partial(effective_settings, app.state.session_factory, settings))
+    )
+    app.state.shadow_loop_running = loop_needed
+    if loop_needed:
         background_tasks.append(asyncio.create_task(_shadow_loop(app)))
     if settings.loop_monitor_enabled:
         background_tasks.append(asyncio.create_task(monitor_loop_lag(app.state.engine)))
@@ -591,7 +598,7 @@ async def _background_lifespan(
         for task in detached:
             task.cancel()
         await asyncio.gather(*detached, return_exceptions=True)
-        if _shadow_loop_needed(settings):
+        if loop_needed:
             # A graceful shutdown releases the claim immediately instead of
             # leaving a standby to sit out the full takeover timeout for no
             # reason -- the departing instance already knows it is leaving,
