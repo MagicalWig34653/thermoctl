@@ -404,7 +404,7 @@ export function modeSetpointChanges(
 
 /** Meldet der Fühler nichts mehr, gilt für Sensor-Karte und Regelentscheidung dieselbe Aussage wie
  *  im Notbetrieb-Hinweis: Der Gerätestatus „In Ordnung“ allein darf ihm nicht widersprechen. */
-function inEmergency(room: Room): boolean {
+function inEmergency(room: { emergency?: { stage: string } | null }): boolean {
   return room.emergency?.stage === 'notbetrieb';
 }
 
@@ -416,7 +416,7 @@ const STAGE_SENSOR_TEXT: Record<string, string> = {
 
 /** Ist-Wert für die große Anzeige: Im Notbetrieb gibt es keinen aktuellen (der letzte gehört nicht
  *  als Zahl neben „Meldet keinen Wert“). Ersatzquelle und Rückkehrprüfung messen weiter. */
-export function istOf(room: Room): string | null {
+export function istOf(room: Pick<Room, 'temperature_c'> & { emergency?: { stage: string } | null }): string | null {
   return inEmergency(room) ? null : room.temperature_c;
 }
 

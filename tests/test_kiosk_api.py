@@ -268,7 +268,10 @@ def test_a_failing_sensor_and_an_emergency_banner_are_reported(
     assert room["sensor"] == {"code": "stale", "label": "stale"}
     # Die Stufe als kurzes Wort für die Kachel der Übersicht (Karte A9957BC1).
     assert room["emergency"] == {
-        "stage_label": "Notbetrieb", "headline": "Notbetrieb aktiv", "detail": "Ersatz läuft.",
+        "stage": "notbetrieb",
+        "stage_label": "Notbetrieb",
+        "headline": "Notbetrieb aktiv",
+        "detail": "Ersatz läuft.",
     }
     assert room["window_open"] is False
 

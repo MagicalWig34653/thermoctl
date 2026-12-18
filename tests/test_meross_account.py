@@ -245,35 +245,44 @@ def test_the_running_loop_reconciles_right_after_a_change(
         lambda app, now: accounts.append(_effektiv(session).meross_email),
     )
 
+    calls = 0
+    seen_before_change: list[str | None] = []
+
     async def interval(_factory: object) -> float:
-        return 0.01
-
-    monkeypatch.setattr(shadow_loop, "_shadow_interval_s", interval)
-
-    async def bis(anzahl: int) -> None:
-        for _ in range(500):
-            if len(accounts) >= anzahl:
-                return
-            await asyncio.sleep(0.01)
-        raise AssertionError(f"nur {accounts}")
-
-    async def lauf() -> None:
-        task = asyncio.create_task(shadow_loop._shadow_loop(app))  # type: ignore[arg-type]
-        try:
-            await bis(1)  # der erste Durchlauf gleicht immer ab
-            await asyncio.sleep(0.1)
-            assert len(accounts) == 1
+        # Called at the start of a pass, when the loop has no database work in
+        # flight. Test and loop share one connection, so writing at any other
+        # moment races the worker thread (on MariaDB: a lost pass, InterfaceError).
+        nonlocal calls
+        calls += 1
+        if calls == 5:
+            seen_before_change.extend(accounts)
             row = session.get(Setting, 1)
             assert row is not None
             row.meross_email, row.meross_password = "neu@example.org", "x"
             session.commit()
-            await bis(2)
+        return 0.01
+
+    monkeypatch.setattr(shadow_loop, "_shadow_interval_s", interval)
+
+    async def wait_for_accounts(count: int) -> None:
+        for _ in range(500):
+            if len(accounts) >= count:
+                return
+            await asyncio.sleep(0.01)
+        raise AssertionError(f"only {accounts}")
+
+    async def run() -> None:
+        task = asyncio.create_task(shadow_loop._shadow_loop(app))  # type: ignore[arg-type]
+        try:
+            await wait_for_accounts(2)
         finally:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
 
-    asyncio.run(lauf())
+    asyncio.run(run())
+    # Four passes without a change reconciled once, the change right away.
+    assert seen_before_change == [None]
     assert accounts == [None, "neu@example.org"]
 
 

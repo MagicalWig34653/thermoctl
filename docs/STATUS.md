@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **UX-Befund F1 behoben (Karte 0995CCA7):** Im Notbetrieb zeigt das Wandtablett (Kacheln, Raumdialog, Tafel) „—“
+  und „Kein aktueller Wert“ statt der alten Temperatur. Browsertest `browser_tests/test_kiosk_emergency_value.py` (nur
+  lokal).
 - **Übersicht am Telefon umsortierbar (Karte BED736B4):** Im Anpassen-Modus Liste „Reihenfolge der Abschnitte“
   mit Auf/Ab neben „Speichern“ (unter 768 px; darüber wie bisher an den Überschriften). Standard-Reihenfolge
   unverändert. Offen: Eine gespeicherte Anordnung nimmt neue Räume nicht von selbst auf. Browsertest
@@ -30,7 +33,7 @@ Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf
   bleibt bis zum nächsten Versuch), Rückfrage bei „Token entfernen“, überall „Adresse“ (nicht „Empfänger“/„Webhook“); am Handy
   Datenfluss zuerst als Liste, Verlaufserklärung eingeklappt, Urlaubs-Hinweis klein, Leerzeichen vor „·“
   (`frontend/tests/mittelpunkt-leerzeichen.test.ts`). Browsertest `browser_tests/test_ux_meldungen_handy.py` (nur
-  lokal). F1 (Wandtablett, Karte 0995CCA7) ist offen.
+  lokal).
 - **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
   `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
 - **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche

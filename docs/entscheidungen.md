@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-18 · Wandtablett im Notbetrieb ohne alten Messwert (Karte 0995CCA7)
+
+Entscheidung (Lino: „Ja, „—“ und „Kein aktueller Wert““): Kacheln, Raumdialog und Tafel folgen derselben Regel wie
+Raumliste und Übersicht (`istOf()`, `frontend/src/lib/rooms/logic.ts`): In der Stufe `notbetrieb` steht „—“ ohne
+Einheit und „Kein aktueller Wert“, ohne Alter der Messung. `/kiosk-api` nennt dafür die Stufe (`emergency.stage`);
+`temperature` bleibt in der Antwort. Ersatzquelle und Rückkehrprüfung zeigen weiter ihren Wert.
+Ersetzt den Satz im Eintrag vom 6.12., der Kiosk blende den Wert schon selbst aus (tat er nicht).
+Grund: Die alte Zahl stand groß da, als wäre sie aktuell.
+
 ## 2026-12-18 · Übersicht am Telefon: Reihenfolge als Liste im Anpassen-Modus (Karte BED736B4)
 
 Entscheidung: Unter 768 px zeigt die Anpassen-Leiste die Abschnitte als Liste mit Auf/Ab; die Pfeile an den
@@ -472,7 +481,7 @@ wieder gilt). Zwei Wege mit je eigener Prüfung wären auseinandergelaufen (vorh
 
 Entscheidung:
 - **B11:** Hinter „—“ steht keine Einheit. `hasTemperature()` (`rooms/decimal.ts`) entscheidet; sie gilt für
-  Raumkarte, Kachel „Raum bedienen“ und die offene Raumseite. Der Kiosk blendet den Wert schon selbst aus.
+  Raumkarte, Kachel „Raum bedienen“ und die offene Raumseite. Zum Wandtablett siehe Eintrag vom 18.12.
 - **B14:** `NoRooms` (Wochenpläne, Verlauf) sagt vor der Antwort der Raumliste nichts über Rechte: Laden =
   „Wird geladen …“, gescheiterter Abruf = Fehlermeldung mit „Erneut versuchen“ (`noRoomsPhase()`). Die Karte für
   Konten ohne Recht erscheint erst, wenn die Liste geantwortet hat.

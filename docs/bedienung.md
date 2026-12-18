@@ -550,7 +550,8 @@ wieder da, wird geprüft**, **Fühler: …**, **Kein Messwert**, **Fenster offen
 vergessen** (Fenster-Alarm) oder **Fenster vermutlich offen (Temperaturverlauf)**, mit Alarm
 **Fenster vergessen · vermutlich offen (Temperaturverlauf)**. Die Raumkarten der
 Hauptoberfläche und die Fensterzeile der Raumseite benutzen dieselben Wörter. Hinweise
-stehen schon auf der Kachel der Übersicht; die Erklärung zeigt der geöffnete Raum. Im Panel
+stehen schon auf der Kachel der Übersicht; die Erklärung zeigt der geöffnete Raum. Im **Notbetrieb**
+stehen statt der Ist-Temperatur „—“ und „Kein aktueller Wert“: Der letzte Messwert wird nicht mehr gezeigt. Im Panel
 erklärt eine Legende über den Kacheln den Punkt mit denselben Wörtern: gefüllt Heizanforderung,
 leer Im Ziel / Keine Heizanforderung, gestrichelt Noch nicht entschieden. Räume in Betriebsart
 Aus haben ohne Heizanforderung keinen Punkt.

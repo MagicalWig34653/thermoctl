@@ -1,7 +1,7 @@
 // Reine Logik der Kioskansicht (ohne Svelte, mit node:test prüfbar).
 
 import { formatTemperature } from '../rooms/decimal';
-import { formatInstant } from '../rooms/logic';
+import { formatInstant, istOf } from '../rooms/logic';
 import { KioskError } from './client';
 import type { KioskRoom } from './types';
 import { statusOf, type RoomStatus } from '../status-words';
@@ -142,6 +142,14 @@ export function heatText(wouldHeat: boolean | null): string {
   return 'noch nicht entschieden';
 }
 
+/** Actual temperature for tiles and board, by the rule of the room list (`istOf`). */
+export function kioskActualTemperature(room: KioskRoom): string | null {
+  return istOf({ emergency: room.emergency, temperature_c: room.temperature });
+}
+
+/** Shown instead of the reading's age when the sensor failed (no actual temperature). */
+export const NO_VALUE_TEXT = 'Kein aktueller Wert';
+
 /** Status für Chip und Kachel, mit den Wörtern der Raumkarte (`status-words.ts`). */
 export function kioskStatus(room: KioskRoom): RoomStatus {
   return statusOf({
@@ -183,7 +191,9 @@ export function tileLabel(room: KioskRoom): string {
   const target = room.mode_code === 'off' ? 'Frostschutz' : 'Soll';
   // Der Punkt wird nur genannt, wenn der Status ihn nicht schon sagt.
   const heat = status.kind === 'heating' || status.kind === 'idle' || dot === null || dot === 'unknown' ? '' : `, ${heatText(room.would_heat)}`;
-  return `${room.name}: ${formatTemperature(room.temperature)} Grad, ${target} ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${heat}. Öffnen.`;
+  const value = kioskActualTemperature(room);
+  const current = value === null ? 'kein aktueller Wert' : `${formatTemperature(value)} Grad`;
+  return `${room.name}: ${current}, ${target} ${formatTemperature(room.setpoint.temperature)} Grad, ${status.label}${heat}. Öffnen.`;
 }
 
 /** Die Sperre der Tafel in Alltagssprache (`room.lock` vom Server). Im Notbetrieb steht der Grund schon im
