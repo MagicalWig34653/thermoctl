@@ -48,7 +48,11 @@ Darstellung (Hell, Dunkel, System) und Akzentfarbe.
 Die Übersicht ist ein **persönliches Dashboard** aus Kacheln. Das Layout wird je Benutzer
 gespeichert. **Anpassen** öffnet den Bearbeitungsmodus: Kacheln aus der Galerie hinzufügen,
 je Kachel Einstellungen öffnen, entfernen und umsortieren (ziehen oder, am Griff, mit den
-Pfeiltasten), dann **Speichern**. Hat jemand das Layout zwischenzeitlich anderswo
+Pfeiltasten), dann **Speichern**. Die Reihenfolge der Abschnitte (etwa „Deine Räume“ ganz oben)
+ändern am Rechner die Pfeile neben jeder Überschrift; am Telefon steht dafür im Anpassen-Modus die
+Liste **Reihenfolge der Abschnitte** gleich unter „Speichern“. Wer speichert, hat ab dann eine
+eigene Anordnung: Später angelegte Räume kommen nicht mehr von selbst dazu (über die Galerie
+hinzufügen oder **Standard wiederherstellen**). Hat jemand das Layout zwischenzeitlich anderswo
 gespeichert, weist die Oberfläche darauf hin und behält den eigenen Entwurf. Welche
 Kachelarten und -ziele zur Wahl stehen, hängt von Rechten und Profil ab.
 

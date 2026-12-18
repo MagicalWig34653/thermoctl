@@ -160,11 +160,18 @@
     e.preventDefault();
     moveSectionStep(section, dir);
   }
-  function moveSectionStep(section: DraftSection, dir: -1 | 1) {
+  function moveSectionStep(section: DraftSection, dir: -1 | 1, fromList = false) {
     dash.apply((s) => moveSectionBy(s, section.key, dir));
     const index = dash.draft.findIndex((s) => s.key === section.key);
     announcement = `Abschnitt „${section.title || 'Ohne Titel'}“: Position ${index + 1} von ${dash.draft.length}.`;
-    void focusHandle(`[data-handle-section="${section.key}"]`);
+    if (fromList) void focusOrderButton(section.key, dir);
+    else void focusHandle(`[data-handle-section="${section.key}"]`);
+  }
+  // Ganz oben oder unten ist die Richtung gesperrt: der Fokus bleibt an derselben Zeile.
+  async function focusOrderButton(key: string, dir: -1 | 1) {
+    await tick();
+    const row = document.querySelector(`[data-order="${key}"]`);
+    (row?.querySelector<HTMLElement>(`[data-dir="${dir}"]:not(:disabled)`) ?? row?.querySelector<HTMLElement>('button:not(:disabled)'))?.focus();
   }
 
   function removeTileAt(tile: DraftTile) {
@@ -358,6 +365,23 @@
             <Button onclick={save} disabled={dash.saving || !dash.dirty} data-testid="save">{dash.saving ? 'Speichert …' : 'Speichern'}</Button>
           </div>
         </div>
+        <!-- Am Handy liegen die Abschnitte mehrere Bildschirme auseinander; hier steht ihre
+             Reihenfolge beisammen. Gleicher Entwurf wie die Pfeile an den Überschriften. -->
+        {#if dash.draft.length > 1}
+          <div class="mt-3 border-t px-2 pt-2 md:hidden" data-testid="section-order">
+            <p class="m-0 text-sm font-medium" id="dash-order-label">Reihenfolge der Abschnitte</p>
+            <ol class="m-0 mt-1 list-none space-y-1 p-0" aria-labelledby="dash-order-label">
+              {#each dash.draft as section, i (section.key)}
+                {@const name = section.title || 'Ohne Titel'}
+                <li class="flex items-center gap-1" data-order={section.key}>
+                  <span class="min-w-0 flex-1 break-words text-sm">{i + 1}. {name}</span>
+                  <Button variant="outline" size="icon" data-dir="-1" aria-label={`Nach oben: ${name}`} disabled={i === 0 || dash.saving} onclick={() => moveSectionStep(section, -1, true)}><ArrowUp aria-hidden="true" /></Button>
+                  <Button variant="outline" size="icon" data-dir="1" aria-label={`Nach unten: ${name}`} disabled={i === dash.draft.length - 1 || dash.saving} onclick={() => moveSectionStep(section, 1, true)}><ArrowDown aria-hidden="true" /></Button>
+                </li>
+              {/each}
+            </ol>
+          </div>
+        {/if}
         <p class="m-0 mt-1 px-2 text-xs text-muted-foreground">Entfernen nimmt nur die Kachel aus der Übersicht; Räume bleiben unverändert.</p>
 
         {#if confirm === 'cancel'}
@@ -442,8 +466,8 @@
               data-title-section={section.key}
               oninput={(e) => dash.apply((s) => renameSection(s, section.key, e.currentTarget.value), `${section.key}:title`)}
             />
-            <Button variant="outline" size="icon" aria-label="Abschnitt nach oben" title="Abschnitt nach oben" disabled={si === 0} onclick={() => moveSectionStep(section, -1)}><ArrowUp aria-hidden="true" /></Button>
-            <Button variant="outline" size="icon" aria-label="Abschnitt nach unten" title="Abschnitt nach unten" disabled={si === dash.draft.length - 1} onclick={() => moveSectionStep(section, 1)}><ArrowDown aria-hidden="true" /></Button>
+            <Button variant="outline" size="icon" class="max-md:hidden" aria-label="Abschnitt nach oben" title="Abschnitt nach oben" disabled={si === 0} onclick={() => moveSectionStep(section, -1)}><ArrowUp aria-hidden="true" /></Button>
+            <Button variant="outline" size="icon" class="max-md:hidden" aria-label="Abschnitt nach unten" title="Abschnitt nach unten" disabled={si === dash.draft.length - 1} onclick={() => moveSectionStep(section, 1)}><ArrowDown aria-hidden="true" /></Button>
             <Button variant="outline" size="icon" aria-label={`Abschnitt „${section.title || 'Ohne Titel'}“ entfernen (Räume bleiben bestehen)`} title="Abschnitt entfernen" onclick={() => removeSectionAt(section)} data-testid="remove-section"><Trash2 aria-hidden="true" /></Button>
           </div>
         {:else}
