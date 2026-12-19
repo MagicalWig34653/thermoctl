@@ -4,8 +4,8 @@ The service talks to external endpoints, and up to now you had to check `.env` t
 know which of them are configured. No `.env` answers two questions: whether a
 configuration actually *works*, and where a value actually comes from.
 
-**Why there are no switches here.** Each of these settings is read from the environment
-at startup; the MQTT connection, for instance, is established exactly once during the
+**Why most settings are read-only.** Apart from the Meross account, these are read
+at startup. The MQTT connection, for instance, is established exactly once during the
 service's lifecycle. A switch in the interface would therefore only take effect after a
 restart -- and a switch that looks like it worked is worse than no switch at all. The
 page instead states which variable to set. Whatever can genuinely be flipped at runtime
@@ -16,20 +16,19 @@ never which one. Principle 2.
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from thermoctl.config import Settings, meross_credentials_configured
 from thermoctl.db.models.credential import ApiToken
-from thermoctl.db.models.device import Device
-from thermoctl.db.models.lookup import Integration
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain import matter_bridge
 from thermoctl.domain.fault_notice import with_recipient
-from thermoctl.domain.meross_account import with_account
+from thermoctl.domain.meross_account import MerossAttempt, with_account
 from thermoctl.domain.mqtt_topics import command_topics, states_topics
 from thermoctl.domain.setting_row import read_setting
 
@@ -54,6 +53,7 @@ class Interface:
     details: list[Detail] = field(default_factory=list)
     hint: str | None = None
     more: tuple[str, str] | None = None  # (Beschriftung, Pfad innerhalb der Oberfläche unter /app)
+    last_attempt_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -227,9 +227,38 @@ def _external_zigbee(
     )
 
 
+_MEROSS_FINDINGS = {
+    "rejected": (
+        "error",
+        "Meross hat die Anmeldung abgelehnt. Prüfe E-Mail und Passwort in der Meross-App "
+        "und speichere die korrigierten Angaben hier.",
+    ),
+    "unavailable": (
+        "error",
+        "Die Anmeldung bei Meross ist fehlgeschlagen. Versuche es später erneut.",
+    ),
+    "network": (
+        "error",
+        "Meross ist nicht erreichbar. Prüfe Internetverbindung und Adresse der Meross-Wolke.",
+    ),
+    "signed_in": ("configured", "Anmeldung erfolgreich. Der Geräteabgleich steht noch aus."),
+    "list_failed": (
+        "error",
+        "Die Geräteliste konnte nicht geladen werden. Prüfe in der Meross-App, "
+        "ob deine Geräte erreichbar sind.",
+    ),
+    "empty": (
+        "configured",
+        "Anmeldung erfolgreich. Keine Geräte gefunden. Füge sie in der Meross-App hinzu.",
+    ),
+    "devices": ("running", "Anmeldung erfolgreich. Geräte gefunden."),
+}
+
+
 def overview(
     session: Session, settings: Settings, bridge_reachable: bool | None,
     *, external_connected: bool = False,
+    meross_attempt: Callable[[Settings], MerossAttempt | None] | None = None,
 ) -> list[Interface]:
     """The state of all endpoints, in the order in which they get configured."""
     default = Settings.model_fields
@@ -411,22 +440,7 @@ def overview(
     account = with_account(session, settings)
     email_hinterlegt = account.meross_email is not None
     hat_meross = meross_credentials_configured(account)
-    meross_integration = session.scalar(
-        select(Integration).where(Integration.code == "meross")
-    )
-    # Ob je ein Abgleich gelang, steht nirgends als eigener Zeitstempel -- aber ein
-    # Meross-Gerät kann nur über genau diesen Abgleich entstanden sein
-    # (services/ingest.py legt ausschließlich Zigbee2MQTT-Geräte an). Mindestens eine
-    # Zeile hier ist also der Beleg, dass die Anmeldung mindestens einmal funktioniert
-    # hat -- nicht bloß, dass Zugangsdaten eingetragen wurden.
-    meross_geraet_gefunden = meross_integration is not None and (
-        session.scalar(
-            select(Device.id)
-            .where(Device.integration_id == meross_integration.id)
-            .limit(1)
-        )
-        is not None
-    )
+    attempt = meross_attempt(account) if meross_attempt else None
     if not email_hinterlegt and account.meross_password is None:
         meross_state, meross_finding = "off", "Keine Zugangsdaten hinterlegt."
     elif not hat_meross:
@@ -435,17 +449,12 @@ def overview(
             "Nur die E-Mail-Adresse oder nur das Passwort ist hinterlegt — zum "
             "Anmelden fehlt die jeweils andere Hälfte.",
         )
-    elif meross_geraet_gefunden:
+    elif attempt is None:
         meross_state, meross_finding = (
-            "running",
-            "Zugangsdaten hinterlegt, mindestens ein Gerät wurde schon gefunden.",
+            "starting", "Die Anmeldung steht noch aus. Der Abgleich kann eine Minute dauern."
         )
     else:
-        meross_state, meross_finding = (
-            "configured",
-            "Zugangsdaten hinterlegt; seit dem Start wurde noch kein Gerät gefunden — "
-            "der erste Abgleich steht noch aus oder ist bisher fehlgeschlagen.",
-        )
+        meross_state, meross_finding = _MEROSS_FINDINGS[attempt.outcome]
     items.append(
         Interface(
             "meross",
@@ -465,6 +474,7 @@ def overview(
                               "meross_api_base" in settings.model_fields_set),
                        "THERMOCTL_MEROSS_API_BASE"),
             ],
+            last_attempt_at=attempt.at if attempt else None,
             hint=(
                 "Geräteerkennung und Schaltweg sind gebaut und gegen ein echtes Konto "
                 "geprüft: Anmeldung und Geräteliste über HTTP, das Schalten über MQTT. "

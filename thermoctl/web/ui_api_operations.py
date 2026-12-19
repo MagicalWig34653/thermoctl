@@ -91,6 +91,7 @@ from thermoctl.domain.sensor_failure_policy import (
     list_backup_offset_candidates,
 )
 from thermoctl.domain.sensor_failure_policy import read_defaults as read_sensor_failure_defaults
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.statistics import pi_switching_model
 from thermoctl.domain.time import utc_iso
 from thermoctl.domain.ui_profile import WebUiProfile
@@ -1883,6 +1884,7 @@ class InterfaceOut(BaseModel):
     purpose: str
     state: str
     finding: str
+    last_attempt_at: str | None
     details: list[InterfaceDetailOut]
     hint: str | None
     more: InterfaceMoreOut | None
@@ -1895,6 +1897,7 @@ class HomebridgeZoneOut(BaseModel):
 
 
 class InterfacesOut(BaseModel):
+    timezone: str
     interfaces: list[InterfaceOut]
     homebridge_zones: list[HomebridgeZoneOut]
     homebridge_broker_configured: bool
@@ -1922,12 +1925,16 @@ def show_interfaces(request: Request, principal: Prin, session: Sess) -> Interfa
     need(principal, "setting.manage")
     env_settings = get_settings()
     external = getattr(request.app.state, "external_zigbee", None)
+    cache = getattr(request.app.state, "meross_session_cache", None)
     items = overview(
         session, env_settings, getattr(request.app.state, "bridge_reachable", None),
         external_connected=external is not None and external.connected,
+        meross_attempt=cache.attempt_for if cache else None,
     )
     configs = homebridge_zone_configs(visible_zones(session, principal, "zone.read"), env_settings)
+    row = read_setting(session)
     return InterfacesOut(
+        timezone=row.timezone if row else "UTC",
         interfaces=[
             InterfaceOut(
                 key=item.key,
@@ -1935,6 +1942,7 @@ def show_interfaces(request: Request, principal: Prin, session: Sess) -> Interfa
                 purpose=item.purpose,
                 state=item.state,
                 finding=item.finding,
+                last_attempt_at=utc_iso(item.last_attempt_at),
                 details=[
                     InterfaceDetailOut(
                         name=detail.name,

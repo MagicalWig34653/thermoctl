@@ -515,4 +515,6 @@ test('A failed account read never suggests that a change may have been saved', (
   const failure = opsFailure(new ApiError('network', 0, 'unreachable'), 'read');
   assert.equal(failure.unclear, false);
   assert.match(failure.message, /Es wurde nichts geändert/);
+  assert.match(failure.message, /erneut/);
+  assert.doesNotMatch(failure.message, /neu laden/);
 });

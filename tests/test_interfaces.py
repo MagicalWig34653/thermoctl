@@ -132,11 +132,6 @@ def test_every_interface_has_a_known_state(session: Session) -> None:
 def test_meross_with_credentials_but_no_device_yet_is_configured_not_running(
     session: Session,
 ) -> None:
-    """Kreuzreview-Befund 4: Zugangsdaten allein sagen nichts darüber, ob je ein
-    Abgleich gelang -- nur „hinterlegt", nicht „läuft". Ohne ein gefundenes Gerät (der
-    einzige Beleg, dass sich die Anmeldung je durchgesetzt hat) bleibt die Seite bei
-    „configured", nicht „running".
-    """
     items = overview(
         session,
         _settings(meross_email="jemand@example.invalid", meross_password="geheim"),
@@ -144,25 +139,11 @@ def test_meross_with_credentials_but_no_device_yet_is_configured_not_running(
     )
     meross = next(s for s in items if s.key == "meross")
 
-    assert meross.state == "configured"
-    assert "noch kein Gerät gefunden" in meross.finding
+    assert meross.state == "starting"
+    assert "steht noch aus" in meross.finding
 
 
-def test_meross_says_it_runs_once_a_device_was_found(session: Session) -> None:
-    """Der Gegentest zu dem, was hier lange stand.
-
-    Bis 0.2.0 meldete die Seite „noch nicht gebaut", und das war richtig: Es gab keine
-    Geräteerkennung für Meross, Geräte entstanden ausschließlich aus der
-    Zigbee2MQTT-Liste, und eine Steckdose konnte in dieser Anlage gar nicht auftauchen.
-    Aus dem Betrieb gemeldet als „die Meross-Schalter tauchen nirgends auf".
-
-    Beides ist jetzt da — Erkennung *und* Schaltweg, gegen ein echtes Konto geprüft.
-    „running" heißt hier aber erst etwas, wenn tatsächlich ein Gerät aus einem
-    Abgleich hervorgegangen ist -- Zugangsdaten allein reichen nicht mehr
-    (Kreuzreview-Befund 4). Der Hinweis muss weiter sagen, was daran noch nicht
-    verdrahtet ist: der Regelkreis selbst, nicht das Schalten (das ist inzwischen
-    nachgemessen).
-    """
+def test_old_devices_do_not_confirm_a_new_meross_account(session: Session) -> None:
     anbindung = integration(session, "meross")
     session.add(
         Device(
@@ -181,8 +162,8 @@ def test_meross_says_it_runs_once_a_device_was_found(session: Session) -> None:
     )
     meross = next(s for s in items if s.key == "meross")
 
-    assert meross.state == "running"
-    assert "gefunden" in meross.finding
+    assert meross.state == "starting"
+    assert "steht noch aus" in meross.finding
     assert meross.hint is not None
     assert "404" in meross.hint, "Der tote HTTP-Pfad muss dokumentiert bleiben"
     assert "SETACK" in meross.hint, "Das nachgemessene SET muss dokumentiert bleiben"

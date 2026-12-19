@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { useApp } from '$lib/context';
+  import { formatInstant } from '$lib/rooms/logic';
   import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import { browserClipboardEnv, copyText } from '$lib/operations/clipboard';
@@ -24,20 +25,44 @@
   let loading = $state(true);
   const placeholders = placeholderHeights(window.innerWidth, () => localStorage);
   let list = $state<HTMLUListElement>();
-  async function load() {
-    loading = true;
+  let accountSection = $state<HTMLDivElement>();
+  function showAccount() {
+    accountSection?.focus({ preventScroll: true });
+    accountSection?.scrollIntoView({ block: 'start' });
+  }
+
+  // A save starts a detached check. Refresh the finding without remounting the
+  // form or letting a late response overwrite a newer save or deletion.
+  let generation = 0;
+  let timer: ReturnType<typeof setTimeout>;
+  const meross = $derived(data?.interfaces.find((item) => item.key === 'meross'));
+  async function load(attempt = 0) {
+    clearTimeout(timer);
+    const current = ++generation;
+    if (!attempt) loading = true;
     try {
-      data = await client.interfaces();
+      const result = await client.interfaces();
+      if (current !== generation) return;
+      data = result;
       failure = null;
+      if ((meross?.state === 'starting' || meross?.state === 'configured') && attempt < 30) {
+        timer = setTimeout(() => void load(attempt + 1), attempt < 5 ? 1000 : 5000);
+      }
       await tick();
       if (list) rememberHeights(window.innerWidth, [...list.children].map((c) => (c as HTMLElement).offsetHeight), () => localStorage);
     } catch (error) {
-      failure = opsFailure(error, 'read');
+      if (current === generation) failure = opsFailure(error, 'read');
     } finally {
-      loading = false;
+      if (current === generation) loading = false;
     }
   }
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    return () => {
+      generation++;
+      clearTimeout(timer);
+    };
+  });
 
   // Rückmeldung je Raum nach „Konfiguration kopieren“; verschwindet nach fünf Sekunden.
   let copyState = $state<Record<number, { ok: boolean; text: string }>>({});
@@ -51,19 +76,30 @@
   onMount(() => () => timers.forEach((t) => clearTimeout(t)));
 </script>
 
-<OpsPage title="Verbindungen" description="Welche Schnittstellen der Dienst nutzt, ob sie erreichbar sind und woher ihre Einstellungen kommen. Das Meross-Konto lässt sich weiter unten ändern, die übrigen Werte kommen aus der Server-Einrichtung.">
-  <LoadGate loaded={data !== null} {loading} {failure} onretry={load} cards={placeholders}>
+<OpsPage title="Verbindungen" description="Hier siehst du, welche Verbindungen funktionieren und woher die Einstellungen kommen.">
+  <Button class="self-start" size="lg" variant="outline" disabled={!data} onclick={showAccount}>Zum Meross-Konto</Button>
+  <LoadGate loaded={data !== null} {loading} {failure} onretry={() => load()} cards={placeholders}>
     {#if data}
       <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="interfaces" bind:this={list}>
         {#each data.interfaces as item (item.key)}
-          {@const state = connectionState(item.state)}
+          {@const stale = item.key === 'meross' && (loading || failure)}
+          {@const state = connectionState(stale ? (loading ? 'starting' : 'error') : item.state)}
           <li class="rounded-xl border bg-card p-5" data-testid={`interface-${item.key}`}>
             <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
               <h2 class="mb-0">{item.name}</h2>
               <Badge variant="secondary" class={CONNECTION_BADGE_CLASS[state.tone]} data-testid="interface-state">{state.text}</Badge>
             </div>
             <p class="mb-2 text-sm text-muted-foreground">{item.purpose}</p>
-            <p class="mb-3 text-sm font-medium">{item.finding}</p>
+            <p class="mb-3 text-sm font-medium">
+              {#if stale}
+                {loading ? 'Der Stand wird geladen …' : 'Der Stand konnte nicht geladen werden.'}
+              {:else}
+                {item.finding}
+                {#if item.last_attempt_at}
+                  <span class="mt-1 block font-normal text-muted-foreground">Letzter Versuch: {formatInstant(item.last_attempt_at, data.timezone)}</span>
+                {/if}
+              {/if}
+            </p>
             {#snippet technicalDetails()}
               {#if item.details.length}
                 <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -79,7 +115,7 @@
               {#if item.hint}<p class="mt-3 mb-0 text-sm text-muted-foreground">{item.hint}</p>{/if}
             {/snippet}
             {#if item.key === 'meross'}
-              <p class="mb-2 text-sm">Weiter unten kannst du unter „Meross-Konto“ deine Zugangsdaten eintragen, ändern oder löschen.</p>
+              <Button size="lg" variant="outline" onclick={showAccount}>Zum Meross-Konto</Button>
               <details class="text-sm">
                 <summary class="cursor-pointer py-2 font-medium">Technische Details</summary>
                 {@render technicalDetails()}
@@ -92,7 +128,10 @@
         {/each}
       </ul>
 
-      <MerossAccountCard {client} onchanged={load} />
+      <div bind:this={accountSection} tabindex="-1" class="scroll-mt-20 rounded-xl">
+        <MerossAccountCard {client} connection={loading ? undefined : meross} timezone={data.timezone}
+          unavailable={failure !== null && !loading} onchanged={() => load()} />
+      </div>
 
       {#if data.homebridge_zones.length}
         <section class="max-w-[820px] rounded-xl border bg-card p-5" aria-labelledby="hb-title" data-testid="homebridge">

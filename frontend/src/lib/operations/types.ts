@@ -353,12 +353,14 @@ export interface InterfaceInfo {
   purpose: string;
   state: string;
   finding: string;
+  last_attempt_at: string | null;
   details: InterfaceDetail[];
   hint: string | null;
   more: { label: string; path: string } | null;
 }
 
 export interface Interfaces {
+  timezone: string;
   interfaces: InterfaceInfo[];
   homebridge_zones: { zone_id: number; zone_name: string; config_json: string }[];
   homebridge_broker_configured: boolean;

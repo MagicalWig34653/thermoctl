@@ -232,6 +232,7 @@ async def test_a_permanent_login_failure_jumps_straight_to_the_backoff_ceiling()
 
     assert cache.retry_after == NOW + BACKOFF_MAX
     assert cache.next_backoff == BACKOFF_MAX
+    assert cache.last_attempt and cache.last_attempt.outcome == "rejected"
 
 
 @pytest.mark.anyio
@@ -244,6 +245,7 @@ async def test_the_rejection_reason_is_remembered_for_the_operator_to_see() -> N
     await ensure_transport(_settings_with_credentials(), transport, cache, NOW)
 
     assert cache.last_rejection is not None
+    assert cache.last_attempt and cache.last_attempt.outcome == "unavailable"
     assert "1301" in cache.last_rejection
     assert "Beyond Login Limit" in cache.last_rejection
 

@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 from thermoctl.config import Settings
 from thermoctl.db.models.device import Device, DeviceCapabilityLink, DeviceProperty
 from thermoctl.db.models.lookup import DeviceCapability, Integration
+from thermoctl.domain.meross_account import MerossAttempt
 from thermoctl.integrations.meross import (
     JsonTransport,
     MerossDevice,
@@ -207,6 +208,8 @@ async def fetch_devices(
                 record_rejection(cache, now, exc)
             return None
         except Exception:
+            if not superseded(cache, settings):
+                cache.last_attempt = MerossAttempt(now, "network")
             log.exception("Meross-Geräteliste nicht abrufbar")
             return None
         if superseded(cache, settings):
@@ -225,10 +228,15 @@ async def fetch_devices(
         # from either caller, signs in again instead of reusing a token that just
         # failed.
         if not superseded(cache, settings):
+            cache.last_attempt = MerossAttempt(now, "list_failed")
             invalidate(cache)
         return None
     except Exception:
+        if not superseded(cache, settings):
+            cache.last_attempt = MerossAttempt(now, "list_failed")
         log.exception("Meross-Geräteliste nicht abrufbar")
         return None
-    # Die Liste eines inzwischen ersetzten Kontos wird nicht mehr gespeichert.
-    return None if superseded(cache, settings) else devices
+    if superseded(cache, settings):
+        return None
+    cache.last_attempt = MerossAttempt(now, "devices" if devices else "empty")
+    return devices

@@ -92,6 +92,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from thermoctl.config import Settings
+from thermoctl.domain.meross_account import MerossAttempt
 from thermoctl.integrations.meross import (
     JsonTransport,
     MerossError,
@@ -150,6 +151,11 @@ class MerossSessionCache:
     last_rejection: str | None = None
     # Das Konto (Adresse, E-Mail, Passwort), zu dem alles oben gehört -- `adopt_account`.
     account: tuple[str, str | None, str | None] | None = field(default=None, repr=False)
+    last_attempt: MerossAttempt | None = None
+
+    def attempt_for(self, settings: Settings) -> MerossAttempt | None:
+        """A save can precede the next cycle. Never show the previous account's result."""
+        return None if superseded(self, settings) else self.last_attempt
 
 
 def account_of(settings: Settings) -> tuple[str, str | None, str | None]:
@@ -174,6 +180,7 @@ def adopt_account(cache: MerossSessionCache, settings: Settings) -> None:
         cache.expires_at = None
         cache.invalid = False
         record_success(cache)
+        cache.last_attempt = None
     cache.account = account
 
 
@@ -200,7 +207,9 @@ def backoff_active(cache: MerossSessionCache, now: datetime) -> bool:
 def record_rejection(cache: MerossSessionCache, now: datetime, error: MerossError) -> None:
     """Applies backoff after a rejected sign-in and remembers why (principle 5)."""
     cache.last_rejection = str(error)
-    if is_permanent_login_failure(error):
+    permanent = is_permanent_login_failure(error)
+    cache.last_attempt = MerossAttempt(now, "rejected" if permanent else "unavailable")
+    if permanent:
         cache.next_backoff = BACKOFF_MAX
     cache.retry_after = now + cache.next_backoff
     cache.next_backoff = min(cache.next_backoff * BACKOFF_MULTIPLIER, BACKOFF_MAX)
@@ -214,6 +223,7 @@ def record_network_failure(cache: MerossSessionCache, now: datetime, error: OSEr
     thirty minutes after the line is back would only keep the actuators off longer.
     Always the initial delay, never doubled, so `next_backoff` is left alone.
     """
+    cache.last_attempt = MerossAttempt(now, "network")
     cache.last_rejection = f"{type(error).__name__}: {error}"
     cache.retry_after = now + BACKOFF_INITIAL
 
@@ -241,6 +251,7 @@ def record_login(cache: MerossSessionCache, now: datetime, account: MerossSessio
     `services/meross_discovery.py::fetch_devices` both write after signing in
     themselves, so a fresh sign-in from either side benefits the other too.
     """
+    cache.last_attempt = MerossAttempt(now, "signed_in")
     cache.http_session = account
     cache.expires_at = now + SESSION_TTL
     record_success(cache)

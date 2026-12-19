@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-19 · Meross-Status gilt nur für das aktuelle Konto (Karte 53DB05D4)
+
+Entscheidung: Formular und Kachel lesen denselben letzten Versuch aus dem gemeinsamen
+Anmeldespeicher. Nur Zeitpunkt und fest formulierte Ergebnisse gelangen zur Oberfläche.
+Nach einem Kontowechsel oder Neustart steht die Prüfung bis zum ersten Versuch aus.
+Grund: Alte Steckdosen bleiben für ihre Raumzuordnung erhalten. Sie belegen keine erfolgreiche
+Anmeldung mit den aktuellen Daten. Eine zusätzliche Anmeldung würde das Anmeldelimit belasten.
+
 ## 2026-12-19 · Meross übernimmt bei der ersten Änderung das ganze Konto (Karte 53DB05D4)
 
 Entscheidung: Wer nur ein Feld ändert, übernimmt die übrigen Werte mit in die Datenbank. Löschen leert

@@ -303,7 +303,7 @@ export interface Failure {
 export const NETWORK_WRITE_MESSAGE =
   'Der Server ist nicht erreichbar. Ob die Änderung angekommen ist, ist unklar – bitte den Zustand prüfen, bevor du es erneut versuchst.';
 export const NETWORK_READ_MESSAGE =
-  'Der Server ist nicht erreichbar. Es wurde nichts geändert. Sobald die Verbindung wieder steht, lässt sich die Seite neu laden.';
+  'Der Server ist nicht erreichbar. Es wurde nichts geändert. Versuche es erneut, sobald die Verbindung wieder steht.';
 
 /** Bildet jeden Fehler eines Aufrufs auf einen sichtbaren Zustand ab. Der Servertext wird
  *  übernommen (er ist für Menschen geschrieben); das Raster darunter entscheidet nur über
