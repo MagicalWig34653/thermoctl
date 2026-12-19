@@ -28,6 +28,7 @@ from thermoctl.db.models.device import Device
 from thermoctl.db.models.lookup import Integration
 from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.domain.meross_account import with_account
+from thermoctl.domain.time import utc_iso
 from thermoctl.services import shadow_loop
 from thermoctl.services.meross_discovery import fetch_devices
 from thermoctl.services.meross_refresh import _run_detached_meross_refresh
@@ -53,6 +54,8 @@ class Wolke:
         if url.endswith("/signIn"):
             sent = json.loads(b64decode(str(body["params"])))
             self.logins.append((url.split("/v1/")[0], sent["email"], sent["password"]))
+            if sent["password"] == _md5("incorrect"):
+                return {"apiStatus": 1004, "info": "sensitive cloud detail"}
             return {"apiStatus": 0, "data": {"token": "t", "key": "k", "userid": "1",
                                              "mqttDomain": "mqtt-eu.meross.com"}}
         return {"apiStatus": 0, "data": [{"uuid": "u1", "devName": "Steckdose Bad"}]}
@@ -139,6 +142,40 @@ def test_saved_account_reaches_the_reconciliation_and_no_password_comes_back(
         ("Passwort", "hinterlegt", "Datenbank"),
         ("Adresse", STANDARD, "Datenbank"),
     ]
+
+
+def test_only_the_current_accounts_last_attempt_counts(
+    client_als: Als, session: Session, anlage: None
+) -> None:
+    client = client_als(RECHTE)
+    app = client.app
+    app.state.shadow_loop_running = True  # type: ignore[attr-defined]
+    app.state.session_factory = sessionmaker(session.get_bind())  # type: ignore[attr-defined]
+    app.state.meross_transport = Wolke()  # type: ignore[attr-defined]
+    app.state.meross_session_cache = MerossSessionCache()  # type: ignore[attr-defined]
+
+    def tile() -> dict[str, Any]:
+        response = client.get("/ui-api/interfaces")
+        assert "sensitive cloud detail" not in response.text
+        assert "incorrect" not in response.text
+        return next(i for i in response.json()["interfaces"] if i["key"] == "meross")
+
+    for password, state in [("incorrect", "error"), ("correct", "running"), ("incorrect", "error")]:
+        assert _call(client, "PUT", ROUTE, {**NEU, "password": password}).status_code == 200
+        assert tile()["state"] == "starting"
+        assert tile()["last_attempt_at"] is None
+        now = utcnow()
+        asyncio.run(_run_detached_meross_refresh(app, now))  # type: ignore[arg-type]
+        result = tile()
+        assert result["state"] == state
+        assert result["last_attempt_at"] == utc_iso(now)
+        if state == "error":
+            assert "Meross hat die Anmeldung abgelehnt" in result["finding"]
+            assert "E-Mail und Passwort" in result["finding"]
+    assert session.scalar(select(Device)) is not None
+    assert _call(client, "DELETE", ROUTE).status_code == 200
+    assert tile()["state"] == "off"
+    assert tile()["last_attempt_at"] is None
 
 
 def test_a_changed_account_drops_the_cached_session_and_backoff(anlage: None) -> None:
@@ -342,6 +379,24 @@ def test_a_sign_in_overtaken_by_a_new_account_leaves_no_trace(outcome: str) -> N
 
     asyncio.run(lauf())
     assert cache.http_session is None and cache.retry_after is None
+    assert cache.last_attempt is None
+
+
+def test_a_late_device_list_cannot_confirm_a_replacement_account() -> None:
+    cache = MerossSessionCache()
+    old = Settings(meross_email="a@example.org", meross_password="old")  # type: ignore[arg-type]
+    new = Settings(meross_email="b@example.org", meross_password="new")  # type: ignore[arg-type]
+
+    class DelayedList(Wolke):
+        async def post_json(
+            self, url: str, body: Mapping[str, object], headers: Mapping[str, str]
+        ) -> Mapping[str, object]:
+            if not url.endswith("/signIn"):
+                adopt_account(cache, new)
+            return await super().post_json(url, body, headers)
+
+    assert asyncio.run(fetch_devices(old, DelayedList(), cache, utcnow())) is None
+    assert cache.attempt_for(new) is None
 
 
 @pytest.mark.parametrize("change", [{"email": "new@example.org"}, {"password": "replacement"}])

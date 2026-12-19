@@ -159,6 +159,14 @@ async def test_a_sign_in_returns_the_mqtt_credentials() -> None:
 
 
 @pytest.mark.anyio
+async def test_an_empty_list_is_a_successful_sign_in_without_devices() -> None:
+    cache = MerossSessionCache()
+    transport = _FakeJsonTransport(_SIGN_IN_ANSWER, {"apiStatus": 0, "data": []})
+    assert await fetch_devices(_settings_with_credentials(), transport, cache, NOW) == []
+    assert cache.last_attempt and cache.last_attempt.outcome == "empty"
+
+
+@pytest.mark.anyio
 async def test_a_refused_sign_in_names_the_reason_of_the_service() -> None:
     transport = _FakeJsonTransport({"apiStatus": 1004, "info": "Wrong password"})
 
@@ -670,6 +678,7 @@ async def test_a_reused_session_the_cloud_no_longer_honours_is_invalidated() -> 
     assert await fetch_devices(_settings_with_credentials(), transport, cache, NOW) is None
 
     assert cache.invalid is True
+    assert cache.last_attempt and cache.last_attempt.outcome == "list_failed"
 
 
 @pytest.mark.anyio
@@ -678,14 +687,10 @@ async def test_a_broken_connection_leaves_the_installation_running(
 ) -> None:
     """Not every failure is a `MerossError` -- a socket error must not stop the cycle."""
     transport = _FakeJsonTransport(OSError("Netz weg"))
-
+    cache = MerossSessionCache()
     with caplog.at_level("ERROR"):
-        assert (
-            await fetch_devices(
-                _settings_with_credentials(), transport, MerossSessionCache(), NOW
-            )
-            is None
-        )
+        assert await fetch_devices(_settings_with_credentials(), transport, cache, NOW) is None
+    assert cache.last_attempt and cache.last_attempt.outcome == "network"
 
 
 @pytest.mark.anyio
@@ -703,9 +708,8 @@ async def test_a_broken_connection_during_the_device_list_call_leaves_the_sessio
         assert await fetch_devices(_settings_with_credentials(), transport, cache, NOW) is None
 
     assert "Meross" in caplog.text
+    assert cache.last_attempt and cache.last_attempt.outcome == "list_failed"
     assert cache.invalid is False
-
-    assert "Meross" in caplog.text
 
 
 def test_a_meross_device_does_not_collide_with_a_zigbee_device_of_the_same_id(

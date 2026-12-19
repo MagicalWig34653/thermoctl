@@ -15,7 +15,10 @@ Letzte Aktualisierung: 2026-12-19. Diese Datei sagt, was **jetzt** gilt. Verlauf
   unter den Knöpfen und werden ins Bild geholt.
 - **Meross-Konto in der Oberfläche (Karte 53DB05D4):** unter „Verbindungen“, Passwort nur schreibbar, Umgebung nur
   Startwert. Auch bei einer einzelnen Änderung werden alle drei Kontowerte übernommen. Löschen setzt die
-  Adresse auf die europäische Vorgabe zurück. Änderungen gelten ohne Neustart. Migration `d3a9f1c7b5e2`
+  Adresse auf die europäische Vorgabe zurück. „Zum Meross-Konto“ führt direkt zum Formular.
+  Formular und Kachel zeigen den letzten Anmelde- oder Geräteversuch des aktuellen Kontos seit
+  Dienststart. Nach einer Ablehnung steht dort, wie man die Angaben korrigiert. Änderungen
+  gelten ohne Neustart. Migration `d3a9f1c7b5e2`
   (noch nicht freigegeben). Nur gegen eine Attrappe der Meross-Wolke geprüft, nicht am echten Konto.
 - **Version 0.37.0 ist veröffentlicht (2026-12-18, Karte 98A15E56); die Rückfallbasis ist nachgezogen:**
   `ROLLBACK_BASE_REVISION` = `8d5ea2859b7d` (Head von `v0.37.0`). Das Add-on steht auf 0.37.0

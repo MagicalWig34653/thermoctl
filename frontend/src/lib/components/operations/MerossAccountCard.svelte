@@ -6,12 +6,20 @@
   import type { createOperationsClient } from '$lib/operations/client';
   import { generalError, opsFailure, type OpsFailure } from '$lib/operations/logic';
   import { createSaver } from '$lib/operations/saver.svelte';
-  import type { MerossAccount, MerossAccountBody } from '$lib/operations/types';
+  import { formatInstant } from '$lib/rooms/logic';
+  import type { InterfaceInfo, MerossAccount, MerossAccountBody } from '$lib/operations/types';
   import FormCard from './FormCard.svelte';
   import LoadGate from './LoadGate.svelte';
 
   // Inputs hold edits only. The server never returns the password.
-  let { client, onchanged }: { client: ReturnType<typeof createOperationsClient>; onchanged: () => void } = $props();
+  let { client, connection, timezone, unavailable, onchanged }: {
+    client: ReturnType<typeof createOperationsClient>;
+    connection?: InterfaceInfo;
+    timezone: string;
+    unavailable: boolean;
+    onchanged: () => void;
+  } = $props();
+  let feedback = $state<HTMLDivElement>();
   const field = 'h-11 w-full min-w-0 rounded-lg border border-muted-foreground bg-background px-3';
   const saver = createSaver();
   let account = $state<MerossAccount | null>(null);
@@ -47,6 +55,15 @@
     email = password = apiBase = '';
     onchanged();
   }
+
+  // The rejection can be taller than the pending notice. Keep the final reason
+  // visible on a phone, but stop following it as soon as the user edits again.
+  $effect(() => {
+    if (saver.done && (connection || unavailable)) {
+      feedback?.scrollIntoView({ block: 'nearest' });
+    }
+  });
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!canSave) return;
@@ -54,7 +71,7 @@
     if (email.trim() !== '') body.email = email.trim();
     if (password !== '') body.password = password;
     if (apiBase.trim() !== '') body.api_base = apiBase.trim();
-    void apply(() => client.saveMeross(body), 'Konto gespeichert. Die Geräte werden jetzt abgeglichen, das kann eine Minute dauern.');
+    void apply(() => client.saveMeross(body), 'Konto gespeichert.');
   }
   function remove() {
     confirmDelete = false;
@@ -125,7 +142,21 @@
         {#if generalError(saver.failure, (name) => ['email', 'password', 'api_base'].includes(name))}
           <Notice tone="error">{saver.failure?.message}</Notice>
         {/if}
-        {#if saver.done}<Notice tone="success">{saver.done}</Notice>{/if}
+        <div bind:this={feedback} class="empty:hidden scroll-mb-6">
+          {#if unavailable}
+            <Notice tone="error">Der letzte Versuch konnte nicht geladen werden.</Notice>
+            <Button class="mt-2" variant="outline" onclick={onchanged}>Erneut versuchen</Button>
+          {:else if stored && connection}
+            <Notice tone={connection.state === 'error' ? 'error' : connection.state === 'running' ? 'success' : 'info'}>
+              {#if connection.last_attempt_at}
+                <p class="mb-1 font-medium">Letzter Versuch: {formatInstant(connection.last_attempt_at, timezone)}</p>
+              {/if}
+              {saver.done && connection.state === 'running' ? saver.done + ' ' + connection.finding : connection.finding}
+            </Notice>
+          {:else if saver.done}
+            <Notice tone={stored ? 'info' : 'success'}>{stored ? 'Der Stand wird geladen …' : saver.done}</Notice>
+          {/if}
+        </div>
       </form>
       <Dialog.Root bind:open={confirmDelete}>
         <Dialog.Content>

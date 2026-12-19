@@ -1,5 +1,9 @@
 """Das Meross-Konto, das gilt: was in der Oberfläche gespeichert ist, sonst die Umgebung."""
 
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
 from pydantic import SecretStr
 from sqlalchemy.orm import Session
 
@@ -23,3 +27,13 @@ def with_account(session: Session, settings: Settings) -> Settings:
             password = row.meross_password
             update["meross_password"] = SecretStr(password) if password else None
     return settings.model_copy(update=update)
+
+
+@dataclass(frozen=True)
+class MerossAttempt:
+    """Only these outcomes may reach the UI. Never forward a cloud error or credentials."""
+
+    at: datetime
+    outcome: Literal[
+        "rejected", "unavailable", "network", "signed_in", "list_failed", "empty", "devices"
+    ]

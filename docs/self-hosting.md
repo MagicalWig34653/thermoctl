@@ -654,8 +654,11 @@ Dienst selbst und funktioniert deshalb auch ohne Internetzugang.
 
 ## Meross-Konto
 
-**Einrichten unter „System & Betrieb → Verbindungen“, Karte „Meross-Konto“** (Recht
-`setting.manage`): E-Mail und Passwort speichern, danach werden die Steckdosen abgeglichen.
+**System & Betrieb → Verbindungen → Zum Meross-Konto** (Recht `setting.manage`).
+Speichern Sie E-Mail und Passwort. Im Formular sehen Sie, wann thermoctl zuletzt versucht
+hat, sich anzumelden oder die Geräteliste abzurufen, und ob es geklappt hat. Lehnt Meross
+die Anmeldung ab, prüfen Sie E-Mail und Passwort in der Meross-App und speichern Sie die
+korrigierten Angaben. Nach einem Neustart erscheint das Ergebnis beim ersten Versuch.
 Die Adresse der Meross-Wolke (`https://iotx-eu.meross.com`) nur ändern, wenn das Konto in
 einer anderen Region liegt; dann muss das Passwort neu eingegeben werden. Das Passwort wird
 nie wieder angezeigt. Es liegt in der Datenbank -- ein Datenbank-Backup enthält es.
