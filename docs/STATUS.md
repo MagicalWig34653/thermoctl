@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-19. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Aufräumen ohne sichtbare Wirkung (Karten 6002BC17, 657157CF, 0DA41CCD):** Fachfehler werden in den
+  Web-Adaptern nur durch `validation_error`/`invalid_input` (`web/ui_api_rooms.py`) zu 422; gespeicherte
+  UTC-Zeiten bekommen ihre Zone nur durch `as_utc`/`utc_iso` (`domain/time.py`).
 - **UX-Befund F1 behoben (Karte 0995CCA7):** Im Notbetrieb zeigt das Wandtablett (Kacheln, Raumdialog, Tafel) „—“
   und „Kein aktueller Wert“ statt der alten Temperatur. Browsertest `browser_tests/test_kiosk_emergency_value.py` (nur
   lokal).

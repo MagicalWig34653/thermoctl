@@ -78,11 +78,12 @@ from thermoctl.domain.oauth import revoke_access_token as revoke_oauth_access_to
 from thermoctl.domain.passkey import PasskeyError, remove_passkey
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.setting_row import read_setting
+from thermoctl.domain.time import utc_iso
 from thermoctl.domain.token_presets import PRESETS, preset_grants
 from thermoctl.domain.ui_profile import WebUiProfile, parse_profile
 from thermoctl.web.shared.login import TooManyAttempts, reset_failures, throttled_attempt
 from thermoctl.web.shared.tokens import replace_token_grants, token_grants
-from thermoctl.web.ui_api_rooms import RoomApiError, _iso, _RoomsRoute, need
+from thermoctl.web.ui_api_rooms import RoomApiError, _RoomsRoute, need
 
 router = APIRouter(
     prefix="/ui-api",
@@ -486,8 +487,8 @@ def _user_out(user: User, group_id: int | None, principal: Principal) -> UserOut
         is_active=user.is_active,
         is_self=user.id == principal.user_id,
         group_id=group_id,
-        created_at=_iso(user.created_at) or "",
-        last_login_at=_iso(user.last_login_at),
+        created_at=utc_iso(user.created_at) or "",
+        last_login_at=utc_iso(user.last_login_at),
     )
 
 
@@ -942,10 +943,10 @@ def _token_out(
         state=_token_state(token),
         source=token.source,
         client_name=clients.get(token.oauth_client_id) if token.oauth_client_id else None,
-        created_at=_iso(token.created_at) or "",
-        expires_at=_iso(token.expires_at),
-        last_used_at=_iso(token.last_used_at),
-        revoked_at=_iso(token.revoked_at),
+        created_at=utc_iso(token.created_at) or "",
+        expires_at=utc_iso(token.expires_at),
+        last_used_at=utc_iso(token.last_used_at),
+        revoked_at=utc_iso(token.revoked_at),
         permissions=_sorted_grants(stored),
         effective=_sorted_grants(principal_for_token(session, token).grants),
     )
@@ -1052,7 +1053,7 @@ def issue_own_token(
                 user_id=principal.user_id, token_id=principal.token_id,
                 detail=(
                     f"Rechte: {_grants_text(grants)}; "
-                    f"Ablauf: {_iso(token.expires_at) or 'unbefristet'}"
+                    f"Ablauf: {utc_iso(token.expires_at) or 'unbefristet'}"
                 ),
             )
     except Forbidden:  # pragma: no cover - `token_grants` hat dieselbe Prüfung schon bestanden
@@ -1137,10 +1138,10 @@ def _kiosk_out(session: Session, token: ApiToken, zone_names: dict[int, str]) ->
         name=token.name,
         prefix=token.prefix,
         state=_token_state(token),
-        created_at=_iso(token.created_at) or "",
-        expires_at=_iso(token.expires_at),
-        last_used_at=_iso(token.last_used_at),
-        revoked_at=_iso(token.revoked_at),
+        created_at=utc_iso(token.created_at) or "",
+        expires_at=utc_iso(token.expires_at),
+        last_used_at=utc_iso(token.last_used_at),
+        revoked_at=utc_iso(token.revoked_at),
         zones=[ZoneRefOut(id=z, name=zone_names[z]) for z in zone_ids if z in zone_names],
         control_allowed=control_allowed,
     )
@@ -1203,7 +1204,7 @@ def issue_kiosk_access(
             "Räume: "
             + (", ".join(names[z] for z in zone_ids) or "-")
             + f"; Bedienung: {'ja' if body.control_allowed else 'nein'}"
-            + f"; Ablauf: {_iso(token.expires_at) or 'unbefristet'}"
+            + f"; Ablauf: {utc_iso(token.expires_at) or 'unbefristet'}"
         ),
     )
     result = IssuedKioskTokenOut(token=_kiosk_out(session, token, names), plaintext=plaintext)
@@ -1245,8 +1246,8 @@ def show_account(
         username=user.username,
         display_name=user.display_name,
         ui_profile=principal.ui_profile.value,
-        created_at=_iso(user.created_at) or "",
-        last_login_at=_iso(user.last_login_at),
+        created_at=utc_iso(user.created_at) or "",
+        last_login_at=utc_iso(user.last_login_at),
         passkeys_available=get_settings().passkeys_available(),
     )
 
@@ -1319,9 +1320,9 @@ def list_sessions(
     return [
         SessionOut(
             id=row.id,
-            created_at=_iso(row.created_at) or "",
-            last_seen_at=_iso(row.last_seen_at) or "",
-            expires_at=_iso(row.expires_at) or "",
+            created_at=utc_iso(row.created_at) or "",
+            last_seen_at=utc_iso(row.last_seen_at) or "",
+            expires_at=utc_iso(row.expires_at) or "",
             user_agent=row.user_agent,
             ip_address=row.ip_address,
             current=row.id == running,
@@ -1407,8 +1408,8 @@ def list_passkeys(
             PasskeyOut(
                 id=row.id,
                 label=row.label,
-                created_at=_iso(row.created_at) or "",
-                last_used_at=_iso(row.last_used_at),
+                created_at=utc_iso(row.created_at) or "",
+                last_used_at=utc_iso(row.last_used_at),
             )
             for row in rows
         ],

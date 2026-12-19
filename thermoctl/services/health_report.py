@@ -11,7 +11,7 @@ and a tenant report has no open state at all, so they are not reported.
 """
 
 import re
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -28,6 +28,7 @@ from thermoctl.db.models.zone import Zone
 from thermoctl.domain.device_survey import SILENT_WITHOUT_DEFAULTS_SECONDS, findings, liveness
 from thermoctl.domain.fault import OK, VERALTET
 from thermoctl.domain.setting_row import read_setting
+from thermoctl.domain.time import as_utc
 from thermoctl.services.device_commands import EXECUTED, FAILED
 from thermoctl.services.meross_discovery import INTEGRATION_CODE as MEROSS_INTEGRATION_CODE
 
@@ -35,10 +36,6 @@ from thermoctl.services.meross_discovery import INTEGRATION_CODE as MEROSS_INTEG
 _ZIGBEE_ADDRESS = re.compile(r"0x[0-9a-f]{16}")
 #: Same bounds as the fleet protocol (`MAX_PER_DEVICE_ENTRIES`).
 _MAX_PER_DEVICE = 128
-
-
-def _utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=UTC)
 
 
 def _percent(value: Decimal | None) -> int | None:
@@ -77,11 +74,11 @@ def _control(session: Session) -> tuple[dict[str, Any], list[dict[str, Any]]]:
             without_reading += 1
         if status == VERALTET and zone.id in with_source and state.measured_at is not None:
             faults.append(
-                {"kind": "sensor_fault", "since": _utc(state.measured_at),
+                {"kind": "sensor_fault", "since": as_utc(state.measured_at),
                  "zone": zone.display_name[:128]}
             )
     control = {
-        "last_decision": None if last_decision is None else _utc(last_decision),
+        "last_decision": None if last_decision is None else as_utc(last_decision),
         "zones": len(rows),
         "zones_with_heat_demand": heating,
         "zones_without_reading": without_reading,
@@ -185,7 +182,7 @@ def _command_failures(session: Session) -> list[dict[str, Any]]:
     for device_id, zone_name, sent_at in rows:
         first.setdefault(
             device_id,
-            {"kind": "command_failure", "since": _utc(sent_at), "zone": zone_name[:128]},
+            {"kind": "command_failure", "since": as_utc(sent_at), "zone": zone_name[:128]},
         )
     return list(first.values())
 
@@ -200,7 +197,7 @@ def health_report(
     control, faults = _control(session)
     if bridge_reachable is False and bridge_down_since is not None:
         # Plant-wide fault: there is no room to name.
-        faults.append({"kind": "bridge_fault", "since": _utc(bridge_down_since), "zone": ""})
+        faults.append({"kind": "bridge_fault", "since": as_utc(bridge_down_since), "zone": ""})
     faults.extend(_command_failures(session))
     return {
         "version": thermoctl.__version__,

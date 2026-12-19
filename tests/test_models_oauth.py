@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from tests.helpers import create_user, ensure_permission
 from tests.test_migrations import _alembic
 from thermoctl.db.base import Base, utcnow
-from thermoctl.db.models.credential import API_TOKEN_SOURCES, ApiToken
+from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.oauth import (
     OAuthAuthorizationCode,
     OAuthAuthorizationRequest,
@@ -48,7 +48,6 @@ def test_oauth_columns_and_lengths_match_contract() -> None:
     assert {"source", "oauth_client_id"} <= set(ApiToken.__table__.c.keys())
     assert OAuthRefreshToken.__table__.c.family.index is True
     assert OAuthAuthorizationCode.__table__.c.get("permission_set_id") is None
-    assert API_TOKEN_SOURCES == {"bearer", "oauth"}
     expected_columns = {
         OAuthClient: {"id", "client_id", "name", "created_at", "last_used_at"},
         OAuthRedirectUri: {"id", "client_id", "uri"},

@@ -53,7 +53,14 @@ from thermoctl.domain.zones import (
 )
 from thermoctl.web.shared.report import submit_report
 from thermoctl.web.ui_api_operations import Number, _need_zone_manage, _text
-from thermoctl.web.ui_api_rooms import NamedOut, RoomApiError, _RoomsRoute, forbidden, need
+from thermoctl.web.ui_api_rooms import (
+    NamedOut,
+    RoomApiError,
+    _RoomsRoute,
+    forbidden,
+    invalid_input,
+    need,
+)
 
 router = APIRouter(
     prefix="/ui-api",
@@ -177,26 +184,25 @@ class ReportIn(BaseModel):
 # -- Hilfen -------------------------------------------------------------------------------
 
 
-def _invalid(field: str, detail: str) -> RoomApiError:
-    return RoomApiError(422, detail, "validation", field)
-
-
 def _checked_name(value: str) -> str:
     text = value.strip()
     if not text:
-        raise _invalid("name", "Bitte einen technischen Namen eingeben.")
+        raise invalid_input(field="name", detail="Bitte einen technischen Namen eingeben.")
     if len(text) > NAME_LIMIT:
-        raise _invalid("name", f"Der technische Name darf höchstens {NAME_LIMIT} Zeichen haben.")
+        raise invalid_input(
+            field="name", detail=f"Der technische Name darf höchstens {NAME_LIMIT} Zeichen haben."
+        )
     return text
 
 
 def _checked_display_name(value: str) -> str:
     text = value.strip()
     if not text:
-        raise _invalid("display_name", "Bitte einen Anzeigenamen eingeben.")
+        raise invalid_input(field="display_name", detail="Bitte einen Anzeigenamen eingeben.")
     if len(text) > DISPLAY_NAME_LIMIT:
-        raise _invalid(
-            "display_name", f"Der Anzeigename darf höchstens {DISPLAY_NAME_LIMIT} Zeichen haben."
+        raise invalid_input(
+            field="display_name",
+            detail=f"Der Anzeigename darf höchstens {DISPLAY_NAME_LIMIT} Zeichen haben.",
         )
     return text
 
@@ -204,10 +210,10 @@ def _checked_display_name(value: str) -> str:
 def _checked_operating_mode(session: Session, code: str) -> int:
     text = code.strip()
     if not text:
-        raise _invalid("operating_mode", "Bitte eine Betriebsart auswählen.")
+        raise invalid_input(field="operating_mode", detail="Bitte eine Betriebsart auswählen.")
     kind = session.scalar(select(OperatingMode).where(OperatingMode.code == text))
     if kind is None:
-        raise _invalid("operating_mode", "Diese Betriebsart ist nicht bekannt.")
+        raise invalid_input(field="operating_mode", detail="Diese Betriebsart ist nicht bekannt.")
     return kind.id
 
 
@@ -216,9 +222,9 @@ def _checked_sort_order(value: Number) -> int:
     try:
         number = int(text)
     except ValueError as exc:
-        raise _invalid("sort_order", "Bitte eine ganze Zahl eingeben.") from exc
+        raise invalid_input(field="sort_order", detail="Bitte eine ganze Zahl eingeben.") from exc
     if abs(number) > SORT_ORDER_LIMIT:
-        raise _invalid("sort_order", "Diese Zahl ist zu groß.")
+        raise invalid_input(field="sort_order", detail="Diese Zahl ist zu groß.")
     return number
 
 

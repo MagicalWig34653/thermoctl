@@ -28,6 +28,10 @@ REMOVED_NAMES = [
     ("thermoctl.domain.schedule", "time_of_day_in_minutes"),
     ("thermoctl.db.schema_state", "database_state"),
     ("thermoctl.domain.glossary", "load_glossary"),
+    # Card 0DA41CCD
+    ("thermoctl.domain.device_classes", "_THERMOSTAT_MODE"),
+    ("thermoctl.db.models.credential", "API_TOKEN_SOURCES"),
+    ("thermoctl.domain.fault", "state_row"),
 ]
 
 

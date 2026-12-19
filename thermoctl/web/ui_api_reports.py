@@ -75,7 +75,7 @@ from thermoctl.domain.statistics import (
     heating_periods,
     relay_operations,
 )
-from thermoctl.domain.time import local_day_start_utc, local_time
+from thermoctl.domain.time import local_day_start_utc, local_time, utc_iso
 from thermoctl.domain.zone_history_series import GAP
 from thermoctl.domain.zone_settings import ParameterOutOfRange
 from thermoctl.web.shared.changes import confirmation_token
@@ -83,10 +83,10 @@ from thermoctl.web.ui_api_rooms import (
     PiResetOut,
     RoomApiError,
     _actor,
-    _iso,
     _RoomsRoute,
     audit_scope,
     forbidden,
+    invalid_input,
     pi_reset_out,
     visible_zone_or_404,
 )
@@ -110,16 +110,14 @@ def _num(value: float | None) -> str | None:
     return format(Decimal(repr(value)), "f") if value is not None else None
 
 
-def _invalid(detail: str, field: str) -> RoomApiError:
-    return RoomApiError(422, detail, "validation", field)
-
-
 def _moment(value: str, field: str) -> datetime:
     """ISO-8601 als naive UTC (die Darstellung der Datenbank); ohne Zone gilt UTC."""
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
-        raise _invalid("Bitte einen Zeitpunkt im ISO-8601-Format angeben.", field) from None
+        raise invalid_input(
+            detail="Bitte einen Zeitpunkt im ISO-8601-Format angeben.", field=field
+        ) from None
     if parsed.tzinfo is not None:
         parsed = parsed.astimezone(UTC).replace(tzinfo=None)
     return parsed
@@ -131,14 +129,16 @@ def _day(value: str, field: str) -> date | None:
     try:
         return date.fromisoformat(value)
     except ValueError:
-        raise _invalid("Bitte ein gültiges Datum eingeben.", field) from None
+        raise invalid_input(detail="Bitte ein gültiges Datum eingeben.", field=field) from None
 
 
 def _page(value: str) -> int:
     try:
         number = int(value)
     except ValueError:
-        raise _invalid("Die Seitennummer muss eine ganze Zahl sein.", "page") from None
+        raise invalid_input(
+            detail="Die Seitennummer muss eine ganze Zahl sein.", field="page"
+        ) from None
     return max(1, number)
 
 
@@ -150,7 +150,7 @@ def _timezone(session: Session) -> tuple[str, Setting | None]:
 def _period_start(now: datetime, period: str, timezone_name: str) -> datetime:
     """Erster lokaler Tag des Zeitraums, als UTC (gleiche Rechnung wie die HTML-Seiten)."""
     if period not in PERIODS:
-        raise _invalid("Ungültiger Zeitraum.", "period")
+        raise invalid_input(detail="Ungültiger Zeitraum.", field="period")
     days = PERIODS[period][1]
     first = local_time(now, timezone_name).date() - timedelta(days=days - 1)
     return local_day_start_utc(first, timezone_name)
@@ -242,7 +242,7 @@ def _history(
             now=utcnow(),
         )
     except history_report.ReportRangeError as exc:
-        raise _invalid(str(exc), exc.field or "from") from None
+        raise invalid_input(detail=str(exc), field=exc.field or "from") from None
     # Anlagentechnik: Die Wohnungssicht bekommt weder Werte noch Resets.
     offer_pi = pi_view.visible_to(principal) and (
         zone.pi_enabled
@@ -587,10 +587,14 @@ def _audit_filters(
 ) -> tuple[date | None, date | None, str]:
     from_day, to_day = _day(from_date, "from_date"), _day(to_date, "to_date")
     if from_day is not None and to_day is not None and to_day < from_day:
-        raise _invalid("Das Bis-Datum darf nicht vor dem Von-Datum liegen.", "to_date")
+        raise invalid_input(
+            detail="Das Bis-Datum darf nicht vor dem Von-Datum liegen.", field="to_date"
+        )
     needle = text.strip()
     if len(needle) > MAX_TEXT_LENGTH:
-        raise _invalid(f"Der Suchtext darf höchstens {MAX_TEXT_LENGTH} Zeichen lang sein.", "q")
+        raise invalid_input(
+            detail=f"Der Suchtext darf höchstens {MAX_TEXT_LENGTH} Zeichen lang sein.", field="q"
+        )
     return from_day, to_day, needle
 
 
@@ -633,7 +637,7 @@ def show_audit(
         entries=[
             AuditEntryOut(
                 id=event.id,
-                occurred_at=_iso(event.occurred_at) or "",
+                occurred_at=utc_iso(event.occurred_at) or "",
                 source=NamedOut(code=origin.code, label=origin.label),
                 actor=(
                     account.username
@@ -697,7 +701,7 @@ def export_audit_csv(
         actor = account.username if account is not None else token.name if token is not None else ""
         writer.writerow(
             [
-                _iso(event.occurred_at) or "",
+                utc_iso(event.occurred_at) or "",
                 csv_cell(origin.code),
                 csv_cell(actor),
                 csv_cell(event.action),
@@ -778,7 +782,7 @@ class ChangesOut(BaseModel):
 def _change(view: ChangeView) -> ChangeOut:
     return ChangeOut(
         id=view.id,
-        occurred_at=_iso(view.occurred_at) or "",
+        occurred_at=utc_iso(view.occurred_at) or "",
         source=view.source,
         user_name=view.user_name,
         token_name=view.token_name,
@@ -789,7 +793,7 @@ def _change(view: ChangeView) -> ChangeOut:
         summary=view.summary,
         revertible=view.revertible,
         not_revertible_reason=view.not_revertible_reason,
-        reverted_at=_iso(view.reverted_at),
+        reverted_at=utc_iso(view.reverted_at),
         reverted_by_id=view.reverted_by_id,
         reverts_id=view.reverts_id,
         forced=view.forced,
@@ -813,13 +817,15 @@ def show_changes(
     scope = audit_scope(principal)
     from_day, to_day = _day(from_date, "from_date"), _day(to_date, "to_date")
     if from_day is not None and to_day is not None and to_day < from_day:
-        raise _invalid("Das Bis-Datum darf nicht vor dem Von-Datum liegen.", "to_date")
+        raise invalid_input(
+            detail="Das Bis-Datum darf nicht vor dem Von-Datum liegen.", field="to_date"
+        )
     number = _page(page)
     if change_type and change_type not in CHANGE_TYPES:
-        raise _invalid("Bitte eine gültige Änderungsart wählen.", "change_type")
+        raise invalid_input(detail="Bitte eine gültige Änderungsart wählen.", field="change_type")
     sources = _sources(session)
     if source and source not in {entry.code for entry in sources}:
-        raise _invalid("Bitte eine gültige Quelle wählen.", "source")
+        raise invalid_input(detail="Bitte eine gültige Quelle wählen.", field="source")
     timezone_name, _settings = _timezone(session)
     fetched = list_changes(
         session,

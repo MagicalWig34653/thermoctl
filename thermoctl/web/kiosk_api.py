@@ -22,7 +22,7 @@ führen könnte.
 """
 
 from collections.abc import Callable, Coroutine
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -48,6 +48,7 @@ from thermoctl.domain.remote_control import RemoteControlError, adjustment_lock,
 from thermoctl.domain.remote_control import boost as domain_boost
 from thermoctl.domain.schedule import cancel_override, resolved_setpoint, running_override
 from thermoctl.domain.setting_row import read_setting
+from thermoctl.domain.time import utc_iso
 from thermoctl.domain.zones import latest_decisions_by_zone
 from thermoctl.services.emergency_state import zone_emergency_view
 from thermoctl.web.shared.kiosk import THERMOSTAT_STEP
@@ -192,11 +193,6 @@ class StateOut(BaseModel):
     rooms: list[RoomOut]
 
 
-def _iso(moment: datetime | None) -> str | None:
-    """Naive UTC der Datenbank als ISO-8601 mit Zeitzone."""
-    return moment.replace(tzinfo=UTC).isoformat() if moment is not None else None
-
-
 def _rooms(
     session: Session, principal: Principal, zones: list[Zone], now: datetime
 ) -> list[RoomOut]:
@@ -231,7 +227,7 @@ def _rooms(
                 mode_label=zone.operating_mode.label,
                 mode_code=zone.operating_mode.code,
                 temperature=decimal_text(state.temperature_c) if state is not None else None,
-                measured_at=_iso(state.measured_at) if state is not None else None,
+                measured_at=utc_iso(state.measured_at) if state is not None else None,
                 # Nur der Zustand, der nicht "ok" ist, wie in der HTML-Ansicht.
                 sensor=(
                     SensorOut(code=sensor_status.code, label=sensor_status.label)
@@ -248,7 +244,7 @@ def _rooms(
                 window_alarm=bool(state and state.window_alarm),
                 override=(
                     OverrideOut(
-                        ends_at=_iso(running.ends_at),
+                        ends_at=utc_iso(running.ends_at),
                         temperature=decimal_text(running.temperature_c),
                     )
                     if running is not None
@@ -304,7 +300,7 @@ async def kiosk_state(session: Sess, principal: Prin) -> StateOut:
     settings = read_setting(session)
     assert settings is not None  # `kiosk_principal` hat das schon geprüft
     return StateOut(
-        now=_iso(now) or "",
+        now=utc_iso(now) or "",
         timezone=settings.timezone,
         rooms=_rooms(session, principal, visible_zones(session, principal, "zone.read"), now),
     )

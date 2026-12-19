@@ -94,7 +94,7 @@ from thermoctl.domain.plant_diagram import DevicePicture, ZonePicture, plant_dia
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.solar_setback_log import setback_zone_names
 from thermoctl.domain.thermostat_mode import MODE_DESCRIPTIONS, MODE_LABELS, MODES
-from thermoctl.domain.time import local_day_start_utc
+from thermoctl.domain.time import local_day_start_utc, utc_iso
 from thermoctl.domain.wall_controller import ControllerError, controller_zones, set_binding
 from thermoctl.domain.wall_controller_channels import (
     ControllerChannelError,
@@ -128,14 +128,14 @@ from thermoctl.web.shared.mapping_map import (
     connection_title,
     disconnect_connection,
 )
-from thermoctl.web.ui_api_reports import _day, _invalid, _page, _timezone
+from thermoctl.web.ui_api_reports import _day, _page, _timezone
 from thermoctl.web.ui_api_rooms import (
     RoomApiError,
-    _iso,
     _RoomsRoute,
     audit_scope,
     decimal_text,
     forbidden,
+    invalid_input,
     need,
 )
 
@@ -236,9 +236,9 @@ def _decimal(value: str | None, field: str) -> Decimal | None:
     try:
         number = Decimal(raw)
     except InvalidOperation:
-        raise _invalid("Bitte eine Zahl angeben.", field) from None
+        raise invalid_input(detail="Bitte eine Zahl angeben.", field=field) from None
     if not number.is_finite():
-        raise _invalid("Bitte eine Zahl angeben.", field)
+        raise invalid_input(detail="Bitte eine Zahl angeben.", field=field)
     return number
 
 
@@ -442,7 +442,7 @@ def show_devices(
                 "capabilities": entry.capabilities,
                 "quiet_capabilities": entry.quiet_capabilities,
                 "zones": entry.zones,
-                "last_heard": _iso(entry.last_heard),
+                "last_heard": utc_iso(entry.last_heard),
                 "battery_percent": format(entry.battery, "f")
                 if entry.battery is not None
                 else None,
@@ -792,7 +792,7 @@ def _bindings(seen: list[Any]) -> list[Json]:
             "command_name": b.command_name,
             "step_k": format(b.step_k, "f") if b.step_k is not None else None,
             "step_text": plain_number_text(b.step_k) if b.step_k is not None else None,
-            "last_seen": _iso(b.last_seen),
+            "last_seen": utc_iso(b.last_seen),
         }
         for b in seen
     ]
@@ -1006,7 +1006,7 @@ def _bind(session: Session, principal: Principal, device: Device, body: ButtonIn
             raise forbidden()
     action = body.action_code.strip()
     if not action:
-        raise _invalid("Keine Aktion angegeben.", "action_code")
+        raise invalid_input(detail="Keine Aktion angegeben.", field="action_code")
     step = _decimal(body.step_k, "step_k")
     try:
         set_binding(
@@ -1085,7 +1085,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
                         # Alter; die Geräte stammen aus `controllers_context`, also nur aus
                         # lesbaren Zonen. Die Anzeige rechnet in der Anlagenzeit (`timezone`).
                         "last_value": _last_value(prop),
-                        "last_value_at": _iso(prop.last_value_at),
+                        "last_value_at": utc_iso(prop.last_value_at),
                         "last_value_age_seconds": _age_seconds(prop.last_value_at, now),
                         **_write_rule(inputs, prop),
                         **_write_options_json(
@@ -1304,7 +1304,7 @@ def set_button(
 def _command(principal: Principal, entry: CommandLogEntry) -> Json:
     return {
         "id": entry.id,
-        "sent_at": _iso(entry.sent_at),
+        "sent_at": utc_iso(entry.sent_at),
         "kind": entry.entry_kind,
         "source": entry.source,
         "zone_name": entry.zone_name,
@@ -1333,7 +1333,9 @@ def show_device_commands(
     scope = audit_scope(principal)
     from_day, to_day = _day(from_date, "from_date"), _day(to_date, "to_date")
     if from_day is not None and to_day is not None and to_day < from_day:
-        raise _invalid("Das Bis-Datum darf nicht vor dem Von-Datum liegen.", "to_date")
+        raise invalid_input(
+            detail="Das Bis-Datum darf nicht vor dem Von-Datum liegen.", field="to_date"
+        )
     number = _page(page)
     timezone_name, _settings = _timezone(session)
     # Lokale Kalendertage der Anlage, nicht UTC-Mitternacht (Wanduhr des Betreibers).

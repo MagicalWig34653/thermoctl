@@ -22,7 +22,7 @@ Keine Rechteprüfung hier: Die Adapter prüfen, wie bei `list_commands`.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 from math import ceil, floor
 
@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from thermoctl.db.models.state import ShadowDecision
 from thermoctl.domain.pi_control import INTEGRATOR_RESET
-from thermoctl.domain.time import naive_utc
+from thermoctl.domain.time import as_utc, naive_utc
 
 MAX_SPAN = timedelta(days=7)
 MIN_HOURS, MAX_HOURS = 1, 168
@@ -226,8 +226,8 @@ def history_series(
     temperatures = [s.temperature for s in samples if s.temperature is not None]
     summary = HistorySummary(
         sample_count=len(samples),
-        first_at=_aware(samples[0].at) if samples else None,
-        last_at=_aware(samples[-1].at) if samples else None,
+        first_at=as_utc(samples[0].at) if samples else None,
+        last_at=as_utc(samples[-1].at) if samples else None,
         measured_min_c=min(temperatures) if temperatures else None,
         measured_avg_c=_mean(temperatures, 1),
         measured_max_c=max(temperatures) if temperatures else None,
@@ -235,8 +235,8 @@ def history_series(
         buckets_without_data=bucket_count - len(buckets),
     )
     return HistorySeries(
-        start=_aware(start_utc),
-        end=_aware(end_utc),
+        start=as_utc(start_utc),
+        end=as_utc(end_utc),
         bucket_minutes=width_minutes,
         summary=summary,
         points=points,
@@ -249,7 +249,7 @@ def _point(at: datetime, samples: list[Sample]) -> HistoryPoint:
     share = _share(samples)
     assert share is not None  # ein Fach entsteht nur aus mindestens einer Messung
     return HistoryPoint(
-        at=_aware(at),
+        at=as_utc(at),
         measured_c=_mean(temperatures, 1),
         measured_min_c=min(temperatures) if temperatures else None,
         measured_max_c=max(temperatures) if temperatures else None,
@@ -258,10 +258,6 @@ def _point(at: datetime, samples: list[Sample]) -> HistoryPoint:
         solar_setback_k=max(setbacks) if setbacks else None,
         heat_share=share,
     )
-
-
-def _aware(moment: datetime) -> datetime:
-    return moment.replace(tzinfo=UTC)
 
 
 def _round(value: float, places: int) -> float:

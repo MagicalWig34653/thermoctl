@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from decimal import Decimal
 from functools import wraps
 from importlib import import_module
@@ -63,7 +63,7 @@ from thermoctl.domain.sensor_failure_policy import (
     read_profile,
 )
 from thermoctl.domain.setting_row import read_setting
-from thermoctl.domain.time import naive_utc
+from thermoctl.domain.time import naive_utc, utc_iso
 from thermoctl.domain.zone_history_series import (
     DEFAULT_HOURS,
     DEFAULT_POINTS,
@@ -370,23 +370,11 @@ def shadow_decisions(
     ]
 
 
-def _moment_utc(value: datetime | None) -> str | None:
-    """Like `_moment`, but never ambiguous about the zone.
-
-    Every other timestamp in this module reports naive UTC as a bare `isoformat()`,
-    which reads as local time to a caller in a different zone. The command log is
-    the one place a language model may be asked to reconcile against an
-    incident report someone else wrote down in their own zone, so it always
-    carries the offset explicitly.
-    """
-    return None if value is None else value.replace(tzinfo=UTC).isoformat()
-
-
 def _command_entry(principal: Principal, entry: CommandLogEntry) -> dict[str, object]:
     """Ein Eintrag des Schaltprotokolls in der Form, die `device_commands` und
     `temperature_history` gemeinsam ausgeben."""
     return {
-        "sent_at": _moment_utc(entry.sent_at),
+        "sent_at": utc_iso(entry.sent_at),
         "source": entry.source,
         "zone": entry.zone_name,
         "device": entry.device_name,
@@ -489,8 +477,8 @@ def temperature_history(
     return {
         "zone": zone.name,
         "display_name": zone.display_name,
-        "from": _moment_utc(start),
-        "to": _moment_utc(end),
+        "from": utc_iso(start),
+        "to": utc_iso(end),
         "bucket_minutes": series.bucket_minutes,
         "summary": {
             "sample_count": summary.sample_count,
@@ -752,7 +740,7 @@ def _pi_state_payload(
             else None
         ),
         "last_reset": (
-            {"at": _moment_utc(reset.at), "reason": reset.reason} if reset is not None else None
+            {"at": utc_iso(reset.at), "reason": reset.reason} if reset is not None else None
         ),
     }
 
@@ -1006,7 +994,7 @@ def _change_entry(view: ChangeView) -> dict[str, object]:
     `revert_change` gemeinsam ausgeben. Zeitpunkte tragen die Zeitzone ausdrücklich."""
     return {
         "id": view.id,
-        "at": _moment_utc(view.occurred_at),
+        "at": utc_iso(view.occurred_at),
         "source": view.source,
         "user": view.user_name,
         "token": view.token_name,
@@ -1020,7 +1008,7 @@ def _change_entry(view: ChangeView) -> dict[str, object]:
         "revertible": view.revertible,
         "not_revertible_reason": view.not_revertible_reason,
         "reverted": view.reverted_at is not None,
-        "reverted_at": _moment_utc(view.reverted_at),
+        "reverted_at": utc_iso(view.reverted_at),
         "reverted_by": view.reverted_by_id,
         "reverts": view.reverts_id,
         "forced": view.forced,

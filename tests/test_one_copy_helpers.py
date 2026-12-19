@@ -80,3 +80,23 @@ def test_the_rule_and_emergency_path_have_one_copy_each() -> None:
     assert _defs("zone_sensor_device_ids") == []
     assert _defs("moment_taken") == ["domain/schedule.py"]
     assert _defs("_moment_taken") == [] and _defs("_slot_taken") == []
+
+
+def test_a_domain_refusal_becomes_422_in_one_place() -> None:
+    """Card 6002BC17."""
+    assert _defs("validation_error") == ["web/ui_api_rooms.py"]
+    assert _defs("invalid_input") == ["web/ui_api_rooms.py"]
+    for name in ("_schedule_error", "_form_error", "_invalid"):
+        assert _defs(name) == []
+    # The REST adapter keeps its own `_domain_error` (it raises HTTPException).
+    assert _defs("_domain_error") == ["api/routes.py"]
+
+
+def test_a_stored_moment_gets_its_zone_in_one_place() -> None:
+    """Card 657157CF."""
+    assert set(_defs("as_utc")) == {"domain/time.py"}
+    assert _defs("utc_iso") == ["domain/time.py"]
+    for name in ("_aware", "_as_utc", "_iso", "_moment_utc"):
+        # `shadow_run._aware` deliberately stays: it keeps an already aware value.
+        assert _defs(name) == (["services/shadow_run.py"] if name == "_aware" else [])
+    assert _defs("_utc") == ["web/ui_api_devices.py"]
