@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-19. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **UX-Befund F1 behoben (Karte 0995CCA7):** Im Notbetrieb zeigt das Wandtablett (Kacheln, Raumdialog, Tafel) „—“
   und „Kein aktueller Wert“ statt der alten Temperatur. Browsertest `browser_tests/test_kiosk_emergency_value.py` (nur
@@ -11,8 +11,9 @@ Letzte Aktualisierung: 2026-12-18. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `browser_tests/test_dashboard_order.py` (nur lokal). Rückfragen und Fehler der Anpassen-Leiste stehen
   unter den Knöpfen und werden ins Bild geholt.
 - **Meross-Konto in der Oberfläche (Karte 53DB05D4):** unter „Verbindungen“, Passwort nur schreibbar, Umgebung nur
-  Startwert, gilt ohne Neustart. Migration `d3a9f1c7b5e2` (noch nicht freigegeben). Nur gegen eine Attrappe der
-  Meross-Wolke geprüft, nicht am echten Konto.
+  Startwert. Auch bei einer einzelnen Änderung werden alle drei Kontowerte übernommen. Löschen setzt die
+  Adresse auf die europäische Vorgabe zurück. Änderungen gelten ohne Neustart. Migration `d3a9f1c7b5e2`
+  (noch nicht freigegeben). Nur gegen eine Attrappe der Meross-Wolke geprüft, nicht am echten Konto.
 - **Version 0.37.0 ist veröffentlicht (2026-12-18, Karte 98A15E56); die Rückfallbasis ist nachgezogen:**
   `ROLLBACK_BASE_REVISION` = `8d5ea2859b7d` (Head von `v0.37.0`). Das Add-on steht auf 0.37.0
   (PR #7 im Add-on-Repository, von Hand: Im Hauptrepository fehlt das Secret `ADDON_TOKEN`, „Add-on mitziehen“
@@ -1332,7 +1333,7 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
   Backoff eine Minute, nicht eskalierend). Vorher stoppte ein solcher Fehler vor `cycle()` die Regelung aller Zonen (Vorfall 2026-11-09).
   Offen: `meross_discovery` ohne Backoff bei Netzfehlern; der MQTT-Zustandsversand in `publishing.py` hat kein eigenes `try` (ein Fehler
   erreicht nur die äußere Schleife).
-- Schaltbefehle an Meross-Steckdosen (Fußbodenkreise, mss710) über die Cloud; Zugangsdaten nur aus Konfiguration.
+- Schaltbefehle an Meross-Steckdosen (Fußbodenkreise, mss710) über die Cloud; Konto unter „Verbindungen“.
 - **Anmeldung mit Backoff** im `MerossSessionCache` (exponentiell ab 1 min, gedeckelt bei 30 min; dauerhaft falsche
   Zugangsdaten springen sofort auf den Deckel). Ein gescheiterter Befehl verwirft die Sitzung nur noch, wenn der
   Broker sie ablehnt; Geräteabgleich und Schalten teilen eine Sitzung (etwa vier Anmeldungen am Tag). Der

@@ -32,7 +32,7 @@
       await tick();
       if (list) rememberHeights(window.innerWidth, [...list.children].map((c) => (c as HTMLElement).offsetHeight), () => localStorage);
     } catch (error) {
-      failure = opsFailure(error);
+      failure = opsFailure(error, 'read');
     } finally {
       loading = false;
     }
@@ -64,18 +64,29 @@
             </div>
             <p class="mb-2 text-sm text-muted-foreground">{item.purpose}</p>
             <p class="mb-3 text-sm font-medium">{item.finding}</p>
-            {#if item.details.length}
-              <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                {#each item.details as detail (detail.name + (detail.variable ?? ''))}
-                  <dt class="text-muted-foreground">{detail.name}</dt>
-                  <dd class="m-0 min-w-0 break-words">
-                    {displayDetailValue(detail)}
-                    <span class="block text-xs text-muted-foreground">{detail.source}{detail.variable ? ` · ${detail.variable}` : ''}</span>
-                  </dd>
-                {/each}
-              </dl>
+            {#snippet technicalDetails()}
+              {#if item.details.length}
+                <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                  {#each item.details as detail (detail.name + (detail.variable ?? ''))}
+                    <dt class="text-muted-foreground">{detail.name}</dt>
+                    <dd class="m-0 min-w-0 break-words">
+                      {displayDetailValue(detail)}
+                      <span class="block text-xs text-muted-foreground">{detail.source}{detail.variable ? ` · ${detail.variable}` : ''}</span>
+                    </dd>
+                  {/each}
+                </dl>
+              {/if}
+              {#if item.hint}<p class="mt-3 mb-0 text-sm text-muted-foreground">{item.hint}</p>{/if}
+            {/snippet}
+            {#if item.key === 'meross'}
+              <p class="mb-2 text-sm">Weiter unten kannst du unter „Meross-Konto“ deine Zugangsdaten eintragen, ändern oder löschen.</p>
+              <details class="text-sm">
+                <summary class="cursor-pointer py-2 font-medium">Technische Details</summary>
+                {@render technicalDetails()}
+              </details>
+            {:else}
+              {@render technicalDetails()}
             {/if}
-            {#if item.hint}<p class="mt-3 mb-0 text-sm text-muted-foreground">{item.hint}</p>{/if}
             {#if item.more}<p class="mt-3 mb-0 text-sm"><a class="underline" href={appHref(prefix, item.more.path)}>{item.more.label}</a></p>{/if}
           </li>
         {/each}

@@ -402,6 +402,12 @@ def addon_optionen(
     if env_feld_zeilen:
         optionswerte["env"] = "\n".join(env_feld_zeilen)
 
+    if env_werte.keys() & {"THERMOCTL_MEROSS_EMAIL", "THERMOCTL_MEROSS_PASSWORD",
+                           "THERMOCTL_MEROSS_API_BASE"}:
+        hinweise.append(
+            "Meross: Die Add-on-Optionen gelten nur als Startwerte. Sobald du das Konto unter "
+            "„Verbindungen“ speicherst oder löschst, gilt nur noch deine Auswahl dort."
+        )
     return optionswerte, hinweise
 
 

@@ -10,10 +10,9 @@
   import FormCard from './FormCard.svelte';
   import LoadGate from './LoadGate.svelte';
 
-  // Meross-Konto wie die Adresse der Meldungen: Das Passwort ist nur schreibbar, die Felder
-  // starten leer und werden nach dem Speichern geleert. `onchanged` lädt die Verbindungen neu.
+  // Inputs hold edits only. The server never returns the password.
   let { client, onchanged }: { client: ReturnType<typeof createOperationsClient>; onchanged: () => void } = $props();
-  const field = 'h-11 w-full min-w-0 rounded-lg border bg-background px-3';
+  const field = 'h-11 w-full min-w-0 rounded-lg border border-muted-foreground bg-background px-3';
   const saver = createSaver();
   let account = $state<MerossAccount | null>(null);
   let failure = $state<OpsFailure | null>(null);
@@ -29,7 +28,7 @@
       account = await client.meross();
       failure = null;
     } catch (error) {
-      failure = opsFailure(error);
+      failure = opsFailure(error, 'read');
     } finally {
       loading = false;
     }
@@ -64,6 +63,18 @@
 </script>
 
 <FormCard id="meross-account" title="Meross-Konto" description="Mit diesem Konto findet und schaltet thermoctl die Meross-Steckdosen. Das Passwort wird nie wieder angezeigt.">
+  {#if loading}
+    <div aria-busy="true" aria-label="Meross-Konto" class="grid gap-4">
+      <div class="h-16 w-2/3 rounded-lg bg-muted" aria-hidden="true"></div>
+      {#each [1, 2, 3] as fieldIndex (fieldIndex)}
+        <div class="grid gap-2" aria-hidden="true">
+          <div class="h-4 w-1/3 rounded bg-muted"></div>
+          <div class="h-11 rounded-lg bg-muted"></div>
+          <div class="h-3 w-2/3 rounded bg-muted"></div>
+        </div>
+      {/each}
+    </div>
+  {/if}
   <LoadGate loaded={account !== null} {loading} {failure} onretry={load}>
     {#if account}
       <dl class="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm">
@@ -76,34 +87,34 @@
       </dl>
       {#if account.source === 'umgebung'}
         <p class="text-sm text-muted-foreground" data-testid="meross-source">
-          Vorgabe aus der Server-Einrichtung (Umgebungsvariable oder Add-on-Option). Sobald du hier speicherst oder löschst, gilt nur noch diese Seite.
+          Die Angaben kommen vom Server. Sobald du hier speicherst oder löschst, gilt nur noch deine Auswahl auf dieser Seite.
         </p>
       {:else if account.source === 'oberflaeche'}
         <p class="text-sm text-muted-foreground" data-testid="meross-source">
-          {stored ? 'Auf dieser Seite gespeichert.' : 'Auf dieser Seite gelöscht.'} Eine Vorgabe aus der Server-Einrichtung (Umgebungsvariable oder Add-on-Option) wird nicht mehr beachtet.
+          {stored ? 'Auf dieser Seite gespeichert.' : 'Auf dieser Seite gelöscht.'} Die Vorgabe vom Server gilt nicht mehr.
         </p>
       {/if}
-      <form onsubmit={submit} class="grid gap-3" novalidate>
+      <form onsubmit={submit} oninput={saver.clear} class="grid gap-3" novalidate>
         <div class="grid gap-1 text-sm">
           <label class="font-medium" for="meross-email-input">{account.email ? 'Neue E-Mail' : 'E-Mail'}</label>
           <input id="meross-email-input" class={field} type="email" autocomplete="off" spellcheck="false" bind:value={email}
             aria-invalid={fieldError('email') !== null} aria-describedby="meross-email-hint meross-email-error" />
           <span id="meross-email-hint" class="text-xs text-muted-foreground">{account.email ? 'Leer lassen, um die gespeicherte zu behalten.' : 'Damit meldest du dich in der Meross-App an.'}</span>
-          <span id="meross-email-error" class="text-destructive empty:hidden">{fieldError('email')}</span>
+          <span id="meross-email-error" role="alert" class="text-destructive-ink empty:hidden">{fieldError('email')}</span>
         </div>
         <div class="grid gap-1 text-sm">
           <label class="font-medium" for="meross-password-input">{account.password_configured ? 'Neues Passwort' : 'Passwort'}</label>
           <input id="meross-password-input" class={field} type="password" autocomplete="new-password" bind:value={password}
             aria-invalid={fieldError('password') !== null} aria-describedby="meross-password-hint meross-password-error" />
           <span id="meross-password-hint" class="text-xs text-muted-foreground">{account.password_configured ? 'Leer lassen, um das gespeicherte zu behalten.' : 'Das Passwort deines Meross-Kontos.'}</span>
-          <span id="meross-password-error" class="text-destructive empty:hidden">{fieldError('password')}</span>
+          <span id="meross-password-error" role="alert" class="text-destructive-ink empty:hidden">{fieldError('password')}</span>
         </div>
         <div class="grid gap-1 text-sm">
           <label class="font-medium" for="meross-api-input">Adresse der Meross-Wolke</label>
           <input id="meross-api-input" class={field} type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder={account.api_base} bind:value={apiBase}
             aria-invalid={fieldError('api_base') !== null} aria-describedby="meross-api-hint meross-api-error" />
-          <span id="meross-api-hint" class="text-xs text-muted-foreground">Nur ändern, wenn das Konto nicht in Europa liegt. Dann das Passwort neu eingeben.</span>
-          <span id="meross-api-error" class="text-destructive empty:hidden">{fieldError('api_base')}</span>
+          <span id="meross-api-hint" class="text-xs text-muted-foreground">Für Europa ist die Adresse voreingestellt. Wenn du sie änderst, gib das Passwort erneut ein.</span>
+          <span id="meross-api-error" role="alert" class="text-destructive-ink empty:hidden">{fieldError('api_base')}</span>
         </div>
         <div class="flex flex-wrap gap-2">
           <Button type="submit" disabled={saver.busy || !canSave}>{saver.busy ? 'Wird gespeichert …' : 'Konto speichern'}</Button>
@@ -120,7 +131,7 @@
         <Dialog.Content>
           <Dialog.Header>
             <Dialog.Title>Meross-Konto löschen?</Dialog.Title>
-            <Dialog.Description>E-Mail und Passwort werden entfernt. Danach schaltet thermoctl keine Meross-Steckdose mehr, bis ein Konto eingetragen ist. Die Geräte und ihre Raumzuordnung bleiben erhalten.</Dialog.Description>
+            <Dialog.Description>E-Mail und Passwort werden aus thermoctl entfernt. Die Adresse wird auf Europa zurückgesetzt. Danach schaltet thermoctl keine Meross-Steckdose mehr, bis ein Konto eingetragen ist. Die Geräte und ihre Raumzuordnung bleiben erhalten.</Dialog.Description>
           </Dialog.Header>
           <Dialog.Footer>
             <Button type="button" variant="outline" onclick={() => (confirmDelete = false)}>Abbrechen</Button>

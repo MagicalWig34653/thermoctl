@@ -11,6 +11,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
+DEFAULT_MEROSS_API_BASE = "https://iotx-eu.meross.com"
 EXTERNAL_ZIGBEE_ID_ROOT = "z2m-external/"
 LOCAL_ZIGBEE_ID_ESCAPE = "z2m-local/"
 
@@ -119,7 +120,7 @@ class Settings(BaseSettings):
     # Region-dependent: iotx-eu, iotx-us, iotx-ap. Lives in configuration and not in
     # source code for that reason (principle 1) — whoever registered their devices in
     # a different region enters theirs here instead of changing the adapter.
-    meross_api_base: str = "https://iotx-eu.meross.com"
+    meross_api_base: str = DEFAULT_MEROSS_API_BASE
     meross_email: str | None = None
     meross_password: SecretStr | None = None
     mcp_token: SecretStr | None = None
