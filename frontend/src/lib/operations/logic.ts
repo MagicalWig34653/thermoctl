@@ -68,8 +68,8 @@ const FIELD_ALIASES: Record<string, string> = {
 /** Fehler aus einem Aufruf in die Form der Seite: gleiche Abbildung wie in den übrigen Ansichten,
  *  dazu Feldnamen der Eingabe und ein lesbarer Text ohne vorangestellten technischen Feldnamen
  *  („emergency_setpoint_c: Wert zwischen …“). Der Inhalt des Servertexts bleibt unverändert. */
-export function opsFailure(error: unknown): OpsFailure {
-  const base = toFailure(error);
+export function opsFailure(error: unknown, mode: 'read' | 'write' = 'write'): OpsFailure {
+  const base = toFailure(error, mode);
   if (base.kind !== 'validation' || base.field === null) return base;
   const raw = base.field;
   const prefix = `${raw}: `;

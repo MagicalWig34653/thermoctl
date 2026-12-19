@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session
 
 from thermoctl import audit
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
-from thermoctl.config import Settings, get_settings
+from thermoctl.config import DEFAULT_MEROSS_API_BASE, Settings, get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.device import Device
 from thermoctl.db.models.lookup import SensorStatus
@@ -1625,31 +1625,28 @@ def save_meross_account(
     password = body.password
     if api_base is None and email is None and password is None:
         raise RoomApiError(422, "Es wurde nichts eingegeben.", "validation", "email")
-    _check_meross(api_base, email, password)
     row = require_setting(session)
     current = with_account(session, get_settings())
-    if email is None and current.meross_email is None:
+    email = email or current.meross_email
+    if not email:
         raise RoomApiError(422, "Bitte auch die E-Mail-Adresse angeben.", "validation", "email")
-    if password is None:
-        if current.meross_password is None:
-            raise RoomApiError(422, "Bitte auch das Passwort angeben.", "validation", "password")
-        # Das gespeicherte Passwort geht nie an eine Gegenstelle, für die es nicht gedacht war.
-        if api_base is not None and api_base != current.meross_api_base:
+    api_base = api_base or current.meross_api_base
+    if password is None and current.meross_password is not None:
+        if api_base != current.meross_api_base:
             raise RoomApiError(
                 422,
                 "Bei einer neuen Adresse bitte das Passwort neu eingeben.",
                 "validation",
                 "password",
             )
-    if api_base is not None:
-        row.meross_api_base = api_base
-    if email is not None:
-        row.meross_email = email
-    if password is not None:
-        row.meross_password = password
-        # Ein hier gespeichertes Passwort bleibt an seiner Adresse, auch wenn sich die
-        # Vorgabe des Servers später ändert.
-        row.meross_api_base = api_base or current.meross_api_base
+        password = current.meross_password.get_secret_value()
+    _check_meross(api_base, email, password)
+    if password is None:
+        raise RoomApiError(422, "Bitte auch das Passwort angeben.", "validation", "password")
+    # Freeze all three values together, even on a partial first edit.
+    row.meross_api_base = api_base
+    row.meross_email = email
+    row.meross_password = password
     _meross_audit(session, principal, "Meross-Konto gespeichert")
     session.commit()  # Der Abgleich liest in einer eigenen Sitzung.
     _reconcile_without_loop(request)
@@ -1661,7 +1658,7 @@ def delete_meross_account(principal: Prin, session: Sess) -> MerossAccountOut:
     """Löscht das Konto; eine Vorgabe aus der Umgebung gilt danach nicht mehr."""
     need(principal, "setting.manage")
     row = require_setting(session)
-    row.meross_api_base = None
+    row.meross_api_base = DEFAULT_MEROSS_API_BASE
     row.meross_email = ""
     row.meross_password = ""
     _meross_audit(session, principal, "Meross-Konto gelöscht")

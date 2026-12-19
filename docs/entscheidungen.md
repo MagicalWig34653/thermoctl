@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-19 · Meross übernimmt bei der ersten Änderung das ganze Konto (Karte 53DB05D4)
+
+Entscheidung: Wer nur ein Feld ändert, übernimmt die übrigen Werte mit in die Datenbank. Löschen leert
+E-Mail und Passwort und setzt die Adresse auf die Standardregion Europa zurück.
+Grund: Sonst könnte eine geänderte Add-on-Option nach dem Neustart eine andere E-Mail mit dem gespeicherten
+Passwort verbinden oder nach dem Löschen wieder eine alte Adresse einsetzen.
+
 ## 2026-12-18 · Wandtablett im Notbetrieb ohne alten Messwert (Karte 0995CCA7)
 
 Entscheidung (Lino: „Ja, „—“ und „Kein aktueller Wert““): Kacheln, Raumdialog und Tafel folgen derselben Regel wie

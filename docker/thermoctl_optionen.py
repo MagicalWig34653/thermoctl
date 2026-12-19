@@ -210,8 +210,8 @@ BEWUSST_AUSGELASSEN: dict[str, str] = {
     },
     "matter_bridge_storage_dir": "Der Socket liegt im Bridge-Speicherverzeichnis. "
     "Einen abweichenden Python-Pfad über das freie `env`-Feld setzen.",
-    "meross_api_base": "Regionswahl (iotx-eu/us/ap), die so gut wie nie vom "
-    "Standardwert abweicht -- wer sie braucht, setzt sie über das freie `env`-Feld.",
+    "meross_api_base": "Die Region lässt sich unter „Verbindungen“ ändern. Das freie "
+    "`env`-Feld gibt nur die anfängliche Adresse vor.",
     "root_path": "Keine vom Betreiber auszufüllende Option: unter Ingress vergibt der "
     "Supervisor den Pfad selbst und teilt ihn nur zur Laufzeit über seine eigene API "
     "mit (docker/thermoctl_ingress.py, aus docker/entrypoint.sh aufgerufen) -- ein "
@@ -245,6 +245,7 @@ def translate(options: dict[str, Any]) -> dict[str, str]:
         "THERMOCTL_MQTT_CA_CERT": options.get("mqtt_ca_cert"),
         "THERMOCTL_MATTER_BRIDGE": ("on" if matter_bridge else "off")
         if isinstance(matter_bridge, bool) else None,
+        # Initial values only. A saved or deleted account takes precedence.
         "THERMOCTL_MEROSS_EMAIL": options.get("meross_email"),
         "THERMOCTL_MEROSS_PASSWORD": options.get("meross_password"),
         # Nur Startwert: was in der Oberfläche gespeichert ist, gilt (`with_recipient`).

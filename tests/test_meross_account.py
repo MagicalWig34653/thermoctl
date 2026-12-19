@@ -342,3 +342,34 @@ def test_a_sign_in_overtaken_by_a_new_account_leaves_no_trace(outcome: str) -> N
 
     asyncio.run(lauf())
     assert cache.http_session is None and cache.retry_after is None
+
+
+@pytest.mark.parametrize("change", [{"email": "new@example.org"}, {"password": "replacement"}])
+def test_first_edit_keeps_the_whole_account_after_environment_changes(
+    client_als: Als, session: Session, anlage: None, monkeypatch: pytest.MonkeyPatch,
+    change: dict[str, str],
+) -> None:
+    monkeypatch.setenv("THERMOCTL_MEROSS_EMAIL", "initial@example.org")
+    monkeypatch.setenv("THERMOCTL_MEROSS_PASSWORD", "initial")
+    monkeypatch.setenv("THERMOCTL_MEROSS_API_BASE", "https://initial.example.org")
+    get_settings.cache_clear()
+    client = client_als(RECHTE)
+    client.app.state.shadow_loop_running = True  # type: ignore[attr-defined]
+
+    saved = _call(client, "PUT", ROUTE, change)
+    assert saved.status_code == 200
+    assert saved.json()["source"] == "oberflaeche"
+
+    monkeypatch.setenv("THERMOCTL_MEROSS_EMAIL", "other@example.org")
+    monkeypatch.setenv("THERMOCTL_MEROSS_PASSWORD", "other")
+    monkeypatch.setenv("THERMOCTL_MEROSS_API_BASE", "https://other.example.org")
+    get_settings.cache_clear()
+    account = _effektiv(session)
+    assert account.meross_email == change.get("email", "initial@example.org")
+    assert account.meross_password is not None
+    assert account.meross_password.get_secret_value() == change.get("password", "initial")
+    assert account.meross_api_base == "https://initial.example.org"
+
+    deleted = _call(client, "DELETE", ROUTE)
+    assert deleted.json()["api_base"] == STANDARD
+    assert _effektiv(session).meross_api_base == STANDARD

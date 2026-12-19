@@ -653,3 +653,13 @@ class TestHauptprogramm:
         ausgabe = yaml.safe_load(result.stdout)
         assert ausgabe == {"database_type": "sqlite", "secret_key": "t" * 32}
         assert "YAML bearbeiten" in result.stderr
+
+
+def test_meross_import_explains_initial_values_without_printing_credentials() -> None:
+    options, notices = werkzeug.addon_optionen({
+        "THERMOCTL_MEROSS_EMAIL": "initial@example.org",
+        "THERMOCTL_MEROSS_PASSWORD": "initial-password",
+    })
+    assert options == {"meross_email": "initial@example.org", "meross_password": "initial-password"}
+    assert len([line for line in notices if "Verbindungen" in line and "Startwert" in line]) == 1
+    assert all(value not in str(notices) for value in options.values())

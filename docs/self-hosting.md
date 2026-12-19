@@ -662,7 +662,10 @@ nie wieder angezeigt. Es liegt in der Datenbank -- ein Datenbank-Backup enthält
 
 `THERMOCTL_MEROSS_EMAIL`, `_PASSWORD` und `_API_BASE` (Add-on: `meross_email`,
 `meross_password`) sind nur noch der **Startwert**: Sie gelten, bis in der Oberfläche etwas
-gespeichert oder gelöscht wurde.
+gespeichert oder gelöscht wurde. Auch wenn Sie nur ein Feld ändern, übernimmt thermoctl die
+anderen Werte mit. Löschen entfernt E-Mail und Passwort aus thermoctl und setzt die Adresse
+auf Europa zurück. Die Steckdosen und ihre Raumzuordnung bleiben erhalten. Die ursprünglichen
+Add-on-Optionen oder Einträge in der `.env` bleiben unberührt und werden nicht mehr verwendet.
 
 ## 10. Benachrichtigungen
 
@@ -713,5 +716,6 @@ als eine, die eine Meldung verliert.
 Keine Telemetrie. Ausgehende Verbindungen entstehen erst durch eine hinterlegte
 Konfiguration: zum MQTT-Broker, zur Adresse für Meldungen, zur Meross-Cloud bei eingetragenem
 Meross-Konto oder zu Open-Meteo, wenn Sonnenprognose und Standort in den Einstellungen
-gesetzt sind. Die Meross-Wolke wird dann stündlich nach neuen Geräten gefragt. MQTT,
-Die Adresse für Meldungen (Startwert) und Meross stehen in `.env`; die Sonnenprognose wird in der Oberfläche aktiviert.
+gesetzt sind. Die Meross-Wolke wird dann stündlich nach neuen Geräten gefragt. MQTT wird
+in der `.env` eingerichtet. Für Meldungen und Meross liefert sie nur Startwerte. Die
+Sonnenprognose wird in der Oberfläche aktiviert.
