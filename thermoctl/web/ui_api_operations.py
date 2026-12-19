@@ -92,6 +92,7 @@ from thermoctl.domain.sensor_failure_policy import (
 )
 from thermoctl.domain.sensor_failure_policy import read_defaults as read_sensor_failure_defaults
 from thermoctl.domain.statistics import pi_switching_model
+from thermoctl.domain.time import utc_iso
 from thermoctl.domain.ui_profile import WebUiProfile
 from thermoctl.domain.zone_settings import (
     BY_NAME,
@@ -125,12 +126,12 @@ from thermoctl.web.ui_api_rooms import (
     ActuationOut,
     RoomApiError,
     _actuation,
-    _iso,
     _RoomsRoute,
     decimal_text,
     forbidden,
     need,
     require_setting,
+    validation_error,
     visible_zone_or_404,
 )
 
@@ -462,10 +463,6 @@ def _parameter_error(exc: ParameterOutOfRange) -> RoomApiError:
     return RoomApiError(422, str(exc), "validation", _parameter_field_for(str(exc)))
 
 
-def _form_error(exc: FormError) -> RoomApiError:
-    return RoomApiError(422, exc.notice, "validation", exc.field)
-
-
 # -- Raumtechnik: Endpunkte ---------------------------------------------------------------
 
 
@@ -609,7 +606,7 @@ def save_parameters(
                     f"backup_offset_{assignment_id}", "Bitte eine gültige Zahl angeben."
                 ) from exc
     except FormError as exc:
-        raise _form_error(exc) from exc
+        raise validation_error(exc) from exc
     except ParameterOutOfRange as exc:
         raise _parameter_error(exc) from exc
 
@@ -855,7 +852,7 @@ def _operation_rooms(
                 setpoint_reason=setpoint.reason,
                 decision=(
                     DecisionDetailOut(
-                        decided_at=cast("str", _iso(decision.decided_at)),
+                        decided_at=cast("str", utc_iso(decision.decided_at)),
                         would_heat=decision.would_heat,
                         previous_would_heat=decision.previous_would_heat,
                         outcome_code=decision.outcome_code,
@@ -888,7 +885,7 @@ def _operation_rooms(
                 emergency=EmergencyDetailOut(
                     stage=view.stage,
                     stage_label=view.stage_label,
-                    failure_started_at=_iso(view.failure_started_at),
+                    failure_started_at=utc_iso(view.failure_started_at),
                     active_source_device_name=view.active_source_device_name,
                     sensor_timeout_seconds=view.sensor_timeout_seconds,
                     recovery_sample_count=view.recovery_sample_count,
@@ -906,7 +903,7 @@ def _operation_rooms(
                             device_name=actuator.device_name,
                             kind=actuator.kind,
                             phase=actuator.phase,
-                            phase_deadline_at=_iso(actuator.phase_deadline_at),
+                            phase_deadline_at=utc_iso(actuator.phase_deadline_at),
                             on_seconds=actuator.on_seconds,
                             off_seconds=actuator.off_seconds,
                             cycle_source=actuator.cycle_source,
@@ -1197,7 +1194,7 @@ def _settings_out(session: Session, principal: Principal) -> SettingsOut:
             reading=OutdoorReadingOut(
                 status=reading.status,
                 temperature_c=decimal_text(reading.temperature_c),
-                measured_at=_iso(reading.measured_at),
+                measured_at=utc_iso(reading.measured_at),
             ),
             devices=[
                 DeviceOptionOut(id=device.id, name=device.display_name)
@@ -1213,7 +1210,7 @@ def _settings_out(session: Session, principal: Principal) -> SettingsOut:
             stuck_sensor=row.notify_stuck_sensor,
             window_alarm=row.notify_window_alarm,
             tenant_reports=row.notify_tenant_reports,
-            last_attempt_at=_iso(row.notify_last_attempt_at),
+            last_attempt_at=utc_iso(row.notify_last_attempt_at),
             last_ok=row.notify_last_ok,
             last_error=row.notify_last_error,
             webhook_configured=recipient.notify_webhook is not None,

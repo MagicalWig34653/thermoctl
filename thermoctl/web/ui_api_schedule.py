@@ -96,20 +96,19 @@ from thermoctl.domain.schedule import (
     week_segments,
     zone_points,
 )
-from thermoctl.domain.time import local_day_start_utc, local_time
+from thermoctl.domain.time import local_day_start_utc, local_time, utc_iso
 from thermoctl.web import warmth_fraction
 from thermoctl.web.shared.schedule import undo_payload, undo_token
 from thermoctl.web.ui_api_rooms import (
     RoomApiError,
     _actor,
-    _domain_error,
-    _iso,
     _RoomsRoute,
     _temperature,
     decimal_text,
     forbidden,
     need,
     require_setting,
+    validation_error,
     visible_zone_or_404,
 )
 
@@ -377,10 +376,6 @@ def _editable_zone(session: Session, principal: Principal, zone_id: int) -> Zone
     return zone
 
 
-def _schedule_error(exc: ScheduleError) -> RoomApiError:
-    return RoomApiError(422, exc.notice, "validation", exc.field)
-
-
 # -- Hilfen: Zeitplan -------------------------------------------------------------------
 
 
@@ -463,7 +458,7 @@ def _point_error(
 ) -> RoomApiError:
     if exc.field == "time_of_day" and moment_taken(session, zone.id, weekday, minute):
         return RoomApiError(409, exc.notice, "overlap", exc.field)
-    return _schedule_error(exc)
+    return validation_error(exc)
 
 
 def _copy_targets(session: Session, principal: Principal, zone: Zone) -> list[CopyTargetOut]:
@@ -640,12 +635,12 @@ def show_preview(zone_id: int, principal: Who, session: Sess) -> PreviewOut:
     return PreviewOut(
         zone_id=zone.id,
         timezone=settings.timezone,
-        generated_at=str(_iso(now)),
+        generated_at=str(utc_iso(now)),
         horizon_hours=24,
         segments=[
             ForecastSegmentOut(
-                starts_at=str(_iso(s.starts_at)),
-                ends_at=str(_iso(s.ends_at)),
+                starts_at=str(utc_iso(s.starts_at)),
+                ends_at=str(utc_iso(s.ends_at)),
                 local_starts_at=local_time(s.starts_at, settings.timezone).isoformat(),
                 duration_minutes=round((s.ends_at - s.starts_at).total_seconds() / 60),
                 temperature_c=format(s.setpoint.temperature_c, "f"),
@@ -679,7 +674,7 @@ def paint(zone_id: int, body: PaintIn, principal: Who, session: Sess) -> Schedul
             token_id=principal.token_id,
         )
     except ScheduleError as exc:
-        raise _schedule_error(exc) from exc
+        raise validation_error(exc) from exc
     return _change(
         session,
         principal,
@@ -709,7 +704,7 @@ def set_day_times(
             token_id=principal.token_id,
         )
     except ScheduleError as exc:
-        raise _schedule_error(exc) from exc
+        raise validation_error(exc) from exc
     return _change(
         session,
         principal,
@@ -792,7 +787,7 @@ def set_point_mode(
             token_id=principal.token_id,
         )
     except ScheduleError as exc:
-        raise _schedule_error(exc) from exc
+        raise validation_error(exc) from exc
     return _point_change(
         session,
         principal,
@@ -835,7 +830,7 @@ def _block_error(exc: ScheduleError) -> RoomApiError:
         return RoomApiError(404, exc.notice, "block_not_found", exc.field)
     if exc.field == "overlap":
         return RoomApiError(409, exc.notice, "overlap", "time_range")
-    return _schedule_error(exc)
+    return validation_error(exc)
 
 
 def _block_operation(
@@ -973,7 +968,7 @@ def copy_day(zone_id: int, body: CopyDayIn, principal: Who, session: Sess) -> Sc
             token_id=principal.token_id,
         )
     except ScheduleError as exc:
-        raise _schedule_error(exc) from exc
+        raise validation_error(exc) from exc
     return _change(
         session,
         principal,
@@ -1082,8 +1077,8 @@ def _vacation_state(session: Session, principal: Principal) -> VacationStateOut:
         vacation=(
             VacationOut(
                 id=entry.id,
-                starts_at=str(_iso(entry.starts_at)),
-                ends_at=str(_iso(entry.ends_at)),
+                starts_at=str(utc_iso(entry.starts_at)),
+                ends_at=str(utc_iso(entry.ends_at)),
                 start_date=local_time(entry.starts_at, settings.timezone).date().isoformat(),
                 # `ends_at` ist der Beginn des Tages nach dem letzten Urlaubstag.
                 end_date=(
@@ -1168,8 +1163,8 @@ def _absence_state(session: Session, principal: Principal) -> AbsenceStateOut:
         absence=(
             AbsenceInfoOut(
                 id=entry.id,
-                starts_at=str(_iso(entry.starts_at)),
-                ends_at=str(_iso(entry.ends_at)),
+                starts_at=str(utc_iso(entry.starts_at)),
+                ends_at=str(utc_iso(entry.ends_at)),
                 setback_temperature_c=format(entry.setback_temperature_c, "f"),
                 zones=[
                     CopyTargetOut(id=z.id, name=z.display_name, version="", has_plan=False)
@@ -1211,7 +1206,7 @@ def begin_absence(body: AbsenceIn, principal: Who, session: Sess) -> AbsenceStat
     except DomainError as exc:
         if exc.field == "absence":
             raise RoomApiError(409, exc.notice, "absence_running", exc.field) from exc
-        raise _domain_error(exc) from exc
+        raise validation_error(exc) from exc
     return _absence_state(session, principal)
 
 
@@ -1276,7 +1271,7 @@ def add_mode(body: ModeIn, principal: Who, session: Sess) -> ModesOut:
             user_id=principal.user_id,
         )
     except DomainError as exc:
-        raise _domain_error(exc) from exc
+        raise validation_error(exc) from exc
     return _modes_out(session)
 
 
@@ -1294,7 +1289,7 @@ def rename_mode(mode_id: int, body: ModeIn, principal: Who, session: Sess) -> Mo
             user_id=principal.user_id,
         )
     except DomainError as exc:
-        raise _domain_error(exc) from exc
+        raise validation_error(exc) from exc
     return _modes_out(session)
 
 

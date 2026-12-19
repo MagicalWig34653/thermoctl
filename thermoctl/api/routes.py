@@ -1,5 +1,5 @@
 import threading
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
 
@@ -122,7 +122,7 @@ from thermoctl.domain.sensor_failure_policy import (
     read_profile,
 )
 from thermoctl.domain.setting_row import read_setting
-from thermoctl.domain.time import local_time
+from thermoctl.domain.time import as_utc, local_time
 from thermoctl.domain.zone_settings import (
     PARAMETERS,
     ParameterOutOfRange,
@@ -972,11 +972,6 @@ def health(
 _PROBE_START = threading.Lock()
 
 
-def _as_utc(value: datetime | None) -> datetime | None:
-    # Stored naive in UTC; the fleet agent's protocol needs an explicit offset.
-    return None if value is None else value.replace(tzinfo=UTC)
-
-
 @router.post("/control-probe", response_model=ControlProbeResponse)
 def control_probe_start(
     data: ControlProbeRequest,
@@ -1006,7 +1001,7 @@ def control_probe_start(
         )
         session.commit()
     return ControlProbeResponse(
-        accepted=result.accepted, rejection=result.rejection, ends_at=_as_utc(result.ends_at)
+        accepted=result.accepted, rejection=result.rejection, ends_at=as_utc(result.ends_at)
     )
 
 
@@ -1020,7 +1015,7 @@ def control_probe_state(
     return ControlProbeStatusResponse(
         outputs=status_now.outputs,
         active_output=status_now.active_output,
-        active_until=_as_utc(status_now.active_until),
+        active_until=as_utc(status_now.active_until),
         last_switch=status_now.last_switch,
     )
 

@@ -12,8 +12,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from thermoctl.db.base import Base, utcnow
 
-API_TOKEN_SOURCES = frozenset({"bearer", "oauth"})
-
 
 class Session_(Base):
     """Session of the web interface. Only the SHA-256 of the cookie secret is stored."""

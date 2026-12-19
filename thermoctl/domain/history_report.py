@@ -28,12 +28,13 @@ Keine Rechteprüfung hier: der Adapter prüft die Zone vorher.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from math import ceil, floor
 
 from sqlalchemy.orm import Session
 
 from thermoctl.domain import pi_view
+from thermoctl.domain.time import as_utc
 from thermoctl.domain.zone_history_series import GAP, Sample, _mean, read_samples
 
 MAX_SPAN = timedelta(days=31)
@@ -150,8 +151,8 @@ def history_report(
     if samples and samples[0].pi_reset and pi_view.run_began_before(session, zone_id, start):
         resets = resets[1:]
     return HistoryReport(
-        start=_aware(start),
-        end=_aware(end),
+        start=as_utc(start),
+        end=as_utc(end),
         resolution_seconds=width,
         rows=len(samples),
         buckets=buckets,
@@ -180,7 +181,7 @@ def _resets(samples: list[Sample]) -> tuple[Reset, ...]:
     resetting = False
     for sample in samples:
         if sample.pi_reset and not resetting:
-            found.append(Reset(_aware(sample.at), sample.pi_reset_reason))
+            found.append(Reset(as_utc(sample.at), sample.pi_reset_reason))
         resetting = sample.pi_reset
     return tuple(found)
 
@@ -190,10 +191,10 @@ def _gaps(samples: list[Sample], start: datetime, limit: datetime) -> tuple[Gap,
     previous = start
     for sample in samples:
         if sample.at - previous > GAP:
-            found.append(Gap(_aware(previous), _aware(sample.at)))
+            found.append(Gap(as_utc(previous), as_utc(sample.at)))
         previous = sample.at
     if limit - previous > GAP:
-        found.append(Gap(_aware(previous), _aware(limit)))
+        found.append(Gap(as_utc(previous), as_utc(limit)))
     return tuple(found)
 
 
@@ -204,7 +205,7 @@ def _bucket(at: datetime, samples: list[Sample], pi_break: bool) -> Bucket:
     setbacks = [s.solar_k for s in samples if s.solar_k is not None]
     integrals = [s.pi_integral for s in samples if s.pi_integral is not None]
     return Bucket(
-        start=_aware(at),
+        start=as_utc(at),
         rows=len(samples),
         measurements=len(temperatures),
         temperature_mean_c=_mean(temperatures, 2),
@@ -222,7 +223,3 @@ def _bucket(at: datetime, samples: list[Sample], pi_break: bool) -> Bucket:
         pi_integral=integrals[-1] if integrals else None,
         pi_break=pi_break,
     )
-
-
-def _aware(moment: datetime) -> datetime:
-    return moment.replace(tzinfo=UTC)

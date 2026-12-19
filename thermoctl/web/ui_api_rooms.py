@@ -15,7 +15,7 @@ sind Decimal-Strings, Zeitpunkte ISO-8601 mit Zeitzone (UTC).
 """
 
 from collections.abc import Callable, Coroutine
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Literal, cast
 
@@ -62,10 +62,12 @@ from thermoctl.domain.schedule import (
     resolved_setpoint,
 )
 from thermoctl.domain.setting_row import read_setting
+from thermoctl.domain.time import utc_iso
 from thermoctl.domain.ui_profile import WebUiProfile
 from thermoctl.domain.zone_settings import on_off_actuators_only
 from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
 from thermoctl.services import cluster
+from thermoctl.web.forms import FormError
 from thermoctl.web.shared.control import PI_FALLBACK_LABELS
 from thermoctl.web.shared.home_notice import home_notice
 from thermoctl.web.shared.zone_status import MINUTES_PER_DAY, zone_status_context
@@ -88,6 +90,16 @@ class RoomApiError(Exception):
         self.detail = detail
         self.code = code
         self.field = field
+
+
+def validation_error(exc: DomainError | ScheduleError | FormError) -> RoomApiError:
+    """A refusal of the domain layer as 422, naming the field it concerns."""
+    return RoomApiError(422, exc.notice, "validation", exc.field)
+
+
+def invalid_input(*, field: str, detail: str) -> RoomApiError:
+    """422 for input the adapter itself rejects; keywords only, so the two cannot swap."""
+    return RoomApiError(422, detail, "validation", field)
 
 
 class _RoomsRoute(APIRoute):
@@ -254,7 +266,9 @@ def _pi(
     return PiOut(
         integral=decimal_text(state.pi_integral) if state is not None else None,
         last_reset=(
-            pi_reset_out(cast("str", _iso(reset.at)), reset.reason) if reset is not None else None
+            pi_reset_out(cast("str", utc_iso(reset.at)), reset.reason)
+            if reset is not None
+            else None
         ),
         pending=(
             PiPendingOut(
@@ -436,11 +450,6 @@ class PiIntegralIn(BaseModel):
 # -- Hilfen -----------------------------------------------------------------------------
 
 
-def _iso(moment: datetime | None) -> str | None:
-    """Naive UTC der Datenbank als ISO-8601 mit Zeitzone."""
-    return moment.replace(tzinfo=UTC).isoformat() if moment is not None else None
-
-
 def decimal_text(value: Decimal | None) -> str | None:
     """Zahl als Dezimalzeichenkette ohne Exponent, `None` bleibt `None`."""
     return format(value, "f") if value is not None else None
@@ -528,7 +537,7 @@ def _rooms(
                     code=zone.operating_mode.code, label=zone.operating_mode.label
                 ),
                 temperature_c=decimal_text(state.temperature_c) if state is not None else None,
-                measured_at=_iso(measured),
+                measured_at=utc_iso(measured),
                 measured_age_seconds=(
                     max(0, int((now - measured).total_seconds())) if measured is not None else None
                 ),
@@ -557,8 +566,8 @@ def _rooms(
                     OverrideOut(
                         id=override.id,
                         temperature_c=decimal_text(override.temperature_c),
-                        starts_at=cast("str", _iso(override.starts_at)),
-                        ends_at=_iso(override.ends_at),
+                        starts_at=cast("str", utc_iso(override.starts_at)),
+                        ends_at=utc_iso(override.ends_at),
                     )
                     if override is not None
                     else None
@@ -568,7 +577,7 @@ def _rooms(
                         would_heat=decision.would_heat,
                         outcome_code=decision.outcome_code,
                         reason=pi_view.reason_for(principal, decision.reason),
-                        decided_at=cast("str", _iso(decision.decided_at)),
+                        decided_at=cast("str", utc_iso(decision.decided_at)),
                         planned_setpoint_c=decimal_text(decision.scheduled_setpoint_c),
                     )
                     if decision is not None
@@ -617,7 +626,7 @@ def _outdoor(
     return OutdoorOut(
         status=reading.status,
         temperature_c=decimal_text(reading.temperature_c) if fresh else None,
-        measured_at=_iso(reading.measured_at),
+        measured_at=utc_iso(reading.measured_at),
     )
 
 
@@ -647,7 +656,7 @@ def _actuation(request: Request, session: Session, settings: Setting) -> Actuati
         sending_allowed=sending,
         cluster_standby=not leading,
         cluster_state=cluster_state,
-        determining_until=_iso(determining_until),
+        determining_until=utc_iso(determining_until),
         state=state,
     )
 
@@ -688,7 +697,7 @@ def _detail(
         ],
         next_switch=(
             NextSwitchOut(
-                at=cast("str", _iso(upcoming.at)),
+                at=cast("str", utc_iso(upcoming.at)),
                 temperature_c=format(upcoming.setpoint.temperature_c, "f"),
                 reason=upcoming.setpoint.reason,
                 mode_id=upcoming.setpoint.mode_id,
@@ -703,8 +712,8 @@ def _detail(
         ),
         vacation=(
             VacationOut(
-                starts_at=cast("str", _iso(vacation.starts_at)),
-                ends_at=cast("str", _iso(vacation.ends_at)),
+                starts_at=cast("str", utc_iso(vacation.starts_at)),
+                ends_at=cast("str", utc_iso(vacation.ends_at)),
                 setback_temperature_c=format(vacation.setback_temperature_c, "f"),
                 running=vacation.starts_at <= now,
             )
@@ -721,10 +730,6 @@ def _temperature(text: str) -> Decimal:
         raise RoomApiError(
             422, "Bitte eine gültige Temperatur angeben.", "validation", "temperature_c"
         ) from exc
-
-
-def _domain_error(exc: DomainError) -> RoomApiError:
-    return RoomApiError(422, exc.notice, "validation", exc.field)
 
 
 def _refs(zones: list[Zone], include: Callable[[Zone], bool]) -> list[RoomRefOut]:
@@ -754,8 +759,8 @@ def _plant(
         ),
         vacation=(
             VacationStatusOut(
-                starts_at=cast("str", _iso(vacation.starts_at)),
-                ends_at=cast("str", _iso(vacation.ends_at)),
+                starts_at=cast("str", utc_iso(vacation.starts_at)),
+                ends_at=cast("str", utc_iso(vacation.ends_at)),
                 setback_temperature_c=format(vacation.setback_temperature_c, "f"),
                 running=vacation.starts_at <= now,
             )
@@ -898,7 +903,7 @@ def create_room_override(
     try:
         change_log.create_override(session, _actor(principal), zone, temperature, end_at, now=now)
     except DomainError as exc:
-        raise _domain_error(exc) from exc
+        raise validation_error(exc) from exc
     return _detail(session, principal, zone, now)
 
 
@@ -952,7 +957,7 @@ def set_mode_setpoint(
         except DomainError as exc:
             if exc.field == "mode_id":  # the mode (or room) vanished while we wrote
                 raise RoomApiError(404, "Modus nicht gefunden.", "mode_not_found") from exc
-            raise _domain_error(exc) from exc
+            raise validation_error(exc) from exc
         except (OperationalError, IntegrityError) as exc:
             if not is_collision(exc):
                 raise
@@ -1056,7 +1061,7 @@ def jump_room_to_next_switch(
         user_id=principal.user_id, token_id=principal.token_id,
         detail=(
             f"{override.temperature_c} °C bis "
-            f"{_iso(override.ends_at) or 'unbefristet'}"
+            f"{utc_iso(override.ends_at) or 'unbefristet'}"
             + ("; laufende Übersteuerung ersetzt" if body.replace else "")
         ),
     )

@@ -71,7 +71,6 @@ _THERMOSTAT_SETPOINT = "occupied_heating_setpoint"
 # Turning off works through `system_mode` where it exists. Where it does not, the
 # adapter falls back to the lowest setpoint the device accepts -- see
 # `Zigbee2MqttThermostat`.
-_THERMOSTAT_MODE = "system_mode"
 
 
 def _text(value: object) -> str | None:

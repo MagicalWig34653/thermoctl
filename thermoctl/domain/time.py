@@ -1,5 +1,6 @@
 """Conversions at the boundary between stored UTC and configured local time."""
 
+from datetime import UTC as STDLIB_UTC
 from datetime import date, datetime, time, timedelta
 from typing import overload
 from zoneinfo import ZoneInfo
@@ -42,6 +43,34 @@ def naive_utc(moment: datetime | None) -> datetime | None:
         return moment.astimezone(UTC).replace(tzinfo=None)
     except OverflowError:
         raise ValueError("Zeitpunkt außerhalb des gültigen Bereichs") from None
+
+
+@overload
+def as_utc(moment: datetime) -> datetime: ...
+
+
+@overload
+def as_utc(moment: None) -> None: ...
+
+
+@overload
+def as_utc(moment: datetime | None) -> datetime | None: ...
+
+
+def as_utc(moment: datetime | None) -> datetime | None:
+    """A naive UTC moment from the database with its zone attached; `None` stays `None`.
+
+    The zone is set, not converted: only for values that are stored UTC.
+    """
+    return None if moment is None else moment.replace(tzinfo=STDLIB_UTC)
+
+
+def utc_iso(moment: datetime | None) -> str | None:
+    """`as_utc` as ISO 8601 text, the form the JSON adapters and MCP hand out.
+
+    Always with the offset: a bare value would read as local time to a caller elsewhere.
+    """
+    return None if moment is None else as_utc(moment).isoformat()
 
 
 def local_time(moment_utc: datetime, timezone_name: str | None) -> datetime:

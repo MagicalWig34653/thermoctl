@@ -981,3 +981,11 @@ bleiben `LOOP_MONITOR_ENABLED`, `GATEWAY_HEALTH_WINDOW_SECONDS` und `GATEWAY_HEA
 setzen sie; das Zigbee-Kriterium braucht ein Betreiber ohne lokalen Koordinator) sowie `MEROSS_API_BASE` (US-/AP-Konten
 müssen die Region setzen, der Client folgt keiner Umleitung).
 Grund: Server-Vorgabe „interne Stellschrauben fest im Code“; fest wird nur, was kein Betreiber vor dem Start festlegt.
+
+## 2026-12-19 · Ein Weg für 422 und für UTC-Zeiten aus der Datenbank (Karten 6002BC17, 657157CF)
+
+Entscheidung: Web-Adapter bauen Feldfehler mit `validation_error(exc)` bzw. `invalid_input(field=…, detail=…)`
+(`web/ui_api_rooms.py`); gespeicherte naive UTC-Zeiten laufen über `as_utc`/`utc_iso` (`domain/time.py`).
+Bewusst eigen bleiben `api/routes.py::_domain_error` (REST, `HTTPException`), `services/shadow_run.py::_aware`
+(lässt eine vorhandene Zone stehen, Regelweg) und `web/ui_api_devices.py::_utc` (anderes Format).
+Grund: je eine Fassung statt Kopien mit teils vertauschter Parameterreihenfolge.
