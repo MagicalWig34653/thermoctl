@@ -11,16 +11,33 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
-- **Übersicht am Telefon umsortieren:** Im Anpassen-Modus steht die Reihenfolge der Abschnitte als
-  kurze Liste mit Pfeilen neben „Speichern“; bisher lagen die Pfeile nur an den Überschriften,
-  mehrere Bildschirme weit unten. Die Anordnung gilt je Benutzer auf allen Geräten.
-- **Anpassen-Modus: Rückfragen und Fehler bleiben sichtbar:** Sie stehen direkt unter den Knöpfen
-  und werden ins Bild geholt; am Telefon lagen sie sonst unter dem Bildrand.
+---
+
+## 0.38.0 — 2026-12-20
+
+**Beim Upgrade:** Neue Migration `d3a9f1c7b5e2` (drei optionale Spalten), sie läuft beim Start von selbst. Sonst ist
+nichts zu tun: Ein Meross-Konto aus `THERMOCTL_MEROSS_*` bzw. aus den Add-on-Optionen gilt weiter.
+
+### Neu
+
 - **Meross-Konto in der Oberfläche:** E-Mail, Passwort und Adresse unter „System & Betrieb → Verbindungen“
   setzen, ändern und löschen; das Passwort wird nie angezeigt. Ein geändertes Konto gilt ohne Neustart. Die
-  Variablen `THERMOCTL_MEROSS_*` sind nur noch der Startwert. Neue Migration `d3a9f1c7b5e2` (drei Spalten).
+  Variablen `THERMOCTL_MEROSS_*` sind nur noch der Startwert.
+
+### Verbessert
+
+- **Meross-Anmeldung nachvollziehbar:** Formular und Kachel zeigen den letzten Versuch mit Uhrzeit; bei einer
+  Ablehnung steht dort, was zu prüfen ist. Der Knopf „Zum Meross-Konto“ führt auch am Telefon direkt zum Formular.
+- **Übersicht am Telefon umsortieren:** Im Anpassen-Modus steht die Reihenfolge der Abschnitte als kurze Liste
+  mit Pfeilen neben „Speichern“; bisher lagen die Pfeile nur an den Überschriften, mehrere Bildschirme weit unten.
+  Die Anordnung gilt je Benutzer auf allen Geräten.
+
+### Behoben
+
+- **Anpassen-Modus: Rückfragen und Fehler bleiben sichtbar:** Sie stehen direkt unter den Knöpfen und werden ins
+  Bild geholt; am Telefon lagen sie sonst unter dem Bildrand.
 - **Wandtablett im Notbetrieb:** Kacheln, Raumdialog und Tafel zeigen „—“ und „Kein aktueller Wert“ statt der
-  letzten Temperatur.
+  letzten, veralteten Temperatur.
 
 ---
 
