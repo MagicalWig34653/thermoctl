@@ -245,6 +245,8 @@ def _decimal(value: str | None, field: str) -> Decimal | None:
 # -- Zigbee-Netzkarte --------------------------------------------------------------------
 
 
+# Deliberately not `domain.time.utc_iso`: the network map hands out whole seconds with a
+# `Z` suffix, `utc_iso` keeps microseconds and writes `+00:00`.
 def _utc(moment: datetime | None) -> str | None:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ") if moment is not None else None
 
