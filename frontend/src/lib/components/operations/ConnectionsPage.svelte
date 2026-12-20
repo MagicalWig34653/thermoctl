@@ -115,7 +115,6 @@
               {#if item.hint}<p class="mt-3 mb-0 text-sm text-muted-foreground">{item.hint}</p>{/if}
             {/snippet}
             {#if item.key === 'meross'}
-              <Button size="lg" variant="outline" onclick={showAccount}>Zum Meross-Konto</Button>
               <details class="text-sm">
                 <summary class="cursor-pointer py-2 font-medium">Technische Details</summary>
                 {@render technicalDetails()}

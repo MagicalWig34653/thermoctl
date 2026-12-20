@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-19. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-20. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Aufräumen ohne sichtbare Wirkung (Karten 6002BC17, 657157CF, 0DA41CCD):** Fachfehler werden in den
   Web-Adaptern nur durch `validation_error`/`invalid_input` (`web/ui_api_rooms.py`) zu 422; gespeicherte
@@ -15,11 +15,11 @@ Letzte Aktualisierung: 2026-12-19. Diese Datei sagt, was **jetzt** gilt. Verlauf
   unter den Knöpfen und werden ins Bild geholt.
 - **Meross-Konto in der Oberfläche (Karte 53DB05D4):** unter „Verbindungen“, Passwort nur schreibbar, Umgebung nur
   Startwert. Auch bei einer einzelnen Änderung werden alle drei Kontowerte übernommen. Löschen setzt die
-  Adresse auf die europäische Vorgabe zurück. „Zum Meross-Konto“ führt direkt zum Formular.
+  Adresse auf die europäische Vorgabe zurück. Der einzige Knopf „Zum Meross-Konto“ steht
+  vor den Verbindungskacheln und führt auch auf dem Handy direkt zum Formular.
   Formular und Kachel zeigen den letzten Anmelde- oder Geräteversuch des aktuellen Kontos seit
   Dienststart. Nach einer Ablehnung steht dort, wie man die Angaben korrigiert. Änderungen
-  gelten ohne Neustart. Migration `d3a9f1c7b5e2`
-  (noch nicht freigegeben). Nur gegen eine Attrappe der Meross-Wolke geprüft, nicht am echten Konto.
+  gelten ohne Neustart. Migration `d3a9f1c7b5e2` (in 0.38.0). Nur gegen eine Attrappe der Meross-Wolke geprüft, nicht am echten Konto.
 - **Version 0.37.0 ist veröffentlicht (2026-12-18, Karte 98A15E56); die Rückfallbasis ist nachgezogen:**
   `ROLLBACK_BASE_REVISION` = `8d5ea2859b7d` (Head von `v0.37.0`). Das Add-on steht auf 0.37.0
   (PR #7 im Add-on-Repository, von Hand: Im Hauptrepository fehlt das Secret `ADDON_TOKEN`, „Add-on mitziehen“
