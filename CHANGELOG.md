@@ -11,6 +11,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+### Behoben
+
+- **Meross-Fehlermeldung nennt den Ort:** Wird die Anmeldung abgelehnt oder ist Meross nicht erreichbar, sagt die
+  Meldung, dass du die Angaben im Abschnitt „Meross-Konto“ unter den Verbindungen korrigierst.
+
 ---
 
 ## 0.38.0 — 2026-12-20

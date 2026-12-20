@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from tests.helpers import integration, user_with_permissions
 from thermoctl.config import Settings
 from thermoctl.db.models.device import Device
+from thermoctl.domain import interfaces
 from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.interfaces import overview
 
@@ -241,3 +242,12 @@ def test_more_links_point_into_the_app_and_agree_with_the_legacy_redirects(
     assert set(found.values()) <= {
         "/geraete/liste", "/personen/tokens", "/konto", "/system/betrieb",
     }
+
+
+@pytest.mark.parametrize("finding", ["rejected", "network"])
+def test_meross_findings_name_where_to_correct_the_account(finding: str) -> None:
+    """The same text stands on the tile and in the form, so "hier" points nowhere on the tile."""
+    text = interfaces._MEROSS_FINDINGS[finding][1]
+
+    assert "im Abschnitt „Meross-Konto“ unter den Verbindungen" in text
+    assert " hier" not in text
