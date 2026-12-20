@@ -20,10 +20,10 @@ Letzte Aktualisierung: 2026-12-20. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Formular und Kachel zeigen den letzten Anmelde- oder Geräteversuch des aktuellen Kontos seit
   Dienststart. Nach einer Ablehnung steht dort, wie man die Angaben korrigiert. Änderungen
   gelten ohne Neustart. Migration `d3a9f1c7b5e2` (in 0.38.0). Nur gegen eine Attrappe der Meross-Wolke geprüft, nicht am echten Konto.
-- **Version 0.37.0 ist veröffentlicht (2026-12-18, Karte 98A15E56); die Rückfallbasis ist nachgezogen:**
-  `ROLLBACK_BASE_REVISION` = `8d5ea2859b7d` (Head von `v0.37.0`). Das Add-on steht auf 0.37.0
-  (PR #7 im Add-on-Repository, von Hand: Im Hauptrepository fehlt das Secret `ADDON_TOKEN`, „Add-on mitziehen“
-  ist deshalb rot).
+- **Version 0.38.0 ist veröffentlicht (2026-12-20, Karte 53DB05D4); die Rückfallbasis ist nachgezogen:**
+  `ROLLBACK_BASE_REVISION` = `d3a9f1c7b5e2` (Head von `v0.38.0`). Das Add-on wird über PR #8 im
+  Add-on-Repository von Hand nachgezogen: Im Hauptrepository fehlt das Secret `ADDON_TOKEN`, „Add-on mitziehen“
+  ist deshalb rot.
 - **Aufgeräumt (Karten 51DD9C34, 6E1CCA8A):** eine Löschschleife in der Aufbewahrung, die kopierten Helfer der
   Web-Adapter (Rechte-Absage, `audit.read`-Bereich, Dezimaltext) je einmal in `web/ui_api_rooms.py`. Verhalten
   unverändert.
@@ -617,7 +617,7 @@ Letzte Aktualisierung: 2026-12-20. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `8d5ea2859b7d` = v0.37.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `d3a9f1c7b5e2` = v0.38.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
