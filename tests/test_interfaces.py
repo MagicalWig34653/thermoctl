@@ -244,10 +244,6 @@ def test_more_links_point_into_the_app_and_agree_with_the_legacy_redirects(
     }
 
 
-@pytest.mark.parametrize("finding", ["rejected", "network"])
-def test_meross_findings_name_where_to_correct_the_account(finding: str) -> None:
+def test_meross_findings_do_not_say_here() -> None:
     """The same text stands on the tile and in the form, so "hier" points nowhere on the tile."""
-    text = interfaces._MEROSS_FINDINGS[finding][1]
-
-    assert "im Abschnitt „Meross-Konto“ unter den Verbindungen" in text
-    assert " hier" not in text
+    assert not [text for _, text in interfaces._MEROSS_FINDINGS.values() if " hier" in text]

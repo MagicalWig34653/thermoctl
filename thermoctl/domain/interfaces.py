@@ -231,8 +231,7 @@ _MEROSS_FINDINGS = {
     "rejected": (
         "error",
         "Meross hat die Anmeldung abgelehnt. Prüfe E-Mail und Passwort in der Meross-App "
-        "und speichere die korrigierten Angaben im Abschnitt „Meross-Konto“ unter den "
-        "Verbindungen.",
+        "und speichere die korrigierten Angaben.",
     ),
     "unavailable": (
         "error",
@@ -240,8 +239,7 @@ _MEROSS_FINDINGS = {
     ),
     "network": (
         "error",
-        "Meross ist nicht erreichbar. Prüfe die Internetverbindung und die Adresse der "
-        "Meross-Wolke im Abschnitt „Meross-Konto“ unter den Verbindungen.",
+        "Meross ist nicht erreichbar. Prüfe Internetverbindung und Adresse der Meross-Wolke.",
     ),
     "signed_in": ("configured", "Anmeldung erfolgreich. Der Geräteabgleich steht noch aus."),
     "list_failed": (

@@ -156,7 +156,9 @@ def test_meross_account_round_trip(
             expect(card).not_to_contain_text("Konto gespeichert")
             expect(meross.get_by_test_id("interface-state")).to_have_text("Fehler")
             expect(meross).to_contain_text("Meross hat die Anmeldung abgelehnt")
-            expect(meross).to_contain_text("im Abschnitt „Meross-Konto“ unter den Verbindungen")
+            location = "im Abschnitt „Meross-Konto“ unter den Verbindungen"
+            expect(meross).to_contain_text(location)
+            expect(card).not_to_contain_text(location)
             expect(card.get_by_label("Neues Passwort", exact=True)).to_have_value("")
             assert "Meross hat die Anmeldung abgelehnt" in card.aria_snapshot()
             assert card.evaluate("node => node.scrollWidth <= node.clientWidth")

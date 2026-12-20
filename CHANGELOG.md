@@ -13,8 +13,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Behoben
 
-- **Meross-Fehlermeldung nennt den Ort:** Wird die Anmeldung abgelehnt oder ist Meross nicht erreichbar, sagt die
-  Meldung, dass du die Angaben im Abschnitt „Meross-Konto“ unter den Verbindungen korrigierst.
+- **Meross-Fehlermeldung nennt den Ort:** Bei einem Fehler sagt die Meross-Kachel, dass du die Kontoangaben im
+  Abschnitt „Meross-Konto“ unter den Verbindungen änderst; vorher stand dort nur „hier“.
 
 ---
 
