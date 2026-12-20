@@ -2,6 +2,11 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-20 · Ein Knopf zum Meross-Konto (Karte 53DB05D4)
+
+Entscheidung: Auf „Verbindungen“ führt nur der Knopf oben zum Formular; die Meross-Kachel hat keinen eigenen.
+Grund: Zwei gleiche Knöpfe auf einer Seite sind ein zweiter Weg zum selben Ziel; der obere ist am Telefon sofort sichtbar.
+
 ## 2026-12-19 · Meross-Status gilt nur für das aktuelle Konto (Karte 53DB05D4)
 
 Entscheidung: Formular und Kachel lesen denselben letzten Versuch aus dem gemeinsamen

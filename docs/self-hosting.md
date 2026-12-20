@@ -658,7 +658,12 @@ Dienst selbst und funktioniert deshalb auch ohne Internetzugang.
 Speichern Sie E-Mail und Passwort. Im Formular sehen Sie, wann thermoctl zuletzt versucht
 hat, sich anzumelden oder die Geräteliste abzurufen, und ob es geklappt hat. Lehnt Meross
 die Anmeldung ab, prüfen Sie E-Mail und Passwort in der Meross-App und speichern Sie die
-korrigierten Angaben. Nach einem Neustart erscheint das Ergebnis beim ersten Versuch.
+korrigierten Angaben. Bei falschen Zugangsdaten wartet thermoctl vor einem erneuten
+Anmeldeversuch mit denselben Daten 30 Minuten, um eine Kontosperre zu vermeiden.
+Erneutes Speichern derselben Daten verkürzt diese Wartezeit nicht. Geänderte Zugangsdaten
+prüft thermoctl beim nächsten Abgleich ohne diese Wartezeit.
+
+Nach einem Neustart erscheint das Ergebnis beim ersten Versuch.
 Die Adresse der Meross-Wolke (`https://iotx-eu.meross.com`) nur ändern, wenn das Konto in
 einer anderen Region liegt; dann muss das Passwort neu eingegeben werden. Das Passwort wird
 nie wieder angezeigt. Es liegt in der Datenbank -- ein Datenbank-Backup enthält es.

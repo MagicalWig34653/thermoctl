@@ -114,7 +114,8 @@ def test_meross_account_round_trip(
         expect(card.locator("[aria-busy=true]")).to_be_visible()
         page.evaluate("document.fonts.ready")
         target = os.environ.get("UX_BILDER")
-        jump = page.get_by_role("button", name="Zum Meross-Konto").first
+        jump = page.get_by_role("button", name="Zum Meross-Konto", exact=True)
+        expect(jump).to_have_count(1)
         expect(jump).to_be_enabled()
         expect(jump).to_be_in_viewport()
         if target:
@@ -194,6 +195,7 @@ def test_meross_account_round_trip(
         expect(meross).to_contain_text("Anmeldung erfolgreich")
         details = meross.get_by_text("Technische Details", exact=True)
         expect(meross.get_by_text("SETACK", exact=False)).not_to_be_visible()
+        expect(jump).to_have_count(1)
         capture("connection", "interface-meross")
         details.click()
         expect(meross.get_by_text("SETACK", exact=False)).to_be_visible()
@@ -215,6 +217,7 @@ def test_meross_account_round_trip(
         assert discovered() == ["Steckdose Bad"]
         page.reload()
         rejected("rejected-reload")
+        expect(jump).to_have_count(1)
         capture("rejected-tile", "interface-meross")
         expect(email_state).to_have_text("wohnung@example.org")
         card.get_by_role("button", name="Konto löschen").click()
