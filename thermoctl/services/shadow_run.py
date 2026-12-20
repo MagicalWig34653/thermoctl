@@ -1189,6 +1189,9 @@ def _aware(value: datetime | None) -> datetime | None:
     with. This is the one boundary where that implicit convention needs to become
     explicit; `_naive()` below is its exact inverse, used everywhere a value goes
     back into a column.
+
+    Deliberately not `domain.time.as_utc`: that one sets UTC even over an existing
+    zone, this one leaves an aware value as it is, and it sits in the control path.
     """
     if value is None or value.tzinfo is not None:
         return value
