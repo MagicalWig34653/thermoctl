@@ -76,7 +76,7 @@ anleitung_compose() {
 aufraeumen() {
     anleitung_compose down -v >/dev/null 2>&1 || :
     rm -rf "$anleitung_ordner"
-    docker rm -f -v "$compose" "$addon" "$broker" "$optionshelfer" >/dev/null 2>&1 || :
+    docker rm -fv -v "$compose" "$addon" "$broker" "$optionshelfer" >/dev/null 2>&1 || :
     docker volume rm "$daten" >/dev/null 2>&1 || :
     docker network rm "$netz" >/dev/null 2>&1 || :
 }
@@ -155,7 +155,7 @@ docker exec --user "$benutzer" "$kennung" sh -ec '
 '
 
 echo "-- 5. Erstinstallation nach Anleitung: compose.beispiel.yml und ausgefüllte .env.example"
-docker rm -f -v "$compose" >/dev/null
+docker rm -fv -v "$compose" >/dev/null
 quelle="$(cd "$(dirname "$0")/.." && pwd)"
 cp "$quelle/docker/compose.beispiel.yml" "$anleitung_ordner/compose.yml"
 # Ausgefüllt werden nur die beiden Pflichtzeilen; sonst bleibt die Vorlage, wie sie ist.
@@ -236,7 +236,7 @@ with Session(create_engine("sqlite:////data/thermoctl.db")) as session:
     session.add(Zone(name="smoke", display_name="Smoke", operating_mode_id=mode.id))
     session.commit()
 '
-docker rm -f "$kennung" >/dev/null
+docker rm -fv "$kennung" >/dev/null
 optionen_schreiben on
 unset passwort schluessel
 addon_starten
