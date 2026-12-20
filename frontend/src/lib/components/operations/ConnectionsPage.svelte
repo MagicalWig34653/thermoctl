@@ -95,6 +95,9 @@
                 {loading ? 'Der Stand wird geladen …' : 'Der Stand konnte nicht geladen werden.'}
               {:else}
                 {item.finding}
+                {#if item.key === 'meross' && item.state === 'error'}
+                  <span class="mt-1 block">Die Kontoangaben änderst du im Abschnitt „Meross-Konto“ unter den Verbindungen.</span>
+                {/if}
                 {#if item.last_attempt_at}
                   <span class="mt-1 block font-normal text-muted-foreground">Letzter Versuch: {formatInstant(item.last_attempt_at, data.timezone)}</span>
                 {/if}

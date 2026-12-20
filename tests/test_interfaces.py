@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from tests.helpers import integration, user_with_permissions
 from thermoctl.config import Settings
 from thermoctl.db.models.device import Device
+from thermoctl.domain import interfaces
 from thermoctl.domain.credentials.tokens import issue_token
 from thermoctl.domain.interfaces import overview
 
@@ -241,3 +242,8 @@ def test_more_links_point_into_the_app_and_agree_with_the_legacy_redirects(
     assert set(found.values()) <= {
         "/geraete/liste", "/personen/tokens", "/konto", "/system/betrieb",
     }
+
+
+def test_meross_findings_do_not_say_here() -> None:
+    """The same text stands on the tile and in the form, so "hier" points nowhere on the tile."""
+    assert not [text for _, text in interfaces._MEROSS_FINDINGS.values() if " hier" in text]

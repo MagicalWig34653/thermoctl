@@ -231,7 +231,7 @@ _MEROSS_FINDINGS = {
     "rejected": (
         "error",
         "Meross hat die Anmeldung abgelehnt. Prüfe E-Mail und Passwort in der Meross-App "
-        "und speichere die korrigierten Angaben hier.",
+        "und speichere die korrigierten Angaben.",
     ),
     "unavailable": (
         "error",
