@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-20. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Freigabe 0.38.1 ist unvollständig:** Tag und GitHub-Release stehen, aber `docker.yml` hat den Bau angehalten
+  (`__version__` noch 0.38.0, keine eigene Migration). Es gibt kein Abbild `0.38.1`; die CI vergleicht deshalb gegen
+  0.38.0. Offen: Freigabe nachholen oder zurücknehmen (Projektinhaber).
 - **thermoctl-mcp für Mieter (Karte C6CECDCD):** Vorauswahl „Mieter“, Rechteprüfung aller 31 Werkzeuge, Widerruf
   beim Sperren des Kontos und Hinweis bei der Zustimmung sind fertig. Nur im eigenen Netz; der Zugang von außen
   wartet auf den Mieter-Fernzugang in Fleet und eine Entscheidung zum Entwurf in [mcp.md](mcp.md).
@@ -580,8 +583,8 @@ Letzte Aktualisierung: 2026-12-20. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Ziehen und beim Speichern im Wochenplan und für Knöpfe „destructive“ beim Überfahren (dunkel). Einzelheiten in den Abschnitten
   „Zigbee-Netzkarte“ und „Fehlertext auf getöntem Fehlergrund“.
 - **N−1-Prüfung in der CI (R8, Karte 59CE18DD):** Job `vorgaenger` in `.github/workflows/ci.yml`
-  startet das Abbild der letzten Freigabe vor dem geprüften Commit (`git describe … HEAD^`,
-  ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
+  startet das Abbild der letzten Freigabe vor dem geprüften Commit, für die es ein Abbild gibt
+  (Tags vor `HEAD^`, ghcr.io) mit seinem echten Entrypoint auf einer Datenbank, die der aktuelle Stand migriert
   und mit den Screenshot-Demodaten befüllt hat, gegen SQLite und MariaDB. Geprüft: `/healthz`,
   Anmeldung samt `/ui-api/bootstrap`, jedes Modell des Vorgängers vollständig über sein ORM.
   Der Job baut zusätzlich ein Abbild aus dem geprüften Stand. Darauf prüft er den Rückfall
