@@ -275,3 +275,10 @@ def test_permission_scope_collects_only_zones_of_that_permission(session: Sessio
     )
     scope = permission_scope(wide, "a")
     assert scope is not None and scope.plant_wide
+
+
+def test_permission_area_titles_are_spelled_with_umlauts() -> None:
+    """The titles are shown to people on the consent page and in the group editor."""
+    from thermoctl.domain.authz import PERMISSION_AREAS
+
+    assert "Geräte" in [title for title, _help, _codes in PERMISSION_AREAS]
