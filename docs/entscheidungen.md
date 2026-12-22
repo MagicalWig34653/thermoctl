@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-22 · Mieter-MCP von außen erst mit dem Mieter-Fernzugang (Karte C6CECDCD)
+
+Entscheidung: In thermoctl wird dafür nichts gebaut. Der Mieterzugang gilt im eigenen Netz; für außen steht in
+[MCP-Server](mcp.md), „Mieterzugang“, ein Entwurf, über den noch zu entscheiden ist (eigene MCP-Origin je Belegung,
+Anmeldung nur am Gateway).
+Grund: Den Mieter-Fernzugang gibt es in Fleet noch nicht, und eine Ausnahme vom Identitätsnachweis am Proxy
+([Fleet-Konzept](konzept-fleet.md)) ist eine Zugriffsentscheidung des Projektinhabers.
+
 ## 2026-12-22 · Stromschnitt-Simulation vor dem Hardwarelauf (Karte 4CAA4342)
 
 Entscheidung: `tools/power_cut_simulation.sh` prüft das SQLite-Profil mit dm-flakey-Schnitten (60 Runden, 0 Befunde) und
