@@ -190,7 +190,7 @@ Letzte Aktualisierung: 2026-12-20. Diese Datei sagt, was **jetzt** gilt. Verlauf
   schon (`sqlite_backup`). Tests: `test_engine.py` (Profil, WAL-Grenze),
   `test_gateway_health.py` (quick_check), `test_sqlite_stromausfall.py` (20 harte Abbrüche per
   SIGKILL unter Schreiblast, danach `integrity_check` und alle bestätigten Transaktionen vollständig).
-  **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3, vorbereitet mit
+  **Simuliert (22.12.):** `tools/power_cut_simulation.sh` schneidet 60-mal per dm-flakey unter Schreiblast, 0 Befunde, Gegenprobe NORMAL/OFF rot. **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3, vorbereitet mit
   `tools/stromunterbrechung_pruefung.py` und `docs/stromunterbrechung-abnahme.md` (nicht ausgeführt; am 15.12. gegengeprüft: Profil, `quick_check` und `integrity_check` sind umgesetzt und die
   zugehörigen Tests grün, Karte 4CAA4342 bleibt nur wegen dieses Hardware-Laufs offen); SIGKILL prüft
   nicht, ob die eMMC `fsync` ehrlich beantwortet. Die Wiederherstellung bei Befund

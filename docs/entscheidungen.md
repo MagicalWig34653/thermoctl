@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-22 · Stromschnitt-Simulation vor dem Hardwarelauf (Karte 4CAA4342)
+
+Entscheidung: `tools/power_cut_simulation.sh` prüft das SQLite-Profil mit dm-flakey-Schnitten (60 Runden, 0 Befunde) und
+benutzt dafür das vorhandene Werkzeug `stromunterbrechung_pruefung.py`; kein zweiter Prüfer. Der Lauf am CM5 bleibt offen.
+Grund: SIGKILL verliert keinen Seitencache; der Blockschnitt belegt, dass `synchronous=FULL` wirkt (Gegenprobe NORMAL/OFF rot).
+
 ## 2026-12-20 · Ein Knopf zum Meross-Konto (Karte 53DB05D4)
 
 Entscheidung: Auf „Verbindungen“ führt nur der Knopf oben zum Formular; die Meross-Kachel hat keinen eigenen.
