@@ -51,6 +51,14 @@ Aufrufe ohne Stromzug ergeben also kein „bestanden“.
 Bei einem Befund nicht weitermachen und die Datenbankdatei samt `-wal` und `-shm` sichern, bevor jemand das Gerät
 neu startet oder die Datei öffnet (ein zweiter Start kann den WAL-Stand wegschreiben, der den Befund erklärt).
 
+## Vorab ohne Hardware: Stromschnitt auf Blockebene
+`tools/power_cut_simulation.sh [Runden] [OFF|NORMAL]` (als root in einem privilegierten Linux-Container, z. B. `python:3.14-slim`
+mit `dmsetup` und `e2fsprogs`) schneidet je Runde mit dm-flakey (`drop_writes`) das Gerät unter Schreiblast ab: Alles, was der Kern
+noch nicht an das Gerät geschrieben hat, geht verloren, anders als bei SIGKILL. Danach wird ext4 neu eingehängt und
+`pruefen` mit dem Zeugen außerhalb des Geräts ausgeführt. Lauf vom 22.12.2026: 60 Runden, 0 Befunde, `integrity_check` immer `ok`.
+Gegenprobe mit `synchronous=NORMAL`: bestätigte Stapel fehlen (Befund in Runde 1); mit `OFF` war die Datenbank unlesbar.
+Grenze: Das Modell kennt keinen Schreibcache im Laufwerk, der bei Stromverlust lügt; das belegt nur der Lauf am Muster.
+
 ## Mitzulesen
 
 - Die Lebensdauerwerte der eMMC vor der ersten und nach der letzten Runde (R9); 50 Runden unter Dauerlast sind
