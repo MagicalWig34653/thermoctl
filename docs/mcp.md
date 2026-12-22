@@ -171,6 +171,20 @@ eigenes Konto.
 [Fleet-Konzepts](konzept-fleet.md) laufen. Wie ein MCP-Client den dort am Proxy verlangten
 Identitätsnachweis erbringt, ist **nicht entschieden und nicht gebaut**; heute geht der
 Mieterzugang im eigenen Netz. Der Proxy sähe beim TLS-Terminieren die Inhalte im Klartext.
+Auch der Mieter-Fernzugang selbst (Web-Einstieg über Fleet) ist noch nicht gebaut.
+
+Entwurf für den Fernzugang (Vorschlag, noch zu entscheiden):
+
+- Fleet gibt MCP eine eigene Origin je Belegung und leitet nur `/mcp`, `/.well-known/…`,
+  `/register`, `/authorize`, `/token` und `/revoke` an das Gateway weiter.
+- Auf diesen Pfaden verlangt der Proxy keine eigene Anmeldung; ein üblicher MCP-Client könnte
+  sie neben OAuth nicht erbringen. Es gilt das Konto am Gateway (OAuth- oder API-Token).
+- Die Zustimmung (`/oauth/consent`) läuft im Browser über den Web-Einstieg samt dessen
+  Identitätsnachweis. Dessen Origin muss dafür `THERMOCTL_PUBLIC_URL` sein, die MCP-Origin
+  `THERMOCTL_MCP_PUBLIC_URL`.
+- Beim Auszug entfernt Fleet die Route, und das Sperren des Kontos widerruft die Token.
+- Folge: Die MCP-Pfade stehen offen im Internet. Die Registrierung vergibt keine Rechte; ihre
+  Begrenzung je Adresse braucht `FORWARDED_ALLOW_IPS` für den Proxy.
 
 ### OAuth-Ablauf
 
