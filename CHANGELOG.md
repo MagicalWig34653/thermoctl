@@ -15,6 +15,7 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 - **Meross-Fehlermeldung nennt den Ort:** Bei einem Fehler sagt die Meross-Kachel, dass du die Kontoangaben im
   Abschnitt „Meross-Konto“ unter den Verbindungen änderst; vorher stand dort nur „hier“.
+- **Rechte-Überschrift „Geräte“:** Zustimmungsseite und Rechteverwaltung zeigten „Geraete“.
 
 ---
 

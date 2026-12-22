@@ -131,7 +131,7 @@ PERMISSION_AREAS: list[tuple[str, str, list[str]]] = [
         ["zone.manage", "schedule.manage", "mode.manage"],
     ),
     (
-        "Geraete",
+        "Geräte",
         "Sensoren, Ventile und ihre Zuordnung zu Zonen.",
         ["device.read", "device.manage"],
     ),
