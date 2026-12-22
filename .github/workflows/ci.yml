@@ -168,19 +168,29 @@ jobs:
           python-version: "3.14"
           cache: pip
       - run: pip install -e ".[dev]"
-      # Vorgänger ist die letzte Freigabe vor diesem Commit (HEAD^): Auf einem Tag-Push
-      # vX also vX-1, sonst die letzte Freigabe auf dem Zweig.
-      - name: Vorgänger-Abbild bestimmen
-        run: |
-          tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^)"
-          abbild="ghcr.io/${GITHUB_REPOSITORY,,}:${tag#v}"
-          echo "Vorgänger: $abbild"
-          echo "THERMOCTL_N1_ABBILD=$abbild" >> "$GITHUB_ENV"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # The predecessor is the newest release before this commit (HEAD^) that has an image:
+      # a release whose build was stopped has a tag but nothing anybody could be running.
+      - name: Vorgänger-Abbild bestimmen
+        run: |
+          repo="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          for tag in $(git tag --merged HEAD^ --list 'v[0-9]*' --sort=-v:refname); do
+            if out="$(docker manifest inspect "$repo:${tag#v}" 2>&1)"; then
+              echo "Predecessor: $repo:${tag#v}"
+              echo "THERMOCTL_N1_ABBILD=$repo:${tag#v}" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            case "$out" in
+              *"manifest unknown"*) echo "::warning::Release $tag has no image, trying the one before." ;;
+              *) echo "$out" >&2; exit 1 ;;
+            esac
+          done
+          echo "::error::No release image found."
+          exit 1
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
