@@ -5,7 +5,8 @@
 //! the state out and reads it back; everything else is an [`Event`]. One JSON line goes to standard
 //! output per event that decided something or was refused.
 //!
-//! A line that cannot be read is reported with its number and skipped; the exit code is then 1.
+//! A line that cannot be read is reported with its number and skipped; the exit code is then 1. If
+//! it was a configuration, nothing is decided until a readable one arrives.
 
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, ErrorKind, Write};
@@ -17,6 +18,8 @@ use thermoctl_control::outcome::Outcome;
 use thermoctl_control::state::State;
 use thermoctl_control::{Event, Rejected, step};
 use thermoctl_types::Timestamp;
+
+const CONFIGURATION: &[u8] = br#""configuration""#;
 
 #[derive(Deserialize)]
 struct Header {
@@ -67,7 +70,7 @@ impl Replay {
                 let configuration = self
                     .configuration
                     .as_ref()
-                    .ok_or("no configuration before the first event")?;
+                    .ok_or("no readable configuration, nothing is decided")?;
                 let state = std::mem::take(&mut self.state);
                 let (state, result) = step(configuration, state, &event, header.at);
                 self.state = state;
@@ -98,6 +101,15 @@ fn replay(mut input: impl BufRead, mut output: impl Write) -> io::Result<bool> {
             Ok(applied) => applied,
             Err(error) => {
                 eprintln!("line {line}: {error}");
+                // It may have been a new configuration, even if only a part of it arrived. The
+                // old one no longer describes the installation.
+                if text
+                    .windows(CONFIGURATION.len())
+                    .any(|part| part == CONFIGURATION)
+                {
+                    replay.configuration = None;
+                    eprintln!("nothing is decided until a readable configuration arrives");
+                }
                 all_read = false;
                 continue;
             }
