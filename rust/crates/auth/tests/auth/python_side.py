@@ -12,6 +12,7 @@ import pathlib
 import subprocess
 import sys
 import traceback
+import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from urllib.parse import urlsplit, urlunsplit
@@ -35,6 +36,7 @@ from thermoctl.domain import authz, kiosk, token_presets, ui_profile
 from thermoctl.domain.credentials import passwords, secrets, sessions, tokens
 from thermoctl.domain.principal import Principal
 from thermoctl.web import urls
+from thermoctl.web.shared import login
 
 COMMANDS = {}
 ENGINES = {}
@@ -267,6 +269,44 @@ def presets(held):
     return {name: [sorted(codes), sorted(map(list, token_presets.preset_grants(
         name, [tuple(g) for g in held])), key=lambda g: (g[0], g[1] or 0))]
         for name, codes in token_presets.PRESETS.items()}
+
+
+# --- signing in -------------------------------------------------------------------------------------
+
+
+async def no_sleep(_seconds):
+    pass
+
+
+login.sleep = no_sleep
+
+
+@in_session
+def attempt_login(session, a):
+    request = Request({"type": "http", "headers": [(b"user-agent", b"ua")],
+                       "client": ("192.0.2.7", 1)})
+    done = asyncio.run(login.attempt_login(request, session, a["username"], a["password"]))
+    return None if done is None else done[1]
+
+
+@in_session
+def throttle_keys(session, a):
+    return [login.throttle_key(session, name) for name in a["names"]]
+
+
+@command
+def login_keys(_):
+    found = []
+    for code in range(0x110000):
+        if 0xD800 <= code < 0xE000:
+            continue
+        char = chr(code)
+        key = login.login_key(f"x{char}x")
+        if unicodedata.category(char) == "Cn":
+            found.append([code, None])
+        elif key != f"name:x{char}x":
+            found.append([code, key])
+    return found
 
 
 # --- cookies and addresses ---------------------------------------------------------------------

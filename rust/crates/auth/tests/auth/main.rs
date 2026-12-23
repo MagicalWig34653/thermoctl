@@ -5,4 +5,5 @@ mod audit;
 mod authz;
 mod common;
 mod credentials;
+mod login;
 mod web;
