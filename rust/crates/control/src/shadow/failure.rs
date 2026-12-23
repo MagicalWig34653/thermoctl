@@ -37,7 +37,7 @@ pub(super) struct Failure {
 }
 
 /// The assignments emergency operation switches on and off.
-pub(super) fn relays(configuration: &Configuration, zone: &Zone) -> Vec<i64> {
+pub(crate) fn relays(configuration: &Configuration, zone: &Zone) -> Vec<i64> {
     configuration
         .emergency_actuators(zone)
         .filter(|(_, _, kind)| *kind == ActuatorKind::Switch)

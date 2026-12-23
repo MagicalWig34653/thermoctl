@@ -2,10 +2,23 @@ name: Rust
 on:
   push:
     branches: [main]
-    paths: ["rust/**", "contracts/**", ".github/workflows/rust.yml"]
+    # The thermoctl/ and tools/ paths: the Python code the Rust crates mirror.
+    paths:
+      - "rust/**"
+      - "contracts/**"
+      - "thermoctl/**"
+      - "migrations/**"
+      - "tools/contracts/**"
+      - ".github/workflows/rust.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ["rust/**", "contracts/**", ".github/workflows/rust.yml"]
+    paths:
+      - "rust/**"
+      - "contracts/**"
+      - "thermoctl/**"
+      - "migrations/**"
+      - "tools/contracts/**"
+      - ".github/workflows/rust.yml"
   workflow_dispatch:
 
 concurrency:
@@ -28,8 +41,61 @@ jobs:
     defaults:
       run:
         working-directory: rust
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: pruefen
+          MARIADB_DATABASE: thermoctl_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
+      # The database tests run the real Python models beside the Rust ones.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -e ".[dev]"
+        working-directory: .
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+        env:
+          THERMOCTL_TEST_PYTHON: python
+          THERMOCTL_TEST_DATABASE_URL: mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test
+
+  # Amd64 only: the rules calculate the same on every machine.
+  differential:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Compare random situations with Python
+        run: |
+          for seed in 7 918273; do
+            python tools/contracts/random_cases.py "$RUNNER_TEMP/cases-$seed" \
+              --runs 24 --jobs 4 --scale 0.25 --seed "$seed"
+            (cd rust && CONTROL_CASES="$RUNNER_TEMP/cases-$seed" cargo test --release --locked \
+              -p thermoctl-control --test differential -- --ignored --nocapture)
+          done
+      - name: Compare the device adapters with Python
+        run: |
+          cases=crates/devices/tests/cases
+          cd rust
+          python $cases/generate.py "$RUNNER_TEMP/pure.json" --per-kind 5000
+          python $cases/publishing.py "$RUNNER_TEMP/publishing.json" --scenarios 200 --seed 11
+          python $cases/meross.py "$RUNNER_TEMP/meross.json" --cases 2000 --seed 9
+          run() { DEVICES_CASES="$RUNNER_TEMP/$1.json" cargo test --release --locked \
+            -p thermoctl-devices --test "$2" -- --include-ignored; }
+          run pure differential
+          run publishing publishing_differential
+          run meross meross_differential

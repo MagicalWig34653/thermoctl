@@ -79,6 +79,22 @@ fn decisions_are_written_as_json_lines() {
     assert_eq!(from_file.stdout, output.stdout);
 }
 
+/// The line numbers of the messages on standard error.
+fn reported(output: &Output) -> Vec<String> {
+    let errors = std::str::from_utf8(&output.stderr).unwrap();
+    let numbered = errors.lines().filter_map(|line| line.split_once(':'));
+    numbered.map(|(line, _)| line.to_owned()).collect()
+}
+
+/// The records of the sample, moved down by `lines`.
+fn moved(lines: u64) -> Vec<Value> {
+    let mut records = expected();
+    for record in &mut records {
+        record["line"] = json!(record["line"].as_u64().unwrap() + lines);
+    }
+    records
+}
+
 #[test]
 fn unreadable_lines_are_reported_and_skipped() {
     let (configuration, events) = EVENTS.split_once('\n').unwrap();
@@ -86,31 +102,34 @@ fn unreadable_lines_are_reported_and_skipped() {
     input.push(b'\n');
     input.extend(configuration.as_bytes());
     input.extend(b"\n\xff\n{\"at\":\"2026-01-01T00:00:00Z\",\"type\":\"unheard\"}\n\n");
-    input.extend(
-        b"{\"at\":\"2026-01-01T00:00:00Z\",\"type\":\"configuration\",\"configuration\":{}}\n",
-    );
     input.extend("[".repeat(100_000).as_bytes());
     input.push(b'\n');
     input.extend(events.as_bytes());
 
     let output = replay(&input);
     assert_eq!(output.status.code(), Some(1));
-    let errors = String::from_utf8(output.stderr.clone()).unwrap();
-    let reported: Vec<&str> = errors
-        .lines()
-        .map(|line| line.split_once(':').unwrap().0)
-        .collect();
-    assert_eq!(reported, ["line 1", "line 3", "line 4", "line 6", "line 7"]);
-
+    assert_eq!(reported(&output), ["line 1", "line 3", "line 4", "line 6"]);
     // The rest is decided as if they were not there.
-    let moved: Vec<Value> = expected()
-        .into_iter()
-        .map(|mut record| {
-            record["line"] = json!(record["line"].as_u64().unwrap() + 6);
-            record
-        })
-        .collect();
-    assert_eq!(lines(&output), moved);
+    assert_eq!(lines(&output), moved(5));
+}
+
+#[test]
+fn an_unreadable_configuration_stops_all_decisions() {
+    let (configuration, events) = EVENTS.split_once('\n').unwrap();
+    let cycle = r#"{"at":"2026-11-01T18:53:00Z","type":"cycle"}"#;
+    let incomplete = r#"{"at":"2026-11-01T18:53:00Z","type":"configuration","configuration":{}}"#;
+    let cut_off = &configuration[..configuration.len() / 2];
+    for unreadable in [incomplete, cut_off] {
+        let lines_before = [configuration, unreadable, cycle, configuration].join("\n");
+        let output = replay(format!("{lines_before}\n{events}").as_bytes());
+
+        assert_eq!(output.status.code(), Some(1));
+        let errors = String::from_utf8(output.stderr.clone()).unwrap();
+        assert!(errors.contains("nothing is decided until a readable configuration arrives"));
+        assert_eq!(reported(&output), ["line 2", "line 3"]);
+        // Only the events after the readable one are decided.
+        assert_eq!(lines(&output), moved(3));
+    }
 }
 
 #[test]

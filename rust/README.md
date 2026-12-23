@@ -9,7 +9,8 @@ Python stays in production. Nothing here is part of the image or runs on an inst
 | `crates/types` | Shared types: `Decimal`, `Timestamp`, stored codes | done |
 | `crates/control` | Control rules, replay of the recorded scenarios, `shadow-replay`. Only calculates: no database, network, clock or actuator. | stage 2, done |
 | `crates/devices` | Device rules, MQTT, publisher, Meross, forecast, webhook. Not wired into a process: nothing runs it against a device. | stage 3, adapters ported |
-| `crates/db`, `crates/app`, … | Database layer, API, MCP, permissions | stage 3, planned |
+| `crates/db` | Database layer: the schema of `migrations/` on SQLite and MariaDB, see below | stage 3, part 1 done |
+| `crates/app`, … | API, MCP, permissions, process | stage 3, planned |
 
 - One session owns one crate. A new crate is a new folder; the workspace picks up `crates/*` by itself.
 - `types` is shared by all: a change there is its own small commit. It holds only what two crates need.
@@ -27,6 +28,22 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
+## Database layer (`crates/db`)
+
+`Db::open(THERMOCTL_DATABASE_URL)` connects like `thermoctl/db/engine.py` and refuses a schema like
+`schema_state.py`. Rust runs no migration: Alembic alone changes the schema. On a new migration, change the row types
+in `crates/db/src/models/` and `HEAD` in `schema.rs`; the tests compare both with `contracts/documents/db_schema.json`.
+Writes the database has to decide are in `rules` (table in the crate documentation).
+
+The cross tests run the real Python models beside the Rust ones. They need an interpreter with the project installed,
+and a MariaDB server for the second database; without them they print `SKIPPED` and check less.
+
+```
+THERMOCTL_TEST_PYTHON=/path/to/venv/bin/python \
+THERMOCTL_TEST_DATABASE_URL=mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test \
+cargo test -p thermoctl-db
+```
+
 ## Control core
 
 `thermoctl_control::step(configuration, state, event, now)` returns the next state and what was decided. Python stays
@@ -40,7 +57,8 @@ decided something. The first line is a `configuration`; the format is described 
 cargo run --release --bin shadow-replay -- crates/control/tests/recorded/events.jsonl
 ```
 
-After a change to the rules, in Python or in Rust, compare thousands of random situations (about a minute). The first
+CI compares random situations of two fixed seeds. After a change to the rules, in Python or in Rust, compare
+thousands more (about a minute). The first
 command runs in the repository root in the Python environment with the `dev` extra:
 
 ```

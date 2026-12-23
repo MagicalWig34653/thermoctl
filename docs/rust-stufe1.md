@@ -7,7 +7,7 @@ liegt im Abbild.
 
 | Ordner | Inhalt |
 | --- | --- |
-| `contracts/control/` | Regelentscheidung, PI, Notbetriebs-Stellpläne, Fenster-Temperatursturz; `random.json`: kleine Zufallsstichprobe |
+| `contracts/control/` | Regelentscheidung, PI, Notbetriebs-Stellpläne, Fenster-Temperatursturz; `random.json`: kleine Zufallsstichprobe, `directed.json`: gewählte Grenzfälle |
 | `contracts/scenarios/` | Ereignisabläufe mit Uhrzeit und erwarteter Entscheidung samt DB-Zeilen: Zeitumstellung, Uhrsprung, Sensorausfall, Notbetrieb, Frost bei offenem Fenster, Mindestzeiten, Start ohne Verlauf, Übersteuerung, Neustart |
 | `contracts/mqtt/`, `contracts/api/`, `contracts/documents/` | MQTT-Topics, Befehle und Discovery; REST-Anfragen mit Antwort und DB-Änderung; OpenAPI, MCP-Werkzeuge, DB-Schema |
 | `contracts/matter/` | Verhalten der Node-Matter-Bridge |
@@ -47,6 +47,7 @@ Wer das Verhalten absichtlich ändert, erzeugt die Testdaten neu und committet s
   der Begründungstext nennt danach eine negative Dauer („seit -3540s“).
 - Fällt die Ersatzquelle aus, während der Wandfühler für die Rückkehr geprüft wird, gilt die Zone als `keine_quelle`,
   obwohl der Wandfühler Werte liefert; die Begründung endet mit „Ersatzquelle aktiv: None.“
+  Während dieser Zeit bleibt die Heizung aus, obwohl der Wandfühler Werte liefert.
 - Frostschutztemperatur 0,0 °C zählt bei der Sollwertermittlung als nicht gesetzt (dann 16,0 °C), bei der Entscheidung
   aber als 0,0 °C.
 - REST liefert Zeitpunkte ohne Zeitzone.

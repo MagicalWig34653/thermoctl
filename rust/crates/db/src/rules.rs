@@ -1,0 +1,295 @@
+//! Writes whose outcome the database decides, so that two processes (the standby instance, a web
+//! request beside the control loop) cannot both win.
+
+use jiff::{SignedDuration, civil::DateTime};
+
+use crate::conn::Tx;
+use crate::error::{Error, Result};
+use crate::models::{
+    ClusterClaim, DashboardLayout, MapLayout, MapLayoutDefault, PiManualRequest, Setting,
+    ZoneSetpoint,
+};
+use crate::table::{Cond, Query, Table};
+use crate::value::{Sql, Value, utcnow};
+use thermoctl_types::Decimal;
+
+const CLAIM_ROW: i64 = 1;
+
+/// The database's clock: two hosts never agree closely enough to decide who may switch.
+async fn database_now(tx: &mut Tx<'_>) -> Result<DateTime> {
+    let sql = if tx.is_sqlite() {
+        "SELECT CURRENT_TIMESTAMP"
+    } else {
+        "SELECT CAST(now() AS CHAR)"
+    };
+    let kinds = [("now", Sql::DateTime)];
+    let rows = tx.fetch("now", sql.to_owned(), &[], &kinds).await?;
+    match rows.first().and_then(|row| row.first()) {
+        Some(Value::DateTime(now)) => Ok(*now),
+        _ => Err(Error::Value {
+            table: "now",
+            column: "now",
+        }),
+    }
+}
+
+/// `cluster.try_become_leader`: claims or renews the lead with one conditional update, sent
+/// before anything reads the table. Without a claim row (a schema not made by Alembic)
+/// everybody leads.
+pub async fn try_become_leader(
+    tx: &mut Tx<'_>,
+    holder: &str,
+    timeout_seconds: i64,
+) -> Result<bool> {
+    let now = database_now(tx).await?;
+    let expires = now
+        .checked_add(SignedDuration::from_secs(timeout_seconds))
+        .map_err(|_| Error::Value {
+            table: ClusterClaim::NAME,
+            column: "expires_at",
+        })?;
+    let query = Query::<ClusterClaim>::new()
+        .eq("id", CLAIM_ROW)
+        .filter(Cond::Any(vec![
+            Cond::Compare("holder_id", crate::Op::Eq, holder.into()),
+            Cond::Compare("expires_at", crate::Op::Le, now.into()),
+        ]));
+    let changes = [("holder_id", holder.into()), ("expires_at", expires.into())];
+    if tx.update_where(query, &changes).await? == 1 {
+        return Ok(true);
+    }
+    Ok(tx.get::<ClusterClaim>(CLAIM_ROW).await?.is_none())
+}
+
+/// `cluster.is_leader`: whether `holder` may switch right now. Ask before every command.
+pub async fn is_leader(tx: &mut Tx<'_>, holder: &str) -> Result<bool> {
+    if tx.get::<ClusterClaim>(CLAIM_ROW).await?.is_none() {
+        return Ok(true);
+    }
+    // The server's `now` inside the statement, as Python writes it.
+    let now = if tx.is_sqlite() {
+        "CURRENT_TIMESTAMP"
+    } else {
+        "now()"
+    };
+    let sql = format!(
+        "SELECT `id` FROM `cluster_claim` WHERE `id` = ? AND `holder_id` = ? \
+         AND `expires_at` > {now}"
+    );
+    let params = [CLAIM_ROW.into(), holder.into()];
+    let kinds = [("id", Sql::Integer)];
+    let rows = tx.fetch(ClusterClaim::NAME, sql, &params, &kinds).await?;
+    Ok(!rows.is_empty())
+}
+
+/// `cluster.release`: an orderly shutdown hands over at once.
+pub async fn release_leadership(tx: &mut Tx<'_>, holder: &str) -> Result<()> {
+    let query = Query::<ClusterClaim>::new()
+        .eq("id", CLAIM_ROW)
+        .eq("holder_id", holder);
+    let unclaimed = jiff::civil::date(1970, 1, 1).at(0, 0, 0, 0);
+    let changes = [("holder_id", "".into()), ("expires_at", unclaimed.into())];
+    tx.update_where(query, &changes).await?;
+    Ok(())
+}
+
+/// `setting_row.lock_setting`: holds the settings row until the transaction ends. No effect on
+/// SQLite.
+pub async fn lock_setting(tx: &mut Tx<'_>) -> Result<()> {
+    tx.select(Query::<Setting>::new().eq("id", CLAIM_ROW).for_update())
+        .await?;
+    Ok(())
+}
+
+/// Sets a "used up" column that is still empty (`consumed_at`, `reverted_at`): exactly one
+/// caller gets `true`. `extra` are further conditions, for example "not replaced".
+pub async fn claim<T: Table>(
+    tx: &mut Tx<'_>,
+    id: i64,
+    column: &'static str,
+    at: DateTime,
+    extra: Vec<Cond>,
+) -> Result<bool> {
+    let mut query = Query::<T>::new().eq("id", id).is_null(column);
+    for condition in extra {
+        query = query.filter(condition);
+    }
+    Ok(tx.update_where(query, &[(column, at.into())]).await? == 1)
+}
+
+/// Saving the dashboard: counts the version up if it is still the one the caller read,
+/// otherwise [`Error::Conflict`]. Version 0 means there is no row yet.
+pub async fn advance_dashboard_version(tx: &mut Tx<'_>, user_id: i64, version: i64) -> Result<()> {
+    let head = tx
+        .first(Query::<DashboardLayout>::new().eq("user_id", user_id))
+        .await?;
+    if head.is_none() {
+        if version != 0 {
+            return Err(Error::Conflict);
+        }
+        return insert_head(tx, &DashboardLayout::new(user_id, 1, true)).await;
+    }
+    let query = Query::<DashboardLayout>::new()
+        .eq("user_id", user_id)
+        .eq("version", version);
+    let changes = [
+        ("version", version.saturating_add(1).into()),
+        ("customized", true.into()),
+        ("updated_at", utcnow().into()),
+    ];
+    match tx.update_where(query, &changes).await? {
+        1 => Ok(()),
+        _ => Err(Error::Conflict),
+    }
+}
+
+/// Pan and zoom of a device map.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct View {
+    pub x: f64,
+    pub y: f64,
+    pub k: f64,
+}
+
+/// Saving the device map, like [`advance_dashboard_version`]. `None` as user is the shared
+/// default.
+pub async fn advance_map_version(
+    tx: &mut Tx<'_>,
+    user_id: Option<i64>,
+    version: i64,
+    view: Option<View>,
+) -> Result<()> {
+    let (x, y, k) = (view.map(|v| v.x), view.map(|v| v.y), view.map(|v| v.k));
+    let changes = [
+        ("version", version.saturating_add(1).into()),
+        ("customized", true.into()),
+        ("view_x", x.into()),
+        ("view_y", y.into()),
+        ("view_k", k.into()),
+        ("updated_at", utcnow().into()),
+    ];
+    let matched = match user_id {
+        Some(user_id) => {
+            let row = Query::<MapLayout>::new().eq("user_id", user_id);
+            if tx.first(row.clone()).await?.is_none() {
+                if version != 0 {
+                    return Err(Error::Conflict);
+                }
+                let mut head = MapLayout::new(user_id, 1, true);
+                (head.view_x, head.view_y, head.view_k) = (x, y, k);
+                return insert_head(tx, &head).await;
+            }
+            tx.update_where(row.eq("version", version), &changes)
+                .await?
+        }
+        None => {
+            let row = Query::<MapLayoutDefault>::new().eq("id", CLAIM_ROW);
+            if tx.first(row.clone()).await?.is_none() {
+                if version != 0 {
+                    return Err(Error::Conflict);
+                }
+                let mut head = MapLayoutDefault::new(1, true);
+                (head.view_x, head.view_y, head.view_k) = (x, y, k);
+                return insert_head(tx, &head).await;
+            }
+            tx.update_where(row.eq("version", version), &changes)
+                .await?
+        }
+    };
+    if matched == 1 {
+        Ok(())
+    } else {
+        Err(Error::Conflict)
+    }
+}
+
+/// The first save: the loser of two hits the primary key.
+async fn insert_head<T: Table>(tx: &mut Tx<'_>, head: &T) -> Result<()> {
+    let mut savepoint = tx.savepoint().await?;
+    match savepoint.insert(head).await {
+        Ok(_) => savepoint.commit().await,
+        Err(Error::UniqueViolation(_)) => Err(Error::Conflict),
+        Err(error) => Err(error),
+    }
+}
+
+fn setpoint(zone_id: i64, mode_id: i64) -> Query<ZoneSetpoint> {
+    Query::<ZoneSetpoint>::new()
+        .eq("zone_id", zone_id)
+        .eq("setpoint_mode_id", mode_id)
+}
+
+/// `modes._write_setpoint`: update, else insert, and if that loses the race update again.
+pub async fn write_setpoint(
+    tx: &mut Tx<'_>,
+    zone_id: i64,
+    mode_id: i64,
+    temperature: Decimal,
+) -> Result<()> {
+    let changes = [("temperature_c", temperature.into())];
+    if tx
+        .update_where(setpoint(zone_id, mode_id), &changes)
+        .await?
+        > 0
+    {
+        return Ok(());
+    }
+    let mut savepoint = tx.savepoint().await?;
+    let row = ZoneSetpoint::new(zone_id, mode_id, temperature);
+    match savepoint.insert(&row).await {
+        Ok(_) => savepoint.commit().await,
+        Err(error) => {
+            savepoint.rollback().await?;
+            if tx
+                .update_where(setpoint(zone_id, mode_id), &changes)
+                .await?
+                > 0
+            {
+                Ok(())
+            } else {
+                Err(error)
+            }
+        }
+    }
+}
+
+/// `modes.adjust_setpoint`: adds `step` in the database if the result stays within the limits,
+/// so that two clicks are two steps. `false`: out of the limits, or there is no row.
+pub async fn step_setpoint(
+    tx: &mut Tx<'_>,
+    zone_id: i64,
+    mode_id: i64,
+    step: Decimal,
+    minimum: Decimal,
+    maximum: Decimal,
+) -> Result<bool> {
+    let mark = tx.mark(&Value::Decimal(step));
+    let sql = format!(
+        "UPDATE `zone_setpoint` SET `temperature_c` = `temperature_c` + {mark} \
+         WHERE `zone_id` = ? AND `setpoint_mode_id` = ? \
+         AND `temperature_c` + {mark} >= {mark} AND `temperature_c` + {mark} <= {mark}"
+    );
+    let params = [
+        step.into(),
+        zone_id.into(),
+        mode_id.into(),
+        step.into(),
+        minimum.into(),
+        step.into(),
+        maximum.into(),
+    ];
+    Ok(tx.execute(sql, &params).await?.rows > 0)
+}
+
+/// `shadow_run._claim_manual_request`: the newest waiting request of a zone counts, exactly the
+/// rows seen are deleted, one by one by key so MariaDB locks no other rows.
+pub async fn take_manual_request(tx: &mut Tx<'_>, zone_id: i64) -> Result<Option<PiManualRequest>> {
+    let query = Query::<PiManualRequest>::new()
+        .eq("zone_id", zone_id)
+        .ascending("id");
+    let waiting = tx.select(query).await?;
+    for row in &waiting {
+        tx.delete(row).await?;
+    }
+    Ok(waiting.into_iter().next_back())
+}

@@ -11,7 +11,7 @@ use crate::config::Configuration;
 use crate::ingest;
 use crate::pi::PiCode;
 use crate::schedule::{Override, Vacation, pending_vacation, running_override, vacation_span};
-use crate::shadow::{self, outcome::Outcome};
+use crate::shadow::{self, outcome::Outcome, relays as failure_relays};
 use crate::solar::HourlyForecast;
 use crate::state::{PiRequest, State};
 use crate::storage::{bounded, bounded_option, stored};
@@ -68,13 +68,18 @@ pub enum Event {
         integral: Option<Decimal>,
     },
     /// Python tried to send a command. Only recorded here, never sent.
+    ///
+    /// The core forgets commands by their age at [`Event::Retention`]. It does not know the size
+    /// limit of the command log: if that removes every executed `switch` command of a device, the
+    /// event source must say so with an executed `switch` command whose payload is empty.
     DeviceCommand {
         device_id: i64,
         command: String,
         payload: String,
         outcome: String,
     },
-    /// What Python last sent to a relay with success during an emergency.
+    /// What Python last sent to a relay with success during an emergency. Ignored for anything
+    /// but a relay of a zone in emergency operation, and forgotten when that ends.
     RelayConfirmed {
         zone_id: i64,
         zone_device_id: i64,
@@ -163,12 +168,16 @@ fn writes_temperature(payload: &str) -> bool {
 /// Calculates the next state and what was decided. A refused event leaves the state as it was.
 ///
 /// `now` is the moment of the event; nothing here reads a clock.
+///
+/// Zones and assignments missing from the configuration are forgotten, as Python deletes their
+/// rows. The event source must therefore not reuse an id before an event was processed without it.
 pub fn step(
     configuration: &Configuration,
     mut state: State,
     event: &Event,
     now: Timestamp,
 ) -> (State, Result<Outcome, Rejected>) {
+    state.forget_removed(configuration);
     let result = apply(configuration, &mut state, event, to_microseconds(now));
     (state, result)
 }
@@ -278,10 +287,17 @@ fn apply(
             zone_device_id,
             state: relay,
         } => {
-            if let Some(actuator) = state
+            let relay_of_the_zone = configuration
                 .zones
-                .get_mut(zone_id)
-                .and_then(|zone| zone.actuators.get_mut(zone_device_id))
+                .get(zone_id)
+                .is_some_and(|zone| failure_relays(configuration, zone).contains(zone_device_id));
+            if relay_of_the_zone
+                && let Some(zone) = state.zones.get_mut(zone_id)
+                && zone
+                    .sensor_failure
+                    .as_ref()
+                    .is_some_and(|row| row.stage.is_emergency())
+                && let Some(actuator) = zone.actuators.get_mut(zone_device_id)
             {
                 actuator.last_successful_command_state = *relay;
             }
@@ -330,8 +346,11 @@ fn forget(configuration: &Configuration, state: &mut State, now: Timestamp) {
     for history in state.history.values_mut() {
         history.forget_before(decisions);
     }
+    let commands = before(settings.command_log_retention_days);
     for device in state.devices.values_mut() {
         device.compared = device.compared.split_off(&decisions);
+        device.last_external_write_at = device.last_external_write_at.filter(|at| *at >= commands);
+        device.last_switch = device.last_switch.filter(|(at, _)| *at >= commands);
         if settings.measurement_retention_days != 0 {
             let readings = before(settings.measurement_retention_days);
             device.temperatures.forget_before(readings);

@@ -329,9 +329,11 @@ fn read_line(path: &Path, command: &str, timeout: Duration) -> Result<Vec<u8>, R
     let mut chunk = [0u8; 4096];
     loop {
         let budget = remaining().ok_or(ReadError::Timeout)?;
-        stream
-            .set_read_timeout(Some(budget))
-            .map_err(|_| ReadError::Unreachable)?;
+        // macOS refuses the option once the peer has closed; then `read` cannot block either.
+        match stream.set_read_timeout(Some(budget)) {
+            Err(e) if e.kind() != ErrorKind::InvalidInput => return Err(ReadError::Unreachable),
+            _ => {}
+        }
         let room = (MAX_REPLY + 1 - reply.len()).min(chunk.len());
         let read = match stream.read(&mut chunk[..room]) {
             Ok(read) => read,
