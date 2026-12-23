@@ -246,47 +246,74 @@ pub struct Probe {
     pub person: String,
 }
 
-pub trait Store {
+pub trait Store: Send {
     type Error: std::error::Error;
 
     /// `None` before the setup is finished.
-    fn settings(&mut self) -> Result<Option<Settings>, Self::Error>;
-    fn is_leader(&mut self) -> Result<bool, Self::Error>;
-    fn commit(&mut self) -> Result<(), Self::Error>;
+    fn settings(&mut self) -> impl Future<Output = Result<Option<Settings>, Self::Error>> + Send;
+    fn is_leader(&mut self) -> impl Future<Output = Result<bool, Self::Error>> + Send;
+    fn commit(&mut self) -> impl Future<Output = Result<(), Self::Error>> + Send;
 
     /// By id.
-    fn zones(&mut self) -> Result<Vec<Zone>, Self::Error>;
+    fn zones(&mut self) -> impl Future<Output = Result<Vec<Zone>, Self::Error>> + Send;
     /// By sort order.
-    fn modes(&mut self) -> Result<Vec<Mode>, Self::Error>;
+    fn modes(&mut self) -> impl Future<Output = Result<Vec<Mode>, Self::Error>> + Send;
     /// Zone ids the audit log records as deleted.
-    fn deleted_zones(&mut self) -> Result<BTreeSet<i64>, Self::Error>;
-    fn zone_view(&mut self, zone_id: i64, now: Timestamp) -> Result<ZoneView, Self::Error>;
+    fn deleted_zones(&mut self) -> impl Future<Output = Result<BTreeSet<i64>, Self::Error>> + Send;
+    fn zone_view(
+        &mut self,
+        zone_id: i64,
+        now: Timestamp,
+    ) -> impl Future<Output = Result<ZoneView, Self::Error>> + Send;
     /// The current outdoor temperature, if there is one.
-    fn outdoor_temperature(&mut self, now: Timestamp) -> Result<Option<Decimal>, Self::Error>;
+    fn outdoor_temperature(
+        &mut self,
+        now: Timestamp,
+    ) -> impl Future<Output = Result<Option<Decimal>, Self::Error>> + Send;
 
     /// All actuator assignments of the zone, by sort order and assignment id.
-    fn actuators(&mut self, zone_id: i64) -> Result<Vec<Actuator>, Self::Error>;
-    fn device(&mut self, device_id: i64) -> Result<Option<Device>, Self::Error>;
+    fn actuators(
+        &mut self,
+        zone_id: i64,
+    ) -> impl Future<Output = Result<Vec<Actuator>, Self::Error>> + Send;
+    fn device(
+        &mut self,
+        device_id: i64,
+    ) -> impl Future<Output = Result<Option<Device>, Self::Error>> + Send;
     /// Ids of the external Zigbee devices whose `external_id` starts with `prefix`.
-    fn external_devices(&mut self, prefix: &str) -> Result<Vec<i64>, Self::Error>;
+    fn external_devices(
+        &mut self,
+        prefix: &str,
+    ) -> impl Future<Output = Result<Vec<i64>, Self::Error>> + Send;
     /// All write channels, in the order of the table.
-    fn write_channels(&mut self, now: Timestamp) -> Result<Vec<WriteChannel>, Self::Error>;
+    fn write_channels(
+        &mut self,
+        now: Timestamp,
+    ) -> impl Future<Output = Result<Vec<WriteChannel>, Self::Error>> + Send;
 
     /// Zones that have a sensor failure state.
-    fn failure_states(&mut self) -> Result<BTreeMap<i64, FailureState>, Self::Error>;
+    fn failure_states(
+        &mut self,
+    ) -> impl Future<Output = Result<BTreeMap<i64, FailureState>, Self::Error>> + Send;
     fn emergency_inputs(
         &mut self,
         zone_id: i64,
         now: Timestamp,
-    ) -> Result<EmergencyInputs, Self::Error>;
-    fn emergency_row(&mut self, zone_device_id: i64) -> Result<Option<EmergencyRow>, Self::Error>;
-    fn save_emergency_row(&mut self, row: &EmergencyRow) -> Result<(), Self::Error>;
+    ) -> impl Future<Output = Result<EmergencyInputs, Self::Error>> + Send;
+    fn emergency_row(
+        &mut self,
+        zone_device_id: i64,
+    ) -> impl Future<Output = Result<Option<EmergencyRow>, Self::Error>> + Send;
+    fn save_emergency_row(
+        &mut self,
+        row: &EmergencyRow,
+    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
     /// Time and payload of the last executed `switch` command of the device, including one
     /// recorded in this cycle.
     fn last_executed_switch(
         &mut self,
         device_id: i64,
-    ) -> Result<Option<(Timestamp, String)>, Self::Error>;
+    ) -> impl Future<Output = Result<Option<(Timestamp, String)>, Self::Error>> + Send;
 
     /// The latest probe of the device in the zone that has started, and the zone's minimum
     /// off time (the larger of the hysteresis and the PI value).
@@ -295,19 +322,23 @@ pub trait Store {
         zone_id: i64,
         device_id: i64,
         now: Timestamp,
-    ) -> Result<Option<(Probe, i64)>, Self::Error>;
+    ) -> impl Future<Output = Result<Option<(Probe, i64)>, Self::Error>> + Send;
     fn save_probe_return(
         &mut self,
         probe_id: i64,
         at: Timestamp,
         heating: bool,
-    ) -> Result<(), Self::Error>;
-    fn save_probe_outcome(&mut self, probe_id: i64, outcome: Outcome) -> Result<(), Self::Error>;
+    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
+    fn save_probe_outcome(
+        &mut self,
+        probe_id: i64,
+        outcome: Outcome,
+    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
 
     /// The published Matter configuration, as compact ASCII JSON.
-    fn matter_config(&mut self) -> Result<String, Self::Error>;
+    fn matter_config(&mut self) -> impl Future<Output = Result<String, Self::Error>> + Send;
 
-    fn record_command(&mut self, command: Command);
-    fn record_decision(&mut self, decision: Decision);
-    fn record_notice(&mut self, notice: &Notice);
+    fn record_command(&mut self, command: Command) -> impl Future<Output = ()> + Send;
+    fn record_decision(&mut self, decision: Decision) -> impl Future<Output = ()> + Send;
+    fn record_notice(&mut self, notice: &Notice) -> impl Future<Output = ()> + Send;
 }
