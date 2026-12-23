@@ -7,6 +7,7 @@ pub mod commands;
 pub mod discovery;
 pub mod identity;
 pub mod matter;
+pub mod mqtt;
 pub mod parameters;
 pub mod payloads;
 pub mod pyjson;
