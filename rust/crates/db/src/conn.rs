@@ -1,0 +1,410 @@
+//! Connections and transactions. Every statement runs inside a transaction, as under SQLAlchemy.
+
+use std::fs::File;
+use std::sync::Arc;
+use std::time::Duration;
+
+use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions, MySqlSslMode};
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions, SqliteRow};
+use sqlx::{Acquire, AssertSqlSafe, ConnectOptions, Executor, MySql, Row, Sqlite, ValueRef};
+
+use crate::error::{Error, Result};
+use crate::lock;
+use crate::schema::{self, SchemaState};
+use crate::url::{DatabaseUrl, MariaDb};
+use crate::value::{Sql, Value, datetime_text};
+
+/// Fixed SQLite profile of `thermoctl/db/engine.py`, in the same order.
+const SQLITE_PROFILE: [&str; 5] = [
+    "PRAGMA page_size=4096",
+    "PRAGMA journal_mode=WAL",
+    "PRAGMA synchronous=FULL",
+    "PRAGMA wal_autocheckpoint=1000",
+    "PRAGMA journal_size_limit=4194304",
+];
+
+const POOL_TIMEOUT: Duration = Duration::from_secs(30);
+
+#[derive(Debug, Clone)]
+enum Pool {
+    Sqlite(SqlitePool),
+    MariaDb(MySqlPool),
+}
+
+/// An open database whose schema has been checked. Cloning shares the pool.
+#[derive(Debug, Clone)]
+pub struct Db {
+    pool: Pool,
+    url: DatabaseUrl,
+    schema: SchemaState,
+    _use_lock: Option<Arc<File>>,
+}
+
+async fn sqlite_pool(path: Option<&std::path::Path>) -> Result<SqlitePool> {
+    let mut options = SqliteConnectOptions::new()
+        .busy_timeout(Duration::from_secs(5))
+        .foreign_keys(true)
+        .disable_statement_logging();
+    options = match path {
+        Some(path) => options.filename(path),
+        None => options.in_memory(true),
+    };
+    let file_backed = path.is_some();
+    let mut pool = SqlitePoolOptions::new()
+        .acquire_timeout(POOL_TIMEOUT)
+        .idle_timeout(None)
+        .after_connect(move |connection, _| {
+            Box::pin(async move {
+                connection.execute("PRAGMA foreign_keys=ON").await?;
+                connection.execute("PRAGMA busy_timeout=5000").await?;
+                if file_backed {
+                    for pragma in SQLITE_PROFILE {
+                        connection.execute(pragma).await?;
+                    }
+                }
+                Ok(())
+            })
+        });
+    // SQLAlchemy's pool for a file holds 5 and overflows by 10. A database in memory lives
+    // as long as its one connection.
+    pool = if file_backed {
+        pool.max_connections(15)
+    } else {
+        pool.max_connections(1)
+            .min_connections(1)
+            .max_lifetime(None)
+    };
+    pool.connect_with(options)
+        .await
+        .map_err(|error| Error::Connect(Error::from(error).to_string()))
+}
+
+async fn mariadb_pool(server: &MariaDb) -> Result<MySqlPool> {
+    // PyMySQL sets no session variables of its own, so neither does this: no sql_mode, no
+    // time zone (`now()` of the cluster claim follows the server), only the character set.
+    // CLIENT_FOUND_ROWS stays on, as under SQLAlchemy: rows matched, not rows changed.
+    let mut options = MySqlConnectOptions::new()
+        .host(&server.host)
+        .port(server.port)
+        .username(&server.username)
+        .database(&server.database)
+        .charset(server.charset.as_deref().unwrap_or("utf8mb4"))
+        .pipes_as_concat(false)
+        .no_engine_substitution(false)
+        .timezone(None)
+        .disable_statement_logging();
+    if let Some(password) = &server.password {
+        options = options.password(password);
+    }
+    if let Some(socket) = &server.unix_socket {
+        options = options.socket(socket);
+    }
+    // PyMySQL uses TLS only when told to, and verifies the host name only with a CA.
+    let mode = if server.ssl_ca.is_some() {
+        MySqlSslMode::VerifyIdentity
+    } else if server.ssl_cert.is_some() || server.ssl_key.is_some() {
+        MySqlSslMode::Required
+    } else {
+        MySqlSslMode::Disabled
+    };
+    options = options.ssl_mode(mode);
+    if let Some(path) = &server.ssl_ca {
+        options = options.ssl_ca(path);
+    }
+    if let Some(path) = &server.ssl_cert {
+        options = options.ssl_client_cert(path);
+    }
+    if let Some(path) = &server.ssl_key {
+        options = options.ssl_client_key(path);
+    }
+    MySqlPoolOptions::new()
+        .max_connections(30)
+        .acquire_timeout(POOL_TIMEOUT)
+        .idle_timeout(None)
+        .max_lifetime(Duration::from_secs(1800))
+        .test_before_acquire(true)
+        .connect_with(options)
+        .await
+        .map_err(|error| Error::Connect(Error::from(error).to_string()))
+}
+
+impl Db {
+    /// Connects and refuses a schema this code does not fit (see [`crate::schema`]).
+    ///
+    /// Unlike Python, a missing SQLite file is not created: without Alembic it would stay empty.
+    pub async fn open(url: &str) -> Result<Self> {
+        let url = DatabaseUrl::parse(url)?;
+        let (pool, use_lock) = match &url {
+            DatabaseUrl::Sqlite(path) => {
+                let mut held = None;
+                if let Some(path) = path {
+                    held = Some(Arc::new(lock::use_lock(path).await?));
+                    if !path.is_file() {
+                        return Err(schema::missing());
+                    }
+                }
+                (Pool::Sqlite(sqlite_pool(path.as_deref()).await?), held)
+            }
+            DatabaseUrl::MariaDb(server) => (Pool::MariaDb(mariadb_pool(server).await?), None),
+        };
+        let mut db = Self {
+            pool,
+            url,
+            schema: SchemaState::Current,
+            _use_lock: use_lock,
+        };
+        db.schema = schema::check(&db).await?;
+        Ok(db)
+    }
+
+    pub fn schema(&self) -> &SchemaState {
+        &self.schema
+    }
+
+    /// For logs: the password is replaced.
+    pub fn url(&self) -> &DatabaseUrl {
+        &self.url
+    }
+
+    pub fn is_sqlite(&self) -> bool {
+        matches!(self.pool, Pool::Sqlite(_))
+    }
+
+    /// A transaction as SQLAlchemy opens it: plain `BEGIN`, the server's isolation level.
+    /// Dropping it rolls back, but only once the runtime gets to it: end a transaction with
+    /// `commit` or `rollback` to release its locks at once.
+    pub async fn begin(&self) -> Result<Tx<'static>> {
+        Ok(Tx(match &self.pool {
+            Pool::Sqlite(pool) => Inner::Sqlite(pool.begin().await?),
+            Pool::MariaDb(pool) => Inner::MariaDb(pool.begin().await?),
+        }))
+    }
+
+    /// Like [`Db::begin`], but on SQLite the write lock is taken at once and waited for
+    /// (`restart_for_writing`): use it to repeat a transaction that failed with
+    /// [`Error::Busy`] because it read before it wrote.
+    pub async fn begin_for_writing(&self) -> Result<Tx<'static>> {
+        Ok(Tx(match &self.pool {
+            Pool::Sqlite(pool) => Inner::Sqlite(pool.begin_with("BEGIN IMMEDIATE").await?),
+            Pool::MariaDb(pool) => Inner::MariaDb(pool.begin().await?),
+        }))
+    }
+
+    /// Waits for the connections to close.
+    pub async fn close(&self) {
+        match &self.pool {
+            Pool::Sqlite(pool) => pool.close().await,
+            Pool::MariaDb(pool) => pool.close().await,
+        }
+    }
+}
+
+enum Inner<'c> {
+    Sqlite(sqlx::Transaction<'c, Sqlite>),
+    MariaDb(sqlx::Transaction<'c, MySql>),
+}
+
+/// One transaction. The typed operations are in [`crate::table`] and [`crate::rules`].
+pub struct Tx<'c>(Inner<'c>);
+
+pub(crate) struct Done {
+    pub(crate) rows: u64,
+    pub(crate) last_id: i64,
+}
+
+macro_rules! bind_common {
+    ($query:ident, $value:ident) => {
+        match $value {
+            Value::Null => $query.bind(None::<String>),
+            Value::Int(value) => $query.bind(*value),
+            Value::Bool(value) => $query.bind(*value),
+            Value::Float(value) => $query.bind(*value),
+            Value::Text(value) => $query.bind(value.clone()),
+            Value::DateTime(value) => $query.bind(datetime_text(*value)),
+            // Handled by the caller.
+            Value::Decimal(_) => $query,
+        }
+    };
+}
+
+impl Tx<'_> {
+    pub(crate) fn is_sqlite(&self) -> bool {
+        matches!(self.0, Inner::Sqlite(_))
+    }
+
+    /// Placeholder for one value. MariaDB takes a decimal as text and must not treat it as
+    /// a float in arithmetic.
+    pub(crate) fn mark(&self, value: &Value) -> &'static str {
+        if !self.is_sqlite() && matches!(value, Value::Decimal(_)) {
+            "CAST(? AS DECIMAL(65,30))"
+        } else {
+            "?"
+        }
+    }
+
+    pub async fn commit(self) -> Result<()> {
+        match self.0 {
+            Inner::Sqlite(tx) => tx.commit().await?,
+            Inner::MariaDb(tx) => tx.commit().await?,
+        }
+        Ok(())
+    }
+
+    pub async fn rollback(self) -> Result<()> {
+        match self.0 {
+            Inner::Sqlite(tx) => tx.rollback().await?,
+            Inner::MariaDb(tx) => tx.rollback().await?,
+        }
+        Ok(())
+    }
+
+    /// A savepoint (`begin_nested`): commit keeps its work, dropping undoes it.
+    pub async fn savepoint(&mut self) -> Result<Tx<'_>> {
+        Ok(Tx(match &mut self.0 {
+            Inner::Sqlite(tx) => Inner::Sqlite(tx.begin().await?),
+            Inner::MariaDb(tx) => Inner::MariaDb(tx.begin().await?),
+        }))
+    }
+
+    pub(crate) async fn execute(&mut self, sql: String, params: &[Value]) -> Result<Done> {
+        match &mut self.0 {
+            Inner::Sqlite(tx) => {
+                let mut query = sqlx::query(AssertSqlSafe(sql));
+                for value in params {
+                    query = match value {
+                        // As SQLAlchemy: SQLite has no decimal type, the value goes in as float.
+                        Value::Decimal(value) => query.bind(value.to_string().parse::<f64>().ok()),
+                        other => bind_common!(query, other),
+                    };
+                }
+                let done = query.execute(&mut **tx).await?;
+                Ok(Done {
+                    rows: done.rows_affected(),
+                    last_id: done.last_insert_rowid(),
+                })
+            }
+            Inner::MariaDb(tx) => {
+                let mut query = sqlx::query(AssertSqlSafe(sql));
+                for value in params {
+                    query = match value {
+                        Value::Decimal(value) => query.bind(value.to_string()),
+                        other => bind_common!(query, other),
+                    };
+                }
+                let done = query.execute(&mut **tx).await?;
+                Ok(Done {
+                    rows: done.rows_affected(),
+                    last_id: i64::try_from(done.last_insert_id()).unwrap_or_default(),
+                })
+            }
+        }
+    }
+
+    /// Runs a query whose result columns are `kinds`, named for error messages.
+    pub(crate) async fn fetch(
+        &mut self,
+        table: &'static str,
+        sql: String,
+        params: &[Value],
+        kinds: &[(&'static str, Sql)],
+    ) -> Result<Vec<Vec<Value>>> {
+        let bad = |column| Error::Value { table, column };
+        match &mut self.0 {
+            Inner::Sqlite(tx) => {
+                let mut query = sqlx::query(AssertSqlSafe(sql));
+                for value in params {
+                    query = match value {
+                        Value::Decimal(value) => query.bind(value.to_string().parse::<f64>().ok()),
+                        other => bind_common!(query, other),
+                    };
+                }
+                let rows = query.fetch_all(&mut **tx).await?;
+                rows.iter()
+                    .map(|row| {
+                        kinds
+                            .iter()
+                            .enumerate()
+                            .map(|(index, (column, sql))| {
+                                sqlite_value(row, index, *sql).ok_or_else(|| bad(column))
+                            })
+                            .collect()
+                    })
+                    .collect()
+            }
+            Inner::MariaDb(tx) => {
+                let mut query = sqlx::query(AssertSqlSafe(sql));
+                for value in params {
+                    query = match value {
+                        Value::Decimal(value) => query.bind(value.to_string()),
+                        other => bind_common!(query, other),
+                    };
+                }
+                let rows = query.fetch_all(&mut **tx).await?;
+                rows.iter()
+                    .map(|row| {
+                        kinds
+                            .iter()
+                            .enumerate()
+                            .map(|(index, (column, sql))| {
+                                mariadb_value(row, index, *sql).ok_or_else(|| bad(column))
+                            })
+                            .collect()
+                    })
+                    .collect()
+            }
+        }
+    }
+
+    /// The expression to select a column with. MariaDB sends decimals, floats and times as
+    /// text, which is what PyMySQL reads; a binary float would differ in the last digits.
+    pub(crate) fn selected(&self, column: &str, sql: Sql) -> String {
+        match sql {
+            Sql::Numeric(..) | Sql::Float | Sql::DateTime | Sql::DateTimeMicro
+                if !self.is_sqlite() =>
+            {
+                format!("CAST(`{column}` AS CHAR)")
+            }
+            _ => format!("`{column}`"),
+        }
+    }
+}
+
+/// What SQLAlchemy's result processors make of the stored value.
+fn sqlite_value(row: &SqliteRow, index: usize, sql: Sql) -> Option<Value> {
+    let raw = row.try_get_raw(index).ok()?;
+    if raw.is_null() {
+        return Some(Value::Null);
+    }
+    let integer = || row.try_get_unchecked::<i64, _>(index).ok();
+    let float = || row.try_get_unchecked::<f64, _>(index).ok();
+    let text = || row.try_get_unchecked::<String, _>(index).ok();
+    Some(match sql {
+        Sql::Integer => Value::Int(integer()?),
+        Sql::Boolean => Value::Bool(integer()? != 0),
+        Sql::Float => Value::Float(float()?),
+        // `"%.{scale}f" % value`
+        Sql::Numeric(_, scale) => Value::Decimal(
+            format!("{:.*}", usize::from(scale), float()?)
+                .parse()
+                .ok()?,
+        ),
+        Sql::Varchar(_) | Sql::Text => Value::Text(text()?),
+        Sql::DateTime | Sql::DateTimeMicro => Value::DateTime(text()?.parse().ok()?),
+    })
+}
+
+fn mariadb_value(row: &sqlx::mysql::MySqlRow, index: usize, sql: Sql) -> Option<Value> {
+    if row.try_get_raw(index).ok()?.is_null() {
+        return Some(Value::Null);
+    }
+    let integer = || row.try_get_unchecked::<i64, _>(index).ok();
+    let text = || row.try_get_unchecked::<String, _>(index).ok();
+    Some(match sql {
+        Sql::Integer => Value::Int(integer()?),
+        Sql::Boolean => Value::Bool(integer()? != 0),
+        Sql::Float => Value::Float(text()?.parse().ok()?),
+        Sql::Numeric(..) => Value::Decimal(text()?.parse().ok()?),
+        Sql::Varchar(_) | Sql::Text => Value::Text(text()?),
+        Sql::DateTime | Sql::DateTimeMicro => Value::DateTime(text()?.parse().ok()?),
+    })
+}
