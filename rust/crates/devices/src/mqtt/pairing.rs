@@ -51,7 +51,11 @@ async fn exchange(
     let broken = |_| PairingError::Unconfirmed;
     let base = config.base.trim_matches('/');
     let response = format!("{base}/bridge/response/permit_join");
-    let (mut reader, mut write) = super::client::open(config, TIMEOUT * 6)
+    let super::client::Connection {
+        mut reader,
+        mut write,
+        ..
+    } = super::client::open(config, TIMEOUT * 6)
         .await
         .map_err(lost)?;
     let subscribe = packet::subscribe(1, &response, 1).map_err(broken)?;

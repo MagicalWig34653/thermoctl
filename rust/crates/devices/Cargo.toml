@@ -17,6 +17,7 @@ jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+socket2 = "0.6"
 thermoctl-control = { path = "../control" }
 thermoctl-types.workspace = true
 unicode-normalization.workspace = true

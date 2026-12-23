@@ -196,11 +196,11 @@ pub async fn send(
         check_coordinator: false,
         switching_allowed: false,
     };
-    let (mut reader, mut writer) =
-        tokio::time::timeout(CONNECT_TIMEOUT, open(&config, Duration::from_secs(60)))
-            .await
-            .map_err(session_fault)?
-            .map_err(session_fault)?;
+    let opened = tokio::time::timeout(CONNECT_TIMEOUT, open(&config, Duration::from_secs(60)))
+        .await
+        .map_err(session_fault)?
+        .map_err(session_fault)?;
+    let (mut reader, mut writer) = (opened.reader, opened.write);
     let subscribe = packet::subscribe(1, &connection.answer_topic(), 0).map_err(session_fault)?;
     let command = format!("/appliance/{device_uuid}/subscribe");
     let publish =

@@ -428,6 +428,225 @@ async fn tls_trusts_the_given_authority_and_no_other() {
     }
 }
 
+fn limited() -> Timing {
+    Timing {
+        publish_timeout: Duration::from_millis(500),
+        ..timing()
+    }
+}
+
+/// Far more than the socket buffers of both ends hold, just within one packet.
+fn huge() -> String {
+    "x".repeat(15 * 1024 * 1024)
+}
+
+/// Polls once and then drops: a caller that was cancelled while waiting.
+async fn give_up(publishing: impl Future<Output = bool>) {
+    tokio::select! {
+        biased;
+        sent = publishing => panic!("answered at once: {sent}"),
+        () = std::future::ready(()) => {}
+    }
+}
+
+/// The next connection: nothing of an earlier one arrives on it.
+async fn reconnects_without_backlog(
+    listener: &TcpListener,
+    handle: &thermoctl_devices::mqtt::Handle,
+) {
+    let accepted = timeout(WAIT, listener.accept()).await;
+    let mut peer = Peer::new(accepted.expect("no new connection").unwrap().0);
+    peer.handshake(6).await;
+    until(|| handle.connected() && handle.generation() == 2).await;
+    assert!(handle.publish("thermoctl/new", "y", false, false).await);
+    assert_eq!(peer.publication().await.0, "thermoctl/new");
+}
+
+#[tokio::test]
+async fn a_broker_that_stops_reading_costs_the_session_and_nothing_is_sent_later() {
+    let (listener, port) = listen().await;
+    let client = MqttClient::new(config(port), limited());
+    let handle = client.handle();
+    let run = client.run(async |_| {}, |_| {});
+    let broker = async {
+        let mut stuck = Peer::new(listener.accept().await.unwrap().0);
+        stuck.handshake(6).await;
+        until(|| handle.connected()).await;
+        let payload = huge();
+        let both = async {
+            tokio::join!(
+                handle.publish("thermoctl/big", &payload, false, false),
+                handle.publish("thermoctl/queued", "ON", false, false),
+            )
+        };
+        let sent = timeout(Duration::from_secs(3), both)
+            .await
+            .expect("publish hangs");
+        assert_eq!(sent, (false, false));
+        reconnects_without_backlog(&listener, &handle).await;
+        // What the old connection still held is thrown away, not delivered now.
+        let mut rest = Vec::new();
+        let end = timeout(WAIT, stuck.stream.read_to_end(&mut rest)).await;
+        assert!(
+            end.expect("still open").is_err(),
+            "{} bytes and a clean end",
+            rest.len()
+        );
+    };
+    tokio::select! {
+        () = run => unreachable!(),
+        () = broker => {}
+    }
+}
+
+#[tokio::test]
+async fn a_cancelled_publish_is_not_sent() {
+    let (listener, port) = listen().await;
+    let client = MqttClient::new(config(port), limited());
+    let handle = client.handle();
+    let run = client.run(async |_| {}, |_| {});
+    let broker = async {
+        let mut peer = Peer::new(listener.accept().await.unwrap().0);
+        peer.handshake(6).await;
+        until(|| handle.connected()).await;
+        // Queued, then given up before the writer had its turn.
+        give_up(handle.publish("thermoctl/given_up", "ON", false, false)).await;
+        assert!(handle.publish("thermoctl/next", "y", false, false).await);
+        assert_eq!(peer.publication().await.0, "thermoctl/next");
+    };
+    tokio::select! {
+        () = run => unreachable!(),
+        () = broker => {}
+    }
+}
+
+#[tokio::test]
+async fn giving_up_on_a_half_written_message_ends_the_session() {
+    let (listener, port) = listen().await;
+    let slow = Timing {
+        publish_timeout: Duration::from_secs(30),
+        ..timing()
+    };
+    let client = MqttClient::new(config(port), slow);
+    let handle = client.handle();
+    let run = client.run(async |_| {}, |_| {});
+    let broker = async {
+        let mut stuck = Peer::new(listener.accept().await.unwrap().0);
+        stuck.handshake(6).await;
+        until(|| handle.connected()).await;
+        let payload = huge();
+        let given_up = handle.publish("thermoctl/big", &payload, false, false);
+        assert!(timeout(Duration::from_millis(200), given_up).await.is_err());
+        reconnects_without_backlog(&listener, &handle).await;
+    };
+    tokio::select! {
+        () = run => unreachable!(),
+        () = broker => {}
+    }
+}
+
+#[tokio::test]
+async fn publish_returns_although_the_client_is_not_being_run() {
+    let (listener, port) = listen().await;
+    let client = MqttClient::new(config(port), limited());
+    let handle = client.handle();
+    let run = client.run(async |_| {}, |_| {});
+    tokio::pin!(run);
+    let connect = async {
+        let mut peer = Peer::new(listener.accept().await.unwrap().0);
+        peer.handshake(6).await;
+        until(|| handle.connected()).await;
+        peer
+    };
+    let mut peer = tokio::select! {
+        () = &mut run => unreachable!(),
+        peer = connect => peer,
+    };
+    let unattended = handle.publish("thermoctl/late", "ON", false, false);
+    let sent = timeout(Duration::from_secs(3), unattended).await;
+    assert!(!sent.expect("publish hangs"));
+    let after = async {
+        assert!(handle.publish("thermoctl/next", "y", false, false).await);
+        assert_eq!(peer.publication().await.0, "thermoctl/next");
+    };
+    tokio::select! {
+        () = run => unreachable!(),
+        () = after => {}
+    }
+}
+
+#[tokio::test]
+async fn a_publishing_handler_does_not_stop_the_reader_and_survives_the_session() {
+    let (listener, port) = listen().await;
+    let client = MqttClient::new(config(port), limited());
+    let handle = client.handle();
+    let publisher = handle.clone();
+    let (done, mut results) = mpsc::unbounded_channel();
+    let run = client.run(
+        async move |_| {
+            let sent = publisher
+                .publish("thermoctl/big", &huge(), false, false)
+                .await;
+            done.send(sent).unwrap();
+        },
+        |_| {},
+    );
+    let broker = async {
+        let mut peer = Peer::new(listener.accept().await.unwrap().0);
+        peer.handshake(6).await;
+        let message = packet::publish("zigbee2mqtt/a", b"1", 0, false, 0).unwrap();
+        peer.send(&message).await;
+        // The client still takes what we send while its handler waits for us to read.
+        let flood = packet::publish("zigbee2mqtt/b", &vec![0; 1024], 0, false, 0).unwrap();
+        timeout(Duration::from_millis(400), async {
+            for _ in 0..512 {
+                peer.send(&flood).await;
+            }
+        })
+        .await
+        .expect("the client stopped reading");
+        // The handler is told, not dropped with the connection.
+        let sent = timeout(Duration::from_secs(3), results.recv()).await;
+        assert_eq!(sent.expect("no answer"), Some(false));
+        drop(peer);
+    };
+    tokio::select! {
+        () = run => unreachable!(),
+        () = broker => {}
+    }
+}
+
+#[tokio::test]
+async fn a_broker_that_sends_but_never_reads_is_given_up() {
+    let (listener, port) = listen().await;
+    let fast = Timing {
+        keep_alive: Duration::from_secs(1),
+        ..limited()
+    };
+    let client = MqttClient::new(config(port), fast);
+    let handle = client.handle();
+    let run = client.run(async |_| {}, |_| {});
+    let broker = async {
+        let mut peer = Peer::new(listener.accept().await.unwrap().0);
+        peer.handshake(6).await;
+        until(|| handle.connected()).await;
+        // Never a PINGRESP, but never silent either.
+        let message = packet::publish("zigbee2mqtt/a", b"1", 0, false, 0).unwrap();
+        timeout(Duration::from_secs(5), async {
+            while handle.connected() {
+                let _ = peer.stream.write_all(&message).await;
+                sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .expect("the client stays connected");
+    };
+    tokio::select! {
+        () = run => unreachable!(),
+        () = broker => {}
+    }
+}
+
 /// Answers the pairing request with `answer(transaction)`.
 async fn pairing(answer: impl Fn(&str) -> Option<Vec<String>>) -> Result<(), PairingError> {
     let (listener, port) = listen().await;
