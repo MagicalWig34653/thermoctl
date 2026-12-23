@@ -56,7 +56,7 @@ Wünsche an das Board, keiner nötig für den Start:
 | Art | Einheit | Wann |
 | --- | --- | --- |
 | Kalt- und Warmwasser | m³, Anzeige in Litern | erster Schritt |
-| Wärmezähler | kWh | später, eigene Seite „Wärme“ neben „Wasser“; das Board liest sie schon |
+| Wärmezähler | kWh | später, auf einer eigenen Seite neben „Wasser“; das Board liest sie schon |
 | Heizkostenverteiler | einheitenlos, nie als kWh zeigen | erst, wenn das Board sie entschlüsselt |
 
 Die **Messstelle** („Kaltwasser Bad“) trägt den Verlauf, der **Zähler** ist austauschbar:
@@ -147,7 +147,7 @@ Adapter, Rechenkern und Endpunkte. Damit das günstig bleibt: Rechenkern ohne Da
 
 Grob geschätzt, nicht gemessen: rund 2 Stunden Bauzeit für einen Agenten mit Tests, dazu Kreuzprüfung und Abnahme; rund
 1 Stunde für die spätere Übertragung. Wer wartet, spart diese Stunde und hat den Verbrauch bis dahin nur in Home
-Assistant. Die Regelung der Heizung ist in beiden Fällen nicht berührt.
+Assistant. Der Regelkern bleibt in beiden Fällen unverändert.
 
 ## 7. Rechtliche Grenze
 
