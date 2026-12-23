@@ -17,6 +17,7 @@ pub mod parameters;
 pub mod payloads;
 pub mod publish;
 pub mod pyjson;
+pub mod remote;
 pub mod secret;
 pub mod topics;
 pub mod zigbee_map;
