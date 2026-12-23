@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use thermoctl_types::{Decimal, ReasonCode, SensorStatus, Timestamp};
 
 use crate::codes::codes;
+use crate::config::Configuration;
 use crate::emergency::cycle::{CycleSource, CycleState, Phase};
 use crate::emergency::stage::Stage;
 use crate::pi::{PiCode, PiState};
@@ -353,5 +354,19 @@ impl State {
 
     pub fn vacations(&self) -> &[Vacation] {
         &self.vacations
+    }
+
+    pub(crate) fn forget_removed(&mut self, configuration: &Configuration) {
+        let zones = &configuration.zones;
+        self.zones.retain(|id, _| zones.contains_key(id));
+        self.history.retain(|id, _| zones.contains_key(id));
+        self.overrides
+            .retain(|entry| zones.contains_key(&entry.zone_id));
+        for (id, memory) in &mut self.zones {
+            let devices = &zones[id].devices;
+            memory
+                .actuators
+                .retain(|id, _| devices.iter().any(|assignment| assignment.id == *id));
+        }
     }
 }

@@ -4,6 +4,8 @@ mod controller;
 mod failure;
 pub mod outcome;
 
+pub(crate) use failure::relays;
+
 use thermoctl_types::{Decimal, ReasonCode, SensorStatus, Timestamp};
 
 use crate::RuleError;
@@ -265,6 +267,12 @@ impl ZoneCycle<'_> {
         }
         if failure.as_ref().is_some_and(|failure| failure.ended) {
             self.record_return_from_emergency();
+        }
+        if !stage.is_emergency() {
+            // The publisher of Python clears it after the cycle that read it.
+            for actuator in self.memory.actuators.values_mut() {
+                actuator.last_successful_command_state = None;
+            }
         }
 
         let run = self.history.current_run();

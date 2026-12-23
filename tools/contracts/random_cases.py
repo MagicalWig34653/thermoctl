@@ -7,6 +7,7 @@ to a directory outside the repository; `build` puts a small sample into the reco
 """
 
 import argparse
+import asyncio
 import copy
 import json
 import logging
@@ -24,6 +25,7 @@ sys.path[:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
 
 from common import case, case_file, plain  # noqa: E402
 from sqlalchemy import create_engine, func, select  # noqa: E402
+from sqlalchemy.event import listen  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
@@ -57,6 +59,7 @@ from thermoctl.db.models.vacation import Vacation  # noqa: E402
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint  # noqa: E402
 from thermoctl.domain import (  # noqa: E402
     emergency_cycle,
+    emergency_operation,
     pi_control,
     pi_feedforward,
     pi_intervention,
@@ -67,15 +70,16 @@ from thermoctl.domain.control_decision import Situation, decide  # noqa: E402
 from thermoctl.domain.modes import DomainError  # noqa: E402
 from thermoctl.domain.reading import readings_from_payload  # noqa: E402
 from thermoctl.domain.solar_setback import HourlyForecast  # noqa: E402
+from thermoctl.domain.temperature_source_health import ECHO_INDEPENDENCE_DELAY  # noqa: E402
 from thermoctl.domain.time import local_day_start_utc, schedule_clock  # noqa: E402
 from thermoctl.domain.zone_settings import ControlParameters  # noqa: E402
-from thermoctl.services import ingest, retention, shadow_run  # noqa: E402
+from thermoctl.services import ingest, publishing, retention, shadow_run  # noqa: E402
 
 Json = dict[str, Any]
 BASE_TOPIC = "zigbee2mqtt"
 MINUTE = timedelta(minutes=1)
-# This one runs a cycle exactly when an override begins and ends and when a vacation ends.
-SAMPLE_SEED = 12
+# This one runs a cycle exactly when an override begins and ends.
+SAMPLE_SEED = 184
 TIME_ZONES = [
     "Europe/Berlin", "Europe/Dublin", "Europe/London", "America/New_York", "America/St_Johns",
     "America/Santiago", "Australia/Lord_Howe", "Antarctica/Troll", "Asia/Kolkata", "UTC",
@@ -147,7 +151,7 @@ def decide_case(rng: random.Random) -> Json:
 def pi_case(rng: random.Random) -> Json:
     now = moment(rng).replace(tzinfo=UTC)
     state = pi_control.NEUTRAL_PI_STATE
-    interval = rng.choice([20, 30, 60])
+    interval = rng.choice([20, 30, 60, 120, 300])
     fixed: Json = {
         "gain_per_k": number(rng, 0.01, 2, 2),
         "integral_time_minutes": D(rng.randrange(30, 600)),
@@ -172,7 +176,10 @@ def pi_case(rng: random.Random) -> Json:
         expected.append(plain(output))
         state = output.state
         jitter = rng.choice([0, 0, rng.randrange(-2_000_000, 2_000_000)])
-        pause = rng.choice([interval] * 30 + [interval * 3, 7200, -interval, 0])
+        pause = rng.choice(
+            [interval] * 30 + [interval * 2, interval * 2 + 1, interval * 3, 7200, -interval, 0])
+        if pause == interval * 2:
+            jitter = rng.choice([0, 1])
         now += timedelta(seconds=pause, microseconds=jitter)
         error += number(rng, -0.2, 0.2, 2)
     return {"kind": "pi", "input": given, "expected": expected}
@@ -342,7 +349,7 @@ def installation(rng: random.Random, start: datetime, timezone: str) -> Json:
     settings = {
         "timezone": timezone,
         "control_armed": rng.random() < 0.5,
-        "shadow_interval_seconds": 60,
+        "shadow_interval_seconds": rng.choice([20, 30, 60, 60, 60, 120, 300, 600]),
         "frost_protection_mode_id": 1,
         "outdoor_temperature_source_device_id": maybe(OUTDOOR, 0.7),
         "default_hysteresis_k": number(rng, 0.1, 0.6, 4),
@@ -364,6 +371,7 @@ def installation(rng: random.Random, start: datetime, timezone: str) -> Json:
         "window_temp_drop_silence_minutes": rng.choice([0, 10, 30]),
         "measurement_retention_days": rng.choice([0, 1, 30]),
         "shadow_decision_retention_days": rng.choice([1, 365]),
+        "command_log_retention_days": rng.choice([1, 1095]),
     }
     sensors, contacts, relays, valves = (
         rng.sample(items, len(items)) for items in (SENSORS, CONTACTS, RELAYS, VALVES))
@@ -478,6 +486,51 @@ def focus_on(focus: str, rng: random.Random, configuration: Json) -> None:
                      "window_temp_drop_heating_off_minutes": rng.choice([0, 3])}
 
 
+def _add_zone(session: Session, given: Json) -> None:
+    zone = Zone(
+        id=given["id"], name=f"zone-{given['id']}", display_name=given["display_name"],
+        operating_mode_id=helpers.operating_mode(session, given["operating_mode"]).id,
+        sensor_failure_enabled=False)
+    session.add(zone)
+    session.flush()
+    session.add_all(ZoneSetpoint(zone_id=zone.id, **s) for s in given["setpoints"])
+    session.add_all(SchedulePoint(zone_id=zone.id, **p) for p in given["schedule"])
+    session.add_all(
+        ZoneTemperatureSource(zone_id=zone.id, device_id=d, sort_order=i)
+        for i, d in enumerate(given["temperature_sources"]))
+    session.flush()
+
+
+def _assign(session: Session, zone_id: int, assignment: Json, order: int) -> None:
+    role = helpers.role(session, assignment["role"])
+    session.add(ZoneDevice(
+        zone_id=zone_id, device_role_id=role.id, sort_order=order,
+        **{k: v for k, v in assignment.items() if k != "role"}))
+
+
+def _apply_membership(session: Session, configuration: Json) -> None:
+    """Zones and assignments that appeared or disappeared."""
+    wanted = {zone["id"]: zone for zone in configuration["zones"]}
+    for zone in session.scalars(select(Zone)).all():
+        if zone.id not in wanted:
+            session.delete(zone)
+    session.flush()
+    for zone_id, given in wanted.items():
+        if session.get(Zone, zone_id) is None:
+            _add_zone(session, given)
+        ids = {a["id"] for a in given["devices"]}
+        present = session.scalars(select(ZoneDevice).where(ZoneDevice.zone_id == zone_id)).all()
+        for row in present:
+            if row.id not in ids:
+                session.delete(row)
+        session.flush()
+        for order, assignment in enumerate(given["devices"]):
+            if session.get(ZoneDevice, assignment["id"]) is None:
+                _assign(session, zone_id, assignment, order)
+    session.flush()
+    session.expire_all()
+
+
 def _apply_scalars(session: Session, configuration: Json) -> None:
     settings = session.scalars(select(Setting)).one()
     for name, value in configuration["settings"].items():
@@ -520,18 +573,9 @@ def _fill(session: Session, configuration: Json) -> None:
                 device_id=device.id, capability_id=helpers.capability(session, code).id)
             for code in given["capabilities"])
     for given in configuration["zones"]:
-        zone = helpers.create_zone(session, f"zone-{given['id']}")
-        assert zone.id == given["id"]
-        session.add_all(ZoneSetpoint(zone_id=zone.id, **s) for s in given["setpoints"])
-        session.add_all(SchedulePoint(zone_id=zone.id, **p) for p in given["schedule"])
-        session.add_all(
-            ZoneTemperatureSource(zone_id=zone.id, device_id=d, sort_order=i)
-            for i, d in enumerate(given["temperature_sources"]))
+        _add_zone(session, given)
         for order, assignment in enumerate(given["devices"]):
-            role = helpers.role(session, assignment["role"])
-            session.add(ZoneDevice(
-                zone_id=zone.id, device_role_id=role.id, sort_order=order,
-                **{k: v for k, v in assignment.items() if k != "role"}))
+            _assign(session, given["id"], assignment, order)
     _apply_scalars(session, configuration)
     session.commit()
 
@@ -596,8 +640,9 @@ def _something_else(rng: random.Random, configuration: Json, at: datetime) -> Js
     zone_id = zone["id"]
     kind = rng.choice([
         "override", "override", "cancel_override", "vacation", "cancel_vacation", "pi_request",
-        "device_command", "device_command", "relay_confirmed", "restart", "configuration",
-        "configuration", "retention",
+        "device_command", "device_command", "device_command", "relay_confirmed",
+        "relay_confirmed", "restart", "restart", "restart", "configuration", "configuration",
+        "retention", "removal",
     ])
     event: Json = {"type": kind}
     if kind == "override":
@@ -635,7 +680,7 @@ def _something_else(rng: random.Random, configuration: Json, at: datetime) -> Js
         if not actuators:
             return None
         event |= {"zone_id": zone_id, "zone_device_id": rng.choice(actuators),
-                  "state": rng.choice([True, False])}
+                  "state": rng.choice([True, False, None])}
     elif kind == "configuration":
         changed = copy.deepcopy(configuration)
         target = next(z for z in changed["zones"] if z["id"] == zone_id)
@@ -647,6 +692,16 @@ def _something_else(rng: random.Random, configuration: Json, at: datetime) -> Js
             owner = changed["settings"] if name == "control_armed" else target
             owner[name] = not owner[name]
         event["configuration"] = changed
+    elif kind == "removal":
+        changed = copy.deepcopy(configuration)
+        target = next(z for z in changed["zones"] if z["id"] == zone_id)
+        if target["devices"] and rng.random() < 0.7:
+            target["devices"].remove(rng.choice(target["devices"]))
+        elif len(changed["zones"]) > 1:
+            changed["zones"].remove(target)
+        else:
+            return None
+        return {"type": "configuration", "configuration": changed}
     return event
 
 
@@ -713,21 +768,148 @@ def _apply(session: Session, event: Json, at: datetime) -> None:
             payload=event["payload"],
             outcome_id=helpers.command_outcome(session, event["outcome"]).id))
     elif kind == "relay_confirmed":
-        row = session.get(ActuatorEmergencyState, event["zone_device_id"])
-        if row is not None:
-            row.last_successful_command_state = event["state"]
+        _confirm_relay(session, event)
     elif kind == "configuration":
+        _apply_membership(session, event["configuration"])
         _apply_scalars(session, event["configuration"])
     elif kind == "retention":
         retention.delete_old_measurements(session, at)
         retention.delete_old_shadow_decisions(session, at)
         retention.delete_old_sensor_failure_source_comparisons(session, at)
+        retention.delete_old_device_commands(session, at)
+
+
+def _confirm_relay(session: Session, event: Json) -> None:
+    """What the armed publisher writes after a relay took a command of emergency operation."""
+    zone = session.get(Zone, event["zone_id"])
+    failure = session.get(ZoneSensorFailureState, event["zone_id"])
+    row = session.get(ActuatorEmergencyState, event["zone_device_id"])
+    if zone is None or failure is None or row is None:
+        return
+    switches = [
+        assignment.id
+        for assignment, _device, kind in shadow_run.zone_actuator_assignments(session, zone)
+        if kind == shadow_run.emergency_actuator_plan.KIND_SWITCH
+    ]
+    if row.zone_device_id in switches and failure.stage in emergency_operation.EMERGENCY_STAGES:
+        row.armed_episode_id = row.episode_id
+        row.last_successful_command_state = event["state"]
+
+
+def _publisher_cleanup(session: Session, at: datetime) -> None:
+    """The publisher runs after every cycle and drops what it noted once an emergency ended."""
+    for failure in session.scalars(select(ZoneSensorFailureState)).all():
+        if failure.stage in emergency_operation.EMERGENCY_STAGES:
+            continue
+        zone = session.get(Zone, failure.zone_id)
+        assert zone is not None
+        asyncio.run(publishing._send_emergency_actuators(
+            session, None, publishing.PublicationState(), BASE_TOPIC, zone, failure, None, at,
+            "system", None, None, False, [], None))  # type: ignore[arg-type]
 
 
 LOGS = {
     "decisions": ShadowDecision, "actuator_intents": ActuatorDecision,
     "source_comparisons": SensorFailureSourceComparison, "audit": AuditEvent,
 }
+
+
+class Recorder:
+    """An installation in the database; every event given to it is recorded with what it did."""
+
+    def __init__(self, at: datetime, configuration: Json) -> None:
+        self.engine = create_engine("sqlite://", poolclass=StaticPool)
+        # Removing a zone or an assignment has to take its rows with it.
+        listen(self.engine, "connect",
+               lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
+        Base.metadata.create_all(self.engine)
+        self.session = Session(self.engine)
+        _fill(self.session, configuration)
+        self.configuration = configuration
+        self.given: list[Json] = [
+            {"at": at, "type": "configuration", "configuration": configuration}]
+        self.steps: list[Json] = []
+        self.seen = dict.fromkeys(LOGS, 0)
+        # When an override or a vacation begins or ends.
+        self.limits: list[datetime] = []
+
+    def record(self, at: datetime, event: Json) -> Json:
+        self.given.append({"at": at, **event})
+        session, kind = self.session, event["type"]
+        step: Json = {}
+        failed: list[None] = []
+        if kind == "configuration":
+            self.configuration = event["configuration"]
+        if kind == "restart":
+            session.close()
+            self.session = session = Session(self.engine)
+        elif kind == "cycle":
+            forecast = event.get("forecast")
+            ingest.advance_zone_state(session, at)
+            shadow_run.cycle(
+                session, at,
+                None if forecast is None else [
+                    HourlyForecast(p["time"], None, D(900), p["direct_radiation_w_m2"])
+                    for p in forecast],
+                on_zone_failure=lambda: failed.append(None))
+            _publisher_cleanup(session, at)
+        elif (rejection := _attempt(session, event, at)) is not None:
+            step["rejected"] = rejection
+        else:
+            _apply(session, event, at)
+        session.commit()
+        if kind in ("retention", "configuration"):
+            # SQLite gives the ids of the deleted newest rows away again.
+            for name, model in LOGS.items():
+                self.seen[name] = session.scalar(select(func.max(model.id))) or 0
+        if kind in ("override", "cancel_override", "vacation", "cancel_vacation"):
+            step["overrides"] = _rows(session, ZoneOverride)
+            step["vacations"] = _rows(session, Vacation)
+            self.limits = [row[name] for row in [*step["overrides"], *step["vacations"]]
+                           for name in ("starts_at", "ends_at") if row[name] is not None]
+        if kind == "cycle":
+            step["failed_zones"] = len(failed)
+            for name, model in LOGS.items():
+                step[name] = _rows(session, model, self.seen[name])
+                if step[name]:
+                    self.seen[name] = step[name][-1]["id"]
+            step["audit"] = [
+                {"summary": r["summary"], "detail": r["detail"]} for r in step["audit"]
+                if r["action"] == "pi.integral_dropped"]
+            step["episodes"] = _rows(session, SensorFailureEpisode)
+            codes = {s.id: s.code for s in session.scalars(select(SensorStatus))}
+            step["zone_state"] = [
+                {**row, "sensor_status": codes[row["sensor_status_id"]]}
+                for row in _rows(session, ZoneState)]
+            step["sensor_failure"] = _rows(session, ZoneSensorFailureState)
+            step["actuators"] = _rows(session, ActuatorEmergencyState)
+        self.steps.append(plain(step))
+        return step
+
+    def case(self) -> Json:
+        self.session.close()
+        self.engine.dispose()
+        return {"kind": "run", "input": self.given, "expected": self.steps}
+
+
+def _boundaries(configuration: Json, event: Json, at: datetime) -> list[datetime]:
+    """The moments at which this event makes a rule change its mind."""
+    settings, kind = configuration["settings"], event["type"]
+    seconds: list[int] = []
+    if kind == "mqtt":
+        seconds = [settings["default_sensor_timeout_seconds"]]
+    elif kind == "device_command":
+        seconds = [int(ECHO_INDEPENDENCE_DELAY.total_seconds()),
+                   settings["default_min_on_seconds"], settings["default_min_off_seconds"]]
+    elif kind == "cycle":
+        seconds = [
+            settings["window_temp_drop_heating_off_minutes"] * 60,
+            settings["window_temp_drop_max_suspected_minutes"] * 60,
+            settings["default_window_resume_delay_seconds"],
+            settings["shadow_interval_seconds"] * 2,
+            max(settings["shadow_interval_seconds"] * 5, 300),
+        ]
+    return [at + timedelta(seconds=s) for s in seconds if s > 0]
 
 
 def run_case(seed: int, rounds: int = 150, timezone: str | None = None) -> Json:
@@ -737,19 +919,14 @@ def run_case(seed: int, rounds: int = 150, timezone: str | None = None) -> Json:
     configuration = installation(rng, at, timezone)
     focus = ["any", "any", "pi", "window"][seed % 4]
     focus_on(focus, rng, configuration)
-    engine = create_engine("sqlite://", poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    session = Session(engine)
-    _fill(session, configuration)
-    given: list[Json] = [{"at": at, "type": "configuration", "configuration": configuration}]
-    steps: list[Json] = []
-    seen = dict.fromkeys(LOGS, 0)
+    recorder = Recorder(at, configuration)
     house = House(rng, focus)
-    limits: list[datetime] = []
+    marks: list[datetime] = []
 
     for _ in range(rounds):
+        configuration = recorder.configuration
         pending = house.messages(at)
-        if rng.random() < (0.2 if focus == "any" else 0.03):
+        if rng.random() < (0.35 if focus == "any" else 0.05):
             pending.append(_something_else(rng, configuration, at) or {"type": "restart"})
         cycle: Json = {"type": "cycle"}
         if rng.random() < 0.3:
@@ -757,67 +934,30 @@ def run_case(seed: int, rounds: int = 150, timezone: str | None = None) -> Json:
                 {"time": at.replace(minute=0, second=0, microsecond=0) + timedelta(hours=h),
                  "direct_radiation_w_m2": rng.choice([None, D("119.9"), D(120), D(400)])}
                 for h in range(rng.randrange(0, 8))]
+        # Exactly on a boundary: the whole round then happens at that very moment.
+        exact = False
+        soon = [m for m in marks if at < m < at + timedelta(hours=3)]
+        if soon and rng.random() < 0.15:
+            at, exact = rng.choice([min(soon), rng.choice(soon)]), True
         for event in [*pending, cycle]:
-            soon = [limit for limit in limits if at < limit < at + timedelta(hours=3)]
+            soon = [limit for limit in recorder.limits if at < limit < at + timedelta(hours=3)]
             if event is cycle and soon and rng.random() < 0.3:
                 at = min(soon)  # exactly when an override or a vacation begins or ends
-            elif rng.random() < 0.9:
+            elif not exact and rng.random() < 0.9:
                 at += timedelta(microseconds=rng.randrange(0, 200_000))
-            given.append({"at": at, **event})
-            kind = event["type"]
-            step: Json = {}
-            failed: list[None] = []
-            if kind == "configuration":
-                configuration = event["configuration"]
-            if kind == "restart":
-                session.close()
-                session = Session(engine)
-            elif kind == "cycle":
-                forecast = event.get("forecast")
-                ingest.advance_zone_state(session, at)
-                shadow_run.cycle(
-                    session, at,
-                    None if forecast is None else [
-                        HourlyForecast(p["time"], None, D(900), p["direct_radiation_w_m2"])
-                        for p in forecast],
-                    on_zone_failure=lambda: failed.append(None))  # noqa: B023 - called at once
-            elif (rejection := _attempt(session, event, at)) is not None:
-                step["rejected"] = rejection
-            else:
-                _apply(session, event, at)
-            session.commit()
-            if kind == "retention":
-                # SQLite gives the ids of the deleted newest rows away again.
-                for name, model in LOGS.items():
-                    seen[name] = session.scalar(select(func.max(model.id))) or 0
-            if kind in ("override", "cancel_override", "vacation", "cancel_vacation"):
-                step["overrides"] = _rows(session, ZoneOverride)
-                step["vacations"] = _rows(session, Vacation)
-                limits = [row[name] for row in [*step["overrides"], *step["vacations"]]
-                          for name in ("starts_at", "ends_at") if row[name] is not None]
-            if kind == "cycle":
-                step["failed_zones"] = len(failed)
-                for name, model in LOGS.items():
-                    step[name] = _rows(session, model, seen[name])
-                    if step[name]:
-                        seen[name] = step[name][-1]["id"]
-                step["audit"] = [
-                    {"summary": r["summary"], "detail": r["detail"]} for r in step["audit"]
-                    if r["action"] == "pi.integral_dropped"]
-                step["episodes"] = _rows(session, SensorFailureEpisode)
-                codes = {s.id: s.code for s in session.scalars(select(SensorStatus))}
-                step["zone_state"] = [
-                    {**row, "sensor_status": codes[row["sensor_status_id"]]}
-                    for row in _rows(session, ZoneState)]
-                step["sensor_failure"] = _rows(session, ZoneSensorFailureState)
-                step["actuators"] = _rows(session, ActuatorEmergencyState)
-            steps.append(plain(step))
-        usual = [60] * (40 if focus == "any" else 400)
-        pause = rng.choice([*usual, 20, 300, 300, 1900, 7200, 90_000, -600])
-        at += timedelta(seconds=pause)
-    session.close()
-    engine.dispose()
-    return {"kind": "run", "seed": seed, "input": given, "expected": steps}
+            its_time = at
+            if event["type"] == "device_command" and rng.random() < 0.2:
+                # From a clock that runs ahead, or reported late.
+                its_time += timedelta(seconds=rng.choice([1, 120, 3600, -600, -90_000]))
+            recorder.record(its_time, event)
+            if rng.random() < (0.3 if event["type"] == "device_command" else 0.03):
+                marks += _boundaries(recorder.configuration, event, its_time)
+        marks = [m for m in marks if m > at][-40:]
+        interval = recorder.configuration["settings"]["shadow_interval_seconds"]
+        usual = [interval] * (40 if focus == "any" else 400)
+        at += timedelta(seconds=rng.choice(
+            [*usual, 20, 300, 300, 1900, 7200, 90_000, 200_000, -600]))
+    return {"seed": seed, **recorder.case()}
 
 
 def build() -> dict[str, str]:

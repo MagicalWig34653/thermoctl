@@ -199,15 +199,27 @@ struct Installation {
     state: State,
     zones: Vec<i64>,
     episodes: BTreeMap<i64, Value>,
+    /// SQLite hands out the ids of deleted rows again, the core never does.
+    reused_ids: bool,
 }
 
 /// One event, in the shape of the recording.
 fn apply(house: &mut Installation, recorded: &Value) -> Value {
     let kind = recorded["type"].as_str().unwrap();
     if kind == "configuration" {
-        house.configuration = parse(&recorded["configuration"]);
+        let given = &recorded["configuration"];
+        house.configuration = parse(given);
+        let zones = zone_ids(given);
+        house.reused_ids |= house.zones.iter().any(|id| !zones.contains(id));
+        for episode in house.episodes.values_mut() {
+            if !zones.contains(&episode["zone_id"].as_i64().unwrap_or_default()) {
+                episode["zone_id"] = Value::Null;
+            }
+        }
+        house.zones = zones;
         return json!({});
     }
+    house.reused_ids |= kind == "retention";
     if kind == "restart" {
         let written = serde_json::to_string(&house.state).unwrap();
         house.state = serde_json::from_str(&written).unwrap();
@@ -247,7 +259,10 @@ fn apply(house: &mut Installation, recorded: &Value) -> Value {
         episode["ended_at"] = json!(end.ended_at);
         episode["ended_reason_code"] = json!(end.ended_reason_code);
     }
-    let zones = || house.zones.iter().map(|id| (*id, state.zone(*id).unwrap()));
+    let zones = || {
+        let ids = house.zones.iter();
+        ids.filter_map(|id| Some((*id, state.zone(*id)?)))
+    };
     let dropped = |request: &thermoctl_control::outcome::DroppedRequest| json!({"summary": request.summary, "detail": request.detail});
     actual["failed_zones"] = json!(outcome.failed_zones.len());
     actual["decisions"] = json!(outcome.decisions);
@@ -301,18 +316,40 @@ fn expected_step(recorded: &Value) -> Value {
     step
 }
 
+fn zone_ids(configuration: &Value) -> Vec<i64> {
+    let zones = configuration["zones"].as_array().unwrap();
+    zones
+        .iter()
+        .map(|zone| zone["id"].as_i64().unwrap())
+        .collect()
+}
+
+/// Drops `id` wherever a row has one.
+fn without_ids(rows: Option<&mut Value>) {
+    for row in rows.and_then(Value::as_array_mut).into_iter().flatten() {
+        row.as_object_mut().unwrap().remove("id");
+    }
+}
+
+/// The context of PI names a running override by its id.
+fn without_override_id(rows: Option<&mut Value>) {
+    for row in rows.and_then(Value::as_array_mut).into_iter().flatten() {
+        let key = &mut row["pi_setpoint_context_key"];
+        if key.as_str().is_some_and(|key| key.starts_with("override:")) {
+            *key = json!("override");
+        }
+    }
+}
+
 fn run(input: &Value, expected: &Value, path: &str, differences: &mut Vec<String>) -> usize {
     let events = input.as_array().unwrap();
     let configuration = &events[0]["configuration"];
-    let zones = configuration["zones"].as_array().unwrap();
     let mut house = Installation {
         configuration: parse(configuration),
         state: State::default(),
-        zones: zones
-            .iter()
-            .map(|zone| zone["id"].as_i64().unwrap())
-            .collect(),
+        zones: zone_ids(configuration),
         episodes: BTreeMap::new(),
+        reused_ids: false,
     };
     let steps = expected.as_array().unwrap();
     assert_eq!(steps.len(), events.len() - 1);
@@ -332,6 +369,14 @@ fn run(input: &Value, expected: &Value, path: &str, differences: &mut Vec<String
         }
         if recorded.get("rejected").is_some() && actual["rejected"].is_null() {
             recorded["event"] = event.clone();
+        }
+        if house.reused_ids {
+            for name in ["decisions", "overrides"] {
+                without_ids(actual.get_mut(name));
+                without_ids(recorded.get_mut(name));
+            }
+            without_override_id(actual.get_mut("zone_state"));
+            without_override_id(recorded.get_mut("zone_state"));
         }
         let path = format!("{path} event {} {}", index + 1, event["type"]);
         let before = differences.len();
@@ -409,11 +454,10 @@ fn assert_none(differences: &[String]) {
     );
 }
 
-#[test]
-fn the_recorded_sample_matches_python() {
+fn check_contract(name: &str) -> Counts {
     let mut counts = Counts::new();
     let mut differences = Vec::new();
-    let contract: Contract<Value, Value> = load("control/random").unwrap();
+    let contract: Contract<Value, Value> = load(name).unwrap();
     for case in &contract.cases {
         let (kind, _) = case.name.split_once('-').unwrap();
         check(
@@ -426,7 +470,18 @@ fn the_recorded_sample_matches_python() {
         );
     }
     assert_none(&differences);
-    assert!(counts["steps in runs"] > 100);
+    counts
+}
+
+#[test]
+fn the_recorded_sample_matches_python() {
+    assert!(check_contract("control/random")["steps in runs"] > 100);
+}
+
+#[test]
+fn the_directed_cases_match_python() {
+    let counts = check_contract("control/directed");
+    assert!(counts["run"] >= 20 && counts["pi"] >= 3);
 }
 
 #[test]

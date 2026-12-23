@@ -60,6 +60,13 @@ pub struct Settings {
     pub window_temp_drop_silence_minutes: i32,
     pub measurement_retention_days: i32,
     pub shadow_decision_retention_days: i32,
+    #[serde(default = "command_log_retention_days")]
+    pub command_log_retention_days: i32,
+}
+
+/// The default of the column.
+fn command_log_retention_days() -> i32 {
+    1095
 }
 
 #[derive(Debug, Clone, Deserialize)]
