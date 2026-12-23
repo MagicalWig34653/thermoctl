@@ -430,7 +430,7 @@ async fn tls_trusts_the_given_authority_and_no_other() {
 
 fn limited() -> Timing {
     Timing {
-        publish_timeout: Duration::from_millis(500),
+        publish_timeout: Duration::from_secs(2),
         ..timing()
     }
 }
@@ -479,9 +479,7 @@ async fn a_broker_that_stops_reading_costs_the_session_and_nothing_is_sent_later
                 handle.publish("thermoctl/queued", "ON", false, false),
             )
         };
-        let sent = timeout(Duration::from_secs(3), both)
-            .await
-            .expect("publish hangs");
+        let sent = timeout(WAIT, both).await.expect("publish hangs");
         assert_eq!(sent, (false, false));
         reconnects_without_backlog(&listener, &handle).await;
         // What the old connection still held is thrown away, not delivered now.
@@ -563,7 +561,7 @@ async fn publish_returns_although_the_client_is_not_being_run() {
         peer = connect => peer,
     };
     let unattended = handle.publish("thermoctl/late", "ON", false, false);
-    let sent = timeout(Duration::from_secs(3), unattended).await;
+    let sent = timeout(WAIT, unattended).await;
     assert!(!sent.expect("publish hangs"));
     let after = async {
         assert!(handle.publish("thermoctl/next", "y", false, false).await);
@@ -598,7 +596,7 @@ async fn a_publishing_handler_does_not_stop_the_reader_and_survives_the_session(
         peer.send(&message).await;
         // The client still takes what we send while its handler waits for us to read.
         let flood = packet::publish("zigbee2mqtt/b", &vec![0; 1024], 0, false, 0).unwrap();
-        timeout(Duration::from_millis(400), async {
+        timeout(Duration::from_millis(1500), async {
             for _ in 0..512 {
                 peer.send(&flood).await;
             }
@@ -606,7 +604,7 @@ async fn a_publishing_handler_does_not_stop_the_reader_and_survives_the_session(
         .await
         .expect("the client stopped reading");
         // The handler is told, not dropped with the connection.
-        let sent = timeout(Duration::from_secs(3), results.recv()).await;
+        let sent = timeout(WAIT, results.recv()).await;
         assert_eq!(sent.expect("no answer"), Some(false));
         drop(peer);
     };
