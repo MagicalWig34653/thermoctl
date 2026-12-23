@@ -3,10 +3,12 @@
     python crates/app/tests/cases/cycle.py --rust target/release/examples/cycle_once \
         --scenarios 40 [--url mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_app]
 
-After every cycle every table of both copies is compared.
+Each cycle is followed by the publication cycle in the same transaction, as in the shadow loop.
+After every step the published messages and every table of both copies are compared.
 """
 
 import argparse
+import asyncio
 import json
 import os
 import random
@@ -20,9 +22,12 @@ from pathlib import Path
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+os.environ.update(THERMOCTL_INSTANCE_ID="diff", THERMOCTL_SECRET_KEY="x" * 48,
+                  THERMOCTL_DATABASE_URL="sqlite://", THERMOCTL_ENV_FILE="")
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "db" / "tests"))
 from mixed import CLASSES, TABLES, canonical, engine_for, key_of  # noqa: E402
 
+from thermoctl import audit  # noqa: E402
 from thermoctl.db.engine import session_factory, session_scope  # noqa: E402
 from thermoctl.db.models.device import (  # noqa: E402
     Device,
@@ -50,7 +55,14 @@ from thermoctl.db.models.vacation import Vacation  # noqa: E402
 from thermoctl.db.models.schedule import SchedulePoint  # noqa: E402
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint  # noqa: E402
 from thermoctl.integrations.forecast import HourlyForecast  # noqa: E402
-from thermoctl.services import fault_dispatch, shadow_run  # noqa: E402
+from thermoctl.services import fault_dispatch, publishing, shadow_run  # noqa: E402
+from thermoctl.db.models.control_probe import ControlProbe  # noqa: E402
+from thermoctl.db.models.device import ControllerChannel, DeviceProperty  # noqa: E402
+from thermoctl.db.models.integration_function import (  # noqa: E402
+    IntegrationFunction,
+    IntegrationFunctionZone,
+)
+from thermoctl.db.models.lookup import ChannelKind  # noqa: E402
 from thermoctl.services.ingest import advance_zone_state  # noqa: E402
 
 # Rows the migrations create; everything else is emptied between scenarios.
@@ -64,6 +76,8 @@ KEPT = {
 CLOCKED = {("audit_event", "occurred_at"), ("zone", "updated_at"), ("zone", "created_at"),
            ("setting", "updated_at"), ("change_log", "occurred_at"),
            ("zone_override", "created_at"), ("vacation", "created_at")}
+COUNTED = ("shadow_decision", "sensor_failure_episode", "actuator_decision", "device_command",
+           "audit_event")
 
 
 def number(rng, low, high, places):
@@ -223,6 +237,74 @@ class World:
             self.zones.append(
                 {"id": zone.id, "sources": sources, "actuators": actuators, "contact": contact}
             )
+        self.equip(session, rng, device)
+
+    def equip(self, session, rng, device):
+        """Fields of the valves, a wall panel and a display with their channels."""
+
+        def field(device_id, name, value_type="numeric", writable=True, **more):
+            row = DeviceProperty(device_id=device_id, name=name, value_type=value_type,
+                                 is_readable=True, is_writable=writable, **more)
+            session.add(row)
+            session.flush()
+            return row.id
+
+        for device_id in self.valves:
+            if rng.random() < 0.9:
+                field(device_id, "occupied_heating_setpoint",
+                      min_value=Decimal(rng.choice([5, 12])), max_value=Decimal(rng.choice([23, 30])))
+            if rng.random() < 0.5:
+                field(device_id, rng.choice(["remote_temperature",
+                                             "external_temperature_input"]),
+                      min_value=Decimal(0), max_value=Decimal(rng.choice([21, 40])))
+            if rng.random() < 0.6:
+                field(device_id, "operating_mode", "enum",
+                      last_value_text=rng.choice([None, "schedule", "manual"]))
+            if rng.random() < 0.3:
+                field(device_id, "system_mode", "enum")
+        self.panel = device("panel")
+        self.display = device("display", "temperature")
+        for device_id in (self.panel, self.display):
+            field(device_id, "external_temperature", unit="°C")
+            field(device_id, "external_humidity", unit="%")
+            field(device_id, "remote_temperature", unit="°C")
+            field(device_id, "remote_humidity", unit="%")
+            if rng.random() < 0.7:
+                field(device_id, "remote_sensors_state", "enum")
+        session.add(ZoneDevice(zone_id=self.zones[0]["id"], device_id=self.panel,
+                               device_role_id=self.role["controller"]))
+        kinds = by_code(session, ChannelKind)
+        targets = [self.panel, self.display, self.switches[0], self.valves[0]]
+        for device_id in targets:
+            for name in ("external_temperature", "external_humidity", "remote_temperature",
+                         "remote_humidity", "occupied_heating_setpoint"):
+                if rng.random() > 0.3:
+                    continue
+                kind = rng.choice(["fixed", "zone_temperature", "zone_setpoint",
+                                   "sensor_temperature", "sensor_humidity"])
+                row = ControllerChannel(device_id=device_id, property_name=name,
+                                        direction="write", kind_id=kinds[kind])
+                if kind == "fixed":
+                    if rng.random() < 0.5:
+                        row.fixed_number = number(rng, 10, 30, 2)
+                    else:
+                        row.fixed_text = "comfort"
+                elif kind.startswith("sensor"):
+                    row.source_device_id = rng.choice(self.sensors)
+                else:
+                    row.zone_id = rng.choice(self.zones)["id"]
+                session.add(row)
+        for zone in self.zones:
+            for function in ("thermostat", "window_contact", "boost", "temperature"):
+                if rng.random() < 0.15:
+                    session.add(IntegrationFunctionZone(
+                        integration="matter", function=function, zone_id=zone["id"],
+                        enabled=rng.random() < 0.5))
+        for function in ("thermostat", "armed", "outdoor_temperature", "boost"):
+            if rng.random() < 0.2:
+                session.add(IntegrationFunction(integration="matter", function=function,
+                                                enabled=rng.random() < 0.5))
+        session.flush()
 
 
 class Run:
@@ -283,6 +365,17 @@ class Run:
                                 rng.choice(["executed", "suppressed", "failed"]), now))
                 if rng.random() < 0.3:
                     ops.append(("relay", zone["id"], device_id, rng.choice([True, False, None])))
+        for zone in world.zones:
+            for device_id, _ in zone["actuators"]:
+                if device_id in world.switches and rng.random() < 0.03:
+                    ops.append(("probe", zone["id"], device_id, now))
+        for device_id in (world.panel, world.display):
+            if rng.random() < 0.1:
+                ops.append(("echo", device_id, rng.choice(["remote_temperature",
+                                                           "remote_humidity"]),
+                            number(rng, 15, 25, 2), now))
+        if rng.random() < 0.02:
+            ops.append(("delete_zone", rng.randint(50, 60)))
         if rng.random() < 0.02:
             ops.append(("vacation", now, now + timedelta(days=1), number(rng, 8, 18, 1)))
         if rng.random() < 0.03:
@@ -354,6 +447,19 @@ def apply(session, world, ops):
             row = session.get(ActuatorEmergencyState, assignment)
             if row is not None:
                 row.last_successful_command_state = state
+        elif op == "probe":
+            zone_id, device_id, at = args
+            session.add(ControlProbe(zone_id=zone_id, device_id=device_id, started_at=at,
+                                     ends_at=at + timedelta(minutes=2), person="p" * 90,
+                                     grant_id="g"))
+        elif op == "echo":
+            device_id, name, value, at = args
+            row = session.scalar(select(DeviceProperty).where(
+                DeviceProperty.device_id == device_id, DeviceProperty.name == name))
+            row.last_value_number, row.last_value_at = value, at
+        elif op == "delete_zone":
+            audit.record(session, source="web", action="delete", object_type="zone",
+                         object_id=str(args[0]), summary="weg")
         elif op == "vacation":
             starts, ends, temperature = args
             session.add(
@@ -401,7 +507,8 @@ def empty(engine):
                 text("DELETE FROM sqlite_sequence WHERE name NOT IN (%s)"
                      % ",".join(f"'{t}'" for t in KEPT))
             )
-        connection.execute(text("UPDATE cluster_claim SET holder_id=''"))
+        connection.execute(text(
+            "UPDATE cluster_claim SET holder_id='diff', expires_at='2100-01-01 00:00:00'"))
         if engine.dialect.name != "sqlite":
             connection.exec_driver_sql("SET FOREIGN_KEY_CHECKS=1")
 
@@ -471,6 +578,17 @@ def urls(arguments, directory):
     return result
 
 
+class Client:
+    """Takes every message."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def publishing(self, topic, payload, *, switches, retained=False):
+        self.sent.append([topic, payload, switches, retained])
+        return True
+
+
 def python_cycle(session, now, forecast):
     """The database part of `shadow_loop.run_cycle`, in its order."""
     setting = session.get(Setting, 1)
@@ -498,7 +616,8 @@ def main():
     parser.add_argument("--url")
     parser.add_argument("--keep", help="directory to leave the SQLite copies in")
     arguments = parser.parse_args()
-    cycles = 0
+    cycles = messages = switching = 0
+    totals = dict.fromkeys(COUNTED, 0)
     with tempfile.TemporaryDirectory() as temporary:
         directory = arguments.keep or temporary
         python_url, rust_url = urls(arguments, directory)
@@ -517,6 +636,7 @@ def main():
                 with session_scope(factory) as session:
                     worlds.append(World(session, seed, start))
             run, clock = Run(seed), random.Random(seed * 13)
+            published = publishing.PublicationState()
             now = start
             for step in range(arguments.steps):
                 jump = clock.random()
@@ -533,10 +653,15 @@ def main():
                 for factory, world in zip(factories, worlds):
                     with session_scope(factory) as session:
                         apply(session, world, ops)
+                client = Client()
                 with session_scope(factories[0]) as session:
                     python_cycle(session, now, forecast)
+                    asyncio.run(publishing.cycle(
+                        session, client, published, "thermoctl", now,
+                        meross_switching_allowed=True, notices=[]))
                 request = {
                     "now": now.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+                    "reset": step == 0,
                     "forecast": None if forecast is None else [
                         {"time": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
                          "direct_radiation_w_m2": None if v is None else str(v)}
@@ -553,15 +678,29 @@ def main():
                         sys.exit(f"seed {seed} step {step}: rust ended")
                 answer = answer.strip()[1:]
                 cycles += 1
-                if answer != "ok":
+                if not answer.startswith("ok "):
                     sys.exit(f"seed {seed} step {step}: rust {answer}")
+                sent = json.loads(answer[3:])
+                messages += len(sent)
+                switching += sum(1 for m in sent if m[2])
+                for index in range(max(len(sent), len(client.sent))):
+                    a = client.sent[index] if index < len(client.sent) else None
+                    b = sent[index] if index < len(sent) else None
+                    if a != b:
+                        sys.exit(f"seed {seed} step {step} at {now}: message {index}: "
+                                 f"python={a} rust={b}")
                 problem = difference(dump(python_engine), dump(rust_engine))
                 if problem:
                     sys.exit(f"seed {seed} step {step} at {now}: {problem}")
-            print(f"seed {seed} ok", flush=True)
+            final = dump(python_engine)
+            counts = {name: len(final[name]) for name in COUNTED}
+            for name, count in counts.items():
+                totals[name] += count
+            print(f"seed {seed} ok {counts}", flush=True)
         rust.stdin.close()
         rust.wait()
-    print(f"{arguments.scenarios} scenarios {cycles} cycles identical")
+    print(f"{arguments.scenarios} scenarios {cycles} cycles identical, "
+          f"{messages} messages ({switching} moving something), rows written {totals}")
 
 
 if __name__ == "__main__":

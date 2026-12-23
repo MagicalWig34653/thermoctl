@@ -68,6 +68,8 @@ pub struct LoadedConfiguration {
     pub configuration: Configuration,
     pub setting: Setting,
     pub zones: Vec<Zone>,
+    /// The same zones as the rules see them.
+    pub core_zones: BTreeMap<i64, thermoctl_control::config::Zone>,
     pub devices: BTreeMap<i64, Device>,
     pub capabilities: BTreeMap<i64, BTreeSet<String>>,
     pub zone_devices: Vec<ZoneDevice>,
@@ -247,14 +249,24 @@ pub async fn configuration(
                 "off_seconds": c.off_seconds,
             })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
-        "zones": zone_values,
+        "zones": &zone_values,
     });
-    let configuration = serde_json::from_value(raw)
-        .map_err(|error| AppError::data(format!("configuration refused: {error}")))?;
+    let refused =
+        |error: serde_json::Error| AppError::data(format!("configuration refused: {error}"));
+    let core_zones = zone_values
+        .iter()
+        .map(|zone| {
+            let zone: thermoctl_control::config::Zone =
+                serde_json::from_value(zone.clone()).map_err(refused)?;
+            Ok::<_, AppError>((zone.id, zone))
+        })
+        .collect::<Result<_>>()?;
+    let configuration = serde_json::from_value(raw).map_err(refused)?;
     Ok(Some(LoadedConfiguration {
         configuration,
         setting,
         zones,
+        core_zones,
         devices,
         capabilities,
         zone_devices,
@@ -719,50 +731,8 @@ pub async fn state(
         );
     }
 
-    let now_civil = civil(now);
-    let overrides: Vec<Override> = tx
-        .select(
-            Query::<ZoneOverride>::new()
-                .is_null("cancelled_at")
-                .le("starts_at", now_civil)
-                .filter(Cond::Any(vec![
-                    Cond::Compare("ends_at", Op::Gt, now_civil.into()),
-                    Cond::Compare("ends_at", Op::Eq, Column::Null),
-                ])),
-        )
-        .await?
-        .into_iter()
-        .map(|row| {
-            Ok::<_, AppError>(Override {
-                id: row.id,
-                zone_id: row.zone_id,
-                setpoint_mode_id: row.setpoint_mode_id,
-                temperature_c: row.temperature_c,
-                starts_at: instant(row.starts_at)?,
-                ends_at: instant_option(row.ends_at)?,
-                cancelled_at: instant_option(row.cancelled_at)?,
-                created_at: instant(row.created_at)?,
-            })
-        })
-        .collect::<Result<_>>()?;
-    let vacations: Vec<Vacation> = tx
-        .select(
-            Query::<VacationRow>::new()
-                .is_null("cancelled_at")
-                .gt("ends_at", now_civil),
-        )
-        .await?
-        .into_iter()
-        .map(|row| {
-            Ok::<_, AppError>(Vacation {
-                id: row.id,
-                starts_at: instant(row.starts_at)?,
-                ends_at: instant(row.ends_at)?,
-                setback_temperature_c: row.setback_temperature_c,
-                cancelled_at: None,
-            })
-        })
-        .collect::<Result<_>>()?;
+    let overrides = overrides(tx, now).await?;
+    let vacations = vacations(tx, now).await?;
 
     // New ids of the core only have to be above everything it was told about.
     let decision = tx
@@ -803,4 +773,55 @@ pub async fn state(
 
 fn to_value<T: serde::Serialize>(value: &T) -> Result<Value> {
     serde_json::to_value(value).map_err(|_| AppError::data("state cannot be written out"))
+}
+
+/// The overrides running at `now`.
+pub async fn overrides(tx: &mut Tx<'_>, now: Timestamp) -> Result<Vec<Override>> {
+    let now_civil = civil(now);
+    tx.select(
+        Query::<ZoneOverride>::new()
+            .is_null("cancelled_at")
+            .le("starts_at", now_civil)
+            .filter(Cond::Any(vec![
+                Cond::Compare("ends_at", Op::Gt, now_civil.into()),
+                Cond::Compare("ends_at", Op::Eq, Column::Null),
+            ])),
+    )
+    .await?
+    .into_iter()
+    .map(|row| {
+        Ok::<_, AppError>(Override {
+            id: row.id,
+            zone_id: row.zone_id,
+            setpoint_mode_id: row.setpoint_mode_id,
+            temperature_c: row.temperature_c,
+            starts_at: instant(row.starts_at)?,
+            ends_at: instant_option(row.ends_at)?,
+            cancelled_at: instant_option(row.cancelled_at)?,
+            created_at: instant(row.created_at)?,
+        })
+    })
+    .collect()
+}
+
+/// The vacations running or still to come.
+pub async fn vacations(tx: &mut Tx<'_>, now: Timestamp) -> Result<Vec<Vacation>> {
+    let now_civil = civil(now);
+    tx.select(
+        Query::<VacationRow>::new()
+            .is_null("cancelled_at")
+            .gt("ends_at", now_civil),
+    )
+    .await?
+    .into_iter()
+    .map(|row| {
+        Ok::<_, AppError>(Vacation {
+            id: row.id,
+            starts_at: instant(row.starts_at)?,
+            ends_at: instant(row.ends_at)?,
+            setback_temperature_c: row.setback_temperature_c,
+            cancelled_at: None,
+        })
+    })
+    .collect()
 }
