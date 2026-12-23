@@ -18,13 +18,13 @@ table! {
         measured_at: Option<DateTime> => Sql::DateTime, = None;
         sensor_stuck: bool => Sql::Boolean, = false;
         window_open: Option<bool> => Sql::Boolean, = None;
-        window_open_since: Option<DateTime> => Sql::DateTimeMicro, = None;
+        window_open_since: Option<DateTime> => Sql::DateTime, = None;
         window_alarm: Option<bool> => Sql::Boolean, = None;
         window_alarm_previous_known: Option<bool> => Sql::Boolean, = None;
         window_open_by_temperature: bool => Sql::Boolean, = false;
         window_virtual_since: Option<DateTime> => Sql::DateTimeMicro, = None;
         window_temp_drop_recovered_at: Option<DateTime> => Sql::DateTimeMicro, = None;
-        window_temp_drop_silence_until: Option<DateTime> => Sql::DateTimeMicro, = None;
+        window_temp_drop_silence_until: Option<DateTime> => Sql::DateTime, = None;
         last_regular_heat_at: Option<DateTime> => Sql::DateTimeMicro, = None;
         regular_heat_history_compacted: bool => Sql::Boolean, = false;
         valve_protection_started_at: Option<DateTime> => Sql::DateTimeMicro, = None;

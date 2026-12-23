@@ -24,13 +24,18 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl.config import Settings
 from thermoctl.db import schema_state
 from thermoctl.db.base import Base
-from thermoctl.db.engine import create_engine_from_settings, session_scope, session_factory
+from thermoctl.db.engine import (
+    create_engine_from_settings,
+    restart_for_writing,
+    session_factory,
+    session_scope,
+)
 from thermoctl.db.models import operations  # noqa: F401 - registers every model
 
 TABLES = [t for t in Base.metadata.sorted_tables]
@@ -439,53 +444,144 @@ def release(url, holder):
     engine.dispose()
 
 
+def retried(factory, work, counters):
+    """A request as the app runs it: after a refusal it repeats, holding the write lock."""
+    for attempt in range(50):
+        session = factory()
+        try:
+            if attempt:
+                restart_for_writing(session)
+            result = work(session)
+            session.commit()
+            return result
+        except DBAPIError as error:
+            session.rollback()
+            message = str(error.orig)
+            if "database is locked" not in message and "1020" not in message \
+                    and "1213" not in message:
+                raise
+            counters["retries"] += 1
+        finally:
+            session.close()
+    raise RuntimeError("no progress")
+
+
 def concurrent(url, rounds, go_file):
     """Writes beside a Rust process: the real setpoint step, dashboard version and claim."""
     from thermoctl.db.models.zone import Zone
     from thermoctl.domain.modes import step_setpoint
     from thermoctl.services import cluster
     from thermoctl.web.ui_api_dashboard import _claim_version
+    from thermoctl.web.ui_api_rooms import RoomApiError
 
     engine = engine_for(url)
     factory = session_factory(engine)
-    failures, conflicts, led = [], 0, 0
+    counters = {"retries": 0, "conflicts": 0, "led": 0, "failures": []}
     with open(go_file + ".ready", "w"):
         pass
     deadline = time.monotonic() + 30
     while not os.path.exists(go_file) and time.monotonic() < deadline:
         time.sleep(0.01)
+
+    def current_version(session):
+        return session.execute(
+            text("SELECT version FROM dashboard_layout WHERE user_id = 1")).scalar_one()
+
     for round_number in range(rounds):
         try:
+            direction = 1 if round_number % 2 == 0 else -1
+            retried(factory, lambda s: step_setpoint(s, s.get(Zone, 1), 1, direction), counters)
+            retried(factory, lambda s: step_setpoint(s, s.get(Zone, 1), 2, 1), counters)
+            while True:
+                version = retried(factory, current_version, counters)
+                try:
+                    retried(factory, lambda s: _claim_version(s, 1, version), counters)
+                    break
+                except RoomApiError:
+                    counters["conflicts"] += 1
+            # Writes first: never refused, only waits.
             with session_scope(factory) as session:
-                zone = session.get(Zone, 1)
-                step_setpoint(session, zone, 1, 1 if round_number % 2 == 0 else -1)
-            with session_scope(factory) as session:
-                step_setpoint(session, session.get(Zone, 1), 2, 1)
-        except DBAPIError as error:
-            failures.append(type(error.orig).__name__ + ": " + str(error.orig))
-        while True:
-            try:
-                with session_scope(factory) as session:
-                    version = session.execute(text(
-                        "SELECT version FROM dashboard_layout WHERE user_id = 1")).scalar_one()
-                # A new transaction, as a save request: it writes first.
-                with session_scope(factory) as session:
-                    _claim_version(session, 1, version)
-                break
-            except DBAPIError as error:
-                failures.append(type(error.orig).__name__ + ": " + str(error.orig))
-                break
-            except Exception as error:  # the version moved on: read again
-                if type(error).__name__ != "RoomApiError":
-                    raise
-                conflicts += 1
-        try:
-            with session_scope(factory) as session:
-                led += cluster.try_become_leader(session, holder="python", timeout_seconds=0)
-        except DBAPIError as error:
-            failures.append(type(error.orig).__name__ + ": " + str(error.orig))
+                counters["led"] += cluster.try_become_leader(
+                    session, holder="python", timeout_seconds=0)
+        except Exception as error:  # noqa: BLE001 - reported to the test
+            counters["failures"].append(f"{type(error).__name__}: {error}")
+            break
     engine.dispose()
-    return {"failures": failures, "conflicts": conflicts, "led": led}
+    return counters
+
+
+def operation(url, name, arguments):
+    """One rule operation as Python performs it; the outcome as text."""
+    from thermoctl.db.models.oauth import OAuthAuthorizationCode
+    from thermoctl.domain import modes, oauth
+    from thermoctl.services import shadow_run
+    from thermoctl.web import ui_api_dashboard, ui_api_map_layout
+    from thermoctl.web.ui_api_rooms import RoomApiError
+
+    engine = engine_for(url)
+    factory = session_factory(engine)
+    try:
+        with session_scope(factory) as session:
+            if name == "dashboard_claim":
+                ui_api_dashboard._claim_version(session, *arguments)
+                return "ok"
+            if name == "map_claim":
+                user, version, view = arguments
+                store = ui_api_map_layout._Store(user)
+                store.claim(session, version, view and ui_api_map_layout.ViewModel(**view))
+                return "ok"
+            if name == "claim_code":
+                row = session.get(OAuthAuthorizationCode, arguments[0])
+                return str(oauth._claim(session, row, "consumed_at")).lower()
+            if name == "write_setpoint":
+                zone, mode, value = arguments
+                modes._write_setpoint(session, zone, mode, Decimal(value))
+                return "ok"
+            if name == "step_setpoint":
+                from thermoctl.db.models.zone import Zone
+
+                zone, mode, direction = arguments
+                try:
+                    modes.step_setpoint(session, session.get(Zone, zone), mode, direction)
+                except modes.DomainError:
+                    session.rollback()
+                    return "false"
+                return "true"
+            if name == "take_manual_request":
+                taken = shadow_run._claim_manual_request(session, arguments[0])
+                return "none" if taken is None else f"{taken[0]} {taken[1]}"
+            raise ValueError(name)
+    except RoomApiError:
+        return "conflict"
+    finally:
+        engine.dispose()
+
+
+def columns(url):
+    """Column types as MariaDB reports them."""
+    engine = engine_for(url)
+    with engine.connect() as connection:
+        rows = connection.exec_driver_sql(
+            "SELECT table_name, column_name, column_type, is_nullable FROM "
+            "information_schema.columns WHERE table_schema = DATABASE()")
+        out = [list(row) for row in rows]
+    engine.dispose()
+    return out
+
+
+def violate(url, spec):
+    """`spec`: table and row. The kind of refusal."""
+    name, row = spec
+    try:
+        insert(url, {name: [row]})
+    except IntegrityError:
+        return "integrity"
+    except OperationalError as error:
+        # PyMySQL reports a failed CHECK (4025) as an operational error.
+        if error.orig.args[0] != 4025:
+            raise
+        return "integrity"
+    return "ok"
 
 
 def urls(texts):
@@ -522,7 +618,7 @@ def sql(url, statements):
 COMMANDS = {
     f.__name__: f
     for f in (table_order, migrate, dump, insert, generate, minimal, patch, delete, leader, release,
-              concurrent, urls, schema_check, sql)
+              concurrent, operation, violate, columns, urls, schema_check, sql)
 }
 
 if __name__ == "__main__":

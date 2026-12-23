@@ -315,3 +315,54 @@ async fn deletes_have_the_same_outcome() {
         db.close().await;
     }
 }
+
+/// Stored forms Python did not necessarily write: any float in a numeric column, instants as
+/// `CURRENT_TIMESTAMP` or an ISO text leave them. Both read the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn raw_sqlite_values_read_the_same() {
+    if python_interpreter().is_none() {
+        return;
+    }
+    let database = TestDatabase::migrated(Backend::Sqlite);
+    let spec = python("generate", json!([SEED + 50]));
+    python("insert", json!([database.url, spec]));
+    let mut statements = Vec::new();
+    // Ties and near ties of three places, then pseudo-random values (a fixed linear sequence).
+    let mut floats = vec![
+        "0.0005".to_owned(),
+        "2.6755".into(),
+        "1.0005".into(),
+        "-0.0004".into(),
+        "-0.0005".into(),
+        "1e-9".into(),
+        "0.125".into(),
+        "21".into(),
+        "-999999999.9995".into(),
+        "123456789.0625".into(),
+    ];
+    let mut state: u64 = SEED;
+    for _ in 0..300 {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        let whole = (state >> 40) % 200_000;
+        floats.push(format!("{}.{:03}5", whole as i64 - 100_000, state % 1000));
+    }
+    for (index, float) in floats.iter().enumerate() {
+        statements.push(format!(
+            "INSERT INTO measurement (id, device_id, capability_id, value_numeric, measured_at, \
+             received_at) VALUES ({}, 1, 1, {float}, '2026-01-01 00:00:00', \
+             '2026-10-25T01:00:00.5')",
+            1000 + index
+        ));
+    }
+    python("sql", json!([database.url, statements]));
+    let db = Db::open(&database.url).await.expect("open");
+    let values = same(
+        &dump(&db).await,
+        &python("dump", json!([database.url]))["typed"],
+        "raw values",
+    );
+    report("raw stored values", Backend::Sqlite, values);
+    db.close().await;
+}
