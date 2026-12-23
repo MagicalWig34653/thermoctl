@@ -45,6 +45,11 @@ impl Refusal {
             detail: detail.into(),
         }
     }
+
+    pub(crate) fn field(mut self, field: &'static str) -> Self {
+        self.field = Some(field);
+        self
+    }
 }
 
 impl From<Refusal> for Error {

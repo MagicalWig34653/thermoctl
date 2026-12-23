@@ -15,6 +15,7 @@ import traceback
 import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from decimal import Decimal
 from urllib.parse import urlsplit, urlunsplit
 
 from sqlalchemy import create_engine, select, text
@@ -71,6 +72,8 @@ def in_session(function):
 def plain(value):
     if isinstance(value, datetime):
         return value.isoformat(sep="T")
+    if isinstance(value, Decimal):
+        return str(value)
     return value
 
 
@@ -501,6 +504,44 @@ def device_answer(a):
     for field, value in device.change.get("response", {}).items():
         answer["response"][field] = value
     return answer
+
+
+@in_session
+def domain(session, a):
+    """The administration rules themselves, below the guards of the interface."""
+    from thermoctl.domain import administration
+
+    user = session.get(User, a["user_id"])
+    if a["command"] == "deactivate":
+        administration.set_user_active(session, user, False, actor_id=None)
+    else:
+        administration.set_user_group(session, user, a["group_id"], actor_id=None)
+
+
+@in_session
+def setup_token(session, a):
+    from thermoctl import setup
+
+    return setup.create_setup_token(session)
+
+
+@command
+def timezones(extra):
+    """Every name the system lists plus these, each with whether the setup would take it."""
+    from zoneinfo import available_timezones
+
+    from thermoctl import setup
+
+    def accepted(name):
+        try:
+            setup._check_timezone(name)
+        except setup.InvalidTimezone:
+            return False
+        except Exception:  # the request would fail with 500
+            return None
+        return True
+
+    return [[name, accepted(name)] for name in sorted(available_timezones()) + extra]
 
 
 # --- cookies and addresses ---------------------------------------------------------------------

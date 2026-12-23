@@ -8,6 +8,8 @@
 //! [`thermoctl_db::Db`] open and end their own, because they retry, wait, or have to store
 //! something although they refuse.
 
+pub mod access;
+pub mod administration;
 pub mod audit;
 pub mod authz;
 pub mod bearer;
@@ -26,6 +28,7 @@ pub mod principal;
 pub mod reply;
 pub mod secret;
 pub mod sessions;
+pub mod setup;
 mod text;
 pub mod throttle;
 pub mod tokens;

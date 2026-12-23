@@ -158,6 +158,10 @@ pub async fn signed_in(db: &Db, cookie: Option<&SessionSecret>) -> Result<Signed
 }
 
 impl SignedIn {
+    pub(crate) fn sqlite(&self) -> bool {
+        self.sqlite
+    }
+
     /// Commits if the request succeeded, otherwise undoes everything. A collision with somebody
     /// else's change becomes [`Error::ConcurrentChange`].
     pub async fn finish<T>(self, result: Result<T>) -> Result<T> {
