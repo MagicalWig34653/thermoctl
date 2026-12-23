@@ -83,6 +83,26 @@ async fn sqlite_pool(path: Option<&std::path::Path>) -> Result<SqlitePool> {
         .map_err(|error| Error::Connect(Error::from(error).to_string()))
 }
 
+/// The TLS mode for the URL, never weaker than PyMySQL's or than what the URL says.
+///
+/// PyMySQL encrypts without being asked if the server can, and requires TLS once an option
+/// names it. Where it checks less than the option says (`ssl_verify_identity=true` checks
+/// nothing without a CA), the written meaning counts. Without `ssl_ca` a certificate is
+/// checked against the Mozilla roots built into the program, not the system's.
+fn tls_mode(server: &MariaDb) -> MySqlSslMode {
+    let ca = server.ssl_ca.is_some();
+    match (server.ssl_verify_identity, server.ssl_verify_cert) {
+        (Some(true), _) => MySqlSslMode::VerifyIdentity,
+        (Some(false), _) if ca => MySqlSslMode::VerifyCa,
+        _ if ca => MySqlSslMode::VerifyIdentity,
+        (_, Some(true)) => MySqlSslMode::VerifyCa,
+        (None, None) if server.ssl_cert.is_none() && server.ssl_key.is_none() => {
+            MySqlSslMode::Preferred
+        }
+        _ => MySqlSslMode::Required,
+    }
+}
+
 async fn mariadb_pool(server: &MariaDb) -> Result<MySqlPool> {
     // PyMySQL sets no session variables of its own, so neither does this: no sql_mode, no
     // time zone (`now()` of the cluster claim follows the server), only the character set.
@@ -103,15 +123,7 @@ async fn mariadb_pool(server: &MariaDb) -> Result<MySqlPool> {
     if let Some(socket) = &server.unix_socket {
         options = options.socket(socket);
     }
-    // PyMySQL uses TLS only when told to, and verifies the host name only with a CA.
-    let mode = if server.ssl_ca.is_some() {
-        MySqlSslMode::VerifyIdentity
-    } else if server.ssl_cert.is_some() || server.ssl_key.is_some() {
-        MySqlSslMode::Required
-    } else {
-        MySqlSslMode::Disabled
-    };
-    options = options.ssl_mode(mode);
+    options = options.ssl_mode(tls_mode(server));
     if let Some(path) = &server.ssl_ca {
         options = options.ssl_ca(path);
     }
@@ -121,9 +133,14 @@ async fn mariadb_pool(server: &MariaDb) -> Result<MySqlPool> {
     if let Some(path) = &server.ssl_key {
         options = options.ssl_client_key(path);
     }
+    // sqlx has no timeout for connecting alone, so this one also limits the wait for a free
+    // connection of the pool.
+    let acquire = server
+        .connect_timeout
+        .map_or(POOL_TIMEOUT, |seconds| Duration::from_secs(seconds.into()));
     MySqlPoolOptions::new()
         .max_connections(30)
-        .acquire_timeout(POOL_TIMEOUT)
+        .acquire_timeout(acquire)
         .idle_timeout(None)
         .max_lifetime(Duration::from_secs(1800))
         .test_before_acquire(true)
@@ -162,6 +179,17 @@ impl Db {
         };
         db.schema = schema::check(&db).await?;
         Ok(db)
+    }
+
+    /// SQLite without the schema check, for tests of single statements.
+    #[cfg(test)]
+    pub(crate) async fn unchecked_sqlite(path: Option<std::path::PathBuf>) -> Self {
+        Self {
+            pool: Pool::Sqlite(sqlite_pool(path.as_deref()).await.expect("open")),
+            url: DatabaseUrl::Sqlite(path),
+            schema: SchemaState::Current,
+            _use_lock: None,
+        }
     }
 
     pub fn schema(&self) -> &SchemaState {
@@ -455,17 +483,30 @@ mod tests {
     const SESSION: &str = "SELECT CONCAT_WS('|', @@sql_mode, @@time_zone, @@tx_isolation, \
                            @@character_set_client, @@character_set_connection, \
                            @@character_set_results, @@collation_connection, \
-                           @@innodb_lock_wait_timeout, @@wait_timeout)";
+                           @@innodb_lock_wait_timeout, @@wait_timeout, \
+                           (SELECT VARIABLE_VALUE != '' FROM information_schema.SESSION_STATUS \
+                            WHERE VARIABLE_NAME = 'SSL_CIPHER'))";
+
+    fn test_server() -> Option<(String, Box<MariaDb>)> {
+        let server = std::env::var("THERMOCTL_TEST_DATABASE_URL").unwrap_or_default();
+        match DatabaseUrl::parse(&server) {
+            Ok(DatabaseUrl::MariaDb(url)) => Some((server, url)),
+            _ => {
+                crate::skip::skipped("THERMOCTL_TEST_DATABASE_URL names no MariaDB");
+                None
+            }
+        }
+    }
 
     /// Compared with what the Python engine gets from the same server.
     #[tokio::test]
     async fn mariadb_sessions_are_like_pythons() {
-        let server = std::env::var("THERMOCTL_TEST_DATABASE_URL").unwrap_or_default();
-        let python = std::env::var("THERMOCTL_TEST_PYTHON").unwrap_or_default();
-        let Ok(DatabaseUrl::MariaDb(url)) = DatabaseUrl::parse(&server) else {
+        let Some((server, url)) = test_server() else {
             return;
         };
+        let python = std::env::var("THERMOCTL_TEST_PYTHON").unwrap_or_default();
         if python.is_empty() {
+            crate::skip::skipped("THERMOCTL_TEST_PYTHON is not set: sessions not compared");
             return;
         }
         let script = "import sys\n\
@@ -485,5 +526,132 @@ mod tests {
         let own: String = row.try_get_unchecked(0).expect("text");
         assert_eq!(own, String::from_utf8_lossy(&output.stdout));
         pool.close().await;
+    }
+
+    /// SQLite: the write lock is taken at once, so a second one has to wait for it.
+    #[tokio::test]
+    async fn begin_for_writing_takes_the_write_lock() {
+        let path = std::env::temp_dir().join(format!("thermoctl_rs_begin_{}", std::process::id()));
+        std::fs::write(&path, b"").expect("empty database");
+        let db = Db::unchecked_sqlite(Some(path.clone())).await;
+        let first = db.begin_for_writing().await.expect("begin");
+        let second = tokio::time::timeout(Duration::from_millis(300), db.begin_for_writing()).await;
+        assert!(second.is_err(), "has to wait");
+        first.commit().await.expect("commit");
+        let third = db.begin_for_writing().await.expect("free again");
+        third.commit().await.expect("commit");
+        db.close().await;
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    /// A server that only greets and notes what the client sends first.
+    fn greeting_server(offers_tls: bool) -> (u16, std::thread::JoinHandle<Option<usize>>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
+        let port = listener.local_addr().expect("address").port();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            // LONG_PASSWORD, PROTOCOL_41, SECURE_CONNECTION, PLUGIN_AUTH, and SSL.
+            let capabilities: u32 = 0x0008_8201 | if offers_tls { 0x0800 } else { 0 };
+            let [c0, c1, c2, c3] = capabilities.to_le_bytes();
+            let mut greeting = vec![10];
+            greeting.extend_from_slice(b"11.8.0-MariaDB\0");
+            greeting.extend_from_slice(&[1, 0, 0, 0]);
+            greeting.extend_from_slice(b"abcdefgh\0");
+            greeting.extend_from_slice(&[c0, c1, 45, 2, 0, c2, c3, 21]);
+            greeting.extend_from_slice(&[0; 10]);
+            greeting.extend_from_slice(b"ijklmnopqrst\0mysql_native_password\0");
+            let length = u8::try_from(greeting.len()).expect("short");
+            stream.write_all(&[length, 0, 0, 0]).expect("header");
+            stream.write_all(&greeting).expect("greeting");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .expect("timeout");
+            let mut header = [0; 4];
+            stream.read_exact(&mut header).ok()?;
+            Some(usize::from(header[0]))
+        });
+        (port, server)
+    }
+
+    /// The length of the first packet the client sends; a TLS request has 32 bytes, a login
+    /// is longer.
+    async fn first_packet(options: &str, offers_tls: bool) -> Option<usize> {
+        let (port, server) = greeting_server(offers_tls);
+        let url = format!("mysql+pymysql://u:topsecret@127.0.0.1:{port}/db{options}");
+        let DatabaseUrl::MariaDb(url) = DatabaseUrl::parse(&url).expect("url") else {
+            return None;
+        };
+        let opened = tokio::time::timeout(Duration::from_secs(10), mariadb_pool(&url)).await;
+        assert!(
+            !matches!(opened, Ok(Ok(_))),
+            "a greeting alone is no server"
+        );
+        server.join().expect("server")
+    }
+
+    /// Without any option PyMySQL encrypts if the server can (`PREFERRED`).
+    #[tokio::test(flavor = "multi_thread")]
+    async fn tls_is_used_without_being_asked_for() {
+        assert_eq!(first_packet("", true).await, Some(32));
+        assert!(first_packet("", false).await.is_some_and(|n| n > 32));
+    }
+
+    /// Once TLS is asked for, nothing is sent to a server without it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_server_without_tls_is_refused_when_tls_is_asked_for() {
+        for options in [
+            "?ssl_ca=/nonexistent/ca.pem",
+            "?ssl_cert=/nonexistent/c.pem&ssl_key=/nonexistent/k.pem",
+            "?ssl_verify_cert=true",
+            "?ssl_verify_cert=false",
+            "?ssl_verify_identity=true",
+        ] {
+            assert_eq!(first_packet(options, false).await, None, "{options}");
+        }
+    }
+
+    /// The options never make the check weaker than the one written down.
+    #[test]
+    fn tls_options_choose_the_check() {
+        for (options, expected) in [
+            ("", "Preferred"),
+            ("?ssl_ca=/ca", "VerifyIdentity"),
+            ("?ssl_cert=/c&ssl_key=/k", "Required"),
+            ("?ssl_key=/k", "Required"),
+            ("?ssl_verify_cert=true", "VerifyCa"),
+            ("?ssl_verify_cert=false", "Required"),
+            ("?ssl_verify_identity=true", "VerifyIdentity"),
+            ("?ssl_verify_identity=false", "Required"),
+            (
+                "?ssl_verify_cert=false&ssl_verify_identity=true",
+                "VerifyIdentity",
+            ),
+            ("?ssl_ca=/ca&ssl_verify_cert=true", "VerifyIdentity"),
+            ("?ssl_ca=/ca&ssl_verify_cert=false", "VerifyIdentity"),
+            ("?ssl_ca=/ca&ssl_verify_identity=true", "VerifyIdentity"),
+            ("?ssl_ca=/ca&ssl_verify_identity=false", "VerifyCa"),
+        ] {
+            let url = format!("mysql+pymysql://u@h/db{options}");
+            let DatabaseUrl::MariaDb(url) = DatabaseUrl::parse(&url).expect("url") else {
+                panic!("not a server");
+            };
+            assert_eq!(format!("{:?}", tls_mode(&url)), expected, "{options}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn connect_timeout_ends_the_wait_for_a_silent_server() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
+        let port = listener.local_addr().expect("address").port();
+        let url = format!("mysql+pymysql://u@127.0.0.1:{port}/db?connect_timeout=1");
+        let DatabaseUrl::MariaDb(url) = DatabaseUrl::parse(&url).expect("url") else {
+            return;
+        };
+        let opened = tokio::time::timeout(Duration::from_secs(10), mariadb_pool(&url)).await;
+        assert!(matches!(opened, Ok(Err(_))), "gave up by itself");
+        drop(listener);
     }
 }

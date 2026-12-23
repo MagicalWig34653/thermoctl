@@ -33,6 +33,9 @@ mod lock;
 pub mod models;
 pub mod rules;
 mod schema;
+#[cfg(test)]
+#[path = "../tests/common/skip.rs"]
+mod skip;
 mod table;
 mod url;
 mod value;
