@@ -39,7 +39,8 @@ decided something. The first line is a `configuration`; the format is described 
 cargo run --release --bin shadow-replay -- crates/control/tests/recorded/events.jsonl
 ```
 
-After a change to the rules, in Python or in Rust, compare thousands of random situations (about a minute). The first
+CI compares random situations of two fixed seeds. After a change to the rules, in Python or in Rust, compare
+thousands more (about a minute). The first
 command runs in the repository root in the Python environment with the `dev` extra:
 
 ```
