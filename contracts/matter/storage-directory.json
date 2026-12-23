@@ -1,0 +1,87 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "driver": {
+          "kind": "sqlite",
+          "type": "kv"
+        },
+        "files": [
+          "control.sock",
+          "instance-lock",
+          "instance.json",
+          "thermoctl-bridge"
+        ],
+        "kvstoreSchema": "CREATE TABLE kvstore (\n        context TEXT NOT NULL,\n        key TEXT NOT NULL,\n        value_type TEXT CHECK(value_type IN ('json', 'blob')),\n        value_json TEXT,\n        value_blob BLOB,\n        CONSTRAINT PKPair PRIMARY KEY (context, key)\n      ) STRICT\n    ",
+        "manifest": {
+          "allocations": [
+            -11,
+            22
+          ],
+          "codeIssued": true,
+          "entityAllocations": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            [
+              "outdoor_temperature",
+              null
+            ],
+            [
+              "armed",
+              null
+            ]
+          ],
+          "functionConfig": {
+            "plant": [
+              "outdoor_temperature",
+              "armed"
+            ],
+            "version": 1,
+            "zones": {
+              "11": [
+                "thermostat",
+                "window_contact",
+                "temperature",
+                "boost",
+                "sensor_fault",
+                "window_alarm"
+              ],
+              "22": [
+                "thermostat"
+              ]
+            }
+          },
+          "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "pairingFingerprint": "<random per installation>",
+          "version": 1
+        },
+        "nodeFiles": [
+          "driver.json",
+          "matter.lock",
+          "matter.pid",
+          "storage.db"
+        ],
+        "pairingIdentityRows": [
+          {
+            "context": "root.commissioning",
+            "key": "discriminator"
+          },
+          {
+            "context": "root.commissioning",
+            "key": "passcode"
+          }
+        ]
+      },
+      "input": null,
+      "name": "running bridge"
+    }
+  ],
+  "contract": "matter/storage-directory",
+  "source": [
+    "matter-bridge/service.mjs",
+    "matter-bridge/storage.mjs"
+  ]
+}

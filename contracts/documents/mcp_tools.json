@@ -1,0 +1,981 @@
+[
+  {
+    "description": "Lists the zones visible to the authenticated token.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_zones",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Returns the latest derived temperature and sensor state of a visible zone.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "zone_state",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Returns a visible zone's effective setpoint and the reason for it.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "explain_setpoint",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads the schedule points and mode names of a visible zone.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "read_schedule",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads the temperatures configured for each mode of a visible zone.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "read_setpoints",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Lists devices with integrations, capabilities, and signs of life.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_devices",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Returns the latest reasoned shadow decisions of a visible zone.",
+    "inputSchema": {
+      "properties": {
+        "count": {
+          "default": 10,
+          "type": "integer"
+        },
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "shadow_decisions",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads the actuator command log, newest first, filtered and capped.",
+    "inputSchema": {
+      "properties": {
+        "from_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "limit": {
+          "default": 100,
+          "type": "integer"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "zone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
+    "name": "device_commands",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads the change log, newest first: who changed what, before and after.\n\nFilters: zone name, change_type, source, from_at (inclusive) / to_at (exclusive,\nnaive = UTC), include_reverted. Each entry says whether it can be taken back\n(`revertible`, else `not_revertible_reason`) and by which entry it was\n(`reverted_by`); `reverts` is set on an entry that is itself a rollback.\n",
+    "inputSchema": {
+      "properties": {
+        "change_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "from_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "include_reverted": {
+          "default": true,
+          "type": "boolean"
+        },
+        "limit": {
+          "default": 100,
+          "type": "integer"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "zone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
+    "name": "list_changes",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Takes back one logged change (id from list_changes) and returns the new entry.\n\nNeeds the rights of the original change. If the value was changed again since,\nthe call is refused and names the current and the expected value; `force=true`\nsets it back anyway. A rollback is not rolled back again; if the effect has\nalready ended the answer is status `already_effective`.\n",
+    "inputSchema": {
+      "properties": {
+        "change_id": {
+          "type": "integer"
+        },
+        "force": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "change_id"
+      ],
+      "type": "object"
+    },
+    "name": "revert_change",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Temperature history of a visible zone, with the zone's command log.\n\nWindow: from_at/to_at (naive = UTC) or the last `hours` (1-168, at most 7 days).\nPoints are time buckets of `bucket_minutes`; a bucket without readings is absent\n(a gap, nothing interpolated), `summary.buckets_without_data` counts them. null =\nunknown, never 0. `heat_share` is the share of readings in which the controller's\ndemand flag (`would_heat`) was set. `switching_log` needs audit.read, otherwise null.\n",
+    "inputSchema": {
+      "properties": {
+        "from_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hours": {
+          "default": 24,
+          "type": "integer"
+        },
+        "log_limit": {
+          "default": 100,
+          "type": "integer"
+        },
+        "max_points": {
+          "default": 300,
+          "type": "integer"
+        },
+        "to_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "temperature_history",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads the Notbetrieb state of a visible zone.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "read_emergency_state",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Creates a temporary setpoint override for a visible zone.\n\nends_at: end of the override (ISO 8601). With a time zone (`+02:00`, `Z`) it is\nhonoured and converted to UTC; without one it is taken as UTC. Omitted = open end.\n",
+    "inputSchema": {
+      "properties": {
+        "ends_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "temperature_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id",
+        "temperature_c"
+      ],
+      "type": "object"
+    },
+    "name": "override",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Cancels the active setpoint override of a visible zone.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "cancel_override",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Pulls a visible zone's next scheduled setpoint switch forward.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "boost",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads the plant-wide vacation currently running or still upcoming, if any.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "read_vacation",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Sets a plant-wide vacation setback over a fixed local calendar range.",
+    "inputSchema": {
+      "properties": {
+        "end_date": {
+          "format": "date",
+          "type": "string"
+        },
+        "setback_temperature_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "start_date": {
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start_date",
+        "end_date",
+        "setback_temperature_c"
+      ],
+      "type": "object"
+    },
+    "name": "vacation",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Ends the running or planned plant-wide vacation early.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "cancel_vacation",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads a visible zone's effective control parameters and their limits.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "read_control_parameters",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Sets one control parameter of a visible zone within its limits.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id",
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "name": "set_control_parameters",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads a visible zone's PI integral (0..1), pending intervention and last reset.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "read_pi_state",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Requests a reset of a zone's PI integral to 0; applies in the next cycle.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "reset_pi_integral",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Requests setting a zone's PI integral (0 to 1); applies in the next cycle.",
+    "inputSchema": {
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id",
+        "value"
+      ],
+      "type": "object"
+    },
+    "name": "set_pi_integral",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Sets a visible zone's failure notifications to on or off (delivery only).",
+    "inputSchema": {
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id",
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "name": "set_fault_notifications",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads the persisted latch, MQTT-latch observability, and global defaults.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "read_control",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Returns control to dry run; this tool cannot arm the installation.",
+    "inputSchema": {
+      "properties": {
+        "reason": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "force_dry_run",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads the plant-wide Notbetrieb profile (Festtakt/Rückkehr/Kennlinie)\nand the plant-wide emergency setpoint.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "read_sensor_failure_defaults",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Saves the plant-wide Notbetrieb profile and emergency setpoint together.\n\n`curve_points` empty or omitted means Festtakt only, same as on the\nRegelvorgaben page.\n",
+    "inputSchema": {
+      "properties": {
+        "curve_points": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "emergency_setpoint_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "fixed_off_seconds": {
+          "type": "integer"
+        },
+        "fixed_on_seconds": {
+          "type": "integer"
+        },
+        "profile_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "recovery_samples": {
+          "type": "integer"
+        },
+        "recovery_seconds": {
+          "type": "integer"
+        },
+        "warm_restart_hysteresis_k": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "fixed_on_seconds",
+        "fixed_off_seconds",
+        "recovery_seconds",
+        "recovery_samples",
+        "warm_restart_hysteresis_k",
+        "emergency_setpoint_c"
+      ],
+      "type": "object"
+    },
+    "name": "set_sensor_failure_defaults",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Reads a visible zone's effective and own Notbetrieb settings, including\nthe backup offsets of its thermostat actuator assignments.",
+    "inputSchema": {
+      "properties": {
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "read_sensor_failure_policy",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Sets a visible zone's Notbetrieb activation, profile/setpoint source,\nand optionally its thermostat backup offsets (needs `device.manage`).",
+    "inputSchema": {
+      "properties": {
+        "backup_offsets": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "emergency_setpoint_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "profile_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id",
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "name": "set_sensor_failure_policy",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Moves an existing schedule point of a visible zone to another time.",
+    "inputSchema": {
+      "properties": {
+        "minute": {
+          "type": "integer"
+        },
+        "point_id": {
+          "type": "integer"
+        },
+        "weekday": {
+          "type": "integer"
+        },
+        "zone_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone_id",
+        "point_id",
+        "weekday",
+        "minute"
+      ],
+      "type": "object"
+    },
+    "name": "move_schedule_point",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  }
+]

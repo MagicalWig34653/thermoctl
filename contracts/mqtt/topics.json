@@ -1,0 +1,371 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "geraeteliste"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/bridge/devices"
+      },
+      "name": "trim_zigbee2mqtt_00"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "brueckenzustand"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/bridge/state"
+      },
+      "name": "trim_zigbee2mqtt_01"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "netzkarte"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/bridge/response/networkmap"
+      },
+      "name": "trim_zigbee2mqtt_02"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/bridge/logging"
+      },
+      "name": "trim_zigbee2mqtt_03"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/bridge"
+      },
+      "name": "trim_zigbee2mqtt_04"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/"
+      },
+      "name": "trim_zigbee2mqtt_05"
+    },
+    {
+      "expected": {
+        "device_name": "sensor-a",
+        "kind": "geraetezustand"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/sensor-a"
+      },
+      "name": "trim_zigbee2mqtt_06"
+    },
+    {
+      "expected": {
+        "device_name": "sensor-a",
+        "kind": "erreichbarkeit"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/sensor-a/availability"
+      },
+      "name": "trim_zigbee2mqtt_07"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/sensor-a/set"
+      },
+      "name": "trim_zigbee2mqtt_08"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt/floor/sensor-a"
+      },
+      "name": "trim_zigbee2mqtt_09"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "zigbee2mqtt//availability"
+      },
+      "name": "trim_zigbee2mqtt_10"
+    },
+    {
+      "expected": {
+        "command_subscriptions": [
+          "zigbee2mqtt/zones/+/command/+",
+          "zigbee2mqtt/zones/+/command/+/+"
+        ],
+        "health_request": "zigbee2mqtt/bridge/request/health_check",
+        "health_response": "zigbee2mqtt/bridge/response/health_check",
+        "network_map_request": "zigbee2mqtt/bridge/request/networkmap",
+        "subscriptions": [
+          "zigbee2mqtt/bridge/devices",
+          "zigbee2mqtt/bridge/state",
+          "zigbee2mqtt/+",
+          "zigbee2mqtt/+/availability",
+          "zigbee2mqtt/bridge/response/networkmap"
+        ]
+      },
+      "input": {
+        "base": "zigbee2mqtt"
+      },
+      "name": "subscriptions_zigbee2mqtt"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "geraeteliste"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/bridge/devices"
+      },
+      "name": "trim_home/z2m_00"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "brueckenzustand"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/bridge/state"
+      },
+      "name": "trim_home/z2m_01"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "netzkarte"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/bridge/response/networkmap"
+      },
+      "name": "trim_home/z2m_02"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/bridge/logging"
+      },
+      "name": "trim_home/z2m_03"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/bridge"
+      },
+      "name": "trim_home/z2m_04"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/"
+      },
+      "name": "trim_home/z2m_05"
+    },
+    {
+      "expected": {
+        "device_name": "sensor-a",
+        "kind": "geraetezustand"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/sensor-a"
+      },
+      "name": "trim_home/z2m_06"
+    },
+    {
+      "expected": {
+        "device_name": "sensor-a",
+        "kind": "erreichbarkeit"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/sensor-a/availability"
+      },
+      "name": "trim_home/z2m_07"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/sensor-a/set"
+      },
+      "name": "trim_home/z2m_08"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m/floor/sensor-a"
+      },
+      "name": "trim_home/z2m_09"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "/home/z2m/",
+        "topic": "home/z2m//availability"
+      },
+      "name": "trim_home/z2m_10"
+    },
+    {
+      "expected": {
+        "command_subscriptions": [
+          "home/z2m/zones/+/command/+",
+          "home/z2m/zones/+/command/+/+"
+        ],
+        "health_request": "home/z2m/bridge/request/health_check",
+        "health_response": "home/z2m/bridge/response/health_check",
+        "network_map_request": "home/z2m/bridge/request/networkmap",
+        "subscriptions": [
+          "home/z2m/bridge/devices",
+          "home/z2m/bridge/state",
+          "home/z2m/+",
+          "home/z2m/+/availability",
+          "home/z2m/bridge/response/networkmap"
+        ]
+      },
+      "input": {
+        "base": "/home/z2m/"
+      },
+      "name": "subscriptions_home/z2m"
+    },
+    {
+      "expected": {
+        "device_name": null,
+        "kind": "unbekannt"
+      },
+      "input": {
+        "base": "zigbee2mqtt",
+        "topic": "other/sensor-a"
+      },
+      "name": "trim_foreign_base"
+    },
+    {
+      "expected": {
+        "reachable": null
+      },
+      "input": {
+        "payload": "online"
+      },
+      "name": "bridge_state_online"
+    },
+    {
+      "expected": {
+        "reachable": null
+      },
+      "input": {
+        "payload": "offline"
+      },
+      "name": "bridge_state_offline"
+    },
+    {
+      "expected": {
+        "reachable": true
+      },
+      "input": {
+        "payload": "{\"state\": \"online\"}"
+      },
+      "name": "bridge_state_{\"state\": \"online\"}"
+    },
+    {
+      "expected": {
+        "reachable": false
+      },
+      "input": {
+        "payload": "{\"state\": \"offline\"}"
+      },
+      "name": "bridge_state_{\"state\": \"offline\"}"
+    },
+    {
+      "expected": {
+        "reachable": null
+      },
+      "input": {
+        "payload": "?"
+      },
+      "name": "bridge_state_?"
+    },
+    {
+      "expected": {
+        "id": "Sensor-A"
+      },
+      "input": {
+        "name": "Sensor-A",
+        "prefix": ""
+      },
+      "name": "device_id_plain"
+    },
+    {
+      "expected": {
+        "id": "second-9dea9ce0a58ebd5890dac75e5040e88c88658978711602dd5666e19448edae6c"
+      },
+      "input": {
+        "name": "Sensor-A",
+        "prefix": "second-"
+      },
+      "name": "device_id_second-"
+    }
+  ],
+  "contract": "mqtt/topics",
+  "source": [
+    "thermoctl/integrations/mqtt/zigbee2mqtt.py",
+    "thermoctl/integrations/mqtt/commands.py"
+  ]
+}

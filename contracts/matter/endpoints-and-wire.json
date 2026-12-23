@@ -1,0 +1,1831 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "topics": [
+          "test/bridge/matter/config",
+          "test/bridge/state/armed",
+          "test/bridge/state/outdoor_temperature",
+          "test/bridge/zones/11/state/current_temperature",
+          "test/bridge/zones/11/state/operating_mode",
+          "test/bridge/zones/11/state/override_active",
+          "test/bridge/zones/11/state/sensor_fault",
+          "test/bridge/zones/11/state/setpoint",
+          "test/bridge/zones/11/state/window_alarm",
+          "test/bridge/zones/11/state/window_open_by_temperature",
+          "test/bridge/zones/11/state/would_heat",
+          "test/bridge/zones/22/state/current_temperature",
+          "test/bridge/zones/22/state/operating_mode",
+          "test/bridge/zones/22/state/override_active",
+          "test/bridge/zones/22/state/sensor_fault",
+          "test/bridge/zones/22/state/setpoint",
+          "test/bridge/zones/22/state/window_alarm",
+          "test/bridge/zones/22/state/window_open_by_temperature",
+          "test/bridge/zones/22/state/would_heat"
+        ]
+      },
+      "input": {
+        "topicPrefix": "test/bridge",
+        "zones": [
+          11,
+          22
+        ]
+      },
+      "name": "subscriptions"
+    },
+    {
+      "expected": {
+        "endpoints": {
+          "2": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Room A",
+            "productName": "Heizzone",
+            "reachable": false,
+            "serialNumber": "3D5BA1E73D9827748CEE011558149E7B",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": false,
+              "localTemperature": null,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 2100,
+              "systemMode": 0
+            },
+            "uniqueId": "a84344fb7b39ca252503bcec6087b33b",
+            "vendorName": "thermoctl"
+          },
+          "3": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Synthetic room with long ÄÖÜ",
+            "productName": "Heizzone",
+            "reachable": false,
+            "serialNumber": "06199CA4964168E3ED7E76303A723CE5",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": false,
+              "localTemperature": null,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 2100,
+              "systemMode": 0
+            },
+            "uniqueId": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "vendorName": "thermoctl"
+          },
+          "65528": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Regelung unscharf",
+            "productName": "Regelungsstatus",
+            "reachable": false,
+            "serialNumber": "822919708D63FF6B43760925E7022EB2",
+            "stateValue": true,
+            "uniqueId": "57bccab183c561523c62b395b4883de7",
+            "vendorName": "thermoctl"
+          },
+          "65529": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": null,
+            "nodeLabel": "Außentemperatur",
+            "productName": "Außentemperatursensor",
+            "reachable": false,
+            "serialNumber": "174C1F488822A3D73B9BA576B45376A0",
+            "uniqueId": "4774f1b783fd07bd585ecf2f99415183",
+            "vendorName": "thermoctl"
+          },
+          "65530": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fensteralarm",
+            "productName": "Fensteralarm",
+            "reachable": false,
+            "serialNumber": "83B4A41BFABBFA450073482EF9A4A025",
+            "stateValue": false,
+            "uniqueId": "03dad7127daaf518004ce04f7fb7010d",
+            "vendorName": "thermoctl"
+          },
+          "65531": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Störung",
+            "productName": "Störungsmelder",
+            "reachable": false,
+            "serialNumber": "6429D96F500669E5D245EEDD181F8FA5",
+            "stateValue": false,
+            "uniqueId": "d18e3ae92206020e0d0ed95f513829f4",
+            "vendorName": "thermoctl"
+          },
+          "65532": {
+            "clusters": [
+              3,
+              4,
+              6,
+              29,
+              57,
+              98
+            ],
+            "deviceTypes": [
+              19,
+              266
+            ],
+            "nodeLabel": "Room A Boost",
+            "onOff": false,
+            "productName": "Boost-Schalter",
+            "reachable": false,
+            "serialNumber": "75D25DA4553A97722BFF26B42D634DC2",
+            "uniqueId": "e7a819426ea1d3c601165181de36e279",
+            "vendorName": "thermoctl"
+          },
+          "65533": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": null,
+            "nodeLabel": "Room A Temperatur",
+            "productName": "Temperatursensor",
+            "reachable": false,
+            "serialNumber": "A8CC1F66B9926404F88F89E826710944",
+            "uniqueId": "a07a2e2b4e7ad72218f73d3b69aef2e8",
+            "vendorName": "thermoctl"
+          },
+          "65534": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fenster",
+            "productName": "Fensterkontakt",
+            "reachable": false,
+            "serialNumber": "9EC3723C6F3EA63DF77C8708218FE58F",
+            "stateValue": true,
+            "uniqueId": "29a24e3ab8279c6fbcf8d9526abf33c1",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": []
+      },
+      "input": {
+        "instanceKey": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "maxSetpoint": "30.1",
+        "minSetpoint": "5.2",
+        "retained": {
+          "test/bridge/matter/config": "{\"version\":1,\"zones\":{\"11\":[\"thermostat\",\"window_contact\",\"temperature\",\"boost\",\"sensor_fault\",\"window_alarm\"],\"22\":[\"thermostat\"]},\"plant\":[\"outdoor_temperature\",\"armed\"]}",
+          "test/bridge/state/armed": "false",
+          "test/bridge/state/outdoor_temperature": "8.400",
+          "test/bridge/zones/11/state/current_temperature": "19.50",
+          "test/bridge/zones/11/state/operating_mode": "auto",
+          "test/bridge/zones/11/state/override_active": "false",
+          "test/bridge/zones/11/state/sensor_fault": "ON",
+          "test/bridge/zones/11/state/setpoint": "21.0",
+          "test/bridge/zones/11/state/window_alarm": "ON",
+          "test/bridge/zones/11/state/window_open_by_temperature": "true",
+          "test/bridge/zones/11/state/would_heat": "true"
+        },
+        "zones": [
+          {
+            "id": 11,
+            "name": "Room A"
+          },
+          {
+            "id": 22,
+            "name": "Synthetic room with long ÄÖÜ"
+          }
+        ]
+      },
+      "name": "start with retained messages: only configuration and alarm topics apply"
+    },
+    {
+      "expected": {
+        "hardwareVersion": 1,
+        "hardwareVersionString": "Docker",
+        "nodeLabel": "thermoctl",
+        "productId": 32768,
+        "productLabel": "Matter Bridge",
+        "productName": "Matter Bridge",
+        "productUrl": "https://github.com/MagicalWig34653/thermoctl",
+        "serialNumber": "795670EEEFECB444AF266BEF139E92E6",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "uniqueId": "4e2ff66880fb979137726c4d25b0a078",
+        "vendorId": 65521,
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "runtime": "docker",
+        "version": "1.2.3"
+      },
+      "name": "bridge node basic information"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "2": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Room A",
+            "productName": "Heizzone",
+            "reachable": true,
+            "serialNumber": "3D5BA1E73D9827748CEE011558149E7B",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": true,
+              "localTemperature": 1950,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 2100,
+              "systemMode": 4
+            },
+            "uniqueId": "a84344fb7b39ca252503bcec6087b33b",
+            "vendorName": "thermoctl"
+          },
+          "65528": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Regelung unscharf",
+            "productName": "Regelungsstatus",
+            "reachable": true,
+            "serialNumber": "822919708D63FF6B43760925E7022EB2",
+            "stateValue": true,
+            "uniqueId": "57bccab183c561523c62b395b4883de7",
+            "vendorName": "thermoctl"
+          },
+          "65529": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": -524,
+            "nodeLabel": "Außentemperatur",
+            "productName": "Außentemperatursensor",
+            "reachable": true,
+            "serialNumber": "174C1F488822A3D73B9BA576B45376A0",
+            "uniqueId": "4774f1b783fd07bd585ecf2f99415183",
+            "vendorName": "thermoctl"
+          },
+          "65530": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fensteralarm",
+            "productName": "Fensteralarm",
+            "reachable": true,
+            "serialNumber": "83B4A41BFABBFA450073482EF9A4A025",
+            "stateValue": false,
+            "uniqueId": "03dad7127daaf518004ce04f7fb7010d",
+            "vendorName": "thermoctl"
+          },
+          "65531": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Störung",
+            "productName": "Störungsmelder",
+            "reachable": true,
+            "serialNumber": "6429D96F500669E5D245EEDD181F8FA5",
+            "stateValue": false,
+            "uniqueId": "d18e3ae92206020e0d0ed95f513829f4",
+            "vendorName": "thermoctl"
+          },
+          "65532": {
+            "clusters": [
+              3,
+              4,
+              6,
+              29,
+              57,
+              98
+            ],
+            "deviceTypes": [
+              19,
+              266
+            ],
+            "nodeLabel": "Room A Boost",
+            "onOff": false,
+            "productName": "Boost-Schalter",
+            "reachable": true,
+            "serialNumber": "75D25DA4553A97722BFF26B42D634DC2",
+            "uniqueId": "e7a819426ea1d3c601165181de36e279",
+            "vendorName": "thermoctl"
+          },
+          "65533": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": 1950,
+            "nodeLabel": "Room A Temperatur",
+            "productName": "Temperatursensor",
+            "reachable": true,
+            "serialNumber": "A8CC1F66B9926404F88F89E826710944",
+            "uniqueId": "a07a2e2b4e7ad72218f73d3b69aef2e8",
+            "vendorName": "thermoctl"
+          },
+          "65534": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fenster",
+            "productName": "Fensterkontakt",
+            "reachable": true,
+            "serialNumber": "9EC3723C6F3EA63DF77C8708218FE58F",
+            "stateValue": false,
+            "uniqueId": "29a24e3ab8279c6fbcf8d9526abf33c1",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "19.50",
+            "topic": "test/bridge/zones/11/state/current_temperature"
+          },
+          {
+            "payload": "21.0",
+            "topic": "test/bridge/zones/11/state/setpoint"
+          },
+          {
+            "payload": "auto",
+            "topic": "test/bridge/zones/11/state/operating_mode"
+          },
+          {
+            "payload": "true",
+            "topic": "test/bridge/zones/11/state/would_heat"
+          },
+          {
+            "payload": "false",
+            "topic": "test/bridge/zones/11/state/override_active"
+          },
+          {
+            "payload": "true",
+            "topic": "test/bridge/zones/11/state/window_open_by_temperature"
+          },
+          {
+            "payload": "ON",
+            "topic": "test/bridge/zones/11/state/sensor_fault"
+          },
+          {
+            "payload": "ON",
+            "topic": "test/bridge/zones/11/state/window_alarm"
+          },
+          {
+            "payload": "-5.235",
+            "topic": "test/bridge/state/outdoor_temperature"
+          },
+          {
+            "payload": "true",
+            "topic": "test/bridge/state/armed"
+          }
+        ]
+      },
+      "name": "fresh states for zone 11 and plant"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "3": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Synthetic room with long ÄÖÜ",
+            "productName": "Heizzone",
+            "reachable": true,
+            "serialNumber": "06199CA4964168E3ED7E76303A723CE5",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": false,
+              "localTemperature": 1725,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 1830,
+              "systemMode": 0
+            },
+            "uniqueId": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "17.25",
+            "topic": "test/bridge/zones/22/state/current_temperature"
+          },
+          {
+            "payload": "18.3",
+            "topic": "test/bridge/zones/22/state/setpoint"
+          },
+          {
+            "payload": "off",
+            "topic": "test/bridge/zones/22/state/operating_mode"
+          },
+          {
+            "payload": "false",
+            "topic": "test/bridge/zones/22/state/would_heat"
+          },
+          {
+            "payload": "false",
+            "topic": "test/bridge/zones/22/state/override_active"
+          }
+        ]
+      },
+      "name": "fresh states for zone 22"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "65530": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fensteralarm",
+            "productName": "Fensteralarm",
+            "reachable": true,
+            "serialNumber": "83B4A41BFABBFA450073482EF9A4A025",
+            "stateValue": true,
+            "uniqueId": "03dad7127daaf518004ce04f7fb7010d",
+            "vendorName": "thermoctl"
+          },
+          "65531": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Störung",
+            "productName": "Störungsmelder",
+            "reachable": true,
+            "serialNumber": "6429D96F500669E5D245EEDD181F8FA5",
+            "stateValue": true,
+            "uniqueId": "d18e3ae92206020e0d0ed95f513829f4",
+            "vendorName": "thermoctl"
+          },
+          "65534": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fenster",
+            "productName": "Fensterkontakt",
+            "reachable": true,
+            "serialNumber": "9EC3723C6F3EA63DF77C8708218FE58F",
+            "stateValue": true,
+            "uniqueId": "29a24e3ab8279c6fbcf8d9526abf33c1",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "OFF",
+            "topic": "test/bridge/zones/11/state/sensor_fault"
+          },
+          {
+            "payload": "OFF",
+            "topic": "test/bridge/zones/11/state/window_alarm"
+          },
+          {
+            "payload": "false",
+            "topic": "test/bridge/zones/11/state/window_open_by_temperature"
+          }
+        ]
+      },
+      "name": "alarms clear and window closes"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "2": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Room A",
+            "productName": "Heizzone",
+            "reachable": true,
+            "serialNumber": "3D5BA1E73D9827748CEE011558149E7B",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": true,
+              "localTemperature": null,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 2100,
+              "systemMode": 4
+            },
+            "uniqueId": "a84344fb7b39ca252503bcec6087b33b",
+            "vendorName": "thermoctl"
+          },
+          "65529": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": null,
+            "nodeLabel": "Außentemperatur",
+            "productName": "Außentemperatursensor",
+            "reachable": false,
+            "serialNumber": "174C1F488822A3D73B9BA576B45376A0",
+            "uniqueId": "4774f1b783fd07bd585ecf2f99415183",
+            "vendorName": "thermoctl"
+          },
+          "65533": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": null,
+            "nodeLabel": "Room A Temperatur",
+            "productName": "Temperatursensor",
+            "reachable": false,
+            "serialNumber": "A8CC1F66B9926404F88F89E826710944",
+            "uniqueId": "a07a2e2b4e7ad72218f73d3b69aef2e8",
+            "vendorName": "thermoctl"
+          },
+          "65534": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fenster",
+            "productName": "Fensterkontakt",
+            "reachable": false,
+            "serialNumber": "9EC3723C6F3EA63DF77C8708218FE58F",
+            "stateValue": true,
+            "uniqueId": "29a24e3ab8279c6fbcf8d9526abf33c1",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": [
+          "Zone 11: ungültiger Wert für current_temperature (0 Bytes) verworfen"
+        ]
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "",
+            "topic": "test/bridge/zones/11/state/current_temperature"
+          },
+          {
+            "payload": "maybe",
+            "topic": "test/bridge/zones/11/state/sensor_fault"
+          },
+          {
+            "payload": "maybe",
+            "topic": "test/bridge/zones/11/state/window_open_by_temperature"
+          },
+          {
+            "payload": "x",
+            "topic": "test/bridge/state/outdoor_temperature"
+          }
+        ]
+      },
+      "name": "invalid values"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "2": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Room A",
+            "productName": "Heizzone",
+            "reachable": true,
+            "serialNumber": "3D5BA1E73D9827748CEE011558149E7B",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": true,
+              "localTemperature": 2000,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 2100,
+              "systemMode": 4
+            },
+            "uniqueId": "a84344fb7b39ca252503bcec6087b33b",
+            "vendorName": "thermoctl"
+          },
+          "65533": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": 2000,
+            "nodeLabel": "Room A Temperatur",
+            "productName": "Temperatursensor",
+            "reachable": true,
+            "serialNumber": "A8CC1F66B9926404F88F89E826710944",
+            "uniqueId": "a07a2e2b4e7ad72218f73d3b69aef2e8",
+            "vendorName": "thermoctl"
+          },
+          "65534": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fenster",
+            "productName": "Fensterkontakt",
+            "reachable": true,
+            "serialNumber": "9EC3723C6F3EA63DF77C8708218FE58F",
+            "stateValue": true,
+            "uniqueId": "29a24e3ab8279c6fbcf8d9526abf33c1",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "20.00",
+            "topic": "test/bridge/zones/11/state/current_temperature"
+          },
+          {
+            "payload": "false",
+            "topic": "test/bridge/zones/11/state/window_open_by_temperature"
+          }
+        ]
+      },
+      "name": "valid values again"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [
+          {
+            "payload": "22.3",
+            "qos": 1,
+            "retain": false,
+            "topic": "test/bridge/zones/11/command/temporary_setpoint"
+          }
+        ],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "thermostat": {
+            "occupiedHeatingSetpoint": 2230
+          }
+        }
+      },
+      "name": "write setpoint 22.3"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [
+          {
+            "payload": "22.6",
+            "qos": 1,
+            "retain": false,
+            "topic": "test/bridge/zones/11/command/temporary_setpoint"
+          }
+        ],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "occupiedHeatingSetpoints": [
+            2240,
+            2250,
+            2260
+          ]
+        }
+      },
+      "name": "rapid setpoint writes publish the last value only"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [
+          {
+            "payload": "21.5",
+            "qos": 1,
+            "retain": false,
+            "topic": "test/bridge/zones/11/command/temporary_setpoint"
+          }
+        ],
+        "warnings": []
+      },
+      "input": {
+        "matterCommand": {
+          "endpoint": 2,
+          "setpointRaiseLower": {
+            "amount": 5,
+            "mode": 0
+          }
+        }
+      },
+      "name": "SetpointRaiseLower +0.5"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [
+          {
+            "payload": "auto",
+            "qos": 1,
+            "retain": false,
+            "topic": "test/bridge/zones/11/command/operating_mode"
+          }
+        ],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "thermostat": {
+            "systemMode": 4
+          }
+        }
+      },
+      "name": "write Heat while already heating"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [
+          {
+            "payload": "off",
+            "qos": 1,
+            "retain": false,
+            "topic": "test/bridge/zones/11/command/operating_mode"
+          }
+        ],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "thermostat": {
+            "systemMode": 0
+          }
+        }
+      },
+      "name": "write Off"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "2": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Room A",
+            "productName": "Heizzone",
+            "reachable": true,
+            "serialNumber": "3D5BA1E73D9827748CEE011558149E7B",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": true,
+              "localTemperature": 2000,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 1600,
+              "systemMode": 0
+            },
+            "uniqueId": "a84344fb7b39ca252503bcec6087b33b",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "off",
+            "topic": "test/bridge/zones/11/state/operating_mode"
+          },
+          {
+            "payload": "16.0",
+            "topic": "test/bridge/zones/11/state/setpoint"
+          }
+        ]
+      },
+      "name": "thermoctl confirms off"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "matterStatus": 203,
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "thermostat": {
+            "occupiedHeatingSetpoint": 2200
+          }
+        }
+      },
+      "name": "setpoint while off is rejected"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [
+          {
+            "payload": "auto",
+            "qos": 1,
+            "retain": false,
+            "topic": "test/bridge/zones/11/command/operating_mode"
+          }
+        ],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "sequence": [
+            {
+              "systemMode": 4
+            },
+            {
+              "occupiedHeatingSetpoint": 1600
+            }
+          ]
+        }
+      },
+      "name": "switch on and echo the old setpoint"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "2": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Room A",
+            "productName": "Heizzone",
+            "reachable": true,
+            "serialNumber": "3D5BA1E73D9827748CEE011558149E7B",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": true,
+              "localTemperature": 2000,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 2100,
+              "systemMode": 4
+            },
+            "uniqueId": "a84344fb7b39ca252503bcec6087b33b",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "auto",
+            "topic": "test/bridge/zones/11/state/operating_mode"
+          },
+          {
+            "payload": "21.0",
+            "topic": "test/bridge/zones/11/state/setpoint"
+          }
+        ]
+      },
+      "name": "thermoctl confirms auto"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "matterStatus": 135,
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "thermostat": {
+            "systemMode": 3
+          }
+        }
+      },
+      "name": "cooling mode is rejected"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "matterStatus": 135,
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "thermostat": {
+            "occupiedHeatingSetpoint": 510
+          }
+        }
+      },
+      "name": "setpoint below the limit is rejected"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "matterStatus": 135,
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "thermostat": {
+            "occupiedHeatingSetpoint": 2231
+          }
+        }
+      },
+      "name": "setpoint off the tenth grid is rejected"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "matterStatus": 136,
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "thermostat": {
+            "minHeatSetpointLimit": 700
+          }
+        }
+      },
+      "name": "limit write is rejected"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [
+          {
+            "payload": "boost",
+            "qos": 1,
+            "retain": false,
+            "topic": "test/bridge/zones/11/command/boost"
+          }
+        ],
+        "warnings": []
+      },
+      "input": {
+        "matterCommand": {
+          "endpoint": 65532,
+          "onOff": "on"
+        }
+      },
+      "name": "boost on"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "65532": {
+            "clusters": [
+              3,
+              4,
+              6,
+              29,
+              57,
+              98
+            ],
+            "deviceTypes": [
+              19,
+              266
+            ],
+            "nodeLabel": "Room A Boost",
+            "onOff": true,
+            "productName": "Boost-Schalter",
+            "reachable": true,
+            "serialNumber": "75D25DA4553A97722BFF26B42D634DC2",
+            "uniqueId": "e7a819426ea1d3c601165181de36e279",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "true",
+            "topic": "test/bridge/zones/11/state/override_active"
+          }
+        ]
+      },
+      "name": "thermoctl reports the override"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "matterCommand": {
+          "endpoint": 65532,
+          "onOff": "on"
+        }
+      },
+      "name": "boost on while already on"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [
+          {
+            "payload": "cancel_override",
+            "qos": 1,
+            "retain": false,
+            "topic": "test/bridge/zones/11/command/cancel_override"
+          }
+        ],
+        "warnings": []
+      },
+      "input": {
+        "matterCommand": {
+          "endpoint": 65532,
+          "onOff": "off"
+        }
+      },
+      "name": "boost off"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "65532": {
+            "clusters": [
+              3,
+              4,
+              6,
+              29,
+              57,
+              98
+            ],
+            "deviceTypes": [
+              19,
+              266
+            ],
+            "nodeLabel": "Room A Boost",
+            "onOff": false,
+            "productName": "Boost-Schalter",
+            "reachable": true,
+            "serialNumber": "75D25DA4553A97722BFF26B42D634DC2",
+            "uniqueId": "e7a819426ea1d3c601165181de36e279",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "false",
+            "topic": "test/bridge/zones/11/state/override_active"
+          }
+        ]
+      },
+      "name": "thermoctl reports the override ended"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [
+          {
+            "payload": "boost",
+            "qos": 1,
+            "retain": false,
+            "topic": "test/bridge/zones/11/command/boost"
+          }
+        ],
+        "warnings": []
+      },
+      "input": {
+        "matterCommand": {
+          "endpoint": 65532,
+          "onOff": "toggle"
+        }
+      },
+      "name": "boost toggle"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "2": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Room A",
+            "productName": "Heizzone",
+            "reachable": false,
+            "serialNumber": "3D5BA1E73D9827748CEE011558149E7B",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": false,
+              "localTemperature": null,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 2100,
+              "systemMode": 4
+            },
+            "uniqueId": "a84344fb7b39ca252503bcec6087b33b",
+            "vendorName": "thermoctl"
+          },
+          "3": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Synthetic room with long ÄÖÜ",
+            "productName": "Heizzone",
+            "reachable": false,
+            "serialNumber": "06199CA4964168E3ED7E76303A723CE5",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": false,
+              "localTemperature": null,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 1830,
+              "systemMode": 0
+            },
+            "uniqueId": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "vendorName": "thermoctl"
+          },
+          "65528": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Regelung unscharf",
+            "productName": "Regelungsstatus",
+            "reachable": false,
+            "serialNumber": "822919708D63FF6B43760925E7022EB2",
+            "stateValue": true,
+            "uniqueId": "57bccab183c561523c62b395b4883de7",
+            "vendorName": "thermoctl"
+          },
+          "65530": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fensteralarm",
+            "productName": "Fensteralarm",
+            "reachable": false,
+            "serialNumber": "83B4A41BFABBFA450073482EF9A4A025",
+            "stateValue": false,
+            "uniqueId": "03dad7127daaf518004ce04f7fb7010d",
+            "vendorName": "thermoctl"
+          },
+          "65531": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Störung",
+            "productName": "Störungsmelder",
+            "reachable": false,
+            "serialNumber": "6429D96F500669E5D245EEDD181F8FA5",
+            "stateValue": false,
+            "uniqueId": "d18e3ae92206020e0d0ed95f513829f4",
+            "vendorName": "thermoctl"
+          },
+          "65532": {
+            "clusters": [
+              3,
+              4,
+              6,
+              29,
+              57,
+              98
+            ],
+            "deviceTypes": [
+              19,
+              266
+            ],
+            "nodeLabel": "Room A Boost",
+            "onOff": false,
+            "productName": "Boost-Schalter",
+            "reachable": false,
+            "serialNumber": "75D25DA4553A97722BFF26B42D634DC2",
+            "uniqueId": "e7a819426ea1d3c601165181de36e279",
+            "vendorName": "thermoctl"
+          },
+          "65533": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": null,
+            "nodeLabel": "Room A Temperatur",
+            "productName": "Temperatursensor",
+            "reachable": false,
+            "serialNumber": "A8CC1F66B9926404F88F89E826710944",
+            "uniqueId": "a07a2e2b4e7ad72218f73d3b69aef2e8",
+            "vendorName": "thermoctl"
+          },
+          "65534": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fenster",
+            "productName": "Fensterkontakt",
+            "reachable": false,
+            "serialNumber": "9EC3723C6F3EA63DF77C8708218FE58F",
+            "stateValue": true,
+            "uniqueId": "29a24e3ab8279c6fbcf8d9526abf33c1",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "brokerDropsConnection": true
+      },
+      "name": "connection loss and reconnect"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "matterStatus": 203,
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "matterWrite": {
+          "endpoint": 2,
+          "thermostat": {
+            "occupiedHeatingSetpoint": 2200
+          }
+        }
+      },
+      "name": "write without fresh state is rejected"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "2": null,
+          "65528": null,
+          "65529": null,
+          "65530": null,
+          "65531": null,
+          "65532": null,
+          "65533": null,
+          "65534": null
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "{\"version\":1,\"zones\":{\"11\":[],\"22\":[\"thermostat\"]},\"plant\":[]}",
+            "topic": "test/bridge/matter/config"
+          }
+        ]
+      },
+      "name": "configuration disables everything except zone 22 thermostat"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "2": {
+            "clusters": [
+              3,
+              29,
+              57,
+              513
+            ],
+            "deviceTypes": [
+              19,
+              769
+            ],
+            "nodeLabel": "Room A",
+            "productName": "Heizzone",
+            "reachable": false,
+            "serialNumber": "3D5BA1E73D9827748CEE011558149E7B",
+            "thermostat": {
+              "controlSequenceOfOperation": 2,
+              "heating": false,
+              "localTemperature": null,
+              "maxHeatSetpointLimit": 3010,
+              "minHeatSetpointLimit": 520,
+              "occupiedHeatingSetpoint": 2100,
+              "systemMode": 0
+            },
+            "uniqueId": "a84344fb7b39ca252503bcec6087b33b",
+            "vendorName": "thermoctl"
+          },
+          "65528": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Regelung unscharf",
+            "productName": "Regelungsstatus",
+            "reachable": false,
+            "serialNumber": "822919708D63FF6B43760925E7022EB2",
+            "stateValue": true,
+            "uniqueId": "57bccab183c561523c62b395b4883de7",
+            "vendorName": "thermoctl"
+          },
+          "65529": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": null,
+            "nodeLabel": "Außentemperatur",
+            "productName": "Außentemperatursensor",
+            "reachable": false,
+            "serialNumber": "174C1F488822A3D73B9BA576B45376A0",
+            "uniqueId": "4774f1b783fd07bd585ecf2f99415183",
+            "vendorName": "thermoctl"
+          },
+          "65530": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fensteralarm",
+            "productName": "Fensteralarm",
+            "reachable": false,
+            "serialNumber": "83B4A41BFABBFA450073482EF9A4A025",
+            "stateValue": false,
+            "uniqueId": "03dad7127daaf518004ce04f7fb7010d",
+            "vendorName": "thermoctl"
+          },
+          "65531": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Störung",
+            "productName": "Störungsmelder",
+            "reachable": false,
+            "serialNumber": "6429D96F500669E5D245EEDD181F8FA5",
+            "stateValue": false,
+            "uniqueId": "d18e3ae92206020e0d0ed95f513829f4",
+            "vendorName": "thermoctl"
+          },
+          "65532": {
+            "clusters": [
+              3,
+              4,
+              6,
+              29,
+              57,
+              98
+            ],
+            "deviceTypes": [
+              19,
+              266
+            ],
+            "nodeLabel": "Room A Boost",
+            "onOff": false,
+            "productName": "Boost-Schalter",
+            "reachable": false,
+            "serialNumber": "75D25DA4553A97722BFF26B42D634DC2",
+            "uniqueId": "e7a819426ea1d3c601165181de36e279",
+            "vendorName": "thermoctl"
+          },
+          "65533": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": null,
+            "nodeLabel": "Room A Temperatur",
+            "productName": "Temperatursensor",
+            "reachable": false,
+            "serialNumber": "A8CC1F66B9926404F88F89E826710944",
+            "uniqueId": "a07a2e2b4e7ad72218f73d3b69aef2e8",
+            "vendorName": "thermoctl"
+          },
+          "65534": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Room A Fenster",
+            "productName": "Fensterkontakt",
+            "reachable": false,
+            "serialNumber": "9EC3723C6F3EA63DF77C8708218FE58F",
+            "stateValue": true,
+            "uniqueId": "29a24e3ab8279c6fbcf8d9526abf33c1",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "{\"version\":1,\"zones\":{\"11\":[\"thermostat\",\"window_contact\",\"temperature\",\"boost\",\"sensor_fault\",\"window_alarm\"],\"22\":[\"thermostat\"]},\"plant\":[\"outdoor_temperature\",\"armed\"]}",
+            "topic": "test/bridge/matter/config"
+          }
+        ]
+      },
+      "name": "configuration enables everything again with the same numbers"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {},
+        "publishes": [],
+        "warnings": [
+          "Ungültige Matter-Funktionskonfiguration verworfen"
+        ]
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "{\"version\":2}",
+            "topic": "test/bridge/matter/config"
+          }
+        ]
+      },
+      "name": "invalid configuration is ignored"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "2": null,
+          "65528": null,
+          "65529": null,
+          "65530": null,
+          "65531": null,
+          "65532": null,
+          "65533": null,
+          "65534": null
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "{\"version\":1,\"zones\":{\"22\":[\"thermostat\"]},\"plant\":[]}",
+            "topic": "test/bridge/matter/config"
+          }
+        ]
+      },
+      "name": "zone 11 deleted in thermoctl"
+    },
+    {
+      "expected": {
+        "changedEndpoints": {
+          "65528": {
+            "clusters": [
+              3,
+              29,
+              57,
+              69
+            ],
+            "deviceTypes": [
+              19,
+              21
+            ],
+            "nodeLabel": "Regelung unscharf",
+            "productName": "Regelungsstatus",
+            "reachable": false,
+            "serialNumber": "822919708D63FF6B43760925E7022EB2",
+            "stateValue": true,
+            "uniqueId": "57bccab183c561523c62b395b4883de7",
+            "vendorName": "thermoctl"
+          },
+          "65529": {
+            "clusters": [
+              3,
+              29,
+              57,
+              1026
+            ],
+            "deviceTypes": [
+              19,
+              770
+            ],
+            "measuredValue": null,
+            "nodeLabel": "Außentemperatur",
+            "productName": "Außentemperatursensor",
+            "reachable": false,
+            "serialNumber": "174C1F488822A3D73B9BA576B45376A0",
+            "uniqueId": "4774f1b783fd07bd585ecf2f99415183",
+            "vendorName": "thermoctl"
+          }
+        },
+        "publishes": [],
+        "warnings": []
+      },
+      "input": {
+        "mqtt": [
+          {
+            "payload": "{\"version\":1,\"zones\":{\"11\":[\"thermostat\",\"window_contact\",\"temperature\",\"boost\",\"sensor_fault\",\"window_alarm\"],\"22\":[\"thermostat\"]},\"plant\":[\"outdoor_temperature\",\"armed\"]}",
+            "topic": "test/bridge/matter/config"
+          }
+        ]
+      },
+      "name": "deleted zone 11 does not come back"
+    }
+  ],
+  "contract": "matter/endpoints-and-wire",
+  "source": [
+    "matter-bridge/service.mjs",
+    "matter-bridge/entities.mjs",
+    "matter-bridge/bridge.mjs",
+    "matter-bridge/storage.mjs",
+    "matter-bridge/mqtt.mjs"
+  ]
+}

@@ -1,0 +1,816 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "steps": [
+          {
+            "actuator_emergency_state": [],
+            "at": "2026-01-14T06:00:00Z",
+            "new_decisions": [
+              {
+                "controller_fallback_reason": null,
+                "decided_at": "2026-01-14T06:00:00Z",
+                "effective_controller": "hysteresis",
+                "outcome_code": "heizen",
+                "pi_candidate_would_heat": null,
+                "pi_error_k": null,
+                "pi_feedforward_duty": null,
+                "pi_frozen_duty": null,
+                "pi_integral_after": null,
+                "pi_integral_before": null,
+                "pi_integrator_action": null,
+                "pi_min_duration_decision": null,
+                "pi_proportional_term": null,
+                "pi_raw_duty": null,
+                "pi_reset_reason": null,
+                "pi_state_runtime_seconds": null,
+                "pi_time_balance_after_seconds": null,
+                "pi_time_balance_before_seconds": null,
+                "pi_window_started_at": null,
+                "previous_would_heat": null,
+                "reason": "Ist 19,0 °C unter Soll 21,0 °C minus Hysterese 0,30 K (Zeitplan: Modus Comfort ab 00:00).",
+                "requested_controller": "hysteresis",
+                "scheduled_setpoint_c": "21.00",
+                "setpoint_c": "21.00",
+                "setpoint_reason": "Zeitplan: Modus Comfort ab 00:00",
+                "solar_setback_k": null,
+                "temperature_c": "19.00",
+                "would_heat": true,
+                "zone_id": 1
+              }
+            ],
+            "overrides": [],
+            "sensor_failure_state": [],
+            "type": "cycle",
+            "zone_state": [
+              {
+                "last_regular_heat_at": "2026-01-14T06:00:00Z",
+                "last_valve_protection_at": null,
+                "measured_at": "2026-01-14T06:00:00Z",
+                "pi_awaiting_boundary_until": null,
+                "pi_integral": "0.000000",
+                "pi_last_control_armed": null,
+                "pi_last_evaluated_at": null,
+                "pi_last_reset_reason": null,
+                "pi_last_switch_at": null,
+                "pi_last_switch_heating": null,
+                "pi_setpoint_context_key": null,
+                "pi_time_balance_seconds": "0.000000",
+                "pi_window_duty": null,
+                "pi_window_started_at": null,
+                "regular_heat_history_compacted": true,
+                "sensor_status_id": 1,
+                "sensor_stuck": false,
+                "temperature_c": "19.00",
+                "updated_at": "2026-01-14T06:00:00Z",
+                "valve_protection_started_at": null,
+                "window_alarm": null,
+                "window_alarm_previous_known": null,
+                "window_open": false,
+                "window_open_by_temperature": false,
+                "window_open_since": null,
+                "window_temp_drop_recovered_at": null,
+                "window_temp_drop_silence_until": null,
+                "window_virtual_since": null,
+                "zone_id": 1
+              }
+            ]
+          },
+          {
+            "actuator_emergency_state": [],
+            "at": "2026-01-14T06:10:00Z",
+            "new_decisions": [
+              {
+                "controller_fallback_reason": null,
+                "decided_at": "2026-01-14T06:10:00Z",
+                "effective_controller": "hysteresis",
+                "outcome_code": "unveraendert",
+                "pi_candidate_would_heat": null,
+                "pi_error_k": null,
+                "pi_feedforward_duty": null,
+                "pi_frozen_duty": null,
+                "pi_integral_after": null,
+                "pi_integral_before": null,
+                "pi_integrator_action": null,
+                "pi_min_duration_decision": null,
+                "pi_proportional_term": null,
+                "pi_raw_duty": null,
+                "pi_reset_reason": null,
+                "pi_state_runtime_seconds": null,
+                "pi_time_balance_after_seconds": null,
+                "pi_time_balance_before_seconds": null,
+                "pi_window_started_at": null,
+                "previous_would_heat": true,
+                "reason": "Ist 19,0 °C unter Soll 21,0 °C minus Hysterese 0,30 K (Zeitplan: Modus Comfort ab 00:00) — Heizung läuft bereits, Zustand bleibt. EIN/AUS-Aktor — Fensteröffnung wirkt hier nicht abschaltend.",
+                "requested_controller": "hysteresis",
+                "scheduled_setpoint_c": "21.00",
+                "setpoint_c": "21.00",
+                "setpoint_reason": "Zeitplan: Modus Comfort ab 00:00",
+                "solar_setback_k": null,
+                "temperature_c": "19.00",
+                "would_heat": true,
+                "zone_id": 1
+              }
+            ],
+            "overrides": [],
+            "sensor_failure_state": [],
+            "type": "cycle",
+            "zone_state": [
+              {
+                "last_regular_heat_at": "2026-01-14T06:10:00Z",
+                "last_valve_protection_at": null,
+                "measured_at": "2026-01-14T06:00:00Z",
+                "pi_awaiting_boundary_until": null,
+                "pi_integral": "0.000000",
+                "pi_last_control_armed": null,
+                "pi_last_evaluated_at": null,
+                "pi_last_reset_reason": null,
+                "pi_last_switch_at": null,
+                "pi_last_switch_heating": null,
+                "pi_setpoint_context_key": null,
+                "pi_time_balance_seconds": "0.000000",
+                "pi_window_duty": null,
+                "pi_window_started_at": null,
+                "regular_heat_history_compacted": true,
+                "sensor_status_id": 1,
+                "sensor_stuck": false,
+                "temperature_c": "19.00",
+                "updated_at": "2026-01-14T06:10:00Z",
+                "valve_protection_started_at": null,
+                "window_alarm": null,
+                "window_alarm_previous_known": null,
+                "window_open": true,
+                "window_open_by_temperature": false,
+                "window_open_since": "2026-01-14T06:10:00Z",
+                "window_temp_drop_recovered_at": null,
+                "window_temp_drop_silence_until": null,
+                "window_virtual_since": null,
+                "zone_id": 1
+              }
+            ]
+          },
+          {
+            "actuator_emergency_state": [],
+            "at": "2026-01-14T06:20:00Z",
+            "new_decisions": [
+              {
+                "controller_fallback_reason": null,
+                "decided_at": "2026-01-14T06:20:00Z",
+                "effective_controller": "hysteresis",
+                "outcome_code": "unveraendert",
+                "pi_candidate_would_heat": null,
+                "pi_error_k": null,
+                "pi_feedforward_duty": null,
+                "pi_frozen_duty": null,
+                "pi_integral_after": null,
+                "pi_integral_before": null,
+                "pi_integrator_action": null,
+                "pi_min_duration_decision": null,
+                "pi_proportional_term": null,
+                "pi_raw_duty": null,
+                "pi_reset_reason": null,
+                "pi_state_runtime_seconds": null,
+                "pi_time_balance_after_seconds": null,
+                "pi_time_balance_before_seconds": null,
+                "pi_window_started_at": null,
+                "previous_would_heat": true,
+                "reason": "Ist 9,0 °C unter Soll 21,0 °C minus Hysterese 0,30 K (Zeitplan: Modus Comfort ab 00:00) — Heizung läuft bereits, Zustand bleibt. EIN/AUS-Aktor — Fensteröffnung wirkt hier nicht abschaltend.",
+                "requested_controller": "hysteresis",
+                "scheduled_setpoint_c": "21.00",
+                "setpoint_c": "21.00",
+                "setpoint_reason": "Zeitplan: Modus Comfort ab 00:00",
+                "solar_setback_k": null,
+                "temperature_c": "9.00",
+                "would_heat": true,
+                "zone_id": 1
+              }
+            ],
+            "overrides": [],
+            "sensor_failure_state": [],
+            "type": "cycle",
+            "zone_state": [
+              {
+                "last_regular_heat_at": "2026-01-14T06:20:00Z",
+                "last_valve_protection_at": null,
+                "measured_at": "2026-01-14T06:20:00Z",
+                "pi_awaiting_boundary_until": null,
+                "pi_integral": "0.000000",
+                "pi_last_control_armed": null,
+                "pi_last_evaluated_at": null,
+                "pi_last_reset_reason": null,
+                "pi_last_switch_at": null,
+                "pi_last_switch_heating": null,
+                "pi_setpoint_context_key": null,
+                "pi_time_balance_seconds": "0.000000",
+                "pi_window_duty": null,
+                "pi_window_started_at": null,
+                "regular_heat_history_compacted": true,
+                "sensor_status_id": 1,
+                "sensor_stuck": false,
+                "temperature_c": "9.00",
+                "updated_at": "2026-01-14T06:20:00Z",
+                "valve_protection_started_at": null,
+                "window_alarm": null,
+                "window_alarm_previous_known": null,
+                "window_open": true,
+                "window_open_by_temperature": false,
+                "window_open_since": "2026-01-14T06:10:00Z",
+                "window_temp_drop_recovered_at": null,
+                "window_temp_drop_silence_until": null,
+                "window_virtual_since": null,
+                "zone_id": 1
+              }
+            ]
+          },
+          {
+            "actuator_emergency_state": [],
+            "at": "2026-01-14T06:30:00Z",
+            "new_decisions": [
+              {
+                "controller_fallback_reason": null,
+                "decided_at": "2026-01-14T06:30:00Z",
+                "effective_controller": "hysteresis",
+                "outcome_code": "unveraendert",
+                "pi_candidate_would_heat": null,
+                "pi_error_k": null,
+                "pi_feedforward_duty": null,
+                "pi_frozen_duty": null,
+                "pi_integral_after": null,
+                "pi_integral_before": null,
+                "pi_integrator_action": null,
+                "pi_min_duration_decision": null,
+                "pi_proportional_term": null,
+                "pi_raw_duty": null,
+                "pi_reset_reason": null,
+                "pi_state_runtime_seconds": null,
+                "pi_time_balance_after_seconds": null,
+                "pi_time_balance_before_seconds": null,
+                "pi_window_started_at": null,
+                "previous_would_heat": true,
+                "reason": "Ist 6,0 °C unter Soll 21,0 °C minus Hysterese 0,30 K (Zeitplan: Modus Comfort ab 00:00) — Heizung läuft bereits, Zustand bleibt. EIN/AUS-Aktor — Fensteröffnung wirkt hier nicht abschaltend.",
+                "requested_controller": "hysteresis",
+                "scheduled_setpoint_c": "21.00",
+                "setpoint_c": "21.00",
+                "setpoint_reason": "Zeitplan: Modus Comfort ab 00:00",
+                "solar_setback_k": null,
+                "temperature_c": "6.00",
+                "would_heat": true,
+                "zone_id": 1
+              }
+            ],
+            "overrides": [],
+            "sensor_failure_state": [],
+            "type": "cycle",
+            "zone_state": [
+              {
+                "last_regular_heat_at": "2026-01-14T06:30:00Z",
+                "last_valve_protection_at": null,
+                "measured_at": "2026-01-14T06:30:00Z",
+                "pi_awaiting_boundary_until": null,
+                "pi_integral": "0.000000",
+                "pi_last_control_armed": null,
+                "pi_last_evaluated_at": null,
+                "pi_last_reset_reason": null,
+                "pi_last_switch_at": null,
+                "pi_last_switch_heating": null,
+                "pi_setpoint_context_key": null,
+                "pi_time_balance_seconds": "0.000000",
+                "pi_window_duty": null,
+                "pi_window_started_at": null,
+                "regular_heat_history_compacted": true,
+                "sensor_status_id": 1,
+                "sensor_stuck": false,
+                "temperature_c": "6.00",
+                "updated_at": "2026-01-14T06:30:00Z",
+                "valve_protection_started_at": null,
+                "window_alarm": null,
+                "window_alarm_previous_known": null,
+                "window_open": true,
+                "window_open_by_temperature": false,
+                "window_open_since": "2026-01-14T06:10:00Z",
+                "window_temp_drop_recovered_at": null,
+                "window_temp_drop_silence_until": null,
+                "window_virtual_since": null,
+                "zone_id": 1
+              }
+            ]
+          },
+          {
+            "actuator_emergency_state": [],
+            "at": "2026-01-14T06:40:00Z",
+            "new_decisions": [
+              {
+                "controller_fallback_reason": null,
+                "decided_at": "2026-01-14T06:40:00Z",
+                "effective_controller": "hysteresis",
+                "outcome_code": "unveraendert",
+                "pi_candidate_would_heat": null,
+                "pi_error_k": null,
+                "pi_feedforward_duty": null,
+                "pi_frozen_duty": null,
+                "pi_integral_after": null,
+                "pi_integral_before": null,
+                "pi_integrator_action": null,
+                "pi_min_duration_decision": null,
+                "pi_proportional_term": null,
+                "pi_raw_duty": null,
+                "pi_reset_reason": null,
+                "pi_state_runtime_seconds": null,
+                "pi_time_balance_after_seconds": null,
+                "pi_time_balance_before_seconds": null,
+                "pi_window_started_at": null,
+                "previous_would_heat": true,
+                "reason": "Ist 7,2 °C unter Soll 21,0 °C minus Hysterese 0,30 K (Zeitplan: Modus Comfort ab 00:00) — Heizung läuft bereits, Zustand bleibt. EIN/AUS-Aktor — Fensteröffnung wirkt hier nicht abschaltend.",
+                "requested_controller": "hysteresis",
+                "scheduled_setpoint_c": "21.00",
+                "setpoint_c": "21.00",
+                "setpoint_reason": "Zeitplan: Modus Comfort ab 00:00",
+                "solar_setback_k": null,
+                "temperature_c": "7.20",
+                "would_heat": true,
+                "zone_id": 1
+              }
+            ],
+            "overrides": [],
+            "sensor_failure_state": [],
+            "type": "cycle",
+            "zone_state": [
+              {
+                "last_regular_heat_at": "2026-01-14T06:40:00Z",
+                "last_valve_protection_at": null,
+                "measured_at": "2026-01-14T06:40:00Z",
+                "pi_awaiting_boundary_until": null,
+                "pi_integral": "0.000000",
+                "pi_last_control_armed": null,
+                "pi_last_evaluated_at": null,
+                "pi_last_reset_reason": null,
+                "pi_last_switch_at": null,
+                "pi_last_switch_heating": null,
+                "pi_setpoint_context_key": null,
+                "pi_time_balance_seconds": "0.000000",
+                "pi_window_duty": null,
+                "pi_window_started_at": null,
+                "regular_heat_history_compacted": true,
+                "sensor_status_id": 1,
+                "sensor_stuck": false,
+                "temperature_c": "7.20",
+                "updated_at": "2026-01-14T06:40:00Z",
+                "valve_protection_started_at": null,
+                "window_alarm": null,
+                "window_alarm_previous_known": null,
+                "window_open": true,
+                "window_open_by_temperature": false,
+                "window_open_since": "2026-01-14T06:10:00Z",
+                "window_temp_drop_recovered_at": null,
+                "window_temp_drop_silence_until": null,
+                "window_virtual_since": null,
+                "zone_id": 1
+              }
+            ]
+          },
+          {
+            "actuator_emergency_state": [],
+            "at": "2026-01-14T06:50:00Z",
+            "new_decisions": [
+              {
+                "controller_fallback_reason": null,
+                "decided_at": "2026-01-14T06:50:00Z",
+                "effective_controller": "hysteresis",
+                "outcome_code": "unveraendert",
+                "pi_candidate_would_heat": null,
+                "pi_error_k": null,
+                "pi_feedforward_duty": null,
+                "pi_frozen_duty": null,
+                "pi_integral_after": null,
+                "pi_integral_before": null,
+                "pi_integrator_action": null,
+                "pi_min_duration_decision": null,
+                "pi_proportional_term": null,
+                "pi_raw_duty": null,
+                "pi_reset_reason": null,
+                "pi_state_runtime_seconds": null,
+                "pi_time_balance_after_seconds": null,
+                "pi_time_balance_before_seconds": null,
+                "pi_window_started_at": null,
+                "previous_would_heat": true,
+                "reason": "Ist 8,0 °C unter Soll 21,0 °C minus Hysterese 0,30 K (Zeitplan: Modus Comfort ab 00:00) — Heizung läuft bereits, Zustand bleibt.",
+                "requested_controller": "hysteresis",
+                "scheduled_setpoint_c": "21.00",
+                "setpoint_c": "21.00",
+                "setpoint_reason": "Zeitplan: Modus Comfort ab 00:00",
+                "solar_setback_k": null,
+                "temperature_c": "8.00",
+                "would_heat": true,
+                "zone_id": 1
+              }
+            ],
+            "overrides": [],
+            "sensor_failure_state": [],
+            "type": "cycle",
+            "zone_state": [
+              {
+                "last_regular_heat_at": "2026-01-14T06:50:00Z",
+                "last_valve_protection_at": null,
+                "measured_at": "2026-01-14T06:50:00Z",
+                "pi_awaiting_boundary_until": null,
+                "pi_integral": "0.000000",
+                "pi_last_control_armed": null,
+                "pi_last_evaluated_at": null,
+                "pi_last_reset_reason": null,
+                "pi_last_switch_at": null,
+                "pi_last_switch_heating": null,
+                "pi_setpoint_context_key": null,
+                "pi_time_balance_seconds": "0.000000",
+                "pi_window_duty": null,
+                "pi_window_started_at": null,
+                "regular_heat_history_compacted": true,
+                "sensor_status_id": 1,
+                "sensor_stuck": false,
+                "temperature_c": "8.00",
+                "updated_at": "2026-01-14T06:50:00Z",
+                "valve_protection_started_at": null,
+                "window_alarm": null,
+                "window_alarm_previous_known": null,
+                "window_open": null,
+                "window_open_by_temperature": false,
+                "window_open_since": "2026-01-14T06:10:00Z",
+                "window_temp_drop_recovered_at": null,
+                "window_temp_drop_silence_until": null,
+                "window_virtual_since": null,
+                "zone_id": 1
+              }
+            ]
+          },
+          {
+            "actuator_emergency_state": [],
+            "at": "2026-01-14T07:00:00Z",
+            "new_decisions": [
+              {
+                "controller_fallback_reason": null,
+                "decided_at": "2026-01-14T07:00:00Z",
+                "effective_controller": "hysteresis",
+                "outcome_code": "unveraendert",
+                "pi_candidate_would_heat": null,
+                "pi_error_k": null,
+                "pi_feedforward_duty": null,
+                "pi_frozen_duty": null,
+                "pi_integral_after": null,
+                "pi_integral_before": null,
+                "pi_integrator_action": null,
+                "pi_min_duration_decision": null,
+                "pi_proportional_term": null,
+                "pi_raw_duty": null,
+                "pi_reset_reason": null,
+                "pi_state_runtime_seconds": null,
+                "pi_time_balance_after_seconds": null,
+                "pi_time_balance_before_seconds": null,
+                "pi_window_started_at": null,
+                "previous_would_heat": true,
+                "reason": "Ist 8,0 °C unter Soll 21,0 °C minus Hysterese 0,30 K (Zeitplan: Modus Comfort ab 00:00) — Heizung läuft bereits, Zustand bleibt.",
+                "requested_controller": "hysteresis",
+                "scheduled_setpoint_c": "21.00",
+                "setpoint_c": "21.00",
+                "setpoint_reason": "Zeitplan: Modus Comfort ab 00:00",
+                "solar_setback_k": null,
+                "temperature_c": "8.00",
+                "would_heat": true,
+                "zone_id": 1
+              }
+            ],
+            "overrides": [],
+            "sensor_failure_state": [],
+            "type": "cycle",
+            "zone_state": [
+              {
+                "last_regular_heat_at": "2026-01-14T07:00:00Z",
+                "last_valve_protection_at": null,
+                "measured_at": "2026-01-14T06:50:00Z",
+                "pi_awaiting_boundary_until": null,
+                "pi_integral": "0.000000",
+                "pi_last_control_armed": null,
+                "pi_last_evaluated_at": null,
+                "pi_last_reset_reason": null,
+                "pi_last_switch_at": null,
+                "pi_last_switch_heating": null,
+                "pi_setpoint_context_key": null,
+                "pi_time_balance_seconds": "0.000000",
+                "pi_window_duty": null,
+                "pi_window_started_at": null,
+                "regular_heat_history_compacted": true,
+                "sensor_status_id": 1,
+                "sensor_stuck": false,
+                "temperature_c": "8.00",
+                "updated_at": "2026-01-14T07:00:00Z",
+                "valve_protection_started_at": null,
+                "window_alarm": null,
+                "window_alarm_previous_known": null,
+                "window_open": false,
+                "window_open_by_temperature": false,
+                "window_open_since": null,
+                "window_temp_drop_recovered_at": null,
+                "window_temp_drop_silence_until": null,
+                "window_virtual_since": null,
+                "zone_id": 1
+              }
+            ]
+          },
+          {
+            "actuator_emergency_state": [],
+            "at": "2026-01-14T07:01:00Z",
+            "new_decisions": [
+              {
+                "controller_fallback_reason": null,
+                "decided_at": "2026-01-14T07:01:00Z",
+                "effective_controller": "hysteresis",
+                "outcome_code": "unveraendert",
+                "pi_candidate_would_heat": null,
+                "pi_error_k": null,
+                "pi_feedforward_duty": null,
+                "pi_frozen_duty": null,
+                "pi_integral_after": null,
+                "pi_integral_before": null,
+                "pi_integrator_action": null,
+                "pi_min_duration_decision": null,
+                "pi_proportional_term": null,
+                "pi_raw_duty": null,
+                "pi_reset_reason": null,
+                "pi_state_runtime_seconds": null,
+                "pi_time_balance_after_seconds": null,
+                "pi_time_balance_before_seconds": null,
+                "pi_window_started_at": null,
+                "previous_would_heat": true,
+                "reason": "Ist 8,0 °C unter Soll 21,0 °C minus Hysterese 0,30 K (Zeitplan: Modus Comfort ab 00:00) — Heizung läuft bereits, Zustand bleibt.",
+                "requested_controller": "hysteresis",
+                "scheduled_setpoint_c": "21.00",
+                "setpoint_c": "21.00",
+                "setpoint_reason": "Zeitplan: Modus Comfort ab 00:00",
+                "solar_setback_k": null,
+                "temperature_c": "8.00",
+                "would_heat": true,
+                "zone_id": 1
+              }
+            ],
+            "overrides": [],
+            "sensor_failure_state": [],
+            "type": "cycle",
+            "zone_state": [
+              {
+                "last_regular_heat_at": "2026-01-14T07:01:00Z",
+                "last_valve_protection_at": null,
+                "measured_at": "2026-01-14T06:50:00Z",
+                "pi_awaiting_boundary_until": null,
+                "pi_integral": "0.000000",
+                "pi_last_control_armed": null,
+                "pi_last_evaluated_at": null,
+                "pi_last_reset_reason": null,
+                "pi_last_switch_at": null,
+                "pi_last_switch_heating": null,
+                "pi_setpoint_context_key": null,
+                "pi_time_balance_seconds": "0.000000",
+                "pi_window_duty": null,
+                "pi_window_started_at": null,
+                "regular_heat_history_compacted": true,
+                "sensor_status_id": 1,
+                "sensor_stuck": false,
+                "temperature_c": "8.00",
+                "updated_at": "2026-01-14T07:01:00Z",
+                "valve_protection_started_at": null,
+                "window_alarm": null,
+                "window_alarm_previous_known": null,
+                "window_open": false,
+                "window_open_by_temperature": false,
+                "window_open_since": null,
+                "window_temp_drop_recovered_at": null,
+                "window_temp_drop_silence_until": null,
+                "window_virtual_since": null,
+                "zone_id": 1
+              }
+            ]
+          },
+          {
+            "actuator_emergency_state": [],
+            "at": "2026-01-14T07:10:00Z",
+            "new_decisions": [
+              {
+                "controller_fallback_reason": null,
+                "decided_at": "2026-01-14T07:10:00Z",
+                "effective_controller": "hysteresis",
+                "outcome_code": "unveraendert",
+                "pi_candidate_would_heat": null,
+                "pi_error_k": null,
+                "pi_feedforward_duty": null,
+                "pi_frozen_duty": null,
+                "pi_integral_after": null,
+                "pi_integral_before": null,
+                "pi_integrator_action": null,
+                "pi_min_duration_decision": null,
+                "pi_proportional_term": null,
+                "pi_raw_duty": null,
+                "pi_reset_reason": null,
+                "pi_state_runtime_seconds": null,
+                "pi_time_balance_after_seconds": null,
+                "pi_time_balance_before_seconds": null,
+                "pi_window_started_at": null,
+                "previous_would_heat": true,
+                "reason": "Ist 8,0 °C unter Soll 21,0 °C minus Hysterese 0,30 K (Zeitplan: Modus Comfort ab 00:00) — Heizung läuft bereits, Zustand bleibt.",
+                "requested_controller": "hysteresis",
+                "scheduled_setpoint_c": "21.00",
+                "setpoint_c": "21.00",
+                "setpoint_reason": "Zeitplan: Modus Comfort ab 00:00",
+                "solar_setback_k": null,
+                "temperature_c": "8.00",
+                "would_heat": true,
+                "zone_id": 1
+              }
+            ],
+            "overrides": [],
+            "sensor_failure_state": [],
+            "type": "cycle",
+            "zone_state": [
+              {
+                "last_regular_heat_at": "2026-01-14T07:10:00Z",
+                "last_valve_protection_at": null,
+                "measured_at": "2026-01-14T06:50:00Z",
+                "pi_awaiting_boundary_until": null,
+                "pi_integral": "0.000000",
+                "pi_last_control_armed": null,
+                "pi_last_evaluated_at": null,
+                "pi_last_reset_reason": null,
+                "pi_last_switch_at": null,
+                "pi_last_switch_heating": null,
+                "pi_setpoint_context_key": null,
+                "pi_time_balance_seconds": "0.000000",
+                "pi_window_duty": null,
+                "pi_window_started_at": null,
+                "regular_heat_history_compacted": true,
+                "sensor_status_id": 1,
+                "sensor_stuck": false,
+                "temperature_c": "8.00",
+                "updated_at": "2026-01-14T07:10:00Z",
+                "valve_protection_started_at": null,
+                "window_alarm": null,
+                "window_alarm_previous_known": null,
+                "window_open": false,
+                "window_open_by_temperature": false,
+                "window_open_since": null,
+                "window_temp_drop_recovered_at": null,
+                "window_temp_drop_silence_until": null,
+                "window_virtual_since": null,
+                "zone_id": 1
+              }
+            ]
+          }
+        ]
+      },
+      "input": {
+        "events": [
+          {
+            "at": "2026-01-14T06:00:00Z",
+            "payload": "{\"contact\": true}",
+            "topic": "zigbee2mqtt/window-a",
+            "type": "mqtt"
+          },
+          {
+            "at": "2026-01-14T06:00:00Z",
+            "payload": "{\"temperature\": 19.0}",
+            "topic": "zigbee2mqtt/sensor-a",
+            "type": "mqtt"
+          },
+          {
+            "at": "2026-01-14T06:00:00Z",
+            "type": "cycle"
+          },
+          {
+            "at": "2026-01-14T06:10:00Z",
+            "payload": "{\"contact\": false}",
+            "topic": "zigbee2mqtt/window-a",
+            "type": "mqtt"
+          },
+          {
+            "at": "2026-01-14T06:10:00Z",
+            "type": "cycle"
+          },
+          {
+            "at": "2026-01-14T06:20:00Z",
+            "payload": "{\"temperature\": 9.0}",
+            "topic": "zigbee2mqtt/sensor-a",
+            "type": "mqtt"
+          },
+          {
+            "at": "2026-01-14T06:20:00Z",
+            "type": "cycle"
+          },
+          {
+            "at": "2026-01-14T06:30:00Z",
+            "payload": "{\"temperature\": 6.0}",
+            "topic": "zigbee2mqtt/sensor-a",
+            "type": "mqtt"
+          },
+          {
+            "at": "2026-01-14T06:30:00Z",
+            "type": "cycle"
+          },
+          {
+            "at": "2026-01-14T06:40:00Z",
+            "payload": "{\"temperature\": 7.2}",
+            "topic": "zigbee2mqtt/sensor-a",
+            "type": "mqtt"
+          },
+          {
+            "at": "2026-01-14T06:40:00Z",
+            "type": "cycle"
+          },
+          {
+            "at": "2026-01-14T06:50:00Z",
+            "payload": "{\"temperature\": 8.0}",
+            "topic": "zigbee2mqtt/sensor-a",
+            "type": "mqtt"
+          },
+          {
+            "at": "2026-01-14T06:50:00Z",
+            "type": "cycle"
+          },
+          {
+            "at": "2026-01-14T07:00:00Z",
+            "payload": "{\"contact\": true}",
+            "topic": "zigbee2mqtt/window-a",
+            "type": "mqtt"
+          },
+          {
+            "at": "2026-01-14T07:00:00Z",
+            "type": "cycle"
+          },
+          {
+            "at": "2026-01-14T07:01:00Z",
+            "type": "cycle"
+          },
+          {
+            "at": "2026-01-14T07:10:00Z",
+            "type": "cycle"
+          }
+        ],
+        "setup": {
+          "base_topic": "zigbee2mqtt",
+          "devices": {
+            "actuator": "valve-a",
+            "temperature_sensor": "sensor-a",
+            "window_contact": "window-a"
+          },
+          "hysteresis_k": "0.30",
+          "min_on_seconds": 300,
+          "schedule": [
+            {
+              "iso_weekday": 1,
+              "local_minute": 0,
+              "mode": "comfort"
+            },
+            {
+              "iso_weekday": 2,
+              "local_minute": 0,
+              "mode": "comfort"
+            },
+            {
+              "iso_weekday": 3,
+              "local_minute": 0,
+              "mode": "comfort"
+            },
+            {
+              "iso_weekday": 4,
+              "local_minute": 0,
+              "mode": "comfort"
+            },
+            {
+              "iso_weekday": 5,
+              "local_minute": 0,
+              "mode": "comfort"
+            },
+            {
+              "iso_weekday": 6,
+              "local_minute": 0,
+              "mode": "comfort"
+            },
+            {
+              "iso_weekday": 7,
+              "local_minute": 0,
+              "mode": "comfort"
+            }
+          ],
+          "setpoints_c": {
+            "comfort": "21.0",
+            "frost": "7.0",
+            "night": "17.0"
+          },
+          "start": "2026-01-14T06:00:00Z",
+          "timezone": "Europe/Berlin",
+          "zone": "living"
+        }
+      },
+      "name": "frost_open_window"
+    }
+  ],
+  "contract": "scenarios/frost_open_window",
+  "source": [
+    "thermoctl/services/ingest.py",
+    "thermoctl/services/shadow_run.py"
+  ]
+}

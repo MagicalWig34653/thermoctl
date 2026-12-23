@@ -1,0 +1,1099 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": "checking whether the agent is running: runtime unreachable",
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 1,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": false,
+          "start_errors": null,
+          "status_error": "runtime unreachable",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "status_error"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [
+          "sha256:new"
+        ],
+        "status_calls": 1,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": false,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:new",
+          "since": 1700000000
+        }
+      },
+      "name": "stopped_desired_equals_proven_starts"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 1,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:new",
+          "since": 1700000000
+        }
+      },
+      "name": "running_desired_equals_proven_nothing"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 1,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:foreign",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "running_other_digest_left_alone"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 1,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "running_unknown_digest_left_alone"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": "starting digest \"sha256:new\": no such image",
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [
+          "sha256:new"
+        ],
+        "status_calls": 1,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": false,
+          "start_errors": {
+            "sha256:new": "no such image"
+          },
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "start_failure_not_rolled_back"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 30,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 6,
+        "started": [
+          "sha256:new"
+        ],
+        "status_calls": 8,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 30,
+            "content": "timestamp=1700000030\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": false,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "stopped_swap_becomes_healthy_after_30s"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 2,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1700000000\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "healthy_immediately"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 600,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 120,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 122,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_timeout_no_file"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 600,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 120,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 122,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1700000000\ndigest=sha256:old\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_wrong_digest_times_out"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 600,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 120,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 122,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1699999999\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_older_than_since_times_out"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 600,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 120,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 122,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "digest=sha256:new\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_incomplete_no_timestamp"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 600,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 120,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 122,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1700000000\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_incomplete_no_digest"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 600,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 120,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 122,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": ""
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_empty_file"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 600,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 120,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 122,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1700000000\ndigest=sha256:new\nversion=0.4.0\ngarbage\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_broken_line"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 60,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 12,
+        "started": [],
+        "status_calls": 14,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp="
+          },
+          {
+            "at_seconds": 60,
+            "content": "timestamp=1700000060\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_incomplete_then_complete"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 600,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 120,
+        "started": [],
+        "status_calls": 122,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 600,
+            "content": "timestamp=1700000600\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_arrives_at_deadline"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 600,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 120,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 122,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 605,
+            "content": "timestamp=1700000605\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "health_arrives_after_deadline"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 0,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 2,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: the container restarted three times in a row\n"
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 3,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "three_restarts_immediately"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 0,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 2,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: the container restarted three times in a row\n"
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1700000000\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 3,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "three_restarts_beat_healthy_report"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 2,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1700000000\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 2,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "two_restarts_healthy"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 20,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 4,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 6,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: the container restarted three times in a row\n"
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 3,
+          "restarts_from_seconds": 20,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "three_restarts_after_20s"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 5,
+        "error": "checking restart count: daemon gone",
+        "outcome": "ok",
+        "sleeps": 1,
+        "started": [],
+        "status_calls": 3,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "daemon gone",
+          "status_error_on_call": 3
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "status_error_while_waiting"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 0,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 2,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1699999399
+        }
+      },
+      "name": "resumed_past_deadline_rolls_back"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 10,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 2,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 4,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1699999410
+        }
+      },
+      "name": "resumed_waits_only_remainder"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 2,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1700000000\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1699997000
+        }
+      },
+      "name": "resumed_past_deadline_fresh_report_stays"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 2,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1699999880\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1699999300
+        }
+      },
+      "name": "report_age_120s_is_fresh"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 0,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 2,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1699999879\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1699999300
+        }
+      },
+      "name": "report_age_121s_is_stale"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "ok",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 2,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [
+          {
+            "at_seconds": 0,
+            "content": "timestamp=1700003600\ndigest=sha256:new\nversion=0.4.0\n"
+          }
+        ],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "report_from_future_counts"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": null,
+        "outcome": "rolled_back",
+        "sleeps": 0,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 2,
+        "stderr": "thermoctl-watchdog: rolled back to sha256:old: no health report for the new digest within the deadline\n"
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 0
+        }
+      },
+      "name": "since_zero_without_report"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": "no proven digest present -- sign of a faulty delivery, see docs/specification.md section 22.5",
+        "outcome": "rolled_back",
+        "sleeps": 0,
+        "started": [],
+        "status_calls": 2,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 0,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": null,
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "",
+          "since": 1699999399
+        }
+      },
+      "name": "empty_proven_reports_error"
+    },
+    {
+      "expected": {
+        "elapsed_seconds": 0,
+        "error": "rolling back to \"sha256:old\": tag failed",
+        "outcome": "rolled_back",
+        "sleeps": 0,
+        "started": [
+          "sha256:old"
+        ],
+        "status_calls": 2,
+        "stderr": ""
+      },
+      "input": {
+        "health_writes": [],
+        "now_unix": 1700000000,
+        "runtime": {
+          "digest": "sha256:new",
+          "restarts": 3,
+          "restarts_from_seconds": 0,
+          "running": true,
+          "start_errors": {
+            "sha256:old": "tag failed"
+          },
+          "status_error": "",
+          "status_error_on_call": 0
+        },
+        "state": {
+          "desired": "sha256:new",
+          "proven": "sha256:old",
+          "since": 1700000000
+        }
+      },
+      "name": "rollback_start_failure"
+    }
+  ],
+  "contract": "watchdog/reconcile",
+  "source": [
+    "thermoctl-fleet/watchdog/watch.go"
+  ]
+}

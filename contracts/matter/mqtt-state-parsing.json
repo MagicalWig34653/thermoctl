@@ -1,0 +1,507 @@
+{
+  "cases": [
+    {
+      "expected": 0,
+      "input": {
+        "key": "operating_mode",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "off"
+      },
+      "name": "operating_mode \"off\""
+    },
+    {
+      "expected": 4,
+      "input": {
+        "key": "operating_mode",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "manual"
+      },
+      "name": "operating_mode \"manual\""
+    },
+    {
+      "expected": 4,
+      "input": {
+        "key": "operating_mode",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "auto"
+      },
+      "name": "operating_mode \"auto\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "operating_mode",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "heat"
+      },
+      "name": "operating_mode \"heat\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "operating_mode",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "OFF"
+      },
+      "name": "operating_mode \"OFF\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "operating_mode",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": ""
+      },
+      "name": "operating_mode \"\""
+    },
+    {
+      "expected": true,
+      "input": {
+        "key": "would_heat",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "true"
+      },
+      "name": "would_heat \"true\""
+    },
+    {
+      "expected": false,
+      "input": {
+        "key": "would_heat",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "false"
+      },
+      "name": "would_heat \"false\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "would_heat",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "True"
+      },
+      "name": "would_heat \"True\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "would_heat",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "1"
+      },
+      "name": "would_heat \"1\""
+    },
+    {
+      "expected": true,
+      "input": {
+        "key": "override_active",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "true"
+      },
+      "name": "override_active \"true\""
+    },
+    {
+      "expected": false,
+      "input": {
+        "key": "override_active",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "false"
+      },
+      "name": "override_active \"false\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "override_active",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "on"
+      },
+      "name": "override_active \"on\""
+    },
+    {
+      "expected": 2100,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "21"
+      },
+      "name": "current_temperature \"21\""
+    },
+    {
+      "expected": 2130,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "21.3"
+      },
+      "name": "current_temperature \"21.3\""
+    },
+    {
+      "expected": 2135,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "21.35"
+      },
+      "name": "current_temperature \"21.35\""
+    },
+    {
+      "expected": -505,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "-5.05"
+      },
+      "name": "current_temperature \"-5.05\""
+    },
+    {
+      "expected": -27315,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "-273.15"
+      },
+      "name": "current_temperature \"-273.15\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "-273.16"
+      },
+      "name": "current_temperature \"-273.16\""
+    },
+    {
+      "expected": 32767,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "327.67"
+      },
+      "name": "current_temperature \"327.67\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "327.68"
+      },
+      "name": "current_temperature \"327.68\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "21.355"
+      },
+      "name": "current_temperature \"21.355\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "1e1"
+      },
+      "name": "current_temperature \"1e1\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": " 21"
+      },
+      "name": "current_temperature \" 21\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "21,5"
+      },
+      "name": "current_temperature \"21,5\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "nan"
+      },
+      "name": "current_temperature \"nan\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "current_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "1111111111111111111111111"
+      },
+      "name": "current_temperature \"1111111111111111111111111\""
+    },
+    {
+      "expected": 800,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "8"
+      },
+      "name": "outdoor_temperature \"8\""
+    },
+    {
+      "expected": 840,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "8.4"
+      },
+      "name": "outdoor_temperature \"8.4\""
+    },
+    {
+      "expected": -524,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "-5.235"
+      },
+      "name": "outdoor_temperature \"-5.235\""
+    },
+    {
+      "expected": -523,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "-5.225"
+      },
+      "name": "outdoor_temperature \"-5.225\""
+    },
+    {
+      "expected": 841,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "8.405"
+      },
+      "name": "outdoor_temperature \"8.405\""
+    },
+    {
+      "expected": -27315,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "-273.150"
+      },
+      "name": "outdoor_temperature \"-273.150\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "-273.151"
+      },
+      "name": "outdoor_temperature \"-273.151\""
+    },
+    {
+      "expected": 32767,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "327.670"
+      },
+      "name": "outdoor_temperature \"327.670\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "327.671"
+      },
+      "name": "outdoor_temperature \"327.671\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "outdoor_temperature",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "8.4000"
+      },
+      "name": "outdoor_temperature \"8.4000\""
+    },
+    {
+      "expected": 520,
+      "input": {
+        "key": "setpoint",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "5.2"
+      },
+      "name": "setpoint \"5.2\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "setpoint",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "5.1"
+      },
+      "name": "setpoint \"5.1\""
+    },
+    {
+      "expected": 2100,
+      "input": {
+        "key": "setpoint",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "21"
+      },
+      "name": "setpoint \"21\""
+    },
+    {
+      "expected": 2100,
+      "input": {
+        "key": "setpoint",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "21.0"
+      },
+      "name": "setpoint \"21.0\""
+    },
+    {
+      "expected": 3010,
+      "input": {
+        "key": "setpoint",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "30.1"
+      },
+      "name": "setpoint \"30.1\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "setpoint",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "30.2"
+      },
+      "name": "setpoint \"30.2\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "setpoint",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "21.25"
+      },
+      "name": "setpoint \"21.25\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "setpoint",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "100"
+      },
+      "name": "setpoint \"100\""
+    },
+    {
+      "expected": null,
+      "input": {
+        "key": "setpoint",
+        "maxSetpoint": 3010,
+        "minSetpoint": 520,
+        "payload": "off"
+      },
+      "name": "setpoint \"off\""
+    },
+    {
+      "expected": {
+        "reachable": true,
+        "setpoint": 2100
+      },
+      "input": {
+        "ageMs": 1000,
+        "maxAgeMs": 300000,
+        "operating_mode": "auto",
+        "setpoint": "21.0"
+      },
+      "name": "zone state fresh"
+    },
+    {
+      "expected": {
+        "reachable": true,
+        "setpoint": 2100
+      },
+      "input": {
+        "ageMs": 299000,
+        "maxAgeMs": 300000,
+        "operating_mode": "auto",
+        "setpoint": "21.0"
+      },
+      "name": "zone state just below max age"
+    },
+    {
+      "expected": {
+        "reachable": false,
+        "setpoint": null
+      },
+      "input": {
+        "ageMs": 301000,
+        "maxAgeMs": 300000,
+        "operating_mode": "auto",
+        "setpoint": "21.0"
+      },
+      "name": "zone state expired"
+    }
+  ],
+  "contract": "matter/mqtt-state-parsing",
+  "source": [
+    "matter-bridge/bridge.mjs"
+  ]
+}

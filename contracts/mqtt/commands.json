@@ -1,0 +1,364 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "setpoint",
+          "mode_id": null,
+          "number": null,
+          "operating_mode": null,
+          "parameter": null,
+          "temperature": "21.5",
+          "zone_id": 1
+        }
+      },
+      "input": {
+        "payload": "21.5",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/setpoint"
+      },
+      "name": "command_00"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "setpoint",
+          "mode_id": null,
+          "number": null,
+          "operating_mode": null,
+          "parameter": null,
+          "temperature": "21.5",
+          "zone_id": 1
+        }
+      },
+      "input": {
+        "payload": " 21,5 ",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/setpoint"
+      },
+      "name": "command_01"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "error": "Keine Temperatur: 'warm'"
+      },
+      "input": {
+        "payload": "warm",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/setpoint"
+      },
+      "name": "command_02"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "error": "Keine Temperatur: ''"
+      },
+      "input": {
+        "payload": "",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/setpoint"
+      },
+      "name": "command_03"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "error": "Die Befehlsart 'setpoint' kennt keinen Unterschluessel"
+      },
+      "input": {
+        "payload": "21",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/setpoint/3"
+      },
+      "name": "command_04"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "temporary_setpoint",
+          "mode_id": null,
+          "number": null,
+          "operating_mode": null,
+          "parameter": null,
+          "temperature": "19",
+          "zone_id": 2
+        }
+      },
+      "input": {
+        "payload": "19",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/2/command/temporary_setpoint"
+      },
+      "name": "command_05"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "operating_mode",
+          "mode_id": null,
+          "number": null,
+          "operating_mode": "auto",
+          "parameter": null,
+          "temperature": null,
+          "zone_id": 1
+        }
+      },
+      "input": {
+        "payload": "auto",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/operating_mode"
+      },
+      "name": "command_06"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "operating_mode",
+          "mode_id": null,
+          "number": null,
+          "operating_mode": "manual",
+          "parameter": null,
+          "temperature": null,
+          "zone_id": 1
+        }
+      },
+      "input": {
+        "payload": "manual",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/operating_mode"
+      },
+      "name": "command_07"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "operating_mode",
+          "mode_id": null,
+          "number": null,
+          "operating_mode": "off",
+          "parameter": null,
+          "temperature": null,
+          "zone_id": 1
+        }
+      },
+      "input": {
+        "payload": "off",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/operating_mode"
+      },
+      "name": "command_08"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "error": "Unbekannte Betriebsart: 'heat'"
+      },
+      "input": {
+        "payload": "heat",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/operating_mode"
+      },
+      "name": "command_09"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "boost",
+          "mode_id": null,
+          "number": null,
+          "operating_mode": null,
+          "parameter": null,
+          "temperature": null,
+          "zone_id": 1
+        }
+      },
+      "input": {
+        "payload": "PRESS",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/boost"
+      },
+      "name": "command_10"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "cancel_override",
+          "mode_id": null,
+          "number": null,
+          "operating_mode": null,
+          "parameter": null,
+          "temperature": null,
+          "zone_id": 1
+        }
+      },
+      "input": {
+        "payload": "",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/cancel_override"
+      },
+      "name": "command_11"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "mode",
+          "mode_id": 3,
+          "number": null,
+          "operating_mode": null,
+          "parameter": null,
+          "temperature": "18.0",
+          "zone_id": 1
+        }
+      },
+      "input": {
+        "payload": "18.0",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/mode/3"
+      },
+      "name": "command_12"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "error": "Keine gueltige Moduskennung: '0'"
+      },
+      "input": {
+        "payload": "18.0",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/mode/0"
+      },
+      "name": "command_13"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "error": "Keine gueltige Moduskennung: None"
+      },
+      "input": {
+        "payload": "18.0",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/mode"
+      },
+      "name": "command_14"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "command": {
+          "kind": "parameter",
+          "mode_id": null,
+          "number": "0.4",
+          "operating_mode": null,
+          "parameter": "hysteresis_k",
+          "temperature": null,
+          "zone_id": 1
+        }
+      },
+      "input": {
+        "payload": "0.4",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/parameter/hysteresis_k"
+      },
+      "name": "command_15"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "error": "Kein gueltiger Parametername: 'Bad'"
+      },
+      "input": {
+        "payload": "1",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/parameter/Bad"
+      },
+      "name": "command_16"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "error": "Kein gueltiger Parametername: None"
+      },
+      "input": {
+        "payload": "1",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/parameter"
+      },
+      "name": "command_17"
+    },
+    {
+      "expected": {
+        "addressed_to_us": false,
+        "error": "Keine gueltige Zonenkennung: 0"
+      },
+      "input": {
+        "payload": "21",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/0/command/setpoint"
+      },
+      "name": "command_18"
+    },
+    {
+      "expected": {
+        "addressed_to_us": false,
+        "error": "Kein Befehls-Topic dieses Dienstes: thermoctl/zones/x/command/setpoint"
+      },
+      "input": {
+        "payload": "21",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/x/command/setpoint"
+      },
+      "name": "command_19"
+    },
+    {
+      "expected": {
+        "addressed_to_us": false,
+        "error": "Kein Befehls-Topic dieses Dienstes: other/zones/1/command/setpoint"
+      },
+      "input": {
+        "payload": "21",
+        "prefix": "thermoctl",
+        "topic": "other/zones/1/command/setpoint"
+      },
+      "name": "command_20"
+    },
+    {
+      "expected": {
+        "addressed_to_us": true,
+        "error": "Unbekannte Befehlsart: 'unknown'"
+      },
+      "input": {
+        "payload": "1",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/command/unknown"
+      },
+      "name": "command_21"
+    },
+    {
+      "expected": {
+        "addressed_to_us": false,
+        "error": "Kein Befehls-Topic dieses Dienstes: thermoctl/zones/1/state"
+      },
+      "input": {
+        "payload": "1",
+        "prefix": "thermoctl",
+        "topic": "thermoctl/zones/1/state"
+      },
+      "name": "command_22"
+    }
+  ],
+  "contract": "mqtt/commands",
+  "source": [
+    "thermoctl/integrations/mqtt/commands.py"
+  ]
+}

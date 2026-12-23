@@ -1,0 +1,220 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "kind": "command",
+        "value": {
+          "command": "report_now",
+          "expires_at": "2026-01-01T12:00:00Z",
+          "id": "cmd-1",
+          "lines": null,
+          "protocol_version": 1
+        }
+      },
+      "input": {
+        "data": "{\"id\": \"cmd-1\", \"command\": \"report_now\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"protocol_version\": 1}",
+        "event": "message"
+      },
+      "name": "valid"
+    },
+    {
+      "expected": {
+        "kind": "command",
+        "value": {
+          "command": "fetch_logs",
+          "expires_at": "2026-01-01T12:00:00Z",
+          "id": "cmd-1",
+          "lines": 500,
+          "protocol_version": 1
+        }
+      },
+      "input": {
+        "data": "{\"id\": \"cmd-1\", \"command\": \"fetch_logs\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"protocol_version\": 1, \"lines\": 500}",
+        "event": "message"
+      },
+      "name": "valid_fetch_logs"
+    },
+    {
+      "expected": {
+        "kind": "command",
+        "value": {
+          "command": "report_now",
+          "expires_at": "2026-01-01T12:00:00Z",
+          "id": "cmd-1",
+          "lines": null,
+          "protocol_version": 1
+        }
+      },
+      "input": {
+        "data": "{\"id\": \"cmd-1\", \"command\": \"report_now\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"protocol_version\": 1, \"extra\": 1}",
+        "event": "message"
+      },
+      "name": "extra_field_ignored"
+    },
+    {
+      "expected": {
+        "id": "cmd-1",
+        "kind": "rejected"
+      },
+      "input": {
+        "data": "{\"id\": \"cmd-1\", \"command\": \"fetch_logs\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"protocol_version\": 1, \"lines\": 0}",
+        "event": "message"
+      },
+      "name": "lines_zero"
+    },
+    {
+      "expected": {
+        "id": "cmd-1",
+        "kind": "rejected"
+      },
+      "input": {
+        "data": "{\"id\": \"cmd-1\", \"command\": \"fetch_logs\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"protocol_version\": 1, \"lines\": 501}",
+        "event": "message"
+      },
+      "name": "lines_too_many"
+    },
+    {
+      "expected": {
+        "id": "cmd-1",
+        "kind": "rejected"
+      },
+      "input": {
+        "data": "{\"id\": \"cmd-1\", \"command\": \"factory_reset\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"protocol_version\": 1}",
+        "event": "message"
+      },
+      "name": "unknown_command"
+    },
+    {
+      "expected": {
+        "id": "cmd-1",
+        "kind": "rejected"
+      },
+      "input": {
+        "data": "{\"id\": \"cmd-1\", \"command\": \"report_now\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"protocol_version\": 18}",
+        "event": "message"
+      },
+      "name": "newer_protocol_version"
+    },
+    {
+      "expected": {
+        "id": "cmd-1",
+        "kind": "rejected"
+      },
+      "input": {
+        "data": "{\"id\": \"cmd-1\", \"command\": \"report_now\", \"expires_at\": \"2026-01-01T12:00:00Z\"}",
+        "event": "message"
+      },
+      "name": "missing_protocol_version"
+    },
+    {
+      "expected": {
+        "id": "",
+        "kind": "rejected"
+      },
+      "input": {
+        "data": "{\"id\": \"\", \"command\": \"report_now\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"protocol_version\": 1}",
+        "event": "message"
+      },
+      "name": "empty_id"
+    },
+    {
+      "expected": {
+        "id": null,
+        "kind": "rejected"
+      },
+      "input": {
+        "data": "{",
+        "event": "message"
+      },
+      "name": "not_json"
+    },
+    {
+      "expected": {
+        "kind": "desired_state",
+        "value": {
+          "desired_state": {
+            "revision": 3,
+            "services": {
+              "agent": {
+                "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "image": "registry.example/image",
+                "version": "1.0.0"
+              },
+              "mosquitto": {
+                "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "image": "registry.example/image",
+                "version": "1.0.0"
+              },
+              "thermoctl": {
+                "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "image": "registry.example/image",
+                "version": "1.0.0"
+              },
+              "zigbee2mqtt": {
+                "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "image": "registry.example/image",
+                "version": "1.0.0"
+              }
+            },
+            "window": {
+              "from_": "02:00:00",
+              "not_below_outdoor_temp_c": 5.0,
+              "until": "04:00:00"
+            },
+            "z2m_external": null
+          },
+          "pilot_mode": false
+        }
+      },
+      "input": {
+        "data": "{\"desired_state\": {\"revision\": 3, \"services\": {\"thermoctl\": {\"image\": \"registry.example/image\", \"version\": \"1.0.0\", \"digest\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}, \"zigbee2mqtt\": {\"image\": \"registry.example/image\", \"version\": \"1.0.0\", \"digest\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}, \"mosquitto\": {\"image\": \"registry.example/image\", \"version\": \"1.0.0\", \"digest\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}, \"agent\": {\"image\": \"registry.example/image\", \"version\": \"1.0.0\", \"digest\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}, \"window\": {\"from_\": \"02:00:00\", \"until\": \"04:00:00\", \"not_below_outdoor_temp_c\": 5.0}, \"z2m_external\": null}, \"pilot_mode\": false}",
+        "event": "desired_state"
+      },
+      "name": "desired_state_valid"
+    },
+    {
+      "expected": {
+        "kind": "ignored"
+      },
+      "input": {
+        "data": "{\"pilot_mode\": true}",
+        "event": "desired_state"
+      },
+      "name": "desired_state_incomplete"
+    },
+    {
+      "expected": {
+        "kind": "maintenance",
+        "value": {
+          "command": null,
+          "expires_at": "2026-01-01T12:00:00Z",
+          "grant": null,
+          "lines": null,
+          "output": null,
+          "request_id": "11111111111111111111111111111111",
+          "revoke_grant_id": "22222222222222222222222222222222",
+          "tool": null
+        }
+      },
+      "input": {
+        "data": "{\"request_id\": \"11111111111111111111111111111111\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"tool\": null, \"grant\": null, \"lines\": null, \"revoke_grant_id\": \"22222222222222222222222222222222\", \"command\": null, \"output\": null}",
+        "event": "maintenance"
+      },
+      "name": "maintenance_revocation"
+    },
+    {
+      "expected": {
+        "kind": "ignored"
+      },
+      "input": {
+        "data": "{\"request_id\": \"11111111111111111111111111111111\", \"expires_at\": \"2026-01-01T12:00:00Z\", \"tool\": null, \"grant\": null, \"lines\": null, \"revoke_grant_id\": \"22222222222222222222222222222222\", \"command\": null, \"output\": null, \"extra\": 1}",
+        "event": "maintenance"
+      },
+      "name": "maintenance_extra_field"
+    }
+  ],
+  "contract": "fleet/agent_event_parsing",
+  "source": [
+    "thermoctl-fleet/agent/commands_channel.py"
+  ]
+}

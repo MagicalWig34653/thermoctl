@@ -1,0 +1,387 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "events": [],
+        "wire": []
+      },
+      "input": {
+        "after_sequence": 0,
+        "desired_state": null,
+        "epoch": "abc123",
+        "maintenance": [],
+        "pilot_mode": false,
+        "queued": []
+      },
+      "name": "nothing_pending"
+    },
+    {
+      "expected": {
+        "events": [
+          {
+            "data": "{\"id\":\"cmd-1\",\"command\":\"report_now\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}",
+            "event": "message",
+            "id": "abc123.1",
+            "retry": 5000
+          },
+          {
+            "data": "{\"id\":\"cmd-2\",\"command\":\"fetch_logs\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":50,\"protocol_version\":1}",
+            "event": "message",
+            "id": "abc123.2",
+            "retry": 5000
+          },
+          {
+            "data": "{\"id\":\"cmd-3\",\"command\":\"backup_now\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}",
+            "event": "message",
+            "id": "abc123.3",
+            "retry": 5000
+          },
+          {
+            "data": "{\"id\":\"cmd-4\",\"command\":\"agent_restart\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}",
+            "event": "message",
+            "id": "abc123.4",
+            "retry": 5000
+          },
+          {
+            "data": "{\"id\":\"cmd-5\",\"command\":\"diagnostic_bundle\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}",
+            "event": "message",
+            "id": "abc123.5",
+            "retry": 5000
+          }
+        ],
+        "wire": [
+          "id: abc123.1\r\nevent: message\r\ndata: {\"id\":\"cmd-1\",\"command\":\"report_now\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}\r\nretry: 5000\r\n\r\n",
+          "id: abc123.2\r\nevent: message\r\ndata: {\"id\":\"cmd-2\",\"command\":\"fetch_logs\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":50,\"protocol_version\":1}\r\nretry: 5000\r\n\r\n",
+          "id: abc123.3\r\nevent: message\r\ndata: {\"id\":\"cmd-3\",\"command\":\"backup_now\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}\r\nretry: 5000\r\n\r\n",
+          "id: abc123.4\r\nevent: message\r\ndata: {\"id\":\"cmd-4\",\"command\":\"agent_restart\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}\r\nretry: 5000\r\n\r\n",
+          "id: abc123.5\r\nevent: message\r\ndata: {\"id\":\"cmd-5\",\"command\":\"diagnostic_bundle\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}\r\nretry: 5000\r\n\r\n"
+        ]
+      },
+      "input": {
+        "after_sequence": 0,
+        "desired_state": null,
+        "epoch": "abc123",
+        "maintenance": [],
+        "pilot_mode": false,
+        "queued": [
+          {
+            "command": {
+              "command": "report_now",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-1",
+              "lines": null,
+              "protocol_version": 1
+            },
+            "sequence": 1
+          },
+          {
+            "command": {
+              "command": "fetch_logs",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-2",
+              "lines": 50,
+              "protocol_version": 1
+            },
+            "sequence": 2
+          },
+          {
+            "command": {
+              "command": "backup_now",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-3",
+              "lines": null,
+              "protocol_version": 1
+            },
+            "sequence": 3
+          },
+          {
+            "command": {
+              "command": "agent_restart",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-4",
+              "lines": null,
+              "protocol_version": 1
+            },
+            "sequence": 4
+          },
+          {
+            "command": {
+              "command": "diagnostic_bundle",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-5",
+              "lines": null,
+              "protocol_version": 1
+            },
+            "sequence": 5
+          }
+        ]
+      },
+      "name": "every_command_type"
+    },
+    {
+      "expected": {
+        "events": [
+          {
+            "data": "{\"id\":\"cmd-4\",\"command\":\"agent_restart\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}",
+            "event": "message",
+            "id": "abc123.4",
+            "retry": 5000
+          },
+          {
+            "data": "{\"id\":\"cmd-5\",\"command\":\"diagnostic_bundle\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}",
+            "event": "message",
+            "id": "abc123.5",
+            "retry": 5000
+          }
+        ],
+        "wire": [
+          "id: abc123.4\r\nevent: message\r\ndata: {\"id\":\"cmd-4\",\"command\":\"agent_restart\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}\r\nretry: 5000\r\n\r\n",
+          "id: abc123.5\r\nevent: message\r\ndata: {\"id\":\"cmd-5\",\"command\":\"diagnostic_bundle\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}\r\nretry: 5000\r\n\r\n"
+        ]
+      },
+      "input": {
+        "after_sequence": 3,
+        "desired_state": null,
+        "epoch": "abc123",
+        "maintenance": [],
+        "pilot_mode": false,
+        "queued": [
+          {
+            "command": {
+              "command": "report_now",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-1",
+              "lines": null,
+              "protocol_version": 1
+            },
+            "sequence": 1
+          },
+          {
+            "command": {
+              "command": "fetch_logs",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-2",
+              "lines": 50,
+              "protocol_version": 1
+            },
+            "sequence": 2
+          },
+          {
+            "command": {
+              "command": "backup_now",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-3",
+              "lines": null,
+              "protocol_version": 1
+            },
+            "sequence": 3
+          },
+          {
+            "command": {
+              "command": "agent_restart",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-4",
+              "lines": null,
+              "protocol_version": 1
+            },
+            "sequence": 4
+          },
+          {
+            "command": {
+              "command": "diagnostic_bundle",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-5",
+              "lines": null,
+              "protocol_version": 1
+            },
+            "sequence": 5
+          }
+        ]
+      },
+      "name": "resume_after_sequence_3"
+    },
+    {
+      "expected": {
+        "events": [
+          {
+            "data": "{\"desired_state\":{\"revision\":3,\"services\":{\"thermoctl\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"zigbee2mqtt\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"mosquitto\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"agent\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}},\"window\":{\"from_\":\"02:00:00\",\"until\":\"04:00:00\",\"not_below_outdoor_temp_c\":5.0},\"z2m_external\":null},\"pilot_mode\":true}",
+            "event": "desired_state",
+            "id": "abc123.7",
+            "retry": 5000
+          }
+        ],
+        "wire": [
+          "id: abc123.7\r\nevent: desired_state\r\ndata: {\"desired_state\":{\"revision\":3,\"services\":{\"thermoctl\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"zigbee2mqtt\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"mosquitto\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"agent\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}},\"window\":{\"from_\":\"02:00:00\",\"until\":\"04:00:00\",\"not_below_outdoor_temp_c\":5.0},\"z2m_external\":null},\"pilot_mode\":true}\r\nretry: 5000\r\n\r\n"
+        ]
+      },
+      "input": {
+        "after_sequence": 7,
+        "desired_state": {
+          "revision": 3,
+          "services": {
+            "agent": {
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "image": "registry.example/image",
+              "version": "1.0.0"
+            },
+            "mosquitto": {
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "image": "registry.example/image",
+              "version": "1.0.0"
+            },
+            "thermoctl": {
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "image": "registry.example/image",
+              "version": "1.0.0"
+            },
+            "zigbee2mqtt": {
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "image": "registry.example/image",
+              "version": "1.0.0"
+            }
+          },
+          "window": {
+            "from_": "02:00:00",
+            "not_below_outdoor_temp_c": 5.0,
+            "until": "04:00:00"
+          },
+          "z2m_external": null
+        },
+        "epoch": "abc123",
+        "maintenance": [],
+        "pilot_mode": true,
+        "queued": []
+      },
+      "name": "desired_state_pilot"
+    },
+    {
+      "expected": {
+        "events": [
+          {
+            "data": "{\"request_id\":\"11111111111111111111111111111111\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"tool\":null,\"grant\":null,\"lines\":null,\"revoke_grant_id\":\"22222222222222222222222222222222\",\"command\":null,\"output\":null}",
+            "event": "maintenance",
+            "id": "abc123.0",
+            "retry": 5000
+          }
+        ],
+        "wire": [
+          "id: abc123.0\r\nevent: maintenance\r\ndata: {\"request_id\":\"11111111111111111111111111111111\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"tool\":null,\"grant\":null,\"lines\":null,\"revoke_grant_id\":\"22222222222222222222222222222222\",\"command\":null,\"output\":null}\r\nretry: 5000\r\n\r\n"
+        ]
+      },
+      "input": {
+        "after_sequence": 0,
+        "desired_state": null,
+        "epoch": "abc123",
+        "maintenance": [
+          {
+            "command": null,
+            "expires_at": "2026-01-01T12:00:00Z",
+            "grant": null,
+            "lines": null,
+            "output": null,
+            "request_id": "11111111111111111111111111111111",
+            "revoke_grant_id": "22222222222222222222222222222222",
+            "tool": null
+          }
+        ],
+        "pilot_mode": false,
+        "queued": []
+      },
+      "name": "maintenance_revocation"
+    },
+    {
+      "expected": {
+        "events": [
+          {
+            "data": "{\"desired_state\":{\"revision\":3,\"services\":{\"thermoctl\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"zigbee2mqtt\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"mosquitto\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"agent\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}},\"window\":{\"from_\":\"02:00:00\",\"until\":\"04:00:00\",\"not_below_outdoor_temp_c\":5.0},\"z2m_external\":null},\"pilot_mode\":false}",
+            "event": "desired_state",
+            "id": "abc123.0",
+            "retry": 5000
+          },
+          {
+            "data": "{\"request_id\":\"11111111111111111111111111111111\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"tool\":null,\"grant\":null,\"lines\":null,\"revoke_grant_id\":\"22222222222222222222222222222222\",\"command\":null,\"output\":null}",
+            "event": "maintenance",
+            "id": "abc123.0",
+            "retry": 5000
+          },
+          {
+            "data": "{\"id\":\"cmd-1\",\"command\":\"report_now\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}",
+            "event": "message",
+            "id": "abc123.1",
+            "retry": 5000
+          }
+        ],
+        "wire": [
+          "id: abc123.0\r\nevent: desired_state\r\ndata: {\"desired_state\":{\"revision\":3,\"services\":{\"thermoctl\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"zigbee2mqtt\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"mosquitto\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"agent\":{\"image\":\"registry.example/image\",\"version\":\"1.0.0\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}},\"window\":{\"from_\":\"02:00:00\",\"until\":\"04:00:00\",\"not_below_outdoor_temp_c\":5.0},\"z2m_external\":null},\"pilot_mode\":false}\r\nretry: 5000\r\n\r\n",
+          "id: abc123.0\r\nevent: maintenance\r\ndata: {\"request_id\":\"11111111111111111111111111111111\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"tool\":null,\"grant\":null,\"lines\":null,\"revoke_grant_id\":\"22222222222222222222222222222222\",\"command\":null,\"output\":null}\r\nretry: 5000\r\n\r\n",
+          "id: abc123.1\r\nevent: message\r\ndata: {\"id\":\"cmd-1\",\"command\":\"report_now\",\"expires_at\":\"2026-01-01T12:00:00Z\",\"lines\":null,\"protocol_version\":1}\r\nretry: 5000\r\n\r\n"
+        ]
+      },
+      "input": {
+        "after_sequence": 0,
+        "desired_state": {
+          "revision": 3,
+          "services": {
+            "agent": {
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "image": "registry.example/image",
+              "version": "1.0.0"
+            },
+            "mosquitto": {
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "image": "registry.example/image",
+              "version": "1.0.0"
+            },
+            "thermoctl": {
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "image": "registry.example/image",
+              "version": "1.0.0"
+            },
+            "zigbee2mqtt": {
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "image": "registry.example/image",
+              "version": "1.0.0"
+            }
+          },
+          "window": {
+            "from_": "02:00:00",
+            "not_below_outdoor_temp_c": 5.0,
+            "until": "04:00:00"
+          },
+          "z2m_external": null
+        },
+        "epoch": "abc123",
+        "maintenance": [
+          {
+            "command": null,
+            "expires_at": "2026-01-01T12:00:00Z",
+            "grant": null,
+            "lines": null,
+            "output": null,
+            "request_id": "11111111111111111111111111111111",
+            "revoke_grant_id": "22222222222222222222222222222222",
+            "tool": null
+          }
+        ],
+        "pilot_mode": false,
+        "queued": [
+          {
+            "command": {
+              "command": "report_now",
+              "expires_at": "2026-01-01T12:00:00Z",
+              "id": "cmd-1",
+              "lines": null,
+              "protocol_version": 1
+            },
+            "sequence": 1
+          }
+        ]
+      },
+      "name": "order_desired_maintenance_command"
+    }
+  ],
+  "contract": "fleet/command_stream",
+  "source": [
+    "thermoctl-fleet/fleet/app.py"
+  ]
+}

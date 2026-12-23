@@ -1,0 +1,130 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "handled": [
+          "status"
+        ],
+        "response": "{\"ok\":true,\"command\":\"status\"}\n"
+      },
+      "input": {
+        "chunks": [
+          "status\n"
+        ],
+        "clientEnds": false
+      },
+      "name": "line is passed to the handler"
+    },
+    {
+      "expected": {
+        "handled": [
+          "status"
+        ],
+        "response": "{\"ok\":true,\"command\":\"status\"}\n"
+      },
+      "input": {
+        "chunks": [
+          "sta",
+          "tus\n"
+        ],
+        "clientEnds": false
+      },
+      "name": "split line"
+    },
+    {
+      "expected": {
+        "handled": [
+          "status"
+        ],
+        "response": "{\"ok\":true,\"command\":\"status\"}\n"
+      },
+      "input": {
+        "chunks": [
+          "status\nreset-pairing\n"
+        ],
+        "clientEnds": false
+      },
+      "name": "only the first line counts"
+    },
+    {
+      "expected": {
+        "handled": [],
+        "response": "{\"ok\":false,\"error\":\"unknown_command\"}\n"
+      },
+      "input": {
+        "chunks": [
+          "status"
+        ],
+        "clientEnds": true
+      },
+      "name": "end without newline"
+    },
+    {
+      "expected": {
+        "handled": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "response": "{\"ok\":true,\"command\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}\n"
+      },
+      "input": {
+        "chunks": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+        ],
+        "clientEnds": false
+      },
+      "name": "line of 64 bytes"
+    },
+    {
+      "expected": {
+        "handled": [],
+        "response": "{\"ok\":false,\"error\":\"unknown_command\"}\n"
+      },
+      "input": {
+        "chunks": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+        ],
+        "clientEnds": false
+      },
+      "name": "line of 65 bytes"
+    },
+    {
+      "expected": {
+        "handled": [],
+        "response": "{\"ok\":false,\"error\":\"unknown_command\"}\n"
+      },
+      "input": {
+        "chunks": [
+          "status"
+        ],
+        "clientEnds": false
+      },
+      "name": "no newline, timeout after 2 s"
+    },
+    {
+      "expected": {
+        "handled": [
+          "fail"
+        ],
+        "response": "{\"ok\":false,\"error\":\"control_failed\"}\n"
+      },
+      "input": {
+        "chunks": [
+          "fail\n"
+        ],
+        "clientEnds": false
+      },
+      "name": "handler throws"
+    },
+    {
+      "expected": {
+        "mode": "700"
+      },
+      "input": null,
+      "name": "socket permissions"
+    }
+  ],
+  "contract": "matter/control-socket",
+  "source": [
+    "matter-bridge/control.mjs"
+  ]
+}

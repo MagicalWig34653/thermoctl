@@ -1,0 +1,669 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "ok": {
+          "logLevel": "info",
+          "matterPort": 5540,
+          "maxAgeMs": 300000,
+          "maxSetpoint": 3500,
+          "minSetpoint": -2000,
+          "mqttUrl": "mqtt://broker.example",
+          "storageDir": "/data/matter",
+          "topicPrefix": "thermoctl",
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "defaults"
+    },
+    {
+      "expected": {
+        "ok": {
+          "logLevel": "debug",
+          "matterPort": 5599,
+          "maxAgeMs": 60000,
+          "maxSetpoint": 3010,
+          "minSetpoint": 520,
+          "mqttPassword": "example-password",
+          "mqttUrl": "mqtts://broker.example:8883",
+          "mqttUsername": "example-user",
+          "runtime": "addon",
+          "storageDir": "/data/matter",
+          "topicPrefix": "home/heating",
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_LOG_LEVEL": "debug",
+          "MATTER_BRIDGE_MATTER_PORT": "5599",
+          "MATTER_BRIDGE_MAX_AGE_SECONDS": "60",
+          "MATTER_BRIDGE_MAX_SETPOINT": "30.1",
+          "MATTER_BRIDGE_MIN_SETPOINT": "5.2",
+          "MATTER_BRIDGE_MQTT_PASSWORD": "example-password",
+          "MATTER_BRIDGE_MQTT_URL": "mqtts://broker.example:8883",
+          "MATTER_BRIDGE_MQTT_USERNAME": "example-user",
+          "MATTER_BRIDGE_RUNTIME": "addon",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_TOPIC_PREFIX": "/home/heating/",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "all fields"
+    },
+    {
+      "expected": {
+        "error": "Konfiguration mqttUrl (MATTER_BRIDGE_MQTT_URL) erwartet eine MQTT-URL"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MQTT_URL = \"\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration mqttUrl (MATTER_BRIDGE_MQTT_URL) erwartet mqtt:// oder mqtts:// mit Host und optionalem Port. Zugangsdaten haben eigene Felder"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "http://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MQTT_URL = \"http://broker.example\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration mqttUrl (MATTER_BRIDGE_MQTT_URL) erwartet mqtt:// oder mqtts:// mit Host und optionalem Port. Zugangsdaten haben eigene Felder"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://user@broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MQTT_URL = \"mqtt://user@broker.example\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration mqttUrl (MATTER_BRIDGE_MQTT_URL) erwartet mqtt:// oder mqtts:// mit Host und optionalem Port. Zugangsdaten haben eigene Felder"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example/path",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MQTT_URL = \"mqtt://broker.example/path\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration mqttUrl (MATTER_BRIDGE_MQTT_URL) erwartet mqtt:// oder mqtts:// mit Host und optionalem Port. Zugangsdaten haben eigene Felder"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example:0",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MQTT_URL = \"mqtt://broker.example:0\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration mqttUrl (MATTER_BRIDGE_MQTT_URL) erwartet mqtt:// oder mqtts:// mit Host und optionalem Port. Zugangsdaten haben eigene Felder"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example?x=1",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MQTT_URL = \"mqtt://broker.example?x=1\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration topicPrefix (MATTER_BRIDGE_TOPIC_PREFIX) erwartet ein gültiges MQTT-Präfix ohne Wildcards"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_TOPIC_PREFIX": "",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "TOPIC_PREFIX = \"\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration topicPrefix (MATTER_BRIDGE_TOPIC_PREFIX) erwartet ein gültiges MQTT-Präfix ohne Wildcards"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_TOPIC_PREFIX": "/",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "TOPIC_PREFIX = \"/\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration topicPrefix (MATTER_BRIDGE_TOPIC_PREFIX) erwartet ein gültiges MQTT-Präfix ohne Wildcards"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_TOPIC_PREFIX": "a//b",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "TOPIC_PREFIX = \"a//b\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration topicPrefix (MATTER_BRIDGE_TOPIC_PREFIX) erwartet ein gültiges MQTT-Präfix ohne Wildcards"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_TOPIC_PREFIX": "$SYS",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "TOPIC_PREFIX = \"$SYS\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration topicPrefix (MATTER_BRIDGE_TOPIC_PREFIX) erwartet ein gültiges MQTT-Präfix ohne Wildcards"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_TOPIC_PREFIX": "a/+",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "TOPIC_PREFIX = \"a/+\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration topicPrefix (MATTER_BRIDGE_TOPIC_PREFIX) erwartet ein gültiges MQTT-Präfix ohne Wildcards"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_TOPIC_PREFIX": "a/#",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "TOPIC_PREFIX = \"a/#\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration topicPrefix (MATTER_BRIDGE_TOPIC_PREFIX) erwartet ein gültiges MQTT-Präfix ohne Wildcards"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_TOPIC_PREFIX": "a b",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "TOPIC_PREFIX = \"a b\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration storageDir (MATTER_BRIDGE_STORAGE_DIR) erwartet einen Verzeichnispfad"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": " ",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "STORAGE_DIR = \" \""
+    },
+    {
+      "expected": {
+        "error": "ZONES enthält ungültiges JSON"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "not json"
+        }
+      },
+      "name": "ZONES = \"not json\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration zones (MATTER_BRIDGE_ZONES) erwartet eine Liste mit 1 bis 65533 Zonen"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[]"
+        }
+      },
+      "name": "ZONES = \"[]\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration zones (MATTER_BRIDGE_ZONES) erwartet eine Liste mit 1 bis 65533 Zonen"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "{}"
+        }
+      },
+      "name": "ZONES = \"{}\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration zones (MATTER_BRIDGE_ZONES) erwartet je Zone eine eindeutige positive Integer-ID und einen Namen mit 1 bis 32 UTF-8-Bytes"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":0,\"name\":\"A\"}]"
+        }
+      },
+      "name": "ZONES = \"[{\\\"id\\\":0,\\\"name\\\":\\\"A\\\"}]\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration zones (MATTER_BRIDGE_ZONES) erwartet je Zone eine eindeutige positive Integer-ID und einen Namen mit 1 bis 32 UTF-8-Bytes"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1.5,\"name\":\"A\"}]"
+        }
+      },
+      "name": "ZONES = \"[{\\\"id\\\":1.5,\\\"name\\\":\\\"A\\\"}]\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration zones (MATTER_BRIDGE_ZONES) erwartet je Zone eine eindeutige positive Integer-ID und einen Namen mit 1 bis 32 UTF-8-Bytes"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\" \"}]"
+        }
+      },
+      "name": "ZONES = \"[{\\\"id\\\":1,\\\"name\\\":\\\" \\\"}]\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration zones (MATTER_BRIDGE_ZONES) erwartet je Zone eine eindeutige positive Integer-ID und einen Namen mit 1 bis 32 UTF-8-Bytes"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"A\"},{\"id\":1,\"name\":\"B\"}]"
+        }
+      },
+      "name": "ZONES = \"[{\\\"id\\\":1,\\\"name\\\":\\\"A\\\"},{\\\"id\\\":1,\\\"name\\\":\\\"B\\\"}]\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration zones (MATTER_BRIDGE_ZONES) erwartet je Zone eine eindeutige positive Integer-ID und einen Namen mit 1 bis 32 UTF-8-Bytes"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"A\",\"x\":1}]"
+        }
+      },
+      "name": "ZONES = \"[{\\\"id\\\":1,\\\"name\\\":\\\"A\\\",\\\"x\\\":1}]\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration zones (MATTER_BRIDGE_ZONES) erwartet je Zone eine eindeutige positive Integer-ID und einen Namen mit 1 bis 32 UTF-8-Bytes"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ\"}]"
+        }
+      },
+      "name": "ZONES = \"[{\\\"id\\\":1,\\\"name\\\":\\\"ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ\\\"}]\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration minSetpoint (MATTER_BRIDGE_MIN_SETPOINT) erwartet eine Zahl von -20 bis 35 im angegebenen Format"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MIN_SETPOINT": "-20.1",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MIN_SETPOINT = \"-20.1\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration minSetpoint (MATTER_BRIDGE_MIN_SETPOINT) erwartet eine Zahl von -20 bis 35 im angegebenen Format"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MIN_SETPOINT": "5.25",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MIN_SETPOINT = \"5.25\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration minSetpoint (MATTER_BRIDGE_MIN_SETPOINT) erwartet eine Zahl von -20 bis 35 im angegebenen Format"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MIN_SETPOINT": "x",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MIN_SETPOINT = \"x\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration maxSetpoint (MATTER_BRIDGE_MAX_SETPOINT) erwartet eine Zahl von -20 bis 35 im angegebenen Format"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MAX_SETPOINT": "35.1",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MAX_SETPOINT = \"35.1\""
+    },
+    {
+      "expected": {
+        "ok": {
+          "logLevel": "info",
+          "matterPort": 5540,
+          "maxAgeMs": 300000,
+          "maxSetpoint": -2000,
+          "minSetpoint": -2000,
+          "mqttUrl": "mqtt://broker.example",
+          "storageDir": "/data/matter",
+          "topicPrefix": "thermoctl",
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MAX_SETPOINT": "-20.0",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MAX_SETPOINT = \"-20.0\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration matterPort (MATTER_BRIDGE_MATTER_PORT) erwartet eine Zahl von 1 bis 65535 im angegebenen Format"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MATTER_PORT": "0",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MATTER_PORT = \"0\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration matterPort (MATTER_BRIDGE_MATTER_PORT) erwartet eine Zahl von 1 bis 65535 im angegebenen Format"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MATTER_PORT": "65536",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MATTER_PORT = \"65536\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration matterPort (MATTER_BRIDGE_MATTER_PORT) erwartet eine Zahl von 1 bis 65535 im angegebenen Format"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MATTER_PORT": "1.5",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MATTER_PORT = \"1.5\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration maxAgeSeconds (MATTER_BRIDGE_MAX_AGE_SECONDS) erwartet eine Zahl von 1 bis 86400 im angegebenen Format"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MAX_AGE_SECONDS": "0",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MAX_AGE_SECONDS = \"0\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration maxAgeSeconds (MATTER_BRIDGE_MAX_AGE_SECONDS) erwartet eine Zahl von 1 bis 86400 im angegebenen Format"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MAX_AGE_SECONDS": "86401",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "MAX_AGE_SECONDS = \"86401\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration logLevel (MATTER_BRIDGE_LOG_LEVEL) erwartet error, warn, info oder debug"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_LOG_LEVEL": "trace",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "LOG_LEVEL = \"trace\""
+    },
+    {
+      "expected": {
+        "error": "Konfiguration mqttPassword (MATTER_BRIDGE_MQTT_PASSWORD) erfordert mqttUsername"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_PASSWORD": "example-password",
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://broker.example",
+          "MATTER_BRIDGE_STORAGE_DIR": "/data/matter",
+          "MATTER_BRIDGE_ZONES": "[{\"id\":1,\"name\":\"Room A\"}]"
+        }
+      },
+      "name": "password without username"
+    },
+    {
+      "expected": {
+        "ok": {
+          "logLevel": "info",
+          "matterPort": 5550,
+          "maxAgeMs": 300000,
+          "maxSetpoint": 3500,
+          "minSetpoint": -2000,
+          "mqttUrl": "mqtt://file.example",
+          "storageDir": "/data/matter",
+          "topicPrefix": "thermoctl",
+          "zones": [
+            {
+              "id": 2,
+              "name": "Room B"
+            }
+          ]
+        }
+      },
+      "input": {
+        "env": {},
+        "file": {
+          "matterPort": 5550,
+          "mqttUrl": "mqtt://file.example",
+          "storageDir": "/data/matter",
+          "zones": [
+            {
+              "id": 2,
+              "name": "Room B"
+            }
+          ]
+        }
+      },
+      "name": "config file"
+    },
+    {
+      "expected": {
+        "ok": {
+          "logLevel": "info",
+          "matterPort": 5540,
+          "maxAgeMs": 300000,
+          "maxSetpoint": 3500,
+          "minSetpoint": -2000,
+          "mqttUrl": "mqtt://env.example",
+          "storageDir": "/data/matter",
+          "topicPrefix": "thermoctl",
+          "zones": [
+            {
+              "id": 2,
+              "name": "Room B"
+            }
+          ]
+        }
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "mqtt://env.example"
+        },
+        "file": {
+          "mqttUrl": "mqtt://file.example",
+          "storageDir": "/data/matter",
+          "zones": [
+            {
+              "id": 2,
+              "name": "Room B"
+            }
+          ]
+        }
+      },
+      "name": "environment overrides file"
+    },
+    {
+      "expected": {
+        "error": "Datei aus MATTER_BRIDGE_CONFIG erwartet ein Objekt mit bekannten Feldern"
+      },
+      "input": {
+        "env": {},
+        "file": {
+          "unknown": true
+        }
+      },
+      "name": "unknown field in file"
+    },
+    {
+      "expected": {
+        "error": "Datei aus MATTER_BRIDGE_CONFIG erwartet ein Objekt mit bekannten Feldern"
+      },
+      "input": {
+        "env": {},
+        "file": []
+      },
+      "name": "file is not an object"
+    },
+    {
+      "expected": {
+        "error": "Datei aus MATTER_BRIDGE_CONFIG kann nicht gelesen werden"
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_CONFIG": "<missing>"
+        }
+      },
+      "name": "config file missing"
+    }
+  ],
+  "contract": "matter/config",
+  "source": [
+    "matter-bridge/config.mjs"
+  ]
+}

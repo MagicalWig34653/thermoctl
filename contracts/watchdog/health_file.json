@@ -1,0 +1,164 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\nHEALTH_TIMESTAMP=1700000000\nHEALTH_DIGEST=sha256:new\nHEALTH_VERSION=0.4.0\n"
+        }
+      },
+      "input": {
+        "health_file": "timestamp=1700000000\ndigest=sha256:new\nversion=0.4.0\n",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "complete"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\nHEALTH_TIMESTAMP=1700000000\nHEALTH_DIGEST=\nHEALTH_VERSION=\n"
+        }
+      },
+      "input": {
+        "health_file": "timestamp=1700000000\n",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "timestamp_only"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\nHEALTH_TIMESTAMP=1\nHEALTH_DIGEST=\nHEALTH_VERSION=\n"
+        }
+      },
+      "input": {
+        "health_file": "timestamp=1\nextra=x\n",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "unknown_keys_ignored"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\nHEALTH_TIMESTAMP=12\nHEALTH_DIGEST=d\nHEALTH_VERSION=\n"
+        }
+      },
+      "input": {
+        "health_file": "# c\n timestamp = 12 \n digest = d \n",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "comments_and_whitespace"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: health report: 'timestamp' is missing or empty\n",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "health_file": "",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "empty_file"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: health report: 'timestamp' is missing or empty\n",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "health_file": "digest=sha256:new\nversion=1\n",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "timestamp_missing"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: health report: 'timestamp' is missing or empty\n",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "health_file": "timestamp=\n",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "timestamp_empty"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: health report: \"timestamp\" is not a Unix timestamp: strconv.ParseInt: parsing \"now\": invalid syntax\n",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "health_file": "timestamp=now\n",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "timestamp_invalid"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: health report: line without '=': \"dig\"\n",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "health_file": "timestamp=1700000000\ndig",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "truncated_line"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\nHEALTH_TIMESTAMP=1700000000\nHEALTH_DIGEST=sha2\nHEALTH_VERSION=\n"
+        }
+      },
+      "input": {
+        "health_file": "timestamp=1700000000\ndigest=sha2",
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "truncated_value"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: open <dir>/health.env: no such file or directory\n",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "health_file": null,
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "file_missing"
+    }
+  ],
+  "contract": "watchdog/health_file",
+  "source": [
+    "thermoctl-fleet/watchdog/health.go",
+    "thermoctl-fleet/watchdog/linefile.go",
+    "thermoctl-fleet/watchdog/main.go"
+  ]
+}
