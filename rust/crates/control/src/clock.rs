@@ -27,6 +27,10 @@ pub fn seconds(count: i64) -> SignedDuration {
     SignedDuration::from_secs(count)
 }
 
+pub fn to_microseconds(moment: Timestamp) -> Timestamp {
+    Timestamp::from_microsecond(moment.as_microsecond()).unwrap_or(moment)
+}
+
 /// `Decimal(str((to - from).total_seconds()))`: a whole number of seconds reads `60.0`, and that
 /// zero lives on in every product.
 pub fn decimal_seconds(from: Timestamp, to: Timestamp) -> Decimal {
