@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 argon2 = "0.6"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.22"
 getrandom = "0.4"
 hmac = "0.13"

@@ -1,0 +1,664 @@
+"""The REST interface of Python and Rust, side by side on copies of one database.
+
+Both services get the same requests; status, headers, body and every row of the database must
+agree. Run from the repository root with the Python of the development environment:
+
+    python rust/crates/api/tests/compare/run.py --serve rust/target/debug/examples/serve
+
+`--mariadb mysql+pymysql://root:...@127.0.0.1:PORT` compares on MariaDB instead of SQLite;
+the databases `rest_seed`, `rest_python` and `rest_rust` of that server are overwritten.
+"""
+
+# A test harness: fixed test secret, its own subprocesses, queries over its own table names.
+# ruff: noqa: S105, S107, S311, S603, S607, S608
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import contextlib
+import http.client
+import json
+import os
+import random
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import create_engine, inspect, text
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[4]
+SECRET = "compare-only-not-a-secret-0123456789abcdef"
+# Python writes its own clock, Rust its own: moments this close count as equal.
+TOLERANCE = timedelta(seconds=90)
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+class Server:
+    def __init__(self, command: list[str], port: int, url: str, log: Path) -> None:
+        environment = dict(
+            os.environ,
+            PYTHONPATH=str(ROOT),
+            THERMOCTL_SECRET_KEY=SECRET,
+            THERMOCTL_DATABASE_URL=url,
+        )
+        self.port = port
+        self.log = log
+        with log.open("wb") as output:
+            self.process = subprocess.Popen(
+                command, cwd=ROOT, env=environment, stdout=output, stderr=output
+            )
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=1).close()
+                return
+            except OSError:
+                if self.process.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError(f"no server: {log.read_text(errors='replace')}") from None
+                time.sleep(0.1)
+
+    def request(
+        self, method: str, path: str, body: bytes | None, headers: dict[str, str]
+    ) -> tuple[int, dict[str, str], bytes]:
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        try:
+            connection.putrequest(method, path, skip_accept_encoding=True, skip_host=True)
+            connection.putheader("Host", "compare.invalid")
+            for name, value in headers.items():
+                connection.putheader(name, value)
+            if body is not None:
+                connection.putheader("Content-Length", str(len(body)))
+            connection.endheaders(body)
+            response = connection.getresponse()
+            data = response.read()
+            found = {name.lower(): value for name, value in response.getheaders()}
+            return response.status, found, data
+        finally:
+            connection.close()
+
+    def stop(self) -> None:
+        self.process.send_signal(signal.SIGTERM)
+        try:
+            self.process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+
+
+class Databases:
+    """A seeded database and two equal copies of it."""
+
+    def __init__(self, directory: Path, mariadb: str | None) -> None:
+        self.directory = directory
+        self.mariadb = mariadb
+        self.tokens_file = directory / "tokens.json"
+        if mariadb:
+            server = create_engine(mariadb + "/mysql", isolation_level="AUTOCOMMIT")
+            with server.connect() as connection:
+                for name in ("rest_seed", "rest_python", "rest_rust"):
+                    connection.execute(text(f"DROP DATABASE IF EXISTS {name}"))
+                    connection.execute(
+                        text(f"CREATE DATABASE {name} CHARACTER SET utf8mb4")
+                    )
+            server.dispose()
+            self.seed_url = f"{mariadb}/rest_seed"
+            self.urls = (f"{mariadb}/rest_python", f"{mariadb}/rest_rust")
+        else:
+            self.seed_url = f"sqlite:///{directory}/seed.db"
+            self.urls = (f"sqlite:///{directory}/python.db", f"sqlite:///{directory}/rust.db")
+        self.seed()
+        self.tokens: dict[str, str] = json.loads(self.tokens_file.read_text())
+        self.engines = [create_engine(url) for url in self.urls]
+        inspector = inspect(self.engines[0])
+        self.tables = {
+            table: [column["name"] for column in inspector.get_columns(table)]
+            for table in inspector.get_table_names()
+        }
+
+    def seed(self) -> None:
+        environment = dict(
+            os.environ,
+            PYTHONPATH=str(ROOT),
+            THERMOCTL_SECRET_KEY=SECRET,
+            THERMOCTL_DATABASE_URL=self.seed_url,
+        )
+        for command in (
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            [sys.executable, str(HERE / "seed.py"), self.seed_url, str(self.tokens_file)],
+        ):
+            finished = subprocess.run(
+                command, cwd=ROOT, env=environment, capture_output=True, text=True
+            )
+            if finished.returncode:
+                raise RuntimeError(finished.stderr[-4000:])
+        self.reset()
+
+    def reset(self) -> None:
+        if not self.mariadb:
+            # The backup API, not a file copy: the servers keep their connections open.
+            with contextlib.closing(sqlite3.connect(self.directory / "seed.db")) as seeded:
+                for name in ("python.db", "rust.db"):
+                    with contextlib.closing(sqlite3.connect(self.directory / name)) as copy:
+                        seeded.backup(copy)
+            return
+        from sqlalchemy.engine import make_url
+
+        url = make_url(self.mariadb)
+        options = [f"-h{url.host}", f"-P{url.port}", f"-u{url.username}"]
+        environment = dict(os.environ, MYSQL_PWD=url.password or "")
+        dump = subprocess.run(
+            ["mariadb-dump", *options, "rest_seed"],
+            check=True,
+            capture_output=True,
+            env=environment,
+        ).stdout
+        for name in ("rest_python", "rest_rust"):
+            subprocess.run(["mariadb", *options, name], input=dump, check=True, env=environment)
+
+    def snapshot(self, side: int) -> dict[str, list[tuple[Any, ...]]]:
+        rows: dict[str, list[tuple[Any, ...]]] = {}
+        with self.engines[side].connect() as connection:
+            for table, columns in self.tables.items():
+                names = ", ".join(f"`{column}`" for column in columns)
+                order = ", ".join(str(index + 1) for index in range(len(columns)))
+                if "id" in columns:
+                    order = "`id`"
+                found = connection.execute(text(f"SELECT {names} FROM `{table}` ORDER BY {order}"))
+                rows[table] = [tuple(row) for row in found]
+        return rows
+
+
+def moment(value: str) -> datetime | None:
+    if len(value) < 19 or value[4:5] != "-" or value[10:11] not in ("T", " "):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def same(python: Any, rust: Any) -> bool:
+    """Equal, with moments of the two runs allowed to differ by the time between them."""
+    if type(python) is not type(rust):
+        return False
+    if isinstance(python, dict):
+        return python.keys() == rust.keys() and all(same(python[k], rust[k]) for k in python)
+    if isinstance(python, list | tuple):
+        return len(python) == len(rust) and all(map(same, python, rust, strict=True))
+    if isinstance(python, datetime):
+        return abs(python - rust) <= TOLERANCE
+    if isinstance(python, str) and python != rust:
+        left, right = moment(python), moment(rust)
+        if left is None or right is None:
+            return False
+        shape = (len(python) > 19 and python[19] == ".", python.endswith("Z"))
+        other = (len(rust) > 19 and rust[19] == ".", rust.endswith("Z"))
+        return shape[1] == other[1] and abs(left - right) <= TOLERANCE
+    return bool(python == rust)
+
+
+class Comparison:
+    def __init__(self, databases: Databases, serve: Path) -> None:
+        self.databases = databases
+        self.count = 0
+        self.statuses: dict[int, int] = {}
+        self.differences: list[str] = []
+        directory = databases.directory
+        ports = (free_port(), free_port())
+        self.python = Server(
+            [
+                sys.executable, "-m", "uvicorn", "thermoctl.app:create_app", "--factory",
+                "--port", str(ports[0]), "--log-level", "critical",
+            ],
+            ports[0],
+            databases.urls[0],
+            directory / "python.log",
+        )
+        _, _, health = self.python.request("GET", "/healthz", None, {})
+        version = json.loads(health)["version"]
+        self.rust = Server(
+            [str(serve.resolve()), str(ports[1]), version],
+            ports[1],
+            databases.urls[1],
+            directory / "rust.log",
+        )
+
+    def stop(self) -> None:
+        self.python.stop()
+        self.rust.stop()
+
+    def headers(self, token: str | None, content_type: str | None) -> dict[str, str]:
+        headers = {"X-Request-ID": "compare-1"}
+        if token is not None:
+            plain = self.databases.tokens.get(token)
+            headers["Authorization"] = f"Bearer {plain}" if plain else token
+        if content_type is not None:
+            headers["Content-Type"] = content_type
+        return headers
+
+    def send(
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        token: str | None = "admin",
+        content_type: str | None = "application/json",
+        rows: bool = True,
+    ) -> int:
+        if body is not None and not isinstance(body, bytes):
+            body = json.dumps(body).encode() if not isinstance(body, str) else body.encode()
+        headers = self.headers(token, content_type if body is not None else None)
+        answers = [
+            server.request(method, path, body, headers) for server in (self.python, self.rust)
+        ]
+        self.count += 1
+        self.statuses[answers[0][0]] = self.statuses.get(answers[0][0], 0) + 1
+        label = f"{method} {path} [{token}] {body[:300] if body else ''}"
+        problems = []
+        (status, found, data), (rust_status, rust_found, rust_data) = answers
+        if status != rust_status:
+            problems.append(f"status {status} != {rust_status}: {data[:400]} / {rust_data[:400]}")
+        for name in ("content-type", "allow", "location", "x-request-id", "www-authenticate"):
+            if found.get(name) != rust_found.get(name):
+                problems.append(f"header {name}: {found.get(name)} != {rust_found.get(name)}")
+        if status == rust_status and method != "HEAD":
+            if found.get("content-type") == "application/json":
+                if not same(json.loads(data), json.loads(rust_data)):
+                    problems.append(f"body {data[:600]} != {rust_data[:600]}")
+            elif data != rust_data:
+                problems.append(f"body {data[:200]} != {rust_data[:200]}")
+        if rows:
+            left, right = self.databases.snapshot(0), self.databases.snapshot(1)
+            for table in left:
+                if not same(left[table], right[table]):
+                    only_left = [row for row in left[table] if row not in right[table]]
+                    only_right = [row for row in right[table] if row not in left[table]]
+                    problems.append(f"table {table}: {only_left[-3:]} != {only_right[-3:]}")
+        if problems:
+            self.differences.append(label + "\n    " + "\n    ".join(problems))
+        return status
+
+    def restart_from_seed(self) -> None:
+        for engine in self.databases.engines:
+            engine.dispose()
+        self.databases.reset()
+
+
+ZONE = {"name": "neu", "display_name": "Neu", "operating_mode_id": 1}
+POINT = {"weekday": 2, "minute_of_day": 600, "mode_id": 1}
+OVERRIDE = {"temperature_c": "21.5"}
+
+
+def day(offset: int) -> str:
+    return (date.today() + timedelta(days=offset)).isoformat()
+
+
+def vacation() -> dict[str, Any]:
+    return {"start_date": day(2), "end_date": day(9), "setback_temperature_c": "15.0"}
+
+
+# Everything a field can be given that it may not expect.
+ODD: list[Any] = [
+    None, True, False, 0, 1, 2, 3, 7, 8, -1, 1439, 1440, 10**30, -(10**30), 0.5, 1.0, 1.5, 21.55,
+    -20.0, -20.1, 35.0, 35.1, 1e400, 1e-7, "", " ", "0", "1", " 1 ", "1.0", "1.5", "+2", "1_0",
+    "21", "21.5", "21.50", "21.55", "-20", "35.00", "36", "NaN", "Infinity", "1e1", "1e400",
+    "abc", "true", "yes", "off", "ä" * 3, "x" * 65, "x" * 129, "wohnen", "bad", "Bad", [], [1],
+    [1, 1], [2, 3], [99], ["a"], [None], {}, {"a": 1}, "2027-01-02", "2027-13-01",
+    "2027-02-30", "2027-01-02T00:00:00", "2027-01-02T01:00:00", 86400, 1735689600000,
+]
+
+# method, path, a good body (or None)
+ROUTES: list[tuple[str, str, Any]] = [
+    ("GET", "/api/v1/zones", None),
+    ("GET", "/api/v1/zones/{zone}", None),
+    ("POST", "/api/v1/zones", dict(ZONE, sort_order=3, solar_gain_factor="0.5",
+                                   temperature_source_device_ids=[1],
+                                   fault_notifications_enabled=False)),
+    ("PUT", "/api/v1/zones/{zone}", dict(ZONE, name="umbenannt", sort_order=2,
+                                         temperature_source_device_ids=[1, 2])),
+    ("DELETE", "/api/v1/zones/{zone}", None),
+    ("GET", "/api/v1/modes", None),
+    ("POST", "/api/v1/modes", {"code": "extra", "name": "Extra", "sort_order": 9}),
+    ("GET", "/api/v1/zones/{zone}/setpoints", None),
+    ("PUT", "/api/v1/zones/{zone}/setpoints",
+     {"setpoints": [{"mode_id": 1, "temperature_c": "21.0"},
+                    {"mode_id": 2, "temperature_c": None}]}),
+    ("GET", "/api/v1/zones/{zone}/schedule", None),
+    ("POST", "/api/v1/zones/{zone}/schedule", POINT),
+    ("DELETE", "/api/v1/zones/{zone}/schedule/{point}", None),
+    ("POST", "/api/v1/zones/{zone}/boost", None),
+    ("GET", "/api/v1/zones/{zone}/state", None),
+    ("GET", "/api/v1/me", None),
+    ("POST", "/api/v1/zones/{zone}/override", OVERRIDE),
+    ("DELETE", "/api/v1/zones/{zone}/override", None),
+    ("GET", "/api/v1/vacation", None),
+    ("POST", "/api/v1/vacation", vacation()),
+    ("DELETE", "/api/v1/vacation", None),
+    ("GET", "/healthz", None),
+]
+
+TOKENS = [
+    "admin", "other", "tenant", "scoped", "none", "nobody", "reader", "kiosk", "oauth",
+    "expired", "revoked", None, "Bearer wrong", "Basic abc", "Bearer", "",
+]
+ZONE_IDS = ["1", "2", "3", "4", "5", "99", "0", "-1", "abc", "%201", "1.0", "1.5", "1_0", "%2B1",
+            "99999999999999999999", "%C3%A4"]
+FIELD_NAMES = [
+    "name", "display_name", "operating_mode_id", "sort_order", "temperature_source_device_ids",
+    "solar_gain_factor", "fault_notifications_enabled", "code", "setpoints", "mode_id",
+    "temperature_c", "weekday", "minute_of_day", "duration_minutes", "until_next_switch",
+    "start_date", "end_date", "setback_temperature_c", "extra", "temperature_source_device_id",
+]
+RAW = [
+    b"", b" ", b"{", b"{bad", b'{"a":1,}', b"[1,]", b'{"a" 1}', b'"abc', b'"a\\x"', b'"\\u12g4"',
+    b'"a\tb"', b"{} x", b"tru", b"-", b"01", b"1.", b"[1]", b"null", b"3", b'"text"', b"NaN",
+    b'{"name": NaN}', b'"\\ud800"', b"[" * 100000, b"1" * 5000, b'"\xff"', b"\xc3\xa4",
+    b"\xef\xbb\xbf[1]", b'{"name":"a","name":2}',
+]
+CONTENT_TYPES = [
+    "application/json", None, "text/plain", "application/json; charset=utf-8",
+    "application/problem+json", "APPLICATION/JSON", "application/xml",
+]
+
+
+def path_of(template: str, zone: str, point: str) -> str:
+    return template.replace("{zone}", zone).replace("{point}", point)
+
+
+def fixed(comparison: Comparison) -> None:
+    """Every route: the good case, every caller, every field with every odd value."""
+    good = lambda template: path_of(template, "1", "1")  # noqa: E731
+    for method, template, body in ROUTES:
+        for token in TOKENS:
+            comparison.send(method, good(template), body, token)
+        comparison.restart_from_seed()
+        for zone in ZONE_IDS:
+            if "{zone}" in template:
+                comparison.send(method, path_of(template, zone, "1"), body)
+                comparison.send(method, path_of(template, zone, "1"), body, "scoped")
+        for point in ZONE_IDS:
+            if "{point}" in template:
+                comparison.send(method, path_of(template, "1", point), body)
+        comparison.restart_from_seed()
+        for other in ("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"):
+            if other != method:
+                comparison.send(other, good(template), None, rows=False)
+        comparison.send(method, good(template) + "/", body)
+        comparison.send(method, good(template) + "?x=1&zone=%C3%A4", body)
+        comparison.restart_from_seed()
+        if not isinstance(body, dict):
+            continue
+        for raw in RAW:
+            comparison.send(method, good(template), raw)
+        for content_type in CONTENT_TYPES:
+            comparison.send(method, good(template), body, content_type=content_type)
+            comparison.send(method, good(template), body, None, content_type=content_type)
+        comparison.restart_from_seed()
+        for name in [*body, "extra"]:
+            without = {key: value for key, value in body.items() if key != name}
+            comparison.send(method, good(template), without)
+            for value in ODD:
+                comparison.send(method, good(template), dict(body, **{name: value}))
+            comparison.restart_from_seed()
+        if "setpoints" in body:
+            for name in ("mode_id", "temperature_c"):
+                for value in ODD:
+                    entry = {"mode_id": 1, "temperature_c": "20.0"}
+                    entry[name] = value
+                    comparison.send(method, good(template), {"setpoints": [entry]})
+            comparison.restart_from_seed()
+    states(comparison)
+
+
+def states(comparison: Comparison) -> None:
+    """Refusals that depend on what is stored."""
+    send = comparison.send
+    comparison.restart_from_seed()
+    for zone in ("1", "2", "3", "4"):
+        send("POST", f"/api/v1/zones/{zone}/boost")
+        send("POST", f"/api/v1/zones/{zone}/override", OVERRIDE)
+        send("POST", f"/api/v1/zones/{zone}/override",
+             {"temperature_c": 19, "duration_minutes": 45})
+        send("POST", f"/api/v1/zones/{zone}/override",
+             {"temperature_c": "21.50", "until_next_switch": True, "duration_minutes": 5})
+        send("POST", f"/api/v1/zones/{zone}/override",
+             {"temperature_c": 19, "duration_minutes": 10**15})
+        send("DELETE", f"/api/v1/zones/{zone}/override")
+        send("DELETE", f"/api/v1/zones/{zone}/override")
+    send("POST", "/api/v1/zones/1/schedule", POINT)
+    send("POST", "/api/v1/zones/1/schedule", POINT)
+    send("POST", "/api/v1/zones/1/schedule", dict(POINT, mode_id=99))
+    for point in range(1, 20):
+        send("DELETE", f"/api/v1/zones/2/schedule/{point}")
+    send("POST", "/api/v1/zones/1/boost")
+    send("GET", "/api/v1/vacation")
+    send("POST", "/api/v1/vacation", vacation())
+    send("GET", "/api/v1/vacation")
+    send("POST", "/api/v1/vacation", vacation())
+    send("DELETE", "/api/v1/vacation")
+    send("DELETE", "/api/v1/vacation")
+    for start, end in ((0, 0), (-5, -1), (5, 4), (400, 500)):
+        send("POST", "/api/v1/vacation",
+             {"start_date": day(start), "end_date": day(end), "setback_temperature_c": "4"})
+        send("DELETE", "/api/v1/vacation")
+    for start, end in (("9999-12-31", "9999-12-31"), ("0001-01-01", "0001-01-02"),
+                       ("2027-03-28", "2027-03-28"), ("2027-10-31", "2027-10-31")):
+        send("POST", "/api/v1/vacation",
+             {"start_date": start, "end_date": end, "setback_temperature_c": "15.00"})
+        send("DELETE", "/api/v1/vacation")
+    for name in ("bad", "wohnen", "frei"):
+        send("POST", "/api/v1/zones", dict(ZONE, name=name))
+        send("PUT", "/api/v1/zones/1", dict(ZONE, name=name, display_name="Bad"))
+    send("POST", "/api/v1/zones", dict(ZONE, name="kaputt", operating_mode_id=99))
+    for ids in ([1], [2], [3], [4], [5], [6], [7], [8], [1, 2], [2, 1], [], None):
+        send("PUT", "/api/v1/zones/1",
+             dict(ZONE, name="bad", temperature_source_device_ids=ids))
+    for code in ("tag", " neu ", "", "x" * 33):
+        send("POST", "/api/v1/modes", {"code": code, "name": "N"})
+        send("POST", "/api/v1/modes", {"code": "c2", "name": code})
+
+
+def generated(comparison: Comparison, number: int, seed: int) -> None:
+    chance = random.Random(seed)
+    for index in range(number):
+        if index % 250 == 0:
+            comparison.restart_from_seed()
+        method, template, good = chance.choice(ROUTES)
+        zone = chance.choice(["1", "2", "3", "4", "1", "2", chance.choice(ZONE_IDS)])
+        point = str(chance.randrange(1, 40))
+        token: str | None = "admin"
+        if chance.random() < 0.2:
+            token = chance.choice(TOKENS)
+        content_type = "application/json"
+        body: Any = good
+        if isinstance(good, dict):
+            body = dict(good)
+            for _ in range(chance.choice([0, 1, 1, 1, 2, 3])):
+                what = chance.random()
+                if what < 0.15 and body:
+                    del body[chance.choice(sorted(body))]
+                elif what < 0.7 and body:
+                    body[chance.choice(sorted(body))] = chance.choice(ODD)
+                else:
+                    body[chance.choice(FIELD_NAMES)] = chance.choice(ODD)
+            if "setpoints" in body and chance.random() < 0.6:
+                body["setpoints"] = [
+                    {
+                        "mode_id": chance.choice([1, 2, 3, 4, 99, "1", None]),
+                        "temperature_c": chance.choice([*ODD, "19.5", "22.0", 18]),
+                    }
+                    for _ in range(chance.randrange(0, 4))
+                ]
+            if template.endswith("/schedule") and chance.random() < 0.6:
+                body = {
+                    "weekday": chance.randrange(1, 8),
+                    "minute_of_day": chance.choice([360, 600, 1320, chance.randrange(1440)]),
+                    "mode_id": chance.randrange(1, 4),
+                }
+            if chance.random() < 0.05:
+                body = chance.choice(RAW)
+            if chance.random() < 0.05:
+                content_type = chance.choice(CONTENT_TYPES)
+        if chance.random() < 0.03:
+            method = chance.choice(["GET", "POST", "PUT", "DELETE", "PATCH"])
+        path = path_of(template, zone, point)
+        comparison.send(method, path, body, token, content_type)
+        if len(comparison.differences) > 20:
+            return
+
+
+def concurrent_writers(comparison: Comparison) -> list[str]:
+    """Writers at once on one database: Python against Rust, and Rust against Rust."""
+    databases = comparison.databases
+    comparison.restart_from_seed()
+    ports = (free_port(), free_port())
+    shared = databases.urls[0]
+    directory = databases.directory
+    version = json.loads(comparison.python.request("GET", "/healthz", None, {})[2])["version"]
+    rust = [
+        Server(
+            [comparison.rust.process.args[0], str(port), version],  # type: ignore[index]
+            port,
+            shared,
+            directory / f"shared{port}.log",
+        )
+        for port in ports
+    ]
+    failures: list[str] = []
+    headers = comparison.headers("admin", "application/json")
+
+    def race(pair: list[Server], requests: list[tuple[str, str, Any]]) -> list[int]:
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            jobs = [
+                (server, pool.submit(
+                    server.request, method, path,
+                    None if body is None else json.dumps(body).encode(), headers,
+                ))
+                for index, (method, path, body) in enumerate(requests)
+                for server in [pair[index % 2]]
+            ]
+            statuses = []
+            for server, job in jobs:
+                status = job.result()[0]
+                # Python on SQLite answers a lost race with 409 or 500 and stores nothing;
+                # Rust takes the write lock first and must not fail at all.
+                if server is comparison.python and status in (409, 500):
+                    status = 0
+                statuses.append(status)
+            return statuses
+
+    def count(query: str) -> int:
+        with databases.engines[0].connect() as connection:
+            return int(connection.execute(text(query)).scalar_one())
+
+    try:
+        for name, pair in (
+            ("python/rust", [comparison.python, rust[0]]),
+            ("rust/rust", [rust[0], rust[1]]),
+        ):
+            for turn in range(10):
+                slot = 700 + turn + (100 if name == "rust/rust" else 0)
+                point = {"weekday": 3, "minute_of_day": slot, "mode_id": 1}
+                statuses = race(pair, [("POST", "/api/v1/zones/1/schedule", point)] * 8)
+                rows = count(
+                    "SELECT COUNT(*) FROM schedule_point WHERE zone_id = 1 AND weekday = 3 "
+                    f"AND minute_of_day = {slot}"
+                )
+                if statuses.count(201) != 1 or set(statuses) - {0, 201, 422} or rows != 1:
+                    failures.append(f"{name} schedule point {slot}: {statuses}, {rows} rows")
+
+                before = count("SELECT COUNT(*) FROM zone_override")
+                statuses = race(pair, [("POST", "/api/v1/zones/1/override", OVERRIDE)] * 6)
+                rows = count("SELECT COUNT(*) FROM zone_override") - before
+                if set(statuses) - {0, 201} or rows != statuses.count(201) or not rows:
+                    failures.append(f"{name} override: {statuses}, {rows} rows")
+                statuses = race(pair, [("DELETE", "/api/v1/zones/1/override", None)] * 6)
+                if set(statuses) - {0, 204}:
+                    failures.append(f"{name} cancel: {statuses}")
+
+                values = [f"{18 + index / 2:.1f}" for index in range(8)]
+                statuses = race(pair, [
+                    ("PUT", "/api/v1/zones/4/setpoints",
+                     {"setpoints": [{"mode_id": 1, "temperature_c": value}]})
+                    for value in values
+                ])
+                rows = count(
+                    "SELECT COUNT(*) FROM zone_setpoint "
+                    "WHERE zone_id = 4 AND setpoint_mode_id = 1"
+                )
+                with databases.engines[0].connect() as connection:
+                    stored = connection.execute(text(
+                        "SELECT temperature_c FROM zone_setpoint "
+                        "WHERE zone_id = 4 AND setpoint_mode_id = 1"
+                    )).scalar_one()
+                written = {Decimal(value) for value in values}
+                if set(statuses) - {0, 200} or rows != 1 or Decimal(str(stored)) not in written:
+                    failures.append(f"{name} setpoint: {statuses}, {rows} rows, {stored}")
+                race(pair, [
+                    ("PUT", "/api/v1/zones/4/setpoints",
+                     {"setpoints": [{"mode_id": 1, "temperature_c": None}]})
+                ] * 4)
+    finally:
+        for server in rust:
+            server.stop()
+    if failures:
+        for log in directory.glob("*.log"):
+            found = [line for line in log.read_text(errors="replace").splitlines()
+                     if line.startswith("api:")]
+            failures.extend(f"{log.name}: {line}" for line in found[:5])
+    return failures
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--serve", type=Path, required=True)
+    parser.add_argument("--mariadb")
+    parser.add_argument("--generated", type=int, default=20000)
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--quick", action="store_true", help="states, writers, 600 requests")
+    arguments = parser.parse_args()
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="rest-compare-") as directory:
+        databases = Databases(Path(directory), arguments.mariadb)
+        comparison = Comparison(databases, arguments.serve)
+        try:
+            if arguments.quick:
+                states(comparison)
+                generated(comparison, 600, arguments.seed)
+            else:
+                fixed(comparison)
+                print(f"fixed: {comparison.count} requests", flush=True)
+                generated(comparison, arguments.generated, arguments.seed)
+            compared = comparison.count
+            failures = concurrent_writers(comparison)
+        finally:
+            comparison.stop()
+    for difference in comparison.differences[:20]:
+        print(difference)
+    for failure in failures:
+        print("writers:", failure)
+    print(
+        f"{compared} requests compared, {len(comparison.differences)} differences, "
+        f"{len(failures)} failures of concurrent writers, statuses "
+        f"{dict(sorted(comparison.statuses.items()))}, {time.monotonic() - started:.0f} s"
+    )
+    return 1 if comparison.differences or failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

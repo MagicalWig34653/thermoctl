@@ -1,0 +1,23 @@
+[package]
+name = "thermoctl-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = { workspace = true }
+jiff.workspace = true
+thermoctl-auth = { path = "../auth" }
+thermoctl-control = { path = "../control" }
+thermoctl-db.workspace = true
+thermoctl-devices = { path = "../devices" }
+thermoctl-domain = { path = "../domain" }
+thermoctl-types.workspace = true
+tokio = { workspace = true }
+
+[dev-dependencies]
+thermoctl-db.workspace = true
+
+[lints]
+workspace = true
