@@ -1,0 +1,163 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "error": null,
+        "files": {
+          "brightness": "0\n",
+          "trigger": "none\n"
+        }
+      },
+      "input": {
+        "led_present": true,
+        "pattern": "off"
+      },
+      "name": "off"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {
+          "brightness": "1\n",
+          "trigger": "none\n"
+        }
+      },
+      "input": {
+        "led_present": true,
+        "pattern": "steady-on"
+      },
+      "name": "steady-on"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {
+          "brightness": "",
+          "delay_off": "500\n",
+          "delay_on": "500\n",
+          "trigger": "timer\n"
+        }
+      },
+      "input": {
+        "led_present": true,
+        "pattern": "slow-blink"
+      },
+      "name": "slow-blink"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {
+          "brightness": "",
+          "delay_off": "100\n",
+          "delay_on": "100\n",
+          "trigger": "timer\n"
+        }
+      },
+      "input": {
+        "led_present": true,
+        "pattern": "fast-blink"
+      },
+      "name": "fast-blink"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {
+          "brightness": "",
+          "delay_off": "700\n",
+          "delay_on": "100\n",
+          "trigger": "timer\n"
+        }
+      },
+      "input": {
+        "led_present": true,
+        "pattern": "two-short-blinks"
+      },
+      "name": "two-short-blinks"
+    },
+    {
+      "expected": {
+        "error": "ledsysfs: unknown pattern \"unknown\"",
+        "files": {
+          "brightness": ""
+        }
+      },
+      "input": {
+        "led_present": true,
+        "pattern": "unknown"
+      },
+      "name": "unknown"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {}
+      },
+      "input": {
+        "led_present": false,
+        "pattern": "off"
+      },
+      "name": "off_without_led"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {}
+      },
+      "input": {
+        "led_present": false,
+        "pattern": "steady-on"
+      },
+      "name": "steady-on_without_led"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {}
+      },
+      "input": {
+        "led_present": false,
+        "pattern": "slow-blink"
+      },
+      "name": "slow-blink_without_led"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {}
+      },
+      "input": {
+        "led_present": false,
+        "pattern": "fast-blink"
+      },
+      "name": "fast-blink_without_led"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {}
+      },
+      "input": {
+        "led_present": false,
+        "pattern": "two-short-blinks"
+      },
+      "name": "two-short-blinks_without_led"
+    },
+    {
+      "expected": {
+        "error": null,
+        "files": {}
+      },
+      "input": {
+        "led_present": false,
+        "pattern": "unknown"
+      },
+      "name": "unknown_without_led"
+    }
+  ],
+  "contract": "watchdog/leds_sysfs",
+  "source": [
+    "thermoctl-fleet/watchdog/internal/ledsysfs/ledsysfs.go"
+  ]
+}

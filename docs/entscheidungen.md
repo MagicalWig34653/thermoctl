@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-23 · Rust Stufe 1: Testdaten aus dem laufenden Code, Rust nur als Prüfbank (Karte E03698EF)
+
+Entscheidung: Das heutige Verhalten liegt als erzeugte JSON-Testdaten in `contracts/`; Tests in Python und Node sowie
+`tools/contracts/fleet.sh --check` schlagen bei Abweichung an. Die Go- und Fleet-Teile werden aus thermoctl-fleet an einem
+fest eingetragenen Commit erzeugt, das Fleet-Repo bleibt unverändert. `rust/` enthält nur Lader und Vergleich, noch keine
+portierte Regel; der Vergleichstest ist bis Stufe 2 mit `ignore` markiert.
+Grund: Ein Port lässt sich nur gegen aufgezeichnetes Verhalten beurteilen; von Hand geschriebene Sollwerte wären eine
+zweite Auslegung der Regeln, und ein roter Test im Lauf würde die CI blockieren.
+
 ## 2026-12-22 · Mieter-MCP von außen erst mit dem Mieter-Fernzugang (Karte C6CECDCD)
 
 Entscheidung: In thermoctl wird dafür nichts gebaut. Der Mieterzugang gilt im eigenen Netz; für außen steht in

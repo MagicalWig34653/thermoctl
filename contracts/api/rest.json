@@ -1,0 +1,825 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "rows": {
+          "zone": [
+            {
+              "display_name": "Living",
+              "fault_notifications_enabled": true,
+              "hysteresis_k": null,
+              "id": 1,
+              "min_off_seconds": null,
+              "min_on_seconds": null,
+              "name": "living",
+              "operating_mode_id": 1,
+              "pi_enabled": false,
+              "pi_feedforward_enabled": false,
+              "pi_feedforward_gain": "0.0200",
+              "pi_feedforward_smoothing_hours": 3,
+              "pi_gain_per_k": "0.25",
+              "pi_integral_separation_k": "0.00",
+              "pi_integral_time_minutes": 180,
+              "pi_min_off_seconds": 60,
+              "pi_min_on_seconds": 60,
+              "pi_pulse_guard_enabled": false,
+              "pi_surplus_decay_factor": "1.00",
+              "sensor_failure_emergency_setpoint_c": null,
+              "sensor_failure_enabled": false,
+              "sensor_failure_profile_id": null,
+              "sensor_timeout_seconds": null,
+              "solar_gain_factor": "0.00",
+              "solar_setback_max_k": null,
+              "sort_order": 0,
+              "temperature_offset_k": null,
+              "valve_protection_duration_minutes": 10,
+              "valve_protection_enabled": false,
+              "valve_protection_interval_days": 30,
+              "window_resume_delay_seconds": null,
+              "window_temp_drop_detection_enabled": false
+            },
+            {
+              "display_name": "Office",
+              "fault_notifications_enabled": true,
+              "hysteresis_k": null,
+              "id": 2,
+              "min_off_seconds": null,
+              "min_on_seconds": null,
+              "name": "office",
+              "operating_mode_id": 1,
+              "pi_enabled": false,
+              "pi_feedforward_enabled": false,
+              "pi_feedforward_gain": "0.0200",
+              "pi_feedforward_smoothing_hours": 3,
+              "pi_gain_per_k": "0.25",
+              "pi_integral_separation_k": "0.00",
+              "pi_integral_time_minutes": 180,
+              "pi_min_off_seconds": 60,
+              "pi_min_on_seconds": 60,
+              "pi_pulse_guard_enabled": false,
+              "pi_surplus_decay_factor": "1.00",
+              "sensor_failure_emergency_setpoint_c": null,
+              "sensor_failure_enabled": false,
+              "sensor_failure_profile_id": null,
+              "sensor_timeout_seconds": null,
+              "solar_gain_factor": "0.00",
+              "solar_setback_max_k": null,
+              "sort_order": 0,
+              "temperature_offset_k": null,
+              "valve_protection_duration_minutes": 10,
+              "valve_protection_enabled": false,
+              "valve_protection_interval_days": 30,
+              "window_resume_delay_seconds": null,
+              "window_temp_drop_detection_enabled": false
+            }
+          ],
+          "zone_override": [],
+          "zone_setpoint": []
+        }
+      },
+      "input": null,
+      "name": "initial_database"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": "Ungueltiges Token"
+        },
+        "changed_rows": {},
+        "status": 401
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/zones",
+        "token": "none"
+      },
+      "name": "no_token"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": "Ungueltiges Token"
+        },
+        "changed_rows": {},
+        "status": 401
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/zones",
+        "token": "invalid"
+      },
+      "name": "invalid_token"
+    },
+    {
+      "expected": {
+        "body": [
+          {
+            "display_name": "Living",
+            "fault_notifications_enabled": true,
+            "id": 1,
+            "name": "living",
+            "solar_gain_factor": "0.00"
+          },
+          {
+            "display_name": "Office",
+            "fault_notifications_enabled": true,
+            "id": 2,
+            "name": "office",
+            "solar_gain_factor": "0.00"
+          }
+        ],
+        "changed_rows": {},
+        "status": 200
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/zones",
+        "token": "admin"
+      },
+      "name": "list_zones"
+    },
+    {
+      "expected": {
+        "body": [
+          {
+            "display_name": "Living",
+            "fault_notifications_enabled": true,
+            "id": 1,
+            "name": "living",
+            "solar_gain_factor": "0.00"
+          }
+        ],
+        "changed_rows": {},
+        "status": 200
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/zones",
+        "token": "living_reader"
+      },
+      "name": "list_zones_scoped"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": "Zone nicht gefunden"
+        },
+        "changed_rows": {},
+        "status": 404
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/zones/2",
+        "token": "living_reader"
+      },
+      "name": "read_foreign_zone"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": "Zone nicht gefunden"
+        },
+        "changed_rows": {},
+        "status": 404
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/zones/99",
+        "token": "admin"
+      },
+      "name": "read_missing_zone"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": "Zonenzustand nicht gefunden"
+        },
+        "changed_rows": {},
+        "status": 404
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/zones/1/state",
+        "token": "admin"
+      },
+      "name": "zone_state_empty"
+    },
+    {
+      "expected": {
+        "body": {
+          "measured_at": "2026-01-14T06:00:00",
+          "sensor_status": "ok",
+          "sensor_stuck": false,
+          "temperature_c": "19.50",
+          "updated_at": "2026-01-14T06:00:00",
+          "window_open": null,
+          "zone_id": 2
+        },
+        "changed_rows": {},
+        "status": 200
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/zones/2/state",
+        "token": "admin"
+      },
+      "name": "zone_state"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": "Recht override.create fehlt für Zone 1"
+        },
+        "changed_rows": {},
+        "status": 403
+      },
+      "input": {
+        "body": {
+          "duration_minutes": 60,
+          "temperature_c": "22.0"
+        },
+        "method": "POST",
+        "path": "/api/v1/zones/1/override",
+        "token": "living_reader"
+      },
+      "name": "override_forbidden"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": [
+            {
+              "ctx": {
+                "le": 35.0
+              },
+              "input": "99.0",
+              "loc": [
+                "body",
+                "temperature_c"
+              ],
+              "msg": "Input should be less than or equal to 35.0",
+              "type": "less_than_equal"
+            }
+          ]
+        },
+        "changed_rows": {},
+        "status": 422
+      },
+      "input": {
+        "body": {
+          "duration_minutes": 60,
+          "temperature_c": "99.0"
+        },
+        "method": "POST",
+        "path": "/api/v1/zones/1/override",
+        "token": "admin"
+      },
+      "name": "override_invalid"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": [
+            {
+              "ctx": {
+                "decimal_places": 1
+              },
+              "input": "22.25",
+              "loc": [
+                "body",
+                "temperature_c"
+              ],
+              "msg": "Decimal input should have no more than 1 decimal place",
+              "type": "decimal_max_places"
+            }
+          ]
+        },
+        "changed_rows": {},
+        "status": 422
+      },
+      "input": {
+        "body": {
+          "temperature_c": "22.25"
+        },
+        "method": "POST",
+        "path": "/api/v1/zones/1/override",
+        "token": "admin"
+      },
+      "name": "override_two_decimals"
+    },
+    {
+      "expected": {
+        "body": {
+          "cancelled_at": null,
+          "ends_at": "2026-01-14T07:00:00",
+          "id": 1,
+          "starts_at": "2026-01-14T06:00:00",
+          "temperature_c": "22.0",
+          "zone_id": 1
+        },
+        "changed_rows": {
+          "zone_override": [
+            {
+              "absence_id": null,
+              "cancelled_at": null,
+              "created_by_token_id": 1,
+              "created_by_user_id": 1,
+              "ends_at": "2026-01-14T07:00:00Z",
+              "id": 1,
+              "setpoint_mode_id": null,
+              "source_id": 2,
+              "starts_at": "2026-01-14T06:00:00Z",
+              "temperature_c": "22.0",
+              "zone_id": 1
+            }
+          ]
+        },
+        "status": 201
+      },
+      "input": {
+        "body": {
+          "duration_minutes": 60,
+          "temperature_c": "22.0"
+        },
+        "method": "POST",
+        "path": "/api/v1/zones/1/override",
+        "token": "admin"
+      },
+      "name": "override_created"
+    },
+    {
+      "expected": {
+        "body": null,
+        "changed_rows": {
+          "zone_override": [
+            {
+              "absence_id": null,
+              "cancelled_at": "2026-01-14T06:00:00Z",
+              "created_by_token_id": 1,
+              "created_by_user_id": 1,
+              "ends_at": "2026-01-14T07:00:00Z",
+              "id": 1,
+              "setpoint_mode_id": null,
+              "source_id": 2,
+              "starts_at": "2026-01-14T06:00:00Z",
+              "temperature_c": "22.0",
+              "zone_id": 1
+            }
+          ]
+        },
+        "status": 204
+      },
+      "input": {
+        "body": null,
+        "method": "DELETE",
+        "path": "/api/v1/zones/1/override",
+        "token": "admin"
+      },
+      "name": "override_cancelled"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": "Recht setpoint.write fehlt für Zone 1"
+        },
+        "changed_rows": {},
+        "status": 403
+      },
+      "input": {
+        "body": {
+          "setpoints": []
+        },
+        "method": "PUT",
+        "path": "/api/v1/zones/1/setpoints",
+        "token": "living_reader"
+      },
+      "name": "setpoints_forbidden"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": [
+            {
+              "input": {
+                "bad": 1
+              },
+              "loc": [
+                "body",
+                "setpoints"
+              ],
+              "msg": "Field required",
+              "type": "missing"
+            }
+          ]
+        },
+        "changed_rows": {},
+        "status": 422
+      },
+      "input": {
+        "body": {
+          "bad": 1
+        },
+        "method": "PUT",
+        "path": "/api/v1/zones/1/setpoints",
+        "token": "admin"
+      },
+      "name": "setpoints_invalid_body"
+    },
+    {
+      "expected": {
+        "body": [
+          {
+            "mode_code": "comfort",
+            "mode_id": 2,
+            "mode_name": "Comfort",
+            "temperature_c": "21.0"
+          },
+          {
+            "mode_code": "frost",
+            "mode_id": 1,
+            "mode_name": "Frost",
+            "temperature_c": null
+          }
+        ],
+        "changed_rows": {
+          "zone_setpoint": [
+            {
+              "setpoint_mode_id": 2,
+              "temperature_c": "21.0",
+              "zone_id": 1
+            }
+          ]
+        },
+        "status": 200
+      },
+      "input": {
+        "body": {
+          "setpoints": [
+            {
+              "mode_id": 2,
+              "temperature_c": "21.0"
+            }
+          ]
+        },
+        "method": "PUT",
+        "path": "/api/v1/zones/1/setpoints",
+        "token": "admin"
+      },
+      "name": "setpoints_written"
+    },
+    {
+      "expected": {
+        "body": [
+          {
+            "mode_code": "comfort",
+            "mode_id": 2,
+            "mode_name": "Comfort",
+            "temperature_c": "21.0"
+          },
+          {
+            "mode_code": "frost",
+            "mode_id": 1,
+            "mode_name": "Frost",
+            "temperature_c": null
+          }
+        ],
+        "changed_rows": {},
+        "status": 200
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/zones/1/setpoints",
+        "token": "admin"
+      },
+      "name": "setpoints_read"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": "Recht zone.manage fehlt"
+        },
+        "changed_rows": {},
+        "status": 403
+      },
+      "input": {
+        "body": {
+          "display_name": "Attic",
+          "name": "attic",
+          "operating_mode_id": 1
+        },
+        "method": "POST",
+        "path": "/api/v1/zones",
+        "token": "living_reader"
+      },
+      "name": "zone_create_forbidden"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": [
+            {
+              "input": {},
+              "loc": [
+                "body",
+                "name"
+              ],
+              "msg": "Field required",
+              "type": "missing"
+            },
+            {
+              "input": {},
+              "loc": [
+                "body",
+                "display_name"
+              ],
+              "msg": "Field required",
+              "type": "missing"
+            },
+            {
+              "input": {},
+              "loc": [
+                "body",
+                "operating_mode_id"
+              ],
+              "msg": "Field required",
+              "type": "missing"
+            }
+          ]
+        },
+        "changed_rows": {},
+        "status": 422
+      },
+      "input": {
+        "body": {},
+        "method": "POST",
+        "path": "/api/v1/zones",
+        "token": "admin"
+      },
+      "name": "zone_create_invalid"
+    },
+    {
+      "expected": {
+        "body": {
+          "display_name": "Attic",
+          "fault_notifications_enabled": true,
+          "id": 3,
+          "name": "attic",
+          "solar_gain_factor": "0"
+        },
+        "changed_rows": {
+          "zone": [
+            {
+              "display_name": "Living",
+              "fault_notifications_enabled": true,
+              "hysteresis_k": null,
+              "id": 1,
+              "min_off_seconds": null,
+              "min_on_seconds": null,
+              "name": "living",
+              "operating_mode_id": 1,
+              "pi_enabled": false,
+              "pi_feedforward_enabled": false,
+              "pi_feedforward_gain": "0.0200",
+              "pi_feedforward_smoothing_hours": 3,
+              "pi_gain_per_k": "0.25",
+              "pi_integral_separation_k": "0.00",
+              "pi_integral_time_minutes": 180,
+              "pi_min_off_seconds": 60,
+              "pi_min_on_seconds": 60,
+              "pi_pulse_guard_enabled": false,
+              "pi_surplus_decay_factor": "1.00",
+              "sensor_failure_emergency_setpoint_c": null,
+              "sensor_failure_enabled": false,
+              "sensor_failure_profile_id": null,
+              "sensor_timeout_seconds": null,
+              "solar_gain_factor": "0.00",
+              "solar_setback_max_k": null,
+              "sort_order": 0,
+              "temperature_offset_k": null,
+              "valve_protection_duration_minutes": 10,
+              "valve_protection_enabled": false,
+              "valve_protection_interval_days": 30,
+              "window_resume_delay_seconds": null,
+              "window_temp_drop_detection_enabled": false
+            },
+            {
+              "display_name": "Office",
+              "fault_notifications_enabled": true,
+              "hysteresis_k": null,
+              "id": 2,
+              "min_off_seconds": null,
+              "min_on_seconds": null,
+              "name": "office",
+              "operating_mode_id": 1,
+              "pi_enabled": false,
+              "pi_feedforward_enabled": false,
+              "pi_feedforward_gain": "0.0200",
+              "pi_feedforward_smoothing_hours": 3,
+              "pi_gain_per_k": "0.25",
+              "pi_integral_separation_k": "0.00",
+              "pi_integral_time_minutes": 180,
+              "pi_min_off_seconds": 60,
+              "pi_min_on_seconds": 60,
+              "pi_pulse_guard_enabled": false,
+              "pi_surplus_decay_factor": "1.00",
+              "sensor_failure_emergency_setpoint_c": null,
+              "sensor_failure_enabled": false,
+              "sensor_failure_profile_id": null,
+              "sensor_timeout_seconds": null,
+              "solar_gain_factor": "0.00",
+              "solar_setback_max_k": null,
+              "sort_order": 0,
+              "temperature_offset_k": null,
+              "valve_protection_duration_minutes": 10,
+              "valve_protection_enabled": false,
+              "valve_protection_interval_days": 30,
+              "window_resume_delay_seconds": null,
+              "window_temp_drop_detection_enabled": false
+            },
+            {
+              "display_name": "Attic",
+              "fault_notifications_enabled": true,
+              "hysteresis_k": null,
+              "id": 3,
+              "min_off_seconds": null,
+              "min_on_seconds": null,
+              "name": "attic",
+              "operating_mode_id": 1,
+              "pi_enabled": false,
+              "pi_feedforward_enabled": false,
+              "pi_feedforward_gain": "0.0200",
+              "pi_feedforward_smoothing_hours": 3,
+              "pi_gain_per_k": "0.25",
+              "pi_integral_separation_k": "0.00",
+              "pi_integral_time_minutes": 180,
+              "pi_min_off_seconds": 60,
+              "pi_min_on_seconds": 60,
+              "pi_pulse_guard_enabled": false,
+              "pi_surplus_decay_factor": "1.00",
+              "sensor_failure_emergency_setpoint_c": null,
+              "sensor_failure_enabled": true,
+              "sensor_failure_profile_id": null,
+              "sensor_timeout_seconds": null,
+              "solar_gain_factor": "0.00",
+              "solar_setback_max_k": null,
+              "sort_order": 0,
+              "temperature_offset_k": null,
+              "valve_protection_duration_minutes": 10,
+              "valve_protection_enabled": false,
+              "valve_protection_interval_days": 30,
+              "window_resume_delay_seconds": null,
+              "window_temp_drop_detection_enabled": false
+            }
+          ]
+        },
+        "status": 201
+      },
+      "input": {
+        "body": {
+          "display_name": "Attic",
+          "name": "attic",
+          "operating_mode_id": 1
+        },
+        "method": "POST",
+        "path": "/api/v1/zones",
+        "token": "admin"
+      },
+      "name": "zone_create"
+    },
+    {
+      "expected": {
+        "body": null,
+        "changed_rows": {
+          "zone": [
+            {
+              "display_name": "Living",
+              "fault_notifications_enabled": true,
+              "hysteresis_k": null,
+              "id": 1,
+              "min_off_seconds": null,
+              "min_on_seconds": null,
+              "name": "living",
+              "operating_mode_id": 1,
+              "pi_enabled": false,
+              "pi_feedforward_enabled": false,
+              "pi_feedforward_gain": "0.0200",
+              "pi_feedforward_smoothing_hours": 3,
+              "pi_gain_per_k": "0.25",
+              "pi_integral_separation_k": "0.00",
+              "pi_integral_time_minutes": 180,
+              "pi_min_off_seconds": 60,
+              "pi_min_on_seconds": 60,
+              "pi_pulse_guard_enabled": false,
+              "pi_surplus_decay_factor": "1.00",
+              "sensor_failure_emergency_setpoint_c": null,
+              "sensor_failure_enabled": false,
+              "sensor_failure_profile_id": null,
+              "sensor_timeout_seconds": null,
+              "solar_gain_factor": "0.00",
+              "solar_setback_max_k": null,
+              "sort_order": 0,
+              "temperature_offset_k": null,
+              "valve_protection_duration_minutes": 10,
+              "valve_protection_enabled": false,
+              "valve_protection_interval_days": 30,
+              "window_resume_delay_seconds": null,
+              "window_temp_drop_detection_enabled": false
+            },
+            {
+              "display_name": "Office",
+              "fault_notifications_enabled": true,
+              "hysteresis_k": null,
+              "id": 2,
+              "min_off_seconds": null,
+              "min_on_seconds": null,
+              "name": "office",
+              "operating_mode_id": 1,
+              "pi_enabled": false,
+              "pi_feedforward_enabled": false,
+              "pi_feedforward_gain": "0.0200",
+              "pi_feedforward_smoothing_hours": 3,
+              "pi_gain_per_k": "0.25",
+              "pi_integral_separation_k": "0.00",
+              "pi_integral_time_minutes": 180,
+              "pi_min_off_seconds": 60,
+              "pi_min_on_seconds": 60,
+              "pi_pulse_guard_enabled": false,
+              "pi_surplus_decay_factor": "1.00",
+              "sensor_failure_emergency_setpoint_c": null,
+              "sensor_failure_enabled": false,
+              "sensor_failure_profile_id": null,
+              "sensor_timeout_seconds": null,
+              "solar_gain_factor": "0.00",
+              "solar_setback_max_k": null,
+              "sort_order": 0,
+              "temperature_offset_k": null,
+              "valve_protection_duration_minutes": 10,
+              "valve_protection_enabled": false,
+              "valve_protection_interval_days": 30,
+              "window_resume_delay_seconds": null,
+              "window_temp_drop_detection_enabled": false
+            }
+          ]
+        },
+        "status": 204
+      },
+      "input": {
+        "body": null,
+        "method": "DELETE",
+        "path": "/api/v1/zones/3",
+        "token": "admin"
+      },
+      "name": "zone_delete"
+    },
+    {
+      "expected": {
+        "body": {
+          "detail": "Recht token.self fehlt"
+        },
+        "changed_rows": {},
+        "status": 403
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/me",
+        "token": "living_reader"
+      },
+      "name": "me_without_right"
+    },
+    {
+      "expected": {
+        "body": {
+          "expires_at": null,
+          "id": 1,
+          "name": "admin",
+          "prefix": "<random>",
+          "user_id": 1
+        },
+        "changed_rows": {},
+        "status": 200
+      },
+      "input": {
+        "body": null,
+        "method": "GET",
+        "path": "/api/v1/me",
+        "token": "admin"
+      },
+      "name": "me"
+    }
+  ],
+  "contract": "api/rest",
+  "source": [
+    "thermoctl/api/routes.py",
+    "thermoctl/api/schemas.py"
+  ]
+}

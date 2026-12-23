@@ -1,0 +1,402 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "tag",
+            "registry.example/agent@sha256:abababababababababababababababababababababababababababababababab",
+            "thermoctl-agent:current"
+          ],
+          [
+            "docker",
+            "compose",
+            "-f",
+            "/etc/thermoctl-agent/compose.yml",
+            "up",
+            "-d",
+            "--pull",
+            "never",
+            "--force-recreate",
+            "agent"
+          ]
+        ],
+        "error": null
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "digest": "sha256:abababababababababababababababababababababababababababababababab"
+      },
+      "name": "start_valid_digest"
+    },
+    {
+      "expected": {
+        "argv": [],
+        "error": "refusing to start \"sha256:ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB\": not a plain sha256 digest"
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "digest": "sha256:ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB"
+      },
+      "name": "start_uppercase_refused"
+    },
+    {
+      "expected": {
+        "argv": [],
+        "error": "refusing to start \"sha256:abcd\": not a plain sha256 digest"
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "digest": "sha256:abcd"
+      },
+      "name": "start_short_refused"
+    },
+    {
+      "expected": {
+        "argv": [],
+        "error": "refusing to start \"--privileged\": not a plain sha256 digest"
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "digest": "--privileged"
+      },
+      "name": "start_option_like_refused"
+    },
+    {
+      "expected": {
+        "argv": [],
+        "error": "refusing to start \"\": not a plain sha256 digest"
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "digest": ""
+      },
+      "name": "start_empty_refused"
+    },
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Running}} {{.RestartCount}} {{.Image}}",
+            "thermoctl-agent"
+          ],
+          [
+            "docker",
+            "image",
+            "inspect",
+            "-f",
+            "{{range .RepoDigests}}{{.}} {{end}}",
+            "sha256:image"
+          ]
+        ],
+        "digest": "sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "error": null,
+        "restarts": 2,
+        "running": true
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "inspect_fails": false,
+        "inspect_output": "true 2 sha256:image\n",
+        "repo_digests_output": "registry.example/agent@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "name": "status_running"
+    },
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Running}} {{.RestartCount}} {{.Image}}",
+            "thermoctl-agent"
+          ]
+        ],
+        "digest": "",
+        "error": null,
+        "restarts": 0,
+        "running": false
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "inspect_fails": false,
+        "inspect_output": "false 1 sha256:image\n",
+        "repo_digests_output": "registry.example/agent@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "name": "status_stopped"
+    },
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Running}} {{.RestartCount}} {{.Image}}",
+            "thermoctl-agent"
+          ]
+        ],
+        "digest": "",
+        "error": null,
+        "restarts": 0,
+        "running": false
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "inspect_fails": false,
+        "inspect_output": "true 1\n",
+        "repo_digests_output": "registry.example/agent@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "name": "status_too_few_fields"
+    },
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Running}} {{.RestartCount}} {{.Image}}",
+            "thermoctl-agent"
+          ]
+        ],
+        "digest": "",
+        "error": null,
+        "restarts": 0,
+        "running": false
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "inspect_fails": true,
+        "inspect_output": "",
+        "repo_digests_output": "registry.example/agent@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "name": "status_inspect_fails"
+    },
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Running}} {{.RestartCount}} {{.Image}}",
+            "thermoctl-agent"
+          ],
+          [
+            "docker",
+            "image",
+            "inspect",
+            "-f",
+            "{{range .RepoDigests}}{{.}} {{end}}",
+            "sha256:image"
+          ]
+        ],
+        "digest": "sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "error": null,
+        "restarts": 0,
+        "running": true
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "inspect_fails": false,
+        "inspect_output": "true x sha256:image\n",
+        "repo_digests_output": "registry.example/agent@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "name": "status_bad_restart_count"
+    },
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Running}} {{.RestartCount}} {{.Image}}",
+            "thermoctl-agent"
+          ],
+          [
+            "docker",
+            "image",
+            "inspect",
+            "-f",
+            "{{range .RepoDigests}}{{.}} {{end}}",
+            "sha256:image"
+          ]
+        ],
+        "digest": "",
+        "error": null,
+        "restarts": 0,
+        "running": true
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "inspect_fails": false,
+        "inspect_output": "true 0 sha256:image\n",
+        "repo_digests_output": "other.example/agent@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "name": "status_foreign_repo"
+    },
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Running}} {{.RestartCount}} {{.Image}}",
+            "thermoctl-agent"
+          ],
+          [
+            "docker",
+            "image",
+            "inspect",
+            "-f",
+            "{{range .RepoDigests}}{{.}} {{end}}",
+            "sha256:image"
+          ]
+        ],
+        "digest": "",
+        "error": null,
+        "restarts": 0,
+        "running": true
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "inspect_fails": false,
+        "inspect_output": "true 0 sha256:image\n",
+        "repo_digests_output": "mirror.example/registry.example/agent@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "name": "status_repo_suffix_not_matched"
+    },
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Running}} {{.RestartCount}} {{.Image}}",
+            "thermoctl-agent"
+          ],
+          [
+            "docker",
+            "image",
+            "inspect",
+            "-f",
+            "{{range .RepoDigests}}{{.}} {{end}}",
+            "sha256:image"
+          ]
+        ],
+        "digest": "sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "error": null,
+        "restarts": 0,
+        "running": true
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "inspect_fails": false,
+        "inspect_output": "true 0 sha256:image\n",
+        "repo_digests_output": "other.example/x@sha256:abababababababababababababababababababababababababababababababab registry.example/agent@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "name": "status_second_repo_digest_matches"
+    },
+    {
+      "expected": {
+        "argv": [
+          [
+            "docker",
+            "inspect",
+            "-f",
+            "{{.State.Running}} {{.RestartCount}} {{.Image}}",
+            "thermoctl-agent"
+          ],
+          [
+            "docker",
+            "image",
+            "inspect",
+            "-f",
+            "{{range .RepoDigests}}{{.}} {{end}}",
+            "sha256:image"
+          ]
+        ],
+        "digest": "",
+        "error": null,
+        "restarts": 0,
+        "running": true
+      },
+      "input": {
+        "config": {
+          "bin": "docker",
+          "compose": "/etc/thermoctl-agent/compose.yml",
+          "repo": "registry.example/agent"
+        },
+        "inspect_fails": false,
+        "inspect_output": "true 0 sha256:image\n",
+        "repo_digests_output": ""
+      },
+      "name": "status_no_repo_digests"
+    }
+  ],
+  "contract": "watchdog/container_runtime",
+  "source": [
+    "thermoctl-fleet/watchdog/runtime.go"
+  ]
+}

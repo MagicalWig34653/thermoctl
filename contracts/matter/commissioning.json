@@ -1,0 +1,704 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "commissioned": false,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": null,
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": null,
+            "kind": null,
+            "open": false
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "status"
+      },
+      "name": "status, window closed, unpaired"
+    },
+    {
+      "expected": {
+        "calls": [
+          "enterCommissionableMode"
+        ],
+        "response": {
+          "commissioned": false,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": {
+            "manualPairingCode": "<initial manual>",
+            "qrPairingCode": "<initial qr>"
+          },
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": null,
+            "kind": "initial",
+            "open": true
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "open-window"
+      },
+      "name": "open window while unpaired"
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "commissioned": false,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": {
+            "manualPairingCode": "<initial manual>",
+            "qrPairingCode": "<initial qr>"
+          },
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": null,
+            "kind": "initial",
+            "open": true
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "close-window"
+      },
+      "name": "close window while unpaired is a no-op"
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "commissioned": true,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [
+            {
+              "index": 1,
+              "label": "Home 1",
+              "vendorId": 4937,
+              "vendorName": "Apple"
+            },
+            {
+              "index": 2,
+              "label": "Home 2",
+              "vendorId": 4996,
+              "vendorName": "Apple"
+            },
+            {
+              "index": 3,
+              "label": "Home 3",
+              "vendorId": 24582,
+              "vendorName": "Google"
+            },
+            {
+              "index": 4,
+              "label": "Home 4",
+              "vendorId": 4939,
+              "vendorName": "Home Assistant"
+            },
+            {
+              "index": 5,
+              "label": "Home 5",
+              "vendorId": 39321,
+              "vendorName": null
+            }
+          ],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": null,
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": null,
+            "kind": null,
+            "open": false
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "status",
+        "fabrics": [
+          {
+            "fabricIndex": 1,
+            "label": "Home 1",
+            "rootVendorId": 4937
+          },
+          {
+            "fabricIndex": 2,
+            "label": "Home 2",
+            "rootVendorId": 4996
+          },
+          {
+            "fabricIndex": 3,
+            "label": "Home 3",
+            "rootVendorId": 24582
+          },
+          {
+            "fabricIndex": 4,
+            "label": "Home 4",
+            "rootVendorId": 4939
+          },
+          {
+            "fabricIndex": 5,
+            "label": "Home 5",
+            "rootVendorId": 39321
+          }
+        ],
+        "windowStatus": 0
+      },
+      "name": "status with known and unknown vendors"
+    },
+    {
+      "expected": {
+        "calls": [
+          "allowEnhancedCommissioning 2345 timeoutMs 900000"
+        ],
+        "response": {
+          "commissioned": true,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [
+            {
+              "index": 1,
+              "label": "Home 1",
+              "vendorId": 4937,
+              "vendorName": "Apple"
+            }
+          ],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": {
+            "manualPairingCode": "22766914311",
+            "qrPairingCode": "MT:Y.K90IRV013V6U6VI00"
+          },
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": "2030-01-01T00:15:00.000Z",
+            "kind": "additional",
+            "open": true
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "open-window",
+        "fabrics": [
+          {
+            "fabricIndex": 1,
+            "label": "Home 1",
+            "rootVendorId": 4937
+          }
+        ]
+      },
+      "name": "open additional window"
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "commissioned": true,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [
+            {
+              "index": 1,
+              "label": "Home 1",
+              "vendorId": 4937,
+              "vendorName": "Apple"
+            }
+          ],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": {
+            "manualPairingCode": "22766914311",
+            "qrPairingCode": "MT:Y.K90IRV013V6U6VI00"
+          },
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": "2030-01-01T00:15:00.000Z",
+            "kind": "additional",
+            "open": true
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "open-window"
+      },
+      "name": "open again keeps the window"
+    },
+    {
+      "expected": {
+        "calls": [
+          "endCommissioning"
+        ],
+        "response": {
+          "commissioned": true,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [
+            {
+              "index": 1,
+              "label": "Home 1",
+              "vendorId": 4937,
+              "vendorName": "Apple"
+            }
+          ],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": null,
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": null,
+            "kind": null,
+            "open": false
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "close-window"
+      },
+      "name": "close additional window"
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "error": "open_failed",
+          "ok": false
+        }
+      },
+      "input": {
+        "command": "open-window",
+        "failsafeArmed": true
+      },
+      "name": "open while failsafe is armed"
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "commissioned": true,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [
+            {
+              "index": 1,
+              "label": "Home 1",
+              "vendorId": 4937,
+              "vendorName": "Apple"
+            }
+          ],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": {
+            "manualPairingCode": "22766914311",
+            "qrPairingCode": "MT:Y.K90IRV013V6U6VI00"
+          },
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": "2030-01-01T00:15:00.000Z",
+            "kind": "additional",
+            "open": true
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "open-window",
+        "failsafeArmed": false,
+        "windowStatus": 2
+      },
+      "name": "open while a foreign window is open"
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "error": "unknown_fabric",
+          "ok": false
+        }
+      },
+      "input": {
+        "command": "remove-fabric 9",
+        "fabrics": [
+          {
+            "fabricIndex": 1,
+            "label": "Home 1",
+            "rootVendorId": 4937
+          },
+          {
+            "fabricIndex": 2,
+            "label": "Home 2",
+            "rootVendorId": 24582
+          }
+        ],
+        "windowStatus": 0
+      },
+      "name": "remove unknown fabric"
+    },
+    {
+      "expected": {
+        "calls": [
+          "leave 2"
+        ],
+        "response": {
+          "commissioned": true,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [
+            {
+              "index": 1,
+              "label": "Home 1",
+              "vendorId": 4937,
+              "vendorName": "Apple"
+            }
+          ],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": null,
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": null,
+            "kind": null,
+            "open": false
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "remove-fabric 2"
+      },
+      "name": "remove one of two fabrics"
+    },
+    {
+      "expected": {
+        "calls": [
+          "endCommissioning",
+          "leave 1"
+        ],
+        "response": {
+          "commissioned": false,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": null,
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": null,
+            "kind": null,
+            "open": false
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "remove-fabric 1"
+      },
+      "name": "remove last fabric revokes the window first"
+    },
+    {
+      "expected": {
+        "calls": [
+          "endCommissioning",
+          "leave 1",
+          "leave 2",
+          "enterCommissionableMode"
+        ],
+        "response": {
+          "commissioned": false,
+          "entities": [
+            {
+              "function": "thermostat",
+              "name": "Room A",
+              "zoneId": 1
+            }
+          ],
+          "fabrics": [],
+          "mqttConnected": true,
+          "ok": true,
+          "online": true,
+          "pairing": {
+            "manualPairingCode": "<initial manual>",
+            "qrPairingCode": "<initial qr>"
+          },
+          "port": 5540,
+          "version": 1,
+          "window": {
+            "expiresAt": null,
+            "kind": "initial",
+            "open": true
+          },
+          "zones": [
+            {
+              "id": 1,
+              "name": "Room A"
+            }
+          ]
+        }
+      },
+      "input": {
+        "command": "reset-pairing",
+        "fabrics": [
+          {
+            "fabricIndex": 1,
+            "label": "Home 1",
+            "rootVendorId": 4937
+          },
+          {
+            "fabricIndex": 2,
+            "label": "Home 2",
+            "rootVendorId": 24582
+          }
+        ],
+        "windowStatus": 0
+      },
+      "name": "reset pairing"
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "error": "unknown_command",
+          "ok": false
+        }
+      },
+      "input": {
+        "command": "remove-fabric"
+      },
+      "name": "unknown command \"remove-fabric\""
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "error": "unknown_command",
+          "ok": false
+        }
+      },
+      "input": {
+        "command": "remove-fabric -1"
+      },
+      "name": "unknown command \"remove-fabric -1\""
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "error": "unknown_command",
+          "ok": false
+        }
+      },
+      "input": {
+        "command": "STATUS"
+      },
+      "name": "unknown command \"STATUS\""
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "error": "unknown_command",
+          "ok": false
+        }
+      },
+      "input": {
+        "command": ""
+      },
+      "name": "unknown command \"\""
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "error": "close_failed",
+          "ok": false
+        }
+      },
+      "input": {
+        "command": "close-window",
+        "fabrics": [
+          {
+            "fabricIndex": 1,
+            "label": "Home 1",
+            "rootVendorId": 4937
+          }
+        ],
+        "windowStatus": 1
+      },
+      "name": "close fails"
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "error": "reset_failed",
+          "ok": false
+        }
+      },
+      "input": {
+        "command": "reset-pairing"
+      },
+      "name": "reset fails"
+    },
+    {
+      "expected": {
+        "calls": [],
+        "response": {
+          "error": "remove_failed",
+          "ok": false
+        }
+      },
+      "input": {
+        "command": "remove-fabric 1"
+      },
+      "name": "remove fails"
+    }
+  ],
+  "contract": "matter/commissioning",
+  "source": [
+    "matter-bridge/commissioning.mjs"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "cases": [
+    {
+      "expected": "CSM7-NBFR",
+      "input": {
+        "public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      },
+      "name": "zeros"
+    },
+    {
+      "expected": "NYB1-6XGF",
+      "input": {
+        "public_key": "//////////////////////////////////////////8="
+      },
+      "name": "ones"
+    },
+    {
+      "expected": "CC6W-TAB6",
+      "input": {
+        "public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      },
+      "name": "counting"
+    }
+  ],
+  "contract": "fleet/verification_code",
+  "source": [
+    "thermoctl-fleet/protocol/registration.py"
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "delivered": [
+          {
+            "payload": "stored retained",
+            "topic": "t/retained"
+          }
+        ],
+        "events": [
+          "MQTT verbunden",
+          "reset"
+        ],
+        "wire": [
+          {
+            "connect": {
+              "clean": true,
+              "password": "example-password",
+              "username": "example-user",
+              "will": null
+            }
+          },
+          {
+            "subscribe": [
+              {
+                "qos": 1,
+                "topic": "t/plain"
+              },
+              {
+                "qos": 1,
+                "topic": "t/retained"
+              }
+            ]
+          }
+        ]
+      },
+      "input": {
+        "acceptRetained": [
+          "t/retained"
+        ],
+        "brokerRetained": {
+          "t/plain": "stored plain",
+          "t/retained": "stored retained"
+        }
+      },
+      "name": "connect: only allowlisted retained topics are delivered"
+    },
+    {
+      "expected": {
+        "delivered": [
+          {
+            "payload": "live",
+            "topic": "t/plain"
+          }
+        ],
+        "events": [],
+        "wire": []
+      },
+      "input": {
+        "payload": "live",
+        "topic": "t/plain"
+      },
+      "name": "live message"
+    },
+    {
+      "expected": {
+        "accepted": true,
+        "delivered": [],
+        "events": [],
+        "wire": [
+          {
+            "publish": {
+              "payload": "21.5",
+              "qos": 1,
+              "retain": false,
+              "topic": "t/command"
+            }
+          }
+        ]
+      },
+      "input": {
+        "payload": "21.5",
+        "topic": "t/command"
+      },
+      "name": "publish"
+    },
+    {
+      "expected": {
+        "accepted": false,
+        "delivered": [
+          {
+            "payload": "stored retained",
+            "topic": "t/retained"
+          }
+        ],
+        "events": [
+          "MQTT getrennt",
+          "reset",
+          "MQTT verbunden",
+          "reset"
+        ],
+        "wire": [
+          {
+            "connect": {
+              "clean": true,
+              "password": "example-password",
+              "username": "example-user",
+              "will": null
+            }
+          },
+          {
+            "subscribe": [
+              {
+                "qos": 1,
+                "topic": "t/plain"
+              },
+              {
+                "qos": 1,
+                "topic": "t/retained"
+              }
+            ]
+          }
+        ]
+      },
+      "input": {
+        "publishWhileDisconnected": "lost"
+      },
+      "name": "connection loss: nothing is queued, reconnect resubscribes"
+    }
+  ],
+  "contract": "matter/mqtt-connection",
+  "source": [
+    "matter-bridge/mqtt.mjs"
+  ]
+}

@@ -1,0 +1,187 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "plant": [
+          "outdoor_temperature",
+          "armed"
+        ],
+        "version": 1,
+        "zones": {
+          "1": [
+            "thermostat",
+            "window_contact",
+            "temperature",
+            "boost",
+            "sensor_fault",
+            "window_alarm"
+          ]
+        }
+      },
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{\"1\":[\"boost\",\"thermostat\",\"window_alarm\",\"sensor_fault\",\"temperature\",\"window_contact\"]},\"plant\":[\"armed\",\"outdoor_temperature\"]}"
+      },
+      "name": "full"
+    },
+    {
+      "expected": {
+        "plant": [],
+        "version": 1,
+        "zones": {}
+      },
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{},\"plant\":[]}"
+      },
+      "name": "empty"
+    },
+    {
+      "expected": {
+        "plant": [],
+        "version": 1,
+        "zones": {
+          "1": [
+            "thermostat"
+          ]
+        }
+      },
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{\"1\":[\"future\",\"thermostat\",\"armed\"]},\"plant\":[\"boost\",\"x\"]}"
+      },
+      "name": "unknown codes are dropped"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":2,\"zones\":{},\"plant\":[]}"
+      },
+      "name": "wrong version"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{},\"plant\":[],\"x\":1}"
+      },
+      "name": "extra key"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{}}"
+      },
+      "name": "missing plant"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{\"0\":[]},\"plant\":[]}"
+      },
+      "name": "zone id zero"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{\"01\":[]},\"plant\":[]}"
+      },
+      "name": "zone id leading zero"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{\"9007199254740993\":[]},\"plant\":[]}"
+      },
+      "name": "zone id unsafe"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{\"1\":[\"boost\",\"boost\"]},\"plant\":[]}"
+      },
+      "name": "duplicate code"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{\"11\":[],\"\\u0031\\u0031\":[]},\"plant\":[]}"
+      },
+      "name": "duplicate escaped key"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{},\"plant\":[false]}"
+      },
+      "name": "non string code"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "{\"version\":1,\"zones\":{},\"plant\":[\"\"]}"
+      },
+      "name": "empty code"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": "synthetic text"
+      },
+      "name": "not json"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payload": ""
+      },
+      "name": "empty payload"
+    },
+    {
+      "expected": null,
+      "input": {
+        "payloadHex": "fffe"
+      },
+      "name": "invalid UTF-8"
+    },
+    {
+      "expected": {
+        "plant": [],
+        "version": 1,
+        "zones": {}
+      },
+      "input": {
+        "paddedWithSpacesToBytes": 1048576,
+        "payload": "{\"version\":1,\"zones\":{},\"plant\":[]}"
+      },
+      "name": "payload of 1048576 bytes"
+    },
+    {
+      "expected": null,
+      "input": {
+        "paddedWithSpacesToBytes": 1048577,
+        "payload": "{\"version\":1,\"zones\":{},\"plant\":[]}"
+      },
+      "name": "payload of 1048577 bytes"
+    },
+    {
+      "expected": {
+        "normalizeNull": null,
+        "plantFunctions": [
+          "outdoor_temperature",
+          "armed"
+        ],
+        "zoneFunctions": [
+          "thermostat",
+          "window_contact",
+          "temperature",
+          "boost",
+          "sensor_fault",
+          "window_alarm"
+        ]
+      },
+      "input": null,
+      "name": "known codes"
+    }
+  ],
+  "contract": "matter/function-config",
+  "source": [
+    "matter-bridge/function-config.mjs"
+  ]
+}

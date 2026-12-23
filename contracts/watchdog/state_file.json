@@ -1,0 +1,296 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=sha256:old\nSINCE=1700000000\nESIM_PREVIOUS_PROFILE=profile-a\nESIM_DEADLINE=1700000600\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=sha256:new\nproven=sha256:old\nsince=1700000000\nesim_previous_profile=profile-a\nesim_deadline=1700000600\n"
+      },
+      "name": "complete"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=sha256:new\n"
+      },
+      "name": "desired_only"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=sha256:old\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "# comment\n\n  desired = sha256:new  \n\tproven=sha256:old\n"
+      },
+      "name": "comments_blank_lines_whitespace"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=sha256:old\nSINCE=5\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=sha256:new\r\nproven=sha256:old\r\nsince=5\r\n"
+      },
+      "name": "crlf_line_endings"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=sha256:new\nfuture_key=1\n"
+      },
+      "name": "unknown_keys_ignored"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:b\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=sha256:a\ndesired=sha256:b\n"
+      },
+      "name": "duplicate_key_last_wins"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=a=b=c\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=a=b=c\n"
+      },
+      "name": "value_contains_equals"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=sha256:new"
+      },
+      "name": "no_trailing_newline"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=sha256:new # note\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=sha256:new # note\n"
+      },
+      "name": "trailing_comment_is_part_of_value"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: state file: 'desired' is missing or empty\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": "DESIRED=sha256:new\n"
+      },
+      "name": "keys_are_case_sensitive"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: state file: 'desired' is missing or empty\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": ""
+      },
+      "name": "empty_file"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: state file: 'desired' is missing or empty\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": "proven=sha256:old\n"
+      },
+      "name": "desired_missing"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: state file: 'desired' is missing or empty\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": "desired=\n"
+      },
+      "name": "desired_empty"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: state file: line without '=': \"garbage\"\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": "desired=sha256:new\ngarbage\n"
+      },
+      "name": "line_without_equals"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: state file: \"since\" is not a Unix timestamp: strconv.ParseInt: parsing \"2026-01-01T00:00:00Z\": invalid syntax\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": "desired=d\nsince=2026-01-01T00:00:00Z\n"
+      },
+      "name": "since_not_a_number"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: state file: \"since\" is not a Unix timestamp: strconv.ParseInt: parsing \"1.5\": invalid syntax\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": "desired=d\nsince=1.5\n"
+      },
+      "name": "since_fraction"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=d\nPROVEN=\nSINCE=-1\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=d\nsince=-1\n"
+      },
+      "name": "since_negative"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=d\nPROVEN=\nSINCE=7\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=d\nsince=+7\n"
+      },
+      "name": "since_plus_sign"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: state file: \"since\" is not a Unix timestamp: strconv.ParseInt: parsing \"9223372036854775808\": value out of range\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": "desired=d\nsince=9223372036854775808\n"
+      },
+      "name": "since_overflow"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": "DESIRED=d\nPROVEN=\nSINCE=0\nESIM_PREVIOUS_PROFILE=\nESIM_DEADLINE=0\n"
+        }
+      },
+      "input": {
+        "state_file": "desired=d\nsince=\n"
+      },
+      "name": "since_empty_is_zero"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: state file: \"esim_deadline\" is not a Unix timestamp: strconv.ParseInt: parsing \"soon\": invalid syntax\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": "desired=d\nesim_deadline=soon\n"
+      },
+      "name": "esim_deadline_invalid"
+    },
+    {
+      "expected": {
+        "check_mode": {
+          "exit_code": 2,
+          "stderr": "thermoctl-watchdog: open <dir>/state.env: no such file or directory\n",
+          "stdout": ""
+        }
+      },
+      "input": {
+        "state_file": null
+      },
+      "name": "file_missing"
+    }
+  ],
+  "contract": "watchdog/state_file",
+  "source": [
+    "thermoctl-fleet/watchdog/state.go",
+    "thermoctl-fleet/watchdog/linefile.go",
+    "thermoctl-fleet/watchdog/main.go"
+  ]
+}

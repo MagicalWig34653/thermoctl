@@ -1,0 +1,1033 @@
+{
+  "cases": [
+    {
+      "expected": [
+        "thermostat:1",
+        "armed:plant"
+      ],
+      "input": [
+        [
+          "thermostat",
+          1
+        ],
+        [
+          "armed",
+          null
+        ]
+      ],
+      "name": "entity keys"
+    },
+    {
+      "expected": "d925753ce39d7fd667bf8cd9c46e4edf14c59111d12c5d5f2f7db2d6f39a9393",
+      "input": {
+        "discriminator": 1234,
+        "passcode": 12345679
+      },
+      "name": "pairing fingerprint (SHA-256 of passcode:discriminator)"
+    },
+    {
+      "expected": {
+        "entities": {
+          "armed:plant": {
+            "key": "57bccab183c561523c62b395b4883de7"
+          },
+          "boost:11": {
+            "key": "e7a819426ea1d3c601165181de36e279"
+          },
+          "boost:22": {
+            "key": "25e3fc7429ff1b80073e88b1e4262113"
+          },
+          "outdoor_temperature:plant": {
+            "key": "4774f1b783fd07bd585ecf2f99415183"
+          },
+          "sensor_fault:11": {
+            "key": "d18e3ae92206020e0d0ed95f513829f4"
+          },
+          "sensor_fault:22": {
+            "key": "13190e85898ce3299fbc7401d17a46d1"
+          },
+          "temperature:11": {
+            "key": "a07a2e2b4e7ad72218f73d3b69aef2e8"
+          },
+          "temperature:22": {
+            "key": "7bf42c1d844934aa76c0582c88c6f760"
+          },
+          "window_alarm:11": {
+            "key": "03dad7127daaf518004ce04f7fb7010d"
+          },
+          "window_alarm:22": {
+            "key": "3a1f12f86f1b282e606e69384bb4b8a1"
+          },
+          "window_contact:11": {
+            "key": "29a24e3ab8279c6fbcf8d9526abf33c1"
+          },
+          "window_contact:22": {
+            "key": "324c8c71a3c68d0de77e37fc1a19a6de"
+          }
+        },
+        "functions": null,
+        "manifest": null,
+        "serials": {
+          "armed:plant": "822919708D63FF6B43760925E7022EB2",
+          "bridge": "795670EEEFECB444AF266BEF139E92E6",
+          "thermostat:11": "3D5BA1E73D9827748CEE011558149E7B"
+        },
+        "thermostats": {
+          "11": {
+            "key": "a84344fb7b39ca252503bcec6087b33b",
+            "number": 2
+          },
+          "22": {
+            "key": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "number": 3
+          }
+        },
+        "uniqueId": "4e2ff66880fb979137726c4d25b0a078"
+      },
+      "input": {
+        "instanceKey": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "zones": [
+          11,
+          22
+        ]
+      },
+      "name": "new storage, zones 11 and 22"
+    },
+    {
+      "expected": {
+        "entities": {
+          "armed:plant": {
+            "key": "57bccab183c561523c62b395b4883de7"
+          },
+          "boost:11": {
+            "key": "e7a819426ea1d3c601165181de36e279"
+          },
+          "boost:22": {
+            "key": "25e3fc7429ff1b80073e88b1e4262113"
+          },
+          "outdoor_temperature:plant": {
+            "key": "4774f1b783fd07bd585ecf2f99415183"
+          },
+          "sensor_fault:11": {
+            "key": "d18e3ae92206020e0d0ed95f513829f4"
+          },
+          "sensor_fault:22": {
+            "key": "13190e85898ce3299fbc7401d17a46d1"
+          },
+          "temperature:11": {
+            "key": "a07a2e2b4e7ad72218f73d3b69aef2e8"
+          },
+          "temperature:22": {
+            "key": "7bf42c1d844934aa76c0582c88c6f760"
+          },
+          "window_alarm:11": {
+            "key": "03dad7127daaf518004ce04f7fb7010d"
+          },
+          "window_alarm:22": {
+            "key": "3a1f12f86f1b282e606e69384bb4b8a1"
+          },
+          "window_contact:11": {
+            "key": "29a24e3ab8279c6fbcf8d9526abf33c1"
+          },
+          "window_contact:22": {
+            "key": "324c8c71a3c68d0de77e37fc1a19a6de"
+          }
+        },
+        "functions": null,
+        "manifest": {
+          "allocations": [
+            11,
+            22
+          ],
+          "codeIssued": false,
+          "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "pairingFingerprint": "d925753ce39d7fd667bf8cd9c46e4edf14c59111d12c5d5f2f7db2d6f39a9393",
+          "version": 1
+        },
+        "serials": {
+          "armed:plant": "822919708D63FF6B43760925E7022EB2",
+          "bridge": "795670EEEFECB444AF266BEF139E92E6",
+          "thermostat:11": "3D5BA1E73D9827748CEE011558149E7B"
+        },
+        "thermostats": {
+          "11": {
+            "key": "a84344fb7b39ca252503bcec6087b33b",
+            "number": 2
+          },
+          "22": {
+            "key": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "number": 3
+          }
+        },
+        "uniqueId": "4e2ff66880fb979137726c4d25b0a078"
+      },
+      "input": {
+        "discriminator": 1234,
+        "passcode": 12345679
+      },
+      "name": "save pairing identity"
+    },
+    {
+      "expected": {
+        "entities": {
+          "armed:plant": {
+            "key": "57bccab183c561523c62b395b4883de7",
+            "number": 65532
+          },
+          "boost:11": {
+            "key": "e7a819426ea1d3c601165181de36e279",
+            "number": 65534
+          },
+          "boost:22": {
+            "key": "25e3fc7429ff1b80073e88b1e4262113"
+          },
+          "outdoor_temperature:plant": {
+            "key": "4774f1b783fd07bd585ecf2f99415183"
+          },
+          "sensor_fault:11": {
+            "key": "d18e3ae92206020e0d0ed95f513829f4"
+          },
+          "sensor_fault:22": {
+            "key": "13190e85898ce3299fbc7401d17a46d1"
+          },
+          "temperature:11": {
+            "key": "a07a2e2b4e7ad72218f73d3b69aef2e8"
+          },
+          "temperature:22": {
+            "key": "7bf42c1d844934aa76c0582c88c6f760",
+            "number": 65533
+          },
+          "window_alarm:11": {
+            "key": "03dad7127daaf518004ce04f7fb7010d"
+          },
+          "window_alarm:22": {
+            "key": "3a1f12f86f1b282e606e69384bb4b8a1"
+          },
+          "window_contact:11": {
+            "key": "29a24e3ab8279c6fbcf8d9526abf33c1"
+          },
+          "window_contact:22": {
+            "key": "324c8c71a3c68d0de77e37fc1a19a6de"
+          }
+        },
+        "functions": null,
+        "manifest": {
+          "allocations": [
+            11,
+            22
+          ],
+          "codeIssued": false,
+          "entityAllocations": [
+            [
+              "boost",
+              11
+            ],
+            [
+              "temperature",
+              22
+            ],
+            [
+              "armed",
+              null
+            ]
+          ],
+          "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "pairingFingerprint": "d925753ce39d7fd667bf8cd9c46e4edf14c59111d12c5d5f2f7db2d6f39a9393",
+          "version": 1
+        },
+        "serials": {
+          "armed:plant": "822919708D63FF6B43760925E7022EB2",
+          "bridge": "795670EEEFECB444AF266BEF139E92E6",
+          "thermostat:11": "3D5BA1E73D9827748CEE011558149E7B"
+        },
+        "thermostats": {
+          "11": {
+            "key": "a84344fb7b39ca252503bcec6087b33b",
+            "number": 2
+          },
+          "22": {
+            "key": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "number": 3
+          }
+        },
+        "uniqueId": "4e2ff66880fb979137726c4d25b0a078"
+      },
+      "input": [
+        {
+          "function": "thermostat",
+          "zoneId": 11
+        },
+        {
+          "function": "boost",
+          "zoneId": 11
+        },
+        {
+          "function": "temperature",
+          "zoneId": 22
+        },
+        {
+          "function": "armed",
+          "zoneId": null
+        }
+      ],
+      "name": "reserve entities"
+    },
+    {
+      "expected": {
+        "entities": {
+          "armed:plant": {
+            "key": "57bccab183c561523c62b395b4883de7",
+            "number": 65532
+          },
+          "boost:11": {
+            "key": "e7a819426ea1d3c601165181de36e279",
+            "number": 65534
+          },
+          "boost:22": {
+            "key": "25e3fc7429ff1b80073e88b1e4262113"
+          },
+          "outdoor_temperature:plant": {
+            "key": "4774f1b783fd07bd585ecf2f99415183"
+          },
+          "sensor_fault:11": {
+            "key": "d18e3ae92206020e0d0ed95f513829f4"
+          },
+          "sensor_fault:22": {
+            "key": "13190e85898ce3299fbc7401d17a46d1"
+          },
+          "temperature:11": {
+            "key": "a07a2e2b4e7ad72218f73d3b69aef2e8"
+          },
+          "temperature:22": {
+            "key": "7bf42c1d844934aa76c0582c88c6f760",
+            "number": 65533
+          },
+          "window_alarm:11": {
+            "key": "03dad7127daaf518004ce04f7fb7010d"
+          },
+          "window_alarm:22": {
+            "key": "3a1f12f86f1b282e606e69384bb4b8a1"
+          },
+          "window_contact:11": {
+            "key": "29a24e3ab8279c6fbcf8d9526abf33c1"
+          },
+          "window_contact:22": {
+            "key": "324c8c71a3c68d0de77e37fc1a19a6de"
+          }
+        },
+        "functions": null,
+        "manifest": {
+          "allocations": [
+            11,
+            22
+          ],
+          "codeIssued": false,
+          "entityAllocations": [
+            [
+              "boost",
+              11
+            ],
+            [
+              "temperature",
+              22
+            ],
+            [
+              "armed",
+              null
+            ]
+          ],
+          "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "pairingFingerprint": "d925753ce39d7fd667bf8cd9c46e4edf14c59111d12c5d5f2f7db2d6f39a9393",
+          "version": 1
+        },
+        "serials": {
+          "armed:plant": "822919708D63FF6B43760925E7022EB2",
+          "bridge": "795670EEEFECB444AF266BEF139E92E6",
+          "thermostat:11": "3D5BA1E73D9827748CEE011558149E7B"
+        },
+        "thermostats": {
+          "11": {
+            "key": "a84344fb7b39ca252503bcec6087b33b",
+            "number": 2
+          },
+          "22": {
+            "key": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "number": 3
+          }
+        },
+        "uniqueId": "4e2ff66880fb979137726c4d25b0a078"
+      },
+      "input": [
+        {
+          "function": "thermostat",
+          "zoneId": 11
+        },
+        {
+          "function": "boost",
+          "zoneId": 11
+        },
+        {
+          "function": "temperature",
+          "zoneId": 22
+        },
+        {
+          "function": "armed",
+          "zoneId": null
+        }
+      ],
+      "name": "reserving again changes nothing"
+    },
+    {
+      "expected": {
+        "entities": {
+          "armed:plant": {
+            "key": "57bccab183c561523c62b395b4883de7",
+            "number": 65532
+          },
+          "boost:11": {
+            "key": "e7a819426ea1d3c601165181de36e279",
+            "number": 65534
+          },
+          "boost:22": {
+            "key": "25e3fc7429ff1b80073e88b1e4262113"
+          },
+          "outdoor_temperature:plant": {
+            "key": "4774f1b783fd07bd585ecf2f99415183"
+          },
+          "sensor_fault:11": {
+            "key": "d18e3ae92206020e0d0ed95f513829f4"
+          },
+          "sensor_fault:22": {
+            "key": "13190e85898ce3299fbc7401d17a46d1"
+          },
+          "temperature:11": {
+            "key": "a07a2e2b4e7ad72218f73d3b69aef2e8"
+          },
+          "temperature:22": {
+            "key": "7bf42c1d844934aa76c0582c88c6f760",
+            "number": 65533
+          },
+          "window_alarm:11": {
+            "key": "03dad7127daaf518004ce04f7fb7010d"
+          },
+          "window_alarm:22": {
+            "key": "3a1f12f86f1b282e606e69384bb4b8a1"
+          },
+          "window_contact:11": {
+            "key": "29a24e3ab8279c6fbcf8d9526abf33c1"
+          },
+          "window_contact:22": {
+            "key": "324c8c71a3c68d0de77e37fc1a19a6de"
+          }
+        },
+        "functions": {
+          "plant": [
+            "armed"
+          ],
+          "version": 1,
+          "zones": {
+            "11": [
+              "thermostat",
+              "boost"
+            ],
+            "22": [
+              "temperature"
+            ]
+          }
+        },
+        "manifest": {
+          "allocations": [
+            11,
+            22
+          ],
+          "codeIssued": false,
+          "entityAllocations": [
+            [
+              "boost",
+              11
+            ],
+            [
+              "temperature",
+              22
+            ],
+            [
+              "armed",
+              null
+            ]
+          ],
+          "functionConfig": {
+            "plant": [
+              "armed"
+            ],
+            "version": 1,
+            "zones": {
+              "11": [
+                "thermostat",
+                "boost"
+              ],
+              "22": [
+                "temperature"
+              ]
+            }
+          },
+          "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "pairingFingerprint": "d925753ce39d7fd667bf8cd9c46e4edf14c59111d12c5d5f2f7db2d6f39a9393",
+          "version": 1
+        },
+        "serials": {
+          "armed:plant": "822919708D63FF6B43760925E7022EB2",
+          "bridge": "795670EEEFECB444AF266BEF139E92E6",
+          "thermostat:11": "3D5BA1E73D9827748CEE011558149E7B"
+        },
+        "thermostats": {
+          "11": {
+            "key": "a84344fb7b39ca252503bcec6087b33b",
+            "number": 2
+          },
+          "22": {
+            "key": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "number": 3
+          }
+        },
+        "uniqueId": "4e2ff66880fb979137726c4d25b0a078"
+      },
+      "input": {
+        "plant": [
+          "armed"
+        ],
+        "version": 1,
+        "zones": {
+          "11": [
+            "thermostat",
+            "boost"
+          ],
+          "22": [
+            "temperature"
+          ]
+        }
+      },
+      "name": "save function configuration"
+    },
+    {
+      "expected": {
+        "entities": {
+          "armed:plant": {
+            "key": "57bccab183c561523c62b395b4883de7",
+            "number": 65532
+          },
+          "boost:11": {
+            "key": "e7a819426ea1d3c601165181de36e279"
+          },
+          "boost:22": {
+            "key": "25e3fc7429ff1b80073e88b1e4262113"
+          },
+          "outdoor_temperature:plant": {
+            "key": "4774f1b783fd07bd585ecf2f99415183"
+          },
+          "sensor_fault:11": {
+            "key": "d18e3ae92206020e0d0ed95f513829f4"
+          },
+          "sensor_fault:22": {
+            "key": "13190e85898ce3299fbc7401d17a46d1"
+          },
+          "temperature:11": {
+            "key": "a07a2e2b4e7ad72218f73d3b69aef2e8"
+          },
+          "temperature:22": {
+            "key": "7bf42c1d844934aa76c0582c88c6f760",
+            "number": 65533
+          },
+          "window_alarm:11": {
+            "key": "03dad7127daaf518004ce04f7fb7010d"
+          },
+          "window_alarm:22": {
+            "key": "3a1f12f86f1b282e606e69384bb4b8a1"
+          },
+          "window_contact:11": {
+            "key": "29a24e3ab8279c6fbcf8d9526abf33c1"
+          },
+          "window_contact:22": {
+            "key": "324c8c71a3c68d0de77e37fc1a19a6de"
+          }
+        },
+        "functions": {
+          "plant": [
+            "armed"
+          ],
+          "version": 1,
+          "zones": {
+            "11": [
+              "thermostat",
+              "boost"
+            ],
+            "22": [
+              "temperature"
+            ]
+          }
+        },
+        "manifest": {
+          "allocations": [
+            -11,
+            22
+          ],
+          "codeIssued": false,
+          "entityAllocations": [
+            null,
+            [
+              "temperature",
+              22
+            ],
+            [
+              "armed",
+              null
+            ]
+          ],
+          "functionConfig": {
+            "plant": [
+              "armed"
+            ],
+            "version": 1,
+            "zones": {
+              "11": [
+                "thermostat",
+                "boost"
+              ],
+              "22": [
+                "temperature"
+              ]
+            }
+          },
+          "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "pairingFingerprint": "d925753ce39d7fd667bf8cd9c46e4edf14c59111d12c5d5f2f7db2d6f39a9393",
+          "version": 1
+        },
+        "serials": {
+          "armed:plant": "822919708D63FF6B43760925E7022EB2",
+          "bridge": "795670EEEFECB444AF266BEF139E92E6",
+          "thermostat:11": "3D5BA1E73D9827748CEE011558149E7B"
+        },
+        "thermostats": {
+          "22": {
+            "key": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "number": 3
+          }
+        },
+        "uniqueId": "4e2ff66880fb979137726c4d25b0a078"
+      },
+      "input": {
+        "22": [
+          "temperature"
+        ]
+      },
+      "name": "retire zone 11"
+    },
+    {
+      "expected": {
+        "entities": {
+          "armed:plant": {
+            "key": "57bccab183c561523c62b395b4883de7",
+            "number": 65532
+          },
+          "boost:22": {
+            "key": "25e3fc7429ff1b80073e88b1e4262113"
+          },
+          "boost:33": {
+            "key": "4c43c7cea0a62192b5ba7f3ad80a67f9"
+          },
+          "outdoor_temperature:plant": {
+            "key": "4774f1b783fd07bd585ecf2f99415183"
+          },
+          "sensor_fault:22": {
+            "key": "13190e85898ce3299fbc7401d17a46d1"
+          },
+          "sensor_fault:33": {
+            "key": "3d7cf78dfd31172fb221f621ab59ce63"
+          },
+          "temperature:22": {
+            "key": "7bf42c1d844934aa76c0582c88c6f760",
+            "number": 65533
+          },
+          "temperature:33": {
+            "key": "1481c9269995660084378d474960ffee"
+          },
+          "window_alarm:22": {
+            "key": "3a1f12f86f1b282e606e69384bb4b8a1"
+          },
+          "window_alarm:33": {
+            "key": "a516fcfef08dd8ec595419cecd7b6362"
+          },
+          "window_contact:22": {
+            "key": "324c8c71a3c68d0de77e37fc1a19a6de"
+          },
+          "window_contact:33": {
+            "key": "9044e076e6b9af22cdff8828685900a9"
+          }
+        },
+        "functions": {
+          "plant": [
+            "armed"
+          ],
+          "version": 1,
+          "zones": {
+            "11": [
+              "thermostat",
+              "boost"
+            ],
+            "22": [
+              "temperature"
+            ]
+          }
+        },
+        "manifest": {
+          "allocations": [
+            -11,
+            22
+          ],
+          "codeIssued": false,
+          "entityAllocations": [
+            null,
+            [
+              "temperature",
+              22
+            ],
+            [
+              "armed",
+              null
+            ]
+          ],
+          "functionConfig": {
+            "plant": [
+              "armed"
+            ],
+            "version": 1,
+            "zones": {
+              "11": [
+                "thermostat",
+                "boost"
+              ],
+              "22": [
+                "temperature"
+              ]
+            }
+          },
+          "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "pairingFingerprint": "d925753ce39d7fd667bf8cd9c46e4edf14c59111d12c5d5f2f7db2d6f39a9393",
+          "version": 1
+        },
+        "serials": {
+          "armed:plant": "822919708D63FF6B43760925E7022EB2",
+          "bridge": "795670EEEFECB444AF266BEF139E92E6",
+          "thermostat:11": "3D5BA1E73D9827748CEE011558149E7B"
+        },
+        "thermostats": {
+          "22": {
+            "key": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "number": 3
+          },
+          "33": {
+            "key": "5b57e9c53d584a76edabcc5d44867a04",
+            "number": 4
+          }
+        },
+        "uniqueId": "4e2ff66880fb979137726c4d25b0a078"
+      },
+      "input": {
+        "zones": [
+          11,
+          22,
+          33
+        ]
+      },
+      "name": "reopen with new zone 33, retired zone 11 stays retired"
+    },
+    {
+      "expected": {
+        "entities": {
+          "armed:plant": {
+            "key": "57bccab183c561523c62b395b4883de7",
+            "number": 65532
+          },
+          "boost:22": {
+            "key": "25e3fc7429ff1b80073e88b1e4262113"
+          },
+          "boost:33": {
+            "key": "4c43c7cea0a62192b5ba7f3ad80a67f9",
+            "number": 65531
+          },
+          "outdoor_temperature:plant": {
+            "key": "4774f1b783fd07bd585ecf2f99415183"
+          },
+          "sensor_fault:22": {
+            "key": "13190e85898ce3299fbc7401d17a46d1"
+          },
+          "sensor_fault:33": {
+            "key": "3d7cf78dfd31172fb221f621ab59ce63"
+          },
+          "temperature:22": {
+            "key": "7bf42c1d844934aa76c0582c88c6f760",
+            "number": 65533
+          },
+          "temperature:33": {
+            "key": "1481c9269995660084378d474960ffee"
+          },
+          "window_alarm:22": {
+            "key": "3a1f12f86f1b282e606e69384bb4b8a1"
+          },
+          "window_alarm:33": {
+            "key": "a516fcfef08dd8ec595419cecd7b6362"
+          },
+          "window_contact:22": {
+            "key": "324c8c71a3c68d0de77e37fc1a19a6de"
+          },
+          "window_contact:33": {
+            "key": "9044e076e6b9af22cdff8828685900a9"
+          }
+        },
+        "functions": {
+          "plant": [
+            "armed"
+          ],
+          "version": 1,
+          "zones": {
+            "11": [
+              "thermostat",
+              "boost"
+            ],
+            "22": [
+              "temperature"
+            ]
+          }
+        },
+        "manifest": {
+          "allocations": [
+            -11,
+            22,
+            33
+          ],
+          "codeIssued": false,
+          "entityAllocations": [
+            null,
+            [
+              "temperature",
+              22
+            ],
+            [
+              "armed",
+              null
+            ],
+            [
+              "boost",
+              33
+            ]
+          ],
+          "functionConfig": {
+            "plant": [
+              "armed"
+            ],
+            "version": 1,
+            "zones": {
+              "11": [
+                "thermostat",
+                "boost"
+              ],
+              "22": [
+                "temperature"
+              ]
+            }
+          },
+          "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "pairingFingerprint": "d925753ce39d7fd667bf8cd9c46e4edf14c59111d12c5d5f2f7db2d6f39a9393",
+          "version": 1
+        },
+        "serials": {
+          "armed:plant": "822919708D63FF6B43760925E7022EB2",
+          "bridge": "795670EEEFECB444AF266BEF139E92E6",
+          "thermostat:11": "3D5BA1E73D9827748CEE011558149E7B"
+        },
+        "thermostats": {
+          "22": {
+            "key": "cb90921f2ed9aa176a0f9727cd2631d8",
+            "number": 3
+          },
+          "33": {
+            "key": "5b57e9c53d584a76edabcc5d44867a04",
+            "number": 4
+          }
+        },
+        "uniqueId": "4e2ff66880fb979137726c4d25b0a078"
+      },
+      "input": [
+        {
+          "function": "boost",
+          "zoneId": 33
+        }
+      ],
+      "name": "new entity never reuses a retired number"
+    },
+    {
+      "expected": {
+        "codeIssued": true,
+        "printed": [
+          "<code>"
+        ]
+      },
+      "input": {
+        "calls": 2
+      },
+      "name": "pairing code is issued once"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher enthält eine andere Kopplungsidentität"
+      },
+      "input": {
+        "discriminator": 2,
+        "passcode": 1
+      },
+      "name": "different pairing identity is refused"
+    },
+    {
+      "expected": {
+        "compactJsonWithNewline": true,
+        "keyOrder": [
+          "version",
+          "key",
+          "allocations",
+          "codeIssued",
+          "pairingFingerprint",
+          "entityAllocations",
+          "functionConfig"
+        ],
+        "mode": "600"
+      },
+      "input": null,
+      "name": "manifest file format"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher ist beschädigt oder unvollständig. Die Bridge ändert nichts daran, damit keine Kopplung verloren geht. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren"
+      },
+      "input": {
+        "manifestPatch": {
+          "version": 2
+        }
+      },
+      "name": "wrong version"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher ist beschädigt oder unvollständig. Die Bridge ändert nichts daran, damit keine Kopplung verloren geht. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren"
+      },
+      "input": {
+        "manifestPatch": {
+          "key": "ab"
+        }
+      },
+      "name": "short key"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher ist beschädigt oder unvollständig. Die Bridge ändert nichts daran, damit keine Kopplung verloren geht. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren"
+      },
+      "input": {
+        "manifestPatch": {
+          "allocations": [
+            0
+          ]
+        }
+      },
+      "name": "allocation zero"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher ist beschädigt oder unvollständig. Die Bridge ändert nichts daran, damit keine Kopplung verloren geht. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren"
+      },
+      "input": {
+        "manifestPatch": {
+          "allocations": [
+            11,
+            -11
+          ]
+        }
+      },
+      "name": "duplicate allocation"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher ist beschädigt oder unvollständig. Die Bridge ändert nichts daran, damit keine Kopplung verloren geht. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren"
+      },
+      "input": {
+        "manifestPatch": {
+          "entityAllocations": [
+            [
+              "thermostat",
+              22
+            ]
+          ]
+        }
+      },
+      "name": "thermostat among entities"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher ist beschädigt oder unvollständig. Die Bridge ändert nichts daran, damit keine Kopplung verloren geht. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren"
+      },
+      "input": {
+        "manifestPatch": {
+          "entityAllocations": [
+            [
+              "boost",
+              11
+            ]
+          ]
+        }
+      },
+      "name": "entity of retired zone"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher ist beschädigt oder unvollständig. Die Bridge ändert nichts daran, damit keine Kopplung verloren geht. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren"
+      },
+      "input": {
+        "manifestPatch": {
+          "functionConfig": {}
+        }
+      },
+      "name": "invalid function configuration"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher enthält keine gültige Kopplungsidentität"
+      },
+      "input": {
+        "manifestPatch": {
+          "pairingFingerprint": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "name": "pairing fingerprint mismatch"
+    },
+    {
+      "expected": {
+        "error": "Speicherverzeichnis ist nicht leer, aber instance.json fehlt. Die Bridge überschreibt keine vorhandene Kopplung. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren"
+      },
+      "input": {
+        "delete": "instance.json"
+      },
+      "name": "manifest missing in non-empty directory"
+    },
+    {
+      "expected": {
+        "error": "Matter-Speicher ist beschädigt oder unvollständig. Die Bridge ändert nichts daran, damit keine Kopplung verloren geht. Datensicherung zurückspielen oder, wenn nie gekoppelt wurde, das Verzeichnis leeren"
+      },
+      "input": {
+        "delete": "thermoctl-bridge/storage.db"
+      },
+      "name": "database missing"
+    }
+  ],
+  "contract": "matter/storage-layout",
+  "source": [
+    "matter-bridge/storage.mjs",
+    "matter-bridge/storage-files.mjs"
+  ]
+}

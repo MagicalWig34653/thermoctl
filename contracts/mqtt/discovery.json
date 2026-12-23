@@ -1,0 +1,332 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "payload": "{\"action_template\":\"{{ 'heating' if value == 'true' else 'idle' }}\",\"action_topic\":\"thermoctl/zones/1/state/would_heat\",\"availability_topic\":\"thermoctl/availability\",\"current_temperature_topic\":\"thermoctl/zones/1/state/current_temperature\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"max_temp\":35.0,\"min_temp\":-20.0,\"mode_command_template\":\"{{ 'manual' if value == 'heat' else value }}\",\"mode_command_topic\":\"thermoctl/zones/1/command/operating_mode\",\"mode_state_template\":\"{{ 'heat' if value == 'manual' else value }}\",\"mode_state_topic\":\"thermoctl/zones/1/state/operating_mode\",\"modes\":[\"auto\",\"heat\",\"off\"],\"name\":null,\"object_id\":\"thermoctl_zone_1\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"temp_step\":0.5,\"temperature_command_topic\":\"thermoctl/zones/1/command/setpoint\",\"temperature_state_topic\":\"thermoctl/zones/1/state/setpoint\",\"temperature_unit\":\"C\",\"unique_id\":\"thermoctl_zone_1\"}",
+        "topic": "homeassistant/climate/thermoctl_zone_1/config"
+      },
+      "input": {
+        "function": "zone_discovery",
+        "prefix": "thermoctl",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "zone_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"command_topic\":\"thermoctl/zones/1/command/boost\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"icon\":\"mdi:fast-forward\",\"name\":\"Boost\",\"object_id\":\"thermoctl_zone_1_boost\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_press\":\"boost\",\"unique_id\":\"thermoctl_zone_1_boost\"}",
+        "topic": "homeassistant/button/thermoctl_zone_1_boost/config"
+      },
+      "input": {
+        "function": "boost_discovery",
+        "prefix": "thermoctl",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "boost_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"command_topic\":\"thermoctl/zones/1/command/cancel_override\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"icon\":\"mdi:cancel\",\"name\":\"Übersteuerung aufheben\",\"object_id\":\"thermoctl_zone_1_uebersteuerung_aufheben\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_press\":\"cancel_override\",\"unique_id\":\"thermoctl_zone_1_uebersteuerung_aufheben\"}",
+        "topic": "homeassistant/button/thermoctl_zone_1_uebersteuerung_aufheben/config"
+      },
+      "input": {
+        "function": "cancel_override_discovery",
+        "prefix": "thermoctl",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "cancel_override_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"entity_category\":\"diagnostic\",\"name\":\"Übersteuerung aktiv\",\"object_id\":\"thermoctl_zone_1_uebersteuerung_aktiv\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"thermoctl/zones/1/state/override_active\",\"unique_id\":\"thermoctl_zone_1_uebersteuerung_aktiv\"}",
+        "topic": "homeassistant/binary_sensor/thermoctl_zone_1_uebersteuerung_aktiv/config"
+      },
+      "input": {
+        "function": "override_active_discovery",
+        "prefix": "thermoctl",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "override_active_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"device_class\":\"window\",\"entity_category\":\"diagnostic\",\"name\":\"Fenster vermutlich offen (Temperatur)\",\"object_id\":\"thermoctl_zone_1_fenster_temperatur_vermutet\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"thermoctl/zones/1/state/window_open_by_temperature\",\"unique_id\":\"thermoctl_zone_1_fenster_temperatur_vermutet\"}",
+        "topic": "homeassistant/binary_sensor/thermoctl_zone_1_fenster_temperatur_vermutet/config"
+      },
+      "input": {
+        "function": "window_temperature_detected_discovery",
+        "prefix": "thermoctl",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "window_temperature_detected_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"device_class\":\"problem\",\"json_attributes_topic\":\"thermoctl/zones/1/state/sensor_fault/attributes\",\"name\":\"Sensorstörung\",\"object_id\":\"thermoctl_zone_1_sensorstoerung\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"OFF\",\"payload_on\":\"ON\",\"state_topic\":\"thermoctl/zones/1/state/sensor_fault\",\"unique_id\":\"thermoctl_zone_1_sensorstoerung\"}",
+        "topic": "homeassistant/binary_sensor/thermoctl_zone_1_sensorstoerung/config"
+      },
+      "input": {
+        "function": "fault_notice_discovery",
+        "prefix": "thermoctl",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "fault_notice_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"device_class\":\"problem\",\"json_attributes_topic\":\"thermoctl/zones/1/state/window_alarm/attributes\",\"name\":\"Fenster vergessen offen\",\"object_id\":\"thermoctl_zone_1_fensteralarm\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"OFF\",\"payload_on\":\"ON\",\"state_topic\":\"thermoctl/zones/1/state/window_alarm\",\"unique_id\":\"thermoctl_zone_1_fensteralarm\"}",
+        "topic": "homeassistant/binary_sensor/thermoctl_zone_1_fensteralarm/config"
+      },
+      "input": {
+        "function": "window_alarm_discovery",
+        "prefix": "thermoctl",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "window_alarm_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"device_class\":\"timestamp\",\"name\":\"Last switch\",\"object_id\":\"thermoctl_zone_1_last_switch\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"state_topic\":\"thermoctl/zones/1/state/last_switch\",\"unique_id\":\"thermoctl_zone_1_last_switch\"}",
+        "topic": "homeassistant/sensor/thermoctl_zone_1_last_switch/config"
+      },
+      "input": {
+        "function": "timestamp_discovery",
+        "kind": "last_switch",
+        "label": "Last switch",
+        "prefix": "thermoctl",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "timestamp_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"command_topic\":\"thermoctl/zones/1/command/mode/3\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"device_class\":\"temperature\",\"max\":35.0,\"min\":-20.0,\"mode\":\"box\",\"name\":\"Sollwert Night\",\"object_id\":\"thermoctl_zone_1_modus_3\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"state_topic\":\"thermoctl/zones/1/state/mode/3\",\"step\":0.5,\"unique_id\":\"thermoctl_zone_1_modus_3\",\"unit_of_measurement\":\"°C\"}",
+        "topic": "homeassistant/number/thermoctl_zone_1_modus_3/config"
+      },
+      "input": {
+        "function": "mode_discovery",
+        "mode_id": 3,
+        "mode_name": "Night",
+        "prefix": "thermoctl",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "mode_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"command_topic\":\"thermoctl/zones/1/command/parameter/hysteresis_k\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:thermoctl\"},\"entity_category\":\"config\",\"max\":5.0,\"min\":0.1,\"mode\":\"box\",\"name\":\"Hysteresis\",\"object_id\":\"thermoctl_zone_1_parameter_hysteresis_k\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"state_topic\":\"thermoctl/zones/1/state/parameter/hysteresis_k\",\"step\":0.1,\"unique_id\":\"thermoctl_zone_1_parameter_hysteresis_k\",\"unit_of_measurement\":\"K\"}",
+        "topic": "homeassistant/number/thermoctl_zone_1_parameter_hysteresis_k/config"
+      },
+      "input": {
+        "function": "parameter_discovery",
+        "label": "Hysteresis",
+        "maximum": "5.0",
+        "minimum": "0.1",
+        "name": "hysteresis_k",
+        "prefix": "thermoctl",
+        "step": "0.1",
+        "unit": "K",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "parameter_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl\"],\"manufacturer\":\"thermoctl\",\"name\":\"thermoctl\"},\"device_class\":\"running\",\"name\":\"Regelung scharf\",\"object_id\":\"thermoctl_scharf\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"thermoctl/state/armed\",\"unique_id\":\"thermoctl_scharf\"}",
+        "topic": "homeassistant/binary_sensor/thermoctl_scharf/config"
+      },
+      "input": {
+        "function": "armed_discovery",
+        "prefix": "thermoctl"
+      },
+      "name": "armed_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl\"],\"manufacturer\":\"thermoctl\",\"name\":\"thermoctl\"},\"device_class\":\"temperature\",\"name\":\"Außentemperatur\",\"object_id\":\"thermoctl_aussentemperatur\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"state_topic\":\"thermoctl/state/outdoor_temperature\",\"unique_id\":\"thermoctl_aussentemperatur\",\"unit_of_measurement\":\"°C\"}",
+        "topic": "homeassistant/sensor/thermoctl_aussentemperatur/config"
+      },
+      "input": {
+        "function": "outdoor_discovery",
+        "prefix": "thermoctl"
+      },
+      "name": "outdoor_discovery_thermoctl"
+    },
+    {
+      "expected": {
+        "payload": "{\"action_template\":\"{{ 'heating' if value == 'true' else 'idle' }}\",\"action_topic\":\"home/second/zones/1/state/would_heat\",\"availability_topic\":\"home/second/availability\",\"current_temperature_topic\":\"home/second/zones/1/state/current_temperature\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"max_temp\":35.0,\"min_temp\":-20.0,\"mode_command_template\":\"{{ 'manual' if value == 'heat' else value }}\",\"mode_command_topic\":\"home/second/zones/1/command/operating_mode\",\"mode_state_template\":\"{{ 'heat' if value == 'manual' else value }}\",\"mode_state_topic\":\"home/second/zones/1/state/operating_mode\",\"modes\":[\"auto\",\"heat\",\"off\"],\"name\":null,\"object_id\":\"home_second_zone_1\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"temp_step\":0.5,\"temperature_command_topic\":\"home/second/zones/1/command/setpoint\",\"temperature_state_topic\":\"home/second/zones/1/state/setpoint\",\"temperature_unit\":\"C\",\"unique_id\":\"home_second_zone_1\"}",
+        "topic": "homeassistant/climate/home_second_zone_1/config"
+      },
+      "input": {
+        "function": "zone_discovery",
+        "prefix": "home/second",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "zone_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"command_topic\":\"home/second/zones/1/command/boost\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"icon\":\"mdi:fast-forward\",\"name\":\"Boost\",\"object_id\":\"home_second_zone_1_boost\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_press\":\"boost\",\"unique_id\":\"home_second_zone_1_boost\"}",
+        "topic": "homeassistant/button/home_second_zone_1_boost/config"
+      },
+      "input": {
+        "function": "boost_discovery",
+        "prefix": "home/second",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "boost_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"command_topic\":\"home/second/zones/1/command/cancel_override\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"icon\":\"mdi:cancel\",\"name\":\"Übersteuerung aufheben\",\"object_id\":\"home_second_zone_1_uebersteuerung_aufheben\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_press\":\"cancel_override\",\"unique_id\":\"home_second_zone_1_uebersteuerung_aufheben\"}",
+        "topic": "homeassistant/button/home_second_zone_1_uebersteuerung_aufheben/config"
+      },
+      "input": {
+        "function": "cancel_override_discovery",
+        "prefix": "home/second",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "cancel_override_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"entity_category\":\"diagnostic\",\"name\":\"Übersteuerung aktiv\",\"object_id\":\"home_second_zone_1_uebersteuerung_aktiv\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"home/second/zones/1/state/override_active\",\"unique_id\":\"home_second_zone_1_uebersteuerung_aktiv\"}",
+        "topic": "homeassistant/binary_sensor/home_second_zone_1_uebersteuerung_aktiv/config"
+      },
+      "input": {
+        "function": "override_active_discovery",
+        "prefix": "home/second",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "override_active_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"device_class\":\"window\",\"entity_category\":\"diagnostic\",\"name\":\"Fenster vermutlich offen (Temperatur)\",\"object_id\":\"home_second_zone_1_fenster_temperatur_vermutet\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"home/second/zones/1/state/window_open_by_temperature\",\"unique_id\":\"home_second_zone_1_fenster_temperatur_vermutet\"}",
+        "topic": "homeassistant/binary_sensor/home_second_zone_1_fenster_temperatur_vermutet/config"
+      },
+      "input": {
+        "function": "window_temperature_detected_discovery",
+        "prefix": "home/second",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "window_temperature_detected_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"device_class\":\"problem\",\"json_attributes_topic\":\"home/second/zones/1/state/sensor_fault/attributes\",\"name\":\"Sensorstörung\",\"object_id\":\"home_second_zone_1_sensorstoerung\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"OFF\",\"payload_on\":\"ON\",\"state_topic\":\"home/second/zones/1/state/sensor_fault\",\"unique_id\":\"home_second_zone_1_sensorstoerung\"}",
+        "topic": "homeassistant/binary_sensor/home_second_zone_1_sensorstoerung/config"
+      },
+      "input": {
+        "function": "fault_notice_discovery",
+        "prefix": "home/second",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "fault_notice_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"device_class\":\"problem\",\"json_attributes_topic\":\"home/second/zones/1/state/window_alarm/attributes\",\"name\":\"Fenster vergessen offen\",\"object_id\":\"home_second_zone_1_fensteralarm\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"OFF\",\"payload_on\":\"ON\",\"state_topic\":\"home/second/zones/1/state/window_alarm\",\"unique_id\":\"home_second_zone_1_fensteralarm\"}",
+        "topic": "homeassistant/binary_sensor/home_second_zone_1_fensteralarm/config"
+      },
+      "input": {
+        "function": "window_alarm_discovery",
+        "prefix": "home/second",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "window_alarm_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"device_class\":\"timestamp\",\"name\":\"Last switch\",\"object_id\":\"home_second_zone_1_last_switch\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"state_topic\":\"home/second/zones/1/state/last_switch\",\"unique_id\":\"home_second_zone_1_last_switch\"}",
+        "topic": "homeassistant/sensor/home_second_zone_1_last_switch/config"
+      },
+      "input": {
+        "function": "timestamp_discovery",
+        "kind": "last_switch",
+        "label": "Last switch",
+        "prefix": "home/second",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "timestamp_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"command_topic\":\"home/second/zones/1/command/mode/3\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"device_class\":\"temperature\",\"max\":35.0,\"min\":-20.0,\"mode\":\"box\",\"name\":\"Sollwert Night\",\"object_id\":\"home_second_zone_1_modus_3\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"state_topic\":\"home/second/zones/1/state/mode/3\",\"step\":0.5,\"unique_id\":\"home_second_zone_1_modus_3\",\"unit_of_measurement\":\"°C\"}",
+        "topic": "homeassistant/number/home_second_zone_1_modus_3/config"
+      },
+      "input": {
+        "function": "mode_discovery",
+        "mode_id": 3,
+        "mode_name": "Night",
+        "prefix": "home/second",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "mode_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"command_topic\":\"home/second/zones/1/command/parameter/hysteresis_k\",\"device\":{\"identifiers\":[\"thermoctl:home/second:zone:1\"],\"manufacturer\":\"thermoctl\",\"name\":\"Living room\",\"via_device\":\"thermoctl:home/second\"},\"entity_category\":\"config\",\"max\":5.0,\"min\":0.1,\"mode\":\"box\",\"name\":\"Hysteresis\",\"object_id\":\"home_second_zone_1_parameter_hysteresis_k\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"state_topic\":\"home/second/zones/1/state/parameter/hysteresis_k\",\"step\":0.1,\"unique_id\":\"home_second_zone_1_parameter_hysteresis_k\",\"unit_of_measurement\":\"K\"}",
+        "topic": "homeassistant/number/home_second_zone_1_parameter_hysteresis_k/config"
+      },
+      "input": {
+        "function": "parameter_discovery",
+        "label": "Hysteresis",
+        "maximum": "5.0",
+        "minimum": "0.1",
+        "name": "hysteresis_k",
+        "prefix": "home/second",
+        "step": "0.1",
+        "unit": "K",
+        "zone_id": 1,
+        "zone_name": "Living room"
+      },
+      "name": "parameter_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"device\":{\"identifiers\":[\"thermoctl:home/second\"],\"manufacturer\":\"thermoctl\",\"name\":\"thermoctl\"},\"device_class\":\"running\",\"name\":\"Regelung scharf\",\"object_id\":\"home_second_scharf\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"home/second/state/armed\",\"unique_id\":\"home_second_scharf\"}",
+        "topic": "homeassistant/binary_sensor/home_second_scharf/config"
+      },
+      "input": {
+        "function": "armed_discovery",
+        "prefix": "home/second"
+      },
+      "name": "armed_discovery_home/second"
+    },
+    {
+      "expected": {
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"device\":{\"identifiers\":[\"thermoctl:home/second\"],\"manufacturer\":\"thermoctl\",\"name\":\"thermoctl\"},\"device_class\":\"temperature\",\"name\":\"Außentemperatur\",\"object_id\":\"home_second_aussentemperatur\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"state_topic\":\"home/second/state/outdoor_temperature\",\"unique_id\":\"home_second_aussentemperatur\",\"unit_of_measurement\":\"°C\"}",
+        "topic": "homeassistant/sensor/home_second_aussentemperatur/config"
+      },
+      "input": {
+        "function": "outdoor_discovery",
+        "prefix": "home/second"
+      },
+      "name": "outdoor_discovery_home/second"
+    }
+  ],
+  "contract": "mqtt/discovery",
+  "source": [
+    "thermoctl/integrations/mqtt/publication.py"
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "key": "zigbee2mqtt:bridge",
+        "kind": "bridge_fault",
+        "message": "bridge fault: zigbee2mqtt:bridge",
+        "timestamp": "2026-01-01T12:00:00Z"
+      },
+      "input": {
+        "event": {
+          "schluessel": "zigbee2mqtt:bridge",
+          "schwere": "stoerung",
+          "text": "text",
+          "titel": "title"
+        },
+        "received": "2026-01-01T12:00:00Z"
+      },
+      "name": "zigbee2mqtt:bridge"
+    },
+    {
+      "expected": {
+        "key": "tenant-report:1",
+        "kind": "tenant_report",
+        "message": "tenant report: tenant-report:1",
+        "timestamp": "2026-01-01T12:00:00Z"
+      },
+      "input": {
+        "event": {
+          "schluessel": "tenant-report:1",
+          "schwere": "stoerung",
+          "text": "text",
+          "titel": "title"
+        },
+        "received": "2026-01-01T12:00:00Z"
+      },
+      "name": "tenant-report:1"
+    },
+    {
+      "expected": {
+        "key": "fenster:2",
+        "kind": "window_alarm",
+        "message": "window alarm: fenster:2",
+        "timestamp": "2026-01-01T12:00:00Z"
+      },
+      "input": {
+        "event": {
+          "schluessel": "fenster:2",
+          "schwere": "stoerung",
+          "text": "text",
+          "titel": "title"
+        },
+        "received": "2026-01-01T12:00:00Z"
+      },
+      "name": "fenster:2"
+    },
+    {
+      "expected": {
+        "key": "schaltbefehl:3",
+        "kind": "command_failure",
+        "message": "command failure: schaltbefehl:3",
+        "timestamp": "2026-01-01T12:00:00Z"
+      },
+      "input": {
+        "event": {
+          "schluessel": "schaltbefehl:3",
+          "schwere": "stoerung",
+          "text": "text",
+          "titel": "title"
+        },
+        "received": "2026-01-01T12:00:00Z"
+      },
+      "name": "schaltbefehl:3"
+    },
+    {
+      "expected": {
+        "key": "sensor:4",
+        "kind": null,
+        "message": "other report: sensor:4",
+        "timestamp": "2026-01-01T12:00:00Z"
+      },
+      "input": {
+        "event": {
+          "schluessel": "sensor:4",
+          "schwere": "stoerung",
+          "text": "text",
+          "titel": "title"
+        },
+        "received": "2026-01-01T12:00:00Z"
+      },
+      "name": "sensor:4"
+    },
+    {
+      "expected": {
+        "key": "unknown:5",
+        "kind": null,
+        "message": "other report: unknown:5",
+        "timestamp": "2026-01-01T12:00:00Z"
+      },
+      "input": {
+        "event": {
+          "schluessel": "unknown:5",
+          "schwere": "stoerung",
+          "text": "text",
+          "titel": "title"
+        },
+        "received": "2026-01-01T12:00:00Z"
+      },
+      "name": "unknown:5"
+    },
+    {
+      "expected": {
+        "key": "FENSTER:6",
+        "kind": null,
+        "message": "other report: FENSTER:6",
+        "timestamp": "2026-01-01T12:00:00Z"
+      },
+      "input": {
+        "event": {
+          "schluessel": "FENSTER:6",
+          "schwere": "stoerung",
+          "text": "text",
+          "titel": "title"
+        },
+        "received": "2026-01-01T12:00:00Z"
+      },
+      "name": "FENSTER:6"
+    },
+    {
+      "expected": {
+        "key": "fenster",
+        "kind": null,
+        "message": "other report: fenster",
+        "timestamp": "2026-01-01T12:00:00Z"
+      },
+      "input": {
+        "event": {
+          "schluessel": "fenster",
+          "schwere": "stoerung",
+          "text": "text",
+          "titel": "title"
+        },
+        "received": "2026-01-01T12:00:00Z"
+      },
+      "name": "fenster"
+    }
+  ],
+  "contract": "fleet/fault_events",
+  "source": [
+    "thermoctl-fleet/protocol/events.py"
+  ]
+}

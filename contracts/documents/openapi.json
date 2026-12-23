@@ -1,0 +1,4529 @@
+{
+  "components": {
+    "schemas": {
+      "ActuatorEmergencyResponse": {
+        "description": "One actuator assignment's current Notbetrieb state -- part of\n`GET /api/v1/zones/{id}/emergency-state` (Auftrag 8b item 3).",
+        "properties": {
+          "cycle_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle Source"
+          },
+          "device_id": {
+            "title": "Device Id",
+            "type": "integer"
+          },
+          "device_name": {
+            "title": "Device Name",
+            "type": "string"
+          },
+          "handover_attempted": {
+            "title": "Handover Attempted",
+            "type": "boolean"
+          },
+          "handover_result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handover Result"
+          },
+          "handover_status_text": {
+            "title": "Handover Status Text",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "off_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off Seconds"
+          },
+          "on_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Seconds"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "phase_deadline_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Deadline At"
+          },
+          "restore_attempted": {
+            "title": "Restore Attempted",
+            "type": "boolean"
+          },
+          "restore_result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Result"
+          },
+          "restore_status_text": {
+            "title": "Restore Status Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "device_name",
+          "kind",
+          "phase",
+          "phase_deadline_at",
+          "on_seconds",
+          "off_seconds",
+          "cycle_source",
+          "handover_attempted",
+          "handover_result",
+          "handover_status_text",
+          "restore_attempted",
+          "restore_result",
+          "restore_status_text"
+        ],
+        "title": "ActuatorEmergencyResponse",
+        "type": "object"
+      },
+      "BackupOffsetResponse": {
+        "properties": {
+          "device_name": {
+            "title": "Device Name",
+            "type": "string"
+          },
+          "temperature_backup_offset_k": {
+            "title": "Temperature Backup Offset K",
+            "type": "string"
+          },
+          "zone_device_id": {
+            "title": "Zone Device Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "zone_device_id",
+          "device_name",
+          "temperature_backup_offset_k"
+        ],
+        "title": "BackupOffsetResponse",
+        "type": "object"
+      },
+      "BoostResponse": {
+        "description": "What the pulled-forward schedule point achieved.\n\nThe mode is included, not just the temperature: \"18.0 °C until 22:00\" doesn't say\n*why* -- \"night, pulled forward until 22:00\" does.",
+        "properties": {
+          "gilt_bis": {
+            "format": "date-time",
+            "title": "Gilt Bis",
+            "type": "string"
+          },
+          "mode_code": {
+            "title": "Mode Code",
+            "type": "string"
+          },
+          "temperature_c": {
+            "title": "Temperature C",
+            "type": "string"
+          },
+          "zone_id": {
+            "title": "Zone Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "zone_id",
+          "mode_code",
+          "temperature_c",
+          "gilt_bis"
+        ],
+        "title": "BoostResponse",
+        "type": "object"
+      },
+      "ControlParametersResponse": {
+        "properties": {
+          "hysteresis_k": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 0.0001 bis 5.0 K, Schritt 0.0001.",
+            "title": "Hysteresis K"
+          },
+          "min_off_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 30 bis 7200 s, Schritt 10.",
+            "title": "Min Off Seconds"
+          },
+          "min_on_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 30 bis 7200 s, Schritt 10.",
+            "title": "Min On Seconds"
+          },
+          "pi_enabled": {
+            "default": false,
+            "title": "Pi Enabled",
+            "type": "boolean"
+          },
+          "pi_feedforward_enabled": {
+            "default": false,
+            "title": "Pi Feedforward Enabled",
+            "type": "boolean"
+          },
+          "pi_feedforward_gain": {
+            "default": "0.020",
+            "description": "Zulässig 0.005 bis 0.050 1/K, Schritt 0.001.",
+            "title": "Pi Feedforward Gain",
+            "type": "string"
+          },
+          "pi_feedforward_smoothing_hours": {
+            "default": 3,
+            "description": "Zulässig 1 bis 12 h, Schritt 1.",
+            "minimum": 0.0,
+            "title": "Pi Feedforward Smoothing Hours",
+            "type": "integer"
+          },
+          "pi_gain_per_k": {
+            "default": "0.25",
+            "description": "Zulässig 0.05 bis 3.00 1/K, Schritt 0.05.",
+            "title": "Pi Gain Per K",
+            "type": "string"
+          },
+          "pi_integral_separation_k": {
+            "default": "0.0",
+            "description": "Zulässig 0.0 bis 2.0 K, Schritt 0.1.",
+            "title": "Pi Integral Separation K",
+            "type": "string"
+          },
+          "pi_integral_time_minutes": {
+            "default": 180,
+            "description": "Zulässig 60 bis 720 min, Schritt 30.",
+            "minimum": 0.0,
+            "title": "Pi Integral Time Minutes",
+            "type": "integer"
+          },
+          "pi_min_off_seconds": {
+            "default": 60,
+            "description": "Zulässig 60 bis 300 s, Schritt 30.",
+            "minimum": 0.0,
+            "title": "Pi Min Off Seconds",
+            "type": "integer"
+          },
+          "pi_min_on_seconds": {
+            "default": 60,
+            "description": "Zulässig 60 bis 300 s, Schritt 30.",
+            "minimum": 0.0,
+            "title": "Pi Min On Seconds",
+            "type": "integer"
+          },
+          "pi_pulse_guard_enabled": {
+            "default": false,
+            "title": "Pi Pulse Guard Enabled",
+            "type": "boolean"
+          },
+          "pi_surplus_decay_factor": {
+            "default": "1.00",
+            "description": "Zulässig 0.00 bis 1.00, Schritt 0.05.",
+            "title": "Pi Surplus Decay Factor",
+            "type": "string"
+          },
+          "sensor_timeout_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 60 bis 86400 s, Schritt 30.",
+            "title": "Sensor Timeout Seconds"
+          },
+          "solar_setback_max_k": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 0.0 bis 10.0 K, Schritt 0.1.",
+            "title": "Solar Setback Max K"
+          },
+          "temperature_offset_k": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig -10.0 bis 10.0 K, Schritt 0.1.",
+            "title": "Temperature Offset K"
+          },
+          "valve_protection_duration_minutes": {
+            "default": 10,
+            "exclusiveMinimum": 0.0,
+            "maximum": 5256000.0,
+            "title": "Valve Protection Duration Minutes",
+            "type": "integer"
+          },
+          "valve_protection_enabled": {
+            "default": false,
+            "title": "Valve Protection Enabled",
+            "type": "boolean"
+          },
+          "valve_protection_interval_days": {
+            "default": 30,
+            "exclusiveMinimum": 0.0,
+            "maximum": 3650.0,
+            "title": "Valve Protection Interval Days",
+            "type": "integer"
+          },
+          "window_resume_delay_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 0 bis 3600 s, Schritt 10.",
+            "title": "Window Resume Delay Seconds"
+          }
+        },
+        "title": "ControlParametersResponse",
+        "type": "object"
+      },
+      "ControlProbeRequest": {
+        "additionalProperties": false,
+        "description": "Stellprobe aus der Ferne (Karte E5305D78). `output` is the number from\n`GET /api/v1/control-probe`; `person` and `grant_id` come from the signed fleet\nmaintenance grant the agent checked, and go into the audit log only.",
+        "properties": {
+          "grant_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Grant Id",
+            "type": "string"
+          },
+          "output": {
+            "minimum": 1.0,
+            "title": "Output",
+            "type": "integer"
+          },
+          "person": {
+            "maxLength": 255,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$",
+            "title": "Person",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output",
+          "person",
+          "grant_id"
+        ],
+        "title": "ControlProbeRequest",
+        "type": "object"
+      },
+      "ControlProbeResponse": {
+        "description": "Whether the probe was admitted -- never a reading.",
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "rejection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection"
+          }
+        },
+        "required": [
+          "accepted",
+          "rejection",
+          "ends_at"
+        ],
+        "title": "ControlProbeResponse",
+        "type": "object"
+      },
+      "ControlProbeStatusResponse": {
+        "description": "Output numbers and the latest probe -- never a reading or a name.\n`last_switch`: executed | failed | suppressed | pending (not tried yet).",
+        "properties": {
+          "active_output": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Output"
+          },
+          "active_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Until"
+          },
+          "last_switch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Switch"
+          },
+          "outputs": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Outputs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outputs",
+          "active_output",
+          "active_until",
+          "last_switch"
+        ],
+        "title": "ControlProbeStatusResponse",
+        "type": "object"
+      },
+      "ControlResponse": {
+        "description": "The plant's operating state along with the defaults every zone inherits from.",
+        "properties": {
+          "assumed_relay_lifetime_operations": {
+            "title": "Assumed Relay Lifetime Operations",
+            "type": "integer"
+          },
+          "command_log_max_mb": {
+            "title": "Command Log Max Mb",
+            "type": "integer"
+          },
+          "command_log_retention_days": {
+            "title": "Command Log Retention Days",
+            "type": "integer"
+          },
+          "control_armed": {
+            "title": "Control Armed",
+            "type": "boolean"
+          },
+          "default_hysteresis_k": {
+            "title": "Default Hysteresis K",
+            "type": "string"
+          },
+          "default_min_off_seconds": {
+            "title": "Default Min Off Seconds",
+            "type": "integer"
+          },
+          "default_min_on_seconds": {
+            "title": "Default Min On Seconds",
+            "type": "integer"
+          },
+          "default_sensor_timeout_seconds": {
+            "title": "Default Sensor Timeout Seconds",
+            "type": "integer"
+          },
+          "default_solar_setback_max_k": {
+            "title": "Default Solar Setback Max K",
+            "type": "string"
+          },
+          "default_window_resume_delay_seconds": {
+            "title": "Default Window Resume Delay Seconds",
+            "type": "integer"
+          },
+          "measurement_retention_days": {
+            "title": "Measurement Retention Days",
+            "type": "integer"
+          },
+          "polling_interval_seconds": {
+            "title": "Polling Interval Seconds",
+            "type": "integer"
+          },
+          "session_lifetime_seconds": {
+            "title": "Session Lifetime Seconds",
+            "type": "integer"
+          },
+          "shadow_decision_retention_days": {
+            "title": "Shadow Decision Retention Days",
+            "type": "integer"
+          },
+          "shadow_interval_seconds": {
+            "title": "Shadow Interval Seconds",
+            "type": "integer"
+          },
+          "solar_forecast_enabled": {
+            "title": "Solar Forecast Enabled",
+            "type": "boolean"
+          },
+          "solar_forecast_latitude": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solar Forecast Latitude"
+          },
+          "solar_forecast_longitude": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solar Forecast Longitude"
+          },
+          "solar_setback_lookahead_hours": {
+            "title": "Solar Setback Lookahead Hours",
+            "type": "integer"
+          },
+          "stuck_reading_hours": {
+            "title": "Stuck Reading Hours",
+            "type": "integer"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "control_armed",
+          "timezone",
+          "polling_interval_seconds",
+          "shadow_interval_seconds",
+          "default_hysteresis_k",
+          "default_min_on_seconds",
+          "default_min_off_seconds",
+          "default_sensor_timeout_seconds",
+          "default_window_resume_delay_seconds",
+          "stuck_reading_hours",
+          "measurement_retention_days",
+          "shadow_decision_retention_days",
+          "command_log_retention_days",
+          "command_log_max_mb",
+          "session_lifetime_seconds",
+          "default_solar_setback_max_k",
+          "solar_setback_lookahead_hours",
+          "assumed_relay_lifetime_operations",
+          "solar_forecast_enabled",
+          "solar_forecast_latitude",
+          "solar_forecast_longitude"
+        ],
+        "title": "ControlResponse",
+        "type": "object"
+      },
+      "CreateMode": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sort_order": {
+            "default": 0,
+            "title": "Sort Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "CreateMode",
+        "type": "object"
+      },
+      "CreateOverride": {
+        "properties": {
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "maximum": 35.0,
+                "minimum": -20.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Temperature C"
+          },
+          "until_next_switch": {
+            "default": false,
+            "title": "Until Next Switch",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "temperature_c"
+        ],
+        "title": "CreateOverride",
+        "type": "object"
+      },
+      "CreateSchedulePoint": {
+        "properties": {
+          "minute_of_day": {
+            "maximum": 1439.0,
+            "minimum": 0.0,
+            "title": "Minute Of Day",
+            "type": "integer"
+          },
+          "mode_id": {
+            "title": "Mode Id",
+            "type": "integer"
+          },
+          "weekday": {
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "minute_of_day",
+          "mode_id"
+        ],
+        "title": "CreateSchedulePoint",
+        "type": "object"
+      },
+      "CreateVacation": {
+        "description": "Local calendar dates, inclusive on both ends -- see `create_vacation()`'s\ndocstring for why: `domain.schedule` converts them to UTC instants through\n`local_day_start_utc`, using the plant's configured timezone, the same\nconversion the rest of the project already relies on for a local day's\nboundary.",
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "setback_temperature_c": {
+            "anyOf": [
+              {
+                "maximum": 35.0,
+                "minimum": -20.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Setback Temperature C"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "setback_temperature_c"
+        ],
+        "title": "CreateVacation",
+        "type": "object"
+      },
+      "CurvePointResponse": {
+        "properties": {
+          "off_seconds": {
+            "title": "Off Seconds",
+            "type": "integer"
+          },
+          "on_seconds": {
+            "title": "On Seconds",
+            "type": "integer"
+          },
+          "outdoor_c": {
+            "title": "Outdoor C",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outdoor_c",
+          "on_seconds",
+          "off_seconds"
+        ],
+        "title": "CurvePointResponse",
+        "type": "object"
+      },
+      "DeviceCommandResponse": {
+        "description": "One entry of the actuator command log -- read-only, see `docs/api.md`.\n\n`sent_at` is always timezone-aware UTC (serialized with a `Z` suffix), never a naive\nvalue: the internal representation is naive UTC everywhere else in this project, and\na naive value handed to a caller in a different zone would be read as local time.",
+        "properties": {
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "entry_kind": {
+            "title": "Entry Kind",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "payload": {
+            "title": "Payload",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "simulated": {
+            "title": "Simulated",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sent_at",
+          "source",
+          "zone",
+          "device",
+          "command",
+          "payload",
+          "outcome",
+          "error",
+          "reason",
+          "entry_kind",
+          "simulated"
+        ],
+        "title": "DeviceCommandResponse",
+        "type": "object"
+      },
+      "DeviceResponse": {
+        "properties": {
+          "availability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability"
+          },
+          "battery_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery Percent"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "integration": {
+            "title": "Integration",
+            "type": "string"
+          },
+          "is_group": {
+            "title": "Is Group",
+            "type": "boolean"
+          },
+          "last_payload_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Payload At"
+          },
+          "link_quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Quality"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "zones": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Zones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "external_id",
+          "display_name",
+          "integration",
+          "model",
+          "is_group",
+          "capabilities",
+          "last_payload_at",
+          "battery_percent",
+          "link_quality",
+          "availability",
+          "zones"
+        ],
+        "title": "DeviceResponse",
+        "type": "object"
+      },
+      "EmergencyStateResponse": {
+        "description": "`GET /api/v1/zones/{id}/emergency-state` -- read-only, `zone.read`,\nsame zone isolation as every other per-zone endpoint (`_visible_zone`).",
+        "properties": {
+          "active_source_device_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Source Device Id"
+          },
+          "active_source_device_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Source Device Name"
+          },
+          "actuators": {
+            "items": {
+              "$ref": "#/components/schemas/ActuatorEmergencyResponse"
+            },
+            "title": "Actuators",
+            "type": "array"
+          },
+          "banner_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banner Detail"
+          },
+          "banner_headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banner Headline"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/SourceComparisonResponse"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          },
+          "emergency_setpoint_c": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Setpoint C"
+          },
+          "episode_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Id"
+          },
+          "failure_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Started At"
+          },
+          "outdoor_c": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor C"
+          },
+          "outdoor_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outdoor Status"
+          },
+          "recovery_sample_count": {
+            "title": "Recovery Sample Count",
+            "type": "integer"
+          },
+          "recovery_samples": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Samples"
+          },
+          "recovery_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Started At"
+          },
+          "sensor_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensor Timeout Seconds"
+          },
+          "source_measured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Measured At"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          },
+          "zone_id": {
+            "title": "Zone Id",
+            "type": "integer"
+          },
+          "zone_name": {
+            "title": "Zone Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_id",
+          "zone_name",
+          "stage",
+          "stage_label",
+          "episode_id",
+          "failure_started_at",
+          "active_source_device_id",
+          "active_source_device_name",
+          "source_measured_at",
+          "sensor_timeout_seconds",
+          "recovery_started_at",
+          "recovery_sample_count",
+          "recovery_samples",
+          "emergency_setpoint_c",
+          "outdoor_c",
+          "outdoor_status",
+          "banner_headline",
+          "banner_detail",
+          "actuators",
+          "comparisons"
+        ],
+        "title": "EmergencyStateResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthControl": {
+        "properties": {
+          "last_decision": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Decision"
+          },
+          "zones": {
+            "title": "Zones",
+            "type": "integer"
+          },
+          "zones_with_heat_demand": {
+            "title": "Zones With Heat Demand",
+            "type": "integer"
+          },
+          "zones_without_reading": {
+            "title": "Zones Without Reading",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_decision",
+          "zones",
+          "zones_with_heat_demand",
+          "zones_without_reading"
+        ],
+        "title": "HealthControl",
+        "type": "object"
+      },
+      "HealthDevices": {
+        "properties": {
+          "per_device": {
+            "items": {
+              "$ref": "#/components/schemas/HealthPerDevice"
+            },
+            "title": "Per Device",
+            "type": "array"
+          },
+          "silent_devices": {
+            "title": "Silent Devices",
+            "type": "integer"
+          },
+          "weakest_battery_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weakest Battery Percent"
+          },
+          "worst_signal_quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Signal Quality"
+          },
+          "zigbee_bridge": {
+            "title": "Zigbee Bridge",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zigbee_bridge",
+          "weakest_battery_percent",
+          "worst_signal_quality",
+          "silent_devices",
+          "per_device"
+        ],
+        "title": "HealthDevices",
+        "type": "object"
+      },
+      "HealthFault": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "since",
+          "zone"
+        ],
+        "title": "HealthFault",
+        "type": "object"
+      },
+      "HealthPerDevice": {
+        "properties": {
+          "battery_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery Percent"
+          },
+          "device_id": {
+            "title": "Device Id",
+            "type": "string"
+          },
+          "signal_quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal Quality"
+          }
+        },
+        "required": [
+          "device_id",
+          "battery_percent",
+          "signal_quality"
+        ],
+        "title": "HealthPerDevice",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "description": "Operating state for remote monitoring -- no temperatures, setpoints,\nschedules or device names.",
+        "properties": {
+          "control": {
+            "$ref": "#/components/schemas/HealthControl"
+          },
+          "devices": {
+            "$ref": "#/components/schemas/HealthDevices"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "open_faults": {
+            "items": {
+              "$ref": "#/components/schemas/HealthFault"
+            },
+            "title": "Open Faults",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "mode",
+          "control",
+          "devices",
+          "open_faults"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "ModeResponse": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_builtin": {
+            "title": "Is Builtin",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "sort_order",
+          "is_builtin"
+        ],
+        "title": "ModeResponse",
+        "type": "object"
+      },
+      "MoveSchedulePoint": {
+        "properties": {
+          "minute_of_day": {
+            "maximum": 1439.0,
+            "minimum": 0.0,
+            "title": "Minute Of Day",
+            "type": "integer"
+          },
+          "weekday": {
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "minute_of_day"
+        ],
+        "title": "MoveSchedulePoint",
+        "type": "object"
+      },
+      "OverrideResponse": {
+        "properties": {
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature C"
+          },
+          "zone_id": {
+            "title": "Zone Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "zone_id",
+          "temperature_c",
+          "starts_at",
+          "ends_at",
+          "cancelled_at"
+        ],
+        "title": "OverrideResponse",
+        "type": "object"
+      },
+      "PiLastResetResponse": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "at",
+          "reason"
+        ],
+        "title": "PiLastResetResponse",
+        "type": "object"
+      },
+      "PiPendingResponse": {
+        "properties": {
+          "integral": {
+            "title": "Integral",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "integral"
+        ],
+        "title": "PiPendingResponse",
+        "type": "object"
+      },
+      "PiStateResponse": {
+        "description": "I-Anteil eines Raums. `pending` ist ein angeforderter Eingriff, den erst der nächste\nRegelzyklus übernimmt; `integral` bleibt bis dahin der bisherige Wert.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "integral": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Integral"
+          },
+          "last_reset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PiLastResetResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PiPendingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "zone_id": {
+            "title": "Zone Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "zone_id",
+          "enabled",
+          "integral",
+          "pending",
+          "last_reset"
+        ],
+        "title": "PiStateResponse",
+        "type": "object"
+      },
+      "SchedulePointResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "minute_of_day": {
+            "title": "Minute Of Day",
+            "type": "integer"
+          },
+          "mode_id": {
+            "title": "Mode Id",
+            "type": "integer"
+          },
+          "mode_name": {
+            "title": "Mode Name",
+            "type": "string"
+          },
+          "weekday": {
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "weekday",
+          "minute_of_day",
+          "mode_id",
+          "mode_name"
+        ],
+        "title": "SchedulePointResponse",
+        "type": "object"
+      },
+      "SensorFailureDefaultsResponse": {
+        "description": "Anlagenweites Notbetriebsprofil (Auftrag 8a Punkt 2) plus Notsollwert.",
+        "properties": {
+          "curve_points": {
+            "items": {
+              "$ref": "#/components/schemas/CurvePointResponse"
+            },
+            "title": "Curve Points",
+            "type": "array"
+          },
+          "emergency_setpoint_c": {
+            "title": "Emergency Setpoint C",
+            "type": "string"
+          },
+          "fixed_off_seconds": {
+            "title": "Fixed Off Seconds",
+            "type": "integer"
+          },
+          "fixed_on_seconds": {
+            "title": "Fixed On Seconds",
+            "type": "integer"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "integer"
+          },
+          "profile_name": {
+            "title": "Profile Name",
+            "type": "string"
+          },
+          "recovery_samples": {
+            "title": "Recovery Samples",
+            "type": "integer"
+          },
+          "recovery_seconds": {
+            "title": "Recovery Seconds",
+            "type": "integer"
+          },
+          "warm_restart_hysteresis_k": {
+            "title": "Warm Restart Hysteresis K",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id",
+          "profile_name",
+          "fixed_on_seconds",
+          "fixed_off_seconds",
+          "recovery_seconds",
+          "recovery_samples",
+          "warm_restart_hysteresis_k",
+          "curve_points",
+          "emergency_setpoint_c"
+        ],
+        "title": "SensorFailureDefaultsResponse",
+        "type": "object"
+      },
+      "SetArmed": {
+        "description": "`reason` is required when arming and optional when disarming --\nthe check for that lives in the domain, not here, so it's the same for\nall three adapters.",
+        "properties": {
+          "armed": {
+            "title": "Armed",
+            "type": "boolean"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "armed"
+        ],
+        "title": "SetArmed",
+        "type": "object"
+      },
+      "SetpointEntry": {
+        "properties": {
+          "mode_id": {
+            "title": "Mode Id",
+            "type": "integer"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature C"
+          }
+        },
+        "required": [
+          "mode_id",
+          "temperature_c"
+        ],
+        "title": "SetpointEntry",
+        "type": "object"
+      },
+      "SetpointResponse": {
+        "properties": {
+          "mode_code": {
+            "title": "Mode Code",
+            "type": "string"
+          },
+          "mode_id": {
+            "title": "Mode Id",
+            "type": "integer"
+          },
+          "mode_name": {
+            "title": "Mode Name",
+            "type": "string"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature C"
+          }
+        },
+        "required": [
+          "mode_id",
+          "mode_code",
+          "mode_name",
+          "temperature_c"
+        ],
+        "title": "SetpointResponse",
+        "type": "object"
+      },
+      "SourceComparisonResponse": {
+        "description": "Ersatzquelle<->Wandfühler-Vergleich je Thermostat (Entscheidung R2).",
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "integer"
+          },
+          "device_name": {
+            "title": "Device Name",
+            "type": "string"
+          },
+          "mean_deviation_k": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Deviation K"
+          },
+          "sample_count": {
+            "title": "Sample Count",
+            "type": "integer"
+          },
+          "suggested_offset_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Offset Text"
+          }
+        },
+        "required": [
+          "device_id",
+          "device_name",
+          "sample_count",
+          "mean_deviation_k",
+          "suggested_offset_text"
+        ],
+        "title": "SourceComparisonResponse",
+        "type": "object"
+      },
+      "TokenResponse": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "user_id",
+          "expires_at"
+        ],
+        "title": "TokenResponse",
+        "type": "object"
+      },
+      "VacationResponse": {
+        "properties": {
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "setback_temperature_c": {
+            "title": "Setback Temperature C",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "starts_at",
+          "ends_at",
+          "setback_temperature_c",
+          "cancelled_at"
+        ],
+        "title": "VacationResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WriteControl": {
+        "description": "The global defaults. The domain checks the limits: a `Field(ge=..., le=...)`\nhere would be a second version of the same numbers, and two versions drift\napart.",
+        "properties": {
+          "assumed_relay_lifetime_operations": {
+            "title": "Assumed Relay Lifetime Operations",
+            "type": "integer"
+          },
+          "command_log_max_mb": {
+            "title": "Command Log Max Mb",
+            "type": "integer"
+          },
+          "command_log_retention_days": {
+            "title": "Command Log Retention Days",
+            "type": "integer"
+          },
+          "default_hysteresis_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Default Hysteresis K"
+          },
+          "default_min_off_seconds": {
+            "title": "Default Min Off Seconds",
+            "type": "integer"
+          },
+          "default_min_on_seconds": {
+            "title": "Default Min On Seconds",
+            "type": "integer"
+          },
+          "default_sensor_timeout_seconds": {
+            "title": "Default Sensor Timeout Seconds",
+            "type": "integer"
+          },
+          "default_solar_setback_max_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Default Solar Setback Max K"
+          },
+          "default_window_resume_delay_seconds": {
+            "title": "Default Window Resume Delay Seconds",
+            "type": "integer"
+          },
+          "measurement_retention_days": {
+            "title": "Measurement Retention Days",
+            "type": "integer"
+          },
+          "polling_interval_seconds": {
+            "title": "Polling Interval Seconds",
+            "type": "integer"
+          },
+          "session_lifetime_seconds": {
+            "title": "Session Lifetime Seconds",
+            "type": "integer"
+          },
+          "shadow_decision_retention_days": {
+            "title": "Shadow Decision Retention Days",
+            "type": "integer"
+          },
+          "shadow_interval_seconds": {
+            "title": "Shadow Interval Seconds",
+            "type": "integer"
+          },
+          "solar_setback_lookahead_hours": {
+            "title": "Solar Setback Lookahead Hours",
+            "type": "integer"
+          },
+          "stuck_reading_hours": {
+            "title": "Stuck Reading Hours",
+            "type": "integer"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "polling_interval_seconds",
+          "shadow_interval_seconds",
+          "default_hysteresis_k",
+          "default_min_on_seconds",
+          "default_min_off_seconds",
+          "default_sensor_timeout_seconds",
+          "default_window_resume_delay_seconds",
+          "stuck_reading_hours",
+          "measurement_retention_days",
+          "shadow_decision_retention_days",
+          "command_log_retention_days",
+          "command_log_max_mb",
+          "session_lifetime_seconds",
+          "default_solar_setback_max_k",
+          "solar_setback_lookahead_hours",
+          "assumed_relay_lifetime_operations"
+        ],
+        "title": "WriteControl",
+        "type": "object"
+      },
+      "WriteControlParameters": {
+        "description": "All control parameters of a zone at once.\n\n`description` of every field names the range from `domain.zone_settings.PARAMETERS`.\nIt is enforced exactly like `PUT /zones/{id}/parameters/{name}` and MCP: a value outside\nit is refused with 422, an empty one means \"inherited\". A value the request leaves as\nit is stored is not checked again (the hysteresis always is).",
+        "properties": {
+          "hysteresis_k": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 0.0001 bis 5.0 K, Schritt 0.0001.",
+            "title": "Hysteresis K"
+          },
+          "min_off_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 30 bis 7200 s, Schritt 10.",
+            "title": "Min Off Seconds"
+          },
+          "min_on_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 30 bis 7200 s, Schritt 10.",
+            "title": "Min On Seconds"
+          },
+          "pi_enabled": {
+            "default": false,
+            "title": "Pi Enabled",
+            "type": "boolean"
+          },
+          "pi_feedforward_enabled": {
+            "default": false,
+            "title": "Pi Feedforward Enabled",
+            "type": "boolean"
+          },
+          "pi_feedforward_gain": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.020",
+            "description": "Zulässig 0.005 bis 0.050 1/K, Schritt 0.001.",
+            "title": "Pi Feedforward Gain"
+          },
+          "pi_feedforward_smoothing_hours": {
+            "default": 3,
+            "description": "Zulässig 1 bis 12 h, Schritt 1.",
+            "minimum": 0.0,
+            "title": "Pi Feedforward Smoothing Hours",
+            "type": "integer"
+          },
+          "pi_gain_per_k": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.25",
+            "description": "Zulässig 0.05 bis 3.00 1/K, Schritt 0.05.",
+            "title": "Pi Gain Per K"
+          },
+          "pi_integral_separation_k": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.0",
+            "description": "Zulässig 0.0 bis 2.0 K, Schritt 0.1.",
+            "title": "Pi Integral Separation K"
+          },
+          "pi_integral_time_minutes": {
+            "default": 180,
+            "description": "Zulässig 60 bis 720 min, Schritt 30.",
+            "minimum": 0.0,
+            "title": "Pi Integral Time Minutes",
+            "type": "integer"
+          },
+          "pi_min_off_seconds": {
+            "default": 60,
+            "description": "Zulässig 60 bis 300 s, Schritt 30.",
+            "minimum": 0.0,
+            "title": "Pi Min Off Seconds",
+            "type": "integer"
+          },
+          "pi_min_on_seconds": {
+            "default": 60,
+            "description": "Zulässig 60 bis 300 s, Schritt 30.",
+            "minimum": 0.0,
+            "title": "Pi Min On Seconds",
+            "type": "integer"
+          },
+          "pi_pulse_guard_enabled": {
+            "default": false,
+            "title": "Pi Pulse Guard Enabled",
+            "type": "boolean"
+          },
+          "pi_surplus_decay_factor": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "1.00",
+            "description": "Zulässig 0.00 bis 1.00, Schritt 0.05.",
+            "title": "Pi Surplus Decay Factor"
+          },
+          "sensor_timeout_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 60 bis 86400 s, Schritt 30.",
+            "title": "Sensor Timeout Seconds"
+          },
+          "solar_setback_max_k": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 0.0 bis 10.0 K, Schritt 0.1.",
+            "title": "Solar Setback Max K"
+          },
+          "temperature_offset_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig -10.0 bis 10.0 K, Schritt 0.1.",
+            "title": "Temperature Offset K"
+          },
+          "valve_protection_duration_minutes": {
+            "default": 10,
+            "exclusiveMinimum": 0.0,
+            "maximum": 5256000.0,
+            "title": "Valve Protection Duration Minutes",
+            "type": "integer"
+          },
+          "valve_protection_enabled": {
+            "default": false,
+            "title": "Valve Protection Enabled",
+            "type": "boolean"
+          },
+          "valve_protection_interval_days": {
+            "default": 30,
+            "exclusiveMinimum": 0.0,
+            "maximum": 3650.0,
+            "title": "Valve Protection Interval Days",
+            "type": "integer"
+          },
+          "window_resume_delay_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zulässig 0 bis 3600 s, Schritt 10.",
+            "title": "Window Resume Delay Seconds"
+          }
+        },
+        "title": "WriteControlParameters",
+        "type": "object"
+      },
+      "WriteCurvePoint": {
+        "description": "One row of the Außenkennlinie. The domain checks bounds, order and the\nsingle warm-end on_seconds==0 point -- a `Field` here would be a second,\ndrifting copy of those rules (Grundsatz 6).",
+        "properties": {
+          "off_seconds": {
+            "title": "Off Seconds",
+            "type": "integer"
+          },
+          "on_seconds": {
+            "title": "On Seconds",
+            "type": "integer"
+          },
+          "outdoor_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Outdoor C"
+          }
+        },
+        "required": [
+          "outdoor_c",
+          "on_seconds",
+          "off_seconds"
+        ],
+        "title": "WriteCurvePoint",
+        "type": "object"
+      },
+      "WriteParameter": {
+        "description": "A single control parameter.\n\nThe limits live in the domain (`domain/zone_settings.PARAMETERS`) and are checked\nthere. Here only says that a number is expected -- a second pair of limits at this\nspot would have fallen behind on the next change.",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "WriteParameter",
+        "type": "object"
+      },
+      "WritePiIntegral": {
+        "description": "Gewünschter I-Anteil. Form und Bereich (0 bis 1) prüft die Domäne, für alle\nSchnittstellen gleich (`domain/pi_intervention.check_value`).",
+        "properties": {
+          "value": {
+            "title": "Value"
+          }
+        },
+        "title": "WritePiIntegral",
+        "type": "object"
+      },
+      "WriteSensorFailureDefaults": {
+        "description": "`profile_name` is optional: omitted, the resolved profile keeps its current\nname -- only its timing/curve fields and the plant-wide Notsollwert change.",
+        "properties": {
+          "curve_points": {
+            "items": {
+              "$ref": "#/components/schemas/WriteCurvePoint"
+            },
+            "title": "Curve Points",
+            "type": "array"
+          },
+          "emergency_setpoint_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Emergency Setpoint C"
+          },
+          "fixed_off_seconds": {
+            "title": "Fixed Off Seconds",
+            "type": "integer"
+          },
+          "fixed_on_seconds": {
+            "title": "Fixed On Seconds",
+            "type": "integer"
+          },
+          "profile_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Name"
+          },
+          "recovery_samples": {
+            "title": "Recovery Samples",
+            "type": "integer"
+          },
+          "recovery_seconds": {
+            "title": "Recovery Seconds",
+            "type": "integer"
+          },
+          "warm_restart_hysteresis_k": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Warm Restart Hysteresis K"
+          }
+        },
+        "required": [
+          "fixed_on_seconds",
+          "fixed_off_seconds",
+          "recovery_seconds",
+          "recovery_samples",
+          "warm_restart_hysteresis_k",
+          "emergency_setpoint_c"
+        ],
+        "title": "WriteSensorFailureDefaults",
+        "type": "object"
+      },
+      "WriteSetpoints": {
+        "properties": {
+          "setpoints": {
+            "items": {
+              "$ref": "#/components/schemas/SetpointEntry"
+            },
+            "title": "Setpoints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "setpoints"
+        ],
+        "title": "WriteSetpoints",
+        "type": "object"
+      },
+      "WriteSolarLocation": {
+        "description": "Switch and location for the solar forecast.\n\nSeparate from `WriteControl` for the same reason the domain keeps\n`save_solar_location` apart from `save_settings`: those are bounded numbers with a\nglobal default, this is a location that has none. The coordinates are text so the\ndomain performs the check -- a `Field(ge=-90, le=90)` here would be a second\nversion of the same limits, and two versions drift apart.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "latitude": {
+            "default": "",
+            "title": "Latitude",
+            "type": "string"
+          },
+          "longitude": {
+            "default": "",
+            "title": "Longitude",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "WriteSolarLocation",
+        "type": "object"
+      },
+      "WriteZone": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "fault_notifications_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault Notifications Enabled"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "operating_mode_id": {
+            "title": "Operating Mode Id",
+            "type": "integer"
+          },
+          "solar_gain_factor": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Solar Gain Factor"
+          },
+          "sort_order": {
+            "default": 0,
+            "title": "Sort Order",
+            "type": "integer"
+          },
+          "temperature_source_device_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Source Device Ids"
+          }
+        },
+        "required": [
+          "name",
+          "display_name",
+          "operating_mode_id"
+        ],
+        "title": "WriteZone",
+        "type": "object"
+      },
+      "WriteZoneSensorFailure": {
+        "properties": {
+          "backup_offsets": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backup Offsets"
+          },
+          "emergency_setpoint_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Setpoint C"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "WriteZoneSensorFailure",
+        "type": "object"
+      },
+      "ZoneResponse": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "fault_notifications_enabled": {
+            "title": "Fault Notifications Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "solar_gain_factor": {
+            "title": "Solar Gain Factor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "display_name",
+          "solar_gain_factor",
+          "fault_notifications_enabled"
+        ],
+        "title": "ZoneResponse",
+        "type": "object"
+      },
+      "ZoneSensorFailureResponse": {
+        "description": "Wirksame und eigene Notbetriebs-Einstellungen einer Zone (Auftrag 8a Punkt 3),\ninklusive der Ausgleichswerte ihrer Thermostat-Aktor-Zuordnungen.",
+        "properties": {
+          "backup_offsets": {
+            "items": {
+              "$ref": "#/components/schemas/BackupOffsetResponse"
+            },
+            "title": "Backup Offsets",
+            "type": "array"
+          },
+          "effective_emergency_setpoint_c": {
+            "title": "Effective Emergency Setpoint C",
+            "type": "string"
+          },
+          "effective_profile_id": {
+            "title": "Effective Profile Id",
+            "type": "integer"
+          },
+          "emergency_setpoint_c": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Setpoint C"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "profile_source": {
+            "title": "Profile Source",
+            "type": "string"
+          },
+          "setpoint_source": {
+            "title": "Setpoint Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "profile_id",
+          "effective_profile_id",
+          "profile_source",
+          "emergency_setpoint_c",
+          "effective_emergency_setpoint_c",
+          "setpoint_source",
+          "backup_offsets"
+        ],
+        "title": "ZoneSensorFailureResponse",
+        "type": "object"
+      },
+      "ZoneStateResponse": {
+        "properties": {
+          "measured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured At"
+          },
+          "sensor_status": {
+            "title": "Sensor Status",
+            "type": "string"
+          },
+          "sensor_stuck": {
+            "title": "Sensor Stuck",
+            "type": "boolean"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature C"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "window_open": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Open"
+          },
+          "zone_id": {
+            "title": "Zone Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "zone_id",
+          "temperature_c",
+          "measured_at",
+          "sensor_status",
+          "sensor_stuck",
+          "window_open",
+          "updated_at"
+        ],
+        "title": "ZoneStateResponse",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "description": "API-Token, ausgestellt unter /tokens",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "license": {
+      "name": "AGPL-3.0-only",
+      "url": "https://www.gnu.org/licenses/agpl-3.0.html"
+    },
+    "title": "thermoctl",
+    "version": "0.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/control": {
+      "get": {
+        "operationId": "control_api_v1_control_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Control"
+      }
+    },
+    "/api/v1/control-probe": {
+      "get": {
+        "operationId": "control_probe_state_api_v1_control_probe_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProbeStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Control Probe State"
+      },
+      "post": {
+        "description": "Stellprobe aus der Ferne (Karte E5305D78): one output on for at most five\nminutes, then back to control. Its own plant-wide permission `control.probe`, held\nby the fleet agent's token; every rule is in `domain/control_probe.py`. A refusal\nis an answer (200, `accepted=false`), not an error: the caller passes it on.",
+        "operationId": "control_probe_start_api_v1_control_probe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlProbeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlProbeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Control Probe Start"
+      }
+    },
+    "/api/v1/control/armed": {
+      "put": {
+        "description": "Flips the bolt that the database holds.\n\nIts own permission `control.arm`, not `setting.manage`: this changes the persisted\nfirst stage. The startup-built `MqttClient(switching_allowed=...)` gate stays\nuntouched, so neither setpoints nor on/off commands are released until a restart.\nAfter a restart, setpoints reach self-regulating valves and on/off commands reach\nordinary actuators.",
+        "operationId": "control_set_armed_api_v1_control_armed_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetArmed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Control Set Armed"
+      }
+    },
+    "/api/v1/control/defaults": {
+      "put": {
+        "operationId": "control_defaults_api_v1_control_defaults_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteControl"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Control Defaults"
+      }
+    },
+    "/api/v1/control/sensor-failure-defaults": {
+      "get": {
+        "operationId": "sensor_failure_defaults_view_api_v1_control_sensor_failure_defaults_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SensorFailureDefaultsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sensor Failure Defaults View"
+      },
+      "put": {
+        "operationId": "save_sensor_failure_defaults_view_api_v1_control_sensor_failure_defaults_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSensorFailureDefaults"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SensorFailureDefaultsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Sensor Failure Defaults View"
+      }
+    },
+    "/api/v1/control/solar-location": {
+      "put": {
+        "description": "Switch and location for the solar forecast.\n\nAn empty coordinate is a valid answer and means \"off\" -- there is no sensible\ndefault location (principle 1), so a caller that has none says so by leaving the\nfields empty rather than by sending someone else's.",
+        "operationId": "control_solar_location_api_v1_control_solar_location_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSolarLocation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Control Solar Location"
+      }
+    },
+    "/api/v1/device-commands": {
+      "get": {
+        "description": "The record of every command sent -- or withheld -- towards an actuator.\n\nSame permission as the web view (`audit.read`). Held plant-wide it shows the whole\nplant; held only for some zones, only the entries of those zones (rows without a\nzone -- e.g. of a deleted zone -- only plant-wide). Read-only -- a log that could be changed\nthrough an interface would not be one. `limit` is capped in the domain: the table\nhas no retention and grows without bound for as long as the plant runs.",
+        "operationId": "device_commands_api_v1_device_commands_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceCommandResponse"
+                  },
+                  "title": "Response Device Commands Api V1 Device Commands Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Device Commands"
+      }
+    },
+    "/api/v1/devices": {
+      "get": {
+        "operationId": "devices_api_v1_devices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceResponse"
+                  },
+                  "title": "Response Devices Api V1 Devices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Devices"
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health"
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "ich_api_v1_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ich"
+      }
+    },
+    "/api/v1/modes": {
+      "get": {
+        "operationId": "modes_api_v1_modes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModeResponse"
+                  },
+                  "title": "Response Modes Api V1 Modes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Modes"
+      },
+      "post": {
+        "operationId": "create_mode_view_api_v1_modes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Mode View"
+      }
+    },
+    "/api/v1/vacation": {
+      "delete": {
+        "operationId": "delete_vacation_api_v1_vacation_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Vacation"
+      },
+      "get": {
+        "operationId": "get_vacation_api_v1_vacation_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/VacationResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Vacation Api V1 Vacation Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Vacation"
+      },
+      "post": {
+        "operationId": "post_vacation_api_v1_vacation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVacation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VacationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Vacation"
+      }
+    },
+    "/api/v1/zones": {
+      "get": {
+        "operationId": "zones_api_v1_zones_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ZoneResponse"
+                  },
+                  "title": "Response Zones Api V1 Zones Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Zones"
+      },
+      "post": {
+        "operationId": "create_zone_view_api_v1_zones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteZone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Zone View"
+      }
+    },
+    "/api/v1/zones/{zone_id}": {
+      "delete": {
+        "operationId": "remove_zone_api_v1_zones__zone_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Zone"
+      },
+      "get": {
+        "operationId": "zone_api_v1_zones__zone_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Zone"
+      },
+      "put": {
+        "operationId": "save_zone_api_v1_zones__zone_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteZone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Zone"
+      }
+    },
+    "/api/v1/zones/{zone_id}/boost": {
+      "post": {
+        "description": "Pulls the next switch forward.\n\nThe same permission as an override, because it is one -- just one whose value and\nend are determined by the schedule instead of the caller.",
+        "operationId": "boost_api_v1_zones__zone_id__boost_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoostResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Boost"
+      }
+    },
+    "/api/v1/zones/{zone_id}/emergency-state": {
+      "get": {
+        "description": "Read-only Notbetrieb state of one zone (Auftrag 8b item 3).\n\nSame permission and zone isolation as every other per-zone read\n(`zone.read`, `_visible_zone` -- a zone outside the caller's grant is a\n404, the same as `/zones/{zone_id}/state` above). Shares its data with\nthe control page via `services/emergency_state.zone_emergency_view`\n(Grundsatz 6) -- this endpoint only shapes that same view into the REST\ncontract.",
+        "operationId": "zone_emergency_state_api_v1_zones__zone_id__emergency_state_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Zone Emergency State"
+      }
+    },
+    "/api/v1/zones/{zone_id}/override": {
+      "delete": {
+        "operationId": "delete_override_api_v1_zones__zone_id__override_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Override"
+      },
+      "post": {
+        "operationId": "override_zone_api_v1_zones__zone_id__override_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOverride"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverrideResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Override Zone"
+      }
+    },
+    "/api/v1/zones/{zone_id}/parameters": {
+      "get": {
+        "operationId": "parameter_api_v1_zones__zone_id__parameters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlParametersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Parameter"
+      },
+      "put": {
+        "operationId": "save_parameter_api_v1_zones__zone_id__parameters_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteControlParameters"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlParametersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Parameter"
+      }
+    },
+    "/api/v1/zones/{zone_id}/parameters/{name}": {
+      "put": {
+        "description": "Sets **one** control parameter and leaves the rest as they are.\n\nAlongside the PUT for all parameters, not instead of it: whoever just wants to\nchange the hysteresis would otherwise have to read all six first and send them\nback -- fixing every inherited value as a zone override in the process.",
+        "operationId": "save_single_parameter_api_v1_zones__zone_id__parameters__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteParameter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlParametersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Single Parameter"
+      }
+    },
+    "/api/v1/zones/{zone_id}/pi-state": {
+      "get": {
+        "description": "I-Anteil des PI-Reglers (`zone.read`, nur Anlagensicht).",
+        "operationId": "read_zone_pi_state_api_v1_zones__zone_id__pi_state_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PiStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Zone Pi State"
+      }
+    },
+    "/api/v1/zones/{zone_id}/pi-state/integral": {
+      "put": {
+        "description": "„I setzen“ vormerken (0 bis 1; `zone.manage`, nur Anlagensicht); wirkt im nächsten Zyklus.",
+        "operationId": "set_zone_pi_integral_api_v1_zones__zone_id__pi_state_integral_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WritePiIntegral"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PiStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Zone Pi Integral"
+      }
+    },
+    "/api/v1/zones/{zone_id}/pi-state/reset": {
+      "post": {
+        "description": "„I zurücksetzen“ vormerken (`zone.manage`, nur Anlagensicht); wirkt im nächsten Zyklus.",
+        "operationId": "reset_zone_pi_integral_api_v1_zones__zone_id__pi_state_reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PiStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reset Zone Pi Integral"
+      }
+    },
+    "/api/v1/zones/{zone_id}/schedule": {
+      "get": {
+        "operationId": "schedule_api_v1_zones__zone_id__schedule_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SchedulePointResponse"
+                  },
+                  "title": "Response Schedule Api V1 Zones  Zone Id  Schedule Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Schedule"
+      },
+      "post": {
+        "operationId": "create_schedule_point_view_api_v1_zones__zone_id__schedule_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSchedulePoint"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulePointResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Schedule Point View"
+      }
+    },
+    "/api/v1/zones/{zone_id}/schedule/{point_id}": {
+      "delete": {
+        "operationId": "remove_schedule_point_api_v1_zones__zone_id__schedule__point_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Schedule Point"
+      },
+      "put": {
+        "description": "Moves a point to a different time -- the counterpart to dragging it in the week\nview. The point keeps its id so a caller can keep tracking it.",
+        "operationId": "reposition_schedule_point_api_v1_zones__zone_id__schedule__point_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveSchedulePoint"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulePointResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reposition Schedule Point"
+      }
+    },
+    "/api/v1/zones/{zone_id}/sensor-failure": {
+      "get": {
+        "operationId": "zone_sensor_failure_view_api_v1_zones__zone_id__sensor_failure_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneSensorFailureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Zone Sensor Failure View"
+      },
+      "put": {
+        "operationId": "save_zone_sensor_failure_view_api_v1_zones__zone_id__sensor_failure_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteZoneSensorFailure"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneSensorFailureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Zone Sensor Failure View"
+      }
+    },
+    "/api/v1/zones/{zone_id}/setpoints": {
+      "get": {
+        "operationId": "setpoints_api_v1_zones__zone_id__setpoints_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SetpointResponse"
+                  },
+                  "title": "Response Setpoints Api V1 Zones  Zone Id  Setpoints Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Setpoints"
+      },
+      "put": {
+        "operationId": "save_setpoints_api_v1_zones__zone_id__setpoints_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSetpoints"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SetpointResponse"
+                  },
+                  "title": "Response Save Setpoints Api V1 Zones  Zone Id  Setpoints Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Setpoints"
+      }
+    },
+    "/api/v1/zones/{zone_id}/state": {
+      "get": {
+        "operationId": "zone_state_api_v1_zones__zone_id__state_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "zone_id",
+            "required": true,
+            "schema": {
+              "title": "Zone Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Zone State"
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Healthz Healthz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Healthz"
+      }
+    }
+  }
+}
