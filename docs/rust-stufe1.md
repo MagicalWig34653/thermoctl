@@ -31,8 +31,8 @@ Wer das Verhalten absichtlich ändert, erzeugt die Testdaten neu und committet s
 
 ## Noch nicht erfasst
 
-- Abläufe über die Dienste für PI, Urlaub, Ventilschutz, Außen-/Solarwerte und Temperatursturz (die reinen Funktionen sind
-  teilweise erfasst), MQTT-Veröffentlichung und -Befehlsausführung im Ablauf.
+- Abläufe über die Dienste für PI, Urlaub, `valve_protection`, Außen-/Solarwerte und Temperatursturz (die reinen
+  Funktionen sind teilweise erfasst), MQTT-Veröffentlichung und -Befehlsausführung im Ablauf.
 - REST nur in Auswahl, MCP nur als Werkzeugliste ohne Aufrufe, Weboberfläche über die bestehenden Browsertests.
 - MariaDB-Schema: Die Abläufe laufen gegen beide Datenbanken, das Schema-Dokument nur gegen SQLite.
 - Watchdog-Hauptschleife, LED-Hauptschleife, Restore-Mover jenseits der Manifestprüfung; HTTP-Endpunkte von Fleet nur als
@@ -40,9 +40,10 @@ Wer das Verhalten absichtlich ändert, erzeugt die Testdaten neu und committet s
 
 ## Aufgefallen, unverändert übernommen (vor Stufe 2 zu entscheiden)
 
-- Start ohne Messwert: Die erste Entscheidung ist „aus“, danach sperrt die Mindest-Aus-Zeit das Heizen.
-- Uhr springt zurück: Messwerte „aus der Zukunft“ gelten nicht, die Zone meldet keine Quelle und heizt nicht; der Begründungstext nennt
-  danach eine negative Dauer („seit -3540s“).
+- Start ohne Messwert: Die erste Entscheidung ist `aus`; danach gilt die Mindestdauer dieses Zustands auch dann, wenn
+  gleich darauf ein kalter Wert kommt.
+- Uhr springt zurück: Messwerte „aus der Zukunft“ gelten nicht, die Zone meldet `keine_quelle` mit Entscheidung `aus`;
+  der Begründungstext nennt danach eine negative Dauer („seit -3540s“).
 - REST liefert Zeitpunkte ohne Zeitzone.
 - Watchdog und LED-Dienst bewerten Zeitstempel aus der Zukunft und eine Zustandsdatei ohne `since` unterschiedlich.
 - `Reconcile` meldet `rolled_back` auch, wenn der Rückfall gescheitert ist.
