@@ -452,6 +452,26 @@ pub type Logged = std::collections::BTreeMap<String, String>;
 
 struct Recorder(std::sync::Arc<Mutex<Vec<Logged>>>);
 
+/// As the global subscriber. Without one a line that another test logs first, on a thread
+/// without a [`Recorder`], can count as unwanted for the whole program.
+struct Unheard;
+
+impl tracing::Subscriber for Unheard {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+    fn event(&self, _: &tracing::Event<'_>) {}
+}
+
 impl tracing::Subscriber for Recorder {
     fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
         metadata.target().starts_with("thermoctl")
@@ -485,6 +505,8 @@ impl tracing::Subscriber for Recorder {
 /// What `task` returns and what it logged. Only on a single-threaded runtime.
 pub async fn logged<T>(task: impl Future<Output = T>) -> (T, Vec<Logged>) {
     let lines = std::sync::Arc::new(Mutex::new(Vec::new()));
+    // Fails from the second call on, as wanted.
+    let _ = tracing::subscriber::set_global_default(Unheard);
     let guard = tracing::subscriber::set_default(Recorder(lines.clone()));
     let result = task.await;
     drop(guard);

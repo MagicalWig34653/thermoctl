@@ -101,6 +101,13 @@ pub fn is_timezone(name: &str) -> bool {
 
 /// `POST /ui-api/setup`. A refusal carries no code, only the field.
 pub async fn complete(db: &Db, request: SetupRequest<'_>) -> Result<()> {
+    // Anybody can ask, also years after the setup: that must not take the write lock.
+    let mut tx = db.begin().await?;
+    let needed = setup_needed(&mut tx).await?;
+    tx.rollback().await?;
+    if !needed {
+        return Err(Refusal::new(404, "", CLOSED).into());
+    }
     let mut tx = db.begin_for_writing().await?;
     let result = run(&mut tx, request).await;
     end(tx, result, db.is_sqlite()).await

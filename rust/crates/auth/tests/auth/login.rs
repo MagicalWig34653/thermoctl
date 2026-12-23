@@ -182,7 +182,7 @@ async fn a_deactivation_during_the_check_leaves_no_session() {
 async fn the_wait_holds_no_transaction() {
     for world in worlds().await {
         user(&world, "a").await;
-        let login = Login::new(Throttle::with_second(Duration::from_millis(300)))
+        let login = Login::new(Throttle::with_second(Duration::from_secs(60)))
             .await
             .expect("login");
         // More waiting sign-ins than the pool has connections, and still one to work with.
@@ -191,10 +191,17 @@ async fn the_wait_holds_no_transaction() {
             .iter()
             .map(|name| Box::pin(opens(&login, &world, name, "wrong password")))
             .collect();
-        for attempt in &mut waiting {
+        for (before, attempt) in waiting.iter_mut().enumerate() {
             // Drives each up to its wait.
-            let driven = tokio::time::timeout(Duration::from_millis(30), attempt).await;
-            assert!(driven.is_err());
+            let deadline = Instant::now() + Duration::from_secs(20);
+            while login.throttle.remembered() == before {
+                assert!(
+                    Instant::now() < deadline,
+                    "attempt {before} does not get to its wait"
+                );
+                let driven = tokio::time::timeout(Duration::from_millis(10), &mut *attempt).await;
+                assert!(driven.is_err());
+            }
         }
         let started = Instant::now();
         world.all::<User>().await;

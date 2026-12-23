@@ -2,7 +2,9 @@
 
 use serde_json::{Value as Json, json};
 use thermoctl_auth::authz::{has_permission, principal_for_token};
+use thermoctl_auth::bearer::{Entrance, McpGate};
 use thermoctl_auth::kiosk::{issue_kiosk_token, kiosk_principal, kiosk_scope, redeem};
+use thermoctl_auth::oauth_http::Endpoints;
 use thermoctl_auth::passwords::{hash_password, verify_password};
 use thermoctl_auth::secret::{
     AuthorizationCode, CodeVerifier, CsrfToken, Password, RefreshToken, RequestId, SecretKey,
@@ -12,6 +14,7 @@ use thermoctl_auth::sessions::{
     DEFAULT_SESSION_LIFETIME_S, Device, create_session, resolve_session, revoke_all_sessions,
     session_lifetime_s, sign_out, signed_in,
 };
+use thermoctl_auth::setup::{self, SetupRequest};
 use thermoctl_auth::tokens::{TokenKind, issue_token, resolve_token, revoke_token};
 use thermoctl_auth::{Error, UiProfile};
 use thermoctl_db::models::{AccessGroup, ApiToken, Session, SetpointMode, Setting, User};
@@ -267,6 +270,45 @@ async fn a_request_works_while_somebody_else_holds_the_write_lock() {
             .await
             .expect("signed in");
         assert_eq!(request.session_id, id);
+        writer.rollback().await.expect("release");
+    }
+}
+
+/// Strangers must not queue up among those who write, the control loop for example.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_stranger_does_not_wait_for_the_write_lock() {
+    for world in worlds().await {
+        if world.backend == Backend::MariaDb {
+            continue;
+        }
+        world.user("a", &[]).await;
+        let gate = McpGate {
+            resource_metadata_url: "https://heating.example/metadata".into(),
+            allowed_origin: "https://heating.example".into(),
+        };
+        let endpoints = Endpoints::new("https://heating.example/mcp", "https://heating.example");
+        let (password, code) = (Password::new("long enough pw"), SetupCode::new("invented"));
+        let setup = SetupRequest {
+            username: "b",
+            display_name: "b",
+            password: &password,
+            timezone: "UTC",
+            setup_token: &code,
+        };
+        let writer = world.db.begin_for_writing().await.expect("lock");
+        let started = std::time::Instant::now();
+        let entrance = gate
+            .enter(&world.db, None, Some("Bearer tctl_0_invented"))
+            .await;
+        assert!(matches!(entrance, Ok(Entrance::Refused(reply)) if reply.status == 401));
+        let page = endpoints
+            .authorize(&world.db, "client_id=invented")
+            .await
+            .expect("page");
+        assert_eq!(page.status, 400);
+        let closed = setup::complete(&world.db, setup).await;
+        assert!(matches!(closed, Err(Error::Denied(refusal)) if refusal.status == 404));
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
         writer.rollback().await.expect("release");
     }
 }

@@ -10,8 +10,13 @@ use crate::error::{Error, Result, is_collision};
 /// sees the code used, which is what has to have consequences.
 pub async fn run<T>(db: &Db, operation: impl AsyncFn(&mut Tx<'_>) -> Result<T>) -> Result<T> {
     const ATTEMPTS: usize = 5;
-    for _ in 0..ATTEMPTS {
-        let mut tx = db.begin_for_writing().await?;
+    for attempt in 0..ATTEMPTS {
+        // Most strangers are refused after reading. Only what met a writer queues up as one.
+        let mut tx = if attempt == 0 {
+            db.begin().await?
+        } else {
+            db.begin_for_writing().await?
+        };
         let result = operation(&mut tx).await;
         let ended = match &result {
             Ok(_) | Err(Error::OAuth { .. }) => tx.commit().await,
@@ -20,7 +25,8 @@ pub async fn run<T>(db: &Db, operation: impl AsyncFn(&mut Tx<'_>) -> Result<T>) 
         match (result, ended) {
             (Err(Error::Db(error)), _) | (_, Err(error))
                 if is_collision(&error, db.is_sqlite()) => {}
-            (Ok(_), Err(error)) => return Err(error.into()),
+            // A refusal whose consequences are not stored is none.
+            (Ok(_) | Err(Error::OAuth { .. }), Err(error)) => return Err(error.into()),
             (result, _) => return result,
         }
     }
