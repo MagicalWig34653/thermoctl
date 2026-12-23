@@ -18,19 +18,25 @@ icu_normalizer = "2"
 icu_properties = "2"
 jiff = { version = "0.2", features = ["serde"] }
 libc = "0.2"
+md-5 = "0.11"
 num-bigint = "0.4"
 passkey-auth = { version = "0.3.2", features = ["es384"] }
 percent-encoding = "2"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+rustls-native-certs = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["mysql", "runtime-tokio", "sqlite", "tls-rustls-ring-webpki"] }
 subtle = "2"
+thermoctl-contracts = { path = "crates/contracts" }
 thermoctl-db = { path = "crates/db" }
 thermoctl-types = { path = "crates/types" }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
-thermoctl-contracts = { path = "crates/contracts" }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
+unicode-normalization = "0.1"
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

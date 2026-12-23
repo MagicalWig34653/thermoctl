@@ -65,6 +65,8 @@ jobs:
       - run: cargo test --locked
         env:
           THERMOCTL_TEST_PYTHON: python
+          # A test that would print SKIPPED fails instead.
+          THERMOCTL_TEST_REQUIRE_DATABASES: "1"
           THERMOCTL_TEST_DATABASE_URL: mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test
 
   # Amd64 only: the rules calculate the same on every machine.
@@ -87,3 +89,15 @@ jobs:
             (cd rust && CONTROL_CASES="$RUNNER_TEMP/cases-$seed" cargo test --release --locked \
               -p thermoctl-control --test differential -- --ignored --nocapture)
           done
+      - name: Compare the device adapters with Python
+        run: |
+          cases=crates/devices/tests/cases
+          cd rust
+          python $cases/generate.py "$RUNNER_TEMP/pure.json" --per-kind 5000
+          python $cases/publishing.py "$RUNNER_TEMP/publishing.json" --scenarios 200 --seed 11
+          python $cases/meross.py "$RUNNER_TEMP/meross.json" --cases 2000 --seed 9
+          run() { DEVICES_CASES="$RUNNER_TEMP/$1.json" cargo test --release --locked \
+            -p thermoctl-devices --test "$2" -- --include-ignored; }
+          run pure differential
+          run publishing publishing_differential
+          run meross meross_differential

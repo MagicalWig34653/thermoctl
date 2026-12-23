@@ -234,6 +234,17 @@ pub async fn write_setpoint(
     {
         return Ok(());
     }
+    insert_setpoint(tx, zone_id, mode_id, temperature).await
+}
+
+/// The second half of [`write_setpoint`], after an update that found no row.
+async fn insert_setpoint(
+    tx: &mut Tx<'_>,
+    zone_id: i64,
+    mode_id: i64,
+    temperature: Decimal,
+) -> Result<()> {
+    let changes = [("temperature_c", temperature.into())];
     let mut savepoint = tx.savepoint().await?;
     let row = ZoneSetpoint::new(zone_id, mode_id, temperature);
     match savepoint.insert(&row).await {
@@ -336,5 +347,54 @@ pub async fn username_weight(tx: &mut Tx<'_>, username: &str) -> Result<Option<S
     {
         Some(Value::Text(weight)) => Ok(Some(weight)),
         _ => Ok(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::conn::Db;
+
+    async fn memory(table: &str) -> Db {
+        let db = Db::unchecked_sqlite(None).await;
+        let mut tx = db.begin().await.expect("begin");
+        tx.execute(table.to_owned(), &[]).await.expect("table");
+        tx.commit().await.expect("commit");
+        db
+    }
+
+    #[tokio::test]
+    async fn the_loser_of_the_first_save_conflicts() {
+        let db = memory(
+            "CREATE TABLE dashboard_layout (user_id INTEGER PRIMARY KEY, version INTEGER, \
+             customized BOOLEAN, updated_at DATETIME)",
+        )
+        .await;
+        let mut tx = db.begin().await.expect("begin");
+        let head = DashboardLayout::new(1, 1, true);
+        insert_head(&mut tx, &head).await.expect("first");
+        assert_eq!(insert_head(&mut tx, &head).await, Err(Error::Conflict));
+        tx.commit().await.expect("the transaction still works");
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn a_lost_insert_is_followed_by_the_update() {
+        let db = memory(
+            "CREATE TABLE zone_setpoint (zone_id INTEGER, setpoint_mode_id INTEGER, \
+             temperature_c NUMERIC, PRIMARY KEY (zone_id, setpoint_mode_id))",
+        )
+        .await;
+        let mut tx = db.begin().await.expect("begin");
+        // The row another writer made between the first update and the insert.
+        tx.insert(&ZoneSetpoint::new(1, 1, Decimal::new(200, -1)))
+            .await
+            .expect("theirs");
+        let ours = Decimal::new(215, -1);
+        insert_setpoint(&mut tx, 1, 1, ours).await.expect("saved");
+        let row = tx.first(setpoint(1, 1)).await.expect("read").expect("row");
+        assert_eq!(row.temperature_c, ours);
+        tx.commit().await.expect("commit");
+        db.close().await;
     }
 }

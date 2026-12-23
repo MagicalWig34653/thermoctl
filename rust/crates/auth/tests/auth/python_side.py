@@ -136,11 +136,12 @@ def dump_database(url):
         for (table,) in connection.exec_driver_sql("SHOW TABLES").all():
             create = connection.exec_driver_sql(f"SHOW CREATE TABLE `{table}`").one()[1]
             statements.append([create, []])
-            for values in connection.exec_driver_sql(f"SELECT * FROM `{table}`").all():
+            for values in connection.exec_driver_sql(f"SELECT * FROM `{table}`").all():  # noqa: S608
                 marks = ", ".join(["%s"] * len(values))
                 texts = [None if v is None else str(int(v) if isinstance(v, bool) else v)
                          for v in values]
-                statements.append([f"INSERT INTO `{table}` VALUES ({marks})", texts])
+                insert = f"INSERT INTO `{table}` VALUES ({marks})"  # noqa: S608
+                statements.append([insert, texts])
     engine.dispose()
     return statements
 
@@ -274,7 +275,7 @@ def presets(held):
         for name, codes in token_presets.PRESETS.items()}
 
 
-# --- signing in -------------------------------------------------------------------------------------
+# --- signing in ----------------------------------------------------------------------------------
 
 
 async def no_sleep(_seconds):
@@ -312,7 +313,7 @@ def login_keys(_):
     return found
 
 
-# --- OAuth ------------------------------------------------------------------------------------------
+# --- OAuth ---------------------------------------------------------------------------------------
 
 
 def pair_of(pair):

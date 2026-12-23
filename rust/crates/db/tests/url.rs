@@ -112,6 +112,72 @@ fn unusable_urls_are_refused_without_repeating_them() {
     );
 }
 
+/// The options of the URL PyMySQL takes beyond the ones above.
+#[test]
+fn timeout_and_verification_options() {
+    let server = |query: &str| match DatabaseUrl::parse(&format!("mysql+pymysql://u@h/db?{query}"))
+    {
+        Ok(DatabaseUrl::MariaDb(server)) => server,
+        other => panic!("{query}: {other:?}"),
+    };
+    assert_eq!(server("connect_timeout=5").connect_timeout, Some(5));
+    for (text, value) in [
+        ("true", true),
+        ("1", true),
+        ("Yes", true),
+        ("required", true),
+    ] {
+        assert_eq!(
+            server(&format!("ssl_verify_cert={text}")).ssl_verify_cert,
+            Some(value)
+        );
+    }
+    for (text, value) in [
+        ("false", false),
+        ("0", false),
+        ("no", false),
+        ("none", false),
+    ] {
+        assert_eq!(
+            server(&format!("ssl_verify_cert={text}")).ssl_verify_cert,
+            Some(value)
+        );
+    }
+    assert_eq!(
+        server("ssl_verify_identity=true").ssl_verify_identity,
+        Some(true)
+    );
+    assert_eq!(
+        server("ssl_verify_identity=false").ssl_verify_identity,
+        Some(false)
+    );
+}
+
+/// What cannot keep its meaning is refused, and the value is not repeated.
+#[test]
+fn options_without_their_meaning_are_refused() {
+    for query in [
+        "connect_timeout=0",
+        "connect_timeout=31536001",
+        "connect_timeout=topsecret",
+        "read_timeout=5",
+        "write_timeout=5",
+        "ssl_verify_cert=optional",
+        "ssl_verify_cert=topsecret",
+        "ssl_verify_identity=topsecret",
+        "ssl_check_hostname=false",
+        "ssl_disabled=true",
+        "ssl_capath=/topsecret",
+    ] {
+        let url = format!("mysql+pymysql://u@h/db?{query}");
+        let error = DatabaseUrl::parse(&url).expect_err(query);
+        let shown = format!("{error} {error:?}");
+        assert!(!shown.contains("topsecret"), "{shown}");
+    }
+    let error = DatabaseUrl::parse("mysql+pymysql://u@h/db?read_timeout=5").expect_err("refused");
+    assert!(error.to_string().contains("read_timeout"), "{error}");
+}
+
 #[tokio::test]
 async fn a_failed_connection_does_not_show_the_password() {
     if !backends().contains(&Backend::MariaDb) {
