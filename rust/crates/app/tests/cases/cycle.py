@@ -803,7 +803,7 @@ def main():
     parser.add_argument("--url")
     parser.add_argument("--keep", help="directory to leave the SQLite copies in")
     arguments = parser.parse_args()
-    cycles = messages = switching = received = dropped = 0
+    cycles = messages = switching = received = dropped = reordered = 0
     seen = collections.Counter()
     totals = dict.fromkeys(COUNTED, 0)
     with tempfile.TemporaryDirectory() as temporary:
@@ -885,6 +885,13 @@ def main():
                              f"{python_dropped} rust={rust_dropped} of {messages_in}")
                 messages += len(sent)
                 switching += sum(1 for m in sent if m[2])
+                # Python reads the controller channels without ORDER BY; MariaDB then picks
+                # the order. Only those values (nothing that switches) may change places.
+                if arguments.url and sent != client.sent and sorted(sent) == sorted(client.sent):
+                    moved = [a for a, b in zip(client.sent, sent) if a != b]
+                    if all(m[0].endswith("/set") and not m[2] and not m[3] for m in moved):
+                        reordered += len(moved)
+                        sent = client.sent
                 for index in range(max(len(sent), len(client.sent))):
                     a = client.sent[index] if index < len(client.sent) else None
                     b = sent[index] if index < len(sent) else None
@@ -903,7 +910,8 @@ def main():
         rust.wait()
     print(f"{arguments.scenarios} scenarios {cycles} cycles identical, "
           f"{messages} messages ({switching} moving something), {received} received "
-          f"({dropped} dropped), rows written {totals}, events {dict(seen)}")
+          f"({dropped} dropped), rows written {totals}, events {dict(seen)}, "
+          f"values in another order {reordered}")
 
 
 if __name__ == "__main__":

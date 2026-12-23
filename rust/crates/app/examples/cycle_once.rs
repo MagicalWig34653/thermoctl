@@ -82,6 +82,7 @@ impl Actuator for Recorder {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = Db::open(&std::env::var("THERMOCTL_DATABASE_URL")?).await?;
+    thermoctl_control::storage::use_exact_columns(!db.is_sqlite());
     let mut lines = std::io::stdin().lock().lines();
     let mut out = std::io::stdout().lock();
     let holder = std::env::var("THERMOCTL_INSTANCE_ID")?;
