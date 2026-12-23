@@ -12,5 +12,6 @@ mod login;
 mod oauth;
 mod oauth_http;
 mod passkeys;
+mod proxy;
 mod setup;
 mod web;

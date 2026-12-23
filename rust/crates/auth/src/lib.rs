@@ -25,6 +25,7 @@ pub mod passkeys;
 pub mod passwords;
 pub mod presets;
 pub mod principal;
+pub mod proxy;
 pub mod reply;
 pub mod secret;
 pub mod sessions;

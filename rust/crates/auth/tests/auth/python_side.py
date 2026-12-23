@@ -544,6 +544,28 @@ def timezones(extra):
     return [[name, accepted(name)] for name in sorted(available_timezones()) + extra]
 
 
+@command
+def proxy(cases):
+    """uvicorn's handling of the forwarded headers: the client and scheme it leaves behind."""
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    async def run(trusted, peer, headers):
+        async def app(scope, receive, send):
+            pass
+
+        scope = {"type": "http", "scheme": "unchanged",
+                 "client": None if peer is None else (peer, 1),
+                 "headers": [(n.encode("latin-1"), v.encode("latin-1")) for n, v in headers]}
+        await ProxyHeadersMiddleware(app, trusted)(scope, None, None)
+        client, scheme = scope["client"], scope["scheme"]
+        return [None if client is None else client[0], None if scheme == "unchanged" else scheme]
+
+    async def every():
+        return [await run(*case) for case in cases]
+
+    return asyncio.run(every())
+
+
 # --- cookies and addresses ---------------------------------------------------------------------
 
 
