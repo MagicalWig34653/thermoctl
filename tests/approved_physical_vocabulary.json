@@ -162,6 +162,9 @@
       "verdrahtet: Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung,",
       "wird protokolliert, **was geschaltet würde und warum**."
     ],
+    "docs/rust-stufe1.md": [
+      "Während dieser Zeit bleibt die Heizung aus, obwohl der Wandfühler Werte liefert."
+    ],
     "docs/STATUS.md": [
       "Python in allen Testdaten und im Zufallsvergleich überein; er schaltet nichts, Python regelt weiter. Offen sind",
       "Zeichnung, stehen Fühler, Raum und Aktor untereinander (volle Schriftgröße, kein seitliches",
