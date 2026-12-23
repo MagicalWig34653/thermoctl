@@ -7,6 +7,8 @@ pub enum Error {
     Db(thermoctl_db::Error),
     /// No live session, or a user who may not sign in. Never says which.
     NotSignedIn,
+    /// 401 for a bearer token that is not valid here.
+    InvalidToken(&'static str),
     /// The principal lacks a permission.
     Forbidden(String),
     /// The request cannot be done as asked for; the text is for the person who asked.
@@ -74,6 +76,7 @@ impl fmt::Display for Error {
             Self::Denied(refusal) => f.write_str(&refusal.detail),
             Self::ConcurrentChange => f.write_str(CONCURRENT_CHANGE),
             Self::OAuth { error, description } => write!(f, "{error}: {description}"),
+            Self::InvalidToken(text) => f.write_str(text),
             Self::Internal(what) => f.write_str(what),
         }
     }

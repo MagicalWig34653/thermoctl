@@ -371,6 +371,45 @@ def oauth_purge(session, a):
     return oauth.purge_expired(session)
 
 
+# --- the whole application ----------------------------------------------------------------------
+
+APPS = {}
+KEY = "k" * 40
+PUBLIC = "https://heating.example"
+
+
+def app_for(url, extra):
+    """The real FastAPI application on this database, MCP under /mcp included."""
+    from thermoctl.app import create_app
+
+    name = (url, json.dumps(extra, sort_keys=True))
+    if name not in APPS:
+        with environment(THERMOCTL_ENV_FILE="", THERMOCTL_DATABASE_URL=url,
+                         THERMOCTL_SECRET_KEY=KEY, THERMOCTL_MCP_MODE="path",
+                         THERMOCTL_PUBLIC_URL=PUBLIC, **extra):
+            APPS[name] = create_app()
+    return APPS[name]
+
+
+@command
+def web(a):
+    """One request; the answer as `[status, headers, body]`."""
+    from starlette.testclient import TestClient
+
+    extra = a.get("env", {})
+    app = app_for(a["url"], extra)
+    with environment(THERMOCTL_ENV_FILE="", THERMOCTL_DATABASE_URL=a["url"],
+                     THERMOCTL_SECRET_KEY=KEY, THERMOCTL_MCP_MODE="path",
+                     THERMOCTL_PUBLIC_URL=PUBLIC, **extra):
+        client = TestClient(app, base_url=PUBLIC, follow_redirects=False,
+                            raise_server_exceptions=False, client=(a.get("peer", "peer"), 1))
+        body = a.get("body")
+        reply = client.request(a["method"], a["path"], headers=a.get("headers", []),
+                               content=None if body is None else body.encode("latin-1"))
+    return [reply.status_code, [[k.lower(), v] for k, v in reply.headers.multi_items()],
+            reply.text]
+
+
 # --- cookies and addresses ---------------------------------------------------------------------
 
 
@@ -520,6 +559,8 @@ def record(session, a):
 
 
 def main():
+    # The application logs to stdout, which belongs to the answers.
+    answers, sys.stdout = sys.stdout, open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
     for line in sys.stdin:
         name, argument = json.loads(line)
         try:
@@ -528,7 +569,7 @@ def main():
             reply = {"error": [type(error).__name__, str(error)]}
             if os.environ.get("PYTHON_SIDE_TRACE"):
                 traceback.print_exc()
-        print(json.dumps(reply), flush=True)
+        print(json.dumps(reply), file=answers, flush=True)
 
 
 if __name__ == "__main__":

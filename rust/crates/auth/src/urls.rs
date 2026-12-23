@@ -4,7 +4,7 @@
 use std::net::Ipv6Addr;
 
 use icu_normalizer::ComposingNormalizer;
-use percent_encoding::percent_decode_str;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 
 /// Not a URL for `urlsplit`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -199,6 +199,79 @@ fn check_normalized(netloc: &str) -> Result<(), InvalidUrl> {
 /// `unquote`: percent escapes as UTF-8, broken ones replaced.
 pub(crate) fn unquote(text: &str) -> String {
     percent_decode_str(text).decode_utf8_lossy().into_owned()
+}
+
+/// `parse_qsl(query, keep_blank_values=True)`; `strict` refuses a field without `=`.
+pub(crate) fn parse_query(query: &str, strict: bool) -> Option<Vec<(String, String)>> {
+    let plus = |text: &str| unquote(&text.replace('+', " "));
+    let mut fields = Vec::new();
+    if query.is_empty() {
+        return Some(fields);
+    }
+    for field in query.split('&') {
+        let (name, value) = split_at(field, '=');
+        if strict && value.is_none() {
+            return None;
+        }
+        if !field.is_empty() {
+            fields.push((plus(name), plus(value.unwrap_or_default())));
+        }
+    }
+    Some(fields)
+}
+
+const FORM: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'-')
+    .remove(b'~')
+    .remove(b' ');
+
+/// `urlencode`.
+pub(crate) fn form_encode<'a>(fields: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
+    let encode = |text: &str| {
+        utf8_percent_encode(text, FORM)
+            .to_string()
+            .replace(' ', "+")
+    };
+    fields
+        .into_iter()
+        .map(|(name, value)| format!("{}={}", encode(name), encode(value)))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+/// Kept in a `Location` header: `:/%#?=@[]!$&'()*+,;` and what never needs an escape.
+const LOCATION: &AsciiSet = &percent_encoding::CONTROLS
+    .add(b' ')
+    .add(b'"')
+    .add(b'<')
+    .add(b'>')
+    .add(b'\\')
+    .add(b'^')
+    .add(b'`')
+    .add(b'{')
+    .add(b'|')
+    .add(b'}');
+
+/// The value of a `Location` header, percent-encoded as Starlette does it.
+pub(crate) fn location(url: &str) -> String {
+    utf8_percent_encode(url, LOCATION).to_string()
+}
+
+/// `address` with these fields added to its query.
+pub(crate) fn with_fields(address: &str, fields: &[(&str, Option<&str>)]) -> String {
+    let Ok(url) = SplitUrl::parse(address) else {
+        return address.to_owned();
+    };
+    let kept = parse_query(&url.query, false).unwrap_or_default();
+    let kept = kept
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()));
+    let added = fields
+        .iter()
+        .filter_map(|(name, value)| value.map(|value| (*name, value)));
+    url.with_query(&form_encode(kept.chain(added)))
 }
 
 /// The prefix of a request that came through Home Assistant's Ingress: `X-Ingress-Path` counts

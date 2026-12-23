@@ -210,6 +210,22 @@ impl World {
         self.python.call(command, argument)
     }
 
+    /// The same request at Python's application on this database.
+    pub fn web(&mut self, request: Json) -> Answer {
+        let answer = self.py("web", request);
+        let headers = answer[1].as_array().expect("headers").iter();
+        Answer {
+            status: u16::try_from(answer[0].as_u64().expect("status")).expect("status"),
+            headers: headers
+                .map(|header| {
+                    let text = |n: usize| header[n].as_str().expect("text").to_owned();
+                    (text(0), text(1))
+                })
+                .collect(),
+            body: answer[2].as_str().expect("body").to_owned(),
+        }
+    }
+
     pub fn python_rows(&mut self, table: &str) -> Json {
         self.py("rows", json!({ "table": table }))
     }
@@ -319,6 +335,48 @@ impl World {
     pub async fn end(self) {
         self.db.close().await;
     }
+}
+
+/// What Python's application answered.
+#[derive(Debug, Clone)]
+pub struct Answer {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: String,
+}
+
+impl Answer {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        let mut headers = self.headers.iter();
+        headers
+            .find(|(header, _)| header == name)
+            .map(|(_, value)| value.as_str())
+    }
+
+    pub fn json(&self) -> Json {
+        serde_json::from_str(&self.body).unwrap_or_else(|_| panic!("no JSON: {self:?}"))
+    }
+
+    /// Asserts that status, these headers and the body are the same.
+    pub fn same_as(&self, mine: &thermoctl_auth::reply::Reply, headers: &[&str], what: &str) {
+        assert_eq!(mine.status, self.status, "{what}: {} / {self:?}", mine.body);
+        for header in headers {
+            let theirs = self.header(&header.to_ascii_lowercase());
+            assert_eq!(mine.header(header), theirs, "{what}: {header}");
+        }
+        match serde_json::from_str::<Json>(&self.body) {
+            Ok(theirs) => {
+                let mine: Json = serde_json::from_str(&mine.body).expect("JSON");
+                assert_eq!(mine, theirs, "{what}");
+            }
+            Err(_) => assert_eq!(mine.body, self.body, "{what}"),
+        }
+    }
+}
+
+/// The key of Python's application in these tests.
+pub fn app_key() -> thermoctl_auth::secret::SecretKey {
+    thermoctl_auth::secret::SecretKey::new("k".repeat(40))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

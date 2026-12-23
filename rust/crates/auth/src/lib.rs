@@ -10,15 +10,19 @@
 
 pub mod audit;
 pub mod authz;
+pub mod bearer;
+pub mod consent;
 pub mod cookies;
 pub mod csrf;
 pub mod error;
 pub mod kiosk;
 pub mod login;
 pub mod oauth;
+pub mod oauth_http;
 pub mod passwords;
 pub mod presets;
 pub mod principal;
+pub mod reply;
 pub mod secret;
 pub mod sessions;
 mod text;

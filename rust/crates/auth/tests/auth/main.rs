@@ -3,8 +3,11 @@
 
 mod audit;
 mod authz;
+mod bearer;
 mod common;
+mod consent;
 mod credentials;
 mod login;
 mod oauth;
+mod oauth_http;
 mod web;
