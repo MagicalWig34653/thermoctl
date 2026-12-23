@@ -1,7 +1,6 @@
 //! Loader and checker for the contract fixtures in `contracts/` at the repository root (Rust port, stage 1).
 //!
-//! Nothing is ported yet. Stage 2 implements [`ControlCore`] and removes the `ignore` on the
-//! conformance test.
+//! The conformance tests live in the crate that ports the behaviour.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,8 +8,6 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-
-pub mod control;
 
 pub fn contracts_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../contracts")
@@ -37,6 +34,15 @@ pub fn load<I: DeserializeOwned, E: DeserializeOwned>(
     let path = contracts_dir().join(format!("{name}.json"));
     let text = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// Names of the cases in which `port` answers something else than the recorded behaviour.
+pub fn mismatches<I, E: PartialEq>(cases: &[Case<I, E>], port: impl Fn(&I) -> E) -> Vec<&str> {
+    cases
+        .iter()
+        .filter(|case| port(&case.input) != case.expected)
+        .map(|case| case.name.as_str())
+        .collect()
 }
 
 /// Names of all case files. Plain documents (OpenAPI, tool list, schemas) are not case files.
