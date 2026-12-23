@@ -1,8 +1,10 @@
-//! Test entry: one control cycle and, if asked, one publication against `THERMOCTL_DATABASE_URL` at the given moments.
+//! Test entry: received messages, one control cycle and one publication against `THERMOCTL_DATABASE_URL` at the given moments.
 //! `tests/cases/cycle.py` drives it beside the Python cycle.
 
 use std::io::{BufRead, Write};
 
+use thermoctl_app::commands;
+use thermoctl_app::ingest::{Ingest, Source};
 use thermoctl_app::store::DbStore;
 use thermoctl_control::solar::HourlyForecast;
 use thermoctl_db::Db;
@@ -12,6 +14,35 @@ use thermoctl_devices::publish::actuator::{
 use thermoctl_devices::publish::store::Store;
 use thermoctl_devices::publish::{self, Config, PublicationState};
 use thermoctl_devices::pyjson::Json;
+
+/// One message in its own transaction, routed as in the process. `false`: it was dropped.
+async fn receive(
+    db: &Db,
+    ingest: &mut Ingest,
+    topic: &str,
+    payload: &[u8],
+    now: jiff::Timestamp,
+) -> Result<bool, thermoctl_db::Error> {
+    let mut tx = db.begin_for_writing().await?;
+    let done = if thermoctl_devices::commands::is_command(topic, "thermoctl") {
+        commands::execute(&mut tx, "zigbee2mqtt", "thermoctl", topic, payload, now)
+            .await
+            .map(|_| ())
+    } else {
+        let source = Source {
+            base: "zigbee2mqtt",
+            device_names: None,
+            device_prefix: "",
+        };
+        ingest
+            .process(&mut tx, "zigbee2mqtt", topic, payload, &source, now)
+            .await
+    };
+    match done {
+        Ok(()) => tx.commit().await.map(|()| true),
+        Err(_) => tx.rollback().await.map(|()| false),
+    }
+}
 
 /// Takes every message.
 #[derive(Default)]
@@ -61,6 +92,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         armed_at_startup: true,
     };
     let mut published = PublicationState::default();
+    let mut ingest = Ingest::default();
     // One request per line: {"now": .., "forecast": [..] | null, "reset": bool}
     while let Some(line) = lines.next().transpose()? {
         let request: serde_json::Value = serde_json::from_str(&line)?;
@@ -69,6 +101,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             serde_json::from_value(request["forecast"].clone())?;
         if request["reset"] == true {
             published = PublicationState::default();
+            ingest = Ingest::default();
+        }
+        let mut dropped = 0;
+        for message in request["messages"].as_array().into_iter().flatten() {
+            let topic = message[0].as_str().ok_or("topic")?;
+            let payload = message[1].as_str().ok_or("payload")?;
+            if !receive(&db, &mut ingest, topic, payload.as_bytes(), now).await? {
+                dropped += 1;
+            }
         }
         let mut tx = db.begin_for_writing().await?;
         let answer =
@@ -90,7 +131,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     match report {
                         Ok(_) => {
                             store.commit().await?;
-                            format!("ok {}", serde_json::Value::from(recorder.0))
+                            format!("ok {}", serde_json::json!([dropped, recorder.0]))
                         }
                         Err(error) => format!("error: {error}"),
                     }

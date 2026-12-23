@@ -9,6 +9,7 @@ After every step the published messages and every table of both copies are compa
 
 import argparse
 import asyncio
+import collections
 import json
 import os
 import random
@@ -27,7 +28,11 @@ os.environ.update(THERMOCTL_INSTANCE_ID="diff", THERMOCTL_SECRET_KEY="x" * 48,
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "db" / "tests"))
 from mixed import CLASSES, TABLES, canonical, engine_for, key_of  # noqa: E402
 
+from thermoctl import app as python_app  # noqa: E402
 from thermoctl import audit  # noqa: E402
+from thermoctl.config import get_settings  # noqa: E402
+from thermoctl.domain import schedule as python_schedule  # noqa: E402
+from thermoctl.domain.zone_settings import PARAMETERS  # noqa: E402
 from thermoctl.db.engine import session_factory, session_scope  # noqa: E402
 from thermoctl.db.models.device import (  # noqa: E402
     Device,
@@ -57,13 +62,17 @@ from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint  # noqa: E
 from thermoctl.integrations.forecast import HourlyForecast  # noqa: E402
 from thermoctl.services import fault_dispatch, publishing, shadow_run  # noqa: E402
 from thermoctl.db.models.control_probe import ControlProbe  # noqa: E402
-from thermoctl.db.models.device import ControllerChannel, DeviceProperty  # noqa: E402
+from thermoctl.db.models.device import (  # noqa: E402
+    ControllerBinding,
+    ControllerChannel,
+    DeviceProperty,
+)
 from thermoctl.db.models.integration_function import (  # noqa: E402
     IntegrationFunction,
     IntegrationFunctionZone,
 )
-from thermoctl.db.models.lookup import ChannelKind  # noqa: E402
-from thermoctl.services.ingest import advance_zone_state  # noqa: E402
+from thermoctl.db.models.lookup import ChannelKind, ControllerCommand  # noqa: E402
+from thermoctl.services.ingest import advance_zone_state, process_message  # noqa: E402
 
 # Rows the migrations create; everything else is emptied between scenarios.
 KEPT = {
@@ -76,6 +85,12 @@ KEPT = {
 CLOCKED = {("audit_event", "occurred_at"), ("zone", "updated_at"), ("zone", "created_at"),
            ("setting", "updated_at"), ("change_log", "occurred_at"),
            ("zone_override", "created_at"), ("vacation", "created_at")}
+# Lines of the Rust process that show a path was taken.
+EVENTS = ("Tastendruck ausgeführt", "Tastendruck in gesperrter Zone verworfen",
+          "Zigbee-Gerät umbenannt", "Befristeter Sollwert gesetzt", "Nächste Schaltung vorgezogen",
+          "Wert aus Bediengeraetekanal abgewiesen", "Befehl abgelehnt", "Aktor geschaltet",
+          "Selbstregelndes Ventil gestellt")
+PARAMETER_NAMES = [p.name for p in PARAMETERS]
 COUNTED = ("shadow_decision", "sensor_failure_episode", "actuator_decision", "device_command",
            "audit_event")
 
@@ -294,6 +309,30 @@ class World:
                 else:
                     row.zone_id = rng.choice(self.zones)["id"]
                 session.add(row)
+        # Buttons and a dial on the panel and on a second remote.
+        self.remote = device("remote")
+        for device_id in (self.panel, self.remote):
+            field(device_id, "action", "enum", writable=False)
+            field(device_id, "dial", unit="°C")
+            field(device_id, "mode_wish", "enum")
+        for zone in self.zones:
+            if rng.random() < 0.7:
+                session.add(ZoneDevice(zone_id=zone["id"], device_id=self.remote,
+                                       device_role_id=self.role["controller"]))
+        commands = [row.id for row in session.scalars(select(ControllerCommand))]
+        for device_id in (self.panel, self.remote):
+            for action in ("up", "down", "boost", "off", "auto"):
+                if rng.random() < 0.7:
+                    session.add(ControllerBinding(
+                        device_id=device_id, action_code=action,
+                        command_id=rng.choice(commands),
+                        step_k=rng.choice([None, Decimal("0.5"), Decimal("2.0")])))
+            for name, kind in (("dial", "zone_setpoint"), ("mode_wish", "operating_mode")):
+                if rng.random() < 0.6:
+                    session.add(ControllerChannel(
+                        device_id=device_id, property_name=name, direction="read",
+                        kind_id=kinds[kind], zone_id=rng.choice(self.zones)["id"]))
+        self.names = {row.id: row.external_id for row in session.scalars(select(Device))}
         for zone in self.zones:
             for function in ("thermostat", "window_contact", "boost", "temperature"):
                 if rng.random() < 0.15:
@@ -392,8 +431,155 @@ class Run:
         return ops
 
 
+BASE = "zigbee2mqtt"
+
+
+class Traffic:
+    """The messages of one step: state reports, device lists and commands."""
+
+    def __init__(self, seed):
+        self.rng = random.Random(seed * 17 + 3)
+        self.names = None
+        self.addresses = {}
+
+    def stamp(self, now):
+        rng = self.rng
+        at = now - timedelta(seconds=rng.choice([0, 1, 30, -10, -900]))
+        return rng.choice([at.isoformat() + "Z", at.isoformat() + "+00:00", at.isoformat(), 5])
+
+    def state(self, world, now):
+        rng = self.rng
+        device_id = rng.choice(sorted(self.names))
+        body = {}
+        if rng.random() < 0.4:
+            body["last_seen"] = self.stamp(now)
+        choices = [
+            ("temperature", lambda: float(number(rng, 14, 24, rng.choice([1, 2, 4])))),
+            ("humidity", lambda: rng.randint(30, 70)),
+            ("battery", lambda: rng.choice([100, 55.5, None, "low"])),
+            ("linkquality", lambda: rng.choice([12, 200.9])),
+            ("contact", lambda: rng.choice([True, False])),
+            ("state", lambda: rng.choice(["ON", "OFF"])),
+            ("occupied_heating_setpoint", lambda: rng.choice([20, 21.5])),
+            ("operating_mode", lambda: rng.choice(["schedule", "manual", "x" * 200])),
+            ("remote_temperature", lambda: float(number(rng, 15, 25, 2))),
+            ("unknown_field", lambda: {"a": 1}),
+            ("external_humidity", lambda: rng.choice([None, 40, True])),
+        ]
+        for name, value in rng.sample(choices, rng.randint(1, 5)):
+            body[name] = value()
+        if device_id in (world.panel, world.remote):
+            if rng.random() < 0.6:
+                body["action"] = rng.choice(["up", "down", "boost", "off", "auto", "hold", ""])
+            if rng.random() < 0.4:
+                body["dial"] = rng.choice([19, 21.5, 22.25, 99, "20.5"])
+            if rng.random() < 0.2:
+                body["mode_wish"] = rng.choice(["auto", "off", "manual", "party"])
+        return [f"{BASE}/{self.names[device_id]}", json.dumps(body)]
+
+    def device_list(self, world):
+        rng = self.rng
+        entries = [{"type": "Coordinator", "friendly_name": "Coordinator"}]
+        renamed = dict(self.names)
+        if rng.random() < 0.5:
+            device_id = rng.choice(sorted(renamed))
+            renamed[device_id] = rng.choice([
+                f"renamed{rng.randint(0, 9)}", self.names[rng.choice(sorted(self.names))],
+                world.names[device_id]])
+        self.names = renamed
+        for device_id, name in sorted(renamed.items()):
+            if rng.random() < 0.6:
+                continue
+            exposes = []
+            if rng.random() < 0.7:
+                exposes.append({"type": "numeric", "name": "temperature",
+                                "property": "temperature", "access": 1, "unit": "°C"})
+            if device_id in world.switches:
+                exposes.append({"type": "switch", "features": [
+                    {"type": "binary", "name": "state", "property": "state", "access": 7,
+                     "value_on": "ON", "value_off": "OFF"}]})
+            if device_id in world.valves:
+                exposes.append({"type": "climate", "features": [
+                    {"type": "numeric", "name": "occupied_heating_setpoint",
+                     "property": "occupied_heating_setpoint", "access": 7,
+                     "value_min": 5, "value_max": 30, "unit": "°C"},
+                    {"type": "enum", "name": "system_mode", "property": "system_mode",
+                     "access": 7, "values": ["off", "heat"]}]})
+            if device_id in (world.panel, world.remote):
+                exposes.append({"type": "enum", "name": "action", "property": "action",
+                                "access": 1, "values": ["up", "down"]})
+                exposes.append({"type": "numeric", "name": "dial", "property": "dial",
+                                "access": 7, "unit": "°C"})
+                exposes.append({"type": "enum", "name": "mode_wish", "property": "mode_wish",
+                                "access": 7, "values": ["auto", "off"]})
+            address = self.addresses.setdefault(device_id, f"0x{device_id:016x}")
+            if rng.random() < 0.05:
+                address = self.addresses[device_id] = f"0x{rng.randint(1, 1 << 40):016x}"
+            entry = {"friendly_name": name, "definition": {"model": "m", "exposes": exposes}}
+            if rng.random() < 0.95:
+                entry["ieee_address"] = address
+            entries.append(entry)
+        return [f"{BASE}/bridge/devices", json.dumps(entries)]
+
+    def command(self, world):
+        rng = self.rng
+        zone = rng.choice([z["id"] for z in world.zones] + [999])
+        mode = rng.choice(world.modes)
+        kind, payload = rng.choice([
+            ("setpoint", rng.choice(["21", "19.5", "40", "20.55", "abc", "-20"])),
+            ("temporary_setpoint", rng.choice(["22", "18.5", "99"])),
+            ("operating_mode", rng.choice(["auto", "manual", "off", "party"])),
+            ("boost", "PRESS"),
+            ("cancel_override", "PRESS"),
+            (f"mode/{mode}", rng.choice(["17", "23.5"])),
+            (f"parameter/{rng.choice(PARAMETER_NAMES)}",
+             rng.choice(["0", "1", "0.5", "60", "300", "0.05", "2", "0.0001", "0.00001",
+                         "7200", "90", "-1", "100000", "true", "ON"])),
+        ])
+        return [f"thermoctl/zones/{zone}/command/{kind}", payload]
+
+    def messages(self, world, now):
+        rng = self.rng
+        if self.names is None:
+            self.names = dict(world.names)
+        result = []
+        for _ in range(rng.choice([0, 0, 1, 1, 2, 4])):
+            what = rng.random()
+            if what < 0.5:
+                result.append(self.state(world, now))
+            elif what < 0.6:
+                result.append(self.device_list(world))
+            elif what < 0.65:
+                name = rng.choice(sorted(self.names.values()) + ["newcomer"])
+                result.append([f"{BASE}/{name}/availability",
+                               rng.choice(['{"state":"online"}', '{"state":"offline"}', "{}"])])
+            else:
+                result.append(self.command(world))
+        return result
+
+
+def python_receive(factory, topic, payload, now):
+    """One message in its own session, as `app._process_mqtt_message`; False: dropped."""
+    python_app.utcnow = python_schedule.utcnow = lambda: now
+    try:
+        with session_scope(factory) as session:
+            if topic.startswith("thermoctl/"):
+                python_app._execute_command(session, topic, payload.encode(), get_settings())
+            else:
+                process_message(session, topic, payload.encode(), base=BASE, received_at=now)
+    except Exception:  # noqa: BLE001 -- the MQTT client logs and goes on
+        return False
+    return True
+
+
 def apply(session, world, ops):
+    def gone(device_id):
+        # A device list may have merged the row away.
+        return session.get(Device, device_id) is None
+
     for op, *args in ops:
+        if op == "measurement" and gone(args[0]) or op in ("command", "probe") and gone(args[1]):
+            continue
         if op == "measurement":
             device_id, capability, at, value, word = args
             session.add(
@@ -456,7 +642,8 @@ def apply(session, world, ops):
             device_id, name, value, at = args
             row = session.scalar(select(DeviceProperty).where(
                 DeviceProperty.device_id == device_id, DeviceProperty.name == name))
-            row.last_value_number, row.last_value_at = value, at
+            if row is not None:  # a device list may have redescribed the device
+                row.last_value_number, row.last_value_at = value, at
         elif op == "delete_zone":
             audit.record(session, source="web", action="delete", object_type="zone",
                          object_id=str(args[0]), summary="weg")
@@ -616,7 +803,8 @@ def main():
     parser.add_argument("--url")
     parser.add_argument("--keep", help="directory to leave the SQLite copies in")
     arguments = parser.parse_args()
-    cycles = messages = switching = 0
+    cycles = messages = switching = received = dropped = 0
+    seen = collections.Counter()
     totals = dict.fromkeys(COUNTED, 0)
     with tempfile.TemporaryDirectory() as temporary:
         directory = arguments.keep or temporary
@@ -637,6 +825,7 @@ def main():
                     worlds.append(World(session, seed, start))
             run, clock = Run(seed), random.Random(seed * 13)
             published = publishing.PublicationState()
+            traffic = Traffic(seed)
             now = start
             for step in range(arguments.steps):
                 jump = clock.random()
@@ -653,6 +842,12 @@ def main():
                 for factory, world in zip(factories, worlds):
                     with session_scope(factory) as session:
                         apply(session, world, ops)
+                messages_in = traffic.messages(worlds[0], now)
+                python_dropped = sum(
+                    not python_receive(factories[0], topic, payload, now)
+                    for topic, payload in messages_in)
+                received += len(messages_in)
+                dropped += python_dropped
                 client = Client()
                 with session_scope(factories[0]) as session:
                     python_cycle(session, now, forecast)
@@ -662,6 +857,7 @@ def main():
                 request = {
                     "now": now.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
                     "reset": step == 0,
+                    "messages": messages_in,
                     "forecast": None if forecast is None else [
                         {"time": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
                          "direct_radiation_w_m2": None if v is None else str(v)}
@@ -674,13 +870,19 @@ def main():
                 answer = ""
                 while not answer.startswith("@"):
                     answer = rust.stdout.readline()
+                    for event in EVENTS:
+                        if not answer.startswith("@") and event in answer:
+                            seen[event] += 1
                     if not answer:
                         sys.exit(f"seed {seed} step {step}: rust ended")
                 answer = answer.strip()[1:]
                 cycles += 1
                 if not answer.startswith("ok "):
                     sys.exit(f"seed {seed} step {step}: rust {answer}")
-                sent = json.loads(answer[3:])
+                rust_dropped, sent = json.loads(answer[3:])
+                if rust_dropped != python_dropped:
+                    sys.exit(f"seed {seed} step {step} at {now}: dropped python="
+                             f"{python_dropped} rust={rust_dropped} of {messages_in}")
                 messages += len(sent)
                 switching += sum(1 for m in sent if m[2])
                 for index in range(max(len(sent), len(client.sent))):
@@ -700,7 +902,8 @@ def main():
         rust.stdin.close()
         rust.wait()
     print(f"{arguments.scenarios} scenarios {cycles} cycles identical, "
-          f"{messages} messages ({switching} moving something), rows written {totals}")
+          f"{messages} messages ({switching} moving something), {received} received "
+          f"({dropped} dropped), rows written {totals}, events {dict(seen)}")
 
 
 if __name__ == "__main__":
