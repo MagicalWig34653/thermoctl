@@ -86,7 +86,7 @@ Eine Seite für alles zum Verbrauch, eine Kachel als Abkürzung dorthin.
 = 4. Zähler zuordnen und tauschen
 #pic("zaehler-desktop-dunkel", [*Unter Geräte, dunkel, nur für die Verwaltung.* Hier prüfen: Ist klar, was mit dem neuen Zähler zu tun ist? Gezeigt werden nur Zähler, die am Board als eigene markiert sind.], w: 86%)
 #v(8pt)
-#stack(spacing: 4pt, box(width: 88mm, height: 89mm, clip: true, stroke: 0.6pt + luma(190), radius: 3pt, place(top + left, dx: -81mm, dy: -43.5mm, image("bilder/wasserzaehler/tausch-desktop-hell.png", width: 250mm))), cap[*Zählertausch.* Hier prüfen: Reichen diese vier Angaben? thermoctl trägt den letzten bekannten Stand schon ein.])
+#stack(spacing: 4pt, box(width: 88mm, height: 89mm, clip: true, stroke: 0.6pt + luma(190), radius: 3pt, place(top + left, dx: -81mm, dy: -43.5mm, image("bilder/wasserzaehler/tausch-desktop-hell.png", width: 250mm, height: 175.78mm))), cap[*Zählertausch.* Hier prüfen: Reichen diese vier Angaben? thermoctl trägt den letzten bekannten Stand schon ein.])
 
 - Ein Zähler gehört zur Wohnung und auf Wunsch zu einem Raum.
 - Nach dem Tausch läuft der Verbrauch ohne Sprung weiter, die alten Werte bleiben.
