@@ -1,0 +1,20 @@
+[package]
+name = "thermoctl-control"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The time zone rules are compiled in: the core reads no files, and every installation decides alike.
+jiff = { workspace = true, features = ["tzdb-bundle-always"] }
+serde.workspace = true
+# `raw_value` keeps the digits of a number and the order of the fields of a message.
+serde_json = { workspace = true, features = ["raw_value"] }
+thermoctl-types.workspace = true
+
+[dev-dependencies]
+thermoctl-contracts.workspace = true
+
+[lints]
+workspace = true

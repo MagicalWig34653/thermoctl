@@ -7,7 +7,7 @@ Python stays in production. Nothing here is part of the image or runs on an inst
 | --- | --- | --- |
 | `crates/contracts` | Loads and compares the recorded behaviour in `contracts/`. For tests only. | done |
 | `crates/types` | Shared types: `Decimal`, `Timestamp`, stored codes | done |
-| `crates/control` | Control rules, replay against the recorded scenarios | stage 2, planned |
+| `crates/control` | Control rules, replay of the recorded scenarios, `shadow-replay`. Only calculates: no database, network, clock or actuator. | stage 2, done |
 | `crates/db` | Database layer: the schema of `migrations/` on SQLite and MariaDB, see below | stage 3, part 1 done |
 | `crates/app`, … | API, MCP, device adapters, permissions | stage 3, planned |
 
@@ -41,4 +41,26 @@ and a MariaDB server for the second database; without them they print `SKIPPED` 
 THERMOCTL_TEST_PYTHON=/path/to/venv/bin/python \
 THERMOCTL_TEST_DATABASE_URL=mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test \
 cargo test -p thermoctl-db
+```
+
+## Control core
+
+`thermoctl_control::step(configuration, state, event, now)` returns the next state and what was decided. Python stays
+the reference and the only writer to actuators.
+
+`shadow-replay [FILE]` reads events as JSON lines (or from standard input) and writes one JSON line per event that
+decided something. The first line is a `configuration`; the format is described in the program, an example is
+`crates/control/tests/recorded/events.jsonl`.
+
+```
+cargo run --release --bin shadow-replay -- crates/control/tests/recorded/events.jsonl
+```
+
+CI compares random situations of two fixed seeds. After a change to the rules, in Python or in Rust, compare
+thousands more (about a minute). The first
+command runs in the repository root in the Python environment with the `dev` extra:
+
+```
+python tools/contracts/random_cases.py /tmp/cases --runs 36 --jobs 8 --scale 0.5 --seed 7
+cd rust && CONTROL_CASES=/tmp/cases cargo test --release -p thermoctl-control --test differential -- --ignored --nocapture
 ```

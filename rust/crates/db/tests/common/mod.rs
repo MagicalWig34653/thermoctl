@@ -63,6 +63,8 @@ pub fn python(command: &str, arguments: Json) -> Json {
         .arg(script)
         .arg(command)
         .current_dir(repository())
+        // An editable install may point to another checkout.
+        .env("PYTHONPATH", repository())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -5,8 +5,10 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Rust-Port Stufe 1 (Karte E03698EF):** Das heutige Verhalten liegt als Testdaten in `contracts/`, die Prüfbank in
   `rust/`; Python bleibt im Betrieb. Umfang, Lücken, Befehle: [rust-stufe1.md](rust-stufe1.md).
 - **Rust-Port Stufen 2 bis 4 (Karte D17F92A0):** beauftragt, in Arbeit. Gemeinsame Typen und Ordneraufteilung stehen
-  ([rust/README.md](../rust/README.md)); als Nächstes der Regelkern, dazu Fleet-Server, Agent und Watchdog in
-  thermoctl-fleet. Stufen 5 und 6 sind gesperrt.
+  ([rust/README.md](../rust/README.md)). Der Regelkern (Stufe 2) rechnet in `rust/crates/control` und stimmt mit
+  Python in allen Testdaten und im Zufallsvergleich überein; er schaltet nichts, Python regelt weiter. Offen sind
+  Stufe 3 sowie Fleet-Server, Agent und Watchdog in thermoctl-fleet. Stufen 5 und 6 sind gesperrt.
+  Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
   SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic. Offen:
   Rechte, Geräte, REST/MCP, Oberfläche und Prozess. Gefunden, nicht behoben: `zone_state.window_open_since` und

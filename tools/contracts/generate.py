@@ -10,7 +10,16 @@ ROOT = HERE.parents[1]
 OUTPUT = ROOT / "contracts"
 # Only these directories belong to this generator (matter/ and fleet/ have their own).
 DIRECTORIES = ("api", "control", "documents", "mqtt", "scenarios")
-MODULES = ("control", "decimals", "scenarios", "mqtt", "documents", "rest")
+MODULES = (
+    "control",
+    "decimals",
+    "random_cases",
+    "directed_cases",
+    "scenarios",
+    "mqtt",
+    "documents",
+    "rest",
+)
 
 
 def build() -> dict[str, str]:
