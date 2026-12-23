@@ -32,7 +32,7 @@ from thermoctl.db.engine import create_engine_from_settings
 from thermoctl.db.models import operations  # noqa: F401 - registers every model
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.identity import User
-from thermoctl.domain import authz, kiosk, token_presets, ui_profile
+from thermoctl.domain import authz, kiosk, oauth, token_presets, ui_profile
 from thermoctl.domain.credentials import passwords, secrets, sessions, tokens
 from thermoctl.domain.principal import Principal
 from thermoctl.web import urls
@@ -307,6 +307,68 @@ def login_keys(_):
         elif key != f"name:x{char}x":
             found.append([code, key])
     return found
+
+
+# --- OAuth ------------------------------------------------------------------------------------------
+
+
+def pair_of(pair):
+    return {"access": pair.access_token, "refresh": pair.refresh_token, "expires": pair.expires_in}
+
+
+@in_session
+def oauth_registrations(session, a):
+    results = []
+    for name, uris in a["cases"]:
+        try:
+            results.append(["ok", oauth.register_client(session, name, uris).name])
+        except oauth.OAuthError as error:
+            results.append([error.error, error.description])
+        session.rollback()
+    return results
+
+
+@in_session
+def oauth_start(session, a):
+    client = oauth.find_client(session, a["client_id"])
+    return oauth.start_request(session, client, a["uri"], a["challenge"], a["resource"], a["state"],
+                               a["expected"])
+
+
+@in_session
+def oauth_approve(session, a):
+    request = oauth.load_request(session, a["request"])
+    if request is None:
+        return None
+    return oauth.approve(session, request, session.get(User, a["user_id"]),
+                         [tuple(g) for g in a["grants"]])
+
+
+@in_session
+def oauth_exchange(session, a):
+    return pair_of(oauth.exchange_code(session, a["client_id"], a["code"], a["verifier"],
+                                       a["redirect_uri"], a["resource"], a["expected"]))
+
+
+@in_session
+def oauth_refresh(session, a):
+    return pair_of(oauth.refresh(session, a["client_id"], a["refresh"], a["resource"],
+                                 a["expected"]))
+
+
+@in_session
+def oauth_revoke(session, a):
+    oauth.revoke(session, a["token"])
+
+
+@in_session
+def oauth_revoke_account(session, a):
+    return oauth.revoke_account_access(session, a["user_id"])
+
+
+@in_session
+def oauth_purge(session, a):
+    return oauth.purge_expired(session)
 
 
 # --- cookies and addresses ---------------------------------------------------------------------

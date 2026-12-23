@@ -56,6 +56,15 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub const CONCURRENT_CHANGE: &str = "Gleichzeitig wurde etwas geändert. Es wurde nichts gespeichert -- bitte neu laden und erneut \
      versuchen.";
 
+impl Error {
+    pub(crate) fn oauth(error: &'static str, description: &str) -> Self {
+        Self::OAuth {
+            error,
+            description: description.to_owned(),
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

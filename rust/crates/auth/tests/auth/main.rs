@@ -6,4 +6,5 @@ mod authz;
 mod common;
 mod credentials;
 mod login;
+mod oauth;
 mod web;

@@ -388,3 +388,48 @@ impl Random {
         usize::try_from(self.0 % limit as u64).expect("small")
     }
 }
+
+/// The fields of one log line.
+pub type Logged = std::collections::BTreeMap<String, String>;
+
+struct Recorder(std::sync::Arc<Mutex<Vec<Logged>>>);
+
+impl tracing::Subscriber for Recorder {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        metadata.target().starts_with("thermoctl")
+    }
+
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+
+    fn event(&self, event: &tracing::Event<'_>) {
+        struct Fields(Logged);
+        impl tracing::field::Visit for Fields {
+            fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+                self.0.insert(field.name().to_owned(), value.to_owned());
+            }
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                self.0.insert(field.name().to_owned(), format!("{value:?}"));
+            }
+        }
+        let mut fields = Fields(Logged::new());
+        event.record(&mut fields);
+        self.0.lock().expect("log").push(fields.0);
+    }
+}
+
+/// What `task` returns and what it logged. Only on a single-threaded runtime.
+pub async fn logged<T>(task: impl Future<Output = T>) -> (T, Vec<Logged>) {
+    let lines = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let guard = tracing::subscriber::set_default(Recorder(lines.clone()));
+    let result = task.await;
+    drop(guard);
+    let lines = std::mem::take(&mut *lines.lock().expect("log"));
+    (result, lines)
+}

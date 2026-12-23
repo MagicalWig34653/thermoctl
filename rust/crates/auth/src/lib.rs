@@ -15,6 +15,7 @@ pub mod csrf;
 pub mod error;
 pub mod kiosk;
 pub mod login;
+pub mod oauth;
 pub mod passwords;
 pub mod presets;
 pub mod principal;

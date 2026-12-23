@@ -29,6 +29,7 @@ thermoctl-db = { path = "crates/db" }
 thermoctl-types = { path = "crates/types" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 thermoctl-contracts = { path = "crates/contracts" }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
