@@ -101,6 +101,48 @@ pub async fn lock_setting(tx: &mut Tx<'_>) -> Result<()> {
     Ok(())
 }
 
+/// The estimated size of one command log row (`retention._device_command_row_bytes`). `LENGTH`
+/// counts characters on SQLite and bytes on MariaDB, as it does for Python.
+const COMMAND_ROW_BYTES: &str = "160 + COALESCE(LENGTH(`zone_name`), 0) \
+    + COALESCE(LENGTH(`device_name`), 0) + COALESCE(LENGTH(`command`), 0) \
+    + COALESCE(LENGTH(`payload`), 0) + COALESCE(LENGTH(`error`), 0) \
+    + COALESCE(LENGTH(`reason`), 0) + COALESCE(LENGTH(`reason_code`), 0)";
+
+/// The estimated size of the whole command log.
+pub async fn command_log_bytes(tx: &mut Tx<'_>) -> Result<i64> {
+    let sql = format!(
+        "SELECT CAST(COALESCE(SUM({COMMAND_ROW_BYTES}), 0) AS SIGNED) FROM `device_command`"
+    );
+    let kinds = [("bytes", Sql::Integer)];
+    let rows = tx.fetch("device_command", sql, &[], &kinds).await?;
+    match rows.first().and_then(|row| row.first()) {
+        Some(Value::Int(bytes)) => Ok(*bytes),
+        _ => Err(Error::Value {
+            table: "device_command",
+            column: "bytes",
+        }),
+    }
+}
+
+/// Id and estimated size of the oldest command log rows.
+pub async fn oldest_command_sizes(tx: &mut Tx<'_>, limit: u32) -> Result<Vec<(i64, i64)>> {
+    let sql = format!(
+        "SELECT `id`, CAST({COMMAND_ROW_BYTES} AS SIGNED) FROM `device_command` \
+         ORDER BY `sent_at`, `id` LIMIT {limit}"
+    );
+    let kinds = [("id", Sql::Integer), ("bytes", Sql::Integer)];
+    let rows = tx.fetch("device_command", sql, &[], &kinds).await?;
+    rows.iter()
+        .map(|row| match row.as_slice() {
+            [Value::Int(id), Value::Int(bytes)] => Ok((*id, *bytes)),
+            _ => Err(Error::Value {
+                table: "device_command",
+                column: "bytes",
+            }),
+        })
+        .collect()
+}
+
 /// Sets a "used up" column that is still empty (`consumed_at`, `reverted_at`): exactly one
 /// caller gets `true`. `extra` are further conditions, for example "not replaced".
 pub async fn claim<T: Table>(
