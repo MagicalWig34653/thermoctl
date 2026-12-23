@@ -1,5 +1,8 @@
 //! The pure rules against the recorded behaviour of the Python code.
 
+mod common;
+
+use common::parse;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -25,10 +28,6 @@ fn check<I: DeserializeOwned, E: DeserializeOwned + PartialEq>(name: &str, port:
         contract.cases.len(),
         failed[0]
     );
-}
-
-fn parse<T: DeserializeOwned>(value: &Value) -> T {
-    T::deserialize(value).unwrap_or_else(|error| panic!("{error}: {value}"))
 }
 
 #[test]

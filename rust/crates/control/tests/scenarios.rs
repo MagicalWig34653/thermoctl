@@ -1,9 +1,10 @@
 //! Replays every recorded scenario. The state in memory takes the place of the database, and every
 //! recorded step is compared field by field.
 
-use std::collections::BTreeSet;
+mod common;
 
-use serde_json::{Map, Value, json};
+use common::{PUBLISHER_COLUMNS, compare, row};
+use serde_json::{Value, json};
 use thermoctl_contracts::{Case, Contract, case_files, load};
 use thermoctl_control::config::Configuration;
 use thermoctl_control::state::State;
@@ -17,24 +18,6 @@ const OVERRIDE_ORIGIN: [&str; 4] = [
     "created_by_user_id",
     "source_id",
 ];
-/// Columns of `actuator_emergency_state` only the armed publisher of Python writes. The recording
-/// was made without one, so they must be empty.
-const PUBLISHER_COLUMNS: [&str; 13] = [
-    "armed_episode_id",
-    "cycle_source",
-    "handover_attempted_at",
-    "handover_previous_operating_mode",
-    "handover_result",
-    "last_successful_command_at",
-    "off_seconds",
-    "on_seconds",
-    "phase",
-    "phase_deadline_at",
-    "restore_attempted_at",
-    "restore_result",
-    "warm_locked",
-];
-
 const ZONE: i64 = 1;
 const SENSOR: i64 = 1;
 const WINDOW: i64 = 2;
@@ -121,13 +104,6 @@ fn event(recorded: &Value, at: Timestamp) -> Event {
     serde_json::from_value(Value::Object(event)).unwrap()
 }
 
-fn row(value: impl serde::Serialize) -> Map<String, Value> {
-    match json!(value) {
-        Value::Object(row) => row,
-        other => panic!("not a row: {other}"),
-    }
-}
-
 /// The rows of the tables after a step, in the shape of the recording.
 fn tables(state: &State) -> Value {
     let zone = state.zone(ZONE).unwrap();
@@ -154,6 +130,7 @@ fn tables(state: &State) -> Value {
         .map(|(id, actuator)| {
             let mut row = row(actuator);
             row.insert("zone_device_id".to_owned(), json!(id));
+            // Recorded without an armed publisher, so they must be empty.
             row.extend(PUBLISHER_COLUMNS.map(|column| (column.to_owned(), Value::Null)));
             row
         })
@@ -184,31 +161,6 @@ fn expected_step(recorded: &Value) -> Value {
         }
     }
     step
-}
-
-/// Every difference as `path: expected / actual`.
-fn compare(path: &str, expected: &Value, actual: &Value, differences: &mut Vec<String>) {
-    match (expected, actual) {
-        (Value::Object(left), Value::Object(right)) => {
-            let names: BTreeSet<&String> = left.keys().chain(right.keys()).collect();
-            for name in names {
-                let missing = json!("<missing>");
-                compare(
-                    &format!("{path}.{name}"),
-                    left.get(name).unwrap_or(&missing),
-                    right.get(name).unwrap_or(&missing),
-                    differences,
-                );
-            }
-        }
-        (Value::Array(left), Value::Array(right)) if left.len() == right.len() => {
-            for (index, (left, right)) in left.iter().zip(right).enumerate() {
-                compare(&format!("{path}[{index}]"), left, right, differences);
-            }
-        }
-        _ if expected == actual => {}
-        _ => differences.push(format!("{path}: {expected} / {actual}")),
-    }
 }
 
 /// The number of compared steps.

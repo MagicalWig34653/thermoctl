@@ -15,7 +15,6 @@ pub fn stored(value: Decimal, places: usize) -> Decimal {
 
 /// `None` for a number beyond the limit.
 pub fn stored_float(value: f64, places: usize) -> Option<Decimal> {
-    let value = if value == 0.0 { 0.0 } else { value }; // never "-0.0"
     let stored: Decimal = format!("{value:.places$}").parse().ok()?;
     (stored.abs() < LIMIT).then_some(stored)
 }

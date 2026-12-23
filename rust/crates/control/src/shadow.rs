@@ -301,7 +301,8 @@ impl ZoneCycle<'_> {
         if let Some(replacement) = replacement {
             decision.reason = format!(
                 "{} Ersatzquelle aktiv: {}.",
-                decision.reason, replacement.device_name
+                decision.reason,
+                replacement.device_name.as_deref().unwrap_or("None")
             );
         }
 

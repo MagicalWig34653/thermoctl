@@ -21,9 +21,12 @@ use crate::storage::stored;
 const MAX_NAME_CHARACTERS: usize = 128;
 
 /// The replacement a zone is controlled by.
+///
+/// Both are `None` if it went silent while the wall sensor is still being checked for the way
+/// back. The zone then has no reading although the wall sensor delivers one, as in Python.
 pub(super) struct Replacement {
     pub temperature_c: Option<Decimal>,
-    pub device_name: String,
+    pub device_name: Option<String>,
 }
 
 pub(super) struct Failure {
@@ -177,13 +180,10 @@ impl ZoneCycle<'_> {
             handover_due_signalled: next.handover_due_signalled,
         });
 
-        let replacement =
-            chosen
-                .filter(|_| next.stage == Stage::Replacement)
-                .map(|(candidate, assessment)| Replacement {
-                    temperature_c: assessment.corrected_c,
-                    device_name: candidate.device_name.clone(),
-                });
+        let replacement = (next.stage == Stage::Replacement).then(|| Replacement {
+            temperature_c: chosen.and_then(|(_, assessment)| assessment.corrected_c),
+            device_name: chosen.map(|(candidate, _)| candidate.device_name.clone()),
+        });
         self.compare_sources(wall_probe.value, &candidates, next.stage);
         Ok(Some(Failure {
             stage: next.stage,

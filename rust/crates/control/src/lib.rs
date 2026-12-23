@@ -26,7 +26,7 @@ pub mod text;
 pub mod window_drop;
 
 pub use event::{Event, Rejected, step};
-pub use shadow::outcome::Outcome;
+pub use shadow::outcome;
 
 /// A rule was given values it is not defined for. The zone gets no decision in this cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
