@@ -2,10 +2,10 @@ name: Rust
 on:
   push:
     branches: [main]
-    paths: ["rust/**", "contracts/**", ".github/workflows/rust.yml"]
+    paths: ["rust/**", "contracts/**", "thermoctl/**", "migrations/**", ".github/workflows/rust.yml"]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ["rust/**", "contracts/**", ".github/workflows/rust.yml"]
+    paths: ["rust/**", "contracts/**", "thermoctl/**", "migrations/**", ".github/workflows/rust.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -28,8 +28,28 @@ jobs:
     defaults:
       run:
         working-directory: rust
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: pruefen
+          MARIADB_DATABASE: thermoctl_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
+      # The database tests run the real Python models beside the Rust ones.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -e ".[dev]"
+        working-directory: .
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+        env:
+          THERMOCTL_TEST_PYTHON: python
+          THERMOCTL_TEST_DATABASE_URL: mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test
