@@ -9,6 +9,7 @@ mod client;
 pub mod packet;
 mod pairing;
 
+pub(crate) use client::open;
 pub use client::{Backoff, ClientConfig, External, Handle, Message, MqttClient, Timing, Tls, gate};
 pub use pairing::{PairingError, permit_join};
 

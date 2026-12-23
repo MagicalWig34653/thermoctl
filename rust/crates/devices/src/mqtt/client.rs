@@ -301,13 +301,13 @@ fn tls_config(tls: &Tls) -> io::Result<rustls::ClientConfig> {
 }
 
 /// Reads whole packets; safe to abandon between calls.
-pub(super) struct Reader<R> {
+pub(crate) struct Reader<R> {
     stream: R,
     buffer: Vec<u8>,
 }
 
 impl<R: AsyncRead + Unpin> Reader<R> {
-    pub(super) async fn next(&mut self) -> io::Result<Packet> {
+    pub(crate) async fn next(&mut self) -> io::Result<Packet> {
         loop {
             if let Some((packet, used)) = packet::decode(&self.buffer).map_err(invalid)? {
                 self.buffer.drain(..used);
@@ -326,11 +326,11 @@ type Connection = (
     tokio::io::WriteHalf<Box<dyn StreamBox>>,
 );
 
-pub(super) trait StreamBox: AsyncRead + AsyncWrite + Unpin + Send {}
+pub(crate) trait StreamBox: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: Stream> StreamBox for T {}
 
 /// TCP, TLS and the MQTT handshake.
-pub(super) async fn connect(config: &ClientConfig, keep_alive: Duration) -> io::Result<Connection> {
+pub(crate) async fn open(config: &ClientConfig, keep_alive: Duration) -> io::Result<Connection> {
     let tcp = TcpStream::connect((config.host.as_str(), config.port)).await?;
     let stream: Box<dyn StreamBox> = match &config.tls {
         None => Box::new(tcp),
@@ -444,7 +444,7 @@ impl MqttClient {
         events: &mut impl FnMut(Event),
     ) -> io::Error {
         let keep_alive = self.timing.keep_alive;
-        let connecting = connect(&self.config, keep_alive);
+        let connecting = open(&self.config, keep_alive);
         let (mut reader, write) = match timeout(self.timing.connect_timeout, connecting).await {
             Ok(Ok(connection)) => connection,
             Ok(Err(error)) => return error,

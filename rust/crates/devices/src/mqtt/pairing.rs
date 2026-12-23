@@ -7,7 +7,7 @@ use serde_json::Value;
 use tokio::io::AsyncWriteExt;
 use tokio::time::timeout;
 
-use super::client::{ClientConfig, connect};
+use super::client::ClientConfig;
 use super::packet::{self, AckKind, Packet};
 use super::permit_join_payload;
 
@@ -51,7 +51,9 @@ async fn exchange(
     let broken = |_| PairingError::Unconfirmed;
     let base = config.base.trim_matches('/');
     let response = format!("{base}/bridge/response/permit_join");
-    let (mut reader, mut write) = connect(config, TIMEOUT * 6).await.map_err(lost)?;
+    let (mut reader, mut write) = super::client::open(config, TIMEOUT * 6)
+        .await
+        .map_err(lost)?;
     let subscribe = packet::subscribe(1, &response, 1).map_err(broken)?;
     write.write_all(&subscribe).await.map_err(lost)?;
     let request = packet::publish(
