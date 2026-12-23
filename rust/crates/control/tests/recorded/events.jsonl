@@ -1,0 +1,60 @@
+{"at":"2026-11-01T18:52:30.359007Z","type":"configuration","configuration":{"base_topic":"zigbee2mqtt","settings":{"timezone":"America/St_Johns","control_armed":true,"shadow_interval_seconds":60,"frost_protection_mode_id":1,"outdoor_temperature_source_device_id":null,"default_hysteresis_k":"0.4533","default_min_on_seconds":180,"default_min_off_seconds":60,"default_sensor_timeout_seconds":600,"default_window_resume_delay_seconds":0,"default_solar_setback_max_k":"2.9","solar_setback_lookahead_hours":3,"sensor_failure_default_profile_id":null,"sensor_failure_default_emergency_setpoint_c":"17.01","stuck_reading_hours":1,"window_alarm_open_minutes":17,"window_alarm_outdoor_threshold_c":"11.9","window_temp_drop_window_minutes":15,"window_temp_drop_threshold_k":"0.6","window_temp_drop_heating_off_minutes":5,"window_temp_drop_max_suspected_minutes":20,"window_temp_drop_silence_minutes":0,"measurement_retention_days":1,"shadow_decision_retention_days":1},"modes":[{"id":1,"code":"frost","name":"Frost"},{"id":2,"code":"comfort","name":"Komfort"},{"id":3,"code":"night","name":"Nacht"},{"id":4,"code":"away","name":"Außer Haus"}],"devices":[{"id":1,"external_id":"dev-1","display_name":"Gerät 1","capabilities":["temperature"]},{"id":2,"external_id":"dev-2","display_name":"Gerät 2","capabilities":["temperature"]},{"id":3,"external_id":"dev-3","display_name":"Gerät 3","capabilities":["temperature"]},{"id":4,"external_id":"dev-4","display_name":"Gerät 4","capabilities":["temperature"]},{"id":5,"external_id":"dev-5","display_name":"Gerät 5","capabilities":["contact"]},{"id":6,"external_id":"dev-6","display_name":"Gerät 6","capabilities":["contact"]},{"id":7,"external_id":"dev-7","display_name":"Gerät 7","capabilities":["switch"]},{"id":8,"external_id":"dev-8","display_name":"Gerät 8","capabilities":["switch"]},{"id":9,"external_id":"dev-9","display_name":"Gerät 9","capabilities":["thermostat","temperature"]},{"id":10,"external_id":"dev-10","display_name":"Gerät 10","capabilities":["thermostat","temperature"]},{"id":11,"external_id":"dev-11","display_name":"Gerät 11","capabilities":["switch","thermostat","temperature"]}],"profiles":[{"id":1,"name":"Notbetrieb Vorgabe","version":1,"fixed_on_seconds":600,"fixed_off_seconds":1200,"recovery_seconds":60,"recovery_samples":2,"warm_restart_hysteresis_k":"1.0000","curve_points":[]},{"id":2,"name":"Kennlinie","version":3,"fixed_on_seconds":300,"fixed_off_seconds":420,"recovery_seconds":0,"recovery_samples":3,"warm_restart_hysteresis_k":"0.7500","curve_points":[{"outdoor_c":"-5.00","on_seconds":240,"off_seconds":1016},{"outdoor_c":"13.00","on_seconds":600,"off_seconds":1410}]}],"zones":[{"id":1,"display_name":"Bad 1","operating_mode":"auto","created_at":"2026-11-01T18:52:30.359007Z","hysteresis_k":null,"min_on_seconds":60,"min_off_seconds":null,"sensor_timeout_seconds":null,"temperature_offset_k":"-0.64","window_resume_delay_seconds":0,"solar_setback_max_k":"1.4","solar_gain_factor":"0.81","window_temp_drop_detection_enabled":true,"valve_protection_enabled":true,"valve_protection_interval_days":30,"valve_protection_duration_minutes":1,"pi_enabled":true,"pi_gain_per_k":"0.15","pi_integral_time_minutes":180,"pi_min_on_seconds":300,"pi_min_off_seconds":120,"pi_surplus_decay_factor":"0.55","pi_integral_separation_k":"0.80","pi_feedforward_enabled":false,"pi_feedforward_gain":"0.0100","pi_feedforward_smoothing_hours":3,"pi_pulse_guard_enabled":true,"sensor_failure_enabled":true,"sensor_failure_profile_id":2,"sensor_failure_emergency_setpoint_c":null,"setpoints":[{"setpoint_mode_id":1,"temperature_c":"0.0"},{"setpoint_mode_id":2,"temperature_c":"20.2"},{"setpoint_mode_id":3,"temperature_c":"20.0"},{"setpoint_mode_id":4,"temperature_c":"19.2"}],"schedule":[],"temperature_sources":[1],"devices":[{"id":50,"device_id":7,"role":"actuator","thermostat_mode":"controlled","temperature_backup_offset_k":null}]}]}}
+{"at":"2026-11-01T18:52:30.516797Z","type":"mqtt","topic":"zigbee2mqtt/dev-3","payload":"{\"temperature\": 20.0, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:52:30.575800Z","type":"mqtt","topic":"zigbee2mqtt/dev-9","payload":"{\"local_temperature\": 19.14, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:52:30.650061Z","type":"mqtt","topic":"zigbee2mqtt/dev-2","payload":"{\"temperature\": 19.5, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:52:30.749368Z","type":"mqtt","topic":"zigbee2mqtt/dev-11","payload":"{\"local_temperature\": 19.08, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:52:30.903641Z","type":"mqtt","topic":"zigbee2mqtt/dev-10","payload":"{\"local_temperature\": 21.5722, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:52:30.947019Z","type":"restart"}
+{"at":"2026-11-01T18:52:30.991611Z","type":"cycle"}
+{"at":"2026-11-01T18:53:30.991611Z","type":"mqtt","topic":"zigbee2mqtt/dev-10","payload":"{\"local_temperature\": 21.6226, \"linkquality\": 80, \"last_seen\": \"gestern\"}"}
+{"at":"2026-11-01T18:53:31.188186Z","type":"mqtt","topic":"zigbee2mqtt/dev-3","payload":"{\"temperature\": 20.03, \"linkquality\": 80, \"last_seen\": \"2026-11-01T18:58:60Z\"}"}
+{"at":"2026-11-01T18:53:31.298903Z","type":"mqtt","topic":"zigbee2mqtt/dev-6","payload":"{\"contact\": true}"}
+{"at":"2026-11-01T18:53:31.323667Z","type":"mqtt","topic":"zigbee2mqtt/dev-11","payload":"{\"local_temperature\": 19.0872, \"linkquality\": 80, \"last_seen\": \"2026-11-01T18:58:30.881\"}"}
+{"at":"2026-11-01T18:53:31.362960Z","type":"mqtt","topic":"zigbee2mqtt/dev-1","payload":"{\"temperature\": 17.18, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:53:31.547390Z","type":"cycle","forecast":[{"time":"2026-11-01T18:00:00Z","direct_radiation_w_m2":null},{"time":"2026-11-01T19:00:00Z","direct_radiation_w_m2":"119.9"},{"time":"2026-11-01T20:00:00Z","direct_radiation_w_m2":"120"},{"time":"2026-11-01T21:00:00Z","direct_radiation_w_m2":"120"}]}
+{"at":"2026-11-01T18:54:31.605404Z","type":"mqtt","topic":"zigbee2mqtt/dev-4","payload":"{\"temperature\": 12.16, \"linkquality\": 80, \"last_seen\": \"2026-11-01\"}"}
+{"at":"2026-11-01T18:54:31.691975Z","type":"mqtt","topic":"zigbee2mqtt/dev-6","payload":"{\"contact\": true}"}
+{"at":"2026-11-01T18:54:31.788725Z","type":"mqtt","topic":"zigbee2mqtt/dev-3","payload":"{\"temperature\": 20.05, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:54:31.899957Z","type":"mqtt","topic":"zigbee2mqtt/dev-5","payload":"{\"contact\": true}"}
+{"at":"2026-11-01T18:54:31.899957Z","type":"mqtt","topic":"zigbee2mqtt/dev-9","payload":"{\"local_temperature\": 19.19, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:54:32.010030Z","type":"cycle"}
+{"at":"2026-11-01T18:55:32.203041Z","type":"mqtt","topic":"zigbee2mqtt/dev-2","payload":"{\"temperature\": 19.5249, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:55:32.321668Z","type":"mqtt","topic":"zigbee2mqtt/dev-10","payload":"{\"local_temperature\": 21.73, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:55:32.402519Z","type":"mqtt","topic":"zigbee2mqtt/dev-11","payload":"{\"local_temperature\": 19.1435, \"linkquality\": 80, \"last_seen\": \"2026-11-01T18:50:32.123456789Z\"}"}
+{"at":"2026-11-01T18:55:32.525153Z","type":"mqtt","topic":"zigbee2mqtt/dev-1","payload":"{\"temperature\": 17.2, \"linkquality\": 80, \"last_seen\": \"20261101T200212Z\"}"}
+{"at":"2026-11-01T18:55:32.552633Z","type":"mqtt","topic":"zigbee2mqtt/dev-3","payload":"{\"temperature\": 20.09, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:55:32.578544Z","type":"mqtt","topic":"zigbee2mqtt/dev-9","payload":"{\"local_temperature\": 19.23, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:55:32.731945Z","type":"cancel_override","zone_id":1}
+{"at":"2026-11-01T18:55:32.844264Z","type":"cycle"}
+{"at":"2026-11-01T18:56:32.938204Z","type":"mqtt","topic":"zigbee2mqtt/dev-2","payload":"{\"temperature\": 19.55, \"linkquality\": 80, \"last_seen\": \"2026-11-01T18:51:60Z\"}"}
+{"at":"2026-11-01T18:56:33.136709Z","type":"mqtt","topic":"zigbee2mqtt/dev-4","payload":"{\"temperature\": 12.2, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:56:33.161693Z","type":"mqtt","topic":"zigbee2mqtt/dev-6","payload":"{\"contact\": true}"}
+{"at":"2026-11-01T18:56:33.305235Z","type":"mqtt","topic":"zigbee2mqtt/dev-10","payload":"{\"local_temperature\": 21.8, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:56:33.354382Z","type":"mqtt","topic":"zigbee2mqtt/dev-11","payload":"{\"local_temperature\": 19.1938, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:56:33.490413Z","type":"cycle"}
+{"at":"2026-11-01T18:57:33.532662Z","type":"mqtt","topic":"zigbee2mqtt/dev-4","payload":"{\"temperature\": 12.25, \"linkquality\": 80, \"last_seen\": true}"}
+{"at":"2026-11-01T18:57:33.552700Z","type":"mqtt","topic":"zigbee2mqtt/dev-9","payload":"{\"local_temperature\": 19.3, \"linkquality\": 80, \"last_seen\": \"gestern\"}"}
+{"at":"2026-11-01T18:57:33.623487Z","type":"mqtt","topic":"zigbee2mqtt/dev-1","payload":"{\"temperature\": 17.3021, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:57:33.677163Z","type":"mqtt","topic":"zigbee2mqtt/dev-6","payload":"{\"contact\": true}"}
+{"at":"2026-11-01T18:57:33.677163Z","type":"mqtt","topic":"zigbee2mqtt/dev-3","payload":"{\"temperature\": 20.1798, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:57:33.819829Z","type":"cycle"}
+{"at":"2026-11-01T18:58:33.941907Z","type":"mqtt","topic":"zigbee2mqtt/dev-3","payload":"{\"temperature\": 20.2, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:58:34.101932Z","type":"mqtt","topic":"zigbee2mqtt/dev-5","payload":"{\"contact\": true}"}
+{"at":"2026-11-01T18:58:34.146658Z","type":"mqtt","topic":"zigbee2mqtt/dev-1","payload":"{\"temperature\": 17.35, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:58:34.195856Z","type":"mqtt","topic":"zigbee2mqtt/dev-6","payload":"{\"contact\": true}"}
+{"at":"2026-11-01T18:58:34.195856Z","type":"mqtt","topic":"zigbee2mqtt/dev-4","payload":"{\"temperature\": 12.28, \"linkquality\": 80, \"last_seen\": \"2026-11-01T19:01:53.835Z[UTC]\"}"}
+{"at":"2026-11-01T18:58:34.292865Z","type":"mqtt","topic":"zigbee2mqtt/dev-2","payload":"{\"temperature\": 19.58, \"linkquality\": 80, \"last_seen\": \"20261101T185334Z\"}"}
+{"at":"2026-11-01T18:58:34.480783Z","type":"mqtt","topic":"zigbee2mqtt/dev-10","payload":"{\"local_temperature\": 21.84, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:58:34.592948Z","type":"cycle","forecast":[{"time":"2026-11-01T18:00:00Z","direct_radiation_w_m2":"120"},{"time":"2026-11-01T19:00:00Z","direct_radiation_w_m2":null},{"time":"2026-11-01T20:00:00Z","direct_radiation_w_m2":"400"},{"time":"2026-11-01T21:00:00Z","direct_radiation_w_m2":"120"},{"time":"2026-11-01T22:00:00Z","direct_radiation_w_m2":null},{"time":"2026-11-01T23:00:00Z","direct_radiation_w_m2":"400"}]}
+{"at":"2026-11-01T18:59:34.775243Z","type":"mqtt","topic":"zigbee2mqtt/dev-4","payload":"{\"temperature\": 12.32, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:59:34.786519Z","type":"mqtt","topic":"zigbee2mqtt/dev-1","payload":"{\"temperature\": 17.3866, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:59:34.921924Z","type":"mqtt","topic":"zigbee2mqtt/dev-2","payload":"{\"temperature\": 19.633, \"linkquality\": 80, \"last_seen\": \"2026-11-01T19:02:54.592Z\"}"}
+{"at":"2026-11-01T18:59:35.084340Z","type":"mqtt","topic":"zigbee2mqtt/dev-3","payload":"{\"temperature\": 20.2567, \"linkquality\": 80}"}
+{"at":"2026-11-01T18:59:35.252753Z","type":"cycle"}
+{"at":"2026-11-01T19:00:35.252753Z","type":"mqtt","topic":"zigbee2mqtt/dev-1","payload":"{\"temperature\": 17.42, \"linkquality\": 80, \"last_seen\": true}"}
+{"at":"2026-11-01T19:00:35.419816Z","type":"mqtt","topic":"zigbee2mqtt/dev-4","payload":"{\"temperature\": 12.3, \"linkquality\": 80}"}
+{"at":"2026-11-01T19:00:35.576071Z","type":"mqtt","topic":"zigbee2mqtt/dev-9","payload":"{\"local_temperature\": 19.37, \"linkquality\": 80}"}
+{"at":"2026-11-01T19:00:35.658179Z","type":"mqtt","topic":"zigbee2mqtt/dev-5","payload":"{\"contact\": true}"}
+{"at":"2026-11-01T19:00:35.663743Z","type":"mqtt","topic":"zigbee2mqtt/dev-2","payload":"{\"temperature\": 19.7, \"linkquality\": 80}"}
+{"at":"2026-11-01T19:00:35.818084Z","type":"cycle"}
+{"at":"2026-11-01T19:01:35.941605Z","type":"mqtt","topic":"zigbee2mqtt/dev-11","payload":"{\"local_temperature\": 19.34, \"linkquality\": 80, \"last_seen\": null}"}
