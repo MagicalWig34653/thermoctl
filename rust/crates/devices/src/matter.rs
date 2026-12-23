@@ -3,12 +3,14 @@
 
 use std::fmt;
 use std::io::{ErrorKind, Read, Write as _};
+use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{Map, Value};
+use socket2::{Domain, SockAddr, Socket, Type};
 
 use crate::secret::Secret;
 
@@ -310,6 +312,16 @@ pub fn port_from(value: &str) -> Option<u16> {
         .filter(|p| *p >= 1)
 }
 
+/// A connect that does not wait: Linux would hold the caller while the queue of a hanging
+/// bridge is full. A local socket is never "in progress", so any error is final.
+fn connect(path: &Path) -> std::io::Result<UnixStream> {
+    let socket = Socket::new(Domain::UNIX, Type::STREAM, None)?;
+    socket.set_nonblocking(true)?;
+    socket.connect(&SockAddr::unix(path)?)?;
+    socket.set_nonblocking(false)?;
+    Ok(UnixStream::from(OwnedFd::from(socket)))
+}
+
 fn read_line(path: &Path, command: &str, timeout: Duration) -> Result<Vec<u8>, ReadError> {
     let deadline = Instant::now() + timeout;
     let remaining = || {
@@ -317,7 +329,7 @@ fn read_line(path: &Path, command: &str, timeout: Duration) -> Result<Vec<u8>, R
             .checked_duration_since(Instant::now())
             .filter(|d| !d.is_zero())
     };
-    let mut stream = UnixStream::connect(path).map_err(|_| ReadError::Unreachable)?;
+    let mut stream = connect(path).map_err(|_| ReadError::Unreachable)?;
     let budget = remaining().ok_or(ReadError::Unreachable)?;
     stream
         .set_write_timeout(Some(budget.min(TIMEOUT)))
