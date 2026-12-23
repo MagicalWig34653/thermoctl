@@ -17,3 +17,7 @@ thermoctl-contracts = { path = "crates/contracts" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Wrong numbers must never reach the heating silently.
+[profile.release]
+overflow-checks = true

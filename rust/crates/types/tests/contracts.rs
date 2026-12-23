@@ -129,6 +129,10 @@ fn recorded_codes_and_instants_are_known() {
         );
         seen.push(reason);
     }
+    // Written by thermoctl/services/shadow_run.py, not by a decision.
+    let written: ReasonCode = "notbetrieb_rueckkehr_start".parse().unwrap();
+    assert_eq!(written, ReasonCode::EmergencyReturn);
+    seen.push(written);
     for reason in ReasonCode::ALL {
         assert!(seen.contains(reason), "{reason} is in no contract");
     }

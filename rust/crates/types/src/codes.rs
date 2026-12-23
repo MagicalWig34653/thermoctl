@@ -65,7 +65,8 @@ codes!(SensorStatus {
     NoSource = "keine_quelle",
 });
 
-// Outcome of a control decision (`shadow_decision.outcome_code`).
+// Outcome of a control decision (`shadow_decision.outcome_code`). `EmergencyReturn` marks the row
+// written when a zone leaves emergency operation; no decision ever produces it.
 codes!(ReasonCode {
     Heating = "heizen",
     Off = "aus",
@@ -76,4 +77,5 @@ codes!(ReasonCode {
     NoSource = "keine_quelle",
     ValveProtection = "ventilschutz",
     FrostOverridesWindow = "frostschutz_trotz_fenster_offen",
+    EmergencyReturn = "notbetrieb_rueckkehr_start",
 });

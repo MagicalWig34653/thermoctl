@@ -1,9 +1,14 @@
 //! Decimal numbers that calculate exactly like Python's `decimal` in its default context:
 //! 28 significant digits, half-even, trailing zeros kept. Common Rust decimal types limit the
-//! decimal places instead and cannot hold values the controller stores today
+//! decimal places instead and cannot hold values the controller calculates with today
 //! (`0.0006944444444444444444444444448`).
 //!
-//! No infinities and no NaN: what Python would raise or turn into one is an `Err` or `None`.
+//! No infinities and no NaN. Exponents stay within `MAX_EXPONENT`, far beyond any physical value
+//! but much tighter than Python's limit. At that limit the rules are Python's: too small a value
+//! rounds towards zero, too large a one is an error, here a panic in every build.
+//!
+//! Which spelling of equal values (`0` or `0.00`) survives is part of the contract. `max` and
+//! `min` keep `self`, as Python does; `clamp` and `Iterator::max` do not, so do not use them.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -14,8 +19,8 @@ use num_bigint::BigUint;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 const PRECISION: usize = 28;
-/// Far beyond any physical value; keeps the cost of aligning two numbers bounded.
-const MAX_PARSED_EXPONENT: i32 = 200;
+/// Keeps the cost of aligning two numbers bounded.
+const MAX_EXPONENT: i32 = 1000;
 /// Every number of 38 digits fits into `u128`.
 const MAX_PARSED_DIGITS: usize = 38;
 
@@ -73,8 +78,13 @@ impl Decimal {
     pub const ZERO: Self = Self::new(0, 0);
     pub const ONE: Self = Self::new(1, 0);
 
-    /// `coefficient * 10^exponent`, for example `new(-25, -1)` for `-2.5`.
+    /// `coefficient * 10^exponent`, for example `new(-25, -1)` for `-2.5`. Panics if the
+    /// exponent is beyond `MAX_EXPONENT`.
     pub const fn new(coefficient: i64, exponent: i32) -> Self {
+        assert!(
+            -MAX_EXPONENT <= exponent && exponent <= MAX_EXPONENT,
+            "decimal exponent out of range"
+        );
         Self {
             negative: coefficient < 0,
             coefficient: coefficient.unsigned_abs() as u128,
@@ -95,6 +105,15 @@ impl Decimal {
             coefficient /= 10u8; // 99…9 was rounded up to 100…0
             exponent += 1;
         }
+        if exponent < -MAX_EXPONENT {
+            let dropped = (-MAX_EXPONENT - exponent) as u32;
+            coefficient = round_off(&coefficient, dropped, Rounding::HalfEven);
+            exponent = -MAX_EXPONENT;
+        }
+        if coefficient == BigUint::ZERO {
+            exponent = exponent.min(MAX_EXPONENT);
+        }
+        assert!(exponent <= MAX_EXPONENT, "decimal overflow");
         Self {
             negative,
             coefficient: coefficient.try_into().expect("28 digits fit into u128"),
@@ -115,11 +134,7 @@ impl Decimal {
         let negative = self.negative != divisor.negative;
         let ideal_exponent = self.exponent - divisor.exponent;
         if self.is_zero() {
-            return Some(Self {
-                negative,
-                coefficient: 0,
-                exponent: ideal_exponent,
-            });
+            return Some(Self::finish(negative, BigUint::ZERO, ideal_exponent));
         }
         let dividend = BigUint::from(self.coefficient);
         let divisor = BigUint::from(divisor.coefficient);
@@ -157,9 +172,13 @@ impl Decimal {
         }
     }
 
-    /// Rounds to a number of decimal places. `None` if the result needs more than 28 digits.
+    /// Rounds to a number of decimal places. `None` if the result needs more than 28 digits
+    /// or `places` is beyond `MAX_EXPONENT`.
     pub fn quantize(self, places: u32, rounding: Rounding) -> Option<Self> {
-        let exponent = -i32::try_from(places).ok()?;
+        if places > MAX_EXPONENT as u32 {
+            return None;
+        }
+        let exponent = -(places as i32);
         let coefficient = self.rescaled(exponent, rounding);
         (digit_count(&coefficient) <= PRECISION).then(|| Self {
             negative: self.negative,
@@ -168,8 +187,10 @@ impl Decimal {
         })
     }
 
-    /// Text with exactly `places` decimal places, like Python's `f"{value:.2f}"`.
+    /// Text with exactly `places` decimal places, like Python's `f"{value:.2f}"`. Panics
+    /// if `places` is beyond `MAX_EXPONENT`.
     pub fn to_fixed(self, places: u32) -> String {
+        assert!(places <= MAX_EXPONENT as u32, "too many decimal places");
         let digits = self
             .rescaled(-(places as i32), Rounding::HalfEven)
             .to_string();
@@ -188,7 +209,7 @@ impl Decimal {
             result.exponent = 0;
             return result;
         }
-        while result.coefficient.is_multiple_of(10) {
+        while result.coefficient.is_multiple_of(10) && result.exponent < MAX_EXPONENT {
             result.coefficient /= 10;
             result.exponent += 1;
         }
@@ -197,17 +218,6 @@ impl Decimal {
 
     pub fn abs(self) -> Self {
         Self::finish(false, self.coefficient.into(), self.exponent)
-    }
-
-    /// Like Python, and unlike `Ord::max`: `self` when both are equal. That decides which
-    /// spelling (`0` or `0.00`) is kept.
-    pub fn max(self, other: Self) -> Self {
-        if other > self { other } else { self }
-    }
-
-    /// Like Python: `self` when both are equal.
-    pub fn min(self, other: Self) -> Self {
-        if other < self { other } else { self }
     }
 }
 
@@ -289,6 +299,11 @@ impl Ord for Decimal {
             }
         })
     }
+
+    /// `self` when both are equal, like Python; the default would return `other`.
+    fn max(self, other: Self) -> Self {
+        if other > self { other } else { self }
+    }
 }
 
 impl PartialOrd for Decimal {
@@ -366,8 +381,7 @@ fn parse(text: &str) -> Option<Decimal> {
     }
     let exponent = exponent.checked_sub(i32::try_from(fraction.len()).ok()?)?;
     let significant = digits.trim_start_matches('0');
-    if significant.len() > MAX_PARSED_DIGITS
-        || !(-MAX_PARSED_EXPONENT..=MAX_PARSED_EXPONENT).contains(&exponent)
+    if significant.len() > MAX_PARSED_DIGITS || !(-MAX_EXPONENT..=MAX_EXPONENT).contains(&exponent)
     {
         return None;
     }
