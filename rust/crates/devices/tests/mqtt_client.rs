@@ -685,3 +685,30 @@ async fn pairing_is_confirmed_rejected_or_unconfirmed() {
     assert_eq!(pairing(refused).await, Err(PairingError::Rejected));
     assert_eq!(pairing(|_| None).await, Err(PairingError::Unconfirmed));
 }
+
+/// The client id the pairing connection announces.
+async fn pairing_client_id(settings: &ClientConfig, listener: &TcpListener) -> String {
+    let asking = permit_join(settings, 120, "t1");
+    let broker = async {
+        let mut peer = Peer::new(listener.accept().await.unwrap().0);
+        let (connect, _) = peer.handshake(1).await;
+        text(&connect[10..]).0
+    };
+    tokio::join!(asking, broker).1
+}
+
+/// A broker allows one connection per id: pairing must not throw the main client off.
+#[tokio::test]
+async fn pairing_connects_under_an_id_of_its_own() {
+    let (listener, port) = listen().await;
+    let settings = config(port);
+    let first = pairing_client_id(&settings, &listener).await;
+    let second = pairing_client_id(&settings, &listener).await;
+    assert_ne!(first, settings.client_id);
+    assert_ne!(first, second);
+    // What every MQTT 3.1.1 broker has to accept.
+    assert!(
+        first.len() <= 23 && first.bytes().all(|b| b.is_ascii_alphanumeric()),
+        "{first}"
+    );
+}
