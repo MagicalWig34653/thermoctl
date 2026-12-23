@@ -1,0 +1,21 @@
+[package]
+name = "thermoctl-db"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+libc.workspace = true
+percent-encoding.workspace = true
+sqlx.workspace = true
+thermoctl-types.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+thermoctl-contracts.workspace = true
+
+[lints]
+workspace = true

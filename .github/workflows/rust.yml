@@ -2,12 +2,12 @@ name: Rust
 on:
   push:
     branches: [main]
-    # The thermoctl/ and tools/ paths: the Python code the control core mirrors.
+    # The thermoctl/ and tools/ paths: the Python code the Rust crates mirror.
     paths:
       - "rust/**"
       - "contracts/**"
-      - "thermoctl/domain/**"
-      - "thermoctl/services/**"
+      - "thermoctl/**"
+      - "migrations/**"
       - "tools/contracts/**"
       - ".github/workflows/rust.yml"
   pull_request:
@@ -15,8 +15,8 @@ on:
     paths:
       - "rust/**"
       - "contracts/**"
-      - "thermoctl/domain/**"
-      - "thermoctl/services/**"
+      - "thermoctl/**"
+      - "migrations/**"
       - "tools/contracts/**"
       - ".github/workflows/rust.yml"
   workflow_dispatch:
@@ -41,11 +41,33 @@ jobs:
     defaults:
       run:
         working-directory: rust
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: pruefen
+          MARIADB_DATABASE: thermoctl_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
+      # The database tests run the real Python models beside the Rust ones.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -e ".[dev]"
+        working-directory: .
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+        env:
+          THERMOCTL_TEST_PYTHON: python
+          # A test that would print SKIPPED fails instead.
+          THERMOCTL_TEST_REQUIRE_DATABASES: "1"
+          THERMOCTL_TEST_DATABASE_URL: mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test
 
   # Amd64 only: the rules calculate the same on every machine.
   differential:
