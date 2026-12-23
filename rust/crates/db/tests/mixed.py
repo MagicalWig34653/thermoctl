@@ -53,8 +53,12 @@ def engine_for(url):
 def migrate(url):
     env = {k: v for k, v in os.environ.items() if not k.startswith("THERMOCTL_")}
     env |= {"THERMOCTL_DATABASE_URL": url, "THERMOCTL_SECRET_KEY": "x" * 48}
-    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], env=env, check=True,
-                   capture_output=True)
+    # The migration lock is one per MariaDB server, so parallel tests queue for it.
+    env["THERMOCTL_MIGRATION_LOCK_TIMEOUT_SECONDS"] = "900"
+    done = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], env=env,
+                          capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(done.stderr[-3000:])
     engine = engine_for(url)
     with engine.begin() as connection:
         # The seeded rows would collide with generated ones.
@@ -306,7 +310,7 @@ def value_for(rng, table, column, i):
 
 
 def generate(seed):
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311 - seeded test data
     spec = {}
     for table in TABLES:
         if table.name == "schema_rollback_compatibility":
@@ -490,12 +494,13 @@ def concurrent(url, rounds, go_file):
     for round_number in range(rounds):
         try:
             direction = 1 if round_number % 2 == 0 else -1
-            retried(factory, lambda s: step_setpoint(s, s.get(Zone, 1), 1, direction), counters)
+            retried(factory, lambda s, d=direction: step_setpoint(s, s.get(Zone, 1), 1, d),
+                    counters)
             retried(factory, lambda s: step_setpoint(s, s.get(Zone, 1), 2, 1), counters)
             while True:
                 version = retried(factory, current_version, counters)
                 try:
-                    retried(factory, lambda s: _claim_version(s, 1, version), counters)
+                    retried(factory, lambda s, v=version: _claim_version(s, 1, v), counters)
                     break
                 except RoomApiError:
                     counters["conflicts"] += 1

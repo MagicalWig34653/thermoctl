@@ -133,7 +133,7 @@ pub async fn advance_dashboard_version(tx: &mut Tx<'_>, user_id: i64, version: i
         .eq("user_id", user_id)
         .eq("version", version);
     let changes = [
-        ("version", (version + 1).into()),
+        ("version", version.saturating_add(1).into()),
         ("customized", true.into()),
         ("updated_at", utcnow().into()),
     ];
@@ -161,7 +161,7 @@ pub async fn advance_map_version(
 ) -> Result<()> {
     let (x, y, k) = (view.map(|v| v.x), view.map(|v| v.y), view.map(|v| v.k));
     let changes = [
-        ("version", (version + 1).into()),
+        ("version", version.saturating_add(1).into()),
         ("customized", true.into()),
         ("view_x", x.into()),
         ("view_y", y.into()),

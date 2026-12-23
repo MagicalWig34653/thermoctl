@@ -23,6 +23,11 @@ const SQLITE_PROFILE: [&str; 5] = [
     "PRAGMA journal_size_limit=4194304",
 ];
 
+/// sqlx announces `CLIENT_IGNORE_SPACE`, which makes the server add the mode; PyMySQL does not.
+const DROP_IGNORE_SPACE: &str = "SET SESSION sql_mode = IF(\
+    FIND_IN_SET('IGNORE_SPACE', @@GLOBAL.sql_mode), @@SESSION.sql_mode, \
+    REPLACE(@@SESSION.sql_mode, 'IGNORE_SPACE', ''))";
+
 const POOL_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone)]
@@ -123,13 +128,16 @@ async fn mariadb_pool(server: &MariaDb) -> Result<MySqlPool> {
         .idle_timeout(None)
         .max_lifetime(Duration::from_secs(1800))
         .test_before_acquire(true)
+        .after_connect(|connection, _| {
+            Box::pin(async move { connection.execute(DROP_IGNORE_SPACE).await.map(drop) })
+        })
         .connect_with(options)
         .await
         .map_err(|error| Error::Connect(Error::from(error).to_string()))
 }
 
 impl Db {
-    /// Connects and refuses a schema this code does not fit (see [`crate::schema`]).
+    /// Connects and refuses a schema this code does not fit (see [`SchemaState`]).
     ///
     /// Unlike Python, a missing SQLite file is not created: without Alembic it would stay empty.
     pub async fn open(url: &str) -> Result<Self> {
@@ -204,7 +212,7 @@ enum Inner<'c> {
     MariaDb(sqlx::Transaction<'c, MySql>),
 }
 
-/// One transaction. The typed operations are in [`crate::table`] and [`crate::rules`].
+/// One transaction. It has the typed operations; more are in [`crate::rules`].
 pub struct Tx<'c>(Inner<'c>);
 
 pub(crate) struct Done {
@@ -407,4 +415,76 @@ fn mariadb_value(row: &sqlx::mysql::MySqlRow, index: usize, sql: Sql) -> Option<
         Sql::Varchar(_) | Sql::Text => Value::Text(text()?),
         Sql::DateTime | Sql::DateTimeMicro => Value::DateTime(text()?.parse().ok()?),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The values `thermoctl/db/engine.py` leaves on a file-backed connection.
+    #[tokio::test]
+    async fn sqlite_connections_have_the_fixed_profile() {
+        let path = std::env::temp_dir().join(format!("thermoctl_rs_pragma_{}", std::process::id()));
+        std::fs::write(&path, b"").expect("empty database");
+        let pool = sqlite_pool(Some(&path)).await.expect("open");
+        for (pragma, expected) in [
+            ("foreign_keys", "1"),
+            ("busy_timeout", "5000"),
+            ("page_size", "4096"),
+            ("journal_mode", "wal"),
+            ("synchronous", "2"),
+            ("wal_autocheckpoint", "1000"),
+            ("journal_size_limit", "4194304"),
+        ] {
+            let row = sqlx::query(AssertSqlSafe(format!("PRAGMA {pragma}")))
+                .fetch_one(&pool)
+                .await
+                .expect(pragma);
+            let value = row
+                .try_get::<i64, _>(0)
+                .map(|number| number.to_string())
+                .or_else(|_| row.try_get::<String, _>(0))
+                .expect(pragma);
+            assert_eq!(value, expected, "{pragma}");
+        }
+        pool.close().await;
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    const SESSION: &str = "SELECT CONCAT_WS('|', @@sql_mode, @@time_zone, @@tx_isolation, \
+                           @@character_set_client, @@character_set_connection, \
+                           @@character_set_results, @@collation_connection, \
+                           @@innodb_lock_wait_timeout, @@wait_timeout)";
+
+    /// Compared with what the Python engine gets from the same server.
+    #[tokio::test]
+    async fn mariadb_sessions_are_like_pythons() {
+        let server = std::env::var("THERMOCTL_TEST_DATABASE_URL").unwrap_or_default();
+        let python = std::env::var("THERMOCTL_TEST_PYTHON").unwrap_or_default();
+        let Ok(DatabaseUrl::MariaDb(url)) = DatabaseUrl::parse(&server) else {
+            return;
+        };
+        if python.is_empty() {
+            return;
+        }
+        let script = "import sys\n\
+            from thermoctl.config import Settings\n\
+            from thermoctl.db.engine import create_engine_from_settings\n\
+            s = Settings(_env_file=None, database_url=sys.argv[1], secret_key='t' * 40)\n\
+            with create_engine_from_settings(s).connect() as c:\n\
+            \x20   print(c.exec_driver_sql(sys.argv[2]).scalar(), end='')";
+        let output = std::process::Command::new(python)
+            .args(["-c", script, &server, SESSION])
+            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.."))
+            .output()
+            .expect("start Python");
+        assert!(output.status.success(), "Python failed");
+        let pool = mariadb_pool(&url).await.expect("open");
+        let row = sqlx::query(SESSION).fetch_one(&pool).await.expect("query");
+        let own: String = row.try_get_unchecked(0).expect("text");
+        assert_eq!(own, String::from_utf8_lossy(&output.stdout));
+        pool.close().await;
+    }
 }

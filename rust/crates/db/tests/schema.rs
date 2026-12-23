@@ -201,6 +201,10 @@ async fn a_restore_in_progress_keeps_readers_out() {
     }
     let database = TestDatabase::migrated(Backend::Sqlite);
 
+    // A database in memory opens and has no schema.
+    let message = opened("sqlite://").await;
+    assert!(message.starts_with("Die Datenbank hat kein Schema."));
+
     // A missing file is not created.
     let elsewhere = database.path("missing.db");
     let message = opened(&format!("sqlite:///{}", elsewhere.display())).await;
