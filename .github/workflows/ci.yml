@@ -211,7 +211,7 @@ jobs:
           ! grep -E "[0-9]+ skipped" vorgaenger.log
 
   # Rust-Port Stufe 1 (docs/rust-stufe1.md): Go- und Fleet-Testdaten gegen den gepinnten
-  # thermoctl-fleet-Stand, dazu die Rust-Prüfbank. Die Python-Testdaten prüft `pruefen`
+  # thermoctl-fleet-Stand. Die Rust-Prüfungen laufen in rust.yml. Die Python-Testdaten prüft `pruefen`
   # (tests/test_contracts.py), die der Matter-Bridge `matter-bridge`.
   contracts:
     if: github.event.pull_request.draft != true
@@ -225,12 +225,6 @@ jobs:
           cache: false
       - uses: astral-sh/setup-uv@v6
       - run: sh tools/contracts/fleet.sh --check
-      - run: cargo fmt --check
-        working-directory: rust
-      - run: cargo clippy --locked --all-targets -- -D warnings
-        working-directory: rust
-      - run: cargo test --locked
-        working-directory: rust
 
   # Optionale Matter-Brücke (Node-Dienst, Teil des thermoctl-Abbilds). Hier laufen ihre
   # Tests; der Abbild-Bau samt Smoke je Architektur steht im Job docker-build.
