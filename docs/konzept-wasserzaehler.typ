@@ -21,7 +21,7 @@
 #let row(cols, ..c) = grid(columns: cols, gutter: 8mm, ..c)
 
 = Wasserzähler in thermoctl: Konzept
-#text(fill: luma(80))[23.12.2026 · Karte F5A3ABA8 · Es ist noch nichts gebaut. Alle Werte und Zählernummern sind erfunden. Die Bilder sind Entwürfe, eingesetzt in die echte thermoctl-Oberfläche.]
+#text(fill: luma(80))[24.12.2026, zweite Fassung · Karte F5A3ABA8 · Es ist noch nichts gebaut. Alle Werte und Zählernummern sind erfunden. Die Bilder sind Entwürfe, eingesetzt in die echte thermoctl-Oberfläche.]
 
 Du siehst in thermoctl, wie viel Kalt- und Warmwasser die Wohnung verbraucht, und bekommst einen Hinweis, wenn Wasser ohne Pause läuft. Die Werte kommen vom Zähler-Board, das schon läuft. Am Board ändert sich für den Start nichts.
 
@@ -30,12 +30,13 @@ Du siehst in thermoctl, wie viel Kalt- und Warmwasser die Wohnung verbraucht, un
 #table(columns: (auto, 1.25fr, 2fr), fill: (_, y) => if y == 0 { luma(235) },
   [], [*Frage*], [*Empfehlung* und Alternative],
   [1], [Wo erscheint das Wasser?], [*Seite „Wasser“ unter Auswertung, dazu eine Kachel in der Übersicht* (Seite 2). Sonst: eigener Hauptpunkt „Verbrauch“ oder nur beim Raum (Seite 3).],
-  [2], [Wer sieht den Verbrauch?], [*Eigenes Recht „Verbrauch sehen“.* Bei der Einrichtung wählst du, welche Gruppen es bekommen; vorgeschlagen sind die Bewohner. Sonst: alle, die Räume sehen.],
-  [3], [Jetzt bauen oder auf Rust warten?], [*Jetzt, klein, in Python.* Oberfläche und Datenbank bleiben beim Rust-Umbau, nur der Serverteil wird übertragen. Sonst: erst mit Rust-Stufe 3, dafür gibt es noch keinen Termin (Seite 9).],
-  [4], [Wie lange aufheben?], [*Stunden 30 Tage, Tage 3 Jahre, Monate dauerhaft*, alles einstellbar. Sonst: nur Tage und Monate, dann ohne Tagesverlauf.],
+  [2], [Wer sieht den Verbrauch?], [*Eigenes Recht „Verbrauch sehen“.* Du vergibst es unter „Personen & Rechte“, vorgeschlagen für die Bewohner. Sonst: alle, die Räume sehen.],
+  [3], [Jetzt bauen oder auf Rust warten?], [*Jetzt, klein, in Python.* Oberfläche und Datenbank bleiben beim Rust-Umbau, nur der Serverteil wird übertragen. Sonst: erst mit Rust-Stufe 3, dafür gibt es noch keinen Termin (Seite 10).],
+  [4], [Wie lange aufheben?], [*Stunden 30 Tage, Tage 3 Jahre, Monate dauerhaft*, einstellbar unter „Zähler“. Sonst: nur Tage und Monate, dann ohne Tagesverlauf.],
   [5], [Ab wann ist es ein Dauerlauf?], [*Nach 6 Stunden ohne Pause*, einstellbar und abschaltbar. Sonst: 3 Stunden (früher, aber öfter Fehlalarm) oder 12 Stunden.],
   [6], [Was geht an Fleet?], [*Keine Verbrauchswerte*, nur „Zähler-Empfang in Ordnung oder gestört“. Sonst: gar nichts über Zähler.],
   [7], [Welche Zähler zuerst?], [*Nur Kalt- und Warmwasser.* Wärmezähler folgen als eigener Schritt, Heizkostenverteiler erst, wenn das Board sie lesen kann.],
+  [8], [Woher kommen die Werte?], [*Aus den MQTT-Nachrichten, die das Board schon sendet* (Seite 9). Sonst: direkte Abfrage des Boards oder später Empfang im Gateway.],
 )
 „Alles wie empfohlen“ genügt als Antwort.
 
@@ -75,35 +76,42 @@ Eine Seite für alles zum Verbrauch, eine Kachel als Abkürzung dorthin.
 #row((1fr, 1fr, 1fr),
   pic("dauerlauf-handy-hell", [*Dauerlauf.* Hier prüfen: Weißt du, was zu tun ist? „Alles in Ordnung“ beendet den Hinweis, bis das Wasser einmal stand.]),
   pic("uebersicht-dauerlauf-handy-dunkel", [*Dauerlauf in der Übersicht, dunkel.* Der Hinweis steht auch in der Kachel.]),
-  pic("kein-empfang-handy-hell", [*Kein Empfang.* Hier prüfen: Ist klar, dass kein Verbrauch verloren geht?]))
+  pic("kein-empfang-handy-hell", [*Kein Empfang.* Hier prüfen: Ist klar, ab wann Werte fehlen? Grau: dafür sind noch keine Werte da, auch Summe und Zählerstand enden gestern um 14:20 Uhr.]))
 #v(4pt)
 - *Dauerlauf:* Der Zählerstand steigt 6 Stunden lang ohne eine Stunde Pause. Mit einer Adresse unter „Meldungen“ kommt der Hinweis auch dorthin.
-- *Kein Empfang:* Der Hinweis kommt, wenn sich ein Zähler 24 Stunden nicht meldet oder das Board eine Stunde weg ist.
+- *Kein Empfang:* Es wird nichts geschätzt, solange Werte fehlen. Die Kachel zeigt dann „Heute sind noch keine Werte angekommen“. Der Hinweis kommt, wenn sich ein Zähler 24 Stunden nicht meldet oder das Board eine Stunde weg ist.
 - *thermoctl dreht kein Wasser ab.* Es ist ein Hinweis, kein Schutz vor einem Wasserschaden.
 - Ob 6 und 24 Stunden gut passen, zeigt erst der Betrieb: Wie oft die Zähler senden und wie fein sie zählen, ist noch nicht über längere Zeit gemessen.
 
 #pagebreak()
 = 4. Zähler zuordnen und tauschen
-#pic("zaehler-desktop-dunkel", [*Unter Geräte, dunkel, nur für die Verwaltung.* Hier prüfen: Ist klar, was mit dem neuen Zähler zu tun ist? Gezeigt werden nur Zähler, die am Board als eigene markiert sind.], w: 86%)
-#v(8pt)
-#stack(spacing: 4pt, box(width: 88mm, height: 89mm, clip: true, stroke: 0.6pt + luma(190), radius: 3pt, place(top + left, dx: -81mm, dy: -43.5mm, image("bilder/wasserzaehler/tausch-desktop-hell.png", width: 250mm, height: 175.78mm))), cap[*Zählertausch.* Hier prüfen: Reichen diese vier Angaben? thermoctl trägt den letzten bekannten Stand schon ein.])
+#pic("zaehler-desktop-dunkel", [*Unter Geräte, dunkel, nur für die Verwaltung.* Hier prüfen: Findest du alles an einem Ort: übernehmen, umbenennen, Raum, Tausch, Vorgaben? Wer den Verbrauch sieht, steht hier; geändert wird es nur unter „Personen & Rechte“.])
+#pagebreak()
+= Zählertausch und erste Einrichtung
+#stack(spacing: 4pt, box(width: 88mm, height: 94mm, clip: true, stroke: 0.6pt + luma(190), radius: 3pt, place(top + left, dx: -81mm, dy: -41mm, image("bilder/wasserzaehler/tausch-desktop-hell.png", width: 250mm, height: 175.78mm))), cap[*Zählertausch.* Hier prüfen: Reichen diese vier Angaben? thermoctl trägt den letzten bekannten Stand schon ein.])
 
+#v(4pt)
+#row((56mm, 56mm),
+  pic("zaehler-leer-handy-hell", [*Verbunden, aber noch kein Zähler.* Hier prüfen: Kommst du damit allein bis zum ersten Zähler?]),
+  pic("zaehler-getrennt-handy-hell", [*Zähler-Empfänger nicht verbunden.* Hier prüfen: Ist klar, was zu tun ist?]))
+
+- Es erscheinen nur Zähler, die am Board als eigene markiert sind.
 - Ein Zähler gehört zur Wohnung und auf Wunsch zu einem Raum.
 - Nach dem Tausch läuft der Verbrauch ohne Sprung weiter, die alten Werte bleiben.
 - „Entfernen“ fragt nach: Werte behalten oder mitlöschen.
 
 #pagebreak()
 = 5. Leer, Laden, Fehler und die anderen Zeiträume
-#row((1fr, 1fr, 1fr),
+#row((44mm, 44mm, 44mm),
   pic("leer-handy-hell", [*Noch kein Zähler, aus Sicht der Bewohner.* Die Verwaltung bekommt hier den Knopf „Zähler zuordnen“.]),
   pic("fehler-handy-hell", [*Fehler.* Mit Knopf zum erneuten Versuch.]),
-  pic("laden-handy-hell", [*Laden.* Platzhalter in der Form des Inhalts.]))
+  pic("laden-handy-hell", [*Laden.* Gleicher Aufbau wie die fertige Seite, nichts springt.]))
 #v(6pt)
 #row((1fr, 2.6fr),
   pic("heute-handy-hell", [*Heute*, je Stunde.]),
   pic("jahr-desktop-dunkel", [*Jahr*, je Monat, dunkel. Hier prüfen: Willst du Liter auch bei großen Zahlen? Zählerstände stehen wie auf dem Zähler in m³.]))
 
-Frühere Tage, Monate und Jahre erreichst du später über Pfeile neben dem Zeitraum, die fehlen im Entwurf noch. Verglichen werden nur volle Tage, also 1.–22. Dezember mit 1.–22. November. Wer das Recht „Verbrauch sehen“ nicht hat, sieht weder Seite noch Kachel.
+Frühere Tage, Monate und Jahre erreichst du später über Pfeile neben dem Zeitraum, die fehlen im Entwurf noch. Verglichen werden nur volle Tage, die Karte nennt deshalb beide Zahlen: den Stand bis jetzt und den der vollen Tage. Wer das Recht „Verbrauch sehen“ nicht hat, sieht weder Seite noch Kachel.
 
 #pagebreak()
 = 6. Woher die Werte kommen

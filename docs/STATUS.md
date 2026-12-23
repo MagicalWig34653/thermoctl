@@ -3,7 +3,7 @@
 Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Wasserzähler (Karte F5A3ABA8): nur Konzept, nichts gebaut.** [konzept-wasserzaehler.md](konzept-wasserzaehler.md)
-  und PDF mit sieben Fragen warten auf die Entscheidung des Projektinhabers.
+  und PDF mit acht Fragen warten auf die Entscheidung des Projektinhabers.
 - **Rust-Port Stufe 1 (Karte E03698EF):** Das heutige Verhalten liegt als Testdaten in `contracts/`, die Prüfbank in
   `rust/`; Python bleibt im Betrieb. Umfang, Lücken, Befehle: [rust-stufe1.md](rust-stufe1.md). Stufe 2 (Regelkern
   spiegeln) ist nicht beauftragt.

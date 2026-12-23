@@ -1,7 +1,7 @@
 # Konzept: Wasserzähler in thermoctl
 
-Stand 23.12.2026, Karte F5A3ABA8 (Ideenkarten E37936FE und F399D819). **Nichts davon ist gebaut; der Projektinhaber
-hat noch nicht entschieden.** Kurzfassung mit Bildern und den sieben Fragen: [PDF](konzept-wasserzaehler.pdf)
+Stand 24.12.2026, zweite Fassung, Karte F5A3ABA8 (Ideenkarten E37936FE und F399D819). **Nichts davon ist gebaut; der Projektinhaber
+hat noch nicht entschieden.** Kurzfassung mit Bildern und den acht Fragen: [PDF](konzept-wasserzaehler.pdf)
 (Quelle `konzept-wasserzaehler.typ`). Diese Datei ist die Langfassung für den Bau.
 
 Alle Verbrauchswerte und Zählernummern hier und in den Bildern sind erfunden. Die Bilder zeigen Entwürfe in der echten
@@ -98,14 +98,28 @@ Zähler“. Alternativen: B eigener Hauptpunkt „Verbrauch“, C nur auf der Ra
 - Zeiträume Heute, Monat, Jahr; vor dem Bau ergänzen: Blättern zu früheren Zeiträumen (im Entwurf nicht gezeigt).
 - Vergleich nur über volle Tage mit demselben Abschnitt des Vormonats bzw. Vorjahrs. Ohne Vorzeitraum steht das da.
   „Üblich bis 19 Uhr“ ist der Mittelwert der letzten 14 vollen Tage bis zur selben Uhrzeit.
+- Die große Zahl reicht bis jetzt und nennt ihren Zeitraum („1. bis 23. Dezember, 19 Uhr“). Darunter stehen getrennt die
+  vollen Tage mit eigener Summe und dem Vergleich.
+- Laden: Überschriften und Zeitraum-Knöpfe stehen sofort, Platzhalter haben Aufbau und Höhe der fertigen Seite.
 - „Werte als Tabelle“ klappt dieselben Zahlen auf.
 - **Dauerlauf:** Der Stand steigt in jeder der letzten 6 Stunden. Einstellbar 1 bis 48 Stunden, abschaltbar. „Alles in
   Ordnung“ gilt, bis eine Stunde ohne Verbrauch war. „Morgen wieder erinnern“ schweigt 24 Stunden. Fehlt in einer der
   Stunden der Empfang, wird kein Dauerlauf behauptet.
 - **Kein Empfang:** Zähler 24 Stunden still oder Board eine Stunde `offline`. Bewohner lesen „Du musst nichts tun“, die
-  Verwaltung bekommt den nächsten Schritt.
+  Verwaltung bekommt den nächsten Schritt. Summen und Zählerstände enden beim letzten Empfang und nennen ihn. Tage ohne
+  Werte sind grau hinterlegt, ein angebrochener Tag gilt als unvollständig. Geschätzt wird erst, wenn wieder ein Stand da
+  ist. „Heute“ und die Kachel zeigen dann keine Null, sondern „Heute sind noch keine Werte angekommen“.
 - Meldung an die Adresse unter „Meldungen“ über den vorhandenen Weg (`services/notice_routing.py`), einzeln abschaltbar.
   Der Text verrät etwas über Anwesenheit; darauf weist der Schalter hin.
+- **Seite „Zähler“** (Recht `meter.manage`), der einzige Ort zum Verwalten:
+  - oben der Stand der Verbindung zum Zähler-Empfänger (aus `zaehlerfunk/status`) und der letzte Empfang;
+  - gefundene Zähler übernehmen oder nicht; je Messstelle umbenennen, Raum, Tausch, Entfernen;
+  - „Wer den Verbrauch sieht“ zeigt die Gruppen mit `meter.read` und führt zu „Personen & Rechte“. Geändert wird nur dort.
+    Hat es noch niemand, steht hier „Noch niemand darf den Verbrauch sehen“;
+  - „Hinweise und Aufbewahrung“: Dauerlauf an/aus und Stunden, Stichtag, Stunden- und Tageswerte;
+  - verbunden, aber kein Zähler: Anleitung in drei Schritten (Seite des Empfängers öffnen, Zähler als eigene markieren und
+    Schlüssel dort eintragen, zurückkommen);
+  - nicht verbunden: Strom und WLAN prüfen, denselben MQTT-Server eintragen, Link zu „Verbindungen“.
 - Keine Fachwörter: nicht „wM-Bus“, „Telegramm“, „RSSI“. Empfang heißt „gut“, „schwach“ oder „kein Empfang“.
 - thermoctl sperrt kein Wasser ab und verspricht keinen Schutz vor Wasserschäden.
 
@@ -120,15 +134,16 @@ sichtbar wird und ob 6 und 24 Stunden passen. Bisher ist beides nicht über län
 | Verbrauch | `GET /meter-points/{id}/consumption` | `read_consumption` | `meter.read` |
 | Dauerlauf bestätigen | `POST /meter-points/{id}/acknowledge-flow` | `acknowledge_flow` | `meter.read` |
 | Gefundene Zähler | `GET /meters/discovered` | `list_discovered_meters` | `meter.manage` |
+| Fund ausblenden („Nicht übernehmen“) | `POST /meters/discovered/{id}/dismiss` | `dismiss_discovered_meter` | `meter.manage` |
 | Übernehmen, ändern | `POST /meter-points`, `PUT /meter-points/{id}` | `adopt_meter`, `update_meter_point` | `meter.manage` |
 | Tauschen | `POST /meter-points/{id}/replace` | `replace_meter` | `meter.manage` |
 | Entfernen | `DELETE /meter-points/{id}` | `remove_meter_point` | `meter.manage` |
-| Vorgaben | `PUT /meter-settings` | `set_meter_settings` | `meter.manage` |
+| Vorgaben | `GET`, `PUT /meter-settings` | `read_meter_settings`, `set_meter_settings` | `meter.manage` |
 
 - `meter.manage` allein zeigt Nummer, Raum und Empfang, aber keinen Verbrauch. Der Tauschdialog braucht den letzten
   Stand; wer nur `meter.manage` hat, trägt ihn selbst ein.
-- `meter.read` kommt bei der Aktualisierung in keine Gruppe von selbst. Beim Übernehmen des ersten Zählers fragt die
-  Oberfläche „Wer darf den Verbrauch sehen?“. Wer Gruppen verwaltet, kann es sich jederzeit selbst geben.
+- `meter.read` kommt bei der Aktualisierung in keine Gruppe von selbst. Die Seite „Zähler“ weist darauf hin, vergeben wird
+  es unter „Personen & Rechte“, vorgeschlagen für die Bewohner. Wer Gruppen verwaltet, kann es sich jederzeit selbst geben.
 - Das Recht gilt je Raum wie `zone.read`; eine Messstelle ohne Raum braucht es anlagenweit.
 - Token-Vorauswahlen (`domain/token_presets.py`) enthalten `meter.read` nicht.
 - Wandtablett: kein Verbrauch.
@@ -156,4 +171,4 @@ Information, die Seite sagt „keine Abrechnung“. Vor jeder Nutzung für eine 
 
 ## Entscheidungen, die ausstehen
 
-Die sieben Fragen auf Seite 1 des PDF: Ort, Sichtbarkeit, Zeitpunkt, Aufbewahrung, Dauerlauf, Fleet, Zählerarten.
+Die acht Fragen auf Seite 1 des PDF: Quelle, Ort, Sichtbarkeit, Zeitpunkt, Aufbewahrung, Dauerlauf, Fleet, Zählerarten.
