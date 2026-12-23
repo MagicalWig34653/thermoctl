@@ -1,0 +1,25 @@
+[package]
+name = "thermoctl-auth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+argon2.workspace = true
+base64.workspace = true
+getrandom.workspace = true
+hmac.workspace = true
+icu_normalizer.workspace = true
+jiff.workspace = true
+percent-encoding.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thermoctl-db.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
