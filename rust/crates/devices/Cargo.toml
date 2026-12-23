@@ -1,0 +1,30 @@
+[package]
+name = "thermoctl-devices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64 = { workspace = true }
+getrandom = { workspace = true }
+md-5 = { workspace = true }
+ureq = { workspace = true }
+rustls-native-certs = { workspace = true }
+tokio = { workspace = true }
+tokio-rustls = { workspace = true }
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+socket2 = "0.6"
+thermoctl-control = { path = "../control" }
+thermoctl-types.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+rcgen = { workspace = true }
+thermoctl-contracts.workspace = true
+
+[lints]
+workspace = true

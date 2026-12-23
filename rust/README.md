@@ -8,8 +8,9 @@ Python stays in production. Nothing here is part of the image or runs on an inst
 | `crates/contracts` | Loads and compares the recorded behaviour in `contracts/`. For tests only. | done |
 | `crates/types` | Shared types: `Decimal`, `Timestamp`, stored codes | done |
 | `crates/control` | Control rules, replay of the recorded scenarios, `shadow-replay`. Only calculates: no database, network, clock or actuator. | stage 2, done |
+| `crates/devices` | Device rules, MQTT, publisher, Meross, forecast, webhook. Not wired into a process: nothing runs it against a device. | stage 3, adapters ported |
 | `crates/db` | Database layer: the schema of `migrations/` on SQLite and MariaDB, see below | stage 3, part 1 done |
-| `crates/app`, … | API, MCP, device adapters, permissions | stage 3, planned |
+| `crates/app`, … | API, MCP, permissions, process | stage 3, planned |
 
 - One session owns one crate. A new crate is a new folder; the workspace picks up `crates/*` by itself.
 - `types` is shared by all: a change there is its own small commit. It holds only what two crates need.
@@ -64,4 +65,24 @@ command runs in the repository root in the Python environment with the `dev` ext
 ```
 python tools/contracts/random_cases.py /tmp/cases --runs 36 --jobs 8 --scale 0.5 --seed 7
 cd rust && CONTROL_CASES=/tmp/cases cargo test --release -p thermoctl-control --test differential -- --ignored --nocapture
+```
+
+## Device adapters
+
+`thermoctl_devices::publish::cycle` turns the control core's intents into commands through two traits, `Store` and
+`Actuator`; what the store has to provide is written at the top of `publish/store.rs`. Nothing is sent unless the
+settings row exists, control is armed and the instance leads, asked again before every command; Meross also needs
+armed at start-up, a primary broker and a signed-in session.
+
+Each differential test compares a committed sample with what Python did. Large runs (generators in
+`crates/devices/tests/cases/`, in a Python environment with the `dev` extra):
+
+```
+cd rust
+python crates/devices/tests/cases/generate.py /tmp/pure.json --per-kind 30000
+python crates/devices/tests/cases/publishing.py /tmp/publishing.json --scenarios 800 --seed 11
+python crates/devices/tests/cases/meross.py /tmp/meross.json --cases 5000 --seed 9
+DEVICES_CASES=/tmp/pure.json cargo test -p thermoctl-devices --test differential -- --include-ignored
+DEVICES_CASES=/tmp/publishing.json cargo test -p thermoctl-devices --test publishing_differential -- --include-ignored
+DEVICES_CASES=/tmp/meross.json cargo test -p thermoctl-devices --test meross_differential -- --include-ignored
 ```

@@ -7,11 +7,13 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Rust-Port Stufen 2 bis 4 (Karte D17F92A0):** beauftragt, in Arbeit. Gemeinsame Typen und Ordneraufteilung stehen
   ([rust/README.md](../rust/README.md)). Der Regelkern (Stufe 2) rechnet in `rust/crates/control` und stimmt mit
   Python in allen Testdaten und im Zufallsvergleich überein; er schaltet nichts, Python regelt weiter. Offen sind
-  Stufe 3 sowie Fleet-Server, Agent und Watchdog in thermoctl-fleet. Stufen 5 und 6 sind gesperrt.
+  Rechte, REST/MCP, Oberfläche und Prozess (Stufe 3) sowie Fleet-Server, Agent und Watchdog in thermoctl-fleet.
+  Stufen 5 und 6 sind gesperrt. Aus Stufe 3 sind die Geräteadapter portiert (`rust/crates/devices`: MQTT, Senden, Meross, Sonnenprognose, Webhook),
+  nur gegen Aufzeichnungen und Attrappen auf localhost geprüft und in keinen Prozess eingebaut.
   Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
-  SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic. Offen:
-  Rechte, Geräte, REST/MCP, Oberfläche und Prozess. Gefunden, nicht behoben: `zone_state.window_open_since` und
+  SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic.
+  Gefunden, nicht behoben: `zone_state.window_open_since` und
   `window_temp_drop_silence_until` sind unter MariaDB `DATETIME` ohne Mikrosekunden, das Modell sagt `DATETIME(6)`.
 - **Freigabe 0.38.1 ist unvollständig:** Tag und GitHub-Release stehen, aber `docker.yml` hat den Bau angehalten
   (`__version__` noch 0.38.0, keine eigene Migration). Es gibt kein Abbild `0.38.1`; die CI vergleicht deshalb gegen
