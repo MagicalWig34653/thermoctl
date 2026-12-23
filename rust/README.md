@@ -9,7 +9,8 @@ Python stays in production. Nothing here is part of the image or runs on an inst
 | `crates/types` | Shared types: `Decimal`, `Timestamp`, stored codes | done |
 | `crates/control` | Control rules, replay of the recorded scenarios, `shadow-replay`. Only calculates: no database, network, clock or actuator. | stage 2, done |
 | `crates/db` | Database layer: the schema of `migrations/` on SQLite and MariaDB, see below | stage 3, part 1 done |
-| `crates/app`, … | API, MCP, device adapters, permissions | stage 3, planned |
+| `crates/auth` | Permissions, sign-in, tokens, OAuth, passkeys, without an HTTP server, see below | stage 3, part 2 done |
+| `crates/app`, … | API, MCP, device adapters | stage 3, planned |
 
 - One session owns one crate. A new crate is a new folder; the workspace picks up `crates/*` by itself.
 - `types` is shared by all: a change there is its own small commit. It holds only what two crates need.
@@ -42,6 +43,22 @@ THERMOCTL_TEST_PYTHON=/path/to/venv/bin/python \
 THERMOCTL_TEST_DATABASE_URL=mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test \
 cargo test -p thermoctl-db
 ```
+
+## Permissions and sign-in (`crates/auth`)
+
+Takes the parts of a request (cookie, header, origin, address, fields) and returns a decision; the web and API parts
+only translate. `authz` holds the one check, deny by default. `access` and `setup` are what a person may change,
+guarded; `administration` holds the rules below them. Audit entries are written here.
+
+The server part has to: pass the client address through `proxy::TrustedProxies` (`FORWARDED_ALLOW_IPS`), limit request
+bodies, set cookies and headers as the replies say, call the clean-up functions, and log the setup token once.
+
+Cryptography comes from maintained crates: `argon2` (same parameters and hash text as `argon2-cffi`), `sha2`, `hmac`,
+`subtle`, `getrandom`. WebAuthn is `passkey-auth`: pure Rust and it verifies all four algorithms Python offers,
+including Ed25519, which `webauthn-rs-core` does not.
+
+The tests drive the real Python application and the Rust functions on equal databases; they need what the database
+tests need (below), with `-p thermoctl-auth`.
 
 ## Control core
 

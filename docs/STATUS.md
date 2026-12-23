@@ -11,8 +11,12 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
   SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic. Offen:
-  Rechte, Geräte, REST/MCP, Oberfläche und Prozess. Gefunden, nicht behoben: `zone_state.window_open_since` und
+  Geräte, REST/MCP, Oberfläche und Prozess. Gefunden, nicht behoben: `zone_state.window_open_since` und
   `window_temp_drop_silence_until` sind unter MariaDB `DATETIME` ohne Mikrosekunden, das Modell sagt `DATETIME(6)`.
+- **Rust-Port Rechte und Anmeldung (Stufe 3, Teil 2):** `rust/crates/auth` entscheidet über Rechte, Anmeldung,
+  Sitzungen, API- und Kiosk-Token, OAuth, Passkeys und Ersteinrichtung wie Python und schreibt dieselben
+  Protokolleinträge; im Wechsel mit der echten Anwendung auf SQLite und MariaDB geprüft. Ohne HTTP-Server, noch
+  nirgends im Betrieb; Python bleibt zuständig.
 - **Freigabe 0.38.1 ist unvollständig:** Tag und GitHub-Release stehen, aber `docker.yml` hat den Bau angehalten
   (`__version__` noch 0.38.0, keine eigene Migration). Es gibt kein Abbild `0.38.1`; die CI vergleicht deshalb gegen
   0.38.0. Offen: Freigabe nachholen oder zurücknehmen (Projektinhaber).
