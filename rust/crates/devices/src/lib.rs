@@ -2,6 +2,7 @@
 //! state machine, Meross, forecast and notifications. Python stays the reference and the only
 //! process that talks to real devices.
 
+pub mod channels;
 pub mod classes;
 pub mod commands;
 pub mod discovery;
@@ -10,6 +11,7 @@ pub mod matter;
 pub mod mqtt;
 pub mod parameters;
 pub mod payloads;
+pub mod publish;
 pub mod pyjson;
 pub mod secret;
 pub mod topics;
