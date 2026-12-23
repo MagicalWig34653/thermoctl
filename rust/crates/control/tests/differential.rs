@@ -16,6 +16,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZoneDatabase;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use thermoctl_contracts::{Contract, load};
 use thermoctl_control::config::{Configuration, SchedulePoint};
 use thermoctl_control::decision::{Situation, decide};
 use thermoctl_control::emergency::cycle::{CycleInput, advance};
@@ -33,8 +34,6 @@ use thermoctl_types::{Decimal, Timestamp};
 #[derive(Deserialize)]
 struct Case {
     kind: String,
-    #[serde(default)]
-    seed: u64,
     input: Value,
     expected: Value,
 }
@@ -344,38 +343,90 @@ fn run(input: &Value, expected: &Value, path: &str, differences: &mut Vec<String
     steps.len()
 }
 
-fn check_file(path: &PathBuf) -> (BTreeMap<String, usize>, Vec<String>) {
-    let mut counts = BTreeMap::new();
+type Counts = BTreeMap<String, usize>;
+
+fn check(
+    kind: &str,
+    name: &str,
+    input: &Value,
+    expected: &Value,
+    counts: &mut Counts,
+    differences: &mut Vec<String>,
+) {
+    *counts.entry(kind.to_owned()).or_default() += 1;
+    let actual = match kind {
+        "decide" => json!(decide(&parse::<Situation>(input))),
+        "pi" => pi(input),
+        "schedule" => schedule(input),
+        "emergency" => emergency(input),
+        "window" => window(input),
+        "outdoor" => outdoor(input),
+        "payload" => {
+            let mut found = Vec::new();
+            compare(
+                name,
+                &expected_payload(expected),
+                &payload(input),
+                &mut found,
+            );
+            differences.extend(found.iter().map(|text| format!("{text} {input}")));
+            return;
+        }
+        "run" => {
+            let steps = run(input, expected, name, differences);
+            *counts.entry("steps in runs".to_owned()).or_default() += steps;
+            return;
+        }
+        other => panic!("unknown kind of case: {other}"),
+    };
+    compare(name, expected, &actual, differences);
+}
+
+fn check_file(path: &PathBuf) -> (Counts, Vec<String>) {
+    let mut counts = Counts::new();
     let mut differences = Vec::new();
     for (line, text) in fs::read_to_string(path).unwrap().lines().enumerate() {
         let case: Case = serde_json::from_str(text).unwrap();
         let name = format!("{}:{} {}", path.display(), line + 1, case.kind);
-        *counts.entry(case.kind.clone()).or_default() += 1;
-        let actual = match case.kind.as_str() {
-            "decide" => json!(decide(&parse::<Situation>(&case.input))),
-            "pi" => pi(&case.input),
-            "schedule" => schedule(&case.input),
-            "emergency" => emergency(&case.input),
-            "window" => window(&case.input),
-            "outdoor" => outdoor(&case.input),
-            "payload" => {
-                let expected = expected_payload(&case.expected);
-                let mut found = Vec::new();
-                compare(&name, &expected, &payload(&case.input), &mut found);
-                differences.extend(found.iter().map(|text| format!("{text} {}", case.input)));
-                continue;
-            }
-            "run" => {
-                let name = format!("{name} seed {}", case.seed);
-                let steps = run(&case.input, &case.expected, &name, &mut differences);
-                *counts.entry("steps in runs".to_owned()).or_default() += steps;
-                continue;
-            }
-            other => panic!("unknown kind of case: {other}"),
-        };
-        compare(&name, &case.expected, &actual, &mut differences);
+        check(
+            &case.kind,
+            &name,
+            &case.input,
+            &case.expected,
+            &mut counts,
+            &mut differences,
+        );
     }
     (counts, differences)
+}
+
+fn assert_none(differences: &[String]) {
+    assert!(
+        differences.is_empty(),
+        "{} differences:\n{}",
+        differences.len(),
+        differences[..differences.len().min(40)].join("\n")
+    );
+}
+
+#[test]
+fn the_recorded_sample_matches_python() {
+    let mut counts = Counts::new();
+    let mut differences = Vec::new();
+    let contract: Contract<Value, Value> = load("control/random").unwrap();
+    for case in &contract.cases {
+        let (kind, _) = case.name.split_once('-').unwrap();
+        check(
+            kind,
+            &case.name,
+            &case.input,
+            &case.expected,
+            &mut counts,
+            &mut differences,
+        );
+    }
+    assert_none(&differences);
+    assert!(counts["steps in runs"] > 100);
 }
 
 #[test]
@@ -391,7 +442,7 @@ fn random_cases_match_python() {
         .into_iter()
         .map(|file| thread::spawn(move || check_file(&file)))
         .collect();
-    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut counts: Counts = Counts::new();
     let mut differences = Vec::new();
     for worker in workers {
         let (file_counts, file_differences) = worker.join().unwrap();
@@ -401,10 +452,5 @@ fn random_cases_match_python() {
         differences.extend(file_differences);
     }
     println!("{counts:?}");
-    assert!(
-        differences.is_empty(),
-        "{} differences:\n{}",
-        differences.len(),
-        differences[..differences.len().min(40)].join("\n")
-    );
+    assert_none(&differences);
 }

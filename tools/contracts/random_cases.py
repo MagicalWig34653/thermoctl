@@ -1,7 +1,7 @@
 """Random but valid cases of the control rules, calculated by the real Python code.
 
-The Rust test `differential` (rust/crates/control) reads them and compares. Not part of the
-recorded contracts: thousands of cases, written to a directory outside the repository.
+The Rust test `differential` (rust/crates/control) reads them and compares. Thousands of cases go
+to a directory outside the repository; `build` puts a small sample into the recorded contracts.
 
     python tools/contracts/random_cases.py /tmp/cases --runs 60 --jobs 4 --seed 1
 """
@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
 
-from common import plain  # noqa: E402
+from common import case, case_file, plain  # noqa: E402
 from sqlalchemy import create_engine, func, select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
@@ -74,6 +74,8 @@ from thermoctl.services import ingest, retention, shadow_run  # noqa: E402
 Json = dict[str, Any]
 BASE_TOPIC = "zigbee2mqtt"
 MINUTE = timedelta(minutes=1)
+# This one runs a cycle exactly when an override begins and ends and when a vacation ends.
+SAMPLE_SEED = 12
 TIME_ZONES = [
     "Europe/Berlin", "Europe/Dublin", "Europe/London", "America/New_York", "America/St_Johns",
     "America/Santiago", "Australia/Lord_Howe", "Antarctica/Troll", "Asia/Kolkata", "UTC",
@@ -176,10 +178,10 @@ def pi_case(rng: random.Random) -> Json:
     return {"kind": "pi", "input": given, "expected": expected}
 
 
-def schedule_case(rng: random.Random) -> Json:
+def schedule_case(rng: random.Random, last_year: int = 2060) -> Json:
     zone = rng.choice(TIME_ZONES)
     # Beyond 2037 the zones only follow their rule, no longer a table.
-    now = near_clock_change(rng, zone, 2015, 2060)
+    now = near_clock_change(rng, zone, 2015, last_year)
     minutes = rng.sample(range(7 * 1440), rng.choice([0, 1, 3, 20]))
     if rng.random() < 0.7:
         around = schedule_clock(now, zone)
@@ -677,10 +679,11 @@ def _attempt(session: Session, event: Json, at: datetime) -> Json | None:
             schedule.cancel_override(session, zone, now=at)
         elif kind == "vacation":
             timezone = session.scalars(select(Setting.timezone)).one()
-            schedule.create_vacation(
+            vacation = schedule.create_vacation(
                 session, start_date=event["start_date"], end_date=event["end_date"],
                 setback_temperature_c=event["setback_temperature_c"], timezone_name=timezone,
                 now=at)
+            vacation.created_at = at
         elif kind == "cancel_vacation":
             schedule.cancel_vacation(session, now=at)
         elif kind == "pi_request":
@@ -727,9 +730,9 @@ LOGS = {
 }
 
 
-def run_case(seed: int) -> Json:
+def run_case(seed: int, rounds: int = 150, timezone: str | None = None) -> Json:
     rng = random.Random(seed)  # noqa: S311 - deterministic sample, not a secret
-    timezone = rng.choice(TIME_ZONES)
+    timezone = timezone or rng.choice(TIME_ZONES)
     at = near_clock_change(rng, timezone, 2024, 2032) if rng.random() < 0.5 else moment(rng)
     configuration = installation(rng, at, timezone)
     focus = ["any", "any", "pi", "window"][seed % 4]
@@ -744,7 +747,7 @@ def run_case(seed: int) -> Json:
     house = House(rng, focus)
     limits: list[datetime] = []
 
-    for _ in range(150):
+    for _ in range(rounds):
         pending = house.messages(at)
         if rng.random() < (0.2 if focus == "any" else 0.03):
             pending.append(_something_else(rng, configuration, at) or {"type": "restart"})
@@ -815,6 +818,22 @@ def run_case(seed: int) -> Json:
     session.close()
     engine.dispose()
     return {"kind": "run", "seed": seed, "input": given, "expected": steps}
+
+
+def build() -> dict[str, str]:
+    """The recorded sample: what the hand-written cases and scenarios do not reach."""
+    rng = random.Random(1)  # noqa: S311 - deterministic sample, not a secret
+    # Only past years: a new release of the time zone data must not change a recorded case.
+    drawn = [schedule_case(rng, last_year=2023) for _ in range(120)]
+    drawn += [rule(rng) for rule, count in ((emergency_case, 8), (outdoor_case, 40),
+                                            (payload_case, 120)) for _ in range(count)]
+    drawn.append(run_case(SAMPLE_SEED, rounds=40, timezone="Europe/Berlin"))
+    sources = ["thermoctl/domain/schedule.py", "thermoctl/domain/time.py",
+               "thermoctl/domain/emergency_cycle.py", "thermoctl/domain/pi_feedforward.py",
+               "thermoctl/domain/reading.py", "thermoctl/services/ingest.py",
+               "thermoctl/services/shadow_run.py"]
+    return case_file("control/random.json", sources, [
+        case(f"{c['kind']}-{i}", c["input"], c["expected"]) for i, c in enumerate(drawn)])
 
 
 def write_part(target: Path, part: int, jobs: int, runs: int, seed: int, scale: float) -> None:
