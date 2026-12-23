@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-23 · Heizstatus am Sonoff-Display: Konzept, noch keine Bauentscheidung (Karte F0EFFFC4)
+
+Entscheidung: Vorschlag ist die Flamme über feste Komfortgrenzen (1 oder 50 °C), siehe
+[Konzept](konzept-heizanzeige-display.md); gebaut wird erst nach einem Versuch am Gerät und Linos Ja.
+Grund: Ob der schlafende Sensor den Wert ohne Tastendruck annimmt, ist ungemessen.
+
 ## 2026-12-22 · Mieter-MCP von außen erst mit dem Mieter-Fernzugang (Karte C6CECDCD)
 
 Entscheidung: In thermoctl wird dafür nichts gebaut. Der Mieterzugang gilt im eigenen Netz; für außen steht in

@@ -2,6 +2,8 @@
 
 Letzte Aktualisierung: 2026-12-20. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
+  Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
 - **Freigabe 0.38.1 ist unvollständig:** Tag und GitHub-Release stehen, aber `docker.yml` hat den Bau angehalten
   (`__version__` noch 0.38.0, keine eigene Migration). Es gibt kein Abbild `0.38.1`; die CI vergleicht deshalb gegen
   0.38.0. Offen: Freigabe nachholen oder zurücknehmen (Projektinhaber).
