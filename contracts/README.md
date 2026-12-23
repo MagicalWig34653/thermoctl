@@ -19,3 +19,6 @@ Document files (OpenAPI, tool list, schema) are the document itself under `docum
 | Python | `python tools/contracts/generate.py --write` | `pytest tests/test_contracts.py` |
 | Node (Matter bridge) | `cd matter-bridge && UPDATE_CONTRACTS=1 node --test test/contracts.test.mjs` | `npm test` |
 | Go (fleet watchdog) | `tools/contracts/fleet.sh --write` | `tools/contracts/fleet.sh --check` |
+
+`openapi.json` and `mcp_tools.json` are compared by surface only (routes, parameter names, response codes; tool names and
+arguments): their full wording follows the installed FastAPI, pydantic and `mcp` versions.

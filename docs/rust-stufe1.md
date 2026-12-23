@@ -41,7 +41,8 @@ Wer das Verhalten absichtlich ändert, erzeugt die Testdaten neu und committet s
 ## Aufgefallen, unverändert übernommen (vor Stufe 2 zu entscheiden)
 
 - Start ohne Messwert: Die erste Entscheidung ist „aus“, danach sperrt die Mindest-Aus-Zeit das Heizen.
-- Uhr springt zurück: Messwerte „aus der Zukunft“ gelten nicht, die Zone meldet keine Quelle und heizt nicht.
+- Uhr springt zurück: Messwerte „aus der Zukunft“ gelten nicht, die Zone meldet keine Quelle und heizt nicht; der Begründungstext nennt
+  danach eine negative Dauer („seit -3540s“).
 - REST liefert Zeitpunkte ohne Zeitzone.
 - Watchdog und LED-Dienst bewerten Zeitstempel aus der Zukunft und eine Zustandsdatei ohne `since` unterschiedlich.
 - `Reconcile` meldet `rolled_back` auch, wenn der Rückfall gescheitert ist.

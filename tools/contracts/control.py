@@ -184,12 +184,15 @@ def _window() -> list[dict[str, Any]]:
             samples = series([p for p in points if p[0] <= minute])
             now = NOW + timedelta(minutes=minute)
             given = {"samples": samples, "now": now, "window_minutes": 15,
-                     "opened_at": NOW, "drop_threshold_k": D("0.8")}
+                     "opened_at": NOW, "closed_at": NOW, "drop_threshold_k": D("0.8"),
+                     "max_plausible_drop_k": D("6.0")}
             cases.append(case(f"{name}_at_{minute:02}", given, {
                 "drop_k": drop.temperature_drop_k(
                     samples, now=now, window_minutes=15, max_plausible_drop_k=D("6.0")),
-                "suspected": drop.window_open_suspected(samples, now=now),
-                "recovered": bool(samples) and drop.temperature_recovered(
+                "suspected": drop.window_open_suspected(
+                    samples, now=now, window_minutes=15, drop_threshold_k=D("0.8"),
+                    max_plausible_drop_k=D("6.0")),
+                "recovered": drop.temperature_recovered(
                     samples, opened_at=NOW, now=now, window_minutes=15,
                     drop_threshold_k=D("0.8")),
                 "dropped_since_opened": drop.temperature_dropped_since(

@@ -8,7 +8,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:00:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -269,7 +271,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:10:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -570,7 +574,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:20:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -911,7 +917,9 @@
         "suspected": true
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:00:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -1172,7 +1180,9 @@
         "suspected": true
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:10:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -1473,7 +1483,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:20:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -1814,7 +1826,9 @@
         "suspected": true
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:00:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -2075,7 +2089,9 @@
         "suspected": true
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:10:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -2376,7 +2392,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:20:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -2717,7 +2735,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:00:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -2978,7 +2998,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:10:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -3279,7 +3301,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:20:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -3620,7 +3644,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:00:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -3881,7 +3907,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:10:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -4182,7 +4210,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:20:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -4523,7 +4553,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:00:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -4784,7 +4816,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:10:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -5085,7 +5119,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:20:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -5426,7 +5462,9 @@
         "suspected": true
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:00:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -5687,7 +5725,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:10:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -5988,7 +6028,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:20:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -6329,7 +6371,9 @@
         "suspected": true
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:00:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -6358,7 +6402,9 @@
         "suspected": true
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:10:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -6387,7 +6433,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:20:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [
@@ -6416,7 +6464,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:00:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [],
@@ -6432,7 +6482,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:10:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [],
@@ -6448,7 +6500,9 @@
         "suspected": false
       },
       "input": {
+        "closed_at": "2026-01-15T06:00:00Z",
         "drop_threshold_k": "0.8",
+        "max_plausible_drop_k": "6.0",
         "now": "2026-01-15T06:20:00Z",
         "opened_at": "2026-01-15T06:00:00Z",
         "samples": [],
