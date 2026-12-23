@@ -1,6 +1,7 @@
+# ruff: noqa: S311 -- seeded random cases, nothing secret
 """Runs the real Meross, forecast and notification code and records what it did.
 
-    python meross.py OUT.json [--cases N] [--seed S]
+python meross.py OUT.json [--cases N] [--seed S]
 """
 
 import argparse
@@ -10,7 +11,7 @@ import logging
 import os
 import random
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
 
@@ -54,25 +55,54 @@ def wire(r):
     meross_mqtt.random = Random(r)
     command = {"togglex": {"channel": r.randrange(3), "onoff": r.randrange(2)}}
     message, message_id = meross_mqtt.build_message(
-        connection, meross_mqtt.__name__, "SET", command, now=timestamp)
+        connection, meross_mqtt.__name__, "SET", command, now=timestamp
+    )
     return {
-        "payload": payload, "nonce": envelope["nonce"], "timestamp": envelope["timestamp"],
-        "envelope": json.dumps(envelope), "user_id": connection.user_id, "key": connection.key,
-        "password": connection.password, "answer_topic": connection.answer_topic,
-        "command": command, "namespace": meross_mqtt.__name__, "message_id": message_id,
-        "seconds": timestamp, "message": message,
+        "payload": payload,
+        "nonce": envelope["nonce"],
+        "timestamp": envelope["timestamp"],
+        "envelope": json.dumps(envelope),
+        "user_id": connection.user_id,
+        "key": connection.key,
+        "password": connection.password,
+        "answer_topic": connection.answer_topic,
+        "command": command,
+        "namespace": meross_mqtt.__name__,
+        "message_id": message_id,
+        "seconds": timestamp,
+        "message": message,
     }
 
 
-SIGN_INS = ["ok", "ok", "ok", "reject:1004", "reject:1301", "reject:none", "network",
-            "unreadable", "not_object", "no_data", "no_key", "no_broker", "status_float"]
-LISTS = ["devices", "devices", "empty", "reject", "network", "unreadable", "not_object",
-         "not_list"]
+SIGN_INS = [
+    "ok",
+    "ok",
+    "ok",
+    "reject:1004",
+    "reject:1301",
+    "reject:none",
+    "network",
+    "unreadable",
+    "not_object",
+    "no_data",
+    "no_key",
+    "no_broker",
+    "status_float",
+]
+LISTS = ["devices", "devices", "empty", "reject", "network", "unreadable", "not_object", "not_list"]
 DEVICES = [
-    {"uuid": "u1", "devName": "Bad", "deviceType": "mss710", "onlineStatus": 1,
-     "channels": [{}, {}]},
+    {
+        "uuid": "u1",
+        "devName": "Bad",
+        "deviceType": "mss710",
+        "onlineStatus": 1,
+        "channels": [{}, {}],
+    },
     {"uuid": "u2", "devName": "Hub", "deviceType": "MSH300", "onlineStatus": 2},
-    {"uuid": "", "devName": "no id"}, {"uuid": "u3"}, "junk", {"uuid": 5, "devName": "x"},
+    {"uuid": "", "devName": "no id"},
+    {"uuid": "u3"},
+    "junk",
+    {"uuid": 5, "devName": "x"},
     {"uuid": "u4", "devName": "Ü", "deviceType": None, "onlineStatus": True, "channels": 3},
     {"uuid": "u5", "devName": "y", "deviceType": " Mss425 ", "onlineStatus": 1.0, "channels": []},
 ]
@@ -114,11 +144,19 @@ class Cloud:
 
 def account(number):
     base = get_settings()
-    email, password = [("a@example.invalid", "one"), ("b@example.invalid", "two"),
-                       (None, "one"), ("a@example.invalid", None)][number]
-    return base.model_copy(update={
-        "meross_api_base": "https://cloud.invalid/", "meross_email": email,
-        "meross_password": None if password is None else SecretStr(password)})
+    email, password = [
+        ("a@example.invalid", "one"),
+        ("b@example.invalid", "two"),
+        (None, "one"),
+        ("a@example.invalid", None),
+    ][number]
+    return base.model_copy(
+        update={
+            "meross_api_base": "https://cloud.invalid/",
+            "meross_email": email,
+            "meross_password": None if password is None else SecretStr(password),
+        }
+    )
 
 
 def state(cache):
@@ -126,12 +164,16 @@ def state(cache):
     return {
         "connected": cache.connection is not None,
         "http": None if cache.http_session is None else cache.http_session.token,
-        "expires_at": t(cache.expires_at), "invalid": cache.invalid,
+        "expires_at": t(cache.expires_at),
+        "invalid": cache.invalid,
         "retry_after": t(cache.retry_after),
         "next_backoff": int(cache.next_backoff.total_seconds()),
         # Only the cloud's words can match; the network layers name their errors differently.
-        "rejection": None if cache.last_rejection is None
-        else "network" if cache.last_rejection.startswith("HTTPError") else cache.last_rejection,
+        "rejection": None
+        if cache.last_rejection is None
+        else "network"
+        if cache.last_rejection.startswith("HTTPError")
+        else cache.last_rejection,
         "attempt": None if attempt is None else [t(attempt.at), attempt.outcome],
     }
 
@@ -149,20 +191,42 @@ async def sessions(r):
         result = None
         try:
             if operation == "ensure":
-                result = await meross_session.ensure_transport(
-                    account(number), cloud, cache, now) is not None
+                result = (
+                    await meross_session.ensure_transport(account(number), cloud, cache, now)
+                    is not None
+                )
             elif operation == "fetch":
                 devices = await meross_discovery.fetch_devices(account(number), cloud, cache, now)
-                result = None if devices is None else [
-                    [d.uuid, d.name, d.model, d.online, d.channels,
-                     meross_discovery._switches(d.model)] for d in devices]
+                result = (
+                    None
+                    if devices is None
+                    else [
+                        [
+                            d.uuid,
+                            d.name,
+                            d.model,
+                            d.online,
+                            d.channels,
+                            meross_discovery._switches(d.model),
+                        ]
+                        for d in devices
+                    ]
+                )
             else:
                 meross_session.invalidate(cache)
         except ValueError:
             result = "raised"
-        steps.append({"operation": operation, "account": number, "script": cloud.script,
-                      "now": t(now), "result": result, "calls": cloud.calls,
-                      "state": state(cache)})
+        steps.append(
+            {
+                "operation": operation,
+                "account": number,
+                "script": cloud.script,
+                "now": t(now),
+                "result": result,
+                "calls": cloud.calls,
+                "state": state(cache),
+            }
+        )
     return steps
 
 
@@ -171,18 +235,28 @@ def weather(r):
         return r.choice([None, 0, 7, 12.5, 100, 1e3, "3", "x", True, 0.1, 250.0])
 
     n = r.randrange(4)
-    hourly = {"time": [r.choice(["2026-01-01T00:00", "2026-06-30T23:00", "bad"])
-                       if r.random() < 0.1 else f"2026-01-0{i + 1}T12:00" for i in range(n)]}
+    hourly = {
+        "time": [
+            r.choice(["2026-01-01T00:00", "2026-06-30T23:00", "bad"])
+            if r.random() < 0.1
+            else f"2026-01-0{i + 1}T12:00"
+            for i in range(n)
+        ]
+    }
     for name in ("cloud_cover", "shortwave_radiation", "direct_radiation"):
         if r.random() < 0.8:
-            hourly[name] = [value() if r.random() < 0.2 else r.randrange(900)
-                            for _ in range(n + (r.random() < 0.05))]
+            hourly[name] = [
+                value() if r.random() < 0.2 else r.randrange(900)
+                for _ in range(n + (r.random() < 0.05))
+            ]
     response = {"hourly": hourly}
     if r.random() < 0.03:
         response = r.choice([[], {}, {"hourly": []}, {"hourly": {"time": "x"}}])
     try:
-        parsed = [[t(p.time), None if p.direct_radiation_w_m2 is None
-                   else str(p.direct_radiation_w_m2)] for p in forecast._parse_hourly(response)]
+        parsed = [
+            [t(p.time), None if p.direct_radiation_w_m2 is None else str(p.direct_radiation_w_m2)]
+            for p in forecast._parse_hourly(response)
+        ]
     except Exception:
         parsed = None
     return {"response": response, "parsed": parsed}
@@ -190,7 +264,8 @@ def weather(r):
 
 def notice(r):
     value = notification.FaultNotice(
-        kind="sensor_fault", key=text(r), severity=text(r), title=text(r), text=text(r))
+        kind="sensor_fault", key=text(r), severity=text(r), title=text(r), text=text(r)
+    )
     sent = []
 
     class Opener:
@@ -201,7 +276,8 @@ def notice(r):
     notification._opener = Opener()
     try:
         notification._send_webhook(
-            get_settings().model_copy(update={"notify_webhook": "http://hook.invalid"}), value)
+            get_settings().model_copy(update={"notify_webhook": "http://hook.invalid"}), value
+        )
     except TimeoutError:
         pass
     return {"notice": [value.key, value.severity, value.title, value.text], "body": sent[0]}
@@ -224,9 +300,15 @@ def main():
         "sessions": asyncio.run(run()),
         "weather": [weather(r) for _ in range(args.cases)],
         "notices": [notice(r) for _ in range(args.cases)],
-        "reasons": [notification._reason(e) for e in (
-            HTTPError("u", 302, "m", None, None), HTTPError("u", 401, "m", None, None),
-            TimeoutError(), OSError())],
+        "reasons": [
+            notification._reason(e)
+            for e in (
+                HTTPError("u", 302, "m", None, None),
+                HTTPError("u", 401, "m", None, None),
+                TimeoutError(),
+                OSError(),
+            )
+        ],
     }
     Path(args.out).write_text(json.dumps(found) + "\n", encoding="utf-8")
     print(args.cases, "cases of each kind,", sum(map(len, found["sessions"])), "session steps")
