@@ -1025,3 +1025,10 @@ Entscheidung: Web-Adapter bauen Feldfehler mit `validation_error(exc)` bzw. `inv
 Bewusst eigen bleiben `api/routes.py::_domain_error` (REST, `HTTPException`), `services/shadow_run.py::_aware`
 (lässt eine vorhandene Zone stehen, Regelweg) und `web/ui_api_devices.py::_utc` (anderes Format).
 Grund: je eine Fassung statt Kopien mit teils vertauschter Parameterreihenfolge.
+
+## 2026-12-23 · Wasserzähler: feste Grenzen vor dem Konzept (Karte F5A3ABA8)
+
+Entscheidung (Projektinhaber): thermoctl empfängt nur; die Schlüssel der Zähler bleiben auf dem Zähler-Board; fremde
+Zähler werden nie gespeichert; eine Abrechnung gehört nicht dazu. Gebaut wird erst nach seinem Ja zum Konzept
+([konzept-wasserzaehler.md](konzept-wasserzaehler.md)); Ort, Rechte, Aufbewahrung und Zeitpunkt sind dort nur Vorschläge.
+Grund: Der Verbrauch verrät Anwesenheit, und Zähler der Nachbarn gehen thermoctl nichts an.
