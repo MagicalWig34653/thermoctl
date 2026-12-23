@@ -13,13 +13,12 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use serde_json::{Map, Value as Json, json};
 use thermoctl_db::{Column, DateTime, Db, Error, Query, Result, Sql, Table, Tx, Value};
 
+mod skip;
+#[allow(unused_imports)]
+pub use skip::{REQUIRE, skipped};
+
 pub fn repository() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
-
-/// Printed to the real stderr: the test harness does not capture it.
-pub fn skipped(what: &str) {
-    let _ = writeln!(std::io::stderr(), "SKIPPED: {what}");
 }
 
 /// The interpreter with thermoctl installed, from `THERMOCTL_TEST_PYTHON`.

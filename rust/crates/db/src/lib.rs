@@ -21,6 +21,7 @@
 //! | An update writes changed columns only, and fails if the row is gone | ORM unit of work | [`Tx::update`] |
 //! | Conditional update, matched rows counted | `update().where()` | [`Tx::update_where`] |
 //! | Uniqueness, foreign keys, cascades, `SET NULL`, checks | schema | [`Error`] variants |
+//! | A transaction the server gave up (deadlock, lock wait) takes nothing more | none: SQLAlchemy goes on and commits the rest | [`Tx`] |
 //! | Retry holding the write lock after a refusal | `restart_for_writing` | [`Db::begin_for_writing`] on [`Error::Busy`] |
 //!
 //! Operations whose outcome the database has to decide are in [`rules`].
@@ -33,6 +34,9 @@ mod lock;
 pub mod models;
 pub mod rules;
 mod schema;
+#[cfg(test)]
+#[path = "../tests/common/skip.rs"]
+mod skip;
 mod table;
 mod url;
 mod value;

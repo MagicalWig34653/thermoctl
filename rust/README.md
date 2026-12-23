@@ -36,7 +36,8 @@ in `crates/db/src/models/` and `HEAD` in `schema.rs`; the tests compare both wit
 Writes the database has to decide are in `rules` (table in the crate documentation).
 
 The cross tests run the real Python models beside the Rust ones. They need an interpreter with the project installed,
-and a MariaDB server for the second database; without them they print `SKIPPED` and check less.
+and a MariaDB server for the second database; without them they print `SKIPPED` and check less. CI sets
+`THERMOCTL_TEST_REQUIRE_DATABASES=1`, which turns a skip into a failure.
 
 ```
 THERMOCTL_TEST_PYTHON=/path/to/venv/bin/python \
