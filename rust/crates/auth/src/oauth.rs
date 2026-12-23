@@ -18,12 +18,12 @@ use thermoctl_db::models::{
     ApiToken, OauthAuthorizationCode, OauthAuthorizationRequest, OauthClient, OauthCodePermission,
     OauthRedirectUri, OauthRefreshToken, User,
 };
-use thermoctl_db::{Cond, DateTime, Db, Op, Query, Tx, Value, rules, utcnow};
+use thermoctl_db::{Cond, DateTime, Op, Query, Tx, Value, rules, utcnow};
 
 use crate::authz::{
     has_permission, permission_codes, permission_ids, principal_for_user, token_grants,
 };
-use crate::error::{Error, Result, is_collision};
+use crate::error::{Error, Result};
 use crate::principal::Grant;
 use crate::secret::{
     AuthorizationCode, CodeVerifier, RefreshToken, RequestId, Token, hash_secret, new_secret, same,
@@ -32,6 +32,8 @@ use crate::secret::{
 use crate::text::{length, strip};
 use crate::tokens::{issue, revoke_token};
 use crate::urls::SplitUrl;
+
+pub use crate::transactions::run;
 
 pub const ACCESS_TTL_S: i64 = 60 * 60;
 pub const REFRESH_TTL_S: i64 = 30 * 24 * 60 * 60;
@@ -74,29 +76,6 @@ fn shifted(seconds: i64) -> Result<DateTime> {
     utcnow()
         .checked_add(SignedDuration::from_secs(seconds))
         .map_err(|_| Error::Internal("expiry out of range"))
-}
-
-/// Runs `operation` in a transaction that is committed unless it failed for a technical reason.
-///
-/// Two uses of one code at the same time collide in the database. The loser tries again and then
-/// sees the code used, which is what has to have consequences.
-pub async fn run<T>(db: &Db, operation: impl AsyncFn(&mut Tx<'_>) -> Result<T>) -> Result<T> {
-    const ATTEMPTS: usize = 5;
-    for _ in 0..ATTEMPTS {
-        let mut tx = db.begin_for_writing().await?;
-        let result = operation(&mut tx).await;
-        let ended = match &result {
-            Ok(_) | Err(Error::OAuth { .. }) => tx.commit().await,
-            Err(_) => tx.rollback().await,
-        };
-        match (result, ended) {
-            (Err(Error::Db(error)), _) | (_, Err(error))
-                if is_collision(&error, db.is_sqlite()) => {}
-            (Ok(_), Err(error)) => return Err(error.into()),
-            (result, _) => return result,
-        }
-    }
-    Err(Error::ConcurrentChange)
 }
 
 fn denied(event: &'static str, client_id: &str, error: &'static str, reason: &str) -> Error {

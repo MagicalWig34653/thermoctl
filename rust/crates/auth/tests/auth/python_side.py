@@ -410,6 +410,99 @@ def web(a):
             reply.text]
 
 
+# --- an authenticator ---------------------------------------------------------------------------
+
+DEVICES = {}
+
+
+class Key:
+    """A private key of any algorithm, called like the P-256 key of `WebAuthnDevice`."""
+
+    def __init__(self, algorithm):
+        from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
+
+        self.algorithm = algorithm
+        self.key = {
+            -7: lambda: ec.generate_private_key(ec.SECP256R1()),
+            -35: lambda: ec.generate_private_key(ec.SECP384R1()),
+            -36: lambda: ec.generate_private_key(ec.SECP521R1()),
+            -8: ed25519.Ed25519PrivateKey.generate,
+            -257: lambda: rsa.generate_private_key(65537, 2048),
+        }[algorithm]()
+
+    def sign(self, data, _):
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec, padding
+
+        if self.algorithm == -8:
+            return self.key.sign(data)
+        if self.algorithm == -257:
+            return self.key.sign(data, padding.PKCS1v15(), hashes.SHA256())
+        digest = {-7: hashes.SHA256, -35: hashes.SHA384, -36: hashes.SHA512}[self.algorithm]
+        return self.key.sign(data, ec.ECDSA(digest()))
+
+    def cose(self):
+        numbers = None if self.algorithm == -8 else self.key.public_key().public_numbers()
+        if self.algorithm == -8:
+            return {1: 1, 3: -8, -1: 6, -2: self.key.public_key().public_bytes_raw()}
+        if self.algorithm == -257:
+            return {1: 3, 3: -257, -1: numbers.n.to_bytes(256, "big"), -2: b"\x01\x00\x01"}
+        curve, size = {-7: (1, 32), -35: (2, 48), -36: (3, 66)}[self.algorithm]
+        return {1: 2, 3: self.algorithm, -1: curve, -2: numbers.x.to_bytes(size, "big"),
+                -3: numbers.y.to_bytes(size, "big")}
+
+
+def device_for(name, algorithm):
+    from tests.webauthn_device import WebAuthnDevice
+
+    class Device(WebAuthnDevice):
+        """`change` says what is wrong with the next answer; the signature stays valid."""
+
+        def __init__(self):
+            super().__init__()
+            self._private_key = Key(algorithm)
+            self.change = {}
+
+        def _cose_key(self):
+            import cbor2
+
+            return cbor2.dumps(self._private_key.cose())
+
+        def _client_data(self, type_, challenge, origin):
+            data = {"type": type_, "challenge": challenge, "origin": origin, "crossOrigin": False}
+            data |= self.change.get("client", {})
+            for field in self.change.get("without", []):
+                del data[field]
+            return json.dumps(data, separators=(",", ":")).encode()
+
+        def _authenticator_data(self, rp_id, *, with_credential):
+            data = super()._authenticator_data(self.change.get("rp_id", rp_id),
+                                               with_credential=with_credential)
+            flags = data[32] & ~self.change.get("clear", 0) | self.change.get("set", 0)
+            return data[:32] + bytes([flags]) + data[33:]
+
+    if name not in DEVICES:
+        DEVICES[name] = Device()
+    return DEVICES[name]
+
+
+@command
+def device_answer(a):
+    """An authenticator's answer to the options, with the changes that `change` names."""
+    device = device_for(a.get("device", "d"), a.get("algorithm", -7))
+    device.change = a.get("change", {})
+    origin = a.get("origin", PUBLIC)
+    if "rp" in a["options"]:
+        answer = device.register(a["options"], origin)
+    else:
+        answer = device.log_in(a["options"], origin, counter=device.change.get("counter"))
+    for field, value in device.change.get("answer", {}).items():
+        answer[field] = value
+    for field, value in device.change.get("response", {}).items():
+        answer["response"][field] = value
+    return answer
+
+
 # --- cookies and addresses ---------------------------------------------------------------------
 
 

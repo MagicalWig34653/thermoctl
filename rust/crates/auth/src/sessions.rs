@@ -11,6 +11,7 @@ use crate::authz::principal_for_user;
 use crate::error::{Error, Result, is_collision};
 use crate::principal::Principal;
 use crate::secret::{SessionSecret, hash_secret, new_secret};
+use crate::transactions::end;
 
 /// The database default of `setting.session_lifetime_seconds`, for before the setup.
 pub const DEFAULT_SESSION_LIFETIME_S: i64 = 60 * 60 * 24 * 14;
@@ -162,21 +163,6 @@ impl SignedIn {
     pub async fn finish<T>(self, result: Result<T>) -> Result<T> {
         end(self.tx, result, self.sqlite).await
     }
-}
-
-pub(crate) async fn end<T>(tx: Tx<'_>, result: Result<T>, sqlite: bool) -> Result<T> {
-    let result = match result {
-        Ok(value) => tx.commit().await.map(|()| value).map_err(Error::Db),
-        Err(error) => {
-            // The refusal is the answer; a transaction that cannot roll back is gone anyway.
-            let _ = tx.rollback().await;
-            Err(error)
-        }
-    };
-    result.map_err(|error| match error {
-        Error::Db(error) if is_collision(&error, sqlite) => Error::ConcurrentChange,
-        other => other,
-    })
 }
 
 /// Signing out. An already ended or unknown session is done as well; [`Error::ConcurrentChange`]

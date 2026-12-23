@@ -19,6 +19,7 @@ pub mod kiosk;
 pub mod login;
 pub mod oauth;
 pub mod oauth_http;
+pub mod passkeys;
 pub mod passwords;
 pub mod presets;
 pub mod principal;
@@ -28,6 +29,7 @@ pub mod sessions;
 mod text;
 pub mod throttle;
 pub mod tokens;
+mod transactions;
 pub mod urls;
 
 pub use error::{Error, Result};

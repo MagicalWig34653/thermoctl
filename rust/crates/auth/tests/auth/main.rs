@@ -10,4 +10,5 @@ mod credentials;
 mod login;
 mod oauth;
 mod oauth_http;
+mod passkeys;
 mod web;
