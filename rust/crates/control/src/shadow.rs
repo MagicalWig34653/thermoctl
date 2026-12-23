@@ -83,7 +83,7 @@ pub(crate) fn run(
                     outcome: zone_outcome,
                     ..
                 } = work;
-                zone_state.store();
+                zone_state.store(memory.zone_state.as_ref());
                 memory.zone_state = Some(zone_state);
                 state.counters.decision = last_decision_id;
                 state.counters.episode = last_episode_id;

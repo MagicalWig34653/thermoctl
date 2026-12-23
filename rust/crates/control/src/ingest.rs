@@ -285,7 +285,9 @@ fn advance_zone(
     let settings = &configuration.settings;
     let timeout = configuration.parameters(zone).sensor_timeout_seconds;
     let room = zone_room(state, zone, now, timeout);
-    let mut next = previous.unwrap_or_else(|| ZoneState::new(room.status));
+    let mut next = previous
+        .clone()
+        .unwrap_or_else(|| ZoneState::new(room.status));
 
     if room.status == SensorStatus::Ok {
         next.temperature_c = room.mean;
@@ -334,7 +336,7 @@ fn advance_zone(
         outdoor_c,
         settings.window_alarm_outdoor_threshold_c,
     );
-    next.store();
+    next.store(previous.as_ref());
     next
 }
 

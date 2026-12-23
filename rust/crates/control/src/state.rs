@@ -84,12 +84,21 @@ impl ZoneState {
         }
     }
 
-    /// Rounds to the columns.
-    pub(crate) fn store(&mut self) {
-        self.temperature_c = self.temperature_c.map(|value| stored(value, 2));
-        self.pi_integral = stored(self.pi_integral, 6);
-        self.pi_window_duty = self.pi_window_duty.map(|value| stored(value, 6));
-        self.pi_time_balance_seconds = stored(self.pi_time_balance_seconds, 6);
+    /// Rounds to the columns. A value equal to the stored one is not written, so a stored
+    /// "-0.00" outlives a new zero.
+    pub(crate) fn store(&mut self, previous: Option<&Self>) {
+        let write = |new: Decimal, old: Option<Decimal>, places: usize| {
+            old.filter(|old| *old == new)
+                .unwrap_or_else(|| stored(new, places))
+        };
+        let old = previous.and_then(|state| state.temperature_c);
+        self.temperature_c = self.temperature_c.map(|new| write(new, old, 2));
+        let old = previous.map(|state| state.pi_integral);
+        self.pi_integral = write(self.pi_integral, old, 6);
+        let old = previous.and_then(|state| state.pi_window_duty);
+        self.pi_window_duty = self.pi_window_duty.map(|new| write(new, old, 6));
+        let old = previous.map(|state| state.pi_time_balance_seconds);
+        self.pi_time_balance_seconds = write(self.pi_time_balance_seconds, old, 6);
     }
 
     pub(crate) fn clear_pi(&mut self) {
