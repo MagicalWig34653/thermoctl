@@ -1,4 +1,4 @@
-//! Loader and checker for the contract fixtures in `../contracts` (Rust port, stage 1).
+//! Loader and checker for the contract fixtures in `contracts/` at the repository root (Rust port, stage 1).
 //!
 //! Nothing is ported yet. Stage 2 implements [`ControlCore`] and removes the `ignore` on the
 //! conformance test.
@@ -13,7 +13,7 @@ use serde_json::Value;
 pub mod control;
 
 pub fn contracts_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../contracts")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../contracts")
 }
 
 #[derive(Debug, Deserialize)]

@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-23 · Rust: eine Typenbibliothek je Repository, eigener Dezimaltyp (Karte D17F92A0)
+
+Entscheidung: `rust/` ist ein Workspace mit einem Ordner je Teil unter `rust/crates/`; gemeinsam ist nur
+`crates/types`. Fleet-Server, Agent und Watchdog bekommen denselben Aufbau in thermoctl-fleet; zwischen den Repositories
+werden Testdaten geteilt, kein Code. Zahlen rechnet ein eigener `Decimal` wie Pythons `decimal` (28 gültige Stellen),
+Zeitpunkte `jiff`. Die Rust-Prüfungen laufen in einem eigenen Workflow auf amd64 und arm64.
+Grund: Getrennte Ordner lassen mehrere Sitzungen gleichzeitig arbeiten, und Gerät und Cloud bleiben getrennt
+auslieferbar. `rust_decimal` begrenzt die Nachkommastellen und kann gespeicherte PI-Werte wie
+`0.0006944444444444444444444444448` nicht halten; jede Abweichung im Regelkern wäre dann Rundung statt Befund.
+
 ## 2026-12-23 · Rust Stufe 1: Testdaten aus dem laufenden Code, Rust nur als Prüfbank (Karte E03698EF)
 
 Entscheidung: Das heutige Verhalten liegt als erzeugte JSON-Testdaten in `contracts/`; Tests in Python und Node sowie

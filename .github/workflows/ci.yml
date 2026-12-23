@@ -225,12 +225,6 @@ jobs:
           cache: false
       - uses: astral-sh/setup-uv@v6
       - run: sh tools/contracts/fleet.sh --check
-      - run: cargo fmt --check
-        working-directory: rust
-      - run: cargo clippy --locked --all-targets -- -D warnings
-        working-directory: rust
-      - run: cargo test --locked
-        working-directory: rust
 
   # Optionale Matter-Brücke (Node-Dienst, Teil des thermoctl-Abbilds). Hier laufen ihre
   # Tests; der Abbild-Bau samt Smoke je Architektur steht im Job docker-build.
