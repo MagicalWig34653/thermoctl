@@ -293,3 +293,48 @@ pub async fn take_manual_request(tx: &mut Tx<'_>, zone_id: i64) -> Result<Option
     }
     Ok(waiting.into_iter().next_back())
 }
+
+/// How the database compares a user name: equal for all spellings that find the same `user` row.
+/// Reads no row of any table, so it does not tell whether the name exists.
+///
+/// `None` on SQLite, which compares bytes, and if the collation cannot be read.
+pub async fn username_weight(tx: &mut Tx<'_>, username: &str) -> Result<Option<String>> {
+    if tx.is_sqlite() {
+        return Ok(None);
+    }
+    let sql = "SELECT CAST(`character_set_name` AS CHAR), CAST(`collation_name` AS CHAR) \
+               FROM information_schema.columns WHERE `table_schema` = DATABASE() \
+               AND `table_name` = 'user' AND `column_name` = 'username'";
+    let kinds = [
+        ("character_set_name", Sql::Varchar(64)),
+        ("collation_name", Sql::Varchar(64)),
+    ];
+    let rows = tx
+        .fetch("information_schema", sql.to_owned(), &[], &kinds)
+        .await?;
+    let plain = |name: &str| {
+        !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    };
+    let (charset, collation) = match rows.first().map(Vec::as_slice) {
+        Some([Value::Text(charset), Value::Text(collation)])
+            if plain(charset) && plain(collation) =>
+        {
+            (charset, collation)
+        }
+        _ => return Ok(None),
+    };
+    // Padded by the database, because in some collations blanks weigh in the middle.
+    let sql = format!(
+        "SELECT HEX(WEIGHT_STRING(CONVERT(? USING {charset}) COLLATE {collation} AS CHAR(512)))"
+    );
+    let kinds = [("weight", Sql::Text)];
+    let rows = tx.fetch("weight", sql, &[username.into()], &kinds).await?;
+    match rows
+        .into_iter()
+        .next()
+        .and_then(|row| row.into_iter().next())
+    {
+        Some(Value::Text(weight)) => Ok(Some(weight)),
+        _ => Ok(None),
+    }
+}
