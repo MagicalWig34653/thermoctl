@@ -363,6 +363,12 @@ async fn zone_names_are_those_python_takes() {
     for answer in answers {
         let name = answer[0].as_str().expect("name");
         let mine = setup::is_timezone(name);
+        // Zones that count leap seconds are 27 seconds off. Python takes them where the system
+        // has them, Rust never does.
+        if name.starts_with("right/") {
+            assert!(!mine, "{name}");
+            continue;
+        }
         if Some(mine) != answer[1].as_bool() {
             differing.push((name.to_owned(), mine, answer[1].clone()));
         }

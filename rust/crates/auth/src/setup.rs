@@ -94,6 +94,7 @@ fn refuse(status: u16, field: &'static str, detail: impl Into<String>) -> Error 
 }
 
 /// The exact name of a zone of the system: the lookup of `jiff` ignores case, Python's does not.
+/// Not taken, unlike in Python: `right/…`, which counts leap seconds.
 pub fn is_timezone(name: &str) -> bool {
     TimeZone::get(name).is_ok_and(|zone| zone.iana_name() == Some(name))
 }
