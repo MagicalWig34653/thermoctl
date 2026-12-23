@@ -1,6 +1,5 @@
 //! Connections and transactions. Every statement runs inside a transaction, as under SQLAlchemy.
 
-use std::fs::File;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -42,7 +41,7 @@ pub struct Db {
     pool: Pool,
     url: DatabaseUrl,
     schema: SchemaState,
-    _use_lock: Option<Arc<File>>,
+    _use_lock: Option<Arc<lock::UseLock>>,
 }
 
 async fn sqlite_pool(path: Option<&std::path::Path>) -> Result<SqlitePool> {

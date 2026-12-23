@@ -27,6 +27,18 @@ fn timeout() -> Duration {
     Duration::from_secs(seconds.unwrap_or(60))
 }
 
+/// A regular file with one name, of this service: owned by root, by this user or by whoever
+/// owns the directory.
+fn trusted_file(
+    is_file: bool,
+    links: u64,
+    owner: u32,
+    me: Option<u32>,
+    directory_owner: Option<u32>,
+) -> bool {
+    is_file && links == 1 && (owner == 0 || Some(owner) == me || directory_owner == Some(owner))
+}
+
 /// Opens the lock file without trusting what lies at its path: no link, no truncation.
 fn open_lock_file(path: &Path) -> Result<File> {
     let unusable = |reason: &str| {
@@ -49,8 +61,7 @@ fn open_lock_file(path: &Path) -> Result<File> {
     let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
     let directory = fs::metadata(parent.unwrap_or(Path::new("."))).map(|dir| dir.uid());
     let owner = info.uid();
-    let trusted = owner == 0 || Some(owner) == me || directory.is_ok_and(|uid| uid == owner);
-    if !info.is_file() || info.nlink() != 1 || !trusted {
+    if !trusted_file(info.is_file(), info.nlink(), owner, me, directory.ok()) {
         return Err(Error::InUse(format!(
             "Sperrdatei {} ist keine eigene reguläre Datei des Dienstes; \
              prüfen und entfernen, solange alle Dienste gestoppt sind.",
@@ -65,8 +76,21 @@ fn open_lock_file(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-/// Takes the shared use lock of a database file. Dropping the file releases it.
-pub(crate) async fn use_lock(database: &Path) -> Result<File> {
+/// The shared use lock, released on drop.
+#[derive(Debug)]
+pub(crate) struct UseLock(File);
+
+/// Unlocks by hand: an `flock` belongs to the open file, not to the descriptor, so closing
+/// alone does not release it while a process being started still holds a copy.
+impl Drop for UseLock {
+    fn drop(&mut self) {
+        // Closing releases it at the latest.
+        let _ = self.0.unlock();
+    }
+}
+
+/// Takes the shared use lock of a database file.
+pub(crate) async fn use_lock(database: &Path) -> Result<UseLock> {
     let path = suffixed(database, ".use-lock");
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent).map_err(|error| {
@@ -93,6 +117,7 @@ pub(crate) async fn use_lock(database: &Path) -> Result<File> {
             }
         }
     }
+    let held = UseLock(file);
     if restore_marker(database).exists() {
         return Err(Error::InUse(
             "Eine Datenpunkt-Wiederherstellung ist unvollständig. Sie mit derselben \
@@ -100,5 +125,91 @@ pub(crate) async fn use_lock(database: &Path) -> Result<File> {
                 .to_owned(),
         ));
     }
-    Ok(file)
+    Ok(held)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn directory(name: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!("thermoctl_rs_{name}_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).expect("directory");
+        path
+    }
+
+    fn lock_is_free(database: &Path) -> bool {
+        let other = File::open(suffixed(database, ".use-lock")).expect("lock file");
+        other.try_lock().is_ok()
+    }
+
+    /// A process forked by another thread holds a copy of the descriptor until it execs, and
+    /// an `flock` lives as long as any copy. Releasing must not wait for that.
+    #[tokio::test]
+    async fn dropping_releases_even_while_the_descriptor_has_a_copy() {
+        let directory = directory("copy");
+        let database = directory.join("thermoctl.db");
+        let held = use_lock(&database).await.expect("lock");
+        let copy = held.0.try_clone().expect("copy, as fork makes it");
+        assert!(!lock_is_free(&database), "held");
+        drop(held);
+        assert!(lock_is_free(&database), "released");
+        drop(copy);
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    /// Close-on-exec: a program the service starts does not keep the lock.
+    #[test]
+    fn a_child_process_does_not_inherit_the_lock_file() {
+        let directory = directory("cloexec");
+        let database = directory.join("thermoctl.db");
+        let file = open_lock_file(&suffixed(&database, ".use-lock")).expect("open");
+        file.lock_shared().expect("lock");
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .expect("child");
+        drop(file);
+        let free = lock_is_free(&database);
+        child.kill().expect("stop the child");
+        child.wait().expect("child");
+        assert!(free);
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn a_lock_file_of_somebody_else_is_not_trusted() {
+        // (regular file, links, owner, this user, owner of the directory)
+        assert!(trusted_file(true, 1, 0, Some(1000), Some(1000)), "root");
+        assert!(trusted_file(true, 1, 1000, Some(1000), Some(0)), "own");
+        assert!(
+            trusted_file(true, 1, 7, Some(1000), Some(7)),
+            "owner of the directory"
+        );
+        assert!(!trusted_file(true, 1, 7, Some(1000), Some(1000)), "foreign");
+        assert!(!trusted_file(true, 1, 7, None, None), "nothing known");
+        assert!(
+            !trusted_file(true, 2, 1000, Some(1000), Some(1000)),
+            "hard link"
+        );
+        assert!(
+            !trusted_file(false, 1, 1000, Some(1000), Some(1000)),
+            "not a file"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_hard_linked_lock_file_is_refused() {
+        let directory = directory("hardlink");
+        let database = directory.join("thermoctl.db");
+        fs::write(directory.join("elsewhere"), b"").expect("file");
+        fs::hard_link(
+            directory.join("elsewhere"),
+            suffixed(&database, ".use-lock"),
+        )
+        .expect("link");
+        assert!(matches!(use_lock(&database).await, Err(Error::InUse(_))));
+        let _ = fs::remove_dir_all(directory);
+    }
 }
