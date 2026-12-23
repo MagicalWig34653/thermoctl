@@ -211,3 +211,168 @@ async fn leadership_lost_at_any_point_stops_every_later_command() {
         assert_eq!(standby, 0, "lost after {answers} answers");
     }
 }
+
+fn config(external_device_prefix: Option<&str>) -> Config {
+    Config {
+        prefix: "thermoctl".to_owned(),
+        zigbee_base: "zigbee2mqtt".to_owned(),
+        external_device_prefix: external_device_prefix.map(str::to_owned),
+        armed_at_startup: true,
+    }
+}
+
+/// One cycle on a store and a state that live on; returns what it sent out to move something.
+async fn again(
+    store: &mut Memory,
+    state: &mut PublicationState,
+    out: &mut Recorder,
+) -> Vec<String> {
+    out.publications.clear();
+    out.durable = Some(store.durable.clone());
+    let prefix = out.generation.map(|_| "ext/");
+    cycle(
+        store,
+        out,
+        state,
+        &config(prefix),
+        NOW.parse().unwrap(),
+        "system",
+    )
+    .await
+    .unwrap();
+    out.publications
+        .iter()
+        .filter(|(_, p)| p.switches)
+        .map(|(_, p)| p.topic.clone())
+        .collect()
+}
+
+fn recorder() -> Recorder {
+    Recorder {
+        primary: true,
+        meross_mode: "ok".to_owned(),
+        ..Recorder::default()
+    }
+}
+
+/// Only the zone that heats normally.
+fn one_zone() -> Value {
+    let mut world = world();
+    world["zones"] = json!([world["zones"][0]]);
+    world["failures"] = json!({});
+    world
+}
+
+/// Everything sent in a full cycle, with what the database held at that moment.
+async fn full_cycle() -> Recorder {
+    let mut store = Memory::new(world(), true);
+    let mut out = recorder();
+    again(&mut store, &mut PublicationState::default(), &mut out).await;
+    out
+}
+
+#[tokio::test]
+async fn no_command_leaves_inside_an_open_transaction() {
+    let out = full_cycle().await;
+    assert_eq!(out.at_send.len(), 9);
+    let inside: Vec<&String> = out
+        .at_send
+        .iter()
+        .filter(|(_, open, _)| *open)
+        .map(|(target, ..)| target)
+        .collect();
+    assert_eq!(inside, Vec::<&String>::new());
+}
+
+/// A crash right after sending must find the attempt on record.
+#[tokio::test]
+async fn handover_and_restore_are_on_record_before_they_leave() {
+    let out = full_cycle().await;
+    let first = |target: &str| {
+        let sent = out.at_send.iter().find(|(t, ..)| t == target);
+        &sent.expect("not sent").2
+    };
+    let handover = &first("zigbee2mqtt/device5/set")[&5];
+    assert!(handover.handover_attempted_at.is_some(), "handover");
+    let restore = &first("zigbee2mqtt/device8/set")[&8];
+    assert!(restore.restore_attempted_at.is_some(), "restore");
+}
+
+#[tokio::test]
+async fn a_dry_run_leaves_the_one_handover_for_later() {
+    let mut world = world();
+    world["setting"]["control_armed"] = json!(false);
+    let mut store = Memory::new(world, true);
+    let (mut state, mut out) = (PublicationState::default(), recorder());
+    assert_eq!(
+        again(&mut store, &mut state, &mut out).await,
+        Vec::<String>::new()
+    );
+    assert_eq!(store.rows[&5].handover_attempted_at, None);
+    store.world["setting"]["control_armed"] = json!(true);
+    let sent = again(&mut store, &mut state, &mut out).await;
+    assert!(
+        sent.contains(&"zigbee2mqtt/device5/set".to_owned()),
+        "{sent:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_restart_of_the_external_broker_sends_every_command_again() {
+    let mut world = one_zone();
+    for device in world["devices"].as_array_mut().unwrap() {
+        device["is_external"] = json!(true);
+        device["external_id"] = json!(format!("ext/device{}", device["id"]));
+    }
+    let mut store = Memory::new(world, true);
+    let (mut state, mut out) = (PublicationState::default(), recorder());
+    out.generation = Some(1);
+    let first = again(&mut store, &mut state, &mut out).await;
+    assert_eq!(first.len(), 3, "{first:?}");
+    // The same connection: nothing has changed, nothing is repeated.
+    assert_eq!(
+        again(&mut store, &mut state, &mut out).await,
+        Vec::<String>::new()
+    );
+    out.generation = Some(2);
+    assert_eq!(again(&mut store, &mut state, &mut out).await, first);
+}
+
+#[tokio::test]
+async fn a_thermostat_is_not_heated_to_a_setpoint_it_does_not_accept() {
+    for setpoint in ["30.5", "4.5"] {
+        let mut world = one_zone();
+        world["views"]["1"]["setpoint_c"] = json!(setpoint);
+        let mut store = Memory::new(world, true);
+        let (mut state, mut out) = (PublicationState::default(), recorder());
+        let sent = again(&mut store, &mut state, &mut out).await;
+        assert!(
+            !sent.contains(&"zigbee2mqtt/device3/set".to_owned()),
+            "{setpoint}: {sent:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_valve_command_that_failed_is_sent_again() {
+    let valve = "zigbee2mqtt/device1/set".to_owned();
+    for failure in ["refuse", "raise"] {
+        let mut store = Memory::new(one_zone(), true);
+        let (mut state, mut out) = (PublicationState::default(), recorder());
+        out.plan.insert(valve.clone(), failure.to_owned());
+        assert!(
+            again(&mut store, &mut state, &mut out)
+                .await
+                .contains(&valve)
+        );
+        out.plan.clear();
+        let sent = again(&mut store, &mut state, &mut out).await;
+        assert!(sent.contains(&valve), "{failure}: {sent:?}");
+        // Done now.
+        assert!(
+            !again(&mut store, &mut state, &mut out)
+                .await
+                .contains(&valve)
+        );
+    }
+}

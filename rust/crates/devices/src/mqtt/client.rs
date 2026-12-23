@@ -410,7 +410,7 @@ async fn write_within(
 /// Ends with the first write that does not finish: part of a packet may be on the wire, and the
 /// queue goes away with the session, so nothing in it is sent later.
 async fn write_loop(
-    mut stream: tokio::io::WriteHalf<Box<dyn StreamBox>>,
+    mut stream: impl AsyncWrite + Unpin,
     mut queue: mpsc::Receiver<Outgoing>,
     ping_every: Duration,
     limit: Duration,
@@ -584,5 +584,47 @@ impl MqttClient {
         result
             .err()
             .unwrap_or_else(|| io::ErrorKind::BrokenPipe.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
+
+    use super::*;
+
+    struct Broken;
+
+    impl AsyncWrite for Broken {
+        fn poll_write(
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            _: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()))
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_is_not_reported_as_sent_and_ends_the_loop() {
+        let (sender, queue) = mpsc::channel(1);
+        let (written, done) = oneshot::channel();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let caller = Some(Caller { written, deadline });
+        let bytes = vec![0];
+        assert!(sender.send(Outgoing { bytes, caller }).await.is_ok());
+        let limit = Duration::from_secs(5);
+        let ended = write_loop(Broken, queue, limit, limit).await;
+        assert_eq!(ended.unwrap_err().kind(), io::ErrorKind::ConnectionReset);
+        assert_eq!(done.await, Ok(false));
     }
 }
