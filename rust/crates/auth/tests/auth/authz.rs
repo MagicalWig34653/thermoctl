@@ -11,7 +11,9 @@ use thermoctl_auth::authz::{
     principal_for_user, require, require_scope, visible_zone, visible_zones,
 };
 use thermoctl_auth::{Error, Principal, UiProfile};
-use thermoctl_db::models::{AccessGroup, ApiToken, Permission, User, UserAccessGroup};
+use thermoctl_db::models::{
+    AccessGroup, ApiToken, GroupPermission, Permission, User, UserAccessGroup,
+};
 use thermoctl_db::utcnow;
 
 fn principal(held: &[(&str, Option<i64>)]) -> Principal {
@@ -336,6 +338,16 @@ async fn a_token_follows_what_happens_to_its_owner() {
         assert_eq!(held().await, 0);
         world.change::<User>(owner, |u| u.is_active = true).await;
         assert_eq!(held().await, 2);
+        // One of the two is taken from the owner: the token loses that one only.
+        let lost = world.permission_id("setpoint.write").await;
+        for row in world.all::<GroupPermission>().await {
+            if row.permission_id == lost {
+                let mut tx = world.tx().await;
+                tx.delete(&row).await.expect("delete");
+                tx.commit().await.expect("commit");
+            }
+        }
+        assert_eq!(held().await, 1);
         let mut tx = world.tx().await;
         let membership = UserAccessGroup::new(
             owner,

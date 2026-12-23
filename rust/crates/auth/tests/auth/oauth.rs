@@ -921,6 +921,26 @@ async fn a_refresh_is_refused_for_each_reason() {
             .change::<OauthRefreshToken>(row.id, |r| r.expires_at = seconds_from_now(60))
             .await;
 
+        // Used once and expired since: still a reuse, so the successor dies with it.
+        let used = flow.pair(&world).await;
+        let old = newest().await;
+        flow.refresh(&world, &used.refresh_token)
+            .await
+            .expect("first use");
+        let successor = newest().await;
+        world
+            .change::<OauthRefreshToken>(old.id, |r| r.expires_at = utcnow())
+            .await;
+        assert_eq!(
+            refusal(flow.refresh(&world, &used.refresh_token).await),
+            denied("Refresh-Token wurde schon benutzt oder widerrufen")
+        );
+        let successor = world.get::<OauthRefreshToken>(successor.id).await;
+        assert!(successor.revoked_at.is_some());
+        let pair = flow.pair(&world).await;
+        let token = &pair.refresh_token;
+        let row = newest().await;
+
         world
             .change::<User>(flow.user, |u| u.is_active = false)
             .await;

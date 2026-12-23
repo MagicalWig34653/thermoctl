@@ -116,6 +116,14 @@ async fn an_inactive_or_unknown_account_is_refused_after_the_same_work() {
             assert!(!opens(&login, &world, name, PASSWORD).await);
             assert!(started.elapsed() * 3 > known, "{name} answers too fast");
         }
+        // The right password of an inactive account is a failure like any other.
+        let key = {
+            let mut tx = world.tx().await;
+            let key = throttle_key(&mut tx, "a").await.expect("key");
+            tx.commit().await.expect("end of reading");
+            key
+        };
+        assert_eq!(login.throttle.failures(&key), 1);
         assert_eq!(world.all::<Session>().await.len(), 1);
     }
 }
