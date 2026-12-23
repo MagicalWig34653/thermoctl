@@ -1,6 +1,11 @@
 //! Connections and transactions. Every statement runs inside a transaction, as under SQLAlchemy.
+//!
+//! A MariaDB transaction ends for good with [`Error::Conflict`] or [`Error::Busy`]: the server
+//! may have rolled all of it back, and whatever came next would be committed without the rest.
+//! Every further statement and `commit` repeat that error. SQLAlchemy goes on in this state
+//! and commits the rest.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions, MySqlSslMode};
@@ -145,7 +150,12 @@ async fn mariadb_pool(server: &MariaDb) -> Result<MySqlPool> {
         .max_lifetime(Duration::from_secs(1800))
         .test_before_acquire(true)
         .after_connect(|connection, _| {
-            Box::pin(async move { connection.execute(DROP_IGNORE_SPACE).await.map(drop) })
+            Box::pin(async move {
+                // As PyMySQL. With autocommit on, a statement after the server has rolled a
+                // transaction back would be committed on its own.
+                connection.execute("SET autocommit=0").await?;
+                connection.execute(DROP_IGNORE_SPACE).await.map(drop)
+            })
         })
         .connect_with(options)
         .await
@@ -209,7 +219,7 @@ impl Db {
     /// Dropping it rolls back, but only once the runtime gets to it: end a transaction with
     /// `commit` or `rollback` to release its locks at once.
     pub async fn begin(&self) -> Result<Tx<'static>> {
-        Ok(Tx(match &self.pool {
+        Ok(Tx::new(match &self.pool {
             Pool::Sqlite(pool) => Inner::Sqlite(pool.begin().await?),
             Pool::MariaDb(pool) => Inner::MariaDb(pool.begin().await?),
         }))
@@ -219,7 +229,7 @@ impl Db {
     /// (`restart_for_writing`): use it to repeat a transaction that failed with
     /// [`Error::Busy`] because it read before it wrote.
     pub async fn begin_for_writing(&self) -> Result<Tx<'static>> {
-        Ok(Tx(match &self.pool {
+        Ok(Tx::new(match &self.pool {
             Pool::Sqlite(pool) => Inner::Sqlite(pool.begin_with("BEGIN IMMEDIATE").await?),
             Pool::MariaDb(pool) => Inner::MariaDb(pool.begin().await?),
         }))
@@ -240,7 +250,21 @@ enum Inner<'c> {
 }
 
 /// One transaction. It has the typed operations; more are in [`crate::rules`].
-pub struct Tx<'c>(Inner<'c>);
+pub struct Tx<'c> {
+    inner: Inner<'c>,
+    /// The error that ended the transaction; shared with its savepoints.
+    lost: Arc<OnceLock<Error>>,
+}
+
+/// A MariaDB statement failed. Remembers an error after which the transaction may be gone.
+/// Error 1205 counts too: with `innodb_rollback_on_timeout` it rolls everything back.
+fn failed(lost: &OnceLock<Error>, error: sqlx::Error) -> Error {
+    let error = Error::from(error);
+    if matches!(error, Error::Conflict | Error::Busy) {
+        let _ = lost.set(error.clone());
+    }
+    error
+}
 
 pub(crate) struct Done {
     pub(crate) rows: u64,
@@ -262,11 +286,23 @@ macro_rules! bind_common {
     };
 }
 
+impl<'c> Tx<'c> {
+    fn new(inner: Inner<'c>) -> Self {
+        Self {
+            inner,
+            lost: Arc::default(),
+        }
+    }
+}
+
 impl Tx<'_> {
     pub(crate) fn is_sqlite(&self) -> bool {
-        matches!(self.0, Inner::Sqlite(_))
+        matches!(self.inner, Inner::Sqlite(_))
     }
 
+    fn usable(&self) -> Result<()> {
+        self.lost.get().map_or(Ok(()), |error| Err(error.clone()))
+    }
     /// Placeholder for one value. MariaDB takes a decimal as text and must not treat it as
     /// a float in arithmetic.
     pub(crate) fn mark(&self, value: &Value) -> &'static str {
@@ -278,7 +314,8 @@ impl Tx<'_> {
     }
 
     pub async fn commit(self) -> Result<()> {
-        match self.0 {
+        self.usable()?;
+        match self.inner {
             Inner::Sqlite(tx) => tx.commit().await?,
             Inner::MariaDb(tx) => tx.commit().await?,
         }
@@ -286,23 +323,34 @@ impl Tx<'_> {
     }
 
     pub async fn rollback(self) -> Result<()> {
-        match self.0 {
-            Inner::Sqlite(tx) => tx.rollback().await?,
-            Inner::MariaDb(tx) => tx.rollback().await?,
+        let done = match self.inner {
+            Inner::Sqlite(tx) => tx.rollback().await,
+            Inner::MariaDb(tx) => tx.rollback().await,
+        };
+        // Where the server has rolled back already, its savepoints are gone and going back
+        // to one fails. Nothing is left to undo.
+        if self.lost.get().is_none() {
+            done?;
         }
         Ok(())
     }
 
     /// A savepoint (`begin_nested`): commit keeps its work, dropping undoes it.
     pub async fn savepoint(&mut self) -> Result<Tx<'_>> {
-        Ok(Tx(match &mut self.0 {
+        self.usable()?;
+        let inner = match &mut self.inner {
             Inner::Sqlite(tx) => Inner::Sqlite(tx.begin().await?),
             Inner::MariaDb(tx) => Inner::MariaDb(tx.begin().await?),
-        }))
+        };
+        Ok(Tx {
+            inner,
+            lost: Arc::clone(&self.lost),
+        })
     }
 
     pub(crate) async fn execute(&mut self, sql: String, params: &[Value]) -> Result<Done> {
-        match &mut self.0 {
+        self.usable()?;
+        match &mut self.inner {
             Inner::Sqlite(tx) => {
                 let mut query = sqlx::query(AssertSqlSafe(sql));
                 for value in params {
@@ -326,7 +374,10 @@ impl Tx<'_> {
                         other => bind_common!(query, other),
                     };
                 }
-                let done = query.execute(&mut **tx).await?;
+                let done = query
+                    .execute(&mut **tx)
+                    .await
+                    .map_err(|error| failed(&self.lost, error))?;
                 Ok(Done {
                     rows: done.rows_affected(),
                     last_id: i64::try_from(done.last_insert_id()).unwrap_or_default(),
@@ -344,7 +395,8 @@ impl Tx<'_> {
         kinds: &[(&'static str, Sql)],
     ) -> Result<Vec<Vec<Value>>> {
         let bad = |column| Error::Value { table, column };
-        match &mut self.0 {
+        self.usable()?;
+        match &mut self.inner {
             Inner::Sqlite(tx) => {
                 let mut query = sqlx::query(AssertSqlSafe(sql));
                 for value in params {
@@ -374,7 +426,10 @@ impl Tx<'_> {
                         other => bind_common!(query, other),
                     };
                 }
-                let rows = query.fetch_all(&mut **tx).await?;
+                let rows = query
+                    .fetch_all(&mut **tx)
+                    .await
+                    .map_err(|error| failed(&self.lost, error))?;
                 rows.iter()
                     .map(|row| {
                         kinds
@@ -483,7 +538,7 @@ mod tests {
     const SESSION: &str = "SELECT CONCAT_WS('|', @@sql_mode, @@time_zone, @@tx_isolation, \
                            @@character_set_client, @@character_set_connection, \
                            @@character_set_results, @@collation_connection, \
-                           @@innodb_lock_wait_timeout, @@wait_timeout, \
+                           @@innodb_lock_wait_timeout, @@wait_timeout, @@autocommit, \
                            (SELECT VARIABLE_VALUE != '' FROM information_schema.SESSION_STATUS \
                             WHERE VARIABLE_NAME = 'SSL_CIPHER'))";
 
@@ -526,6 +581,79 @@ mod tests {
         let own: String = row.try_get_unchecked(0).expect("text");
         assert_eq!(own, String::from_utf8_lossy(&output.stdout));
         pool.close().await;
+    }
+
+    /// Nothing is left open on a pooled connection: no snapshot, no lock.
+    #[tokio::test]
+    async fn pooled_mariadb_connections_are_outside_a_transaction() {
+        let Some((_, url)) = test_server() else {
+            return;
+        };
+        let pool = mariadb_pool(&url).await.expect("open");
+        const STATE: &str = "SELECT CONCAT_WS('|', @@autocommit, @@in_transaction)";
+        let state = async |pool: &MySqlPool| -> String {
+            let row = sqlx::query(STATE).fetch_one(pool).await.expect("query");
+            row.try_get_unchecked(0).expect("text")
+        };
+        assert_eq!(state(&pool).await, "OFF|0", "new connection");
+        for commit in [true, false] {
+            let mut tx = pool.begin().await.expect("begin");
+            sqlx::query("SELECT COUNT(*) FROM information_schema.tables")
+                .fetch_one(&mut *tx)
+                .await
+                .expect("read");
+            if commit {
+                tx.commit().await.expect("commit");
+            } else {
+                drop(tx);
+            }
+            assert_eq!(state(&pool).await, "OFF|0", "commit: {commit}");
+        }
+        pool.close().await;
+    }
+
+    /// A lock wait ends as `Busy`. The server may have rolled back the whole transaction
+    /// (`innodb_rollback_on_timeout`), so it takes nothing more.
+    #[tokio::test]
+    async fn a_lock_wait_timeout_is_busy_and_ends_the_transaction() {
+        let Some((server, _)) = test_server() else {
+            return;
+        };
+        let url = DatabaseUrl::parse(&server).expect("url");
+        let DatabaseUrl::MariaDb(maria) = url.clone() else {
+            return;
+        };
+        let db = Db {
+            pool: Pool::MariaDb(mariadb_pool(&maria).await.expect("open")),
+            url,
+            schema: SchemaState::Current,
+            _use_lock: None,
+        };
+        let table = format!("thermoctl_rs_wait_{}", std::process::id());
+        let run = async |sql: String| {
+            let mut tx = db.begin().await.expect("begin");
+            tx.execute(sql, &[]).await.expect("setup");
+            tx.commit().await.expect("commit");
+        };
+        run(format!("DROP TABLE IF EXISTS {table}")).await;
+        run(format!("CREATE TABLE {table} (id INT PRIMARY KEY, n INT)")).await;
+        run(format!("INSERT INTO {table} VALUES (1, 0)")).await;
+
+        let mut holder = db.begin().await.expect("begin");
+        let update = format!("UPDATE {table} SET n = n + 1 WHERE id = 1");
+        holder.execute(update.clone(), &[]).await.expect("lock");
+        let mut waiter = db.begin().await.expect("begin");
+        let short = "SET SESSION innodb_lock_wait_timeout = 1".to_owned();
+        waiter.execute(short, &[]).await.expect("set");
+        let refused = waiter.execute(update, &[]).await.map(|done| done.rows);
+        assert_eq!(refused, Err(Error::Busy));
+        let other = format!("INSERT INTO {table} VALUES (2, 0)");
+        let after = waiter.execute(other, &[]).await.map(|done| done.rows);
+        assert_eq!(after, Err(Error::Busy), "no further statement");
+        assert_eq!(waiter.commit().await, Err(Error::Busy));
+        holder.rollback().await.expect("rollback");
+        run(format!("DROP TABLE {table}")).await;
+        db.close().await;
     }
 
     /// SQLite: the write lock is taken at once, so a second one has to wait for it.

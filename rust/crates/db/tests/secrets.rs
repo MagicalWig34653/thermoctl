@@ -53,7 +53,10 @@ fn no_secret_column_is_printed() {
             .iter()
             .find(|(name, _)| name == table)
             .expect("table of the list");
-        assert!(!text.contains(&format!("<<{column}>>")), "{table}.{column}: {text}");
+        assert!(
+            !text.contains(&format!("<<{column}>>")),
+            "{table}.{column}: {text}"
+        );
         assert!(text.contains("<redacted>"), "{table}: {text}");
     }
 }
