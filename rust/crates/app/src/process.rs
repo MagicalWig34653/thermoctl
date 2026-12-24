@@ -117,25 +117,12 @@ impl Context {
     }
 }
 
-/// An unreadable setting counts as disarmed.
-async fn armed_now(db: &Db) -> bool {
-    let read = async {
-        let mut tx = db.begin().await?;
-        let row = tx.get::<Setting>(1).await?;
-        tx.rollback().await?;
-        Ok::<_, thermoctl_db::Error>(row.is_some_and(|row| row.control_armed))
-    };
-    match read.await {
-        Ok(armed) => armed,
-        Err(error) => {
-            failed(
-                LOGGER,
-                "Scharfschaltung nicht lesbar -- es wird nicht geschaltet",
-                &error,
-            );
-            false
-        }
-    }
+/// `control_armed` as stored; a missing row is disarmed.
+async fn armed_setting(db: &Db) -> thermoctl_db::Result<bool> {
+    let mut tx = db.begin().await?;
+    let row = tx.get::<Setting>(1).await?;
+    tx.rollback().await?;
+    Ok(row.is_some_and(|row| row.control_armed))
 }
 
 async fn setting(tx: &mut Tx<'_>) -> Result<Option<Setting>> {
@@ -178,15 +165,23 @@ async fn forecast_location(
         .and_then(|row| Some((row.solar_forecast_latitude?, row.solar_forecast_longitude?))))
 }
 
+/// Python's `_shadow_loop_needed`: an instance with nothing to control must not take the lead.
+fn loop_needed(config: &Config, account: &Account) -> bool {
+    config.gateway_health_port.is_some()
+        || config.mqtt_enabled
+        || config.external.is_some()
+        || (account.email.is_some() && account.password.is_some())
+}
+
 /// The environment's account, overridden by what the interface saved.
-async fn meross_account(context: &Context) -> Result<Account> {
-    let mut tx = context.db.begin().await?;
+async fn meross_account(db: &Db, config: &Config) -> Result<Account> {
+    let mut tx = db.begin().await?;
     let row = setting(&mut tx).await?;
     tx.rollback().await?;
     let account = Account {
-        api_base: context.config.meross_api_base.clone(),
-        email: context.config.meross_email.clone(),
-        password: context.config.meross_password.clone(),
+        api_base: config.meross_api_base.clone(),
+        email: config.meross_email.clone(),
+        password: config.meross_password.clone(),
     };
     Ok(match row {
         Some(row) => account.with_stored(&StoredAccount {
@@ -210,7 +205,7 @@ impl IntoSecret for String {
 
 async fn refresh_meross(context: Rc<Context>, now: Timestamp) {
     let run = async {
-        let account = meross_account(&context).await?;
+        let account = meross_account(&context.db, &context.config).await?;
         let found = context
             .meross
             .lock()
@@ -336,7 +331,7 @@ async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestam
     let mut links = context.links();
     // Signed in before the transaction opens: it must not wait for somebody else's cloud.
     if links.primary.is_some() {
-        let account = meross_account(context).await?;
+        let account = meross_account(&context.db, &context.config).await?;
         let mut cache = context.meross.lock().await;
         match cache.ensure(&account, &HttpJsonTransport, now).await {
             Ok(connection) => links.meross = connection.cloned(),
@@ -937,8 +932,11 @@ async fn shadow(db: Db, config: Config) {
     }
 }
 
-async fn serve(db: Db, config: Config) {
-    let armed_at_startup = armed_now(&db).await;
+/// A failed read at start is an error, not "disarmed": the first bolt is read once, so a
+/// process that went on would never switch. It exits and is restarted, like the Python service.
+async fn serve(db: Db, config: Config) -> Result<()> {
+    let armed_at_startup = armed_setting(&db).await?;
+    let loop_needed = loop_needed(&config, &meross_account(&db, &config).await?);
     let primary = Slot::default();
     let external = Slot::default();
     let local_zigbee = config.external.is_none();
@@ -1037,7 +1035,7 @@ async fn serve(db: Db, config: Config) {
     let failure_context = context.clone();
     let (done, mut ended) = mpsc::channel::<()>(1);
     let mut control = JoinSet::new();
-    control.spawn_local(async move {
+    let regulate = async move {
         let receiver = stopping.clone();
         let task = move || {
             let context = loop_context.clone();
@@ -1053,7 +1051,16 @@ async fn serve(db: Db, config: Config) {
             }
         };
         supervise("regelschleife", || failure_context.cycle_failed(), task).await;
-    });
+    };
+    if loop_needed {
+        control.spawn_local(regulate);
+    } else {
+        info(
+            LOGGER,
+            "nothing to control -- no control loop, no claim on the lead",
+        );
+        drop(regulate);
+    }
 
     shutdown_signal().await;
     info(LOGGER, "Beenden angefordert");
@@ -1082,33 +1089,75 @@ async fn serve(db: Db, config: Config) {
         Ok(Err(error)) => failed(LOGGER, "Aktive Rolle nicht freigegeben", &error),
         Err(error) => failed(LOGGER, "Aktive Rolle nicht freigegeben", &error),
     }
+    Ok(())
 }
 
 /// Runs until SIGTERM or SIGINT.
-pub async fn run(db: Db, config: Config, shadow_run: bool) {
+pub async fn run(db: Db, config: Config, shadow_run: bool) -> Result<()> {
     apply_column_rounding(&db);
     LocalSet::new()
         .run_until(async move {
             if shadow_run {
                 shadow(db, config).await;
+                Ok(())
             } else {
-                serve(db, config).await;
+                serve(db, config).await
             }
         })
-        .await;
+        .await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn config(external: bool) -> Config {
+    fn config_with(more: &[(&str, &str)]) -> Config {
         let mut vars = vec![
             ("THERMOCTL_DATABASE_URL", "sqlite://"),
             (
                 "THERMOCTL_SECRET_KEY",
                 "0123456789012345678901234567890123456789",
             ),
+        ];
+        vars.extend_from_slice(more);
+        let vars = vars
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()));
+        Config::from_vars(vars, None).expect("configuration")
+    }
+
+    #[test]
+    fn the_loop_runs_only_with_something_to_control() {
+        let needed = |more: &[(&str, &str)], email: Option<&str>, password: Option<&str>| {
+            let account = Account {
+                api_base: String::new(),
+                email: email.map(str::to_owned),
+                password: password.map(|p| p.to_owned().into_secret()),
+            };
+            loop_needed(&config_with(more), &account)
+        };
+        assert!(!needed(&[], None, None));
+        assert!(!needed(&[], Some("a"), None));
+        assert!(!needed(&[], None, Some("b")));
+        assert!(needed(&[], Some("a"), Some("b")));
+        assert!(needed(
+            &[("THERMOCTL_GATEWAY_HEALTH_PORT", "8001")],
+            None,
+            None
+        ));
+        assert!(needed(&[("THERMOCTL_MQTT_ENABLED", "true")], None, None));
+        assert!(loop_needed(
+            &config(true),
+            &Account {
+                api_base: String::new(),
+                email: None,
+                password: None,
+            }
+        ));
+    }
+
+    fn config(external: bool) -> Config {
+        let mut vars = vec![
             ("THERMOCTL_MQTT_ENABLED", "true"),
             ("THERMOCTL_MQTT_HOST", "127.0.0.1"),
         ];
@@ -1117,10 +1166,7 @@ mod tests {
             vars.push(("THERMOCTL_Z2M_EXTERNAL_DEVICES", r#"["relay"]"#));
             vars.push(("THERMOCTL_Z2M_EXTERNAL_USERNAME", "u"));
         }
-        let vars = vars
-            .into_iter()
-            .map(|(name, value)| (name.to_owned(), value.to_owned()));
-        Config::from_vars(vars, None).expect("configuration")
+        config_with(&vars)
     }
 
     #[test]

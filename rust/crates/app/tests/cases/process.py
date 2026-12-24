@@ -275,7 +275,7 @@ def health(port):
 
 
 class Process:
-    def __init__(self, binary, url, broker, name, *arguments):
+    def __init__(self, binary, url, broker, name, *arguments, settings=None):
         self.health_port = free_port()
         env = {k: v for k, v in os.environ.items() if not k.startswith("THERMOCTL_")}
         env |= {
@@ -287,6 +287,10 @@ class Process:
             "THERMOCTL_GATEWAY_HEALTH_WINDOW_SECONDS": "1",
             "THERMOCTL_GATEWAY_HEALTH_REQUIRE_LOCAL_ZIGBEE": "false",
         }
+        for key, value in (settings or {}).items():
+            env.pop(key, None)
+            if value is not None:
+                env[key] = value
         self.log = tempfile.TemporaryFile(mode="w+")
         self.process = subprocess.Popen([binary, *arguments], env=env, stdout=self.log,
                                         stderr=subprocess.STDOUT)
@@ -336,11 +340,11 @@ def main():
         process_url = parsed.set(port=relay.port).render_as_string(hide_password=False)
     running = []
 
-    def start(name="a", *extra, armed=True, fresh=True):
+    def start(name="a", *extra, armed=True, fresh=True, settings=None):
         if fresh:
             install(engine, armed)
         broker = Broker()
-        process = Process(arguments.rust, process_url, broker, name, *extra)
+        process = Process(arguments.rust, process_url, broker, name, *extra, settings=settings)
         running.append(process)
         return broker, process
 
@@ -424,6 +428,51 @@ def main():
         finally:
             with engine.begin() as connection:
                 connection.exec_driver_sql(f"UPDATE alembic_version SET version_num='{stamp}'")
+
+    def unreadable_setting_at_start():
+        install(engine, True)
+        with engine.begin() as connection:
+            connection.exec_driver_sql("ALTER TABLE setting RENAME TO setting_away")
+        try:
+            broker, process = start(fresh=False)
+            try:
+                status = process.process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                raise AssertionError("went on although the setting could not be read") from None
+            check(status != 0, "exit status 0")
+            check(not broker.connects, "connected")
+            check(any("cannot start" in line for line in process.lines()), str(process.lines()))
+        finally:
+            with engine.begin() as connection:
+                connection.exec_driver_sql("ALTER TABLE setting_away RENAME TO setting")
+
+    def no_setting_row_at_start():
+        install(engine, True)
+        with engine.begin() as connection:
+            connection.exec_driver_sql("DELETE FROM setting")
+        broker, process = start(fresh=False)
+        until(lambda: broker.connects, 10, "a missing row is disarmed, not an error")
+        time.sleep(2)
+        check(process.process.poll() is None, "ended")
+        check(not broker.moving(), "switched without a setting row")
+
+    def nothing_to_control_takes_no_lead():
+        alone = {"THERMOCTL_MQTT_ENABLED": "false", "THERMOCTL_GATEWAY_HEALTH_PORT": None}
+        broker, process = start(settings=alone)
+        time.sleep(4)
+        check(process.process.poll() is None, f"ended: {process.lines()}")
+        check(holder(engine) == "", f"took the lead: {holder(engine)}")
+        check(decisions(engine) == 0, "computed cycles")
+        check(process.stop() == 0, f"exit status {process.process.returncode}")
+        # A Meross account saved in the interface is something to control. Its cloud is a closed
+        # port on the loopback interface.
+        install(engine, True)
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                f"UPDATE setting SET meross_api_base='http://127.0.0.1:{free_port()}', "
+                "meross_email='a@example.invalid', meross_password='x'")
+        broker, process = start(fresh=False, settings=alone)
+        until(lambda: holder(engine) == "a", 10, "a stored Meross account: takes the lead")
 
     def orderly_shutdown():
         broker, process = start()
@@ -509,7 +558,8 @@ def main():
     scenarios = [switching_on, warm_room_switches_off, disarmed_at_start_then_armed,
                  disarmed_while_running,
                  another_instance_leads, lead_lost_while_running, shadow, refuses,
-                 orderly_shutdown, takeover_after_kill, broker_outage, database_outage,
+                 unreadable_setting_at_start, no_setting_row_at_start,
+                 nothing_to_control_takes_no_lead, orderly_shutdown, takeover_after_kill, broker_outage, database_outage,
                  slow_database]
     failures = 0
     for scenario in scenarios:

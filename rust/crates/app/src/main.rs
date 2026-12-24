@@ -32,6 +32,8 @@ async fn main() -> ExitCode {
         Ok(db) => db,
         Err(error) => return refuse(&error.to_string()),
     };
-    thermoctl_app::process::run(db, config, shadow).await;
-    ExitCode::SUCCESS
+    match thermoctl_app::process::run(db, config, shadow).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => refuse(&format!("cannot start: {error}")),
+    }
 }

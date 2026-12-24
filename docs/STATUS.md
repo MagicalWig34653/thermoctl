@@ -16,7 +16,8 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
   nur gegen Aufzeichnungen und Attrappen auf localhost geprüft. Der Prozess (`rust/crates/app`) hat Laden, Ablegen,
   Nachrichteneingang und Aufräumen, gegen Python auf beiden Datenbanken verglichen. Das Hauptprogramm ist
   neu und gegen einen nachgestellten Broker mit SQLite und MariaDB geprüft, auch im Wechsel Rust, Python, Rust
-  auf einer Datenbank; Python bleibt im Betrieb.
+  auf einer Datenbank; Python bleibt im Betrieb. Wie Python beendet es sich mit Fehler, wenn es beim
+  Start die Einstellungen nicht lesen kann, und beansprucht die aktive Rolle nur, wenn es etwas zu regeln gibt.
   Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
   SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic.
