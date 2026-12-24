@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
+  Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
+  Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
 - **Wasserzähler (Karte F60B82DD): Speicherung und Rechenkern stehen, noch ohne Quelle, Oberfläche, REST und MCP.**
@@ -28,9 +31,6 @@ Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Sitzungen, API- und Kiosk-Token, OAuth, Passkeys und Ersteinrichtung wie Python und schreibt dieselben
   Protokolleinträge; im Wechsel mit der echten Anwendung auf SQLite und MariaDB geprüft. Ohne HTTP-Server, noch
   nirgends im Betrieb; Python bleibt zuständig.
-- **Freigabe 0.38.1 ist unvollständig:** Tag und GitHub-Release stehen, aber `docker.yml` hat den Bau angehalten
-  (`__version__` noch 0.38.0, keine eigene Migration). Es gibt kein Abbild `0.38.1`; die CI vergleicht deshalb gegen
-  0.38.0. Offen: Freigabe nachholen oder zurücknehmen (Projektinhaber).
 - **thermoctl-mcp für Mieter (Karte C6CECDCD):** Vorauswahl „Mieter“, Rechteprüfung aller 31 Werkzeuge, Widerruf
   beim Sperren des Kontos und Hinweis bei der Zustimmung sind fertig. Nur im eigenen Netz; der Zugang von außen
   wartet auf den Mieter-Fernzugang in Fleet und eine Entscheidung zum Entwurf in [mcp.md](mcp.md).

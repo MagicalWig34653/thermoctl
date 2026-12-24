@@ -18,9 +18,18 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Behoben
 
+- **Rechte-Überschrift „Geräte“:** Zustimmungsseite und Rechteverwaltung zeigten „Geraete“.
+
+---
+
+## 0.38.1 — 2026-12-24
+
+**Beim Upgrade:** Keine Schemaänderung; die leere Migration `6a1e4c9d7b35` läuft beim Start von selbst.
+
+### Behoben
+
 - **Meross-Fehlermeldung nennt den Ort:** Bei einem Fehler sagt die Meross-Kachel, dass du die Kontoangaben im
   Abschnitt „Meross-Konto“ unter den Verbindungen änderst; vorher stand dort nur „hier“.
-- **Rechte-Überschrift „Geräte“:** Zustimmungsseite und Rechteverwaltung zeigten „Geraete“.
 
 ---
 
