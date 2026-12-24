@@ -85,3 +85,23 @@ DEVICES_CASES=/tmp/pure.json cargo test -p thermoctl-devices --test differential
 DEVICES_CASES=/tmp/publishing.json cargo test -p thermoctl-devices --test publishing_differential -- --include-ignored
 DEVICES_CASES=/tmp/meross.json cargo test -p thermoctl-devices --test meross_differential -- --include-ignored
 ```
+
+## Control process (`crates/app`, unfinished)
+
+Library only so far: there is no program to start. It loads configuration and state anew in every cycle (the database
+is the only memory), runs the core and the publisher in the cycle's transaction, takes in device messages and outside
+commands, and does the daily clean-up, the Meross reconciliation and the delivery record. Still missing: the process
+itself (start order, lead, shutdown, task restarts, `--shadow`) and the health endpoint.
+
+The comparisons run Python and Rust on two copies of one database, with a Python environment that has the project
+installed. Without `--url` they use SQLite; with it, two MariaDB databases named after the last path segment.
+
+```
+cd rust
+cargo build -p thermoctl-app --examples
+PYTHONPATH=.. python crates/app/tests/cases/cycle.py --rust target/debug/examples/cycle_once --scenarios 12 \
+    [--url mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_app]
+PYTHONPATH=.. python crates/app/tests/cases/upkeep.py --rust target/debug/examples/upkeep_once [--url ...]
+```
+
+CI does not run these two yet.
