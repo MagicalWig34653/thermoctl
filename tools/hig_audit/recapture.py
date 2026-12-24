@@ -17,7 +17,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 from browser_tests.live_server import _live_server
-from tools.hig_audit.capture import MAX_HEIGHT, PAGES, SCHEMES, SIZES, new_context, settle, sheet
+from tools.hig_audit.capture import MAX_HEIGHT, PAGES, SCHEMES, new_context, settle, sheet
 from tools.hig_audit.interact import DIALOGS, open_dialog
 from tools.screenshot_seed import seed_demo
 from tools.screenshots import _login
@@ -56,28 +56,28 @@ def scroll_through(page) -> None:
     page.wait_for_timeout(300)
 
 
-def tall_pages(browser, server, paths, auth, out: Path, log: dict) -> None:
-    for size in SIZES:
-        for scheme in SCHEMES:
-            context = new_context(browser, server.base_url, size, scheme, auth)
-            for key, url in PAGES.items():
-                page = context.new_page()
-                name = f"{key}--{size}-{scheme}"
-                try:
-                    page.goto(url.format_map(paths))
-                    settle(page)
+def tall_pages(browser, server, paths, auth, out: Path, log: dict, variants) -> None:
+    for size, scheme, keys in variants:
+        context = new_context(browser, server.base_url, size, scheme, auth)
+        for key, url in ((k, PAGES[k]) for k in keys):
+            page = context.new_page()
+            name = f"{key}--{size}-{scheme}"
+            try:
+                page.goto(url.format_map(paths))
+                settle(page)
+                if key in ("home", "room", "history"):
                     scroll_through(page)
-                    height = page.evaluate("document.documentElement.scrollHeight")
-                    pending = page.locator(f"text={PENDING}").count()
-                    log[name] = {"height": height, "charts_pending": pending}
-                    if height > MAX_HEIGHT or key in ("home", "room", "history"):
-                        (out / "tall").mkdir(exist_ok=True)
-                        page.screenshot(path=str(out / f"tall/{name}.png"), full_page=True, animations="disabled")
-                except Exception as exc:  # noqa: BLE001
-                    log[name] = {"failed": str(exc)[:300]}
-                page.close()
-            context.close()
-            print(size, scheme, "done", flush=True)
+                height = page.evaluate("document.documentElement.scrollHeight")
+                pending = page.locator(f"text={PENDING}").count()
+                log[name] = {"height": height, "charts_pending": pending}
+                if height > MAX_HEIGHT or key in ("home", "room", "history"):
+                    (out / "tall").mkdir(exist_ok=True)
+                    page.screenshot(path=str(out / f"tall/{name}.png"), full_page=True, animations="disabled")
+            except Exception as exc:  # noqa: BLE001
+                log[name] = {"failed": str(exc)[:300]}
+            page.close()
+        context.close()
+        print(size, scheme, "done", flush=True)
 
 
 def rest_sheets(out: Path) -> None:
@@ -153,7 +153,12 @@ def main() -> None:
             auth = context.storage_state()
             context.close()
             dialog_contrast(browser, server, paths, auth, out, log)
-            tall_pages(browser, server, paths, auth, out, log)
+            (out / "recapture.json").write_text(json.dumps(log, ensure_ascii=False, indent=1))
+            # Only the large viewports: the phone shots come from the run that hit its time limit.
+            cut = ("home", "room", "history", "control-defaults", "connections", "help")
+            variants = [("desk", "light", cut), ("desk", "dark", cut),
+                        ("tablet", "dark", ("connections", "help", "operations"))]
+            tall_pages(browser, server, paths, auth, out, log, variants)
         browser.close()
     (out / "recapture.json").write_text(json.dumps(log, ensure_ascii=False, indent=1))
     rest_sheets(out)
