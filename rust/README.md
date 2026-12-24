@@ -8,10 +8,11 @@ Python stays in production. Nothing here is part of the image or runs on an inst
 | `crates/contracts` | Loads and compares the recorded behaviour in `contracts/`. For tests only. | done |
 | `crates/types` | Shared types: `Decimal`, `Timestamp`, stored codes | done |
 | `crates/control` | Control rules, replay of the recorded scenarios, `shadow-replay`. Only calculates: no database, network, clock or actuator. | stage 2, done |
-| `crates/devices` | Device rules, MQTT, publisher, Meross, forecast, webhook. Not wired into a process: nothing runs it against a device. | stage 3, adapters ported |
+| `crates/devices` | Device rules, MQTT, publisher, Meross, forecast, webhook. Run by `crates/app`; checked only against recordings and stand-ins on localhost, never against a device. | stage 3, adapters ported |
 | `crates/db` | Database layer: the schema of `migrations/` on SQLite and MariaDB, see below | stage 3, part 1 done |
 | `crates/auth` | Permissions, sign-in, tokens, OAuth, passkeys, without an HTTP server, see below | stage 3, part 2 done |
-| `crates/app`, … | API, MCP, web data, process | stage 3, planned |
+| `crates/app` | The control process `thermoctl-control`, see below. Not part of the image | stage 3, process done |
+| … | API, MCP, web data | stage 3, planned |
 
 - One session owns one crate. A new crate is a new folder; the workspace picks up `crates/*` by itself.
 - `types` is shared by all: a change there is its own small commit. It holds only what two crates need.
