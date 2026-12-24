@@ -555,6 +555,85 @@ def main():
                 connection.exec_driver_sql("DROP TRIGGER IF EXISTS collide")
                 connection.exec_driver_sql("DROP TABLE IF EXISTS collision_hits")
 
+    def commanded(standby=False, armed=True):
+        """A running instance without a cycle for half a minute, so that everything it sends
+        after a message is the answer to that message."""
+        install(engine, armed)
+        with engine.begin() as connection:
+            connection.exec_driver_sql("UPDATE setting SET shadow_interval_seconds=30")
+            if standby:
+                connection.exec_driver_sql(
+                    "UPDATE cluster_claim SET holder_id='other', expires_at='2100-01-01 00:00:00'")
+        broker, process = start(fresh=False)
+        until(lambda: "a" in broker.subscribed, 10, "subscribed")
+        time.sleep(1)
+        zone = scalar(engine, "SELECT id FROM zone")
+        return broker, process, zone
+
+    def mode_of_zone():
+        return scalar(engine, "SELECT code FROM operating_mode JOIN zone "
+                              "ON zone.operating_mode_id=operating_mode.id")
+
+    def answers(broker, zone):
+        return [p for p in broker.published if p[2].startswith(f"thermoctl/zones/{zone}/state")]
+
+    def command_as_leader():
+        broker, process, zone = commanded()
+        check(not answers(broker, zone), "a state before the command")
+        broker.inject("a", f"thermoctl/zones/{zone}/command/operating_mode", "off")
+        until(lambda: mode_of_zone() == "off", 10, "applied")
+        until(lambda: answers(broker, zone), 10, "the state is reported at once")
+
+    def command_as_standby():
+        # As in Python (`app._command_transaction`): both instances apply a command to the
+        # database, only the leading one answers.
+        broker, process, zone = commanded(standby=True)
+        broker.inject("a", f"thermoctl/zones/{zone}/command/operating_mode", "off")
+        until(lambda: mode_of_zone() == "off", 10, "applied")
+        time.sleep(2)
+        check(not broker.published, f"a standby published: {broker.published[:3]}")
+
+    def command_while_disarmed():
+        broker, process, zone = commanded(armed=False)
+        broker.inject("a", f"thermoctl/zones/{zone}/command/temporary_setpoint", "25.0")
+        until(lambda: answers(broker, zone), 10, "applied and answered")
+        time.sleep(2)
+        check(not broker.moving(), f"switched while disarmed: {broker.moving()}")
+
+    def report_while_disarmed():
+        broker, process = start(armed=False)
+        until(lambda: "a" in broker.subscribed, 10, "subscribed")
+        broker.inject("a", "zigbee2mqtt/sensor", '{"temperature": 15.5}')
+        until(lambda: scalar(engine, "SELECT COUNT(*) FROM measurement "
+                                     "WHERE value_numeric=15.5") == 1, 10, "stored")
+        seen = decisions(engine)
+        until(lambda: decisions(engine) >= seen + 2, 10, "cycles with the new value")
+        check(not broker.moving(), f"switched while disarmed: {broker.moving()}")
+
+    def coordinator_answer():
+        broker, process = start(settings={
+            "THERMOCTL_GATEWAY_HEALTH_REQUIRE_LOCAL_ZIGBEE": "true"})
+        until(lambda: "a" in broker.subscribed, 10, "subscribed")
+        broker.inject("a", "zigbee2mqtt/bridge/state", '{"state": "online"}')
+
+        def requests():
+            return [json.loads(p[3]) for p in broker.published
+                    if p[2] == "zigbee2mqtt/bridge/request/health_check"]
+
+        def coordinator():
+            return health(process.health_port)["checks"]["coordinator"]
+
+        until(requests, 25, "the coordinator is asked")
+        check(coordinator() is False, "confirmed without an answer")
+        response = "zigbee2mqtt/bridge/response/health_check"
+        answer = {"status": "ok", "data": {"healthy": True}, "transaction": "somebody else's"}
+        broker.inject("a", response, json.dumps(answer))
+        time.sleep(1)
+        check(coordinator() is False, "confirmed by an answer to another question")
+        answer["transaction"] = requests()[-1]["transaction"]
+        broker.inject("a", response, json.dumps(answer))
+        until(coordinator, 5, "confirmed by the answer")
+
     def orderly_shutdown():
         broker, process = start()
         until(lambda: broker.moving(), 10, "switching")
@@ -640,7 +719,10 @@ def main():
                  disarmed_while_running,
                  another_instance_leads, lead_lost_while_running, shadow, refuses,
                  unreadable_setting_at_start, no_setting_row_at_start,
-                 nothing_to_control_takes_no_lead, command_collisions, orderly_shutdown, takeover_after_kill, broker_outage, database_outage,
+                 nothing_to_control_takes_no_lead, command_collisions, command_as_leader,
+                 command_as_standby, command_while_disarmed, report_while_disarmed,
+                 coordinator_answer, orderly_shutdown, takeover_after_kill, broker_outage,
+                 database_outage,
                  slow_database]
     failures = 0
     for scenario in scenarios:
