@@ -128,6 +128,12 @@ def test_leaving_with_unsaved_input_asks_first(signed_in: Page) -> None:
     expect(signed_in).to_have_url("/app/heizung/regelvorgaben")
     expect(field).to_have_value("0,7")
 
+    signed_in.get_by_role("button", name="Navigation öffnen").click()
+    signed_in.locator("#app-sidebar").get_by_role("button", name="Abmelden").click()
+    assert len(questions) == 3
+    expect(field).to_have_value("0,7")
+    signed_in.keyboard.press("Escape")
+
     signed_in.remove_listener("dialog", dismiss)
     signed_in.once("dialog", lambda dialog: dialog.accept())
     signed_in.get_by_role("button", name="Navigation öffnen").click()

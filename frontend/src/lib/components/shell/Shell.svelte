@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mayLeave } from '$lib/unsaved';
   import { tick, untrack, type Snippet } from 'svelte';
   import { BookOpen, ChevronDown, ChevronRight, LogOut, Palette, PanelLeft, UserRound } from '@lucide/svelte';
   import { AREA_ICONS } from '$lib/icons';
@@ -158,6 +159,7 @@
   }
 
   async function logout() {
+    if (!mayLeave((question) => window.confirm(question))) return;
     logoutError = await session.logout();
   }
 

@@ -636,6 +636,10 @@
   <RoomDeleteDialog
     bind:open={deleteOpen}
     zoneId={room.id}
-    ondone={() => router.navigate('/uebersicht/raeume')}
+    ondone={async () => {
+      drafts = {};
+      await tick(); // let the unsaved-input hold go first
+      router.navigate('/uebersicht/raeume');
+    }}
   />
 {/if}
