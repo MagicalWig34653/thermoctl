@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select
@@ -209,3 +210,22 @@ def test_retention_keeps_30_days_of_hours_1095_of_days_and_all_months(
         today - timedelta(days=1),
     ]
     assert len(months(session)) == 1
+
+
+def test_times_with_a_zone_are_stored_as_utc(session: Session, point: MeterPoint) -> None:
+    berlin = ZoneInfo("Europe/Berlin")
+    # 11:00 in Berlin summer time is 09:00 UTC.
+    at = datetime(2026, 5, 30, 11, tzinfo=berlin)
+    assert metering.record_reading(session, reading("100.2", at)) == "booked"
+    assert hours(session) == [(datetime(2026, 5, 30, 9), D("100.200"))]
+    metering.replace_meter(
+        session,
+        point,
+        end_value=D("100.3"),
+        source="mqtt",
+        external_id="00000002",
+        start_value=D("0"),
+        at=datetime(2026, 5, 30, 12, tzinfo=berlin),
+    )
+    new = session.scalars(select(Meter).where(Meter.removed_at.is_(None))).one()
+    assert (new.installed_at, new.last_at) == (datetime(2026, 5, 30, 10),) * 2

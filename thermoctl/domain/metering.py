@@ -19,6 +19,8 @@ STEP = Decimal("0.001")
 # value confirms it (in m3; water only).
 JUMP_ALLOWANCE = Decimal("1")
 JUMP_RATE_PER_HOUR = Decimal("1")
+# A held jump is confirmed no sooner than this, so a redelivery cannot confirm itself.
+CONFIRM_AFTER = timedelta(minutes=5)
 # A silence longer than this that crosses local midnight makes the split an estimate.
 GAP = timedelta(hours=2)
 # Consecutive hours with a rising counter that count as continuous flow.
@@ -116,6 +118,8 @@ def apply_reading(state: MeterState, value: Decimal, at: datetime, tz: str) -> S
         and value >= held
         and _plausible(value - held, held_at, at)
     ):
+        if at - held_at < CONFIRM_AFTER:
+            return Step("held", state)
         first = _book(state, held, held_at, tz)
         second = _book(first.state, value, at, tz)
         return Step(

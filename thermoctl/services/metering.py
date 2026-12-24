@@ -7,7 +7,7 @@ and no full meter numbers.
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -33,6 +33,11 @@ class MeterReading:
     value: Decimal
     # None for a value of unknown age (a retained message): it is never booked.
     received_at: datetime | None
+
+
+def _naive_utc(moment: datetime) -> datetime:
+    """Stored times are naive UTC; a time with a zone is converted."""
+    return moment if moment.tzinfo is None else moment.astimezone(UTC).replace(tzinfo=None)
 
 
 def _active_meter(session: Session, source: str, external_id: str) -> Meter | None:
@@ -84,6 +89,7 @@ def adopt_meter(
     zone_id: int | None = None,
 ) -> MeterPoint:
     """Creates a meter point with its first meter; consumption counts from `start_value`."""
+    at = _naive_utc(at)
     if kind not in KIND_UNITS:
         raise ValueError("Unbekannte Zählerart.")
     point = MeterPoint(name=name, kind=kind, zone_id=zone_id)
@@ -119,7 +125,9 @@ def _store_readings(
 def _book_shares(session: Session, point: MeterPoint, shares: tuple[core.DayShare, ...]) -> None:
     for share in shares:
         day = session.scalars(
-            select(MeterDay).where(MeterDay.meter_point_id == point.id, MeterDay.day == share.day)
+            select(MeterDay)
+            .where(MeterDay.meter_point_id == point.id, MeterDay.day == share.day)
+            .with_for_update()
         ).one_or_none()
         if day is None:
             day = MeterDay(
@@ -130,9 +138,9 @@ def _book_shares(session: Session, point: MeterPoint, shares: tuple[core.DayShar
         day.estimated = day.estimated or share.estimated
         first = share.day.replace(day=1)
         month = session.scalars(
-            select(MeterMonth).where(
-                MeterMonth.meter_point_id == point.id, MeterMonth.month == first
-            )
+            select(MeterMonth)
+            .where(MeterMonth.meter_point_id == point.id, MeterMonth.month == first)
+            .with_for_update()
         ).one_or_none()
         if month is None:
             month = MeterMonth(
@@ -164,14 +172,15 @@ def record_reading(session: Session, reading: MeterReading) -> str:
         return "unknown"
     if reading.received_at is None:
         return "stale"
+    received_at = _naive_utc(reading.received_at)
     state = core.MeterState(meter.last_value, meter.last_at, meter.held_value, meter.held_at)
-    step = core.apply_reading(state, reading.value, reading.received_at, _timezone(session))
+    step = core.apply_reading(state, reading.value, received_at, _timezone(session))
     if step.outcome == "stale":
         return step.outcome
     meter.last_value, meter.last_at = step.state.value, step.state.at
     meter.held_value, meter.held_at = step.state.held_value, step.state.held_at
     if step.outcome == "reset":
-        meter.reset_at = meter.reset_at or reading.received_at
+        meter.reset_at = meter.reset_at or received_at
         log.warning("Zählerstand kleiner als zuletzt", extra={"meter_point": point.id})
     elif step.outcome == "booked":
         meter.reset_at = None
@@ -192,6 +201,7 @@ def replace_meter(
     at: datetime,
 ) -> Meter:
     """Swaps the meter of a point: books the old one up to `end_value`, starts the new one."""
+    at = _naive_utc(at)
     old = session.scalars(
         select(Meter)
         .where(Meter.meter_point_id == point.id, Meter.removed_at.is_(None))

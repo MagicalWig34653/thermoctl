@@ -108,3 +108,12 @@ def test_continuous_flow_needs_a_rise_in_every_one_of_the_last_hours() -> None:
     missing = hourly(rising, top)
     del missing[3]
     assert not m.continuous_flow(missing, now, 6)  # an hour without reception
+
+
+def test_a_repeated_jump_is_not_confirmed_within_five_minutes() -> None:
+    start = datetime(2026, 5, 4, 8)
+    held = m.apply_reading(state("10", start), D("50"), start + timedelta(hours=1), TZ)
+    again = m.apply_reading(held.state, D("50"), start + timedelta(hours=1, seconds=1), TZ)
+    assert (again.outcome, again.state) == ("held", held.state)
+    later = m.apply_reading(again.state, D("50"), start + timedelta(hours=1, minutes=5), TZ)
+    assert later.outcome == "booked"
