@@ -59,8 +59,8 @@ pub async fn deliver(db: &Db, config: &Config, notice: &Notice) -> Result<bool> 
         LOGGER,
         &format!("{}: {}", notice.title, notice.text),
         &[
-            ("schluessel", json!(notice.key)),
-            ("schwere", json!(notice.severity)),
+            ("key", json!(notice.key)),
+            ("severity", json!(notice.severity)),
         ],
     );
     let Some(webhook) = webhook else {
@@ -72,8 +72,8 @@ pub async fn deliver(db: &Db, config: &Config, notice: &Notice) -> Result<bool> 
             log::write(
                 Level::Error,
                 LOGGER,
-                "Störungsmeldung konnte nicht an den Webhook gesendet werden",
-                &[("schluessel", json!(notice.key))],
+                "cannot send the fault notice to the webhook",
+                &[("key", json!(notice.key))],
             );
             Some(notification::reason(&error))
         }

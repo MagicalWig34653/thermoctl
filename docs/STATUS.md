@@ -21,11 +21,20 @@ Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Rust-Port Stufen 2 bis 4 (Karte D17F92A0):** beauftragt, in Arbeit. Gemeinsame Typen und Ordneraufteilung stehen
   ([rust/README.md](../rust/README.md)). Der Regelkern (Stufe 2) rechnet in `rust/crates/control` und stimmt mit
   Python in allen Testdaten und im Zufallsvergleich überein; er schaltet nichts, Python regelt weiter. Offen sind
-  REST/MCP, Oberfläche und Prozess (Stufe 3) sowie Fleet-Server, Agent und Watchdog in thermoctl-fleet.
+  REST/MCP und Oberfläche (Stufe 3) sowie Fleet-Server, Agent und Watchdog in thermoctl-fleet.
   Stufen 5 und 6 sind gesperrt. Aus Stufe 3 sind die Geräteadapter portiert (`rust/crates/devices`: MQTT, Senden, Meross, Sonnenprognose, Webhook),
   nur gegen Aufzeichnungen und Attrappen auf localhost geprüft. Der Prozess (`rust/crates/app`) hat Laden, Ablegen,
-  Nachrichteneingang und Aufräumen, gegen Python auf beiden Datenbanken verglichen, aber noch kein Hauptprogramm.
+  Nachrichteneingang und Aufräumen, gegen Python auf beiden Datenbanken verglichen. Das Hauptprogramm ist
+  neu und gegen einen nachgestellten Broker mit SQLite und MariaDB geprüft, auch im Wechsel Rust, Python, Rust
+  auf einer Datenbank; Python bleibt im Betrieb. Wie Python beendet es sich mit Fehler, wenn es beim
+  Start die Einstellungen nicht lesen kann, und beansprucht die aktive Rolle nur, wenn es etwas zu regeln gibt. Einen Befehl, der mit einer
+  gleichzeitigen Änderung kollidiert, wiederholt es wie Python einmal. Ein geändertes Meross-Konto gleicht
+  es wie Python sofort ab. Seine Protokollmeldungen und Feldnamen sind
+  englisch; wer nach den deutschen Meldungen des Python-Dienstes sucht, findet sie dort nicht. Deutsch
+  bleiben die Aufräum-Meldungen mit dem Feld `anzahl` (`upkeep.py` vergleicht sie mit Python) und Texte für
+  Nutzer, auch wo sie im Protokoll stehen.
   Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
+  Sie prüft auch den Prozess gegen einen nachgestellten Broker, nur mit SQLite.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
   SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic.
   Gefunden, nicht behoben: `zone_state.window_open_since` und

@@ -354,10 +354,10 @@ pub async fn set_temporary_setpoint(
         },
     )
     .await?;
-    log!(Info, REMOTE_LOGGER, "Befristeter Sollwert gesetzt",
+    log!(Info, REMOTE_LOGGER, "temporary setpoint set",
         "zone_id" => zone.id,
-        "temperatur" => temperature.to_string(),
-        "bis" => naive_isoformat(ends_at));
+        "temperature" => temperature.to_string(),
+        "until" => naive_isoformat(ends_at));
     Ok(())
 }
 
@@ -387,10 +387,10 @@ pub async fn boost(tx: &mut Tx<'_>, base_topic: &str, zone: &Zone, now: Timestam
         return Err(refused(remote::NO_TEMPERATURE));
     };
     create_override(tx, zone.id, temperature, Some(ends_at), now).await?;
-    log!(Info, REMOTE_LOGGER, "Nächste Schaltung vorgezogen",
+    log!(Info, REMOTE_LOGGER, "next switch brought forward",
         "zone_id" => zone.id,
-        "modus" => mode.code,
-        "bis" => naive_isoformat(ends_at));
+        "mode" => mode.code,
+        "until" => naive_isoformat(ends_at));
     Ok(())
 }
 
@@ -711,19 +711,19 @@ pub async fn execute(
     let command = match commands::parse(topic, payload, prefix) {
         Ok(command) => command,
         Err(error) => {
-            let message = format!("Unbrauchbarer Befehl verworfen: {error}");
+            let message = format!("unusable command discarded: {error}");
             log!(Warning, APP_LOGGER, &message, "topic" => topic);
             return Ok(None);
         }
     };
     let Some(zone) = tx.get::<Zone>(command.zone_id).await? else {
-        log!(Warning, APP_LOGGER, "Befehl für unbekannte Zone verworfen", "topic" => topic);
+        log!(Warning, APP_LOGGER, "command for an unknown zone discarded", "topic" => topic);
         return Ok(None);
     };
     match apply(tx, base_topic, &zone, command, now).await {
         Ok(()) => {}
         Err(Rejected::Refused(text) | Rejected::Invalid(text)) => {
-            let message = format!("Befehl abgelehnt: {text}");
+            let message = format!("command rejected: {text}");
             log!(Warning, APP_LOGGER, &message, "topic" => topic, "zone_id" => zone.id);
         }
         Err(Rejected::Failed(error)) => return Err(error),

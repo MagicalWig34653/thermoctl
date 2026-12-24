@@ -284,6 +284,12 @@ async fn no_command_leaves_inside_an_open_transaction() {
     assert_eq!(inside, Vec::<&String>::new());
 }
 
+/// Asking for the lead takes the write lock: a slow broker must not hold it (`_finish_database_work`).
+#[tokio::test]
+async fn the_matter_configuration_leaves_outside_a_transaction() {
+    assert_eq!(full_cycle().await.matter_sent_open, Some(false));
+}
+
 /// A crash right after sending must find the attempt on record.
 #[tokio::test]
 async fn handover_and_restore_are_on_record_before_they_leave() {

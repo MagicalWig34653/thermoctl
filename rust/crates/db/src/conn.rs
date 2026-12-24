@@ -202,6 +202,21 @@ impl Db {
         }
     }
 
+    /// The schema check of [`Db::open`], asked again (health confirmation).
+    pub async fn recheck_schema(&self) -> Result<SchemaState> {
+        schema::check(self).await
+    }
+
+    /// `PRAGMA quick_check`; MariaDB checks its pages itself and always answers "ok".
+    pub async fn quick_check(&self) -> Result<Vec<String>> {
+        match &self.pool {
+            Pool::Sqlite(pool) => Ok(sqlx::query_scalar("PRAGMA quick_check")
+                .fetch_all(pool)
+                .await?),
+            Pool::MariaDb(_) => Ok(vec!["ok".to_owned()]),
+        }
+    }
+
     pub fn schema(&self) -> &SchemaState {
         &self.schema
     }

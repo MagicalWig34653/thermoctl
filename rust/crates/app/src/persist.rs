@@ -311,7 +311,7 @@ async fn zone(
 
 fn scenario_failed(zone_id: i64, error: &str) {
     log!(Error, SHADOW_LOGGER,
-        "Schattenzyklus für eine Zone gescheitert — übrige Zonen laufen weiter",
+        "control cycle failed for one zone — the other zones go on",
         "zone_id" => zone_id, "exception" => error);
 }
 

@@ -88,11 +88,11 @@ CLOCKED = {("audit_event", "occurred_at"), ("zone", "updated_at"), ("zone", "cre
            ("setting", "updated_at"), ("change_log", "occurred_at"),
            ("zone_override", "created_at"), ("vacation", "created_at")}
 # Lines of the Rust process that show a path was taken.
-EVENTS = ("Tastendruck ausgeführt", "Tastendruck in gesperrter Zone verworfen",
-          "Tastendruck mit unzulässigem Sollwert verworfen",
-          "Zigbee-Gerät umbenannt", "Befristeter Sollwert gesetzt", "Nächste Schaltung vorgezogen",
-          "Wert aus Bediengeraetekanal abgewiesen", "Befehl abgelehnt", "Aktor geschaltet",
-          "Selbstregelndes Ventil gestellt")
+EVENTS = ("button press executed", "button press in a locked zone discarded",
+          "button press with an invalid setpoint discarded",
+          "Zigbee device renamed", "temporary setpoint set", "next switch brought forward",
+          "value from a controller channel rejected", "command rejected", "actuator switched",
+          "self-regulating valve set")
 PARAMETER_NAMES = [p.name for p in PARAMETERS]
 COUNTED = ("shadow_decision", "sensor_failure_episode", "actuator_decision", "device_command",
            "audit_event")

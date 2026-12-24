@@ -23,7 +23,7 @@ pub async fn save_devices(
     let integration = tx
         .first(Query::<Integration>::new().eq("code", "meross"))
         .await?
-        .ok_or_else(|| AppError::data("Anbindung meross fehlt in der Nachschlagetabelle"))?;
+        .ok_or_else(|| AppError::data("integration meross is missing in the lookup table"))?;
     let capability = tx
         .first(Query::<DeviceCapability>::new().eq("code", "switch"))
         .await?;

@@ -35,6 +35,19 @@ pub enum Error {
     Database(String),
 }
 
+impl Error {
+    /// Whether another transaction got in the way and trying again is right: Python's
+    /// `administration.is_collision`, the only copy of that rule. A broken foreign key counts
+    /// on MariaDB only.
+    pub fn is_collision(&self, sqlite: bool) -> bool {
+        match self {
+            Self::Busy | Self::Conflict | Self::UniqueViolation(_) => true,
+            Self::ForeignKeyViolation(_) => !sqlite,
+            _ => false,
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -104,6 +117,9 @@ fn classify(error: &dyn sqlx::error::DatabaseError) -> Error {
             1205 => Error::Busy,
             // Record changed since last read (snapshot isolation), deadlock.
             1020 | 1213 => Error::Conflict,
+            // "SAVEPOINT … does not exist": the server has already rolled the transaction back
+            // after a collision. The same number is used for a missing function.
+            1305 if maria.message().to_uppercase().contains("SAVEPOINT") => Error::Conflict,
             // MariaDB reports CHECK violations as their own number.
             4025 => Error::CheckViolation(String::new()),
             1451 | 1452 => Error::ForeignKeyViolation(String::new()),
@@ -115,5 +131,24 @@ fn classify(error: &dyn sqlx::error::DatabaseError) -> Error {
     match code {
         Some(code) if matches!(code & 0xff, 5 | 6) => Error::Busy,
         _ => Error::Database(format!("SQLite{detail}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Error;
+
+    #[test]
+    fn a_broken_foreign_key_is_a_collision_on_mariadb_only() {
+        let broken = Error::ForeignKeyViolation(String::new());
+        assert!(broken.is_collision(false));
+        assert!(!broken.is_collision(true));
+        for sqlite in [false, true] {
+            assert!(Error::Busy.is_collision(sqlite));
+            assert!(Error::Conflict.is_collision(sqlite));
+            assert!(Error::UniqueViolation(String::new()).is_collision(sqlite));
+            assert!(!Error::Database(String::new()).is_collision(sqlite));
+            assert!(!Error::CheckViolation(String::new()).is_collision(sqlite));
+        }
     }
 }
