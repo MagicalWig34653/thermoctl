@@ -229,3 +229,23 @@ def test_times_with_a_zone_are_stored_as_utc(session: Session, point: MeterPoint
     )
     new = session.scalars(select(Meter).where(Meter.removed_at.is_(None))).one()
     assert (new.installed_at, new.last_at) == (datetime(2026, 5, 30, 10),) * 2
+
+
+def test_an_unknown_kind_is_not_adopted(session: Session, point: MeterPoint) -> None:
+    with pytest.raises(ValueError):
+        metering.adopt_meter(
+            session,
+            name="Heat",
+            kind="heat",
+            source="mqtt",
+            external_id="00000009",
+            start_value=D("0"),
+            at=START,
+        )
+
+
+def test_a_reading_no_newer_than_the_last_one_changes_nothing(
+    session: Session, point: MeterPoint
+) -> None:
+    assert metering.record_reading(session, reading("101", START)) == "stale"
+    assert (hours(session), days(session), months(session)) == ([], [], [])
