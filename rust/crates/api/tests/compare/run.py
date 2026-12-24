@@ -424,6 +424,11 @@ ROUTES: list[tuple[str, str, Any]] = [
     ("PUT", "/api/v1/control/sensor-failure-defaults", FAILURE_DEFAULTS),
     ("GET", "/api/v1/zones/{zone}/sensor-failure", None),
     ("PUT", "/api/v1/zones/{zone}/sensor-failure", ZONE_FAILURE),
+    ("GET", "/api/v1/devices", None),
+    ("GET", "/api/v1/device-commands", None),
+    ("GET", "/api/v1/zones/{zone}/pi-state", None),
+    ("POST", "/api/v1/zones/{zone}/pi-state/reset", None),
+    ("PUT", "/api/v1/zones/{zone}/pi-state/integral", {"value": "0.4"}),
     ("GET", "/healthz", None),
 ]
 
@@ -439,7 +444,7 @@ FIELD_NAMES = [
     "temperature_c", "weekday", "minute_of_day", "duration_minutes", "until_next_switch",
     "start_date", "end_date", "setback_temperature_c", "extra", "temperature_source_device_id",
     "value", *PARAMETER_NAMES, *CONTROL, *FAILURE_DEFAULTS, "armed", "reason", "enabled",
-    "latitude", "longitude", "profile_id", "backup_offsets",
+    "latitude", "longitude", "profile_id", "backup_offsets", "value",
 ]
 RAW = [
     b"", b" ", b"{", b"{bad", b'{"a":1,}', b"[1,]", b'{"a" 1}', b'"abc', b'"a\\x"', b'"\\u12g4"',
@@ -502,6 +507,7 @@ def fixed(comparison: Comparison) -> None:
     states(comparison)
     parameter_states(comparison)
     plant_states(comparison)
+    log_states(comparison)
 
 
 def states(comparison: Comparison) -> None:
@@ -648,6 +654,72 @@ def plant_states(comparison: Comparison, quick: bool = False) -> None:
     send("PUT", f"{control}/defaults", dict(CONTROL, shadow_interval_seconds=3600))
 
 
+COMMAND_QUERIES: dict[str, list[str]] = {
+    "zone": ["Bad", "bad", "Wohnzimmer%20%E2%80%9ES%C3%BCd%E2%80%9C",
+             "Wohnzimmer+%E2%80%9ES%C3%BCd%E2%80%9C", "Gel%C3%B6scht", "", "x", "%ff"],
+    "outcome": ["executed", "failed", "suppressed", "uebergabe", "absenkung_beginn", "", "x"],
+    "limit": ["1", "2", "5", "100", "500", "501", "0", "-1", "abc", "", "1.0", "%201", "1_0",
+              "99999999999999999999"],
+    "from_at": ["2000-01-01", "2000-01-01T00:00:00Z", "2099-01-01T00:00:00", "", "abc",
+                "2026-13-01", "9999-12-31T23:59:00-05:00", "0001-01-01T00:30:00%2B02:00",
+                "1700000000", "1700000000000"],
+}
+COMMAND_QUERIES["to_at"] = COMMAND_QUERIES["from_at"]
+
+
+def shifted(minutes: int) -> str:
+    moment = datetime.now(UTC) + timedelta(minutes=minutes)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def command_query(chance: random.Random) -> str:
+    parts = []
+    for _ in range(chance.choice([0, 1, 1, 2, 3])):
+        name = chance.choice(sorted(COMMAND_QUERIES))
+        value = chance.choice(COMMAND_QUERIES[name])
+        if name in ("from_at", "to_at") and chance.random() < 0.5:
+            value = shifted(chance.randrange(-320, 10))
+        parts.append(f"{name}={value}")
+    return "?" + "&".join(parts) if parts else ""
+
+
+def log_states(comparison: Comparison, quick: bool = False) -> None:
+    """The command log under its filters, the device list and manual changes of PI."""
+    send = comparison.send
+    comparison.restart_from_seed()
+    commands = "/api/v1/device-commands"
+    for token in ("admin", "tenant", "scoped", "reader", "nobody", "none"):
+        send("GET", "/api/v1/devices", token=token)
+        send("GET", commands, token=token)
+        for name, values in COMMAND_QUERIES.items():
+            for value in values[::3] if quick else values:
+                send("GET", f"{commands}?{name}={value}", token=token)
+        for minutes in (-305, -250, -240, -200, -150, -100, -40, 0):
+            send("GET", f"{commands}?from_at={shifted(minutes)}", token=token)
+            send("GET", f"{commands}?to_at={shifted(minutes)}&limit=4", token=token)
+    send("GET", f"{commands}?limit=1&limit=3&zone=x&zone=Bad")
+    send("GET", f"{commands}?limit=0&from_at=9999-12-31T23:59:00-05:00")
+    for zone in ("1", "2", "3"):
+        base = f"/api/v1/zones/{zone}/pi-state"
+        send("GET", base)
+        send("POST", f"{base}/reset")
+        send("PUT", f"{base}/integral", {"value": 0.5})
+        send("PUT", f"/api/v1/zones/{zone}/parameters/pi_enabled", {"value": 1})
+        send("POST", f"{base}/reset")
+        for value in (0, 1, -0.0, 0.5, "0.25", " 0.1 ", "0_1", 1.0000001, "1.0000001",
+                      "0.0000005", "0.0000015", 1e-7, -1e-7, 2, "nan", "inf", "-inf", 1e400,
+                      None, True, "", "x", [], {}, [1]):
+            send("PUT", f"{base}/integral", {"value": value})
+        send("PUT", f"{base}/integral", {})
+        send("PUT", f"{base}/integral", b'{"value": NaN}')
+        send("POST", f"{base}/reset")
+        send("GET", base)
+        for token in ("tenant", "scoped", "reader", "none"):
+            send("GET", base, token=token)
+            send("POST", f"{base}/reset", token=token)
+            send("PUT", f"{base}/integral", {"value": "0.3"}, token=token)
+
+
 def generated(comparison: Comparison, number: int, seed: int) -> None:
     chance = random.Random(seed)
     for index in range(number):
@@ -704,6 +776,10 @@ def generated(comparison: Comparison, number: int, seed: int) -> None:
         if chance.random() < 0.03:
             method = chance.choice(["GET", "POST", "PUT", "DELETE", "PATCH"])
         path = path_of(template, zone, point)
+        if template.endswith("/device-commands"):
+            path += command_query(chance)
+        if template.endswith("/pi-state/integral") and chance.random() < 0.6:
+            body = {"value": chance.choice([*ODD, "0.3", 0.000001, "0.9999999"])}
         comparison.send(method, path, body, token, content_type)
         if len(comparison.differences) > 20:
             return
@@ -828,6 +904,7 @@ def main() -> int:
                 states(comparison)
                 parameter_states(comparison, quick=True)
                 plant_states(comparison, quick=True)
+                log_states(comparison, quick=True)
                 generated(comparison, 600, arguments.seed)
             else:
                 fixed(comparison)

@@ -6,10 +6,13 @@
 
 #![cfg(unix)]
 
+pub mod command_log;
+pub mod devices;
 mod error;
 pub mod modes;
 pub mod overrides;
 pub mod parameters;
+pub mod pi;
 pub mod plant;
 pub mod schedule;
 pub mod sensor_failure;

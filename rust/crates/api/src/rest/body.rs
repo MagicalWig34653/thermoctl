@@ -92,6 +92,11 @@ impl<'a> Fields<'a> {
         self.checked(name, value, check)
     }
 
+    /// A field the model accepts as anything.
+    pub fn any(&self, name: &str) -> Option<&'a Value> {
+        self.object?.get(name)
+    }
+
     /// The value of a field unless it is absent or `null`.
     pub fn present(&mut self, name: &str) -> Option<&'a Value> {
         self.object?

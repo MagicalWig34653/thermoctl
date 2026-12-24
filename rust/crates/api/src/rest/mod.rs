@@ -2,7 +2,9 @@
 //! unreadable body, token, validation, then what the handler and the domain refuse.
 
 mod body;
+mod devices;
 mod parameters;
+mod pi;
 mod plant;
 mod routes;
 mod schedule;
@@ -48,7 +50,20 @@ pub(crate) struct Call {
     pub principal: Principal,
     pub token: ApiToken,
     pub path: Vec<String>,
+    /// The query parameters in the order given.
+    pub query: Vec<(String, String)>,
     pub body: Option<Value>,
+}
+
+impl Call {
+    /// The last value of a query parameter, as Starlette reads it.
+    pub fn query(&self, name: &str) -> Option<&str> {
+        self.query
+            .iter()
+            .rev()
+            .find(|(known, _)| known == name)
+            .map(|(_, value)| value.as_str())
+    }
 }
 
 /// An answer that is not the good one.
@@ -295,6 +310,7 @@ async fn serve(api: &Api, request: Request) -> Response {
         .get(header::AUTHORIZATION)
         .map(|value| String::from_utf8_lossy(value.as_bytes()).into_owned());
 
+    let query = routes::parse_query(parts.uri.query().unwrap_or_default());
     let mut writing = parts.method != Method::GET;
     loop {
         let attempt = attempt(
@@ -303,6 +319,7 @@ async fn serve(api: &Api, request: Request) -> Response {
             writing,
             authorization.as_deref(),
             &params,
+            &query,
             body.as_ref(),
         )
         .await;
@@ -343,6 +360,7 @@ async fn attempt(
     writing: bool,
     authorization: Option<&str>,
     path: &[String],
+    query: &[(String, String)],
     body: Option<&Value>,
 ) -> Result<Reply, Refusal> {
     let mut tx = if writing {
@@ -355,6 +373,7 @@ async fn attempt(
         principal,
         token,
         path: path.to_vec(),
+        query: query.to_vec(),
         body: body.cloned(),
     };
     let reply = routes::run(api, &mut tx, route, &call).await?;

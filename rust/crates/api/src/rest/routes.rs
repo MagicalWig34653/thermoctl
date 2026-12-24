@@ -6,7 +6,9 @@ use std::hash::{BuildHasher, Hasher};
 use axum::http::Method;
 use thermoctl_db::Tx;
 
-use super::{Api, Call, Refusal, Reply, parameters, plant, schedule, sensor_failure, zones};
+use super::{
+    Api, Call, Refusal, Reply, devices, parameters, pi, plant, schedule, sensor_failure, zones,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
@@ -43,6 +45,11 @@ pub enum Route {
     SaveFailureDefaults,
     ZoneFailure,
     SaveZoneFailure,
+    Devices,
+    DeviceCommands,
+    PiState,
+    PiReset,
+    PiIntegral,
 }
 
 impl Route {
@@ -64,6 +71,7 @@ impl Route {
                 | Route::SaveSolarLocation
                 | Route::SaveFailureDefaults
                 | Route::SaveZoneFailure
+                | Route::PiIntegral
         )
     }
 }
@@ -109,6 +117,12 @@ const TABLE: &[(Method, &str, Route)] = &[
         Route::SaveParameter,
     ),
     (Method::POST, "/api/v1/zones/{}/boost", Route::Boost),
+    (Method::GET, "/api/v1/devices", Route::Devices),
+    (
+        Method::GET,
+        "/api/v1/device-commands",
+        Route::DeviceCommands,
+    ),
     (Method::GET, "/api/v1/zones/{}/state", Route::State),
     (Method::GET, "/api/v1/me", Route::Me),
     (Method::POST, "/api/v1/zones/{}/override", Route::Override),
@@ -152,6 +166,17 @@ const TABLE: &[(Method, &str, Route)] = &[
         Method::PUT,
         "/api/v1/zones/{}/schedule/{}",
         Route::MovePoint,
+    ),
+    (Method::GET, "/api/v1/zones/{}/pi-state", Route::PiState),
+    (
+        Method::POST,
+        "/api/v1/zones/{}/pi-state/reset",
+        Route::PiReset,
+    ),
+    (
+        Method::PUT,
+        "/api/v1/zones/{}/pi-state/integral",
+        Route::PiIntegral,
     ),
     (Method::GET, "/healthz", Route::Healthz),
 ];
@@ -233,6 +258,21 @@ pub fn decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// `parse_qsl` keeping blank values.
+pub fn parse_query(query: &str) -> Vec<(String, String)> {
+    query
+        .split('&')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let (name, value) = part.split_once('=').unwrap_or((part, ""));
+            (
+                decode(&name.replace('+', " ")),
+                decode(&value.replace('+', " ")),
+            )
+        })
+        .collect()
+}
+
 /// Thirty-two hex digits, only to tell requests apart in logs.
 pub fn new_request_id() -> String {
     let random = || std::hash::RandomState::new().build_hasher().finish();
@@ -279,5 +319,10 @@ pub(super) async fn run(
         Route::SaveFailureDefaults => sensor_failure::save_defaults(tx, call).await,
         Route::ZoneFailure => sensor_failure::zone(tx, call).await,
         Route::SaveZoneFailure => sensor_failure::save_zone(tx, call).await,
+        Route::Devices => devices::list(tx, call).await,
+        Route::DeviceCommands => devices::commands(tx, call).await,
+        Route::PiState => pi::read(tx, call).await,
+        Route::PiReset => pi::reset(tx, call).await,
+        Route::PiIntegral => pi::set(tx, call).await,
     }
 }
