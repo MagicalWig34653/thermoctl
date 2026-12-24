@@ -505,7 +505,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         Ok(())
     }
 
-    /// Changed display values; never switching.
+    /// Changed display values; one that can move something only from an armed plant.
     async fn controller_channels(&mut self) -> Step<S> {
         let channels = Self::db(self.store.write_channels(self.now).await)?;
         for channel in &channels {
@@ -520,6 +520,12 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                     channel.property_name.clone(),
                     why,
                 ));
+                continue;
+            }
+            let moves = channels::field_moves(&device, &channel.property_name);
+            if moves && !self.switching_allowed().await? {
+                // Forgotten, so that the value goes out as soon as the plant is armed.
+                self.state.controller_values.remove(&channel.id);
                 continue;
             }
             let Some(value) = &channel.value else {
@@ -540,7 +546,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             let publication = Publication {
                 topic: set_topic(&self.config.zigbee_base, &device),
                 payload: Json::Object(message).compact(),
-                switches: false,
+                switches: moves,
                 retained: false,
             };
             self.commit().await?;
@@ -1356,7 +1362,7 @@ pub async fn send_display_values_on_report<S: Store, A: Actuator>(
     let Some(device) = store.device(device_id).await.map_err(CycleError::Store)? else {
         return Ok(0);
     };
-    if !channels::may_be_written(&device)
+    if !channels::may_be_written(&device, None)
         || state
             .display_resent_at
             .get(&device_id)

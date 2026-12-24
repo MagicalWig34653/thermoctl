@@ -2,7 +2,8 @@
 
 Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
-- **Pflege (Karte E94D908D):** in Python umgesetzt, die Rust-Crates ziehen nach.
+- **Pflege (Karte E94D908D):** in Python umgesetzt; die Rust-Crates `auth`, `control`, `devices` und `app` sind
+  nachgezogen, offen ist dort nur die Bestätigung der Schaltbefehle (QoS 1). CI: `cargo audit` und Lizenzliste.
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
 - **Wasserzähler (Karte F60B82DD): Speicherung und Rechenkern stehen, noch ohne Quelle, Oberfläche, REST und MCP.**

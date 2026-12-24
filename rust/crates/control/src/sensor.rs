@@ -4,6 +4,7 @@
 use thermoctl_types::{Decimal, Rounding, SensorStatus, Timestamp};
 
 use crate::clock::{MINUTE, elapsed, seconds};
+use crate::reading::plausible_number;
 
 /// How far the clock of a sensor may run ahead.
 pub const FUTURE_TOLERANCE_SECONDS: i64 = 5 * MINUTE;
@@ -48,8 +49,10 @@ pub struct SensorInput {
 impl SensorInput {
     pub fn status(&self, now: Timestamp, timeout_seconds: i64) -> SensorStatus {
         match self.value {
-            Some(_) => sensor_state(self.measured_at, now, timeout_seconds),
-            None => SensorStatus::NoSource,
+            Some(value) if plausible_number(Some("temperature"), value) => {
+                sensor_state(self.measured_at, now, timeout_seconds)
+            }
+            _ => SensorStatus::NoSource,
         }
     }
 }
