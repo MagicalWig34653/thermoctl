@@ -162,7 +162,7 @@ fn device(d: &Value) -> Device {
 impl Store for Memory {
     type Error = Infallible;
 
-    fn settings(&mut self) -> Result<Option<Settings>, Infallible> {
+    async fn settings(&mut self) -> Result<Option<Settings>, Infallible> {
         let s = &self.world["setting"];
         Ok((!s.is_null()).then(|| Settings {
             control_armed: get(&s["control_armed"]),
@@ -170,7 +170,7 @@ impl Store for Memory {
         }))
     }
 
-    fn is_leader(&mut self) -> Result<bool, Infallible> {
+    async fn is_leader(&mut self) -> Result<bool, Infallible> {
         // A list of answers: the last one stays.
         let answer = if self.leader.len() > 1 {
             self.leader.remove(0)
@@ -182,7 +182,7 @@ impl Store for Memory {
         Ok(answer)
     }
 
-    fn commit(&mut self) -> Result<(), Infallible> {
+    async fn commit(&mut self) -> Result<(), Infallible> {
         self.commits += 1;
         *self.durable.lock().unwrap() = Durable {
             open: false,
@@ -191,7 +191,7 @@ impl Store for Memory {
         Ok(())
     }
 
-    fn zones(&mut self) -> Result<Vec<Zone>, Infallible> {
+    async fn zones(&mut self) -> Result<Vec<Zone>, Infallible> {
         Ok(self.world["zones"]
             .as_array()
             .unwrap()
@@ -204,7 +204,7 @@ impl Store for Memory {
             .collect())
     }
 
-    fn modes(&mut self) -> Result<Vec<Mode>, Infallible> {
+    async fn modes(&mut self) -> Result<Vec<Mode>, Infallible> {
         Ok(self.world["modes"]
             .as_array()
             .unwrap()
@@ -216,11 +216,11 @@ impl Store for Memory {
             .collect())
     }
 
-    fn deleted_zones(&mut self) -> Result<BTreeSet<i64>, Infallible> {
+    async fn deleted_zones(&mut self) -> Result<BTreeSet<i64>, Infallible> {
         Ok(get(&self.world["deleted_zones"]))
     }
 
-    fn zone_view(&mut self, zone_id: i64, _now: Timestamp) -> Result<ZoneView, Infallible> {
+    async fn zone_view(&mut self, zone_id: i64, _now: Timestamp) -> Result<ZoneView, Infallible> {
         let v = &self.world["views"][zone_id.to_string()];
         let setpoints: BTreeMap<String, String> = get(&v["mode_setpoints"]);
         Ok(ZoneView {
@@ -243,15 +243,18 @@ impl Store for Memory {
         })
     }
 
-    fn outdoor_temperature(&mut self, _now: Timestamp) -> Result<Option<Decimal>, Infallible> {
+    async fn outdoor_temperature(
+        &mut self,
+        _now: Timestamp,
+    ) -> Result<Option<Decimal>, Infallible> {
         Ok(decimal(&self.world["outdoor"]))
     }
 
-    fn actuators(&mut self, zone_id: i64) -> Result<Vec<Actuator>, Infallible> {
+    async fn actuators(&mut self, zone_id: i64) -> Result<Vec<Actuator>, Infallible> {
         let list = self.world["actuators"][zone_id.to_string()].clone();
         let mut result = Vec::new();
         for a in list.as_array().into_iter().flatten() {
-            let device = self.device(get(&a["device_id"]))?.unwrap();
+            let device = self.device(get(&a["device_id"])).await?.unwrap();
             result.push(Actuator {
                 zone_device_id: get(&a["zone_device_id"]),
                 thermostat_mode: get::<ThermostatMode>(&a["mode"]),
@@ -261,7 +264,7 @@ impl Store for Memory {
         Ok(result)
     }
 
-    fn device(&mut self, device_id: i64) -> Result<Option<Device>, Infallible> {
+    async fn device(&mut self, device_id: i64) -> Result<Option<Device>, Infallible> {
         Ok(self.world["devices"]
             .as_array()
             .unwrap()
@@ -270,7 +273,7 @@ impl Store for Memory {
             .map(device))
     }
 
-    fn external_devices(&mut self, prefix: &str) -> Result<Vec<i64>, Infallible> {
+    async fn external_devices(&mut self, prefix: &str) -> Result<Vec<i64>, Infallible> {
         Ok(self.world["devices"]
             .as_array()
             .unwrap()
@@ -281,7 +284,7 @@ impl Store for Memory {
             .collect())
     }
 
-    fn write_channels(&mut self, _now: Timestamp) -> Result<Vec<WriteChannel>, Infallible> {
+    async fn write_channels(&mut self, _now: Timestamp) -> Result<Vec<WriteChannel>, Infallible> {
         Ok(self.world["write_channels"]
             .as_array()
             .unwrap()
@@ -301,7 +304,7 @@ impl Store for Memory {
             .collect())
     }
 
-    fn failure_states(&mut self) -> Result<BTreeMap<i64, FailureState>, Infallible> {
+    async fn failure_states(&mut self) -> Result<BTreeMap<i64, FailureState>, Infallible> {
         let map: BTreeMap<String, Value> = get(&self.world["failures"]);
         Ok(map
             .iter()
@@ -317,7 +320,7 @@ impl Store for Memory {
             .collect())
     }
 
-    fn emergency_inputs(
+    async fn emergency_inputs(
         &mut self,
         zone_id: i64,
         _now: Timestamp,
@@ -333,17 +336,20 @@ impl Store for Memory {
         })
     }
 
-    fn emergency_row(&mut self, zone_device_id: i64) -> Result<Option<EmergencyRow>, Infallible> {
+    async fn emergency_row(
+        &mut self,
+        zone_device_id: i64,
+    ) -> Result<Option<EmergencyRow>, Infallible> {
         Ok(self.rows.get(&zone_device_id).cloned())
     }
 
-    fn save_emergency_row(&mut self, row: &EmergencyRow) -> Result<(), Infallible> {
+    async fn save_emergency_row(&mut self, row: &EmergencyRow) -> Result<(), Infallible> {
         self.rows.insert(row.zone_device_id, row.clone());
         self.durable.lock().unwrap().open = true;
         Ok(())
     }
 
-    fn last_executed_switch(
+    async fn last_executed_switch(
         &mut self,
         device_id: i64,
     ) -> Result<Option<(Timestamp, String)>, Infallible> {
@@ -359,7 +365,7 @@ impl Store for Memory {
         ))
     }
 
-    fn probe(
+    async fn probe(
         &mut self,
         zone_id: i64,
         device_id: i64,
@@ -385,7 +391,7 @@ impl Store for Memory {
             }))
     }
 
-    fn save_probe_return(
+    async fn save_probe_return(
         &mut self,
         probe_id: i64,
         at: Timestamp,
@@ -398,26 +404,30 @@ impl Store for Memory {
         Ok(())
     }
 
-    fn save_probe_outcome(&mut self, probe_id: i64, outcome: Outcome) -> Result<(), Infallible> {
+    async fn save_probe_outcome(
+        &mut self,
+        probe_id: i64,
+        outcome: Outcome,
+    ) -> Result<(), Infallible> {
         for p in self.probes.iter_mut().filter(|p| p["id"] == probe_id) {
             p["outcome"] = json!(outcome.code());
         }
         Ok(())
     }
 
-    fn matter_config(&mut self) -> Result<String, Infallible> {
+    async fn matter_config(&mut self) -> Result<String, Infallible> {
         Ok(get(&self.world["matter_config"]))
     }
 
-    fn record_command(&mut self, command: Command) {
+    async fn record_command(&mut self, command: Command) {
         self.commands.push(command);
     }
 
-    fn record_decision(&mut self, decision: Decision) {
+    async fn record_decision(&mut self, decision: Decision) {
         self.decisions.push(decision);
     }
 
-    fn record_notice(&mut self, notice: &Notice) {
+    async fn record_notice(&mut self, notice: &Notice) {
         self.notices.push(notice.clone());
     }
 }

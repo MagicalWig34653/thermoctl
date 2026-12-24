@@ -412,7 +412,13 @@ impl Tx<'_> {
                             .iter()
                             .enumerate()
                             .map(|(index, (column, sql))| {
-                                sqlite_value(row, index, *sql).ok_or_else(|| bad(column))
+                                sqlite_value(row, index, *sql)
+                                    .or_else(|| {
+                                        DEVICE_NUMBERS
+                                            .contains(&(table, *column))
+                                            .then_some(Value::Null)
+                                    })
+                                    .ok_or_else(|| bad(column))
                             })
                             .collect()
                     })
@@ -458,6 +464,16 @@ impl Tx<'_> {
         }
     }
 }
+
+/// Numbers stored as a device reports them. SQLite keeps ones no decimal can hold (MariaDB
+/// refuses them); these read as no value, so that one message cannot stop the control.
+const DEVICE_NUMBERS: [(&str, &str); 5] = [
+    ("device_health", "battery_percent"),
+    ("device_property", "last_value_number"),
+    ("device_property", "max_value"),
+    ("device_property", "min_value"),
+    ("measurement", "value_numeric"),
+];
 
 /// What SQLAlchemy's result processors make of the stored value.
 fn sqlite_value(row: &SqliteRow, index: usize, sql: Sql) -> Option<Value> {

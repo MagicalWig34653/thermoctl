@@ -231,19 +231,19 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         result.map_err(CycleError::Store)
     }
 
-    fn commit(&mut self) -> Step<S> {
-        Self::db(self.store.commit())
+    async fn commit(&mut self) -> Step<S> {
+        Self::db(self.store.commit().await)
     }
 
     /// The runtime bolts, read fresh on every call.
-    fn switching_allowed(&mut self) -> Step<S, bool> {
-        let armed = Self::db(self.store.settings())?.is_some_and(|s| s.control_armed);
-        Ok(armed && Self::db(self.store.is_leader())?)
+    async fn switching_allowed(&mut self) -> Step<S, bool> {
+        let armed = Self::db(self.store.settings().await)?.is_some_and(|s| s.control_armed);
+        Ok(armed && Self::db(self.store.is_leader().await)?)
     }
 
     /// A retained state or registration on the primary broker; moves nothing.
     async fn announce(&mut self, topic: String, payload: String) -> Step<S, bool> {
-        self.commit()?;
+        self.commit().await?;
         let publication = Publication {
             topic,
             payload,
@@ -255,10 +255,10 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
 
     /// The one way a message that moves something leaves over MQTT.
     async fn command_mqtt(&mut self, topic: String, payload: String) -> Step<S, Attempt> {
-        if !self.switching_allowed()? {
+        if !self.switching_allowed().await? {
             return Ok(Attempt::WITHHELD);
         }
-        self.commit()?;
+        self.commit().await?;
         let publication = Publication {
             topic,
             payload,
@@ -281,7 +281,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
     async fn command_meross(&mut self, device_uuid: &str, on: bool) -> Step<S, Attempt> {
         if !self.config.armed_at_startup
             || !self.actuator.has_primary()
-            || !self.switching_allowed()?
+            || !self.switching_allowed().await?
         {
             return Ok(Attempt::WITHHELD);
         }
@@ -292,7 +292,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 None => reason.to_owned(),
             }));
         }
-        self.commit()?;
+        self.commit().await?;
         let payload = payloads::toggle(TOGGLE_CHANNEL, on);
         Ok(
             match self.actuator.meross_toggle(device_uuid, payload).await {
@@ -305,20 +305,20 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         )
     }
 
-    fn note_outcome(&mut self, device: &Device, outcome: Outcome) {
+    async fn note_outcome(&mut self, device: &Device, outcome: Outcome) {
         if outcome == Outcome::Suppressed {
             return;
         }
         let failed = outcome == Outcome::Failed;
         let before = self.state.command_failures.insert(device.id, failed);
         if let Some(notice) = rules::command_failure_notice(device, before, failed) {
-            self.store.record_notice(&notice);
+            self.store.record_notice(&notice).await;
             self.report.notices.push(notice);
         }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn record(
+    async fn record(
         &mut self,
         zone: &Zone,
         device: &Device,
@@ -328,19 +328,21 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         error: Option<String>,
         reason: &str,
     ) {
-        self.store.record_command(Command {
-            sent_at: self.now,
-            source: self.source.to_owned(),
-            zone_id: zone.id,
-            zone_name: zone.name.clone(),
-            device_id: device.id,
-            device_name: device.name.clone(),
-            command,
-            payload,
-            outcome,
-            error: error.filter(|_| outcome == Outcome::Failed),
-            reason: reason.to_owned(),
-        });
+        self.store
+            .record_command(Command {
+                sent_at: self.now,
+                source: self.source.to_owned(),
+                zone_id: zone.id,
+                zone_name: zone.name.clone(),
+                device_id: device.id,
+                device_name: device.name.clone(),
+                command,
+                payload,
+                outcome,
+                error: error.filter(|_| outcome == Outcome::Failed),
+                reason: reason.to_owned(),
+            })
+            .await;
     }
 
     fn invalidate(&mut self, device_id: i64) {
@@ -350,7 +352,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
 
     async fn primary_state(&mut self, zones: &[Zone]) -> Step<S> {
         let prefix = self.config.prefix.clone();
-        let armed = self.switching_allowed()?;
+        let armed = self.switching_allowed().await?;
         // Availability first: whatever comes next is current.
         if self
             .announce(topics::availability_topic(&prefix)?, "online".to_owned())
@@ -375,8 +377,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         {
             self.report.sent += 1;
         }
-        if Self::db(self.store.settings())?.is_some() {
-            let outdoor = number_text(Self::db(self.store.outdoor_temperature(self.now))?);
+        if Self::db(self.store.settings().await)?.is_some() {
+            let outdoor = number_text(Self::db(self.store.outdoor_temperature(self.now).await)?);
             // An empty payload would delete the retained message.
             if !outdoor.is_empty()
                 && self
@@ -386,7 +388,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 self.report.sent += 1;
             }
         }
-        let modes = Self::db(self.store.modes())?;
+        let modes = Self::db(self.store.modes().await)?;
         for zone in zones {
             self.register(zone, &modes, &prefix).await?;
         }
@@ -418,7 +420,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
 
     /// The only reason to deregister: the zone does not exist any more.
     async fn deregister(&mut self, zones: &[Zone], modes: &[store::Mode], prefix: &str) -> Step<S> {
-        let mut gone = Self::db(self.store.deleted_zones())?;
+        let mut gone = Self::db(self.store.deleted_zones().await)?;
         gone.extend(self.state.registered.keys());
         for zone in zones {
             gone.remove(&zone.id);
@@ -456,7 +458,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
     async fn zone_state(&mut self, zone: &Zone, modes: &[store::Mode]) -> Step<S> {
         let prefix = self.config.prefix.clone();
         let topic = topics::state_topics(zone.id, &prefix)?;
-        let view = Self::db(self.store.zone_view(zone.id, self.now))?;
+        let view = Self::db(self.store.zone_view(zone.id, self.now).await)?;
         let mut values = vec![
             (topic.current_temperature, number_text(view.temperature_c)),
             (topic.setpoint, view.setpoint_c.to_string()),
@@ -505,9 +507,9 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
 
     /// Changed display values; never switching.
     async fn controller_channels(&mut self) -> Step<S> {
-        let channels = Self::db(self.store.write_channels(self.now))?;
+        let channels = Self::db(self.store.write_channels(self.now).await)?;
         for channel in &channels {
-            let Some(device) = Self::db(self.store.device(channel.device_id))? else {
+            let Some(device) = Self::db(self.store.device(channel.device_id).await)? else {
                 continue;
             };
             if let Some(why) =
@@ -541,7 +543,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 switches: false,
                 retained: false,
             };
-            self.commit()?;
+            self.commit().await?;
             if self.actuator.publish(Link::Devices, publication).await? {
                 self.state
                     .controller_values
@@ -556,13 +558,15 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         let mut inputs = None;
         let mut stale_state_seconds = 0;
         if failure.emergency {
-            let Some(settings) = Self::db(self.store.settings())? else {
+            let Some(settings) = Self::db(self.store.settings().await)? else {
                 return Ok(());
             };
             stale_state_seconds = settings.shadow_interval_seconds.saturating_mul(5).max(300);
-            inputs = Some(Self::db(self.store.emergency_inputs(zone.id, self.now))?);
+            inputs = Some(Self::db(
+                self.store.emergency_inputs(zone.id, self.now).await,
+            )?);
         }
-        for assignment in Self::db(self.store.actuators(zone.id))? {
+        for assignment in Self::db(self.store.actuators(zone.id).await)? {
             let device = assignment.device;
             if assignment.thermostat_mode == ThermostatMode::ReadingOnly {
                 continue;
@@ -571,7 +575,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             if !switch && !device.can("thermostat") {
                 continue;
             }
-            let Some(mut row) = Self::db(self.store.emergency_row(assignment.zone_device_id))?
+            let Some(mut row) =
+                Self::db(self.store.emergency_row(assignment.zone_device_id).await)?
             else {
                 continue;
             };
@@ -587,7 +592,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                         continue;
                     }
                     reset(&mut row, None);
-                    Self::db(self.store.save_emergency_row(&row))?;
+                    Self::db(self.store.save_emergency_row(&row).await)?;
                 }
                 continue;
             };
@@ -602,7 +607,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 self.handover(zone, &device, &mut row, inputs, fresh)
                     .await?;
             }
-            Self::db(self.store.save_emergency_row(&row))?;
+            Self::db(self.store.save_emergency_row(&row).await)?;
         }
         Ok(())
     }
@@ -664,7 +669,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             &plan.reason,
             inputs.profile_version,
         );
-        self.store.record_decision(decision);
+        self.store.record_decision(decision).await;
         if plan.action != Action::Handover {
             if !capable && fresh {
                 self.record(
@@ -675,12 +680,13 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                     Outcome::NoCommand,
                     None,
                     &plan.reason,
-                );
+                )
+                .await;
             }
             return Ok(());
         }
         let payload = payloads::handover(setpoint).dumps();
-        if !self.switching_allowed()? {
+        if !self.switching_allowed().await? {
             // Not counted as attempted: the one real attempt still lies ahead.
             self.record(
                 zone,
@@ -690,7 +696,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 Outcome::Suppressed,
                 None,
                 &plan.reason,
-            );
+            )
+            .await;
             return Ok(());
         }
         row.handover_previous_operating_mode = device
@@ -698,8 +705,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             .and_then(|p| p.last_value_text.clone());
         // Stored and committed before sending: a crash in between counts as attempted.
         row.handover_attempted_at = Some(self.now);
-        Self::db(self.store.save_emergency_row(row))?;
-        self.commit()?;
+        Self::db(self.store.save_emergency_row(row).await)?;
+        self.commit().await?;
 
         let attempt = if payloads::accepted_setpoint(setpoint) {
             let topic = set_topic(&self.config.zigbee_base, device);
@@ -714,7 +721,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             row.last_successful_command_at = Some(self.now);
             self.report.sent += 1;
         }
-        self.note_outcome(device, outcome);
+        self.note_outcome(device, outcome).await;
         self.record(
             zone,
             device,
@@ -723,7 +730,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             outcome,
             attempt.error,
             &plan.reason,
-        );
+        )
+        .await;
         Ok(())
     }
 
@@ -744,7 +752,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             &plan.reason,
             row.profile_version,
         );
-        self.store.record_decision(decision);
+        self.store.record_decision(decision).await;
         let previous = row.handover_previous_operating_mode.clone();
         let (Action::Restore, Some(previous)) = (plan.action, previous) else {
             if plan.restore_attempted_at.is_some() {
@@ -759,12 +767,13 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                     Outcome::NoCommand,
                     None,
                     &plan.reason,
-                );
+                )
+                .await;
             }
             return Ok(());
         };
         let payload = payloads::restore(&previous).dumps();
-        if !self.switching_allowed()? {
+        if !self.switching_allowed().await? {
             self.record(
                 zone,
                 device,
@@ -773,12 +782,13 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 Outcome::Suppressed,
                 None,
                 &plan.reason,
-            );
+            )
+            .await;
             return Ok(());
         }
         row.restore_attempted_at = Some(self.now);
-        Self::db(self.store.save_emergency_row(row))?;
-        self.commit()?;
+        Self::db(self.store.save_emergency_row(row).await)?;
+        self.commit().await?;
         let topic = set_topic(&self.config.zigbee_base, device);
         let attempt = self.command_mqtt(topic, payload.clone()).await?;
         let outcome = attempt.outcome();
@@ -786,7 +796,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         if attempt.executed {
             self.report.sent += 1;
         }
-        self.note_outcome(device, outcome);
+        self.note_outcome(device, outcome).await;
         self.record(
             zone,
             device,
@@ -795,7 +805,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             outcome,
             attempt.error,
             &plan.reason,
-        );
+        )
+        .await;
         Ok(())
     }
 
@@ -812,7 +823,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         let prior = match prior_state {
             Some(_) => None,
             None => rules::entry_prior_hint(
-                Self::db(self.store.last_executed_switch(device.id))?,
+                Self::db(self.store.last_executed_switch(device.id).await)?,
                 self.now,
                 inputs.min_on_seconds,
             ),
@@ -831,7 +842,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         );
         let heating = plan.action == Action::SwitchOn;
         let new = plan.cycle.state.clone();
-        let armed = self.switching_allowed()?;
+        let armed = self.switching_allowed().await?;
         let last = self.state.switch_commands.get(&device.id).copied();
         let mut decision = self.decision(
             zone,
@@ -849,11 +860,11 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         let integration = device.integration.as_str();
         if !rules::WIRED_INTEGRATIONS.contains(&integration) {
             let outcome = unwired(armed);
-            self.note_outcome(device, outcome);
+            self.note_outcome(device, outcome).await;
             decision.phase = row.phase;
             decision.phase_deadline_at = row.phase_deadline_at;
             decision.cycle_source = row.cycle_source;
-            self.store.record_decision(decision);
+            self.store.record_decision(decision).await;
             if last != Some((heating, armed, outcome)) {
                 self.state
                     .switch_commands
@@ -866,7 +877,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                     outcome,
                     Some(not_wired(integration, "Schaltbefehle")),
                     &plan.reason,
-                );
+                )
+                .await;
             }
             return Ok(());
         }
@@ -875,7 +887,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             self.actuator.invalidate_meross();
         }
         let outcome = attempt.outcome();
-        self.note_outcome(device, outcome);
+        self.note_outcome(device, outcome).await;
         if attempt.executed {
             row.phase = Some(new.phase);
             row.phase_deadline_at = Some(new.phase_deadline);
@@ -890,7 +902,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         decision.phase = row.phase;
         decision.phase_deadline_at = row.phase_deadline_at;
         decision.cycle_source = row.cycle_source;
-        self.store.record_decision(decision);
+        self.store.record_decision(decision).await;
         if last != Some((heating, armed, outcome)) {
             self.state
                 .switch_commands
@@ -903,14 +915,15 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 outcome,
                 attempt.error,
                 &plan.reason,
-            );
+            )
+            .await;
         }
         Ok(())
     }
 
     /// On or off for a relay of a wired integration, with the payload for the log.
     async fn relay(&mut self, device: &Device, heating: bool) -> Step<S, (String, Attempt)> {
-        self.commit()?;
+        self.commit().await?;
         Ok(if device.integration == "zigbee2mqtt" {
             let payload = payloads::switch(heating).dumps();
             let topic = set_topic(&self.config.zigbee_base, device);
@@ -926,15 +939,15 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
     }
 
     async fn valves(&mut self, zone: &Zone) -> Step<S> {
-        let armed = self.switching_allowed()?;
-        let actuators = Self::db(self.store.actuators(zone.id))?;
+        let armed = self.switching_allowed().await?;
+        let actuators = Self::db(self.store.actuators(zone.id).await)?;
         if actuators
             .iter()
             .all(|a| a.thermostat_mode == ThermostatMode::Controlled)
         {
             return Ok(());
         }
-        let view = Self::db(self.store.zone_view(zone.id, self.now))?;
+        let view = Self::db(self.store.zone_view(zone.id, self.now).await)?;
         for command in rules::valve_commands(&actuators, &view) {
             let device = command.device;
             let mut values = Vec::new();
@@ -957,7 +970,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 Attempt::WITHHELD
             };
             let outcome = attempt.outcome();
-            self.note_outcome(device, outcome);
+            self.note_outcome(device, outcome).await;
             let entry = (payload.clone(), armed, outcome);
             if self.state.valve_commands.get(&device.id) == Some(&entry) {
                 continue;
@@ -974,30 +987,31 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 outcome,
                 attempt.error,
                 &command.reason,
-            );
+            )
+            .await;
         }
         Ok(())
     }
 
     async fn switches(&mut self, zone: &Zone) -> Step<S> {
-        let armed = self.switching_allowed()?;
-        let view = Self::db(self.store.zone_view(zone.id, self.now))?;
+        let armed = self.switching_allowed().await?;
+        let view = Self::db(self.store.zone_view(zone.id, self.now).await)?;
         let Some((heating, reason)) = view.latest_decision else {
             return Ok(());
         };
-        let actuators = Self::db(self.store.actuators(zone.id))?;
+        let actuators = Self::db(self.store.actuators(zone.id).await)?;
 
         for device in rules::switch_devices(&actuators) {
-            let probe = Self::db(self.store.probe(zone.id, device.id, self.now))?;
+            let probe = Self::db(self.store.probe(zone.id, device.id, self.now).await)?;
             let output = rules::probe_output(probe.as_ref(), heating, &reason, self.now);
             if let Some(id) = output.returning {
-                Self::db(self.store.save_probe_return(id, self.now, heating))?;
+                Self::db(self.store.save_probe_return(id, self.now, heating).await)?;
             }
             let last = self.state.switch_commands.get(&device.id).copied();
             let integration = device.integration.as_str();
             if !rules::WIRED_INTEGRATIONS.contains(&integration) {
                 let outcome = unwired(armed);
-                self.note_outcome(device, outcome);
+                self.note_outcome(device, outcome).await;
                 if last == Some((output.heating, armed, outcome)) {
                     continue;
                 }
@@ -1012,7 +1026,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                     outcome,
                     Some(not_wired(integration, "Schaltbefehle")),
                     &output.reason,
-                );
+                )
+                .await;
                 continue;
             }
             if last == Some((output.heating, armed, Outcome::Executed)) {
@@ -1021,13 +1036,13 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             let (payload, attempt) = self.relay(device, output.heating).await?;
             let outcome = attempt.outcome();
             if let Some(id) = output.probe_id {
-                Self::db(self.store.save_probe_outcome(id, outcome))?;
+                Self::db(self.store.save_probe_outcome(id, outcome).await)?;
             }
             // Only a refused connection says that the session is stale.
             if integration == "meross" && !attempt.executed && attempt.session_fault {
                 self.actuator.invalidate_meross();
             }
-            self.note_outcome(device, outcome);
+            self.note_outcome(device, outcome).await;
             if last == Some((output.heating, armed, outcome)) {
                 continue;
             }
@@ -1045,7 +1060,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 outcome,
                 attempt.error,
                 &output.reason,
-            );
+            )
+            .await;
         }
 
         for (device, has_system_mode) in rules::thermostat_devices(&actuators) {
@@ -1053,7 +1069,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             let integration = device.integration.as_str();
             if integration != "zigbee2mqtt" {
                 let outcome = unwired(armed);
-                self.note_outcome(device, outcome);
+                self.note_outcome(device, outcome).await;
                 if last == Some((heating, armed, outcome)) {
                     continue;
                 }
@@ -1068,14 +1084,15 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                     outcome,
                     Some(not_wired(integration, "Thermostatbefehle")),
                     &reason,
-                );
+                )
+                .await;
                 continue;
             }
             if last == Some((heating, armed, Outcome::Executed)) {
                 continue;
             }
             let payload = payloads::thermostat(heating, view.setpoint_c, has_system_mode).dumps();
-            self.commit()?;
+            self.commit().await?;
             // Out of range is withheld, not failed, as in Python.
             let attempt = if heating && !payloads::accepted_setpoint(view.setpoint_c) {
                 Attempt::WITHHELD
@@ -1084,7 +1101,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 self.command_mqtt(topic, payload.clone()).await?
             };
             let outcome = attempt.outcome();
-            self.note_outcome(device, outcome);
+            self.note_outcome(device, outcome).await;
             if last == Some((heating, armed, outcome)) {
                 continue;
             }
@@ -1102,7 +1119,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
                 outcome,
                 attempt.error,
                 &reason,
-            );
+            )
+            .await;
         }
         Ok(())
     }
@@ -1110,14 +1128,14 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
     async fn matter_config(&mut self) -> bool {
         let prefix = self.config.prefix.trim_matches('/');
         let topic = format!("{prefix}/matter/config");
-        if self.store.commit().is_err() {
+        if self.store.commit().await.is_err() {
             return false;
         }
-        let Ok(payload) = self.store.matter_config() else {
+        let Ok(payload) = self.store.matter_config().await else {
             return false;
         };
         // Asked in a transaction after reading: a takeover in between is seen.
-        if self.store.commit().is_err() || !matches!(self.store.is_leader(), Ok(true)) {
+        if self.store.commit().await.is_err() || !matches!(self.store.is_leader().await, Ok(true)) {
             return false;
         }
         let publication = Publication {
@@ -1133,7 +1151,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
     }
 
     async fn all(&mut self) -> Step<S> {
-        let zones = Self::db(self.store.zones())?;
+        let zones = Self::db(self.store.zones().await)?;
         let primary = self.actuator.has_primary();
         if primary && let Err(error) = self.primary_state(&zones).await {
             // With the devices elsewhere, a broken Home Assistant broker must not stop
@@ -1150,14 +1168,14 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         ) && generation != self.state.external_generation
         {
             // What was sent before the broker restarted proves nothing any more.
-            for device in Self::db(self.store.external_devices(&prefix))? {
+            for device in Self::db(self.store.external_devices(&prefix).await)? {
                 self.invalidate(device);
             }
             self.state.external_generation = generation;
         }
         self.controller_channels().await?;
 
-        let failures = Self::db(self.store.failure_states())?;
+        let failures = Self::db(self.store.failure_states().await)?;
         for zone in &zones {
             if let Some(failure) = failures.get(&zone.id) {
                 self.emergency(zone, *failure).await?;
@@ -1310,7 +1328,7 @@ pub async fn send_zone_state<S: Store, A: Actuator>(
     zone: &Zone,
     now: Timestamp,
 ) -> Result<usize, CycleError<S::Error>> {
-    let modes = store.modes().map_err(CycleError::Store)?;
+    let modes = store.modes().await.map_err(CycleError::Store)?;
     let mut state = PublicationState::default();
     let mut run = Run {
         store,
@@ -1335,7 +1353,7 @@ pub async fn send_display_values_on_report<S: Store, A: Actuator>(
     device_id: i64,
     now: Timestamp,
 ) -> Result<usize, CycleError<S::Error>> {
-    let Some(device) = store.device(device_id).map_err(CycleError::Store)? else {
+    let Some(device) = store.device(device_id).await.map_err(CycleError::Store)? else {
         return Ok(0);
     };
     if !channels::may_be_written(&device)
@@ -1346,7 +1364,7 @@ pub async fn send_display_values_on_report<S: Store, A: Actuator>(
     {
         return Ok(0);
     }
-    let all = store.write_channels(now).map_err(CycleError::Store)?;
+    let all = store.write_channels(now).await.map_err(CycleError::Store)?;
     let mut display: Vec<_> = all
         .iter()
         .filter(|c| {
@@ -1385,7 +1403,7 @@ pub async fn send_display_values_on_report<S: Store, A: Actuator>(
         switches: false,
         retained: false,
     };
-    store.commit().map_err(CycleError::Store)?;
+    store.commit().await.map_err(CycleError::Store)?;
     if !actuator.publish(Link::Devices, publication).await? {
         return Ok(0);
     }

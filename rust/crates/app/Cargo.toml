@@ -1,0 +1,19 @@
+[package]
+name = "thermoctl-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thermoctl-control.workspace = true
+thermoctl-db.workspace = true
+thermoctl-devices.workspace = true
+thermoctl-types.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+
+[lints]
+workspace = true

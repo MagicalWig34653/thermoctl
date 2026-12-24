@@ -2,14 +2,27 @@
 //! number of decimal places is part of the rules.
 
 use serde::{Deserialize, Deserializer};
-use thermoctl_types::Decimal;
+use std::sync::atomic::{AtomicBool, Ordering};
+use thermoctl_types::{Decimal, Rounding};
 
 /// Decimals from outside must stay below this. No column holds more, and the arithmetic of the
 /// rules cannot overflow.
 pub const LIMIT: Decimal = Decimal::new(1, 9);
 
-/// Python hands the database a float and reads it back with the decimal places of the column.
+static EXACT_COLUMNS: AtomicBool = AtomicBool::new(false);
+
+/// MariaDB keeps decimals exact and rounds ties away from zero; SQLite (the default here) stores
+/// a float. Set once before the first step: one process talks to one database.
+pub fn use_exact_columns(exact: bool) {
+    EXACT_COLUMNS.store(exact, Ordering::Relaxed);
+}
+
+/// Python hands SQLite a float and reads it back with the decimal places of the column.
 pub fn stored(value: Decimal, places: usize) -> Decimal {
+    if EXACT_COLUMNS.load(Ordering::Relaxed) {
+        let places = u32::try_from(places).unwrap_or(u32::MAX);
+        return value.quantize(places, Rounding::HalfUp).unwrap_or(value);
+    }
     stored_float(value.to_string().parse().unwrap_or(0.0), places).unwrap_or(value)
 }
 
