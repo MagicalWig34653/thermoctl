@@ -560,8 +560,12 @@ async fn execute_action(
                 log!(Info, BUTTON_LOGGER, "Tastendruck in gesperrter Zone verworfen",
                     "geraet" => device.display_name, "zone_id" => zone_id, "grund" => why);
             }
+            // A value the setpoint may not take. The message's readings must survive it too.
+            Err(Rejected::Invalid(why)) => {
+                log!(Info, BUTTON_LOGGER, "Tastendruck mit unzulässigem Sollwert verworfen",
+                    "geraet" => device.display_name, "zone_id" => zone_id, "grund" => why);
+            }
             // As in Python, anything else takes the whole message with it.
-            Err(Rejected::Invalid(why)) => return Err(AppError::data(why)),
             Err(Rejected::Failed(error)) => return Err(error),
         }
     }

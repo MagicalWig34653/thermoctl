@@ -29,8 +29,10 @@ from sqlalchemy.orm import Session
 
 from thermoctl.db.models.device import Device, DeviceProperty, DevicePropertyValue, ZoneDevice
 from thermoctl.db.models.lookup import DeviceCapability, DeviceRole
+from thermoctl.db.models.sensor_failure import ZoneSensorFailureState
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.emergency_operation import STAGE_ERSATZQUELLE
 from thermoctl.domain.schedule import frost_protection_temperature, resolved_setpoint
 from thermoctl.domain.thermostat_mode import (
     MODE_READING_ONLY,
@@ -160,6 +162,11 @@ def valve_commands(session: Session, zone: Zone, now: datetime) -> list[ValveCom
     the heating" would quietly stop applying to exactly these zones: thermoctl no
     longer switches them, so the only way it can still act is through the number it
     writes. The valve keeps regulating -- towards a temperature it will not reach.
+
+    **While the zone regulates on its replacement source the valve gets no room
+    temperature**, not even once the wall probe is back and being checked: writing one
+    makes the valve's own reading an echo (`domain/temperature_source_health.py`), so
+    thermoctl itself would take the replacement away and start emergency operation.
     """
     actuator = session.scalar(select(DeviceRole).where(DeviceRole.code == "actuator"))
     thermostat = session.scalar(
@@ -177,7 +184,9 @@ def valve_commands(session: Session, zone: Zone, now: datetime) -> list[ValveCom
         resolved = resolved_setpoint(session, zone, now)
         setpoint, reason = resolved.temperature_c, resolved.reason
 
-    measured = None if state is None else state.temperature_c
+    failure = session.get(ZoneSensorFailureState, zone.id)
+    on_replacement = failure is not None and failure.stage == STAGE_ERSATZQUELLE
+    measured = None if state is None or on_replacement else state.temperature_c
 
     commands: list[ValveCommand] = []
     for device, mode in session.execute(

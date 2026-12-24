@@ -24,6 +24,10 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **Notbetrieb, wenn auch der Ersatzfühler ausfällt:** Fiel der Ersatzfühler aus, während der wiedergekehrte Raumfühler
   noch geprüft wurde, blieb die Heizung bis zum Ende der Prüfung aus. Jetzt läuft sie in dieser Zeit in den festen
   Ein- und Aus-Zeiten des Notbetriebs (beginnend mit der Aus-Zeit), Thermostate bekommen den Notsollwert.
+- **Ventile bei Fühlerausfall:** Solange ein Raum nach der Messung seines Thermostats regelt, schickt thermoctl diesem
+  keine Raumtemperatur mehr. Sonst galt die Messung kurz darauf als unbrauchbar.
+- **Tasten:** Führt ein Tastendruck auf einen unzulässigen Sollwert, gehen die Messwerte derselben Nachricht nicht mehr
+  verloren.
 - **Meross-Fehlermeldung nennt den Ort:** Bei einem Fehler sagt die Meross-Kachel, dass du die Kontoangaben im
   Abschnitt „Meross-Konto“ unter den Verbindungen änderst; vorher stand dort nur „hier“.
 - **Rechte-Überschrift „Geräte“:** Zustimmungsseite und Rechteverwaltung zeigten „Geraete“.

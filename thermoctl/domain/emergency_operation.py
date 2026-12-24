@@ -38,7 +38,7 @@ usability (computed upstream by `domain/temperature_source_health.py`) already
 encodes the sensor timeout; this module adds no second one (plan 5b: "ohne
 Zusatzwartezeit").
 
-## Episodes and the two once-per-episode signals
+## Episodes and their two signals
 
 An episode begins on the *first* transition away from `NORMAL` (whichever
 stage it lands in) and ends only when the zone reaches `NORMAL` again --
@@ -59,12 +59,13 @@ later task (Auftrag 7/8) must not send the "all clear" notification text for
 this particular `episode_ended`, only close the episode record.
 
 `handover_due` is the "Thermostat-Übergabe fällig" signal from plan 1.4 Rang 3:
-it fires exactly once per episode, on the cycle an emergency stage
-(`EMERGENCY_STAGES`, normally `NOTBETRIEB`) is *first* reached -- never again for
-the rest of that episode, including every later fallback out of
-`RUECKKEHRPRUEFUNG` back into `NOTBETRIEB` and including a restart across process
-cycles (the flag is part of the persisted state, not recomputed from "are we in
-NOTBETRIEB right now").
+it fires exactly once per stretch of emergency operation, on the cycle an
+emergency stage (`EMERGENCY_STAGES`, normally `NOTBETRIEB`) is reached -- not
+again for a fallback out of `RUECKKEHRPRUEFUNG` into `NOTBETRIEB`, and not after
+a restart of the process (the flag is part of the persisted state, not
+recomputed from "are we in NOTBETRIEB right now"). Leaving for `ERSATZQUELLE`
+ends the stretch: the thermostats are restored there, so if the same episode
+falls back into emergency operation later, a new handover is due.
 
 `pi_neutralized` (Rang 9) needs no state at all -- it is simply "the new stage
 is not NORMAL".

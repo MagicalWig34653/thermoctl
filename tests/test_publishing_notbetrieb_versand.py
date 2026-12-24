@@ -2087,3 +2087,83 @@ async def test_matter_failure_follows_room_state_and_both_actuator_paths(
     assert _relais_topic(relay) in client.switched
     assert any(t.endswith("/weiterheizen-ventil/set") for t in client.switched)
     assert any(getattr(record, "topic", None) == topic for record in caplog.records)
+
+
+@pytest.mark.anyio
+async def test_the_returning_wall_probe_does_not_turn_the_replacement_into_an_echo(
+    session: Session,
+) -> None:
+    """While the wall probe is being checked, thermoctl must not write its value to the
+    valve it regulates on: that write alone would make the valve's reading an echo and
+    start an emergency operation nobody needs. Afterwards the valve gets it again."""
+    from tests.helpers import sensor_status_of
+    from thermoctl.db.models.measurement import Measurement
+    from thermoctl.db.models.state import ZoneState
+
+    zone, _, trv = _setup_recoverable_zone_with_trv(
+        session, "nb-echo", previous_operating_mode="pause"
+    )
+    session.add(
+        DeviceProperty(
+            device_id=trv.id,
+            name="remote_temperature",
+            value_type="numeric",
+            min_value=Decimal("0"),
+            max_value=Decimal("35"),
+            is_readable=True,
+            is_writable=True,
+        )
+    )
+    state_row = ZoneState(
+        zone_id=zone.id,
+        temperature_c=Decimal("19.0"),
+        measured_at=NOW - timedelta(minutes=40),
+        sensor_status_id=sensor_status_of(session, "veraltet").id,
+        updated_at=NOW,
+    )
+    session.add(state_row)
+    session.flush()
+    client = _FakeClient()
+    pub_state = PublicationState()
+
+    async def cycle_at(now: datetime, *, wall: bool) -> str:
+        session.add(
+            Measurement(
+                device_id=trv.id,
+                capability_id=capability(session, "temperature").id,
+                value_numeric=Decimal("20.0"),
+                measured_at=now,
+                received_at=now,
+            )
+        )
+        if wall:
+            state_row.temperature_c = Decimal("19.5")
+            state_row.measured_at = now
+            state_row.sensor_status_id = sensor_status_of(session, "ok").id
+        session.flush()
+        shadow_run.cycle(session, now)
+        session.commit()
+        await publishing.cycle(session, client, pub_state, "thermoctl", now)
+        session.commit()
+        row = session.get(ZoneSensorFailureState, zone.id)
+        assert row is not None
+        return row.stage
+
+    def sent() -> list[dict[str, object]]:
+        return [json.loads(p) for t, p in client.messages if t == _trv_topic(trv)]
+
+    # On from the start: the emergency stage confirms the replacement first.
+    stages = [await cycle_at(NOW + timedelta(seconds=30 * i), wall=False) for i in range(5)]
+    assert stages[-1] == emergency_operation.STAGE_ERSATZQUELLE
+    client.messages.clear()
+
+    back = NOW + timedelta(seconds=150)
+    stages = [await cycle_at(back + timedelta(seconds=20 * i), wall=True) for i in range(5)]
+
+    assert stages[0] == stages[1] == emergency_operation.STAGE_ERSATZQUELLE
+    assert stages[-1] == emergency_operation.STAGE_NORMAL
+    assert set(stages) == {
+        emergency_operation.STAGE_ERSATZQUELLE,
+        emergency_operation.STAGE_NORMAL,
+    }
+    assert sent() == [{"occupied_heating_setpoint": 21.0, "remote_temperature": 19.5}]

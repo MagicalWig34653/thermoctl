@@ -21,6 +21,16 @@ Zeitabständen“): Die Zone wechselt von `ersatzquelle` direkt nach `rueckkehrp
 Thermostate wird einmal fällig. Ist die Prüfung im selben Zyklus fertig, geht es direkt in den Normalbetrieb.
 Grund: In der Stufe `ersatzquelle` ohne Ersatzwert griff kein Takt, die Heizung stand still. Über `notbetrieb` finge
 die Prüfung von vorn an, obwohl der Wandfühler durchgehend misst. Der Takt beginnt weiter mit der Aus-Phase.
+Folge für den Versand: Solange die Zone auf der Ersatzquelle regelt, schickt thermoctl selbstregelnden Ventilen keine
+Raumtemperatur (`valve_commands()`, Rust `publish/mod.rs`), nur den Sollwert. Sonst machte der eigene Schreibbefehl die
+Messung des Ventils zum Echo, und die Rückkehr des Wandfühlers löste selbst einen Notbetrieb aus.
+Die Übergabe gilt je zusammenhängendem Notbetrieb: Wechselt die Zone zwischendurch auf die Ersatzquelle, werden die
+Thermostate zurückgestellt, und ein späterer Rückfall in derselben Episode übergibt erneut (war schon so).
+
+## 2026-12-24 · Taste mit unzulässigem Sollwert: Druck verwerfen, Messwerte behalten (Karte F4821F93)
+
+Entscheidung: Führt ein Tastendruck auf einen unzulässigen Wert (0 °C beim Frostschutz, außerhalb −20 bis 35 °C), wird
+nur der Druck verworfen und protokolliert. Grund: Der Fehler riss bisher die Messwerte derselben Nachricht mit.
 
 ## 2026-12-24 · Wasserzähler: Rechenregeln, die das Konzept offen ließ (Karte F60B82DD)
 

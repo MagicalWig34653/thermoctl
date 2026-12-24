@@ -938,7 +938,10 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         })
     }
 
-    async fn valves(&mut self, zone: &Zone) -> Step<S> {
+    /// While the zone regulates on its replacement source the valves get no room temperature:
+    /// writing one makes the valve's own reading an echo, and thermoctl itself would take the
+    /// replacement away.
+    async fn valves(&mut self, zone: &Zone, on_replacement: bool) -> Step<S> {
         let armed = self.switching_allowed().await?;
         let actuators = Self::db(self.store.actuators(zone.id).await)?;
         if actuators
@@ -947,7 +950,10 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         {
             return Ok(());
         }
-        let view = Self::db(self.store.zone_view(zone.id, self.now).await)?;
+        let mut view = Self::db(self.store.zone_view(zone.id, self.now).await)?;
+        if on_replacement {
+            view.temperature_c = None;
+        }
         for command in rules::valve_commands(&actuators, &view) {
             let device = command.device;
             let mut values = Vec::new();
@@ -1187,7 +1193,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             .filter(|z| !failures.get(&z.id).is_some_and(|f| f.emergency))
             .collect();
         for zone in &ordinary {
-            self.valves(zone).await?;
+            let on_replacement = failures.get(&zone.id).is_some_and(|f| f.on_replacement);
+            self.valves(zone, on_replacement).await?;
         }
         for zone in &ordinary {
             self.switches(zone).await?;

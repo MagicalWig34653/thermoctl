@@ -135,6 +135,8 @@ pub struct FailureState {
     pub episode_id: Option<i64>,
     /// Stage `notbetrieb` or `rueckkehrpruefung`.
     pub emergency: bool,
+    /// Stage `ersatzquelle`: the zone regulates on a thermostat's own reading.
+    pub on_replacement: bool,
 }
 
 #[derive(Debug, Clone)]

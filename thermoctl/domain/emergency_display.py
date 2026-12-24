@@ -112,11 +112,11 @@ def zone_banner(
             stage=stage,
             headline=(
                 f"Fühler wieder da, wird geprüft "
-                f"({recovery_sample_count} von {samples} Messwerten)"
+                f"({min(recovery_sample_count, samples)} von {samples} Messwerten)"
             ),
             detail=(
-                f"{subject} liefert wieder Werte. Sobald sich das eine Weile "
-                "bestätigt, übernimmt die normale Regelung wieder."
+                f"{subject} liefert wieder Werte. Bis sich das eine Weile bestätigt, "
+                "heizt der Raum im Notbetrieb weiter. Danach übernimmt die normale Regelung."
             ),
         )
     # STAGE_NOTBETRIEB

@@ -314,6 +314,7 @@ impl Store for Memory {
                     FailureState {
                         episode_id: get(&v["episode_id"]),
                         emergency: get(&v["emergency"]),
+                        on_replacement: get(&v["on_replacement"]),
                     },
                 )
             })

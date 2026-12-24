@@ -89,6 +89,7 @@ CLOCKED = {("audit_event", "occurred_at"), ("zone", "updated_at"), ("zone", "cre
            ("zone_override", "created_at"), ("vacation", "created_at")}
 # Lines of the Rust process that show a path was taken.
 EVENTS = ("Tastendruck ausgeführt", "Tastendruck in gesperrter Zone verworfen",
+          "Tastendruck mit unzulässigem Sollwert verworfen",
           "Zigbee-Gerät umbenannt", "Befristeter Sollwert gesetzt", "Nächste Schaltung vorgezogen",
           "Wert aus Bediengeraetekanal abgewiesen", "Befehl abgelehnt", "Aktor geschaltet",
           "Selbstregelndes Ventil gestellt")
@@ -330,7 +331,7 @@ class World:
                     session.add(ControllerBinding(
                         device_id=device_id, action_code=action,
                         command_id=rng.choice(commands),
-                        step_k=rng.choice([None, Decimal("0.5"), Decimal("2.0")])))
+                        step_k=rng.choice([None, Decimal("0.5"), Decimal("2.0"), Decimal("40.0")])))
             for name, kind in (("dial", "zone_setpoint"), ("mode_wish", "operating_mode")):
                 if rng.random() < 0.6:
                     session.add(ControllerChannel(

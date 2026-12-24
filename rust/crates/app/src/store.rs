@@ -845,6 +845,7 @@ impl Store for DbStore<'_> {
                     port::FailureState {
                         episode_id: row.episode_id,
                         emergency: matches!(row.stage.as_str(), "notbetrieb" | "rueckkehrpruefung"),
+                        on_replacement: row.stage == "ersatzquelle",
                     },
                 )
             })
