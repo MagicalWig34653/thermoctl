@@ -491,10 +491,15 @@ def main():
             return
         broker, process = start()
         until(lambda: broker.moving(), 10, "switching")
-        relay.delay = 0.05
+        # A lead long enough for a cycle of slow round trips; one that runs out is refused.
+        with engine.begin() as connection:
+            connection.exec_driver_sql("UPDATE setting SET cluster_takeover_cycles=600")
+        time.sleep(2)
+        relay.delay = 0.01
         since = time.monotonic()
         try:
-            until(lambda: len(broker.moving(since)) >= 2, 60, "switching with a slow server")
+            warm(engine)
+            until(lambda: switched_off(broker, since), 60, "switching with a slow server")
             answered = time.monotonic()
             health(process.health_port)
             check(time.monotonic() - answered < 1, "the health port stalls")
