@@ -357,6 +357,8 @@ class Process:
             return self.process.wait(timeout=15)
         except subprocess.TimeoutExpired:
             self.process.kill()
+            # The next scenario empties the database: the lock must be gone by then.
+            self.process.wait()
             return None
 
 
@@ -527,8 +529,7 @@ def main():
 
     def command_collisions():
         if not relay:
-            print("    skipped: needs --url")
-            return
+            return "needs --url"
         broker, process = start()
         until(lambda: "a" in broker.subscribed, 10, "subscribed")
         topic = f"thermoctl/zones/{scalar(engine, 'SELECT id FROM zone')}/command/operating_mode"
@@ -814,8 +815,7 @@ def main():
 
     def slow_database():
         if not relay:
-            print("    skipped: needs --url")
-            return
+            return "needs --url"
         broker, process = start()
         until(lambda: broker.moving(), 10, "switching")
         # A lead long enough for a cycle of slow round trips; one that runs out is refused.
@@ -848,8 +848,9 @@ def main():
         if arguments.only and scenario.__name__ not in arguments.only.split(","):
             continue
         try:
-            scenario()
-            print(f"ok   {scenario.__name__}", flush=True)
+            skipped = scenario()
+            name = scenario.__name__
+            print(f"skip {name}: {skipped}" if skipped else f"ok   {name}", flush=True)
         except AssertionError as error:
             failures += 1
             print(f"FAIL {scenario.__name__}: {str(error)[:600]}", flush=True)
