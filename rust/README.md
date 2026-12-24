@@ -109,6 +109,9 @@ DEVICES_CASES=/tmp/meross.json cargo test -p thermoctl-devices --test meross_dif
 `thermoctl-control [--shadow]` reads the same environment variables as the Python service and runs ingest, the control
 cycle, publication and the loopback health port. It has no web interface, REST or MCP. `--shadow` computes every
 interval, opens no broker connection, takes no lead and writes nothing.
+It still runs each cycle in a transaction that it rolls back: for the length of one cycle it holds the locks of those
+writes (on SQLite the only write lock), and on MariaDB the rolled back inserts use up row numbers. Run it on a copy of
+the database, not beside a service that is in charge of a heating system.
 
 `python crates/app/tests/cases/process.py --rust target/debug/thermoctl-control [--url ...]` runs the program against
 a scripted broker. Put `TMPDIR` on a fast disk: on a loaded one a cycle can outlast the short test lead.
@@ -128,7 +131,8 @@ PYTHONPATH=.. python crates/app/tests/cases/cycle.py --rust target/debug/example
 PYTHONPATH=.. python crates/app/tests/cases/upkeep.py --rust target/debug/examples/upkeep_once [--url ...]
 ```
 
-CI runs none of these scripts yet.
+CI runs `process.py`, `bolts.py` and `handover.py` on SQLite (job `differential`); the other scripts and every MariaDB
+run are by hand.
 
 Difference to Python: a device number too large for a decimal (SQLite only; MariaDB refuses it) reads as no value.
 Python shows it as it came, and fails when it has to average it with a second sensor.
