@@ -104,12 +104,14 @@ DEVICES_CASES=/tmp/publishing.json cargo test -p thermoctl-devices --test publis
 DEVICES_CASES=/tmp/meross.json cargo test -p thermoctl-devices --test meross_differential -- --include-ignored
 ```
 
-## Control process (`crates/app`, unfinished)
+## Control process (`crates/app`)
 
-Library only so far: there is no program to start. It loads configuration and state anew in every cycle (the database
-is the only memory), runs the core and the publisher in the cycle's transaction, takes in device messages and outside
-commands, and does the daily clean-up, the Meross reconciliation and the delivery record. Still missing: the process
-itself (start order, lead, shutdown, task restarts, `--shadow`) and the health endpoint.
+`thermoctl-control [--shadow]` reads the same environment variables as the Python service and runs ingest, the control
+cycle, publication and the loopback health port. It has no web interface, REST or MCP. `--shadow` computes every
+interval, opens no broker connection, takes no lead and writes nothing.
+
+`python crates/app/tests/cases/process.py --rust target/debug/thermoctl-control [--url ...]` runs the program against
+a scripted broker. Put `TMPDIR` on a fast disk: on a loaded one a cycle can outlast the short test lead.
 
 The comparisons run Python and Rust on two copies of one database, with a Python environment that has the project
 installed. Without `--url` they use SQLite; with it, two MariaDB databases named after the last path segment.

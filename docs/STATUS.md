@@ -10,7 +10,8 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
   REST/MCP, Oberfläche und Prozess (Stufe 3) sowie Fleet-Server, Agent und Watchdog in thermoctl-fleet.
   Stufen 5 und 6 sind gesperrt. Aus Stufe 3 sind die Geräteadapter portiert (`rust/crates/devices`: MQTT, Senden, Meross, Sonnenprognose, Webhook),
   nur gegen Aufzeichnungen und Attrappen auf localhost geprüft. Der Prozess (`rust/crates/app`) hat Laden, Ablegen,
-  Nachrichteneingang und Aufräumen, gegen Python auf beiden Datenbanken verglichen, aber noch kein Hauptprogramm.
+  Nachrichteneingang und Aufräumen, gegen Python auf beiden Datenbanken verglichen. Das Hauptprogramm ist
+  neu und nur gegen einen nachgestellten Broker mit SQLite geprüft; Python bleibt im Betrieb.
   Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
   SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic.
