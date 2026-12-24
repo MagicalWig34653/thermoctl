@@ -10,7 +10,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
-# ci.yml: eine Gruppe je PR, außerhalb eines PR je Lauf (main-Commits behalten ihr Ergebnis).
+PR_WORKFLOWS = ("ci.yml", "rust.yml")
+# PR_WORKFLOWS: eine Gruppe je PR, außerhalb eines PR je Lauf (main-Commits behalten ihr Ergebnis).
 GRUPPE_PR = "${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}"
 # docker.yml läuft nur auf main und Tags: ein neuerer main-Bau ersetzt den älteren.
 GRUPPE_REF = "${{ github.workflow }}-${{ github.ref }}"
@@ -39,7 +40,7 @@ def test_workflow_hat_concurrency(pfad: Path) -> None:
         assert concurrency["cancel-in-progress"] is False
         assert "head_branch" in concurrency["group"] and "inputs.tag" in concurrency["group"]
         return
-    assert concurrency["group"] == (GRUPPE_PR if pfad.name == "ci.yml" else GRUPPE_REF)
+    assert concurrency["group"] == (GRUPPE_PR if pfad.name in PR_WORKFLOWS else GRUPPE_REF)
     assert concurrency["cancel-in-progress"] is True
 
 
@@ -51,13 +52,18 @@ def test_kein_zeitplan_und_kein_macos(pfad: Path) -> None:
         assert "macos" not in str(job.get("runs-on", "")), f"{pfad.name}:{name}"
 
 
-def test_ci_laeuft_nicht_doppelt_und_nicht_fuer_entwuerfe() -> None:
-    daten = _laden(ROOT / ".github/workflows/ci.yml")
+def test_every_workflow_with_a_pr_trigger_is_listed() -> None:
+    assert {p.name for p in WORKFLOWS if "pull_request" in _laden(p)["on"]} == set(PR_WORKFLOWS)
+
+
+@pytest.mark.parametrize("name", PR_WORKFLOWS)
+def test_ci_laeuft_nicht_doppelt_und_nicht_fuer_entwuerfe(name: str) -> None:
+    daten = _laden(ROOT / ".github/workflows" / name)
     # Push nur auf main; Zweige laufen über ihren Pull Request, nicht zweimal.
     assert daten["on"]["push"]["branches"] == ["main"]
     assert "ready_for_review" in daten["on"]["pull_request"]["types"]
-    for name, job in daten["jobs"].items():
-        assert job.get("if") == "github.event.pull_request.draft != true", name
+    for job_name, job in daten["jobs"].items():
+        assert job.get("if") == "github.event.pull_request.draft != true", job_name
 
 
 # A release whose build was stopped has a tag but no image; nobody can be running it.

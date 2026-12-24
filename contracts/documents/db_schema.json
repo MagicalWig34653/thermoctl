@@ -1,0 +1,7853 @@
+{
+  "alembic_head": "d3a9f1c7b5e2",
+  "tables": {
+    "absence": {
+      "checks": [
+        {
+          "name": "ck_absence_abwesenheit_ende_nach_beginn",
+          "sqltext": "ends_at > starts_at"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "starts_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "ends_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "setback_temperature_c",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(4, 1)"
+        },
+        {
+          "default": null,
+          "name": "cancelled_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "created_by_user_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "created_by_token_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "source_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "created_by_token_id"
+          ],
+          "name": "fk_absence_created_by_token_id_api_token",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "api_token"
+        },
+        {
+          "constrained_columns": [
+            "created_by_user_id"
+          ],
+          "name": "fk_absence_created_by_user_id_user",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        },
+        {
+          "constrained_columns": [
+            "source_id"
+          ],
+          "name": "fk_absence_source_id_actor_source",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "actor_source"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_absence"
+      },
+      "unique": []
+    },
+    "access_group": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "description",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "is_builtin",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "'admin'",
+          "name": "ui_profile",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_access_group"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "name"
+          ],
+          "name": "uq_access_group_name"
+        }
+      ]
+    },
+    "actor_source": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_actor_source"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_actor_source_code"
+        }
+      ]
+    },
+    "actuator_decision": {
+      "checks": [
+        {
+          "name": "ck_actuator_decision_action",
+          "sqltext": "action IN ('normal', 'no_write', 'switch_on', 'switch_off', 'handover', 'restore')"
+        },
+        {
+          "name": "ck_actuator_decision_cycle_source",
+          "sqltext": "cycle_source IN ('kennlinie', 'festtakt')"
+        },
+        {
+          "name": "ck_actuator_decision_phase",
+          "sqltext": "phase IN ('ein', 'aus')"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "episode_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_device_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "device_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "decided_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "action",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "reason_code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "reason",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": null,
+          "name": "phase",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(8)"
+        },
+        {
+          "default": null,
+          "name": "phase_deadline_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "simulated",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "cycle_source",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "on_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "off_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "outdoor_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "profile_version",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "episode_id"
+          ],
+          "name": "fk_actuator_decision_episode_id_sensor_failure_episode",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "sensor_failure_episode"
+        },
+        {
+          "constrained_columns": [
+            "zone_device_id"
+          ],
+          "name": "fk_actuator_decision_zone_device_id_zone_device",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone_device"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "decided_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_actuator_decision_decided_at",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "episode_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_actuator_decision_episode_id",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_device_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_actuator_decision_zone_device_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_actuator_decision"
+      },
+      "unique": []
+    },
+    "actuator_emergency_state": {
+      "checks": [
+        {
+          "name": "ck_actuator_emergency_state_cycle_source",
+          "sqltext": "cycle_source IN ('kennlinie', 'festtakt')"
+        },
+        {
+          "name": "ck_actuator_emergency_state_phase",
+          "sqltext": "phase IN ('ein', 'aus')"
+        },
+        {
+          "name": "ck_actuator_emergency_state_simulated_cycle_source",
+          "sqltext": "simulated_cycle_source IN ('kennlinie', 'festtakt')"
+        },
+        {
+          "name": "ck_actuator_emergency_state_simulated_phase",
+          "sqltext": "simulated_phase IN ('ein', 'aus')"
+        },
+        {
+          "name": "ck_actuator_emergency_state_off_positive",
+          "sqltext": "off_seconds > 0"
+        },
+        {
+          "name": "ck_actuator_emergency_state_on_nonnegative",
+          "sqltext": "on_seconds >= 0"
+        },
+        {
+          "name": "ck_actuator_emergency_state_simulated_off_positive",
+          "sqltext": "simulated_off_seconds > 0"
+        },
+        {
+          "name": "ck_actuator_emergency_state_simulated_on_nonnegative",
+          "sqltext": "simulated_on_seconds >= 0"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "zone_device_id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "episode_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "phase",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(8)"
+        },
+        {
+          "default": null,
+          "name": "phase_deadline_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "on_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "off_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "simulated_phase",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(8)"
+        },
+        {
+          "default": null,
+          "name": "simulated_phase_deadline_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "simulated_on_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "simulated_off_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "handover_attempted_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "handover_result",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "simulated_handover_attempted_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_successful_command_state",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "last_successful_command_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "simulated_last_command_state",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "simulated_last_command_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_evaluated_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "profile_version",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "cycle_source",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "warm_locked",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "simulated_cycle_source",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "simulated_warm_locked",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "armed_episode_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "handover_previous_operating_mode",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "restore_attempted_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "restore_result",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "armed_episode_id"
+          ],
+          "name": "fk_actuator_emergency_state_armed_episode_id_sensor_failure_episode",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "sensor_failure_episode"
+        },
+        {
+          "constrained_columns": [
+            "episode_id"
+          ],
+          "name": "fk_actuator_emergency_state_episode_id_sensor_failure_episode",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "sensor_failure_episode"
+        },
+        {
+          "constrained_columns": [
+            "zone_device_id"
+          ],
+          "name": "fk_actuator_emergency_state_zone_device_id_zone_device",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone_device"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "zone_device_id"
+        ],
+        "name": "pk_actuator_emergency_state"
+      },
+      "unique": []
+    },
+    "alembic_version": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "version_num",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "VARCHAR(32)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "version_num"
+        ],
+        "name": "alembic_version_pkc"
+      },
+      "unique": []
+    },
+    "api_token": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "prefix",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "token_hash",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "expires_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_used_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "revoked_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": "0",
+          "name": "is_kiosk",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "'bearer'",
+          "name": "source",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "oauth_client_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "oauth_client_id"
+          ],
+          "name": "fk_api_token_oauth_client_id_oauth_client",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "oauth_client"
+        },
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_api_token_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_api_token"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "prefix"
+          ],
+          "name": "uq_api_token_prefix"
+        },
+        {
+          "column_names": [
+            "token_hash"
+          ],
+          "name": "uq_api_token_token_hash"
+        }
+      ]
+    },
+    "api_token_permission": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "api_token_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "permission_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "api_token_id"
+          ],
+          "name": "fk_api_token_permission_api_token_id_api_token",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "api_token"
+        },
+        {
+          "constrained_columns": [
+            "permission_id"
+          ],
+          "name": "fk_api_token_permission_permission_id_permission",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "permission"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_api_token_permission_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_api_token_permission"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "api_token_id",
+            "permission_id",
+            "zone_id"
+          ],
+          "name": "recht_je_token"
+        }
+      ]
+    },
+    "audit_event": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "occurred_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "source_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "actor_user_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "actor_token_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "action",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "object_type",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "object_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "summary",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "detail",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "TEXT"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "actor_token_id"
+          ],
+          "name": "fk_audit_event_actor_token_id_api_token",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "api_token"
+        },
+        {
+          "constrained_columns": [
+            "actor_user_id"
+          ],
+          "name": "fk_audit_event_actor_user_id_user",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        },
+        {
+          "constrained_columns": [
+            "source_id"
+          ],
+          "name": "fk_audit_event_source_id_actor_source",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "actor_source"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "occurred_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_audit_event_occurred_at",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_audit_event"
+      },
+      "unique": []
+    },
+    "change_log": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "occurred_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "source_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "actor_user_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "actor_token_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "change_type",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_name",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "object_ref",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "summary",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": null,
+          "name": "revertible",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "not_revertible_reason",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "reverted_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "reverted_by_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "reverts_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "forced",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "actor_token_id"
+          ],
+          "name": "fk_change_log_actor_token_id_api_token",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "api_token"
+        },
+        {
+          "constrained_columns": [
+            "actor_user_id"
+          ],
+          "name": "fk_change_log_actor_user_id_user",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        },
+        {
+          "constrained_columns": [
+            "reverted_by_id"
+          ],
+          "name": "fk_change_log_reverted_by_id_change_log",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "change_log"
+        },
+        {
+          "constrained_columns": [
+            "reverts_id"
+          ],
+          "name": "fk_change_log_reverts_id_change_log",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "change_log"
+        },
+        {
+          "constrained_columns": [
+            "source_id"
+          ],
+          "name": "fk_change_log_source_id_actor_source",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "actor_source"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_change_log_zone_id_zone",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "change_type"
+          ],
+          "dialect_options": {},
+          "name": "ix_change_log_change_type",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "occurred_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_change_log_occurred_at",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_id",
+            "occurred_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_change_log_zone_id_occurred_at",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_change_log"
+      },
+      "unique": []
+    },
+    "change_log_field": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "change_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "field",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "before_value",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(512)"
+        },
+        {
+          "default": null,
+          "name": "after_value",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(512)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "change_id"
+          ],
+          "name": "fk_change_log_field_change_id_change_log",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "change_log"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "change_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_change_log_field_change_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_change_log_field"
+      },
+      "unique": []
+    },
+    "channel_kind": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_channel_kind"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_channel_kind_code"
+        }
+      ]
+    },
+    "cluster_claim": {
+      "checks": [
+        {
+          "name": "ck_cluster_claim_genau_eine_zeile",
+          "sqltext": "id = 1"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "holder_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "expires_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_cluster_claim"
+      },
+      "unique": []
+    },
+    "command_outcome": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_command_outcome"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_command_outcome_code"
+        }
+      ]
+    },
+    "control_probe": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "started_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "ends_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "person",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "grant_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "switch_outcome",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "returned_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "returned_heating",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_control_probe_device_id_device",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_control_probe_zone_id_zone",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "device_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_control_probe_device_id",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "ends_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_control_probe_ends_at",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_control_probe"
+      },
+      "unique": []
+    },
+    "controller_binding": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "action_code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "command_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "step_k",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(3, 1)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "command_id"
+          ],
+          "name": "fk_controller_binding_command_id_controller_command",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "controller_command"
+        },
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_controller_binding_device_id_device",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_controller_binding"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "device_id",
+            "action_code"
+          ],
+          "name": "aktion_je_geraet"
+        }
+      ]
+    },
+    "controller_channel": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "property_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(191)"
+        },
+        {
+          "default": null,
+          "name": "direction",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(8)"
+        },
+        {
+          "default": null,
+          "name": "kind_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "source_device_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "fixed_text",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(191)"
+        },
+        {
+          "default": null,
+          "name": "fixed_number",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 4)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_controller_channel_device_id_device",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "kind_id"
+          ],
+          "name": "fk_controller_channel_kind_id_channel_kind",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "channel_kind"
+        },
+        {
+          "constrained_columns": [
+            "source_device_id"
+          ],
+          "name": "fk_controller_channel_source_device_id_device",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_controller_channel_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_controller_channel"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "device_id",
+            "property_name"
+          ],
+          "name": "kanal_je_merkmal"
+        }
+      ]
+    },
+    "controller_command": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_controller_command"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_controller_command_code"
+        }
+      ]
+    },
+    "dashboard_layout": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "version",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "customized",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "updated_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_dashboard_layout_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "user_id"
+        ],
+        "name": "pk_dashboard_layout"
+      },
+      "unique": []
+    },
+    "dashboard_section": {
+      "checks": [
+        {
+          "name": "ck_dashboard_section_position_nichtnegativ",
+          "sqltext": "position >= 0"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "position",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "title",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(80)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_dashboard_section_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "user_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_dashboard_section_user_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_dashboard_section"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "user_id",
+            "position"
+          ],
+          "name": "uq_dashboard_section_user_position"
+        }
+      ]
+    },
+    "dashboard_template": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(80)"
+        },
+        {
+          "default": null,
+          "name": "updated_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_dashboard_template"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "name"
+          ],
+          "name": "uq_dashboard_template_name"
+        }
+      ]
+    },
+    "dashboard_template_section": {
+      "checks": [
+        {
+          "name": "ck_dashboard_template_section_position_nichtnegativ",
+          "sqltext": "position >= 0"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "template_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "position",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "title",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(80)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "template_id"
+          ],
+          "name": "fk_dashboard_template_section_template_id_dashboard_template",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "dashboard_template"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "template_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_dashboard_template_section_template_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_dashboard_template_section"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "template_id",
+            "position"
+          ],
+          "name": "uq_dashboard_template_section_pos"
+        }
+      ]
+    },
+    "dashboard_template_tile": {
+      "checks": [
+        {
+          "name": "ck_dashboard_template_tile_destination_bekannt",
+          "sqltext": "destination IS NULL OR destination IN ('schedule', 'absence', 'history', 'devices', 'mapping', 'solar', 'operation', 'account')"
+        },
+        {
+          "name": "ck_dashboard_template_tile_kind_bekannt",
+          "sqltext": "kind IN ('room', 'chart', 'metric', 'agenda', 'schedule', 'heating', 'devices', 'system', 'note', 'shortcut', 'control', 'controller')"
+        },
+        {
+          "name": "ck_dashboard_template_tile_metric_bekannt",
+          "sqltext": "metric IS NULL OR metric IN ('rooms', 'heating', 'issues', 'outdoor')"
+        },
+        {
+          "name": "ck_dashboard_template_tile_period_bekannt",
+          "sqltext": "period_days IN (1, 7, 30, 90)"
+        },
+        {
+          "name": "ck_dashboard_template_tile_position_nichtnegativ",
+          "sqltext": "position >= 0"
+        },
+        {
+          "name": "ck_dashboard_template_tile_width_bekannt",
+          "sqltext": "width IN (3, 4, 6, 8, 12)"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "section_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "position",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "kind",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "title",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(80)"
+        },
+        {
+          "default": null,
+          "name": "period_days",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "width",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "metric",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "destination",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "note",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": "0",
+          "name": "show_pi",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "section_id"
+          ],
+          "name": "fk_dashboard_template_tile_section_id_dashboard_template_section",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "dashboard_template_section"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_dashboard_template_tile_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "section_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_dashboard_template_tile_section_id",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_dashboard_template_tile_zone_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_dashboard_template_tile"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "section_id",
+            "position"
+          ],
+          "name": "uq_dashboard_template_tile_pos"
+        }
+      ]
+    },
+    "dashboard_tile": {
+      "checks": [
+        {
+          "name": "ck_dashboard_tile_destination_bekannt",
+          "sqltext": "destination IS NULL OR destination IN ('schedule', 'absence', 'history', 'devices', 'mapping', 'solar', 'operation', 'account')"
+        },
+        {
+          "name": "ck_dashboard_tile_kind_bekannt",
+          "sqltext": "kind IN ('room', 'chart', 'metric', 'agenda', 'schedule', 'heating', 'devices', 'system', 'note', 'shortcut', 'control', 'controller')"
+        },
+        {
+          "name": "ck_dashboard_tile_metric_bekannt",
+          "sqltext": "metric IS NULL OR metric IN ('rooms', 'heating', 'issues', 'outdoor')"
+        },
+        {
+          "name": "ck_dashboard_tile_period_bekannt",
+          "sqltext": "period_days IN (1, 7, 30, 90)"
+        },
+        {
+          "name": "ck_dashboard_tile_position_nichtnegativ",
+          "sqltext": "position >= 0"
+        },
+        {
+          "name": "ck_dashboard_tile_width_bekannt",
+          "sqltext": "width IN (3, 4, 6, 8, 12)"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "section_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "position",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "kind",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "title",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(80)"
+        },
+        {
+          "default": null,
+          "name": "period_days",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "width",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "metric",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "destination",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "note",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": "0",
+          "name": "show_pi",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "section_id"
+          ],
+          "name": "fk_dashboard_tile_section_id_dashboard_section",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "dashboard_section"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_dashboard_tile_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "section_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_dashboard_tile_section_id",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_dashboard_tile_zone_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_dashboard_tile"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "section_id",
+            "position"
+          ],
+          "name": "uq_dashboard_tile_section_position"
+        }
+      ]
+    },
+    "device": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "integration_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "external_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(191)"
+        },
+        {
+          "default": null,
+          "name": "display_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "model",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "is_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "first_seen_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_seen_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": "0",
+          "name": "is_group",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "0",
+          "name": "is_external_zigbee",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "ieee_address",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "integration_id"
+          ],
+          "name": "fk_device_integration_id_integration",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "integration"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_device"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "integration_id",
+            "external_id",
+            "is_external_zigbee"
+          ],
+          "name": "adresse_je_anbindung_und_zigbee_herkunft"
+        }
+      ]
+    },
+    "device_capability": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_device_capability"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_device_capability_code"
+        }
+      ]
+    },
+    "device_capability_link": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "capability_id",
+          "nullable": false,
+          "primary_key": 2,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "capability_id"
+          ],
+          "name": "fk_device_capability_link_capability_id_device_capability",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device_capability"
+        },
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_device_capability_link_device_id_device",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "device_id",
+          "capability_id"
+        ],
+        "name": "pk_device_capability_link"
+      },
+      "unique": []
+    },
+    "device_command": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "sent_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "source_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "command",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "payload",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": null,
+          "name": "outcome_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "error",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": null,
+          "name": "reason",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": null,
+          "name": "reason_code",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "episode_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "actuator_decision_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "actuator_decision_id"
+          ],
+          "name": "fk_device_command_actuator_decision_id_actuator_decision",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "actuator_decision"
+        },
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_device_command_device_id_device",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "episode_id"
+          ],
+          "name": "fk_device_command_episode_id_sensor_failure_episode",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "sensor_failure_episode"
+        },
+        {
+          "constrained_columns": [
+            "outcome_id"
+          ],
+          "name": "fk_device_command_outcome_id_command_outcome",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "command_outcome"
+        },
+        {
+          "constrained_columns": [
+            "source_id"
+          ],
+          "name": "fk_device_command_source_id_actor_source",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "actor_source"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_device_command_zone_id_zone",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "sent_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_device_command_sent_at",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_device_command"
+      },
+      "unique": []
+    },
+    "device_health": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "last_payload_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "link_quality",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "battery_percent",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "availability",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "payload_count",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_device_health_device_id_device",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "device_id"
+        ],
+        "name": "pk_device_health"
+      },
+      "unique": []
+    },
+    "device_property": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(191)"
+        },
+        {
+          "default": null,
+          "name": "value_type",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "unit",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "min_value",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 4)"
+        },
+        {
+          "default": null,
+          "name": "max_value",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 4)"
+        },
+        {
+          "default": null,
+          "name": "is_readable",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "is_writable",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "last_value_text",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(191)"
+        },
+        {
+          "default": null,
+          "name": "last_value_number",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 4)"
+        },
+        {
+          "default": null,
+          "name": "last_value_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_device_property_device_id_device",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_device_property"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "device_id",
+            "name"
+          ],
+          "name": "merkmal_je_geraet"
+        }
+      ]
+    },
+    "device_property_value": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "property_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "value",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(191)"
+        },
+        {
+          "default": null,
+          "name": "sort_order",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "property_id"
+          ],
+          "name": "fk_device_property_value_property_id_device_property",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device_property"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_device_property_value"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "property_id",
+            "value"
+          ],
+          "name": "wert_je_merkmal"
+        }
+      ]
+    },
+    "device_role": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_device_role"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_device_role_code"
+        }
+      ]
+    },
+    "group_permission": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "access_group_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "permission_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "access_group_id"
+          ],
+          "name": "fk_group_permission_access_group_id_access_group",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "access_group"
+        },
+        {
+          "constrained_columns": [
+            "permission_id"
+          ],
+          "name": "fk_group_permission_permission_id_permission",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "permission"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_group_permission_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_group_permission"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "access_group_id",
+            "permission_id",
+            "zone_id"
+          ],
+          "name": "recht_je_gruppe_und_zone"
+        }
+      ]
+    },
+    "integration": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_integration"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_integration_code"
+        }
+      ]
+    },
+    "integration_function": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "integration",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "function",
+          "nullable": false,
+          "primary_key": 2,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "integration",
+          "function"
+        ],
+        "name": "pk_integration_function"
+      },
+      "unique": []
+    },
+    "integration_function_zone": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "integration",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "function",
+          "nullable": false,
+          "primary_key": 2,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 3,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_integration_function_zone_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "integration",
+          "function",
+          "zone_id"
+        ],
+        "name": "pk_integration_function_zone"
+      },
+      "unique": []
+    },
+    "map_layout": {
+      "checks": [
+        {
+          "name": "ck_map_layout_ansicht_gueltig",
+          "sqltext": "(view_x IS NULL AND view_y IS NULL AND view_k IS NULL) OR (view_x IS NOT NULL AND view_y IS NOT NULL AND view_k IS NOT NULL AND view_x BETWEEN -100000 AND 100000 AND view_y BETWEEN -100000 AND 100000 AND view_k BETWEEN 0.2 AND 2.0)"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "version",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "customized",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "view_x",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "view_y",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "view_k",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "updated_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_map_layout_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "user_id"
+        ],
+        "name": "pk_map_layout"
+      },
+      "unique": []
+    },
+    "map_layout_default": {
+      "checks": [
+        {
+          "name": "ck_map_layout_default_ansicht_gueltig",
+          "sqltext": "(view_x IS NULL AND view_y IS NULL AND view_k IS NULL) OR (view_x IS NOT NULL AND view_y IS NOT NULL AND view_k IS NOT NULL AND view_x BETWEEN -100000 AND 100000 AND view_y BETWEEN -100000 AND 100000 AND view_k BETWEEN 0.2 AND 2.0)"
+        },
+        {
+          "name": "ck_map_layout_default_einzige_zeile",
+          "sqltext": "id = 1"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "version",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "customized",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "view_x",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "view_y",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "view_k",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "updated_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_map_layout_default"
+      },
+      "unique": []
+    },
+    "map_layout_default_node": {
+      "checks": [
+        {
+          "name": "ck_map_layout_default_node_lage_gueltig",
+          "sqltext": "(x IS NULL AND y IS NULL) OR (x IS NOT NULL AND y IS NOT NULL AND x BETWEEN -100000 AND 100000 AND y BETWEEN -100000 AND 100000)"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "node_key",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "x",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "y",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "collapsed",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_map_layout_default_node"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "node_key"
+          ],
+          "name": "uq_map_layout_default_node_key"
+        }
+      ]
+    },
+    "map_layout_node": {
+      "checks": [
+        {
+          "name": "ck_map_layout_node_lage_gueltig",
+          "sqltext": "(x IS NULL AND y IS NULL) OR (x IS NOT NULL AND y IS NOT NULL AND x BETWEEN -100000 AND 100000 AND y BETWEEN -100000 AND 100000)"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "node_key",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "x",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "y",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "FLOAT"
+        },
+        {
+          "default": null,
+          "name": "collapsed",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_map_layout_node_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "user_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_map_layout_node_user_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_map_layout_node"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "user_id",
+            "node_key"
+          ],
+          "name": "uq_map_layout_node_user_key"
+        }
+      ]
+    },
+    "measurement": {
+      "checks": [
+        {
+          "name": "ck_measurement_genau_ein_wert",
+          "sqltext": "(value_numeric IS NULL) <> (value_text IS NULL)"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "capability_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "value_numeric",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 3)"
+        },
+        {
+          "default": null,
+          "name": "value_text",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "measured_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "received_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "capability_id"
+          ],
+          "name": "fk_measurement_capability_id_device_capability",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device_capability"
+        },
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_measurement_device_id_device",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "device_id",
+            "capability_id",
+            "measured_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_measurement_device_capability_measured",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_measurement"
+      },
+      "unique": []
+    },
+    "oauth_authorization_code": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code_hash",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "client_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "redirect_uri",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(1024)"
+        },
+        {
+          "default": null,
+          "name": "code_challenge",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "resource",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(1024)"
+        },
+        {
+          "default": null,
+          "name": "expires_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "consumed_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "client_id"
+          ],
+          "name": "fk_oauth_authorization_code_client_id_oauth_client",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "oauth_client"
+        },
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_oauth_authorization_code_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_oauth_authorization_code"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code_hash"
+          ],
+          "name": "uq_oauth_authorization_code_code_hash"
+        }
+      ]
+    },
+    "oauth_authorization_request": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "request_hash",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "client_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "redirect_uri",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(1024)"
+        },
+        {
+          "default": null,
+          "name": "state",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(512)"
+        },
+        {
+          "default": null,
+          "name": "code_challenge",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "resource",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(1024)"
+        },
+        {
+          "default": null,
+          "name": "scope_preset",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "expires_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "consumed_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "client_id"
+          ],
+          "name": "fk_oauth_authorization_request_client_id_oauth_client",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "oauth_client"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_oauth_authorization_request"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "request_hash"
+          ],
+          "name": "uq_oauth_authorization_request_request_hash"
+        }
+      ]
+    },
+    "oauth_client": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "client_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_used_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_oauth_client"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "client_id"
+          ],
+          "name": "uq_oauth_client_client_id"
+        }
+      ]
+    },
+    "oauth_code_permission": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "permission_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "code_id"
+          ],
+          "name": "fk_oauth_code_permission_code_id_oauth_authorization_code",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "oauth_authorization_code"
+        },
+        {
+          "constrained_columns": [
+            "permission_id"
+          ],
+          "name": "fk_oauth_code_permission_permission_id_permission",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "permission"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_oauth_code_permission_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_oauth_code_permission"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code_id",
+            "permission_id",
+            "zone_id"
+          ],
+          "name": "recht_je_oauth_code"
+        }
+      ]
+    },
+    "oauth_redirect_uri": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "client_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "uri",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(512)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "client_id"
+          ],
+          "name": "fk_oauth_redirect_uri_client_id_oauth_client",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "oauth_client"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_oauth_redirect_uri"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "client_id",
+            "uri"
+          ],
+          "name": "uri_je_oauth_client"
+        }
+      ]
+    },
+    "oauth_refresh_token": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "token_hash",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "family",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "client_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "api_token_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "expires_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "replaced_by_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "revoked_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "api_token_id"
+          ],
+          "name": "fk_oauth_refresh_token_api_token_id_api_token",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "api_token"
+        },
+        {
+          "constrained_columns": [
+            "client_id"
+          ],
+          "name": "fk_oauth_refresh_token_client_id_oauth_client",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "oauth_client"
+        },
+        {
+          "constrained_columns": [
+            "replaced_by_id"
+          ],
+          "name": "fk_oauth_refresh_token_replaced_by_id_oauth_refresh_token",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "oauth_refresh_token"
+        },
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_oauth_refresh_token_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "family"
+          ],
+          "dialect_options": {},
+          "name": "ix_oauth_refresh_token_family",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_oauth_refresh_token"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "token_hash"
+          ],
+          "name": "uq_oauth_refresh_token_token_hash"
+        }
+      ]
+    },
+    "operating_mode": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_operating_mode"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_operating_mode_code"
+        }
+      ]
+    },
+    "passkey_challenge": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "challenge",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "ceremony",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_passkey_challenge_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_passkey_challenge"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "challenge"
+          ],
+          "name": "uq_passkey_challenge_challenge"
+        }
+      ]
+    },
+    "permission": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "description",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "is_zone_scoped",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_permission"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_permission_code"
+        }
+      ]
+    },
+    "pi_manual_request": {
+      "checks": [
+        {
+          "name": "ck_pi_manual_request_integral_0_bis_1",
+          "sqltext": "integral BETWEEN 0 AND 1"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "reason",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "integral",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "requested_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_pi_manual_request_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "zone_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_pi_manual_request_zone_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_pi_manual_request"
+      },
+      "unique": []
+    },
+    "schedule_point": {
+      "checks": [
+        {
+          "name": "ck_schedule_point_minute_im_tag",
+          "sqltext": "minute_of_day BETWEEN 0 AND 1439"
+        },
+        {
+          "name": "ck_schedule_point_wochentag_1_bis_7",
+          "sqltext": "weekday BETWEEN 1 AND 7"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "weekday",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "minute_of_day",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "setpoint_mode_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "setpoint_mode_id"
+          ],
+          "name": "fk_schedule_point_setpoint_mode_id_setpoint_mode",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "setpoint_mode"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_schedule_point_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_schedule_point"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "zone_id",
+            "weekday",
+            "minute_of_day"
+          ],
+          "name": "zeitpunkt_je_zone"
+        }
+      ]
+    },
+    "schema_rollback_compatibility": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "revision",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "previous_revision",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "revision"
+        ],
+        "name": "pk_schema_rollback_compatibility"
+      },
+      "unique": []
+    },
+    "sensor_failure_curve_point": {
+      "checks": [
+        {
+          "name": "ck_sensor_failure_curve_point_off_positive",
+          "sqltext": "off_seconds > 0"
+        },
+        {
+          "name": "ck_sensor_failure_curve_point_on_nonnegative",
+          "sqltext": "on_seconds >= 0"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "profile_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "outdoor_c",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "on_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "off_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "profile_id"
+          ],
+          "name": "fk_sensor_failure_curve_point_profile_id_sensor_failure_profile",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "sensor_failure_profile"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_sensor_failure_curve_point"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "profile_id",
+            "outdoor_c"
+          ],
+          "name": "curve_temperature_per_profile"
+        }
+      ]
+    },
+    "sensor_failure_episode": {
+      "checks": [
+        {
+          "name": "ck_sensor_failure_episode_notification_state",
+          "sqltext": "notification_state IN ('offen', 'melden_laeuft', 'gemeldet', 'entwarnung_laeuft', 'entwarnung_gesendet')"
+        },
+        {
+          "name": "ck_sensor_failure_episode_trigger_kind",
+          "sqltext": "trigger_kind IN ('wandfuehler', 'alle_quellen')"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "started_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "ended_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "trigger_kind",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "profile_version",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "notification_state",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "fixed_on_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "fixed_off_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "recovery_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "recovery_samples",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "warm_restart_hysteresis_k",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(6, 4)"
+        },
+        {
+          "default": null,
+          "name": "emergency_setpoint_c",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "sensor_timeout_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "source_device_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "source_device_name",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "ended_reason_code",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "source_device_id"
+          ],
+          "name": "fk_sensor_failure_episode_source_device_id_device",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_sensor_failure_episode_zone_id_zone",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "started_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_sensor_failure_episode_started_at",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_sensor_failure_episode"
+      },
+      "unique": []
+    },
+    "sensor_failure_profile": {
+      "checks": [
+        {
+          "name": "ck_sensor_failure_profile_off_positive",
+          "sqltext": "fixed_off_seconds > 0"
+        },
+        {
+          "name": "ck_sensor_failure_profile_on_nonnegative",
+          "sqltext": "fixed_on_seconds >= 0"
+        },
+        {
+          "name": "ck_sensor_failure_profile_samples_positive",
+          "sqltext": "recovery_samples > 0"
+        },
+        {
+          "name": "ck_sensor_failure_profile_recovery_nonnegative",
+          "sqltext": "recovery_seconds >= 0"
+        },
+        {
+          "name": "ck_sensor_failure_profile_hysteresis_nonnegative",
+          "sqltext": "warm_restart_hysteresis_k >= 0"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "version",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "fixed_on_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "fixed_off_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "recovery_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "recovery_samples",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "warm_restart_hysteresis_k",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(6, 4)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_sensor_failure_profile"
+      },
+      "unique": []
+    },
+    "sensor_failure_source_comparison": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "measured_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "wall_probe_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "raw_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "corrected_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "echo",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "usable",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_sensor_failure_source_comparison_device_id_device",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_sensor_failure_source_comparison_zone_id_zone",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "device_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_sensor_failure_source_comparison_device_id",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "measured_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_sensor_failure_source_comparison_measured_at",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_sensor_failure_source_comparison_zone_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_sensor_failure_source_comparison"
+      },
+      "unique": []
+    },
+    "sensor_status": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_sensor_status"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_sensor_status_code"
+        }
+      ]
+    },
+    "session": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "token_hash",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "expires_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_seen_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "revoked_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "user_agent",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "ip_address",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(45)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_session_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_session"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "token_hash"
+          ],
+          "name": "uq_session_token_hash"
+        }
+      ]
+    },
+    "setpoint_mode": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "sort_order",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "is_builtin",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_setpoint_mode"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "uq_setpoint_mode_code"
+        }
+      ]
+    },
+    "setting": {
+      "checks": [
+        {
+          "name": "ck_setting_genau_eine_zeile",
+          "sqltext": "id = 1"
+        },
+        {
+          "name": "ck_setting_temporary_setpoint_minutes_bereich",
+          "sqltext": "temporary_setpoint_minutes BETWEEN 5 AND 1440"
+        },
+        {
+          "name": "ck_setting_temporary_setpoint_until_next_switch_wertemenge",
+          "sqltext": "temporary_setpoint_until_next_switch IN (0, 1)"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "timezone",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "polling_interval_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "default_hysteresis_k",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(6, 4)"
+        },
+        {
+          "default": null,
+          "name": "default_min_on_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "default_min_off_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "default_sensor_timeout_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "default_window_resume_delay_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "frost_protection_mode_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "session_lifetime_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "updated_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": "0",
+          "name": "control_armed",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "30",
+          "name": "measurement_retention_days",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "60",
+          "name": "shadow_interval_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "0",
+          "name": "solar_forecast_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "solar_forecast_latitude",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(6, 3)"
+        },
+        {
+          "default": null,
+          "name": "solar_forecast_longitude",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(6, 3)"
+        },
+        {
+          "default": "3",
+          "name": "solar_setback_lookahead_hours",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "2.0",
+          "name": "default_solar_setback_max_k",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(3, 1)"
+        },
+        {
+          "default": "365",
+          "name": "shadow_decision_retention_days",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "500000",
+          "name": "assumed_relay_lifetime_operations",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "1",
+          "name": "notify_sensor_faults",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "1",
+          "name": "notify_bridge_faults",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "1",
+          "name": "notify_command_failures",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "notify_last_attempt_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "notify_last_ok",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "notify_last_error",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": "5",
+          "name": "cluster_takeover_cycles",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "12",
+          "name": "stuck_reading_hours",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "1",
+          "name": "notify_stuck_sensor",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "outdoor_temperature_source_device_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "30",
+          "name": "window_alarm_open_minutes",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "5.0",
+          "name": "window_alarm_outdoor_threshold_c",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(4, 1)"
+        },
+        {
+          "default": "1",
+          "name": "notify_window_alarm",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "15",
+          "name": "window_temp_drop_window_minutes",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "0.8",
+          "name": "window_temp_drop_threshold_k",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(3, 1)"
+        },
+        {
+          "default": "'120'",
+          "name": "window_temp_drop_max_suspected_minutes",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "60",
+          "name": "window_temp_drop_silence_minutes",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "1",
+          "name": "notify_tenant_reports",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "sensor_failure_default_profile_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "20",
+          "name": "sensor_failure_default_emergency_setpoint_c",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": "1095",
+          "name": "command_log_retention_days",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "2048",
+          "name": "command_log_max_mb",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "1",
+          "name": "temporary_setpoint_until_next_switch",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "120",
+          "name": "temporary_setpoint_minutes",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "'60'",
+          "name": "window_temp_drop_heating_off_minutes",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "notify_webhook",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(2048)"
+        },
+        {
+          "default": null,
+          "name": "notify_webhook_token",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(512)"
+        },
+        {
+          "default": null,
+          "name": "meross_api_base",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(2048)"
+        },
+        {
+          "default": null,
+          "name": "meross_email",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(254)"
+        },
+        {
+          "default": null,
+          "name": "meross_password",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(512)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "frost_protection_mode_id"
+          ],
+          "name": "fk_setting_frost_protection_mode_id_setpoint_mode",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "setpoint_mode"
+        },
+        {
+          "constrained_columns": [
+            "outdoor_temperature_source_device_id"
+          ],
+          "name": "fk_setting_outdoor_temperature_source_device_id_device",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "sensor_failure_default_profile_id"
+          ],
+          "name": "fk_setting_sensor_failure_default_profile_id_sensor_failure_profile",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "sensor_failure_profile"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_setting"
+      },
+      "unique": []
+    },
+    "setup_token": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "token_hash",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "consumed_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_setup_token"
+      },
+      "unique": []
+    },
+    "shadow_decision": {
+      "checks": [
+        {
+          "name": "ck_shadow_decision_pi_frozen_duty_0_bis_1",
+          "sqltext": "pi_frozen_duty IS NULL OR pi_frozen_duty BETWEEN 0 AND 1"
+        },
+        {
+          "name": "ck_shadow_decision_pi_integral_after_0_bis_1",
+          "sqltext": "pi_integral_after IS NULL OR pi_integral_after BETWEEN 0 AND 1"
+        },
+        {
+          "name": "ck_shadow_decision_pi_integral_before_0_bis_1",
+          "sqltext": "pi_integral_before IS NULL OR pi_integral_before BETWEEN 0 AND 1"
+        },
+        {
+          "name": "ck_shadow_decision_pi_raw_duty_0_bis_1",
+          "sqltext": "pi_raw_duty IS NULL OR pi_raw_duty BETWEEN 0 AND 1"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "decided_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "temperature_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "setpoint_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "setpoint_reason",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": null,
+          "name": "would_heat",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "previous_would_heat",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "outcome_code",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "reason",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": "'hysteresis'",
+          "name": "requested_controller",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": "'hysteresis'",
+          "name": "effective_controller",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "controller_fallback_reason",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "pi_error_k",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_proportional_term",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_integral_before",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_integral_after",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_raw_duty",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_frozen_duty",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_window_started_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "pi_time_balance_before_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_time_balance_after_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_state_runtime_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_integrator_action",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "pi_min_duration_decision",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "pi_reset_reason",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "pi_candidate_would_heat",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "scheduled_setpoint_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "solar_setback_k",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(4, 1)"
+        },
+        {
+          "default": null,
+          "name": "pi_feedforward_duty",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_shadow_decision_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "decided_at",
+            "id"
+          ],
+          "dialect_options": {},
+          "name": "ix_shadow_decision_retention",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "solar_setback_k",
+            "zone_id",
+            "decided_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_shadow_decision_solar_setback",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_id",
+            "decided_at",
+            "id"
+          ],
+          "dialect_options": {},
+          "name": "ix_shadow_decision_zone_decided_id",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_id",
+            "would_heat",
+            "decided_at",
+            "id"
+          ],
+          "dialect_options": {},
+          "name": "ix_shadow_decision_zone_heat_decided_id",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_id",
+            "pi_integrator_action",
+            "decided_at"
+          ],
+          "dialect_options": {},
+          "name": "ix_shadow_decision_zone_integrator_decided",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_id",
+            "outcome_code",
+            "decided_at",
+            "id"
+          ],
+          "dialect_options": {},
+          "name": "ix_shadow_decision_zone_outcome_decided_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_shadow_decision"
+      },
+      "unique": []
+    },
+    "user": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "username",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "display_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "password_hash",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "is_active",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_login_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_user"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "username"
+          ],
+          "name": "uq_user_username"
+        }
+      ]
+    },
+    "user_access_group": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "access_group_id",
+          "nullable": false,
+          "primary_key": 2,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "access_group_id"
+          ],
+          "name": "fk_user_access_group_access_group_id_access_group",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "access_group"
+        },
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_user_access_group_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "user_id",
+          "access_group_id"
+        ],
+        "name": "pk_user_access_group"
+      },
+      "unique": []
+    },
+    "user_passkey": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "user_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "credential_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "public_key",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "TEXT"
+        },
+        {
+          "default": null,
+          "name": "sign_count",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "label",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(120)"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_used_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "user_id"
+          ],
+          "name": "fk_user_passkey_user_id_user",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "user_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_user_passkey_user_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_user_passkey"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "credential_id"
+          ],
+          "name": "uq_user_passkey_credential_id"
+        }
+      ]
+    },
+    "vacation": {
+      "checks": [
+        {
+          "name": "ck_vacation_urlaub_ende_nach_beginn",
+          "sqltext": "ends_at > starts_at"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "starts_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "ends_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "setback_temperature_c",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(4, 1)"
+        },
+        {
+          "default": null,
+          "name": "cancelled_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "created_by_user_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "created_by_token_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "source_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "created_by_token_id"
+          ],
+          "name": "fk_vacation_created_by_token_id_api_token",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "api_token"
+        },
+        {
+          "constrained_columns": [
+            "created_by_user_id"
+          ],
+          "name": "fk_vacation_created_by_user_id_user",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        },
+        {
+          "constrained_columns": [
+            "source_id"
+          ],
+          "name": "fk_vacation_source_id_actor_source",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "actor_source"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_vacation"
+      },
+      "unique": []
+    },
+    "zone": {
+      "checks": [
+        {
+          "name": "ck_zone_pi_feedforward_gain_bereich_und_schritt",
+          "sqltext": "pi_feedforward_gain BETWEEN 0.005 AND 0.050 AND ABS(pi_feedforward_gain * 1000 - ROUND(pi_feedforward_gain * 1000)) < 0.000001"
+        },
+        {
+          "name": "ck_zone_pi_feedforward_smoothing_bereich",
+          "sqltext": "pi_feedforward_smoothing_hours BETWEEN 1 AND 12"
+        },
+        {
+          "name": "ck_zone_pi_gain_per_k_bereich_und_schritt",
+          "sqltext": "pi_gain_per_k BETWEEN 0.05 AND 3.00 AND ABS(pi_gain_per_k * 20 - ROUND(pi_gain_per_k * 20)) < 0.000001"
+        },
+        {
+          "name": "ck_zone_pi_integral_separation_bereich_und_schritt",
+          "sqltext": "pi_integral_separation_k BETWEEN 0 AND 2 AND ABS(pi_integral_separation_k * 10 - ROUND(pi_integral_separation_k * 10)) < 0.000001"
+        },
+        {
+          "name": "ck_zone_pi_integral_time_bereich_und_schritt",
+          "sqltext": "pi_integral_time_minutes BETWEEN 60 AND 720 AND pi_integral_time_minutes % 30 = 0"
+        },
+        {
+          "name": "ck_zone_pi_min_off_bereich_und_schritt",
+          "sqltext": "pi_min_off_seconds BETWEEN 60 AND 300 AND pi_min_off_seconds % 30 = 0"
+        },
+        {
+          "name": "ck_zone_pi_min_on_bereich_und_schritt",
+          "sqltext": "pi_min_on_seconds BETWEEN 60 AND 300 AND pi_min_on_seconds % 30 = 0"
+        },
+        {
+          "name": "ck_zone_pi_surplus_decay_bereich_und_schritt",
+          "sqltext": "pi_surplus_decay_factor BETWEEN 0 AND 1 AND ABS(pi_surplus_decay_factor * 20 - ROUND(pi_surplus_decay_factor * 20)) < 0.000001"
+        },
+        {
+          "name": "ck_zone_solar_gain_faktor_0_bis_1",
+          "sqltext": "solar_gain_factor BETWEEN 0 AND 1"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "display_name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "operating_mode_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "sort_order",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "hysteresis_k",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(6, 4)"
+        },
+        {
+          "default": null,
+          "name": "min_on_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "min_off_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "sensor_timeout_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "temperature_offset_k",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(4, 2)"
+        },
+        {
+          "default": null,
+          "name": "window_resume_delay_seconds",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "updated_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": "0",
+          "name": "solar_gain_factor",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(3, 2)"
+        },
+        {
+          "default": null,
+          "name": "solar_setback_max_k",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(3, 1)"
+        },
+        {
+          "default": "0",
+          "name": "valve_protection_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "'30'",
+          "name": "valve_protection_interval_days",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "'10'",
+          "name": "valve_protection_duration_minutes",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "0",
+          "name": "pi_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "0.25",
+          "name": "pi_gain_per_k",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(3, 2)"
+        },
+        {
+          "default": "180",
+          "name": "pi_integral_time_minutes",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "60",
+          "name": "pi_min_on_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "60",
+          "name": "pi_min_off_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "0",
+          "name": "window_temp_drop_detection_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "0",
+          "name": "sensor_failure_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "sensor_failure_profile_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "sensor_failure_emergency_setpoint_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": "1",
+          "name": "fault_notifications_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "1.00",
+          "name": "pi_surplus_decay_factor",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(3, 2)"
+        },
+        {
+          "default": "0.00",
+          "name": "pi_integral_separation_k",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(4, 2)"
+        },
+        {
+          "default": "0",
+          "name": "pi_feedforward_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "0.0200",
+          "name": "pi_feedforward_gain",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 4)"
+        },
+        {
+          "default": "3",
+          "name": "pi_feedforward_smoothing_hours",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "0",
+          "name": "pi_pulse_guard_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "operating_mode_id"
+          ],
+          "name": "fk_zone_operating_mode_id_operating_mode",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "operating_mode"
+        },
+        {
+          "constrained_columns": [
+            "sensor_failure_profile_id"
+          ],
+          "name": "fk_zone_sensor_failure_profile_id_sensor_failure_profile",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "sensor_failure_profile"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": null
+      },
+      "unique": [
+        {
+          "column_names": [
+            "name"
+          ],
+          "name": "uq_zone_name"
+        }
+      ]
+    },
+    "zone_device": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_role_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "sort_order",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "'0'",
+          "name": "temperature_backup_offset_k",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(4, 2)"
+        },
+        {
+          "default": "'controlled'",
+          "name": "thermostat_mode",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_zone_device_device_id_device",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "device_role_id"
+          ],
+          "name": "fk_zone_device_device_role_id_device_role",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device_role"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_zone_device_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_zone_device"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "zone_id",
+            "device_id",
+            "device_role_id"
+          ],
+          "name": "rolle_je_zuordnung"
+        }
+      ]
+    },
+    "zone_override": {
+      "checks": [
+        {
+          "name": "ck_zone_override_entweder_modus_oder_temperatur",
+          "sqltext": "(setpoint_mode_id IS NULL) <> (temperature_c IS NULL)"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "setpoint_mode_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "temperature_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(4, 1)"
+        },
+        {
+          "default": null,
+          "name": "starts_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "ends_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "cancelled_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "created_by_user_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "created_by_token_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "source_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "absence_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "absence_id"
+          ],
+          "name": "fk_zone_override_absence_id_absence",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "absence"
+        },
+        {
+          "constrained_columns": [
+            "created_by_token_id"
+          ],
+          "name": "fk_zone_override_created_by_token_id_api_token",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "api_token"
+        },
+        {
+          "constrained_columns": [
+            "created_by_user_id"
+          ],
+          "name": "fk_zone_override_created_by_user_id_user",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "user"
+        },
+        {
+          "constrained_columns": [
+            "setpoint_mode_id"
+          ],
+          "name": "fk_zone_override_setpoint_mode_id_setpoint_mode",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "setpoint_mode"
+        },
+        {
+          "constrained_columns": [
+            "source_id"
+          ],
+          "name": "fk_zone_override_source_id_actor_source",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "actor_source"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_zone_override_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "absence_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_zone_override_absence_id",
+          "unique": 0
+        },
+        {
+          "column_names": [
+            "zone_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_zone_override_zone_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_zone_override"
+      },
+      "unique": []
+    },
+    "zone_sensor_failure_state": {
+      "checks": [
+        {
+          "name": "ck_zone_sensor_failure_state_stage",
+          "sqltext": "stage IN ('normal', 'ersatzquelle', 'notbetrieb', 'rueckkehrpruefung')"
+        },
+        {
+          "name": "ck_zone_sensor_failure_state_samples_nonnegative",
+          "sqltext": "recovery_sample_count >= 0"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "episode_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "stage",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "failure_started_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "active_source_device_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "source_measured_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "recovery_started_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_counted_measurement_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "recovery_sample_count",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "0",
+          "name": "handover_due_signalled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "active_source_device_id"
+          ],
+          "name": "fk_zone_sensor_failure_state_active_source_device_id_device",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "episode_id"
+          ],
+          "name": "fk_zone_sensor_failure_state_episode_id_sensor_failure_episode",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "sensor_failure_episode"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_zone_sensor_failure_state_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "zone_id"
+        ],
+        "name": "pk_zone_sensor_failure_state"
+      },
+      "unique": []
+    },
+    "zone_setpoint": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "setpoint_mode_id",
+          "nullable": false,
+          "primary_key": 2,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "temperature_c",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(4, 1)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "setpoint_mode_id"
+          ],
+          "name": "fk_zone_setpoint_setpoint_mode_id_setpoint_mode",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "setpoint_mode"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_zone_setpoint_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "zone_id",
+          "setpoint_mode_id"
+        ],
+        "name": "pk_zone_setpoint"
+      },
+      "unique": []
+    },
+    "zone_state": {
+      "checks": [
+        {
+          "name": "ck_zone_state_pi_integral_0_bis_1",
+          "sqltext": "pi_integral BETWEEN 0 AND 1"
+        },
+        {
+          "name": "ck_zone_state_pi_time_balance_minus_900_bis_900",
+          "sqltext": "pi_time_balance_seconds BETWEEN -900 AND 900"
+        },
+        {
+          "name": "ck_zone_state_pi_window_duty_0_bis_1",
+          "sqltext": "pi_window_duty IS NULL OR pi_window_duty BETWEEN 0 AND 1"
+        }
+      ],
+      "columns": [
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "window_virtual_since",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "window_temp_drop_recovered_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "temperature_c",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(5, 2)"
+        },
+        {
+          "default": null,
+          "name": "measured_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "sensor_status_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "window_open",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "updated_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_regular_heat_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": "0",
+          "name": "regular_heat_history_compacted",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "valve_protection_started_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "last_valve_protection_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": "0",
+          "name": "pi_integral",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_last_evaluated_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "pi_setpoint_context_key",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(255)"
+        },
+        {
+          "default": null,
+          "name": "pi_last_control_armed",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "pi_window_started_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "pi_window_duty",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": "0",
+          "name": "pi_time_balance_seconds",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(12, 6)"
+        },
+        {
+          "default": null,
+          "name": "pi_last_switch_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "pi_last_switch_heating",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "pi_awaiting_boundary_until",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "pi_last_reset_reason",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": "0",
+          "name": "sensor_stuck",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "window_open_since",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "window_alarm",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "0",
+          "name": "window_open_by_temperature",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "window_temp_drop_silence_until",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "window_alarm_previous_known",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "sensor_status_id"
+          ],
+          "name": "fk_zone_state_sensor_status_id_sensor_status",
+          "options": {},
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "sensor_status"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_zone_state_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "zone_id"
+        ],
+        "name": "pk_zone_state"
+      },
+      "unique": []
+    },
+    "zone_temperature_source": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "device_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "'0'",
+          "name": "sort_order",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "device_id"
+          ],
+          "name": "fk_zone_temperature_source_device_id_device",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "device"
+        },
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_zone_temperature_source_zone_id_zone",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_zone_temperature_source"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "zone_id",
+            "device_id"
+          ],
+          "name": "fuehler_je_zone"
+        }
+      ]
+    }
+  }
+}

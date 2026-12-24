@@ -15,3 +15,5 @@ thermoctl/web/static/app
 matter-bridge/node_modules
 matter-bridge/test
 matter-bridge/integration
+contracts
+rust

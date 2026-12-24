@@ -1,0 +1,306 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "detail": null,
+        "parsed": true,
+        "valid": true
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"backup-1\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "database_only"
+    },
+    {
+      "expected": {
+        "detail": null,
+        "parsed": true,
+        "valid": true
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"backup-1\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1},{\"path\":\"zigbee2mqtt/database.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":0},{\"path\":\"zigbee2mqtt/coordinator_backup.json\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":2}]}"
+      },
+      "name": "all_three_files"
+    },
+    {
+      "expected": {
+        "detail": null,
+        "parsed": true,
+        "valid": true
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"extra\":1,\"files\":[{\"path\":\"thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "unknown_json_fields_ignored"
+    },
+    {
+      "expected": {
+        "detail": null,
+        "parsed": true,
+        "valid": true
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"thermoctl.db\",\"sha256\":\"x\",\"size_bytes\":1}]}"
+      },
+      "name": "short_hash_passes_shape_check"
+    },
+    {
+      "expected": {
+        "detail": "staged manifest is malformed",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "backup_id_empty"
+    },
+    {
+      "expected": {
+        "detail": "staged manifest is malformed",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"files\":[{\"path\":\"thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "backup_id_missing"
+    },
+    {
+      "expected": {
+        "detail": "staged manifest is malformed",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[]}"
+      },
+      "name": "files_empty"
+    },
+    {
+      "expected": {
+        "detail": "staged manifest is malformed",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\"}"
+      },
+      "name": "files_missing"
+    },
+    {
+      "expected": {
+        "detail": "staged manifest is malformed",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1},{\"path\":\"thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "duplicate_path"
+    },
+    {
+      "expected": {
+        "detail": "staged manifest is malformed",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":-1}]}"
+      },
+      "name": "negative_size"
+    },
+    {
+      "expected": {
+        "detail": "staged manifest is malformed",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"thermoctl.db\",\"sha256\":\"\",\"size_bytes\":1}]}"
+      },
+      "name": "hash_empty"
+    },
+    {
+      "expected": {
+        "detail": "manifest names a file outside the known set",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"other.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "unknown_file_name"
+    },
+    {
+      "expected": {
+        "detail": null,
+        "parsed": false,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"files\":["
+      },
+      "name": "truncated_json"
+    },
+    {
+      "expected": {
+        "detail": null,
+        "parsed": false,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":1,\"files\":[]}"
+      },
+      "name": "wrong_type"
+    },
+    {
+      "expected": {
+        "detail": null,
+        "parsed": false,
+        "valid": false
+      },
+      "input": {
+        "manifest": ""
+      },
+      "name": "empty_document"
+    },
+    {
+      "expected": {
+        "detail": "staged manifest is malformed",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "null"
+      },
+      "name": "json_null"
+    },
+    {
+      "expected": {
+        "detail": "manifest path is unsafe (absolute, escapes staging, or not clean)",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path "
+    },
+    {
+      "expected": {
+        "detail": "manifest path is unsafe (absolute, escapes staging, or not clean)",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\".\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path ."
+    },
+    {
+      "expected": {
+        "detail": "manifest path is unsafe (absolute, escapes staging, or not clean)",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"..\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path .."
+    },
+    {
+      "expected": {
+        "detail": "manifest path is unsafe (absolute, escapes staging, or not clean)",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"/thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path /thermoctl.db"
+    },
+    {
+      "expected": {
+        "detail": "manifest path is unsafe (absolute, escapes staging, or not clean)",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"../thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path ../thermoctl.db"
+    },
+    {
+      "expected": {
+        "detail": "manifest path is unsafe (absolute, escapes staging, or not clean)",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"./thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path ./thermoctl.db"
+    },
+    {
+      "expected": {
+        "detail": "manifest path is unsafe (absolute, escapes staging, or not clean)",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"zigbee2mqtt//database.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path zigbee2mqtt//database.db"
+    },
+    {
+      "expected": {
+        "detail": "manifest path is unsafe (absolute, escapes staging, or not clean)",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"zigbee2mqtt/\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path zigbee2mqtt/"
+    },
+    {
+      "expected": {
+        "detail": "manifest path is unsafe (absolute, escapes staging, or not clean)",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"zigbee2mqtt/../thermoctl.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path zigbee2mqtt/../thermoctl.db"
+    },
+    {
+      "expected": {
+        "detail": "manifest names a file outside the known set",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"zigbee2mqtt\\\\database.db\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path zigbee2mqtt\\database.db"
+    },
+    {
+      "expected": {
+        "detail": "manifest names a file outside the known set",
+        "parsed": true,
+        "valid": false
+      },
+      "input": {
+        "manifest": "{\"backup_id\":\"b\",\"staged_at\":\"2026-01-01T00:00:00Z\",\"files\":[{\"path\":\"THERMOCTL.DB\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":1}]}"
+      },
+      "name": "path THERMOCTL.DB"
+    }
+  ],
+  "contract": "watchdog/restore_manifest",
+  "source": [
+    "thermoctl-fleet/watchdog/cmd/thermoctl-restore-mover/manifest.go",
+    "thermoctl-fleet/watchdog/cmd/thermoctl-restore-mover/validate.go"
+  ]
+}

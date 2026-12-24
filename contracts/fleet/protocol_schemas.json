@@ -1,0 +1,5025 @@
+{
+  "command_types": [
+    "report_now",
+    "fetch_logs",
+    "backup_now",
+    "agent_restart",
+    "diagnostic_bundle"
+  ],
+  "models": {
+    "protocol.backups.BackupUploadAccepted": {
+      "$defs": {
+        "BackupKind": {
+          "description": "The two kinds from section 15.1's table -- deliberately only these\ntwo, mirroring `protocol.commands.CommandType`'s own \"closed list\"\nreasoning: a third kind would need the same explicit \"which table\ncolumn does it belong to\" decision section 15.1 already made for these\ntwo, not a silent third option.",
+          "enum": [
+            "device_config",
+            "operational_data"
+          ],
+          "title": "BackupKind",
+          "type": "string"
+        }
+      },
+      "description": "Response to a successful `POST /v1/backups` -- everything the UI\nlater needs to list this backup (`fleet.ui_apartment`) without a second\nround trip: the wire id, when the fleet received it, and its size.",
+      "properties": {
+        "content_hash": {
+          "maxLength": 64,
+          "minLength": 64,
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/BackupKind"
+        },
+        "received_at": {
+          "format": "date-time",
+          "title": "Received At",
+          "type": "string"
+        },
+        "size_bytes": {
+          "maximum": 200000000,
+          "minimum": 1,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "received_at",
+        "size_bytes",
+        "content_hash"
+      ],
+      "title": "BackupUploadAccepted",
+      "type": "object"
+    },
+    "protocol.commands.Command": {
+      "$defs": {
+        "CommandType": {
+          "description": "Stage-1 commands, from the start (section 7), plus `diagnostic_bundle` (21.5).\n\n**Not** here, because stage 2: `factory_reset` (section 21.2 -- stop containers,\ndelete data stores, discard keys/tokens, regenerate WireGuard, upload one last\nencrypted backup beforehand) and `open_access` (section 21.4 -- time-limited SSH\nback-channel, only in apartments with `pilot_mode`). Both are deliberately not\nyet transportable over the command channel; the preparation for that exists as a\nstub in `agent/loop.py` (`factory_reset`, `open_access`), executable only once\nboth values are added here -- after explicit approval like any other stage-2\ncommand.",
+          "enum": [
+            "report_now",
+            "fetch_logs",
+            "backup_now",
+            "agent_restart",
+            "diagnostic_bundle"
+          ],
+          "title": "CommandType",
+          "type": "string"
+        }
+      },
+      "description": "A single command as the cloud sends it over the SSE stream.\n\n`expires_at`: absolute point in time, default 15 minutes after creation\n(section 7). The agent **no longer** executes a command after it has expired --\nthis check belongs, like the command list itself, in the agent, not in the\ncloud (section 2: the agent is the security boundary).\n\n`protocol_version` (P5.1, section 18.2): the `PROTOCOL_VERSION` this\ncommand was created under. Required, not defaulted to the fleet's own\ncurrent `PROTOCOL_VERSION` at the model level -- the whole point of\ncarrying it is that a *future* fleet service, running a newer\n`PROTOCOL_VERSION` than an older, still-deployed agent understands, can\nstamp a command with that newer number, and section 18.2's rule (\"the\nagent rejects commands of a newer version it does not know ... reports\nthat as a result, and keeps running\") needs a value to compare against\non the agent side. `fleet.storage.Storage.create_command` is what fills\nit in for real, from `protocol.version.PROTOCOL_VERSION` at creation\ntime -- this model itself only carries the field, it does not decide\nits value.",
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/CommandType"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lines"
+        },
+        "protocol_version": {
+          "minimum": 1,
+          "title": "Protocol Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "expires_at",
+        "protocol_version"
+      ],
+      "title": "Command",
+      "type": "object"
+    },
+    "protocol.commands.CommandResult": {
+      "description": "Result report, `POST /v1/commands/{id}/result` (section 7).",
+      "properties": {
+        "duration_s": {
+          "minimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "error_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Text"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "successful": {
+          "title": "Successful",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "successful",
+        "duration_s"
+      ],
+      "title": "CommandResult",
+      "type": "object"
+    },
+    "protocol.commands.LogExcerpt": {
+      "description": "Body of `POST /v1/commands/{id}/logs` (P5.3a, sections 6, 7, 21.5):\nthe masked, on-device-filtered content of a `fetch_logs` command.\n\n**`lines` are filtered on the device before this model is ever\nconstructed** (`agent.log_filter.filter_log_lines`, project owner\ndecision 2026-09-27: filtering happens exclusively in the agent, never\nin the cloud) -- an allowlist of known-harmless line shapes, with every\ntemperature, setpoint, name, free-text note, and token-like value\nalready replaced by a fixed placeholder (`<temperatur>`, `<sollwert>`,\n`<name>`, `<hinweis>`, `<token>`, ...). This model carries no field that\ncould smuggle in more than that: there is no raw-log or free-text field\nhere beyond the already-filtered `lines` themselves, precisely so a\nmodel change alone cannot widen what this endpoint accepts without\n`agent/log_filter.py` also changing.\n\n`dropped_lines` is the count of input lines the allowlist rejected\n(project owner, condition 3: \"N Zeilen entfernt\") -- always sent, even\nwhen zero, so the cloud-side display never has to guess whether\nsomething was silently cut.\n\n`source` names what was read (the container, e.g. `\"thermoctl\"`), not\na path or any host-identifying detail. `captured_at` is when the agent\nread the log, distinct from `command_id`'s own `Command.expires_at` --\nthe UI shows both the command's history entry and this capture time\nside by side (`fleet/ui_apartment.py`).\n\nOne excerpt per command (`fleet.storage.Storage.store_log_excerpt`\nrefuses a second one for the same `command_id`) -- `fetch_logs` runs at\nmost once per command id anyway (section 7's own at-most-once rule,\nenforced in the agent), so a second upload for the same id can only be\na retry, never a legitimately different result.",
+      "properties": {
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "command_id": {
+          "minLength": 1,
+          "title": "Command Id",
+          "type": "string"
+        },
+        "dropped_lines": {
+          "minimum": 0,
+          "title": "Dropped Lines",
+          "type": "integer"
+        },
+        "lines": {
+          "items": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "maxItems": 500,
+          "title": "Lines",
+          "type": "array"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "lines",
+        "dropped_lines",
+        "source",
+        "captured_at"
+      ],
+      "title": "LogExcerpt",
+      "type": "object"
+    },
+    "protocol.desired_state.DesiredState": {
+      "$defs": {
+        "ServiceState": {
+          "description": "Image, version, and digest of a single service.\n\nPer section 13 the agent starts **only** images whose digest matches the\ndesired state -- \"latest\" or a tag without a digest is rejected. `digest` is\ntherefore not a \"should have\" here, but a required field.",
+          "properties": {
+            "digest": {
+              "minLength": 1,
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "title": "Digest",
+              "type": "string"
+            },
+            "image": {
+              "minLength": 1,
+              "title": "Image",
+              "type": "string"
+            },
+            "version": {
+              "minLength": 1,
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "image",
+            "version",
+            "digest"
+          ],
+          "title": "ServiceState",
+          "type": "object"
+        },
+        "Services": {
+          "description": "The four known services of a base station, taken literally from section 13.",
+          "properties": {
+            "agent": {
+              "$ref": "#/$defs/ServiceState"
+            },
+            "mosquitto": {
+              "$ref": "#/$defs/ServiceState"
+            },
+            "thermoctl": {
+              "$ref": "#/$defs/ServiceState"
+            },
+            "zigbee2mqtt": {
+              "$ref": "#/$defs/ServiceState"
+            }
+          },
+          "required": [
+            "thermoctl",
+            "zigbee2mqtt",
+            "mosquitto",
+            "agent"
+          ],
+          "title": "Services",
+          "type": "object"
+        },
+        "UpdateWindow": {
+          "description": "Time window and weather condition for updates (section 13).",
+          "properties": {
+            "from_": {
+              "format": "time",
+              "title": "From",
+              "type": "string"
+            },
+            "not_below_outdoor_temp_c": {
+              "title": "Not Below Outdoor Temp C",
+              "type": "number"
+            },
+            "until": {
+              "format": "time",
+              "title": "Until",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from_",
+            "until",
+            "not_below_outdoor_temp_c"
+          ],
+          "title": "UpdateWindow",
+          "type": "object"
+        },
+        "Z2mExternalConfig": {
+          "additionalProperties": false,
+          "description": "Gateway configuration for an **external** Zigbee2MQTT instance (card\n8B15C424): the start parameters of the thermoctl container\n(`THERMOCTL_Z2M_EXTERNAL_*`, contract from thermoctl card 24C621AA),\ntransported as data -- the agent maps them to container environment\nvariables after its own checks (`agent.gateway_config`).\n\n**No password, by construction.** `password_file` is only the path of a\nsecret that already lies on the apartment's base station and is mounted\ninto the thermoctl container; the cloud never holds or sends the secret\nitself (CLAUDE.md security principle 3/4 in spirit: no credentials in the\ncloud). `extra=\"forbid\"` makes a `password` field in a payload a\nvalidation error instead of something silently dropped.\n\n**`host=\"\"` means explicitly off** (thermoctl's own default: an empty host\nleaves the existing MQTT configuration untouched) -- the agent then\nremoves the managed variables. In that case every other field must stay at\nits default so there is exactly one way to say \"off\". A `DesiredState`\nwhose `z2m_external` is `None` says nothing at all: the agent leaves\nwhatever is configured locally.\n\nThese are syntax checks both sides share. *Allowed* values (host\nreleased on the apartment, secret directory, mounted file) are the\nagent's job (security principle 5), not this model's.",
+          "properties": {
+            "allow_switching": {
+              "default": false,
+              "title": "Allow Switching",
+              "type": "boolean"
+            },
+            "base_topic": {
+              "default": "zigbee2mqtt",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Base Topic",
+              "type": "string"
+            },
+            "ca_cert": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ca Cert"
+            },
+            "client_id": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Client Id"
+            },
+            "devices": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 64,
+              "title": "Devices",
+              "type": "array"
+            },
+            "host": {
+              "maxLength": 253,
+              "title": "Host",
+              "type": "string"
+            },
+            "password_file": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Password File"
+            },
+            "port": {
+              "default": 1883,
+              "maximum": 65535,
+              "minimum": 1,
+              "title": "Port",
+              "type": "integer"
+            },
+            "tls": {
+              "default": false,
+              "title": "Tls",
+              "type": "boolean"
+            },
+            "username": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Username"
+            }
+          },
+          "required": [
+            "host"
+          ],
+          "title": "Z2mExternalConfig",
+          "type": "object"
+        }
+      },
+      "description": "The complete desired state of an apartment, as the cloud holds it.",
+      "properties": {
+        "revision": {
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "services": {
+          "$ref": "#/$defs/Services"
+        },
+        "window": {
+          "$ref": "#/$defs/UpdateWindow"
+        },
+        "z2m_external": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Z2mExternalConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "revision",
+        "services",
+        "window"
+      ],
+      "title": "DesiredState",
+      "type": "object"
+    },
+    "protocol.desired_state.DesiredStateEvent": {
+      "$defs": {
+        "DesiredState": {
+          "description": "The complete desired state of an apartment, as the cloud holds it.",
+          "properties": {
+            "revision": {
+              "minimum": 0,
+              "title": "Revision",
+              "type": "integer"
+            },
+            "services": {
+              "$ref": "#/$defs/Services"
+            },
+            "window": {
+              "$ref": "#/$defs/UpdateWindow"
+            },
+            "z2m_external": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Z2mExternalConfig"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "revision",
+            "services",
+            "window"
+          ],
+          "title": "DesiredState",
+          "type": "object"
+        },
+        "ServiceState": {
+          "description": "Image, version, and digest of a single service.\n\nPer section 13 the agent starts **only** images whose digest matches the\ndesired state -- \"latest\" or a tag without a digest is rejected. `digest` is\ntherefore not a \"should have\" here, but a required field.",
+          "properties": {
+            "digest": {
+              "minLength": 1,
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "title": "Digest",
+              "type": "string"
+            },
+            "image": {
+              "minLength": 1,
+              "title": "Image",
+              "type": "string"
+            },
+            "version": {
+              "minLength": 1,
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "image",
+            "version",
+            "digest"
+          ],
+          "title": "ServiceState",
+          "type": "object"
+        },
+        "Services": {
+          "description": "The four known services of a base station, taken literally from section 13.",
+          "properties": {
+            "agent": {
+              "$ref": "#/$defs/ServiceState"
+            },
+            "mosquitto": {
+              "$ref": "#/$defs/ServiceState"
+            },
+            "thermoctl": {
+              "$ref": "#/$defs/ServiceState"
+            },
+            "zigbee2mqtt": {
+              "$ref": "#/$defs/ServiceState"
+            }
+          },
+          "required": [
+            "thermoctl",
+            "zigbee2mqtt",
+            "mosquitto",
+            "agent"
+          ],
+          "title": "Services",
+          "type": "object"
+        },
+        "UpdateWindow": {
+          "description": "Time window and weather condition for updates (section 13).",
+          "properties": {
+            "from_": {
+              "format": "time",
+              "title": "From",
+              "type": "string"
+            },
+            "not_below_outdoor_temp_c": {
+              "title": "Not Below Outdoor Temp C",
+              "type": "number"
+            },
+            "until": {
+              "format": "time",
+              "title": "Until",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from_",
+            "until",
+            "not_below_outdoor_temp_c"
+          ],
+          "title": "UpdateWindow",
+          "type": "object"
+        },
+        "Z2mExternalConfig": {
+          "additionalProperties": false,
+          "description": "Gateway configuration for an **external** Zigbee2MQTT instance (card\n8B15C424): the start parameters of the thermoctl container\n(`THERMOCTL_Z2M_EXTERNAL_*`, contract from thermoctl card 24C621AA),\ntransported as data -- the agent maps them to container environment\nvariables after its own checks (`agent.gateway_config`).\n\n**No password, by construction.** `password_file` is only the path of a\nsecret that already lies on the apartment's base station and is mounted\ninto the thermoctl container; the cloud never holds or sends the secret\nitself (CLAUDE.md security principle 3/4 in spirit: no credentials in the\ncloud). `extra=\"forbid\"` makes a `password` field in a payload a\nvalidation error instead of something silently dropped.\n\n**`host=\"\"` means explicitly off** (thermoctl's own default: an empty host\nleaves the existing MQTT configuration untouched) -- the agent then\nremoves the managed variables. In that case every other field must stay at\nits default so there is exactly one way to say \"off\". A `DesiredState`\nwhose `z2m_external` is `None` says nothing at all: the agent leaves\nwhatever is configured locally.\n\nThese are syntax checks both sides share. *Allowed* values (host\nreleased on the apartment, secret directory, mounted file) are the\nagent's job (security principle 5), not this model's.",
+          "properties": {
+            "allow_switching": {
+              "default": false,
+              "title": "Allow Switching",
+              "type": "boolean"
+            },
+            "base_topic": {
+              "default": "zigbee2mqtt",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Base Topic",
+              "type": "string"
+            },
+            "ca_cert": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ca Cert"
+            },
+            "client_id": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Client Id"
+            },
+            "devices": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 64,
+              "title": "Devices",
+              "type": "array"
+            },
+            "host": {
+              "maxLength": 253,
+              "title": "Host",
+              "type": "string"
+            },
+            "password_file": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Password File"
+            },
+            "port": {
+              "default": 1883,
+              "maximum": 65535,
+              "minimum": 1,
+              "title": "Port",
+              "type": "integer"
+            },
+            "tls": {
+              "default": false,
+              "title": "Tls",
+              "type": "boolean"
+            },
+            "username": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Username"
+            }
+          },
+          "required": [
+            "host"
+          ],
+          "title": "Z2mExternalConfig",
+          "type": "object"
+        }
+      },
+      "description": "The payload of the SSE `desired_state` event (P5.4b, section 13).\n\n**Deliberately not a `Command` and not a `CommandType` value** (P5.4b's\nown work order, CLAUDE.md security principle 1: the closed command list\nstays closed) -- this travels over the same `GET /v1/commands` stream as\nan SSE event of its own name (`event: desired_state`, `fleet.app\n._stream_command_events`), carrying a *state* the agent reconciles\ntoward, not an instruction it executes once.\n\n`pilot_mode` rides along with every delivery, not as a separate lookup\nthe agent would have to make -- `agent.loop.reconcile_desired_state`\nalready takes it as an explicit parameter (P5.4) and stays fail-closed\non it; this is exactly, and only, the wire shape that lets P5.4b hand it\nthat value from the fleet. As the owner decision recorded in section 13\n(\"Decided afterward\", 2026-09-28) already states: the agent learning\n`pilot_mode` from the cloud protects against *accidental* arming, not\nagainst a compromised cloud -- that protection stays with the hard-coded\nsources, the digest check, and the local pre-check (principles 2 and 5).",
+      "properties": {
+        "desired_state": {
+          "$ref": "#/$defs/DesiredState"
+        },
+        "pilot_mode": {
+          "title": "Pilot Mode",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "desired_state",
+        "pilot_mode"
+      ],
+      "title": "DesiredStateEvent",
+      "type": "object"
+    },
+    "protocol.desired_state.DesiredStateOutcomeReport": {
+      "description": "Body of `POST /v1/desired-state/result` (P5.4b) -- the agent's own\nreport of what `reconcile_desired_state` did with a delivered revision.\n\nMirrors `protocol.commands.CommandResult`'s shape (`successful`,\n`reason` standing in for `error_text`) but is deliberately its own,\nseparate model, not a reuse of `CommandResult` -- a desired-state\nreconciliation pass is not a `Command` (see `DesiredStateEvent`'s own\ndocstring) and carries no command `id` to key a result against; it is\nkeyed by `revision` instead, since revisions are the currency\n`DesiredState` itself already uses to mean \"which state was this an\nattempt at\".\n\n`service` is `None` exactly when `agent.loop.ReconcileOutcome.service`\nis (nothing needed reconciling, or the pre-check rejected before a\nservice was ever selected) -- carried through unchanged, not\nre-derived. No tenant data, no room temperature, no setpoint -- only\nthe revision number and the outcome of applying it.",
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "service": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Service"
+        },
+        "successful": {
+          "title": "Successful",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "revision",
+        "successful",
+        "reason"
+      ],
+      "title": "DesiredStateOutcomeReport",
+      "type": "object"
+    },
+    "protocol.desired_state.ServiceState": {
+      "description": "Image, version, and digest of a single service.\n\nPer section 13 the agent starts **only** images whose digest matches the\ndesired state -- \"latest\" or a tag without a digest is rejected. `digest` is\ntherefore not a \"should have\" here, but a required field.",
+      "properties": {
+        "digest": {
+          "minLength": 1,
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "image": {
+          "minLength": 1,
+          "title": "Image",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "image",
+        "version",
+        "digest"
+      ],
+      "title": "ServiceState",
+      "type": "object"
+    },
+    "protocol.desired_state.Services": {
+      "$defs": {
+        "ServiceState": {
+          "description": "Image, version, and digest of a single service.\n\nPer section 13 the agent starts **only** images whose digest matches the\ndesired state -- \"latest\" or a tag without a digest is rejected. `digest` is\ntherefore not a \"should have\" here, but a required field.",
+          "properties": {
+            "digest": {
+              "minLength": 1,
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "title": "Digest",
+              "type": "string"
+            },
+            "image": {
+              "minLength": 1,
+              "title": "Image",
+              "type": "string"
+            },
+            "version": {
+              "minLength": 1,
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "image",
+            "version",
+            "digest"
+          ],
+          "title": "ServiceState",
+          "type": "object"
+        }
+      },
+      "description": "The four known services of a base station, taken literally from section 13.",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/ServiceState"
+        },
+        "mosquitto": {
+          "$ref": "#/$defs/ServiceState"
+        },
+        "thermoctl": {
+          "$ref": "#/$defs/ServiceState"
+        },
+        "zigbee2mqtt": {
+          "$ref": "#/$defs/ServiceState"
+        }
+      },
+      "required": [
+        "thermoctl",
+        "zigbee2mqtt",
+        "mosquitto",
+        "agent"
+      ],
+      "title": "Services",
+      "type": "object"
+    },
+    "protocol.desired_state.UpdateWindow": {
+      "description": "Time window and weather condition for updates (section 13).",
+      "properties": {
+        "from_": {
+          "format": "time",
+          "title": "From",
+          "type": "string"
+        },
+        "not_below_outdoor_temp_c": {
+          "title": "Not Below Outdoor Temp C",
+          "type": "number"
+        },
+        "until": {
+          "format": "time",
+          "title": "Until",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from_",
+        "until",
+        "not_below_outdoor_temp_c"
+      ],
+      "title": "UpdateWindow",
+      "type": "object"
+    },
+    "protocol.desired_state.Z2mExternalConfig": {
+      "additionalProperties": false,
+      "description": "Gateway configuration for an **external** Zigbee2MQTT instance (card\n8B15C424): the start parameters of the thermoctl container\n(`THERMOCTL_Z2M_EXTERNAL_*`, contract from thermoctl card 24C621AA),\ntransported as data -- the agent maps them to container environment\nvariables after its own checks (`agent.gateway_config`).\n\n**No password, by construction.** `password_file` is only the path of a\nsecret that already lies on the apartment's base station and is mounted\ninto the thermoctl container; the cloud never holds or sends the secret\nitself (CLAUDE.md security principle 3/4 in spirit: no credentials in the\ncloud). `extra=\"forbid\"` makes a `password` field in a payload a\nvalidation error instead of something silently dropped.\n\n**`host=\"\"` means explicitly off** (thermoctl's own default: an empty host\nleaves the existing MQTT configuration untouched) -- the agent then\nremoves the managed variables. In that case every other field must stay at\nits default so there is exactly one way to say \"off\". A `DesiredState`\nwhose `z2m_external` is `None` says nothing at all: the agent leaves\nwhatever is configured locally.\n\nThese are syntax checks both sides share. *Allowed* values (host\nreleased on the apartment, secret directory, mounted file) are the\nagent's job (security principle 5), not this model's.",
+      "properties": {
+        "allow_switching": {
+          "default": false,
+          "title": "Allow Switching",
+          "type": "boolean"
+        },
+        "base_topic": {
+          "default": "zigbee2mqtt",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Base Topic",
+          "type": "string"
+        },
+        "ca_cert": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ca Cert"
+        },
+        "client_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Client Id"
+        },
+        "devices": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Devices",
+          "type": "array"
+        },
+        "host": {
+          "maxLength": 253,
+          "title": "Host",
+          "type": "string"
+        },
+        "password_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Password File"
+        },
+        "port": {
+          "default": 1883,
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "tls": {
+          "default": false,
+          "title": "Tls",
+          "type": "boolean"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Username"
+        }
+      },
+      "required": [
+        "host"
+      ],
+      "title": "Z2mExternalConfig",
+      "type": "object"
+    },
+    "protocol.diagnostics.DiagnosticBundleUploadAccepted": {
+      "description": "Response to a successful `POST /v1/commands/{id}/bundle` -- mirrors\n`protocol.backups.BackupUploadAccepted`'s own shape, with `command_id`\nadded (a bundle is looked up by the command it belongs to, not only by\nits own wire id, both by the UI download route and by\n`fleet.storage.Storage.store_diagnostic_bundle`'s own \"one bundle per\ncommand\" rule).",
+      "properties": {
+        "command_id": {
+          "minLength": 1,
+          "title": "Command Id",
+          "type": "string"
+        },
+        "content_hash": {
+          "maxLength": 64,
+          "minLength": 64,
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "received_at": {
+          "format": "date-time",
+          "title": "Received At",
+          "type": "string"
+        },
+        "size_bytes": {
+          "maximum": 50000000,
+          "minimum": 1,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "command_id",
+        "received_at",
+        "size_bytes",
+        "content_hash"
+      ],
+      "title": "DiagnosticBundleUploadAccepted",
+      "type": "object"
+    },
+    "protocol.events.Event": {
+      "description": "Literally the payload of thermoctl's fault webhook, unchanged.\n\nField names are deliberately German (`schluessel`, `schwere`, `titel`, `text`)\n-- see the module docstring: this mirrors thermoctl's real, unmodified webhook\npayload byte for byte and is not part of this repository's English\ntranslation.",
+      "properties": {
+        "schluessel": {
+          "minLength": 1,
+          "title": "Schluessel",
+          "type": "string"
+        },
+        "schwere": {
+          "minLength": 1,
+          "title": "Schwere",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "titel": {
+          "minLength": 1,
+          "title": "Titel",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schluessel",
+        "schwere",
+        "titel",
+        "text"
+      ],
+      "title": "Event",
+      "type": "object"
+    },
+    "protocol.events.FaultEvent": {
+      "$defs": {
+        "FaultKind": {
+          "description": "The six fault kinds thermoctl already knows today (section 5).",
+          "enum": [
+            "sensor_fault",
+            "bridge_fault",
+            "command_failure",
+            "stuck_sensor",
+            "window_alarm",
+            "tenant_report"
+          ],
+          "title": "FaultKind",
+          "type": "string"
+        }
+      },
+      "description": "The unified envelope for all six fault kinds (section 22.1, decided\nafterward).\n\nBuilt from an accepted `Event` plus the receipt time (`fault_event_from_event`\nbelow) -- no separate endpoint, no separate field schema that thermoctl would\nhave to send.",
+      "properties": {
+        "key": {
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FaultKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "None = 'other report' or ambiguous key (section 18.1/22.1), not an error case."
+        },
+        "message": {
+          "description": "A fixed, non-sensitive English label for `kind` (or 'other report' where `kind` is None), followed by `key`. Built exclusively from `kind`/`key` -- never from `Event.titel`/`Event.text` (decided afterward, section 22.1 in docs/specification.md): thermoctl's tenant-report text carries the tenant's display name, last room temperature, setpoint, mode, and a free-text note; its sensor-fault text carries the frost-protection setpoint -- all forbidden in the cloud by section 6. `key` alone is safe to include: it carries only a technical zone/device id and the category (section 6: 'time and room' may be transmitted).",
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "timestamp",
+        "message"
+      ],
+      "title": "FaultEvent",
+      "type": "object"
+    },
+    "protocol.external.ExternalBackupAccepted": {
+      "additionalProperties": false,
+      "description": "Answer of `POST /v1/external/backups`. The bytes travel as the raw request\nbody (an age file, encrypted on the instance with a key only the owner holds);\nthis is only the receipt.",
+      "properties": {
+        "content_hash": {
+          "maxLength": 64,
+          "minLength": 64,
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "received_at": {
+          "format": "date-time",
+          "title": "Received At",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 1,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "received_at",
+        "size_bytes",
+        "content_hash"
+      ],
+      "title": "ExternalBackupAccepted",
+      "type": "object"
+    },
+    "protocol.external.ExternalBackupRequestState": {
+      "additionalProperties": false,
+      "description": "Answer of `GET /v1/external/backups/request` (step 2): did the landlord\npress \"Backup jetzt\"? One boolean and nothing else -- no command, no\nparameter, no address. The instance is free to ignore it (the owner decides,\ntypically with a switch in the add-on); it is cleared by the next upload.",
+      "properties": {
+        "requested": {
+          "title": "Requested",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "requested"
+      ],
+      "title": "ExternalBackupRequestState",
+      "type": "object"
+    },
+    "protocol.external.ExternalPairAccepted": {
+      "additionalProperties": false,
+      "description": "The instance id (public, for display) and the token. The token is a\nsecret and deliberately has no example or default (see\n`protocol.registration.TokenIssued`).",
+      "properties": {
+        "instance_id": {
+          "title": "Instance Id",
+          "type": "integer"
+        },
+        "token": {
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instance_id",
+        "token"
+      ],
+      "title": "ExternalPairAccepted",
+      "type": "object"
+    },
+    "protocol.external.ExternalPairRequest": {
+      "$defs": {
+        "ExternalPlatform": {
+          "enum": [
+            "home_assistant",
+            "standalone"
+          ],
+          "title": "ExternalPlatform",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "pairing_code": {
+          "title": "Pairing Code",
+          "type": "string"
+        },
+        "platform": {
+          "$ref": "#/$defs/ExternalPlatform"
+        },
+        "thermoctl_version": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Thermoctl Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pairing_code",
+        "thermoctl_version",
+        "platform"
+      ],
+      "title": "ExternalPairRequest",
+      "type": "object"
+    },
+    "protocol.external.ExternalStatusReport": {
+      "$defs": {
+        "ExternalHealth": {
+          "description": "Coarse on purpose: the details stay on the instance.",
+          "enum": [
+            "ok",
+            "degraded",
+            "fault"
+          ],
+          "title": "ExternalHealth",
+          "type": "string"
+        },
+        "ExternalPlatform": {
+          "enum": [
+            "home_assistant",
+            "standalone"
+          ],
+          "title": "ExternalPlatform",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "health": {
+          "$ref": "#/$defs/ExternalHealth"
+        },
+        "platform": {
+          "$ref": "#/$defs/ExternalPlatform"
+        },
+        "room_count": {
+          "maximum": 500,
+          "minimum": 0,
+          "title": "Room Count",
+          "type": "integer"
+        },
+        "thermoctl_version": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Thermoctl Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "thermoctl_version",
+        "platform",
+        "health",
+        "room_count"
+      ],
+      "title": "ExternalStatusReport",
+      "type": "object"
+    },
+    "protocol.heartbeat.ControlState": {
+      "properties": {
+        "last_decision": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Decision"
+        },
+        "zones": {
+          "minimum": 0,
+          "title": "Zones",
+          "type": "integer"
+        },
+        "zones_with_heat_demand": {
+          "minimum": 0,
+          "title": "Zones With Heat Demand",
+          "type": "integer"
+        },
+        "zones_without_reading": {
+          "minimum": 0,
+          "title": "Zones Without Reading",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zones",
+        "zones_with_heat_demand",
+        "zones_without_reading"
+      ],
+      "title": "ControlState",
+      "type": "object"
+    },
+    "protocol.heartbeat.DeviceState": {
+      "$defs": {
+        "PerDeviceState": {
+          "additionalProperties": false,
+          "description": "One Zigbee device's battery/signal reading (P6.3, section 12's\n\"Decided afterward\", 2026-10-01). **Only** these three fields -- no\ndevice name, no room, no measured value (temperature, humidity, ...).\n\n`model_config = ConfigDict(extra=\"forbid\")` makes this a *structural*\nguarantee, not a convention an agent could accidentally violate: a\nheartbeat carrying `{\"device_id\": ..., \"name\": \"Küche\"}` is rejected by\nPydantic at validation time (422), before any fleet code ever sees the\nextra field, let alone stores or renders it. Section 6 stays intact the\nsame way `Heartbeat` itself already keeps it intact for every other\nfield in this module.",
+          "properties": {
+            "battery_percent": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Battery Percent"
+            },
+            "device_id": {
+              "pattern": "^0x[0-9a-f]{16}$",
+              "title": "Device Id",
+              "type": "string"
+            },
+            "signal_quality": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Signal Quality"
+            }
+          },
+          "required": [
+            "device_id"
+          ],
+          "title": "PerDeviceState",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "per_device": {
+          "items": {
+            "$ref": "#/$defs/PerDeviceState"
+          },
+          "maxItems": 128,
+          "title": "Per Device",
+          "type": "array"
+        },
+        "silent_devices": {
+          "minimum": 0,
+          "title": "Silent Devices",
+          "type": "integer"
+        },
+        "weakest_battery_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weakest Battery Percent"
+        },
+        "worst_signal_quality": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worst Signal Quality"
+        },
+        "zigbee_bridge": {
+          "maxLength": 128,
+          "title": "Zigbee Bridge",
+          "type": "string"
+        }
+      },
+      "required": [
+        "zigbee_bridge",
+        "silent_devices"
+      ],
+      "title": "DeviceState",
+      "type": "object"
+    },
+    "protocol.heartbeat.FleetPathReport": {
+      "$defs": {
+        "FleetPath": {
+          "description": "Which of the two independent fleet addresses the agent currently uses\n(card B307C101).",
+          "enum": [
+            "primary",
+            "fallback"
+          ],
+          "title": "FleetPath",
+          "type": "string"
+        },
+        "PathState": {
+          "description": "Result of the agent's own last checks of one path: `unknown` until the\nfirst check, then `ok` or `failing`.",
+          "enum": [
+            "ok",
+            "failing",
+            "unknown"
+          ],
+          "title": "PathState",
+          "type": "string"
+        }
+      },
+      "description": "Which fleet path the agent uses and how both paths look from the\napartment (card B307C101: \"state and active path visible in Fleet\").\n`fallback` is `None` when the device has no second address configured.\nOnly the path *role* is reported, never an address.",
+      "properties": {
+        "active": {
+          "$ref": "#/$defs/FleetPath"
+        },
+        "fallback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PathState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "primary": {
+          "$ref": "#/$defs/PathState"
+        }
+      },
+      "required": [
+        "active",
+        "primary"
+      ],
+      "title": "FleetPathReport",
+      "type": "object"
+    },
+    "protocol.heartbeat.Heartbeat": {
+      "$defs": {
+        "ControlState": {
+          "properties": {
+            "last_decision": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Last Decision"
+            },
+            "zones": {
+              "minimum": 0,
+              "title": "Zones",
+              "type": "integer"
+            },
+            "zones_with_heat_demand": {
+              "minimum": 0,
+              "title": "Zones With Heat Demand",
+              "type": "integer"
+            },
+            "zones_without_reading": {
+              "minimum": 0,
+              "title": "Zones Without Reading",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "zones",
+            "zones_with_heat_demand",
+            "zones_without_reading"
+          ],
+          "title": "ControlState",
+          "type": "object"
+        },
+        "DeviceState": {
+          "properties": {
+            "per_device": {
+              "items": {
+                "$ref": "#/$defs/PerDeviceState"
+              },
+              "maxItems": 128,
+              "title": "Per Device",
+              "type": "array"
+            },
+            "silent_devices": {
+              "minimum": 0,
+              "title": "Silent Devices",
+              "type": "integer"
+            },
+            "weakest_battery_percent": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Weakest Battery Percent"
+            },
+            "worst_signal_quality": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Worst Signal Quality"
+            },
+            "zigbee_bridge": {
+              "maxLength": 128,
+              "title": "Zigbee Bridge",
+              "type": "string"
+            }
+          },
+          "required": [
+            "zigbee_bridge",
+            "silent_devices"
+          ],
+          "title": "DeviceState",
+          "type": "object"
+        },
+        "FaultKind": {
+          "description": "The six fault kinds thermoctl already knows today (section 5).",
+          "enum": [
+            "sensor_fault",
+            "bridge_fault",
+            "command_failure",
+            "stuck_sensor",
+            "window_alarm",
+            "tenant_report"
+          ],
+          "title": "FaultKind",
+          "type": "string"
+        },
+        "FleetPath": {
+          "description": "Which of the two independent fleet addresses the agent currently uses\n(card B307C101).",
+          "enum": [
+            "primary",
+            "fallback"
+          ],
+          "title": "FleetPath",
+          "type": "string"
+        },
+        "FleetPathReport": {
+          "description": "Which fleet path the agent uses and how both paths look from the\napartment (card B307C101: \"state and active path visible in Fleet\").\n`fallback` is `None` when the device has no second address configured.\nOnly the path *role* is reported, never an address.",
+          "properties": {
+            "active": {
+              "$ref": "#/$defs/FleetPath"
+            },
+            "fallback": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PathState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "primary": {
+              "$ref": "#/$defs/PathState"
+            }
+          },
+          "required": [
+            "active",
+            "primary"
+          ],
+          "title": "FleetPathReport",
+          "type": "object"
+        },
+        "OpenFault": {
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/FaultKind"
+            },
+            "since": {
+              "format": "date-time",
+              "title": "Since",
+              "type": "string"
+            },
+            "zone": {
+              "maxLength": 128,
+              "title": "Zone",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "since",
+            "zone"
+          ],
+          "title": "OpenFault",
+          "type": "object"
+        },
+        "PathState": {
+          "description": "Result of the agent's own last checks of one path: `unknown` until the\nfirst check, then `ok` or `failing`.",
+          "enum": [
+            "ok",
+            "failing",
+            "unknown"
+          ],
+          "title": "PathState",
+          "type": "string"
+        },
+        "PerDeviceState": {
+          "additionalProperties": false,
+          "description": "One Zigbee device's battery/signal reading (P6.3, section 12's\n\"Decided afterward\", 2026-10-01). **Only** these three fields -- no\ndevice name, no room, no measured value (temperature, humidity, ...).\n\n`model_config = ConfigDict(extra=\"forbid\")` makes this a *structural*\nguarantee, not a convention an agent could accidentally violate: a\nheartbeat carrying `{\"device_id\": ..., \"name\": \"Küche\"}` is rejected by\nPydantic at validation time (422), before any fleet code ever sees the\nextra field, let alone stores or renders it. Section 6 stays intact the\nsame way `Heartbeat` itself already keeps it intact for every other\nfield in this module.",
+          "properties": {
+            "battery_percent": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Battery Percent"
+            },
+            "device_id": {
+              "pattern": "^0x[0-9a-f]{16}$",
+              "title": "Device Id",
+              "type": "string"
+            },
+            "signal_quality": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Signal Quality"
+            }
+          },
+          "required": [
+            "device_id"
+          ],
+          "title": "PerDeviceState",
+          "type": "object"
+        },
+        "StorageMedium": {
+          "description": "What the base station's system storage is (card 027AE586). Only\n`emmc` carries the JEDEC wear registers; an SD card or an SSD/NVMe\n(amd64 base stations) reports the host-side write counter at most.",
+          "enum": [
+            "emmc",
+            "sd",
+            "other"
+          ],
+          "title": "StorageMedium",
+          "type": "string"
+        },
+        "StorageReport": {
+          "additionalProperties": false,
+          "description": "eMMC wear telemetry (card 027AE586; thermoctl\n`docs/konzept-gateway-updates.md`, \"Verschleißwerte als Telemetrie in\nFleet\"). Register levels and counters only, never a kernel message,\npath, serial number or model name (section 6, `extra=\"forbid\"`).\n\n`life_time_a`/`life_time_b`: JEDEC `DEVICE_LIFE_TIME_EST_TYP_A/B`\n(EXT_CSD bytes 268/269), `1` = 0-10 % of the rated write cycles used up\n... `10` = 90-100 %, `11` = exceeded. `None` when the module reports\n\"not defined\" (0x00) or a reserved value, or the medium is no eMMC.\n`pre_eol`: `PRE_EOL_INFO` (byte 267), `1` normal, `2` warning (80 % of\nthe reserve blocks used), `3` urgent (90 %).\n`written_bytes_since_boot`: host-side write counter of the device\n(`/sys/block/<dev>/stat`), resets on reboot; Fleet forms the daily\nvolume from consecutive heartbeats. `fs_errors`: ext4 error counter of\nthe device's file systems. `data_free_percent`: free share of the\n`data` partition (`statvfs`, space available to unprivileged writers);\n`staging_used_bytes`: size of `data/staging`, where downloaded update\nbundles wait (thermoctl `docs/konzept-gateway-updates.md`: \"Füllstand\nvon data und Staging\"). Both `None` when the agent could not read them.",
+          "properties": {
+            "data_free_percent": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Free Percent"
+            },
+            "fs_errors": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Fs Errors"
+            },
+            "life_time_a": {
+              "anyOf": [
+                {
+                  "maximum": 11,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Life Time A"
+            },
+            "life_time_b": {
+              "anyOf": [
+                {
+                  "maximum": 11,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Life Time B"
+            },
+            "medium": {
+              "$ref": "#/$defs/StorageMedium"
+            },
+            "pre_eol": {
+              "anyOf": [
+                {
+                  "maximum": 3,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Pre Eol"
+            },
+            "staging_used_bytes": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Staging Used Bytes"
+            },
+            "written_bytes_since_boot": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Written Bytes Since Boot"
+            }
+          },
+          "required": [
+            "medium"
+          ],
+          "title": "StorageReport",
+          "type": "object"
+        },
+        "SystemState": {
+          "properties": {
+            "clock_drift_s": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Clock Drift S"
+            },
+            "disk_free_percent": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Disk Free Percent"
+            },
+            "memory_free_percent": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Memory Free Percent"
+            },
+            "uptime_s": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Uptime S"
+            }
+          },
+          "title": "SystemState",
+          "type": "object"
+        },
+        "ThermoctlState": {
+          "properties": {
+            "mode": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Mode"
+            },
+            "reachable": {
+              "title": "Reachable",
+              "type": "boolean"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Version"
+            }
+          },
+          "required": [
+            "reachable"
+          ],
+          "title": "ThermoctlState",
+          "type": "object"
+        }
+      },
+      "description": "A single heartbeat, as the agent sends it every 120 s.\n\nWhen catching up (section 5, \"at most the last 240\"), the agent sends several\nof these in one batch via `POST /v1/heartbeats` (P2.1b) -- a plain JSON list\nof this model, at least one and at most `MAX_CATCH_UP_HEARTBEATS` entries.\n\n`protocol_version` (section 18.2): the agent sends it with every heartbeat.\nStructurally, this model checks nothing against `PROTOCOL_VERSION` -- whether a\nreported version is \"outdated\" and the apartment is flagged accordingly is\napplication logic of the fleet service (not yet implemented), not a validation\nrule here: \"The fleet service accepts an older version as long as it\nunderstands its fields ... It does not reject it.\"",
+      "properties": {
+        "agent": {
+          "maxLength": 128,
+          "title": "Agent",
+          "type": "string"
+        },
+        "apartment": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Apartment",
+          "type": "string"
+        },
+        "control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ControlState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "devices": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeviceState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fleet_path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FleetPathReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "open_faults": {
+          "items": {
+            "$ref": "#/$defs/OpenFault"
+          },
+          "title": "Open Faults",
+          "type": "array"
+        },
+        "protocol_version": {
+          "minimum": 1,
+          "title": "Protocol Version",
+          "type": "integer"
+        },
+        "sent_at": {
+          "format": "date-time",
+          "title": "Sent At",
+          "type": "string"
+        },
+        "storage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StorageReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "system": {
+          "$ref": "#/$defs/SystemState"
+        },
+        "thermoctl": {
+          "$ref": "#/$defs/ThermoctlState"
+        }
+      },
+      "required": [
+        "apartment",
+        "sent_at",
+        "agent",
+        "protocol_version",
+        "thermoctl",
+        "system"
+      ],
+      "title": "Heartbeat",
+      "type": "object"
+    },
+    "protocol.heartbeat.OpenFault": {
+      "$defs": {
+        "FaultKind": {
+          "description": "The six fault kinds thermoctl already knows today (section 5).",
+          "enum": [
+            "sensor_fault",
+            "bridge_fault",
+            "command_failure",
+            "stuck_sensor",
+            "window_alarm",
+            "tenant_report"
+          ],
+          "title": "FaultKind",
+          "type": "string"
+        }
+      },
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/FaultKind"
+        },
+        "since": {
+          "format": "date-time",
+          "title": "Since",
+          "type": "string"
+        },
+        "zone": {
+          "maxLength": 128,
+          "title": "Zone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "since",
+        "zone"
+      ],
+      "title": "OpenFault",
+      "type": "object"
+    },
+    "protocol.heartbeat.PerDeviceState": {
+      "additionalProperties": false,
+      "description": "One Zigbee device's battery/signal reading (P6.3, section 12's\n\"Decided afterward\", 2026-10-01). **Only** these three fields -- no\ndevice name, no room, no measured value (temperature, humidity, ...).\n\n`model_config = ConfigDict(extra=\"forbid\")` makes this a *structural*\nguarantee, not a convention an agent could accidentally violate: a\nheartbeat carrying `{\"device_id\": ..., \"name\": \"Küche\"}` is rejected by\nPydantic at validation time (422), before any fleet code ever sees the\nextra field, let alone stores or renders it. Section 6 stays intact the\nsame way `Heartbeat` itself already keeps it intact for every other\nfield in this module.",
+      "properties": {
+        "battery_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Battery Percent"
+        },
+        "device_id": {
+          "pattern": "^0x[0-9a-f]{16}$",
+          "title": "Device Id",
+          "type": "string"
+        },
+        "signal_quality": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signal Quality"
+        }
+      },
+      "required": [
+        "device_id"
+      ],
+      "title": "PerDeviceState",
+      "type": "object"
+    },
+    "protocol.heartbeat.StorageReport": {
+      "$defs": {
+        "StorageMedium": {
+          "description": "What the base station's system storage is (card 027AE586). Only\n`emmc` carries the JEDEC wear registers; an SD card or an SSD/NVMe\n(amd64 base stations) reports the host-side write counter at most.",
+          "enum": [
+            "emmc",
+            "sd",
+            "other"
+          ],
+          "title": "StorageMedium",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "eMMC wear telemetry (card 027AE586; thermoctl\n`docs/konzept-gateway-updates.md`, \"Verschleißwerte als Telemetrie in\nFleet\"). Register levels and counters only, never a kernel message,\npath, serial number or model name (section 6, `extra=\"forbid\"`).\n\n`life_time_a`/`life_time_b`: JEDEC `DEVICE_LIFE_TIME_EST_TYP_A/B`\n(EXT_CSD bytes 268/269), `1` = 0-10 % of the rated write cycles used up\n... `10` = 90-100 %, `11` = exceeded. `None` when the module reports\n\"not defined\" (0x00) or a reserved value, or the medium is no eMMC.\n`pre_eol`: `PRE_EOL_INFO` (byte 267), `1` normal, `2` warning (80 % of\nthe reserve blocks used), `3` urgent (90 %).\n`written_bytes_since_boot`: host-side write counter of the device\n(`/sys/block/<dev>/stat`), resets on reboot; Fleet forms the daily\nvolume from consecutive heartbeats. `fs_errors`: ext4 error counter of\nthe device's file systems. `data_free_percent`: free share of the\n`data` partition (`statvfs`, space available to unprivileged writers);\n`staging_used_bytes`: size of `data/staging`, where downloaded update\nbundles wait (thermoctl `docs/konzept-gateway-updates.md`: \"Füllstand\nvon data und Staging\"). Both `None` when the agent could not read them.",
+      "properties": {
+        "data_free_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data Free Percent"
+        },
+        "fs_errors": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fs Errors"
+        },
+        "life_time_a": {
+          "anyOf": [
+            {
+              "maximum": 11,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Life Time A"
+        },
+        "life_time_b": {
+          "anyOf": [
+            {
+              "maximum": 11,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Life Time B"
+        },
+        "medium": {
+          "$ref": "#/$defs/StorageMedium"
+        },
+        "pre_eol": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pre Eol"
+        },
+        "staging_used_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Staging Used Bytes"
+        },
+        "written_bytes_since_boot": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Written Bytes Since Boot"
+        }
+      },
+      "required": [
+        "medium"
+      ],
+      "title": "StorageReport",
+      "type": "object"
+    },
+    "protocol.heartbeat.SystemState": {
+      "properties": {
+        "clock_drift_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clock Drift S"
+        },
+        "disk_free_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disk Free Percent"
+        },
+        "memory_free_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memory Free Percent"
+        },
+        "uptime_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uptime S"
+        }
+      },
+      "title": "SystemState",
+      "type": "object"
+    },
+    "protocol.heartbeat.ThermoctlState": {
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "reachable": {
+          "title": "Reachable",
+          "type": "boolean"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "reachable"
+      ],
+      "title": "ThermoctlState",
+      "type": "object"
+    },
+    "protocol.inventory.Apartment": {
+      "$defs": {
+        "ApartmentState": {
+          "description": "Values in English (section 20.1/22.4), meaning see the table there.",
+          "enum": [
+            "occupied",
+            "vacant",
+            "renovating",
+            "retired"
+          ],
+          "title": "ApartmentState",
+          "type": "string"
+        }
+      },
+      "description": "An apartment, tracked by its id -- not by its occupants.\n\n**No tenant name, no contact details**, deliberately: \"the apartment is tracked\nby its id, not by people. Whoever needs that link has it in their tenant\nmanagement.\" (section 20.1). Same line as section 6 (\"names or contact details\nof tenants\" do not belong in the cloud) -- adding a field for that, even \"just\noptional\" or \"for completeness\", would be a violation of this scope, not a\nsmall concession.",
+      "properties": {
+        "floor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Floor"
+        },
+        "heating_circuits": {
+          "minimum": 0,
+          "title": "Heating Circuits",
+          "type": "integer"
+        },
+        "id": {
+          "description": "Permanent, never changes (example: house7-a03).",
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "orientation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Orientation"
+        },
+        "pilot_mode": {
+          "default": false,
+          "title": "Pilot Mode",
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/ApartmentState"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "state",
+        "heating_circuits"
+      ],
+      "title": "Apartment",
+      "type": "object"
+    },
+    "protocol.inventory.Assignment": {
+      "description": "Which device ran in which apartment when -- its own entry, not a field on\n`Device` (see module docstring).\n\n`until` is `None` as long as the assignment is active; section 20.3 requires\nthat a second active assignment for the same apartment automatically closes the\nprevious one with an `until` timestamp -- this rule itself is application logic\n(see `fleet/app.py`), not part of this model.",
+      "properties": {
+        "apartment_id": {
+          "minLength": 1,
+          "title": "Apartment Id",
+          "type": "string"
+        },
+        "device_id": {
+          "minLength": 1,
+          "title": "Device Id",
+          "type": "string"
+        },
+        "from_": {
+          "format": "date-time",
+          "title": "From",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        }
+      },
+      "required": [
+        "device_id",
+        "apartment_id",
+        "from_",
+        "reason"
+      ],
+      "title": "Assignment",
+      "type": "object"
+    },
+    "protocol.inventory.Device": {
+      "$defs": {
+        "DeviceLifecycle": {
+          "description": "Values in English (section 20.1/22.4), meaning see the table there.",
+          "enum": [
+            "registered",
+            "prepared",
+            "reported",
+            "in_service",
+            "in_storage",
+            "faulty",
+            "decommissioned"
+          ],
+          "title": "DeviceLifecycle",
+          "type": "string"
+        }
+      },
+      "properties": {
+        "acquisition_date": {
+          "format": "date",
+          "title": "Acquisition Date",
+          "type": "string"
+        },
+        "id": {
+          "description": "Serial number or hardware id.",
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "image_version": {
+          "minLength": 1,
+          "title": "Image Version",
+          "type": "string"
+        },
+        "model": {
+          "description": "Example: 'Pi 5', 'N100'.",
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "public_key_fingerprint": {
+          "minLength": 1,
+          "title": "Public Key Fingerprint",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/DeviceLifecycle"
+        },
+        "watchdog_version": {
+          "minLength": 1,
+          "title": "Watchdog Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "model",
+        "acquisition_date",
+        "public_key_fingerprint",
+        "image_version",
+        "watchdog_version",
+        "state"
+      ],
+      "title": "Device",
+      "type": "object"
+    },
+    "protocol.inventory.Property": {
+      "description": "The top level, \"so that multiple buildings don't get mixed up\" (20.1).",
+      "properties": {
+        "address": {
+          "minLength": 1,
+          "title": "Address",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        }
+      },
+      "required": [
+        "name",
+        "address"
+      ],
+      "title": "Property",
+      "type": "object"
+    },
+    "protocol.maintenance.CheckItem": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Ms"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "enum": [
+                "timeout",
+                "refused",
+                "dns",
+                "tls",
+                "unreachable",
+                "failed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "name": {
+          "enum": [
+            "fleet_dns",
+            "fleet_tcp",
+            "fleet_tls",
+            "state_dir_writable",
+            "local_log_writable",
+            "clock_plausible",
+            "docker_socket",
+            "maintenance_key_present"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "ok"
+      ],
+      "title": "CheckItem",
+      "type": "object"
+    },
+    "protocol.maintenance.CheckOutput": {
+      "$defs": {
+        "CheckItem": {
+          "additionalProperties": false,
+          "properties": {
+            "duration_ms": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Duration Ms"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "timeout",
+                    "refused",
+                    "dns",
+                    "tls",
+                    "unreachable",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Error"
+            },
+            "name": {
+              "enum": [
+                "fleet_dns",
+                "fleet_tcp",
+                "fleet_tls",
+                "state_dir_writable",
+                "local_log_writable",
+                "clock_plausible",
+                "docker_socket",
+                "maintenance_key_present"
+              ],
+              "title": "Name",
+              "type": "string"
+            },
+            "ok": {
+              "title": "Ok",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "ok"
+          ],
+          "title": "CheckItem",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/CheckItem"
+          },
+          "maxItems": 16,
+          "title": "Checks",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "connectivity_check",
+            "self_test"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "checks"
+      ],
+      "title": "CheckOutput",
+      "type": "object"
+    },
+    "protocol.maintenance.ControlProbeOutput": {
+      "additionalProperties": false,
+      "description": "Whether thermoctl admitted the probe, and until when it runs. A refusal is\nan answer (`accepted=False` with thermoctl's code), not a failed tool.",
+      "properties": {
+        "accepted": {
+          "title": "Accepted",
+          "type": "boolean"
+        },
+        "ends_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ends At"
+        },
+        "kind": {
+          "const": "control_probe",
+          "default": "control_probe",
+          "title": "Kind",
+          "type": "string"
+        },
+        "rejection": {
+          "anyOf": [
+            {
+              "enum": [
+                "trockenlauf",
+                "unbekannter_ausgang",
+                "probe_laeuft",
+                "pause",
+                "notbetrieb",
+                "keine_entscheidung",
+                "bereits_an",
+                "mindestdauer"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rejection"
+        }
+      },
+      "required": [
+        "accepted",
+        "rejection",
+        "ends_at"
+      ],
+      "title": "ControlProbeOutput",
+      "type": "object"
+    },
+    "protocol.maintenance.ControlProbeStatusOutput": {
+      "additionalProperties": false,
+      "description": "Output numbers a probe may switch and the latest probe: whether its ON was\nexecuted at the output. Numbers only -- no name, no reading.",
+      "properties": {
+        "active_output": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Output"
+        },
+        "active_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Until"
+        },
+        "kind": {
+          "const": "control_probe_status",
+          "default": "control_probe_status",
+          "title": "Kind",
+          "type": "string"
+        },
+        "last_switch": {
+          "anyOf": [
+            {
+              "enum": [
+                "executed",
+                "failed",
+                "suppressed",
+                "pending"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Switch"
+        },
+        "outputs": {
+          "items": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 256,
+          "title": "Outputs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "outputs",
+        "active_output",
+        "active_until",
+        "last_switch"
+      ],
+      "title": "ControlProbeStatusOutput",
+      "type": "object"
+    },
+    "protocol.maintenance.LogsOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "dropped_lines": {
+          "minimum": 0,
+          "title": "Dropped Lines",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "logs",
+          "default": "logs",
+          "title": "Kind",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Lines",
+          "type": "array"
+        },
+        "source": {
+          "const": "thermoctl",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "lines",
+        "dropped_lines"
+      ],
+      "title": "LogsOutput",
+      "type": "object"
+    },
+    "protocol.maintenance.MaintenanceGrant": {
+      "$defs": {
+        "ToolClass": {
+          "enum": [
+            "see",
+            "check",
+            "shell",
+            "fix"
+          ],
+          "title": "ToolClass",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "apartment_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Apartment Id",
+          "type": "string"
+        },
+        "classes": {
+          "items": {
+            "$ref": "#/$defs/ToolClass"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Classes",
+          "type": "array"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "grant_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Grant Id",
+          "type": "string"
+        },
+        "not_before": {
+          "format": "date-time",
+          "title": "Not Before",
+          "type": "string"
+        },
+        "person": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Person",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "grant_id",
+        "apartment_id",
+        "classes",
+        "person",
+        "reason",
+        "not_before",
+        "expires_at"
+      ],
+      "title": "MaintenanceGrant",
+      "type": "object"
+    },
+    "protocol.maintenance.MaintenanceRequest": {
+      "$defs": {
+        "MaintenanceTool": {
+          "description": "The closed tool list. A value that is not here cannot be constructed.",
+          "enum": [
+            "system_status",
+            "services",
+            "network",
+            "zigbee",
+            "logs",
+            "connectivity_check",
+            "self_test",
+            "shell",
+            "control_probe",
+            "control_probe_status"
+          ],
+          "title": "MaintenanceTool",
+          "type": "string"
+        },
+        "SignedGrant": {
+          "additionalProperties": false,
+          "description": "`payload` is the exact JSON text that was signed -- verified byte for byte,\nnever re-serialized before the check.",
+          "properties": {
+            "payload": {
+              "maxLength": 4096,
+              "minLength": 2,
+              "title": "Payload",
+              "type": "string"
+            },
+            "signature": {
+              "maxLength": 96,
+              "minLength": 80,
+              "title": "Signature",
+              "type": "string"
+            }
+          },
+          "required": [
+            "payload",
+            "signature"
+          ],
+          "title": "SignedGrant",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Either one tool call (`tool` with `grant`) or one revocation\n(`revoke_grant_id`). A revocation needs no signature: it can only take a\nright away, never give one. `command` belongs to the shell and only to it,\n`output` (a number, never a name) to the control probe and only to it.",
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Command"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "grant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SignedGrant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lines"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output"
+        },
+        "request_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "revoke_grant_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Revoke Grant Id"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MaintenanceTool"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "request_id",
+        "expires_at"
+      ],
+      "title": "MaintenanceRequest",
+      "type": "object"
+    },
+    "protocol.maintenance.MaintenanceResult": {
+      "$defs": {
+        "CheckItem": {
+          "additionalProperties": false,
+          "properties": {
+            "duration_ms": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Duration Ms"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "timeout",
+                    "refused",
+                    "dns",
+                    "tls",
+                    "unreachable",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Error"
+            },
+            "name": {
+              "enum": [
+                "fleet_dns",
+                "fleet_tcp",
+                "fleet_tls",
+                "state_dir_writable",
+                "local_log_writable",
+                "clock_plausible",
+                "docker_socket",
+                "maintenance_key_present"
+              ],
+              "title": "Name",
+              "type": "string"
+            },
+            "ok": {
+              "title": "Ok",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "ok"
+          ],
+          "title": "CheckItem",
+          "type": "object"
+        },
+        "CheckOutput": {
+          "additionalProperties": false,
+          "properties": {
+            "checks": {
+              "items": {
+                "$ref": "#/$defs/CheckItem"
+              },
+              "maxItems": 16,
+              "title": "Checks",
+              "type": "array"
+            },
+            "kind": {
+              "enum": [
+                "connectivity_check",
+                "self_test"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "checks"
+          ],
+          "title": "CheckOutput",
+          "type": "object"
+        },
+        "ControlProbeOutput": {
+          "additionalProperties": false,
+          "description": "Whether thermoctl admitted the probe, and until when it runs. A refusal is\nan answer (`accepted=False` with thermoctl's code), not a failed tool.",
+          "properties": {
+            "accepted": {
+              "title": "Accepted",
+              "type": "boolean"
+            },
+            "ends_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ends At"
+            },
+            "kind": {
+              "const": "control_probe",
+              "default": "control_probe",
+              "title": "Kind",
+              "type": "string"
+            },
+            "rejection": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "trockenlauf",
+                    "unbekannter_ausgang",
+                    "probe_laeuft",
+                    "pause",
+                    "notbetrieb",
+                    "keine_entscheidung",
+                    "bereits_an",
+                    "mindestdauer"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rejection"
+            }
+          },
+          "required": [
+            "accepted",
+            "rejection",
+            "ends_at"
+          ],
+          "title": "ControlProbeOutput",
+          "type": "object"
+        },
+        "ControlProbeStatusOutput": {
+          "additionalProperties": false,
+          "description": "Output numbers a probe may switch and the latest probe: whether its ON was\nexecuted at the output. Numbers only -- no name, no reading.",
+          "properties": {
+            "active_output": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Active Output"
+            },
+            "active_until": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Active Until"
+            },
+            "kind": {
+              "const": "control_probe_status",
+              "default": "control_probe_status",
+              "title": "Kind",
+              "type": "string"
+            },
+            "last_switch": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "executed",
+                    "failed",
+                    "suppressed",
+                    "pending"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Switch"
+            },
+            "outputs": {
+              "items": {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 256,
+              "title": "Outputs",
+              "type": "array"
+            }
+          },
+          "required": [
+            "outputs",
+            "active_output",
+            "active_until",
+            "last_switch"
+          ],
+          "title": "ControlProbeStatusOutput",
+          "type": "object"
+        },
+        "LogsOutput": {
+          "additionalProperties": false,
+          "properties": {
+            "dropped_lines": {
+              "minimum": 0,
+              "title": "Dropped Lines",
+              "type": "integer"
+            },
+            "kind": {
+              "const": "logs",
+              "default": "logs",
+              "title": "Kind",
+              "type": "string"
+            },
+            "lines": {
+              "items": {
+                "maxLength": 500,
+                "type": "string"
+              },
+              "maxItems": 200,
+              "title": "Lines",
+              "type": "array"
+            },
+            "source": {
+              "const": "thermoctl",
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "lines",
+            "dropped_lines"
+          ],
+          "title": "LogsOutput",
+          "type": "object"
+        },
+        "MaintenanceTool": {
+          "description": "The closed tool list. A value that is not here cannot be constructed.",
+          "enum": [
+            "system_status",
+            "services",
+            "network",
+            "zigbee",
+            "logs",
+            "connectivity_check",
+            "self_test",
+            "shell",
+            "control_probe",
+            "control_probe_status"
+          ],
+          "title": "MaintenanceTool",
+          "type": "string"
+        },
+        "NetworkInterface": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "ethernet",
+                "wifi",
+                "wireguard",
+                "mobile",
+                "other"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "up": {
+              "title": "Up",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "up"
+          ],
+          "title": "NetworkInterface",
+          "type": "object"
+        },
+        "NetworkOutput": {
+          "additionalProperties": false,
+          "properties": {
+            "default_route": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Default Route"
+            },
+            "dns_servers": {
+              "anyOf": [
+                {
+                  "maximum": 16,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dns Servers"
+            },
+            "interfaces": {
+              "items": {
+                "$ref": "#/$defs/NetworkInterface"
+              },
+              "maxItems": 16,
+              "title": "Interfaces",
+              "type": "array"
+            },
+            "kind": {
+              "const": "network",
+              "default": "network",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "required": [
+            "interfaces",
+            "default_route",
+            "dns_servers"
+          ],
+          "title": "NetworkOutput",
+          "type": "object"
+        },
+        "RejectionReason": {
+          "description": "Fixed reasons -- the agent never echoes raw exception text to the cloud.",
+          "enum": [
+            "not_configured",
+            "bad_signature",
+            "wrong_gateway",
+            "clock_implausible",
+            "not_yet_valid",
+            "expired",
+            "revoked",
+            "class_not_granted",
+            "request_expired",
+            "duplicate",
+            "no_local_log",
+            "tool_failed"
+          ],
+          "title": "RejectionReason",
+          "type": "string"
+        },
+        "ServiceState": {
+          "additionalProperties": false,
+          "properties": {
+            "health": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "starting",
+                    "healthy",
+                    "unhealthy",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Health"
+            },
+            "image_digest": {
+              "anyOf": [
+                {
+                  "pattern": "^sha256:[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Image Digest"
+            },
+            "name": {
+              "enum": [
+                "thermoctl",
+                "zigbee2mqtt",
+                "mosquitto",
+                "matter-bridge",
+                "agent"
+              ],
+              "title": "Name",
+              "type": "string"
+            },
+            "present": {
+              "title": "Present",
+              "type": "boolean"
+            },
+            "restart_count": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Restart Count"
+            },
+            "status": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "created",
+                    "running",
+                    "paused",
+                    "restarting",
+                    "removing",
+                    "exited",
+                    "dead"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Status"
+            }
+          },
+          "required": [
+            "name",
+            "present"
+          ],
+          "title": "ServiceState",
+          "type": "object"
+        },
+        "ServicesOutput": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "services",
+              "default": "services",
+              "title": "Kind",
+              "type": "string"
+            },
+            "services": {
+              "items": {
+                "$ref": "#/$defs/ServiceState"
+              },
+              "maxItems": 5,
+              "title": "Services",
+              "type": "array"
+            }
+          },
+          "required": [
+            "services"
+          ],
+          "title": "ServicesOutput",
+          "type": "object"
+        },
+        "ShellOutput": {
+          "additionalProperties": false,
+          "description": "One command of the restricted shell. `output` goes to the caller only:\nfleet keeps command and exit code, never this text.",
+          "properties": {
+            "duration_ms": {
+              "minimum": 0,
+              "title": "Duration Ms",
+              "type": "integer"
+            },
+            "exit_code": {
+              "anyOf": [
+                {
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exit Code"
+            },
+            "kind": {
+              "const": "shell",
+              "default": "shell",
+              "title": "Kind",
+              "type": "string"
+            },
+            "output": {
+              "maxLength": 32768,
+              "title": "Output",
+              "type": "string"
+            },
+            "timed_out": {
+              "title": "Timed Out",
+              "type": "boolean"
+            },
+            "truncated": {
+              "title": "Truncated",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "exit_code",
+            "timed_out",
+            "truncated",
+            "duration_ms",
+            "output"
+          ],
+          "title": "ShellOutput",
+          "type": "object"
+        },
+        "SystemStatusOutput": {
+          "additionalProperties": false,
+          "properties": {
+            "agent_version": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent Version"
+            },
+            "clock_plausible": {
+              "title": "Clock Plausible",
+              "type": "boolean"
+            },
+            "clock_utc": {
+              "format": "date-time",
+              "title": "Clock Utc",
+              "type": "string"
+            },
+            "disk_free_bytes": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Disk Free Bytes"
+            },
+            "disk_total_bytes": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Disk Total Bytes"
+            },
+            "kind": {
+              "const": "system_status",
+              "default": "system_status",
+              "title": "Kind",
+              "type": "string"
+            },
+            "load_1m": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Load 1M"
+            },
+            "memory_available_bytes": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Memory Available Bytes"
+            },
+            "memory_total_bytes": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Memory Total Bytes"
+            },
+            "rtc_present": {
+              "title": "Rtc Present",
+              "type": "boolean"
+            },
+            "soc_temperature_c": {
+              "anyOf": [
+                {
+                  "maximum": 150,
+                  "minimum": -40,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Soc Temperature C"
+            },
+            "throttled_flags": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Throttled Flags"
+            },
+            "uptime_s": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Uptime S"
+            }
+          },
+          "required": [
+            "agent_version",
+            "clock_utc",
+            "clock_plausible",
+            "rtc_present"
+          ],
+          "title": "SystemStatusOutput",
+          "type": "object"
+        },
+        "ZigbeeNode": {
+          "additionalProperties": false,
+          "properties": {
+            "depth": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Depth"
+            },
+            "lqi": {
+              "anyOf": [
+                {
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Lqi"
+            },
+            "number": {
+              "minimum": 0,
+              "title": "Number",
+              "type": "integer"
+            },
+            "role": {
+              "enum": [
+                "coordinator",
+                "router",
+                "end_device"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          "required": [
+            "number",
+            "role"
+          ],
+          "title": "ZigbeeNode",
+          "type": "object"
+        },
+        "ZigbeeOutput": {
+          "additionalProperties": false,
+          "properties": {
+            "coordinator_present": {
+              "title": "Coordinator Present",
+              "type": "boolean"
+            },
+            "end_devices": {
+              "minimum": 0,
+              "title": "End Devices",
+              "type": "integer"
+            },
+            "kind": {
+              "const": "zigbee",
+              "default": "zigbee",
+              "title": "Kind",
+              "type": "string"
+            },
+            "nodes": {
+              "items": {
+                "$ref": "#/$defs/ZigbeeNode"
+              },
+              "maxItems": 512,
+              "title": "Nodes",
+              "type": "array"
+            },
+            "routers": {
+              "minimum": 0,
+              "title": "Routers",
+              "type": "integer"
+            },
+            "snapshot_taken_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Snapshot Taken At"
+            },
+            "weak_links": {
+              "minimum": 0,
+              "title": "Weak Links",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "snapshot_taken_at",
+            "coordinator_present",
+            "routers",
+            "end_devices",
+            "weak_links",
+            "nodes"
+          ],
+          "title": "ZigbeeOutput",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "connectivity_check": "#/$defs/CheckOutput",
+                  "control_probe": "#/$defs/ControlProbeOutput",
+                  "control_probe_status": "#/$defs/ControlProbeStatusOutput",
+                  "logs": "#/$defs/LogsOutput",
+                  "network": "#/$defs/NetworkOutput",
+                  "self_test": "#/$defs/CheckOutput",
+                  "services": "#/$defs/ServicesOutput",
+                  "shell": "#/$defs/ShellOutput",
+                  "system_status": "#/$defs/SystemStatusOutput",
+                  "zigbee": "#/$defs/ZigbeeOutput"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ServicesOutput"
+                },
+                {
+                  "$ref": "#/$defs/SystemStatusOutput"
+                },
+                {
+                  "$ref": "#/$defs/NetworkOutput"
+                },
+                {
+                  "$ref": "#/$defs/ZigbeeOutput"
+                },
+                {
+                  "$ref": "#/$defs/LogsOutput"
+                },
+                {
+                  "$ref": "#/$defs/CheckOutput"
+                },
+                {
+                  "$ref": "#/$defs/ShellOutput"
+                },
+                {
+                  "$ref": "#/$defs/ControlProbeOutput"
+                },
+                {
+                  "$ref": "#/$defs/ControlProbeStatusOutput"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output"
+        },
+        "rejection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RejectionReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "request_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MaintenanceTool"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "request_id",
+        "ok"
+      ],
+      "title": "MaintenanceResult",
+      "type": "object"
+    },
+    "protocol.maintenance.NetworkInterface": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "ethernet",
+            "wifi",
+            "wireguard",
+            "mobile",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "up": {
+          "title": "Up",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "up"
+      ],
+      "title": "NetworkInterface",
+      "type": "object"
+    },
+    "protocol.maintenance.NetworkOutput": {
+      "$defs": {
+        "NetworkInterface": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "ethernet",
+                "wifi",
+                "wireguard",
+                "mobile",
+                "other"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "up": {
+              "title": "Up",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "up"
+          ],
+          "title": "NetworkInterface",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "default_route": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Default Route"
+        },
+        "dns_servers": {
+          "anyOf": [
+            {
+              "maximum": 16,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dns Servers"
+        },
+        "interfaces": {
+          "items": {
+            "$ref": "#/$defs/NetworkInterface"
+          },
+          "maxItems": 16,
+          "title": "Interfaces",
+          "type": "array"
+        },
+        "kind": {
+          "const": "network",
+          "default": "network",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "interfaces",
+        "default_route",
+        "dns_servers"
+      ],
+      "title": "NetworkOutput",
+      "type": "object"
+    },
+    "protocol.maintenance.ServiceState": {
+      "additionalProperties": false,
+      "properties": {
+        "health": {
+          "anyOf": [
+            {
+              "enum": [
+                "starting",
+                "healthy",
+                "unhealthy",
+                "none"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Health"
+        },
+        "image_digest": {
+          "anyOf": [
+            {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image Digest"
+        },
+        "name": {
+          "enum": [
+            "thermoctl",
+            "zigbee2mqtt",
+            "mosquitto",
+            "matter-bridge",
+            "agent"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "present": {
+          "title": "Present",
+          "type": "boolean"
+        },
+        "restart_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Restart Count"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "created",
+                "running",
+                "paused",
+                "restarting",
+                "removing",
+                "exited",
+                "dead"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        }
+      },
+      "required": [
+        "name",
+        "present"
+      ],
+      "title": "ServiceState",
+      "type": "object"
+    },
+    "protocol.maintenance.ServicesOutput": {
+      "$defs": {
+        "ServiceState": {
+          "additionalProperties": false,
+          "properties": {
+            "health": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "starting",
+                    "healthy",
+                    "unhealthy",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Health"
+            },
+            "image_digest": {
+              "anyOf": [
+                {
+                  "pattern": "^sha256:[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Image Digest"
+            },
+            "name": {
+              "enum": [
+                "thermoctl",
+                "zigbee2mqtt",
+                "mosquitto",
+                "matter-bridge",
+                "agent"
+              ],
+              "title": "Name",
+              "type": "string"
+            },
+            "present": {
+              "title": "Present",
+              "type": "boolean"
+            },
+            "restart_count": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Restart Count"
+            },
+            "status": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "created",
+                    "running",
+                    "paused",
+                    "restarting",
+                    "removing",
+                    "exited",
+                    "dead"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Status"
+            }
+          },
+          "required": [
+            "name",
+            "present"
+          ],
+          "title": "ServiceState",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "services",
+          "default": "services",
+          "title": "Kind",
+          "type": "string"
+        },
+        "services": {
+          "items": {
+            "$ref": "#/$defs/ServiceState"
+          },
+          "maxItems": 5,
+          "title": "Services",
+          "type": "array"
+        }
+      },
+      "required": [
+        "services"
+      ],
+      "title": "ServicesOutput",
+      "type": "object"
+    },
+    "protocol.maintenance.ShellOutput": {
+      "additionalProperties": false,
+      "description": "One command of the restricted shell. `output` goes to the caller only:\nfleet keeps command and exit code, never this text.",
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exit Code"
+        },
+        "kind": {
+          "const": "shell",
+          "default": "shell",
+          "title": "Kind",
+          "type": "string"
+        },
+        "output": {
+          "maxLength": 32768,
+          "title": "Output",
+          "type": "string"
+        },
+        "timed_out": {
+          "title": "Timed Out",
+          "type": "boolean"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exit_code",
+        "timed_out",
+        "truncated",
+        "duration_ms",
+        "output"
+      ],
+      "title": "ShellOutput",
+      "type": "object"
+    },
+    "protocol.maintenance.SignedGrant": {
+      "additionalProperties": false,
+      "description": "`payload` is the exact JSON text that was signed -- verified byte for byte,\nnever re-serialized before the check.",
+      "properties": {
+        "payload": {
+          "maxLength": 4096,
+          "minLength": 2,
+          "title": "Payload",
+          "type": "string"
+        },
+        "signature": {
+          "maxLength": 96,
+          "minLength": 80,
+          "title": "Signature",
+          "type": "string"
+        }
+      },
+      "required": [
+        "payload",
+        "signature"
+      ],
+      "title": "SignedGrant",
+      "type": "object"
+    },
+    "protocol.maintenance.SystemStatusOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_version": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Agent Version"
+        },
+        "clock_plausible": {
+          "title": "Clock Plausible",
+          "type": "boolean"
+        },
+        "clock_utc": {
+          "format": "date-time",
+          "title": "Clock Utc",
+          "type": "string"
+        },
+        "disk_free_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disk Free Bytes"
+        },
+        "disk_total_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disk Total Bytes"
+        },
+        "kind": {
+          "const": "system_status",
+          "default": "system_status",
+          "title": "Kind",
+          "type": "string"
+        },
+        "load_1m": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Load 1M"
+        },
+        "memory_available_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memory Available Bytes"
+        },
+        "memory_total_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memory Total Bytes"
+        },
+        "rtc_present": {
+          "title": "Rtc Present",
+          "type": "boolean"
+        },
+        "soc_temperature_c": {
+          "anyOf": [
+            {
+              "maximum": 150,
+              "minimum": -40,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Soc Temperature C"
+        },
+        "throttled_flags": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Throttled Flags"
+        },
+        "uptime_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uptime S"
+        }
+      },
+      "required": [
+        "agent_version",
+        "clock_utc",
+        "clock_plausible",
+        "rtc_present"
+      ],
+      "title": "SystemStatusOutput",
+      "type": "object"
+    },
+    "protocol.maintenance.ZigbeeNode": {
+      "additionalProperties": false,
+      "properties": {
+        "depth": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Depth"
+        },
+        "lqi": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lqi"
+        },
+        "number": {
+          "minimum": 0,
+          "title": "Number",
+          "type": "integer"
+        },
+        "role": {
+          "enum": [
+            "coordinator",
+            "router",
+            "end_device"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "role"
+      ],
+      "title": "ZigbeeNode",
+      "type": "object"
+    },
+    "protocol.maintenance.ZigbeeOutput": {
+      "$defs": {
+        "ZigbeeNode": {
+          "additionalProperties": false,
+          "properties": {
+            "depth": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Depth"
+            },
+            "lqi": {
+              "anyOf": [
+                {
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Lqi"
+            },
+            "number": {
+              "minimum": 0,
+              "title": "Number",
+              "type": "integer"
+            },
+            "role": {
+              "enum": [
+                "coordinator",
+                "router",
+                "end_device"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          "required": [
+            "number",
+            "role"
+          ],
+          "title": "ZigbeeNode",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "coordinator_present": {
+          "title": "Coordinator Present",
+          "type": "boolean"
+        },
+        "end_devices": {
+          "minimum": 0,
+          "title": "End Devices",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "zigbee",
+          "default": "zigbee",
+          "title": "Kind",
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/ZigbeeNode"
+          },
+          "maxItems": 512,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "routers": {
+          "minimum": 0,
+          "title": "Routers",
+          "type": "integer"
+        },
+        "snapshot_taken_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Snapshot Taken At"
+        },
+        "weak_links": {
+          "minimum": 0,
+          "title": "Weak Links",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "snapshot_taken_at",
+        "coordinator_present",
+        "routers",
+        "end_devices",
+        "weak_links",
+        "nodes"
+      ],
+      "title": "ZigbeeOutput",
+      "type": "object"
+    },
+    "protocol.maintenance._Output": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "_Output",
+      "type": "object"
+    },
+    "protocol.registration.AgentRegistrationFile": {
+      "description": "Content of `agent-registration.json` on the boot partition (15.3.1).\n\n**Second, independent path (card B307C101, PROTOCOL_VERSION 10):**\n`fallback_fleet_address` plus `fallback_certificate_fingerprint` name a\nsecond way to reach the fleet service -- another host, so that the main\npath and the fallback share no single point of failure (other domain/DNS\nprovider/hoster). Both fields or neither (a fallback without its own pin\nwould be a weaker path; there is no \"reuse the primary's pin\" shortcut),\n`https://` only, a different host than the primary (the same host on\nanother port is not independent) and the same path prefix (the agent only\nswaps the origin, never the path). **This file is the only source of the\nfallback address**: it is written onto the device by the image tool, never\ndelivered by the cloud or by a command (CLAUDE.md security principle 5 --\nthe agent is the security boundary, and a compromised cloud must not be\nable to steer an agent to an address of its choosing).",
+      "properties": {
+        "certificate_fingerprint": {
+          "minLength": 1,
+          "title": "Certificate Fingerprint",
+          "type": "string"
+        },
+        "fallback_certificate_fingerprint": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback Certificate Fingerprint"
+        },
+        "fallback_fleet_address": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fallback Fleet Address"
+        },
+        "fleet_address": {
+          "minLength": 1,
+          "title": "Fleet Address",
+          "type": "string"
+        },
+        "registration_code": {
+          "minLength": 1,
+          "title": "Registration Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fleet_address",
+        "certificate_fingerprint",
+        "registration_code"
+      ],
+      "title": "AgentRegistrationFile",
+      "type": "object"
+    },
+    "protocol.registration.RegistrationAccepted": {
+      "description": "Response to a successful `POST /v1/registration` (P4.2b).\n\n`registration_id` is a random, unguessable identifier for this one\npreparation cycle (never the database's own sequential row id, which\nwould let a caller enumerate other devices' in-progress registrations)\n-- used by the device for every subsequent call in this flow\n(`.../{registration_id}/challenge`, `.../{registration_id}/token`)\ninstead of the registration code, which is single-use and already spent\nby the time this response is returned.",
+      "properties": {
+        "registration_id": {
+          "minLength": 1,
+          "title": "Registration Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "registration_id"
+      ],
+      "title": "RegistrationAccepted",
+      "type": "object"
+    },
+    "protocol.registration.RegistrationConfirmation": {
+      "description": "Verification code that device and fleet UI display independently (15.3.3).\n\nOnly once a human confirms the same verification code in the fleet UI does the\ncloud release the configuration -- `apartment` is therefore only set after\nconfirmation, not yet at the request stage.",
+      "properties": {
+        "apartment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Apartment"
+        },
+        "verification_code": {
+          "minLength": 1,
+          "title": "Verification Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "verification_code"
+      ],
+      "title": "RegistrationConfirmation",
+      "type": "object"
+    },
+    "protocol.registration.RegistrationRequest": {
+      "description": "First contact of a device with the fleet service (15.3.2).\n\n`public_key` is the device's own Ed25519 **public** key\n(`ED25519_PUBLIC_KEY_BYTES` raw bytes), encoded per the module\ndocstring (`encode_bytes`) -- the private half never leaves the base\nstation and never appears in this or any other model (CLAUDE.md\nsecurity principle 3).\n\n`age_recipient` (P5.5b, PROTOCOL_VERSION 7, owner decision\n2026-09-28): the device's own age X25519 **public** recipient\n(`age1...`), generated next to the Ed25519 key above and reported the\nsame way -- optional here (`None` for an older agent that predates\nthis field, section 18.2's own compatibility rule: \"a field may only\never be added\"), in which case `fleet.app.report_device_age_recipient`\n(`POST /v1/device/age-recipient`) is how such a device reports it\nlater instead, once it has a token. Deliberately only a loose,\nadvisory shape check here (`_advisory_age_recipient_shape` -- an\n`age1...` prefix check, not a bech32/curve parse) -- `protocol/` stays\npydantic+stdlib only (this\nmodule's own docstring), so the actual cryptographic validation\n(`pyrage.x25519.Recipient.from_str`, and the explicit \"never\n`AGE-SECRET-KEY-`\" refusal) happens in `fleet.age_key_block\n.validate_age_recipient`, which `fleet.app.report_device_registration`\ncalls before this field's value is ever stored.",
+      "properties": {
+        "age_recipient": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Age Recipient"
+        },
+        "public_key": {
+          "minLength": 1,
+          "title": "Public Key",
+          "type": "string"
+        },
+        "registration_code": {
+          "minLength": 1,
+          "title": "Registration Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "registration_code",
+        "public_key"
+      ],
+      "title": "RegistrationRequest",
+      "type": "object"
+    },
+    "protocol.registration.TokenChallenge": {
+      "description": "Response to `POST /v1/registration/{registration_id}/challenge` once\nthe registration has been confirmed in the fleet UI (P4.2b, 15.3 step\n2/4's \"answers a signed challenge\").\n\n`nonce` is a fresh, single-use, random value (`MIN_NONCE_BYTES` raw\nbytes, encoded per the module docstring) the device must sign with its\nEd25519 **private** key (which never leaves the device) and echo back,\ntogether with the signature, in `TokenRequest` -- proving it still holds\nthe exact private key whose public half was confirmed, not merely that\nit once presented that public key. `expires_at` is 5 minutes out; an\nexpired or already-consumed nonce is refused (`fleet.storage.Storage\n.issue_device_token`).",
+      "properties": {
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "nonce": {
+          "minLength": 1,
+          "title": "Nonce",
+          "type": "string"
+        }
+      },
+      "required": [
+        "nonce",
+        "expires_at"
+      ],
+      "title": "TokenChallenge",
+      "type": "object"
+    },
+    "protocol.registration.TokenIssued": {
+      "description": "Response to a successful `POST /v1/registration/{registration_id}\n/token` (P4.2b) -- the apartment's own agent token\n(`agent_<apartment>_<random>`, section 4), released **exactly once** per\nconfirmed registration (`fleet.storage.Storage.issue_device_token`\nrefuses a second call). Deliberately no `examples=`/default value here\n(see the module docstring) -- this field's only purpose is to carry a\nreal secret at runtime, so an example would itself be exactly the kind\nof \"real-looking value\" CLAUDE.md's \"no secrets in the repo\" rules out.",
+      "properties": {
+        "token": {
+          "minLength": 1,
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "title": "TokenIssued",
+      "type": "object"
+    },
+    "protocol.registration.TokenRequest": {
+      "description": "Body of `POST /v1/registration/{registration_id}/token` (P4.2b).\n\n`signature` is the Ed25519 signature (`ED25519_SIGNATURE_BYTES` raw\nbytes, encoded per the module docstring) over a domain-separated message\nbuilt from `registration_id` and `nonce` -- see `fleet.app\n::request_device_token`'s own docstring for the exact byte layout. Never\na private key, never a bare hash of one -- only proof that the caller\ncan produce a valid signature under the public key already on file.",
+      "properties": {
+        "nonce": {
+          "minLength": 1,
+          "title": "Nonce",
+          "type": "string"
+        },
+        "signature": {
+          "minLength": 1,
+          "title": "Signature",
+          "type": "string"
+        }
+      },
+      "required": [
+        "nonce",
+        "signature"
+      ],
+      "title": "TokenRequest",
+      "type": "object"
+    },
+    "protocol.restore.AgeRecipientReport": {
+      "description": "Body of `POST /v1/device/age-recipient` (P5.5b) -- how a device\nthat registered *before* this package existed reports its age\nrecipient once, after the fact, using its already-issued apartment\ntoken (the same auth every other post-registration endpoint in this\ncodebase uses, `fleet.auth.require_apartment_token_by_hash`). A device\nregistering for the first time reports it as part of\n`protocol.registration.RegistrationRequest.age_recipient` instead --\nthis model exists only for the \"already registered\" half of the owner\ndecision's \"for devices registered before this change\" clause.",
+      "properties": {
+        "recipient": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Recipient",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recipient"
+      ],
+      "title": "AgeRecipientReport",
+      "type": "object"
+    },
+    "protocol.restore.PendingRestore": {
+      "description": "Response to `GET /v1/restore` when a restore is waiting (P5.5b,\nsection 15.3 step 4) -- `204 No Content` (no body, no model) is what\nthe same endpoint returns when nothing is pending, mirroring\n`fleet.app.request_token_challenge`'s own `202`-for-\"not yet\" pattern\napplied to \"nothing to fetch\" instead.\n\n`key_block_b64`: the age ciphertext (the landlord's decryption key,\nencrypted in the browser to this device's own recipient), base64\n(standard alphabet, with padding -- `base64.b64encode`, distinct from\n`protocol.registration`'s own padding-free base64url convention for\nkey/signature bytes; this module has no reason to match that\nconvention, since none of its values ever appear in a URL or a header,\nand standard base64 is what the JS `btoa`/`atob` pair the landlord's\nbrowser already uses natively produces without a translation step).\n\n`operational_data_b64`: the chosen operational-data backup's own\nbytes, still age-encrypted (to the *landlord's* everyday/offline\nrecipients, `agent.encryption`'s own two-recipient scheme from P5.5a)\n-- decrypting it needs the key `key_block_b64` itself decrypts to, not\nthis device's own identity, which only ever unwraps `key_block_b64`.\n\n`device_config_b64`/`device_config_backup_id`: the apartment's latest\ndevice-configuration backup, if one exists (`Storage\n.get_latest_device_config_backup`) -- plain JSON bytes, base64 for the\nsame \"one JSON document, several pieces\" reasoning as the module\ndocstring, not because this kind needs encrypting (it never did,\nsection 15.1's own table).",
+      "properties": {
+        "device_config_b64": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Config B64"
+        },
+        "device_config_backup_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device Config Backup Id"
+        },
+        "key_block_b64": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Key Block B64",
+          "type": "string"
+        },
+        "operational_backup_id": {
+          "minLength": 1,
+          "title": "Operational Backup Id",
+          "type": "string"
+        },
+        "operational_data_b64": {
+          "minLength": 1,
+          "title": "Operational Data B64",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key_block_b64",
+        "operational_backup_id",
+        "operational_data_b64"
+      ],
+      "title": "PendingRestore",
+      "type": "object"
+    },
+    "protocol.restore.RestoreResult": {
+      "description": "Body of `POST /v1/restore/result` (P5.5b) -- the agent's own report\nback, \"success/failure, no content\" (owner decision): `success`, plus\na short, bounded, non-sensitive `detail` string (e.g. \"operational\ndata store is not empty\" -- never the decrypted content, never the\nkey, and never anything from the tenant's own database; `agent.restore\n.apply_pending_restore`'s own docstring lists every value this field\ncan actually take).",
+      "properties": {
+        "detail": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "success": {
+          "title": "Success",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "success",
+        "detail"
+      ],
+      "title": "RestoreResult",
+      "type": "object"
+    },
+    "protocol.zigbee_topology.TopologyLink": {
+      "additionalProperties": false,
+      "properties": {
+        "lqi": {
+          "maximum": 255,
+          "minimum": 0,
+          "title": "Lqi",
+          "type": "integer"
+        },
+        "source": {
+          "exclusiveMaximum": 500,
+          "minimum": 0,
+          "title": "Source",
+          "type": "integer"
+        },
+        "target": {
+          "exclusiveMaximum": 500,
+          "minimum": 0,
+          "title": "Target",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "lqi"
+      ],
+      "title": "TopologyLink",
+      "type": "object"
+    },
+    "protocol.zigbee_topology.TopologyNode": {
+      "additionalProperties": false,
+      "properties": {
+        "depth": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 500,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Depth"
+        },
+        "lqi": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lqi"
+        },
+        "role": {
+          "enum": [
+            "coordinator",
+            "router",
+            "end_device"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "depth",
+        "lqi"
+      ],
+      "title": "TopologyNode",
+      "type": "object"
+    },
+    "protocol.zigbee_topology.ZigbeeTopology": {
+      "$defs": {
+        "TopologyLink": {
+          "additionalProperties": false,
+          "properties": {
+            "lqi": {
+              "maximum": 255,
+              "minimum": 0,
+              "title": "Lqi",
+              "type": "integer"
+            },
+            "source": {
+              "exclusiveMaximum": 500,
+              "minimum": 0,
+              "title": "Source",
+              "type": "integer"
+            },
+            "target": {
+              "exclusiveMaximum": 500,
+              "minimum": 0,
+              "title": "Target",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "source",
+            "target",
+            "lqi"
+          ],
+          "title": "TopologyLink",
+          "type": "object"
+        },
+        "TopologyNode": {
+          "additionalProperties": false,
+          "properties": {
+            "depth": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 500,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depth"
+            },
+            "lqi": {
+              "anyOf": [
+                {
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lqi"
+            },
+            "role": {
+              "enum": [
+                "coordinator",
+                "router",
+                "end_device"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          "required": [
+            "role",
+            "depth",
+            "lqi"
+          ],
+          "title": "TopologyNode",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "items": {
+            "$ref": "#/$defs/TopologyLink"
+          },
+          "maxItems": 5000,
+          "title": "Links",
+          "type": "array"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/TopologyNode"
+          },
+          "maxItems": 500,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "taken_at": {
+          "format": "date-time",
+          "title": "Taken At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "taken_at",
+        "nodes",
+        "links"
+      ],
+      "title": "ZigbeeTopology",
+      "type": "object"
+    }
+  },
+  "protocol_version": 17
+}

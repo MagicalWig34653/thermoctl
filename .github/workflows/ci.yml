@@ -210,6 +210,22 @@ jobs:
           pytest tests/test_vorgaenger_abbild.py --no-cov -v -rsP | tee vorgaenger.log
           ! grep -E "[0-9]+ skipped" vorgaenger.log
 
+  # Rust-Port Stufe 1 (docs/rust-stufe1.md): Go- und Fleet-Testdaten gegen den gepinnten
+  # thermoctl-fleet-Stand. Die Rust-Prüfungen laufen in rust.yml. Die Python-Testdaten prüft `pruefen`
+  # (tests/test_contracts.py), die der Matter-Bridge `matter-bridge`.
+  contracts:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache: false
+      - uses: astral-sh/setup-uv@v6
+      - run: sh tools/contracts/fleet.sh --check
+
   # Optionale Matter-Brücke (Node-Dienst, Teil des thermoctl-Abbilds). Hier laufen ihre
   # Tests; der Abbild-Bau samt Smoke je Architektur steht im Job docker-build.
   matter-bridge:

@@ -1,9 +1,26 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-20. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
+- **Rust-Port Stufe 1 (Karte E03698EF):** Das heutige Verhalten liegt als Testdaten in `contracts/`, die Prüfbank in
+  `rust/`; Python bleibt im Betrieb. Umfang, Lücken, Befehle: [rust-stufe1.md](rust-stufe1.md).
+- **Rust-Port Stufen 2 bis 4 (Karte D17F92A0):** beauftragt, in Arbeit. Gemeinsame Typen und Ordneraufteilung stehen
+  ([rust/README.md](../rust/README.md)). Der Regelkern (Stufe 2) rechnet in `rust/crates/control` und stimmt mit
+  Python in allen Testdaten und im Zufallsvergleich überein; er schaltet nichts, Python regelt weiter. Offen sind
+  REST/MCP, Oberfläche und Prozess (Stufe 3) sowie Fleet-Server, Agent und Watchdog in thermoctl-fleet.
+  Stufen 5 und 6 sind gesperrt. Aus Stufe 3 sind die Geräteadapter portiert (`rust/crates/devices`: MQTT, Senden, Meross, Sonnenprognose, Webhook),
+  nur gegen Aufzeichnungen und Attrappen auf localhost geprüft und in keinen Prozess eingebaut.
+  Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
+- **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
+  SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic.
+  Gefunden, nicht behoben: `zone_state.window_open_since` und
+  `window_temp_drop_silence_until` sind unter MariaDB `DATETIME` ohne Mikrosekunden, das Modell sagt `DATETIME(6)`.
+- **Rust-Port Rechte und Anmeldung (Stufe 3, Teil 2):** `rust/crates/auth` entscheidet über Rechte, Anmeldung,
+  Sitzungen, API- und Kiosk-Token, OAuth, Passkeys und Ersteinrichtung wie Python und schreibt dieselben
+  Protokolleinträge; im Wechsel mit der echten Anwendung auf SQLite und MariaDB geprüft. Ohne HTTP-Server, noch
+  nirgends im Betrieb; Python bleibt zuständig.
 - **Freigabe 0.38.1 ist unvollständig:** Tag und GitHub-Release stehen, aber `docker.yml` hat den Bau angehalten
   (`__version__` noch 0.38.0, keine eigene Migration). Es gibt kein Abbild `0.38.1`; die CI vergleicht deshalb gegen
   0.38.0. Offen: Freigabe nachholen oder zurücknehmen (Projektinhaber).

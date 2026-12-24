@@ -37,6 +37,9 @@ data/
 *.db-shm
 *.db-journal
 
+# Rust
+rust/target/
+
 # Logs
 logs/
 *.log

@@ -1,0 +1,185 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "error": null,
+        "value": {
+          "desired": "sha256:new",
+          "since": 5
+        }
+      },
+      "input": {
+        "content": "desired=sha256:new\nsince=5\n",
+        "kind": "state"
+      },
+      "name": "state_complete"
+    },
+    {
+      "expected": {
+        "error": null,
+        "value": {
+          "desired": "",
+          "since": 5
+        }
+      },
+      "input": {
+        "content": "since=5\n",
+        "kind": "state"
+      },
+      "name": "state_without_desired"
+    },
+    {
+      "expected": {
+        "error": "state file: \"since\" is missing or empty",
+        "value": null
+      },
+      "input": {
+        "content": "desired=d\n",
+        "kind": "state"
+      },
+      "name": "state_without_since_is_error"
+    },
+    {
+      "expected": {
+        "error": null,
+        "value": null
+      },
+      "input": {
+        "content": null,
+        "kind": "state"
+      },
+      "name": "state_missing_file"
+    },
+    {
+      "expected": {
+        "error": null,
+        "value": {
+          "digest": "d",
+          "timestamp": 5
+        }
+      },
+      "input": {
+        "content": "timestamp=5\ndigest=d\nversion=1\n",
+        "kind": "health"
+      },
+      "name": "health_complete"
+    },
+    {
+      "expected": {
+        "error": "health report: \"timestamp\" is missing or empty",
+        "value": null
+      },
+      "input": {
+        "content": "digest=d\n",
+        "kind": "health"
+      },
+      "name": "health_without_timestamp"
+    },
+    {
+      "expected": {
+        "error": "health report: line without '=': \"broken\"",
+        "value": null
+      },
+      "input": {
+        "content": "timestamp=5\nbroken\n",
+        "kind": "health"
+      },
+      "name": "health_broken_line"
+    },
+    {
+      "expected": {
+        "error": null,
+        "value": {
+          "status": "waiting_for_assignment"
+        }
+      },
+      "input": {
+        "content": "status=waiting_for_assignment\nverification_code=000000\n",
+        "kind": "registration"
+      },
+      "name": "registration_waiting"
+    },
+    {
+      "expected": {
+        "error": null,
+        "value": {
+          "status": ""
+        }
+      },
+      "input": {
+        "content": "",
+        "kind": "registration"
+      },
+      "name": "registration_empty"
+    },
+    {
+      "expected": {
+        "error": null,
+        "value": null
+      },
+      "input": {
+        "content": null,
+        "kind": "registration"
+      },
+      "name": "registration_missing_file"
+    },
+    {
+      "expected": {
+        "error": null,
+        "value": {
+          "cloud_contact": "lost",
+          "control": "stalled",
+          "fault": "open",
+          "timestamp": 5
+        }
+      },
+      "input": {
+        "content": "timestamp=5\ncloud_contact=lost\nfault=open\ncontrol=stalled\n",
+        "kind": "agent_status"
+      },
+      "name": "agent_complete"
+    },
+    {
+      "expected": {
+        "error": null,
+        "value": {
+          "cloud_contact": "",
+          "control": "",
+          "fault": "",
+          "timestamp": 5
+        }
+      },
+      "input": {
+        "content": "timestamp=5\n",
+        "kind": "agent_status"
+      },
+      "name": "agent_timestamp_only"
+    },
+    {
+      "expected": {
+        "error": "agent status file: \"timestamp\" is not a Unix timestamp: strconv.ParseInt: parsing \"x\": invalid syntax",
+        "value": null
+      },
+      "input": {
+        "content": "timestamp=x\n",
+        "kind": "agent_status"
+      },
+      "name": "agent_bad_timestamp"
+    },
+    {
+      "expected": {
+        "error": "agent status file: \"timestamp\" is missing or empty",
+        "value": null
+      },
+      "input": {
+        "content": "",
+        "kind": "agent_status"
+      },
+      "name": "agent_empty"
+    }
+  ],
+  "contract": "watchdog/leds_input_files",
+  "source": [
+    "thermoctl-fleet/watchdog/cmd/thermoctl-leds/inputs.go"
+  ]
+}

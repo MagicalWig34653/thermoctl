@@ -1,0 +1,63 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "atIsIsoUtc": true,
+        "exitCode": 1,
+        "message": "Konfiguration mqttUrl (MATTER_BRIDGE_MQTT_URL) erwartet mqtt:// oder mqtts:// mit Host und optionalem Port. Zugangsdaten haben eigene Felder",
+        "stderrContainsMessage": true,
+        "stdout": ""
+      },
+      "input": {
+        "env": {
+          "MATTER_BRIDGE_MQTT_URL": "http://broker.example"
+        }
+      },
+      "name": "invalid configuration"
+    },
+    {
+      "expected": {
+        "content": "{\"a\":1}\n",
+        "files": [
+          "last-error.json",
+          "sample.json"
+        ]
+      },
+      "input": {
+        "a": 1
+      },
+      "name": "atomic JSON write"
+    },
+    {
+      "expected": "code *** end",
+      "input": "code MT:Y.K9042C00KA0648G00 end",
+      "name": "redact code 31"
+    },
+    {
+      "expected": "manual ***",
+      "input": "manual 1234-567-8901",
+      "name": "redact manual 20"
+    },
+    {
+      "expected": "digits ***",
+      "input": "digits 1234567",
+      "name": "redact digits 14"
+    },
+    {
+      "expected": "short 123456",
+      "input": "short 123456",
+      "name": "redact short 12"
+    },
+    {
+      "expected": "port 5540",
+      "input": "port 5540",
+      "name": "redact port 9"
+    }
+  ],
+  "contract": "matter/startup-and-logs",
+  "source": [
+    "matter-bridge/main.mjs",
+    "matter-bridge/storage-files.mjs",
+    "matter-bridge/log.mjs"
+  ]
+}

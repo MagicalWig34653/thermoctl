@@ -1,0 +1,5622 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/no_health/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/no_health/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/no_health/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/no_health/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/no_health/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_ok/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_ok/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_ok/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_ok/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_ok/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_wrong_digest/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_wrong_digest/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_wrong_digest/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_wrong_digest/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_wrong_digest/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_at_stale_limit/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_at_stale_limit/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_at_stale_limit/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_at_stale_limit/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_at_stale_limit/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_stale/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_stale/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_stale/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_stale/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_stale/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_future/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_future/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_future/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_future/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_future/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_before_since/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_before_since/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_before_since/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_before_since/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/unregistered/no_state/health_before_since/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/no_health/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/no_health/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/no_health/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/no_health/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/no_health/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_ok/no_agent"
+    },
+    {
+      "expected": {
+        "device": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_ok/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "two-short-blinks"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_ok/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_ok/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_ok/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_wrong_digest/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_wrong_digest/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_wrong_digest/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_wrong_digest/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_wrong_digest/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_at_stale_limit/no_agent"
+    },
+    {
+      "expected": {
+        "device": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_at_stale_limit/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "two-short-blinks"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_at_stale_limit/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_at_stale_limit/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_at_stale_limit/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_stale/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_stale/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_stale/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_stale/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_stale/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_future/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_future/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_future/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_future/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_future/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_before_since/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_before_since/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_before_since/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_before_since/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/unregistered/state/health_before_since/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/no_health/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/no_health/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/no_health/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/no_health/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/no_health/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_ok/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_ok/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_ok/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_ok/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_ok/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_wrong_digest/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_wrong_digest/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_wrong_digest/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_wrong_digest/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_wrong_digest/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_at_stale_limit/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_at_stale_limit/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_at_stale_limit/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_at_stale_limit/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_at_stale_limit/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_stale/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_stale/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_stale/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_stale/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_stale/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_future/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_future/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_future/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_future/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_future/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_before_since/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_before_since/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_before_since/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_before_since/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/waiting/no_state/health_before_since/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/no_health/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/no_health/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/no_health/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/no_health/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/no_health/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_ok/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_ok/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_ok/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_ok/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_ok/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_wrong_digest/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_wrong_digest/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_wrong_digest/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_wrong_digest/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_wrong_digest/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_at_stale_limit/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_at_stale_limit/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_at_stale_limit/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_at_stale_limit/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_at_stale_limit/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_stale/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_stale/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_stale/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_stale/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_stale/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_future/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_future/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_future/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_future/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_future/agent_future"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_before_since/no_agent"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_before_since/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_before_since/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_before_since/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "fast-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "waiting_for_assignment"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/waiting/state/health_before_since/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/no_health/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/no_health/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/no_health/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/no_health/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/no_health/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_ok/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_ok/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_ok/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_ok/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_ok/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_wrong_digest/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_wrong_digest/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_wrong_digest/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_wrong_digest/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_wrong_digest/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_at_stale_limit/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_at_stale_limit/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_at_stale_limit/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_at_stale_limit/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_at_stale_limit/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_stale/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_stale/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_stale/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_stale/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_stale/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_future/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_future/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_future/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_future/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_future/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_before_since/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_before_since/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_before_since/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_before_since/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "device/assigned/no_state/health_before_since/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/no_health/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/no_health/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/no_health/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/no_health/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/no_health/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_ok/no_agent"
+    },
+    {
+      "expected": {
+        "device": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_ok/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "two-short-blinks"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_ok/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_ok/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_ok/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_wrong_digest/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_wrong_digest/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_wrong_digest/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_wrong_digest/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:old",
+          "timestamp": 1699999990
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_wrong_digest/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_at_stale_limit/no_agent"
+    },
+    {
+      "expected": {
+        "device": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_at_stale_limit/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "two-short-blinks"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_at_stale_limit/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_at_stale_limit/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999640
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_at_stale_limit/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_stale/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_stale/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_stale/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_stale/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699999639
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_stale/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_future/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_future/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_future/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_future/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1700000001
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_future/agent_future"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_before_since/no_agent"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_before_since/agent_ok"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "lost",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999990
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_before_since/agent_cloud_lost"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_before_since/agent_stale"
+    },
+    {
+      "expected": {
+        "device": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": {
+          "digest": "sha256:new",
+          "timestamp": 1699998999
+        },
+        "now_unix": 1700000000,
+        "registration": {
+          "status": "assigned"
+        },
+        "stale_after_seconds": 360,
+        "state": {
+          "desired": "sha256:new",
+          "since": 1699999000
+        }
+      },
+      "name": "device/assigned/state/health_before_since/agent_future"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": null,
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/no_agent"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_-1/fault_none/control_ok"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_-1/fault_none/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "none",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_-1/fault_none/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "open",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_-1/fault_open/control_ok"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "open",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_-1/fault_open/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "open",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_-1/fault_open/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "unexpected",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_-1/fault_unexpected/control_ok"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "unexpected",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_-1/fault_unexpected/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "unexpected",
+          "timestamp": 1700000001
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_-1/fault_unexpected/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "off"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1700000000
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_0/fault_none/control_ok"
+    },
+    {
+      "expected": {
+        "system": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "none",
+          "timestamp": 1700000000
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_0/fault_none/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "off"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "none",
+          "timestamp": 1700000000
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_0/fault_none/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "open",
+          "timestamp": 1700000000
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_0/fault_open/control_ok"
+    },
+    {
+      "expected": {
+        "system": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "open",
+          "timestamp": 1700000000
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_0/fault_open/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "open",
+          "timestamp": 1700000000
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_0/fault_open/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "off"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "unexpected",
+          "timestamp": 1700000000
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_0/fault_unexpected/control_ok"
+    },
+    {
+      "expected": {
+        "system": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "unexpected",
+          "timestamp": 1700000000
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_0/fault_unexpected/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "off"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "unexpected",
+          "timestamp": 1700000000
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_0/fault_unexpected/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "off"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999640
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_360/fault_none/control_ok"
+    },
+    {
+      "expected": {
+        "system": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "none",
+          "timestamp": 1699999640
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_360/fault_none/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "off"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "none",
+          "timestamp": 1699999640
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_360/fault_none/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "open",
+          "timestamp": 1699999640
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_360/fault_open/control_ok"
+    },
+    {
+      "expected": {
+        "system": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "open",
+          "timestamp": 1699999640
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_360/fault_open/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "open",
+          "timestamp": 1699999640
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_360/fault_open/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "off"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "unexpected",
+          "timestamp": 1699999640
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_360/fault_unexpected/control_ok"
+    },
+    {
+      "expected": {
+        "system": "steady-on"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "unexpected",
+          "timestamp": 1699999640
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_360/fault_unexpected/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "off"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "unexpected",
+          "timestamp": 1699999640
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_360/fault_unexpected/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_361/fault_none/control_ok"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_361/fault_none/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "none",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_361/fault_none/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "open",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_361/fault_open/control_ok"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "open",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_361/fault_open/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "open",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_361/fault_open/control_unexpected"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "ok",
+          "fault": "unexpected",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_361/fault_unexpected/control_ok"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "stalled",
+          "fault": "unexpected",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_361/fault_unexpected/control_stalled"
+    },
+    {
+      "expected": {
+        "system": "slow-blink"
+      },
+      "input": {
+        "agent_status": {
+          "cloud_contact": "ok",
+          "control": "unexpected",
+          "fault": "unexpected",
+          "timestamp": 1699999639
+        },
+        "health": null,
+        "now_unix": 1700000000,
+        "registration": null,
+        "stale_after_seconds": 360,
+        "state": null
+      },
+      "name": "system/age_361/fault_unexpected/control_unexpected"
+    }
+  ],
+  "contract": "watchdog/leds_decide",
+  "source": [
+    "thermoctl-fleet/watchdog/cmd/thermoctl-leds/decide.go",
+    "thermoctl-fleet/watchdog/cmd/thermoctl-leds/main.go"
+  ]
+}

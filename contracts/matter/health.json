@@ -1,0 +1,58 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "exitCode": 0,
+        "response": "ready\n"
+      },
+      "input": {
+        "healthy": true,
+        "socket": "health.sock"
+      },
+      "name": "healthy"
+    },
+    {
+      "expected": {
+        "exitCode": 1,
+        "response": "unready\n"
+      },
+      "input": {
+        "healthy": false,
+        "socket": "health.sock"
+      },
+      "name": "unhealthy"
+    },
+    {
+      "expected": {
+        "exitCode": 1
+      },
+      "input": {
+        "socket": null
+      },
+      "name": "no socket"
+    },
+    {
+      "expected": {
+        "error": "Kein Healthcheck-Socket"
+      },
+      "input": {
+        "socket": "regular file"
+      },
+      "name": "regular file at socket path"
+    },
+    {
+      "expected": {
+        "error": "Pfad des Healthcheck-Sockets zu lang"
+      },
+      "input": {
+        "pathBytesAbove": 100
+      },
+      "name": "socket path too long"
+    }
+  ],
+  "contract": "matter/health",
+  "source": [
+    "matter-bridge/health.mjs",
+    "matter-bridge/healthcheck.mjs"
+  ]
+}

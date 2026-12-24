@@ -1,0 +1,288 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "ok": 0
+      },
+      "input": {
+        "version": "0.0.0"
+      },
+      "name": "version 0.0.0"
+    },
+    {
+      "expected": {
+        "ok": 1002003
+      },
+      "input": {
+        "version": "1.2.3"
+      },
+      "name": "version 1.2.3"
+    },
+    {
+      "expected": {
+        "ok": 4294967295
+      },
+      "input": {
+        "version": "4294.967.295"
+      },
+      "name": "version 4294.967.295"
+    },
+    {
+      "expected": {
+        "error": "thermoctl-Versionsnummer hat nicht die Form X.Y.Z"
+      },
+      "input": {
+        "version": "4294.967.296"
+      },
+      "name": "version 4294.967.296"
+    },
+    {
+      "expected": {
+        "error": "thermoctl-Versionsnummer hat nicht die Form X.Y.Z"
+      },
+      "input": {
+        "version": "1.1000.0"
+      },
+      "name": "version 1.1000.0"
+    },
+    {
+      "expected": {
+        "error": "thermoctl-Versionsnummer hat nicht die Form X.Y.Z"
+      },
+      "input": {
+        "version": "1.0.1000"
+      },
+      "name": "version 1.0.1000"
+    },
+    {
+      "expected": {
+        "error": "thermoctl-Versionsnummer hat nicht die Form X.Y.Z"
+      },
+      "input": {
+        "version": "1.2"
+      },
+      "name": "version 1.2"
+    },
+    {
+      "expected": {
+        "error": "thermoctl-Versionsnummer hat nicht die Form X.Y.Z"
+      },
+      "input": {
+        "version": "1.2.3rc1"
+      },
+      "name": "version 1.2.3rc1"
+    },
+    {
+      "expected": {
+        "hardwareVersion": 1,
+        "hardwareVersionString": "Docker",
+        "nodeLabel": "thermoctl",
+        "productId": 32768,
+        "productLabel": "Matter Bridge",
+        "productName": "Matter Bridge",
+        "productUrl": "https://github.com/MagicalWig34653/thermoctl",
+        "serialNumber": "serial(bridge)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "uniqueId": "unique()",
+        "vendorId": 65521,
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "runtime": "docker",
+        "version": "1.2.3"
+      },
+      "name": "root identity, runtime docker"
+    },
+    {
+      "expected": {
+        "hardwareVersion": 1,
+        "hardwareVersionString": "Home-Assistant-Add-on",
+        "nodeLabel": "thermoctl",
+        "productId": 32768,
+        "productLabel": "Matter Bridge",
+        "productName": "Matter Bridge",
+        "productUrl": "https://github.com/MagicalWig34653/thermoctl",
+        "serialNumber": "serial(bridge)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "uniqueId": "unique()",
+        "vendorId": 65521,
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "runtime": "addon",
+        "version": "1.2.3"
+      },
+      "name": "root identity, runtime addon"
+    },
+    {
+      "expected": {
+        "hardwareVersion": 1,
+        "hardwareVersionString": "Node.js",
+        "nodeLabel": "thermoctl",
+        "productId": 32768,
+        "productLabel": "Matter Bridge",
+        "productName": "Matter Bridge",
+        "productUrl": "https://github.com/MagicalWig34653/thermoctl",
+        "serialNumber": "serial(bridge)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "uniqueId": "unique()",
+        "vendorId": 65521,
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "runtime": "other",
+        "version": "1.2.3"
+      },
+      "name": "root identity, runtime other"
+    },
+    {
+      "expected": {
+        "hardwareVersion": 1,
+        "hardwareVersionString": "Node.js",
+        "nodeLabel": "thermoctl",
+        "productId": 32768,
+        "productLabel": "Matter Bridge",
+        "productName": "Matter Bridge",
+        "productUrl": "https://github.com/MagicalWig34653/thermoctl",
+        "serialNumber": "serial(bridge)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "uniqueId": "unique()",
+        "vendorId": 65521,
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "runtime": null,
+        "version": "1.2.3"
+      },
+      "name": "root identity, runtime null"
+    },
+    {
+      "expected": {
+        "productName": "Heizzone",
+        "serialNumber": "serial(thermostat:7)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "code": "thermostat",
+        "version": "1.2.3",
+        "zoneId": 7
+      },
+      "name": "bridged identity thermostat"
+    },
+    {
+      "expected": {
+        "productName": "Fensterkontakt",
+        "serialNumber": "serial(window_contact:7)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "code": "window_contact",
+        "version": "1.2.3",
+        "zoneId": 7
+      },
+      "name": "bridged identity window_contact"
+    },
+    {
+      "expected": {
+        "productName": "Temperatursensor",
+        "serialNumber": "serial(temperature:7)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "code": "temperature",
+        "version": "1.2.3",
+        "zoneId": 7
+      },
+      "name": "bridged identity temperature"
+    },
+    {
+      "expected": {
+        "productName": "Boost-Schalter",
+        "serialNumber": "serial(boost:7)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "code": "boost",
+        "version": "1.2.3",
+        "zoneId": 7
+      },
+      "name": "bridged identity boost"
+    },
+    {
+      "expected": {
+        "productName": "Störungsmelder",
+        "serialNumber": "serial(sensor_fault:7)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "code": "sensor_fault",
+        "version": "1.2.3",
+        "zoneId": 7
+      },
+      "name": "bridged identity sensor_fault"
+    },
+    {
+      "expected": {
+        "productName": "Fensteralarm",
+        "serialNumber": "serial(window_alarm:7)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "code": "window_alarm",
+        "version": "1.2.3",
+        "zoneId": 7
+      },
+      "name": "bridged identity window_alarm"
+    },
+    {
+      "expected": {
+        "productName": "Außentemperatursensor",
+        "serialNumber": "serial(outdoor_temperature:plant)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "code": "outdoor_temperature",
+        "version": "1.2.3",
+        "zoneId": null
+      },
+      "name": "bridged identity outdoor_temperature"
+    },
+    {
+      "expected": {
+        "productName": "Regelungsstatus",
+        "serialNumber": "serial(armed:plant)",
+        "softwareVersion": 1002003,
+        "softwareVersionString": "1.2.3",
+        "vendorName": "thermoctl"
+      },
+      "input": {
+        "code": "armed",
+        "version": "1.2.3",
+        "zoneId": null
+      },
+      "name": "bridged identity armed"
+    }
+  ],
+  "contract": "matter/identity",
+  "source": [
+    "matter-bridge/identity.mjs"
+  ]
+}
