@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-24 · Ersatzfühler fällt während der Rückkehrprüfung aus: Notbetriebs-Takt (Karte F4821F93)
+
+Entscheidung (Lino zu Frage 21B2763B: „Dann läuft doch aber die automatic mit An und Aus in definierten
+Zeitabständen“): Die Zone wechselt von `ersatzquelle` direkt nach `rueckkehrpruefung` gegen den Wandfühler, nicht über
+`notbetrieb`. Beginn und Zählung der Prüfung bleiben, die Episode auch (keine zweite Meldung), die Übergabe an
+Thermostate wird einmal fällig. Ist die Prüfung im selben Zyklus fertig, geht es direkt in den Normalbetrieb.
+Grund: In der Stufe `ersatzquelle` ohne Ersatzwert griff kein Takt, die Heizung stand still. Über `notbetrieb` finge
+die Prüfung von vorn an, obwohl der Wandfühler durchgehend misst. Der Takt beginnt weiter mit der Aus-Phase.
+
 ## 2026-12-24 · Wasserzähler: Rechenregeln, die das Konzept offen ließ (Karte F60B82DD)
 
 - **Sprung nach oben:** zurückgehalten ab mehr als 1 m³ plus 1 m³ je Stunde seit dem letzten Stand; ein späterer Wert

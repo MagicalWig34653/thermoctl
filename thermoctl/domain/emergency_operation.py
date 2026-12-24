@@ -17,6 +17,7 @@ NORMAL
   v
 ERSATZQUELLE  --(Wandfühler >= 2 neue Messwerte, >= recovery_seconds)-->  NORMAL
   |  auch die Ersatzquelle liefert keine aktuelle Messung
+  |  (wird der Wandfühler gerade geprüft: direkt nach RUECKKEHRPRUEFUNG)
   v
 NOTBETRIEB
   |  Wandfühler ODER Ersatzquelle wieder brauchbar (Wandfühler hat Vorrang)
@@ -58,8 +59,8 @@ later task (Auftrag 7/8) must not send the "all clear" notification text for
 this particular `episode_ended`, only close the episode record.
 
 `handover_due` is the "Thermostat-Übergabe fällig" signal from plan 1.4 Rang 3:
-it fires exactly once per episode, on the cycle `NOTBETRIEB` is *first*
-reached -- never again for the rest of that episode, including every later
+it fires exactly once per episode, on the cycle an emergency stage
+(`EMERGENCY_STAGES`, normally `NOTBETRIEB`) is *first* reached -- never again for the rest of that episode, including every later
 fallback out of `RUECKKEHRPRUEFUNG` back into `NOTBETRIEB` and including a
 restart across process cycles (the flag is part of the persisted state, not
 recomputed from "are we in NOTBETRIEB right now").
@@ -86,6 +87,12 @@ cycles (`temperature_source_health`'s own cold-candidate choice can flip),
 that also restarts the count from zero against the new device -- a partial
 count against one thermostat must not silently complete against a different
 one (plan 5b: "Quellenwechsel startet Rückkehrprüfung neu").
+
+If the replacement fails while the wall probe is being checked, nothing confirmed is
+left to regulate against: the zone moves straight to `RUECKKEHRPRUEFUNG` against the
+wall probe, so the actuators follow the emergency cycle until the check is over. The
+attempt keeps its start and its count, and `handover_due` fires if this is the
+episode's first emergency stage (karte F4821F93).
 """
 
 from __future__ import annotations
@@ -319,7 +326,7 @@ def _enter_from_normal(inp: StageInput) -> StageOutput:
 
 def _ersatzquelle(cur: ZoneEmergencyState, inp: StageInput) -> StageOutput:
     if inp.wall_probe.usable:
-        return _progress_or_finish(
+        out = _progress_or_finish(
             cur,
             inp,
             kind=KIND_WANDFUEHLER,
@@ -327,6 +334,25 @@ def _ersatzquelle(cur: ZoneEmergencyState, inp: StageInput) -> StageOutput:
             reading=inp.wall_probe,
             complete_stage=STAGE_NORMAL,
             complete_episode_ends=True,
+        )
+        if inp.replacement.usable or out.state.stage == STAGE_NORMAL:
+            return out
+        # Neither source may be regulated against: the replacement is gone and the wall
+        # probe is not confirmed yet. Same check, but on the emergency cycle.
+        first_time = not cur.handover_due_signalled
+        return StageOutput(
+            replace(out.state, stage=STAGE_RUECKKEHRPRUEFUNG, handover_due_signalled=True),
+            replace(
+                out.events,
+                handover_due=first_time,
+                reason_code=REASON_NOTBETRIEB_EINTRITT,
+                reason=(
+                    "Ersatzquelle während der Rückkehrprüfung ausgefallen — Notbetrieb, "
+                    "bis der Wandfühler bestätigt ist"
+                    + (", Thermostat-Übergabe fällig. " if first_time else ". ")
+                    + out.events.reason
+                ),
+            ),
         )
 
     if inp.replacement.usable:
