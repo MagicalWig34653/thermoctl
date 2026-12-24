@@ -152,6 +152,56 @@ impl Parameters {
     }
 }
 
+/// One parameter as the MCP server lists it.
+#[derive(Debug, Clone)]
+pub struct Described {
+    pub description: &'static Description,
+    /// The effective value, written like Python's `str()`.
+    pub value: String,
+    /// Set on the zone rather than inherited.
+    pub own: bool,
+}
+
+/// Every parameter of a visible zone with its effective value and limits.
+pub async fn described(
+    tx: &mut Tx<'_>,
+    principal: &Principal,
+    zone_id: i64,
+) -> Result<(Zone, Vec<Described>)> {
+    let zone = zones::visible(tx, principal, zone_id).await?;
+    let effective = effective_of(tx, &zone).await?;
+    let stored = Parameters::stored(&zone);
+    let listed = PARAMETERS
+        .iter()
+        .map(|description| {
+            let name = description.name;
+            let number = effective.inherited(name).or_else(|| effective.pi(name));
+            let switch = |on: bool| Some(if on { "True" } else { "False" }.to_owned());
+            let value = match name {
+                "valve_protection_enabled" => switch(effective.valve_protection_enabled),
+                "valve_protection_interval_days" => {
+                    Some(effective.valve_protection_interval_days.to_string())
+                }
+                "valve_protection_duration_minutes" => {
+                    Some(effective.valve_protection_duration_minutes.to_string())
+                }
+                "pi_enabled" => switch(effective.pi_enabled),
+                "pi_feedforward_enabled" => switch(effective.pi_feedforward_enabled),
+                "pi_pulse_guard_enabled" => switch(effective.pi_pulse_guard_enabled),
+                _ => number.map(|number| number.to_string()),
+            };
+            let own =
+                stored.inherited(name).is_some() || !matches!(description.group, Group::Inherited);
+            Described {
+                description,
+                value: value.unwrap_or_else(|| "None".to_owned()),
+                own,
+            }
+        })
+        .collect();
+    Ok((zone, listed))
+}
+
 /// Fills in the plant's defaults.
 async fn effective_of(tx: &mut Tx<'_>, zone: &Zone) -> Result<Parameters> {
     let defaults = setting(tx).await?;

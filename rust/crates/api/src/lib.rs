@@ -5,6 +5,7 @@
 #![cfg(unix)]
 
 pub mod json;
+pub mod mcp;
 mod output;
 mod rest;
 pub mod validate;

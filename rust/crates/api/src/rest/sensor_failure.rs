@@ -25,7 +25,7 @@ fn number(value: &Value) -> Checked<Decimal> {
     validate::number(value).map(|number| number.to_decimal())
 }
 
-fn defaults_json(defaults: &PlantDefaults) -> Json {
+pub(crate) fn defaults_json(defaults: &PlantDefaults) -> Json {
     let points = defaults
         .curve_points
         .iter()
@@ -56,7 +56,7 @@ fn defaults_json(defaults: &PlantDefaults) -> Json {
     ])
 }
 
-fn policy_json(policy: &ZonePolicy) -> Json {
+pub(crate) fn policy_json(policy: &ZonePolicy) -> Json {
     let offsets = policy
         .backup_offsets
         .iter()

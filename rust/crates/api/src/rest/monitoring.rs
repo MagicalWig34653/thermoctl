@@ -78,8 +78,12 @@ pub(super) async fn emergency_state(tx: &mut Tx<'_>, call: &Call) -> Result<Repl
     let id = fields.path(call, 0, "zone_id");
     fields.finish()?;
     let view = emergency::view(tx, &call.principal, id).await?;
+    Ok(Reply::ok(emergency_json(&view)))
+}
+
+pub(crate) fn emergency_json(view: &emergency::View) -> Json {
     let banner = view.banner.as_ref();
-    Ok(Reply::ok(object(vec![
+    object(vec![
         ("zone_id", integer(view.zone_id)),
         ("zone_name", text(view.zone_name.clone())),
         ("stage", text(view.stage.clone())),
@@ -133,7 +137,7 @@ pub(super) async fn emergency_state(tx: &mut Tx<'_>, call: &Call) -> Result<Repl
             "comparisons",
             Json::List(view.comparisons.iter().map(comparison_json).collect()),
         ),
-    ])))
+    ])
 }
 
 pub(super) async fn health(api: &Api, tx: &mut Tx<'_>, call: &Call) -> Result<Reply, Refusal> {

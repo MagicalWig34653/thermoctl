@@ -2134,6 +2134,7 @@ dependencies = [
  "thermoctl-domain",
  "thermoctl-types",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

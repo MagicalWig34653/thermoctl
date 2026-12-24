@@ -4,7 +4,8 @@
 use thermoctl_auth::audit::{self, Entry};
 use thermoctl_auth::authz;
 use thermoctl_db::models::{
-    Device, DeviceCapability, DeviceCapabilityLink, Zone, ZoneTemperatureSource,
+    Device, DeviceCapability, DeviceCapabilityLink, SensorStatus, Zone, ZoneState,
+    ZoneTemperatureSource,
 };
 use thermoctl_db::{Query, Tx};
 use thermoctl_types::Decimal;
@@ -38,6 +39,24 @@ pub async fn visible(tx: &mut Tx<'_>, principal: &Principal, zone_id: i64) -> Re
     authz::visible_zone(tx, principal, zone_id, "zone.read")
         .await?
         .ok_or_else(|| Error::NotFound(NOT_FOUND.to_owned()))
+}
+
+/// The derived state of a visible zone with the code of its sensor state; `None` before the
+/// first cycle.
+pub async fn state(
+    tx: &mut Tx<'_>,
+    principal: &Principal,
+    zone_id: i64,
+) -> Result<(Zone, Option<(ZoneState, Option<String>)>)> {
+    let zone = visible(tx, principal, zone_id).await?;
+    let Some(row) = tx
+        .first(Query::<ZoneState>::new().eq("zone_id", zone_id))
+        .await?
+    else {
+        return Ok((zone, None));
+    };
+    let sensor = tx.get::<SensorStatus>(row.sensor_status_id).await?;
+    Ok((zone, Some((row, sensor.map(|sensor| sensor.code)))))
 }
 
 async fn capabilities(tx: &mut Tx<'_>, device_id: i64) -> Result<Vec<String>> {

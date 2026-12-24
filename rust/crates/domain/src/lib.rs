@@ -7,6 +7,7 @@
 #![cfg(unix)]
 
 pub mod command_log;
+pub mod decisions;
 pub mod devices;
 pub mod emergency;
 mod error;

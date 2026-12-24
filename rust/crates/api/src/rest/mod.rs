@@ -3,14 +3,14 @@
 
 mod body;
 mod devices;
-mod monitoring;
+pub(crate) mod monitoring;
 mod openapi;
 mod parameters;
 mod pi;
 mod plant;
 mod routes;
 mod schedule;
-mod sensor_failure;
+pub(crate) mod sensor_failure;
 mod zones;
 
 use std::sync::{Arc, RwLock};

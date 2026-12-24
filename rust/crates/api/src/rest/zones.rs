@@ -1,8 +1,8 @@
 //! Zones, modes, setpoints, state and the caller.
 
 use thermoctl_auth::authz;
-use thermoctl_db::models::{SensorStatus, SetpointMode, Zone, ZoneState};
-use thermoctl_db::{Query, Tx};
+use thermoctl_db::Tx;
+use thermoctl_db::models::{SetpointMode, Zone};
 use thermoctl_devices::pyjson::Json;
 use thermoctl_domain::modes::{self, Setpoint};
 use thermoctl_domain::zones::{self, ZoneInput};
@@ -258,21 +258,15 @@ pub(super) async fn state(tx: &mut Tx<'_>, call: &Call) -> Result<Reply, Refusal
     let mut fields = Fields::new();
     let id = fields.path(call, 0, "zone_id");
     fields.finish()?;
-    zones::visible(tx, &call.principal, id).await?;
+    let (_, state) = zones::state(tx, &call.principal, id).await?;
     let missing = || Refusal::from(Error::NotFound("Zonenzustand nicht gefunden".to_owned()));
-    let state = tx
-        .first(Query::<ZoneState>::new().eq("zone_id", id))
-        .await?
-        .ok_or_else(missing)?;
-    let sensor = tx
-        .get::<SensorStatus>(state.sensor_status_id)
-        .await?
-        .ok_or_else(missing)?;
+    let (state, sensor) = state.ok_or_else(missing)?;
+    let sensor = sensor.ok_or_else(missing)?;
     Ok(Reply::ok(object(vec![
         ("zone_id", integer(state.zone_id)),
         ("temperature_c", optional(state.temperature_c, decimal)),
         ("measured_at", optional(state.measured_at, moment)),
-        ("sensor_status", text(sensor.code)),
+        ("sensor_status", text(sensor)),
         ("sensor_stuck", Json::Bool(state.sensor_stuck)),
         ("window_open", boolean_or_null(state.window_open)),
         ("updated_at", moment(state.updated_at)),

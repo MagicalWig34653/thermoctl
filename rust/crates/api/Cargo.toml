@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 axum = { workspace = true }
 jiff.workspace = true
+tracing.workspace = true
 thermoctl-auth = { path = "../auth" }
 thermoctl-control = { path = "../control" }
 thermoctl-db.workspace = true
@@ -17,6 +18,7 @@ thermoctl-types.workspace = true
 tokio = { workspace = true }
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["io-std"] }
 thermoctl-db.workspace = true
 
 [lints]

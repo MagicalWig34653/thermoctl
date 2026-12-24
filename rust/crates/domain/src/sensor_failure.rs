@@ -640,3 +640,15 @@ pub async fn save_zone_policy(
     // The zone answers with what was written, the rest as stored.
     policy_of(tx, if unchanged { &before } else { &zone }).await
 }
+
+/// As the MCP server reads it: `zone.read` for this zone is enough, where [`zone_policy`] asks
+/// for the whole plant like the REST route.
+pub async fn visible_zone_policy(
+    tx: &mut Tx<'_>,
+    principal: &Principal,
+    zone_id: i64,
+) -> Result<ZonePolicy> {
+    let zone = zones::visible(tx, principal, zone_id).await?;
+    authz::require(principal, "zone.read", Some(zone_id))?;
+    policy_of(tx, &zone).await
+}
