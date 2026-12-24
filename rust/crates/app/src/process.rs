@@ -1,0 +1,1080 @@
+//! The running service (`app.py` start-up and `services/shadow_loop.py`), without web, REST and
+//! MCP.
+//!
+//! Nothing that moves something is sent unless all of these hold: control was armed when the
+//! process started (`armed_at_startup`, frozen), it is armed now (asked before every command),
+//! and this instance holds the lead (asked before every command). Every failed read counts as
+//! "no".
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::{Arc, PoisonError};
+use std::time::Duration;
+
+use jiff::{SignedDuration, Timestamp};
+use serde_json::json;
+use thermoctl_db::models::{Device, Integration, SensorFailureEpisode, Setting};
+use thermoctl_db::{Db, Query, Tx, rules};
+use thermoctl_devices::commands::subscriptions as command_subscriptions;
+use thermoctl_devices::forecast::{ForecastCache, OPEN_METEO_URL};
+use thermoctl_devices::meross::HttpJsonTransport;
+use thermoctl_devices::meross::session::{Account, SessionCache, StoredAccount};
+use thermoctl_devices::mqtt::{self, ClientConfig, Event, Message, MqttClient, Route, Timing, Tls};
+use thermoctl_devices::publish::store::{Notice as HaNotice, Store};
+use thermoctl_devices::publish::{self, PublicationState};
+use tokio::signal::unix::{SignalKind, signal};
+use tokio::sync::{mpsc, watch};
+use tokio::task::{JoinSet, LocalSet};
+
+use crate::commands;
+use crate::config::Config;
+use crate::cycle;
+use crate::error::{AppError, Result};
+use crate::health::{Health, Slot, current};
+use crate::ingest::{Ingest, Source};
+use crate::links::Links;
+use crate::log::{self, Level};
+use crate::notices::{self, Notice};
+use crate::retention;
+use crate::store::DbStore;
+use crate::{meross, webhook};
+
+const LOGGER: &str = "thermoctl.app";
+const LOOP: &str = "thermoctl.services.shadow_loop";
+const DEFAULT_INTERVAL: i64 = 60;
+const DEFAULT_TAKEOVER_CYCLES: i64 = 5;
+const DAY: SignedDuration = SignedDuration::from_hours(24);
+const MEROSS_REFRESH: SignedDuration = SignedDuration::from_hours(1);
+/// What a container runtime grants is ten seconds; the running cycle gets most of it.
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(8);
+const LONGEST_RESTART_DELAY: Duration = Duration::from_secs(60);
+
+fn info(logger: &str, message: &str) {
+    log::write(Level::Info, logger, message, &[]);
+}
+
+fn failed(logger: &str, message: &str, error: &dyn std::fmt::Display) {
+    log::write(
+        Level::Error,
+        logger,
+        message,
+        &[("error", json!(error.to_string()))],
+    );
+}
+
+/// Sets how the core rounds. Must happen before the first cycle.
+pub fn apply_column_rounding(db: &Db) {
+    thermoctl_control::storage::use_exact_columns(!db.is_sqlite());
+}
+
+struct Context {
+    db: Db,
+    config: Config,
+    holder: String,
+    /// The first bolt: `control_armed` as it stood when the process started.
+    armed_at_startup: bool,
+    primary: Slot,
+    external: Slot,
+    published: tokio::sync::Mutex<PublicationState>,
+    health: Option<Arc<Health>>,
+    in_flight: RefCell<BTreeSet<i64>>,
+    bridge_reachable: Cell<Option<bool>>,
+    meross: tokio::sync::Mutex<SessionCache>,
+}
+
+impl Context {
+    fn publish_config(&self) -> publish::Config {
+        let external = self.config.external.as_ref();
+        publish::Config {
+            prefix: self.config.mqtt_prefix.clone(),
+            zigbee_base: external
+                .map_or(&self.config.mqtt_base_topic, |e| &e.base_topic)
+                .clone(),
+            external_device_prefix: external.map(|e| e.device_prefix()),
+            armed_at_startup: self.armed_at_startup,
+        }
+    }
+
+    fn links(&self) -> Links {
+        Links {
+            primary: current(&self.primary),
+            external: current(&self.external),
+            ..Links::default()
+        }
+    }
+
+    fn cycle_failed(&self) {
+        if let Some(health) = &self.health {
+            health.cycle_failed();
+        }
+    }
+}
+
+/// An unreadable setting counts as disarmed.
+async fn armed_now(db: &Db) -> bool {
+    let read = async {
+        let mut tx = db.begin().await?;
+        let row = tx.get::<Setting>(1).await?;
+        tx.rollback().await?;
+        Ok::<_, thermoctl_db::Error>(row.is_some_and(|row| row.control_armed))
+    };
+    match read.await {
+        Ok(armed) => armed,
+        Err(error) => {
+            failed(
+                LOGGER,
+                "Scharfschaltung nicht lesbar -- es wird nicht geschaltet",
+                &error,
+            );
+            false
+        }
+    }
+}
+
+async fn setting(tx: &mut Tx<'_>) -> Result<Option<Setting>> {
+    Ok(tx.get::<Setting>(1).await?)
+}
+
+async fn interval_of(db: &Db) -> Result<i64> {
+    let mut tx = db.begin().await?;
+    let row = setting(&mut tx).await?;
+    tx.rollback().await?;
+    Ok(row.map_or(DEFAULT_INTERVAL, |row| row.shadow_interval_seconds))
+}
+
+async fn claim(db: &Db, holder: &str) -> Result<bool> {
+    let mut tx = db.begin_for_writing().await?;
+    let row = setting(&mut tx).await?;
+    let (interval, cycles) = row.map_or((DEFAULT_INTERVAL, DEFAULT_TAKEOVER_CYCLES), |row| {
+        (row.shadow_interval_seconds, row.cluster_takeover_cycles)
+    });
+    let leads = rules::try_become_leader(&mut tx, holder, interval.saturating_mul(cycles)).await?;
+    tx.commit().await?;
+    Ok(leads)
+}
+
+async fn release(db: &Db, holder: &str) -> Result<()> {
+    let mut tx = db.begin_for_writing().await?;
+    rules::release_leadership(&mut tx, holder).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn forecast_location(
+    db: &Db,
+) -> Result<Option<(thermoctl_db::Decimal, thermoctl_db::Decimal)>> {
+    let mut tx = db.begin().await?;
+    let row = setting(&mut tx).await?;
+    tx.rollback().await?;
+    Ok(row
+        .filter(|row| row.solar_forecast_enabled)
+        .and_then(|row| Some((row.solar_forecast_latitude?, row.solar_forecast_longitude?))))
+}
+
+/// The environment's account, overridden by what the interface saved.
+async fn meross_account(context: &Context) -> Result<Account> {
+    let mut tx = context.db.begin().await?;
+    let row = setting(&mut tx).await?;
+    tx.rollback().await?;
+    let account = Account {
+        api_base: context.config.meross_api_base.clone(),
+        email: context.config.meross_email.clone(),
+        password: context.config.meross_password.clone(),
+    };
+    Ok(match row {
+        Some(row) => account.with_stored(&StoredAccount {
+            api_base: row.meross_api_base,
+            email: row.meross_email,
+            password: row.meross_password.map(IntoSecret::into_secret),
+        }),
+        None => account,
+    })
+}
+
+trait IntoSecret {
+    fn into_secret(self) -> thermoctl_devices::secret::Secret;
+}
+
+impl IntoSecret for String {
+    fn into_secret(self) -> thermoctl_devices::secret::Secret {
+        thermoctl_devices::secret::Secret::new(self)
+    }
+}
+
+async fn refresh_meross(context: Rc<Context>, now: Timestamp) {
+    let run = async {
+        let account = meross_account(&context).await?;
+        let found = context
+            .meross
+            .lock()
+            .await
+            .fetch_devices(&account, &HttpJsonTransport, now)
+            .await;
+        let Some(found) = found else {
+            return Ok(());
+        };
+        let mut tx = context.db.begin_for_writing().await?;
+        let new = meross::save_devices(&mut tx, &found, now).await?;
+        tx.commit().await?;
+        log::write(
+            Level::Info,
+            "thermoctl.services.meross_discovery",
+            "Meross-Geräte abgeglichen",
+            &[("gefunden", json!(found.len())), ("neu", json!(new))],
+        );
+        Ok::<_, AppError>(())
+    };
+    if let Err(error) = run.await {
+        failed(LOGGER, "Meross-Abgleich fehlgeschlagen", &error);
+    }
+}
+
+fn ha_notice(notice: &Notice) -> HaNotice {
+    HaNotice {
+        key: notice.key.clone(),
+        severity: notice.severity,
+        title: notice.title.clone(),
+        text: notice.text.clone(),
+        kind: notice.kind,
+    }
+}
+
+async fn finish_episode(db: &Db, id: i64, final_state: &str) -> Result<()> {
+    let mut tx = db.begin_for_writing().await?;
+    if let Some(before) = tx.get::<SensorFailureEpisode>(id).await? {
+        let pending = match before.notification_state.as_str() {
+            "melden_laeuft" => final_state == "gemeldet",
+            "entwarnung_laeuft" => final_state != "gemeldet",
+            _ => false,
+        };
+        if pending {
+            let mut after = before.clone();
+            after.notification_state = final_state.to_owned();
+            tx.update(&before, &after).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn deliver_emergency(context: Rc<Context>, dispatch: notices::Dispatch, send: bool) {
+    let key = [("schluessel", json!(dispatch.notice.key))];
+    let delivered = if send {
+        webhook::deliver(&context.db, &context.config, &dispatch.notice.devices())
+            .await
+            .unwrap_or_else(|error| {
+                failed(
+                    LOOP,
+                    "Notbetrieb-Meldung konnte nicht versendet werden",
+                    &error,
+                );
+                false
+            })
+    } else {
+        true
+    };
+    if !delivered && !dispatch.is_retry {
+        log::write(
+            Level::Warning,
+            LOOP,
+            "Notbetrieb-Meldung nicht zugestellt -- ein weiterer Versuch folgt",
+            &key,
+        );
+    } else {
+        if !delivered {
+            log::write(
+                Level::Error,
+                LOOP,
+                "Notbetrieb-Meldung auch beim zweiten Versuch nicht zugestellt -- es folgt kein \
+                 weiterer",
+                &key,
+            );
+        }
+        if let Err(error) =
+            finish_episode(&context.db, dispatch.episode_id, dispatch.final_state).await
+        {
+            failed(
+                LOOP,
+                "Notbetrieb-Episode konnte nach dem Versand nicht weitergeschaltet werden -- der \
+                 nächste Zyklus wiederholt die Meldung einmal",
+                &error,
+            );
+        }
+    }
+    context.in_flight.borrow_mut().remove(&dispatch.episode_id);
+}
+
+struct Schedule {
+    retention: Timestamp,
+    meross: Timestamp,
+    forecast: ForecastCache,
+}
+
+/// One cycle of the leading instance.
+async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestamp) -> Result<bool> {
+    let db = &context.db;
+    let forecast = match forecast_location(db).await? {
+        Some((latitude, longitude)) => schedule.forecast.get(latitude, longitude, now).await,
+        None => None,
+    };
+    let mut links = context.links();
+    // Signed in before the transaction opens: it must not wait for somebody else's cloud.
+    if links.primary.is_some() {
+        let account = meross_account(context).await?;
+        let mut cache = context.meross.lock().await;
+        match cache.ensure(&account, &HttpJsonTransport, now).await {
+            Ok(connection) => links.meross = connection.cloned(),
+            Err(error) => links.meross_rejection = Some(error.to_string()),
+        }
+    }
+    let base = context.publish_config().zigbee_base;
+    // Taken before the write lock: a message handler holds it while waiting for the database.
+    let mut published = context.published.lock().await;
+    let mut tx = db.begin_for_writing().await?;
+    let in_flight = context.in_flight.borrow().clone();
+    let sending = |id| in_flight.contains(&id);
+    let controlled = cycle::control(&mut tx, &base, now, forecast, &sending).await?;
+    let Some(controlled) = controlled else {
+        tx.rollback().await?;
+        return Ok(true);
+    };
+    let zones_failed = !controlled.failed_zones.is_empty();
+    let mut command_notices = Vec::new();
+    if links.primary.is_some() || links.external.is_some() {
+        let mut store = DbStore::resume(db, tx, &base, &context.holder);
+        let report = publish::cycle(
+            &mut store,
+            &mut links,
+            &mut published,
+            &context.publish_config(),
+            now,
+            "system",
+        )
+        .await
+        .map_err(|error| AppError::data(error.to_string()))?;
+        store.commit().await?;
+        for (device, property, reason) in report.blocked_channels {
+            log::write(
+                Level::Warning,
+                "thermoctl.services.publishing",
+                "Unsicherer Schreibkanal wird nicht gesendet",
+                &[
+                    ("geraet", json!(device)),
+                    ("eigenschaft", json!(property)),
+                    ("grund", json!(reason)),
+                ],
+            );
+        }
+        command_notices = report.notices;
+        tx = db.begin_for_writing().await?;
+    }
+    if now >= schedule.retention {
+        retention::run(&mut tx, now).await?;
+        schedule.retention = now.checked_add(DAY).unwrap_or(now);
+    }
+    tx.commit().await?;
+    drop(published);
+    if links.meross_invalidated {
+        context.meross.lock().await.invalidate();
+    }
+    if now >= schedule.meross {
+        schedule.meross = now.checked_add(MEROSS_REFRESH).unwrap_or(now);
+        tokio::task::spawn_local(refresh_meross(context.clone(), now));
+    }
+
+    let mut outgoing: Vec<Notice> = controlled.notices;
+    outgoing.extend(command_notices.into_iter().map(|notice| Notice {
+        key: notice.key,
+        severity: notice.severity,
+        title: notice.title,
+        text: notice.text,
+        kind: notice.kind,
+    }));
+    let mut tx = db.begin().await?;
+    let row = setting(&mut tx).await?;
+    let mut flagged = Vec::new();
+    for notice in outgoing {
+        // A failed lookup must not swallow a fault notice.
+        let send = notices::deliverable(&mut tx, &notice, row.as_ref())
+            .await
+            .unwrap_or(true);
+        flagged.push((notice, send));
+    }
+    let mut emergencies = Vec::new();
+    for dispatch in controlled.emergencies {
+        let send = notices::deliverable(&mut tx, &dispatch.notice, row.as_ref())
+            .await
+            .unwrap_or(true);
+        emergencies.push((dispatch, send));
+    }
+    tx.rollback().await?;
+    for (dispatch, send) in emergencies {
+        context.in_flight.borrow_mut().insert(dispatch.episode_id);
+        tokio::task::spawn_local(deliver_emergency(context.clone(), dispatch, send));
+    }
+    for (notice, send) in flagged {
+        if send {
+            let context = context.clone();
+            let devices = notice.devices();
+            tokio::task::spawn_local(async move {
+                if let Err(error) = webhook::deliver(&context.db, &context.config, &devices).await {
+                    failed(LOOP, "Störungsmeldung nicht verbucht", &error);
+                }
+            });
+        }
+        let window = notice.kind == notices::WINDOW_ALARM;
+        let for_zone = window
+            || (notice.kind != notices::COMMAND_FAILURE
+                && !notice.key.starts_with(notices::EMERGENCY_PREFIX));
+        if for_zone && context.links().primary.is_some() {
+            let context = context.clone();
+            let notice = ha_notice(&notice);
+            tokio::task::spawn_local(async move {
+                let mut links = context.links();
+                let prefix = &context.config.mqtt_prefix;
+                if let Err(error) =
+                    publish::send_zone_notice(&mut links, &notice, prefix, window).await
+                {
+                    failed(LOOP, "Zonenmeldung nicht gesendet", &error.0);
+                }
+            });
+        }
+    }
+    Ok(!zones_failed)
+}
+
+fn leadership_changed(holder: &str, leads: bool) {
+    let message = if leads {
+        "Verbund: aktive Rolle übernommen"
+    } else {
+        "Verbund: aktive Rolle verloren -- jetzt in Bereitschaft"
+    };
+    log::write(Level::Info, LOOP, message, &[("instanz", json!(holder))]);
+}
+
+/// Waits one interval, then one pass, until asked to stop. No error ends it.
+async fn control_loop(context: Rc<Context>, mut stop: watch::Receiver<bool>) {
+    let started = Timestamp::now();
+    let mut schedule = Schedule {
+        retention: started.checked_add(DAY).unwrap_or(started),
+        meross: started,
+        forecast: ForecastCache::new(
+            context
+                .config
+                .forecast_url
+                .as_deref()
+                .unwrap_or(OPEN_METEO_URL),
+        ),
+    };
+    let mut was_leader = false;
+    match claim(&context.db, &context.holder).await {
+        Ok(true) => {
+            was_leader = true;
+            leadership_changed(&context.holder, true);
+        }
+        Ok(false) => {}
+        Err(error) => failed(
+            LOOP,
+            "Anspruch auf die aktive Rolle vor dem ersten Schattenzyklus fehlgeschlagen -- \
+             nächster Versuch mit dem ersten Durchlauf",
+            &error,
+        ),
+    }
+    while !*stop.borrow() {
+        let interval = interval_of(&context.db).await;
+        let pause = Duration::from_secs(
+            interval
+                .as_ref()
+                .ok()
+                .and_then(|seconds| u64::try_from(*seconds).ok())
+                .unwrap_or(60)
+                .max(1),
+        );
+        tokio::select! {
+            () = tokio::time::sleep(pause) => {}
+            _ = stop.changed() => break,
+        }
+        let pass = async {
+            interval?;
+            let now = Timestamp::now();
+            let leads = claim(&context.db, &context.holder).await?;
+            if leads != was_leader {
+                leadership_changed(&context.holder, leads);
+                was_leader = leads;
+            }
+            if !leads {
+                return Ok(false);
+            }
+            one_cycle(&context, &mut schedule, now).await
+        };
+        match pass.await {
+            Ok(true) => {
+                if let Some(health) = &context.health {
+                    health.cycle_completed(pause);
+                }
+            }
+            Ok(false) => context.cycle_failed(),
+            Err(error) => {
+                context.cycle_failed();
+                failed(
+                    LOOP,
+                    "Schattenzyklus fehlgeschlagen -- nächster Versuch folgt",
+                    &error,
+                );
+            }
+        }
+    }
+}
+
+/// One received message, in its own transaction.
+async fn receive(
+    context: &Context,
+    ingest: &mut Ingest,
+    message: Message,
+    external: bool,
+) -> Result<()> {
+    let config = &context.config;
+    let base = match (external, &config.external) {
+        (true, Some(e)) => e.base_topic.clone(),
+        _ => config.mqtt_base_topic.clone(),
+    };
+    let route = mqtt::route(
+        &message.topic,
+        &message.payload,
+        &config.mqtt_prefix,
+        &base,
+        external,
+        config.external.is_some(),
+    );
+    let now = Timestamp::now();
+    match route {
+        Route::Command => match command(context, &message, now).await {
+            // The database was busy with somebody else and nothing of this attempt is left.
+            Err(AppError::Database(thermoctl_db::Error::Busy)) => {
+                log::write(
+                    Level::Info,
+                    LOGGER,
+                    "Befehl kollidierte mit einem gleichzeitigen -- zweiter Versuch",
+                    &[("topic", json!(message.topic))],
+                );
+                command(context, &message, now).await?;
+            }
+            done => done?,
+        },
+        Route::HealthResponse => {
+            if let Some(health) = &context.health {
+                health.coordinator_response(&message.payload);
+            }
+        }
+        Route::NetworkMap | Route::Ignore => {}
+        Route::Ingest {
+            bridge_reachable,
+            awake_device,
+        } => {
+            let notice = bridge_reachable.and_then(|online| {
+                let before = context.bridge_reachable.replace(Some(online));
+                if let Some(health) = &context.health {
+                    health.coordinator_changed(online);
+                }
+                notices::bridge(before, online)
+            });
+            let prefix = config.external.as_ref().map(|e| e.device_prefix());
+            let source = Source {
+                base: &base,
+                device_names: config
+                    .external
+                    .as_ref()
+                    .filter(|_| external)
+                    .map(|e| e.devices.as_slice()),
+                device_prefix: prefix.as_deref().filter(|_| external).unwrap_or(""),
+            };
+            let mut tx = context.db.begin_for_writing().await?;
+            ingest
+                .process(
+                    &mut tx,
+                    &context.publish_config().zigbee_base,
+                    &message.topic,
+                    &message.payload,
+                    &source,
+                    now,
+                )
+                .await?;
+            let mut deliver = None;
+            if let Some(notice) = notice {
+                let row = setting(&mut tx).await?;
+                notices::audit(&mut tx, &notice, row.as_ref()).await?;
+                if notices::deliverable(&mut tx, &notice, row.as_ref()).await? {
+                    deliver = Some(notice.devices());
+                }
+            }
+            tx.commit().await?;
+            if let Some(name) = awake_device {
+                // The device is awake for a moment only; the cycle would miss it.
+                send_display_values(context, &name, now).await?;
+            }
+            if let Some(notice) = deliver {
+                webhook::deliver(&context.db, config, &notice).await?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Only the leading instance answers, as in the control cycle.
+async fn send_display_values(context: &Context, name: &str, now: Timestamp) -> Result<()> {
+    if context.links().primary.is_none() {
+        return Ok(());
+    }
+    let mut tx = context.db.begin().await?;
+    let integration = tx
+        .first(Query::<Integration>::new().eq("code", "zigbee2mqtt"))
+        .await?;
+    let device = match integration {
+        Some(integration) => {
+            tx.first(
+                Query::<Device>::new()
+                    .eq("integration_id", integration.id)
+                    .eq("external_id", name)
+                    .eq("is_external_zigbee", false),
+            )
+            .await?
+        }
+        None => None,
+    };
+    let leads = rules::is_leader(&mut tx, &context.holder).await?;
+    tx.rollback().await?;
+    let Some(device) = device.filter(|_| leads) else {
+        return Ok(());
+    };
+    let config = context.publish_config();
+    let mut store = DbStore::new(&context.db, &config.zigbee_base, &context.holder);
+    let mut links = context.links();
+    let mut published = context.published.lock().await;
+    publish::send_display_values_on_report(
+        &mut store,
+        &mut links,
+        &mut published,
+        &config,
+        device.id,
+        now,
+    )
+    .await
+    .map_err(|error| AppError::data(error.to_string()))?;
+    store.commit().await?;
+    Ok(())
+}
+
+/// Executes one command, then reports its zone's state at once: the climate card waits for it.
+async fn command(context: &Context, message: &Message, now: Timestamp) -> Result<()> {
+    let config = context.publish_config();
+    let mut tx = context.db.begin_for_writing().await?;
+    let zone = commands::execute(
+        &mut tx,
+        &config.zigbee_base,
+        &config.prefix,
+        &message.topic,
+        &message.payload,
+        now,
+    )
+    .await?;
+    tx.commit().await?;
+    let Some(zone) = zone else {
+        return Ok(());
+    };
+    if context.links().primary.is_none() {
+        return Ok(());
+    }
+    // Both instances of a cluster apply a command; only the leading one answers.
+    let mut tx = context.db.begin().await?;
+    let leads = rules::is_leader(&mut tx, &context.holder).await?;
+    tx.rollback().await?;
+    if !leads {
+        return Ok(());
+    }
+    let mut store = DbStore::new(&context.db, &config.zigbee_base, &context.holder);
+    let mut links = context.links();
+    let zones = store.zones().await?;
+    if let Some(zone) = zones.iter().find(|z| z.id == zone) {
+        publish::send_zone_state(&mut store, &mut links, &config, zone, Timestamp::now())
+            .await
+            .map_err(|error| AppError::data(error.to_string()))?;
+    }
+    store.commit().await?;
+    Ok(())
+}
+
+fn client_config(context: &Context, external: bool) -> Option<ClientConfig> {
+    let config = &context.config;
+    let health = context.health.is_some();
+    let local_zigbee = config.external.is_none();
+    if external {
+        let e = config.external.as_ref()?;
+        let password = e.password.clone().or_else(|| {
+            let path = e.password_file.as_ref()?;
+            match std::fs::read_to_string(path) {
+                Ok(text) => Some(text.trim_end_matches(['\r', '\n']).to_owned().into_secret()),
+                Err(error) => {
+                    failed(LOGGER, "MQTT-Passwortdatei nicht lesbar", &error);
+                    None
+                }
+            }
+        });
+        Some(ClientConfig {
+            host: e.host.clone(),
+            port: e.port,
+            client_id: e.client_id.clone(),
+            username: e.username.clone(),
+            password,
+            tls: e.tls.then(|| Tls {
+                ca_cert: e.ca_cert.clone(),
+            }),
+            base: e.base_topic.clone(),
+            external: Some(mqtt::External {
+                devices: e.devices.clone(),
+                allow_switching: e.allow_switching,
+                device_prefix: e.device_prefix(),
+            }),
+            has_external: false,
+            extra_subscriptions: Vec::new(),
+            check_coordinator: health,
+            switching_allowed: context.armed_at_startup,
+        })
+    } else {
+        if !config.mqtt_enabled {
+            return None;
+        }
+        Some(ClientConfig {
+            host: config.mqtt_host.clone()?,
+            port: config.mqtt_port,
+            client_id: config.mqtt_client_id.clone(),
+            username: config.mqtt_username.clone(),
+            password: config.mqtt_password.clone(),
+            tls: config.mqtt_tls.then(|| Tls {
+                ca_cert: config.mqtt_ca_cert.clone(),
+            }),
+            base: config.mqtt_base_topic.clone(),
+            external: None,
+            has_external: !local_zigbee,
+            extra_subscriptions: command_subscriptions(&config.mqtt_prefix).to_vec(),
+            check_coordinator: health && local_zigbee && config.gateway_health_require_local_zigbee,
+            switching_allowed: context.armed_at_startup,
+        })
+    }
+}
+
+/// One broker connection with the handling of its messages.
+async fn broker(context: Rc<Context>, config: ClientConfig, external: bool) {
+    let client = MqttClient::new(config, Timing::default());
+    let slot = if external {
+        &context.external
+    } else {
+        &context.primary
+    };
+    *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(client.handle());
+    if external {
+        *context.published.lock().await = PublicationState::default();
+    }
+    let mut ingest = Ingest::default();
+    let carries_coordinator = external || context.config.external.is_none();
+    client
+        .run(
+            async |message| {
+                if let Err(error) = receive(&context, &mut ingest, message, external).await {
+                    failed(
+                        "thermoctl.integrations.mqtt.client",
+                        "MQTT-Nachricht konnte nicht verarbeitet werden",
+                        &error,
+                    );
+                }
+            },
+            |event| match event {
+                Event::Connected => info("thermoctl.integrations.mqtt.client", "MQTT verbunden"),
+                Event::Lost { error, wait, .. } => {
+                    if external {
+                        context.bridge_reachable.set(None);
+                    }
+                    if let Some(health) = &context.health {
+                        health.broker_disconnected(carries_coordinator);
+                    }
+                    log::write(
+                        Level::Warning,
+                        "thermoctl.integrations.mqtt.client",
+                        "MQTT-Verbindung verloren",
+                        &[
+                            ("error", json!(error.to_string())),
+                            ("wartezeit_s", json!(wait.as_secs())),
+                        ],
+                    );
+                }
+            },
+        )
+        .await;
+}
+
+/// Runs a task again whenever it ends, by return or by panic, with a growing pause.
+pub async fn supervise<F>(name: &'static str, on_failure: impl Fn(), task: impl Fn() -> F)
+where
+    F: Future<Output = ()> + 'static,
+{
+    let mut delay = Duration::from_secs(1);
+    loop {
+        let started = tokio::time::Instant::now();
+        // Aborting the supervisor aborts the task with it.
+        let mut running = JoinSet::new();
+        running.spawn_local(task());
+        let ended = running.join_next().await;
+        on_failure();
+        let reason = match ended {
+            Some(Err(error)) => error.to_string(),
+            _ => "ended".to_owned(),
+        };
+        if started.elapsed() > LONGEST_RESTART_DELAY {
+            delay = Duration::from_secs(1);
+        }
+        log::write(
+            Level::Error,
+            LOGGER,
+            "Hintergrundaufgabe beendet -- Neustart folgt",
+            &[
+                ("aufgabe", json!(name)),
+                ("grund", json!(reason)),
+                ("wartezeit_s", json!(delay.as_secs())),
+            ],
+        );
+        tokio::time::sleep(delay).await;
+        delay = delay.saturating_mul(2).min(LONGEST_RESTART_DELAY);
+    }
+}
+
+/// Stable for the life of the process; random unless the operator names it.
+fn instance_id(config: &Config) -> String {
+    if let Some(id) = config.instance_id.clone().filter(|id| !id.is_empty()) {
+        return id;
+    }
+    let mut bytes = [0_u8; 16];
+    let read = std::fs::File::open(Path::new("/dev/urandom"))
+        .and_then(|mut file| std::io::Read::read_exact(&mut file, &mut bytes));
+    if read.is_err() {
+        let seed = Timestamp::now().as_nanosecond() ^ i128::from(std::process::id()) << 64;
+        bytes = seed.to_le_bytes();
+    }
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+async fn shutdown_signal() {
+    let interrupt = tokio::signal::ctrl_c();
+    match signal(SignalKind::terminate()) {
+        Ok(mut terminate) => {
+            tokio::select! {
+                _ = terminate.recv() => {}
+                _ = interrupt => {}
+            }
+        }
+        Err(error) => {
+            failed(LOGGER, "SIGTERM kann nicht abgefangen werden", &error);
+            let _ = interrupt.await;
+        }
+    }
+}
+
+/// Computes every interval what would be decided and throws it away. No broker, no cloud, no
+/// webhook, no claim on the lead and no write: Python stays the only one who does any of that.
+async fn shadow(db: Db, config: Config) {
+    info(
+        LOGGER,
+        "Schattenlauf: es wird nichts gesendet und nichts gespeichert",
+    );
+    let base = config
+        .external
+        .as_ref()
+        .map_or(&config.mqtt_base_topic, |e| &e.base_topic)
+        .clone();
+    let pass = async {
+        loop {
+            let seconds = interval_of(&db).await.unwrap_or(DEFAULT_INTERVAL);
+            tokio::time::sleep(Duration::from_secs(
+                u64::try_from(seconds).unwrap_or(60).max(1),
+            ))
+            .await;
+            let run = async {
+                let mut tx = db.begin().await?;
+                let controlled =
+                    cycle::control(&mut tx, &base, Timestamp::now(), None, &|_| false).await?;
+                tx.rollback().await?;
+                Ok::<_, AppError>(controlled.map(|c| c.failed_zones.len()))
+            };
+            match run.await {
+                Ok(Some(failed_zones)) => log::write(
+                    Level::Info,
+                    LOOP,
+                    "Schattenlauf: Zyklus gerechnet",
+                    &[("fehlgeschlagene_zonen", json!(failed_zones))],
+                ),
+                Ok(None) => info(LOOP, "Schattenlauf: Einrichtung nicht abgeschlossen"),
+                Err(error) => failed(LOOP, "Schattenzyklus fehlgeschlagen", &error),
+            }
+        }
+    };
+    tokio::select! {
+        () = pass => {}
+        () = shutdown_signal() => {}
+    }
+}
+
+async fn serve(db: Db, config: Config) {
+    let armed_at_startup = armed_now(&db).await;
+    let primary = Slot::default();
+    let external = Slot::default();
+    let local_zigbee = config.external.is_none();
+    let require_local =
+        local_zigbee && config.mqtt_enabled && config.gateway_health_require_local_zigbee;
+    let health = config.gateway_health_port.map(|_| {
+        let mut clients = Vec::new();
+        if config.mqtt_enabled {
+            clients.push(primary.clone());
+        }
+        if !local_zigbee {
+            clients.push(external.clone());
+        }
+        Arc::new(Health::new(
+            config.gateway_health_window_seconds,
+            !local_zigbee || require_local,
+            clients,
+        ))
+    });
+    let context = Rc::new(Context {
+        holder: instance_id(&config),
+        armed_at_startup,
+        primary,
+        external,
+        published: tokio::sync::Mutex::new(PublicationState::default()),
+        health,
+        in_flight: RefCell::new(BTreeSet::new()),
+        bridge_reachable: Cell::new(None),
+        meross: tokio::sync::Mutex::new(SessionCache::default()),
+        db,
+        config,
+    });
+    log::write(
+        Level::Info,
+        LOGGER,
+        "Start",
+        &[
+            ("instanz", json!(context.holder)),
+            ("scharf_beim_start", json!(armed_at_startup)),
+            (
+                "exakte_spalten",
+                json!(thermoctl_control::storage::exact_columns()),
+            ),
+        ],
+    );
+
+    let mut tasks = JoinSet::new();
+    for is_external in [false, true] {
+        if let Some(client) = client_config(&context, is_external) {
+            let context = context.clone();
+            let name = if is_external { "mqtt_external" } else { "mqtt" };
+            tasks.spawn_local(async move {
+                supervise(
+                    name,
+                    || {},
+                    || broker(context.clone(), client.clone(), is_external),
+                )
+                .await;
+            });
+        }
+    }
+    if let (Some(health), Some(port)) = (context.health.clone(), context.config.gateway_health_port)
+    {
+        let h = health.clone();
+        tasks.spawn_local(async move { h.listen(port).await });
+        let (h, c) = (health.clone(), context.clone());
+        tasks.spawn_local(async move { h.watch_database(&c.db).await });
+        let (h, c) = (health.clone(), context.clone());
+        tasks.spawn_local(async move { h.check_integrity(&c.db).await });
+        let coordinator = if !local_zigbee {
+            context
+                .config
+                .external
+                .as_ref()
+                .map(|e| (context.external.clone(), e.base_topic.clone()))
+        } else {
+            require_local.then(|| {
+                (
+                    context.primary.clone(),
+                    context.config.mqtt_base_topic.clone(),
+                )
+            })
+        };
+        if let Some((slot, base)) = coordinator {
+            tasks.spawn_local(async move { health.watch_coordinator(&slot, &base).await });
+        }
+    }
+
+    let (stop, stopping) = watch::channel(false);
+    let loop_context = context.clone();
+    let failure_context = context.clone();
+    let (done, mut ended) = mpsc::channel::<()>(1);
+    let mut control = JoinSet::new();
+    control.spawn_local(async move {
+        let receiver = stopping.clone();
+        let task = move || {
+            let context = loop_context.clone();
+            let stop = receiver.clone();
+            let done = done.clone();
+            async move {
+                control_loop(context, stop.clone()).await;
+                if *stop.borrow() {
+                    let _ = done.try_send(());
+                    // An orderly end is not restarted.
+                    std::future::pending::<()>().await;
+                }
+            }
+        };
+        supervise("regelschleife", || failure_context.cycle_failed(), task).await;
+    });
+
+    shutdown_signal().await;
+    info(LOGGER, "Beenden angefordert");
+    let _ = stop.send(true);
+    // The loop ends between two cycles; one that hangs is cut off.
+    if tokio::time::timeout(SHUTDOWN_GRACE, ended.recv())
+        .await
+        .is_err()
+    {
+        log::write(
+            Level::Warning,
+            LOGGER,
+            "Regelschleife nicht rechtzeitig beendet -- Abbruch",
+            &[],
+        );
+    }
+    control.shutdown().await;
+    tasks.shutdown().await;
+    match tokio::time::timeout(
+        Duration::from_secs(1),
+        release(&context.db, &context.holder),
+    )
+    .await
+    {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => failed(LOGGER, "Aktive Rolle nicht freigegeben", &error),
+        Err(error) => failed(LOGGER, "Aktive Rolle nicht freigegeben", &error),
+    }
+}
+
+/// Runs until SIGTERM or SIGINT.
+pub async fn run(db: Db, config: Config, shadow_run: bool) {
+    apply_column_rounding(&db);
+    LocalSet::new()
+        .run_until(async move {
+            if shadow_run {
+                shadow(db, config).await;
+            } else {
+                serve(db, config).await;
+            }
+        })
+        .await;
+}

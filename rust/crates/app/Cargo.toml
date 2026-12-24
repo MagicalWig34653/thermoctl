@@ -17,3 +17,7 @@ tokio = { workspace = true, features = ["signal"] }
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "thermoctl-control"
+path = "src/main.rs"
