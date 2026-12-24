@@ -30,7 +30,6 @@
   main,
   header {
     overflow-wrap: break-word;
-    hyphens: auto;
   }
   main .grid > * {
     min-width: 0;

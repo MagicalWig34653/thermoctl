@@ -518,7 +518,7 @@
     <!-- Technik -->
     <div id="panel-tech" role="tabpanel" aria-labelledby="tab-tech" class="space-y-3 {view === 'control' ? 'hidden lg:block lg:space-y-3' : ''}">
       <details class={card} open>
-        <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Sensor<HelpTip term="sensor" /></summary>
+        <summary class="flex cursor-pointer flex-wrap items-center gap-1 text-base font-semibold">Sensor<HelpTip term="sensor" /></summary>
         <dl class="mt-3 mb-0 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm" data-testid="room-sensor">
           <dt class="text-muted-foreground">Status</dt><dd class="m-0" data-problem={sensorPanel(room).problem}>{tenantView && room.measurement_stale ? 'Möglicherweise nicht aktuell' : sensorPanel(room).status}</dd>
           <dt class="text-muted-foreground">Gemessen</dt><dd class="m-0">{formatInstant(room.measured_at, tz)} ({formatAge(room.measured_age_seconds)})</dd>
@@ -528,7 +528,7 @@
       </details>
 
       <details class={card} open>
-        <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Regelentscheidung<HelpTip term="decision" /></summary>
+        <summary class="flex cursor-pointer flex-wrap items-center gap-1 text-base font-semibold">Regelentscheidung<HelpTip term="decision" /></summary>
         {#if room.decision}
           {@const verdict = decisionPanel(room)}
           {#if verdict}
@@ -560,7 +560,7 @@
       {/if}
 
       <details class={card} open>
-        <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Temperaturen je Modus<HelpTip term="mode_setpoints" /></summary>
+        <summary class="flex cursor-pointer flex-wrap items-center gap-1 text-base font-semibold">Temperaturen je Modus<HelpTip term="mode_setpoints" /></summary>
         <form class="mt-3" onsubmit={saveModes} novalidate>
           <ul class="m-0 list-none space-y-3 p-0">
             {#each room.modes as mode (mode.mode_id)}

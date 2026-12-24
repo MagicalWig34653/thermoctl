@@ -35,10 +35,12 @@ _PROBLEMS = """() => {
   const root = document.documentElement;
   if (root.scrollWidth > root.clientWidth) found.push('page scrolls sideways ' + root.scrollWidth);
   const box = (e) => e.getBoundingClientRect();
-  const overlap = (a, b) => a && b && box(a).right > box(b).left + 1 && box(b).right > box(a).left + 1
+  const overlap = (a, b) => a && b
+    && box(a).right > box(b).left + 1 && box(b).right > box(a).left + 1
     && box(a).bottom > box(b).top + 1 && box(b).bottom > box(a).top + 1;
   const q = (s) => document.querySelector(s);
-  if (overlap(q('[data-testid=ist]'), q('[data-testid=soll]'))) found.push('actual/target overlap');
+  if (overlap(q('[data-testid=ist]'), q('[data-testid=soll]')))
+    found.push('actual/target overlap');
   if (overlap(q('[data-testid=plan-card]'), q('[data-testid=plan-card] ~ *')))
     found.push('week plan cards overlap');
   if (overlap(q('header nav'), q('header [aria-label="Darstellung ändern"]')))
@@ -46,8 +48,8 @@ _PROBLEMS = """() => {
   const title = q('header nav span[aria-hidden], header nav span.shrink-0');
   const button = q('header [aria-label="Darstellung ändern"]');
   if (title && button && box(title).right > box(button).left) found.push('title runs into button');
-  for (const card of document.querySelectorAll('[data-testid^=state-]:not([data-testid$=value]) '))
-    if (card.tagName === 'LI' && card.scrollWidth > card.clientWidth) found.push('state card spills');
+  for (const card of document.querySelectorAll('[data-testid=state-cards] > li'))
+    if (card.scrollWidth > card.clientWidth) found.push('state card spills');
   for (const e of document.querySelectorAll('[aria-label="Raum wählen"] span'))
     if (e.scrollWidth > e.clientWidth) found.push('room name truncated ' + e.textContent);
   return found;
@@ -131,5 +133,6 @@ def test_dialog_background_is_opaque(signed_in: Page) -> None:
     signed_in.goto("/app/uebersicht/raeume")
     _settle(signed_in)
     signed_in.get_by_role("button", name="Raum anlegen").first.click()
-    colour = signed_in.locator("[data-slot=dialog-content]").evaluate("e => getComputedStyle(e).backgroundColor")
+    dialog = signed_in.locator("[data-slot=dialog-content]")
+    colour = dialog.evaluate("e => getComputedStyle(e).backgroundColor")
     assert "/" not in colour and not colour.startswith("rgba"), colour
