@@ -8,12 +8,15 @@
 
 pub mod command_log;
 pub mod devices;
+pub mod emergency;
 mod error;
+pub mod health;
 pub mod modes;
 pub mod overrides;
 pub mod parameters;
 pub mod pi;
 pub mod plant;
+pub mod probe;
 pub mod schedule;
 pub mod sensor_failure;
 pub mod setup;

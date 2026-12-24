@@ -7,12 +7,14 @@ use axum::http::Method;
 use thermoctl_db::Tx;
 
 use super::{
-    Api, Call, Refusal, Reply, devices, parameters, pi, plant, schedule, sensor_failure, zones,
+    Api, Call, Refusal, Reply, devices, monitoring, parameters, pi, plant, schedule,
+    sensor_failure, zones,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
     Healthz,
+    OpenApi,
     Zones,
     Zone,
     CreateZone,
@@ -50,6 +52,10 @@ pub enum Route {
     PiState,
     PiReset,
     PiIntegral,
+    EmergencyState,
+    Health,
+    StartProbe,
+    ProbeStatus,
 }
 
 impl Route {
@@ -72,6 +78,7 @@ impl Route {
                 | Route::SaveFailureDefaults
                 | Route::SaveZoneFailure
                 | Route::PiIntegral
+                | Route::StartProbe
         )
     }
 }
@@ -123,6 +130,11 @@ const TABLE: &[(Method, &str, Route)] = &[
         "/api/v1/device-commands",
         Route::DeviceCommands,
     ),
+    (
+        Method::GET,
+        "/api/v1/zones/{}/emergency-state",
+        Route::EmergencyState,
+    ),
     (Method::GET, "/api/v1/zones/{}/state", Route::State),
     (Method::GET, "/api/v1/me", Route::Me),
     (Method::POST, "/api/v1/zones/{}/override", Route::Override),
@@ -134,6 +146,9 @@ const TABLE: &[(Method, &str, Route)] = &[
     (Method::GET, "/api/v1/vacation", Route::Vacation),
     (Method::POST, "/api/v1/vacation", Route::CreateVacation),
     (Method::DELETE, "/api/v1/vacation", Route::CancelVacation),
+    (Method::GET, "/api/v1/health", Route::Health),
+    (Method::POST, "/api/v1/control-probe", Route::StartProbe),
+    (Method::GET, "/api/v1/control-probe", Route::ProbeStatus),
     (Method::GET, "/api/v1/control", Route::Control),
     (Method::PUT, "/api/v1/control/armed", Route::Arm),
     (Method::PUT, "/api/v1/control/defaults", Route::SaveDefaults),
@@ -178,6 +193,8 @@ const TABLE: &[(Method, &str, Route)] = &[
         "/api/v1/zones/{}/pi-state/integral",
         Route::PiIntegral,
     ),
+    (Method::GET, "/openapi.json", Route::OpenApi),
+    (Method::HEAD, "/openapi.json", Route::OpenApi),
     (Method::GET, "/healthz", Route::Healthz),
 ];
 
@@ -280,13 +297,13 @@ pub fn new_request_id() -> String {
 }
 
 pub(super) async fn run(
-    _api: &Api,
+    api: &Api,
     tx: &mut Tx<'_>,
     route: Route,
     call: &Call,
 ) -> Result<Reply, Refusal> {
     match route {
-        Route::Healthz => Ok(Reply::no_content()),
+        Route::Healthz | Route::OpenApi => Ok(Reply::no_content()),
         Route::Zones => zones::list(tx, call).await,
         Route::Zone => zones::one(tx, call).await,
         Route::CreateZone => zones::create(tx, call).await,
@@ -324,5 +341,9 @@ pub(super) async fn run(
         Route::PiState => pi::read(tx, call).await,
         Route::PiReset => pi::reset(tx, call).await,
         Route::PiIntegral => pi::set(tx, call).await,
+        Route::EmergencyState => monitoring::emergency_state(tx, call).await,
+        Route::Health => monitoring::health(api, tx, call).await,
+        Route::StartProbe => monitoring::start_probe(api, tx, call).await,
+        Route::ProbeStatus => monitoring::probe_status(tx, call).await,
     }
 }

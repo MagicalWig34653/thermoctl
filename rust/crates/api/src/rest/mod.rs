@@ -3,6 +3,8 @@
 
 mod body;
 mod devices;
+mod monitoring;
+mod openapi;
 mod parameters;
 mod pi;
 mod plant;
@@ -11,7 +13,7 @@ mod schedule;
 mod sensor_failure;
 mod zones;
 
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use axum::Router;
@@ -23,6 +25,7 @@ use thermoctl_auth::bearer;
 use thermoctl_db::models::ApiToken;
 use thermoctl_db::{Db, Tx};
 use thermoctl_devices::pyjson::Json;
+use thermoctl_domain::health::Bridge;
 use thermoctl_domain::{Error, Principal};
 
 use crate::json::{self, Failure, Value};
@@ -38,6 +41,12 @@ pub struct Api {
     pub version: String,
     /// Whether this process may switch, decided when it started.
     pub sending_allowed: bool,
+    /// This process's name in the cluster.
+    pub instance: String,
+    /// What the process knows about the Zigbee bridge.
+    pub bridge: RwLock<Bridge>,
+    /// Output tests start one at a time.
+    pub probe_start: tokio::sync::Mutex<()>,
 }
 
 /// The routes of `/api/v1` and `/healthz`, for the process to mount at its root.
@@ -255,7 +264,13 @@ async fn serve(api: &Api, request: Request) -> Response {
         routes::Found::Route(route, params) => (route, params),
         routes::Found::WrongMethod(allowed) => {
             let mut answer = detail(StatusCode::METHOD_NOT_ALLOWED, "Method Not Allowed");
-            if let Ok(value) = HeaderValue::from_str(allowed.as_str()) {
+            // Starlette answers HEAD beside GET for its own document route.
+            let allowed = if path == "/openapi.json" {
+                "GET, HEAD"
+            } else {
+                allowed.as_str()
+            };
+            if let Ok(value) = HeaderValue::from_str(allowed) {
                 answer.headers_mut().insert(header::ALLOW, value);
             }
             return answer;
@@ -284,6 +299,9 @@ async fn serve(api: &Api, request: Request) -> Response {
     let Ok(bytes) = to_bytes(body, BODY_LIMIT).await else {
         return detail(StatusCode::PAYLOAD_TOO_LARGE, "Payload Too Large");
     };
+    if route == routes::Route::OpenApi {
+        return openapi::document(&api.version);
+    }
     if route == routes::Route::Healthz {
         return json_response(
             StatusCode::OK,
@@ -363,6 +381,11 @@ async fn attempt(
     query: &[(String, String)],
     body: Option<&Value>,
 ) -> Result<Reply, Refusal> {
+    // Held over the whole transaction, so that the second start sees the first one's row.
+    let _one_probe = match route {
+        routes::Route::StartProbe => Some(api.probe_start.lock().await),
+        _ => None,
+    };
     let mut tx = if writing {
         api.db.begin_for_writing().await?
     } else {

@@ -48,12 +48,21 @@ def free_port() -> int:
 
 
 class Server:
-    def __init__(self, command: list[str], port: int, url: str, log: Path) -> None:
+    def __init__(
+        self,
+        command: list[str],
+        port: int,
+        url: str,
+        log: Path,
+        extra: dict[str, str] | None = None,
+    ) -> None:
         environment = dict(
             os.environ,
             PYTHONPATH=str(ROOT),
             THERMOCTL_SECRET_KEY=SECRET,
             THERMOCTL_DATABASE_URL=url,
+            THERMOCTL_INSTANCE_ID="compare",
+            **(extra or {}),
         )
         self.port = port
         self.log = log
@@ -173,6 +182,12 @@ class Databases:
         for name in ("rest_python", "rest_rust"):
             subprocess.run(["mariadb", *options, name], input=dump, check=True, env=environment)
 
+    def change(self, statement: str, **values: Any) -> None:
+        """The same direct write to both copies: a situation no request produces."""
+        for engine in self.engines:
+            with engine.begin() as connection:
+                connection.execute(text(statement), values)
+
     def snapshot(self, side: int) -> dict[str, list[tuple[Any, ...]]]:
         rows: dict[str, list[tuple[Any, ...]]] = {}
         with self.engines[side].connect() as connection:
@@ -217,7 +232,7 @@ def same(python: Any, rust: Any) -> bool:
 
 
 class Comparison:
-    def __init__(self, databases: Databases, serve: Path) -> None:
+    def __init__(self, databases: Databases, serve: Path, sending: bool = False) -> None:
         self.databases = databases
         self.count = 0
         self.statuses: dict[int, int] = {}
@@ -240,6 +255,7 @@ class Comparison:
             ports[1],
             databases.urls[1],
             directory / "rust.log",
+            {"SERVE_SENDING_ALLOWED": "1"} if sending else None,
         )
 
     def stop(self) -> None:
@@ -429,6 +445,12 @@ ROUTES: list[tuple[str, str, Any]] = [
     ("GET", "/api/v1/zones/{zone}/pi-state", None),
     ("POST", "/api/v1/zones/{zone}/pi-state/reset", None),
     ("PUT", "/api/v1/zones/{zone}/pi-state/integral", {"value": "0.4"}),
+    ("GET", "/api/v1/zones/{zone}/emergency-state", None),
+    ("GET", "/api/v1/health", None),
+    ("POST", "/api/v1/control-probe",
+     {"output": 2, "person": "Techniker", "grant_id": "0" * 32}),
+    ("GET", "/api/v1/control-probe", None),
+    ("GET", "/openapi.json", None),
     ("GET", "/healthz", None),
 ]
 
@@ -508,6 +530,7 @@ def fixed(comparison: Comparison) -> None:
     parameter_states(comparison)
     plant_states(comparison)
     log_states(comparison)
+    monitoring_states(comparison)
 
 
 def states(comparison: Comparison) -> None:
@@ -720,6 +743,155 @@ def log_states(comparison: Comparison, quick: bool = False) -> None:
             send("PUT", f"{base}/integral", {"value": "0.3"}, token=token)
 
 
+def monitoring_states(comparison: Comparison) -> None:
+    """Emergency state and health over situations written directly into both copies."""
+    send = comparison.send
+    change = comparison.databases.change
+    comparison.restart_from_seed()
+    for method, path in (("GET", "/openapi.json"), ("HEAD", "/openapi.json"),
+                         ("GET", "/openapi.json/")):
+        send(method, path, token=None, rows=False)
+
+    def look() -> None:
+        for token in ("admin", "tenant", "scoped", "reader", "none"):
+            send("GET", "/api/v1/health", token=token, rows=False)
+            send("GET", "/api/v1/zones/2/emergency-state", token=token, rows=False)
+        for zone in ("1", "3", "4"):
+            send("GET", f"/api/v1/zones/{zone}/emergency-state")
+
+    look()
+    for stage in ("notbetrieb", "rueckkehrpruefung", "normal"):
+        change("UPDATE zone_sensor_failure_state SET stage = :stage, recovery_sample_count = 1",
+               stage=stage)
+        look()
+        cycles = (("ein", "kennlinie", 630), ("aus", "festtakt", 690), (None, None, 0))
+        for phase, source, on in cycles:
+            change("UPDATE actuator_emergency_state SET phase = :phase, cycle_source = :source,"
+                   " on_seconds = :on, off_seconds = 1170, handover_result = :result",
+                   phase=phase, source=source, on=on, result=source)
+            look()
+    # A thermostat beside a floor switch, then the switch alone.
+    change("UPDATE zone_sensor_failure_state SET stage = 'notbetrieb'")
+    change("INSERT INTO zone_device (zone_id, device_id, device_role_id, sort_order,"
+           " thermostat_mode) SELECT 2, device_id, device_role_id, 5, 'controlled'"
+           " FROM zone_device WHERE zone_id = 1 AND device_id = 2")
+    change("INSERT INTO actuator_emergency_state (zone_device_id, episode_id, profile_version,"
+           " phase, on_seconds, off_seconds, cycle_source)"
+           " SELECT id, 1, 1, 'ein', 900, 1800, 'kennlinie' FROM zone_device"
+           " WHERE zone_id = 2 AND device_id = 2")
+    look()
+    change("UPDATE zone_device SET thermostat_mode = 'reading_only' WHERE device_id = 3")
+    look()
+    for source in (3, None):
+        change("UPDATE zone_sensor_failure_state SET stage = 'ersatzquelle',"
+               " active_source_device_id = :source", source=source)
+        look()
+    change("UPDATE setting SET outdoor_temperature_source_device_id = 1, control_armed = 1")
+    look()
+    for age, value in ((timedelta(days=1), "-3.5"), (timedelta(minutes=2), "4.125"),
+                       (-timedelta(hours=1), "9")):
+        moment = datetime.now(UTC).replace(tzinfo=None, microsecond=0) - age
+        change("INSERT INTO measurement (device_id, capability_id, measured_at, received_at,"
+               " value_numeric) SELECT 1, id, :at, :at, :value FROM device_capability"
+               " WHERE code = 'temperature'", at=moment, value=value)
+        look()
+    change("UPDATE device SET is_enabled = 0 WHERE id = 3")
+    change("UPDATE device SET is_group = 1 WHERE id = 4")
+    look()
+    change("UPDATE device_command SET outcome_id = (SELECT id FROM command_outcome"
+           " WHERE code = 'executed') WHERE id = 2")
+    look()
+
+
+def probe_states(databases: Databases, serve: Path, quick: bool = False) -> Comparison:
+    """The output test with both bolts open. Nothing here reaches a device: no broker is
+    configured, and a probe is a row the publication cycle would read."""
+    databases.reset()
+    far = datetime(2099, 1, 1)
+    armed = ("UPDATE setting SET control_armed = 1",)
+
+    def arm() -> None:
+        for statement in armed:
+            databases.change(statement)
+        databases.change("UPDATE cluster_claim SET holder_id = 'compare', expires_at = :at", at=far)
+
+    arm()
+    comparison = Comparison(databases, serve, sending=True)
+    send = comparison.send
+    change = databases.change
+    body = {"output": 2, "person": "Techniker", "grant_id": "0" * 32}
+    probe = "/api/v1/control-probe"
+
+    def again() -> None:
+        comparison.restart_from_seed()
+        arm()
+
+    def attempt(**fields: Any) -> None:
+        send("POST", probe, dict(body, **fields))
+        send("GET", probe)
+
+    def past(**values: timedelta) -> None:
+        for column, age in values.items():
+            moment = datetime.now(UTC).replace(tzinfo=None, microsecond=0) - age
+            change(f"UPDATE control_probe SET {column} = :at", at=moment)  # noqa: S608
+
+    try:
+        send("GET", probe)
+        for output in (1, 3, 6, 99, 10**30):
+            attempt(output=output)
+        attempt()
+        attempt()
+        attempt(output=6)
+        past(started_at=timedelta(minutes=14), ends_at=timedelta(minutes=9))
+        attempt()
+        past(started_at=timedelta(minutes=20), ends_at=timedelta(minutes=11))
+        attempt()
+        again()
+        attempt(person="P" * 200, grant_id="f" * 32)
+        past(started_at=timedelta(minutes=20), ends_at=timedelta(minutes=12))
+        change("UPDATE control_probe SET returned_heating = 1")
+        attempt()
+        again()
+        attempt()
+        past(started_at=timedelta(minutes=20), ends_at=timedelta(minutes=11))
+        change("UPDATE setting SET default_min_off_seconds = 800")
+        attempt()
+        for statement in (
+            "UPDATE setting SET default_min_off_seconds = 3000",
+            "UPDATE zone SET min_off_seconds = 1, min_on_seconds = 301 WHERE id = 1",
+            "UPDATE zone SET min_on_seconds = 300 WHERE id = 1",
+            "UPDATE zone SET pi_min_on_seconds = 300 WHERE id = 1",
+            "UPDATE shadow_decision SET would_heat = 1 WHERE id = 90",
+            "UPDATE shadow_decision SET outcome_code = 'notbetrieb_rueckkehr_start'"
+            " WHERE id = 90",
+            "UPDATE zone_sensor_failure_state SET zone_id = 1, stage = 'notbetrieb'",
+            "DELETE FROM shadow_decision",
+            "UPDATE zone_device SET thermostat_mode = 'reading_only' WHERE device_id = 2",
+            "INSERT INTO zone_device (zone_id, device_id, device_role_id, sort_order,"
+            " thermostat_mode) SELECT 4, device_id, device_role_id, 1, 'controlled'"
+            " FROM zone_device WHERE zone_id = 1 AND device_id = 2",
+            "UPDATE cluster_claim SET holder_id = 'somebody'",
+            "UPDATE cluster_claim SET expires_at = '2000-01-01 00:00:00'",
+            "DELETE FROM cluster_claim",
+            "UPDATE setting SET control_armed = 0",
+        ):
+            again()
+            change(statement)
+            attempt()
+        again()
+        for token in TOKENS:
+            send("POST", probe, body, token)
+            send("GET", probe, token=token)
+        for name in () if quick else ("output", "person", "grant_id", "extra"):
+            send("POST", probe, {key: value for key, value in body.items() if key != name})
+            for value in [*ODD, "a\x01", "a\x7f", "a\x9f", "a\xa0", "A" * 32, "0" * 31,
+                          "0" * 33, "g" * 32, "0" * 32 + "\n"]:
+                attempt(**{name: value})
+    finally:
+        comparison.stop()
+    return comparison
+
+
 def generated(comparison: Comparison, number: int, seed: int) -> None:
     chance = random.Random(seed)
     for index in range(number):
@@ -905,6 +1077,7 @@ def main() -> int:
                 parameter_states(comparison, quick=True)
                 plant_states(comparison, quick=True)
                 log_states(comparison, quick=True)
+                monitoring_states(comparison)
                 generated(comparison, 600, arguments.seed)
             else:
                 fixed(comparison)
@@ -914,6 +1087,12 @@ def main() -> int:
             failures = concurrent_writers(comparison)
         finally:
             comparison.stop()
+        # Its own pair of servers: both start with the switching bolt open.
+        probes = probe_states(databases, arguments.serve, arguments.quick)
+        compared += probes.count
+        comparison.differences += probes.differences
+        for status, number in probes.statuses.items():
+            comparison.statuses[status] = comparison.statuses.get(status, 0) + number
     for difference in comparison.differences[:20]:
         print(difference)
     for failure in failures:

@@ -17,7 +17,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let api = Arc::new(Api {
         db: Db::open(&url).await?,
         version,
-        sending_allowed: false,
+        sending_allowed: std::env::var_os("SERVE_SENDING_ALLOWED").is_some(),
+        instance: std::env::var("THERMOCTL_INSTANCE_ID").unwrap_or_default(),
+        bridge: Default::default(),
+        probe_start: Default::default(),
     });
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     axum::serve(listener, rest_router(api)).await?;
