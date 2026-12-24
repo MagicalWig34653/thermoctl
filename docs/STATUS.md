@@ -1,11 +1,15 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
-- **Wasserzähler (Karte F5A3ABA8): [Konzept](konzept-wasserzaehler.md) beantwortet, nichts gebaut.** Bau über MQTT;
-  Board per USB am Gateway ist der spätere Weg. Als Nächstes die Baukarten.
+- **Wasserzähler (Karte F60B82DD): Speicherung und Rechenkern stehen, noch ohne Quelle, Oberfläche, REST und MCP.**
+  Kern ohne Datenbank und Netz in `domain/metering.py` (Fälle unter `contracts/metering/`), Ablage in
+  `services/metering.py`, fünf Tabellen per Migration `b7e2c4a91f63`; `rust/crates/db` kennt sie. Aufbewahrung
+  30 Tage (Stunden) und 1.095 Tage (Tage) läuft mit dem täglichen Aufräumen, Monate bleiben. Nur die führende
+  Instanz schreibt Zählerstände. Es kommt noch kein Wert an: Als Nächstes der MQTT-Adapter
+  ([Konzept](konzept-wasserzaehler.md)). Die Rust-Aufräumroutine (`crates/app`) kennt die Zählerwerte noch nicht.
 - **Rust-Port Stufe 1 (Karte E03698EF):** Das heutige Verhalten liegt als Testdaten in `contracts/`, die Prüfbank in
   `rust/`; Python bleibt im Betrieb. Umfang, Lücken, Befehle: [rust-stufe1.md](rust-stufe1.md).
 - **Rust-Port Stufen 2 bis 4 (Karte D17F92A0):** beauftragt, in Arbeit. Gemeinsame Typen und Ordneraufteilung stehen

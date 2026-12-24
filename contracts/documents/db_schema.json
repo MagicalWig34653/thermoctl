@@ -1,5 +1,5 @@
 {
-  "alembic_head": "d3a9f1c7b5e2",
+  "alembic_head": "b7e2c4a91f63",
   "tables": {
     "absence": {
       "checks": [
@@ -3889,6 +3889,476 @@
         "name": "pk_measurement"
       },
       "unique": []
+    },
+    "meter": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "meter_point_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "source",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(16)"
+        },
+        {
+          "default": null,
+          "name": "external_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(64)"
+        },
+        {
+          "default": null,
+          "name": "installed_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "removed_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "start_value",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(14, 3)"
+        },
+        {
+          "default": null,
+          "name": "end_value",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(14, 3)"
+        },
+        {
+          "default": null,
+          "name": "last_value",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(14, 3)"
+        },
+        {
+          "default": null,
+          "name": "last_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "held_value",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(14, 3)"
+        },
+        {
+          "default": null,
+          "name": "held_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "reset_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "meter_point_id"
+          ],
+          "name": "fk_meter_meter_point_id_meter_point",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "meter_point"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "source",
+            "external_id"
+          ],
+          "dialect_options": {},
+          "name": "ix_meter_source_external_id",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_meter"
+      },
+      "unique": []
+    },
+    "meter_day": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "meter_point_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "day",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATE"
+        },
+        {
+          "default": null,
+          "name": "consumption",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(14, 3)"
+        },
+        {
+          "default": null,
+          "name": "estimated",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "meter_point_id"
+          ],
+          "name": "fk_meter_day_meter_point_id_meter_point",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "meter_point"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "day"
+          ],
+          "dialect_options": {},
+          "name": "ix_meter_day_day",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_meter_day"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "meter_point_id",
+            "day"
+          ],
+          "name": "uq_meter_day_point_day"
+        }
+      ]
+    },
+    "meter_month": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "meter_point_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "month",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATE"
+        },
+        {
+          "default": null,
+          "name": "consumption",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(14, 3)"
+        },
+        {
+          "default": null,
+          "name": "end_reading",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(14, 3)"
+        },
+        {
+          "default": null,
+          "name": "estimated",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": null,
+          "name": "cutoff_date",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATE"
+        },
+        {
+          "default": null,
+          "name": "cutoff_reading",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "NUMERIC(14, 3)"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "meter_point_id"
+          ],
+          "name": "fk_meter_month_meter_point_id_meter_point",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "meter_point"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_meter_month"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "meter_point_id",
+            "month"
+          ],
+          "name": "uq_meter_month_point_month"
+        }
+      ]
+    },
+    "meter_point": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "kind",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(32)"
+        },
+        {
+          "default": null,
+          "name": "name",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "VARCHAR(128)"
+        },
+        {
+          "default": null,
+          "name": "zone_id",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "cutoff_month",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "cutoff_day",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "created_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "updated_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "zone_id"
+          ],
+          "name": "fk_meter_point_zone_id_zone",
+          "options": {
+            "ondelete": "SET NULL"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "zone"
+        }
+      ],
+      "indexes": [],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_meter_point"
+      },
+      "unique": []
+    },
+    "meter_reading": {
+      "checks": [],
+      "columns": [
+        {
+          "default": null,
+          "name": "id",
+          "nullable": false,
+          "primary_key": 1,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "meter_id",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": null,
+          "name": "hour",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "value",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "NUMERIC(14, 3)"
+        },
+        {
+          "default": null,
+          "name": "received_at",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "DATETIME"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "constrained_columns": [
+            "meter_id"
+          ],
+          "name": "fk_meter_reading_meter_id_meter",
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "referred_columns": [
+            "id"
+          ],
+          "referred_schema": null,
+          "referred_table": "meter"
+        }
+      ],
+      "indexes": [
+        {
+          "column_names": [
+            "hour"
+          ],
+          "dialect_options": {},
+          "name": "ix_meter_reading_hour",
+          "unique": 0
+        }
+      ],
+      "primary_key": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "pk_meter_reading"
+      },
+      "unique": [
+        {
+          "column_names": [
+            "meter_id",
+            "hour"
+          ],
+          "name": "uq_meter_reading_meter_hour"
+        }
+      ]
     },
     "oauth_authorization_code": {
       "checks": [],

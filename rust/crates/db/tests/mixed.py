@@ -11,11 +11,12 @@ import struct
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     Float,
     Integer,
@@ -97,6 +98,8 @@ def parsed(column, value):
         return Decimal(value)
     if isinstance(kind, Integer):
         return int(value)
+    if isinstance(kind, Date):
+        return date.fromisoformat(value)
     if isinstance(kind, DateTime) or isinstance(getattr(kind, "impl", None), DateTime):
         return datetime.strptime(value, "%Y-%m-%d %H:%M:%S.%f")
     return value
@@ -289,6 +292,8 @@ def value_for(rng, table, column, i):
         if column.name in POSITIVE:
             return str(rng.choice([1, 2**31 - 1, rng.randrange(1, 1000)]))
         return str([2**31 - 1, -(2**31)][i] if i < 2 else rng.randrange(-1000, 1000))
+    if isinstance(kind, Date):
+        return (date(2000, 1, 1) + timedelta(days=rng.randrange(20000))).isoformat()
     if isinstance(kind, DateTime) or isinstance(getattr(kind, "impl", None), DateTime):
         if rng.random() < 0.5:
             return rng.choice(INSTANTS)

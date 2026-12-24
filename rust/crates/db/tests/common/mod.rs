@@ -187,6 +187,7 @@ pub fn canonical(value: &Value) -> Json {
         Value::Float(v) => format!("{:016x}", v.to_bits()).into(),
         Value::Decimal(v) => v.to_string().into(),
         Value::Text(v) => v.clone().into(),
+        Value::Date(v) => v.to_string().into(),
         Value::DateTime(v) => datetime(*v).into(),
     }
 }
@@ -203,6 +204,7 @@ pub fn parsed(column: &Column, text: &Json) -> Value {
         )),
         Sql::Numeric(..) => Value::Decimal(text.parse().expect("decimal")),
         Sql::Varchar(_) | Sql::Text => Value::Text(text.to_owned()),
+        Sql::Date => Value::Date(text.parse().expect("day")),
         Sql::DateTime | Sql::DateTimeMicro => Value::DateTime(text.parse().expect("instant")),
     }
 }

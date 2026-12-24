@@ -6,7 +6,7 @@ use crate::error::{Error, Result};
 use crate::value::{Sql, Value};
 
 /// The Alembic head this code is written for. A test compares it with the migrations.
-pub const HEAD: &str = "d3a9f1c7b5e2";
+pub const HEAD: &str = "b7e2c4a91f63";
 
 const COMMAND: &str = "alembic upgrade head";
 const RESTORE_MARKER_TABLE: &str = "datenpunkt_wiederherstellung_offen";

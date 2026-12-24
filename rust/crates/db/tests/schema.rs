@@ -100,6 +100,7 @@ fn mariadb_columns_have_the_declared_types() {
             Sql::Numeric(precision, scale) => format!("decimal({precision},{scale})"),
             Sql::Varchar(length) => format!("varchar({length})"),
             Sql::Text => "text".to_owned(),
+            Sql::Date => "date".to_owned(),
             Sql::DateTime => "datetime".to_owned(),
             Sql::DateTimeMicro => "datetime(6)".to_owned(),
         };

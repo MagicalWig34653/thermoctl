@@ -2,6 +2,17 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-24 · Wasserzähler: Rechenregeln, die das Konzept offen ließ (Karte F60B82DD)
+
+- **Sprung nach oben:** zurückgehalten ab mehr als 1 m³ plus 1 m³ je Stunde seit dem letzten Stand; ein späterer Wert
+  (frühestens nach 5 Minuten), der dazu passt, bestätigt ihn. Grund: Das Konzept nennt keine Grenze; ein
+  Wohnungszähler kommt im Alltag nicht darüber, und nach langer Funkstille wächst die Grenze mit.
+- **Geschätzt:** Ein Tag gilt als geschätzt, wenn mehr als 2 Stunden Funkstille über Mitternacht reichen. Grund: Ein
+  normaler Abstand zweier Meldungen um Mitternacht ist keine Lücke.
+- **Stichtag und Monatsgrenze:** Der Stichtag steht je Messstelle (Vorgabe 31.12.), sein Stand zusätzlich in
+  `meter_month`; über eine Lücke wird er anteilig berechnet.
+- **Aufbewahrung:** vorerst fest (30 und 1.095 Tage). Einstellbar wird sie mit der Seite „Zähler“.
+
 ## 2026-12-23 · Heizstatus am Sonoff-Display: Konzept, noch keine Bauentscheidung (Karte F0EFFFC4)
 
 Entscheidung: Vorschlag ist die Flamme über feste Komfortgrenzen (1 oder 50 °C), siehe
