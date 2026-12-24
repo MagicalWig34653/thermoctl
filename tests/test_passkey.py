@@ -553,3 +553,61 @@ def test_a_registration_the_domain_rejects_returns_the_reason(
     assert response.status_code == 400
     assert response.json()["status"] == "rejected"
     assert response.json()["notice"]
+
+
+def test_repeated_failed_passkey_sign_ins_wait_longer(
+    client: TestClient, mit_passkeys: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from thermoctl.web.shared import login
+
+    login.FEHLVERSUCHE.clear()
+    waits: list[float] = []
+
+    async def remember(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr(login, "sleep", remember)
+    for _ in range(4):
+        assert client.post("/passkey/authentication/verify", json={"id": "x"}).status_code == 401
+    login.FEHLVERSUCHE.clear()
+    assert waits == [1, 2, 4, 5]
+
+
+def test_too_many_passkey_sign_ins_at_once_are_refused(
+    client: TestClient, mit_passkeys: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from thermoctl.web import passkey_views
+    from thermoctl.web.shared.login import _IN_FLIGHT, MAX_PARALLEL_ATTEMPTS
+
+    monkeypatch.setitem(_IN_FLIGHT, "passkey:testclient", MAX_PARALLEL_ATTEMPTS)
+    monkeypatch.setattr(
+        passkey_views, "verify_authentication",
+        lambda *_: pytest.fail("no check once the limit is reached"),
+    )
+    assert client.post("/passkey/authentication/verify", json={"id": "x"}).status_code == 401
+
+
+def test_open_sign_in_challenges_are_limited_and_the_oldest_go_first(
+    session: Session, passkey_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from thermoctl.db.models.passkey import PasskeyChallenge
+
+    monkeypatch.setattr(passkey_modul, "MAX_OPEN_LOGIN_CHALLENGES", 3)
+    user_record = create_user(session, "viele-anfragen")
+    registration = begin_registration(session, passkey_settings, user_record)["challenge"]
+    issued = [begin_authentication(session, passkey_settings)["challenge"] for _ in range(5)]
+
+    stored = set(session.scalars(select(PasskeyChallenge.challenge)))
+    assert stored == {registration, *issued[-3:]}
+
+
+def test_a_registration_challenge_belongs_to_the_account_it_was_issued_to(
+    session: Session, passkey_settings: Settings
+) -> None:
+    asked = create_user(session, "gefragt")
+    other = create_user(session, "anderes-konto")
+    response = WebAuthnDevice().register(
+        begin_registration(session, passkey_settings, asked), ORIGIN
+    )
+    with pytest.raises(PasskeyError, match="Konto"):
+        finish_registration(session, passkey_settings, other, response, "Falsch")

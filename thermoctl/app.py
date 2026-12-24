@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import json
 import logging
 import re
 import time
@@ -11,12 +12,14 @@ from functools import partial
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Request, Response
+from fastapi.encoders import jsonable_encoder
 from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import DataError, DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.datastructures import MutableHeaders, QueryParams
 from starlette.middleware.gzip import GZipMiddleware
@@ -26,7 +29,7 @@ from starlette.types import Message, Receive, Scope, Send
 import thermoctl
 from thermoctl.api.routes import router as api_router
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME
-from thermoctl.auth.dependencies import NotLoggedIn, StalePage
+from thermoctl.auth.dependencies import CONCURRENT_CHANGE, NotLoggedIn, StalePage
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.background import database_worker, run_database, run_sql
 from thermoctl.db.base import utcnow
@@ -275,7 +278,8 @@ async def _command_transaction(
 
 
 async def _process_mqtt_message(
-    app: FastAPI, settings: Settings, topic: str, payload: bytes, *, external: bool = False
+    app: FastAPI, settings: Settings, topic: str, payload: bytes, *, external: bool = False,
+    retained: bool = False,
 ) -> None:
     """Handler for the MQTT client: each message in its own session.
 
@@ -288,6 +292,14 @@ async def _process_mqtt_message(
     # Our own command topics first: they live under our own prefix and have nothing to
     # do with the Zigbee2MQTT parsing.
     if not external and ist_command(topic, settings.mqtt_prefix):
+        if retained:
+            # The broker repeats a stored message on every connection. As a command it would
+            # undo whatever was set in the meantime.
+            log.warning(
+                "Gespeicherter Befehl nicht ausgeführt; Befehle ohne retain-Flag senden",
+                extra={"topic": topic},
+            )
+            return
         try:
             await _handle_command(app, settings, topic, payload)
         except (OperationalError, IntegrityError) as exc:
@@ -345,6 +357,7 @@ async def _process_mqtt_message(
         received_at=received_at, notice=notice,
         device_names=settings.z2m_external_devices if external else None,
         device_prefix=settings.external_zigbee_device_prefix() if external else "",
+        retained=retained,
     )
     if (
         trimmed.kind == MessageKind.DEVICE_STATE
@@ -359,12 +372,12 @@ async def _process_mqtt_message(
 def _ingest_transaction(
     factory: sessionmaker[Session], topic: str, payload: bytes, *,
     base: str, received_at: datetime, notice: FaultNotice | None,
-    device_names: tuple[str, ...] | None, device_prefix: str,
+    device_names: tuple[str, ...] | None, device_prefix: str, retained: bool,
 ) -> bool:
     with session_scope(factory) as session:
         process_message(
             session, topic, payload, base=base, received_at=received_at,
-            device_names=device_names, device_prefix=device_prefix,
+            device_names=device_names, device_prefix=device_prefix, retained=retained,
         )
         if notice is None:
             return False
@@ -528,7 +541,7 @@ async def _background_lifespan(
 
         client = MqttClient(
             settings,
-            lambda topic, payload: _process_mqtt_message(app, settings, topic, payload),
+            partial(_process_mqtt_message, app, settings),
             switching_allowed=app.state.sending_allowed,
             extra_subscriptions=command_subscriptions(settings.mqtt_prefix),
             on_disconnect=primary_disconnected if health is not None else None,
@@ -549,9 +562,7 @@ async def _background_lifespan(
 
         external_zigbee = MqttClient(
             settings,
-            lambda topic, payload: _process_mqtt_message(
-                app, settings, topic, payload, external=True
-            ),
+            partial(_process_mqtt_message, app, settings, external=True),
             switching_allowed=app.state.sending_allowed,
             external=True,
             on_disconnect=reset_bridge_reachability,
@@ -945,6 +956,37 @@ def create_app() -> FastAPI:
         # not do this itself (and forgets to in the future) should still not respond
         # with 500. Requirement from the final review of subproject 1.
         return JSONResponse(status_code=403, content={"detail": str(exc)})
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request_handler(request: Request, exc: RequestValidationError) -> Response:
+        """FastAPI's answer, also where the refused value is no JSON number (NaN, 1e400)."""
+        errors = json.dumps(jsonable_encoder(exc.errors()))
+        return JSONResponse(
+            status_code=422, content={"detail": json.loads(errors, parse_constant=str)}
+        )
+
+    @app.exception_handler(OverflowError)
+    @app.exception_handler(DataError)
+    async def number_out_of_range_handler(request: Request, exc: Exception) -> Response:
+        """A number no column (or no date) can hold: refused input, and nothing was stored."""
+        log.warning("Zahl außerhalb des Bereichs abgelehnt", extra={"fehler": type(exc).__name__})
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": "Eine Zahl liegt außerhalb des gültigen Bereichs.",
+                "code": "validation",
+            },
+        )
+
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(IntegrityError)
+    async def collision_handler(request: Request, exc: DBAPIError) -> Response:
+        """The loser of a concurrent change, wherever no route answers it more precisely."""
+        if not is_collision(exc):
+            raise exc
+        return JSONResponse(
+            status_code=409, content={"detail": CONCURRENT_CHANGE, "code": "concurrent_change"}
+        )
 
     @app.middleware("http")
     async def request_timing(

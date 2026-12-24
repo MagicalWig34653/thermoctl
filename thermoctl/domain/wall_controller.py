@@ -37,8 +37,9 @@ from thermoctl.db.models.lookup import ControllerCommand, DeviceCapability, Devi
 from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.measurement_clock import not_in_future
+from thermoctl.domain.modes import DomainError
 from thermoctl.domain.remote_control import RemoteControlError, boost, set_setpoint
-from thermoctl.domain.schedule import resolved_setpoint
+from thermoctl.domain.schedule import ScheduleError, resolved_setpoint
 from thermoctl.domain.zones import set_operating_mode
 
 log = logging.getLogger(__name__)
@@ -269,6 +270,14 @@ def execute_action(
             log.info(
                 "Tastendruck in gesperrter Zone verworfen",
                 extra={"geraet": device.display_name, "zone_id": zone.id, "grund": str(exc)},
+            )
+            continue
+        except (DomainError, ScheduleError) as exc:
+            # Checked before anything is written (`check_temperature`), so nothing is half
+            # applied: a step beyond the bounds of the setpoint. Same reason as above.
+            log.warning(
+                "Tastendruck abgewiesen",
+                extra={"geraet": device.display_name, "zone_id": zone.id, "grund": exc.notice},
             )
             continue
         done.append(zone)

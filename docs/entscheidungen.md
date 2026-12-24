@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-24 · Pflege: erst Python, dann Rust (Karte E94D908D)
+
+- **Reihenfolge (Lino):** Python ist im Betrieb und wird zuerst geändert, Rust zieht nach.
+- **Messwerte haben einen möglichen Bereich** (`plausible_number`), Temperatur −60 bis 125 °C. Grund: So weit reichen
+  übliche Fühler; alles andere zählt als „kein Wert“.
+- **Schaltbefehle über MQTT mit QoS 1 und 5 s Frist.** Grund: „gesendet“ soll „beim Broker angekommen“ heißen.
+
 ## 2026-12-24 · Wasserzähler: Rechenregeln, die das Konzept offen ließ (Karte F60B82DD)
 
 - **Sprung nach oben:** zurückgehalten ab mehr als 1 m³ plus 1 m³ je Stunde seit dem letzten Stand; ein späterer Wert

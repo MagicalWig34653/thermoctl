@@ -263,3 +263,29 @@ def test_an_out_of_range_timestamp_falls_back_to_the_receipt_time() -> None:
     readings = readings_from_payload(payload, RECEIVED_AT)
 
     assert [r.measured_at for r in readings] == [RECEIVED_AT]
+
+
+@pytest.mark.parametrize(
+    ("field", "raw"),
+    [
+        ("temperature", "1e30"),
+        ("temperature", "-1e30"),
+        ("temperature", "-327.68"),
+        ("temperature", "200"),
+        ("battery", "1000"),
+        ("linkquality", "1e30"),
+        ("power", "1e9"),
+    ],
+)
+def test_an_implausible_number_is_dropped_and_the_rest_is_kept(field: str, raw: str) -> None:
+    payload = f'{{"{field}": {raw}, "humidity": 48}}'
+    assert _values(readings_from_payload(payload, RECEIVED_AT)) == [
+        ("humidity", Decimal("48"), None)
+    ]
+
+
+@pytest.mark.parametrize("raw", ["-40", "0", "95.5"])
+def test_a_cold_or_hot_but_possible_temperature_is_kept(raw: str) -> None:
+    assert _values(readings_from_payload(f'{{"temperature": {raw}}}', RECEIVED_AT)) == [
+        ("temperature", Decimal(raw), None)
+    ]

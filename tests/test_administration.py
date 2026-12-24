@@ -875,7 +875,9 @@ def test_deactivating_revokes_tokens_and_reactivating_does_not(session: Session)
     ereignis = session.scalar(
         select(AuditEvent).where(AuditEvent.action == "user.deactivated")
     )
-    assert ereignis is not None and ereignis.detail == "Token widerrufen: 1"
+    assert ereignis is not None and (
+        ereignis.detail == "Token widerrufen: 1, Sitzungen beendet: 0"
+    )
 
     frisch = token_with_permissions(session, create_user(session, "frisch"), [("zone.read", None)])
     jemand = frisch.user_id
@@ -976,3 +978,17 @@ def test_a_two_argument_sqlite_error_is_read_by_its_first_argument() -> None:
     assert not administration.is_collision(
         OperationalError("S", {}, Exception("anderes", "database is locked"))
     )
+
+
+def test_deactivating_an_account_ends_its_sessions_for_good(session: Session) -> None:
+    from thermoctl.domain.credentials.sessions import create_session, resolve_session
+
+    user = create_user(session, "ausgezogen")
+    _entry, cookie = create_session(session, user, 3600)
+    assert resolve_session(session, cookie) is not None
+
+    set_user_active(session, user, False, actor_id=None)
+    assert resolve_session(session, cookie) is None
+    set_user_active(session, user, True, actor_id=None)
+
+    assert resolve_session(session, cookie) is None

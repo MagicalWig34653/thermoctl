@@ -4,7 +4,8 @@ import asyncio
 import logging
 import ssl
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Sequence
+from typing import Any, Protocol
 
 import aiomqtt
 
@@ -48,12 +49,32 @@ STABLE_AFTER_S = 30.0
 # Alltag --, und nicht bei jeder, sonst wäre der Hinweis selbst wieder das Rauschen.
 NAME_THE_CAUSE_AFTER = 3
 
+# A broken connection often stays unnoticed by TCP; the MQTT ping finds it after one and a
+# half to two of these intervals -- within a control cycle instead of after two minutes.
+KEEPALIVE_S = 20
+
+# A switching command counts as sent once the broker has confirmed it, or as failed after
+# this time. Short, because the control loop waits for it.
+SWITCH_ACK_TIMEOUT_S = 5.0
+
+
+class MessageHandler(Protocol):
+    """`retained`: the broker had stored this message and sends it on every new connection."""
+
+    async def __call__(self, topic: str, payload: bytes, *, retained: bool = False) -> None: ...
+
+
+def _refused(granted: object) -> bool:
+    """Whether the broker's answer to one subscription is a refusal (MQTT 3 and 5)."""
+    codes: Sequence[Any] = granted if isinstance(granted, (tuple, list)) else ()
+    return any(getattr(code, "value", code) >= 128 for code in codes)
+
 
 class MqttClient:
     def __init__(
         self,
         settings: Settings,
-        handler: Callable[[str, bytes], Awaitable[None]],
+        handler: MessageHandler,
         *,
         switching_allowed: bool = False,
         extra_subscriptions: list[str] | None = None,
@@ -140,6 +161,7 @@ class MqttClient:
             password=password_text,
             identifier=self._client_id,
             tls_context=self._tls_context(),
+            keepalive=KEEPALIVE_S,
         )
 
     def _subscriptions(self) -> list[str]:
@@ -184,12 +206,21 @@ class MqttClient:
                     )
 
                     for topic in self._subscriptions():
-                        await client.subscribe(topic)
+                        # A refusal is an answer, not an error: without this line the only
+                        # symptom would be devices that stay silent.
+                        if _refused(await client.subscribe(topic)):
+                            log.error(
+                                "MQTT-Broker hat ein Abonnement abgelehnt; Rechte prüfen",
+                                extra={"topic": topic, "host": self._host},
+                            )
                     self._client = client
                     self._connection_generation += 1
                     async for message in client.messages:
                         try:
-                            await self._handler(str(message.topic), bytes(message.payload))
+                            await self._handler(
+                                str(message.topic), bytes(message.payload),
+                                retained=bool(message.retain),
+                            )
                         except Exception:
                             log.exception(
                                 "MQTT-Nachricht konnte nicht verarbeitet werden",
@@ -285,5 +316,10 @@ class MqttClient:
         # every reconnect. Retain belongs on registration and state: without it, Home
         # Assistant shows an empty card after a restart until this service sends
         # something the next time.
-        await self._client.publish(topic, payload, retain=retained)
+        if switches:
+            await self._client.publish(
+                topic, payload, qos=1, retain=retained, timeout=SWITCH_ACK_TIMEOUT_S
+            )
+        else:
+            await self._client.publish(topic, payload, retain=retained)
         return True

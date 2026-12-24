@@ -105,6 +105,7 @@ from thermoctl.domain.wall_controller_channels import (
     display_companions,
     echoed,
     may_be_written,
+    moves_something,
     write_block,
 )
 from thermoctl.domain.zone_settings import PARAMETERS, ControlParameters, control_parameters
@@ -1855,7 +1856,7 @@ async def _deregister_deleted(
 async def _send_controller_channels(
     session: Session, client: MqttPublisher, state: PublicationState, base: str, now: datetime
 ) -> int:
-    """Sends changed display values; every send explicitly stays non-switching."""
+    """Sends changed display values; one that can move something only from an armed plant."""
     sent = 0
     rows = session.execute(
         select(ControllerChannel, ChannelKind, Device)
@@ -1870,6 +1871,11 @@ async def _send_controller_channels(
         if blocked is not None:
             log.error("Unsicherer Schreibkanal wird nicht gesendet", extra={"geraet": device.display_name, "merkmal": channel.property_name, "grund": blocked})
             continue
+        moves = moves_something(session, device, channel.property_name)
+        if moves and not switching_allowed(session):
+            # Forgotten, so that the value goes out as soon as the plant is armed.
+            state.controller_values.pop(channel.id, None)
+            continue
         value = channel_value(session, channel, kind, now)
         if value is None or state.controller_values.get(channel.id) == value:
             continue
@@ -1880,7 +1886,7 @@ async def _send_controller_channels(
         payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
         topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
-        if await on_service_loop(client.publishing, topic, payload, switches=False):
+        if await on_service_loop(client.publishing, topic, payload, switches=moves):
             state.controller_values[channel.id] = value
             sent += 1
     return sent

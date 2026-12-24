@@ -16,6 +16,16 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **Wasserzähler, erster Baustein:** Speicherung und Berechnung von Tages- und Monatsverbräuchen (neue Tabellen per
   Migration). Noch ohne Empfang und ohne Oberfläche.
 
+**Beim Upgrade:**
+
+- Add-on mit MariaDB: Das Datenbank-Passwort in den Add-on-Optionen gilt genau so, wie es dort steht. Wer
+  Sonderzeichen von Hand umgeschrieben hat (`%40` statt `@`), trägt das echte Passwort ein.
+- Befehle über MQTT ohne retain-Flag senden ([docs/mqtt.md](docs/mqtt.md)).
+
+### Verbessert
+
+- Pflege an Kontenverwaltung, Geräteanbindung und Schnittstellen.
+
 ### Behoben
 
 - **Meross-Fehlermeldung nennt den Ort:** Bei einem Fehler sagt die Meross-Kachel, dass du die Kontoangaben im

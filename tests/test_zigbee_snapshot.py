@@ -154,3 +154,14 @@ def test_opt_in_gateway_enables_scan(
     finally:
         app.state.engine.dispose()
         get_settings.cache_clear()
+
+
+@pytest.mark.anyio
+async def test_a_command_stored_by_the_broker_is_not_carried_out(
+    settings: Settings, caplog: pytest.LogCaptureFixture
+) -> None:
+    # No session factory on the app: carrying the command out would fail here.
+    await _process_mqtt_message(
+        FastAPI(), settings, f"{settings.mqtt_prefix}/zones/1/command/boost", b"1", retained=True
+    )
+    assert "Gespeicherter Befehl nicht ausgeführt" in caplog.text

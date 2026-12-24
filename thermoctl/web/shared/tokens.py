@@ -21,6 +21,8 @@ def token_grants(
     grants: list[tuple[str, int | None]] = []
     for raw in dict.fromkeys(selected):
         code, separator, zone_text = raw.partition(":")
+        if separator and not (zone_text.isascii() and zone_text.isdigit()):
+            return None
         zone_id: int | None = int(zone_text) if separator else None
         row = known.get(code)
         if (

@@ -340,3 +340,23 @@ def test_a_button_in_a_locked_zone_does_nothing_and_does_not_raise(
         (r.setpoint_mode_id, r.temperature_c)
         for r in session.scalars(select(ZoneSetpoint).where(ZoneSetpoint.zone_id == zone.id))
     ]
+
+
+def test_a_press_beyond_the_highest_setpoint_keeps_the_readings_of_the_message(
+    session: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    zone, device = _installation(session)
+    session.add(DeviceCapability(code="temperature", label="Temperatur"))
+    set_binding(session, device, "single_plus", "setpoint_up", step_k=Decimal("30"))
+    session.flush()
+    before = resolved_setpoint(session, zone, MONDAY_EIGHT).temperature_c
+
+    process_message(
+        session, f"b/{device.external_id}",
+        json.dumps({"action": "single_plus", "temperature": 21.5}).encode(),
+        base="b", received_at=MONDAY_EIGHT,
+    )
+
+    assert resolved_setpoint(session, zone, MONDAY_EIGHT).temperature_c == before
+    assert Decimal("21.5") in session.scalars(select(Measurement.value_numeric)).all()
+    assert "Tastendruck abgewiesen" in caplog.text

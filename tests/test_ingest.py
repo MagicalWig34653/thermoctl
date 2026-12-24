@@ -1734,3 +1734,29 @@ def test_a_stored_future_button_press_does_not_become_the_last_press(
     session.flush()
 
     assert _last_pressed(session, device.id, EMPFANGEN_AM) == past
+
+
+def test_an_implausible_sensor_value_neither_stores_nor_stops_the_other_rooms(
+    session: Session,
+) -> None:
+    integration(session)
+    create_settings(session)
+    _capability(session, "temperature")
+    device = create_device(session, "wild")
+    session.add(
+        DeviceProperty(
+            device_id=device.id, name="temperature", value_type="numeric",
+            is_readable=True, is_writable=False,
+        )
+    )
+    session.flush()
+
+    process_message(
+        session, f"{BASIS}/{device.external_id}", b'{"temperature": 1e30}',
+        base=BASIS, received_at=EMPFANGEN_AM,
+    )
+    session.flush()
+
+    assert session.scalars(select(Measurement)).all() == []
+    prop = session.scalars(select(DeviceProperty)).one()
+    assert prop.last_value_number is None
