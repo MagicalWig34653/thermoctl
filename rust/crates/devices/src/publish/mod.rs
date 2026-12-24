@@ -59,6 +59,8 @@ pub struct PublicationState {
     pub display_resent_at: HashMap<i64, Timestamp>,
     /// Per valve: payload, armed and outcome last logged.
     pub valve_commands: HashMap<i64, (String, bool, Outcome)>,
+    /// Zones whose valves currently get no room temperature.
+    pub unfed_zones: BTreeSet<i64>,
     /// Per relay or switched valve: heating, armed and outcome last logged.
     pub switch_commands: HashMap<i64, (bool, bool, Outcome)>,
     pub command_failures: HashMap<i64, bool>,
@@ -938,6 +940,18 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         })
     }
 
+    /// A reading-only valve got nothing while its zone was on the replacement source or in
+    /// emergency operation and must get the same room temperature again. Once, on the way
+    /// back: the entry is per device, and another zone may still be feeding it.
+    async fn feed_again(&mut self, zone: &Zone) -> Step<S> {
+        for actuator in Self::db(self.store.actuators(zone.id).await)? {
+            if actuator.thermostat_mode == ThermostatMode::ReadingOnly {
+                self.state.valve_commands.remove(&actuator.device.id);
+            }
+        }
+        Ok(())
+    }
+
     /// While the zone regulates on its replacement source the valves get no room temperature:
     /// writing one makes the valve's own reading an echo, and thermoctl itself would take the
     /// replacement away.
@@ -953,12 +967,6 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         let mut view = Self::db(self.store.zone_view(zone.id, self.now).await)?;
         if on_replacement {
             view.temperature_c = None;
-            // A valve that gets nothing now must get the same value again afterwards.
-            for actuator in &actuators {
-                if actuator.thermostat_mode == ThermostatMode::ReadingOnly {
-                    self.state.valve_commands.remove(&actuator.device.id);
-                }
-            }
         }
         for command in rules::valve_commands(&actuators, &view) {
             let device = command.device;
@@ -1195,6 +1203,11 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         let failures = Self::db(self.store.failure_states().await)?;
         for zone in &zones {
             if let Some(failure) = failures.get(&zone.id) {
+                if failure.emergency || failure.on_replacement {
+                    self.state.unfed_zones.insert(zone.id);
+                } else if self.state.unfed_zones.remove(&zone.id) {
+                    self.feed_again(zone).await?;
+                }
                 self.emergency(zone, *failure).await?;
             }
         }

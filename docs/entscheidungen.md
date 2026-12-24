@@ -24,6 +24,7 @@ die Prüfung von vorn an, obwohl der Wandfühler durchgehend misst. Der Takt beg
 Folge für den Versand: Solange die Zone auf der Ersatzquelle regelt, schickt thermoctl selbstregelnden Ventilen keine
 Raumtemperatur (`valve_commands()`, Rust `publish/mod.rs`), nur den Sollwert. Sonst machte der eigene Schreibbefehl die
 Messung des Ventils zum Echo, und die Rückkehr des Wandfühlers löste selbst einen Notbetrieb aus.
+Ventile im Modus `reading_only` bekommen danach (auch nach dem Notbetrieb) denselben Wert genau einmal erneut.
 Die Übergabe gilt je zusammenhängendem Notbetrieb: Wechselt die Zone zwischendurch auf die Ersatzquelle, werden die
 Thermostate zurückgestellt, und ein späterer Rückfall in derselben Episode übergibt erneut (war schon so).
 

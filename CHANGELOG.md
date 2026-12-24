@@ -26,6 +26,7 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   Ein- und Aus-Zeiten des Notbetriebs (beginnend mit der Aus-Zeit), Thermostate bekommen den Notsollwert.
 - **Ventile bei Fühlerausfall:** Solange ein Raum nach der Messung seines Thermostats regelt, schickt thermoctl diesem
   keine Raumtemperatur mehr. Sonst galt die Messung kurz darauf als unbrauchbar.
+  Danach und nach einem Notbetrieb bekommen Ventile, die nur die Raumtemperatur erhalten, sie einmal erneut.
 - **Tasten:** Führt ein Tastendruck auf einen unzulässigen Sollwert, gehen die Messwerte derselben Nachricht nicht mehr
   verloren.
 - **Meross-Fehlermeldung nennt den Ort:** Bei einem Fehler sagt die Meross-Kachel, dass du die Kontoangaben im
