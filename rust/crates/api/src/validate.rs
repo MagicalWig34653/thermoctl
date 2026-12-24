@@ -175,10 +175,13 @@ pub fn boolean(value: &Value) -> Checked<bool> {
         Value::Int(literal) => match literal.as_str() {
             "0" => Ok(false),
             "1" => Ok(true),
+            // Beyond 64 bits it is not a number to pydantic any more.
+            _ if literal.parse::<i64>().is_err() => Err(wrong),
             _ => Err(parsing),
         },
         Value::Float(number) if *number == 0.0 => Ok(false),
         Value::Float(number) if *number == 1.0 => Ok(true),
+        Value::Float(number) if number.fract() == 0.0 && number.abs() < 9.2e18 => Err(parsing),
         Value::Str(text) => match text.to_ascii_lowercase().as_str() {
             "0" | "off" | "f" | "false" | "n" | "no" => Ok(false),
             "1" | "on" | "t" | "true" | "y" | "yes" => Ok(true),
