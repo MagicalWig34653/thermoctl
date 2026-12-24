@@ -1135,7 +1135,12 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             return false;
         };
         // Asked in a transaction after reading: a takeover in between is seen.
-        if self.store.commit().await.is_err() || !matches!(self.store.is_leader().await, Ok(true)) {
+        if self.store.commit().await.is_err() {
+            return false;
+        }
+        let leads = self.store.is_leader().await;
+        // Ended before sending: a slow broker must not hold the lock.
+        if self.store.commit().await.is_err() || !matches!(leads, Ok(true)) {
             return false;
         }
         let publication = Publication {
