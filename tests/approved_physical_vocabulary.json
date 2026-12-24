@@ -892,6 +892,23 @@
     ],
     "thermoctl/web/shared/controllers.py": [
       "actuator"
+    ],
+    "docs/konzept-heizanzeige-display.md": [
+      "# Konzept: „Heizt gerade“ am Sonoff-Display (SNZB-02UL)",
+      "## Deine Entscheidung: Soll das Display das Heizen anzeigen?",
+      "**Flamme an oder aus beim Heizen?** An. Flamme steht für Wärme. Andersherum hinge sie den ganzen Sommer am Display,",
+      "- Beim Ausschalten der Option muss thermoctl die vorherigen Grenzen zurückschreiben.",
+      "- Die Flamme heißt dann „es wird geheizt“, nicht mehr „zu warm“. Die Schneeflocke („zu kalt“) entfällt.",
+      "Es erscheint, wenn es wärmer ist als die eingestellte Obergrenze des Wohlfühlbereichs. thermoctl stellt diese",
+      "Raumtemperatur nachlaufen (so stand es auf der Karte): Geschrieben wird nur, wenn das Heizen beginnt oder endet.",
+      "Temperaturgrenzen, zählt nie als Aktor, nutzt das vorhandene Nachsenden beim Aufwachen. Heute sind diese Felder",
+      "die Messwerte, die der Sensor selbst funkt. Entprellung: frühestens nach einigen Minuten erneut umschalten.",
+      "und „keine Flamme“ als Zeichen für Heizen müsste man erst erklären.",
+      "| **B: Nur den Sollwert zeigen** | Geht heute schon ohne Umbau („Anzeige: Temperatur“). Zeigt, was gewollt ist, nicht ob geheizt wird. | Das Datum auf dem Display verschwindet. |",
+      "| **C: Lassen** | Alles bleibt, wie es ist. | Am Display sieht man das Heizen nicht. |",
+      "| heizt nicht | 50 °C (nie erreicht) | keine Flamme |",
+      "| heizt | 1 °C (der Raum ist immer wärmer) | Flamme |",
+      "„heizt“. Nicht empfohlen."
     ]
   }
 }
