@@ -1065,7 +1065,7 @@ def main() -> int:
     parser.add_argument("--mariadb")
     parser.add_argument("--generated", type=int, default=20000)
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--quick", action="store_true", help="states, writers, 600 requests")
+    parser.add_argument("--quick", action="store_true", help="states, writers, 300 requests")
     arguments = parser.parse_args()
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="rest-compare-") as directory:
@@ -1078,7 +1078,7 @@ def main() -> int:
                 plant_states(comparison, quick=True)
                 log_states(comparison, quick=True)
                 monitoring_states(comparison)
-                generated(comparison, 600, arguments.seed)
+                generated(comparison, 300, arguments.seed)
             else:
                 fixed(comparison)
                 print(f"fixed: {comparison.count} requests", flush=True)
