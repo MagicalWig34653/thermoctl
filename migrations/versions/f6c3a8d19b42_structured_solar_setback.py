@@ -1,4 +1,4 @@
-"""sonnenabsenkung_strukturiert
+"""structured_solar_setback
 
 `shadow_decision` bekommt die Sonnenabsenkung als eigene Angabe. Bisher stand sie nur im
 Fließtext von `setpoint_reason` ("Sonnenabsenkung: -2,0 K wegen erwarteter ...") und war

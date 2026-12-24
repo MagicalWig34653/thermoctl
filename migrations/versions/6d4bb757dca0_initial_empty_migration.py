@@ -1,4 +1,4 @@
-"""initiale leere migration
+"""initial_empty_migration
 
 Revision ID: 6d4bb757dca0
 Revises: 

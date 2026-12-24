@@ -1,7 +1,10 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), noch nicht umgesetzt.
+  Am dringendsten: Plus/Minus speichert bei gespeicherter 0 °C einen Frostschutz von 0,5 °C (F1), und der
+  Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
 - **Dateinamen in Migrationen, Werkzeugen und Tests sind Englisch (Karte 03185885):** nur umbenannt, Alembic-Kennungen
   unverändert; `tests/test_english_file_names.py` hält es fest. Offen: deutsche Bezeichner im Code und deutsche
   Dateinamen außerhalb dieser Ordner (u. a. `docker/`, `thermoctl/data/glossar.json`, `datenpunkt*.py`).
@@ -471,7 +474,7 @@ Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **UX-Prüfung Rest (Karte 6D3759C5):** Teil 2 im selben Bericht: Wohnungssicht, Einrichtung, Raum „Technik“,
   Dialoge, Zustände, Tastatur, je hell/dunkel und drei Größen. Tastatur ohne Befund; Fehlerzustände mit Befunden U20 und U22.
   Behoben: U11 (Notbetrieb-Überschrift auf der Raumseite), U12 (Leerzeichen bei Token-Rechten), U13
-  (Einzahl im Raum-löschen-Dialog). Offen: U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-bundle2; Nachbesserung: Ist-Anzeige im Notbetrieb, Stufentexte am Sensor; Akzentkontrast hell und dunkel, Farbfeld, Haken, Beispiel ohne Platzhalter: k8/ux-darstellung-technik-wortwahl).
+  (Einzahl im Raum-löschen-Dialog). Offen: U24 im Bericht. U15, U17, U19, U21, U23 behoben (Bündel k5/ux-buendel2; Nachbesserung: Ist-Anzeige im Notbetrieb, Stufentexte am Sensor; Akzentkontrast hell und dunkel, Farbfeld, Haken, Beispiel ohne Platzhalter: k8/ux-darstellung-technik-wortwahl).
 - **Pflege-Runde 2026-12-05:** Nur Analyse, Befunde und drei vorgeschlagene Aufräumkarten in
   `docs/pflege/2026-12-05.md`; die drei Karten der Runde vom 04.12. sind im Code noch offen.
 - **Adapter-Kopien in der Domäne (Pflege P5/P6):** Das Vorgabeprofil bestimmt allein

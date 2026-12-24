@@ -1,4 +1,4 @@
-"""notbetrieb_meldungsende
+"""emergency_notice_end
 
 Auftrag 8b (Anzeige, Schaltprotokoll, Meldung): `sensor_failure_episode` kennt
 bislang nur, *dass* sie beendet wurde (`ended_at`), nicht *warum*. Für die

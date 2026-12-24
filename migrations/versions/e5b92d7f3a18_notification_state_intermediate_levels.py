@@ -1,4 +1,4 @@
-"""meldezustand_zwischenstufen
+"""notification_state_intermediate_levels
 
 `sensor_failure_episode.notification_state` bekommt zwei Zwischenzustaende,
 `melden_laeuft` und `entwarnung_laeuft` (Projektinhaber-Entscheidung): Vor dem

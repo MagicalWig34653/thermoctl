@@ -136,7 +136,7 @@ Jeder Test lief vor der Umsetzung rot, auf dem alten Bau (Lauf `rot2.log`, Front
 
 Die Logs liegen außerhalb des Repositories: `/Users/linolaske/.t3/worktrees/thermoctl/ux-rest-bilder/logs/`.
 
-### U15, U17, U19, U21, U23 (Karte 7B95D945, Bündel k5/ux-bundle2)
+### U15, U17, U19, U21, U23 (Karte 7B95D945, Bündel k5/ux-buendel2)
 
 - U19: Im Notbetrieb steht am Sensor „Meldet keinen Wert (Notbetrieb)“, „Messwert hängt“ entfällt, die
   Entscheidung nennt feste Schaltzeiten statt „Sollwert erreicht“.

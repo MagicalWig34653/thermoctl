@@ -1,4 +1,4 @@
-"""handover_due_signalled_spalte
+"""handover_due_signalled_column
 
 Revision ID: 8423190df6f9
 Revises: a0110b03c001

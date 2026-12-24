@@ -1,4 +1,4 @@
-"""notbetrieb_versand
+"""emergency_dispatch
 
 Auftrag 7b of `lokal/plaene/0.11.0-notbetrieb.md`: the publisher now carries
 out the scharfe Takt-/Handover-Entscheidung, in its own transaction, next to

@@ -1,4 +1,4 @@
-"""notbetrieb_takt_persistenz_und_vergleich
+"""emergency_cadence_persistence_and_comparison
 
 Revision ID: 05f7842e4d69
 Revises: 8423190df6f9

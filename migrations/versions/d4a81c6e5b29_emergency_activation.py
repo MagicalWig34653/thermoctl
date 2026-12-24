@@ -1,4 +1,4 @@
-"""notbetrieb_aktivierung
+"""emergency_activation
 
 Auftrag 9 (automatische Aktivierung): Der Notbetrieb bei Sensorausfall wird
 für **alle Bestandszonen** eingeschaltet (`zone.sensor_failure_enabled = true`).

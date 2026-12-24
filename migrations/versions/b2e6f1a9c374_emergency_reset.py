@@ -1,4 +1,4 @@
-"""notbetrieb_rueckstellung
+"""emergency_reset
 
 Projektinhaber-Entscheidung (nach Auftrag 7b, siehe `docs/STATUS.md`): die
 Notbetrieb-Übergabe (`operating_mode="manual"`) wird bei Rückkehr zu `normal`
