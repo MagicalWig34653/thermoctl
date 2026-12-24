@@ -679,13 +679,14 @@ impl Ingest {
             if newer {
                 changed.push((before.name.clone(), raw.clone()));
             }
-            let (number, text) = match raw {
-                Raw::Number(n) => (Some(*n), None),
-                Raw::Flag(flag) => (None, Some(flag.to_string())),
+            // Python has no branch for null, lists and objects: the stored value stays.
+            let replaced = match raw {
+                Raw::Number(n) => Some((Some(*n), None)),
+                Raw::Flag(flag) => Some((None, Some(flag.to_string()))),
                 Raw::Text(text) => {
                     let length = text.chars().count();
                     if length <= TEXT_MAX_LENGTH {
-                        (None, Some(text.clone()))
+                        Some((None, Some(text.clone())))
                     } else {
                         if self
                             .warned_overlong
@@ -700,17 +701,16 @@ impl Ingest {
                                 "maximale_laenge" => TEXT_MAX_LENGTH,
                                 "anfang" => start);
                         }
-                        (None, None)
+                        Some((None, None))
                     }
                 }
-                Raw::Null => (None, None),
-                Raw::Composite => {
-                    return Err(AppError::data("a list or object cannot be stored"));
-                }
+                Raw::Null | Raw::Composite => None,
             };
             let mut after = before.clone();
-            after.last_value_number = number;
-            after.last_value_text = text;
+            if let Some((number, text)) = replaced {
+                after.last_value_number = number;
+                after.last_value_text = text;
+            }
             after.last_value_at = Some(civil(message.measured_at));
             tx.update(&before, &after).await?;
         }

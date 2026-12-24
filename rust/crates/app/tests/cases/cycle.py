@@ -465,6 +465,8 @@ class Traffic:
             ("remote_temperature", lambda: float(number(rng, 15, 25, 2))),
             ("unknown_field", lambda: {"a": 1}),
             ("external_humidity", lambda: rng.choice([None, 40, True])),
+            ("state", lambda: rng.choice([None, ["ON"], {"a": 1}])),
+            ("operating_mode", lambda: rng.choice([None, [], {"a": None}])),
         ]
         for name, value in rng.sample(choices, rng.randint(1, 5)):
             body[name] = value()
