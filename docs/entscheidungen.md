@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-23 · Heizstatus am Sonoff-Display: Konzept, noch keine Bauentscheidung (Karte F0EFFFC4)
+
+Entscheidung: Vorschlag ist die Flamme über feste Komfortgrenzen (1 oder 50 °C), siehe
+[Konzept](konzept-heizanzeige-display.md); gebaut wird erst nach einem Versuch am Gerät und Linos Ja.
+Grund: Ob der schlafende Sensor den Wert ohne Tastendruck annimmt, ist ungemessen.
+
 ## 2026-12-23 · Rust: eine Typenbibliothek je Repository, eigener Dezimaltyp (Karte D17F92A0)
 
 Entscheidung: `rust/` ist ein Workspace mit einem Ordner je Teil unter `rust/crates/`; gemeinsam ist nur
