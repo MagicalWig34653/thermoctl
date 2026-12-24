@@ -118,14 +118,6 @@ impl Context {
     }
 }
 
-/// `control_armed` as stored; a missing row is disarmed.
-async fn armed_setting(db: &Db) -> thermoctl_db::Result<bool> {
-    let mut tx = db.begin().await?;
-    let row = tx.get::<Setting>(1).await?;
-    tx.rollback().await?;
-    Ok(row.is_some_and(|row| row.control_armed))
-}
-
 async fn setting(tx: &mut Tx<'_>) -> Result<Option<Setting>> {
     Ok(tx.get::<Setting>(1).await?)
 }
@@ -174,24 +166,32 @@ fn loop_needed(config: &Config, account: &Account) -> bool {
         || (account.email.is_some() && account.password.is_some())
 }
 
-/// The environment's account, overridden by what the interface saved.
-async fn meross_account(db: &Db, config: &Config) -> Result<Account> {
+async fn setting_row(db: &Db) -> Result<Option<Setting>> {
     let mut tx = db.begin().await?;
     let row = setting(&mut tx).await?;
     tx.rollback().await?;
+    Ok(row)
+}
+
+/// The environment's account, overridden by what the interface saved.
+fn account_of(row: Option<Setting>, config: &Config) -> Account {
     let account = Account {
         api_base: config.meross_api_base.clone(),
         email: config.meross_email.clone(),
         password: config.meross_password.clone(),
     };
-    Ok(match row {
+    match row {
         Some(row) => account.with_stored(&StoredAccount {
             api_base: row.meross_api_base,
             email: row.meross_email,
             password: row.meross_password.map(IntoSecret::into_secret),
         }),
         None => account,
-    })
+    }
+}
+
+async fn meross_account(db: &Db, config: &Config) -> Result<Account> {
+    Ok(account_of(setting_row(db).await?, config))
 }
 
 trait IntoSecret {
@@ -394,6 +394,28 @@ async fn delivery_flags(
     (flagged, dispatches)
 }
 
+/// The daily clean-up, in a transaction of its own and only when it is due. A failure is logged
+/// and retried with the next cycle; it must not stop the notices of the committed cycle.
+async fn clean_up_if_due(
+    due: &mut Timestamp,
+    now: Timestamp,
+    clean_up: impl AsyncFnOnce() -> Result<()>,
+) -> bool {
+    if now < *due {
+        return true;
+    }
+    match clean_up().await {
+        Ok(()) => {
+            *due = now.checked_add(DAY).unwrap_or(now);
+            true
+        }
+        Err(error) => {
+            failed(LOOP, "clean-up failed -- another attempt follows", &error);
+            false
+        }
+    }
+}
+
 /// One cycle of the leading instance.
 async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestamp) -> Result<bool> {
     let db = &context.db;
@@ -459,13 +481,16 @@ async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestam
             );
         }
         command_notices = report.notices;
-        tx = db.begin_for_writing().await?;
+    } else {
+        tx.commit().await?;
     }
-    if now >= schedule.retention {
+    let cleaned_up = clean_up_if_due(&mut schedule.retention, now, async || {
+        let mut tx = db.begin_for_writing().await?;
         retention::run(&mut tx, now).await?;
-        schedule.retention = now.checked_add(DAY).unwrap_or(now);
-    }
-    tx.commit().await?;
+        tx.commit().await?;
+        Ok(())
+    })
+    .await;
     drop(published);
     if links.meross_invalidated {
         context.meross.lock().await.invalidate();
@@ -522,7 +547,7 @@ async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestam
             });
         }
     }
-    Ok(!zones_failed)
+    Ok(!zones_failed && cleaned_up)
 }
 
 fn leadership_changed(holder: &str, leads: bool) {
@@ -1069,8 +1094,10 @@ async fn shadow(db: Db, config: Config) {
 /// A failed read at start is an error, not "disarmed": the first bolt is read once, so a
 /// process that went on would never switch. It exits and is restarted, like the Python service.
 async fn serve(db: Db, config: Config) -> Result<()> {
-    let armed_at_startup = armed_setting(&db).await?;
-    let loop_needed = loop_needed(&config, &meross_account(&db, &config).await?);
+    // One read for both: a passing fault between two could not be told from a stored value.
+    let row = setting_row(&db).await?;
+    let armed_at_startup = row.as_ref().is_some_and(|row| row.control_armed);
+    let loop_needed = loop_needed(&config, &account_of(row, &config));
     let primary = Slot::default();
     let external = Slot::default();
     let local_zigbee = config.external.is_none();
@@ -1350,6 +1377,7 @@ mod tests {
 
     fn runtime() -> tokio::runtime::Runtime {
         tokio::runtime::Builder::new_current_thread()
+            .enable_time()
             .build()
             .expect("runtime")
     }
@@ -1401,6 +1429,54 @@ mod tests {
             assert!(got.expect("asked").is_none());
             let got = locked_while_leading(&lock, async || Ok(true)).await;
             assert!(got.expect("asked").is_some());
+        });
+    }
+
+    #[test]
+    fn a_task_that_panicked_runs_again() {
+        let runs = Rc::new(Cell::new(0));
+        let failures = Rc::new(Cell::new(0));
+        let (seen_runs, seen_failures) = (runs.clone(), failures.clone());
+        LocalSet::new().block_on(&runtime(), async move {
+            let counted = seen_failures.clone();
+            let task = move || {
+                let runs = seen_runs.clone();
+                async move {
+                    runs.set(runs.get() + 1);
+                    assert!(runs.get() > 1, "the first run fails");
+                    std::future::pending::<()>().await;
+                }
+            };
+            let supervisor = tokio::task::spawn_local(supervise(
+                "t",
+                move || counted.set(counted.get() + 1),
+                task,
+            ));
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+            while runs.get() < 2 && tokio::time::Instant::now() < deadline {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            supervisor.abort();
+            assert_eq!(runs.get(), 2, "not restarted");
+        });
+        assert_eq!(failures.get(), 1);
+    }
+
+    #[test]
+    fn the_clean_up_opens_only_when_due_and_its_failure_is_retried() {
+        let now = Timestamp::UNIX_EPOCH;
+        let later = now.checked_add(DAY).expect("later");
+        runtime().block_on(async {
+            let mut due = later;
+            let untouched = async || panic!("not due");
+            assert!(clean_up_if_due(&mut due, now, untouched).await);
+            assert_eq!(due, later);
+            let mut due = now;
+            let failing = async || Err(AppError::data("away"));
+            assert!(!clean_up_if_due(&mut due, now, failing).await);
+            assert_eq!(due, now, "tried again with the next cycle");
+            assert!(clean_up_if_due(&mut due, now, async || Ok(())).await);
+            assert_eq!(due, later);
         });
     }
 

@@ -249,21 +249,27 @@ def install(engine, armed):
                                 value_numeric=Decimal("17.0"), measured_at=now, received_at=now))
 
 
+def sensor_long_gone(engine):
+    """The room's sensor has been silent for two days: emergency operation."""
+    past = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S.%f")
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            f"UPDATE measurement SET measured_at='{past}', received_at='{past}'")
+        connection.exec_driver_sql("UPDATE zone SET sensor_failure_enabled=1")
+        connection.exec_driver_sql("UPDATE setting SET default_sensor_timeout_seconds=60")
+
+
 def external_only(engine, port):
     """The installed room behind an external Zigbee2MQTT on `port`, with its sensor long gone."""
     identity = f"127.0.0.1\0{port}\0zigbee2mqtt"
     prefix = f"z2m-external/{hashlib.sha256(identity.encode()).hexdigest()}/"
-    past = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S.%f")
+    sensor_long_gone(engine)
     with engine.begin() as connection:
         for name in ("sensor", "relay"):
             address = prefix + hashlib.sha256(name.encode()).hexdigest()
             connection.exec_driver_sql(
                 f"UPDATE device SET external_id='{address}', is_external_zigbee=1 "
                 f"WHERE external_id='{name}'")
-        connection.exec_driver_sql(
-            f"UPDATE measurement SET measured_at='{past}', received_at='{past}'")
-        connection.exec_driver_sql("UPDATE zone SET sensor_failure_enabled=1")
-        connection.exec_driver_sql("UPDATE setting SET default_sensor_timeout_seconds=60")
     return {
         "THERMOCTL_MQTT_ENABLED": "false", "THERMOCTL_Z2M_EXTERNAL_HOST": "127.0.0.1",
         "THERMOCTL_Z2M_EXTERNAL_PORT": str(port), "THERMOCTL_Z2M_EXTERNAL_USERNAME": "u",
@@ -660,6 +666,45 @@ def main():
         broker.inject("a", response, json.dumps(answer))
         until(coordinator, 5, "confirmed by the answer")
 
+    def failed_zone_is_not_healthy():
+        broker, process = start()
+
+        def cycles():
+            return health(process.health_port)["checks"]["cycles"]
+
+        until(lambda: broker.moving(), 10, "switching, so the health port is open")
+        until(cycles, 15, "cycles count as good")
+        refusal = ("BEGIN SELECT RAISE(ABORT, 'refused'); END" if engine.dialect.name == "sqlite"
+                   else "FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused'")
+        try:
+            with engine.begin() as connection:
+                connection.exec_driver_sql(
+                    f"CREATE TRIGGER refuse BEFORE INSERT ON shadow_decision {refusal}")
+            until(lambda: not cycles(), 10, "a cycle with a failed zone counted as good")
+            time.sleep(3)
+            check(not cycles(), "a cycle with a failed zone counted as good")
+        finally:
+            with engine.begin() as connection:
+                connection.exec_driver_sql("DROP TRIGGER IF EXISTS refuse")
+        until(cycles, 15, "good again")
+
+    def emergency_notice_is_sent_once():
+        install(engine, True)
+        sensor_long_gone(engine)
+        broker, process = start(fresh=False)
+
+        def state():
+            return scalar(engine, "SELECT notification_state FROM sensor_failure_episode")
+
+        def notices():
+            return [line for line in process.lines() if '"key":"notbetrieb:' in line]
+
+        until(notices, 20, "the notice is delivered")
+        until(lambda: state() == "gemeldet", 10, f"the episode is not finished: {state()}")
+        seen = decisions(engine)
+        until(lambda: decisions(engine) >= seen + 3, 10, "further cycles")
+        check(len(notices()) == 1, f"repeated: {len(notices())} notices")
+
     def meross_account_changed():
         # Two closed doors on the loopback interface stand for the Meross cloud of two
         # accounts: who knocks is all that matters.
@@ -842,7 +887,8 @@ def main():
                  coordinator_answer, orderly_shutdown, takeover_after_kill, broker_outage,
                  database_outage,
                  slow_database, emergency_on_external_zigbee_only, no_broker_at_all,
-                 meross_account_changed, schema_warnings]
+                 meross_account_changed, schema_warnings,
+                 failed_zone_is_not_healthy, emergency_notice_is_sent_once]
     failures = 0
     for scenario in scenarios:
         if arguments.only and scenario.__name__ not in arguments.only.split(","):
