@@ -52,7 +52,7 @@ from thermoctl import audit
 from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, get_settings
 from thermoctl.db.background import on_service_loop
 from thermoctl.db.models.device import ControllerChannel, Device, DeviceProperty, ZoneDevice
-from thermoctl.db.models.lookup import ChannelKind, Integration, SensorStatus
+from thermoctl.db.models.lookup import ChannelKind, DeviceRole, Integration, SensorStatus
 from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.db.models.sensor_failure import (
     ActuatorDecision,
@@ -211,6 +211,9 @@ class PublicationState:
     # same reason it always was: the same setpoint withheld during a dry run must
     # go out for real, and be logged again, the moment the plant is armed.
     valve_commands: dict[int, tuple[str, bool, str]] = field(default_factory=dict)
+    # Zones whose valves currently get no room temperature (replacement source or
+    # emergency operation).
+    unfed_zones: set[int] = field(default_factory=set)
     # Per ordinary (non-self-regulating) actuator, the (heating, armed, outcome)
     # last **logged**. Same reasoning as `valve_commands` above.
     switch_commands: dict[int, tuple[bool, bool, str]] = field(default_factory=dict)
@@ -566,16 +569,23 @@ async def cycle(
             continue
         if zone_sf_state.stage in EMERGENCY_STAGES:
             emergency_active_zone_ids.add(zone.id)
-        if zone_sf_state.stage == STAGE_ERSATZQUELLE:
-            # `valve_commands()` has nothing for a reading_only valve in this stage; it
-            # must get the same room temperature again afterwards.
+        if zone_sf_state.stage in EMERGENCY_STAGES or zone_sf_state.stage == STAGE_ERSATZQUELLE:
+            state.unfed_zones.add(zone.id)
+        elif zone.id in state.unfed_zones:
+            # A reading_only valve got nothing meanwhile and must get the same room
+            # temperature again. Once, on the way back: the entry is per device, and
+            # another zone may still be feeding it.
             for device_id in session.scalars(
-                select(ZoneDevice.device_id).where(
+                select(ZoneDevice.device_id)
+                .join(DeviceRole, DeviceRole.id == ZoneDevice.device_role_id)
+                .where(
                     ZoneDevice.zone_id == zone.id,
                     ZoneDevice.thermostat_mode == MODE_READING_ONLY,
+                    DeviceRole.code == "actuator",
                 )
             ):
                 state.valve_commands.pop(device_id, None)
+            state.unfed_zones.discard(zone.id)
         sent_count += await _send_emergency_actuators(
             session,
             device_client,

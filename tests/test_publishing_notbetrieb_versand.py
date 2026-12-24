@@ -2174,3 +2174,133 @@ async def test_the_returning_wall_probe_does_not_turn_the_replacement_into_an_ec
     }
     setpoint = {"occupied_heating_setpoint": 21.0} if mode == "self_regulating" else {}
     assert sent() == [{**setpoint, "remote_temperature": 19.5}]
+
+
+@pytest.mark.anyio
+async def test_a_shared_valve_is_not_sent_again_every_cycle_during_the_replacement_stage(
+    session: Session,
+) -> None:
+    """Old data can hold one reading_only valve in two rooms. While one of them is on its
+    replacement source, the other one's value must neither be repeated nor logged each cycle."""
+    from tests.helpers import sensor_status_of
+    from thermoctl.db.models.state import ZoneState
+
+    zone, _, trv = _setup_recoverable_zone_with_trv(
+        session, "nb-geteilt", previous_operating_mode=None
+    )
+    session.add(
+        DeviceProperty(
+            device_id=trv.id,
+            name="remote_temperature",
+            value_type="numeric",
+            min_value=Decimal("0"),
+            max_value=Decimal("35"),
+            is_readable=True,
+            is_writable=True,
+        )
+    )
+    session.scalars(
+        select(ZoneDevice).where(ZoneDevice.device_id == trv.id)
+    ).one().thermostat_mode = "reading_only"
+    other = create_zone(session, "nb-geteilt-2")
+    session.add(
+        ZoneDevice(
+            zone_id=other.id,
+            device_id=trv.id,
+            device_role_id=role(session, "actuator").id,
+            thermostat_mode="reading_only",
+        )
+    )
+    session.add_all(
+        ZoneState(
+            zone_id=z.id,
+            temperature_c=Decimal("19.5"),
+            measured_at=NOW,
+            sensor_status_id=sensor_status_of(session, "ok").id,
+            updated_at=NOW,
+        )
+        for z in (zone, other)
+    )
+    failure = ZoneSensorFailureState(zone_id=zone.id, stage=emergency_operation.STAGE_ERSATZQUELLE)
+    session.add(failure)
+    session.commit()
+    client = _FakeClient()
+    pub_state = PublicationState()
+
+    async def cycles(first: int) -> list[str]:
+        client.messages.clear()
+        for i in range(first, first + 4):
+            await publishing.cycle(
+                session, client, pub_state, "thermoctl", NOW + timedelta(seconds=30 * i)
+            )
+            session.commit()
+        return [p for t, p in client.messages if t == _trv_topic(trv)]
+
+    def logged() -> int:
+        return len(
+            session.scalars(select(DeviceCommand).where(DeviceCommand.device_id == trv.id)).all()
+        )
+
+    assert await cycles(0) == ['{"remote_temperature":19.5}']
+    assert logged() == 1
+
+    # The room that got nothing meanwhile is fed again once, not every cycle.
+    failure.stage = emergency_operation.STAGE_NORMAL
+    assert await cycles(4) == ['{"remote_temperature":19.5}']
+    assert logged() == 2
+
+
+@pytest.mark.anyio
+async def test_a_reading_only_valve_gets_the_same_value_again_after_emergency_operation(
+    session: Session,
+) -> None:
+    """It got nothing during the emergency either, and falls back to its own probe meanwhile."""
+    from tests.helpers import sensor_status_of
+    from thermoctl.db.models.state import ZoneState
+
+    zone, _, trv = _setup_recoverable_zone_with_trv(
+        session, "nb-wieder", previous_operating_mode=None
+    )
+    session.add(
+        DeviceProperty(
+            device_id=trv.id,
+            name="remote_temperature",
+            value_type="numeric",
+            min_value=Decimal("0"),
+            max_value=Decimal("35"),
+            is_readable=True,
+            is_writable=True,
+        )
+    )
+    session.scalars(
+        select(ZoneDevice).where(ZoneDevice.device_id == trv.id)
+    ).one().thermostat_mode = "reading_only"
+    session.add(
+        ZoneState(
+            zone_id=zone.id,
+            temperature_c=Decimal("19.5"),
+            measured_at=NOW,
+            sensor_status_id=sensor_status_of(session, "ok").id,
+            updated_at=NOW,
+        )
+    )
+    failure = ZoneSensorFailureState(zone_id=zone.id, stage=emergency_operation.STAGE_NORMAL)
+    session.add(failure)
+    session.commit()
+    client = _FakeClient()
+    pub_state = PublicationState()
+
+    counts = []
+    for i, stage in enumerate(
+        ("normal", "normal", "notbetrieb", "rueckkehrpruefung", "normal", "normal")
+    ):
+        failure.stage = stage
+        client.messages.clear()
+        await publishing.cycle(
+            session, client, pub_state, "thermoctl", NOW + timedelta(seconds=30 * i)
+        )
+        session.commit()
+        counts.append([p for t, p in client.messages if t == _trv_topic(trv)])
+
+    value = ['{"remote_temperature":19.5}']
+    assert counts == [value, [], [], [], value, []]
