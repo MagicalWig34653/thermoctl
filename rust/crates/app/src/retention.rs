@@ -143,7 +143,7 @@ pub async fn run(tx: &mut Tx<'_>, now: Timestamp) -> Result<()> {
     let setting = tx
         .get::<Setting>(1)
         .await?
-        .ok_or_else(|| AppError::data("setting-Zeile fehlt — Einrichtung unvollständig"))?;
+        .ok_or_else(|| AppError::data("the setting row is missing — setup not finished"))?;
 
     if setting.measurement_retention_days != 0 {
         let limit = days_before(now, setting.measurement_retention_days)?;

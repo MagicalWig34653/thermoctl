@@ -20,7 +20,9 @@ Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Start die Einstellungen nicht lesen kann, und beansprucht die aktive Rolle nur, wenn es etwas zu regeln gibt. Einen Befehl, der mit einer
   gleichzeitigen Änderung kollidiert, wiederholt es wie Python einmal. Ein geändertes Meross-Konto gleicht
   es wie Python sofort ab. Seine Protokollmeldungen und Feldnamen sind
-  englisch; wer nach den deutschen Meldungen des Python-Dienstes sucht, findet sie dort nicht.
+  englisch; wer nach den deutschen Meldungen des Python-Dienstes sucht, findet sie dort nicht. Deutsch
+  bleiben die Aufräum-Meldungen mit dem Feld `anzahl` (`upkeep.py` vergleicht sie mit Python) und Texte für
+  Nutzer, auch wo sie im Protokoll stehen.
   Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
   Sie prüft auch den Prozess gegen einen nachgestellten Broker, nur mit SQLite.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
