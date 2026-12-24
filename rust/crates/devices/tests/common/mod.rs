@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -50,6 +50,16 @@ pub struct Memory {
     pub commits: usize,
     /// The last answer to `is_leader`, for a `Recorder` that watches it.
     pub last_leader_answer: Arc<AtomicBool>,
+    /// What a `Recorder` sees of the database at the moment something leaves.
+    pub durable: Arc<Mutex<Durable>>,
+}
+
+#[derive(Default)]
+pub struct Durable {
+    /// Read or written since the last commit.
+    pub open: bool,
+    /// The emergency rows as of that commit.
+    pub rows: BTreeMap<i64, EmergencyRow>,
 }
 
 impl Memory {
@@ -74,6 +84,7 @@ impl Memory {
             notices: Vec::new(),
             commits: 0,
             last_leader_answer: Arc::default(),
+            durable: Arc::default(),
         }
     }
 }
@@ -167,11 +178,16 @@ impl Store for Memory {
             self.leader[0]
         };
         self.last_leader_answer.store(answer, Ordering::SeqCst);
+        self.durable.lock().unwrap().open = true;
         Ok(answer)
     }
 
     async fn commit(&mut self) -> Result<(), Infallible> {
         self.commits += 1;
+        *self.durable.lock().unwrap() = Durable {
+            open: false,
+            rows: self.rows.clone(),
+        };
         Ok(())
     }
 
@@ -329,6 +345,7 @@ impl Store for Memory {
 
     async fn save_emergency_row(&mut self, row: &EmergencyRow) -> Result<(), Infallible> {
         self.rows.insert(row.zone_device_id, row.clone());
+        self.durable.lock().unwrap().open = true;
         Ok(())
     }
 
@@ -429,9 +446,20 @@ pub struct Recorder {
     pub leader_answer: Option<Arc<AtomicBool>>,
     /// Commands that left although the last answer about leadership was "no".
     pub sent_as_standby: usize,
+    pub durable: Option<Arc<Mutex<Durable>>>,
+    /// Per command that left: its target, whether a transaction was open and the committed rows.
+    pub at_send: Vec<(String, bool, BTreeMap<i64, EmergencyRow>)>,
 }
 
 impl Recorder {
+    fn watch_durable(&mut self, target: &str) {
+        if let Some(durable) = &self.durable {
+            let durable = durable.lock().unwrap();
+            self.at_send
+                .push((target.to_owned(), durable.open, durable.rows.clone()));
+        }
+    }
+
     fn watch_leader(&mut self) {
         if let Some(answer) = &self.leader_answer
             && !answer.load(Ordering::SeqCst)
@@ -453,6 +481,7 @@ impl Out for Recorder {
     async fn publish(&mut self, link: Link, publication: Publication) -> Result<bool, SendError> {
         if publication.switches {
             self.watch_leader();
+            self.watch_durable(&publication.topic);
         }
         let answer = self.plan.get(&publication.topic).cloned();
         self.publications.push((link, publication));
@@ -476,6 +505,7 @@ impl Out for Recorder {
         payload: Json,
     ) -> Result<MerossAnswer, MerossFault> {
         self.watch_leader();
+        self.watch_durable(device_uuid);
         let text = payload.dumps();
         self.meross.push((device_uuid.to_owned(), text.clone()));
         let sent: Value = serde_json::from_str(&text).unwrap();

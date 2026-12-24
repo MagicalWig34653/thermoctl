@@ -6,10 +6,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use socket2::{SockRef, Socket};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};
-use tokio::time::{Instant, sleep, timeout};
+use tokio::time::{Instant, sleep, timeout, timeout_at};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::rustls::pki_types::pem::PemObject;
 use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName};
@@ -144,6 +145,8 @@ pub struct Timing {
     pub stable_after: Duration,
     pub keep_alive: Duration,
     pub connect_timeout: Duration,
+    /// The most a publication may take, from the call to the end of the write (aiomqtt: 10 s).
+    pub publish_timeout: Duration,
 }
 
 impl Default for Timing {
@@ -154,6 +157,7 @@ impl Default for Timing {
             stable_after: Duration::from_secs(30),
             keep_alive: Duration::from_secs(60),
             connect_timeout: Duration::from_secs(30),
+            publish_timeout: Duration::from_secs(10),
         }
     }
 }
@@ -203,9 +207,18 @@ pub enum Event {
     },
 }
 
+/// Received messages waiting for the handler before reading pauses.
+const INBOX: usize = 1024;
+
 struct Outgoing {
     bytes: Vec<u8>,
+    /// Who waits for a publication; `None` for the packets of the protocol itself.
+    caller: Option<Caller>,
+}
+
+struct Caller {
     written: oneshot::Sender<bool>,
+    deadline: Instant,
 }
 
 #[derive(Default)]
@@ -233,6 +246,7 @@ impl Shared {
 pub struct Handle {
     config: Arc<ClientConfig>,
     shared: Arc<Shared>,
+    limit: Duration,
 }
 
 impl Handle {
@@ -246,7 +260,9 @@ impl Handle {
     }
 
     /// Sends with quality of service 0. `switches` says what the message does: a valve command
-    /// moves something, a state message does not. `false`: refused or not connected.
+    /// moves something, a state message does not. `false`: refused, not connected or not written
+    /// within [`Timing::publish_timeout`]. A message that was not reported as sent, or whose
+    /// caller stopped waiting, never leaves later.
     pub async fn publish(
         &self,
         topic: &str,
@@ -264,7 +280,12 @@ impl Handle {
             return false;
         };
         let (written, done) = oneshot::channel();
-        sender.send(Outgoing { bytes, written }).await.is_ok() && done.await.unwrap_or(false)
+        let deadline = Instant::now() + self.limit;
+        let caller = Some(Caller { written, deadline });
+        let sending = async {
+            sender.send(Outgoing { bytes, caller }).await.is_ok() && done.await.unwrap_or(false)
+        };
+        timeout_at(deadline, sending).await.unwrap_or(false)
     }
 }
 
@@ -321,10 +342,12 @@ impl<R: AsyncRead + Unpin> Reader<R> {
     }
 }
 
-type Connection = (
-    Reader<tokio::io::ReadHalf<Box<dyn StreamBox>>>,
-    tokio::io::WriteHalf<Box<dyn StreamBox>>,
-);
+pub(crate) struct Connection {
+    pub(crate) reader: Reader<tokio::io::ReadHalf<Box<dyn StreamBox>>>,
+    pub(crate) write: tokio::io::WriteHalf<Box<dyn StreamBox>>,
+    /// The socket below TLS, to say how it is closed.
+    socket: Socket,
+}
 
 pub(crate) trait StreamBox: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: Stream> StreamBox for T {}
@@ -332,6 +355,7 @@ impl<T: Stream> StreamBox for T {}
 /// TCP, TLS and the MQTT handshake.
 pub(crate) async fn open(config: &ClientConfig, keep_alive: Duration) -> io::Result<Connection> {
     let tcp = TcpStream::connect((config.host.as_str(), config.port)).await?;
+    let socket = SockRef::from(&tcp).try_clone()?;
     let stream: Box<dyn StreamBox> = match &config.tls {
         None => Box::new(tcp),
         Some(tls) => {
@@ -356,7 +380,11 @@ pub(crate) async fn open(config: &ClientConfig, keep_alive: Duration) -> io::Res
     write.write_all(&hello).await?;
     write.flush().await?;
     match reader.next().await? {
-        Packet::ConnAck { code: 0 } => Ok((reader, write)),
+        Packet::ConnAck { code: 0 } => Ok(Connection {
+            reader,
+            write,
+            socket,
+        }),
         Packet::ConnAck { code } => Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             format!("the broker refused the connection with code {code}"),
@@ -365,30 +393,56 @@ pub(crate) async fn open(config: &ClientConfig, keep_alive: Duration) -> io::Res
     }
 }
 
+async fn write_within(
+    stream: &mut (impl AsyncWrite + Unpin),
+    bytes: &[u8],
+    deadline: Instant,
+) -> io::Result<()> {
+    let writing = async {
+        stream.write_all(bytes).await?;
+        stream.flush().await
+    };
+    timeout_at(deadline, writing)
+        .await
+        .unwrap_or_else(|_| Err(io::Error::new(io::ErrorKind::TimedOut, "write timed out")))
+}
+
+/// Ends with the first write that does not finish: part of a packet may be on the wire, and the
+/// queue goes away with the session, so nothing in it is sent later.
 async fn write_loop(
-    mut stream: tokio::io::WriteHalf<Box<dyn StreamBox>>,
+    mut stream: impl AsyncWrite + Unpin,
     mut queue: mpsc::Receiver<Outgoing>,
     ping_every: Duration,
+    limit: Duration,
 ) -> io::Result<()> {
     let mut ping = tokio::time::interval(ping_every);
     ping.tick().await;
     loop {
         tokio::select! {
             next = queue.recv() => {
-                let Some(Outgoing { bytes, written }) = next else {
+                let Some(Outgoing { bytes, caller }) = next else {
                     return Ok(());
                 };
-                let result = async {
-                    stream.write_all(&bytes).await?;
-                    stream.flush().await
+                let Some(Caller { mut written, deadline }) = caller else {
+                    write_within(&mut stream, &bytes, Instant::now() + limit).await?;
+                    continue;
+                };
+                if written.is_closed() || Instant::now() >= deadline {
+                    continue;
                 }
-                .await;
+                let result = tokio::select! {
+                    biased;
+                    result = write_within(&mut stream, &bytes, deadline) => result,
+                    () = written.closed() => Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "a publication was given up while being written",
+                    )),
+                };
                 let _ = written.send(result.is_ok());
                 result?;
             }
             _ = ping.tick() => {
-                stream.write_all(&packet::PING_REQUEST).await?;
-                stream.flush().await?;
+                write_within(&mut stream, &packet::PING_REQUEST, Instant::now() + limit).await?;
             }
         }
     }
@@ -413,52 +467,67 @@ impl MqttClient {
         Handle {
             config: self.config.clone(),
             shared: self.shared.clone(),
+            limit: self.timing.publish_timeout,
         }
     }
 
     /// Receives and reconnects until the future is dropped. `handler` gets the messages one
-    /// after the other and may publish; `events` must not block.
+    /// after the other and may publish; a lost connection does not interrupt it. `events` must
+    /// not block.
     pub async fn run(&self, mut handler: impl AsyncFnMut(Message), mut events: impl FnMut(Event)) {
-        let mut backoff = Backoff::new(self.timing);
-        loop {
-            let mut connected_at = None;
-            let error = self
-                .session(&mut connected_at, &mut handler, &mut events)
-                .await;
-            self.shared.set(None);
-            let held = connected_at.map_or(Duration::ZERO, |at: Instant| at.elapsed());
-            let (wait, likely_same_client_id) = backoff.after(held);
-            events(Event::Lost {
-                error: error.to_string(),
-                wait,
-                likely_same_client_id,
-            });
-            sleep(wait).await;
-        }
+        let (inbox, mut messages) = mpsc::channel(INBOX);
+        let handling = async {
+            while let Some(message) = messages.recv().await {
+                handler(message).await;
+            }
+        };
+        let connecting = async {
+            let mut backoff = Backoff::new(self.timing);
+            loop {
+                let mut connected_at = None;
+                let error = self.session(&mut connected_at, &inbox, &mut events).await;
+                self.shared.set(None);
+                let held = connected_at.map_or(Duration::ZERO, |at: Instant| at.elapsed());
+                let (wait, likely_same_client_id) = backoff.after(held);
+                events(Event::Lost {
+                    error: error.to_string(),
+                    wait,
+                    likely_same_client_id,
+                });
+                sleep(wait).await;
+            }
+        };
+        tokio::join!(handling, connecting);
     }
 
     async fn session(
         &self,
         connected_at: &mut Option<Instant>,
-        handler: &mut impl AsyncFnMut(Message),
+        inbox: &mpsc::Sender<Message>,
         events: &mut impl FnMut(Event),
     ) -> io::Error {
         let keep_alive = self.timing.keep_alive;
         let connecting = open(&self.config, keep_alive);
-        let (mut reader, write) = match timeout(self.timing.connect_timeout, connecting).await {
+        let Connection {
+            mut reader,
+            write,
+            socket,
+        } = match timeout(self.timing.connect_timeout, connecting).await {
             Ok(Ok(connection)) => connection,
             Ok(Err(error)) => return error,
             Err(_) => return io::ErrorKind::TimedOut.into(),
         };
         *connected_at = Some(Instant::now());
         let (sender, queue) = mpsc::channel(32);
-        let writer = write_loop(write, queue, keep_alive);
+        let writer = write_loop(write, queue, keep_alive, self.timing.publish_timeout);
         let reading = async {
             // Acknowledgements and subscriptions use the same queue as publications.
             let send = async |bytes: Vec<u8>| -> io::Result<()> {
-                let (written, _) = oneshot::channel();
                 sender
-                    .send(Outgoing { bytes, written })
+                    .send(Outgoing {
+                        bytes,
+                        caller: None,
+                    })
                     .await
                     .map_err(|_| io::Error::from(io::ErrorKind::BrokenPipe))
             };
@@ -468,6 +537,8 @@ impl MqttClient {
             self.shared.set(Some(sender.clone()));
             self.shared.generation.fetch_add(1, Ordering::SeqCst);
             events(Event::Connected);
+            // A broker that sends but does not read never answers a ping.
+            let mut answered = Instant::now();
             loop {
                 // A silent line is dead: the broker answers every ping.
                 let next = timeout(keep_alive * 2, reader.next())
@@ -486,12 +557,20 @@ impl MqttClient {
                             2 => send(packet::acknowledge(AckKind::PubRec, id)).await?,
                             _ => {}
                         }
-                        handler(Message { topic, payload }).await;
+                        let waiting = Instant::now();
+                        // The receiver lives as long as this future.
+                        let _ = inbox.send(Message { topic, payload }).await;
+                        // A full inbox is our own delay, not the broker's.
+                        answered += waiting.elapsed();
                     }
                     Packet::PubRel { id } => {
                         send(packet::acknowledge(AckKind::PubComp, id)).await?;
                     }
+                    Packet::PingResp => answered = Instant::now(),
                     _ => {}
+                }
+                if answered.elapsed() > keep_alive * 2 {
+                    return Err(io::Error::new(io::ErrorKind::TimedOut, "no ping answer"));
                 }
             }
         };
@@ -499,8 +578,53 @@ impl MqttClient {
             result = writer => result,
             result = reading => result,
         };
+        // Reset instead of an orderly close: what the kernel still holds for a broker that
+        // does not read must not reach it later.
+        let _ = socket.set_linger(Some(Duration::ZERO));
         result
             .err()
             .unwrap_or_else(|| io::ErrorKind::BrokenPipe.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
+
+    use super::*;
+
+    struct Broken;
+
+    impl AsyncWrite for Broken {
+        fn poll_write(
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            _: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()))
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_is_not_reported_as_sent_and_ends_the_loop() {
+        let (sender, queue) = mpsc::channel(1);
+        let (written, done) = oneshot::channel();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let caller = Some(Caller { written, deadline });
+        let bytes = vec![0];
+        assert!(sender.send(Outgoing { bytes, caller }).await.is_ok());
+        let limit = Duration::from_secs(5);
+        let ended = write_loop(Broken, queue, limit, limit).await;
+        assert_eq!(ended.unwrap_err().kind(), io::ErrorKind::ConnectionReset);
+        assert_eq!(done.await, Ok(false));
     }
 }

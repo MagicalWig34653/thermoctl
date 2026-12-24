@@ -1,3 +1,4 @@
+# ruff: noqa: S311 -- seeded random cases, nothing secret
 """Random cases for the pure rules, answered by the real Python code.
 
     python tests/cases/generate.py OUT.json [--per-kind N] [--seed S]
@@ -46,8 +47,18 @@ def maybe(r, obj, key, value, p=0.85):
 
 
 PROPERTIES = [
-    "state", "occupied_heating_setpoint", "system_mode", "local_temperature", "temperature",
-    "humidity", "battery", "linkquality", "position", "window_open", "contact", "other",
+    "state",
+    "occupied_heating_setpoint",
+    "system_mode",
+    "local_temperature",
+    "temperature",
+    "humidity",
+    "battery",
+    "linkquality",
+    "position",
+    "window_open",
+    "contact",
+    "other",
 ]
 KINDS = ["numeric", "binary", "enum", "text", "switch", "climate", "composite"]
 
@@ -59,9 +70,16 @@ def expose(r, depth):
     maybe(r, entry, "access", r.choice([0, 1, 2, 3, 5, 7]), 0.8)
     maybe(r, entry, "unit", r.choice(["°C", "%"]), 0.3)
     for key in ("value_min", "value_max"):
-        maybe(r, entry, key, r.choice([0, 5, 30, 4.5, 100, 1e-7, 1e20, "7", "1_000", "no", True]), 0.3)
-    maybe(r, entry, "values", [r.choice(["off", "heat", "ON", 1, 2.5, True, None])
-                               for _ in range(r.randint(0, 3))], 0.25)
+        maybe(
+            r, entry, key, r.choice([0, 5, 30, 4.5, 100, 1e-7, 1e20, "7", "1_000", "no", True]), 0.3
+        )
+    maybe(
+        r,
+        entry,
+        "values",
+        [r.choice(["off", "heat", "ON", 1, 2.5, True, None]) for _ in range(r.randint(0, 3))],
+        0.25,
+    )
     if depth < 3 and r.random() < 0.35:
         entry["features"] = [expose(r, depth + 1) for _ in range(r.randint(0, 4))]
     return entry
@@ -99,19 +117,23 @@ def classes(r):
 
 def payloads(r):
     value = Decimal(r.randint(-100, 700)).scaleb(-r.choice([0, 1, 2]))
-    mode = r.choice(["auto", "manual", "Ärger \"q\"\n", "off"])
+    mode = r.choice(["auto", "manual", 'Ärger "q"\n', "off"])
     channel = r.randint(0, 5)
     on, has = r.random() < 0.5, r.random() < 0.5
     given = {"value": str(value), "mode": mode, "channel": channel, "on": on, "has": has}
     restore = json.dumps({"operating_mode": mode})
-    handover = json.dumps({
-        "operating_mode": "manual",
-        "occupied_heating_setpoint": float(device_payloads.quantized_setpoint(value)),
-    })
+    handover = json.dumps(
+        {
+            "operating_mode": "manual",
+            "occupied_heating_setpoint": float(device_payloads.quantized_setpoint(value)),
+        }
+    )
     return given, {
         "quantized": str(device_payloads.quantized_setpoint(value)),
         "switch": json.dumps({"state": "ON" if on else "OFF"}),
-        "thermostat": json.dumps(device_payloads.thermostat_payload(on, value, has_system_mode=has)),
+        "thermostat": json.dumps(
+            device_payloads.thermostat_payload(on, value, has_system_mode=has)
+        ),
         "toggle": json.dumps(device_payloads.toggle_payload(channel, on)),
         "handover": handover,
         "restore": restore,
@@ -130,8 +152,13 @@ def node(r):
     maybe(r, n, "networkAddress", r.choice([0, 1234, 5.0, 5.5]), 0.5)
     maybe(r, n, "manufacturerName", "Maker", 0.4)
     maybe(r, n, "modelID", "M", 0.4)
-    maybe(r, n, "lastSeen",
-          r.choice([0, 1_700_000_000_123, -5, 10**15, 253402000000000, -62135596800000]), 0.5)
+    maybe(
+        r,
+        n,
+        "lastSeen",
+        r.choice([0, 1_700_000_000_123, -5, 10**15, 253402000000000, -62135596800000]),
+        0.5,
+    )
     return n
 
 
@@ -160,7 +187,9 @@ def zigbee(r):
     if parsed is None:
         expected = None
     elif isinstance(parsed, zigbee_map.ZigbeeMapError):
-        expected = {"error": {"message": parsed.message, "source": parsed.source, "code": parsed.code}}
+        expected = {
+            "error": {"message": parsed.message, "source": parsed.source, "code": parsed.code}
+        }
     else:
         expected = {"map": plain(parsed)}
     return payload, expected
@@ -168,8 +197,13 @@ def zigbee(r):
 
 def reply(r):
     status = {
-        "ok": True, "version": 1, "online": True, "mqttConnected": False, "port": 5540,
-        "zones": [{"id": 1, "name": "Flur"}], "commissioned": False,
+        "ok": True,
+        "version": 1,
+        "online": True,
+        "mqttConnected": False,
+        "port": 5540,
+        "zones": [{"id": 1, "name": "Flur"}],
+        "commissioned": False,
         "fabrics": [{"index": 1, "label": "l", "vendorId": 5, "vendorName": None}],
         "window": {"open": True, "kind": "initial", "expiresAt": None},
         "pairing": {"qrPairingCode": "MT:ABC", "manualPairingCode": "12345678901"},
@@ -181,7 +215,11 @@ def reply(r):
         target = status
         for _ in range(2):
             nested = [v for v in target.values() if isinstance(v, dict)]
-            nested += [v[0] for v in target.values() if isinstance(v, list) and v and isinstance(v[0], dict)]
+            nested += [
+                v[0]
+                for v in target.values()
+                if isinstance(v, list) and v and isinstance(v[0], dict)
+            ]
             if nested and r.random() < 0.45:
                 target = r.choice(nested)
         if not target:
@@ -201,22 +239,44 @@ def reply(r):
             return line, {"error": "failed_code"}
         return line, {"error": failure.error}
     return line, {
-        "online": s.online, "mqtt_connected": s.mqtt_connected, "port": s.port,
-        "zones": [dict(z) if isinstance(z, dict) else z.model_dump() for z in s.zones], "commissioned": s.commissioned,
-        "fabrics": [f.model_dump() for f in s.fabrics], "window": s.window.model_dump(),
+        "online": s.online,
+        "mqtt_connected": s.mqtt_connected,
+        "port": s.port,
+        "zones": [dict(z) if isinstance(z, dict) else z.model_dump() for z in s.zones],
+        "commissioned": s.commissioned,
+        "fabrics": [f.model_dump() for f in s.fabrics],
+        "window": s.window.model_dump(),
         "pairing": None if s.pairing is None else [s.pairing.qr, s.pairing.manual],
         "entities": None if s.entities is None else [e.model_dump() for e in s.entities],
     }
 
 
 def redact(r):
-    pieces = ["MT:", "mt:", "Mt:", "1234", "567", "8901", "-", " ", "1234567", "9", "a", "\n", ":", "ü", "٣"]
+    pieces = [
+        "MT:",
+        "mt:",
+        "Mt:",
+        "1234",
+        "567",
+        "8901",
+        "-",
+        " ",
+        "1234567",
+        "9",
+        "a",
+        "\n",
+        ":",
+        "ü",
+        "٣",
+    ]
     text = "".join(r.choice(pieces) for _ in range(r.randint(0, 14)))
     return text, matter_bridge._redact_pairing(text)
 
 
 def port(r):
-    text = r.choice(["", "0", "1", "5540", "65535", "65536", "000005540", "123456", "-1", " 1", "x", "0000"])
+    text = r.choice(
+        ["", "0", "1", "5540", "65535", "65536", "000005540", "123456", "-1", " 1", "x", "0000"]
+    )
     os.environ["MATTER_BRIDGE_MATTER_PORT"] = text
     return text, matter_bridge._port_from_env()
 
@@ -237,8 +297,11 @@ def main():
             given, expected = generator(r)
             cases.append({"kind": generator.__name__, "input": given, "expected": expected})
     with open(args.out, "w", encoding="utf-8") as out:
-        out.write("[\n" + ",\n".join(json.dumps(c, ensure_ascii=True, separators=(",", ":"))
-                                      for c in cases) + "\n]\n")
+        out.write(
+            "[\n"
+            + ",\n".join(json.dumps(c, ensure_ascii=True, separators=(",", ":")) for c in cases)
+            + "\n]\n"
+        )
     print(len(cases), "cases")
 
 

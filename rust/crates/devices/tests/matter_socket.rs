@@ -3,8 +3,11 @@
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
+
+use socket2::{Domain, SockAddr, Socket, Type};
 
 use thermoctl_devices::matter::{BridgeError, command, start_error};
 
@@ -80,6 +83,37 @@ fn a_silent_bridge_is_a_timeout_and_a_missing_one_unreachable() {
     assert_eq!(ask(&path), Err(BridgeError::Timeout));
     server.join().unwrap();
     assert_eq!(ask(&directory("absent")), Err(BridgeError::Unreachable));
+}
+
+/// A bridge that hangs: it listens, never accepts, and its queue of waiting callers is full.
+/// Linux lets a further caller wait for a place; macOS refuses it at once.
+#[test]
+fn a_hanging_socket_does_not_hold_the_caller() {
+    let path = directory("full");
+    let address = SockAddr::unix(path.join("control.sock")).unwrap();
+    let listener = Socket::new(Domain::UNIX, Type::STREAM, None).unwrap();
+    listener.bind(&address).unwrap();
+    listener.listen(0).unwrap();
+    let mut waiting = Vec::new();
+    for _ in 0..1024 {
+        let caller = Socket::new(Domain::UNIX, Type::STREAM, None).unwrap();
+        caller.set_nonblocking(true).unwrap();
+        if caller.connect(&address).is_err() {
+            break;
+        }
+        waiting.push(caller);
+    }
+    assert!(waiting.len() < 1024, "the queue never filled");
+    let (done, answer) = mpsc::channel();
+    let asked = path.clone();
+    thread::spawn(move || {
+        let _ = done.send(ask(&asked));
+    });
+    let answer = answer.recv_timeout(Duration::from_secs(3));
+    assert_eq!(
+        answer.expect("connect hangs"),
+        Err(BridgeError::Unreachable)
+    );
 }
 
 #[test]

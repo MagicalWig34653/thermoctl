@@ -19,6 +19,10 @@ pub struct MariaDb {
     pub ssl_ca: Option<PathBuf>,
     pub ssl_cert: Option<PathBuf>,
     pub ssl_key: Option<PathBuf>,
+    /// Seconds.
+    pub connect_timeout: Option<u32>,
+    pub ssl_verify_cert: Option<bool>,
+    pub ssl_verify_identity: Option<bool>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -61,6 +65,31 @@ fn decode(text: &str) -> Result<String> {
         .decode_utf8()
         .map(|decoded| decoded.into_owned())
         .map_err(|_| Error::Url("percent encoding is not UTF-8"))
+}
+
+/// `connect_timeout` in the range PyMySQL takes.
+fn seconds(value: &str) -> Result<u32> {
+    value
+        .parse()
+        .ok()
+        .filter(|seconds| (1..=31_536_000).contains(seconds))
+        .ok_or(Error::Url(
+            "connect_timeout is not a whole number of seconds from 1 to 31536000",
+        ))
+}
+
+/// A yes-or-no option. Anything PyMySQL would read in a surprising way is refused.
+fn switch(value: &str, also_yes: &str, also_no: &str) -> Result<bool> {
+    let value = value.to_ascii_lowercase();
+    match value.as_str() {
+        "true" | "1" | "yes" => Ok(true),
+        "false" | "0" | "no" => Ok(false),
+        other if other == also_yes => Ok(true),
+        other if other == also_no => Ok(false),
+        _ => Err(Error::Url(
+            "ssl_verify_cert or ssl_verify_identity is neither true nor false",
+        )),
+    }
 }
 
 /// SQLAlchemy's pattern `(user(:password)?@)?` with `user` = `[^:/]*` and `password` = `[^@]*`.
@@ -137,6 +166,9 @@ impl DatabaseUrl {
             ssl_ca: None,
             ssl_cert: None,
             ssl_key: None,
+            connect_timeout: None,
+            ssl_verify_cert: None,
+            ssl_verify_identity: None,
         };
         for pair in query.split('&') {
             let Some((key, value)) = pair.split_once('=') else {
@@ -152,6 +184,19 @@ impl DatabaseUrl {
                 "ssl_ca" => server.ssl_ca = Some(value.into()),
                 "ssl_cert" => server.ssl_cert = Some(value.into()),
                 "ssl_key" => server.ssl_key = Some(value.into()),
+                "connect_timeout" => server.connect_timeout = Some(seconds(&value)?),
+                "ssl_verify_cert" => {
+                    server.ssl_verify_cert = Some(switch(&value, "required", "none")?);
+                }
+                "ssl_verify_identity" => {
+                    server.ssl_verify_identity = Some(switch(&value, "true", "false")?);
+                }
+                "read_timeout" | "write_timeout" => {
+                    return Err(Error::Url(
+                        "read_timeout and write_timeout are not supported: \
+                         a waiting statement cannot be given up here",
+                    ));
+                }
                 _ => return Err(Error::Url("unsupported MariaDB connection option")),
             }
         }

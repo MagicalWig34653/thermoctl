@@ -276,6 +276,17 @@ pub async fn write_setpoint(
     {
         return Ok(());
     }
+    insert_setpoint(tx, zone_id, mode_id, temperature).await
+}
+
+/// The second half of [`write_setpoint`], after an update that found no row.
+async fn insert_setpoint(
+    tx: &mut Tx<'_>,
+    zone_id: i64,
+    mode_id: i64,
+    temperature: Decimal,
+) -> Result<()> {
+    let changes = [("temperature_c", temperature.into())];
     let mut savepoint = tx.savepoint().await?;
     let row = ZoneSetpoint::new(zone_id, mode_id, temperature);
     match savepoint.insert(&row).await {
@@ -334,4 +345,98 @@ pub async fn take_manual_request(tx: &mut Tx<'_>, zone_id: i64) -> Result<Option
         tx.delete(row).await?;
     }
     Ok(waiting.into_iter().next_back())
+}
+
+/// How the database compares a user name: equal for all spellings that find the same `user` row.
+/// Reads no row of any table, so it does not tell whether the name exists.
+///
+/// `None` on SQLite, which compares bytes, and if the collation cannot be read.
+pub async fn username_weight(tx: &mut Tx<'_>, username: &str) -> Result<Option<String>> {
+    if tx.is_sqlite() {
+        return Ok(None);
+    }
+    let sql = "SELECT CAST(`character_set_name` AS CHAR), CAST(`collation_name` AS CHAR) \
+               FROM information_schema.columns WHERE `table_schema` = DATABASE() \
+               AND `table_name` = 'user' AND `column_name` = 'username'";
+    let kinds = [
+        ("character_set_name", Sql::Varchar(64)),
+        ("collation_name", Sql::Varchar(64)),
+    ];
+    let rows = tx
+        .fetch("information_schema", sql.to_owned(), &[], &kinds)
+        .await?;
+    let plain = |name: &str| {
+        !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    };
+    let (charset, collation) = match rows.first().map(Vec::as_slice) {
+        Some([Value::Text(charset), Value::Text(collation)])
+            if plain(charset) && plain(collation) =>
+        {
+            (charset, collation)
+        }
+        _ => return Ok(None),
+    };
+    // Padded by the database, because in some collations blanks weigh in the middle.
+    let sql = format!(
+        "SELECT HEX(WEIGHT_STRING(CONVERT(? USING {charset}) COLLATE {collation} AS CHAR(512)))"
+    );
+    let kinds = [("weight", Sql::Text)];
+    let rows = tx.fetch("weight", sql, &[username.into()], &kinds).await?;
+    match rows
+        .into_iter()
+        .next()
+        .and_then(|row| row.into_iter().next())
+    {
+        Some(Value::Text(weight)) => Ok(Some(weight)),
+        _ => Ok(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::conn::Db;
+
+    async fn memory(table: &str) -> Db {
+        let db = Db::unchecked_sqlite(None).await;
+        let mut tx = db.begin().await.expect("begin");
+        tx.execute(table.to_owned(), &[]).await.expect("table");
+        tx.commit().await.expect("commit");
+        db
+    }
+
+    #[tokio::test]
+    async fn the_loser_of_the_first_save_conflicts() {
+        let db = memory(
+            "CREATE TABLE dashboard_layout (user_id INTEGER PRIMARY KEY, version INTEGER, \
+             customized BOOLEAN, updated_at DATETIME)",
+        )
+        .await;
+        let mut tx = db.begin().await.expect("begin");
+        let head = DashboardLayout::new(1, 1, true);
+        insert_head(&mut tx, &head).await.expect("first");
+        assert_eq!(insert_head(&mut tx, &head).await, Err(Error::Conflict));
+        tx.commit().await.expect("the transaction still works");
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn a_lost_insert_is_followed_by_the_update() {
+        let db = memory(
+            "CREATE TABLE zone_setpoint (zone_id INTEGER, setpoint_mode_id INTEGER, \
+             temperature_c NUMERIC, PRIMARY KEY (zone_id, setpoint_mode_id))",
+        )
+        .await;
+        let mut tx = db.begin().await.expect("begin");
+        // The row another writer made between the first update and the insert.
+        tx.insert(&ZoneSetpoint::new(1, 1, Decimal::new(200, -1)))
+            .await
+            .expect("theirs");
+        let ours = Decimal::new(215, -1);
+        insert_setpoint(&mut tx, 1, 1, ours).await.expect("saved");
+        let row = tx.first(setpoint(1, 1)).await.expect("read").expect("row");
+        assert_eq!(row.temperature_c, ours);
+        tx.commit().await.expect("commit");
+        db.close().await;
+    }
 }

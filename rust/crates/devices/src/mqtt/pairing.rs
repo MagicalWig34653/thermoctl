@@ -10,6 +10,7 @@ use tokio::time::timeout;
 use super::client::ClientConfig;
 use super::packet::{self, AckKind, Packet};
 use super::permit_join_payload;
+use crate::meross::random_text;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -30,8 +31,9 @@ impl fmt::Display for PairingError {
 
 impl std::error::Error for PairingError {}
 
-/// On its own short connection to the primary broker. `transaction` marks our answer; the
-/// caller makes it unique.
+/// On its own short connection to the primary broker, under a random client id: the id of the
+/// main client would throw that one off. `transaction` marks our answer; the caller makes it
+/// unique.
 pub async fn permit_join(
     config: &ClientConfig,
     seconds: u32,
@@ -51,9 +53,15 @@ async fn exchange(
     let broken = |_| PairingError::Unconfirmed;
     let base = config.base.trim_matches('/');
     let response = format!("{base}/bridge/response/permit_join");
-    let (mut reader, mut write) = super::client::open(config, TIMEOUT * 6)
-        .await
-        .map_err(lost)?;
+    let own = ClientConfig {
+        client_id: format!("tc{}", random_text(b"0123456789abcdef", 20)),
+        ..config.clone()
+    };
+    let super::client::Connection {
+        mut reader,
+        mut write,
+        ..
+    } = super::client::open(&own, TIMEOUT * 6).await.map_err(lost)?;
     let subscribe = packet::subscribe(1, &response, 1).map_err(broken)?;
     write.write_all(&subscribe).await.map_err(lost)?;
     let request = packet::publish(
