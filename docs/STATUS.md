@@ -19,6 +19,10 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Sitzungen, API- und Kiosk-Token, OAuth, Passkeys und Ersteinrichtung wie Python und schreibt dieselben
   Protokolleinträge; im Wechsel mit der echten Anwendung auf SQLite und MariaDB geprüft. Ohne HTTP-Server, noch
   nirgends im Betrieb; Python bleibt zuständig.
+- **Rust-Port REST und MCP (Stufe 3, Teil 4):** `rust/crates/api` beantwortet die REST-Wege und 14 lesende
+  MCP-Werkzeuge (nur stdio) wie Python, verglichen auf SQLite. Offen: die übrigen MCP-Werkzeuge, MCP über HTTP mit
+  OAuth, der MariaDB-Vergleich, der volle Vergleichslauf und absichtlich eingebaute Fehler. In keinen Prozess
+  eingebaut; Python bleibt zuständig.
 - **Freigabe 0.38.1 ist unvollständig:** Tag und GitHub-Release stehen, aber `docker.yml` hat den Bau angehalten
   (`__version__` noch 0.38.0, keine eigene Migration). Es gibt kein Abbild `0.38.1`; die CI vergleicht deshalb gegen
   0.38.0. Offen: Freigabe nachholen oder zurücknehmen (Projektinhaber).

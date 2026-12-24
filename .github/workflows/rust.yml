@@ -101,3 +101,9 @@ jobs:
           run pure differential
           run publishing publishing_differential
           run meross meross_differential
+      - name: Compare REST and MCP with Python
+        run: |
+          (cd rust && cargo build --locked -p thermoctl-api --example serve --example mcp)
+          compare=rust/crates/api/tests/compare
+          timeout 600 python $compare/run.py --serve rust/target/debug/examples/serve --quick
+          timeout 300 python $compare/mcp.py --mcp rust/target/debug/examples/mcp --quick

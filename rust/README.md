@@ -103,3 +103,21 @@ DEVICES_CASES=/tmp/pure.json cargo test -p thermoctl-devices --test differential
 DEVICES_CASES=/tmp/publishing.json cargo test -p thermoctl-devices --test publishing_differential -- --include-ignored
 DEVICES_CASES=/tmp/meross.json cargo test -p thermoctl-devices --test meross_differential -- --include-ignored
 ```
+
+## REST interface and MCP server
+
+`thermoctl-domain` holds the operations, `thermoctl-api` the two adapters: `rest_router` returns the REST service,
+`mcp::Mcp` answers MCP messages (stdio only, reading tools only). Neither is built into a process yet; Python serves
+both. The MCP server is own code rather than `rmcp`, because the recorded tool document and pydantic's argument errors
+have to be reproduced exactly.
+
+Comparison with Python on copies of one database, in the environment with the `dev` extra, from the repository root.
+CI runs both with `--quick`; after a change run them without:
+
+```
+(cd rust && cargo build -p thermoctl-api --example serve --example mcp)
+python rust/crates/api/tests/compare/run.py --serve rust/target/debug/examples/serve
+python rust/crates/api/tests/compare/mcp.py --mcp rust/target/debug/examples/mcp
+```
+
+`--mariadb URL` runs either against MariaDB.
