@@ -4,6 +4,7 @@ Audit tooling only (card 17020DE0), never merged into the product. Writes PNGs, 
 sheets and `metrics.json` (measured in the rendered page) into the output directory.
 """
 
+# ruff: noqa: E501 -- audit script, long inline selectors and page script
 from __future__ import annotations
 
 import json
@@ -118,7 +119,7 @@ def settle(page) -> None:
             "!document.querySelector('.animate-pulse,[data-loading],[aria-busy=\"true\"]')",
             timeout=5000,
         )
-    except Exception:  # noqa: BLE001 -- a page that never settles is itself evidence
+    except Exception:  # noqa: BLE001, S110 -- a page that never settles is itself evidence
         pass
     page.wait_for_timeout(250)
 

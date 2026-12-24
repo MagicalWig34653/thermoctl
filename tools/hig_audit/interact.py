@@ -3,6 +3,7 @@
 Audit tooling only (card 17020DE0), never merged into the product.
 """
 
+# ruff: noqa: E501 -- audit script, long inline selectors and page script
 from __future__ import annotations
 
 import json
