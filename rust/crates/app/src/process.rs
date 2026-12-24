@@ -69,6 +69,19 @@ pub fn apply_column_rounding(db: &Db) {
     thermoctl_control::storage::use_exact_columns(!db.is_sqlite());
 }
 
+/// `armed_at_startup` is the publisher's half of the first bolt (Meross sockets).
+fn publish_config(config: &Config, armed_at_startup: bool) -> publish::Config {
+    let external = config.external.as_ref();
+    publish::Config {
+        prefix: config.mqtt_prefix.clone(),
+        zigbee_base: external
+            .map_or(&config.mqtt_base_topic, |e| &e.base_topic)
+            .clone(),
+        external_device_prefix: external.map(|e| e.device_prefix()),
+        armed_at_startup,
+    }
+}
+
 struct Context {
     db: Db,
     config: Config,
@@ -86,15 +99,7 @@ struct Context {
 
 impl Context {
     fn publish_config(&self) -> publish::Config {
-        let external = self.config.external.as_ref();
-        publish::Config {
-            prefix: self.config.mqtt_prefix.clone(),
-            zigbee_base: external
-                .map_or(&self.config.mqtt_base_topic, |e| &e.base_topic)
-                .clone(),
-            external_device_prefix: external.map(|e| e.device_prefix()),
-            armed_at_startup: self.armed_at_startup,
-        }
+        publish_config(&self.config, self.armed_at_startup)
     }
 
     fn links(&self) -> Links {
@@ -312,6 +317,15 @@ struct Schedule {
     forecast: ForecastCache,
 }
 
+const DEFAULT_PAUSE: Duration = Duration::from_secs(60);
+
+fn pause_after(read: &Result<i64>, before: Duration) -> Duration {
+    match read {
+        Ok(seconds) => Duration::from_secs(u64::try_from(*seconds).unwrap_or(1).max(1)),
+        Err(_) => before,
+    }
+}
+
 /// One cycle of the leading instance.
 async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestamp) -> Result<bool> {
     let db = &context.db;
@@ -482,16 +496,12 @@ async fn control_loop(context: Rc<Context>, mut stop: watch::Receiver<bool>) {
             &error,
         ),
     }
+    // While the database is away the last interval read still applies: a default here would
+    // delay the recovery of an installation with a shorter one.
+    let mut pause = DEFAULT_PAUSE;
     while !*stop.borrow() {
         let interval = interval_of(&context.db).await;
-        let pause = Duration::from_secs(
-            interval
-                .as_ref()
-                .ok()
-                .and_then(|seconds| u64::try_from(*seconds).ok())
-                .unwrap_or(60)
-                .max(1),
-        );
+        pause = pause_after(&interval, pause);
         tokio::select! {
             () = tokio::time::sleep(pause) => {}
             _ = stop.changed() => break,
@@ -705,9 +715,13 @@ async fn command(context: &Context, message: &Message, now: Timestamp) -> Result
     Ok(())
 }
 
-fn client_config(context: &Context, external: bool) -> Option<ClientConfig> {
-    let config = &context.config;
-    let health = context.health.is_some();
+/// `switching_allowed` is the broker client's half of the first bolt.
+fn client_config(
+    config: &Config,
+    health: bool,
+    armed_at_startup: bool,
+    external: bool,
+) -> Option<ClientConfig> {
     let local_zigbee = config.external.is_none();
     if external {
         let e = config.external.as_ref()?;
@@ -739,7 +753,7 @@ fn client_config(context: &Context, external: bool) -> Option<ClientConfig> {
             has_external: false,
             extra_subscriptions: Vec::new(),
             check_coordinator: health,
-            switching_allowed: context.armed_at_startup,
+            switching_allowed: armed_at_startup,
         })
     } else {
         if !config.mqtt_enabled {
@@ -759,7 +773,7 @@ fn client_config(context: &Context, external: bool) -> Option<ClientConfig> {
             has_external: !local_zigbee,
             extra_subscriptions: command_subscriptions(&config.mqtt_prefix).to_vec(),
             check_coordinator: health && local_zigbee && config.gateway_health_require_local_zigbee,
-            switching_allowed: context.armed_at_startup,
+            switching_allowed: armed_at_startup,
         })
     }
 }
@@ -973,7 +987,12 @@ async fn serve(db: Db, config: Config) {
 
     let mut tasks = JoinSet::new();
     for is_external in [false, true] {
-        if let Some(client) = client_config(&context, is_external) {
+        if let Some(client) = client_config(
+            &context.config,
+            context.health.is_some(),
+            context.armed_at_startup,
+            is_external,
+        ) {
             let context = context.clone();
             let name = if is_external { "mqtt_external" } else { "mqtt" };
             tasks.spawn_local(async move {
@@ -1077,4 +1096,53 @@ pub async fn run(db: Db, config: Config, shadow_run: bool) {
             }
         })
         .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(external: bool) -> Config {
+        let mut vars = vec![
+            ("THERMOCTL_DATABASE_URL", "sqlite://"),
+            (
+                "THERMOCTL_SECRET_KEY",
+                "0123456789012345678901234567890123456789",
+            ),
+            ("THERMOCTL_MQTT_ENABLED", "true"),
+            ("THERMOCTL_MQTT_HOST", "127.0.0.1"),
+        ];
+        if external {
+            vars.push(("THERMOCTL_Z2M_EXTERNAL_HOST", "127.0.0.1"));
+            vars.push(("THERMOCTL_Z2M_EXTERNAL_DEVICES", r#"["relay"]"#));
+            vars.push(("THERMOCTL_Z2M_EXTERNAL_USERNAME", "u"));
+        }
+        let vars = vars
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()));
+        Config::from_vars(vars, None).expect("configuration")
+    }
+
+    #[test]
+    fn both_halves_of_the_first_bolt_follow_the_state_at_start() {
+        for armed in [false, true] {
+            for external in [false, true] {
+                let config = config(external);
+                assert_eq!(publish_config(&config, armed).armed_at_startup, armed);
+                let client = |which| client_config(&config, false, armed, which);
+                assert_eq!(client(false).expect("primary").switching_allowed, armed);
+                if external {
+                    assert_eq!(client(true).expect("external").switching_allowed, armed);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_failed_read_keeps_the_last_interval() {
+        let second = Duration::from_secs(1);
+        assert_eq!(pause_after(&Ok(30), second), Duration::from_secs(30));
+        assert_eq!(pause_after(&Err(AppError::data("away")), second), second);
+        assert_eq!(pause_after(&Ok(0), DEFAULT_PAUSE), second);
+    }
 }
