@@ -11,6 +11,7 @@ through a relay of this program, which can be cut or slowed down.
 # ruff: noqa: S603, S104, S608
 
 import argparse
+import hashlib
 import json
 import os
 import signal
@@ -20,7 +21,7 @@ import sys
 import tempfile
 import threading
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -246,6 +247,30 @@ def install(engine, armed):
         now = datetime.now(UTC).replace(tzinfo=None)
         session.add(Measurement(device_id=ids["sensor"], capability_id=capability["temperature"],
                                 value_numeric=Decimal("17.0"), measured_at=now, received_at=now))
+
+
+def external_only(engine, port):
+    """The installed room behind an external Zigbee2MQTT on `port`, with its sensor long gone."""
+    identity = f"127.0.0.1\0{port}\0zigbee2mqtt"
+    prefix = f"z2m-external/{hashlib.sha256(identity.encode()).hexdigest()}/"
+    past = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S.%f")
+    with engine.begin() as connection:
+        for name in ("sensor", "relay"):
+            address = prefix + hashlib.sha256(name.encode()).hexdigest()
+            connection.exec_driver_sql(
+                f"UPDATE device SET external_id='{address}', is_external_zigbee=1 "
+                f"WHERE external_id='{name}'")
+        connection.exec_driver_sql(
+            f"UPDATE measurement SET measured_at='{past}', received_at='{past}'")
+        connection.exec_driver_sql("UPDATE zone SET sensor_failure_enabled=1")
+        connection.exec_driver_sql("UPDATE setting SET default_sensor_timeout_seconds=60")
+    return {
+        "THERMOCTL_MQTT_ENABLED": "false", "THERMOCTL_Z2M_EXTERNAL_HOST": "127.0.0.1",
+        "THERMOCTL_Z2M_EXTERNAL_PORT": str(port), "THERMOCTL_Z2M_EXTERNAL_USERNAME": "u",
+        "THERMOCTL_Z2M_EXTERNAL_CLIENT_ID": "a",
+        "THERMOCTL_Z2M_EXTERNAL_DEVICES": '["sensor", "relay"]',
+        "THERMOCTL_Z2M_EXTERNAL_ALLOW_SWITCHING": "true",
+    }
 
 
 def arm(engine, armed):
@@ -634,6 +659,31 @@ def main():
         broker.inject("a", response, json.dumps(answer))
         until(coordinator, 5, "confirmed by the answer")
 
+    def emergency_on_external_zigbee_only():
+        install(engine, True)
+        broker = Broker()
+        settings = external_only(engine, broker.port)
+        # One cycle only, so that nothing a later cycle writes hides what the first one lost.
+        with engine.begin() as connection:
+            connection.exec_driver_sql("UPDATE setting SET shadow_interval_seconds=8")
+        process = Process(arguments.rust, process_url, broker, "a", settings=settings)
+        running.append(process)
+        until(lambda: broker.moving(), 30, "emergency operation switches the relay")
+        time.sleep(1)
+        check(len(broker.moving()) == 1, f"more than one command: {broker.moving()}")
+        stage = scalar(engine, "SELECT stage FROM zone_sensor_failure_state")
+        check(stage == "notbetrieb", f"stage {stage}")
+        # Written after the command left: only the commit that ends the publication keeps it.
+        kept = scalar(engine, "SELECT COUNT(*) FROM device_command")
+        check(kept == 1, f"{kept} commands on record")
+        phase = scalar(engine, "SELECT phase FROM actuator_emergency_state")
+        check(phase is not None, "the phase that began is not stored")
+
+    def no_broker_at_all():
+        # Without a broker connection the last commit of the cycle carries everything.
+        broker, process = start(settings={"THERMOCTL_MQTT_ENABLED": "false"})
+        until(lambda: decisions(engine) >= 1, 10, "the cycle is stored")
+
     def orderly_shutdown():
         broker, process = start()
         until(lambda: broker.moving(), 10, "switching")
@@ -723,7 +773,7 @@ def main():
                  command_as_standby, command_while_disarmed, report_while_disarmed,
                  coordinator_answer, orderly_shutdown, takeover_after_kill, broker_outage,
                  database_outage,
-                 slow_database]
+                 slow_database, emergency_on_external_zigbee_only, no_broker_at_all]
     failures = 0
     for scenario in scenarios:
         if arguments.only and scenario.__name__ not in arguments.only.split(","):
