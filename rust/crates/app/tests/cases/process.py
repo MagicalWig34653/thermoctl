@@ -415,7 +415,6 @@ def main():
         check(any(f'"exact_columns": {exact}' in line.replace('":', '": ').replace("  ", " ")
                   for line in process.lines()), f"rounding mode at start: {process.lines()[:3]}")
         until(lambda: health(process.health_port)["status"] == "healthy", 15, "healthy")
-        return broker, process
 
     def disarmed_at_start_then_armed():
         broker, process = start(armed=False)
