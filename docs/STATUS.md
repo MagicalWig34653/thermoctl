@@ -19,7 +19,8 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
   auf einer Datenbank; Python bleibt im Betrieb. Wie Python beendet es sich mit Fehler, wenn es beim
   Start die Einstellungen nicht lesen kann, und beansprucht die aktive Rolle nur, wenn es etwas zu regeln gibt. Einen Befehl, der mit einer
   gleichzeitigen Änderung kollidiert, wiederholt es wie Python einmal. Ein geändertes Meross-Konto gleicht
-  es wie Python sofort ab.
+  es wie Python sofort ab. Seine Protokollmeldungen und Feldnamen sind
+  englisch; wer nach den deutschen Meldungen des Python-Dienstes sucht, findet sie dort nicht.
   Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
   SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic.

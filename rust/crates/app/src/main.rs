@@ -39,7 +39,7 @@ async fn main() -> ExitCode {
             Some("the schema was not created by Alembic, its version cannot be compared".to_owned())
         }
         SchemaState::RolledBack { database } => Some(format!(
-            "N−1 rollback: code for schema {HEAD} runs on database schema {database}"
+            "N-1 rollback: code for schema {HEAD} runs on database schema {database}"
         )),
     };
     if let Some(warning) = unexpected {

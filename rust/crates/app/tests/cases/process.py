@@ -404,7 +404,7 @@ def main():
         until(lambda: broker.moving(), 10, "armed, leading: the relay is switched")
         check('"ON"' in broker.moving()[0][3], broker.moving()[0][3])
         exact = "true" if arguments.url else "false"
-        check(any(f'"exakte_spalten": {exact}' in line.replace('":', '": ').replace("  ", " ")
+        check(any(f'"exact_columns": {exact}' in line.replace('":', '": ').replace("  ", " ")
                   for line in process.lines()), f"rounding mode at start: {process.lines()[:3]}")
         until(lambda: health(process.health_port)["status"] == "healthy", 15, "healthy")
         return broker, process
@@ -461,7 +461,7 @@ def main():
         install(engine, True)
         before = cycle.dump(engine)
         broker, process = start("a", "--shadow", fresh=False)
-        until(lambda: any("Zyklus gerechnet" in line for line in process.lines()), 10, "a cycle")
+        until(lambda: any("cycle computed" in line for line in process.lines()), 10, "a cycle")
         check(not broker.connects, "--shadow opened a broker connection")
         check(cycle.difference(before, cycle.dump(engine)) is None, "--shadow wrote")
 

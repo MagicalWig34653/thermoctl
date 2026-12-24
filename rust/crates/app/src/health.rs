@@ -184,13 +184,10 @@ impl Health {
         let intact = result == ["ok"];
         self.with(|seen| seen.integrity = intact);
         if intact {
-            log::write(Level::Info, LOGGER, "SQLite-quick_check ohne Befund", &[]);
+            log::write(Level::Info, LOGGER, "SQLite quick_check found nothing", &[]);
         } else {
             let found: Vec<&str> = result.iter().take(5).map(String::as_str).collect();
-            let message = format!(
-                "SQLite-quick_check meldet eine Beschädigung: {}",
-                found.join("; ")
-            );
+            let message = format!("SQLite quick_check reports damage: {}", found.join("; "));
             log::write(Level::Error, LOGGER, &message, &[]);
         }
         std::future::pending::<()>().await;
@@ -218,8 +215,7 @@ impl Health {
         let listener = match TcpListener::bind(("127.0.0.1", port)).await {
             Ok(listener) => listener,
             Err(error) => {
-                let message =
-                    format!("Lokaler Prüfanschluss auf Port {port} konnte nicht geöffnet werden");
+                let message = format!("cannot open the local health port {port}");
                 log::write(
                     Level::Error,
                     LOGGER,

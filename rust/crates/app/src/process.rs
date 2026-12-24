@@ -222,13 +222,13 @@ async fn refresh_meross(context: Rc<Context>, now: Timestamp) {
         log::write(
             Level::Info,
             "thermoctl.services.meross_discovery",
-            "Meross-Geräte abgeglichen",
-            &[("gefunden", json!(found.len())), ("neu", json!(new))],
+            "Meross devices reconciled",
+            &[("found", json!(found.len())), ("new", json!(new))],
         );
         Ok::<_, AppError>(())
     };
     if let Err(error) = run.await {
-        failed(LOGGER, "Meross-Abgleich fehlgeschlagen", &error);
+        failed(LOGGER, "Meross reconciliation failed", &error);
     }
 }
 
@@ -278,16 +278,12 @@ async fn deliver_emergency(context: Rc<Context>, dispatch: notices::Dispatch, se
         in_flight: &context.in_flight,
         episode: dispatch.episode_id,
     };
-    let key = [("schluessel", json!(dispatch.notice.key))];
+    let key = [("key", json!(dispatch.notice.key))];
     let delivered = if send {
         webhook::deliver(&context.db, &context.config, &dispatch.notice.devices())
             .await
             .unwrap_or_else(|error| {
-                failed(
-                    LOOP,
-                    "Notbetrieb-Meldung konnte nicht versendet werden",
-                    &error,
-                );
+                failed(LOOP, "cannot send the emergency operation notice", &error);
                 false
             })
     } else {
@@ -297,7 +293,7 @@ async fn deliver_emergency(context: Rc<Context>, dispatch: notices::Dispatch, se
         log::write(
             Level::Warning,
             LOOP,
-            "Notbetrieb-Meldung nicht zugestellt -- ein weiterer Versuch folgt",
+            "emergency operation notice not delivered -- one more attempt follows",
             &key,
         );
     } else {
@@ -305,8 +301,8 @@ async fn deliver_emergency(context: Rc<Context>, dispatch: notices::Dispatch, se
             log::write(
                 Level::Error,
                 LOOP,
-                "Notbetrieb-Meldung auch beim zweiten Versuch nicht zugestellt -- es folgt kein \
-                 weiterer",
+                "emergency operation notice not delivered on the second attempt either -- no \
+                 further one follows",
                 &key,
             );
         }
@@ -315,8 +311,8 @@ async fn deliver_emergency(context: Rc<Context>, dispatch: notices::Dispatch, se
         {
             failed(
                 LOOP,
-                "Notbetrieb-Episode konnte nach dem Versand nicht weitergeschaltet werden -- der \
-                 nächste Zyklus wiederholt die Meldung einmal",
+                "cannot advance the emergency operation episode after sending -- the next cycle \
+                 repeats the notice once",
                 &error,
             );
         }
@@ -454,11 +450,11 @@ async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestam
             log::write(
                 Level::Warning,
                 "thermoctl.services.publishing",
-                "Unsicherer Schreibkanal wird nicht gesendet",
+                "unsafe write channel is not sent",
                 &[
-                    ("geraet", json!(device)),
-                    ("eigenschaft", json!(property)),
-                    ("grund", json!(reason)),
+                    ("device", json!(device)),
+                    ("property", json!(property)),
+                    ("reason", json!(reason)),
                 ],
             );
         }
@@ -504,7 +500,7 @@ async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestam
             let devices = notice.devices();
             tokio::task::spawn_local(async move {
                 if let Err(error) = webhook::deliver(&context.db, &context.config, &devices).await {
-                    failed(LOOP, "Störungsmeldung nicht verbucht", &error);
+                    failed(LOOP, "fault notice not recorded", &error);
                 }
             });
         }
@@ -521,7 +517,7 @@ async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestam
                 if let Err(error) =
                     publish::send_zone_notice(&mut links, &notice, prefix, window).await
                 {
-                    failed(LOOP, "Zonenmeldung nicht gesendet", &error.0);
+                    failed(LOOP, "zone notice not sent", &error.0);
                 }
             });
         }
@@ -531,11 +527,11 @@ async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestam
 
 fn leadership_changed(holder: &str, leads: bool) {
     let message = if leads {
-        "Verbund: aktive Rolle übernommen"
+        "cluster: took over the active role"
     } else {
-        "Verbund: aktive Rolle verloren -- jetzt in Bereitschaft"
+        "cluster: lost the active role -- now on standby"
     };
-    log::write(Level::Info, LOOP, message, &[("instanz", json!(holder))]);
+    log::write(Level::Info, LOOP, message, &[("instance", json!(holder))]);
 }
 
 /// Waits one interval, then one pass, until asked to stop. No error ends it.
@@ -562,8 +558,8 @@ async fn control_loop(context: Rc<Context>, mut stop: watch::Receiver<bool>) {
         Ok(false) => {}
         Err(error) => failed(
             LOOP,
-            "Anspruch auf die aktive Rolle vor dem ersten Schattenzyklus fehlgeschlagen -- \
-             nächster Versuch mit dem ersten Durchlauf",
+            "cannot claim the active role before the first cycle -- the first pass tries \
+             again",
             &error,
         ),
     }
@@ -601,7 +597,7 @@ async fn control_loop(context: Rc<Context>, mut stop: watch::Receiver<bool>) {
                 context.cycle_failed();
                 failed(
                     LOOP,
-                    "Schattenzyklus fehlgeschlagen -- nächster Versuch folgt",
+                    "control cycle failed -- another attempt follows",
                     &error,
                 );
             }
@@ -866,7 +862,7 @@ fn client_config(
             match std::fs::read_to_string(path) {
                 Ok(text) => Some(text.trim_end_matches(['\r', '\n']).to_owned().into_secret()),
                 Err(error) => {
-                    failed(LOGGER, "MQTT-Passwortdatei nicht lesbar", &error);
+                    failed(LOGGER, "cannot read the MQTT password file", &error);
                     None
                 }
             }
@@ -934,13 +930,13 @@ async fn broker(context: Rc<Context>, config: ClientConfig, external: bool) {
                 if let Err(error) = receive(&context, &mut ingest, message, external).await {
                     failed(
                         "thermoctl.integrations.mqtt.client",
-                        "MQTT-Nachricht konnte nicht verarbeitet werden",
+                        "cannot process the MQTT message",
                         &error,
                     );
                 }
             },
             |event| match event {
-                Event::Connected => info("thermoctl.integrations.mqtt.client", "MQTT verbunden"),
+                Event::Connected => info("thermoctl.integrations.mqtt.client", "MQTT connected"),
                 Event::Lost { error, wait, .. } => {
                     if external {
                         context.bridge_reachable.set(None);
@@ -951,10 +947,10 @@ async fn broker(context: Rc<Context>, config: ClientConfig, external: bool) {
                     log::write(
                         Level::Warning,
                         "thermoctl.integrations.mqtt.client",
-                        "MQTT-Verbindung verloren",
+                        "MQTT connection lost",
                         &[
                             ("error", json!(error.to_string())),
-                            ("wartezeit_s", json!(wait.as_secs())),
+                            ("wait_s", json!(wait.as_secs())),
                         ],
                     );
                 }
@@ -986,11 +982,11 @@ where
         log::write(
             Level::Error,
             LOGGER,
-            "Hintergrundaufgabe beendet -- Neustart folgt",
+            "background task ended -- restarting",
             &[
-                ("aufgabe", json!(name)),
-                ("grund", json!(reason)),
-                ("wartezeit_s", json!(delay.as_secs())),
+                ("task", json!(name)),
+                ("reason", json!(reason)),
+                ("wait_s", json!(delay.as_secs())),
             ],
         );
         tokio::time::sleep(delay).await;
@@ -1023,7 +1019,7 @@ async fn shutdown_signal() {
             }
         }
         Err(error) => {
-            failed(LOGGER, "SIGTERM kann nicht abgefangen werden", &error);
+            failed(LOGGER, "cannot catch SIGTERM", &error);
             let _ = interrupt.await;
         }
     }
@@ -1032,10 +1028,7 @@ async fn shutdown_signal() {
 /// Computes every interval what would be decided and throws it away. No broker, no cloud, no
 /// webhook, no claim on the lead and no write: Python stays the only one who does any of that.
 async fn shadow(db: Db, config: Config) {
-    info(
-        LOGGER,
-        "Schattenlauf: es wird nichts gesendet und nichts gespeichert",
-    );
+    info(LOGGER, "shadow run: nothing is sent and nothing is stored");
     let base = config
         .external
         .as_ref()
@@ -1059,11 +1052,11 @@ async fn shadow(db: Db, config: Config) {
                 Ok(Some(failed_zones)) => log::write(
                     Level::Info,
                     LOOP,
-                    "Schattenlauf: Zyklus gerechnet",
-                    &[("fehlgeschlagene_zonen", json!(failed_zones))],
+                    "shadow run: cycle computed",
+                    &[("failed_zones", json!(failed_zones))],
                 ),
-                Ok(None) => info(LOOP, "Schattenlauf: Einrichtung nicht abgeschlossen"),
-                Err(error) => failed(LOOP, "Schattenzyklus fehlgeschlagen", &error),
+                Ok(None) => info(LOOP, "shadow run: setup not finished"),
+                Err(error) => failed(LOOP, "shadow cycle failed", &error),
             }
         }
     };
@@ -1115,10 +1108,10 @@ async fn serve(db: Db, config: Config) -> Result<()> {
         LOGGER,
         "Start",
         &[
-            ("instanz", json!(context.holder)),
-            ("scharf_beim_start", json!(armed_at_startup)),
+            ("instance", json!(context.holder)),
+            ("armed_at_startup", json!(armed_at_startup)),
             (
-                "exakte_spalten",
+                "exact_columns",
                 json!(thermoctl_control::storage::exact_columns()),
             ),
         ],
@@ -1191,7 +1184,7 @@ async fn serve(db: Db, config: Config) -> Result<()> {
                 }
             }
         };
-        supervise("regelschleife", || failure_context.cycle_failed(), task).await;
+        supervise("control_loop", || failure_context.cycle_failed(), task).await;
     };
     if loop_needed {
         control.spawn_local(regulate);
@@ -1204,7 +1197,7 @@ async fn serve(db: Db, config: Config) -> Result<()> {
     }
 
     shutdown_signal().await;
-    info(LOGGER, "Beenden angefordert");
+    info(LOGGER, "shutdown requested");
     let _ = stop.send(true);
     // The loop ends between two cycles; one that hangs is cut off.
     if tokio::time::timeout(SHUTDOWN_GRACE, ended.recv())
@@ -1214,7 +1207,7 @@ async fn serve(db: Db, config: Config) -> Result<()> {
         log::write(
             Level::Warning,
             LOGGER,
-            "Regelschleife nicht rechtzeitig beendet -- Abbruch",
+            "control loop did not end in time -- aborted",
             &[],
         );
     }
@@ -1227,8 +1220,8 @@ async fn serve(db: Db, config: Config) -> Result<()> {
     .await
     {
         Ok(Ok(())) => {}
-        Ok(Err(error)) => failed(LOGGER, "Aktive Rolle nicht freigegeben", &error),
-        Err(error) => failed(LOGGER, "Aktive Rolle nicht freigegeben", &error),
+        Ok(Err(error)) => failed(LOGGER, "active role not released", &error),
+        Err(error) => failed(LOGGER, "active role not released", &error),
     }
     Ok(())
 }
