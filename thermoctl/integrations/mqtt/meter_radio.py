@@ -3,6 +3,11 @@
 The board decrypts the radio telegrams itself; thermoctl only receives. Kind and unit of a
 meter are not part of its value message, only of the Home Assistant announcement, so both
 are read. The German texts of the board are translated here and nowhere else.
+
+After a new connection, and after a meter was renamed, the board repeats its last value,
+however old, as an ordinary message. It announces the meter right before, so the value
+that follows a live announcement is of unknown age. A value that happens to be fresh is
+passed over too; the counter is cumulative and the next one follows.
 """
 
 import json
@@ -79,6 +84,8 @@ class MeterRadio:
 
     def __init__(self) -> None:
         self._kinds: dict[str, tuple[str, str]] = {}
+        # Announced just now: the next value is a repetition.
+        self._repeating: set[str] = set()
 
     def read(
         self, topic: str, payload: bytes, received_at: datetime | None
@@ -90,11 +97,16 @@ class MeterRadio:
             return None
         if match := _ANNOUNCEMENT.fullmatch(topic):
             self._announced(match[1], _object(payload))
+            if received_at is not None and match[1] in self._kinds:
+                self._repeating.add(match[1])
             return None
         match = _VALUES.fullmatch(topic)
         if match is None:
             return None
         number = match[1]
+        if number in self._repeating:
+            self._repeating.discard(number)
+            received_at = None
         if not payload:
             self._kinds.pop(number, None)
             return MeterGone(number)

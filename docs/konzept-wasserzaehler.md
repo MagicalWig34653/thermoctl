@@ -60,7 +60,8 @@ voraussetzen.
 
 **Alter der Werte:** Die Nachricht enthält keine Empfangszeit. Das Board sendet nach jeder neuen MQTT-Verbindung alle
 letzten Werte erneut, auch alte. Eine retained zugestellte Nachricht gilt deshalb nie als frischer Empfang. Bei einer
-erneut gesendeten Nachricht mit unverändertem Stand ist das Alter ohne Änderung am Board nicht erkennbar.
+erneut gesendeten Nachricht mit unverändertem Stand ist das Alter nicht bekannt. Erkennbar ist die Wiederholung an der
+Anmeldung des Zählers, die das Board direkt davor sendet; solche Werte werden nicht gebucht.
 
 Wünsche an das Board, keiner nötig für den Start:
 

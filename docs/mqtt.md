@@ -301,7 +301,10 @@ primären Broker, sobald `THERMOCTL_MQTT_ENABLED` an ist; eine Einstellung dafü
 
 - Angeboten werden nur Kalt- und Warmwasserzähler in m³.
 - Eine **retained zugestellte** Nachricht ist die Kopie des Brokers von früher. Sie zählt nie als frischer Empfang und
-  wird nicht gespeichert; gebucht wird erst die nächste, die das Board live sendet.
+  wird nicht gespeichert.
+- Nach einer neuen Verbindung und nach dem Umbenennen eines Zählers **wiederholt das Board** seinen letzten Stand, egal
+  wie alt, als gewöhnliche Nachricht. Davor meldet es den Zähler neu an. Deshalb zählt auch der Wert direkt nach einer
+  live empfangenen Anmeldung nicht; gebucht wird erst der nächste.
 - Gespeichert wird nur ein übernommener Zähler, und nur von der führenden Instanz (`services/metering.py`). Alle anderen
   stehen bis zum Neustart im Arbeitsspeicher. Zum Übernehmen gibt es noch keine Oberfläche, REST- oder MCP-Funktion.
 - Das Protokoll nennt weder Zählernummer noch Stand.

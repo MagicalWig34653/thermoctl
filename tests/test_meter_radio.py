@@ -72,7 +72,7 @@ def values(
 
 def test_config_and_values_become_a_reading() -> None:
     radio = MeterRadio()
-    assert radio.read(*config("0A1B2C3D"), NOW) is None
+    assert radio.read(*config("0A1B2C3D"), None) is None
 
     reading = radio.read(*values("0A1B2C3D", flow="12.5"), NOW)
 
@@ -124,6 +124,28 @@ def test_only_water_meters_are_offered(kind: str, unit: str) -> None:
     radio.read(*config("0A1B2C3D"), NOW)
     radio.read(*config("0A1B2C3D", kind, unit), NOW)
     assert radio.read(*values("0A1B2C3D"), NOW) is None
+
+
+def test_a_value_that_follows_a_live_announcement_is_a_resend_of_unknown_age() -> None:
+    """After a new connection (and after a rename) the board announces a meter again and
+    repeats its last value, however old, without the retain flag."""
+    radio = MeterRadio()
+    radio.read(*config("0A1B2C3D"), NOW)
+    radio.read(*config("FFFF0001"), None)
+
+    def received(number: str) -> datetime | None:
+        value = radio.read(*values(number), NOW)
+        assert isinstance(value, metering.MeterReading)
+        return value.received_at
+
+    assert received("FFFF0001") == NOW
+    assert received("0A1B2C3D") is None
+    assert received("0A1B2C3D") == NOW
+    # A withdrawn meter leaves nothing behind.
+    radio.read(*config("0A1B2C3D"), NOW)
+    radio.read("zaehlerfunk/0A1B2C3D", b"", NOW)
+    radio.read(*config("0A1B2C3D"), None)
+    assert received("0A1B2C3D") == NOW
 
 
 def test_values_without_a_known_kind_are_ignored() -> None:

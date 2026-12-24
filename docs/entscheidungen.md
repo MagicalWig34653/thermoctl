@@ -8,6 +8,9 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
   Wert-Nachricht der Firmware (Stand `6bc398c`) nennt beides nicht. Ohne Anmeldung wird ein Wert ignoriert.
 - **Nur Wasser:** Wärmezähler und Heizkostenverteiler werden noch nicht angeboten (Konzept Abschnitt 2).
 - **Retained:** nie gespeichert; ein nicht übernommener Zähler erscheint trotzdem sofort, ohne Empfangszeit.
+- **Wiederholung des Boards:** Der Wert nach einer live empfangenen Anmeldung zählt ebenfalls nicht. Grund: Nach einer
+  neuen Verbindung schickt das Board alte Stände ohne Retained-Kennzeichen; sonst landete der Verbrauch einer Funklücke
+  an einem Tag statt geschätzt über alle Tage. Das Konzept hielt das ohne Änderung am Board für nicht erkennbar.
 - **„Nicht übernehmen“** wird mit den REST- und MCP-Funktionen gebaut (Karte 0E1BC613), nicht vorab ohne Aufrufer.
 - **Fehler beim Speichern:** Die Nachricht wird verworfen und nur die Fehlerart protokolliert. Grund: Meldungstext
   und Topic könnten Nummer oder Stand enthalten, und der Zählerstand ist fortlaufend.

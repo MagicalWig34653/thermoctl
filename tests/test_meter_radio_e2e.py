@@ -148,10 +148,18 @@ async def test_a_meter_value_arrives_and_is_stored(
                     (found,) = inbox.discovered()
                     assert (found.external_id, found.received_at) == (FOUND, None)
 
-                    await send(values(ADOPTED, total="125.678"))
+                    # After a new connection the board announces its meters again and
+                    # repeats the last value without the retain flag: age unknown.
+                    await send(config(ADOPTED))
+                    await send(values(ADOPTED, total="125.300"))
+                    # Messages keep their order: once this one is there, the two above are.
                     await send(values(FOUND, total="9.5"))
-                    await _until(lambda: bool(rows()))
                     await _until(lambda: inbox.discovered()[0].received_at is not None)
+                    assert rows() == []
+                    assert last() == before
+
+                    await send(values(ADOPTED, total="125.678"))
+                    await _until(lambda: bool(rows()))
 
                     assert rows() == [(D("125.678"), True)]
                     with Session(app.state.engine) as session:
