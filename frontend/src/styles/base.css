@@ -95,3 +95,16 @@ main [data-slot='button'] {
 main select {
   max-width: 100%;
 }
+
+/* Large headings break at syllables, not after the second-to-last letter. */
+main h1,
+main h2,
+header nav {
+  hyphens: auto;
+}
+
+/* Large text (B1): the label column of a fact list never takes more than half, so the value
+   next to it is not squeezed to one letter per line. */
+main dl[class*='grid-cols-[auto_']:not([class*='@min-']) {
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+}

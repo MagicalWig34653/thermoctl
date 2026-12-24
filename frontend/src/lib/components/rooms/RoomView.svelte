@@ -332,7 +332,7 @@
     {/each}
   </div>
 
-  <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+  <div class="@container"><div class="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @min-[40rem]:lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
     <!-- Bedienung -->
     <div id="panel-control" role="tabpanel" aria-labelledby="tab-control" class="space-y-5 {view === 'tech' ? 'hidden lg:block lg:space-y-5' : ''}">
       <section class={card} aria-labelledby="now-title">
@@ -620,7 +620,7 @@
         </details>
       {/if}
     </div>
-  </div>
+  </div></div>
 {/if}
 
 {#if room}

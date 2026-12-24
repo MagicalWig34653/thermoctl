@@ -52,6 +52,12 @@ _PROBLEMS = """() => {
     if (card.scrollWidth > card.clientWidth) found.push('state card spills');
   for (const e of document.querySelectorAll('[aria-label="Raum wählen"] span'))
     if (e.scrollWidth > e.clientWidth) found.push('room name truncated ' + e.textContent);
+  // Squeezed to one letter per line.
+  for (const e of document.querySelectorAll('main dd, main dt')) {
+    const size = parseFloat(getComputedStyle(e).fontSize);
+    if (e.textContent.trim().length > 3 && box(e).width > 0 && box(e).width < 2.5 * size)
+      found.push('squeezed ' + e.textContent.trim().slice(0, 20));
+  }
   return found;
 }"""
 
