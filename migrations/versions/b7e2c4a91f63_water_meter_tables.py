@@ -6,6 +6,7 @@ Revises: d3a9f1c7b5e2
 from __future__ import annotations
 
 from collections.abc import Sequence
+from decimal import Decimal
 
 import sqlalchemy as sa
 from alembic import op
@@ -16,7 +17,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
-def _value(name: str, *, nullable: bool = False) -> sa.Column[object]:
+def _value(name: str, *, nullable: bool = False) -> sa.Column[Decimal]:
     return sa.Column(name, sa.Numeric(14, 3), nullable=nullable)
 
 
