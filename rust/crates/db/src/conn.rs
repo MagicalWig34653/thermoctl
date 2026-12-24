@@ -294,6 +294,7 @@ macro_rules! bind_common {
             Value::Bool(value) => $query.bind(*value),
             Value::Float(value) => $query.bind(*value),
             Value::Text(value) => $query.bind(value.clone()),
+            Value::Date(value) => $query.bind(value.to_string()),
             Value::DateTime(value) => $query.bind(datetime_text(*value)),
             // Handled by the caller.
             Value::Decimal(_) => $query,
@@ -470,7 +471,7 @@ impl Tx<'_> {
     /// text, which is what PyMySQL reads; a binary float would differ in the last digits.
     pub(crate) fn selected(&self, column: &str, sql: Sql) -> String {
         match sql {
-            Sql::Numeric(..) | Sql::Float | Sql::DateTime | Sql::DateTimeMicro
+            Sql::Numeric(..) | Sql::Float | Sql::Date | Sql::DateTime | Sql::DateTimeMicro
                 if !self.is_sqlite() =>
             {
                 format!("CAST(`{column}` AS CHAR)")
@@ -510,6 +511,7 @@ fn sqlite_value(row: &SqliteRow, index: usize, sql: Sql) -> Option<Value> {
                 .ok()?,
         ),
         Sql::Varchar(_) | Sql::Text => Value::Text(text()?),
+        Sql::Date => Value::Date(text()?.parse().ok()?),
         Sql::DateTime | Sql::DateTimeMicro => Value::DateTime(text()?.parse().ok()?),
     })
 }
@@ -526,6 +528,7 @@ fn mariadb_value(row: &sqlx::mysql::MySqlRow, index: usize, sql: Sql) -> Option<
         Sql::Float => Value::Float(text()?.parse().ok()?),
         Sql::Numeric(..) => Value::Decimal(text()?.parse().ok()?),
         Sql::Varchar(_) | Sql::Text => Value::Text(text()?),
+        Sql::Date => Value::Date(text()?.parse().ok()?),
         Sql::DateTime | Sql::DateTimeMicro => Value::DateTime(text()?.parse().ok()?),
     })
 }

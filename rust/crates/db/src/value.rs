@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use jiff::civil::DateTime;
+use jiff::civil::{Date, DateTime};
 use jiff::tz::TimeZone;
 use thermoctl_types::{Decimal, Timestamp};
 
@@ -17,6 +17,8 @@ pub enum Sql {
     /// Length in characters. MariaDB refuses longer text, SQLite keeps it.
     Varchar(u16),
     Text,
+    /// A calendar day, `YYYY-MM-DD` on SQLite.
+    Date,
     /// Naive UTC (`schedule` rows use local minutes instead). Microseconds on SQLite, whole
     /// seconds on MariaDB: the server cuts the fraction off.
     DateTime,
@@ -34,6 +36,7 @@ impl fmt::Display for Sql {
             Self::Numeric(precision, scale) => write!(f, "NUMERIC({precision}, {scale})"),
             Self::Varchar(length) => write!(f, "VARCHAR({length})"),
             Self::Text => f.write_str("TEXT"),
+            Self::Date => f.write_str("DATE"),
             Self::DateTime => f.write_str("DATETIME"),
             Self::DateTimeMicro => f.write_str("DATETIME(6)"),
         }
@@ -56,6 +59,7 @@ pub enum Value {
     Float(f64),
     Decimal(Decimal),
     Text(String),
+    Date(Date),
     DateTime(DateTime),
 }
 
@@ -69,6 +73,7 @@ impl fmt::Debug for Value {
             Self::Float(value) => write!(f, "Float({value})"),
             Self::Decimal(value) => write!(f, "Decimal({value})"),
             Self::Text(value) => write!(f, "Text(<{} chars>)", value.chars().count()),
+            Self::Date(value) => write!(f, "Date({value})"),
             Self::DateTime(value) => write!(f, "DateTime({value})"),
         }
     }
@@ -109,6 +114,7 @@ field!(bool, Bool);
 field!(f64, Float);
 field!(Decimal, Decimal);
 field!(String, Text);
+field!(Date, Date);
 field!(DateTime, DateTime);
 
 impl<T: Field> Field for Option<T> {

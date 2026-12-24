@@ -58,6 +58,8 @@ from thermoctl.services.retention import (
     delete_old_changes,
     delete_old_device_commands,
     delete_old_measurements,
+    delete_old_meter_days,
+    delete_old_meter_readings,
     delete_old_sensor_failure_source_comparisons,
     delete_old_shadow_decisions,
     trim_device_commands_to_size,
@@ -322,6 +324,8 @@ async def _shadow_loop(app: FastAPI) -> None:
                 delete_old_actuator_decisions(session, now)
                 delete_expired_oauth(session)
                 delete_old_changes(session, now)
+                delete_old_meter_readings(session, now)
+                delete_old_meter_days(session, now)
                 next_retention = now + timedelta(days=1)
         # Open a fresh transaction for each per-zone notification gate,
         # after committing the cycle's own writes.

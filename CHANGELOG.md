@@ -11,6 +11,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Wasserzähler, erster Baustein:** Speicherung und Berechnung von Tages- und Monatsverbräuchen (neue Tabellen per
+  Migration). Noch ohne Empfang und ohne Oberfläche.
+
 ### Behoben
 
 - **Meross-Fehlermeldung nennt den Ort:** Bei einem Fehler sagt die Meross-Kachel, dass du die Kontoangaben im

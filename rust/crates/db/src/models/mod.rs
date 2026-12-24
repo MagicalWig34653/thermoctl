@@ -4,6 +4,7 @@
 mod dashboard;
 mod device;
 mod identity;
+mod metering;
 mod operations;
 mod sensor_failure;
 mod state;
@@ -12,6 +13,7 @@ mod zone;
 pub use dashboard::*;
 pub use device::*;
 pub use identity::*;
+pub use metering::*;
 pub use operations::*;
 pub use sensor_failure::*;
 pub use state::*;
@@ -33,6 +35,7 @@ macro_rules! for_each_table {
             Device DeviceCapabilityLink ZoneDevice ZoneTemperatureSource ControllerBinding
             DeviceProperty DevicePropertyValue ControllerChannel Measurement DeviceHealth
             ControlProbe
+            MeterPoint Meter MeterReading MeterDay MeterMonth
             Setting ClusterClaim AuditEvent ChangeLog ChangeLogField IntegrationFunction
             IntegrationFunctionZone SchemaRollbackCompatibility OperatingMode Integration
             DeviceCapability DeviceRole SensorStatus ControllerCommand ChannelKind ActorSource
