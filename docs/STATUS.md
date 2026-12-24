@@ -4,6 +4,8 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
+- **Wasserzähler (Karte F5A3ABA8): [Konzept](konzept-wasserzaehler.md) beantwortet, nichts gebaut.** Bau über MQTT;
+  Board per USB am Gateway ist der spätere Weg. Als Nächstes die Baukarten.
 - **Rust-Port Stufe 1 (Karte E03698EF):** Das heutige Verhalten liegt als Testdaten in `contracts/`, die Prüfbank in
   `rust/`; Python bleibt im Betrieb. Umfang, Lücken, Befehle: [rust-stufe1.md](rust-stufe1.md).
 - **Rust-Port Stufen 2 bis 4 (Karte D17F92A0):** beauftragt, in Arbeit. Gemeinsame Typen und Ordneraufteilung stehen
