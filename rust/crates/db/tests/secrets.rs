@@ -30,6 +30,7 @@ fn shown<T: Table + std::fmt::Debug>(out: &mut Vec<(&'static str, String)>) {
             Sql::Float => Value::Float(1.0),
             Sql::Numeric(..) => Value::Decimal("1.0".parse().expect("decimal")),
             Sql::Varchar(_) | Sql::Text => Value::Text(format!("<<{}>>", column.name)),
+            Sql::Date => Value::Date("2026-01-01".parse().expect("day")),
             Sql::DateTime | Sql::DateTimeMicro => {
                 Value::DateTime("2026-01-01T00:00:00".parse().expect("instant"))
             }

@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, delete, func, literal, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
@@ -8,11 +9,13 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from thermoctl.db.base import Base
 from thermoctl.db.models.change_log import ChangeLog
 from thermoctl.db.models.measurement import Measurement
+from thermoctl.db.models.metering import MeterDay, MeterReadingRow
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.sensor_failure import ActuatorDecision, SensorFailureSourceComparison
 from thermoctl.db.models.state import DeviceCommand, ShadowDecision
 from thermoctl.domain.oauth import purge_expired
 from thermoctl.domain.setting_row import read_setting
+from thermoctl.domain.time import as_utc
 
 log = logging.getLogger(__name__)
 
@@ -268,6 +271,42 @@ def delete_old_changes(
         ChangeLog.id,
         batch_size=batch_size,
         message="Alte Einträge des Änderungsprotokolls gelöscht",
+    )
+
+
+# Water meters: hourly values and days expire, months are kept for good.
+METER_READING_RETENTION_DAYS = 30
+METER_DAY_RETENTION_DAYS = 1095
+
+
+def delete_old_meter_readings(session: Session, now: datetime, *, batch_size: int = 5000) -> int:
+    """Deletes hourly meter values older than 30 days."""
+    _require_batch_size(batch_size)
+    return _delete_in_blocks(
+        session,
+        MeterReadingRow,
+        MeterReadingRow.id,
+        MeterReadingRow.hour < now - timedelta(days=METER_READING_RETENTION_DAYS),
+        MeterReadingRow.hour,
+        MeterReadingRow.id,
+        batch_size=batch_size,
+        message="Alte Zählerstände gelöscht",
+    )
+
+
+def delete_old_meter_days(session: Session, now: datetime, *, batch_size: int = 5000) -> int:
+    """Deletes daily consumption older than 1095 local days."""
+    settings = _retention_settings(session, batch_size)
+    today = as_utc(now).astimezone(ZoneInfo(settings.timezone)).date()
+    return _delete_in_blocks(
+        session,
+        MeterDay,
+        MeterDay.id,
+        MeterDay.day < today - timedelta(days=METER_DAY_RETENTION_DAYS),
+        MeterDay.day,
+        MeterDay.id,
+        batch_size=batch_size,
+        message="Alte Tagesverbräuche gelöscht",
     )
 
 

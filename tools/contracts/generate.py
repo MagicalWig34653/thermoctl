@@ -9,13 +9,14 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUTPUT = ROOT / "contracts"
 # Only these directories belong to this generator (matter/ and fleet/ have their own).
-DIRECTORIES = ("api", "control", "documents", "mqtt", "scenarios")
+DIRECTORIES = ("api", "control", "documents", "metering", "mqtt", "scenarios")
 MODULES = (
     "control",
     "decimals",
     "random_cases",
     "directed_cases",
     "scenarios",
+    "metering",
     "mqtt",
     "documents",
     "rest",
