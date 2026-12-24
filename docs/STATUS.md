@@ -21,7 +21,9 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
   nirgends im Betrieb; Python bleibt zuständig.
 - **Rust-Port REST und MCP (Stufe 3, Teil 4):** `rust/crates/api` beantwortet die REST-Wege und 14 lesende
   MCP-Werkzeuge (nur stdio) wie Python, verglichen auf SQLite. Offen: die übrigen MCP-Werkzeuge, MCP über HTTP mit
-  OAuth, der MariaDB-Vergleich, der volle Vergleichslauf und absichtlich eingebaute Fehler. In keinen Prozess
+  OAuth, der MariaDB-Vergleich und absichtlich eingebaute Fehler. Der volle REST-Vergleich lief nur teilweise
+  (rund 5000 Anfragen) und hat noch offene Abweichungen, bekannt: Ganzzahlen jenseits von 64 Bit, bei denen Python
+  mit 500 antwortet, weist Rust mit 4xx ab; 13 weitere sind nicht angesehen. In keinen Prozess
   eingebaut; Python bleibt zuständig.
 - **Freigabe 0.38.1 ist unvollständig:** Tag und GitHub-Release stehen, aber `docker.yml` hat den Bau angehalten
   (`__version__` noch 0.38.0, keine eigene Migration). Es gibt kein Abbild `0.38.1`; die CI vergleicht deshalb gegen
