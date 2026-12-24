@@ -1,0 +1,135 @@
+"""HIG audit, high findings (card 404D31D2): measured in a real browser.
+
+B1: at 200 % root font size nothing is cut off, overlapping or truncated.
+B3: leaving a page with unsaved input asks first.
+B19: dialogs are opaque, so their muted text keeps its contrast.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+from playwright.sync_api import Browser, Page, expect
+
+from browser_tests.live_server import LiveServer
+from tools.screenshot_seed import seed_demo
+from tools.screenshots import _login
+
+pytestmark = pytest.mark.browser
+
+SIZES = {"phone": (390, 844), "desk": (1280, 900)}
+PAGES = [
+    "/app/",
+    "/app/raeume/{zone_bad}",
+    "/app/konto",
+    "/app/personen/rechte",
+    "/app/auswertung/verlauf",
+    "/app/zeit/wochenplaene?zone={zone_bad}",
+    "/app/system/betrieb",
+]
+
+# Anything sticking out of the viewport or its own card, truncated text, or overlapping blocks.
+_PROBLEMS = """() => {
+  const found = [];
+  const root = document.documentElement;
+  if (root.scrollWidth > root.clientWidth) found.push('page scrolls sideways ' + root.scrollWidth);
+  const box = (e) => e.getBoundingClientRect();
+  const overlap = (a, b) => a && b && box(a).right > box(b).left + 1 && box(b).right > box(a).left + 1
+    && box(a).bottom > box(b).top + 1 && box(b).bottom > box(a).top + 1;
+  const q = (s) => document.querySelector(s);
+  if (overlap(q('[data-testid=ist]'), q('[data-testid=soll]'))) found.push('actual/target overlap');
+  if (overlap(q('[data-testid=plan-card]'), q('[data-testid=plan-card] ~ *')))
+    found.push('week plan cards overlap');
+  if (overlap(q('header nav'), q('header [aria-label="Darstellung ändern"]')))
+    found.push('top bar title under the button');
+  const title = q('header nav span[aria-hidden], header nav span.shrink-0');
+  const button = q('header [aria-label="Darstellung ändern"]');
+  if (title && button && box(title).right > box(button).left) found.push('title runs into button');
+  for (const card of document.querySelectorAll('[data-testid^=state-]:not([data-testid$=value]) '))
+    if (card.tagName === 'LI' && card.scrollWidth > card.clientWidth) found.push('state card spills');
+  for (const e of document.querySelectorAll('[aria-label="Raum wählen"] span'))
+    if (e.scrollWidth > e.clientWidth) found.push('room name truncated ' + e.textContent);
+  return found;
+}"""
+
+
+@pytest.fixture(scope="module")
+def demo(live_server: LiveServer) -> dict:
+    with live_server.session() as session:
+        return seed_demo(session, live_server.admin_password)
+
+
+@pytest.fixture
+def signed_in(
+    browser: Browser, live_server: LiveServer, demo: dict, request: pytest.FixtureRequest
+) -> Iterator[Page]:
+    width, height = SIZES[getattr(request, "param", "phone")]
+    context = browser.new_context(
+        base_url=live_server.base_url,
+        viewport={"width": width, "height": height},
+        locale="de-DE",
+        color_scheme="light",
+        reduced_motion="reduce",
+    )
+    page = context.new_page()
+    _login(page, live_server.admin_username, live_server.admin_password)
+    yield page
+    context.close()
+
+
+def _settle(page: Page) -> None:
+    page.wait_for_load_state("networkidle")
+    # The lazy history card below the fold stays "loading" until it is scrolled to.
+    pending = page.locator("main [data-loading]:visible").filter(has_not_text="sobald die Karte")
+    expect(pending).to_have_count(0)
+
+
+@pytest.mark.parametrize("signed_in", ["phone", "desk"], indirect=True)
+@pytest.mark.parametrize("path", PAGES)
+def test_large_text_fits(signed_in: Page, demo: dict, path: str) -> None:
+    signed_in.goto(path.format_map(demo))
+    _settle(signed_in)
+    signed_in.add_style_tag(content="html { font-size: 200% !important }")
+    signed_in.wait_for_timeout(300)
+    assert signed_in.evaluate(_PROBLEMS) == []
+
+
+def test_leaving_with_unsaved_input_asks_first(signed_in: Page) -> None:
+    signed_in.goto("/app/heizung/regelvorgaben")
+    _settle(signed_in)
+    field = signed_in.locator("#rv-default_hysteresis_k")
+    field.fill("0,7")
+    questions: list[str] = []
+
+    def dismiss(dialog) -> None:
+        questions.append(dialog.message)
+        dialog.dismiss()
+
+    signed_in.on("dialog", dismiss)
+    signed_in.get_by_role("button", name="Navigation öffnen").click()
+    signed_in.locator("#app-sidebar a[href$='/app/konto']").click()
+    assert len(questions) == 1
+    assert "nicht gespeichert" in questions[0]
+    expect(signed_in).to_have_url("/app/heizung/regelvorgaben")
+    expect(field).to_have_value("0,7")
+
+    signed_in.evaluate("history.back()")
+    signed_in.wait_for_timeout(500)
+    assert len(questions) == 2
+    expect(signed_in).to_have_url("/app/heizung/regelvorgaben")
+    expect(field).to_have_value("0,7")
+
+    signed_in.remove_listener("dialog", dismiss)
+    signed_in.once("dialog", lambda dialog: dialog.accept())
+    signed_in.get_by_role("button", name="Navigation öffnen").click()
+    signed_in.locator("#app-sidebar a[href$='/app/konto']").click()
+    expect(signed_in).to_have_url("/app/konto")
+
+
+def test_dialog_background_is_opaque(signed_in: Page) -> None:
+    signed_in.goto("/app/uebersicht/raeume")
+    _settle(signed_in)
+    signed_in.get_by_role("button", name="Raum anlegen").first.click()
+    colour = signed_in.locator("[data-slot=dialog-content]").evaluate("e => getComputedStyle(e).backgroundColor")
+    assert "/" not in colour and not colour.startswith("rgba"), colour

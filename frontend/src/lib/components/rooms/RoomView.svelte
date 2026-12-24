@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount, tick } from 'svelte';
   import { ArrowLeft, Minus, Pencil, Plus, SkipForward, Trash2 } from '@lucide/svelte';
   import { useApp } from '$lib/context';
@@ -158,6 +159,7 @@
   // der Hinweis neben „Speichern“ und ob der Knopf frei ist.
   const openModes = $derived(room ? room.modes.filter((m) => modeDraftChanged(m.temperature_c, drafts[m.mode_id])).length : 0);
   const modesDirty = $derived(openModes > 0);
+  $effect(() => (modesDirty ? hold() : undefined));
   const modeSetpoint = (modeId: number, value: string | null) =>
     api.put<RoomDetail>(`${base}/modes/${modeId}/setpoint`, { temperature_c: value });
 
@@ -294,7 +296,7 @@
       <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {status.attention ? 'bg-destructive/10 text-destructive-ink' : 'bg-secondary'}">{status.label}</span>
     {/if}
     {#if ui.operatingMode.show}
-      <span class="ml-auto flex gap-2">
+      <span class="ml-auto flex flex-wrap gap-2">
         <Button variant="outline" onclick={() => { roomNotice = unconfirmed = null; editOpen = true; }} data-testid="room-edit"><Pencil aria-hidden="true" />Bearbeiten</Button>
         <Button variant="outline" onclick={() => { roomNotice = unconfirmed = null; deleteOpen = true; }} data-testid="room-delete"><Trash2 aria-hidden="true" />Löschen</Button>
       </span>
@@ -335,10 +337,10 @@
     <div id="panel-control" role="tabpanel" aria-labelledby="tab-control" class="space-y-5 {view === 'tech' ? 'hidden lg:block lg:space-y-5' : ''}">
       <section class={card} aria-labelledby="now-title">
         <h2 id="now-title" class="sr-only">Jetzt</h2>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-4">
           <div>
             <div class="text-xs text-muted-foreground">Ist</div>
-            <div class="text-5xl leading-none font-semibold tracking-tight tabular-nums" data-testid="ist" aria-label={`Ist ${formatCelsius(istOf(room))}`}>
+            <div class="text-[length:min(3rem,22vw)] leading-none font-semibold tracking-tight tabular-nums" data-testid="ist" aria-label={`Ist ${formatCelsius(istOf(room))}`}>
               {formatTemperature(istOf(room))}{#if hasTemperature(istOf(room))}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>{/if}
             </div>
             <div class="mt-1 text-xs {line?.problem ? 'text-destructive' : 'text-muted-foreground'}" data-testid="measurement-line">
@@ -347,7 +349,7 @@
           </div>
           <div>
             <div class="flex items-center gap-1 text-xs text-muted-foreground">Soll (wirksam)<HelpTip term="setpoint" /></div>
-            <div class="text-5xl leading-none font-semibold tracking-tight tabular-nums" data-testid="soll">
+            <div class="text-[length:min(3rem,22vw)] leading-none font-semibold tracking-tight tabular-nums" data-testid="soll">
               {formatTemperature(room.setpoint.temperature_c)}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>
             </div>
             <div class="mt-1 text-xs text-muted-foreground">{room.setpoint.mode_name ?? room.setpoint.reason}</div>
@@ -365,7 +367,7 @@
       {#if ui.step.show}
         <section class={card} aria-labelledby="step-title">
           <div class="mb-3 flex items-center gap-1"><h2 id="step-title" class="m-0 text-base">Sollwert anpassen</h2><HelpTip term="step" /></div>
-          <div class="flex items-center justify-center gap-4">
+          <div class="flex flex-wrap items-center justify-center gap-4">
             <Button variant="outline" size="icon-lg" class="size-12" aria-label="Sollwert um ein halbes Grad senken" disabled={ui.step.disabled || busy !== null} onclick={() => step('down')}><Minus /></Button>
             <output class="min-w-24 text-center text-3xl font-semibold tabular-nums" aria-live="polite" data-testid="step-value">{formatTemperature(room.setpoint.temperature_c)}°</output>
             <Button variant="outline" size="icon-lg" class="size-12" aria-label="Sollwert um ein halbes Grad erhöhen" disabled={ui.step.disabled || busy !== null} onclick={() => step('up')}><Plus /></Button>
@@ -501,7 +503,7 @@
       <section aria-labelledby="room-history-title" data-testid="room-history">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 id="room-history-title" class="m-0 text-base">Verlauf</h2>
-          <div class="flex gap-1" role="group" aria-label="Zeitraum des Verlaufs">
+          <div class="flex flex-wrap gap-1" role="group" aria-label="Zeitraum des Verlaufs">
             {#each PERIODS as p (p.id)}
               <Button variant={historyPeriod === p.id ? 'secondary' : 'outline'} size="sm" class="min-h-9" aria-pressed={historyPeriod === p.id} onclick={() => (historyPeriod = p.id)}>{p.label}</Button>
             {/each}

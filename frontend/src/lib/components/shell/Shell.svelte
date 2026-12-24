@@ -305,7 +305,7 @@
 <!-- Bei offener Schublade (Handy) ist der Seiteninhalt inert: Tab bleibt in der Schublade. -->
 <div class="group/shell lg:ml-64" inert={mobile && drawer}>
   <header
-    class="app-topbar sticky top-0 z-20 flex h-[60px] items-center justify-between gap-3 border-b px-4 sm:px-7"
+    class="app-topbar sticky top-0 z-20 flex min-h-[60px] items-center justify-between gap-3 border-b px-4 py-1 sm:px-7"
   >
     <div class="flex min-w-0 items-center gap-2">
       <Button
@@ -322,7 +322,7 @@
         <span class="hidden sm:inline">thermoctl</span>
         {#if crumb}
           <ChevronRight size={14} class="hidden sm:inline" aria-hidden="true" />
-          <span class="shrink-0">{crumb}</span>
+          <span class="min-w-0">{crumb}</span>
           {#if route.kind === 'page' && route.pageId === 'zigbee'}
             <span aria-hidden="true">›</span>
             <span class="truncate" aria-current="page">{title}</span>

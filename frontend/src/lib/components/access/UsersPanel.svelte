@@ -143,7 +143,7 @@
             Angelegt {formatDateTime(user.created_at)} · Letzte Anmeldung {formatDateTime(user.last_login_at, 'noch nie')}
           </p>
           <div class="flex flex-wrap items-end gap-3">
-            <label class="grid min-w-48 flex-1 gap-1 text-sm font-medium sm:max-w-xs">
+            <label class="grid min-w-[min(12rem,100%)] flex-1 gap-1 text-sm font-medium sm:max-w-xs">
               Gruppe
               <select
                 class={field}
