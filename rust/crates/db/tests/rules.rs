@@ -5,8 +5,8 @@ mod common;
 use common::{Backend, TestDatabase, backends, dump, python, python_interpreter, registry};
 use serde_json::{Value as Json, json};
 use thermoctl_db::models::{
-    ChangeLog, ClusterClaim, DeviceProperty, Measurement, OauthAuthorizationCode, Zone,
-    ZoneSetpoint,
+    ChangeLog, ClusterClaim, DeviceHealth, DeviceProperty, Measurement, OauthAuthorizationCode,
+    Zone, ZoneSetpoint,
 };
 use thermoctl_db::rules::{self, View};
 use thermoctl_db::{Db, Decimal, Error, Query, Result, Tx, utcnow};
@@ -467,8 +467,22 @@ async fn an_absurd_number_from_a_device_reads_as_no_value() {
         for before in &properties {
             let mut after = before.clone();
             after.last_value_number = Some(decimal(number));
+            after.min_value = Some(decimal(number));
+            after.max_value = Some(decimal(number));
             tx.update(before, &after).await.expect("update");
         }
+        let healths = tx
+            .select(Query::<DeviceHealth>::new())
+            .await
+            .expect("health");
+        assert!(!healths.is_empty());
+        for before in &healths {
+            let mut after = before.clone();
+            after.battery_percent = Some(decimal(number));
+            tx.update(before, &after).await.expect("update");
+        }
+        let healths = tx.select(Query::<DeviceHealth>::new()).await.expect(number);
+        assert!(healths.iter().all(|h| h.battery_percent.is_none()));
         for before in &measurements {
             let mut after = before.clone();
             after.value_numeric = Some(decimal(number));
@@ -479,7 +493,9 @@ async fn an_absurd_number_from_a_device_reads_as_no_value() {
             .select(Query::<DeviceProperty>::new())
             .await
             .expect(number);
-        assert!(properties.iter().all(|p| p.last_value_number.is_none()));
+        assert!(properties.iter().all(|p| {
+            p.last_value_number.is_none() && p.min_value.is_none() && p.max_value.is_none()
+        }));
         let measurements = tx.select(Query::<Measurement>::new()).await.expect(number);
         assert!(measurements.iter().all(|m| m.value_numeric.is_none()));
         tx.rollback().await.expect("rollback");

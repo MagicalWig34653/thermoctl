@@ -467,8 +467,11 @@ impl Tx<'_> {
 
 /// Numbers stored as a device reports them. SQLite keeps ones no decimal can hold (MariaDB
 /// refuses them); these read as no value, so that one message cannot stop the control.
-const DEVICE_NUMBERS: [(&str, &str); 2] = [
+const DEVICE_NUMBERS: [(&str, &str); 5] = [
+    ("device_health", "battery_percent"),
     ("device_property", "last_value_number"),
+    ("device_property", "max_value"),
+    ("device_property", "min_value"),
     ("measurement", "value_numeric"),
 ];
 
