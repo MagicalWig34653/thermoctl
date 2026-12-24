@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use thermoctl_app::config::Config;
 use thermoctl_app::log::{self, Level};
-use thermoctl_db::Db;
+use thermoctl_db::{Db, HEAD, SchemaState};
 
 fn refuse(message: &str) -> ExitCode {
     log::write(Level::Error, "thermoctl.app", message, &[]);
@@ -32,6 +32,19 @@ async fn main() -> ExitCode {
         Ok(db) => db,
         Err(error) => return refuse(&error.to_string()),
     };
+    // The two states `Db::open` accepts but asks the caller to report.
+    let unexpected = match db.schema() {
+        SchemaState::Current => None,
+        SchemaState::Unstamped => {
+            Some("the schema was not created by Alembic, its version cannot be compared".to_owned())
+        }
+        SchemaState::RolledBack { database } => Some(format!(
+            "N−1 rollback: code for schema {HEAD} runs on database schema {database}"
+        )),
+    };
+    if let Some(warning) = unexpected {
+        log::write(Level::Warning, "thermoctl.db.schema_state", &warning, &[]);
+    }
     match thermoctl_app::process::run(db, config, shadow).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => refuse(&format!("cannot start: {error}")),

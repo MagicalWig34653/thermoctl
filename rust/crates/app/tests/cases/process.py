@@ -659,6 +659,74 @@ def main():
         broker.inject("a", response, json.dumps(answer))
         until(coordinator, 5, "confirmed by the answer")
 
+    def meross_account_changed():
+        # Two closed doors on the loopback interface stand for the Meross cloud of two
+        # accounts: who knocks is all that matters.
+        clouds, knocks = [], [[], []]
+
+        def knock(listener, seen):
+            while True:
+                try:
+                    connection, _ = listener.accept()
+                except OSError:
+                    return
+                seen.append(time.monotonic())
+                shut(connection)
+
+        for seen in knocks:
+            listener = socket.socket()
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            clouds.append(listener)
+            threading.Thread(target=knock, args=(listener, seen), daemon=True).start()
+
+        def account(number):
+            port = clouds[number].getsockname()[1]
+            with engine.begin() as connection:
+                connection.exec_driver_sql(
+                    f"UPDATE setting SET meross_api_base='http://127.0.0.1:{port}', "
+                    f"meross_email='{number}@example.invalid', meross_password='x'")
+
+        install(engine, True)
+        account(0)
+        try:
+            start(fresh=False, settings={"THERMOCTL_MQTT_ENABLED": "false"})
+            until(lambda: knocks[0], 10, "reconciled at start")
+            time.sleep(2)
+            check(not knocks[1], "asked the second account before it was saved")
+            account(1)
+            until(lambda: knocks[1], 10, "a changed account is reconciled at once")
+        finally:
+            for listener in clouds:
+                shut(listener)
+
+    def schema_warnings():
+        install(engine, True)
+        stamp = scalar(engine, "SELECT version_num FROM alembic_version")
+
+        def warned(statements, text):
+            with engine.begin() as connection:
+                for statement in statements:
+                    connection.exec_driver_sql(statement)
+            broker, process = start(fresh=False)
+            until(lambda: broker.connects, 10, "starts")
+            found = [line for line in process.lines() if '"WARNING"' in line and text in line]
+            check(found, f"no warning: {process.lines()[:4]}")
+            process.stop()
+
+        try:
+            warned(["DELETE FROM alembic_version"], "not created by Alembic")
+            warned(["INSERT INTO alembic_version (version_num) VALUES ('later')",
+                    "INSERT INTO schema_rollback_compatibility (revision, previous_revision) "
+                    f"VALUES ('later', '{stamp}')"], "rollback")
+        finally:
+            with engine.begin() as connection:
+                connection.exec_driver_sql("DELETE FROM schema_rollback_compatibility "
+                                           "WHERE revision='later'")
+                connection.exec_driver_sql("DELETE FROM alembic_version")
+                connection.exec_driver_sql(
+                    f"INSERT INTO alembic_version (version_num) VALUES ('{stamp}')")
+
     def emergency_on_external_zigbee_only():
         install(engine, True)
         broker = Broker()
@@ -773,7 +841,8 @@ def main():
                  command_as_standby, command_while_disarmed, report_while_disarmed,
                  coordinator_answer, orderly_shutdown, takeover_after_kill, broker_outage,
                  database_outage,
-                 slow_database, emergency_on_external_zigbee_only, no_broker_at_all]
+                 slow_database, emergency_on_external_zigbee_only, no_broker_at_all,
+                 meross_account_changed, schema_warnings]
     failures = 0
     for scenario in scenarios:
         if arguments.only and scenario.__name__ not in arguments.only.split(","):

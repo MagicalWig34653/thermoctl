@@ -24,6 +24,7 @@ use thermoctl_devices::meross::session::{Account, SessionCache, StoredAccount};
 use thermoctl_devices::mqtt::{self, ClientConfig, Event, Message, MqttClient, Route, Timing, Tls};
 use thermoctl_devices::publish::store::{Notice as HaNotice, Store};
 use thermoctl_devices::publish::{self, PublicationState};
+use thermoctl_devices::secret::Secret;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{mpsc, watch};
 use tokio::task::{JoinSet, LocalSet};
@@ -194,12 +195,12 @@ async fn meross_account(db: &Db, config: &Config) -> Result<Account> {
 }
 
 trait IntoSecret {
-    fn into_secret(self) -> thermoctl_devices::secret::Secret;
+    fn into_secret(self) -> Secret;
 }
 
 impl IntoSecret for String {
-    fn into_secret(self) -> thermoctl_devices::secret::Secret {
-        thermoctl_devices::secret::Secret::new(self)
+    fn into_secret(self) -> Secret {
+        Secret::new(self)
     }
 }
 
@@ -259,7 +260,24 @@ async fn finish_episode(db: &Db, id: i64, final_state: &str) -> Result<()> {
     Ok(())
 }
 
+/// An episode whose notice is on its way. Freed on drop: a panic while sending must not keep
+/// the episode from being retried until the restart.
+struct Sending<'a> {
+    in_flight: &'a RefCell<BTreeSet<i64>>,
+    episode: i64,
+}
+
+impl Drop for Sending<'_> {
+    fn drop(&mut self) {
+        self.in_flight.borrow_mut().remove(&self.episode);
+    }
+}
+
 async fn deliver_emergency(context: Rc<Context>, dispatch: notices::Dispatch, send: bool) {
+    let _sending = Sending {
+        in_flight: &context.in_flight,
+        episode: dispatch.episode_id,
+    };
     let key = [("schluessel", json!(dispatch.notice.key))];
     let delivered = if send {
         webhook::deliver(&context.db, &context.config, &dispatch.notice.devices())
@@ -303,13 +321,14 @@ async fn deliver_emergency(context: Rc<Context>, dispatch: notices::Dispatch, se
             );
         }
     }
-    context.in_flight.borrow_mut().remove(&dispatch.episode_id);
 }
 
 struct Schedule {
     retention: Timestamp,
     meross: Timestamp,
     forecast: ForecastCache,
+    /// The Meross account of the last pass: a changed one is reconciled at once.
+    account: Option<(String, Option<String>, Option<Secret>)>,
 }
 
 const DEFAULT_PAUSE: Duration = Duration::from_secs(60);
@@ -321,6 +340,64 @@ fn pause_after(read: &Result<i64>, before: Duration) -> Duration {
     }
 }
 
+/// Whether the switches of the plant and the zone let this notice through (`_notice_enabled`).
+async fn enabled(lookup: Option<&mut Tx<'_>>, notice: &Notice, setting: Option<&Setting>) -> bool {
+    let Some(tx) = lookup else {
+        return true;
+    };
+    notices::deliverable(tx, notice, setting)
+        .await
+        .unwrap_or_else(|error| {
+            log::write(
+                Level::Error,
+                LOOP,
+                "cannot read the notice switches of the zone -- the notice is delivered",
+                &[
+                    ("key", json!(notice.key)),
+                    ("error", json!(error.to_string())),
+                ],
+            );
+            true
+        })
+}
+
+type Flagged<T> = Vec<(T, bool)>;
+
+/// Which notices are to be sent. It cannot fail: the cycle is committed and the state has moved
+/// on, so a notice dropped here would never be raised again.
+async fn delivery_flags(
+    lookup: thermoctl_db::Result<Tx<'_>>,
+    setting: Option<&Setting>,
+    notices: Vec<Notice>,
+    emergencies: Vec<notices::Dispatch>,
+) -> (Flagged<Notice>, Flagged<notices::Dispatch>) {
+    let mut lookup = lookup
+        .inspect_err(|error| {
+            failed(
+                LOOP,
+                "cannot read the notice switches -- every notice is delivered",
+                error,
+            );
+        })
+        .ok();
+    let mut flagged = Vec::new();
+    for notice in notices {
+        let send = enabled(lookup.as_mut(), &notice, setting).await;
+        flagged.push((notice, send));
+    }
+    let mut dispatches = Vec::new();
+    for dispatch in emergencies {
+        let send = enabled(lookup.as_mut(), &dispatch.notice, setting).await;
+        dispatches.push((dispatch, send));
+    }
+    if let Some(tx) = lookup
+        && let Err(error) = tx.rollback().await
+    {
+        failed(LOOP, "cannot end the read of the notice switches", &error);
+    }
+    (flagged, dispatches)
+}
+
 /// One cycle of the leading instance.
 async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestamp) -> Result<bool> {
     let db = &context.db;
@@ -329,9 +406,18 @@ async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestam
         None => None,
     };
     let mut links = context.links();
+    let account = meross_account(&context.db, &context.config).await?;
+    let used = (
+        account.api_base.clone(),
+        account.email.clone(),
+        account.password.clone(),
+    );
+    if schedule.account.as_ref().is_some_and(|last| *last != used) {
+        schedule.meross = now;
+    }
+    schedule.account = Some(used);
     // Signed in before the transaction opens: it must not wait for somebody else's cloud.
     if links.primary.is_some() {
-        let account = meross_account(&context.db, &context.config).await?;
         let mut cache = context.meross.lock().await;
         match cache.ensure(&account, &HttpJsonTransport, now).await {
             Ok(connection) => links.meross = connection.cloned(),
@@ -401,24 +487,13 @@ async fn one_cycle(context: &Rc<Context>, schedule: &mut Schedule, now: Timestam
         text: notice.text,
         kind: notice.kind,
     }));
-    let mut tx = db.begin().await?;
-    let row = setting(&mut tx).await?;
-    let mut flagged = Vec::new();
-    for notice in outgoing {
-        // A failed lookup must not swallow a fault notice.
-        let send = notices::deliverable(&mut tx, &notice, row.as_ref())
-            .await
-            .unwrap_or(true);
-        flagged.push((notice, send));
-    }
-    let mut emergencies = Vec::new();
-    for dispatch in controlled.emergencies {
-        let send = notices::deliverable(&mut tx, &dispatch.notice, row.as_ref())
-            .await
-            .unwrap_or(true);
-        emergencies.push((dispatch, send));
-    }
-    tx.rollback().await?;
+    let (flagged, emergencies) = delivery_flags(
+        db.begin().await,
+        Some(&controlled.configuration.setting),
+        outgoing,
+        controlled.emergencies,
+    )
+    .await;
     for (dispatch, send) in emergencies {
         context.in_flight.borrow_mut().insert(dispatch.episode_id);
         tokio::task::spawn_local(deliver_emergency(context.clone(), dispatch, send));
@@ -469,6 +544,7 @@ async fn control_loop(context: Rc<Context>, mut stop: watch::Receiver<bool>) {
     let mut schedule = Schedule {
         retention: started.checked_add(DAY).unwrap_or(started),
         meross: started,
+        account: None,
         forecast: ForecastCache::new(
             context
                 .config
@@ -615,6 +691,16 @@ async fn receive(
     Ok(())
 }
 
+/// The publication lock, only if this instance still leads once it has it: the wait for a
+/// running cycle can outlast the lead.
+async fn locked_while_leading(
+    lock: &tokio::sync::Mutex<PublicationState>,
+    leads: impl AsyncFnOnce() -> Result<bool>,
+) -> Result<Option<tokio::sync::MutexGuard<'_, PublicationState>>> {
+    let guard = lock.lock().await;
+    Ok(leads().await?.then_some(guard))
+}
+
 /// Only the leading instance answers, as in the control cycle.
 async fn send_display_values(context: &Context, name: &str, now: Timestamp) -> Result<()> {
     if context.links().primary.is_none() {
@@ -644,7 +730,15 @@ async fn send_display_values(context: &Context, name: &str, now: Timestamp) -> R
     let config = context.publish_config();
     let mut store = DbStore::new(&context.db, &config.zigbee_base, &context.holder);
     let mut links = context.links();
-    let mut published = context.published.lock().await;
+    let still_leading = locked_while_leading(&context.published, async || {
+        let mut tx = context.db.begin().await?;
+        let leads = rules::is_leader(&mut tx, &context.holder).await?;
+        tx.rollback().await?;
+        Ok(leads)
+    });
+    let Some(mut published) = still_leading.await? else {
+        return Ok(());
+    };
     publish::send_display_values_on_report(
         &mut store,
         &mut links,
@@ -1234,9 +1328,7 @@ mod tests {
     #[test]
     fn a_collision_is_tried_exactly_once_more() {
         use thermoctl_db::Error as Db;
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .expect("runtime");
+        let runtime = runtime();
         // (error of every attempt up to `failures`, SQLite, failures) -> (attempts, succeeded)
         let run = |error: Db, sqlite: bool, failures: usize| {
             let mut attempts = 0;
@@ -1261,6 +1353,62 @@ mod tests {
         assert_eq!(run(broken, true, 1), (1, false));
         assert_eq!(run(Db::Database(String::new()), false, 1), (1, false));
         assert_eq!(run(Db::Busy, false, 0), (1, true));
+    }
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("runtime")
+    }
+
+    #[test]
+    fn notices_survive_a_lookup_that_cannot_be_made() {
+        let notice = Notice {
+            key: "sensor:1".to_owned(),
+            severity: "stoerung",
+            title: "t".to_owned(),
+            text: "x".to_owned(),
+            kind: notices::WINDOW_ALARM,
+        };
+        let lost = Err(thermoctl_db::Error::Connect("gone".to_owned()));
+        let (flagged, emergencies) =
+            runtime().block_on(delivery_flags(lost, None, vec![notice], Vec::new()));
+        assert_eq!(flagged.len(), 1);
+        assert!(flagged[0].1);
+        assert!(emergencies.is_empty());
+    }
+
+    #[test]
+    fn a_panic_while_sending_frees_the_episode() {
+        let in_flight = RefCell::new(BTreeSet::from([1, 2]));
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _sending = Sending {
+                in_flight: &in_flight,
+                episode: 1,
+            };
+            panic!("the send failed");
+        }));
+        assert!(ended.is_err());
+        assert_eq!(*in_flight.borrow(), BTreeSet::from([2]));
+    }
+
+    #[test]
+    fn a_lead_lost_while_waiting_for_the_publication_lock_is_noticed() {
+        runtime().block_on(async {
+            let lock = tokio::sync::Mutex::new(PublicationState::default());
+            let leading = Cell::new(true);
+            let held = lock.lock().await;
+            let waiting = locked_while_leading(&lock, async || Ok(leading.get()));
+            // The lead is lost while the cycle still holds the lock.
+            let lose = async {
+                leading.set(false);
+                drop(held);
+            };
+            let (got, ()) = tokio::join!(biased; waiting, lose);
+            assert!(got.expect("asked").is_none());
+            let got = locked_while_leading(&lock, async || Ok(true)).await;
+            assert!(got.expect("asked").is_some());
+        });
     }
 
     #[test]
