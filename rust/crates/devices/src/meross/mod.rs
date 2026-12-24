@@ -36,7 +36,7 @@ pub fn md5_hex(text: &str) -> String {
 pub(crate) fn random_text(alphabet: &[u8], count: usize) -> String {
     let mut bytes = vec![0; count];
     // Without the system's randomness the nonce is constant; the request is still signed.
-    let _ = getrandom::getrandom(&mut bytes);
+    let _ = getrandom::fill(&mut bytes);
     bytes
         .into_iter()
         .map(|b| char::from(alphabet[usize::from(b) % alphabet.len()]))
