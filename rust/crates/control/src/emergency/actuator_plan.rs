@@ -33,7 +33,7 @@ pub struct ThermostatDecision {
     pub handover_attempted_at: Option<Timestamp>,
 }
 
-/// One handover per episode, then silence.
+/// One handover until the thermostat is restored, then silence.
 pub fn plan_thermostat(
     already_attempted: bool,
     now: Timestamp,

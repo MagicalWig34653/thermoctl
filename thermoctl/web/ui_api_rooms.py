@@ -49,7 +49,14 @@ from thermoctl.domain.authz import (
 )
 from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.fault import OK
-from thermoctl.domain.modes import DomainError, step_setpoint, update_setpoints
+from thermoctl.domain.modes import (
+    FROST_ZERO_REFUSED,
+    DomainError,
+    is_frost_mode,
+    setpoint_notice,
+    step_setpoint,
+    update_setpoints,
+)
 from thermoctl.domain.outdoor import outdoor_reading
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.schedule import (
@@ -389,6 +396,10 @@ class ModeSetpointOut(BaseModel):
     name: str
     temperature_c: str | None
     is_current: bool
+    # What is wrong with the stored value; and the refusal if 0 °C is not allowed here, so the
+    # form can hold back the whole block before anything is sent. Both texts from the domain.
+    notice: str | None
+    zero_refused: str | None
 
 
 class NextSwitchOut(BaseModel):
@@ -688,6 +699,8 @@ def _detail(
                 name=mode.name,
                 temperature_c=decimal_text(stored.get(mode.id)),
                 is_current=mode.id == room.setpoint.mode_id,
+                notice=setpoint_notice(session, mode.id, stored.get(mode.id)),
+                zero_refused=FROST_ZERO_REFUSED if is_frost_mode(session, mode.id) else None,
             )
             for mode in modes
         ],

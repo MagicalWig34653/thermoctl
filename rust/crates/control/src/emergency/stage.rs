@@ -102,7 +102,7 @@ pub struct StageEvents {
     /// Set in the cycle an episode begins.
     pub started_by: Option<Trigger>,
     pub episode_ended: bool,
-    /// Once per episode, when it first reaches `Emergency`.
+    /// Once per episode, when it first reaches an emergency stage.
     pub handover_due: bool,
     pub reason_code: StageCode,
 }
@@ -152,7 +152,16 @@ fn from_normal(input: &StageInput) -> StageOutput {
 
 fn from_replacement(current: &StageState, input: &StageInput) -> StageOutput {
     if input.wall_probe.usable {
-        return progress(current, input, SourceKind::WallProbe);
+        let mut result = progress(current, input, SourceKind::WallProbe);
+        if !input.replacement.usable && result.state.stage == Stage::Replacement {
+            // Nothing confirmed is left to regulate against: the check goes on with its count,
+            // but on the emergency cycle.
+            result.state.stage = Stage::ReturnCheck;
+            result.state.handover_due_signalled = true;
+            result.events.handover_due = !current.handover_due_signalled;
+            result.events.reason_code = StageCode::EmergencyEntry;
+        }
+        return result;
     }
     if input.replacement.usable {
         let state = StageState::plain(Stage::Replacement, true, current.handover_due_signalled);

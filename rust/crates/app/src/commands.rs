@@ -102,6 +102,15 @@ fn check_temperature(temperature: Decimal) -> Result<Decimal> {
         .ok_or_else(too_fine)
 }
 
+/// `modes.FROST_ZERO_REFUSED`: 0 °C reads as "not set" in one place and as 0 °C in another.
+const FROST_ZERO_REFUSED: &str = "0 °C geht beim Frostschutz nicht: Die Heizung behandelt 0 teils als \
+     „nicht eingestellt“ und hält dann 16 °C. Bitte einen anderen Wert eintragen, zum Beispiel 5 °C.";
+
+async fn is_frost_mode(tx: &mut Tx<'_>, mode_id: i64) -> Result<bool> {
+    let setting = tx.first(Query::<Setting>::new()).await?;
+    Ok(setting.is_some_and(|setting| setting.frost_protection_mode_id == mode_id))
+}
+
 struct Context<'c> {
     loaded: LoadedConfiguration,
     zone: &'c Zone,
@@ -197,6 +206,9 @@ async fn update_setpoint(
     temperature: Decimal,
 ) -> Result {
     let temperature = check_temperature(temperature)?;
+    if temperature.is_zero() && is_frost_mode(tx, mode_id).await? {
+        return Err(invalid(FROST_ZERO_REFUSED));
+    }
     let stored = tx
         .first(
             Query::<ZoneSetpoint>::new()

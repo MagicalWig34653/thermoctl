@@ -39,7 +39,7 @@ from thermoctl.domain.device_commands import (
     CommandLogEntry,
     list_commands,
 )
-from thermoctl.domain.modes import DomainError
+from thermoctl.domain.modes import DomainError, setpoint_notice
 from thermoctl.domain.pi_intervention import PiInterventionError
 from thermoctl.domain.plant_settings import (
     LIMITS,
@@ -286,7 +286,8 @@ def read_schedule(session: Session, plaintext: str, zone_id: int) -> list[dict[s
 
 
 def read_setpoints(session: Session, plaintext: str, zone_id: int) -> list[dict[str, object]]:
-    """Reads the setpoints set for a visible zone, per mode."""
+    """Reads the setpoints set for a visible zone, per mode. `notice` appears only on a stored
+    value that does not work as it reads (0 °C as frost protection)."""
     _token, principal = _log_in(session, plaintext)
     zone = _visible_zone(session, principal, zone_id)
     require(principal, "zone.read", zone.id)
@@ -296,10 +297,16 @@ def read_setpoints(session: Session, plaintext: str, zone_id: int) -> list[dict[
         .where(ZoneSetpoint.zone_id == zone.id)
         .order_by(SetpointMode.sort_order, SetpointMode.code)
     )
-    return [
-        {"mode": mode.name, "temperature_c": _decimal(setpoint.temperature_c)}
-        for setpoint, mode in rows
-    ]
+    entries: list[dict[str, object]] = []
+    for setpoint, mode in rows:
+        entry: dict[str, object] = {
+            "mode": mode.name, "temperature_c": _decimal(setpoint.temperature_c)
+        }
+        notice = setpoint_notice(session, mode.id, setpoint.temperature_c)
+        if notice is not None:
+            entry["notice"] = notice
+        entries.append(entry)
+    return entries
 
 
 def list_devices(session: Session, plaintext: str) -> list[dict[str, object]]:

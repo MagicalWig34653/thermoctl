@@ -560,8 +560,12 @@ async fn execute_action(
                 log!(Info, BUTTON_LOGGER, "button press in a locked zone discarded",
                     "device" => device.display_name, "zone_id" => zone_id, "reason" => why);
             }
+            // A value the setpoint may not take. The message's readings must survive it too.
+            Err(Rejected::Invalid(why)) => {
+                log!(Info, BUTTON_LOGGER, "button press with an invalid setpoint discarded",
+                    "device" => device.display_name, "zone_id" => zone_id, "reason" => why);
+            }
             // As in Python, anything else takes the whole message with it.
-            Err(Rejected::Invalid(why)) => return Err(AppError::data(why)),
             Err(Rejected::Failed(error)) => return Err(error),
         }
     }

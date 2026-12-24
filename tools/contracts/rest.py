@@ -94,6 +94,10 @@ REQUESTS: list[tuple[str, str, str, str, Any]] = [
     ("setpoints_invalid_body", "admin", "PUT", "/api/v1/zones/1/setpoints", {"bad": 1}),
     ("setpoints_written", "admin", "PUT", "/api/v1/zones/1/setpoints",
      {"setpoints": [{"mode_id": 2, "temperature_c": "21.0"}]}),
+    # Mode 1 is the frost mode.
+    ("setpoints_frost_zero_refused", "admin", "PUT", "/api/v1/zones/1/setpoints",
+     {"setpoints": [{"mode_id": 2, "temperature_c": "20.0"},
+                    {"mode_id": 1, "temperature_c": "0"}]}),
     ("setpoints_read", "admin", "GET", "/api/v1/zones/1/setpoints", None),
     ("zone_create_forbidden", "living_reader", "POST", "/api/v1/zones",
      {"name": "attic", "display_name": "Attic", "operating_mode_id": 1}),

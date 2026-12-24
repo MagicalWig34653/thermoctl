@@ -89,6 +89,7 @@ CLOCKED = {("audit_event", "occurred_at"), ("zone", "updated_at"), ("zone", "cre
            ("zone_override", "created_at"), ("vacation", "created_at")}
 # Lines of the Rust process that show a path was taken.
 EVENTS = ("button press executed", "button press in a locked zone discarded",
+          "button press with an invalid setpoint discarded",
           "Zigbee device renamed", "temporary setpoint set", "next switch brought forward",
           "value from a controller channel rejected", "command rejected", "actuator switched",
           "self-regulating valve set")
@@ -330,7 +331,7 @@ class World:
                     session.add(ControllerBinding(
                         device_id=device_id, action_code=action,
                         command_id=rng.choice(commands),
-                        step_k=rng.choice([None, Decimal("0.5"), Decimal("2.0")])))
+                        step_k=rng.choice([None, Decimal("0.5"), Decimal("2.0"), Decimal("40.0")])))
             for name, kind in (("dial", "zone_setpoint"), ("mode_wish", "operating_mode")):
                 if rng.random() < 0.6:
                     session.add(ControllerChannel(
@@ -532,12 +533,12 @@ class Traffic:
         zone = rng.choice([z["id"] for z in world.zones] + [999])
         mode = rng.choice(world.modes)
         kind, payload = rng.choice([
-            ("setpoint", rng.choice(["21", "19.5", "40", "20.55", "abc", "-20"])),
+            ("setpoint", rng.choice(["21", "19.5", "40", "20.55", "abc", "-20", "0"])),
             ("temporary_setpoint", rng.choice(["22", "18.5", "99"])),
             ("operating_mode", rng.choice(["auto", "manual", "off", "party"])),
             ("boost", "PRESS"),
             ("cancel_override", "PRESS"),
-            (f"mode/{mode}", rng.choice(["17", "23.5"])),
+            (f"mode/{mode}", rng.choice(["17", "23.5", "0"])),
             (f"parameter/{rng.choice(PARAMETER_NAMES)}",
              rng.choice(["0", "1", "0.5", "60", "300", "0.05", "2", "0.0001", "0.00001",
                          "7200", "90", "-1", "100000", "true", "ON"])),
