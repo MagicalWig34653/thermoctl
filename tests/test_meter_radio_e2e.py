@@ -152,7 +152,8 @@ async def test_a_meter_value_arrives_and_is_stored(
                     # repeats the last value without the retain flag: age unknown.
                     await send(config(ADOPTED))
                     await send(values(ADOPTED, total="125.300"))
-                    # Messages keep their order: once this one is there, the two above are.
+                    # Messages keep their order: once these are there, the two above are.
+                    await send(values(FOUND, total="9.4"))
                     await send(values(FOUND, total="9.5"))
                     await _until(lambda: inbox.discovered()[0].received_at is not None)
                     assert rows() == []
@@ -175,6 +176,16 @@ async def test_a_meter_value_arrives_and_is_stored(
                     await _until(lambda: len(inbox.discovered()) == 1)
                     assert last() == stored
                     assert rows() == [(D("125.678"), True)]
+                    # The announcements were redelivered too: the first live value may be
+                    # a repeated one, the one after it counts.
+                    await send(values(ADOPTED, total="125.700"))
+                    # Messages keep their order: once this one is there, the one above is.
+                    await send(values(FOUND, total="9.6"))
+                    await _until(lambda: inbox.discovered()[0].value == D("9.6"))
+                    assert last() == stored
+
+                    await send(values(ADOPTED, total="125.900"))
+                    await _until(lambda: last()[0] == D("125.900"))
 
         for secret in (ADOPTED, FOUND, "125.678"):
             assert secret not in caplog.text

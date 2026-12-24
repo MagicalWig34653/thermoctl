@@ -73,6 +73,8 @@ def values(
 def test_config_and_values_become_a_reading() -> None:
     radio = MeterRadio()
     assert radio.read(*config("0A1B2C3D"), None) is None
+    # The first live value after the announcement may be a repeated one.
+    radio.read(*values("0A1B2C3D"), NOW)
 
     reading = radio.read(*values("0A1B2C3D", flow="12.5"), NOW)
 
@@ -138,14 +140,30 @@ def test_a_value_that_follows_a_live_announcement_is_a_resend_of_unknown_age() -
         assert isinstance(value, metering.MeterReading)
         return value.received_at
 
+    # A retained announcement counts too: after a broker restart the board may announce
+    # before thermoctl listens, and repeat its value afterwards.
+    assert received("FFFF0001") is None
     assert received("FFFF0001") == NOW
     assert received("0A1B2C3D") is None
     assert received("0A1B2C3D") == NOW
     # A withdrawn meter leaves nothing behind.
     radio.read(*config("0A1B2C3D"), NOW)
     radio.read("zaehlerfunk/0A1B2C3D", b"", NOW)
-    radio.read(*config("0A1B2C3D"), None)
-    assert received("0A1B2C3D") == NOW
+    radio.read(*config("0A1B2C3D", "Funkgerät"), NOW)
+    assert radio._repeating == set()
+
+
+def test_a_retained_value_does_not_stand_in_for_the_repetition() -> None:
+    """The retained copy of a value can arrive between the announcement and the value the
+    board repeats; the repetition still has to be recognised."""
+    radio = MeterRadio()
+    radio.read(*config("0A1B2C3D"), NOW)
+    radio.read(*values("0A1B2C3D"), None)
+
+    repeated = radio.read(*values("0A1B2C3D"), NOW)
+
+    assert isinstance(repeated, metering.MeterReading)
+    assert repeated.received_at is None
 
 
 def test_values_without_a_known_kind_are_ignored() -> None:
@@ -394,6 +412,10 @@ async def test_the_app_stores_only_what_was_received_live(
         await app_module._process_meter_message(app, "zaehlerfunk/status", b"online", True)
         await app_module._process_meter_message(app, *config("0A1B2C3D"), True)
         await app_module._process_meter_message(app, *values("0A1B2C3D"), True)
+        assert session.scalars(select(MeterReadingRow)).all() == []
+
+        # The first live value after an announcement may be an old one the board repeats.
+        await app_module._process_meter_message(app, *values("0A1B2C3D"), False)
         assert session.scalars(select(MeterReadingRow)).all() == []
 
         await app_module._process_meter_message(app, *values("0A1B2C3D"), False)

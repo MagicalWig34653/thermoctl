@@ -303,8 +303,9 @@ primären Broker, sobald `THERMOCTL_MQTT_ENABLED` an ist; eine Einstellung dafü
 - Eine **retained zugestellte** Nachricht ist die Kopie des Brokers von früher. Sie zählt nie als frischer Empfang und
   wird nicht gespeichert.
 - Nach einer neuen Verbindung und nach dem Umbenennen eines Zählers **wiederholt das Board** seinen letzten Stand, egal
-  wie alt, als gewöhnliche Nachricht. Davor meldet es den Zähler neu an. Deshalb zählt auch der Wert direkt nach einer
-  live empfangenen Anmeldung nicht; gebucht wird erst der nächste.
+  wie alt, als gewöhnliche Nachricht. Davor meldet es den Zähler neu an. Deshalb zählt auch der erste live empfangene
+  Wert nach einer Anmeldung nicht; gebucht wird erst der nächste. Das gilt auch für eine retained zugestellte
+  Anmeldung (Broker-Neustart): Nach einem Neustart von thermoctl zählt also je Zähler erst der zweite neue Wert.
 - Gespeichert wird nur ein übernommener Zähler, und nur von der führenden Instanz (`services/metering.py`). Alle anderen
   stehen bis zum Neustart im Arbeitsspeicher. Zum Übernehmen gibt es noch keine Oberfläche, REST- oder MCP-Funktion.
 - Das Protokoll nennt weder Zählernummer noch Stand.
