@@ -54,7 +54,7 @@ from thermoctl.db.models.sensor_failure import (
 from thermoctl.db.models.state import DeviceCommand, ShadowDecision, ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import integration_functions, sensor_failure_policy
-from thermoctl.domain.emergency_operation import EMERGENCY_STAGES, STAGE_ERSATZQUELLE
+from thermoctl.domain.emergency_operation import STAGE_ERSATZQUELLE
 from thermoctl.domain.fault import OK
 from thermoctl.domain.fault_notice import FaultNotice
 from thermoctl.domain.outdoor import outdoor_reading
@@ -676,11 +676,7 @@ def world(session, now):
             }
         )
     failures = {
-        str(f.zone_id): {
-            "episode_id": f.episode_id,
-            "emergency": f.stage in EMERGENCY_STAGES,
-            "on_replacement": f.stage == STAGE_ERSATZQUELLE,
-        }
+        str(f.zone_id): {"episode_id": f.episode_id, "stage": f.stage}
         for f in session.scalars(select(ZoneSensorFailureState))
     }
     outdoor = outdoor_reading(session, setting, now).temperature_c
@@ -993,7 +989,7 @@ def kinds(scenario):
             found.add(("display report", True))
         if step["generation"] is not None:
             found.add(("external", bool(step["generation"])))
-        if any(f["on_replacement"] for f in step["world"]["failures"].values()):
+        if any(f["stage"] == STAGE_ERSATZQUELLE for f in step["world"]["failures"].values()):
             found |= {("on replacement", c[6]) for c in expected["commands"]}
     return found
 

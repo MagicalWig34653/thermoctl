@@ -59,13 +59,13 @@ later task (Auftrag 7/8) must not send the "all clear" notification text for
 this particular `episode_ended`, only close the episode record.
 
 `handover_due` is the "Thermostat-Übergabe fällig" signal from plan 1.4 Rang 3:
-it fires exactly once per stretch of emergency operation, on the cycle an
-emergency stage (`EMERGENCY_STAGES`, normally `NOTBETRIEB`) is reached -- not
-again for a fallback out of `RUECKKEHRPRUEFUNG` into `NOTBETRIEB`, and not after
-a restart of the process (the flag is part of the persisted state, not
-recomputed from "are we in NOTBETRIEB right now"). Leaving for `ERSATZQUELLE`
-ends the stretch: the thermostats are restored there, so if the same episode
-falls back into emergency operation later, a new handover is due.
+it fires exactly once per episode, on the cycle an emergency stage
+(`EMERGENCY_STAGES`, normally `NOTBETRIEB`) is *first* reached -- never again for
+the rest of that episode, not after a later fallback and not after a restart
+(the flag is part of the persisted state, not recomputed from "are we in
+NOTBETRIEB right now"). It is a signal, not the write: the publisher keeps its own
+latch per assignment, clears it with the restore in `ERSATZQUELLE`, and hands the
+thermostat over again if the same episode falls back afterwards.
 
 `pi_neutralized` (Rang 9) needs no state at all -- it is simply "the new stage
 is not NORMAL".

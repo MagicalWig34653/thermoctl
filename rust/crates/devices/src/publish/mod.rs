@@ -642,7 +642,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         }
     }
 
-    /// One handover per episode, then silence.
+    /// One handover until the thermostat is restored, then silence.
     async fn handover(
         &mut self,
         zone: &Zone,
@@ -953,6 +953,12 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         let mut view = Self::db(self.store.zone_view(zone.id, self.now).await)?;
         if on_replacement {
             view.temperature_c = None;
+            // A valve that gets nothing now must get the same value again afterwards.
+            for actuator in &actuators {
+                if actuator.thermostat_mode == ThermostatMode::ReadingOnly {
+                    self.state.valve_commands.remove(&actuator.device.id);
+                }
+            }
         }
         for command in rules::valve_commands(&actuators, &view) {
             let device = command.device;

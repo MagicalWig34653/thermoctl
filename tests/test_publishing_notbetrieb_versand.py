@@ -2090,8 +2090,9 @@ async def test_matter_failure_follows_room_state_and_both_actuator_paths(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("mode", ["self_regulating", "reading_only"])
 async def test_the_returning_wall_probe_does_not_turn_the_replacement_into_an_echo(
-    session: Session,
+    session: Session, mode: str
 ) -> None:
     """While the wall probe is being checked, thermoctl must not write its value to the
     valve it regulates on: that write alone would make the valve's reading an echo and
@@ -2114,6 +2115,8 @@ async def test_the_returning_wall_probe_does_not_turn_the_replacement_into_an_ec
             is_writable=True,
         )
     )
+    assignment = session.scalars(select(ZoneDevice).where(ZoneDevice.device_id == trv.id)).one()
+    assignment.thermostat_mode = mode
     state_row = ZoneState(
         zone_id=zone.id,
         temperature_c=Decimal("19.0"),
@@ -2156,6 +2159,9 @@ async def test_the_returning_wall_probe_does_not_turn_the_replacement_into_an_ec
     stages = [await cycle_at(NOW + timedelta(seconds=30 * i), wall=False) for i in range(5)]
     assert stages[-1] == emergency_operation.STAGE_ERSATZQUELLE
     client.messages.clear()
+    # The value last sent before the outage is the one the wall probe comes back with.
+    if mode == "reading_only":
+        pub_state.valve_commands[trv.id] = ('{"remote_temperature":19.5}', True, "executed")
 
     back = NOW + timedelta(seconds=150)
     stages = [await cycle_at(back + timedelta(seconds=20 * i), wall=True) for i in range(5)]
@@ -2166,4 +2172,5 @@ async def test_the_returning_wall_probe_does_not_turn_the_replacement_into_an_ec
         emergency_operation.STAGE_ERSATZQUELLE,
         emergency_operation.STAGE_NORMAL,
     }
-    assert sent() == [{"occupied_heating_setpoint": 21.0, "remote_temperature": 19.5}]
+    setpoint = {"occupied_heating_setpoint": 21.0} if mode == "self_regulating" else {}
+    assert sent() == [{**setpoint, "remote_temperature": 19.5}]

@@ -311,11 +311,7 @@ impl Store for Memory {
             .map(|(k, v)| {
                 (
                     k.parse().unwrap(),
-                    FailureState {
-                        episode_id: get(&v["episode_id"]),
-                        emergency: get(&v["emergency"]),
-                        on_replacement: get(&v["on_replacement"]),
-                    },
+                    FailureState::of(get(&v["episode_id"]), v["stage"].as_str().unwrap()),
                 )
             })
             .collect())

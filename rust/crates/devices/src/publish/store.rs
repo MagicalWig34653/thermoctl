@@ -139,6 +139,16 @@ pub struct FailureState {
     pub on_replacement: bool,
 }
 
+impl FailureState {
+    pub fn of(episode_id: Option<i64>, stage: &str) -> Self {
+        Self {
+            episode_id,
+            emergency: matches!(stage, "notbetrieb" | "rueckkehrpruefung"),
+            on_replacement: stage == "ersatzquelle",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct EmergencyInputs {
     pub setpoint_c: Decimal,
