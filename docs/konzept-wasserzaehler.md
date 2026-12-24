@@ -1,7 +1,7 @@
 # Konzept: Wasserzähler in thermoctl
 
 Stand 24.12.2026, dritte Fassung mit der Antwort des Projektinhabers, Karte F5A3ABA8 (Ideenkarten E37936FE und
-F399D819). **Gebaut sind bisher Speicherung und Rechenkern** ([STATUS.md](STATUS.md)). Kurzfassung mit Bildern und den acht Fragen: [PDF](konzept-wasserzaehler.pdf)
+F399D819). **Gebaut sind bisher Speicherung, Rechenkern und Empfang über MQTT** ([STATUS.md](STATUS.md)). Kurzfassung mit Bildern und den acht Fragen: [PDF](konzept-wasserzaehler.pdf)
 (Quelle `konzept-wasserzaehler.typ`). Diese Datei ist die Langfassung für den Bau.
 
 Alle Verbrauchswerte und Zählernummern hier und in den Bildern sind erfunden. Die Bilder zeigen Entwürfe in der echten
@@ -60,7 +60,9 @@ voraussetzen.
 
 **Alter der Werte:** Die Nachricht enthält keine Empfangszeit. Das Board sendet nach jeder neuen MQTT-Verbindung alle
 letzten Werte erneut, auch alte. Eine retained zugestellte Nachricht gilt deshalb nie als frischer Empfang. Bei einer
-erneut gesendeten Nachricht mit unverändertem Stand ist das Alter ohne Änderung am Board nicht erkennbar.
+erneut gesendeten Nachricht mit unverändertem Stand ist das Alter nicht bekannt. Erkennbar ist die Wiederholung an der
+Anmeldung des Zählers, die das Board direkt davor sendet; der erste neue Wert nach einer Anmeldung wird deshalb nicht
+gebucht.
 
 Wünsche an das Board, keiner nötig für den Start:
 

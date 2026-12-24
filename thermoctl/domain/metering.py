@@ -15,6 +15,8 @@ from zoneinfo import ZoneInfo
 from thermoctl.domain.time import as_utc
 
 STEP = Decimal("0.001")
+# Fixed codes of the meter kinds and their storage unit. Water only so far.
+KIND_UNITS = {"cold_water": "m3", "hot_water": "m3"}
 # A rise above allowance + rate * hours since the last value is held back until a later
 # value confirms it (in m3; water only).
 JUMP_ALLOWANCE = Decimal("1")
@@ -25,6 +27,27 @@ CONFIRM_AFTER = timedelta(minutes=5)
 GAP = timedelta(hours=2)
 # Consecutive hours with a rising counter that count as continuous flow.
 FLOW_HOURS = 6
+
+
+@dataclass(frozen=True)
+class MeterReading:
+    """What every source hands to thermoctl, whatever the way it was received."""
+
+    source: str
+    external_id: str
+    kind: str
+    unit: str
+    value: Decimal
+    # None for a value of unknown age (a retained message): it is never booked.
+    received_at: datetime | None
+    month_end_value: Decimal | None = None
+    month_end_date: date | None = None
+    # Water only, in litres per hour.
+    flow: Decimal | None = None
+    # "no_flow", "battery_low", "meter_fault" or None.
+    fault: str | None = None
+    # Reception strength at the receiver in dBm.
+    signal: int | None = None
 
 
 @dataclass(frozen=True)
