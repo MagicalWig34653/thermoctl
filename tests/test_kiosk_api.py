@@ -27,6 +27,7 @@ from thermoctl.auth.csrf import csrf_token
 from thermoctl.auth.kiosk import KIOSK_COOKIE_NAME, KIOSK_CSRF_COOKIE_NAME
 from thermoctl.config import get_settings
 from thermoctl.db.base import utcnow
+from thermoctl.db.models.change_log import ChangeLog
 from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.state import PiManualRequest, ShadowDecision
@@ -434,6 +435,10 @@ def test_boost_creates_a_kiosk_override_and_cancel_ends_it(
     assert cancelled.json()["override"] is None
     session.expire_all()
     assert session.query(ZoneOverride).filter_by(zone_id=zone.id).one().cancelled_at is not None
+    logged = session.query(ChangeLog).one()
+    assert (logged.change_type, logged.zone_id) == ("override_cancel", zone.id)
+    assert logged.source_id == source(session, "kiosk").id
+    assert logged.actor_token_id == token.id and logged.actor_user_id is None
 
 
 def test_cancel_without_running_override_is_a_harmless_noop(
@@ -444,6 +449,7 @@ def test_cancel_without_running_override_is_a_harmless_noop(
     response = client.post(f"/kiosk-api/rooms/{zone.id}/override/cancel", headers=_csrf(plaintext))
     assert response.status_code == 200
     assert response.json()["override"] is None
+    assert session.query(ChangeLog).count() == 0
 
 
 def test_the_domain_rejection_is_422_and_changes_nothing(

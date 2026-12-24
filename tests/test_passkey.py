@@ -19,6 +19,7 @@ from thermoctl.db.models.identity import User
 from thermoctl.db.models.operations import AuditEvent
 from thermoctl.db.models.passkey import PasskeyChallenge, UserPasskey
 from thermoctl.domain import passkey as passkey_modul
+from thermoctl.domain.administration import set_user_active
 from thermoctl.domain.passkey import (
     PasskeyError,
     begin_authentication,
@@ -68,6 +69,20 @@ def test_a_registered_passkey_really_logs_in(
     response = device.log_in(argumente, ORIGIN)
     registered = verify_authentication(session, passkey_settings, response)
     assert registered.id == user_record.id
+
+
+def test_a_passkey_from_before_a_lock_does_not_log_in_after_the_unlock(
+    session: Session, passkey_settings: Settings
+) -> None:
+    user_record = create_user(session, "gesperrt-und-frei")
+    device = WebAuthnDevice()
+    _register(session, passkey_settings, user_record, device)
+    set_user_active(session, user_record, False, actor_id=None)
+    set_user_active(session, user_record, True, actor_id=None)
+
+    response = device.log_in(begin_authentication(session, passkey_settings), ORIGIN)
+    with pytest.raises(PasskeyError, match="Unbekannter Passkey"):
+        verify_authentication(session, passkey_settings, response)
 
 
 def test_a_challenge_is_consumed_even_on_failure(
