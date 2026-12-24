@@ -887,7 +887,8 @@
       "Folge für den Versand: Solange die Zone auf der Ersatzquelle regelt, schickt thermoctl selbstregelnden Ventilen keine",
       "Grund: In der Stufe `ersatzquelle` ohne Ersatzwert griff kein Takt, die Heizung stand still. Über `notbetrieb` finge",
       "Messung des Ventils zum Echo, und die Rückkehr des Wandfühlers löste selbst einen Notbetrieb aus.",
-      "Ventile im Modus `reading_only` bekommen danach (auch nach dem Notbetrieb) denselben Wert genau einmal erneut."
+      "Ventile im Modus `reading_only` bekommen danach (auch nach dem Notbetrieb) denselben Wert genau einmal erneut.",
+      "Hängt ein Ventil durch Altdaten in zwei Räumen (neu nicht mehr zuweisbar), schickt der gesunde Raum seine Messung"
     ],
     "docs/konzept-esp32-panel.md": [
       "- **Installiert wird nur nachts** (Fenster aus der Konfigurationsnachricht) und nur, wenn keine Übersteuerung vom Panel aus läuft; Bildschirm „Wird aktualisiert, bitte nicht ausschalten“.",

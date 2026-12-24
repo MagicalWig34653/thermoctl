@@ -1205,8 +1205,9 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             if let Some(failure) = failures.get(&zone.id) {
                 if failure.emergency || failure.on_replacement {
                     self.state.unfed_zones.insert(zone.id);
-                } else if self.state.unfed_zones.remove(&zone.id) {
+                } else if self.state.unfed_zones.contains(&zone.id) {
                     self.feed_again(zone).await?;
+                    self.state.unfed_zones.remove(&zone.id);
                 }
                 self.emergency(zone, *failure).await?;
             }

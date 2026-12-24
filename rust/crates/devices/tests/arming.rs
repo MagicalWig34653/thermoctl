@@ -382,3 +382,32 @@ async fn a_valve_command_that_failed_is_sent_again() {
         );
     }
 }
+
+/// Old data can hold one reading-only valve in two zones. While one of them is not fed
+/// (replacement source or emergency operation), the other one's value goes out once, and once
+/// more when both are fed again.
+#[tokio::test]
+async fn a_shared_reading_only_valve_is_fed_again_once() {
+    for stage in ["ersatzquelle", "notbetrieb", "rueckkehrpruefung"] {
+        let mut world = world();
+        world["devices"][0]["properties"] = json!([property("remote_temperature")]);
+        world["actuators"] = json!({"1": [assignment(1, "reading_only")],
+                                    "2": [assignment(1, "reading_only")], "3": []});
+        world["failures"] = json!({"2": {"episode_id": 5, "stage": stage}});
+        let mut store = Memory::new(world, true);
+        let mut state = PublicationState::default();
+        let mut out = Recorder {
+            primary: true,
+            ..Recorder::default()
+        };
+        let mut sent = Vec::new();
+        for _ in 0..3 {
+            sent.push(again(&mut store, &mut state, &mut out).await.len());
+        }
+        store.world["failures"]["2"]["stage"] = json!("normal");
+        for _ in 0..3 {
+            sent.push(again(&mut store, &mut state, &mut out).await.len());
+        }
+        assert_eq!(sent, [1, 0, 0, 1, 0, 0], "{stage}");
+    }
+}

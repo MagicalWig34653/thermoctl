@@ -575,7 +575,6 @@ async def cycle(
             # A reading_only valve got nothing meanwhile and must get the same room
             # temperature again. Once, on the way back: the entry is per device, and
             # another zone may still be feeding it.
-            state.unfed_zones.discard(zone.id)
             for device_id in session.scalars(
                 select(ZoneDevice.device_id)
                 .join(DeviceRole, DeviceRole.id == ZoneDevice.device_role_id)
@@ -586,6 +585,7 @@ async def cycle(
                 )
             ):
                 state.valve_commands.pop(device_id, None)
+            state.unfed_zones.discard(zone.id)
         sent_count += await _send_emergency_actuators(
             session,
             device_client,
