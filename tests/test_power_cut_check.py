@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 import thermoctl
-from tools import stromunterbrechung_pruefung as probe
+from tools import power_cut_check as probe
 
 
 def _env() -> dict[str, str]:
@@ -38,7 +38,7 @@ def _write_and_kill(database: Path, more_commits: int) -> None:
         [
             sys.executable,
             "-m",
-            "tools.stromunterbrechung_pruefung",
+            "tools.power_cut_check",
             "schreiben",
             "--datenbank",
             str(database),

@@ -34,7 +34,7 @@ async def test_mqtt_map_exports_roles_depth_and_signal(
     configured = settings.model_copy(update={"fleet_zigbee_snapshot": path})
     topic = f"{settings.mqtt_base_topic}/bridge/response/networkmap"
     await _process_mqtt_message(
-        app, configured, topic, (FIXTURES / "schwach_und_verwaist.json").read_bytes()
+        app, configured, topic, (FIXTURES / "weak_and_orphaned.json").read_bytes()
     )
     report = json.loads(path.read_text())
     assert set(report) == {"taken_at", "nodes", "links"}
@@ -51,7 +51,7 @@ async def test_mqtt_map_exports_roles_depth_and_signal(
         (2, 1, 150),
         (3, 1, 40),
     }
-    await _process_mqtt_message(app, configured, topic, (FIXTURES / "fehler.json").read_bytes())
+    await _process_mqtt_message(app, configured, topic, (FIXTURES / "error.json").read_bytes())
     assert json.loads(path.read_text()) == report
 
 
@@ -75,7 +75,7 @@ async def test_export_failure_leaves_local_map_available(
         app,
         configured,
         f"{settings.mqtt_base_topic}/bridge/response/networkmap",
-        (FIXTURES / "gesund.json").read_bytes(),
+        (FIXTURES / "healthy.json").read_bytes(),
     )
     assert app.state.zigbee_map.status() == "ok"
     assert not path.exists()

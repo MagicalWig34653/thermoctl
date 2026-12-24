@@ -74,7 +74,7 @@ def _settings(**values: object) -> Settings:
 async def test_without_control_armed_nothing_is_sent(session: Session) -> None:
     mqtt = MqttStub()
     meross = MerossStub()
-    installation_data = json.loads(Path("tests/daten/anlage-beispiele.json").read_text())
+    installation_data = json.loads(Path("tests/sample_data/installation-examples.json").read_text())
     name = installation_data["geraete"][-1]
     base_topic = _settings().mqtt_base_topic
     devices_id = installation_data["geraete"][0]
@@ -98,7 +98,7 @@ async def test_control_armed_sends_the_signed_toggle_command(session: Session) -
     frost_protection = create_mode(session, "frostschutz")
     session.add(Setting(id=1, control_armed=True, frost_protection_mode_id=frost_protection.id))
     session.flush()
-    installation_data = json.loads(Path("tests/daten/anlage-beispiele.json").read_text())
+    installation_data = json.loads(Path("tests/sample_data/installation-examples.json").read_text())
     devices_id = installation_data["geraete"][0]
     base_topic = _settings().mqtt_base_topic
     meross = MerossStub()
@@ -283,7 +283,7 @@ async def test_a_device_name_with_an_umlaut_and_a_space_yields_the_correct_topic
 ) -> None:
     """The installation carries names like 'Über Küche'. An adapter that
     mangles them later switches a different device, or none at all."""
-    installation_data = json.loads(Path("tests/daten/anlage-beispiele.json").read_text())
+    installation_data = json.loads(Path("tests/sample_data/installation-examples.json").read_text())
     name = next(
         n for n in installation_data["geraete"]
         if " " in n and any(c in n for c in "äöüÄÖÜ")

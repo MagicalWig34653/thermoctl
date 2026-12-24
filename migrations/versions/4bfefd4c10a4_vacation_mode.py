@@ -9,7 +9,7 @@ Fügt den anlagenweiten Urlaubsbetrieb an, siehe `domain/schedule.py`:
 * Recht `vacation.manage` -- eigenständig statt über `setting.manage`
   mitzulaufen, siehe die Begründung in `db/models/lookup.py`. Zugeteilt an alle
   Gruppen, die bereits `setting.manage` halten, aus demselben Grund wie beim
-  Vorbild `a1c7e5b93d20_recht_zum_scharfschalten.py`: die globale Verwaltung sitzt
+  Vorbild `a1c7e5b93d20_permission_to_arm.py`: die globale Verwaltung sitzt
   in einer bestehenden Anlage schon dort.
 
 Revision ID: 4bfefd4c10a4

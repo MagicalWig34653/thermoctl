@@ -20,7 +20,7 @@ selbst aus git, ohne Datenbank und ohne Checkout, und verlangt:
 Ohne vorigen Freigabe-Tag (etwa ein flacher Checkout) endet er mit Code 1: im Zweifel
 anhalten. Aufruf aus der Wurzel des Repositorys::
 
-    python -m tools.freigabe_pruefung
+    python -m tools.release_check
 """
 
 import io

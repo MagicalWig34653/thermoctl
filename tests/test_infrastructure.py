@@ -89,7 +89,7 @@ def test_cli_passes_the_settings_through_to_uvicorn(
 ) -> None:
     """Without a test, the start command would go unchecked -- and a mistyped
     parameter name would only surface in production. Anything else is rejected, see
-    test_datenpunkt.py."""
+    test_data_point.py."""
     from thermoctl.cli import main
     from thermoctl.config import get_settings
 

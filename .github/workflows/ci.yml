@@ -134,7 +134,7 @@ jobs:
       # Der eigene Matter-Job prüft die virtuelle Matter-Fabric einmal gegen SQLite.
       - run: >-
           pytest -v --ignore=tests/test_matter_bridge_integration.py
-          --ignore=tests/test_vorgaenger_abbild.py --cov-fail-under=100
+          --ignore=tests/test_predecessor_image.py --cov-fail-under=100
       # Browsertest U9 (Beschriftung im Wochenplan). Nur diese Datei und nur einmal: Die übrigen
       # browser_tests laufen weiterhin nur lokal.
       - name: Browsertest Wochenplan-Beschriftung
@@ -150,7 +150,7 @@ jobs:
   # startet zusätzlich auf einer künstlich erweiterten DB mit unbekannter Revision.
   # Eine Migration, die eine Spalte umbenennt, muss die Prüfung rot machen. Scheitert der Job,
   # ist eine Migration nicht rückfallfähig: in zwei Freigaben aufteilen (Expand/Contract)
-  # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/vorgaenger_pruefung.py).
+  # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/predecessor_check.py).
   vorgaenger:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
@@ -207,7 +207,7 @@ jobs:
           THERMOCTL_N1_TESTABBILD: thermoctl-n1:ci
         run: |
           set -o pipefail
-          pytest tests/test_vorgaenger_abbild.py --no-cov -v -rsP | tee vorgaenger.log
+          pytest tests/test_predecessor_image.py --no-cov -v -rsP | tee vorgaenger.log
           ! grep -E "[0-9]+ skipped" vorgaenger.log
 
   # Rust-Port Stufe 1 (docs/rust-stufe1.md): Go- und Fleet-Testdaten gegen den gepinnten

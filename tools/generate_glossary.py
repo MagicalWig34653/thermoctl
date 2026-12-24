@@ -2,8 +2,8 @@
 
 Aufruf aus dem Projektstamm::
 
-    .venv/bin/python -m tools.glossar_erzeugen            # schreibt docs/glossar.md
-    .venv/bin/python -m tools.glossar_erzeugen --pruefen  # schreibt nichts, Exit 1 bei Abweichung
+    .venv/bin/python -m tools.generate_glossary            # schreibt docs/glossar.md
+    .venv/bin/python -m tools.generate_glossary --pruefen  # schreibt nichts, Exit 1 bei Abweichung
 
 Als Modul (`-m`), nicht als Skriptdatei: Nur so liegt der Projektstamm auf dem
 Suchpfad, und `thermoctl` lässt sich importieren, ohne installiert zu sein.
@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
         if vorhanden != text:
             print(
                 f"{ZIEL.name} ist nicht aktuell. "
-                "Neu erzeugen: python -m tools.glossar_erzeugen",
+                "Neu erzeugen: python -m tools.generate_glossary",
                 file=sys.stderr,
             )
             return 1

@@ -43,7 +43,7 @@ def _fuellen(tabellenname: str, zeilen: list[tuple[str, str]]) -> None:
 #:
 #: **Ohne Umlaute, und das ist kein Versehen.** Zu dieser Revision waren die
 #: Beschreibungen in ASCII geschrieben; die Umlaute kamen erst mit
-#: `c8e21a5f4d70_rechtebeschreibungen_mit_umlauten`. Wer nur bis hierher migriert,
+#: `c8e21a5f4d70_permission_descriptions_with_umlauts`. Wer nur bis hierher migriert,
 #: soll den Datenstand von hier bekommen und nicht den von später -- sonst wäre die
 #: nachfolgende Umlaut-Revision auf einer frischen Datenbank ein Selbstläufer, der
 #: nichts mehr ändert, und der Unterschied zwischen beiden Ständen ginge verloren.

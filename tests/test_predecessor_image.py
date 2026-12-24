@@ -15,7 +15,7 @@ Lokal, mit der letzten Freigabe als Vorgänger::
 
     THERMOCTL_N1_ABBILD=ghcr.io/magicalwig34653/thermoctl:0.29.0 \\
         THERMOCTL_N1_TESTABBILD=thermoctl-n1:ci \\
-        .venv/bin/python -m pytest tests/test_vorgaenger_abbild.py --no-cov
+        .venv/bin/python -m pytest tests/test_predecessor_image.py --no-cov
 """
 
 import os
@@ -47,7 +47,7 @@ def testabbild() -> str:
 
 def _pruefung(abbild: str, *argumente: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603 -- fester Befehl, kein Fremdeingang
-        [sys.executable, "-m", "tools.vorgaenger_pruefung", "--abbild", abbild, *argumente],
+        [sys.executable, "-m", "tools.predecessor_check", "--abbild", abbild, *argumente],
         cwd=WURZEL,
         capture_output=True,
         text=True,

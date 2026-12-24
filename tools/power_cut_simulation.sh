@@ -5,7 +5,7 @@
 #   tools/power_cut_simulation.sh [rounds] [OFF|NORMAL]
 # Each round cuts the "device" with dm-flakey drop_writes: everything the kernel has not yet
 # written to it is lost, unlike a mere SIGKILL. Then ext4 is remounted and the database checked
-# by tools/stromunterbrechung_pruefung.py. The second argument weakens `synchronous` for a
+# by tools/power_cut_check.py. The second argument weakens `synchronous` for a
 # negative control, which must end with findings. It does not model a drive that lies about
 # fsync; only the run on the real module does.
 set -euo pipefail
@@ -13,7 +13,7 @@ set -euo pipefail
 rounds=${1:-60}
 weaken=${2:-}
 repo=$(cd "$(dirname "$0")/.." && pwd)
-tool=$repo/tools/stromunterbrechung_pruefung.py
+tool=$repo/tools/power_cut_check.py
 work=$(mktemp -d)   # outside the device under test: image file and external witness
 mnt=$work/mnt
 name=powercut$$

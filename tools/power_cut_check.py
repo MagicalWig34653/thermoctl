@@ -19,9 +19,9 @@ festgeschriebenen Profil der Anwendung (`SQLITE_PROFILE`). Pruefen liest `synchr
 `journal_mode` von der echten Verbindung zurueck; steht dort nicht FULL, beweist der Lauf nichts.
 
 Aufruf im Container (das Werkzeug ist nicht Teil des Abbilds, die Datei wird hineinkopiert):
-    python stromunterbrechung_pruefung.py schreiben --datenbank /pfad/stromprobe.sqlite
-    python stromunterbrechung_pruefung.py pruefen   --datenbank /pfad/stromprobe.sqlite
-    python stromunterbrechung_pruefung.py bericht   --datenbank /pfad/stromprobe.sqlite
+    python power_cut_check.py schreiben --datenbank /pfad/stromprobe.sqlite
+    python power_cut_check.py pruefen   --datenbank /pfad/stromprobe.sqlite
+    python power_cut_check.py bericht   --datenbank /pfad/stromprobe.sqlite
 Eine eigene Datenbankdatei verwenden, nie die der Anlage.
 """
 

@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 from thermoctl.db.schema_state import ROLLBACK_BASE_REVISION
-from tools import freigabe_pruefung
+from tools import release_check
 
 WURZEL = Path(__file__).resolve().parent.parent
 
@@ -76,7 +76,7 @@ def _freigaben(tmp_path: Path, eigene_migration: bool) -> Path:
 def test_release_with_own_migration_and_current_base_passes(tmp_path: Path) -> None:
     repo = _freigaben(tmp_path, eigene_migration=True)
 
-    assert freigabe_pruefung.pruefen(repo, basis="bbb222") == 0
+    assert release_check.pruefen(repo, basis="bbb222") == 0
 
 
 def test_release_without_own_migration_is_stopped(
@@ -84,7 +84,7 @@ def test_release_without_own_migration_is_stopped(
 ) -> None:
     repo = _freigaben(tmp_path, eigene_migration=False)
 
-    assert freigabe_pruefung.pruefen(repo, basis="bbb222") == 1
+    assert release_check.pruefen(repo, basis="bbb222") == 1
     ausgabe = capsys.readouterr().out
     assert "keine eigene Migration" in ausgabe
     assert "leere Markierungsmigration" in ausgabe
@@ -97,7 +97,7 @@ def test_stale_base_is_stopped_even_without_own_migration(
     """Der Fall aus dem Kreuzreview: Basis auf head(vX−2), vX ohne Migration."""
     repo = _freigaben(tmp_path, eigene_migration=False)
 
-    assert freigabe_pruefung.pruefen(repo, basis="aaa111") == 1
+    assert release_check.pruefen(repo, basis="aaa111") == 1
     ausgabe = capsys.readouterr().out
     assert "Rückfallbasis veraltet" in ausgabe
     assert "ROLLBACK_BASE_REVISION in thermoctl/db/schema_state.py auf bbb222 setzen" in ausgabe
@@ -109,7 +109,7 @@ def test_stale_base_is_stopped_with_own_migration(
 ) -> None:
     repo = _freigaben(tmp_path, eigene_migration=True)
 
-    assert freigabe_pruefung.pruefen(repo, basis="aaa111") == 1
+    assert release_check.pruefen(repo, basis="aaa111") == 1
     ausgabe = capsys.readouterr().out
     assert "Rückfallbasis veraltet" in ausgabe
     assert "keine eigene Migration" not in ausgabe
@@ -123,7 +123,7 @@ def test_tag_that_the_application_does_not_report_is_stopped(
     _stand(repo, {"aaa111": None}, tag="v0.34.0")
     _stand(repo, {"bbb222": "aaa111"}, tag="v0.35.0", version="0.34.0")
 
-    assert freigabe_pruefung.pruefen(repo, basis="aaa111") == 1
+    assert release_check.pruefen(repo, basis="aaa111") == 1
     ausgabe = capsys.readouterr().out
     assert "v0.35.0" in ausgabe and '__version__ = "0.34.0"' in ausgabe
     assert "pyproject.toml" in ausgabe and "CHANGELOG.md" in ausgabe
@@ -136,21 +136,21 @@ def test_without_previous_release_tag_it_stops(
     _stand(repo, {"aaa111": None})
     _stand(repo, {"bbb222": "aaa111"}, tag="v0.1.0")
 
-    assert freigabe_pruefung.pruefen(repo, basis="aaa111") == 1
+    assert release_check.pruefen(repo, basis="aaa111") == 1
     assert "kein voriger Freigabe-Tag" in capsys.readouterr().out
 
 
 def test_tag_on_head_itself_is_not_the_previous_release(tmp_path: Path) -> None:
     repo = _freigaben(tmp_path, eigene_migration=True)
 
-    assert freigabe_pruefung.voriger_tag(repo) == "v0.2.0"
+    assert release_check.voriger_tag(repo) == "v0.2.0"
 
 
 def test_heads_of_a_tag_are_read_from_git_without_checkout(tmp_path: Path) -> None:
     repo = _freigaben(tmp_path, eigene_migration=True)
 
-    assert freigabe_pruefung.kopfe_von_tag(repo, "v0.1.0") == ["aaa111"]
-    assert freigabe_pruefung.kopfe_von_tag(repo, "v0.2.0") == ["bbb222"]
+    assert release_check.kopfe_von_tag(repo, "v0.1.0") == ["aaa111"]
+    assert release_check.kopfe_von_tag(repo, "v0.2.0") == ["bbb222"]
 
 
 def test_multiple_heads_are_stopped(
@@ -160,7 +160,7 @@ def test_multiple_heads_are_stopped(
     _stand(repo, {"aaa111": None}, tag="v0.1.0")
     _stand(repo, {"bbb222": "aaa111", "ccc333": "aaa111"}, tag="v0.2.0")
 
-    assert freigabe_pruefung.pruefen(repo, basis="aaa111") == 1
+    assert release_check.pruefen(repo, basis="aaa111") == 1
     ausgabe = capsys.readouterr().out
     assert "genau ein Alembic-head" in ausgabe
     assert "bbb222" in ausgabe and "ccc333" in ausgabe
@@ -173,28 +173,28 @@ def test_multiple_heads_in_previous_release_are_stopped(
     _stand(repo, {"aaa111": None, "bbb222": "aaa111", "ccc333": "aaa111"}, tag="v0.1.0")
     _stand(repo, {"ddd444": ("bbb222", "ccc333")}, tag="v0.2.0")
 
-    assert freigabe_pruefung.pruefen(repo, basis="bbb222") == 1
+    assert release_check.pruefen(repo, basis="bbb222") == 1
     ausgabe = capsys.readouterr().out
     assert "v0.1.0" in ausgabe and "genau ein Alembic-head" in ausgabe
 
 
 @pytest.mark.skipif(
-    not freigabe_pruefung.voriger_tag(WURZEL),
+    not release_check.voriger_tag(WURZEL),
     reason="Kein Freigabe-Tag lokal (flacher Checkout ohne Tags); "
     "der Basisabgleich lässt sich dann nicht gegen das echte Repository prüfen.",
 )
 def test_rollback_base_is_the_head_of_the_previous_release_tag() -> None:
-    tag = freigabe_pruefung.voriger_tag(WURZEL)
+    tag = release_check.voriger_tag(WURZEL)
     assert tag is not None
-    assert freigabe_pruefung.kopfe_von_tag(WURZEL, tag) == [ROLLBACK_BASE_REVISION]
+    assert release_check.kopfe_von_tag(WURZEL, tag) == [ROLLBACK_BASE_REVISION]
 
 
 @pytest.mark.skipif(
-    not freigabe_pruefung._git_ausgabe(WURZEL, "tag", "-l", "v0.29.0"),
+    not release_check._git_ausgabe(WURZEL, "tag", "-l", "v0.29.0"),
     reason="Tag v0.29.0 nicht lokal vorhanden (flacher Checkout ohne Tags).",
 )
 def test_head_of_v0_29_0_is_read_from_git() -> None:
-    assert freigabe_pruefung.kopfe_von_tag(WURZEL, "v0.29.0") == ["5b71f2d0c9e4"]
+    assert release_check.kopfe_von_tag(WURZEL, "v0.29.0") == ["5b71f2d0c9e4"]
 
 
 def test_docker_workflow_runs_the_guard_on_tags_before_building() -> None:
@@ -212,7 +212,7 @@ def test_docker_workflow_runs_the_guard_on_tags_before_building() -> None:
     )
     waechter = [
         i for i, schritt in enumerate(schritte)
-        if "tools.freigabe_pruefung" in schritt.get("run", "")
+        if "tools.release_check" in schritt.get("run", "")
     ]
     assert len(waechter) == 1, "Wächterschritt fehlt in docker.yml"
     (index,) = waechter

@@ -1,7 +1,7 @@
 """Markierungsmigration für die Freigabe 0.34.0
 
 Seit 0.33.0 gab es keine Schemaänderung. Jede Freigabe braucht aber einen eigenen
-Alembic-head, an dem die Rückfallbasis sie erkennt (tools/freigabe_pruefung.py).
+Alembic-head, an dem die Rückfallbasis sie erkennt (tools/release_check.py).
 
 Revision ID: c4e7a19f3b62
 Revises: a7d3f1c9b5e2

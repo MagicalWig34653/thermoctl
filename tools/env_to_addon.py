@@ -165,7 +165,7 @@ def datenbank_optionen_aus_url(datenbank_url: str) -> dict[str, str | int]:
         pfad = url.database or ""
         if pfad != "/data/thermoctl.db":
             print(
-                "env_nach_addon: THERMOCTL_DATABASE_URL verweist auf "
+                "env_to_addon: THERMOCTL_DATABASE_URL verweist auf "
                 f"{pfad!r}; das Add-on legt SQLite immer unter /data/thermoctl.db an. "
                 "Die vorhandene Datenbankdatei muss beim Umstieg dorthin übertragen "
                 "werden, sonst startet das Add-on mit einer leeren Datenbank.",
@@ -472,7 +472,7 @@ def _aufruf_text(programmname: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    programmname = argv[0] if argv else "env_nach_addon.py"
+    programmname = argv[0] if argv else "env_to_addon.py"
     ohne_datenbank = False
     pfade: list[str] = []
     unbekannte_flags: list[str] = []
@@ -492,7 +492,7 @@ def main(argv: list[str]) -> int:
     try:
         text = env_pfad.read_text()
     except OSError as error:
-        print(f"env_nach_addon: {env_pfad} nicht lesbar: {error}", file=sys.stderr)
+        print(f"env_to_addon: {env_pfad} nicht lesbar: {error}", file=sys.stderr)
         return 1
 
     env_werte = optionen._parse_env_field(text)  # noqa: SLF001 -- bewusst dieselbe Funktion
@@ -505,20 +505,20 @@ def main(argv: list[str]) -> int:
             kommentierte_mariadb_url=kommentierte_mariadb_url,
         )
     except UmwandlungsFehler as error:
-        print(f"env_nach_addon: {error}", file=sys.stderr)
+        print(f"env_to_addon: {error}", file=sys.stderr)
         return 1
 
     print(als_yaml(optionswerte), end="")
 
     if hinweise:
         print(file=sys.stderr)
-        print("env_nach_addon -- Hinweise:", file=sys.stderr)
+        print("env_to_addon -- Hinweise:", file=sys.stderr)
         for hinweis in hinweise:
             print(f"  {hinweis}", file=sys.stderr)
 
     print(file=sys.stderr)
     print(
-        "env_nach_addon: Die Ausgabe enthält Zugangsdaten aus der eingelesenen "
+        "env_to_addon: Die Ausgabe enthält Zugangsdaten aus der eingelesenen "
         f"{env_pfad} im Klartext. In Home Assistant unter Add-on -> Konfiguration -> "
         "YAML bearbeiten einfügen; wer sie in eine Datei umleitet (`> datei.yaml`), "
         "behandelt diese Datei mit derselben Sorgfalt wie die `.env` selbst -- nicht "

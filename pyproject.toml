@@ -38,7 +38,7 @@ dev = [
     "ruff>=0.16",
     "mypy>=1.18",
     "cosmic-ray>=8.7,<9",
-    # Nur zum Prüfen, in Testcode: liest die von tools/env_nach_addon.py erzeugte
+    # Nur zum Prüfen, in Testcode: liest die von tools/env_to_addon.py erzeugte
     # YAML-Ausgabe wieder ein, um deren Gültigkeit zu belegen. Das Skript selbst
     # bleibt bewusst ohne diese Abhängigkeit (siehe dessen Docstring).
     "pyyaml>=6.0",

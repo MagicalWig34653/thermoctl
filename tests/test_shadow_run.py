@@ -54,7 +54,7 @@ from thermoctl.services import shadow_loop as loop_modul
 from thermoctl.services.ingest import advance_zone_state
 
 NOW = datetime(2026, 8, 29, 8, 0)
-DATENPFAD = Path(__file__).parent / "daten" / "anlage-beispiele.json"
+DATENPFAD = Path(__file__).parent / "sample_data" / "installation-examples.json"
 
 
 def _own_database(tmp_path: Path, name: str) -> tuple[Engine, sessionmaker[Session]]:

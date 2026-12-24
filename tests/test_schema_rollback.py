@@ -21,7 +21,7 @@ from thermoctl.db.schema_state import (
     may_record_rollback,
     rollback_compatibility,
 )
-from tools import vorgaenger_pruefung
+from tools import predecessor_check
 
 FUTURE = "fffabc123456"
 # A state on main between two releases, after the rollback base.
@@ -452,16 +452,16 @@ def test_n1_check_stops_when_the_rollback_base_is_stale(
     """The CI job compares the base with the head of the previous release image."""
     abbild = "ghcr.io/beispiel/thermoctl:9.9.9"
     monkeypatch.setattr(
-        vorgaenger_pruefung, "_kopf_des_vorgaengers", lambda _abbild: "abc123def456"
+        predecessor_check, "_kopf_des_vorgaengers", lambda _abbild: "abc123def456"
     )
-    monkeypatch.setattr(vorgaenger_pruefung, "_unterstuetzt_rueckfall", lambda _abbild: True)
+    monkeypatch.setattr(predecessor_check, "_unterstuetzt_rueckfall", lambda _abbild: True)
 
     def no_migration(*_args: object) -> str:
         pytest.fail("Mit veralteter Basis darf die Prüfung nicht migrieren")
 
-    monkeypatch.setattr(vorgaenger_pruefung, "_migrieren_und_befuellen", no_migration)
+    monkeypatch.setattr(predecessor_check, "_migrieren_und_befuellen", no_migration)
 
-    assert vorgaenger_pruefung.pruefen(abbild, "sqlite", []) == 1
+    assert predecessor_check.pruefen(abbild, "sqlite", []) == 1
     ausgabe = capsys.readouterr().out
     assert (
         f"Nach der Freigabe {abbild} ROLLBACK_BASE_REVISION in thermoctl/db/schema_state.py "
@@ -471,4 +471,4 @@ def test_n1_check_stops_when_the_rollback_base_is_stale(
 
 
 def test_n1_check_accepts_the_matching_rollback_base() -> None:
-    assert vorgaenger_pruefung.basisabgleich("x:1", ROLLBACK_BASE_REVISION) is None
+    assert predecessor_check.basisabgleich("x:1", ROLLBACK_BASE_REVISION) is None

@@ -37,7 +37,7 @@ Prüfung sofort mit Code 1. Nur die Gegenproben mit dem Abbild dieses Stands, de
 
 Aufruf aus der Wurzel des Repositorys::
 
-    python -m tools.vorgaenger_pruefung --abbild ghcr.io/<inhaber>/thermoctl:<version> \\
+    python -m tools.predecessor_check --abbild ghcr.io/<inhaber>/thermoctl:<version> \\
         [--datenbank sqlite|mariadb] [--ohne-rueckstempeln] [--ohne-basisabgleich] \\
         [--zusatzmigration <datei.py> ...]
 

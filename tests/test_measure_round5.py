@@ -5,13 +5,13 @@ import pytest
 from sqlalchemy import create_engine
 
 from thermoctl.db.base import Base
-from tools import runde5_messen
+from tools import measure_round5
 
 
 def test_queries_report_the_real_shadow_index_state(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    runde5_messen.main(["queries", "--history", "1"])
+    measure_round5.main(["queries", "--history", "1"])
     production = json.loads(capsys.readouterr().out)
     assert all(entry["composite_shadow_index_present"] for entry in production)
     assert all(
@@ -27,7 +27,7 @@ def test_queries_report_the_real_shadow_index_state(
         for entry in production
     )
 
-    runde5_messen.main(
+    measure_round5.main(
         ["queries", "--history", "1", "--baseline-vor-indexmigration"]
     )
     baseline = json.loads(capsys.readouterr().out)
@@ -43,7 +43,7 @@ def test_the_other_measurement_subcommands_run_with_tiny_samples(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setattr(runde5_messen, "MINUTES_PER_YEAR", 2)
+    monkeypatch.setattr(measure_round5, "MINUTES_PER_YEAR", 2)
     database = tmp_path / "year.sqlite"
     engine = create_engine(f"sqlite:///{database}")
     Base.metadata.create_all(engine)
@@ -56,5 +56,5 @@ def test_the_other_measurement_subcommands_run_with_tiny_samples(
         ["build-year", "--database", str(database), "--zones", "1"],
     ]
     for command in commands:
-        runde5_messen.main(command)
+        measure_round5.main(command)
         assert json.loads(capsys.readouterr().out)

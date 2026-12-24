@@ -3,7 +3,7 @@
 Reine Prüfung gegen eine Wegwerf-Instanz mit erfundenen Demodaten (`tools/screenshot_seed.py`),
 nichts an der echten Anlage. Aufruf (Repo-Wurzel, gebautes Frontend vorausgesetzt):
 
-    PYTHONPATH=. python tools/ux_belege_laden.py docs/ux/bilder/laden
+    PYTHONPATH=. python tools/load_ux_evidence.py docs/ux/bilder/laden
 
 Schreibt Bilder (JPEG, Qualität 60), `laden.json` (Übergang je Seite), `a11y.json` (Dialoge, Popover,
 Kiosk, Anmeldung). Hält dazu alle `ui-api`-Aufrufe außer `bootstrap` an, nimmt den Ladezustand

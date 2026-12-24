@@ -26,7 +26,7 @@ jobs:
       # Release-Wächter, nur bei Tags und vor jedem Bau: Jede Freigabe braucht einen
       # eigenen Alembic-head, sonst vermerkt ein Sprung über sie hinweg einen Rückfall,
       # den Expand/Contract nicht deckt; außerdem muss ROLLBACK_BASE_REVISION der head
-      # des vorigen Tags sein (tools/freigabe_pruefung.py, docs/STATUS.md).
+      # des vorigen Tags sein (tools/release_check.py, docs/STATUS.md).
       - uses: actions/setup-python@v5
         if: startsWith(github.ref, 'refs/tags/v')
         with:
@@ -35,7 +35,7 @@ jobs:
       - if: startsWith(github.ref, 'refs/tags/v')
         run: pip install -e .
       - if: startsWith(github.ref, 'refs/tags/v')
-        run: python -m tools.freigabe_pruefung
+        run: python -m tools.release_check
       # Für linux/arm64 auf dem amd64-Läufer: buildx allein baut nur für die
       # Architektur des Läufers, QEMU emuliert die fremde Architektur beim Bauen.
       - uses: docker/setup-qemu-action@v3

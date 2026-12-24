@@ -5,7 +5,7 @@ veröffentlicht hat (die Versionsnummer im Add-on muss zu einem vorhandenen Abbi
 sonst scheitert die Installation beim Betreiber). Der Aufruf arbeitet auf einem Checkout
 des Add-on-Repositorys (``MagicalWig34653/thermoctl-addon``)::
 
-    python -m tools.addon_nachziehen --addon <checkout> --tag v0.31.0 \
+    python -m tools.update_addon --addon <checkout> --tag v0.31.0 \
         --app-changelog CHANGELOG.md [--trocken] [--ohne-pruefung]
 
 Er ändert nur ``thermoctl/config.yaml`` (Zeile ``version``) und ``thermoctl/CHANGELOG.md``
@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             print(version_aus_tag(args.version_aus_tag))
         except ValueError as fehler:
-            print(f"addon_nachziehen: {fehler}", file=sys.stderr)
+            print(f"update_addon: {fehler}", file=sys.stderr)
             return 1
         return 0
     if not (args.addon and args.tag and args.app_changelog):
@@ -150,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
             pruefung=not args.ohne_pruefung, trocken=args.trocken,
         )
     except (ValueError, RuntimeError) as fehler:
-        print(f"addon_nachziehen: {fehler}", file=sys.stderr)
+        print(f"update_addon: {fehler}", file=sys.stderr)
         return 1
     print(f"Add-on {'würde' if args.trocken else 'wurde'} auf {version} gezogen")
     return 0

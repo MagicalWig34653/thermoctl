@@ -2,8 +2,8 @@
 
 Aufruf aus dem Projektstamm::
 
-    .venv/bin/python -m tools.landingpage_erzeugen            # schreibt site/
-    .venv/bin/python -m tools.landingpage_erzeugen --pruefen  # Exit 1 bei Abweichung
+    .venv/bin/python -m tools.generate_landingpage            # schreibt site/
+    .venv/bin/python -m tools.generate_landingpage --pruefen  # Exit 1 bei Abweichung
 
 Was entsteht:
 
@@ -738,8 +738,8 @@ def erzeuge(glossar: Glossary | None = None, wurzel: Path = WURZEL) -> dict[str,
     dateien["index.html"] = render_index(glossar, groessen).encode("utf-8")
     dateien["glossar.html"] = render_glossar(glossar).encode("utf-8")
     dateien["404.html"] = render_404().encode("utf-8")
-    dateien["stil.css"] = (VORLAGEN / "stil.css").read_bytes()
-    dateien["glossar.js"] = (VORLAGEN / "glossar.js").read_bytes()
+    dateien["stil.css"] = (VORLAGEN / "style.css").read_bytes()
+    dateien["glossar.js"] = (VORLAGEN / "glossary.js").read_bytes()
     dateien["favicon.svg"] = (wurzel / "thermoctl/web/static/favicon.svg").read_bytes()
     return dateien
 
@@ -796,7 +796,7 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 "site/ ist nicht aktuell: "
                 + "; ".join(probleme)
-                + ". Neu erzeugen: python -m tools.landingpage_erzeugen",
+                + ". Neu erzeugen: python -m tools.generate_landingpage",
                 file=sys.stderr,
             )
             return 1

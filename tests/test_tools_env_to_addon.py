@@ -1,4 +1,4 @@
-"""Tests for ``tools/env_nach_addon.py``.
+"""Tests for ``tools/env_to_addon.py``.
 
 This script runs ``docker/thermoctl_optionen.py`` backwards: it reads a ``.env`` and
 produces the Home Assistant add-on configuration YAML that, fed back through
@@ -27,7 +27,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "tools" / "env_nach_addon.py"
+SCRIPT = ROOT / "tools" / "env_to_addon.py"
 OPTIONEN_SCRIPT = ROOT / "docker" / "thermoctl_optionen.py"
 
 
@@ -39,7 +39,7 @@ def _load_module(path: Path, name: str) -> ModuleType:
     return module
 
 
-werkzeug = _load_module(SCRIPT, "env_nach_addon")
+werkzeug = _load_module(SCRIPT, "env_to_addon")
 optionen = _load_module(OPTIONEN_SCRIPT, "thermoctl_optionen_fuer_rueckrichtung")
 
 
@@ -505,7 +505,7 @@ class TestHauptprogramm:
     def test_ohne_argument_meldet_den_aufruf_auf_stderr(self) -> None:
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            ergebnis = werkzeug.main(["env_nach_addon.py"])
+            ergebnis = werkzeug.main(["env_to_addon.py"])
         assert ergebnis == 2
         stderr_text = stderr.getvalue()
         assert "Aufruf" in stderr_text
@@ -517,7 +517,7 @@ class TestHauptprogramm:
     def test_unbekanntes_flag_zeigt_den_hilfetext_und_nennt_den_schalter(self) -> None:
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            ergebnis = werkzeug.main(["env_nach_addon.py", "--nicht-existent", "x.env"])
+            ergebnis = werkzeug.main(["env_to_addon.py", "--nicht-existent", "x.env"])
         assert ergebnis == 2
         stderr_text = stderr.getvalue()
         assert "Aufruf" in stderr_text
@@ -526,7 +526,7 @@ class TestHauptprogramm:
     def test_zu_viele_argumente_zeigen_den_hilfetext(self) -> None:
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            ergebnis = werkzeug.main(["env_nach_addon.py", "eins.env", "zwei.env"])
+            ergebnis = werkzeug.main(["env_to_addon.py", "eins.env", "zwei.env"])
         assert ergebnis == 2
         assert "Aufruf" in stderr.getvalue()
 
@@ -541,7 +541,7 @@ class TestHauptprogramm:
         stdout, stderr = io.StringIO(), io.StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
             ergebnis = werkzeug.main(
-                ["env_nach_addon.py", "--ohne-datenbank", str(env_datei)]
+                ["env_to_addon.py", "--ohne-datenbank", str(env_datei)]
             )
         assert ergebnis == 0
 
@@ -561,7 +561,7 @@ class TestHauptprogramm:
         stdout = io.StringIO()
         with redirect_stdout(stdout), redirect_stderr(io.StringIO()):
             ergebnis = werkzeug.main(
-                ["env_nach_addon.py", str(env_datei), "--ohne-datenbank"]
+                ["env_to_addon.py", str(env_datei), "--ohne-datenbank"]
             )
         assert ergebnis == 0
         assert "database_type" not in yaml.safe_load(stdout.getvalue())
@@ -578,7 +578,7 @@ class TestHauptprogramm:
         )
         stdout, stderr = io.StringIO(), io.StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
-            ergebnis = werkzeug.main(["env_nach_addon.py", str(env_datei)])
+            ergebnis = werkzeug.main(["env_to_addon.py", str(env_datei)])
         assert ergebnis == 0
 
         ausgabe = yaml.safe_load(stdout.getvalue())
@@ -594,7 +594,7 @@ class TestHauptprogramm:
         fehlend = tmp_path / "nicht-da.env"
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            ergebnis = werkzeug.main(["env_nach_addon.py", str(fehlend)])
+            ergebnis = werkzeug.main(["env_to_addon.py", str(fehlend)])
         assert ergebnis == 1
         assert "nicht lesbar" in stderr.getvalue()
 
@@ -607,7 +607,7 @@ class TestHauptprogramm:
         )
         stdout, stderr = io.StringIO(), io.StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
-            ergebnis = werkzeug.main(["env_nach_addon.py", str(env_datei)])
+            ergebnis = werkzeug.main(["env_to_addon.py", str(env_datei)])
         assert ergebnis == 0
 
         ausgabe = yaml.safe_load(stdout.getvalue())
@@ -631,14 +631,14 @@ class TestHauptprogramm:
         )
         stdout, stderr = io.StringIO(), io.StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
-            ergebnis = werkzeug.main(["env_nach_addon.py", str(env_datei)])
+            ergebnis = werkzeug.main(["env_to_addon.py", str(env_datei)])
         assert ergebnis == 1
         assert stdout.getvalue() == ""
         assert "wird nicht erkannt" in stderr.getvalue()
 
     def test_als_unterprozess_aufgerufen_gibt_gueltiges_yaml_aus(self, tmp_path: Path) -> None:
         """Die Probe fürs echte Kommandozeilen-Verhalten aus dem Auftrag:
-        ``python3 tools/env_nach_addon.py .env`` (bzw. mit Umleitung nach stdout)."""
+        ``python3 tools/env_to_addon.py .env`` (bzw. mit Umleitung nach stdout)."""
         env_datei = tmp_path / ".env"
         env_datei.write_text(
             "THERMOCTL_DATABASE_URL=sqlite:////data/thermoctl.db\n"
