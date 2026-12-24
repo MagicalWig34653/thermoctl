@@ -1,0 +1,17 @@
+[package]
+name = "thermoctl-domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+thermoctl-auth = { path = "../auth" }
+thermoctl-control = { path = "../control" }
+thermoctl-db.workspace = true
+thermoctl-devices = { path = "../devices" }
+thermoctl-types.workspace = true
+
+[lints]
+workspace = true
