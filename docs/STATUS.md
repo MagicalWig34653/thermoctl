@@ -10,6 +10,8 @@ Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf
   30 Tage (Stunden) und 1.095 Tage (Tage) läuft mit dem täglichen Aufräumen, Monate bleiben. Nur die führende
   Instanz schreibt Zählerstände. Es kommt noch kein Wert an: Als Nächstes der MQTT-Adapter
   ([Konzept](konzept-wasserzaehler.md)). Die Rust-Aufräumroutine (`crates/app`) kennt die Zählerwerte noch nicht.
+  Für die Tausch-Funktion zu beachten: Trifft ein Messwert gleichzeitig ein, kann MariaDB den Tausch mit einem
+  Fehler abweisen; der Aufrufer muss ihn dann wiederholen.
 - **Rust-Port Stufe 1 (Karte E03698EF):** Das heutige Verhalten liegt als Testdaten in `contracts/`, die Prüfbank in
   `rust/`; Python bleibt im Betrieb. Umfang, Lücken, Befehle: [rust-stufe1.md](rust-stufe1.md).
 - **Rust-Port Stufen 2 bis 4 (Karte D17F92A0):** beauftragt, in Arbeit. Gemeinsame Typen und Ordneraufteilung stehen

@@ -249,3 +249,18 @@ def test_a_reading_no_newer_than_the_last_one_changes_nothing(
 ) -> None:
     assert metering.record_reading(session, reading("101", START)) == "stale"
     assert (hours(session), days(session), months(session)) == ([], [], [])
+
+
+def test_log_messages_are_english(
+    session: Session, point: MeterPoint, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger=metering.__name__)
+    caplog.set_level("INFO", logger=retention.__name__)
+    metering.record_reading(session, reading("3", START + timedelta(hours=1)))
+    retention.delete_old_meter_readings(session, START)
+    retention.delete_old_meter_days(session, START)
+    assert [record.getMessage() for record in caplog.records] == [
+        "Meter value below the last accepted one",
+        "Deleted old meter readings",
+        "Deleted old daily consumption",
+    ]
