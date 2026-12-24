@@ -177,7 +177,8 @@ fn numeric(text: &str) -> Option<f64> {
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
     let (whole, fraction) = digits.split_once('.').unwrap_or((digits, "0"));
     let all = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
-    (all(whole) && all(fraction))
+    // A whole part beyond 64 bits is not read as a number.
+    (all(whole) && all(fraction) && whole.parse::<i64>().is_ok())
         .then(|| text.parse().ok())
         .flatten()
 }
@@ -188,7 +189,17 @@ fn parse(value: &Value) -> Option<Result<Moment, &'static str>> {
             Some(number) => from_epoch(number),
             None => date_and_time(text),
         },
-        Value::Int(literal) => from_epoch(literal.parse().unwrap_or(f64::MAX)),
+        Value::Int(literal) => match literal.parse::<i64>() {
+            Ok(_) => from_epoch(literal.parse().unwrap_or(f64::MAX)),
+            Err(_) if literal.starts_with('-') => {
+                Err("dates before 0000 are not supported as unix timestamps")
+            }
+            Err(_) => Err("dates after 9999 are not supported as unix timestamps"),
+        },
+        Value::Float(number) if *number == f64::NEG_INFINITY => {
+            Err("dates before 0000 are not supported as unix timestamps")
+        }
+        Value::Float(number) if number.is_nan() => Err("NaN values not permitted"),
         Value::Float(number) => from_epoch(*number),
         _ => return None,
     })
@@ -201,11 +212,20 @@ pub fn datetime(value: &Value) -> Checked<Moment> {
             "Input should be a valid datetime",
         )),
         Some(Ok(moment)) => Ok(moment),
-        Some(Err(error)) => Err(Problem::new(
-            "datetime_from_date_parsing",
-            format!("Input should be a valid datetime or date, {error}"),
-        )
-        .with("error", Json::text(error))),
+        Some(Err(error)) => {
+            // An integer beyond 64 bits gets an error of its own.
+            let (kind, expected) = match value {
+                Value::Int(literal) if literal.parse::<i64>().is_err() => {
+                    ("datetime_parsing", "datetime")
+                }
+                Value::Float(number) if !number.is_finite() => ("datetime_parsing", "datetime"),
+                _ => ("datetime_from_date_parsing", "datetime or date"),
+            };
+            Err(
+                Problem::new(kind, format!("Input should be a valid {expected}, {error}"))
+                    .with("error", Json::text(error)),
+            )
+        }
     }
 }
 
