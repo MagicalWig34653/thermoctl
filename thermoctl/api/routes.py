@@ -86,7 +86,7 @@ from thermoctl.domain.device_assignment import (
     source_device_ids,
 )
 from thermoctl.domain.device_commands import DEFAULT_LIMIT, list_commands
-from thermoctl.domain.modes import DomainError, create_mode, update_setpoints
+from thermoctl.domain.modes import DomainError, create_mode, setpoint_notice, update_setpoints
 from thermoctl.domain.plant_settings import (
     LIMITS,
     ControlError,
@@ -381,7 +381,8 @@ def _setpoint_responses(session: Session, zone_id: int) -> list[SetpointResponse
     }
     return [
         SetpointResponse(
-            mode_id=m.id, mode_code=m.code, mode_name=m.name, temperature_c=values.get(m.id)
+            mode_id=m.id, mode_code=m.code, mode_name=m.name, temperature_c=values.get(m.id),
+            notice=setpoint_notice(session, m.id, values.get(m.id)),
         )
         for m in session.scalars(
             select(SetpointMode).order_by(SetpointMode.sort_order, SetpointMode.code)

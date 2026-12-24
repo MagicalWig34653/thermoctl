@@ -46,7 +46,7 @@ Wer das Verhalten absichtlich ändert, erzeugt die Testdaten neu und committet s
 - Uhr springt zurück: Messwerte „aus der Zukunft“ gelten nicht, die Zone meldet `keine_quelle` mit Entscheidung `aus`;
   der Begründungstext nennt danach eine negative Dauer („seit -3540s“).
 - Frostschutztemperatur 0,0 °C zählt bei der Sollwertermittlung als nicht gesetzt (dann 16,0 °C), bei der Entscheidung
-  aber als 0,0 °C.
+  aber als 0,0 °C. Neu eingeben lässt sie sich nicht mehr; für gespeicherte Nullen gilt es weiter.
 - REST liefert Zeitpunkte ohne Zeitzone.
 - Watchdog und LED-Dienst bewerten Zeitstempel aus der Zukunft und eine Zustandsdatei ohne `since` unterschiedlich.
 - `Reconcile` meldet `rolled_back` auch, wenn der Rückfall gescheitert ist.

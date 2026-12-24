@@ -60,10 +60,11 @@ this particular `episode_ended`, only close the episode record.
 
 `handover_due` is the "Thermostat-Übergabe fällig" signal from plan 1.4 Rang 3:
 it fires exactly once per episode, on the cycle an emergency stage
-(`EMERGENCY_STAGES`, normally `NOTBETRIEB`) is *first* reached -- never again for the rest of that episode, including every later
-fallback out of `RUECKKEHRPRUEFUNG` back into `NOTBETRIEB` and including a
-restart across process cycles (the flag is part of the persisted state, not
-recomputed from "are we in NOTBETRIEB right now").
+(`EMERGENCY_STAGES`, normally `NOTBETRIEB`) is *first* reached -- never again for
+the rest of that episode, including every later fallback out of
+`RUECKKEHRPRUEFUNG` back into `NOTBETRIEB` and including a restart across process
+cycles (the flag is part of the persisted state, not recomputed from "are we in
+NOTBETRIEB right now").
 
 `pi_neutralized` (Rang 9) needs no state at all -- it is simply "the new stage
 is not NORMAL".

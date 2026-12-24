@@ -230,27 +230,44 @@ async fn claims_setpoints_and_requests_like_python() {
         );
         tx.rollback().await.expect("rollback");
 
-        // Up to the limit and not beyond.
-        for value in ["34.0", "34.6"] {
+        // Up to the limit and not beyond; the frost mode (1) never lands on 0 °C, another may.
+        let frost = "UPDATE setting SET frost_protection_mode_id = 1";
+        for url in [&pair.rust.url, &pair.python.url] {
+            python("sql", json!([url, [frost]]));
+        }
+        for (mode, value) in [
+            (1, "34.0"),
+            (1, "34.6"),
+            (1, "-0.5"),
+            (1, "0.5"),
+            (3, "-0.5"),
+        ] {
             let mut tx = pair.db.begin().await.expect("begin");
-            rules::write_setpoint(&mut tx, 1, 1, decimal(value))
+            rules::write_setpoint(&mut tx, 1, mode, decimal(value))
                 .await
                 .expect("write");
             end(tx).await;
-            pair.operation("write_setpoint", json!([1, 1, value]));
+            pair.operation("write_setpoint", json!([1, mode, value]));
             for direction in [1_i64, 1, 1, -1] {
                 let step = Decimal::new(direction * 5, -1);
                 let mut tx = pair.db.begin().await.expect("begin");
-                let changed =
-                    rules::step_setpoint(&mut tx, 1, 1, step, decimal("-20.0"), decimal("35.0"))
-                        .await
-                        .expect("step");
+                let changed = rules::step_setpoint(
+                    &mut tx,
+                    1,
+                    mode,
+                    step,
+                    decimal("-20.0"),
+                    decimal("35.0"),
+                    mode == 1,
+                )
+                .await
+                .expect("step");
                 end(tx).await;
-                let python_side = pair.operation("step_setpoint", json!([1, 1, direction]));
+                let python_side = pair.operation("step_setpoint", json!([1, mode, direction]));
                 assert_eq!(
                     changed.to_string(),
                     python_side,
-                    "{value} {direction} {backend:?}"
+                    "{mode} {value} {direction} {backend:?}"
                 );
             }
         }

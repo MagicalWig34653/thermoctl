@@ -440,12 +440,14 @@
             "mode_code": "comfort",
             "mode_id": 2,
             "mode_name": "Comfort",
+            "notice": null,
             "temperature_c": "21.0"
           },
           {
             "mode_code": "frost",
             "mode_id": 1,
             "mode_name": "Frost",
+            "notice": null,
             "temperature_c": null
           }
         ],
@@ -477,17 +479,46 @@
     },
     {
       "expected": {
+        "body": {
+          "detail": "temperature_c: 0 °C geht beim Frostschutz nicht: Die Heizung behandelt 0 teils als „nicht eingestellt“ und hält dann 16 °C. Bitte einen anderen Wert eintragen, zum Beispiel 5 °C."
+        },
+        "changed_rows": {},
+        "status": 422
+      },
+      "input": {
+        "body": {
+          "setpoints": [
+            {
+              "mode_id": 2,
+              "temperature_c": "20.0"
+            },
+            {
+              "mode_id": 1,
+              "temperature_c": "0"
+            }
+          ]
+        },
+        "method": "PUT",
+        "path": "/api/v1/zones/1/setpoints",
+        "token": "admin"
+      },
+      "name": "setpoints_frost_zero_refused"
+    },
+    {
+      "expected": {
         "body": [
           {
             "mode_code": "comfort",
             "mode_id": 2,
             "mode_name": "Comfort",
+            "notice": null,
             "temperature_c": "21.0"
           },
           {
             "mode_code": "frost",
             "mode_id": 1,
             "mode_name": "Frost",
+            "notice": null,
             "temperature_c": null
           }
         ],

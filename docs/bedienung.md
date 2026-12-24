@@ -98,7 +98,9 @@ Verlauf. Je nach Recht gibt es darin:
   Frostschutz. Geänderte, noch nicht gespeicherte Felder sind kräftig umrandet, neben dem Knopf steht
   die Zahl der offenen Änderungen. Ein **Speichern** unter der Liste übernimmt alle geänderten Felder auf einmal;
   ist eine Eingabe ungültig, wird nichts gespeichert und das Feld markiert. **Entfernen** löscht
-  den Wert sofort; der Raum erbt dann den anlagenweiten Vorgabewert.
+  den Wert sofort; der Raum erbt dann den anlagenweiten Vorgabewert. Beim Frostschutz geht **0 °C** nicht: Die Heizung
+  behandelt 0 teils als „nicht eingestellt“. Steht dort noch eine alte 0, nennt ein Hinweis das, bis ein anderer Wert
+  eingetragen ist.
 - **Raumtechnik** (Regelparameter dieses Raums, auch der Notbetrieb, siehe unten) und
   **Problem melden** an die Verwaltung, wenn das Recht dafür da ist.
 

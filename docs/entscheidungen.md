@@ -2,6 +2,17 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-24 · 0 °C als Frostsollwert wird abgelehnt (Karte F4821F93)
+
+Entscheidung (Lino zu Frage 9C3BB414: „Mach das“): `check_setpoint()` in `domain/modes.py` lehnt 0 °C für den
+Frostschutzmodus ab, damit gilt es für Oberfläche, REST, Wandtablett, Home Assistant, Tasten und Panel; auch ein
+Schritt mit Plus/Minus landet nicht auf 0. Andere Modi und Werte neben 0 bleiben erlaubt. Gespeicherte Nullen ändert
+niemand von selbst: Raumseite, REST (`notice`) und MCP (`read_setpoints`, `notice`) nennen sie. Wer 0 unverändert noch
+einmal sendet, bekommt ebenfalls die Ablehnung.
+Grund: Beim Ermitteln des Sollwerts zählt 0 als „nicht gesetzt“ (dann 16 °C), bei der Entscheidung als 0 °C.
+MCP bekommt kein Schreibwerkzeug dafür: Laut [mcp.md](mcp.md) gibt es für Sollwerte bewusst keines, eine 0 kann dort
+also nicht eingegeben werden.
+
 ## 2026-12-24 · Ersatzfühler fällt während der Rückkehrprüfung aus: Notbetriebs-Takt (Karte F4821F93)
 
 Entscheidung (Lino zu Frage 21B2763B: „Dann läuft doch aber die automatic mit An und Aus in definierten

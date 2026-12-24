@@ -532,12 +532,12 @@ class Traffic:
         zone = rng.choice([z["id"] for z in world.zones] + [999])
         mode = rng.choice(world.modes)
         kind, payload = rng.choice([
-            ("setpoint", rng.choice(["21", "19.5", "40", "20.55", "abc", "-20"])),
+            ("setpoint", rng.choice(["21", "19.5", "40", "20.55", "abc", "-20", "0"])),
             ("temporary_setpoint", rng.choice(["22", "18.5", "99"])),
             ("operating_mode", rng.choice(["auto", "manual", "off", "party"])),
             ("boost", "PRESS"),
             ("cancel_override", "PRESS"),
-            (f"mode/{mode}", rng.choice(["17", "23.5"])),
+            (f"mode/{mode}", rng.choice(["17", "23.5", "0"])),
             (f"parameter/{rng.choice(PARAMETER_NAMES)}",
              rng.choice(["0", "1", "0.5", "60", "300", "0.05", "2", "0.0001", "0.00001",
                          "7200", "90", "-1", "100000", "true", "ON"])),
