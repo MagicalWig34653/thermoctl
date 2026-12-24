@@ -181,7 +181,7 @@ def record_reading(session: Session, reading: MeterReading) -> str:
     meter.held_value, meter.held_at = step.state.held_value, step.state.held_at
     if step.outcome == "reset":
         meter.reset_at = meter.reset_at or received_at
-        log.warning("Zählerstand kleiner als zuletzt", extra={"meter_point": point.id})
+        log.warning("Meter value below the last accepted one", extra={"meter_point": point.id})
     elif step.outcome == "booked":
         meter.reset_at = None
         _store_readings(session, meter, step.readings)

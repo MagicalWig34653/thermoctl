@@ -290,7 +290,7 @@ def delete_old_meter_readings(session: Session, now: datetime, *, batch_size: in
         MeterReadingRow.hour,
         MeterReadingRow.id,
         batch_size=batch_size,
-        message="Alte Zählerstände gelöscht",
+        message="Deleted old meter readings",
     )
 
 
@@ -306,7 +306,7 @@ def delete_old_meter_days(session: Session, now: datetime, *, batch_size: int = 
         MeterDay.day,
         MeterDay.id,
         batch_size=batch_size,
-        message="Alte Tagesverbräuche gelöscht",
+        message="Deleted old daily consumption",
     )
 
 
