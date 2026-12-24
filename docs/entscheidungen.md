@@ -2,6 +2,36 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-24 · 0 °C als Frostsollwert wird abgelehnt (Karte F4821F93)
+
+Entscheidung (Lino zu Frage 9C3BB414: „Mach das“): `check_setpoint()` in `domain/modes.py` lehnt 0 °C für den
+Frostschutzmodus ab, damit gilt es für Oberfläche, REST, Wandtablett, Home Assistant, Tasten und Panel; auch ein
+Schritt mit Plus/Minus landet nicht auf 0. Andere Modi und Werte neben 0 bleiben erlaubt. Gespeicherte Nullen ändert
+niemand von selbst: Raumseite, REST (`notice`) und MCP (`read_setpoints`, `notice`) nennen sie. Wer 0 unverändert noch
+einmal sendet, bekommt ebenfalls die Ablehnung.
+Grund: Beim Ermitteln des Sollwerts zählt 0 als „nicht gesetzt“ (dann 16 °C), bei der Entscheidung als 0 °C.
+MCP bekommt kein Schreibwerkzeug dafür: Laut [mcp.md](mcp.md) gibt es für Sollwerte bewusst keines, eine 0 kann dort
+also nicht eingegeben werden.
+
+## 2026-12-24 · Ersatzfühler fällt während der Rückkehrprüfung aus: Notbetriebs-Takt (Karte F4821F93)
+
+Entscheidung (Lino zu Frage 21B2763B: „Dann läuft doch aber die automatic mit An und Aus in definierten
+Zeitabständen“): Die Zone wechselt von `ersatzquelle` direkt nach `rueckkehrpruefung` gegen den Wandfühler, nicht über
+`notbetrieb`. Beginn und Zählung der Prüfung bleiben, die Episode auch (keine zweite Meldung), die Übergabe an
+Thermostate wird einmal fällig. Ist die Prüfung im selben Zyklus fertig, geht es direkt in den Normalbetrieb.
+Grund: In der Stufe `ersatzquelle` ohne Ersatzwert griff kein Takt, die Heizung stand still. Über `notbetrieb` finge
+die Prüfung von vorn an, obwohl der Wandfühler durchgehend misst. Der Takt beginnt weiter mit der Aus-Phase.
+Folge für den Versand: Solange die Zone auf der Ersatzquelle regelt, schickt thermoctl selbstregelnden Ventilen keine
+Raumtemperatur (`valve_commands()`, Rust `publish/mod.rs`), nur den Sollwert. Sonst machte der eigene Schreibbefehl die
+Messung des Ventils zum Echo, und die Rückkehr des Wandfühlers löste selbst einen Notbetrieb aus.
+Die Übergabe gilt je zusammenhängendem Notbetrieb: Wechselt die Zone zwischendurch auf die Ersatzquelle, werden die
+Thermostate zurückgestellt, und ein späterer Rückfall in derselben Episode übergibt erneut (war schon so).
+
+## 2026-12-24 · Taste mit unzulässigem Sollwert: Druck verwerfen, Messwerte behalten (Karte F4821F93)
+
+Entscheidung: Führt ein Tastendruck auf einen unzulässigen Wert (0 °C beim Frostschutz, außerhalb −20 bis 35 °C), wird
+nur der Druck verworfen und protokolliert. Grund: Der Fehler riss bisher die Messwerte derselben Nachricht mit.
+
 ## 2026-12-24 · Wasserzähler: Rechenregeln, die das Konzept offen ließ (Karte F60B82DD)
 
 - **Sprung nach oben:** zurückgehalten ab mehr als 1 m³ plus 1 m³ je Stunde seit dem letzten Stand; ein späterer Wert

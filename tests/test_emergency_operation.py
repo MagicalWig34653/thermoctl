@@ -18,16 +18,19 @@ Layout:
 7. enabled=False forces normal behaviour,
 8. the handover-due signal fires exactly once per episode, across cycles and a
    rueckkehrpruefung fallback,
-9. the PI-neutralisation signal.
+9. the PI-neutralisation signal,
+10. the replacement failing while the wall probe is being checked.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from thermoctl.domain.emergency_operation import (
+    EMERGENCY_STAGES,
     KIND_WANDFUEHLER,
     REASON_DEAKTIVIERT,
     REASON_ERSATZQUELLE_EINTRITT,
@@ -182,7 +185,8 @@ def test_ersatzquelle_holds_while_replacement_stays_usable_and_wall_does_not() -
 def test_ersatzquelle_recovers_to_normal_once_wall_probe_returns() -> None:
     entered = advance(None, _input(T0, replacement=USABLE_REPLACEMENT)).state
     first = advance(
-        entered, _input(T0 + timedelta(seconds=1), wall=USABLE_WALL)
+        entered,
+        _input(T0 + timedelta(seconds=1), wall=USABLE_WALL, replacement=USABLE_REPLACEMENT),
     )
     assert first.state.stage == STAGE_ERSATZQUELLE
     assert first.state.recovery_sample_count == 1
@@ -455,3 +459,100 @@ def test_pi_neutralized_matches_whether_stage_is_normal(
     out = advance(None, _input(T0, wall=wall, replacement=replacement))
     assert out.state.stage == expected_stage
     assert out.events.pi_neutralized == (expected_stage != STAGE_NORMAL)
+
+
+# --- 10. The replacement fails while the wall probe is being checked (F4821F93) ----
+
+
+def _wall_at(seconds: int) -> SourceReading:
+    return SourceReading(usable=True, measured_at=T0 + timedelta(seconds=seconds))
+
+
+def _checking_beside_the_replacement() -> ZoneEmergencyState:
+    """`ERSATZQUELLE` with the wall probe back for 30 s: one reading counted."""
+    entered = advance(None, _input(T0, replacement=USABLE_REPLACEMENT)).state
+    return advance(
+        entered,
+        _input(T0 + timedelta(seconds=10), wall=_wall_at(10), replacement=USABLE_REPLACEMENT),
+    ).state
+
+
+def test_replacement_failing_during_the_check_hands_over_to_the_emergency_cycle() -> None:
+    checking = _checking_beside_the_replacement()
+    assert (checking.stage, checking.recovery_sample_count) == (STAGE_ERSATZQUELLE, 1)
+
+    out = advance(checking, _input(T0 + timedelta(seconds=40), wall=_wall_at(40)))
+
+    assert out.state.stage == STAGE_RUECKKEHRPRUEFUNG
+    assert out.state.stage in EMERGENCY_STAGES
+    assert out.state.tracked_kind == KIND_WANDFUEHLER
+    assert out.state.tracked_device_id is None
+    # The check goes on, it does not start over.
+    assert out.state.recovery_started_at == T0 + timedelta(seconds=10)
+    assert out.state.recovery_sample_count == 2
+    # Same episode; the thermostat handover is due now, for the first time.
+    assert out.state.episode_open
+    assert out.state.handover_due_signalled
+    assert out.events.handover_due
+    assert not out.events.episode_started
+    assert not out.events.episode_ended
+    assert out.events.pi_neutralized
+    assert out.events.reason_code == REASON_NOTBETRIEB_EINTRITT
+
+
+def test_the_check_completes_on_its_original_timeline_and_hands_over_only_once() -> None:
+    checking = _checking_beside_the_replacement()
+    cycling = advance(checking, _input(T0 + timedelta(seconds=40), wall=_wall_at(40))).state
+
+    almost = advance(cycling, _input(T0 + timedelta(seconds=69), wall=_wall_at(69)))
+    assert almost.state.stage == STAGE_RUECKKEHRPRUEFUNG
+    assert not almost.events.handover_due
+
+    finished = advance(almost.state, _input(T0 + timedelta(seconds=70), wall=_wall_at(70)))
+    assert finished.state == ZoneEmergencyState()
+    assert finished.events.episode_ended
+
+
+def test_wall_probe_returning_in_the_cycle_the_replacement_fails_starts_the_check() -> None:
+    entered = advance(None, _input(T0, replacement=USABLE_REPLACEMENT)).state
+    out = advance(entered, _input(T0 + timedelta(seconds=10), wall=_wall_at(10)))
+    assert out.state.stage == STAGE_RUECKKEHRPRUEFUNG
+    assert out.state.recovery_started_at == T0 + timedelta(seconds=10)
+    assert out.state.recovery_sample_count == 1
+    assert out.events.handover_due
+
+
+def test_a_check_already_complete_when_the_replacement_fails_ends_the_episode() -> None:
+    checking = _checking_beside_the_replacement()
+    out = advance(checking, _input(T0 + timedelta(seconds=70), wall=_wall_at(70)))
+    assert out.state == ZoneEmergencyState()
+    assert out.events.episode_ended
+    assert not out.events.handover_due
+
+
+def test_a_replacement_that_comes_back_does_not_leave_the_emergency_cycle() -> None:
+    checking = _checking_beside_the_replacement()
+    cycling = advance(checking, _input(T0 + timedelta(seconds=40), wall=_wall_at(40))).state
+    out = advance(
+        cycling,
+        _input(T0 + timedelta(seconds=50), wall=_wall_at(50), replacement=USABLE_REPLACEMENT),
+    )
+    assert out.state.stage == STAGE_RUECKKEHRPRUEFUNG
+    assert out.state.tracked_kind == KIND_WANDFUEHLER
+
+
+def test_both_sources_failing_during_the_check_stay_in_the_same_episode() -> None:
+    checking = _checking_beside_the_replacement()
+    cycling = advance(checking, _input(T0 + timedelta(seconds=40), wall=_wall_at(40))).state
+    out = advance(cycling, _input(T0 + timedelta(seconds=50)))
+    assert out.state.stage == STAGE_NOTBETRIEB
+    assert out.state.episode_open
+    assert not out.events.handover_due
+
+
+def test_no_second_handover_if_the_episode_already_had_one() -> None:
+    """Notbetrieb first, back to the replacement, and it fails again during the check."""
+    checking = replace(_checking_beside_the_replacement(), handover_due_signalled=True)
+    out = advance(checking, _input(T0 + timedelta(seconds=40), wall=_wall_at(40)))
+    assert out.state.stage == STAGE_RUECKKEHRPRUEFUNG
+    assert not out.events.handover_due

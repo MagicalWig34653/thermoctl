@@ -506,6 +506,61 @@ def test_full_episode_ersatzquelle_notbetrieb_takt_restart_and_recovery(
         engine.dispose()
 
 
+def test_replacement_failing_during_the_return_check_keeps_the_heating_cycling(
+    session: Session,
+) -> None:
+    """Karte F4821F93: the wall probe is back and being checked when the replacement goes
+    silent. The room is cold; the floor must run on the emergency cycle until the check is
+    over, not stand still."""
+    zone, _wall, trv, relais = _setup_zone(session)
+    relay_id = _zone_device_id(session, zone.id, relais.id)
+
+    def at(seconds: int) -> datetime:
+        return NOW + timedelta(seconds=seconds)
+
+    def stage_after_cycle(seconds: int) -> str:
+        shadow_run.cycle(session, at(seconds))
+        state = session.get(ZoneSensorFailureState, zone.id)
+        assert state is not None
+        return state.stage
+
+    def switched(seconds: int) -> str | None:
+        return session.scalar(
+            select(ActuatorDecision.action).where(
+                ActuatorDecision.decided_at == at(seconds),
+                ActuatorDecision.zone_device_id == relay_id,
+            )
+        )
+
+    _wall_state(session, zone, temperature_c=Decimal("17.0"), at=NOW)
+    _trv_measurement(session, trv, value=Decimal("17.0"), at=at(20))
+    _mark_wall_stale(session, zone)
+    assert stage_after_cycle(100) == emergency_operation.STAGE_ERSATZQUELLE
+    assert switched(100) is None
+
+    # 111 s: the wall probe reports again, the replacement's reading (20 s) is now too old.
+    _wall_state(session, zone, temperature_c=Decimal("17.0"), at=at(111))
+    assert stage_after_cycle(111) == emergency_operation.STAGE_RUECKKEHRPRUEFUNG
+    assert switched(111) == emergency_actuator_plan.ACTION_SWITCH_OFF  # 30 s off, 20 s on
+    row = session.scalar(select(ShadowDecision).where(ShadowDecision.decided_at == at(111)))
+    assert row is not None
+    assert "None" not in row.reason
+
+    assert stage_after_cycle(142) == emergency_operation.STAGE_RUECKKEHRPRUEFUNG
+    assert switched(142) == emergency_actuator_plan.ACTION_SWITCH_ON
+
+    _wall_state(session, zone, temperature_c=Decimal("17.0"), at=at(171))
+    assert stage_after_cycle(171) == emergency_operation.STAGE_NORMAL
+    handovers = session.scalars(
+        select(ActuatorDecision).where(
+            ActuatorDecision.action == emergency_actuator_plan.ACTION_HANDOVER
+        )
+    ).all()
+    assert [h.decided_at for h in handovers] == [at(111)]
+    episodes = session.scalars(select(SensorFailureEpisode)).all()
+    assert [(e.started_at, e.ended_at) for e in episodes] == [(at(100), at(171))]
+
+
 def _zone_device_id(session: Session, zone_id: int, device_id: int) -> int:
     row = session.scalar(
         select(ZoneDevice).where(ZoneDevice.zone_id == zone_id, ZoneDevice.device_id == device_id)

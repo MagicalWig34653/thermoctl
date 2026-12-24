@@ -268,7 +268,7 @@ prüft dasselbe Recht wie der entsprechende REST-Endpunkt.
 | `zone_state(zone_id)` | `zone.read` | Ist-Temperatur, Messzeitpunkt, Sensorzustand |
 | `explain_setpoint(zone_id)` | `zone.read` | Sollwert **und Begründung**, aus derselben Funktion, die auch regelt |
 | `read_schedule(zone_id)` | `zone.read` | Schaltpunkte mit Wochentag, Minute im Tag und Modusnamen |
-| `read_setpoints(zone_id)` | `zone.read` | die gesetzte Temperatur je Modus |
+| `read_setpoints(zone_id)` | `zone.read` | die gesetzte Temperatur je Modus; `notice` steht nur bei einer gespeicherten 0 °C als Frostschutz |
 | `list_devices()` | `device.read` | Anbindung, Fähigkeiten, letzte Nachricht, Batterie |
 | `shadow_decisions(zone_id, count=10)` | `zone.read` | die jüngsten Entscheidungen samt Grund |
 | `device_commands(zone, outcome, from_at, to_at, limit=100)` | `audit.read` | das Schaltprotokoll — jeder gesendete, unterdrückte oder gescheiterte Befehl an ein Gerät, plus Notbetriebsentscheidungen (`entry_kind: "entscheidung"`) und Wechsel der Sonnenabsenkung (`entry_kind: "absenkung"`: Beginn, Betragsänderung, Ende je Zone; `outcome` `absenkung_beginn`/`absenkung_aenderung`/`absenkung_ende`, `reason` mit Sollwert vor der Absenkung und wirksamem Sollwert) |

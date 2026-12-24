@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **0 °C als Frostsollwert (Karte F4821F93):** wird überall mit Hinweis abgelehnt (`check_setpoint()` in
+  `domain/modes.py`, Rust `crates/app/src/commands.rs`). Gespeicherte Nullen bleiben unverändert und stehen mit Hinweis
+  auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`. Offen: Plus/Minus auf der Raumseite rechnet bei einer
+  gespeicherten 0 von 0 aus, obwohl 16 °C angezeigt werden.
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
 - **Wasserzähler (Karte F60B82DD): Speicherung und Rechenkern stehen, noch ohne Quelle, Oberfläche, REST und MCP.**
@@ -1271,10 +1275,15 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
 - **Takt der Fußbodenkreise:** Festtakt (Vorgabe 10 min an / 20 min aus), wenn die Außentemperatur fehlt, sonst
   Kennlinie nach Außentemperatur (−10 °C 20/10, 0 °C 10/20, 15 °C aus; Wiederanlaufspanne 1 K). Phasen zählen ab
   **erfolgreichem** Versand. Der Takt läuft auch im Modus „Aus" und bei offenem Fenster.
-- **Thermostat-Übergabe** genau einmal je Episode und Zuordnung (`manual` plus Notsollwert, Vorgabe 20 °C), nur für
+- **Thermostat-Übergabe** genau einmal je zusammenhängendem Notbetrieb und Zuordnung; geht die Zone zwischendurch in die
+  Ersatzquelle, wird zurückgestellt und ein späterer Rückfall übergibt erneut (`manual` plus Notsollwert, Vorgabe 20 °C), nur für
   Geräte mit bestätigtem Gerätevertrag (`occupied_heating_setpoint` und `operating_mode` schreibbar); Rückstellung
   des zuletzt **gemeldeten** Vorwerts bei Rückkehr; ein Versuch wird vor dem Versand committet, nie wiederholt.
 - **Rückkehr:** mindestens zwei verschiedene Messzeitpunkte und 60 s durchgehend brauchbar, gegen genau eine Quelle.
+  Fällt die Ersatzquelle aus, während der Wandfühler geprüft wird, wechselt die Zone sofort in die Rückkehrprüfung:
+  Der Takt läuft (Beginn wie immer mit der Aus-Phase), die Übergabe an Thermostate gilt, die Prüfung zählt weiter
+  (Karte F4821F93, Python und Rust, `replacement-*` in `contracts/control/directed.json`).
+  In der Stufe `ersatzquelle` bekommen selbstregelnde Ventile nur den Sollwert, keine Raumtemperatur (sonst Echo-Regel).
   Für Mindestdauern zählt der **reale** Relaiszustand (Befehlslog); Handschaltungen am Gerät sieht der Befehlslog nicht.
 - **Meldung:** je Episode eine Störungsmeldung beim Eintritt und eine Entwarnung bei echter Rückkehr (Zustände mit
   Commit vor dem Versand; bei Absturz lieber doppelt als fehlend). Anzeige auf Start, Wohnungsstart, Kiosk und

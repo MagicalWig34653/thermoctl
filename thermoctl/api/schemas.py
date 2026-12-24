@@ -76,6 +76,8 @@ class SetpointResponse(BaseModel):
     mode_code: str
     mode_name: str
     temperature_c: Decimal | None
+    # In words for people: what is wrong with the stored value (0 °C as frost setpoint).
+    notice: str | None = None
 
 
 class CreateSchedulePoint(BaseModel):

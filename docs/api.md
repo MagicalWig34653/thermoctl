@@ -134,6 +134,9 @@ Zonen abgeschaltet sind.
 {"setpoints": [{"mode_id": 2, "temperature_c": "20.5"}]}
 ```
 
+0 °C für den Frostschutzmodus wird mit 422 und Hinweis abgelehnt, auch wenn 0 schon gespeichert ist; aus der
+Liste wird dann nichts übernommen. Bei einer gespeicherten 0 steht der Hinweis in der Antwort unter `notice`.
+
 ### Zeitplan
 
 `GET /api/v1/zones/{zone_id}/schedule` benötigt `zone.read`. Einen Punkt legt

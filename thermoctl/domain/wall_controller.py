@@ -37,6 +37,7 @@ from thermoctl.db.models.lookup import ControllerCommand, DeviceCapability, Devi
 from thermoctl.db.models.measurement import Measurement
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.measurement_clock import not_in_future
+from thermoctl.domain.modes import DomainError
 from thermoctl.domain.remote_control import RemoteControlError, boost, set_setpoint
 from thermoctl.domain.schedule import resolved_setpoint
 from thermoctl.domain.zones import set_operating_mode
@@ -268,6 +269,13 @@ def execute_action(
             # Ausnahme risse die ganze Nachricht mit ihren Messwerten mit.
             log.info(
                 "Tastendruck in gesperrter Zone verworfen",
+                extra={"geraet": device.display_name, "zone_id": zone.id, "grund": str(exc)},
+            )
+            continue
+        except DomainError as exc:
+            # A value the setpoint may not take. The message's readings must survive it too.
+            log.info(
+                "Tastendruck mit unzulässigem Sollwert verworfen",
                 extra={"geraet": device.display_name, "zone_id": zone.id, "grund": str(exc)},
             )
             continue
