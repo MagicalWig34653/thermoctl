@@ -1,7 +1,10 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), noch nicht umgesetzt.
+  Am dringendsten: Plus/Minus speichert bei gespeicherter 0 °C einen Frostschutz von 0,5 °C (F1), und der
+  Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
 - **0 °C als Frostsollwert (Karte F4821F93):** wird überall mit Hinweis abgelehnt (`check_setpoint()` in
   `domain/modes.py`, Rust `crates/app/src/commands.rs`). Gespeicherte Nullen bleiben unverändert und stehen mit Hinweis
   auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`. Offen: Plus/Minus auf der Raumseite rechnet bei einer

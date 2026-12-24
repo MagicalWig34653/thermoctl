@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-25 · Pflege-Runde: Karten in der Doku, Verhalten bei gespeicherter 0 °C noch offen
+
+Befunde und Karten stehen in [pflege-2026-12-25.md](pflege-2026-12-25.md), nichts umgesetzt. Grund: Die Umsetzung folgt
+Karte für Karte. Ob eine gespeicherte 0 °C als Frostsollwert überall als „nicht gesetzt“ oder als 0 °C gilt (Karte A1),
+ist nicht entschieden, weil es das Heizverhalten ändert.
+
 ## 2026-12-24 · Wasserzähler: Was beim Empfang über MQTT gilt (Karte A47DD70E)
 
 - **Zählerart und Einheit** kommen aus der Home-Assistant-Anmeldung des Boards (`…/total/config`). Grund: Die
