@@ -65,6 +65,18 @@ pub(super) async fn create(tx: &mut Tx<'_>, call: &Call) -> Result<Reply, Refusa
     Ok(Reply::created(point_json(&point)))
 }
 
+pub(super) async fn move_point(tx: &mut Tx<'_>, call: &Call) -> Result<Reply, Refusal> {
+    let mut fields = Fields::new();
+    let zone = fields.path(call, 0, "zone_id");
+    let point = fields.path(call, 1, "point_id");
+    fields.object(call);
+    let weekday = fields.required("weekday", within(1, 7));
+    let minute = fields.required("minute_of_day", within(0, 1439));
+    let (weekday, minute) = fields.done(weekday.zip(minute))?;
+    let moved = schedule::move_point(tx, actor(call), zone, point, weekday, minute).await?;
+    Ok(Reply::ok(point_json(&moved)))
+}
+
 pub(super) async fn delete(tx: &mut Tx<'_>, call: &Call) -> Result<Reply, Refusal> {
     let mut fields = Fields::new();
     let zone = fields.path(call, 0, "zone_id");

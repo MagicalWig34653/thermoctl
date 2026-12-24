@@ -322,6 +322,10 @@ impl Number {
         let top = self.exponent.saturating_add(self.digits.len() as i64);
         let kept = self.digits.len().min(30);
         let mut digits = self.digits[..kept].to_owned();
+        // What is cut off must not turn a value off the grid or past a bound into one on it.
+        if self.digits.bytes().skip(kept).any(|digit| digit != b'0') {
+            digits.replace_range(kept - 1.., "1");
+        }
         let mut exponent = self
             .exponent
             .saturating_add((self.digits.len() - kept) as i64);

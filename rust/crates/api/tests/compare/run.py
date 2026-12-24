@@ -74,7 +74,7 @@ class Server:
     def request(
         self, method: str, path: str, body: bytes | None, headers: dict[str, str]
     ) -> tuple[int, dict[str, str], bytes]:
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
         try:
             connection.putrequest(method, path, skip_accept_encoding=True, skip_host=True)
             connection.putheader("Host", "compare.invalid")
@@ -83,7 +83,11 @@ class Server:
             if body is not None:
                 connection.putheader("Content-Length", str(len(body)))
             connection.endheaders(body)
-            response = connection.getresponse()
+            try:
+                response = connection.getresponse()
+            except TimeoutError:
+                print(f"no answer: {self.process.args[:3]} {method} {path} {body!r}", flush=True)
+                raise
             data = response.read()
             found = {name.lower(): value for name, value in response.getheaders()}
             return response.status, found, data
@@ -302,6 +306,62 @@ class Comparison:
 ZONE = {"name": "neu", "display_name": "Neu", "operating_mode_id": 1}
 POINT = {"weekday": 2, "minute_of_day": 600, "mode_id": 1}
 OVERRIDE = {"temperature_c": "21.5"}
+PARAMETER_NAMES = [
+    "hysteresis_k", "min_on_seconds", "min_off_seconds", "sensor_timeout_seconds",
+    "temperature_offset_k", "window_resume_delay_seconds", "solar_setback_max_k",
+    "valve_protection_enabled", "valve_protection_interval_days",
+    "valve_protection_duration_minutes", "pi_enabled", "pi_gain_per_k",
+    "pi_integral_time_minutes", "pi_min_on_seconds", "pi_min_off_seconds",
+    "pi_surplus_decay_factor", "pi_integral_separation_k", "pi_feedforward_enabled",
+    "pi_pulse_guard_enabled", "pi_feedforward_gain", "pi_feedforward_smoothing_hours",
+]
+PARAMETERS = {
+    "hysteresis_k": "0.5", "min_on_seconds": 600, "min_off_seconds": None,
+    "sensor_timeout_seconds": 900, "temperature_offset_k": "-0.5",
+    "window_resume_delay_seconds": 0, "solar_setback_max_k": "1.5",
+    "valve_protection_enabled": True, "valve_protection_interval_days": 14,
+    "valve_protection_duration_minutes": 20, "pi_enabled": False, "pi_gain_per_k": "0.50",
+    "pi_integral_time_minutes": 240, "pi_min_on_seconds": 90, "pi_min_off_seconds": 120,
+    "pi_surplus_decay_factor": "0.50", "pi_integral_separation_k": "0.5",
+    "pi_feedforward_enabled": True, "pi_pulse_guard_enabled": True,
+    "pi_feedforward_gain": "0.030", "pi_feedforward_smoothing_hours": 6,
+}
+ARM = {"armed": True, "reason": "compared"}
+CONTROL = {
+    "timezone": "Europe/Berlin", "polling_interval_seconds": 30,
+    "shadow_interval_seconds": 60, "default_hysteresis_k": "0.3",
+    "default_min_on_seconds": 300, "default_min_off_seconds": 300,
+    "default_sensor_timeout_seconds": 1800, "default_window_resume_delay_seconds": 120,
+    "stuck_reading_hours": 12, "measurement_retention_days": 30,
+    "shadow_decision_retention_days": 365, "command_log_retention_days": 1095,
+    "command_log_max_mb": 2048, "session_lifetime_seconds": 1209600,
+    "default_solar_setback_max_k": "2", "solar_setback_lookahead_hours": 3,
+    "assumed_relay_lifetime_operations": 500000,
+}
+LOCATION = {"enabled": True, "latitude": "12.5", "longitude": "-45,25"}
+CURVE = [
+    {"outdoor_c": "-5", "on_seconds": 900, "off_seconds": 900},
+    {"outdoor_c": "15.00", "on_seconds": 0, "off_seconds": 1800},
+    {"outdoor_c": 5, "on_seconds": 600, "off_seconds": 1200},
+]
+FAILURE_DEFAULTS = {
+    "profile_name": "Winter", "fixed_on_seconds": 900, "fixed_off_seconds": 1800,
+    "recovery_seconds": 600, "recovery_samples": 3, "warm_restart_hysteresis_k": "0.5",
+    "curve_points": CURVE, "emergency_setpoint_c": "18.5",
+}
+ZONE_FAILURE: dict[str, Any] = {
+    "enabled": True, "profile_id": 1, "emergency_setpoint_c": "17.5",
+    "backup_offsets": {"2": "-1.5"},
+}
+
+# Around every bound and step of the parameters.
+EDGES: list[Any] = [
+    0, 1, "0.00009", "0.0001", "0.00015", "0.3", "0.30000", "5.0", "5.0001", 29, 30, 30.7,
+    59, 60, 90, 100, 150, 300, 330, 720, 750, 3600, 3650, 3651, 7200, 7201, 86400, 86401,
+    5256000, 5256001, "-10.0", "-10.01", "0.123", "10.04", "0.05", "0.07", "3.00", "3.05",
+    "1.00", "1.05", "2.0", "2.1", "0.005", "0.0055", "0.050", "0.051", 12, 13, -1, "0.5", "1e1",
+    "nan", None, True, "x",
+]
 
 
 def day(offset: int) -> str:
@@ -349,6 +409,21 @@ ROUTES: list[tuple[str, str, Any]] = [
     ("GET", "/api/v1/vacation", None),
     ("POST", "/api/v1/vacation", vacation()),
     ("DELETE", "/api/v1/vacation", None),
+    ("GET", "/api/v1/zones/{zone}/parameters", None),
+    ("PUT", "/api/v1/zones/{zone}/parameters", PARAMETERS),
+    ("PUT", "/api/v1/zones/{zone}/parameters/hysteresis_k", {"value": "0.4"}),
+    ("PUT", "/api/v1/zones/{zone}/parameters/min_on_seconds", {"value": 420.5}),
+    ("PUT", "/api/v1/zones/{zone}/parameters/pi_enabled", {"value": 1}),
+    ("PUT", "/api/v1/zones/{zone}/parameters/unknown", {"value": 1}),
+    ("PUT", "/api/v1/zones/{zone}/schedule/{point}", {"weekday": 3, "minute_of_day": 75}),
+    ("GET", "/api/v1/control", None),
+    ("PUT", "/api/v1/control/armed", ARM),
+    ("PUT", "/api/v1/control/defaults", CONTROL),
+    ("PUT", "/api/v1/control/solar-location", LOCATION),
+    ("GET", "/api/v1/control/sensor-failure-defaults", None),
+    ("PUT", "/api/v1/control/sensor-failure-defaults", FAILURE_DEFAULTS),
+    ("GET", "/api/v1/zones/{zone}/sensor-failure", None),
+    ("PUT", "/api/v1/zones/{zone}/sensor-failure", ZONE_FAILURE),
     ("GET", "/healthz", None),
 ]
 
@@ -363,6 +438,8 @@ FIELD_NAMES = [
     "solar_gain_factor", "fault_notifications_enabled", "code", "setpoints", "mode_id",
     "temperature_c", "weekday", "minute_of_day", "duration_minutes", "until_next_switch",
     "start_date", "end_date", "setback_temperature_c", "extra", "temperature_source_device_id",
+    "value", *PARAMETER_NAMES, *CONTROL, *FAILURE_DEFAULTS, "armed", "reason", "enabled",
+    "latitude", "longitude", "profile_id", "backup_offsets",
 ]
 RAW = [
     b"", b" ", b"{", b"{bad", b'{"a":1,}', b"[1,]", b'{"a" 1}', b'"abc', b'"a\\x"', b'"\\u12g4"',
@@ -423,6 +500,8 @@ def fixed(comparison: Comparison) -> None:
                     comparison.send(method, good(template), {"setpoints": [entry]})
             comparison.restart_from_seed()
     states(comparison)
+    parameter_states(comparison)
+    plant_states(comparison)
 
 
 def states(comparison: Comparison) -> None:
@@ -473,6 +552,102 @@ def states(comparison: Comparison) -> None:
         send("POST", "/api/v1/modes", {"code": "c2", "name": code})
 
 
+def parameter_states(comparison: Comparison, quick: bool = False) -> None:
+    """Every parameter at its edges, PI and the timing of emergency operation."""
+    send = comparison.send
+    for zone in ("1",) if quick else ("1", "2", "3", "4"):
+        comparison.restart_from_seed()
+        base = f"/api/v1/zones/{zone}/parameters"
+        send("PUT", base, {})
+        send("PUT", base, PARAMETERS)
+        send("PUT", base, PARAMETERS)
+        send("PUT", base, dict(PARAMETERS, pi_enabled=True))
+        send("PUT", f"{base}/pi_enabled", {"value": 1})
+        send("GET", base)
+        for name in PARAMETER_NAMES:
+            for value in EDGES[::7] if quick else EDGES:
+                send("PUT", f"{base}/{name}", {"value": value})
+            send("GET", base)
+        # Values long phases of emergency operation no longer cover.
+        send("PUT", f"{base}/min_on_seconds", {"value": 7200})
+        send("PUT", base, dict(PARAMETERS, min_off_seconds=7200))
+        send("PUT", base, {"hysteresis_k": None, "valve_protection_interval_days": 1,
+                           "valve_protection_duration_minutes": 1441})
+    comparison.restart_from_seed()
+    for weekday in (1, 2, 7):
+        for minute in (0, 360, 600, 1320, 1439):
+            for point in range(1, 8):
+                send("PUT", f"/api/v1/zones/1/schedule/{point}",
+                     {"weekday": weekday, "minute_of_day": minute})
+
+
+PLANT_EDGES: list[Any] = [
+    -1, 0, 1, 4, 5, 9, 10, 12, 13, 29, 30, 59, 60, 168, 169, 299, 300, 999, 1000, 3600, 3601,
+    3650, 3651, 7200, 7201, 1048576, 1048577, 10**7, 10**7 + 1, 31536000, 31536001,
+    2147483647, 2147483648, "0.0001", "0.00005", "5", "5.5", "10.05", "12.34", "30", "30.5",
+    "99.99", "100", "999.99", "1000", "-999.99", "18.50000000000000000000000000000001", "",
+    " ", "  Europe/Berlin ", "x" * 65, "91", "-90", "180", "-180.001", "1e1", " 7 ",
+]
+
+
+def plant_states(comparison: Comparison, quick: bool = False) -> None:
+    """Every field of the plant's settings and of emergency operation at its edges."""
+    send = comparison.send
+    edges = PLANT_EDGES[::5] if quick else PLANT_EDGES
+    control = "/api/v1/control"
+    defaults = f"{control}/sensor-failure-defaults"
+    comparison.restart_from_seed()
+    for body in (ARM, ARM, {"armed": True}, {"armed": True, "reason": "  "},
+                 {"armed": False}, {"armed": False}, dict(ARM, reason=" r "),
+                 {"armed": False, "reason": "back"}):
+        send("PUT", f"{control}/armed", body)
+    for name in CONTROL:
+        for value in edges:
+            send("PUT", f"{control}/defaults", dict(CONTROL, **{name: value}))
+    for name in ("latitude", "longitude"):
+        for value in [*edges, "nan", "inf", "12,5", "1,2,3"]:
+            send("PUT", f"{control}/solar-location", dict(LOCATION, **{name: value}))
+        send("PUT", f"{control}/solar-location", {"enabled": False, name: ""})
+    comparison.restart_from_seed()
+    send("GET", defaults)
+    for name in FAILURE_DEFAULTS:
+        for value in edges:
+            send("PUT", defaults, dict(FAILURE_DEFAULTS, **{name: value}))
+        send("GET", defaults)
+    for name in ("outdoor_c", "on_seconds", "off_seconds"):
+        for index in range(len(CURVE)):
+            for value in edges:
+                points = [dict(point) for point in CURVE]
+                points[index][name] = value
+                send("PUT", defaults, dict(FAILURE_DEFAULTS, curve_points=points))
+    for points in ([], CURVE[:1], CURVE[:2], CURVE[1:], [*CURVE, CURVE[0]], [CURVE[1]] * 2,
+                   [*CURVE, {"outdoor_c": 20, "on_seconds": 0, "off_seconds": 60}], [{}], [1]):
+        send("PUT", defaults, dict(FAILURE_DEFAULTS, curve_points=points))
+        send("GET", defaults)
+    send("PUT", defaults, dict(FAILURE_DEFAULTS, profile_name=None))
+    send("PUT", defaults, dict(FAILURE_DEFAULTS, profile_name=""))
+    for zone in ("1", "2", "3", "4"):
+        base = f"/api/v1/zones/{zone}/sensor-failure"
+        send("GET", base)
+        for offsets in (None, {}, {"1": 1}, {"2": None}, {"2": "0.5", "3": "1"}, {"99": 1},
+                        {"3": "99.99"}, {"3": "-100"}, {"3": "0.005"}, {"abc": "x"},
+                        {"02": 1, "2": 2}, {"100000000000": 1}, [], 3):
+            send("PUT", base, dict(ZONE_FAILURE, backup_offsets=offsets))
+            send("GET", base)
+        for profile in (None, 0, 1, 99):
+            for setpoint in (None, "5", "17.25", 30, "4.5"):
+                send("PUT", base, {"enabled": True, "profile_id": profile,
+                                   "emergency_setpoint_c": setpoint})
+        send("PUT", base, {"enabled": False})
+        send("PUT", base, {"enabled": False})
+        # Phases too short for the minimum times of the zone.
+        send("PUT", f"/api/v1/zones/{zone}/parameters", {"min_on_seconds": 7000})
+        send("PUT", base, {"enabled": True})
+    send("PUT", defaults, dict(FAILURE_DEFAULTS, fixed_on_seconds=60))
+    send("PUT", f"{control}/defaults", dict(CONTROL, default_min_on_seconds=3600))
+    send("PUT", f"{control}/defaults", dict(CONTROL, shadow_interval_seconds=3600))
+
+
 def generated(comparison: Comparison, number: int, seed: int) -> None:
     chance = random.Random(seed)
     for index in range(number):
@@ -510,6 +685,18 @@ def generated(comparison: Comparison, number: int, seed: int) -> None:
                     "minute_of_day": chance.choice([360, 600, 1320, chance.randrange(1440)]),
                     "mode_id": chance.randrange(1, 4),
                 }
+            if template.endswith("/parameters") and chance.random() < 0.5:
+                body = dict(PARAMETERS)
+                for _ in range(chance.choice([1, 1, 2, 3])):
+                    body[chance.choice(PARAMETER_NAMES)] = chance.choice(EDGES)
+            if "/parameters/" in template and chance.random() < 0.8:
+                template = "/api/v1/zones/{zone}/parameters/" + chance.choice(PARAMETER_NAMES)
+                body = {"value": chance.choice(EDGES)}
+            if template.startswith("/api/v1/control") or template.endswith("/sensor-failure"):
+                if chance.random() < 0.6:
+                    body = dict(good)
+                    for _ in range(chance.choice([0, 1, 1, 2])):
+                        body[chance.choice(sorted(good))] = chance.choice(PLANT_EDGES)
             if chance.random() < 0.05:
                 body = chance.choice(RAW)
             if chance.random() < 0.05:
@@ -639,6 +826,8 @@ def main() -> int:
         try:
             if arguments.quick:
                 states(comparison)
+                parameter_states(comparison, quick=True)
+                plant_states(comparison, quick=True)
                 generated(comparison, 600, arguments.seed)
             else:
                 fixed(comparison)

@@ -6,7 +6,7 @@ use std::hash::{BuildHasher, Hasher};
 use axum::http::Method;
 use thermoctl_db::Tx;
 
-use super::{Api, Call, Refusal, Reply, schedule, zones};
+use super::{Api, Call, Refusal, Reply, parameters, plant, schedule, sensor_failure, zones};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
@@ -31,6 +31,18 @@ pub enum Route {
     Vacation,
     CreateVacation,
     CancelVacation,
+    Parameters,
+    SaveParameters,
+    SaveParameter,
+    MovePoint,
+    Control,
+    Arm,
+    SaveDefaults,
+    SaveSolarLocation,
+    FailureDefaults,
+    SaveFailureDefaults,
+    ZoneFailure,
+    SaveZoneFailure,
 }
 
 impl Route {
@@ -44,6 +56,14 @@ impl Route {
                 | Route::CreatePoint
                 | Route::Override
                 | Route::CreateVacation
+                | Route::SaveParameters
+                | Route::SaveParameter
+                | Route::MovePoint
+                | Route::Arm
+                | Route::SaveDefaults
+                | Route::SaveSolarLocation
+                | Route::SaveFailureDefaults
+                | Route::SaveZoneFailure
         )
     }
 }
@@ -73,6 +93,21 @@ const TABLE: &[(Method, &str, Route)] = &[
         "/api/v1/zones/{}/schedule/{}",
         Route::DeletePoint,
     ),
+    (
+        Method::GET,
+        "/api/v1/zones/{}/parameters",
+        Route::Parameters,
+    ),
+    (
+        Method::PUT,
+        "/api/v1/zones/{}/parameters",
+        Route::SaveParameters,
+    ),
+    (
+        Method::PUT,
+        "/api/v1/zones/{}/parameters/{}",
+        Route::SaveParameter,
+    ),
     (Method::POST, "/api/v1/zones/{}/boost", Route::Boost),
     (Method::GET, "/api/v1/zones/{}/state", Route::State),
     (Method::GET, "/api/v1/me", Route::Me),
@@ -85,6 +120,39 @@ const TABLE: &[(Method, &str, Route)] = &[
     (Method::GET, "/api/v1/vacation", Route::Vacation),
     (Method::POST, "/api/v1/vacation", Route::CreateVacation),
     (Method::DELETE, "/api/v1/vacation", Route::CancelVacation),
+    (Method::GET, "/api/v1/control", Route::Control),
+    (Method::PUT, "/api/v1/control/armed", Route::Arm),
+    (Method::PUT, "/api/v1/control/defaults", Route::SaveDefaults),
+    (
+        Method::PUT,
+        "/api/v1/control/solar-location",
+        Route::SaveSolarLocation,
+    ),
+    (
+        Method::GET,
+        "/api/v1/control/sensor-failure-defaults",
+        Route::FailureDefaults,
+    ),
+    (
+        Method::PUT,
+        "/api/v1/control/sensor-failure-defaults",
+        Route::SaveFailureDefaults,
+    ),
+    (
+        Method::GET,
+        "/api/v1/zones/{}/sensor-failure",
+        Route::ZoneFailure,
+    ),
+    (
+        Method::PUT,
+        "/api/v1/zones/{}/sensor-failure",
+        Route::SaveZoneFailure,
+    ),
+    (
+        Method::PUT,
+        "/api/v1/zones/{}/schedule/{}",
+        Route::MovePoint,
+    ),
     (Method::GET, "/healthz", Route::Healthz),
 ];
 
@@ -199,5 +267,17 @@ pub(super) async fn run(
         Route::Vacation => schedule::vacation(tx, call).await,
         Route::CreateVacation => schedule::create_vacation(tx, call).await,
         Route::CancelVacation => schedule::cancel_vacation(tx, call).await,
+        Route::Parameters => parameters::read(tx, call).await,
+        Route::SaveParameters => parameters::save(tx, call).await,
+        Route::SaveParameter => parameters::save_one(tx, call).await,
+        Route::MovePoint => schedule::move_point(tx, call).await,
+        Route::Control => plant::read(tx, call).await,
+        Route::Arm => plant::arm(tx, call).await,
+        Route::SaveDefaults => plant::save_defaults(tx, call).await,
+        Route::SaveSolarLocation => plant::save_solar_location(tx, call).await,
+        Route::FailureDefaults => sensor_failure::defaults(tx, call).await,
+        Route::SaveFailureDefaults => sensor_failure::save_defaults(tx, call).await,
+        Route::ZoneFailure => sensor_failure::zone(tx, call).await,
+        Route::SaveZoneFailure => sensor_failure::save_zone(tx, call).await,
     }
 }

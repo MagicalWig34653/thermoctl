@@ -9,7 +9,10 @@
 mod error;
 pub mod modes;
 pub mod overrides;
+pub mod parameters;
+pub mod plant;
 pub mod schedule;
+pub mod sensor_failure;
 pub mod setup;
 pub mod time;
 pub mod zones;

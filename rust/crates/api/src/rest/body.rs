@@ -92,6 +92,13 @@ impl<'a> Fields<'a> {
         self.checked(name, value, check)
     }
 
+    /// The value of a field unless it is absent or `null`.
+    pub fn present(&mut self, name: &str) -> Option<&'a Value> {
+        self.object?
+            .get(name)
+            .filter(|value| **value != Value::Null)
+    }
+
     fn checked<T>(
         &mut self,
         name: &str,

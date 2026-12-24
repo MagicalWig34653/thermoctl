@@ -2,8 +2,11 @@
 //! unreadable body, token, validation, then what the handler and the domain refuse.
 
 mod body;
+mod parameters;
+mod plant;
 mod routes;
 mod schedule;
+mod sensor_failure;
 mod zones;
 
 use std::sync::Arc;

@@ -133,3 +133,70 @@ pub async fn delete(tx: &mut Tx<'_>, actor: Actor<'_>, zone_id: i64, point_id: i
     tx.delete(&point).await?;
     record(tx, actor, "delete", &zone, point_id, "gelöscht", None).await
 }
+
+/// Moves a point to another time; it keeps its id.
+pub async fn move_point(
+    tx: &mut Tx<'_>,
+    actor: Actor<'_>,
+    zone_id: i64,
+    point_id: i64,
+    weekday: i64,
+    minute: i64,
+) -> Result<Point> {
+    let zone = zones::visible(tx, actor.principal, zone_id).await?;
+    authz::require(actor.principal, "schedule.manage", Some(zone_id))?;
+    let before = tx
+        .get::<SchedulePoint>(point_id)
+        .await?
+        .filter(|point| point.zone_id == zone_id)
+        .ok_or_else(|| Error::NotFound("Zeitplanpunkt nicht gefunden".to_owned()))?;
+    let mode = tx
+        .get::<SetpointMode>(before.setpoint_mode_id)
+        .await?
+        .ok_or(Error::Internal("a schedule point without a mode"))?;
+    if before.weekday == weekday && before.minute_of_day == minute {
+        return Ok(Point {
+            point: before,
+            mode,
+        });
+    }
+    let taken = Query::<SchedulePoint>::new()
+        .eq("zone_id", zone_id)
+        .eq("weekday", weekday)
+        .eq("minute_of_day", minute);
+    if tx.first(taken).await?.is_some() {
+        return Err(Error::invalid("time_of_day", TAKEN));
+    }
+    let detail = format!(
+        "{} → {}",
+        label(before.weekday, before.minute_of_day)?,
+        label(weekday, minute)?
+    );
+    let mut point = before.clone();
+    point.weekday = weekday;
+    point.minute_of_day = minute;
+    tx.update(&before, &point)
+        .await
+        .map_err(|error| Error::on_integrity(error, "time_of_day", TAKEN))?;
+    record(
+        tx,
+        actor,
+        "update",
+        &zone,
+        point_id,
+        "verschoben",
+        Some(detail),
+    )
+    .await?;
+    Ok(Point { point, mode })
+}
+
+/// "Mo 06:00".
+fn label(weekday: i64, minute: i64) -> Result<String> {
+    const DAYS: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+    let day = usize::try_from(weekday - 1)
+        .ok()
+        .and_then(|index| DAYS.get(index))
+        .ok_or(Error::Internal("weekday out of range"))?;
+    Ok(format!("{day} {:02}:{:02}", minute / 60, minute % 60))
+}
