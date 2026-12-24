@@ -116,7 +116,7 @@ def zone_banner(
             ),
             detail=(
                 f"{subject} liefert wieder Werte. Bis sich das eine Weile bestätigt, "
-                "heizt der Raum im Notbetrieb weiter. Danach übernimmt die normale Regelung."
+                "bleibt der Raum im Notbetrieb. Danach übernimmt die normale Regelung."
             ),
         )
     # STAGE_NOTBETRIEB

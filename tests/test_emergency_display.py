@@ -80,7 +80,7 @@ def test_rueckkehrpruefung_banner_shows_progress() -> None:
     )
     assert banner is not None
     assert banner.headline == "Fühler wieder da, wird geprüft (1 von 2 Messwerten)"
-    assert "heizt der Raum im Notbetrieb weiter" in banner.detail
+    assert "bleibt der Raum im Notbetrieb" in banner.detail
 
 
 def test_rueckkehrpruefung_banner_default_sample_count_without_episode() -> None:
