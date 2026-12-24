@@ -113,6 +113,10 @@ interval, opens no broker connection, takes no lead and writes nothing.
 `python crates/app/tests/cases/process.py --rust target/debug/thermoctl-control [--url ...]` runs the program against
 a scripted broker. Put `TMPDIR` on a fast disk: on a loaded one a cycle can outlast the short test lead.
 
+In the same directory: `bolts.py --rust target/debug/examples/bolts_once` checks the dry-run bolts and a lead lost in
+mid-cycle, `edges.py --rust target/debug/examples/cycle_once` repeated presses and overrides, and
+`handover.py --rust target/debug/thermoctl-control` Rust, Python, Rust on one database with `kill -9`.
+
 The comparisons run Python and Rust on two copies of one database, with a Python environment that has the project
 installed. Without `--url` they use SQLite; with it, two MariaDB databases named after the last path segment.
 
@@ -124,7 +128,7 @@ PYTHONPATH=.. python crates/app/tests/cases/cycle.py --rust target/debug/example
 PYTHONPATH=.. python crates/app/tests/cases/upkeep.py --rust target/debug/examples/upkeep_once [--url ...]
 ```
 
-CI does not run these two yet.
+CI runs none of these scripts yet.
 
 Difference to Python: a device number too large for a decimal (SQLite only; MariaDB refuses it) reads as no value.
 Python shows it as it came, and fails when it has to average it with a second sensor.
