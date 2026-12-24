@@ -9,7 +9,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
-## Unveröffentlicht
+## 0.38.1 — 2026-12-24
+
+**Beim Upgrade:** Keine Schemaänderung; die leere Migration `6a1e4c9d7b35` läuft beim Start von selbst.
 
 ### Behoben
 

@@ -1293,11 +1293,12 @@ def test_sensor_failure_upgrade_preserves_installation(
     # (Empfänger der Meldungen in der Oberfläche), dann `e1b7c93a5d20`
     # (IEEE-Adresse der Zigbee-Geräte), dann `f3a8c6d2b714` (leere Markierung
     # der Freigabe 0.36.0), dann `8d5ea2859b7d` (leere Markierung der Freigabe
-    # 0.37.0), dann `d3a9f1c7b5e2` (Meross-Konto in der Oberfläche). Every time the
+    # 0.37.0), dann `d3a9f1c7b5e2` (Meross-Konto in der Oberfläche), then
+    # `6a1e4c9d7b35` (empty marker of release 0.38.1). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["d3a9f1c7b5e2"]
+    assert scripts.get_heads() == ["6a1e4c9d7b35"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr

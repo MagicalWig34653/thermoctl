@@ -1,6 +1,9 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-20. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+
+- **Freigabe 0.38.1 (Karte 8E9EB365):** nachgeholt vom Stand des ersten Tags `v0.38.1` (`90365dfc`), dazu nur
+  Versionsnummer und leere Markierungsmigration `6a1e4c9d7b35`. Neuere Arbeit auf `main` ist nicht enthalten.
 
 - **Aufräumen ohne sichtbare Wirkung (Karten 6002BC17, 657157CF, 0DA41CCD):** Fachfehler werden in den
   Web-Adaptern nur durch `validation_error`/`invalid_input` (`web/ui_api_rooms.py`) zu 422; gespeicherte
