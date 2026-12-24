@@ -41,7 +41,7 @@ _So habe ich dich verstanden (nicht dein Wortlaut):_ Die acht Empfehlungen unten
   [5], [Ab wann ist es ein Dauerlauf?], [*Nach 6 Stunden ohne Pause*, einstellbar und abschaltbar. Sonst: 3 Stunden (früher, aber öfter Fehlalarm) oder 12 Stunden.],
   [6], [Was geht an Fleet?], [*Keine Verbrauchswerte*, nur „Zähler-Empfang in Ordnung oder gestört“. Sonst: gar nichts über Zähler.],
   [7], [Welche Zähler zuerst?], [*Nur Kalt- und Warmwasser.* Wärmezähler folgen als eigener Schritt, Heizkostenverteiler erst, wenn das Board sie lesen kann.],
-  [8], [Woher kommen die Werte?], [*Aus den MQTT-Nachrichten, die das Board schon sendet* (Seite 9). Sonst: direkte Abfrage des Boards später das Board per USB am Gateway.],
+  [8], [Woher kommen die Werte?], [*Aus den MQTT-Nachrichten, die das Board schon sendet* (Seite 9). Sonst: direkte Abfrage des Boards oder später das Board per USB am Gateway.],
 )
 == Was nicht dazugehört
 Keine Abrechnung. thermoctl zeigt Werte zur Information und schreibt das auch dazu. Für eine Abrechnung gelten eigene Regeln, vor allem die Eichfrist der Zähler und die Heizkostenverordnung. Dieses Konzept hat das nicht geprüft und sagt dazu nichts zu.
