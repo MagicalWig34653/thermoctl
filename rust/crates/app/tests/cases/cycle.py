@@ -7,6 +7,9 @@ Each cycle is followed by the publication cycle in the same transaction, as in t
 After every step the published messages and every table of both copies are compared.
 """
 
+# Seeded test data and a test program of our own: no secrets, no outside input.
+# ruff: noqa: S311, S603, S608
+
 import argparse
 import asyncio
 import collections
@@ -31,18 +34,26 @@ from mixed import CLASSES, TABLES, canonical, engine_for, key_of  # noqa: E402
 from thermoctl import app as python_app  # noqa: E402
 from thermoctl import audit  # noqa: E402
 from thermoctl.config import get_settings  # noqa: E402
-from thermoctl.domain import schedule as python_schedule  # noqa: E402
-from thermoctl.domain.zone_settings import PARAMETERS  # noqa: E402
 from thermoctl.db.engine import session_factory, session_scope  # noqa: E402
-from thermoctl.db.models.device import (  # noqa: E402
+from thermoctl.db.models.control_probe import ControlProbe  # noqa: E402
+from thermoctl.db.models.device import (  # noqa: E402  # noqa: E402
+    ControllerBinding,
+    ControllerChannel,
     Device,
     DeviceCapabilityLink,
+    DeviceProperty,
     ZoneDevice,
     ZoneTemperatureSource,
 )
-from thermoctl.db.models.lookup import (  # noqa: E402
+from thermoctl.db.models.integration_function import (  # noqa: E402
+    IntegrationFunction,
+    IntegrationFunctionZone,
+)
+from thermoctl.db.models.lookup import (  # noqa: E402  # noqa: E402
     ActorSource,
+    ChannelKind,
     CommandOutcome,
+    ControllerCommand,
     DeviceCapability,
     DeviceRole,
     Integration,
@@ -51,27 +62,18 @@ from thermoctl.db.models.lookup import (  # noqa: E402
 from thermoctl.db.models.measurement import Measurement  # noqa: E402
 from thermoctl.db.models.operations import Setting  # noqa: E402
 from thermoctl.db.models.override import ZoneOverride  # noqa: E402
+from thermoctl.db.models.schedule import SchedulePoint  # noqa: E402
 from thermoctl.db.models.sensor_failure import (  # noqa: E402
     ActuatorEmergencyState,
     SensorFailureEpisode,
 )
 from thermoctl.db.models.state import DeviceCommand, PiManualRequest  # noqa: E402
 from thermoctl.db.models.vacation import Vacation  # noqa: E402
-from thermoctl.db.models.schedule import SchedulePoint  # noqa: E402
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint  # noqa: E402
+from thermoctl.domain import schedule as python_schedule  # noqa: E402
+from thermoctl.domain.zone_settings import PARAMETERS  # noqa: E402
 from thermoctl.integrations.forecast import HourlyForecast  # noqa: E402
 from thermoctl.services import fault_dispatch, publishing, shadow_run  # noqa: E402
-from thermoctl.db.models.control_probe import ControlProbe  # noqa: E402
-from thermoctl.db.models.device import (  # noqa: E402
-    ControllerBinding,
-    ControllerChannel,
-    DeviceProperty,
-)
-from thermoctl.db.models.integration_function import (  # noqa: E402
-    IntegrationFunction,
-    IntegrationFunctionZone,
-)
-from thermoctl.db.models.lookup import ChannelKind, ControllerCommand  # noqa: E402
 from thermoctl.services.ingest import advance_zone_state, process_message  # noqa: E402
 
 # Rows the migrations create; everything else is emptied between scenarios.
@@ -116,7 +118,8 @@ class World:
         zigbee = by_code(session, Integration)["zigbee2mqtt"]
         modes = []
         for index, code in enumerate(("frost", "comfort", "eco")):
-            row = SetpointMode(code=code, name=code.title(), sort_order=index, is_builtin=index == 0)
+            row = SetpointMode(code=code, name=code.title(), sort_order=index,
+                               is_builtin=index == 0)
             session.add(row)
             session.flush()
             modes.append(row.id)
@@ -267,7 +270,8 @@ class World:
         for device_id in self.valves:
             if rng.random() < 0.9:
                 field(device_id, "occupied_heating_setpoint",
-                      min_value=Decimal(rng.choice([5, 12])), max_value=Decimal(rng.choice([23, 30])))
+                      min_value=Decimal(rng.choice([5, 12])),
+                      max_value=Decimal(rng.choice([23, 30])))
             if rng.random() < 0.5:
                 field(device_id, rng.choice(["remote_temperature",
                                              "external_temperature_input"]),
@@ -693,8 +697,8 @@ def empty(engine):
                     connection.exec_driver_sql(f"ALTER TABLE `{table.name}` AUTO_INCREMENT = 1")
         if engine.dialect.name == "sqlite":
             connection.execute(
-                text("DELETE FROM sqlite_sequence WHERE name NOT IN (%s)"
-                     % ",".join(f"'{t}'" for t in KEPT))
+                text("DELETE FROM sqlite_sequence WHERE name NOT IN "
+                     f"({','.join(repr(t) for t in KEPT)})")
             )
         connection.execute(text(
             "UPDATE cluster_claim SET holder_id='diff', expires_at='2100-01-01 00:00:00'"))
@@ -821,7 +825,7 @@ def main():
             start = datetime(2026, 3, 28, 21, 0) + timedelta(days=random.Random(seed).randint(0, 5)
                                                              * 40)
             worlds = []
-            for engine, factory in zip((python_engine, rust_engine), factories):
+            for engine, factory in zip((python_engine, rust_engine), factories, strict=True):
                 empty(engine)
                 with session_scope(factory) as session:
                     worlds.append(World(session, seed, start))
@@ -841,7 +845,7 @@ def main():
                     now += timedelta(seconds=clock.choice([30, 60, 61, 300]))
                 ops = run.mutations(worlds[0], now)
                 forecast = forecast_for(clock, now)
-                for factory, world in zip(factories, worlds):
+                for factory, world in zip(factories, worlds, strict=True):
                     with session_scope(factory) as session:
                         apply(session, world, ops)
                 messages_in = traffic.messages(worlds[0], now)
@@ -890,7 +894,7 @@ def main():
                 # Python reads the controller channels without ORDER BY; MariaDB then picks
                 # the order. Only those values (nothing that switches) may change places.
                 if arguments.url and sent != client.sent and sorted(sent) == sorted(client.sent):
-                    moved = [a for a, b in zip(client.sent, sent) if a != b]
+                    moved = [a for a, b in zip(client.sent, sent, strict=True) if a != b]
                     if all(m[0].endswith("/set") and not m[2] and not m[3] for m in moved):
                         reordered += len(moved)
                         sent = client.sent

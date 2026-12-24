@@ -6,6 +6,9 @@
 The webhook is a scripted server on 127.0.0.1; both sides post to it.
 """
 
+# Seeded test data and a test program of our own: no secrets, no outside input.
+# ruff: noqa: S106, S311, S603
+
 import argparse
 import asyncio
 import collections
@@ -214,7 +217,7 @@ def main():
             rng = random.Random(seed)
             now = utcnow().replace(microsecond=0)
             stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
-            for engine, factory in zip(engines, factories):
+            for engine, factory in zip(engines, factories, strict=True):
                 cycle.empty(engine)
                 with session_scope(factory) as session:
                     world = cycle.World(session, seed, now)
