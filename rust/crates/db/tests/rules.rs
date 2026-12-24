@@ -5,7 +5,8 @@ mod common;
 use common::{Backend, TestDatabase, backends, dump, python, python_interpreter, registry};
 use serde_json::{Value as Json, json};
 use thermoctl_db::models::{
-    ChangeLog, ClusterClaim, Measurement, OauthAuthorizationCode, Zone, ZoneSetpoint,
+    ChangeLog, ClusterClaim, DeviceProperty, Measurement, OauthAuthorizationCode, Zone,
+    ZoneSetpoint,
 };
 use thermoctl_db::rules::{self, View};
 use thermoctl_db::{Db, Decimal, Error, Query, Result, Tx, utcnow};
@@ -436,5 +437,51 @@ async fn updates_of_vanished_rows_and_savepoints() {
         assert!(none.is_empty());
         tx.rollback().await.expect("rollback");
         db.close().await;
+    }
+}
+
+/// A device may report any number, and Python stores it on SQLite as it comes. One that is too
+/// large to read counts as no value; it must not stop everything that reads the table.
+#[tokio::test]
+async fn an_absurd_number_from_a_device_reads_as_no_value() {
+    if python_interpreter().is_none() {
+        return;
+    }
+    let database = TestDatabase::migrated(Backend::Sqlite);
+    python(
+        "insert",
+        json!([database.url, python("generate", json!([5]))]),
+    );
+    let db = Db::open(&database.url).await.expect("open");
+    for number in ["1e60", "-1e308", "1e400"] {
+        let mut tx = db.begin_for_writing().await.expect("begin");
+        let properties = tx
+            .select(Query::<DeviceProperty>::new())
+            .await
+            .expect("properties");
+        let measurements = tx
+            .select(Query::<Measurement>::new())
+            .await
+            .expect("measurements");
+        assert!(!properties.is_empty() && !measurements.is_empty());
+        for before in &properties {
+            let mut after = before.clone();
+            after.last_value_number = Some(decimal(number));
+            tx.update(before, &after).await.expect("update");
+        }
+        for before in &measurements {
+            let mut after = before.clone();
+            after.value_numeric = Some(decimal(number));
+            after.value_text = None;
+            tx.update(before, &after).await.expect("update");
+        }
+        let properties = tx
+            .select(Query::<DeviceProperty>::new())
+            .await
+            .expect(number);
+        assert!(properties.iter().all(|p| p.last_value_number.is_none()));
+        let measurements = tx.select(Query::<Measurement>::new()).await.expect(number);
+        assert!(measurements.iter().all(|m| m.value_numeric.is_none()));
+        tx.rollback().await.expect("rollback");
     }
 }

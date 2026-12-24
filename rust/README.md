@@ -123,3 +123,6 @@ PYTHONPATH=.. python crates/app/tests/cases/upkeep.py --rust target/debug/exampl
 ```
 
 CI does not run these two yet.
+
+Difference to Python: a device number too large for a decimal (SQLite only; MariaDB refuses it) reads as no value.
+Python shows it as it came, and fails when it has to average it with a second sensor.
