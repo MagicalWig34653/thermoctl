@@ -62,6 +62,7 @@ class Broker:
         self.published = []  # (time, client, topic, payload)
         self.connects = []
         self.open = set()
+        self.subscribed = {}  # client -> (connection, send lock)
         self.listener = None
         self.start()
 
@@ -90,6 +91,12 @@ class Broker:
     def serve(self, connection):
         stream = connection.makefile("rb")
         client = ""
+        lock = threading.Lock()
+
+        def send(data):
+            with lock:
+                connection.sendall(data)
+
         try:
             while True:
                 first = stream.read(1)
@@ -108,24 +115,25 @@ class Broker:
                     at = 2 + int.from_bytes(body[:2]) + 4
                     client = body[at + 2: at + 2 + int.from_bytes(body[at: at + 2])].decode()
                     self.connects.append(client)
-                    connection.sendall(b"\x20\x02\x00\x00")
+                    send(b"\x20\x02\x00\x00")
                 elif kind == 8:
                     topics, at = 0, 2
                     while at < len(body):
                         at += 2 + int.from_bytes(body[at: at + 2]) + 1
                         topics += 1
-                    connection.sendall(bytes([0x90, 2 + topics]) + body[:2] + bytes(topics))
+                    send(bytes([0x90, 2 + topics]) + body[:2] + bytes(topics))
+                    self.subscribed[client] = (connection, lock)
                 elif kind == 3:
                     end = 2 + int.from_bytes(body[:2])
                     topic = body[2:end].decode()
                     qos = (first[0] >> 1) & 3
                     if qos:
-                        connection.sendall(b"\x40\x02" + body[end: end + 2])
+                        send(b"\x40\x02" + body[end: end + 2])
                         end += 2
                     self.published.append(
                         (time.monotonic(), client, topic, body[end:].decode()))
                 elif kind == 12:
-                    connection.sendall(b"\xd0\x00")
+                    send(b"\xd0\x00")
                 elif kind == 14:
                     return
         except (OSError, IndexError):
@@ -133,6 +141,19 @@ class Broker:
         finally:
             self.open.discard(connection)
             shut(connection)
+
+    def inject(self, client, topic, payload):
+        """A message from the broker to one subscribed client (QoS 0)."""
+        connection, lock = self.subscribed[client]
+        body = len(topic.encode()).to_bytes(2) + topic.encode() + payload.encode()
+        head, length = bytearray([0x30]), len(body)
+        while True:
+            length, low = length >> 7, length & 127
+            head.append(low | (128 if length else 0))
+            if not length:
+                break
+        with lock:
+            connection.sendall(bytes(head) + body)
 
     def moving(self, since=0.0, client=None):
         return [p for p in self.published
@@ -251,6 +272,11 @@ def warm(engine):
 
 def switched_off(broker, since):
     return [m for m in broker.moving(since) if '"OFF"' in m[3]]
+
+
+def scalar(engine, statement):
+    with engine.connect() as connection:
+        return connection.exec_driver_sql(statement).scalar()
 
 
 def holder(engine):
@@ -474,6 +500,61 @@ def main():
         broker, process = start(fresh=False, settings=alone)
         until(lambda: holder(engine) == "a", 10, "a stored Meross account: takes the lead")
 
+    def command_collisions():
+        if not relay:
+            print("    skipped: needs --url")
+            return
+        broker, process = start()
+        until(lambda: "a" in broker.subscribed, 10, "subscribed")
+        topic = f"thermoctl/zones/{scalar(engine, 'SELECT id FROM zone')}/command/operating_mode"
+        savepoint = "SAVEPOINT sa_savepoint_1 does not exist"
+        modes = ["off", "auto"]
+
+        def current():
+            return scalar(engine, "SELECT code FROM operating_mode JOIN zone "
+                                  "ON zone.operating_mode_id=operating_mode.id")
+
+        def hits():
+            return scalar(engine, "SELECT COUNT(*) FROM collision_hits")
+
+        def refuse(errno, message, times):
+            with engine.begin() as connection:
+                for statement in (
+                    "DROP TRIGGER IF EXISTS collide", "DROP TABLE IF EXISTS collision_hits",
+                    # Not transactional: the count survives the rollback.
+                    "CREATE TABLE collision_hits (n INT) ENGINE=MyISAM",
+                    "CREATE TRIGGER collide BEFORE UPDATE ON zone FOR EACH ROW BEGIN "
+                    "INSERT INTO collision_hits VALUES (1); "
+                    f"IF (SELECT COUNT(*) FROM collision_hits) <= {times} THEN "
+                    f"SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO={errno}, "
+                    f"MESSAGE_TEXT='{message}'; END IF; END",
+                ):
+                    connection.exec_driver_sql(statement)
+
+        try:
+            for number, errno in enumerate((1020, 1062, 1205, 1213, 1451, 1452, 1305)):
+                wanted = modes[number % 2]
+                refuse(errno, savepoint, 1)
+                broker.inject("a", topic, wanted)
+                until(lambda: current() == wanted, 10, f"{errno}: applied by the second attempt")  # noqa: B023
+                check(hits() == 2, f"{errno}: {hits()} attempts")
+            before = current()
+            other = "off" if before == "auto" else "auto"
+            refuse(1213, "deadlock", 2)
+            broker.inject("a", topic, other)
+            until(lambda: hits() >= 2, 10, "two attempts")
+            time.sleep(1)
+            check(hits() == 2 and current() == before, f"retried more than once: {hits()}")
+            refuse(1305, "FUNCTION nothing does not exist", 1)
+            broker.inject("a", topic, other)
+            until(lambda: hits() >= 1, 10, "one attempt")
+            time.sleep(1)
+            check(hits() == 1, "a missing function is not a collision")
+        finally:
+            with engine.begin() as connection:
+                connection.exec_driver_sql("DROP TRIGGER IF EXISTS collide")
+                connection.exec_driver_sql("DROP TABLE IF EXISTS collision_hits")
+
     def orderly_shutdown():
         broker, process = start()
         until(lambda: broker.moving(), 10, "switching")
@@ -559,7 +640,7 @@ def main():
                  disarmed_while_running,
                  another_instance_leads, lead_lost_while_running, shadow, refuses,
                  unreadable_setting_at_start, no_setting_row_at_start,
-                 nothing_to_control_takes_no_lead, orderly_shutdown, takeover_after_kill, broker_outage, database_outage,
+                 nothing_to_control_takes_no_lead, command_collisions, orderly_shutdown, takeover_after_kill, broker_outage, database_outage,
                  slow_database]
     failures = 0
     for scenario in scenarios:

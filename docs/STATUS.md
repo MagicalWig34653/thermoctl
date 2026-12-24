@@ -17,7 +17,8 @@ Letzte Aktualisierung: 2026-12-23. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Nachrichteneingang und Aufräumen, gegen Python auf beiden Datenbanken verglichen. Das Hauptprogramm ist
   neu und gegen einen nachgestellten Broker mit SQLite und MariaDB geprüft, auch im Wechsel Rust, Python, Rust
   auf einer Datenbank; Python bleibt im Betrieb. Wie Python beendet es sich mit Fehler, wenn es beim
-  Start die Einstellungen nicht lesen kann, und beansprucht die aktive Rolle nur, wenn es etwas zu regeln gibt.
+  Start die Einstellungen nicht lesen kann, und beansprucht die aktive Rolle nur, wenn es etwas zu regeln gibt. Einen Befehl, der mit einer
+  gleichzeitigen Änderung kollidiert, wiederholt es wie Python einmal.
   Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
   SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic.

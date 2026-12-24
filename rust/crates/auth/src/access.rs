@@ -19,7 +19,7 @@ use thermoctl_db::{DateTime, Query, Tx, utcnow};
 use crate::administration::{self as admin, Actor, COLLISION, NewUser};
 use crate::audit::{Entry, record};
 use crate::authz::{assigned_grants, group_ids, has_permission, permission_codes};
-use crate::error::{Error, Refusal, Result, is_collision};
+use crate::error::{Error, Refusal, Result};
 use crate::oauth::revoke_access_token;
 use crate::passkeys::remove_passkey;
 use crate::passwords::verify_password;
@@ -69,7 +69,7 @@ fn actor(principal: &Principal) -> Actor<'static> {
 /// A collision with somebody else's change in the words of the administration.
 fn settle<T>(sqlite: bool, result: Result<T>) -> Result<T> {
     result.map_err(|error| match error {
-        Error::Db(error) if is_collision(&error, sqlite) => {
+        Error::Db(error) if error.is_collision(sqlite) => {
             tracing::warn!(
                 target: "thermoctl.administration", fehler = %error,
                 "Gleichzeitige Verwaltungsänderung abgewiesen"

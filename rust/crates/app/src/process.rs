@@ -555,19 +555,7 @@ async fn receive(
     );
     let now = Timestamp::now();
     match route {
-        Route::Command => match command(context, &message, now).await {
-            // The database was busy with somebody else and nothing of this attempt is left.
-            Err(AppError::Database(thermoctl_db::Error::Busy)) => {
-                log::write(
-                    Level::Info,
-                    LOGGER,
-                    "Befehl kollidierte mit einem gleichzeitigen -- zweiter Versuch",
-                    &[("topic", json!(message.topic))],
-                );
-                command(context, &message, now).await?;
-            }
-            done => done?,
-        },
+        Route::Command => command(context, &message, now).await?,
         Route::HealthResponse => {
             if let Some(health) = &context.health {
                 health.coordinator_response(&message.payload);
@@ -671,8 +659,33 @@ async fn send_display_values(context: &Context, name: &str, now: Timestamp) -> R
     Ok(())
 }
 
-/// Executes one command, then reports its zone's state at once: the climate card waits for it.
-async fn command(context: &Context, message: &Message, now: Timestamp) -> Result<()> {
+/// Runs `attempt`, and once more if it collided with somebody else (`app._handle_command`):
+/// nothing of the failed transaction is left.
+async fn retried_once<T>(
+    sqlite: bool,
+    topic: &str,
+    mut attempt: impl AsyncFnMut() -> Result<T>,
+) -> Result<T> {
+    match attempt().await {
+        Err(AppError::Database(error)) if error.is_collision(sqlite) => {
+            log::write(
+                Level::Info,
+                LOGGER,
+                "command collided with a concurrent change -- second attempt",
+                &[("topic", json!(topic))],
+            );
+            attempt().await
+        }
+        done => done,
+    }
+}
+
+/// One command in its own transaction; the zone it was addressed to.
+async fn execute_command(
+    context: &Context,
+    message: &Message,
+    now: Timestamp,
+) -> Result<Option<i64>> {
     let config = context.publish_config();
     let mut tx = context.db.begin_for_writing().await?;
     let zone = commands::execute(
@@ -685,12 +698,10 @@ async fn command(context: &Context, message: &Message, now: Timestamp) -> Result
     )
     .await?;
     tx.commit().await?;
-    let Some(zone) = zone else {
-        return Ok(());
-    };
-    if context.links().primary.is_none() {
-        return Ok(());
-    }
+    Ok(zone)
+}
+
+async fn report_zone(context: &Context, zone: i64) -> Result<()> {
     // Both instances of a cluster apply a command; only the leading one answers.
     let mut tx = context.db.begin().await?;
     let leads = rules::is_leader(&mut tx, &context.holder).await?;
@@ -698,16 +709,52 @@ async fn command(context: &Context, message: &Message, now: Timestamp) -> Result
     if !leads {
         return Ok(());
     }
+    let config = context.publish_config();
     let mut store = DbStore::new(&context.db, &config.zigbee_base, &context.holder);
     let mut links = context.links();
     let zones = store.zones().await?;
     if let Some(zone) = zones.iter().find(|z| z.id == zone) {
         publish::send_zone_state(&mut store, &mut links, &config, zone, Timestamp::now())
             .await
-            .map_err(|error| AppError::data(error.to_string()))?;
+            .map_err(|error| match error {
+                publish::CycleError::Store(error) => error,
+                other => AppError::data(other.to_string()),
+            })?;
     }
     store.commit().await?;
     Ok(())
+}
+
+/// Executes one command, then reports its zone's state at once: the climate card waits for it.
+async fn command(context: &Context, message: &Message, now: Timestamp) -> Result<()> {
+    let sqlite = context.db.is_sqlite();
+    let zone = retried_once(sqlite, &message.topic, async || {
+        execute_command(context, message, now).await
+    })
+    .await?;
+    let Some(zone) = zone else {
+        return Ok(());
+    };
+    if context.links().primary.is_none() {
+        return Ok(());
+    }
+    match report_zone(context, zone).await {
+        // The command is committed and must not run a second time for the sake of its answer;
+        // the next cycle reports the state.
+        Err(AppError::Database(error)) if error.is_collision(sqlite) => {
+            log::write(
+                Level::Warning,
+                LOGGER,
+                "state after command not reported",
+                &[
+                    ("topic", json!(message.topic)),
+                    ("error", json!(error.to_string())),
+                ],
+            );
+            Ok(())
+        }
+        done => done,
+    }
 }
 
 /// `switching_allowed` is the broker client's half of the first bolt.
@@ -1182,6 +1229,38 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_collision_is_tried_exactly_once_more() {
+        use thermoctl_db::Error as Db;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("runtime");
+        // (error of every attempt up to `failures`, SQLite, failures) -> (attempts, succeeded)
+        let run = |error: Db, sqlite: bool, failures: usize| {
+            let mut attempts = 0;
+            let done = runtime.block_on(retried_once(sqlite, "t", async || {
+                attempts += 1;
+                if attempts <= failures {
+                    Err(AppError::Database(error.clone()))
+                } else {
+                    Ok(())
+                }
+            }));
+            (attempts, done.is_ok())
+        };
+        for error in [Db::Busy, Db::Conflict, Db::UniqueViolation(String::new())] {
+            for sqlite in [false, true] {
+                assert_eq!(run(error.clone(), sqlite, 1), (2, true), "{error:?}");
+                assert_eq!(run(error.clone(), sqlite, 2), (2, false), "{error:?}");
+            }
+        }
+        let broken = Db::ForeignKeyViolation(String::new());
+        assert_eq!(run(broken.clone(), false, 1), (2, true));
+        assert_eq!(run(broken, true, 1), (1, false));
+        assert_eq!(run(Db::Database(String::new()), false, 1), (1, false));
+        assert_eq!(run(Db::Busy, false, 0), (1, true));
     }
 
     #[test]
