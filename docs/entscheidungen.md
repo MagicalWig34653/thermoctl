@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-24 · Wasserzähler: Was beim Empfang über MQTT gilt (Karte A47DD70E)
+
+- **Zählerart und Einheit** kommen aus der Home-Assistant-Anmeldung des Boards (`…/total/config`). Grund: Die
+  Wert-Nachricht der Firmware (Stand `6bc398c`) nennt beides nicht. Ohne Anmeldung wird ein Wert ignoriert.
+- **Nur Wasser:** Wärmezähler und Heizkostenverteiler werden noch nicht angeboten (Konzept Abschnitt 2).
+- **Retained:** nie gespeichert; ein nicht übernommener Zähler erscheint trotzdem sofort, ohne Empfangszeit.
+- **„Nicht übernehmen“** wird mit den REST- und MCP-Funktionen gebaut (Karte 0E1BC613), nicht vorab ohne Aufrufer.
+- **Fehler beim Speichern:** Die Nachricht wird verworfen und nur die Fehlerart protokolliert. Grund: Meldungstext
+  und Topic könnten Nummer oder Stand enthalten, und der Zählerstand ist fortlaufend.
+
 ## 2026-12-24 · 0 °C als Frostsollwert wird abgelehnt (Karte F4821F93)
 
 Entscheidung (Lino zu Frage 9C3BB414: „Mach das“): `check_setpoint()` in `domain/modes.py` lehnt 0 °C für den

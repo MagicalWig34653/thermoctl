@@ -8,14 +8,19 @@ Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf
   gespeicherten 0 von 0 aus, obwohl 16 °C angezeigt werden.
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
-- **Wasserzähler (Karte F60B82DD): Speicherung und Rechenkern stehen, noch ohne Quelle, Oberfläche, REST und MCP.**
-  Kern ohne Datenbank und Netz in `domain/metering.py` (Fälle unter `contracts/metering/`), Ablage in
-  `services/metering.py`, fünf Tabellen per Migration `b7e2c4a91f63`; `rust/crates/db` kennt sie. Aufbewahrung
-  30 Tage (Stunden) und 1.095 Tage (Tage) läuft mit dem täglichen Aufräumen, Monate bleiben. Nur die führende
-  Instanz schreibt Zählerstände. Es kommt noch kein Wert an: Als Nächstes der MQTT-Adapter
-  ([Konzept](konzept-wasserzaehler.md)). Die Rust-Aufräumroutine (`crates/app`) kennt die Zählerwerte noch nicht.
-  Für die Tausch-Funktion zu beachten: Trifft ein Messwert gleichzeitig ein, kann MariaDB den Tausch mit einem
-  Fehler abweisen; der Aufrufer muss ihn dann wiederholen.
+- **Wasserzähler (Karten F60B82DD, A47DD70E): Speicherung, Rechenkern und Empfang über MQTT stehen, noch ohne
+  Oberfläche, REST und MCP.** Kern ohne Datenbank und Netz in `domain/metering.py` (Fälle unter
+  `contracts/metering/`), Ablage in `services/metering.py`, fünf Tabellen per Migration `b7e2c4a91f63`;
+  `rust/crates/db` kennt sie. Aufbewahrung 30 Tage (Stunden) und 1.095 Tage (Tage) läuft mit dem täglichen
+  Aufräumen, Monate bleiben. Nur die führende Instanz schreibt Zählerstände. Der Adapter
+  `integrations/mqtt/meter_radio.py` liest die Nachrichten des Boards vom primären Broker
+  ([MQTT](mqtt.md)); retained Nachrichten werden nie gespeichert. Nicht übernommene Zähler und der Stand des
+  Empfängers stehen nur im Arbeitsspeicher (`app.state.meter_inbox`). Geprüft mit echtem Mosquitto und
+  nachgestelltem Board, nicht mit dem echten Board. **Übernehmen kann noch niemand einen Zähler**: Das bringen
+  Rechte, REST und MCP (Karte 0E1BC613, [Konzept](konzept-wasserzaehler.md)), samt „Nicht übernehmen“. Die
+  Rust-Anwendung (`crates/app`) empfängt keine Zählerwerte, und ihr Aufräumen kennt sie noch nicht. Für die
+  Tausch-Funktion zu beachten: Trifft ein Messwert gleichzeitig ein, kann MariaDB den Tausch mit einem Fehler
+  abweisen; der Aufrufer muss ihn dann wiederholen.
 - **Rust-Port Stufe 1 (Karte E03698EF):** Das heutige Verhalten liegt als Testdaten in `contracts/`, die Prüfbank in
   `rust/`; Python bleibt im Betrieb. Umfang, Lücken, Befehle: [rust-stufe1.md](rust-stufe1.md).
 - **Rust-Port Stufen 2 bis 4 (Karte D17F92A0):** beauftragt, in Arbeit. Gemeinsame Typen und Ordneraufteilung stehen

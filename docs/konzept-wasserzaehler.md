@@ -1,7 +1,7 @@
 # Konzept: Wasserzähler in thermoctl
 
 Stand 24.12.2026, dritte Fassung mit der Antwort des Projektinhabers, Karte F5A3ABA8 (Ideenkarten E37936FE und
-F399D819). **Gebaut sind bisher Speicherung und Rechenkern** ([STATUS.md](STATUS.md)). Kurzfassung mit Bildern und den acht Fragen: [PDF](konzept-wasserzaehler.pdf)
+F399D819). **Gebaut sind bisher Speicherung, Rechenkern und Empfang über MQTT** ([STATUS.md](STATUS.md)). Kurzfassung mit Bildern und den acht Fragen: [PDF](konzept-wasserzaehler.pdf)
 (Quelle `konzept-wasserzaehler.typ`). Diese Datei ist die Langfassung für den Bau.
 
 Alle Verbrauchswerte und Zählernummern hier und in den Bildern sind erfunden. Die Bilder zeigen Entwürfe in der echten
