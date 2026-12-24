@@ -1042,3 +1042,20 @@ Entscheidung: Web-Adapter bauen Feldfehler mit `validation_error(exc)` bzw. `inv
 Bewusst eigen bleiben `api/routes.py::_domain_error` (REST, `HTTPException`), `services/shadow_run.py::_aware`
 (lässt eine vorhandene Zone stehen, Regelweg) und `web/ui_api_devices.py::_utc` (anderes Format).
 Grund: je eine Fassung statt Kopien mit teils vertauschter Parameterreihenfolge.
+
+## 2026-12-23 · Wasserzähler: feste Grenzen vor dem Konzept (Karte F5A3ABA8)
+
+Entscheidung (Projektinhaber): thermoctl empfängt nur; die Schlüssel der Zähler bleiben auf dem Zähler-Board; fremde
+Zähler werden nie gespeichert; eine Abrechnung gehört nicht dazu. Gebaut wird erst nach seinem Ja zum Konzept
+([konzept-wasserzaehler.md](konzept-wasserzaehler.md)); Ort, Rechte, Aufbewahrung und Zeitpunkt sind dort nur Vorschläge.
+Grund: Der Verbrauch verrät Anwesenheit, und Zähler der Nachbarn gehen thermoctl nichts an.
+
+## 2026-12-24 · Wasserzähler: jetzt über MQTT, später Board per USB am Gateway (Karte F5A3ABA8)
+
+Antwort des Projektinhabers zum Konzept (Review 3ABD745C, 24.12. 01:41), wörtlich: „Passt, mein Gateway wird das Board direkt per USB dran gesteckt damit es auch ohne MQTT auskommt. Für jetzt reicht der Weg über MQTT“
+
+Entscheidung: Gebaut wird über MQTT. Ein direkter USB-Anschluss des Boards am Gateway ist der spätere Weg; er ersetzt den
+im Konzept zuvor beschriebenen eigenen Funkempfang im Gateway. Lesart des Koordinators (nicht Wortlaut): Das
+[Konzept](konzept-wasserzaehler.md) gilt samt Empfehlungen, ohne weitere Konzeptrunde; die Vorschläge zu Ort, Rechten,
+Aufbewahrung und Zeitpunkt aus dem Eintrag vom 23.12. sind damit angenommen.
+Grund: Das Gateway soll ohne MQTT auskommen können, für jetzt reicht der vorhandene Weg.
