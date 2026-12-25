@@ -923,3 +923,52 @@ def test_switching_kind_clears_fields_that_no_longer_apply(session: Session) -> 
     assert channel.zone_id is None
     assert channel.kind_id is not None
     assert channel.fixed_text == "Boost"
+
+
+@pytest.mark.anyio
+async def test_a_failed_send_of_a_display_value_does_not_end_the_cycle(session: Session) -> None:
+    """A command the broker does not confirm raises; the heating still has to be switched."""
+    _kinds(session)
+    device = create_device(session, "wandregler")
+    zone = create_zone(session, "wandzone")
+    _assign(session, zone.id, device.id, "controller")
+    _property(session, device.id)
+    configure_channel(
+        session, device, "external_temperature", "write", "fixed",
+        fixed_number=Decimal("20"),
+    )
+
+    class Unconfirmed(Recorder):
+        async def publishing(
+            self, topic: str, payload: str, *, switches: bool, retained: bool = False
+        ) -> bool:
+            raise TimeoutError("no confirmation")
+
+    state = PublicationState()
+
+    assert await _send_controller_channels(
+        session, Unconfirmed(), state, "zigbee2mqtt", datetime(2026, 8, 30, 10, 0)
+    ) == 0
+    assert state.controller_values == {}
+
+
+@pytest.mark.anyio
+async def test_no_display_value_goes_to_a_device_of_an_external_zigbee(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The external one takes switching commands of the control loop only."""
+    monkeypatch.setattr("thermoctl.services.publishing.switching_allowed", lambda _: True)
+    _kinds(session)
+    zone = create_zone(session, "fremdzone")
+    device = create_device(session, "fremdregler")
+    device.is_external_zigbee = True
+    _assign(session, zone.id, device.id, "controller")
+    _property(session, device.id, "position")
+    configure_channel(session, device, "position", "write", "fixed", fixed_number=Decimal("20"))
+
+    recorder = Recorder()
+    await _send_controller_channels(
+        session, recorder, PublicationState(), "zigbee2mqtt", datetime(2026, 8, 30, 10, 0)
+    )
+
+    assert recorder.messages == []

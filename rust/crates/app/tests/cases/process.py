@@ -143,11 +143,11 @@ class Broker:
             self.open.discard(connection)
             shut(connection)
 
-    def inject(self, client, topic, payload):
+    def inject(self, client, topic, payload, retain=False):
         """A message from the broker to one subscribed client (QoS 0)."""
         connection, lock = self.subscribed[client]
         body = len(topic.encode()).to_bytes(2) + topic.encode() + payload.encode()
-        head, length = bytearray([0x30]), len(body)
+        head, length = bytearray([0x30 | retain]), len(body)
         while True:
             length, low = length >> 7, length & 127
             head.append(low | (128 if length else 0))
@@ -614,6 +614,15 @@ def main():
         broker.inject("a", f"thermoctl/zones/{zone}/command/operating_mode", "off")
         until(lambda: mode_of_zone() == "off", 10, "applied")
         until(lambda: answers(broker, zone), 10, "the state is reported at once")
+
+    def command_stored_by_the_broker():
+        # As in Python: a stored command comes again at every connect and is not carried out.
+        broker, process, zone = commanded()
+        before = mode_of_zone()
+        topic = f"thermoctl/zones/{zone}/command/operating_mode"
+        broker.inject("a", topic, "off" if before != "off" else "auto", retain=True)
+        time.sleep(2)
+        check(mode_of_zone() == before, "a stored command was carried out")
 
     def command_as_standby():
         # As in Python (`app._command_transaction`): both instances apply a command to the

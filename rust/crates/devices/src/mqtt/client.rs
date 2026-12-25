@@ -155,7 +155,8 @@ impl Default for Timing {
             first: Duration::from_secs(1),
             longest: Duration::from_secs(60),
             stable_after: Duration::from_secs(30),
-            keep_alive: Duration::from_secs(60),
+            // A dead connection is noticed within a control cycle (as in Python).
+            keep_alive: Duration::from_secs(20),
             connect_timeout: Duration::from_secs(30),
             publish_timeout: Duration::from_secs(10),
         }
@@ -193,12 +194,18 @@ impl Backoff {
 pub struct Message {
     pub topic: String,
     pub payload: Vec<u8>,
+    /// Stored by the broker, which sends it again on every connection.
+    pub retain: bool,
 }
 
 /// What happens on the connection, for the process to log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     Connected,
+    /// The broker refused this subscription; nothing will arrive on it.
+    Refused {
+        topic: String,
+    },
     Lost {
         error: String,
         wait: Duration,
@@ -550,7 +557,7 @@ impl MqttClient {
                         payload,
                         qos,
                         id,
-                        ..
+                        retain,
                     } => {
                         match qos {
                             1 => send(packet::acknowledge(AckKind::PubAck, id)).await?,
@@ -559,12 +566,26 @@ impl MqttClient {
                         }
                         let waiting = Instant::now();
                         // The receiver lives as long as this future.
-                        let _ = inbox.send(Message { topic, payload }).await;
+                        let _ = inbox
+                            .send(Message {
+                                topic,
+                                payload,
+                                retain,
+                            })
+                            .await;
                         // A full inbox is our own delay, not the broker's.
                         answered += waiting.elapsed();
                     }
                     Packet::PubRel { id } => {
                         send(packet::acknowledge(AckKind::PubComp, id)).await?;
+                    }
+                    Packet::SubAck { id, codes } if codes.iter().any(|code| *code >= 0x80) => {
+                        // The ids are the positions of the subscriptions, from 1.
+                        let topics = self.config.subscriptions();
+                        let position = usize::from(id).checked_sub(1);
+                        if let Some(topic) = position.and_then(|n| topics.into_iter().nth(n)) {
+                            events(Event::Refused { topic });
+                        }
                     }
                     Packet::PingResp => answered = Instant::now(),
                     _ => {}

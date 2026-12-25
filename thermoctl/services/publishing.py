@@ -1887,6 +1887,9 @@ async def _send_controller_channels(
         .where(ControllerChannel.direction == "write")
     )
     for channel, kind, device in rows:
+        if device.is_external_zigbee:
+            # It takes switching commands of the control loop only, never a channel value.
+            continue
         # Second check, deliberately the same function as at creation time: a role
         # can change after the channel has been set up.
         blocked = write_block(session, device, channel.property_name, kind.code)
@@ -1908,7 +1911,18 @@ async def _send_controller_channels(
         payload = json.dumps(message, ensure_ascii=False, separators=(",", ":"))
         _finish_database_work(session)
         topic = f"{base.rstrip('/')}/{_zigbee_address(device)}/set"
-        if await on_service_loop(client.publishing, topic, payload, switches=moves):
+        try:
+            delivered = await on_service_loop(client.publishing, topic, payload, switches=moves)
+        except Exception:
+            # An unconfirmed command raises. One device must not end the control cycle; not
+            # remembered, so the next cycle tries again.
+            log.warning(
+                "Kanalwert konnte nicht gesendet werden",
+                extra={"geraet": device.display_name, "merkmal": channel.property_name},
+                exc_info=True,
+            )
+            continue
+        if delivered:
             state.controller_values[channel.id] = value
             sent += 1
     return sent

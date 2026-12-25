@@ -514,6 +514,10 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             let Some(device) = Self::db(self.store.device(channel.device_id).await)? else {
                 continue;
             };
+            // An external Zigbee2MQTT takes switching commands of the control loop only.
+            if device.is_external_zigbee {
+                continue;
+            }
             if let Some(why) =
                 channels::write_block(&device, &channel.property_name, &channel.kind, &[])
             {

@@ -618,13 +618,19 @@ async fn apply_read_channels(
             continue;
         };
         let written = match kind.code.as_str() {
-            "zone_setpoint" => {
-                let temperature: Decimal =
-                    value.python().trim().parse().map_err(|_| {
-                        AppError::data("a dial sent a setpoint that is not a number")
-                    })?;
-                commands::set_setpoint(tx, base_topic, &zone, temperature, now).await
-            }
+            "zone_setpoint" => match value.python().trim().parse::<Decimal>() {
+                Ok(temperature) => {
+                    commands::set_setpoint(tx, base_topic, &zone, temperature, now).await
+                }
+                // The message's readings must survive it, as with any refused value.
+                Err(_) => {
+                    log!(Warning, CHANNEL_LOGGER, "value from a controller channel rejected",
+                        "device" => device.display_name,
+                        "property" => channel.property_name,
+                        "error" => "not a number");
+                    continue;
+                }
+            },
             "operating_mode" => commands::set_operating_mode(tx, &zone, &value.python()).await,
             _ => Ok(()),
         };
