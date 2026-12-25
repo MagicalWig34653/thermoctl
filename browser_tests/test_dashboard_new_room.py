@@ -41,6 +41,13 @@ def _shot(page: Page, name: str) -> None:
         section = _rooms(page)
         expect(section.get_by_text("Wird geladen")).to_have_count(0)
         page.wait_for_timeout(1000)  # tile data arrives after the frame
+        # The fixed header and the skip link would lie across a tall element screenshot.
+        page.evaluate(
+            """() => document.querySelectorAll('body *').forEach((el) => {
+                const fixed = ['fixed', 'sticky'].includes(getComputedStyle(el).position);
+                if (fixed || el.textContent.trim() === 'Zum Inhalt') el.style.visibility = 'hidden';
+            })"""
+        )
         section.screenshot(path=str(Path(directory) / f"{name}.png"))
 
 

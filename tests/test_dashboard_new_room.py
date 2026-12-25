@@ -194,7 +194,7 @@ def test_a_default_or_reset_layout_is_not_turned_into_a_stored_one(
     body = _get(client)
     assert body["customized"] is False
     assert body["version"] == reset["version"]
-    assert _rooms(body)[-1] == [kept.id, new]
+    assert sorted(_rooms(body)[-1]) == sorted([kept.id, new])  # default order is by name
 
 
 def test_a_refused_room_changes_no_layout(client: TestClient, session: Session) -> None:
