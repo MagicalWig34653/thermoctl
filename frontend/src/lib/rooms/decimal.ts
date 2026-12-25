@@ -15,6 +15,9 @@ function parts(value: string): Parts | null {
   return { negative: match[1] === '-', whole: match[2].replace(/^0+(?=\d)/, ''), fraction: match[3] ?? '' };
 }
 
+/** Writes a decimal string the German way; only the separator changes, no digit. */
+export const decimalComma = (value: string): string => value.replace('.', ',');
+
 /** `"21.50"` wird zu `"21,5"`, `"21"` zu `"21,0"`; nichts wird gerundet. Ungültig oder
  *  leer ergibt einen Gedankenstrich. */
 export function formatTemperature(value: string | null | undefined): string {

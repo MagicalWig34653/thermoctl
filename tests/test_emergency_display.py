@@ -200,8 +200,10 @@ def test_suggested_offset_text_shows_sign_and_value() -> None:
     assert "vorgeschlagener Ausgleichswert" in emergency_display.suggested_offset_text(
         Decimal("0.8")
     )
-    assert "+0,8" in emergency_display.suggested_offset_text(Decimal("0.8"))
-    assert "-0,3" in emergency_display.suggested_offset_text(Decimal("-0.3"))
+    assert emergency_display.suggested_offset_text(Decimal("0.8")).endswith("≈ +0,80 K")
+    assert emergency_display.suggested_offset_text(Decimal("-0.3")).endswith("≈ -0,30 K")
+    assert emergency_display.suggested_offset_text(Decimal(2) / 3).endswith("≈ +0,67 K")
+    assert emergency_display.suggested_offset_text(Decimal("0")).endswith("≈ +0,00 K")
 
 
 def test_handover_status_text_passes_through_an_unknown_result_code() -> None:

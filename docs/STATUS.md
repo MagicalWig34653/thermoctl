@@ -42,7 +42,8 @@ Letzte Aktualisierung: 2026-12-29. Diese Datei sagt, was **jetzt** gilt. Verlauf
   bekommt jede gespeicherte Anordnung mit Raum-Abschnitt eine Kachel; entfernte Räume bleiben weg
   ([Entscheidung](entscheidungen.md)). Keine Migration. Vorlagen bleiben unverändert. Schon vorher angelegte Räume
   werden nicht nachgetragen. Die Rust-Anwendung legt keine Räume an; bekommt sie diesen Weg, gehört das dazu.
-- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), F3 und F1 (Plus/Minus) umgesetzt, die übrigen noch nicht.
+- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), F3, F1 (Plus/Minus) und A2/F2
+  (Karte 30AFA9B2: Dezimalkomma an einer Stelle, Ausgleichswert mit Komma) umgesetzt, die übrigen noch nicht.
   Am dringendsten offen: Der Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
 - **Dateinamen in Migrationen, Werkzeugen und Tests sind Englisch (Karte 03185885):** nur umbenannt, Alembic-Kennungen
   unverändert; `tests/test_english_file_names.py` hält es fest. Offen: deutsche Bezeichner im Code und deutsche

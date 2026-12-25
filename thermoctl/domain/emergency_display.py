@@ -29,7 +29,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from thermoctl.domain import emergency_actuator_plan, emergency_cycle, emergency_operation
+from thermoctl.domain import (
+    emergency_actuator_plan,
+    emergency_cycle,
+    emergency_operation,
+    number_text,
+)
 
 
 @dataclass(frozen=True)
@@ -232,4 +237,4 @@ def suggested_offset_text(mean_deviation_k: Decimal | None) -> str | None:
     if mean_deviation_k is None:
         return None
     sign = "+" if mean_deviation_k >= 0 else ""
-    return f"vorgeschlagener Ausgleichswert ≈ {sign}{str(mean_deviation_k).replace('.', ',')} K"
+    return f"vorgeschlagener Ausgleichswert ≈ {sign}{number_text.difference_text(mean_deviation_k)}"

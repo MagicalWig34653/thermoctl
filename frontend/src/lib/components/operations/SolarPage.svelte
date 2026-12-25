@@ -5,11 +5,11 @@
   import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
-  import { formatTemperature } from '$lib/rooms/decimal';
+  import { decimalComma, formatTemperature } from '$lib/rooms/decimal';
   import { createSettingsStore } from '$lib/operations/settings.svelte';
   import { createSaver } from '$lib/operations/saver.svelte';
   import {
-    defaultsPayload, errorAt, fromInput, generalError, sameNumber, solarExample, toInput,
+    defaultsPayload, errorAt, fromInput, generalError, sameNumber, solarExample,
   } from '$lib/operations/logic';
   import FormCard from './FormCard.svelte';
   import LoadGate from './LoadGate.svelte';
@@ -39,10 +39,10 @@
   function reset() {
     if (!store.data) return;
     enabled = store.data.solar.enabled;
-    latitude = toInput(store.data.solar.latitude ?? '');
-    longitude = toInput(store.data.solar.longitude ?? '');
-    maxText = toInput(fieldOf(MAX)?.value ?? '');
-    aheadText = toInput(fieldOf(AHEAD)?.value ?? '');
+    latitude = decimalComma(store.data.solar.latitude ?? '');
+    longitude = decimalComma(store.data.solar.longitude ?? '');
+    maxText = decimalComma(fieldOf(MAX)?.value ?? '');
+    aheadText = decimalComma(fieldOf(AHEAD)?.value ?? '');
   }
   // Auch beim erneuten Versuch erst füllen, dann zeigen: Das Formular darf nie ohne Werte erscheinen.
   async function load() {
@@ -56,8 +56,8 @@
   const locationDirty = $derived(
     store.data !== null &&
       (enabled !== store.data.solar.enabled ||
-        latitude.trim() !== toInput(store.data.solar.latitude ?? '') ||
-        longitude.trim() !== toInput(store.data.solar.longitude ?? '')),
+        latitude.trim() !== decimalComma(store.data.solar.latitude ?? '') ||
+        longitude.trim() !== decimalComma(store.data.solar.longitude ?? '')),
   );
   const effectDirty = $derived(
     store.data !== null &&
@@ -88,8 +88,8 @@
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         locating = false;
-        latitude = toInput(coords.latitude.toFixed(2));
-        longitude = toInput(coords.longitude.toFixed(2));
+        latitude = decimalComma(coords.latitude.toFixed(2));
+        longitude = decimalComma(coords.longitude.toFixed(2));
         locationNote = { tone: 'info', text: 'Standort übernommen. Er gilt erst nach „Aktivierung speichern“.' };
       },
       (error) => {
@@ -120,7 +120,7 @@
   const example = $derived(solarExample(maxText));
   const maxField = $derived(fieldOf(MAX));
   const aheadField = $derived(fieldOf(AHEAD));
-  const range = (f: { minimum: string; maximum: string } | undefined) => (f ? `Erlaubt: ${toInput(f.minimum)} bis ${toInput(f.maximum)}` : null);
+  const range = (f: { minimum: string; maximum: string } | undefined) => (f ? `Erlaubt: ${decimalComma(f.minimum)} bis ${decimalComma(f.maximum)}` : null);
 </script>
 
 <OpsPage title="Sonnenabsenkung" description="Sonnenwärme mitdenken: Vor sonnigen Stunden wird der Sollwert etwas abgesenkt, damit nicht unnötig geheizt wird.">
