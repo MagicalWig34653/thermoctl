@@ -318,7 +318,7 @@
     <div class="mb-4"><Notice tone="warn">Aktualisieren fehlgeschlagen: {page.failure.message} Angezeigt ist der letzte bekannte Stand.</Notice></div>
   {/if}
 
-  <div class="mb-4 flex gap-1 rounded-lg bg-muted p-1 lg:hidden" role="tablist" aria-label="Raumansicht">
+  <div class="mb-4 flex flex-wrap gap-1 rounded-lg bg-muted p-1 lg:hidden" role="tablist" aria-label="Raumansicht">
     {#each [['control', 'Bedienung'], ['tech', 'Technik']] as [key, label] (key)}
       <button
         type="button"
@@ -326,7 +326,7 @@
         id={`tab-${key}`}
         aria-selected={view === key}
         aria-controls={`panel-${key}`}
-        class="min-h-10 flex-1 rounded-md px-3 text-sm font-medium {view === key ? 'bg-background shadow-sm' : 'text-muted-foreground'}"
+        class="min-h-10 flex-auto rounded-md px-3 text-sm font-medium {view === key ? 'bg-background shadow-sm' : 'text-muted-foreground'}"
         onclick={() => (view = key as 'control' | 'tech')}>{label}</button
       >
     {/each}
