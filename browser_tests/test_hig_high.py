@@ -29,6 +29,12 @@ PAGES = [
     "/app/system/betrieb",
 ]
 
+# Verdana is about as wide as the Linux CI fallback (DejaVu Sans), so local runs see its wrapping.
+_LARGE_TEXT = (
+    "html { font-size: 200% !important }"
+    " body, body * { font-family: Verdana, 'DejaVu Sans', sans-serif !important }"
+)
+
 # Anything sticking out of the viewport or its own card, truncated text, or overlapping blocks.
 _PROBLEMS = """() => {
   const found = [];
@@ -98,7 +104,7 @@ def _settle(page: Page) -> None:
 def test_large_text_fits(signed_in: Page, demo: dict, path: str) -> None:
     signed_in.goto(path.format_map(demo))
     _settle(signed_in)
-    signed_in.add_style_tag(content="html { font-size: 200% !important }")
+    signed_in.add_style_tag(content=_LARGE_TEXT)
     signed_in.wait_for_timeout(300)
     assert signed_in.evaluate(_PROBLEMS) == []
 
