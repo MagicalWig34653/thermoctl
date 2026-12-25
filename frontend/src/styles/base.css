@@ -34,6 +34,11 @@
   main .grid > * {
     min-width: 0;
   }
+  /* A long word in a disclosure title or state card must also be able to shrink its flex item. */
+  main summary,
+  main [data-testid='state-cards'] > li {
+    overflow-wrap: anywhere;
+  }
   a:focus-visible,
   button:focus-visible,
   summary:focus-visible,
