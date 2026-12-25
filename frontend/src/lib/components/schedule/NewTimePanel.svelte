@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { tick } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
@@ -52,6 +53,9 @@
   const pointModeId = $derived(pointMode ?? defaultMode);
   const rangeModeId = $derived(rangeMode ?? defaultMode);
   const disabled = $derived(busy || locked);
+  // B3: the fields are prefilled, so only what the user touched and did not create yet counts.
+  let touched = $state(false);
+  $effect(() => (touched ? hold() : undefined));
 
   const ids: Record<Which, Record<NewTimeField, string>> = {
     point: { time: 'newtime-point-time', start: '', end: '', mode: 'newtime-point-mode' },
@@ -71,7 +75,10 @@
     error = null;
     success = null;
     const result = await onsubmit(planned.intent);
-    if (result.error === null) success = { which, text: result.status };
+    if (result.error === null) {
+      touched = false;
+      success = { which, text: result.status };
+    }
     else await fail(which, result.error, null);
   }
 
@@ -96,6 +103,7 @@
   {:else}
     <div class="grid gap-6 lg:grid-cols-2">
       <form
+        oninput={() => (touched = true)}
         class="grid content-start gap-3"
         aria-labelledby="newtime-point-title"
         data-testid="new-point"
@@ -151,6 +159,7 @@
       </form>
 
       <form
+        oninput={() => (touched = true)}
         class="grid content-start gap-3"
         aria-labelledby="newtime-range-title"
         data-testid="new-range"

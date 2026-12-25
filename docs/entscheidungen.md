@@ -2,6 +2,23 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-25 · HIG-Nachbesserung: Rückfrage in allen Formularen, Browsertests zuerst (Karte 404D31D2)
+
+Entscheidung: (1) Auch Formulare ohne „Speichern“-Zeile (Bediengeräte, Modi, Urlaub, Abwesenheit, neue Zeit, zwei
+Zeiten, Passwort, Meross, Meldungs-Adresse, Übersicht anpassen) fragen beim Verlassen. (2) In der CI laufen die
+Browsertests vor der langen Suite und legen Bilder als Artefakt `hig-shots` ab. Grund: Abnahme f-df680c94, Befund 4
+und 5; ein roter Browsertest kommt so nach Minuten statt nach einer halben Stunde.
+
+## 2026-12-24 · HIG-Behebung: 200 % Schrift, ungespeicherte Eingaben, Dialoge deckend (Karte 404D31D2)
+
+Entscheidung: (1) Schriftgrößen in `rem`; bei 200 % Wurzelschrift darf nichts überlappen oder seitlich
+überstehen (`browser_tests/test_hig_high.py`, läuft in CI). (2) Formulare mit „Speichern“-Zeile, Gruppenrechte und
+Raum-Modi fragen beim Verlassen mit `window.confirm` (`lib/unsaved.ts`). (3) Dialoge sind deckend: Der alte
+Hintergrund verwies auf eine nicht definierte Variable und war dadurch durchsichtig; „Glow“ Stufe 6 lässt
+Dialoge jetzt ebenfalls deckend. Sichtbare Änderungen aus B2, B4, B5, B6 werden erst nach Linos Ja gebaut.
+Grund: HIG-Prüfung 17020DE0; bei normaler Schriftgröße sieht alles aus wie vorher (Ausnahme: Reiter unter
+„Personen & Rechte“ ragen nicht mehr aus der Leiste).
+
 ## 2026-12-25 · Freigabe 0.39.0 ohne Markierungsmigration
 
 0.39.0 kommt vom heutigen `main`, nachdem 0.38.1 zurückgeführt ist. Grund: Mit der Wasserzähler-Migration

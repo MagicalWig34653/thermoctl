@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
@@ -47,6 +48,9 @@
     }
   }
 
+  // B3: typed but not submitted.
+  $effect(() => (startDate !== '' || endDate !== '' || setback !== '16' ? hold() : undefined));
+
   function create(e: SubmitEvent) {
     e.preventDefault();
     void run(
@@ -57,7 +61,11 @@
           setback_temperature_c: setback.trim().replace(',', '.'),
         }),
       'Urlaub eingetragen.',
-    );
+    ).then(() => {
+      if (message?.tone !== 'success') return;
+      startDate = endDate = '';
+      setback = '16';
+    });
   }
 </script>
 

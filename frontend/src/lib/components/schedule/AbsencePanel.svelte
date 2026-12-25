@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
@@ -52,12 +53,19 @@
     }
   }
 
+  // B3: typed but not submitted.
+  $effect(() => (returnOn !== '' || temperature !== '16' ? hold() : undefined));
+
   function start(e: SubmitEvent) {
     e.preventDefault();
     void run(
       () => client.startAbsence({ temperature_c: temperature.trim().replace(',', '.'), return_on: returnOn }),
       'Abwesenheit geplant.',
-    );
+    ).then(() => {
+      if (message?.tone !== 'success') return;
+      returnOn = '';
+      temperature = '16';
+    });
   }
 </script>
 

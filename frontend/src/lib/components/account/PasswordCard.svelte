@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
@@ -31,6 +32,7 @@
       again = '';
     }
   }
+  $effect(() => (current !== '' || next !== '' || again !== '' ? hold() : undefined));
   const wrong = $derived(actions.notice?.failure?.field === 'current_password');
   const weak = $derived(actions.notice?.failure?.field === 'new_password');
 </script>

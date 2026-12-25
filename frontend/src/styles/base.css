@@ -8,7 +8,7 @@
     color: var(--foreground);
     font-family:
       ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.6;
     margin: 0;
   }
@@ -26,6 +26,20 @@
     color: inherit;
     text-decoration: none;
   }
+  /* Large text (B1): long words wrap instead of leaving their card. */
+  main,
+  header {
+    overflow-wrap: break-word;
+  }
+  main .grid > * {
+    min-width: 0;
+  }
+  /* A long word in a disclosure title or state card must also be able to shrink its flex item. */
+  main summary,
+  main [data-testid='state-cards'] > li {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
   a:focus-visible,
   button:focus-visible,
   summary:focus-visible,
@@ -37,20 +51,20 @@
     outline-offset: 2px;
   }
   h1 {
-    font-size: 32px;
+    font-size: 2rem;
     line-height: 1.2;
     letter-spacing: -0.8px;
     font-weight: 650;
     margin: 0 0 8px;
   }
   h2 {
-    font-size: 21px;
+    font-size: 1.3125rem;
     line-height: 1.35;
     font-weight: 600;
     margin: 0 0 12px;
   }
   h3 {
-    font-size: 17px;
+    font-size: 1.0625rem;
     font-weight: 600;
     margin: 0;
   }
@@ -72,7 +86,31 @@
   }
   @media (max-width: 760px) {
     h1 {
-      font-size: 28px;
+      font-size: 1.75rem;
     }
   }
+}
+
+/* Large text (B1): a button or select never gets wider than its place; the label wraps.
+   Unlayered on purpose, so it wins over the component's `whitespace-nowrap`. */
+main [data-slot='button'] {
+  max-width: 100%;
+  white-space: normal;
+  text-wrap: balance;
+}
+main select {
+  max-width: 100%;
+}
+
+/* Large headings break at syllables, not after the second-to-last letter. */
+main h1,
+main h2,
+header nav {
+  hyphens: auto;
+}
+
+/* Large text (B1): the label column of a fact list never takes more than half, so the value
+   next to it is not squeezed to one letter per line. */
+main dl[class*='grid-cols-[auto_']:not([class*='@min-']) {
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
 }

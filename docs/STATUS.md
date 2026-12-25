@@ -1057,6 +1057,11 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Prüfstand:** keine Zahlen aus alten Läufen übernommen. Maßgeblich ist ein frischer Lauf (Ruff, mypy, Tests gegen
   SQLite und MariaDB, Alembic vorwärts/rückwärts, Docker-Bau); die Suite liest `THERMOCTL_TEST_DATABASE_URL`.
 
+## HIG-Behebung (Karte 404D31D2, 24.12.2026)
+
+200-%-Schrift, Rückfrage bei ungespeicherten Eingaben und deckende Dialoge sind behoben. Offen und erst nach
+Linos Ja: Systemnamen (B2), Gerätekarte am Handy (B4), Rohwerte als Eingabe (B5), doppelte Wege (B6).
+
 ## Offene Entscheidungen (Projektinhaber)
 
 Entschieden am 2026-10-18 (Projektinhaber), umgesetzt in 0.21.0: Das Gruppenprofil sperrt nichts, allein das Recht
