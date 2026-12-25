@@ -2,6 +2,8 @@
 
 Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **CI (f-103e3f54):** Die Bilder der Browsertests liegen 3 Tage im Artefakt `review-pictures-hig` (vorher
+  `hig-shots`).
 - **Pflege (Karte E94D908D):** in Python umgesetzt; die Rust-Crates `auth`, `control`, `devices` und `app` sind
   nachgezogen, offen ist dort nur die Bestätigung der Schaltbefehle (QoS 1). CI: `cargo audit` und Lizenzliste.
 - **Freigabe 0.39.0:** Version und Changelog stehen; keine Markierungsmigration, weil `b7e2c4a91f63` seit 0.38.1
