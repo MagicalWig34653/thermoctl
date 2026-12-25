@@ -11,6 +11,8 @@ von zwei gleichzeitigen Schritten keiner verloren geht. Zeigt die Oberfläche se
 Grund: Ein Druck auf Plus bei angezeigten 16,0° speicherte 0,5 °C. Was eine gespeicherte 0 allgemein bedeutet, bleibt
 offen (Karte A1); Anzeige und Regelung sind unverändert. Die 16 ohne Angabe deckt eine veraltete Seite ab, deren
 Modus inzwischen gewechselt hat.
+Dazu: `POST /ui-api/rooms/{id}/setpoint-step` wiederholt bei zwei sich überlappenden Klicks einmal, wie das Speichern.
+Vorher bekam der zweite unter SQLite „database is locked“ und sein Schritt fehlte (auch ohne gespeicherte 0).
 
 ## 2026-12-25 · Gateway-Abbild: keine sicheren Cookies, weil thermoctl nur an Loopback hängt (Karte 2E6BF633)
 
