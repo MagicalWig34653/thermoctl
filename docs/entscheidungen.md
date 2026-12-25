@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-25 · HIG-Nachbesserung: Rückfrage in allen Formularen, Browsertests zuerst (Karte 404D31D2)
+
+Entscheidung: (1) Auch Formulare ohne „Speichern“-Zeile (Bediengeräte, Modi, Urlaub, Abwesenheit, neue Zeit, zwei
+Zeiten, Passwort, Meross, Meldungs-Adresse, Übersicht anpassen) fragen beim Verlassen. (2) In der CI laufen die
+Browsertests vor der langen Suite und legen Bilder als Artefakt `hig-shots` ab. Grund: Abnahme f-df680c94, Befund 4
+und 5; ein roter Browsertest kommt so nach Minuten statt nach einer halben Stunde.
+
 ## 2026-12-24 · HIG-Behebung: 200 % Schrift, ungespeicherte Eingaben, Dialoge deckend (Karte 404D31D2)
 
 Entscheidung: (1) Schriftgrößen in `rem`; bei 200 % Wurzelschrift darf nichts überlappen oder seitlich

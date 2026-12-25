@@ -7,7 +7,9 @@ B19: dialogs are opaque, so their muted text keeps its contrast.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import Browser, Page, expect
@@ -19,6 +21,7 @@ from tools.screenshots import _login
 pytestmark = pytest.mark.browser
 
 SIZES = {"phone": (390, 844), "desk": (1280, 900)}
+EVIDENCE_SIZES = {**SIZES, "tablet": (820, 1180)}
 PAGES = [
     "/app/",
     "/app/raeume/{zone_bad}",
@@ -154,3 +157,96 @@ def test_dialog_background_is_opaque(signed_in: Page) -> None:
     dialog = signed_in.locator("[data-slot=dialog-content]")
     colour = dialog.evaluate("e => getComputedStyle(e).backgroundColor")
     assert "/" not in colour and not colour.startswith("rgba"), colour
+
+
+# B3: forms without the shared save row. (page, field selector, value)
+UNSAVED_FORMS = [
+    ("/app/heizung/modi", "[data-testid=modes] form input[required]", "Lesen"),
+    ("/app/zeit/anlagenurlaub", "[data-testid=vacation] input[type=date]", "2030-01-10"),
+    ("/app/zeit/anlagenurlaub", "[data-testid=absence] input[type=date]", "2030-01-10"),
+    ("/app/zeit/wochenplaene?zone={zone_bad}", "#newtime-point-time", "07:45"),
+    ("/app/konto", "input[autocomplete=current-password]", "not-saved"),
+    ("/app/system/verbindungen", "#meross-email-input", "someone@example.org"),
+    ("/app/system/meldungen", "#recipient-url", "https://example.org/hook"),
+]
+
+
+def _leaving_asks(page: Page) -> bool:
+    """Click the help link in the sidebar and refuse; report whether the app asked."""
+    questions: list[str] = []
+
+    def dismiss(dialog) -> None:
+        questions.append(dialog.message)
+        dialog.dismiss()
+
+    page.on("dialog", dismiss)
+    page.get_by_role("button", name="Navigation öffnen").click()
+    page.locator("#app-sidebar a[href$='/app/hilfe']").click()
+    page.wait_for_timeout(300)
+    page.remove_listener("dialog", dismiss)
+    return len(questions) == 1
+
+
+@pytest.mark.parametrize("path,selector,value", UNSAVED_FORMS)
+def test_unsaved_form_asks_first(
+    signed_in: Page, demo: dict, path: str, selector: str, value: str
+) -> None:
+    signed_in.goto(path.format_map(demo))
+    _settle(signed_in)
+    field = signed_in.locator(selector).first
+    if not field.is_visible():  # the recipient form sits in a disclosure
+        signed_in.locator("details", has=signed_in.locator(selector)).locator("summary").click()
+    field.fill(value)
+    assert _leaving_asks(signed_in)
+    expect(field).to_have_value(value)
+
+
+def test_unsaved_controller_choice_asks_first(signed_in: Page) -> None:
+    signed_in.goto("/app/geraete/bediengeraete")
+    _settle(signed_in)
+    select = signed_in.locator("[data-testid=channel-read] select").first
+    select.select_option(index=1)
+    assert _leaving_asks(signed_in)
+
+
+@pytest.mark.skipif(not os.environ.get("HIG_SHOTS"), reason="set HIG_SHOTS to a directory")
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("size", list(EVIDENCE_SIZES))
+def test_capture_evidence(
+    browser: Browser, live_server: LiveServer, demo: dict, size: str, scheme: str
+) -> None:
+    """Pictures of the changed views, uploaded by CI; the assertions live in the tests above."""
+    out = Path(os.environ["HIG_SHOTS"])
+    out.mkdir(parents=True, exist_ok=True)
+    width, height = EVIDENCE_SIZES[size]
+    context = browser.new_context(
+        base_url=live_server.base_url,
+        viewport={"width": width, "height": height},
+        locale="de-DE",
+        color_scheme=scheme,
+        reduced_motion="reduce",
+    )
+    page = context.new_page()
+    _login(page, live_server.admin_username, live_server.admin_password)
+
+    def shot(name: str) -> None:
+        page.wait_for_timeout(300)
+        page.screenshot(path=out / f"{name}-{size}-{scheme}.png")
+
+    for path in PAGES:
+        page.goto(path.format_map(demo))
+        _settle(page)
+        page.add_style_tag(content="html { font-size: 200% !important }")
+        name = path.split("?")[0].removeprefix("/app/").strip("/").replace("/", "-")
+        shot("large-" + (name.replace(str(demo["zone_bad"]), "bad") or "overview"))
+    page.goto("/app/uebersicht/raeume")
+    _settle(page)
+    page.get_by_role("button", name="Raum anlegen").first.click()
+    shot("dialog")
+    # B3: the question itself is the browser's own box and cannot be photographed.
+    page.goto("/app/geraete/bediengeraete")
+    _settle(page)
+    page.locator("[data-testid=channel-read] select").first.select_option(index=1)
+    page.get_by_test_id("unsaved").first.scroll_into_view_if_needed()
+    shot("unsaved-form")
+    context.close()

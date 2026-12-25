@@ -135,6 +135,15 @@ jobs:
           pip install -e ".[browser-tests]"
           playwright install --with-deps chromium
           pytest -c browser_tests/pytest.ini browser_tests/test_week_plan_short_labels.py browser_tests/test_hig_high.py
+        env:
+          HIG_SHOTS: ${{ github.workspace }}/hig-shots
+      - name: HIG-Bilder ablegen
+        if: matrix.datenbank == 'sqlite' && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hig-shots
+          path: hig-shots
+          if-no-files-found: ignore
       # Die Mindestschwelle gilt nur für die vollständige Suite und steht deshalb
       # hier statt in pyproject.toml -- sonst scheitert jeder Lauf einer einzelnen
       # Testdatei daran. Der Wert liegt knapp unter dem erreichten Stand: hoch genug,

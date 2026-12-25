@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
@@ -108,6 +109,18 @@
   }
   const draftOf = (d: Controller, prop: string, dir: string): ChannelDraft => drafts[key(d, prop, dir)];
   const kindLabel = (code: string) => data?.kinds.find((k) => k.code === code)?.label ?? code;
+  // B3: a choice that differs from what is stored holds the page.
+  const channelsDirty = $derived(
+    !!data?.controllers.some((d) =>
+      d.manageable && d.properties.some((p) =>
+        (['read', 'write'] as const).some((dir) => {
+          const v = drafts[key(d, p.name, dir)];
+          return v !== undefined && draftChanged(v, channelOf(d, p.name, dir), dir);
+        }),
+      ),
+    ),
+  );
+  $effect(() => (channelsDirty ? hold() : undefined));
   const manageableZones = $derived(data?.zones.filter((z) => z.manageable) ?? []);
 
   function saveChannel(d: Controller, prop: string, dir: 'read' | 'write', fixed: FixedInput = 'both') {
