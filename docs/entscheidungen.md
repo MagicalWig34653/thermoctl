@@ -64,6 +64,14 @@ Thermostate zurückgestellt, und ein späterer Rückfall in derselben Episode ü
 Entscheidung: Führt ein Tastendruck auf einen unzulässigen Wert (0 °C beim Frostschutz, außerhalb −20 bis 35 °C), wird
 nur der Druck verworfen und protokolliert. Grund: Der Fehler riss bisher die Messwerte derselben Nachricht mit.
 
+## 2026-12-24 · Freigabe 0.38.1 vom Stand des ersten Tags nachgeholt (Karte 8E9EB365)
+
+Entscheidung: `v0.38.1` zeigt auf `release/0.38.1` (erster Tag `90365dfc` plus Version, leere Markierung
+`6a1e4c9d7b35` und die CI-Korrektur `f6d0a8ff`), nicht auf den heutigen `main`. Die Wasserzähler-Migration hängt auf
+`main` hinter der Markierung.
+Grund: Nachzuholen war das fehlende Abbild der angekündigten 0.38.1; die seither rund 100 Commits (neue Tabellen)
+gehören nicht in eine Patch-Freigabe. Die umgehängte Migration war in keiner Freigabe.
+
 ## 2026-12-24 · Wasserzähler: Rechenregeln, die das Konzept offen ließ (Karte F60B82DD)
 
 - **Sprung nach oben:** zurückgehalten ab mehr als 1 m³ plus 1 m³ je Stunde seit dem letzten Stand; ein späterer Wert
