@@ -2,12 +2,13 @@
 
 Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Version 0.39.0 ist veröffentlicht (2026-12-25), Abbild für amd64 und arm64.** Keine Markierungsmigration, weil
+  `b7e2c4a91f63` seit 0.38.1 dazugekommen ist. „Add-on mitziehen“ bleibt ohne das Secret `ADDON_TOKEN` rot; das
+  Add-on wird von Hand nachgezogen.
 - **CI (f-103e3f54):** Die Bilder der Browsertests liegen 3 Tage im Artefakt `review-pictures-hig` (vorher
   `hig-shots`).
 - **Pflege (Karte E94D908D):** in Python umgesetzt; die Rust-Crates `auth`, `control`, `devices` und `app` sind
   nachgezogen, offen ist dort nur die Bestätigung der Schaltbefehle (QoS 1). CI: `cargo audit` und Lizenzliste.
-- **Freigabe 0.39.0:** Version und Changelog stehen; keine Markierungsmigration, weil `b7e2c4a91f63` seit 0.38.1
-  dazugekommen ist. Nach dem Tag folgt `ROLLBACK_BASE_REVISION` = `b7e2c4a91f63`.
 - **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
   Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
   Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.
@@ -82,7 +83,7 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Formular und Kachel zeigen den letzten Anmelde- oder Geräteversuch des aktuellen Kontos seit
   Dienststart. Nach einer Ablehnung steht dort, wie man die Angaben korrigiert. Änderungen
   gelten ohne Neustart. Migration `d3a9f1c7b5e2` (in 0.38.0). Nur gegen eine Attrappe der Meross-Wolke geprüft, nicht am echten Konto.
-- **Rückfallbasis:** `ROLLBACK_BASE_REVISION` = `6a1e4c9d7b35` (Head von `v0.38.1`).
+- **Rückfallbasis:** `ROLLBACK_BASE_REVISION` = `b7e2c4a91f63` (Head von `v0.39.0`).
 - **Aufgeräumt (Karten 51DD9C34, 6E1CCA8A):** eine Löschschleife in der Aufbewahrung, die kopierten Helfer der
   Web-Adapter (Rechte-Absage, `audit.read`-Bereich, Dezimaltext) je einmal in `web/ui_api_rooms.py`. Verhalten
   unverändert.
@@ -676,7 +677,7 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `6a1e4c9d7b35` = v0.38.1) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `b7e2c4a91f63` = v0.39.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
