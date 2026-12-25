@@ -68,7 +68,10 @@
       generation += 1;
       const next = await action();
       // Ohne `await` dazwischen: Die Seite zeichnet nie ein Feld ohne Entwurf.
-      if (forget) delete drafts[forget];
+      if (forget) {
+        delete drafts[forget];
+        delete buttons[forget];
+      }
       seed(next);
       data = next;
       notice = { tone: 'success', text: ok, where };
@@ -120,7 +123,16 @@
       ),
     ),
   );
-  $effect(() => (channelsDirty ? hold() : undefined));
+  // B3: the same for a key assignment that is typed but not yet applied.
+  const buttonsDirty = $derived(
+    !!data?.controllers.some((d) =>
+      d.manageable && d.bindings.some((b) => {
+        const v = buttons[bkey(d, b.action)];
+        return v !== undefined && (v.command !== (b.command_code ?? '') || v.step !== (b.step_text ?? ''));
+      }),
+    ),
+  );
+  $effect(() => (channelsDirty || buttonsDirty ? hold() : undefined));
   const manageableZones = $derived(data?.zones.filter((z) => z.manageable) ?? []);
 
   function saveChannel(d: Controller, prop: string, dir: 'read' | 'write', fixed: FixedInput = 'both') {
@@ -158,7 +170,7 @@
   const buttonDraft = (d: Controller, action: string) => buttons[bkey(d, action)];
   function saveButton(d: Controller, action: string) {
     const v = buttonDraft(d, action);
-    return run(bkey(d, action), () => client.button({ device_id: d.id, action_code: action, command: v.command || null, step_k: v.step.trim() || null }), 'Tastenbelegung übernommen.');
+    return run(bkey(d, action), () => client.button({ device_id: d.id, action_code: action, command: v.command || null, step_k: v.step.trim() || null }), 'Tastenbelegung übernommen.', bkey(d, action));
   }
   const KELVIN = '1\u00a0K = 1\u00a0°C Unterschied';
   const input = 'h-11 min-w-0 rounded-lg border bg-background px-3';

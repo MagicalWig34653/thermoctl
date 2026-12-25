@@ -62,7 +62,7 @@
           <li>
             <a class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted" href={appHref(prefix, `/raeume/${item.roomId}`)} title={item.text}>
               {#if item.tone === 'warn'}<TriangleAlert size={16} class="shrink-0 text-destructive" aria-hidden="true" />{:else}<Thermometer size={16} class="shrink-0 text-muted-foreground" aria-hidden="true" />{/if}
-              <span class="min-w-0"><strong class="block truncate font-medium">{item.roomName}</strong><span class="block truncate text-xs text-muted-foreground">{item.text}</span></span>
+              <span class="min-w-0"><strong class="block font-medium [overflow-wrap:anywhere] hyphens-auto">{item.roomName}</strong><span class="block [overflow-wrap:anywhere] hyphens-auto text-xs text-muted-foreground">{item.text}</span></span>
               <ArrowUpRight size={14} class="ml-auto shrink-0 text-muted-foreground" aria-hidden="true" />
             </a>
           </li>

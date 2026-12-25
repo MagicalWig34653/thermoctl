@@ -64,7 +64,7 @@
       <p class="m-0 text-muted-foreground">Für dein Konto sind keine Räume sichtbar.</p>
     {:else}
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[18rem] border-collapse text-sm" data-testid="heating-table">
+        <table class="w-full min-w-[min(18rem,100%)] border-collapse text-sm" data-testid="heating-table">
           <caption class="sr-only">Heizzeit je Raum, letzte {period} Tage, Tage in der Zeitzone {data.timezone}</caption>
           <thead>
             <tr class="text-left text-muted-foreground">
