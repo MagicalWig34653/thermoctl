@@ -7,9 +7,12 @@ at all.
 """
 
 
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from tests.helpers import create_user, source
@@ -611,3 +614,24 @@ def test_a_registration_challenge_belongs_to_the_account_it_was_issued_to(
     )
     with pytest.raises(PasskeyError, match="Konto"):
         finish_registration(session, passkey_settings, other, response, "Falsch")
+
+
+@pytest.mark.parametrize(
+    ("message", "refused"), [("database is locked", True), ("disk I/O", False)]
+)
+def test_a_busy_database_refuses_the_sign_in_other_errors_surface(
+    client: TestClient, mit_passkeys: None, monkeypatch: pytest.MonkeyPatch,
+    message: str, refused: bool,
+) -> None:
+    from thermoctl.web import passkey_views
+
+    def fail(*_: object) -> None:
+        raise OperationalError("select", {}, sqlite3.OperationalError(message))
+
+    monkeypatch.setattr(passkey_views, "verify_authentication", fail)
+    if refused:
+        response = client.post("/passkey/authentication/verify", json={"id": "x"})
+        assert response.status_code == 401
+    else:
+        with pytest.raises(OperationalError):
+            client.post("/passkey/authentication/verify", json={"id": "x"})

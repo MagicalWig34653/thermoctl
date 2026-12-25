@@ -74,3 +74,23 @@ def test_an_unreadable_value_is_refused(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_an_address_without_these_options_stays_as_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "ssl" not in _connect_arguments(monkeypatch, "")
+
+
+def test_a_client_certificate_and_a_cipher_list_are_passed_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loaded: list[tuple[str, str | None]] = []
+    ciphers: list[str] = []
+    monkeypatch.setattr(
+        ssl.SSLContext, "load_cert_chain",
+        lambda self, cert, keyfile=None: loaded.append((cert, keyfile)),
+    )
+    monkeypatch.setattr(ssl.SSLContext, "set_ciphers", lambda self, c: ciphers.append(c))
+
+    _connect_arguments(
+        monkeypatch,
+        "?ssl_verify_identity=true&ssl_cert=c.pem&ssl_key=k.pem&ssl_cipher=HIGH",
+    )
+
+    assert ("c.pem", "k.pem") in loaded
+    assert "HIGH" in ciphers
