@@ -64,7 +64,7 @@
       <p class="m-0 text-muted-foreground">Für dein Konto sind keine Räume sichtbar.</p>
     {:else}
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[min(18rem,100%)] border-collapse text-sm" data-testid="heating-table">
+        <table class="w-full min-w-[min(18rem,100%)] border-collapse text-sm hyphens-auto [overflow-wrap:anywhere]" data-testid="heating-table">
           <caption class="sr-only">Heizzeit je Raum, letzte {period} Tage, Tage in der Zeitzone {data.timezone}</caption>
           <thead>
             <tr class="text-left text-muted-foreground">
@@ -77,8 +77,8 @@
             <tbody class="border-t">
               <tr>
                 <th scope="row" class="pt-2 pr-3 text-left font-medium">{z.zone_name}</th>
-                <td class="pt-2 pr-3 whitespace-nowrap tabular-nums">{formatDuration(z.seconds_total)}</td>
-                <td class="pt-2 whitespace-nowrap tabular-nums">{formatDuration(z.days.length ? z.seconds_total / z.days.length : 0)}</td>
+                <td class="pt-2 pr-3 tabular-nums">{formatDuration(z.seconds_total)}</td>
+                <td class="pt-2 tabular-nums">{formatDuration(z.days.length ? z.seconds_total / z.days.length : 0)}</td>
               </tr>
               <tr>
                 <td colspan="3" class="pt-1 pb-2">

@@ -79,6 +79,9 @@ _PROBLEMS = """() => {
     if (e.textContent.trim().length > 3 && box(e).width > 0 && box(e).width < 2.5 * size)
       found.push('squeezed ' + e.textContent.trim().slice(0, 20));
   }
+  for (const table of document.querySelectorAll('[data-testid=heating-table]'))
+    if (table.parentElement.scrollWidth > table.parentElement.clientWidth)
+      found.push('heating time cut off');
   // Sticking out of the content column without a scrollbar, or cut off with an ellipsis.
   const main = q('main');
   const edge = box(main).right - parseFloat(getComputedStyle(main).paddingRight);
