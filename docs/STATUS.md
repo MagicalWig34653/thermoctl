@@ -4,6 +4,8 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Pflege (Karte E94D908D):** in Python umgesetzt; die Rust-Crates `auth`, `control`, `devices` und `app` sind
   nachgezogen, offen ist dort nur die Bestätigung der Schaltbefehle (QoS 1). CI: `cargo audit` und Lizenzliste.
+- **Freigabe 0.39.0:** Version und Changelog stehen; keine Markierungsmigration, weil `b7e2c4a91f63` seit 0.38.1
+  dazugekommen ist. Nach dem Tag folgt `ROLLBACK_BASE_REVISION` = `b7e2c4a91f63`.
 - **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
   Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
   Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.

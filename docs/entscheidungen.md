@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-25 · Freigabe 0.39.0 ohne Markierungsmigration
+
+0.39.0 kommt vom heutigen `main`, nachdem 0.38.1 zurückgeführt ist. Grund: Mit der Wasserzähler-Migration
+`b7e2c4a91f63` hat die Freigabe schon einen eigenen Alembic-head; eine leere Markierung wäre überflüssig. Die offenen
+PRs #179 und #180 sind nicht Teil der Freigabe.
+
 ## 2026-12-25 · Gateway-Abbild: keine sicheren Cookies, weil thermoctl nur an Loopback hängt (Karte 2E6BF633)
 
 Im Gateway-Abbild (thermoctl-fleet, `image/common/agent-compose.yml`) veröffentlicht Docker den Port nur an

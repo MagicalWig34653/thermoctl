@@ -11,11 +11,6 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
-### Neu
-
-- **Wasserzähler, erster Baustein:** Speicherung und Berechnung von Tages- und Monatsverbräuchen (neue Tabellen per
-  Migration). Noch ohne Empfang und ohne Oberfläche.
-
 **Beim Upgrade:**
 
 - Add-on mit MariaDB: Das Datenbank-Passwort in den Add-on-Optionen gilt genau so, wie es dort steht. Wer
@@ -26,11 +21,28 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 - Pflege an Kontenverwaltung, Geräteanbindung und Schnittstellen.
 
+---
+
+## 0.39.0 — 2026-12-25
+
+**Beim Upgrade:** Die Migration `b7e2c4a91f63` legt beim Start fünf neue Tabellen für Wasserzähler an; bestehende
+Daten bleiben unverändert.
+
+### Neu
+
+- **Wasserzähler, erste Bausteine:** thermoctl empfängt Zählerstände über MQTT, speichert sie und berechnet Tages- und
+  Monatsverbräuche. Noch ohne Oberfläche, REST und MCP: Einen Zähler übernehmen kann man noch nicht.
+
+### Verbessert
+
+- **Gespeicherte 0 °C sichtbar:** Ein früher gespeicherter Frostschutz von 0 °C steht jetzt mit einem Hinweis auf der
+  Raumseite, in REST und MCP.
+
 ### Behoben
 
 - **0 °C als Frostschutz:** Die Heizung behandelte 0 teils als „nicht eingestellt“ und hielt dann 16 °C. Der Wert wird
   jetzt mit einem Hinweis abgelehnt (Oberfläche, REST, Wandtablett, Home Assistant). Eine schon gespeicherte 0 bleibt
-  stehen und wird auf der Raumseite, über REST und MCP mit einem Hinweis angezeigt.
+  stehen.
 - **Notbetrieb, wenn auch der Ersatzfühler ausfällt:** Fiel der Ersatzfühler aus, während der wiedergekehrte Raumfühler
   noch geprüft wurde, blieb die Heizung bis zum Ende der Prüfung aus. Jetzt läuft sie in dieser Zeit in den festen
   Ein- und Aus-Zeiten des Notbetriebs (beginnend mit der Aus-Zeit), Thermostate bekommen den Notsollwert.
