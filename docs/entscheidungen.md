@@ -8,6 +8,14 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 `b7e2c4a91f63` hat die Freigabe schon einen eigenen Alembic-head; eine leere Markierung wäre überflüssig. Die offenen
 PRs #179 und #180 sind nicht Teil der Freigabe.
 
+## 2026-12-25 · Gateway-Abbild: keine sicheren Cookies, weil thermoctl nur an Loopback hängt (Karte 2E6BF633)
+
+Im Gateway-Abbild (thermoctl-fleet, `image/common/agent-compose.yml`) veröffentlicht Docker den Port nur an
+`127.0.0.1`; der Zugang läuft durch einen SSH-Tunnel über USB-C. `THERMOCTL_SECURE_COOKIES` bleibt aus. Grund: Über
+`http://127.0.0.1` nimmt WebKit ein `Secure`-Cookie nicht an, TLS auf Loopback brächte keinen Schutzgewinn. Die
+Startwarnung bleibt unverändert, weil der Dienst die Freigabe nicht sehen kann und der Fleet-Agent ihren Wortlaut kennt.
+Erklärt in [self-hosting.md](self-hosting.md) und in der Aufbau-Anleitung von thermoctl-fleet.
+
 ## 2026-12-25 · Pflege-Runde: Karten in der Doku, Verhalten bei gespeicherter 0 °C noch offen
 
 Befunde und Karten stehen in [pflege-2026-12-25.md](pflege-2026-12-25.md), nichts umgesetzt. Grund: Die Umsetzung folgt
