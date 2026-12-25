@@ -50,6 +50,7 @@ from thermoctl.domain.fault_notice import (
     bridge_notice,
     notice_enabled,
 )
+from thermoctl.domain.metering import MeterReading
 from thermoctl.domain.modes import DomainError, update_setpoints
 from thermoctl.domain.remote_control import (
     RemoteControlError,
@@ -70,6 +71,7 @@ from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
 from thermoctl.integrations.actuators import MqttPublisher, control_armed_at_startup
 from thermoctl.integrations.forecast import ForecastCache
 from thermoctl.integrations.meross import UrllibJsonTransport
+from thermoctl.integrations.mqtt import meter_radio
 from thermoctl.integrations.mqtt.client import MqttClient
 from thermoctl.integrations.mqtt.commands import (
     Command,
@@ -87,7 +89,7 @@ from thermoctl.integrations.mqtt.zigbee2mqtt import (
 from thermoctl.integrations.notification import deliver
 from thermoctl.logging import configure_logging, request_id_var
 from thermoctl.observability import log_request, loggable_path, monitor_loop_lag
-from thermoctl.services import cluster
+from thermoctl.services import cluster, metering
 from thermoctl.services.fault_dispatch import (
     audit_notice,
 )
@@ -386,6 +388,35 @@ def _ingest_transaction(
         return setting_row is None or notice_enabled(notice.kind, setting_row)
 
 
+async def _process_meter_message(
+    app: FastAPI, topic: str, payload: bytes, retained: bool
+) -> None:
+    """Handler for the water meter radio. A retained message is the broker's copy of an
+    earlier one and never counts as a fresh reception."""
+    inbox: metering.MeterInbox = app.state.meter_inbox
+    try:
+        event = app.state.meter_radio.read(topic, payload, None if retained else utcnow())
+        if isinstance(event, meter_radio.ReceiverStatus):
+            inbox.set_receiver(meter_radio.SOURCE, event.online, utcnow())
+        elif isinstance(event, meter_radio.MeterGone):
+            inbox.forget(meter_radio.SOURCE, event.external_id)
+        elif event is not None:
+            await run_sql(_meter_transaction, app.state.session_factory, inbox, event)
+    except Exception as exc:
+        # Topic, message text and traceback could carry the meter number or the counter.
+        # Losing one message is harmless: the counter is cumulative.
+        log.error(
+            "Meter message could not be processed", extra={"error": type(exc).__name__}
+        )
+
+
+def _meter_transaction(
+    factory: sessionmaker[Session], inbox: metering.MeterInbox, reading: MeterReading
+) -> None:
+    with session_scope(factory) as session:
+        metering.take_in(session, inbox, reading)
+
+
 async def _send_display_values(app: FastAPI, name: str, base: str, now: datetime) -> None:
     """Ein Gerät hat sich gemeldet, ist also wach: offene Anzeigewerte jetzt senden.
 
@@ -492,6 +523,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.publisher = None
     app.state.external_zigbee = None
     app.state.publication_state = PublicationState()
+    app.state.meter_radio = meter_radio.MeterRadio()
+    app.state.meter_inbox = metering.MeterInbox()
     app.state.zigbee_map = ZigbeeMapState()
     # No network call happens here -- `ForecastCache` fetches lazily, on the first
     # cycle that finds the feature configured. Set up unconditionally (unlike the
@@ -546,6 +579,7 @@ async def _background_lifespan(
             extra_subscriptions=command_subscriptions(settings.mqtt_prefix),
             on_disconnect=primary_disconnected if health is not None else None,
             check_coordinator=health is not None and require_local_coordinator,
+            meter_handler=partial(_process_meter_message, app),
         )
         app.state.publisher = client
         if health is not None:

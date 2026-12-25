@@ -25,8 +25,9 @@ from tests.helpers import (
 from thermoctl.db.models.device import ControllerBinding, ZoneDevice
 from thermoctl.db.models.lookup import ControllerCommand, DeviceCapability
 from thermoctl.db.models.measurement import Measurement
+from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.schedule import SchedulePoint
-from thermoctl.db.models.zone import ZoneSetpoint
+from thermoctl.db.models.zone import SetpointMode, ZoneSetpoint
 from thermoctl.domain.schedule import resolved_setpoint
 from thermoctl.domain.wall_controller import (
     DEFAULT_STEP_K,
@@ -345,6 +346,7 @@ def test_a_button_in_a_locked_zone_does_nothing_and_does_not_raise(
 def test_a_press_beyond_the_highest_setpoint_keeps_the_readings_of_the_message(
     session: Session, caplog: pytest.LogCaptureFixture
 ) -> None:
+    caplog.set_level("INFO")
     zone, device = _installation(session)
     session.add(DeviceCapability(code="temperature", label="Temperatur"))
     set_binding(session, device, "single_plus", "setpoint_up", step_k=Decimal("30"))
@@ -359,4 +361,39 @@ def test_a_press_beyond_the_highest_setpoint_keeps_the_readings_of_the_message(
 
     assert resolved_setpoint(session, zone, MONDAY_EIGHT).temperature_c == before
     assert Decimal("21.5") in session.scalars(select(Measurement.value_numeric)).all()
-    assert "Tastendruck abgewiesen" in caplog.text
+    assert "Tastendruck mit unzulässigem Sollwert verworfen" in caplog.text
+
+
+@pytest.mark.parametrize(("start", "step"), [("1.0", "1.0"), ("-20.0", "1.0")])
+def test_a_button_onto_a_refused_setpoint_keeps_the_readings_of_the_message(
+    session: Session, start: str, step: str
+) -> None:
+    """0 °C for frost protection and values below the limit are refused; the message's
+    readings are stored all the same."""
+    zone, device = _installation(session)
+    session.add(DeviceCapability(code="temperature", label="Temperatur"))
+    set_binding(session, device, "hold_minus", "setpoint_down", Decimal(step))
+    settings = session.get(Setting, 1)
+    assert settings is not None
+    settings.frost_protection_mode_id = session.scalars(
+        select(SetpointMode.id).where(SetpointMode.code == "tag")
+    ).one()
+    row = session.scalars(select(ZoneSetpoint).where(ZoneSetpoint.zone_id == zone.id)).all()
+    for setpoint in row:
+        setpoint.temperature_c = Decimal(start)
+    session.flush()
+
+    process_message(
+        session,
+        f"zigbee2mqtt/{device.external_id}",
+        json.dumps({"action": "hold_minus", "temperature": 21.5}).encode(),
+        base="zigbee2mqtt",
+        received_at=MONDAY_EIGHT,
+    )
+
+    session.expire_all()
+    assert {r.temperature_c for r in row} == {Decimal(start)}
+    values = session.scalars(
+        select(Measurement.value_numeric).where(Measurement.device_id == device.id)
+    ).all()
+    assert Decimal("21.5") in values

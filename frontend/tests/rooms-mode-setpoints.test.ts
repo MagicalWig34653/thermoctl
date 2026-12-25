@@ -10,9 +10,9 @@ import type { ModeSetpoint } from '../src/lib/rooms/types.ts';
 // gespeichert wird und die andere Hälfte an einer Tippfehler-Eingabe scheitert.
 
 const modes: ModeSetpoint[] = [
-  { mode_id: 1, code: 'tag', name: 'Tag', temperature_c: '21.00', is_current: true },
-  { mode_id: 2, code: 'nacht', name: 'Nacht', temperature_c: '17.00', is_current: false },
-  { mode_id: 3, code: 'abwesend', name: 'Abwesend', temperature_c: null, is_current: false },
+  { mode_id: 1, code: 'tag', name: 'Tag', temperature_c: '21.00', is_current: true, notice: null, zero_refused: null },
+  { mode_id: 2, code: 'nacht', name: 'Nacht', temperature_c: '17.00', is_current: false, notice: null, zero_refused: null },
+  { mode_id: 3, code: 'abwesend', name: 'Abwesend', temperature_c: null, is_current: false, notice: null, zero_refused: null },
 ];
 
 test('ohne Entwurf gibt es nichts zu speichern', () => {
@@ -85,4 +85,27 @@ test('ein Serverfehler ohne Meldung zeigt nie die rohe Statuszeile', async () =>
     cookies: () => '',
   });
   await assert.rejects(api.put('/x', {}), { message: serverErrorText(500) });
+});
+
+// 0 °C beim Frostschutz (Karte F4821F93): der Hinweis kommt vom Server, das Formular hält den
+// ganzen Block zurück wie bei jeder anderen ungültigen Eingabe.
+const frost: ModeSetpoint = { mode_id: 4, code: 'frostschutz', name: 'Frostschutz', temperature_c: '5.00', is_current: false, notice: null, zero_refused: '0 °C geht nicht' };
+
+for (const zero of ['0', '0,0', ' 0 ']) {
+  test(`0 als Frostschutz („${zero}“) sperrt das Speichern des ganzen Blocks`, () => {
+    assert.deepEqual(modeSetpointChanges([...modes, frost], { 1: '22', 4: zero }), {
+      changes: [],
+      invalid: [{ modeId: 4, message: '0 °C geht nicht' }],
+    });
+  });
+}
+
+test('eine gespeicherte 0 lässt sich nicht noch einmal bestätigen, aber ändern', () => {
+  const stored = { ...frost, temperature_c: '0.00' };
+  assert.equal(modeSetpointChanges([stored], { 4: '0' }).invalid.length, 1);
+  assert.deepEqual(modeSetpointChanges([stored], { 4: '0,5' }).changes, [{ modeId: 4, value: '0.5' }]);
+});
+
+test('0 bleibt in jedem anderen Modus erlaubt', () => {
+  assert.deepEqual(modeSetpointChanges(modes, { 1: '0' }).changes, [{ modeId: 1, value: '0' }]);
 });

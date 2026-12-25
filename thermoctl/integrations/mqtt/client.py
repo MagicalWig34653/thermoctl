@@ -4,12 +4,13 @@ import asyncio
 import logging
 import ssl
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, Protocol
 
 import aiomqtt
 
 from thermoctl.config import EXTERNAL_ZIGBEE_ID_ROOT, LOCAL_ZIGBEE_ID_ESCAPE, Settings
+from thermoctl.integrations.mqtt import meter_radio
 from thermoctl.integrations.mqtt.zigbee2mqtt import (
     health_request_topic,
     health_response_topic,
@@ -81,6 +82,7 @@ class MqttClient:
         external: bool = False,
         on_disconnect: Callable[[], None] | None = None,
         check_coordinator: bool = False,
+        meter_handler: Callable[[str, bytes, bool], Awaitable[None]] | None = None,
     ) -> None:
         """`switching_allowed` is the hard limit of the dry run -- for switching.
 
@@ -119,6 +121,8 @@ class MqttClient:
             }
         self._connection_generation = 0
         self._handler = handler
+        # Water meter messages also need the retain flag; only the primary broker has them.
+        self._meter_handler = meter_handler
         self._switching_allowed = switching_allowed
         # Beyond the Zigbee2MQTT subscriptions: our own command topics. They are not
         # in `abonnements()`, because that delivers the four deliberately narrow
@@ -177,11 +181,14 @@ class MqttClient:
                 *(f"{base}/{name}" for name in settings.z2m_external_devices),
                 *(f"{base}/{name}/availability" for name in settings.z2m_external_devices),
             ]
+        extra = [*self._extra_subscriptions]
+        if self._meter_handler is not None:
+            extra += meter_radio.SUBSCRIPTIONS
         if settings.z2m_external_host is not None:
-            return self._extra_subscriptions
+            return extra
         return [
             *subscriptions(settings.mqtt_base_topic),
-            *self._extra_subscriptions,
+            *extra,
             *self._health_subscriptions,
         ]
 
@@ -216,15 +223,24 @@ class MqttClient:
                     self._client = client
                     self._connection_generation += 1
                     async for message in client.messages:
+                        topic = str(message.topic)
                         try:
-                            await self._handler(
-                                str(message.topic), bytes(message.payload),
-                                retained=bool(message.retain),
-                            )
+                            if (
+                                self._meter_handler is not None
+                                and meter_radio.is_meter_topic(topic)
+                            ):
+                                await self._meter_handler(
+                                    topic, bytes(message.payload), bool(message.retain)
+                                )
+                            else:
+                                await self._handler(
+                                    topic, bytes(message.payload),
+                                    retained=bool(message.retain),
+                                )
                         except Exception:
                             log.exception(
                                 "MQTT-Nachricht konnte nicht verarbeitet werden",
-                                extra={"topic": str(message.topic)},
+                                extra={"topic": topic},
                             )
             except Exception:
                 # Vollständiger Stapel nur beim ersten Mal einer Serie. Derselbe

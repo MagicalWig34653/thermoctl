@@ -8,7 +8,7 @@ use thermoctl_db::models::User;
 use thermoctl_db::{Db, Query, Tx, rules, utcnow};
 
 use crate::audit::{Entry, record};
-use crate::error::{Result, is_collision};
+use crate::error::Result;
 use crate::passwords::{hash_password, verify_password};
 use crate::secret::{Password, SessionSecret, hash_secret, new_secret};
 use crate::sessions::{Device, create_session, session_lifetime_s};
@@ -109,7 +109,7 @@ async fn open(db: &Db, checked: &User, device: &Device) -> Result<Option<NewSess
         .first(Query::<User>::new().eq("id", checked.id).for_update())
         .await;
     let current = match locked {
-        Err(error) if is_collision(&error, db.is_sqlite()) => None,
+        Err(error) if error.is_collision(db.is_sqlite()) => None,
         other => other?,
     };
     let Some(user) =

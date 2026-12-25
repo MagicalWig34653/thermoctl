@@ -25,7 +25,7 @@ async fn attempt(tx: &mut Tx<'static>, work: Work, version: i64) -> Result<()> {
         Work::Step(mode, direction) => {
             let step = Decimal::new(direction * 5, -1);
             let (low, high) = (Decimal::new(-200, -1), Decimal::new(350, -1));
-            assert!(rules::step_setpoint(tx, 1, mode, step, low, high).await?);
+            assert!(rules::step_setpoint(tx, 1, mode, step, low, high, mode == 1).await?);
         }
         Work::Save => rules::advance_dashboard_version(tx, 1, version).await?,
         Work::Lead => {
@@ -100,7 +100,7 @@ async fn python_and_rust_write_at_the_same_time() {
             json!([
                 database.url,
                 [
-                    "UPDATE zone_setpoint SET temperature_c = 0 WHERE zone_id = 1",
+                    "UPDATE zone_setpoint SET temperature_c = 10 WHERE zone_id = 1",
                     "INSERT INTO zone_setpoint (zone_id, setpoint_mode_id, temperature_c) \
                      VALUES (1, 2, -20)",
                     "UPDATE actor_source SET code = 'web' WHERE id = 1",
@@ -152,7 +152,7 @@ async fn python_and_rust_write_at_the_same_time() {
             .await
             .expect("setpoints");
         // Up and down cancel; 2 x 50 half degrees up from -20.
-        assert_eq!(setpoints[0].temperature_c, Decimal::ZERO);
+        assert_eq!(setpoints[0].temperature_c, Decimal::new(10, 0));
         assert_eq!(setpoints[1].temperature_c, Decimal::new(30, 0));
         let layout = tx
             .first(Query::<DashboardLayout>::new().eq("user_id", 1_i64))

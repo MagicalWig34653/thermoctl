@@ -180,6 +180,10 @@ export interface ModeSetpoint {
   name: string;
   temperature_c: string | null;
   is_current: boolean;
+  /** Was am gespeicherten Wert nicht stimmt, in Worten (0 °C beim Frostschutz). */
+  notice: string | null;
+  /** Hinweis, wenn 0 °C hier nicht geht (Frostschutz); sonst null. */
+  zero_refused: string | null;
 }
 
 export interface NextSwitch {

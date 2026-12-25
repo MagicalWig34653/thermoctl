@@ -60,6 +60,8 @@ Die folgende Aufstellung ist aus den Topic-Erzeugern in
 | thermoctl (Gateway-Updateprüfung für Zigbee) | abonnieren | `<basis>/bridge/response/health_check` |
 | thermoctl (Gateway-Updateprüfung für Zigbee) | veröffentlichen | `<basis>/bridge/request/health_check` |
 | thermoctl | abonnieren | `<präfix>/zones/+/command/+`, `<präfix>/zones/+/command/+/+` |
+| thermoctl (Wasserzähler) | abonnieren | `zaehlerfunk/+`, `homeassistant/sensor/+/total/config` |
+| Board `zaehlerfunk` (Wasserzähler) | veröffentlichen | `zaehlerfunk/+`, `homeassistant/sensor/+/+/config` |
 | thermoctl | veröffentlichen | `<präfix>/availability`, `<präfix>/state/armed`, `<präfix>/state/outdoor_temperature`, `<präfix>/zones/+/state/#`, `<präfix>/matter/config` (welche Funktionen die Matter-Bridge anbietet, retained; die Bridge muss es abonnieren dürfen) |
 | thermoctl | veröffentlichen | `<basis>/+/set` für Anzeige-, Sollwert- und Schaltbefehle an Zigbee2MQTT-Geräte |
 | thermoctl | veröffentlichen | `<basis>/bridge/request/networkmap` (Anfrage der Zigbee-Netzkarte, nur auf Knopfdruck, höchstens alle 5 Minuten; ein Schaltbefehl ist das nicht) |
@@ -104,7 +106,8 @@ alles nicht ausdrücklich Erlaubte:
   "zigbee2mqtt/bridge/devices", "zigbee2mqtt/bridge/state",
   "zigbee2mqtt/+", "zigbee2mqtt/+/availability",
   "zigbee2mqtt/bridge/response/networkmap",
-  "thermoctl/zones/+/command/+", "thermoctl/zones/+/command/+/+"
+  "thermoctl/zones/+/command/+", "thermoctl/zones/+/command/+/+",
+  "zaehlerfunk/+", "homeassistant/sensor/+/total/config"
 ]}.
 {allow, {username, "thermoctl"}, publish, [
   "thermoctl/availability", "thermoctl/state/armed",
@@ -122,6 +125,9 @@ alles nicht ausdrücklich Erlaubte:
 ]}.
 {allow, {username, "homeassistant"}, publish, [
   "thermoctl/zones/+/command/+", "thermoctl/zones/+/command/+/+"
+]}.
+{allow, {username, "zaehlerfunk"}, publish, [
+  "zaehlerfunk/+", "homeassistant/sensor/+/+/config"
 ]}.
 {deny, all}.
 ```
@@ -280,6 +286,31 @@ Was **nicht** gebaut ist: das Display eines Bediengeräts mit Werten aus thermoc
 speisen. Der W100 kann eine externe Temperatur anzeigen, aber unter welchem Schlüssel
 Zigbee2MQTT sie entgegennimmt, ist ohne das Gerät in der Hand nicht zu verifizieren — und
 eine geratene Nutzlast wäre eine Zusage, die niemand geprüft hat.
+
+### Wasserzähler vom Funkempfänger
+
+Das Board [zaehlerfunk](https://github.com/MagicalWig34653/zaehlerfunk) empfängt die Funkzähler, entschlüsselt sie
+selbst und meldet die eigenen per MQTT. thermoctl empfängt nur, einen Schlüssel kennt es nie. Abonniert wird auf dem
+primären Broker, sobald `THERMOCTL_MQTT_ENABLED` an ist; eine Einstellung dafür gibt es nicht.
+
+| Topic | Wozu |
+|---|---|
+| `zaehlerfunk/status` | `online`/`offline`: Ist der Empfänger da? Nur im Arbeitsspeicher |
+| `zaehlerfunk/<Nummer>` | Zählerstand `total`, dazu `month`, `flow`, `state`, `signal` |
+| `homeassistant/sensor/zaehlerfunk_<Nummer>/total/config` | Zählerart und Einheit; die Wert-Nachricht nennt beides nicht |
+
+- Angeboten werden nur Kalt- und Warmwasserzähler in m³.
+- Eine **retained zugestellte** Nachricht ist die Kopie des Brokers von früher. Sie zählt nie als frischer Empfang und
+  wird nicht gespeichert.
+- Nach einer neuen Verbindung und nach dem Umbenennen eines Zählers **wiederholt das Board** seinen letzten Stand, egal
+  wie alt, als gewöhnliche Nachricht. Davor meldet es den Zähler neu an. Deshalb zählt auch der erste live empfangene
+  Wert nach einer Anmeldung nicht; gebucht wird erst der nächste. Das gilt auch für eine retained zugestellte
+  Anmeldung (Broker-Neustart): Nach einem Neustart von thermoctl zählt also je Zähler erst der zweite neue Wert.
+- Gespeichert wird nur ein übernommener Zähler, und nur von der führenden Instanz (`services/metering.py`). Alle anderen
+  stehen bis zum Neustart im Arbeitsspeicher. Zum Übernehmen gibt es noch keine Oberfläche, REST- oder MCP-Funktion.
+- Das Protokoll nennt weder Zählernummer noch Stand.
+- Ein Broker mit Rechten braucht ein Konto für das Board und die Leserechte oben
+  ([Vorlage für Mosquitto](gateway-mosquitto.acl)).
 
 ## 2. Senden: die eigene Struktur
 

@@ -17,6 +17,10 @@ pub fn use_exact_columns(exact: bool) {
     EXACT_COLUMNS.store(exact, Ordering::Relaxed);
 }
 
+pub fn exact_columns() -> bool {
+    EXACT_COLUMNS.load(Ordering::Relaxed)
+}
+
 /// Python hands SQLite a float and reads it back with the decimal places of the column.
 pub fn stored(value: Decimal, places: usize) -> Decimal {
     if EXACT_COLUMNS.load(Ordering::Relaxed) {

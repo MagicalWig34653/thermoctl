@@ -93,7 +93,7 @@ def plan_thermostat(
     emergency_setpoint_c: Decimal,
     capable: bool = True,
 ) -> ThermostatDecision:
-    """Rang 3 of plan 1.4: one handover attempt per episode, then silence.
+    """Rang 3 of plan 1.4: one handover attempt, then silence.
 
     `already_attempted` is the caller's own answer to "does this exact
     episode already have a recorded attempt for this exact assignment" --

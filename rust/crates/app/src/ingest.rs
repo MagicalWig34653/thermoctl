@@ -145,7 +145,7 @@ fn message(payload: &[u8], received_at: Timestamp) -> Option<Message> {
         log!(
             Warning,
             READING_LOGGER,
-            "Zigbee2MQTT-Nutzlast ist kein gueltiges JSON"
+            "Zigbee2MQTT payload is not valid JSON"
         );
         return None;
     };
@@ -385,8 +385,8 @@ async fn identified_device(
         }
     }
     if known.external_id != external_id {
-        log!(Info, LOGGER, "Zigbee-Gerät umbenannt",
-            "geraet" => name, "vorher" => known.display_name);
+        log!(Info, LOGGER, "Zigbee device renamed",
+            "device" => name, "previous" => known.display_name);
         let mut after = known.clone();
         after.external_id = external_id;
         tx.update(&known, &after).await?;
@@ -463,7 +463,7 @@ async fn device_list(
     prefix: &str,
 ) -> Result<()> {
     let Ok(descriptions) = classes::from_bridge_list(payload) else {
-        log!(Warning, LOGGER, "Zigbee2MQTT-Geraeteliste ist ungültig");
+        log!(Warning, LOGGER, "Zigbee2MQTT device list is invalid");
         return Ok(());
     };
     let known = capabilities(tx).await?;
@@ -480,8 +480,8 @@ async fn device_list(
         }
     }
     for code in unknown {
-        log!(Warning, LOGGER, "Geraetefaehigkeit fehlt in der Nachschlagetabelle",
-            "faehigkeitscode" => code);
+        log!(Warning, LOGGER, "device capability is missing in the lookup table",
+            "capability_code" => code);
     }
     Ok(())
 }
@@ -556,24 +556,28 @@ async fn execute_action(
         }
     }
     if zones.is_empty() {
-        log!(Info, BUTTON_LOGGER, "Tastendruck ohne Zone verworfen",
-            "geraet" => device.display_name, "aktion" => action);
+        log!(Info, BUTTON_LOGGER, "button press without a zone discarded",
+            "device" => device.display_name, "action" => action);
         return Ok(());
     }
     for zone_id in zones {
         let zone = zone(tx, zone_id).await?;
         match commands::button(tx, base_topic, &zone, &command.code, binding.step_k, now).await {
-            Ok(()) => log!(Info, BUTTON_LOGGER, "Tastendruck ausgeführt",
-                "geraet" => device.display_name,
-                "aktion" => action,
-                "befehl" => command.code,
+            Ok(()) => log!(Info, BUTTON_LOGGER, "button press executed",
+                "device" => device.display_name,
+                "action" => action,
+                "command" => command.code,
                 "zone_id" => zone_id),
             Err(Rejected::Refused(why)) => {
-                log!(Info, BUTTON_LOGGER, "Tastendruck in gesperrter Zone verworfen",
-                    "geraet" => device.display_name, "zone_id" => zone_id, "grund" => why);
+                log!(Info, BUTTON_LOGGER, "button press in a locked zone discarded",
+                    "device" => device.display_name, "zone_id" => zone_id, "reason" => why);
+            }
+            // A value the setpoint may not take. The message's readings must survive it too.
+            Err(Rejected::Invalid(why)) => {
+                log!(Info, BUTTON_LOGGER, "button press with an invalid setpoint discarded",
+                    "device" => device.display_name, "zone_id" => zone_id, "reason" => why);
             }
             // As in Python, anything else takes the whole message with it.
-            Err(Rejected::Invalid(why)) => return Err(AppError::data(why)),
             Err(Rejected::Failed(error)) => return Err(error),
         }
     }
@@ -627,10 +631,10 @@ async fn apply_read_channels(
         match written {
             Ok(()) => {}
             Err(Rejected::Refused(why) | Rejected::Invalid(why)) => {
-                log!(Warning, CHANNEL_LOGGER, "Wert aus Bediengeraetekanal abgewiesen",
-                    "geraet" => device.display_name,
-                    "merkmal" => channel.property_name,
-                    "fehler" => why);
+                log!(Warning, CHANNEL_LOGGER, "value from a controller channel rejected",
+                    "device" => device.display_name,
+                    "property" => channel.property_name,
+                    "error" => why);
             }
             Err(Rejected::Failed(error)) => return Err(error),
         }
@@ -708,12 +712,12 @@ impl Ingest {
                         {
                             let start: String = text.chars().take(20).collect();
                             log!(Warning, LOGGER,
-                                "Textwert zu lang für die Spalte, wird nicht gespeichert",
-                                "geraet" => name,
-                                "eigenschaft" => before.name,
-                                "laenge" => length,
-                                "maximale_laenge" => TEXT_MAX_LENGTH,
-                                "anfang" => start);
+                                "text value too long for the column, not stored",
+                                "device" => name,
+                                "property" => before.name,
+                                "length" => length,
+                                "max_length" => TEXT_MAX_LENGTH,
+                                "start" => start);
                         }
                         Some((None, None))
                     }
@@ -765,8 +769,8 @@ impl Ingest {
             tx.insert(&row).await?;
         }
         for code in unknown {
-            log!(Warning, LOGGER, "Messwertfähigkeit fehlt in der Nachschlagetabelle",
-                "faehigkeitscode" => code);
+            log!(Warning, LOGGER, "measurement capability is missing in the lookup table",
+                "capability_code" => code);
         }
 
         let before = health(tx, device.id).await?;
@@ -805,8 +809,8 @@ impl Ingest {
             .find(|r| r.capability == "action" && r.text.as_deref().is_some_and(|t| !t.is_empty()));
         if let Some(action) = press.and_then(|r| r.text.as_deref()) {
             if pressed.is_some_and(|last| message.measured_at <= last) {
-                log!(Debug, LOGGER, "Tastendruck bereits verarbeitet, wird übergangen",
-                    "geraet" => seen.display_name, "aktion" => action);
+                log!(Debug, LOGGER, "button press already handled, skipped",
+                    "device" => seen.display_name, "action" => action);
             } else {
                 execute_action(tx, base_topic, &seen, action, now).await?;
             }
@@ -825,16 +829,12 @@ impl Ingest {
             log!(
                 Warning,
                 LOGGER,
-                "Zigbee2MQTT-Erreichbarkeit ist kein gültiges JSON"
+                "Zigbee2MQTT availability is not valid JSON"
             );
             return Ok(());
         };
         let Some(state) = data.get("state").and_then(serde_json::Value::as_str) else {
-            log!(
-                Warning,
-                LOGGER,
-                "Zigbee2MQTT-Erreichbarkeit enthält keinen Zustand"
-            );
+            log!(Warning, LOGGER, "Zigbee2MQTT availability holds no state");
             return Ok(());
         };
         let device = device(tx, name, now, prefix).await?;
@@ -882,8 +882,8 @@ impl Ingest {
                 Self::availability(tx, &name, payload, now, prefix).await
             }
             (kind, _) => {
-                log!(Info, LOGGER, "Zigbee2MQTT-Nachricht wird nicht verarbeitet",
-                    "nachrichtenart" => kind, "topic" => topic);
+                log!(Info, LOGGER, "Zigbee2MQTT message is not processed",
+                    "message_kind" => kind, "topic" => topic);
                 Ok(())
             }
         }

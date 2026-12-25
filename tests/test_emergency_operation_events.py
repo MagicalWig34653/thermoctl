@@ -197,6 +197,38 @@ def test_ersatzquelle_recovery_against_wall_probe_starts_counting() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("signalled", "tail"),
+    [
+        (False, "bis der Wandfühler bestätigt ist, Thermostat-Übergabe fällig. "),
+        (True, "bis der Wandfühler bestätigt ist. "),
+    ],
+)
+def test_replacement_failing_beside_a_returning_wall_probe_starts_the_cycle(
+    signalled: bool, tail: str
+) -> None:
+    out = advance(_ersatz(signalled=signalled), _inp(WALL_OK, DOWN))
+    assert out.state == ZoneEmergencyState(
+        stage=STAGE_RUECKKEHRPRUEFUNG,
+        tracked_kind=KIND_WANDFUEHLER,
+        source_measured_at=NOW,
+        recovery_started_at=NOW,
+        last_counted_measurement_at=NOW,
+        recovery_sample_count=1,
+        episode_open=True,
+        handover_due_signalled=True,
+    )
+    assert out.events == _events(
+        code=REASON_NOTBETRIEB_EINTRITT,
+        reason=(
+            "Ersatzquelle während der Rückkehrprüfung ausgefallen — Notbetrieb, "
+            f"{tail}"
+            "Rückkehrprüfung gegen Wandfühler: 1/3 neue Messwerte, 0/60 s durchgehend brauchbar."
+        ),
+        handover=not signalled,
+    )
+
+
 def test_ersatzquelle_recovery_against_wall_probe_completes_and_ends_episode() -> None:
     cur = _ersatz(
         signalled=True,

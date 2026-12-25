@@ -273,11 +273,10 @@ def execute_action(
             )
             continue
         except (DomainError, ScheduleError) as exc:
-            # Checked before anything is written (`check_temperature`), so nothing is half
-            # applied: a step beyond the bounds of the setpoint. Same reason as above.
-            log.warning(
-                "Tastendruck abgewiesen",
-                extra={"geraet": device.display_name, "zone_id": zone.id, "grund": exc.notice},
+            # A value the setpoint may not take. The message's readings must survive it too.
+            log.info(
+                "Tastendruck mit unzulässigem Sollwert verworfen",
+                extra={"geraet": device.display_name, "zone_id": zone.id, "grund": str(exc)},
             )
             continue
         done.append(zone)
