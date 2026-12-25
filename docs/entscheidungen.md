@@ -19,6 +19,14 @@ Dialoge jetzt ebenfalls deckend. Sichtbare Änderungen aus B2, B4, B5, B6 werden
 Grund: HIG-Prüfung 17020DE0; bei normaler Schriftgröße sieht alles aus wie vorher (Ausnahme: Reiter unter
 „Personen & Rechte“ ragen nicht mehr aus der Leiste).
 
+## 2026-12-25 · Gateway-Abbild: keine sicheren Cookies, weil thermoctl nur an Loopback hängt (Karte 2E6BF633)
+
+Im Gateway-Abbild (thermoctl-fleet, `image/common/agent-compose.yml`) veröffentlicht Docker den Port nur an
+`127.0.0.1`; der Zugang läuft durch einen SSH-Tunnel über USB-C. `THERMOCTL_SECURE_COOKIES` bleibt aus. Grund: Über
+`http://127.0.0.1` nimmt WebKit ein `Secure`-Cookie nicht an, TLS auf Loopback brächte keinen Schutzgewinn. Die
+Startwarnung bleibt unverändert, weil der Dienst die Freigabe nicht sehen kann und der Fleet-Agent ihren Wortlaut kennt.
+Erklärt in [self-hosting.md](self-hosting.md) und in der Aufbau-Anleitung von thermoctl-fleet.
+
 ## 2026-12-25 · Pflege-Runde: Karten in der Doku, Verhalten bei gespeicherter 0 °C noch offen
 
 Befunde und Karten stehen in [pflege-2026-12-25.md](pflege-2026-12-25.md), nichts umgesetzt. Grund: Die Umsetzung folgt
@@ -72,6 +80,14 @@ Thermostate zurückgestellt, und ein späterer Rückfall in derselben Episode ü
 
 Entscheidung: Führt ein Tastendruck auf einen unzulässigen Wert (0 °C beim Frostschutz, außerhalb −20 bis 35 °C), wird
 nur der Druck verworfen und protokolliert. Grund: Der Fehler riss bisher die Messwerte derselben Nachricht mit.
+
+## 2026-12-24 · Freigabe 0.38.1 vom Stand des ersten Tags nachgeholt (Karte 8E9EB365)
+
+Entscheidung: `v0.38.1` zeigt auf `release/0.38.1` (erster Tag `90365dfc` plus Version, leere Markierung
+`6a1e4c9d7b35` und die CI-Korrektur `f6d0a8ff`), nicht auf den heutigen `main`. Die Wasserzähler-Migration hängt auf
+`main` hinter der Markierung.
+Grund: Nachzuholen war das fehlende Abbild der angekündigten 0.38.1; die seither rund 100 Commits (neue Tabellen)
+gehören nicht in eine Patch-Freigabe. Die umgehängte Migration war in keiner Freigabe.
 
 ## 2026-12-24 · Wasserzähler: Rechenregeln, die das Konzept offen ließ (Karte F60B82DD)
 
