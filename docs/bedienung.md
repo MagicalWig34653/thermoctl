@@ -51,9 +51,13 @@ je Kachel Einstellungen öffnen, entfernen und umsortieren (ziehen oder, am Grif
 Pfeiltasten), dann **Speichern**. Die Reihenfolge der Abschnitte (etwa „Deine Räume“ ganz oben)
 ändern am Rechner die Pfeile neben jeder Überschrift; am Telefon steht dafür im Anpassen-Modus die
 Liste **Reihenfolge der Abschnitte** gleich unter „Speichern“. Die gespeicherte Anordnung gilt für
-dein Konto, also auf allen Geräten, auch am Rechner. Wer speichert, hat ab dann eine
-eigene Anordnung: Später angelegte Räume kommen nicht mehr von selbst dazu (über die Galerie
-hinzufügen oder **Standard wiederherstellen**). Hat jemand das Layout zwischenzeitlich anderswo
+dein Konto, also auf allen Geräten, auch am Rechner.
+
+Wird später ein Raum angelegt, bekommt auch eine gespeicherte Anordnung eine Kachel dafür: am Ende
+des Abschnitts mit den meisten Raumkacheln (oder eines leeren Abschnitts „Deine Räume“), sofern dort
+noch Platz ist (höchstens 30 Kacheln je Abschnitt). Hat eine Anordnung keinen solchen Abschnitt,
+bleibt sie unverändert. Entfernte Räume kommen nicht zurück, und zu sehen ist die Kachel nur mit
+Leserecht für den Raum. Hat jemand das Layout zwischenzeitlich anderswo
 gespeichert, weist die Oberfläche darauf hin und behält den eigenen Entwurf. Welche
 Kachelarten und -ziele zur Wahl stehen, hängt von Rechten und Profil ab.
 

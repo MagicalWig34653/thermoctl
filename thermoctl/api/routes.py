@@ -67,6 +67,7 @@ from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import pi_intervention, pi_view
+from thermoctl.domain.administration import ConcurrentChange
 from thermoctl.domain.authz import (
     Forbidden,
     principal_for_token,
@@ -307,6 +308,8 @@ def create_zone_view(
         created = create_zone(session, principal, **fields)
     except ZoneNameTaken as exc:
         raise _domain_error("name", "Dieser Name ist bereits vergeben.") from exc
+    except ConcurrentChange as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     _replace_sensors(session, created, principal, sensors)
     _set_fault_notifications(session, created, principal, data.fault_notifications_enabled)
     return created

@@ -18,6 +18,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Behoben
 
+- **Neuer Raum auf gespeicherten Übersichten:** Wer die Übersicht gespeichert hatte, sah später angelegte Räume dort
+  nicht. Jetzt kommt beim Anlegen eine Raumkachel in den Raum-Abschnitt. Früher angelegte Räume werden nicht
+  nachgetragen.
 - **0 °C als Frostschutz:** Die Heizung behandelte 0 teils als „nicht eingestellt“ und hielt dann 16 °C. Der Wert wird
   jetzt mit einem Hinweis abgelehnt (Oberfläche, REST, Wandtablett, Home Assistant). Eine schon gespeicherte 0 bleibt
   stehen und wird auf der Raumseite, über REST und MCP mit einem Hinweis angezeigt.

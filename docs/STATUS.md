@@ -5,7 +5,11 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
   Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
   Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.
-- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), noch nicht umgesetzt.
+- **Neuer Raum auf gespeicherten Übersichten (Karte 28CE5F73, F3 der Pflege-Runde):** Beim Anlegen (Oberfläche, REST)
+  bekommt jede gespeicherte Anordnung mit Raum-Abschnitt eine Kachel; entfernte Räume bleiben weg
+  ([Entscheidung](entscheidungen.md)). Keine Migration. Vorlagen bleiben unverändert. Schon vorher angelegte Räume
+  werden nicht nachgetragen. Die Rust-Anwendung legt keine Räume an; bekommt sie diesen Weg, gehört das dazu.
+- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), F3 umgesetzt, die übrigen noch nicht.
   Am dringendsten: Plus/Minus speichert bei gespeicherter 0 °C einen Frostschutz von 0,5 °C (F1), und der
   Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
 - **0 °C als Frostsollwert (Karte F4821F93):** wird überall mit Hinweis abgelehnt (`check_setpoint()` in
@@ -66,7 +70,7 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   lokal).
 - **Übersicht am Telefon umsortierbar (Karte BED736B4):** Im Anpassen-Modus Liste „Reihenfolge der Abschnitte“
   mit Auf/Ab neben „Speichern“ (unter 768 px; darüber wie bisher an den Überschriften). Standard-Reihenfolge
-  unverändert. Offen: Eine gespeicherte Anordnung nimmt neue Räume nicht von selbst auf. Browsertest
+  unverändert. Browsertest
   `browser_tests/test_dashboard_order.py` (nur lokal). Rückfragen und Fehler der Anpassen-Leiste stehen
   unter den Knöpfen und werden ins Bild geholt.
 - **Meross-Konto in der Oberfläche (Karte 53DB05D4):** unter „Verbindungen“, Passwort nur schreibbar, Umgebung nur
