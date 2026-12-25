@@ -16,7 +16,7 @@ use thermoctl_types::Decimal;
 const CLAIM_ROW: i64 = 1;
 
 /// `modes.FROST_FALLBACK_C`: what is shown for a stored frost setpoint of 0 °C.
-const FROST_FALLBACK_C: Decimal = Decimal::from_parts(160, 0, 0, false, 1);
+const FROST_FALLBACK_C: Decimal = Decimal::new(160, -1);
 
 /// The database's clock: two hosts never agree closely enough to decide who may switch.
 async fn database_now(tx: &mut Tx<'_>) -> Result<DateTime> {

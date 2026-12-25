@@ -220,7 +220,8 @@ def test_a_step_from_a_shown_zero_starts_at_zero(
     """A schedule point on the frost mode shows the stored 0 as it is (card A1, open)."""
     frost = _frost_id(session)
     _store(session, zone, frost, "0.0")
-    assert step_setpoint(session, zone, frost, direction, fallback=Decimal("0")) == Decimal(expected)
+    result = step_setpoint(session, zone, frost, direction, fallback=Decimal("0"))
+    assert result == Decimal(expected)
 
 
 def test_a_stored_zero_of_another_mode_is_stepped_from_zero(session: Session, zone: Zone) -> None:
@@ -257,7 +258,7 @@ def test_plus_and_minus_on_the_room_page(
     _store(session, zone, frost, "0.0")
     client = client_als(RIGHTS)
     url = f"/ui-api/rooms/{zone.id}"
-    assert Decimal(client.get(url).json()["setpoint_c"]) == Decimal("16.0")
+    assert Decimal(client.get(url).json()["setpoint"]["temperature_c"]) == Decimal("16.0")
 
     answer = client.post(
         f"{url}/setpoint-step",
@@ -266,5 +267,5 @@ def test_plus_and_minus_on_the_room_page(
     )
 
     assert answer.status_code == 200, answer.text
-    assert Decimal(answer.json()["setpoint_c"]) == Decimal(expected)
+    assert Decimal(answer.json()["setpoint"]["temperature_c"]) == Decimal(expected)
     assert _stored(session, zone, frost) == Decimal(expected)
