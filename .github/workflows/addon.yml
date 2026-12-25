@@ -83,7 +83,7 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          version=$(python -m tools.addon_nachziehen --version-aus-tag "$TAG")
+          version=$(python -m tools.update_addon --version-aus-tag "$TAG")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:$version" >> "$GITHUB_OUTPUT"
       - name: Abbild vorhanden?
@@ -116,7 +116,7 @@ jobs:
               echo '```sh'
               echo "git fetch --tags"
               echo "git show $TAG:CHANGELOG.md > /tmp/app-changelog.md"
-              echo "uv run python -m tools.addon_nachziehen --addon <Checkout von thermoctl-addon> --tag $TAG --app-changelog /tmp/app-changelog.md"
+              echo "uv run python -m tools.update_addon --addon <Checkout von thermoctl-addon> --tag $TAG --app-changelog /tmp/app-changelog.md"
               echo '```'
               echo "und dort einen Pull-Request öffnen."
             } >> "$GITHUB_STEP_SUMMARY"
@@ -132,7 +132,7 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          python -m tools.addon_nachziehen --addon addon --tag "$TAG" --app-changelog freigabe/CHANGELOG.md
+          python -m tools.update_addon --addon addon --tag "$TAG" --app-changelog freigabe/CHANGELOG.md
           git -C addon diff --stat
           {
             echo "### Änderung am Add-on ($TAG)"

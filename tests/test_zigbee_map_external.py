@@ -128,7 +128,7 @@ async def test_answer_from_the_external_broker_is_accepted_and_the_primary_one_i
     client = client_als(MANAGE)
     app = _app(client)
     app.state.zigbee_map = zm.ZigbeeMapState()
-    body = (FIXTURES / "gesund.json").read_bytes()
+    body = (FIXTURES / "healthy.json").read_bytes()
     await _process_mqtt_message(app, get_settings(), "zigbee2mqtt/bridge/response/networkmap", body)
     assert client.get("/ui-api/zigbee-map").json()["state"] == "none"
     await _process_mqtt_message(app, get_settings(), EXTERNAL_RESPONSE, body, external=True)
@@ -142,7 +142,7 @@ async def test_rooms_are_matched_to_the_external_devices_not_to_local_namesakes(
     role(session, "actuator")
     kitchen = create_zone(session, "Küche")
     prefix = get_settings().external_zigbee_device_prefix()
-    friendly = "Küche Heizung"  # Name in der gesund.json-Karte (siehe Fixture)
+    friendly = "Küche Heizung"  # Name in der healthy.json-Karte (siehe Fixture)
     external = Device(
         integration_id=create_device(session, "Hilfsgeraet").integration_id,
         external_id=namespaced_device_id(prefix, friendly),
@@ -160,7 +160,7 @@ async def test_rooms_are_matched_to_the_external_devices_not_to_local_namesakes(
     app = _app(client)
     app.state.zigbee_map = zm.ZigbeeMapState()
     await _process_mqtt_message(
-        app, get_settings(), EXTERNAL_RESPONSE, (FIXTURES / "gesund.json").read_bytes(), external=True
+        app, get_settings(), EXTERNAL_RESPONSE, (FIXTURES / "healthy.json").read_bytes(), external=True
     )
     nodes = {n["name"]: n for n in client.get("/ui-api/zigbee-map").json()["nodes"]}
     assert nodes[friendly]["device_id"] == external.id
@@ -213,7 +213,7 @@ async def test_only_a_local_namesake_gets_no_room_from_an_external_map(
     app = _app(client)
     app.state.zigbee_map = zm.ZigbeeMapState()
     await _process_mqtt_message(
-        app, get_settings(), EXTERNAL_RESPONSE, (FIXTURES / "gesund.json").read_bytes(), external=True
+        app, get_settings(), EXTERNAL_RESPONSE, (FIXTURES / "healthy.json").read_bytes(), external=True
     )
     node = next(n for n in client.get("/ui-api/zigbee-map").json()["nodes"] if n["name"] == "Küche Heizung")
     assert node["device_id"] is None and node["rooms"] == []
@@ -240,7 +240,7 @@ async def test_stale_external_device_is_not_matched_without_external_source(
     app = _app(client)
     app.state.zigbee_map = zm.ZigbeeMapState()
     await _process_mqtt_message(
-        app, get_settings(), "zigbee2mqtt/bridge/response/networkmap", (FIXTURES / "gesund.json").read_bytes()
+        app, get_settings(), "zigbee2mqtt/bridge/response/networkmap", (FIXTURES / "healthy.json").read_bytes()
     )
     node = next(n for n in client.get("/ui-api/zigbee-map").json()["nodes"] if n["name"] == "Küche Heizung")
     assert node["device_id"] is None

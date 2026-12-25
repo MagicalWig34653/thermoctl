@@ -38,7 +38,7 @@ from thermoctl.services.ingest import (
     zone_room_temperature,
 )
 
-DATENPFAD = Path(__file__).parent / "daten" / "anlage-beispiele.json"
+DATENPFAD = Path(__file__).parent / "sample_data" / "installation-examples.json"
 BASIS = "test-basis"
 EMPFANGEN_AM = datetime(2026, 8, 29, 7, 0)
 

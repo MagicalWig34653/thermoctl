@@ -95,7 +95,7 @@ stillschweigend anders bauen.
    dann statt rot zu werden, und der Rückfall für diese Freigabe geht nur per Datenpunkt.
    Eine solche Ausnahme macht den Job bis zur nächsten Freigabe blind für weitere
    Verstöße; Migrationen in diesem Fenster deshalb von Hand auf die Regel prüfen
-   (`tools/vorgaenger_pruefung.py`, `docs/STATUS.md`).
+   (`tools/predecessor_check.py`, `docs/STATUS.md`).
 4. **Authentifizierung ist verpflichtend.** Im Altsystem war fehlende Auth eine akzeptierte
    Heimnetz-Eigenschaft. Hier ausdrücklich nicht mehr.
 5. **Debuggbarkeit ist ein Ziel, kein Nebenprodukt.** Strukturiertes Logging, nachvollziehbare
@@ -179,7 +179,7 @@ Ein Release ist deshalb erst abgeschlossen, wenn **beide** Repositories stehen:
    N−1-verträglich). Die Rückfallbasis erkennt Freigaben nur an ihrem Alembic-Head; teilt
    eine Freigabe ihn mit der vorigen, vermerkt ein Sprung über sie hinweg einen Rückfall,
    den Expand/Contract nicht deckt. `docker.yml` hält einen solchen Tag vor dem Bau an
-   (`tools/freigabe_pruefung.py`). Dann `main` gemergt, `v*`-Tag gesetzt und gepusht,
+   (`tools/release_check.py`). Dann `main` gemergt, `v*`-Tag gesetzt und gepusht,
    GitHub-Release erstellt, CI grün
    (der Tag löst `docker.yml` aus, das das Abbild samt `latest` nach ghcr.io schiebt —
    das Add-on kann erst danach darauf zeigen); danach `ROLLBACK_BASE_REVISION` in

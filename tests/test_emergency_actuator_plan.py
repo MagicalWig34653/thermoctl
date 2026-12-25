@@ -1,7 +1,7 @@
 """`domain.emergency_actuator_plan` -- Unveränderlichkeit der Plan-Ergebnisse.
 
 Die Verhaltenstests der Plan-Funktionen liegen in test_emergency_display.py,
-test_shadow_run_sensor_failure.py und test_publishing_notbetrieb_versand.py. Hier
+test_shadow_run_sensor_failure.py und test_publishing_emergency_dispatch.py. Hier
 steht nur, was dort nicht auffällt: Die Entscheidungsobjekte sind eingefroren, damit
 ein Aufrufer (Schattenlauf, Publisher) einen Plan nicht nachträglich verändern kann,
 den ein anderer schon gelesen hat (Mutationslauf, Auftrag 10).

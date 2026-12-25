@@ -77,7 +77,7 @@ selbstregelnde Thermostatventile ebenso wie Ein/Aus-Befehle an gewöhnliche Akto
 
 - **[Webseite](https://magicalwig34653.github.io/thermoctl/)** (sobald veröffentlicht) —
   Überblick, Installation und das Glossar im Netz. Sie wird aus dem Verzeichnis `site/`
-  veröffentlicht, das `python -m tools.landingpage_erzeugen` aus `thermoctl/data/glossar.json`
+  veröffentlicht, das `python -m tools.generate_landingpage` aus `thermoctl/data/glossar.json`
   und `docs/bilder/` erzeugt.
 - **[Bedienungsanleitung](docs/bedienung.md)** — für alle, die thermoctl benutzen statt
   betreiben: Anlagensicht und Wohnungssicht, Bild für Bild.
@@ -90,7 +90,7 @@ selbstregelnde Thermostatventile ebenso wie Ein/Aus-Befehle an gewöhnliche Akto
   nächste Schritt an der echten Anlage.
 - **[Eine eigene Instanz betreiben](docs/self-hosting.md)** — Schritt für Schritt, mit
   Sicherung, Aktualisierung, dem, was bei TLS zu beachten ist, und dem Werkzeug
-  `tools/env_nach_addon.py`, das eine bestehende `.env` in die Konfiguration des
+  `tools/env_to_addon.py`, das eine bestehende `.env` in die Konfiguration des
   Home-Assistant-Add-ons übersetzt.
 - **[REST-Schnittstelle](docs/api.md)** — Endpunkte, Tokens, Rechte.
 - **[MCP-Server](docs/mcp.md)** — derselbe Funktionsumfang für einen MCP-Client.

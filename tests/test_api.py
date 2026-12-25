@@ -106,7 +106,7 @@ def test_the_device_list_needs_device_read(client, token_fuer) -> None:
 
 def test_the_device_list_reports_signs_of_life(client, token_fuer, session: Session) -> None:
     beispiele = json.loads(
-        (Path(__file__).parent / "daten/anlage-beispiele.json").read_text(encoding="utf-8")
+        (Path(__file__).parent / "sample_data/installation-examples.json").read_text("utf-8")
     )
     device = create_device(session, beispiele["geraete"][2])
     zone_mit_fuehler(session, session.get(Zone, 1), device)

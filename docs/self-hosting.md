@@ -217,16 +217,16 @@ keine Messung.
 
 Wer bislang per `docker compose` mit einer `.env` betreibt und auf das
 Home-Assistant-Add-on umsteigt, müsste jede Einstellung sonst von Hand in das
-Add-on-Konfigurationsformular übertragen. Das Werkzeug `tools/env_nach_addon.py`
+Add-on-Konfigurationsformular übertragen. Das Werkzeug `tools/env_to_addon.py`
 nimmt das ab: Es liest die vorhandene `.env` und erzeugt daraus den YAML-Block, den Sie
 unter *Add-on → Konfiguration → YAML bearbeiten* einfügen.
 
 ```bash
-python3 tools/env_nach_addon.py .env
+python3 tools/env_to_addon.py .env
 ```
 
 Auf der Standardausgabe erscheint ausschließlich die YAML-Konfiguration — leitbar in
-eine Datei (`python3 tools/env_nach_addon.py .env > addon-konfiguration.yaml`).
+eine Datei (`python3 tools/env_to_addon.py .env > addon-konfiguration.yaml`).
 Hinweise (übersprungene oder unbekannte Einstellungen) stehen getrennt davon auf der
 Fehlerausgabe. **Die Ausgabe enthält Zugangsdaten im Klartext** — genau wie die `.env`,
 aus der sie stammt: nicht committen, nicht offen liegen lassen.
@@ -250,7 +250,7 @@ nicht überschreiben, nur weil in der `.env` noch eine
 steht. Für genau diesen — üblichen — Fall gibt es den Schalter `--ohne-datenbank`:
 
 ```bash
-python3 tools/env_nach_addon.py --ohne-datenbank .env
+python3 tools/env_to_addon.py --ohne-datenbank .env
 ```
 
 Die Ausgabe lässt dann sämtliche `database_*`-Felder aus. Beim Einfügen in

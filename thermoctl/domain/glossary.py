@@ -5,12 +5,12 @@ entsteht, ist abgeleitet:
 
 * die Seite `/glossar` und die kleinen Hilfe-Symbole in der Oberfläche
   (`web/ui_api_zones.py`, Svelte-Seite „Glossar & Hilfe“),
-* die Datei `docs/glossar.md` (`tools/glossar_erzeugen.py` ruft `render_markdown`
+* die Datei `docs/glossar.md` (`tools/generate_glossary.py` ruft `render_markdown`
   hier auf, und ein Test hält beide Fassungen im Gleichschritt),
 * später die öffentliche Webseite, die dieselbe JSON-Datei liest.
 
 Wer einen Begriff ändert, ändert ihn deshalb in der JSON-Datei und lässt danach
-`python -m tools.glossar_erzeugen` laufen.
+`python -m tools.generate_glossary` laufen.
 
 Dieses Modul ist reine Logik: Es liest nur die eine, mitgelieferte Datei und kennt weder
 Datenbank noch Netz noch Uhr (Grundsatz 6).
@@ -264,7 +264,7 @@ MARKDOWN_INTRO = (
 
 MARKDOWN_NOTICE = (
     "<!-- Diese Datei wird erzeugt. Nicht von Hand ändern: Quelle ist "
-    "thermoctl/data/glossar.json, Erzeugung mit `python -m tools.glossar_erzeugen`. -->"
+    "thermoctl/data/glossar.json, Erzeugung mit `python -m tools.generate_glossary`. -->"
 )
 
 

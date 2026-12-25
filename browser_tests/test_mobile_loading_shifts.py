@@ -2,7 +2,7 @@
 
 Alle `ui-api`-Antworten außer `bootstrap` werden festgehalten, die Seite steht im Ladezustand;
 dann gibt der Test sie frei und zählt die Verschiebungen, die der Browser selbst meldet
-(`layout-shift` ohne vorherige Eingabe, wie `tools/ux_belege_laden.py`).
+(`layout-shift` ohne vorherige Eingabe, wie `tools/load_ux_evidence.py`).
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ LIMIT = 0.1
 
 @pytest.fixture(scope="module")
 def server() -> Iterator[LiveServer]:
-    # Dieselbe erfundene Anlage wie bei der Messung (`tools/ux_belege_laden.py`): Mit zwei Räumen
+    # Dieselbe erfundene Anlage wie bei der Messung (`tools/load_ux_evidence.py`): Mit zwei Räumen
     # sind die Seiten zu kurz, um zu springen.
     generator = _live_server("", admin_username="demo-verwaltung")
     live = next(generator)

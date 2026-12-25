@@ -18,7 +18,7 @@ def base() -> str:
 
 @pytest.fixture
 def device_name_with_umlaut_and_space() -> str:
-    data = json.loads(Path("tests/daten/anlage-beispiele.json").read_text())
+    data = json.loads(Path("tests/sample_data/installation-examples.json").read_text())
     return next(
         name
         for name in data["geraete"]

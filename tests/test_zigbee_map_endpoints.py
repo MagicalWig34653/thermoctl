@@ -172,7 +172,7 @@ async def test_state_walks_none_requested_ok_through_the_real_handler(
     assert requested.json()["next_request_at"].endswith("Z")
     assert client.get("/ui-api/zigbee-map").json()["state"] == "requested"
 
-    await _deliver(client, "gesund.json")
+    await _deliver(client, "healthy.json")
     done = client.get("/ui-api/zigbee-map").json()
     assert done["state"] == "ok" and done["error"] is None
     assert done["taken_at"].endswith("Z")
@@ -192,8 +192,8 @@ async def test_state_walks_none_requested_ok_through_the_real_handler(
 @pytest.mark.anyio
 async def test_error_answer_keeps_the_older_map(client_als: Als, spy: Spy) -> None:
     client = client_als(MANAGE)
-    await _deliver(client, "gesund.json")
-    await _deliver(client, "fehler.json")
+    await _deliver(client, "healthy.json")
+    await _deliver(client, "error.json")
     body = client.get("/ui-api/zigbee-map").json()
     assert body["state"] == "error" and "Coordinator busy" in body["error"]
     assert body["error_source"] == "zigbee2mqtt" and body["error_code"] is None
@@ -206,14 +206,14 @@ async def test_map_answer_is_not_sent_into_the_measurements(
 ) -> None:
     ingest = MagicMock()
     monkeypatch.setattr("thermoctl.app.process_message", ingest)
-    await _deliver(client, "gesund.json")
+    await _deliver(client, "healthy.json")
     ingest.assert_not_called()
     assert _app(client).state.zigbee_map.status() == "ok"
 
 
 @pytest.mark.anyio
 async def test_broken_payload_is_logged_and_destroys_nothing(client: TestClient, spy: Spy) -> None:
-    await _deliver(client, "gesund.json")
+    await _deliver(client, "healthy.json")
     app = _app(client)
     await _process_mqtt_message(app, get_settings(), RESPONSE_TOPIC, b"\xff{kaputt")
     await _process_mqtt_message(app, get_settings(), RESPONSE_TOPIC, b'{"status":"ok"}')
@@ -224,7 +224,7 @@ async def test_broken_payload_is_logged_and_destroys_nothing(client: TestClient,
 @pytest.mark.anyio
 async def test_defective_fixture_goes_through_the_handler(client_als: Als, spy: Spy) -> None:
     client = client_als(READ)
-    await _deliver(client, "defekt.json")
+    await _deliver(client, "broken.json")
     body = client.get("/ui-api/zigbee-map").json()
     assert body["state"] == "ok" and body["summary"]["nodes"] == 4 and body["summary"]["links"] == 2
 
@@ -384,7 +384,7 @@ async def test_nodes_are_matched_to_devices_and_rooms(
         )
     session.flush()
     client = client_als(MANAGE)
-    await _deliver(client, "gesund.json")
+    await _deliver(client, "healthy.json")
     nodes = {n["id"]: n for n in client.get("/ui-api/zigbee-map").json()["nodes"]}
     assert nodes["0x00124b0000000004"]["device_id"] == by_name.id
     assert nodes["0x00124b0000000004"]["rooms"] == ["Küche"]
@@ -409,7 +409,7 @@ async def test_device_of_another_integration_with_the_same_external_id_is_not_ma
         )
     session.flush()
     client = client_als(MANAGE)
-    await _deliver(client, "gesund.json")
+    await _deliver(client, "healthy.json")
     nodes = {n["id"]: n for n in client.get("/ui-api/zigbee-map").json()["nodes"]}
     for ident in ("0x00124b0000000004", "0x00124b0000000005"):
         assert nodes[ident]["device_id"] is None and nodes[ident]["rooms"] == []
@@ -423,7 +423,7 @@ async def test_get_reports_request_timed_out_while_state_stays_ok(
     _app(client).state.zigbee_map = zm.ZigbeeMapState(clock=clock)
     client = client_als(MANAGE)
     assert client.get("/ui-api/zigbee-map").json()["request_timed_out"] is False
-    await _deliver(client, "gesund.json")
+    await _deliver(client, "healthy.json")
     clock.advance(1)
     assert _post(client).status_code == 202
     body = client.get("/ui-api/zigbee-map").json()
@@ -438,7 +438,7 @@ async def test_oversized_answer_through_the_handler_sets_error_and_keeps_the_map
     client_als: Als, spy: Spy
 ) -> None:
     client = client_als(READ)
-    await _deliver(client, "gesund.json")
+    await _deliver(client, "healthy.json")
     app = _app(client)
     huge = b" " * (zm.MAX_PAYLOAD_BYTES + 1)
     await _process_mqtt_message(app, get_settings(), RESPONSE_TOPIC, huge)

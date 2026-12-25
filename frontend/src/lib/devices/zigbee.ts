@@ -324,7 +324,7 @@ const TOO_LARGE = 'response_too_large';
 
 // Nur eindeutige Formen gelten als Ursache, sonst allgemein (keine Vermutung). Die Beispiele im
 // Repository sind nachgebildet, nicht aufgezeichnet (tests/fixtures/zigbee_networkmap/README.md):
-// „Coordinator busy“ wie in `fehler.json`. Zeitüberschreitung, sonst nichts:
+// „Coordinator busy“ wie in `error.json`. Zeitüberschreitung, sonst nichts:
 // - „timed out“ oder „did not respond“;
 // - die Wartezeit von zigbee-herdsman (z-stack, `znp.ts`): „SRSP - ZDO - mgmtLqiReq after 6000ms“,
 //   also Antworttyp SRSP oder AREQ und dahinter „after <Zahl>ms“; eine Zeitangabe ohne diese

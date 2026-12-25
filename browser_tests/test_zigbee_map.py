@@ -668,7 +668,7 @@ LONG_NAMES = [
 def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, FakeBroker]]:
     """Frischer Server samt Broker je Test: Die Drosselung (300 s) lebt im Serverprozess."""
     load = lambda name: json.loads((NETWORKMAP / name).read_text("utf-8"))  # noqa: E731
-    payload = load("schwach_und_verwaist.json")
+    payload = load("weak_and_orphaned.json")
     if getattr(request, "param", None) == "many":
         graph = payload["data"]["value"]
         router = graph["nodes"][1]["ieeeAddr"]
@@ -717,7 +717,7 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
             )
     if getattr(request, "param", None) == "empty":
         payload["data"]["value"] = {"nodes": [], "links": []}
-    broker = FakeBroker(BASE_TOPIC, payload, load("fehler.json"))
+    broker = FakeBroker(BASE_TOPIC, payload, load("error.json"))
     generator = _live_server(
         "",
         extra_env={
@@ -2309,7 +2309,7 @@ EXTERNAL_BASE = "z2m-extern-e2e"
 def zigbee_e2e_external() -> Iterator[tuple[LiveServer, FakeBroker]]:
     """Zigbee2MQTT liegt auf einem eigenen Broker; der primäre MQTT-Zugang ist aus."""
     load = lambda name: json.loads((NETWORKMAP / name).read_text("utf-8"))  # noqa: E731
-    broker = FakeBroker(EXTERNAL_BASE, load("schwach_und_verwaist.json"), load("fehler.json"))
+    broker = FakeBroker(EXTERNAL_BASE, load("weak_and_orphaned.json"), load("error.json"))
     generator = _live_server(
         "",
         extra_env={
@@ -2392,8 +2392,8 @@ def test_e2e_external_gateway_writes_anonymous_snapshot(tmp_path: Path) -> None:
     assert not snapshot.exists(), "Das E2E-Ziel muss eine neue Datei sein."
     broker = FakeBroker(
         EXTERNAL_BASE,
-        json.loads((NETWORKMAP / "schwach_und_verwaist.json").read_text()),
-        json.loads((NETWORKMAP / "fehler.json").read_text()),
+        json.loads((NETWORKMAP / "weak_and_orphaned.json").read_text()),
+        json.loads((NETWORKMAP / "error.json").read_text()),
     )
     generator = _live_server(
         "",

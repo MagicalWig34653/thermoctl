@@ -1196,7 +1196,7 @@ def test_every_permission_exists_after_a_full_upgrade(
     Tabelle -- sonst gibt es Seiten, die niemand öffnen kann.
 
     Der Test hat einen konkreten Anlass. Die Seed-Revision
-    `3685e30419a4_nachschlagetabellen` spielte den Stand von damals über einen
+    `3685e30419a4_lookup_tables` spielte den Stand von damals über einen
     *positionellen* Schnitt in die lebende Liste ein (`PERMISSIONS[:15]`). Beim
     Einsortieren eines neuen Rechts in die Mitte rutschte `audit.read` aus dem
     Schnitt: eine frisch eingerichtete Anlage hatte danach kein Konto mehr, das

@@ -162,9 +162,9 @@ COMMAND_OUTCOMES = [
 ]
 # "kiosk" is deliberately NOT listed here, even though it is a fully real actor
 # source from here on (see the migration `d07073d9abdf`). The very first migration,
-# `3685e30419a4_nachschlagetabellen.py`, imports this constant *live* instead of
+# `3685e30419a4_lookup_tables.py`, imports this constant *live* instead of
 # embedding a frozen literal list the way every migration after it does (see the
-# comment in `8b2d6e8a7f10_schema_schattenbetrieb.py` for why that discipline
+# comment in `8b2d6e8a7f10_shadow_mode_schema.py` for why that discipline
 # exists) -- so growing `ACTOR_SOURCES` here would make that decade-old migration
 # insert "kiosk" too, colliding with the dedicated migration that is supposed to be
 # the only place that row comes from. Tests that need it call
@@ -211,7 +211,7 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     #
     # **Angehängt, nicht einsortiert.** Ein neues Recht gehört ans Ende dieser Liste,
     # auch wenn es thematisch woandershin passte: die Seed-Migration
-    # `3685e30419a4_nachschlagetabellen` spielte den Stand von damals einmal über
+    # `3685e30419a4_lookup_tables` spielte den Stand von damals einmal über
     # einen *positionellen* Schnitt in genau diese Liste ein. Ein in der Mitte
     # eingefügtes Recht schob das letzte aus dem Schnitt heraus, und die frisch
     # eingerichtete Anlage bekam es nie -- genau so ist `audit.read` in der

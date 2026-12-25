@@ -39,7 +39,7 @@ def test_ohne_token_wird_der_lauf_rot_mit_anweisung(tmp_path: Path) -> None:
     code, log, _, bericht = _token_schritt(tmp_path, token="", trocken="false")
     assert code != 0
     assert "::error " in log
-    assert "addon_nachziehen" in bericht and "v0.33.0" in bericht
+    assert "update_addon" in bericht and "v0.33.0" in bericht
     assert "ADDON_TOKEN" in bericht
 
 

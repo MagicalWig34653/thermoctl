@@ -24,7 +24,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 # Ausgeschrieben statt aus dem Modell importiert -- siehe die Begründung in
-# 8b2d6e8a7f10_schema_schattenbetrieb.py: eine Migration beschreibt einen Zeitpunkt,
+# 8b2d6e8a7f10_shadow_mode_schema.py: eine Migration beschreibt einen Zeitpunkt,
 # nicht eine Konstante, die später weiterwächst.
 _NEUE_QUELLE = ("kiosk", "Kiosk-Dashboard")
 
