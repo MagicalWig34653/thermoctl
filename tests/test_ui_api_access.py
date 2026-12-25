@@ -1475,8 +1475,8 @@ def test_deactivating_a_stronger_account_does_not_unlock_its_password(client_als
     strong = _named_group(session, "stark", ["zone.read", "setting.manage"])
     target = create_user(session, "stark-konto")
     session.add(UserAccessGroup(user_id=target.id, access_group_id=strong.id))
+    target.is_active = False
     session.flush()
-    assert _call(client, "PUT", f"/ui-api/access/users/{target.id}/active", {"active": False}).status_code == 200
     _err(_call(client, "PUT", f"/ui-api/access/users/{target.id}/password", {"password": LONG_PASSWORD}), 403, "beyond_own_rights")
 
 

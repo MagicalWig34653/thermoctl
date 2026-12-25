@@ -37,6 +37,7 @@ from thermoctl.db.models.lookup import Permission
 from thermoctl.domain.credentials.passwords import hash_password
 from thermoctl.domain.credentials.sessions import revoke_all_sessions
 from thermoctl.domain.oauth import revoke_account_access
+from thermoctl.domain.passkey import remove_all_passkeys
 from thermoctl.domain.ui_profile import DEFAULT_PROFILE, WebUiProfile, parse_profile
 
 
@@ -275,8 +276,11 @@ def set_user_active(
 ) -> None:
     """Deactivates or reactivates a user. Never deleted.
 
-    Deactivating also revokes the account's API/MCP tokens and OAuth grants for good
-    (`oauth.revoke_account_access`): reactivating must not bring them back.
+    Deactivating also ends the account's access for good: API/MCP tokens and OAuth grants
+    (`oauth.revoke_account_access`), sessions and passkeys. Reactivating must not bring
+    them back; whoever gets the account back signs in with the password. Sessions and
+    passkeys are also cleared when a locked account is reactivated: an account locked by
+    an older version still has them.
 
     A deleted user would tear their audit entries down with them, or leave them
     without a name. Deactivated, it stays traceable who did what and when.
@@ -290,15 +294,23 @@ def set_user_active(
             f"{held[0]}. Wird er deaktiviert, kann niemand mehr {_what_it_manages(held[0])} "
             "— der Zugang wäre nur noch über die Datenbank zu retten."
         )
+    was_active = user.is_active
     user.is_active = active
     session.flush()
-    revoked = 0 if active else revoke_account_access(session, user.id)
+    ended: dict[str, int] = {}
+    if not active:
+        ended["Token widerrufen"] = revoke_account_access(session, user.id)
+    if not (active and was_active):
+        ended["Sitzungen beendet"] = revoke_all_sessions(session, user.id)
+        ended["Passkeys entfernt"] = remove_all_passkeys(session, user.id)
+    # Reactivating names it only if there was something left to end.
+    detail = ", ".join(f"{what}: {count}" for what, count in ended.items())
     audit.record(
         session, source=source,
         action="user.activated" if active else "user.deactivated",
         object_type="user", object_id=str(user.id),
         summary=f"Benutzer '{user.username}' {'aktiviert' if active else 'deaktiviert'}",
-        detail=f"Token widerrufen: {revoked}" if not active else None,
+        detail=detail if not active or any(ended.values()) else None,
         user_id=actor_id,
     )
 

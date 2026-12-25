@@ -492,8 +492,8 @@ dauerhaft so betreibt, sollte den Sensor reparieren.
 ## Personen & Zugänge
 
 **Personen & Rechte** hat zwei Reiter. Unter **Benutzer** werden Konten angelegt, einer
-Gruppe zugeordnet, **gesperrt** (laufende Sitzungen enden, das Konto bleibt erhalten und lässt
-sich wieder aktivieren) und mit **Passwort setzen** versehen — das beendet alle Sitzungen des
+Gruppe zugeordnet, **gesperrt** (Sitzungen, Passkeys und Token enden dauerhaft; das Konto bleibt
+erhalten und lässt sich wieder aktivieren, die Anmeldung geht dann mit dem Passwort) und mit **Passwort setzen** versehen — das beendet alle Sitzungen des
 Kontos. Ein Konto ohne Gruppe hat keinerlei Rechte.
 
 ![Benutzerliste mit drei Konten, je mit Gruppe, Passwort-setzen und Sperren](bilder/anlage-benutzer.png)
