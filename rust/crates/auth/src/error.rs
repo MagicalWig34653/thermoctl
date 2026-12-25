@@ -94,14 +94,3 @@ impl From<thermoctl_db::Error> for Error {
         Self::Db(error)
     }
 }
-
-/// Whether another transaction got in the way and trying again is right. Python's rule
-/// (`administration.is_collision`): a broken foreign key counts on MariaDB only.
-pub fn is_collision(error: &thermoctl_db::Error, sqlite: bool) -> bool {
-    use thermoctl_db::Error as Db;
-    match error {
-        Db::Busy | Db::Conflict | Db::UniqueViolation(_) => true,
-        Db::ForeignKeyViolation(_) => !sqlite,
-        _ => false,
-    }
-}

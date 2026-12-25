@@ -73,8 +73,8 @@ fn world() -> Value {
             device(8, "zigbee2mqtt", "thermostat", &[]),
         ],
         "write_channels": [],
-        "failures": {"2": {"episode_id": 5, "emergency": true},
-                     "3": {"episode_id": 4, "emergency": false}},
+        "failures": {"2": {"episode_id": 5, "stage": "notbetrieb"},
+                     "3": {"episode_id": 4, "stage": "normal"}},
         "rows": [row(5, None, None), row(6, None, None), row(7, None, None),
                  row(8, Some(4), Some("schedule"))],
         "last_switch_commands": {}, "probes": [],
@@ -284,6 +284,12 @@ async fn no_command_leaves_inside_an_open_transaction() {
     assert_eq!(inside, Vec::<&String>::new());
 }
 
+/// Asking for the lead takes the write lock: a slow broker must not hold it (`_finish_database_work`).
+#[tokio::test]
+async fn the_matter_configuration_leaves_outside_a_transaction() {
+    assert_eq!(full_cycle().await.matter_sent_open, Some(false));
+}
+
 /// A crash right after sending must find the attempt on record.
 #[tokio::test]
 async fn handover_and_restore_are_on_record_before_they_leave() {
@@ -374,5 +380,34 @@ async fn a_valve_command_that_failed_is_sent_again() {
                 .await
                 .contains(&valve)
         );
+    }
+}
+
+/// Old data can hold one reading-only valve in two zones. While one of them is not fed
+/// (replacement source or emergency operation), the other one's value goes out once, and once
+/// more when both are fed again.
+#[tokio::test]
+async fn a_shared_reading_only_valve_is_fed_again_once() {
+    for stage in ["ersatzquelle", "notbetrieb", "rueckkehrpruefung"] {
+        let mut world = world();
+        world["devices"][0]["properties"] = json!([property("remote_temperature")]);
+        world["actuators"] = json!({"1": [assignment(1, "reading_only")],
+                                    "2": [assignment(1, "reading_only")], "3": []});
+        world["failures"] = json!({"2": {"episode_id": 5, "stage": stage}});
+        let mut store = Memory::new(world, true);
+        let mut state = PublicationState::default();
+        let mut out = Recorder {
+            primary: true,
+            ..Recorder::default()
+        };
+        let mut sent = Vec::new();
+        for _ in 0..3 {
+            sent.push(again(&mut store, &mut state, &mut out).await.len());
+        }
+        store.world["failures"]["2"]["stage"] = json!("normal");
+        for _ in 0..3 {
+            sent.push(again(&mut store, &mut state, &mut out).await.len());
+        }
+        assert_eq!(sent, [1, 0, 0, 1, 0, 0], "{stage}");
     }
 }

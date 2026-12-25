@@ -8,10 +8,11 @@ Python stays in production. Nothing here is part of the image or runs on an inst
 | `crates/contracts` | Loads and compares the recorded behaviour in `contracts/`. For tests only. | done |
 | `crates/types` | Shared types: `Decimal`, `Timestamp`, stored codes | done |
 | `crates/control` | Control rules, replay of the recorded scenarios, `shadow-replay`. Only calculates: no database, network, clock or actuator. | stage 2, done |
-| `crates/devices` | Device rules, MQTT, publisher, Meross, forecast, webhook. Not wired into a process: nothing runs it against a device. | stage 3, adapters ported |
+| `crates/devices` | Device rules, MQTT, publisher, Meross, forecast, webhook. Run by `crates/app`; checked only against recordings and stand-ins on localhost, never against a device. | stage 3, adapters ported |
 | `crates/db` | Database layer: the schema of `migrations/` on SQLite and MariaDB, see below | stage 3, part 1 done |
 | `crates/auth` | Permissions, sign-in, tokens, OAuth, passkeys, without an HTTP server, see below | stage 3, part 2 done |
-| `crates/app`, … | API, MCP, web data, process | stage 3, planned |
+| `crates/app` | The control process `thermoctl-control`, see below. Not part of the image | stage 3, process done |
+| … | API, MCP, web data | stage 3, planned |
 
 - One session owns one crate. A new crate is a new folder; the workspace picks up `crates/*` by itself.
 - `types` is shared by all: a change there is its own small commit. It holds only what two crates need.
@@ -104,12 +105,21 @@ DEVICES_CASES=/tmp/publishing.json cargo test -p thermoctl-devices --test publis
 DEVICES_CASES=/tmp/meross.json cargo test -p thermoctl-devices --test meross_differential -- --include-ignored
 ```
 
-## Control process (`crates/app`, unfinished)
+## Control process (`crates/app`)
 
-Library only so far: there is no program to start. It loads configuration and state anew in every cycle (the database
-is the only memory), runs the core and the publisher in the cycle's transaction, takes in device messages and outside
-commands, and does the daily clean-up, the Meross reconciliation and the delivery record. Still missing: the process
-itself (start order, lead, shutdown, task restarts, `--shadow`) and the health endpoint.
+`thermoctl-control [--shadow]` reads the same environment variables as the Python service and runs ingest, the control
+cycle, publication and the loopback health port. It has no web interface, REST or MCP. `--shadow` computes every
+interval, opens no broker connection, takes no lead and writes nothing.
+It still runs each cycle in a transaction that it rolls back: for the length of one cycle it holds the locks of those
+writes (on SQLite the only write lock), and on MariaDB the rolled back inserts use up row numbers. Run it on a copy of
+the database, not beside a service that is in charge of a heating system.
+
+`python crates/app/tests/cases/process.py --rust target/debug/thermoctl-control [--url ...]` runs the program against
+a scripted broker. Put `TMPDIR` on a fast disk: on a loaded one a cycle can outlast the short test lead.
+
+In the same directory: `bolts.py --rust target/debug/examples/bolts_once` checks the dry-run bolts and a lead lost in
+mid-cycle, `edges.py --rust target/debug/examples/cycle_once` repeated presses and overrides, and
+`handover.py --rust target/debug/thermoctl-control` Rust, Python, Rust on one database with `kill -9`.
 
 The comparisons run Python and Rust on two copies of one database, with a Python environment that has the project
 installed. Without `--url` they use SQLite; with it, two MariaDB databases named after the last path segment.
@@ -122,7 +132,8 @@ PYTHONPATH=.. python crates/app/tests/cases/cycle.py --rust target/debug/example
 PYTHONPATH=.. python crates/app/tests/cases/upkeep.py --rust target/debug/examples/upkeep_once [--url ...]
 ```
 
-CI does not run these two yet.
+CI runs `process.py`, `bolts.py` and `handover.py` on SQLite (job `differential`); the other scripts and every MariaDB
+run are by hand.
 
 Difference to Python: a device number too large for a decimal (SQLite only; MariaDB refuses it) reads as no value.
 Python shows it as it came, and fails when it has to average it with a second sensor.

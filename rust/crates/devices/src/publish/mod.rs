@@ -59,6 +59,8 @@ pub struct PublicationState {
     pub display_resent_at: HashMap<i64, Timestamp>,
     /// Per valve: payload, armed and outcome last logged.
     pub valve_commands: HashMap<i64, (String, bool, Outcome)>,
+    /// Zones whose valves currently get no room temperature.
+    pub unfed_zones: BTreeSet<i64>,
     /// Per relay or switched valve: heating, armed and outcome last logged.
     pub switch_commands: HashMap<i64, (bool, bool, Outcome)>,
     pub command_failures: HashMap<i64, bool>,
@@ -642,7 +644,7 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         }
     }
 
-    /// One handover per episode, then silence.
+    /// One handover until the thermostat is restored, then silence.
     async fn handover(
         &mut self,
         zone: &Zone,
@@ -938,7 +940,22 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         })
     }
 
-    async fn valves(&mut self, zone: &Zone) -> Step<S> {
+    /// A reading-only valve got nothing while its zone was on the replacement source or in
+    /// emergency operation and must get the same room temperature again. Once, on the way
+    /// back: the entry is per device, and another zone may still be feeding it.
+    async fn feed_again(&mut self, zone: &Zone) -> Step<S> {
+        for actuator in Self::db(self.store.actuators(zone.id).await)? {
+            if actuator.thermostat_mode == ThermostatMode::ReadingOnly {
+                self.state.valve_commands.remove(&actuator.device.id);
+            }
+        }
+        Ok(())
+    }
+
+    /// While the zone regulates on its replacement source the valves get no room temperature:
+    /// writing one makes the valve's own reading an echo, and thermoctl itself would take the
+    /// replacement away.
+    async fn valves(&mut self, zone: &Zone, on_replacement: bool) -> Step<S> {
         let armed = self.switching_allowed().await?;
         let actuators = Self::db(self.store.actuators(zone.id).await)?;
         if actuators
@@ -947,7 +964,10 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         {
             return Ok(());
         }
-        let view = Self::db(self.store.zone_view(zone.id, self.now).await)?;
+        let mut view = Self::db(self.store.zone_view(zone.id, self.now).await)?;
+        if on_replacement {
+            view.temperature_c = None;
+        }
         for command in rules::valve_commands(&actuators, &view) {
             let device = command.device;
             let mut values = Vec::new();
@@ -1135,7 +1155,12 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             return false;
         };
         // Asked in a transaction after reading: a takeover in between is seen.
-        if self.store.commit().await.is_err() || !matches!(self.store.is_leader().await, Ok(true)) {
+        if self.store.commit().await.is_err() {
+            return false;
+        }
+        let leads = self.store.is_leader().await;
+        // Ended before sending: a slow broker must not hold the lock.
+        if self.store.commit().await.is_err() || !matches!(leads, Ok(true)) {
             return false;
         }
         let publication = Publication {
@@ -1178,6 +1203,12 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
         let failures = Self::db(self.store.failure_states().await)?;
         for zone in &zones {
             if let Some(failure) = failures.get(&zone.id) {
+                if failure.emergency || failure.on_replacement {
+                    self.state.unfed_zones.insert(zone.id);
+                } else if self.state.unfed_zones.contains(&zone.id) {
+                    self.feed_again(zone).await?;
+                    self.state.unfed_zones.remove(&zone.id);
+                }
                 self.emergency(zone, *failure).await?;
             }
         }
@@ -1187,7 +1218,8 @@ impl<S: Store, A: Actuator> Run<'_, S, A> {
             .filter(|z| !failures.get(&z.id).is_some_and(|f| f.emergency))
             .collect();
         for zone in &ordinary {
-            self.valves(zone).await?;
+            let on_replacement = failures.get(&zone.id).is_some_and(|f| f.on_replacement);
+            self.valves(zone, on_replacement).await?;
         }
         for zone in &ordinary {
             self.switches(zone).await?;

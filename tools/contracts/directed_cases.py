@@ -136,6 +136,8 @@ def _runs() -> dict[str, tuple[Json, list[tuple[int, Json]]]]:
     two_relays = _configuration(
         _zone(devices=[RELAY_ASSIGNMENT, _assignment(4, SECOND_RELAY)]))
     echo_read = _temperature(19.0, VALVE)
+    replaced = [(0, _temperature(17.0)), (0, CYCLE), (200, _temperature(17.0, VALVE)),
+                (1000, CYCLE)]
 
     def override(value: str) -> Json:
         return {"type": "override", "zone_id": 1, "temperature_c": D(value), "ends_at": None}
@@ -193,6 +195,25 @@ def _runs() -> dict[str, tuple[Json, list[tuple[int, Json]]]]:
             (1000, CYCLE)]),
         "relay-confirmation-leads-back-from-emergency": (plain_zone, [
             *EMERGENCY, (1010, _confirmed(1, True)), *_recovery(1100)]),
+        # The wall probe goes stale (900 s), the valve takes over; its reading of 200 s is too
+        # old from 1101 s on, while the wall probe is being checked (F4821F93).
+        "replacement-fails-during-the-return-check": (with_valve, [
+            *replaced, (1060, _temperature(17.0)), (1060, CYCLE), (1105, _temperature(17.0)),
+            (1105, CYCLE), (1110, CYCLE), (1120, CYCLE)]),
+        "replacement-fails-as-the-wall-probe-returns": (with_valve, [
+            *replaced, (1110, _temperature(17.0)), (1110, CYCLE), (1140, CYCLE),
+            (1150, _temperature(17.0, VALVE)), (1150, CYCLE), (1200, _temperature(17.0)),
+            (1200, CYCLE)]),
+        # A sensor that reports once an hour: the check outlasts the first off phase (1200 s).
+        "emergency-cycle-heats-during-a-long-return-check": (
+            _configuration(_zone(sensor_timeout_seconds=3600,
+                                 devices=[RELAY_ASSIGNMENT, VALVE_ASSIGNMENT])),
+            [(0, _temperature(17.0)), (0, CYCLE), (800, _temperature(17.0, VALVE)),
+             (3700, CYCLE), (4500, _temperature(17.0)), (4500, CYCLE), (5650, CYCLE),
+             (5710, CYCLE), (6320, CYCLE), (6400, _temperature(17.0)), (6400, CYCLE)]),
+        "both-sources-fail-during-the-return-check": (with_valve, [
+            *replaced, (1110, _temperature(17.0)), (1110, CYCLE), (2020, CYCLE),
+            (2030, _temperature(17.0, VALVE)), (2030, CYCLE)]),
         "two-relays-give-no-answer-on-the-way-back": (two_relays, [
             *EMERGENCY, (1010, _confirmed(1, True)), (1011, _confirmed(4, True)),
             *_recovery(1100)]),

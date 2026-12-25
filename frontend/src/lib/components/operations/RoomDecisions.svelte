@@ -69,7 +69,7 @@
                 {#if e.active_source_device_name}Ersatzquelle: {e.active_source_device_name}. {/if}
                 {#if e.emergency_setpoint_c !== null}Notsollwert {formatCelsius(e.emergency_setpoint_c)}. {/if}
                 {#if e.outdoor_status_text}Außentemperatur: {e.outdoor_status_text}{e.outdoor_temperature_c !== null ? ` (${formatCelsius(e.outdoor_temperature_c)})` : ''}. {/if}
-                {#if e.recovery_samples !== null}Rückkehr: {e.recovery_sample_count} von {e.recovery_samples} guten Messwerten.{/if}
+                {#if e.recovery_samples !== null}Rückkehr: {Math.min(e.recovery_sample_count, e.recovery_samples)} von {e.recovery_samples} guten Messwerten.{/if}
               </Notice>
               {@const timeout = sensorTimeoutText(e.sensor_timeout_seconds)}
               {#if timeout}

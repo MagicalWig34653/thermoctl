@@ -2,11 +2,11 @@
 
 Source-independent: whatever receives a meter value hands it over as a `MeterReading`.
 The arithmetic is in `domain/metering.py`. Callers commit. Logs carry no counter values
-and no full meter numbers.
+and no full meter numbers. Meters nobody has adopted only live in a `MeterInbox`, in
+memory.
 """
 
 import logging
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -15,24 +15,48 @@ from sqlalchemy.orm import Session
 
 from thermoctl.db.models.metering import Meter, MeterDay, MeterMonth, MeterPoint, MeterReadingRow
 from thermoctl.domain import metering as core
+from thermoctl.domain.metering import KIND_UNITS, MeterReading
 from thermoctl.domain.setting_row import read_setting
 from thermoctl.services import cluster
 
 log = logging.getLogger(__name__)
 
-# Fixed codes of the meter kinds and their storage unit. Water only so far.
-KIND_UNITS = {"cold_water": "m3", "hot_water": "m3"}
+# The radio board holds at most 64 meters; more than that is not a real installation.
+MAX_DISCOVERED = 128
 
 
-@dataclass(frozen=True)
-class MeterReading:
-    source: str
-    external_id: str
-    kind: str
-    unit: str
-    value: Decimal
-    # None for a value of unknown age (a retained message): it is never booked.
-    received_at: datetime | None
+class MeterInbox:
+    """What the sources report that is not stored: meters nobody has adopted and whether a
+    receiver is there. Empty again after a restart."""
+
+    def __init__(self) -> None:
+        self._discovered: dict[tuple[str, str], MeterReading] = {}
+        self._receivers: dict[str, tuple[bool, datetime]] = {}
+
+    def note(self, reading: MeterReading) -> None:
+        key = (reading.source, reading.external_id)
+        known = self._discovered.get(key)
+        if known is None and len(self._discovered) >= MAX_DISCOVERED:
+            return
+        # A redelivered value says less than one that was received live.
+        if known is not None and reading.received_at is None and known.received_at is not None:
+            return
+        self._discovered[key] = reading
+
+    def forget(self, source: str, external_id: str) -> None:
+        self._discovered.pop((source, external_id), None)
+
+    def discovered(self) -> tuple[MeterReading, ...]:
+        return tuple(self._discovered.values())
+
+    def set_receiver(self, source: str, online: bool, at: datetime) -> None:
+        known = self._receivers.get(source)
+        if known is None or known[0] != online:
+            self._receivers[source] = (online, at)
+
+    def receiver(self, source: str) -> tuple[bool, datetime] | None:
+        """Whether the receiver is there and since when; None if it never said."""
+        return self._receivers.get(source)
 
 
 def _naive_utc(moment: datetime) -> datetime:
@@ -181,7 +205,7 @@ def record_reading(session: Session, reading: MeterReading) -> str:
     meter.held_value, meter.held_at = step.state.held_value, step.state.held_at
     if step.outcome == "reset":
         meter.reset_at = meter.reset_at or received_at
-        log.warning("Zählerstand kleiner als zuletzt", extra={"meter_point": point.id})
+        log.warning("Meter value below the last accepted one", extra={"meter_point": point.id})
     elif step.outcome == "booked":
         meter.reset_at = None
         _store_readings(session, meter, step.readings)
@@ -221,3 +245,20 @@ def replace_meter(
     old.held_value, old.held_at, old.reset_at = None, None, None
     session.flush()
     return _new_meter(session, point, source, external_id, start_value, at)
+
+
+def take_in(session: Session, inbox: MeterInbox, reading: MeterReading) -> str:
+    """What a source calls for every reading: an adopted meter is recorded
+    (`record_reading`), any other one is only remembered. Returns that outcome."""
+    adopted = session.scalar(
+        select(Meter.id).where(
+            Meter.source == reading.source,
+            Meter.external_id == reading.external_id,
+            Meter.removed_at.is_(None),
+        )
+    )
+    if adopted is None:
+        inbox.note(reading)
+        return "unknown"
+    inbox.forget(reading.source, reading.external_id)
+    return record_reading(session, reading)

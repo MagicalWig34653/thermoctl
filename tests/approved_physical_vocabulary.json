@@ -145,7 +145,11 @@
       "Raumtemperatur eines Raums an `remote_temperature` andocken; thermoctl schaltet die Fernanzeige ein",
       "- **Stellprobe aus der Ferne:** `POST /api/v1/control-probe` schaltet einen Ein/Aus-Ausgang für",
       "Solltemperatur) gehen nicht mehr an Geräte mit Ventil, Stellantrieb oder Relais und nur noch in",
-      "„Ausgeschaltet“ oder „Nicht bereit“ statt `running`/`off`, und der Anlagenurlaub zeigt"
+      "„Ausgeschaltet“ oder „Nicht bereit“ statt `running`/`off`, und der Anlagenurlaub zeigt",
+      "- **0 °C als Frostschutz:** Die Heizung behandelte 0 teils als „nicht eingestellt“ und hielt dann 16 °C. Der Wert wird",
+      "- **Ventile bei Fühlerausfall:** Solange ein Raum nach der Messung seines Thermostats regelt, schickt thermoctl diesem",
+      "noch geprüft wurde, blieb die Heizung bis zum Ende der Prüfung aus. Jetzt läuft sie in dieser Zeit in den festen",
+      "Danach und nach einem Notbetrieb bekommen Ventile, die nur die Raumtemperatur erhalten, sie einmal erneut."
     ],
     "README.md": [
       "(Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung, Meross-Steckdosen).",
@@ -161,9 +165,6 @@
       "selbstregelnde Thermostatventile genauso wie für Ein/Aus-Befehle an gewöhnliche Aktoren.",
       "verdrahtet: Zigbee2MQTT-Schalter, Zigbee-Thermostatventile ohne eigene Regelung,",
       "wird protokolliert, **was geschaltet würde und warum**."
-    ],
-    "docs/rust-stufe1.md": [
-      "Während dieser Zeit bleibt die Heizung aus, obwohl der Wandfühler Werte liefert."
     ],
     "docs/STATUS.md": [
       "Python in allen Testdaten und im Zufallsvergleich überein; er schaltet nichts, Python regelt weiter. Offen sind",
@@ -204,7 +205,8 @@
       "`remote_humidity` in % an einem Gerät, das nichts bewegt) -- sonst öffnete sie etwa das Ventil",
       "Räumen gehen nie an Geräte mit Ventil, Stellantrieb oder Relais und nur in Felder passender",
       "Eingerichtet, Ausgeschaltet, Nicht bereit, Startet, Gestoppt, Fehler (`connectionState()`),",
-      "bewegen kann, braucht die Rolle weiter, ein Aktor bekommt nie einen Schreibkanal. Ein Raumverwalter"
+      "bewegen kann, braucht die Rolle weiter, ein Aktor bekommt nie einen Schreibkanal. Ein Raumverwalter",
+      "In der Stufe `ersatzquelle` bekommen selbstregelnde Ventile nur den Sollwert, keine Raumtemperatur (sonst Echo-Regel)."
     ],
     "docs/api.md": [
       "**Fehlt das Feld, gilt 0** — ein Aufrufer, der die Absenkung nicht kennt, schaltet sie",
@@ -246,7 +248,8 @@
       "von welchem Gerät kommt und was `thermoctl` an welchen Aktor schreiben würde, je nach",
       "wird er nach mehr als 24 Stunden ohne Wärmeanforderung. Wird der PI-Regler ausgeschaltet",
       "Jeder Raum zeigt seinen Zustand in Worten: **Heizanforderung** (die Regelung will heizen),",
-      "Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder"
+      "Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder",
+      "den Wert sofort; der Raum erbt dann den anlagenweiten Vorgabewert. Beim Frostschutz geht **0 °C** nicht: Die Heizung"
     ],
     "docs/docker-swarm.md": [
       "# Der Aktiv-Bereitschafts-Verbund unter Docker Swarm",
@@ -813,7 +816,8 @@
       "switch",
       "switch",
       "switch",
-      "switch"
+      "switch",
+      "actuator"
     ],
     "thermoctl/services/shadow_run.py": [
       "Heizen",
@@ -879,7 +883,12 @@
       "Stellantrieb)“; Karte 1EBA8B21): `sensor_temperature`, `sensor_humidity`, `zone_temperature` und",
       "„Verbindungen“ und den Matter-Abschnitt, samt Farbton: Läuft, Eingerichtet, Ausgeschaltet, Nicht",
       "Aktor“ gilt unverändert für alle. Die Ablehnung „hängen beide in keinem Raum“ bleibt nur für",
-      "Rolle war nur ein Umweg, um „schreibt nie auf einen Aktor“ zu sichern; ein Gerät ohne bewegende"
+      "Rolle war nur ein Umweg, um „schreibt nie auf einen Aktor“ zu sichern; ein Gerät ohne bewegende",
+      "Folge für den Versand: Solange die Zone auf der Ersatzquelle regelt, schickt thermoctl selbstregelnden Ventilen keine",
+      "Grund: In der Stufe `ersatzquelle` ohne Ersatzwert griff kein Takt, die Heizung stand still. Über `notbetrieb` finge",
+      "Messung des Ventils zum Echo, und die Rückkehr des Wandfühlers löste selbst einen Notbetrieb aus.",
+      "Ventile im Modus `reading_only` bekommen danach (auch nach dem Notbetrieb) denselben Wert genau einmal erneut.",
+      "Hängt ein Ventil durch Altdaten in zwei Räumen (neu nicht mehr zuweisbar), schickt der gesunde Raum seine Messung"
     ],
     "docs/konzept-esp32-panel.md": [
       "- **Installiert wird nur nachts** (Fenster aus der Konfigurationsnachricht) und nur, wenn keine Übersteuerung vom Panel aus läuft; Bildschirm „Wird aktualisiert, bitte nicht ausschalten“.",
@@ -909,6 +918,10 @@
       "| heizt nicht | 50 °C (nie erreicht) | keine Flamme |",
       "| heizt | 1 °C (der Raum ist immer wärmer) | Flamme |",
       "„heizt“. Nicht empfohlen."
+    ],
+    "thermoctl/domain/modes.py": [
+      "0 °C geht beim Frostschutz nicht: Die Heizung behandelt 0 teils als „nicht eingestellt“ und hält dann 16 °C. Bitte einen anderen Wert eintragen, zum Beispiel 5 °C.",
+      "Hier sind 0 °C gespeichert. Die Heizung behandelt 0 teils als „nicht eingestellt“ und hält dann 16 °C. Bitte einen anderen Wert eintragen, zum Beispiel 5 °C."
     ]
   }
 }

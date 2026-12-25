@@ -8,7 +8,7 @@ use thermoctl_db::models::{Session, Setting, User};
 use thermoctl_db::{DateTime, Db, Query, Tx, utcnow};
 
 use crate::authz::principal_for_user;
-use crate::error::{Error, Result, is_collision};
+use crate::error::{Error, Result};
 use crate::principal::Principal;
 use crate::secret::{SessionSecret, hash_secret, new_secret};
 use crate::transactions::end;
@@ -134,7 +134,7 @@ pub async fn signed_in(db: &Db, cookie: Option<&SessionSecret>) -> Result<Signed
     for attempt in 0..=ATTEMPTS {
         let mut tx = db.begin().await?;
         let session = match resolve_session(&mut tx, cookie, attempt < ATTEMPTS).await {
-            Err(Error::Db(error)) if attempt < ATTEMPTS && is_collision(&error, db.is_sqlite()) => {
+            Err(Error::Db(error)) if attempt < ATTEMPTS && error.is_collision(db.is_sqlite()) => {
                 tx.rollback().await?;
                 continue;
             }
