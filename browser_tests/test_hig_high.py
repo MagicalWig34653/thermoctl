@@ -13,8 +13,12 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import Browser, Page, expect
+from sqlalchemy import delete, select
 
 from browser_tests.live_server import LiveServer
+from thermoctl.db.models.absence import Absence
+from thermoctl.db.models.vacation import Vacation
+from thermoctl.domain.absence import end_absence
 from tools.screenshot_seed import seed_demo
 from tools.screenshots import _login
 
@@ -42,8 +46,16 @@ _LARGE_TEXT = (
 _PROBLEMS = """() => {
   const found = [];
   const root = document.documentElement;
-  if (root.scrollWidth > root.clientWidth) found.push('page scrolls sideways ' + root.scrollWidth);
   const box = (e) => e.getBoundingClientRect();
+  if (root.scrollWidth > root.clientWidth) {
+    // Name the innermost culprits: CI fonts are wider than local ones.
+    const out = [...document.querySelectorAll('body *')]
+      .filter((e) => box(e).right > root.clientWidth + 1)
+      .slice(-4)
+      .map((e) => [e.tagName, String(e.className).slice(0, 60),
+        e.textContent.trim().slice(0, 30)].join(' '));
+    found.push('page scrolls sideways ' + root.scrollWidth + ' ' + out.join(' | '));
+  }
   const overlap = (a, b) => a && b
     && box(a).right > box(b).left + 1 && box(b).right > box(a).left + 1
     && box(a).bottom > box(b).top + 1 && box(b).bottom > box(a).top + 1;
@@ -162,8 +174,6 @@ def test_dialog_background_is_opaque(signed_in: Page) -> None:
 # B3: forms without the shared save row. (page, field selector, value)
 UNSAVED_FORMS = [
     ("/app/heizung/modi", "[data-testid=modes] form input[required]", "Lesen"),
-    ("/app/zeit/anlagenurlaub", "[data-testid=vacation] input[type=date]", "2030-01-10"),
-    ("/app/zeit/anlagenurlaub", "[data-testid=absence] input[type=date]", "2030-01-10"),
     ("/app/zeit/wochenplaene?zone={zone_bad}", "#newtime-point-time", "07:45"),
     ("/app/konto", "input[autocomplete=current-password]", "not-saved"),
     ("/app/system/verbindungen", "#meross-email-input", "someone@example.org"),
@@ -201,11 +211,55 @@ def test_unsaved_form_asks_first(
     expect(field).to_have_value(value)
 
 
+def test_unsaved_vacation_asks_first(
+    signed_in: Page, live_server: LiveServer, demo: dict
+) -> None:
+    # The demo data has a planned vacation, which hides the form.
+    with live_server.session() as session:
+        session.execute(delete(Vacation))
+        session.commit()
+    signed_in.goto("/app/zeit/anlagenurlaub")
+    _settle(signed_in)
+    field = signed_in.locator("[data-testid=vacation] input[type=date]").first
+    field.fill("2030-01-10")
+    assert _leaving_asks(signed_in)
+    expect(field).to_have_value("2030-01-10")
+
+
+def test_unsaved_absence_asks_first(
+    browser: Browser, live_server: LiveServer, demo: dict
+) -> None:
+    # The form is in the tenant view only; the demo tenant already has an absence.
+    with live_server.session() as session:
+        for absence in session.scalars(select(Absence).where(Absence.cancelled_at.is_(None))):
+            end_absence(session, absence)
+        session.commit()
+    context = browser.new_context(
+        base_url=live_server.base_url, viewport={"width": 390, "height": 844}, locale="de-DE"
+    )
+    page = context.new_page()
+    _login(page, "demo-mieter", live_server.admin_password)
+    page.goto("/app/zeit/wochenplaene")
+    _settle(page)
+    field = page.locator("[data-testid=absence] input[type=date]")
+    field.fill("2030-01-10")
+    assert _leaving_asks(page)
+    expect(field).to_have_value("2030-01-10")
+    context.close()
+
+
+def _change_controller_use(page: Page) -> None:
+    """Pick a use for the first field that differs from the stored one."""
+    select = page.locator("[data-testid=channel-read] select").first
+    current = select.input_value()
+    values = select.locator("option").evaluate_all("o => o.map((e) => e.value)")
+    select.select_option(next(value for value in values if value != current))
+
+
 def test_unsaved_controller_choice_asks_first(signed_in: Page) -> None:
     signed_in.goto("/app/geraete/bediengeraete")
     _settle(signed_in)
-    select = signed_in.locator("[data-testid=channel-read] select").first
-    select.select_option(index=1)
+    _change_controller_use(signed_in)
     assert _leaving_asks(signed_in)
 
 
@@ -231,14 +285,14 @@ def test_capture_evidence(
 
     def shot(name: str) -> None:
         page.wait_for_timeout(300)
-        page.screenshot(path=out / f"{name}-{size}-{scheme}.png")
+        page.screenshot(path=out / f"{name}-{size}-{scheme}.png", full_page=name.startswith("large-"))
 
     for path in PAGES:
         page.goto(path.format_map(demo))
         _settle(page)
         page.add_style_tag(content="html { font-size: 200% !important }")
         name = path.split("?")[0].removeprefix("/app/").strip("/").replace("/", "-")
-        shot("large-" + (name.replace(str(demo["zone_bad"]), "bad") or "overview"))
+        shot("large-" + (name.replace("{zone_bad}", "bad") or "overview"))
     page.goto("/app/uebersicht/raeume")
     _settle(page)
     page.get_by_role("button", name="Raum anlegen").first.click()
@@ -246,7 +300,7 @@ def test_capture_evidence(
     # B3: the question itself is the browser's own box and cannot be photographed.
     page.goto("/app/geraete/bediengeraete")
     _settle(page)
-    page.locator("[data-testid=channel-read] select").first.select_option(index=1)
+    _change_controller_use(page)
     page.get_by_test_id("unsaved").first.scroll_into_view_if_needed()
     shot("unsaved-form")
     context.close()
