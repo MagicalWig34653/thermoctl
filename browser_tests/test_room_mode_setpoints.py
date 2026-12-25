@@ -13,13 +13,13 @@ from decimal import Decimal
 
 import pytest
 from playwright.sync_api import Locator, Page, Route, expect
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from browser_tests.conftest import LiveServer
 from browser_tests.contrast import TEXT_CONTRAST
 from browser_tests.seed import create_schedule_zone
-from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
-from thermoctl.domain.zones import set_operating_mode
+from thermoctl.db.models.schedule import SchedulePoint
+from thermoctl.db.models.zone import SetpointMode, ZoneSetpoint
 
 pytestmark = pytest.mark.browser
 
@@ -251,9 +251,8 @@ def test_a_step_from_a_stored_frost_zero_starts_at_the_shown_16(
         session.add(
             ZoneSetpoint(zone_id=room_id, setpoint_mode_id=frost_id, temperature_c=Decimal("0"))
         )
-        zone = session.get(Zone, room_id)
-        assert zone is not None
-        set_operating_mode(session, zone, "off", actor_id=None)
+        # Without a schedule the frost protection applies, and Plus/Minus stay usable.
+        session.execute(delete(SchedulePoint).where(SchedulePoint.zone_id == room_id))
         session.commit()
 
     admin_page.emulate_media(color_scheme=scheme)  # type: ignore[arg-type]
