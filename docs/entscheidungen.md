@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-25 · HIG-Bilder heißen `review-pictures-hig`; Pflege-Bericht nicht im Repo (f-103e3f54)
+
+(1) Das CI-Artefakt `hig-shots` heißt jetzt `review-pictures-hig`, bleibt 3 Tage und lässt den Lauf nicht rot werden,
+wenn das Hochladen scheitert. Grund: Actions-Speicher ist knapp (`regelwerk_pruefen.py --artefakte`); Abnahme-Bilder
+dürfen auch bei grünem Lauf entstehen. (2) Berichte der Pflege-Runden gehen an die Karte, nicht mehr nach `docs/`.
+Grund: Vorgabe Lino (20.12.).
+
 ## 2026-12-25 · HIG-Nachbesserung: Rückfrage in allen Formularen, Browsertests zuerst (Karte 404D31D2)
 
 Entscheidung: (1) Auch Formulare ohne „Speichern“-Zeile (Bediengeräte, Modi, Urlaub, Abwesenheit, neue Zeit, zwei

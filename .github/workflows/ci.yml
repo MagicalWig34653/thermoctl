@@ -140,10 +140,13 @@ jobs:
       - name: HIG-Bilder ablegen
         if: matrix.datenbank == 'sqlite' && !cancelled()
         uses: actions/upload-artifact@v4
+        # Acceptance evidence only, no later job reads it: never fail the run over it.
+        continue-on-error: true
         with:
-          name: hig-shots
+          name: review-pictures-hig
           path: hig-shots
           if-no-files-found: ignore
+          retention-days: 3
       # Die Mindestschwelle gilt nur für die vollständige Suite und steht deshalb
       # hier statt in pyproject.toml -- sonst scheitert jeder Lauf einer einzelnen
       # Testdatei daran. Der Wert liegt knapp unter dem erreichten Stand: hoch genug,
