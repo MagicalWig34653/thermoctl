@@ -307,7 +307,8 @@ async fn insert_setpoint(
 }
 
 /// `modes.adjust_setpoint`: adds `step` in the database if the result stays within the limits,
-/// so that two clicks are two steps. `false`: out of the limits, or there is no row.
+/// so that two clicks are two steps. `false`: out of the limits, there is no row, or the step
+/// lands on 0 °C and `refuse_zero` is set (the frost mode, `modes.check_setpoint`).
 pub async fn step_setpoint(
     tx: &mut Tx<'_>,
     zone_id: i64,
@@ -315,12 +316,14 @@ pub async fn step_setpoint(
     step: Decimal,
     minimum: Decimal,
     maximum: Decimal,
+    refuse_zero: bool,
 ) -> Result<bool> {
     let mark = tx.mark(&Value::Decimal(step));
     let sql = format!(
         "UPDATE `zone_setpoint` SET `temperature_c` = `temperature_c` + {mark} \
          WHERE `zone_id` = ? AND `setpoint_mode_id` = ? \
-         AND `temperature_c` + {mark} >= {mark} AND `temperature_c` + {mark} <= {mark}"
+         AND `temperature_c` + {mark} >= {mark} AND `temperature_c` + {mark} <= {mark} \
+         AND (`temperature_c` + {mark} <> 0 OR ? = 0)"
     );
     let params = [
         step.into(),
@@ -330,6 +333,8 @@ pub async fn step_setpoint(
         minimum.into(),
         step.into(),
         maximum.into(),
+        step.into(),
+        i64::from(refuse_zero).into(),
     ];
     Ok(tx.execute(sql, &params).await?.rows > 0)
 }

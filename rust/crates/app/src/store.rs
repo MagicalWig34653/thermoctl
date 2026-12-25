@@ -590,12 +590,12 @@ fn log_command(command: &port::Command) {
             log::write(
                 Level::Info,
                 PUBLISHING_LOGGER,
-                "Selbstregelndes Ventil gestellt",
+                "self-regulating valve set",
                 &[
                     ("zone_id", command.zone_id.into()),
-                    ("geraet", command.device_name.clone().into()),
-                    ("sollwert", target.into()),
-                    ("begründung", command.reason.clone().into()),
+                    ("device", command.device_name.clone().into()),
+                    ("setpoint", target.into()),
+                    ("reason", command.reason.clone().into()),
                 ],
             );
         }
@@ -604,12 +604,12 @@ fn log_command(command: &port::Command) {
             log::write(
                 Level::Info,
                 PUBLISHING_LOGGER,
-                "Aktor geschaltet",
+                "actuator switched",
                 &[
                     ("zone_id", command.zone_id.into()),
-                    ("geraet", command.device_name.clone().into()),
-                    ("zustand", if on { "an" } else { "aus" }.into()),
-                    ("begründung", command.reason.clone().into()),
+                    ("device", command.device_name.clone().into()),
+                    ("state", if on { "an" } else { "aus" }.into()),
+                    ("reason", command.reason.clone().into()),
                 ],
             );
         }
@@ -842,10 +842,7 @@ impl Store for DbStore<'_> {
             .map(|row| {
                 (
                     row.zone_id,
-                    port::FailureState {
-                        episode_id: row.episode_id,
-                        emergency: matches!(row.stage.as_str(), "notbetrieb" | "rueckkehrpruefung"),
-                    },
+                    port::FailureState::of(row.episode_id, &row.stage),
                 )
             })
             .collect())
@@ -1079,12 +1076,12 @@ impl Store for DbStore<'_> {
             log::write(
                 Level::Error,
                 COMMAND_LOGGER,
-                "Schalt-Protokolleintrag konnte nicht geschrieben werden",
+                "cannot write the command log entry",
                 &[
                     ("zone_id", command.zone_id.into()),
-                    ("geraet", command.device_name.into()),
-                    ("befehl", command.command.into()),
-                    ("ergebnis", command.outcome.code().into()),
+                    ("device", command.device_name.into()),
+                    ("command", command.command.into()),
+                    ("outcome", command.outcome.code().into()),
                     ("error", error.to_string().into()),
                 ],
             );
@@ -1096,7 +1093,7 @@ impl Store for DbStore<'_> {
             log::write(
                 Level::Error,
                 PUBLISHING_LOGGER,
-                "Notbetrieb-Entscheidung konnte nicht gespeichert werden",
+                "cannot store the emergency operation decision",
                 &[("error", error.to_string().into())],
             );
         }
@@ -1107,7 +1104,7 @@ impl Store for DbStore<'_> {
             log::write(
                 Level::Error,
                 PUBLISHING_LOGGER,
-                "Störungsmeldung konnte nicht protokolliert werden",
+                "cannot record the fault notice",
                 &[("error", error.to_string().into())],
             );
         }

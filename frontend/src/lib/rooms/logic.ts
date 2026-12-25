@@ -394,6 +394,7 @@ export function modeSetpointChanges(
     if (draft === undefined) continue;
     const parsed = parseTemperatureInput(draft);
     if (!parsed.ok) invalid.push({ modeId: mode.mode_id, message: parsed.message });
+    else if (mode.zero_refused && Number(parsed.value) === 0) invalid.push({ modeId: mode.mode_id, message: mode.zero_refused });
     else if (!sameTemperature(parsed.value, mode.temperature_c)) changes.push({ modeId: mode.mode_id, value: parsed.value });
   }
   return { changes: invalid.length ? [] : changes, invalid };

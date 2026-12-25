@@ -1,28 +1,51 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
   Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
   Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.
+- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), noch nicht umgesetzt.
+  Am dringendsten: Plus/Minus speichert bei gespeicherter 0 °C einen Frostschutz von 0,5 °C (F1), und der
+  Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
+- **0 °C als Frostsollwert (Karte F4821F93):** wird überall mit Hinweis abgelehnt (`check_setpoint()` in
+  `domain/modes.py`, Rust `crates/app/src/commands.rs`). Gespeicherte Nullen bleiben unverändert und stehen mit Hinweis
+  auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`. Offen: Plus/Minus auf der Raumseite rechnet bei einer
+  gespeicherten 0 von 0 aus, obwohl 16 °C angezeigt werden.
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
-- **Wasserzähler (Karte F60B82DD): Speicherung und Rechenkern stehen, noch ohne Quelle, Oberfläche, REST und MCP.**
-  Kern ohne Datenbank und Netz in `domain/metering.py` (Fälle unter `contracts/metering/`), Ablage in
-  `services/metering.py`, fünf Tabellen per Migration `b7e2c4a91f63`; `rust/crates/db` kennt sie. Aufbewahrung
-  30 Tage (Stunden) und 1.095 Tage (Tage) läuft mit dem täglichen Aufräumen, Monate bleiben. Nur die führende
-  Instanz schreibt Zählerstände. Es kommt noch kein Wert an: Als Nächstes der MQTT-Adapter
-  ([Konzept](konzept-wasserzaehler.md)). Die Rust-Aufräumroutine (`crates/app`) kennt die Zählerwerte noch nicht.
+- **Wasserzähler (Karten F60B82DD, A47DD70E): Speicherung, Rechenkern und Empfang über MQTT stehen, noch ohne
+  Oberfläche, REST und MCP.** Kern ohne Datenbank und Netz in `domain/metering.py` (Fälle unter
+  `contracts/metering/`), Ablage in `services/metering.py`, fünf Tabellen per Migration `b7e2c4a91f63`;
+  `rust/crates/db` kennt sie. Aufbewahrung 30 Tage (Stunden) und 1.095 Tage (Tage) läuft mit dem täglichen
+  Aufräumen, Monate bleiben. Nur die führende Instanz schreibt Zählerstände. Der Adapter
+  `integrations/mqtt/meter_radio.py` liest die Nachrichten des Boards vom primären Broker
+  ([MQTT](mqtt.md)); retained Nachrichten werden nie gespeichert. Nicht übernommene Zähler und der Stand des
+  Empfängers stehen nur im Arbeitsspeicher (`app.state.meter_inbox`). Geprüft mit echtem Mosquitto und
+  nachgestelltem Board, nicht mit dem echten Board. **Übernehmen kann noch niemand einen Zähler**: Das bringen
+  Rechte, REST und MCP (Karte 0E1BC613, [Konzept](konzept-wasserzaehler.md)), samt „Nicht übernehmen“. Die
+  Rust-Anwendung (`crates/app`) empfängt keine Zählerwerte, und ihr Aufräumen kennt sie noch nicht. Für die
+  Tausch-Funktion zu beachten: Trifft ein Messwert gleichzeitig ein, kann MariaDB den Tausch mit einem Fehler
+  abweisen; der Aufrufer muss ihn dann wiederholen.
 - **Rust-Port Stufe 1 (Karte E03698EF):** Das heutige Verhalten liegt als Testdaten in `contracts/`, die Prüfbank in
   `rust/`; Python bleibt im Betrieb. Umfang, Lücken, Befehle: [rust-stufe1.md](rust-stufe1.md).
 - **Rust-Port Stufen 2 bis 4 (Karte D17F92A0):** beauftragt, in Arbeit. Gemeinsame Typen und Ordneraufteilung stehen
   ([rust/README.md](../rust/README.md)). Der Regelkern (Stufe 2) rechnet in `rust/crates/control` und stimmt mit
   Python in allen Testdaten und im Zufallsvergleich überein; er schaltet nichts, Python regelt weiter. Offen sind
-  REST/MCP, Oberfläche und Prozess (Stufe 3) sowie Fleet-Server, Agent und Watchdog in thermoctl-fleet.
+  REST/MCP und Oberfläche (Stufe 3) sowie Fleet-Server, Agent und Watchdog in thermoctl-fleet.
   Stufen 5 und 6 sind gesperrt. Aus Stufe 3 sind die Geräteadapter portiert (`rust/crates/devices`: MQTT, Senden, Meross, Sonnenprognose, Webhook),
   nur gegen Aufzeichnungen und Attrappen auf localhost geprüft. Der Prozess (`rust/crates/app`) hat Laden, Ablegen,
-  Nachrichteneingang und Aufräumen, gegen Python auf beiden Datenbanken verglichen, aber noch kein Hauptprogramm.
+  Nachrichteneingang und Aufräumen, gegen Python auf beiden Datenbanken verglichen. Das Hauptprogramm ist
+  neu und gegen einen nachgestellten Broker mit SQLite und MariaDB geprüft, auch im Wechsel Rust, Python, Rust
+  auf einer Datenbank; Python bleibt im Betrieb. Wie Python beendet es sich mit Fehler, wenn es beim
+  Start die Einstellungen nicht lesen kann, und beansprucht die aktive Rolle nur, wenn es etwas zu regeln gibt. Einen Befehl, der mit einer
+  gleichzeitigen Änderung kollidiert, wiederholt es wie Python einmal. Ein geändertes Meross-Konto gleicht
+  es wie Python sofort ab. Seine Protokollmeldungen und Feldnamen sind
+  englisch; wer nach den deutschen Meldungen des Python-Dienstes sucht, findet sie dort nicht. Deutsch
+  bleiben die Aufräum-Meldungen mit dem Feld `anzahl` (`upkeep.py` vergleicht sie mit Python) und Texte für
+  Nutzer, auch wo sie im Protokoll stehen.
   Die CI vergleicht zwei feste Zufallsläufe, auch bei Änderungen am gespiegelten Python-Code.
+  Sie prüft auch den Prozess gegen einen nachgestellten Broker, nur mit SQLite.
 - **Rust-Port Datenbankschicht (Stufe 3, Teil 1):** `rust/crates/db` liest und schreibt das unveränderte Schema auf
   SQLite und MariaDB, im Wechsel mit den echten Python-Modellen geprüft; Migrationen bleiben bei Alembic.
   Gefunden, nicht behoben: `zone_state.window_open_since` und
@@ -1269,10 +1292,15 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
 - **Takt der Fußbodenkreise:** Festtakt (Vorgabe 10 min an / 20 min aus), wenn die Außentemperatur fehlt, sonst
   Kennlinie nach Außentemperatur (−10 °C 20/10, 0 °C 10/20, 15 °C aus; Wiederanlaufspanne 1 K). Phasen zählen ab
   **erfolgreichem** Versand. Der Takt läuft auch im Modus „Aus" und bei offenem Fenster.
-- **Thermostat-Übergabe** genau einmal je Episode und Zuordnung (`manual` plus Notsollwert, Vorgabe 20 °C), nur für
+- **Thermostat-Übergabe** genau einmal je zusammenhängendem Notbetrieb und Zuordnung; geht die Zone zwischendurch in die
+  Ersatzquelle, wird zurückgestellt und ein späterer Rückfall übergibt erneut (`manual` plus Notsollwert, Vorgabe 20 °C), nur für
   Geräte mit bestätigtem Gerätevertrag (`occupied_heating_setpoint` und `operating_mode` schreibbar); Rückstellung
   des zuletzt **gemeldeten** Vorwerts bei Rückkehr; ein Versuch wird vor dem Versand committet, nie wiederholt.
 - **Rückkehr:** mindestens zwei verschiedene Messzeitpunkte und 60 s durchgehend brauchbar, gegen genau eine Quelle.
+  Fällt die Ersatzquelle aus, während der Wandfühler geprüft wird, wechselt die Zone sofort in die Rückkehrprüfung:
+  Der Takt läuft (Beginn wie immer mit der Aus-Phase), die Übergabe an Thermostate gilt, die Prüfung zählt weiter
+  (Karte F4821F93, Python und Rust, `replacement-*` in `contracts/control/directed.json`).
+  In der Stufe `ersatzquelle` bekommen selbstregelnde Ventile nur den Sollwert, keine Raumtemperatur (sonst Echo-Regel).
   Für Mindestdauern zählt der **reale** Relaiszustand (Befehlslog); Handschaltungen am Gerät sieht der Befehlslog nicht.
 - **Meldung:** je Episode eine Störungsmeldung beim Eintritt und eine Entwarnung bei echter Rückkehr (Zustände mit
   Commit vor dem Versand; bei Absturz lieber doppelt als fehlend). Anzeige auf Start, Wohnungsstart, Kiosk und

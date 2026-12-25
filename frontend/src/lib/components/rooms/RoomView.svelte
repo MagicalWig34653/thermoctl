@@ -590,7 +590,8 @@
                     <span id={`m-${mode.mode_id}`} class="text-sm tabular-nums">{formatCelsius(mode.temperature_c)}</span>
                   {/if}
                 </div>
-                {#if errors[scope]}<div class="mt-2"><Notice tone="error">{errors[scope]!.message}</Notice></div>{/if}
+                {#if errors[scope]}<div class="mt-2"><Notice tone="error">{errors[scope]!.message}</Notice></div>
+                {:else if mode.notice}<div class="mt-2"><Notice tone="warn">{mode.notice}</Notice></div>{/if}
                 {#if done[scope]}<div class="mt-2"><Notice tone="success">{done[scope]}</Notice></div>{/if}
               </li>
             {/each}

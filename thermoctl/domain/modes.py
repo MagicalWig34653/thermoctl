@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,20 @@ from thermoctl.domain.setting_row import read_setting
 # and operating mode "off".
 MINIMUM_TEMPERATURE_C = Decimal("-20.0")
 MAXIMUM_TEMPERATURE_C = Decimal("35.0")
+
+
+# 0 °C is no usable frost setpoint: resolving the setpoint reads it as "not set" and takes the
+# fallback of 16 °C, the decision itself (window open, sensor stale) takes it as 0 °C. It is
+# refused on input. Zeros already stored are shown with a notice and never changed silently
+# (card F4821F93).
+FROST_ZERO_REFUSED = (
+    "0 °C geht beim Frostschutz nicht: Die Heizung behandelt 0 teils als „nicht eingestellt“ "
+    "und hält dann 16 °C. Bitte einen anderen Wert eintragen, zum Beispiel 5 °C."
+)
+FROST_ZERO_STORED = (
+    "Hier sind 0 °C gespeichert. Die Heizung behandelt 0 teils als „nicht eingestellt“ und hält "
+    "dann 16 °C. Bitte einen anderen Wert eintragen, zum Beispiel 5 °C."
+)
 
 
 # Deliberately NOT `frozen=True`: Python attaches a traceback to an exception when it
@@ -197,6 +211,26 @@ def check_temperature(temperature: Decimal) -> Decimal:
     return temperature.quantize(Decimal("0.1"))
 
 
+def is_frost_mode(session: Session, mode_id: int) -> bool:
+    settings = read_setting(session)
+    return settings is not None and settings.frost_protection_mode_id == mode_id
+
+
+def check_setpoint(session: Session, mode_id: int, temperature: Decimal) -> Decimal:
+    """The check for the stored temperature of one mode: the bounds, and no 0 °C for frost."""
+    checked = check_temperature(temperature)
+    if checked == 0 and is_frost_mode(session, mode_id):
+        raise DomainError("temperatur", FROST_ZERO_REFUSED)
+    return checked
+
+
+def setpoint_notice(session: Session, mode_id: int, stored: Decimal | None) -> str | None:
+    """What to say beside the stored temperature of a mode, or `None`."""
+    if stored is not None and stored == 0 and is_frost_mode(session, mode_id):
+        return FROST_ZERO_STORED
+    return None
+
+
 def _write_setpoint(
     session: Session, zone_id: int, mode_id: int, temperature: Decimal
 ) -> None:
@@ -250,7 +284,9 @@ def update_setpoints(
     # error and shows the form again; without this ordering, an earlier valid input
     # would get saved despite a later error.
     checked_values = {
-        mode_id: check_temperature(temperature) if temperature is not None else None
+        mode_id: (
+            check_setpoint(session, mode_id, temperature) if temperature is not None else None
+        )
         for mode_id, temperature in values.items()
     }
     existing = {
@@ -339,6 +375,10 @@ def step_setpoint(
             ZoneSetpoint.setpoint_mode_id == mode_id,
             ZoneSetpoint.temperature_c + schritt >= MINIMUM_TEMPERATURE_C,
             ZoneSetpoint.temperature_c + schritt <= MAXIMUM_TEMPERATURE_C,
+            # No 0 °C for the frost mode (`check_setpoint`).
+            ZoneSetpoint.temperature_c + schritt != 0
+            if is_frost_mode(session, mode_id)
+            else true(),
         )
         .values(temperature_c=ZoneSetpoint.temperature_c + schritt)
     )
@@ -361,16 +401,16 @@ def step_setpoint(
             raise DomainError(
                 "mode_id", "Für diesen Modus gibt es keinen Sollwert."
             )
-        neu = check_temperature(fallback + schritt)
+        neu = check_setpoint(session, mode_id, fallback + schritt)
         session.add(
             ZoneSetpoint(zone_id=zone.id, setpoint_mode_id=mode_id, temperature_c=neu)
         )
         session.flush()
         _record_step(session, zone, user_id, source)
         return neu
-    # Die Zeile gibt es, der Schritt ging über die Grenze. `check_temperature` liefert
-    # den Text -- die Grenze steht damit an genau einer Stelle.
-    return check_temperature(vorhanden + schritt)
+    # Die Zeile gibt es, der Schritt ging über die Grenze oder auf 0 °C Frostschutz.
+    # `check_setpoint` liefert den Text -- die Regel steht damit an genau einer Stelle.
+    return check_setpoint(session, mode_id, vorhanden + schritt)
 
 
 def _stored_setpoint(session: Session, zone: Zone, mode_id: int) -> Decimal | None:

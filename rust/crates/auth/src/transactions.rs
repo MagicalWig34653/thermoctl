@@ -2,7 +2,7 @@
 
 use thermoctl_db::{Db, Tx};
 
-use crate::error::{Error, Result, is_collision};
+use crate::error::{Error, Result};
 
 /// Runs `operation` in a transaction that is committed unless it failed for a technical reason.
 ///
@@ -23,8 +23,7 @@ pub async fn run<T>(db: &Db, operation: impl AsyncFn(&mut Tx<'_>) -> Result<T>) 
             Err(_) => tx.rollback().await,
         };
         match (result, ended) {
-            (Err(Error::Db(error)), _) | (_, Err(error))
-                if is_collision(&error, db.is_sqlite()) => {}
+            (Err(Error::Db(error)), _) | (_, Err(error)) if error.is_collision(db.is_sqlite()) => {}
             // A refusal whose consequences are not stored is none.
             (Ok(_) | Err(Error::OAuth { .. }), Err(error)) => return Err(error.into()),
             (result, _) => return result,
@@ -44,7 +43,7 @@ pub(crate) async fn end<T>(tx: Tx<'_>, result: Result<T>, sqlite: bool) -> Resul
         }
     };
     result.map_err(|error| match error {
-        Error::Db(error) if is_collision(&error, sqlite) => Error::ConcurrentChange,
+        Error::Db(error) if error.is_collision(sqlite) => Error::ConcurrentChange,
         other => other,
     })
 }

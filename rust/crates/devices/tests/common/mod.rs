@@ -311,10 +311,7 @@ impl Store for Memory {
             .map(|(k, v)| {
                 (
                     k.parse().unwrap(),
-                    FailureState {
-                        episode_id: get(&v["episode_id"]),
-                        emergency: get(&v["emergency"]),
-                    },
+                    FailureState::of(get(&v["episode_id"]), v["stage"].as_str().unwrap()),
                 )
             })
             .collect())
@@ -449,6 +446,8 @@ pub struct Recorder {
     pub durable: Option<Arc<Mutex<Durable>>>,
     /// Per command that left: its target, whether a transaction was open and the committed rows.
     pub at_send: Vec<(String, bool, BTreeMap<i64, EmergencyRow>)>,
+    /// Whether a transaction was open when the Matter configuration left.
+    pub matter_sent_open: Option<bool>,
 }
 
 impl Recorder {
@@ -482,6 +481,11 @@ impl Out for Recorder {
         if publication.switches {
             self.watch_leader();
             self.watch_durable(&publication.topic);
+        }
+        if publication.topic.ends_with("/matter/config")
+            && let Some(durable) = &self.durable
+        {
+            self.matter_sent_open = Some(durable.lock().unwrap().open);
         }
         let answer = self.plan.get(&publication.topic).cloned();
         self.publications.push((link, publication));

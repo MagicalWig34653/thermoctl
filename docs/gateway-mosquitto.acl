@@ -20,8 +20,14 @@ user thermoctl
 topic readwrite thermoctl/#
 topic readwrite homeassistant/#
 topic readwrite zigbee2mqtt/#
+topic read zaehlerfunk/#
 topic deny zigbee2mqtt/bridge/request/permit_join
 topic deny zigbee2mqtt/bridge/response/permit_join
+
+# Funkempfänger für Wasserzähler (Board „zaehlerfunk“), falls vorhanden.
+user zaehlerfunk
+topic write zaehlerfunk/#
+topic write homeassistant/sensor/#
 
 # Jedes weitere Konto (Vorlage)
 user fremd

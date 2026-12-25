@@ -8,13 +8,16 @@ unaufdringlicher Link-Knopf. Geprüft im echten Browser mit echtem Server: zwei 
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 
 import pytest
 from playwright.sync_api import Locator, Page, Route, expect
+from sqlalchemy import select
 
 from browser_tests.conftest import LiveServer
 from browser_tests.contrast import TEXT_CONTRAST
 from browser_tests.seed import create_schedule_zone
+from thermoctl.db.models.zone import SetpointMode, ZoneSetpoint
 
 pytestmark = pytest.mark.browser
 
@@ -169,3 +172,56 @@ def test_retyping_the_stored_value_leaves_nothing_open(admin_page: Page, room_id
     expect(tag).to_have_attribute("data-changed", "false")
     expect(card.get_by_test_id("modes-open")).to_have_count(0)
     expect(save).to_be_disabled()
+
+
+@pytest.mark.parametrize(
+    ("scheme", "width", "height"),
+    [("light", 1280, 900), ("dark", 1280, 900), ("light", 390, 844), ("dark", 390, 844)],
+)
+def test_zero_as_frost_setpoint_is_refused_and_a_stored_one_is_shown(
+    admin_page: Page, live_server: LiveServer, room_id: int, scheme: str, width: int, height: int
+) -> None:
+    """Karte F4821F93: 0 °C beim Frostschutz geht nicht; eine alte 0 bleibt stehen und trägt
+    einen Hinweis, bis jemand einen anderen Wert einträgt."""
+
+    def store(value: str | None) -> Decimal | None:
+        with live_server.session() as session:
+            mode_id = session.scalars(
+                select(SetpointMode.id).where(SetpointMode.code == "frostschutz")
+            ).one()
+            row = session.get(ZoneSetpoint, (room_id, mode_id))
+            if value is not None:
+                if row is None:
+                    row = ZoneSetpoint(zone_id=room_id, setpoint_mode_id=mode_id)
+                    session.add(row)
+                row.temperature_c = Decimal(value)
+                session.commit()
+            return None if row is None else row.temperature_c
+
+    store("5.0")
+    admin_page.emulate_media(color_scheme=scheme)  # type: ignore[arg-type]
+    admin_page.set_viewport_size({"width": width, "height": height})
+    admin_page.goto(f"/app/raeume/{room_id}")
+    card = _modes_card(admin_page)
+    frost = card.get_by_label("Frostschutz", exact=False).first
+    save = card.get_by_role("button", name="Speichern")
+
+    frost.fill("0")
+    save.click()
+    expect(card.get_by_text("0 °C geht beim Frostschutz nicht")).to_be_visible()
+    expect(frost).to_have_attribute("aria-invalid", "true")
+    assert store(None) == Decimal("5.0")
+
+    store("0.0")
+    admin_page.reload()
+    card = _modes_card(admin_page)
+    stored = card.get_by_text("Hier sind 0 °C gespeichert")
+    expect(stored).to_be_visible()
+    assert store(None) == Decimal("0")
+
+    frost = card.get_by_label("Frostschutz", exact=False).first
+    frost.fill("5")
+    card.get_by_role("button", name="Speichern").click()
+    expect(card.get_by_text("Temperatur gespeichert.")).to_be_visible()
+    expect(stored).to_have_count(0)
+    assert store(None) == Decimal("5")

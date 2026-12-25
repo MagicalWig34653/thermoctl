@@ -73,7 +73,7 @@ jobs:
   differential:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -101,3 +101,11 @@ jobs:
           run pure differential
           run publishing publishing_differential
           run meross meross_differential
+      - name: Run the control process against a scripted broker
+        run: |
+          cd rust
+          cargo build --locked -p thermoctl-app --bins --examples
+          cases=crates/app/tests/cases
+          python $cases/process.py --rust target/debug/thermoctl-control
+          python $cases/bolts.py --rust target/debug/examples/bolts_once
+          python $cases/handover.py --rust target/debug/thermoctl-control

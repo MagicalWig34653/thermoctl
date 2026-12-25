@@ -2,6 +2,60 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-25 · Pflege-Runde: Karten in der Doku, Verhalten bei gespeicherter 0 °C noch offen
+
+Befunde und Karten stehen in [pflege-2026-12-25.md](pflege-2026-12-25.md), nichts umgesetzt. Grund: Die Umsetzung folgt
+Karte für Karte. Ob eine gespeicherte 0 °C als Frostsollwert überall als „nicht gesetzt“ oder als 0 °C gilt (Karte A1),
+ist nicht entschieden, weil es das Heizverhalten ändert.
+
+## 2026-12-24 · Wasserzähler: Was beim Empfang über MQTT gilt (Karte A47DD70E)
+
+- **Zählerart und Einheit** kommen aus der Home-Assistant-Anmeldung des Boards (`…/total/config`). Grund: Die
+  Wert-Nachricht der Firmware (Stand `6bc398c`) nennt beides nicht. Ohne Anmeldung wird ein Wert ignoriert.
+- **Nur Wasser:** Wärmezähler und Heizkostenverteiler werden noch nicht angeboten (Konzept Abschnitt 2).
+- **Retained:** nie gespeichert; ein nicht übernommener Zähler erscheint trotzdem sofort, ohne Empfangszeit.
+- **Wiederholung des Boards:** Der erste live empfangene Wert nach einer Anmeldung zählt nicht, auch wenn die
+  Anmeldung retained kam. Grund: Nach einer neuen Verbindung schickt das Board alte Stände ohne Retained-Kennzeichen;
+  sonst landete der Verbrauch einer Funklücke an einem Tag statt geschätzt über alle Tage. Nach einem Broker-Neustart
+  kann die Anmeldung vor dem Abo von thermoctl liegen. Preis: nach jedem neuen Abo ein ausgelassener Wert je Zähler;
+  der Zählerstand ist fortlaufend. Das Konzept hielt die Wiederholung ohne Änderung am Board für nicht erkennbar.
+- **„Nicht übernehmen“** wird mit den REST- und MCP-Funktionen gebaut (Karte 0E1BC613), nicht vorab ohne Aufrufer.
+- **Fehler beim Speichern:** Die Nachricht wird verworfen und nur die Fehlerart protokolliert. Grund: Meldungstext
+  und Topic könnten Nummer oder Stand enthalten, und der Zählerstand ist fortlaufend.
+
+## 2026-12-24 · 0 °C als Frostsollwert wird abgelehnt (Karte F4821F93)
+
+Entscheidung (Lino zu Frage 9C3BB414: „Mach das“): `check_setpoint()` in `domain/modes.py` lehnt 0 °C für den
+Frostschutzmodus ab, damit gilt es für Oberfläche, REST, Wandtablett, Home Assistant, Tasten und Panel; auch ein
+Schritt mit Plus/Minus landet nicht auf 0. Andere Modi und Werte neben 0 bleiben erlaubt. Gespeicherte Nullen ändert
+niemand von selbst: Raumseite, REST (`notice`) und MCP (`read_setpoints`, `notice`) nennen sie. Wer 0 unverändert noch
+einmal sendet, bekommt ebenfalls die Ablehnung.
+Grund: Beim Ermitteln des Sollwerts zählt 0 als „nicht gesetzt“ (dann 16 °C), bei der Entscheidung als 0 °C.
+MCP bekommt kein Schreibwerkzeug dafür: Laut [mcp.md](mcp.md) gibt es für Sollwerte bewusst keines, eine 0 kann dort
+also nicht eingegeben werden.
+
+## 2026-12-24 · Ersatzfühler fällt während der Rückkehrprüfung aus: Notbetriebs-Takt (Karte F4821F93)
+
+Entscheidung (Lino zu Frage 21B2763B: „Dann läuft doch aber die automatic mit An und Aus in definierten
+Zeitabständen“): Die Zone wechselt von `ersatzquelle` direkt nach `rueckkehrpruefung` gegen den Wandfühler, nicht über
+`notbetrieb`. Beginn und Zählung der Prüfung bleiben, die Episode auch (keine zweite Meldung), die Übergabe an
+Thermostate wird einmal fällig. Ist die Prüfung im selben Zyklus fertig, geht es direkt in den Normalbetrieb.
+Grund: In der Stufe `ersatzquelle` ohne Ersatzwert griff kein Takt, die Heizung stand still. Über `notbetrieb` finge
+die Prüfung von vorn an, obwohl der Wandfühler durchgehend misst. Der Takt beginnt weiter mit der Aus-Phase.
+Folge für den Versand: Solange die Zone auf der Ersatzquelle regelt, schickt thermoctl selbstregelnden Ventilen keine
+Raumtemperatur (`valve_commands()`, Rust `publish/mod.rs`), nur den Sollwert. Sonst machte der eigene Schreibbefehl die
+Messung des Ventils zum Echo, und die Rückkehr des Wandfühlers löste selbst einen Notbetrieb aus.
+Ventile im Modus `reading_only` bekommen danach (auch nach dem Notbetrieb) denselben Wert genau einmal erneut.
+Hängt ein Ventil durch Altdaten in zwei Räumen (neu nicht mehr zuweisbar), schickt der gesunde Raum seine Messung
+weiter; das bleibt bewusst so und ist nur durch Auflösen der Doppelzuordnung zu ändern.
+Die Übergabe gilt je zusammenhängendem Notbetrieb: Wechselt die Zone zwischendurch auf die Ersatzquelle, werden die
+Thermostate zurückgestellt, und ein späterer Rückfall in derselben Episode übergibt erneut (war schon so).
+
+## 2026-12-24 · Taste mit unzulässigem Sollwert: Druck verwerfen, Messwerte behalten (Karte F4821F93)
+
+Entscheidung: Führt ein Tastendruck auf einen unzulässigen Wert (0 °C beim Frostschutz, außerhalb −20 bis 35 °C), wird
+nur der Druck verworfen und protokolliert. Grund: Der Fehler riss bisher die Messwerte derselben Nachricht mit.
+
 ## 2026-12-24 · Freigabe 0.38.1 vom Stand des ersten Tags nachgeholt (Karte 8E9EB365)
 
 Entscheidung: `v0.38.1` zeigt auf `release/0.38.1` (erster Tag `90365dfc` plus Version, leere Markierung

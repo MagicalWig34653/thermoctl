@@ -135,6 +135,18 @@ pub struct FailureState {
     pub episode_id: Option<i64>,
     /// Stage `notbetrieb` or `rueckkehrpruefung`.
     pub emergency: bool,
+    /// Stage `ersatzquelle`: the zone regulates on a thermostat's own reading.
+    pub on_replacement: bool,
+}
+
+impl FailureState {
+    pub fn of(episode_id: Option<i64>, stage: &str) -> Self {
+        Self {
+            episode_id,
+            emergency: matches!(stage, "notbetrieb" | "rueckkehrpruefung"),
+            on_replacement: stage == "ersatzquelle",
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

@@ -80,6 +80,7 @@ def test_rueckkehrpruefung_banner_shows_progress() -> None:
     )
     assert banner is not None
     assert banner.headline == "Fühler wieder da, wird geprüft (1 von 2 Messwerten)"
+    assert "bleibt der Raum im Notbetrieb" in banner.detail
 
 
 def test_rueckkehrpruefung_banner_default_sample_count_without_episode() -> None:
@@ -258,3 +259,21 @@ def test_the_plain_floor_heating_headline_says_on_and_off_in_words() -> None:
     )
     assert banner is not None
     assert banner.headline == "Notbetrieb: Fußboden 10 Min. an, 30 Min. aus"
+
+
+def test_rueckkehrpruefung_banner_never_counts_beyond_the_needed_readings() -> None:
+    """The check also needs time, so more readings than required can be in already."""
+    banner = emergency_display.zone_banner(
+        stage=emergency_operation.STAGE_RUECKKEHRPRUEFUNG,
+        actuator_kind=None,
+        source_device_name=None,
+        emergency_setpoint_c=None,
+        cycle_phase=None,
+        on_seconds=None,
+        off_seconds=None,
+        cycle_source=None,
+        recovery_sample_count=13,
+        recovery_samples=2,
+    )
+    assert banner is not None
+    assert banner.headline == "Fühler wieder da, wird geprüft (2 von 2 Messwerten)"
