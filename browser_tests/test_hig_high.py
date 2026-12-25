@@ -285,7 +285,8 @@ def test_capture_evidence(
 
     def shot(name: str) -> None:
         page.wait_for_timeout(300)
-        page.screenshot(path=out / f"{name}-{size}-{scheme}.png", full_page=name.startswith("large-"))
+        full = name.startswith("large-")
+        page.screenshot(path=out / f"{name}-{size}-{scheme}.png", full_page=full)
 
     for path in PAGES:
         page.goto(path.format_map(demo))
