@@ -2,7 +2,6 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
-<<<<<<< HEAD
 ## 2026-12-24 · HIG-Behebung: 200 % Schrift, ungespeicherte Eingaben, Dialoge deckend (Karte 404D31D2)
 
 Entscheidung: (1) Schriftgrößen in `rem`; bei 200 % Wurzelschrift darf nichts überlappen oder seitlich
@@ -12,13 +11,12 @@ Hintergrund verwies auf eine nicht definierte Variable und war dadurch durchsich
 Dialoge jetzt ebenfalls deckend. Sichtbare Änderungen aus B2, B4, B5, B6 werden erst nach Linos Ja gebaut.
 Grund: HIG-Prüfung 17020DE0; bei normaler Schriftgröße sieht alles aus wie vorher (Ausnahme: Reiter unter
 „Personen & Rechte“ ragen nicht mehr aus der Leiste).
-=======
+
 ## 2026-12-25 · Pflege-Runde: Karten in der Doku, Verhalten bei gespeicherter 0 °C noch offen
 
 Befunde und Karten stehen in [pflege-2026-12-25.md](pflege-2026-12-25.md), nichts umgesetzt. Grund: Die Umsetzung folgt
 Karte für Karte. Ob eine gespeicherte 0 °C als Frostsollwert überall als „nicht gesetzt“ oder als 0 °C gilt (Karte A1),
 ist nicht entschieden, weil es das Heizverhalten ändert.
->>>>>>> origin/main
 
 ## 2026-12-24 · Wasserzähler: Was beim Empfang über MQTT gilt (Karte A47DD70E)
 
