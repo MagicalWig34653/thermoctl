@@ -195,3 +195,76 @@ def test_the_interface_refuses_zero_and_shows_a_stored_one(
     assert modes[frost]["notice"] == FROST_ZERO_STORED
     assert (modes[other.id]["notice"], modes[other.id]["zero_refused"]) == (None, None)
     assert _stored(session, zone, frost) == 0
+
+
+# -- Card D97A8012: a step starts at the shown value, not at a stored 0 ------------------
+
+
+@pytest.mark.parametrize("fallback", [Decimal("16.0"), None], ids=["shown", "not given"])
+@pytest.mark.parametrize(("direction", "expected"), [(1, "16.5"), (-1, "15.5")])
+def test_a_step_from_a_stored_zero_starts_at_the_shown_16(
+    session: Session, zone: Zone, fallback: Decimal | None, direction: int, expected: str
+) -> None:
+    frost = _frost_id(session)
+    _store(session, zone, frost, "0.0")
+    result = step_setpoint(session, zone, frost, direction, fallback=fallback)
+    session.commit()
+    assert result == _stored(session, zone, frost) == Decimal(expected)
+    assert len(session.scalars(select(AuditEvent)).all()) == 1
+
+
+@pytest.mark.parametrize(("direction", "expected"), [(1, "0.5"), (-1, "-0.5")])
+def test_a_step_from_a_shown_zero_starts_at_zero(
+    session: Session, zone: Zone, direction: int, expected: str
+) -> None:
+    """A schedule point on the frost mode shows the stored 0 as it is (card A1, open)."""
+    frost = _frost_id(session)
+    _store(session, zone, frost, "0.0")
+    assert step_setpoint(session, zone, frost, direction, fallback=Decimal("0")) == Decimal(expected)
+
+
+def test_a_stored_zero_of_another_mode_is_stepped_from_zero(session: Session, zone: Zone) -> None:
+    mode = create_mode(session, "garage")
+    _store(session, zone, mode.id, "0.0")
+    assert step_setpoint(session, zone, mode.id, 1) == Decimal("0.5")
+
+
+@pytest.mark.parametrize(
+    ("directions", "expected"), [((1, 1), "17.0"), ((-1, -1), "15.0"), ((1, -1), "16.0")]
+)
+def test_two_steps_that_both_saw_16_are_two_steps(
+    session: Session, zone: Zone, directions: tuple[int, int], expected: str
+) -> None:
+    """Both callers read 16,0 before either of them wrote."""
+    frost = _frost_id(session)
+    _store(session, zone, frost, "0.0")
+    for direction in directions:
+        step_setpoint(session, zone, frost, direction, fallback=Decimal("16.0"))
+        session.commit()
+    assert _stored(session, zone, frost) == Decimal(expected)
+
+
+@pytest.mark.parametrize(("direction", "expected"), [("up", "16.5"), ("down", "15.5")])
+def test_plus_and_minus_on_the_room_page(
+    client_als: Callable[[list[tuple[str, int | None]]], TestClient],
+    session: Session,
+    zone: Zone,
+    direction: str,
+    expected: str,
+) -> None:
+    """No schedule: the room page shows the frost protection, 16,0° for a stored 0."""
+    frost = _frost_id(session)
+    _store(session, zone, frost, "0.0")
+    client = client_als(RIGHTS)
+    url = f"/ui-api/rooms/{zone.id}"
+    assert Decimal(client.get(url).json()["setpoint_c"]) == Decimal("16.0")
+
+    answer = client.post(
+        f"{url}/setpoint-step",
+        headers=csrf(client),
+        json={"mode_id": frost, "direction": direction},
+    )
+
+    assert answer.status_code == 200, answer.text
+    assert Decimal(answer.json()["setpoint_c"]) == Decimal(expected)
+    assert _stored(session, zone, frost) == Decimal(expected)

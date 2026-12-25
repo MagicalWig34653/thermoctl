@@ -15,6 +15,9 @@ use thermoctl_types::Decimal;
 
 const CLAIM_ROW: i64 = 1;
 
+/// `modes.FROST_FALLBACK_C`: what is shown for a stored frost setpoint of 0 °C.
+const FROST_FALLBACK_C: Decimal = Decimal::from_parts(160, 0, 0, false, 1);
+
 /// The database's clock: two hosts never agree closely enough to decide who may switch.
 async fn database_now(tx: &mut Tx<'_>) -> Result<DateTime> {
     let sql = if tx.is_sqlite() {
@@ -309,6 +312,10 @@ async fn insert_setpoint(
 /// `modes.adjust_setpoint`: adds `step` in the database if the result stays within the limits,
 /// so that two clicks are two steps. `false`: out of the limits, there is no row, or the step
 /// lands on 0 °C and `refuse_zero` is set (the frost mode, `modes.check_setpoint`).
+///
+/// `shown` is the value the caller shows. A stored frost setpoint of 0 °C is stepped from it, or
+/// from [`FROST_FALLBACK_C`] without one. Other modes ignore it.
+#[allow(clippy::too_many_arguments)]
 pub async fn step_setpoint(
     tx: &mut Tx<'_>,
     zone_id: i64,
@@ -317,7 +324,19 @@ pub async fn step_setpoint(
     minimum: Decimal,
     maximum: Decimal,
     refuse_zero: bool,
+    shown: Option<Decimal>,
 ) -> Result<bool> {
+    if refuse_zero {
+        let target = shown.unwrap_or(FROST_FALLBACK_C) + step;
+        // Conditional on the 0 still being there, so that the second of two steps adds to the first.
+        if !target.is_zero() && target >= minimum && target <= maximum {
+            let stored_zero = setpoint(zone_id, mode_id).eq("temperature_c", Decimal::ZERO);
+            let changes = [("temperature_c", target.into())];
+            if tx.update_where(stored_zero, &changes).await? > 0 {
+                return Ok(true);
+            }
+        }
+    }
     let mark = tx.mark(&Value::Decimal(step));
     let sql = format!(
         "UPDATE `zone_setpoint` SET `temperature_c` = `temperature_c` + {mark} \
@@ -422,6 +441,47 @@ mod tests {
         insert_head(&mut tx, &head).await.expect("first");
         assert_eq!(insert_head(&mut tx, &head).await, Err(Error::Conflict));
         tx.commit().await.expect("the transaction still works");
+        db.close().await;
+    }
+
+    /// Card D97A8012, as `tests/test_frost_zero_setpoint.py`.
+    #[tokio::test]
+    async fn a_step_from_a_stored_frost_zero_starts_at_the_shown_value() {
+        let db = memory(
+            "CREATE TABLE zone_setpoint (zone_id INTEGER, setpoint_mode_id INTEGER, \
+             temperature_c NUMERIC, PRIMARY KEY (zone_id, setpoint_mode_id))",
+        )
+        .await;
+        let c = |tenths| Decimal::new(tenths, -1);
+        let shown_16 = Some(c(160));
+        // (frost mode, shown value, steps in tenths, expected result in tenths)
+        let cases: [(bool, Option<Decimal>, &[i64], i64); 7] = [
+            (true, shown_16, &[5], 165),
+            (true, None, &[-5], 155),
+            (true, shown_16, &[5, 5], 170),
+            (true, shown_16, &[-5, -5], 150),
+            (true, shown_16, &[5, -5], 160),
+            (true, Some(c(0)), &[5], 5),
+            (false, shown_16, &[5], 5),
+        ];
+        for (mode, (frost, shown, steps, expected)) in (1_i64..).zip(cases) {
+            let mut tx = db.begin().await.expect("begin");
+            tx.insert(&ZoneSetpoint::new(1, mode, c(0)))
+                .await
+                .expect("stored zero");
+            for step in steps {
+                let (step, low, high) = (c(*step), c(-200), c(350));
+                let changed = step_setpoint(&mut tx, 1, mode, step, low, high, frost, shown).await;
+                assert_eq!(changed, Ok(true));
+            }
+            let row = tx
+                .first(setpoint(1, mode))
+                .await
+                .expect("read")
+                .expect("row");
+            assert_eq!(row.temperature_c, c(expected), "case {mode}");
+            tx.commit().await.expect("commit");
+        }
         db.close().await;
     }
 

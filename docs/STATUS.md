@@ -5,13 +5,15 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
   Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
   Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.
-- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), noch nicht umgesetzt.
-  Am dringendsten: Plus/Minus speichert bei gespeicherter 0 °C einen Frostschutz von 0,5 °C (F1), und der
+- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), eine davon umgesetzt.
+  F1 (Plus/Minus) ist umgesetzt. Am dringendsten offen: Der
   Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
 - **0 °C als Frostsollwert (Karte F4821F93):** wird überall mit Hinweis abgelehnt (`check_setpoint()` in
   `domain/modes.py`, Rust `crates/app/src/commands.rs`). Gespeicherte Nullen bleiben unverändert und stehen mit Hinweis
-  auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`. Offen: Plus/Minus auf der Raumseite rechnet bei einer
-  gespeicherten 0 von 0 aus, obwohl 16 °C angezeigt werden.
+  auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`.
+- **Plus/Minus bei gespeicherter 0 °C (Karte D97A8012):** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5 oder
+  15,5), auch bei zwei gleichzeitigen Schritten; Python (`step_setpoint`) und `rust/crates/db` gleich. Zeigt die Seite
+  selbst 0,0 (Zeitplanpunkt oder Übersteuerung auf Frostschutz), geht der Schritt von 0 aus (offen, Karte A1).
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
 - **Wasserzähler (Karten F60B82DD, A47DD70E): Speicherung, Rechenkern und Empfang über MQTT stehen, noch ohne

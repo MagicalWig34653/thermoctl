@@ -18,6 +18,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Behoben
 
+- **Plus/Minus bei gespeicherten 0 °C Frostschutz:** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5) statt
+  0,5 °C zu speichern.
 - **0 °C als Frostschutz:** Die Heizung behandelte 0 teils als „nicht eingestellt“ und hielt dann 16 °C. Der Wert wird
   jetzt mit einem Hinweis abgelehnt (Oberfläche, REST, Wandtablett, Home Assistant). Eine schon gespeicherte 0 bleibt
   stehen und wird auf der Raumseite, über REST und MCP mit einem Hinweis angezeigt.
