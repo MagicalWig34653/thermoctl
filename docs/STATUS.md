@@ -4,6 +4,9 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **Pflege (Karte E94D908D):** in Python umgesetzt; die Rust-Crates `auth`, `control`, `devices` und `app` sind
   nachgezogen, offen ist dort nur die Bestätigung der Schaltbefehle (QoS 1). CI: `cargo audit` und Lizenzliste.
+- **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
+  Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
+  Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.
 - **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), noch nicht umgesetzt.
   Am dringendsten: Plus/Minus speichert bei gespeicherter 0 °C einen Frostschutz von 0,5 °C (F1), und der
   Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
@@ -53,9 +56,6 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Sitzungen, API- und Kiosk-Token, OAuth, Passkeys und Ersteinrichtung wie Python und schreibt dieselben
   Protokolleinträge; im Wechsel mit der echten Anwendung auf SQLite und MariaDB geprüft. Ohne HTTP-Server, noch
   nirgends im Betrieb; Python bleibt zuständig.
-- **Freigabe 0.38.1 ist unvollständig:** Tag und GitHub-Release stehen, aber `docker.yml` hat den Bau angehalten
-  (`__version__` noch 0.38.0, keine eigene Migration). Es gibt kein Abbild `0.38.1`; die CI vergleicht deshalb gegen
-  0.38.0. Offen: Freigabe nachholen oder zurücknehmen (Projektinhaber).
 - **thermoctl-mcp für Mieter (Karte C6CECDCD):** Vorauswahl „Mieter“, Rechteprüfung aller 31 Werkzeuge, Widerruf
   beim Sperren des Kontos und Hinweis bei der Zustimmung sind fertig. Nur im eigenen Netz; der Zugang von außen
   wartet auf den Mieter-Fernzugang in Fleet und eine Entscheidung zum Entwurf in [mcp.md](mcp.md).
@@ -78,10 +78,7 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Formular und Kachel zeigen den letzten Anmelde- oder Geräteversuch des aktuellen Kontos seit
   Dienststart. Nach einer Ablehnung steht dort, wie man die Angaben korrigiert. Änderungen
   gelten ohne Neustart. Migration `d3a9f1c7b5e2` (in 0.38.0). Nur gegen eine Attrappe der Meross-Wolke geprüft, nicht am echten Konto.
-- **Version 0.38.0 ist veröffentlicht (2026-12-20, Karte 53DB05D4); die Rückfallbasis ist nachgezogen:**
-  `ROLLBACK_BASE_REVISION` = `d3a9f1c7b5e2` (Head von `v0.38.0`). Das Add-on wird über PR #8 im
-  Add-on-Repository von Hand nachgezogen: Im Hauptrepository fehlt das Secret `ADDON_TOKEN`, „Add-on mitziehen“
-  ist deshalb rot.
+- **Rückfallbasis:** `ROLLBACK_BASE_REVISION` = `6a1e4c9d7b35` (Head von `v0.38.1`).
 - **Aufgeräumt (Karten 51DD9C34, 6E1CCA8A):** eine Löschschleife in der Aufbewahrung, die kopierten Helfer der
   Web-Adapter (Rechte-Absage, `audit.read`-Bereich, Dezimaltext) je einmal in `web/ui_api_rooms.py`. Verhalten
   unverändert.
@@ -675,7 +672,7 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `d3a9f1c7b5e2` = v0.38.0) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `6a1e4c9d7b35` = v0.38.1) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
