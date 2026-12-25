@@ -112,7 +112,7 @@ def test_offen_webhook_redirect_nimmt_authorization_an_internes_ziel_mit() -> No
 
     # Der von thermoctl tatsächlich benutzte Handler lehnt dieselbe Weiterleitung
     # ab, statt eine Anfrage zu bauen, die den Header mitnehmen könnte.
-    with pytest.raises(HTTPError, match="Webhook-Weiterleitung abgelehnt"):
+    with pytest.raises(HTTPError, match="Weiterleitung abgelehnt"):
         _NoRedirectHandler().redirect_request(
             original,
             None,

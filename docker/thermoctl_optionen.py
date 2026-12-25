@@ -35,6 +35,7 @@ import shlex
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 #: Overridable so tests do not need to write to the real /data. In the
 #: container this is always the path the Supervisor writes options to.
@@ -65,7 +66,10 @@ def _database_url(options: dict[str, Any]) -> str | None:
         name = options.get("database_name")
         if not (host and user and password and name):
             return None
-        return f"mysql+pymysql://{user}:{password}@{host}:{port}/{name}"
+        # Free text from the option form: a character with a meaning in an address (`@`, `:`,
+        # `/`, `%`) must not change where the connection goes.
+        login = f"{quote(str(user), safe='')}:{quote(str(password), safe='')}"
+        return f"mysql+pymysql://{login}@{host}:{port}/{name}"
     return None
 
 

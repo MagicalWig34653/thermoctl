@@ -44,6 +44,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -402,12 +403,7 @@ class Anlage:
         )
         self.client = MqttClient(
             self.einstellungen,
-            lambda topic, payload: _process_mqtt_message(
-                app,  # type: ignore[arg-type]
-                self.einstellungen,
-                topic,
-                payload,
-            ),
+            partial(_process_mqtt_message, app, self.einstellungen),  # type: ignore[arg-type]
             switching_allowed=False,
             extra_subscriptions=command_subscriptions(PREFIX),
         )

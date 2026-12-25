@@ -27,6 +27,7 @@ use crate::login::{NewSession, welcome};
 use crate::secret::token_urlsafe;
 use crate::sessions::Device;
 use crate::text::strip;
+use crate::throttle::Throttle;
 use crate::transactions::run;
 
 /// 404 without a relying party.
@@ -35,6 +36,8 @@ pub const NOT_SET_UP: &str = "Passkeys sind nicht eingerichtet.";
 pub const REJECTED: &str = "Die Anmeldung war nicht erfolgreich.";
 
 pub const CHALLENGE_TTL: SignedDuration = SignedDuration::from_mins(2);
+/// Open sign-in challenges kept at once; beyond that the oldest ones go. Anyone may ask for one.
+pub const MAX_OPEN_SIGN_IN_CHALLENGES: u32 = 1000;
 const TIMEOUT_MS: u32 = 60_000;
 /// What py_webauthn offers and accepts: ES384, EdDSA, ES256, RS256.
 const ALGORITHMS: [i64; 4] = [-35, -8, -7, -257];
@@ -141,7 +144,7 @@ impl Passkeys {
         user: &User,
         payload: &Json,
     ) -> Result<Registration> {
-        let checked = match redeem(tx, Ceremony::Registration, payload).await? {
+        let checked = match redeem(tx, Ceremony::Registration, Some(user.id), payload).await? {
             Ok(challenge) => self.check_registration(challenge, user, payload),
             Err(reason) => Err(reason),
         };
@@ -200,7 +203,21 @@ impl Passkeys {
     pub async fn begin_sign_in(&self, db: &Db) -> Result<Json> {
         let challenge = run(db, async |tx| {
             remove_old_challenges(tx).await?;
-            remember(tx, Ceremony::SignIn, None).await
+            let challenge = remember(tx, Ceremony::SignIn, None).await?;
+            let newest = Query::<PasskeyChallenge>::new()
+                .eq("ceremony", Ceremony::SignIn.code())
+                .descending("id")
+                .limit(MAX_OPEN_SIGN_IN_CHALLENGES);
+            let kept = tx.select(newest).await?;
+            if kept.len() == MAX_OPEN_SIGN_IN_CHALLENGES as usize
+                && let Some(oldest) = kept.last()
+            {
+                let beyond = Query::<PasskeyChallenge>::new()
+                    .eq("ceremony", Ceremony::SignIn.code())
+                    .lt("id", oldest.id);
+                tx.delete_where(beyond).await?;
+            }
+            Ok(challenge)
         })
         .await?;
         Ok(json!({
@@ -212,15 +229,37 @@ impl Passkeys {
         }))
     }
 
-    /// Checks the assertion and opens a session. `None`: answer [`REJECTED`].
+    /// Checks the assertion, throttled as the password, and opens a session. `None`: answer
+    /// [`REJECTED`].
+    ///
+    /// A passkey names no account beforehand, so the attempts of an address are counted. No
+    /// transaction is open during the wait.
     pub async fn sign_in(
+        &self,
+        db: &Db,
+        throttle: &Throttle,
+        payload: &Json,
+        device: &Device,
+    ) -> Result<Option<NewSession>> {
+        let key = format!("passkey:{}", device.ip.as_deref().unwrap_or_default());
+        let Ok(attempt) = throttle.attempt(&key).await else {
+            return Ok(None);
+        };
+        let session = self.checked_sign_in(db, payload, device).await?;
+        if session.is_some() {
+            attempt.succeeded();
+        }
+        Ok(session)
+    }
+
+    async fn checked_sign_in(
         &self,
         db: &Db,
         payload: &Json,
         device: &Device,
     ) -> Result<Option<NewSession>> {
         run(db, async |tx| {
-            let Ok(challenge) = redeem(tx, Ceremony::SignIn, payload).await? else {
+            let Ok(challenge) = redeem(tx, Ceremony::SignIn, None, payload).await? else {
                 return Ok(None);
             };
             let user = match self.verify(tx, challenge, payload).await? {
@@ -479,7 +518,12 @@ fn named_challenge(payload: &Json) -> Checked<String> {
 }
 
 /// Takes the challenge an answer is for. It is gone afterwards even if it is of no use.
-async fn redeem(tx: &mut Tx<'_>, ceremony: Ceremony, payload: &Json) -> Result<Checked<Vec<u8>>> {
+async fn redeem(
+    tx: &mut Tx<'_>,
+    ceremony: Ceremony,
+    user_id: Option<i64>,
+    payload: &Json,
+) -> Result<Checked<Vec<u8>>> {
     let candidate = match named_challenge(payload) {
         Ok(candidate) => candidate,
         Err(reason) => return Ok(Err(reason)),
@@ -503,6 +547,11 @@ async fn redeem(tx: &mut Tx<'_>, ceremony: Ceremony, payload: &Json) -> Result<C
             row.ceremony,
             ceremony.code()
         )));
+    }
+    if row.user_id != user_id {
+        return Ok(Err(
+            "Challenge war für ein anderes Konto ausgegeben.".to_owned()
+        ));
     }
     if utcnow().duration_since(row.created_at) > CHALLENGE_TTL {
         return Ok(Err("Challenge ist abgelaufen.".to_owned()));

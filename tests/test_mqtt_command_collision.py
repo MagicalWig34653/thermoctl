@@ -83,7 +83,7 @@ async def _send_temporary_setpoint(engine: Engine, port: int, zone_id: int) -> N
     handled = asyncio.Event()
     errors: list[Exception] = []
 
-    async def handle(topic: str, payload: bytes) -> None:
+    async def handle(topic: str, payload: bytes, **_: object) -> None:
         try:
             await _process_mqtt_message(app, settings, topic, payload)  # type: ignore[arg-type]
         except Exception as exc:

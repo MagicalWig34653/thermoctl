@@ -31,7 +31,12 @@ from thermoctl.domain.device_classes import (
 from thermoctl.domain.fault import OK, sensor_state, stuck_reading
 from thermoctl.domain.measurement_clock import not_in_future
 from thermoctl.domain.outdoor import outdoor_reading
-from thermoctl.domain.reading import Reading, readings_from_payload
+from thermoctl.domain.reading import (
+    FIELD_TO_CAPABILITY,
+    Reading,
+    plausible_number,
+    readings_from_payload,
+)
 from thermoctl.domain.room_temperature import RoomTemperature, SensorInput, room_temperature
 from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.wall_controller import execute_action
@@ -300,7 +305,8 @@ def reporting_device_id(session: Session, name: str, device_prefix: str = "") ->
 
 
 def _process_state(
-    session: Session, name: str, payload: bytes, received_at: datetime, device_prefix: str
+    session: Session, name: str, payload: bytes, received_at: datetime, device_prefix: str,
+    *, retained: bool,
 ) -> None:
     readings = readings_from_payload(payload, received_at)
     if not readings:
@@ -327,6 +333,10 @@ def _process_state(
         if property_model.name not in raw_values:
             continue
         raw = raw_values[property_model.name]
+        if isinstance(raw, Decimal) and not plausible_number(
+            FIELD_TO_CAPABILITY.get(property_model.name), raw
+        ):
+            continue
         if property_model.last_value_at is None or measured_at > property_model.last_value_at:
             changed_values[property_model.name] = raw
         if isinstance(raw, Decimal):
@@ -388,6 +398,10 @@ def _process_state(
     healthy.link_quality = _integer(readings, "link_quality", healthy.link_quality)
     healthy.battery_percent = _decimal_number(readings, "battery", healthy.battery_percent)
     device.last_seen_at = received_at
+    if retained:
+        # Stored by the broker and repeated on every connection: the values are the device's
+        # last known state, but nobody pressed or turned anything just now.
+        return
     _execute_button_press(session, device, readings, last_pressed, received_at)
     apply_read_channels(session, device, changed_values, received_at)
 
@@ -490,6 +504,7 @@ def process_message(
     received_at: datetime,
     device_names: tuple[str, ...] | None = None,
     device_prefix: str = "",
+    retained: bool = False,
 ) -> None:
     """Writes a received Zigbee2MQTT message into the database."""
     trimmed = trim(topic, base)
@@ -501,7 +516,9 @@ def process_message(
         _process_device_list(session, payload, received_at, device_names, device_prefix)
     elif trimmed.kind == MessageKind.DEVICE_STATE:
         assert trimmed.device_name is not None
-        _process_state(session, trimmed.device_name, payload, received_at, device_prefix)
+        _process_state(
+            session, trimmed.device_name, payload, received_at, device_prefix, retained=retained
+        )
     elif trimmed.kind == MessageKind.AVAILABILITY:
         assert trimmed.device_name is not None
         _process_availability(session, trimmed.device_name, payload, received_at, device_prefix)

@@ -24,7 +24,7 @@ from thermoctl.services.publishing import PublicationState, cycle
 NOW = datetime(2026, 8, 31, 7, 0)
 
 
-async def _handler(topic: str, payload: bytes) -> None:
+async def _handler(topic: str, payload: bytes, **_: object) -> None:
     pass
 
 

@@ -54,7 +54,7 @@ def test_complete_mariadb_options_build_a_connection_string() -> None:
     }
     assert (
         optionen.translate(options)["THERMOCTL_DATABASE_URL"]
-        == "mysql+pymysql://thermoctl:ein geheimnis@core-mariadb:3306/thermoctl"
+        == "mysql+pymysql://thermoctl:ein%20geheimnis@core-mariadb:3306/thermoctl"
     )
 
 
@@ -705,3 +705,18 @@ def test_matter_leaves_mqtt_settings_to_an_operator_config_file(
     options["mqtt_enabled"] = False
     _matter_exports(options, {})
     assert capsys.readouterr().err == "", "mit eigener Datei ist thermoctls MQTT unerheblich"
+
+
+def test_a_database_password_may_contain_any_character() -> None:
+    from sqlalchemy import make_url
+
+    password = "a@b:c/d%25#e?f g"
+    url = optionen._database_url(
+        {
+            "database_type": "mariadb", "database_host": "db", "database_user": "u@x",
+            "database_password": password, "database_name": "thermoctl",
+        }
+    )
+    assert url is not None
+    parsed = make_url(url)
+    assert (parsed.username, parsed.password, parsed.host) == ("u@x", password, "db")

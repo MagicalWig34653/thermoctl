@@ -39,6 +39,13 @@ Befunde und Karten stehen in [pflege-2026-12-25.md](pflege-2026-12-25.md), nicht
 Karte für Karte. Ob eine gespeicherte 0 °C als Frostsollwert überall als „nicht gesetzt“ oder als 0 °C gilt (Karte A1),
 ist nicht entschieden, weil es das Heizverhalten ändert.
 
+## 2026-12-24 · Pflege: erst Python, dann Rust (Karte E94D908D)
+
+- **Reihenfolge (Lino):** Python ist im Betrieb und wird zuerst geändert, Rust zieht nach.
+- **Messwerte haben einen möglichen Bereich** (`plausible_number`), Temperatur −60 bis 125 °C. Grund: So weit reichen
+  übliche Fühler; alles andere zählt als „kein Wert“.
+- **Schaltbefehle über MQTT mit QoS 1 und 5 s Frist.** Grund: „gesendet“ soll „beim Broker angekommen“ heißen.
+
 ## 2026-12-24 · Wasserzähler: Was beim Empfang über MQTT gilt (Karte A47DD70E)
 
 - **Zählerart und Einheit** kommen aus der Home-Assistant-Anmeldung des Boards (`…/total/config`). Grund: Die

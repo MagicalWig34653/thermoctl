@@ -395,8 +395,14 @@ pub async fn approve(
 }
 
 pub async fn deny(tx: &mut Tx<'_>, request: &OauthAuthorizationRequest) -> Result<()> {
-    rules::claim::<OauthAuthorizationRequest>(tx, request.id, "consumed_at", utcnow(), vec![])
-        .await?;
+    let query =
+        rules::claim::<OauthAuthorizationRequest>(tx, request.id, "consumed_at", utcnow(), vec![]);
+    if !query.await? {
+        return Err(Error::oauth(
+            "invalid_request",
+            "Die Anfrage ist abgelaufen oder schon verbraucht",
+        ));
+    }
     tracing::info!(
         target: "thermoctl.oauth", event = "oauth.deny", outcome = "denied", "oauth.deny"
     );
@@ -543,6 +549,7 @@ pub async fn exchange_code(
     let Some(user) = active_user(tx, row.user_id).await? else {
         return fail("invalid_grant", "Nutzer nicht mehr aktiv");
     };
+    let principal = principal_for_user(tx, &user).await?;
     let codes = permission_codes(tx).await?;
     let granted = Query::<OauthCodePermission>::new().eq("code_id", row.id);
     let grants: Vec<Grant> = tx
@@ -550,7 +557,15 @@ pub async fn exchange_code(
         .await?
         .into_iter()
         .filter_map(|row| Some((codes.get(&row.permission_id)?.clone(), row.zone_id)))
+        // Rights can be withdrawn between consent and exchange, as between two refreshes.
+        .filter(|(code, zone_id)| has_permission(&principal, code, *zone_id))
         .collect();
+    if grants.is_empty() {
+        return fail(
+            "invalid_grant",
+            "Dem Nutzer ist keines der vergebenen Rechte geblieben",
+        );
+    }
     let (pair, _, prefix) = issue_pair(tx, &client, &user, &grants, family).await?;
     tracing::info!(
         target: "thermoctl.oauth", event = EVENT, outcome = "ok", client_id = request.client_id,

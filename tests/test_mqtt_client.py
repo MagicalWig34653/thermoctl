@@ -14,6 +14,7 @@ from thermoctl.integrations.mqtt.client import MqttClient
 class Message:
     topic: str
     payload: bytes
+    retain: bool = False
 
 
 class Schleifenende(BaseException):
@@ -35,12 +36,14 @@ class MessageStream:
 class FalscherClient:
     instanzen: list[FalscherClient] = []
     stroeme: list[MessageStream] = []
+    refused: frozenset[str] = frozenset()
 
     def __init__(self, **argumente: Any) -> None:
         self.argumente = argumente
         self.abonniert: list[str] = []
         self.published: list[tuple[str, str]] = []
         self.retained: list[bool] = []
+        self.delivery: list[tuple[int, float | None]] = []
         self.messages = self.stroeme.pop(0) if self.stroeme else MessageStream([])
         self.instanzen.append(self)
 
@@ -50,12 +53,17 @@ class FalscherClient:
     async def __aexit__(self, *argumente: object) -> None:
         return None
 
-    async def subscribe(self, topic: str) -> None:
+    async def subscribe(self, topic: str) -> tuple[int, ...]:
         self.abonniert.append(topic)
+        return (128,) if topic in self.refused else (0,)
 
-    async def publish(self, topic: str, payload: str, retain: bool = False) -> None:
+    async def publish(
+        self, topic: str, payload: str, qos: int = 0, retain: bool = False,
+        timeout: float | None = None,
+    ) -> None:
         self.published.append((topic, payload))
         self.retained.append(retain)
+        self.delivery.append((qos, timeout))
 
 
 @pytest.fixture
@@ -88,7 +96,7 @@ async def test_subscriptions_and_a_message_are_delivered(
     ]
     empfangen: list[tuple[str, bytes]] = []
 
-    async def handler(topic: str, payload: bytes) -> None:
+    async def handler(topic: str, payload: bytes, **_: object) -> None:
         empfangen.append((topic, payload))
         raise Schleifenende
 
@@ -116,7 +124,7 @@ async def test_a_handler_error_does_not_stop_the_next_message(
     ]
     empfangen: list[str] = []
 
-    async def handler(topic: str, _payload: bytes) -> None:
+    async def handler(topic: str, _payload: bytes, **_: object) -> None:
         empfangen.append(topic)
         if topic.endswith("Erste"):
             raise ValueError("kaputte Nutzlast")
@@ -146,7 +154,7 @@ async def test_verbindungsabbruch_verwendet_wachsenden_abstand(
 
     monkeypatch.setattr(client_module, "sleep", wait)
 
-    async def handler(_topic: str, _payload: bytes) -> None:
+    async def handler(_topic: str, _payload: bytes, **_: object) -> None:
         return None
 
     with pytest.raises(Schleifenende):
@@ -344,7 +352,7 @@ async def test_repeated_instant_drops_name_the_likely_cause(
     assert getattr(hinweise[0], "client_id", None) == mqtt_settings.mqtt_client_id
 
 
-async def _leerer_handler(_topic: str, _payload: bytes) -> None:
+async def _leerer_handler(_topic: str, _payload: bytes, **_: object) -> None:
     return None
 
 
@@ -456,3 +464,62 @@ async def test_a_client_built_armed_also_sends_state(
 
     assert await kunde.publishing("thermoctl/availability", "online", switches=False)
     assert falscher.published == [("thermoctl/availability", "online")]
+
+
+@pytest.mark.anyio
+async def test_a_switching_message_counts_as_sent_only_once_the_broker_has_it(
+    mqtt_settings: Settings,
+) -> None:
+    client = MqttClient(mqtt_settings, _leerer_handler, switching_allowed=True)
+    fake = FalscherClient()
+    client._client = fake  # type: ignore[assignment]
+
+    await client.publishing("testbasis/Ventil/set", "{}", switches=True)
+    await client.publishing("testbasis/x", "{}", switches=False)
+
+    assert fake.delivery == [(1, client_module.SWITCH_ACK_TIMEOUT_S), (0, None)]
+
+
+async def _run_once(client: MqttClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def stop(_seconds: float) -> None:
+        raise Schleifenende
+
+    monkeypatch.setattr(client_module, "sleep", stop)
+    with pytest.raises(Schleifenende):
+        await client.run()
+
+
+@pytest.mark.anyio
+async def test_a_dead_connection_is_noticed_within_a_cycle(
+    mqtt_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _run_once(MqttClient(mqtt_settings, _leerer_handler), monkeypatch)
+    assert FalscherClient.instanzen[0].argumente["keepalive"] <= 30
+
+
+@pytest.mark.anyio
+async def test_a_refused_subscription_is_named_and_the_others_stay(
+    mqtt_settings: Settings, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(FalscherClient, "refused", frozenset({"testbasis/bridge/devices"}))
+    await _run_once(MqttClient(mqtt_settings, _leerer_handler), monkeypatch)
+
+    refused = [r for r in caplog.records if "abgelehnt" in r.getMessage()]
+    assert [r.topic for r in refused] == ["testbasis/bridge/devices"]
+    assert len(FalscherClient.instanzen[0].abonniert) > 1
+
+
+@pytest.mark.anyio
+async def test_the_handler_learns_whether_a_message_was_stored_by_the_broker(
+    mqtt_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[str, bool]] = []
+
+    async def handler(topic: str, _payload: bytes, *, retained: bool = False) -> None:
+        seen.append((topic, retained))
+
+    FalscherClient.stroeme = [
+        MessageStream([Message("a", b"", retain=True), Message("b", b"")])
+    ]
+    await _run_once(MqttClient(mqtt_settings, handler), monkeypatch)
+    assert seen == [("a", True), ("b", False)]

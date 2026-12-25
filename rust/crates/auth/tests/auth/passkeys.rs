@@ -1,6 +1,8 @@
 //! Passkeys: a real authenticator in software, its answers judged by Python's application and
 //! by Rust, and keys that move between both.
 
+use std::time::Duration;
+
 use serde_json::{Value as Json, json};
 use thermoctl_auth::Error;
 use thermoctl_auth::csrf::csrf_token;
@@ -8,6 +10,7 @@ use thermoctl_auth::login::NewSession;
 use thermoctl_auth::passkeys::{Passkeys, Registration, remove_old_challenges, remove_passkey};
 use thermoctl_auth::secret::SessionSecret;
 use thermoctl_auth::sessions::{Device, create_session, resolve_session, signed_in};
+use thermoctl_auth::throttle::{MAX_PARALLEL_ATTEMPTS, Throttle};
 use thermoctl_db::models::{PasskeyChallenge, Session, User, UserPasskey};
 
 use crate::common::{Answer, World, app_key, note, seconds_from_now, worlds};
@@ -16,6 +19,11 @@ const RP_ID: &str = "heating.example";
 
 fn passkeys() -> Passkeys {
     Passkeys::new(RP_ID, "thermoctl", None).expect("configuration")
+}
+
+/// Tests cannot wait for real seconds.
+fn no_wait() -> Throttle {
+    Throttle::with_second(Duration::ZERO)
 }
 
 fn web(world: &mut World, path: &str, cookie: Option<&SessionSecret>, body: &str) -> Answer {
@@ -121,7 +129,7 @@ fn device() -> Device {
 async fn sign_in(world: &mut World, payload: &Json, by_python: bool) -> Option<SessionSecret> {
     if !by_python {
         let session: Option<NewSession> = passkeys()
-            .sign_in(&world.db, payload, &device())
+            .sign_in(&world.db, &no_wait(), payload, &device())
             .await
             .expect("answer");
         return session.map(|session| session.secret);
@@ -750,14 +758,57 @@ async fn an_answer_sent_twice_at_once_opens_one_session() {
             let asked = options(&mut world, None, false).await;
             // A counter that never moves does not help here; the challenge has to.
             let sent = answer(&mut world, &asked, json!({"change": {"counter": 0}}));
-            let (keys, from) = (passkeys(), device());
-            let attempt = || keys.sign_in(&world.db, &sent, &from);
+            let (keys, from, throttle) = (passkeys(), device(), no_wait());
+            let attempt = || keys.sign_in(&world.db, &throttle, &sent, &from);
             let (a, b, c) = tokio::join!(attempt(), attempt(), attempt());
             let opened = [a, b, c]
                 .into_iter()
                 .filter(|result| result.as_ref().expect("an answer").is_some());
             assert_eq!(opened.count(), 1, "{:?}", world.backend);
         }
+    }
+}
+
+#[tokio::test]
+async fn failed_sign_ins_of_an_address_are_counted_until_one_succeeds() {
+    for mut world in worlds().await {
+        let person = person(&world, "a").await;
+        registered(&mut world, &person).await;
+        let (keys, from, throttle) = (passkeys(), device(), no_wait());
+        for failures in 1..=3 {
+            let refused = keys.sign_in(&world.db, &throttle, &json!({}), &from).await;
+            assert!(refused.expect("answer").is_none());
+            assert_eq!(throttle.failures("passkey:peer"), failures);
+        }
+        let asked = options(&mut world, None, false).await;
+        let sent = answer(&mut world, &asked, json!({}));
+        let mut held = Vec::new();
+        for _ in 0..MAX_PARALLEL_ATTEMPTS {
+            held.push(throttle.attempt("passkey:peer").await.expect("slot"));
+        }
+        // Not carried out, so the answer is still good afterwards.
+        let crowded = keys.sign_in(&world.db, &throttle, &sent, &from).await;
+        assert!(crowded.expect("answer").is_none());
+        drop(held);
+        let opened = keys.sign_in(&world.db, &throttle, &sent, &from).await;
+        assert!(opened.expect("answer").is_some());
+        assert_eq!(throttle.failures("passkey:peer"), 0);
+        world.end().await;
+    }
+}
+
+#[tokio::test]
+async fn a_registration_is_good_for_the_account_it_was_issued_to() {
+    for mut world in worlds().await {
+        let (one, two) = (person(&world, "a").await, person(&world, "b").await);
+        for by_python in [false, true] {
+            let asked = options(&mut world, Some(&one), by_python).await;
+            let sent = answer(&mut world, &asked, json!({}));
+            let result = register(&mut world, &two, &sent, by_python).await;
+            assert!(matches!(result, Registration::Rejected(_)), "{result:?}");
+        }
+        assert!(world.all::<UserPasskey>().await.is_empty());
+        world.end().await;
     }
 }
 

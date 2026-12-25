@@ -652,6 +652,14 @@ async fn receive(
     );
     let now = Timestamp::now();
     match route {
+        // The broker repeats a stored message on every connection. As a command it would undo
+        // whatever was set in the meantime.
+        Route::Command if message.retain => log::write(
+            Level::Warning,
+            "thermoctl.integrations.mqtt.client",
+            "stored command not carried out; send commands without the retain flag",
+            &[("topic", json!(message.topic))],
+        ),
         Route::Command => command(context, &message, now).await?,
         Route::HealthResponse => {
             if let Some(health) = &context.health {
@@ -679,6 +687,7 @@ async fn receive(
                     .filter(|_| external)
                     .map(|e| e.devices.as_slice()),
                 device_prefix: prefix.as_deref().filter(|_| external).unwrap_or(""),
+                retained: message.retain,
             };
             let mut tx = context.db.begin_for_writing().await?;
             ingest
@@ -962,6 +971,12 @@ async fn broker(context: Rc<Context>, config: ClientConfig, external: bool) {
             },
             |event| match event {
                 Event::Connected => info("thermoctl.integrations.mqtt.client", "MQTT connected"),
+                Event::Refused { topic } => log::write(
+                    Level::Error,
+                    "thermoctl.integrations.mqtt.client",
+                    "the MQTT broker refused a subscription; check its permissions",
+                    &[("topic", json!(topic))],
+                ),
                 Event::Lost { error, wait, .. } => {
                     if external {
                         context.bridge_reachable.set(None);

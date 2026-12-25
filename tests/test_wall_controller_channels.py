@@ -361,8 +361,9 @@ def test_a_mode_turned_on_the_device_becomes_the_operating_mode(session: Session
     assert zone.operating_mode.code == "off"
 
 
+@pytest.mark.parametrize("value", [99, "warm", float("nan")])
 def test_a_value_the_domain_rejects_is_logged_and_changes_nothing(
-    session: Session, caplog
+    session: Session, caplog, value: object
 ) -> None:
     """99 degrees from a wall dial are not a fault of the service.
 
@@ -390,7 +391,7 @@ def test_a_value_the_domain_rejects_is_logged_and_changes_nothing(
     before = resolved_setpoint(session, zone, MONDAY_EIGHT).temperature_c
 
     with caplog.at_level(logging.WARNING):
-        apply_read_channels(session, device, {"occupied_heating_setpoint": 99}, MONDAY_EIGHT)
+        apply_read_channels(session, device, {"occupied_heating_setpoint": value}, MONDAY_EIGHT)
 
     assert resolved_setpoint(session, zone, MONDAY_EIGHT).temperature_c == before
     assert "abgewiesen" in caplog.text.lower()
@@ -707,12 +708,18 @@ async def test_a_zone_temperature_channel_sends_the_zone_state(session: Session)
 
 
 @pytest.mark.anyio
-async def test_a_setpoint_channel_sends_the_setpoint_in_effect(session: Session) -> None:
+@pytest.mark.parametrize("armed", [True, False])
+async def test_a_setpoint_channel_sends_the_setpoint_in_effect(
+    session: Session, monkeypatch: pytest.MonkeyPatch, armed: bool
+) -> None:
     """The value a thermostat on the wall should show as its target.
 
     Deliberately the resolved setpoint, not the schedule's raw entry: an override or a
     boost changes what the plant is actually aiming for, and a display showing the
     schedule instead would contradict the plant it belongs to.
+
+    A writable setpoint may just as well drive a valve inside the same device. So it goes
+    out like every other command: only from an armed plant.
     """
     from tests.helpers import create_mode, create_settings, source
 
@@ -734,16 +741,61 @@ async def test_a_setpoint_channel_sends_the_setpoint_in_effect(session: Session)
         zone_id=zone.id,
     )
 
+    monkeypatch.setattr("thermoctl.services.publishing.switching_allowed", lambda _: armed)
     state, recorder = PublicationState(), Recorder()
     await _send_controller_channels(
         session, recorder, state, "zigbee2mqtt", datetime(2026, 8, 30, 10, 0)
     )
 
+    if not armed:
+        assert recorder.messages == []
+        return
     assert len(recorder.messages) == 1
     topic, payload, switches = recorder.messages[0]
     assert topic == "zigbee2mqtt/sollwertregler/set"
     assert json.loads(payload)["occupied_heating_setpoint"] > 0
-    assert switches is False
+    assert switches is True
+
+
+@pytest.mark.parametrize(
+    "name", ["occupied_heating_setpoint", "occupied_heating_setpoint_l1", "system_mode", "state"]
+)
+def test_a_field_that_can_move_something_needs_the_controller_role(
+    session: Session, name: str
+) -> None:
+    """Also where the device list names no capability the service knows."""
+    _kinds(session)
+    device = create_device(session, "ohne-raum")
+    _property(session, device.id, name)
+    with pytest.raises(ControllerChannelError, match="nur auf Bediengeräten"):
+        configure_channel(session, device, name, "write", "fixed", fixed_number=Decimal("20"))
+
+
+def test_the_device_card_says_that_a_setpoint_waits_for_the_armed_plant(session: Session) -> None:
+    from sqlalchemy import select
+
+    from tests.helpers import create_settings
+    from thermoctl.db.models.device import ControllerChannel
+    from thermoctl.domain.wall_controller_channels import display_state
+
+    _kinds(session)
+    settings = create_settings(session)
+    settings.control_armed = False
+    zone = create_zone(session, "anzeigezone")
+    device = create_device(session, "wandregler")
+    _assign(session, zone.id, device.id, "controller")
+    _property(session, device.id, "occupied_heating_setpoint")
+    configure_channel(
+        session, device, "occupied_heating_setpoint", "write", "fixed", fixed_number=Decimal("20")
+    )
+    channel = session.scalars(select(ControllerChannel)).one()
+    kind = session.get(ChannelKind, channel.kind_id)
+    assert kind is not None
+
+    state = display_state(session, channel, kind, MONDAY_EIGHT, None)
+
+    assert state.state == "not_sent"
+    assert "Trockenlauf" in state.text
 
 
 @pytest.mark.anyio
@@ -871,3 +923,52 @@ def test_switching_kind_clears_fields_that_no_longer_apply(session: Session) -> 
     assert channel.zone_id is None
     assert channel.kind_id is not None
     assert channel.fixed_text == "Boost"
+
+
+@pytest.mark.anyio
+async def test_a_failed_send_of_a_display_value_does_not_end_the_cycle(session: Session) -> None:
+    """A command the broker does not confirm raises; the heating still has to be switched."""
+    _kinds(session)
+    device = create_device(session, "wandregler")
+    zone = create_zone(session, "wandzone")
+    _assign(session, zone.id, device.id, "controller")
+    _property(session, device.id)
+    configure_channel(
+        session, device, "external_temperature", "write", "fixed",
+        fixed_number=Decimal("20"),
+    )
+
+    class Unconfirmed(Recorder):
+        async def publishing(
+            self, topic: str, payload: str, *, switches: bool, retained: bool = False
+        ) -> bool:
+            raise TimeoutError("no confirmation")
+
+    state = PublicationState()
+
+    assert await _send_controller_channels(
+        session, Unconfirmed(), state, "zigbee2mqtt", datetime(2026, 8, 30, 10, 0)
+    ) == 0
+    assert state.controller_values == {}
+
+
+@pytest.mark.anyio
+async def test_no_display_value_goes_to_a_device_of_an_external_zigbee(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The external one takes switching commands of the control loop only."""
+    monkeypatch.setattr("thermoctl.services.publishing.switching_allowed", lambda _: True)
+    _kinds(session)
+    zone = create_zone(session, "fremdzone")
+    device = create_device(session, "fremdregler")
+    device.is_external_zigbee = True
+    _assign(session, zone.id, device.id, "controller")
+    _property(session, device.id, "position")
+    configure_channel(session, device, "position", "write", "fixed", fixed_number=Decimal("20"))
+
+    recorder = Recorder()
+    await _send_controller_channels(
+        session, recorder, PublicationState(), "zigbee2mqtt", datetime(2026, 8, 30, 10, 0)
+    )
+
+    assert recorder.messages == []

@@ -12,6 +12,21 @@ use crate::clock::{elapsed, seconds, to_microseconds};
 use crate::sensor::FUTURE_TOLERANCE_SECONDS;
 use crate::storage::stored_float;
 
+/// Every number without a range of its own only has to fit the columns it is stored in.
+const LARGEST_NUMBER: Decimal = Decimal::new(1, 8);
+
+/// Whether `number` can be a real value of this capability (`None`: any other field). Anything
+/// else is a transmission or sensor fault: as "no value" the sensor simply ages out.
+pub fn plausible_number(capability: Option<&str>, number: Decimal) -> bool {
+    let (low, high) = match capability {
+        Some("temperature") => (Decimal::new(-60, 0), Decimal::new(125, 0)),
+        Some("battery") => (Decimal::ZERO, Decimal::new(100, 0)),
+        Some("link_quality") => (Decimal::ZERO, Decimal::new(10_000, 0)),
+        _ => return number.abs() < LARGEST_NUMBER,
+    };
+    low <= number && number <= high
+}
+
 /// The name of the device in `<base>/<name>`; `None` for every other topic.
 pub fn device_of<'a>(topic: &'a str, base: &str) -> Option<&'a str> {
     let base = base.trim_matches('/');
@@ -112,7 +127,12 @@ pub fn readings(payload: &str, received_at: Timestamp) -> Option<Readings> {
                 _ => None,
             })
         } else if is_number {
-            // The column could not hold a larger number; then the whole message is lost.
+            let plausible = raw
+                .parse()
+                .is_ok_and(|number| plausible_number(Some("temperature"), number));
+            if !plausible {
+                continue;
+            }
             Value::Temperature(Some(stored_float(raw.parse().ok()?, 3)?))
         } else {
             Value::Temperature(None)

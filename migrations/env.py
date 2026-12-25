@@ -23,9 +23,10 @@ from thermoctl.db.schema_state import (
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+# `%` starts a reference in an ini file; an address may contain it (percent-encoded password).
+config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 log = logging.getLogger("alembic.env")
 _ROLLBACK_TABLE_REVISION = "ee47c3bf319d"

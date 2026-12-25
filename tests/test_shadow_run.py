@@ -944,7 +944,7 @@ async def test_no_publishing_despite_a_heating_decision(
         mqtt_host="mqtt.example.invalid",
     )
 
-    async def leerer_handler(_topic: str, _payload: bytes) -> None:
+    async def leerer_handler(_topic: str, _payload: bytes, **_: object) -> None:
         return None
 
     client = MqttClient(settings, leerer_handler)

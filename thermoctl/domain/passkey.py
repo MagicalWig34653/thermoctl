@@ -58,6 +58,10 @@ REGISTRIERUNG = "registrierung"
 # short enough that an intercepted one is worthless by the time anyone could use it.
 CHALLENGE_GUELTIG = timedelta(minutes=2)
 
+# Open sign-in challenges kept at once; beyond that the oldest ones go. Anyone may ask for
+# one, so the table needs a bound that no household ever reaches.
+MAX_OPEN_LOGIN_CHALLENGES = 1000
+
 
 class PasskeyError(Exception):
     """The ceremony has failed. The reason belongs in the log, not out to the caller."""
@@ -78,7 +82,7 @@ def _remember_challenge(
 
 
 def _redeem_challenge(
-    session: Session, ceremony: str, client_data: dict[str, Any]
+    session: Session, ceremony: str, client_data: dict[str, Any], user_id: int | None = None
 ) -> bytes:
     """Takes the challenge out of the response, checks it, and **deletes it in every case**.
 
@@ -100,14 +104,18 @@ def _redeem_challenge(
     # then. Otherwise it could be resubmitted an arbitrary number of times.
     ceremony_of_the_row = entry.ceremony
     age = utcnow() - entry.created_at
-    session.delete(entry)
-    session.flush()
+    issued_to = entry.user_id
+    deleted = session.execute(delete(PasskeyChallenge).where(PasskeyChallenge.id == entry.id))
+    if deleted.rowcount != 1:  # type: ignore[attr-defined]  # pragma: no cover - needs two connections
+        raise PasskeyError("Unbekannte oder bereits verbrauchte Challenge.")
 
     if ceremony_of_the_row != ceremony:
         raise PasskeyError(
             f"Challenge war für '{ceremony_of_the_row}' ausgegeben, nicht für "
             f"'{ceremony}'."
         )
+    if issued_to != user_id:
+        raise PasskeyError("Challenge war für ein anderes Konto ausgegeben.")
     if age > CHALLENGE_GUELTIG:
         raise PasskeyError("Challenge ist abgelaufen.")
     return base64url_to_bytes(candidate)
@@ -171,7 +179,7 @@ def finish_registration(
 ) -> UserPasskey:
     """Verifies the authenticator's response and stores the passkey."""
     client_data = _client_data(response)
-    challenge = _redeem_challenge(session, REGISTRIERUNG, client_data)
+    challenge = _redeem_challenge(session, REGISTRIERUNG, client_data, user.id)
 
     try:
         checked = verify_registration_response(
@@ -216,6 +224,19 @@ def begin_authentication(session: Session, settings: Settings) -> dict[str, Any]
     credential).
     """
     challenge = _remember_challenge(session, LOGIN)
+    beyond = session.scalar(
+        select(PasskeyChallenge.id)
+        .where(PasskeyChallenge.ceremony == LOGIN)
+        .order_by(PasskeyChallenge.id.desc())
+        .offset(MAX_OPEN_LOGIN_CHALLENGES)
+        .limit(1)
+    )
+    if beyond is not None:
+        session.execute(
+            delete(PasskeyChallenge).where(
+                PasskeyChallenge.ceremony == LOGIN, PasskeyChallenge.id <= beyond
+            )
+        )
     options = generate_authentication_options(
         rp_id=settings.passkey_rp_id or "",
         challenge=challenge,
@@ -272,7 +293,13 @@ def verify_authentication(
 
     # The lock is evaluated AFTER the signature check -- the same ordering as in the
     # password path, so that behavior cannot reveal which accounts exist.
-    user = session.get(User, passkey.user_id)
+    # Locked and read anew: a deactivation under way finishes first and is then seen here.
+    user = session.scalar(
+        select(User)
+        .where(User.id == passkey.user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if user is None or not user.is_active:
         _log(session, passkey.user_id, "Konto gesperrt oder gelöscht")
         raise PasskeyError("Konto nicht nutzbar.")

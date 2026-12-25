@@ -150,12 +150,13 @@ async def test_the_external_transport_cannot_publish_outside_the_allowlist(
     assert not await local.publishing(f"zigbee2mqtt/{target}/set", "{}", switches=True)
     wire.publish.assert_not_awaited()
     assert await client.publishing(allowed_topic, "{}", switches=True)
-    wire.publish.assert_awaited_once_with("test/zigbee/Ventil/set", "{}", retain=False)
+    delivery = {"qos": 1, "retain": False, "timeout": 5.0}
+    wire.publish.assert_awaited_once_with("test/zigbee/Ventil/set", "{}", **delivery)
 
     assert await local.publishing(
         f"zigbee2mqtt/{LOCAL_ZIGBEE_ID_ESCAPE}{target}/set", "{}", switches=True,
     )
-    wire.publish.assert_awaited_with(f"zigbee2mqtt/{target}/set", "{}", retain=False)
+    wire.publish.assert_awaited_with(f"zigbee2mqtt/{target}/set", "{}", **delivery)
 
 
 @pytest.mark.parametrize(("field", "value"), [

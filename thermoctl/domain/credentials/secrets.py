@@ -20,7 +20,7 @@ def hash_secret(secret: str) -> str:
     With 256 bits of randomness, a slow hash adds nothing, yet it would have to be
     computed on every API request. The opposite holds for passwords — see passwords.py.
     """
-    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
+    return hashlib.sha256(secret.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def new_token() -> tuple[str, str, str]:

@@ -9,6 +9,20 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ---
 
+## Unveröffentlicht
+
+**Beim Upgrade:**
+
+- Add-on mit MariaDB: Das Datenbank-Passwort in den Add-on-Optionen gilt genau so, wie es dort steht. Wer
+  Sonderzeichen von Hand umgeschrieben hat (`%40` statt `@`), trägt das echte Passwort ein.
+- Befehle über MQTT ohne retain-Flag senden ([docs/mqtt.md](docs/mqtt.md)).
+
+### Verbessert
+
+- Pflege an Kontenverwaltung, Geräteanbindung und Schnittstellen.
+
+---
+
 ## 0.39.0 — 2026-12-25
 
 **Beim Upgrade:** Die Migration `b7e2c4a91f63` legt beim Start fünf neue Tabellen für Wasserzähler an; bestehende

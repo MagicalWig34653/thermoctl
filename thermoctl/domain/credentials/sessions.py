@@ -42,7 +42,7 @@ def create_session(
         user_id=user.id,
         token_hash=hash_secret(secret),
         expires_at=utcnow() + timedelta(seconds=lifetime_s),
-        user_agent=user_agent,
+        user_agent=user_agent[: Session_.user_agent.type.length] if user_agent else user_agent,
         ip_address=ip,
     )
     session.add(entry)
