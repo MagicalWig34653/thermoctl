@@ -38,6 +38,7 @@
   main summary,
   main [data-testid='state-cards'] > li {
     overflow-wrap: anywhere;
+    hyphens: auto;
   }
   a:focus-visible,
   button:focus-visible,
