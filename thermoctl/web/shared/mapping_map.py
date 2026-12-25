@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from thermoctl.db.models.device import ControllerChannel, Device, ZoneDevice
 from thermoctl.db.models.lookup import DeviceRole
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain.authz import visible_zones
+from thermoctl.domain.authz import hidden_device_ids, visible_zones
 from thermoctl.domain.device_assignment import (
     TEMPERATURE_SOURCE,
     ActuatorInAnotherZone,
@@ -160,7 +160,9 @@ def connect_ports(
     statt still etwas anderes zu speichern.
     """
     graph, zones = editable_graph(session, principal)
-    ports = {p.id: p for p in graph.ports()}
+    # Ein verborgenes Gerät ist hier so unbekannt wie in der Karte und in ihrer Vorprüfung.
+    hidden = hidden_device_ids(session, principal)
+    ports = {p.id: p for p in graph.ports() if p.device_id not in hidden}
     first = ports.get(from_id)
     second = ports.get(to_id)
     if first is None or second is None:

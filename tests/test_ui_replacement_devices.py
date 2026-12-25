@@ -8,7 +8,7 @@ Siehe `docs/ui-migration/SICHERHEITSTESTS.md`.
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from tests.helpers import zone_mit_fuehler
+from tests.helpers import role, zone_mit_fuehler
 from tests.test_ui_api_devices import (  # noqa: F401  (`world` ist eine Fixture)
     Als,
     World,
@@ -58,6 +58,7 @@ def test_a_connect_conflict_does_not_name_a_zone_the_viewer_cannot_see(
 ) -> None:
     valve = _valve(session, "ventil-versteckt")
     _assign(session, world.b, valve, "actuator")  # Bad: fuer den Betrachter unsichtbar
+    _assign(session, world.a, valve, "window_contact")  # das Geraet selbst sieht er
     client = _manage(client_als, world.a)
     refused = _fehler(
         _call(
@@ -71,7 +72,7 @@ def test_a_connect_conflict_does_not_name_a_zone_the_viewer_cannot_see(
     )
     assert "ist bereits Aktor einer anderen Zone" in refused["detail"]
     assert "Bad" not in refused["detail"]
-    assert _rows(session, world.a, valve) == []
+    assert [r.device_role_id for r in _rows(session, world.a, valve)] == [role(session, "window_contact").id]
 
 
 def test_disconnect_is_scoped_to_the_managed_zone_is_audited_and_refuses_unknown_lines(

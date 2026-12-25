@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.credential import ApiToken, ApiTokenPermission
+from thermoctl.db.models.device import ZoneDevice, ZoneTemperatureSource
 from thermoctl.db.models.identity import (
     AccessGroup,
     GroupPermission,
@@ -209,6 +210,27 @@ def visible_zone(
     whether a room exists.
     """
     return next((z for z in visible_zones(session, principal, code) if z.id == zone_id), None)
+
+
+def hidden_device_ids(session: Session, principal: Principal) -> set[int]:
+    """Geräte, die der Principal nicht sehen darf: solche, die nur in Zonen hängen, für die
+    er kein `device.read` hat. Mit anlagenweitem `device.read` ist nichts verborgen; ein Gerät
+    ohne jede Zone (noch nirgends zugeordnet) verrät nichts über einen fremden Raum und
+    bleibt sichtbar -- sonst ließe es sich in der Karte nie erstmals zuordnen.
+
+    Wer ein Gerät über seine Kennung annimmt, behandelt ein verborgenes wie ein unbekanntes."""
+    if has_permission(principal, "device.read"):
+        return set()
+    visible = {z.id for z in visible_zones(session, principal, "device.read")}
+    mine: set[int] = set()
+    elsewhere: set[int] = set()
+    for zone_id, device_id in session.execute(select(ZoneDevice.zone_id, ZoneDevice.device_id)):
+        (mine if zone_id in visible else elsewhere).add(device_id)
+    for zone_id, device_id in session.execute(
+        select(ZoneTemperatureSource.zone_id, ZoneTemperatureSource.device_id)
+    ):
+        (mine if zone_id in visible else elsewhere).add(device_id)
+    return elsewhere - mine
 
 
 @dataclass(frozen=True)

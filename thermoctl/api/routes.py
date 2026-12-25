@@ -69,6 +69,7 @@ from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
 from thermoctl.domain import pi_intervention, pi_view
 from thermoctl.domain.authz import (
     Forbidden,
+    hidden_device_ids,
     principal_for_token,
     require,
     require_scope,
@@ -216,18 +217,30 @@ def _mode_access(session: Session, principal: Principal) -> None:
         _permission(principal, "zone.read")
 
 
-def _checked_sensors(session: Session, device_ids: list[int] | None) -> list[Device] | None:
-    """The requested input sensors, validated before anything is written (`None` = unchanged)."""
+def _checked_sensors(
+    session: Session, principal: Principal, device_ids: list[int] | None, zone_obj: Zone | None
+) -> list[Device] | None:
+    """The requested input sensors, validated before anything is written (`None` = unchanged).
+
+    Changing them is assigning devices, so it needs `device.manage` like the web interface;
+    sending the present list back does not. The permission comes first: without it nobody
+    learns which devices exist. A device the principal may not see is an unknown one, unless
+    this zone already has it. `zone_obj` is `None` for a zone about to be created.
+    """
     if device_ids is None:
         return None
+    current = set(source_device_ids(session, zone_obj)) if zone_obj is not None else set()
+    if set(device_ids) != current:
+        _permission(principal, "device.manage", zone_obj.id if zone_obj is not None else None)
     if len(set(device_ids)) != len(device_ids):
         raise _domain_error(
             "temperature_source_device_ids", "Ein Gerät steht doppelt in der Liste."
         )
+    unknown = hidden_device_ids(session, principal) - current
     devices: list[Device] = []
     for device_id in device_ids:
         device = session.get(Device, device_id)
-        if device is None:
+        if device is None or device_id in unknown:
             raise _domain_error(
                 "temperature_source_device_ids", f"Gerät {device_id} ist nicht bekannt."
             )
@@ -302,7 +315,7 @@ def create_zone_view(
     fields = data.model_dump(
         exclude={"temperature_source_device_ids", "fault_notifications_enabled"}
     )
-    sensors = _checked_sensors(session, data.temperature_source_device_ids)
+    sensors = _checked_sensors(session, principal, data.temperature_source_device_ids, None)
     try:
         created = create_zone(session, principal, **fields)
     except ZoneNameTaken as exc:
@@ -324,7 +337,9 @@ def save_zone(
     fields = data.model_dump(
         exclude={"temperature_source_device_ids", "fault_notifications_enabled"}
     )
-    sensors = _checked_sensors(session, data.temperature_source_device_ids)
+    sensors = _checked_sensors(
+        session, principal, data.temperature_source_device_ids, zone_obj
+    )
     try:
         update_zone(session, zone_obj, principal, **fields)
     except ZoneNameTaken as exc:
