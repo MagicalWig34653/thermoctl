@@ -39,6 +39,7 @@ from thermoctl.db.engine import (
 from thermoctl.db.models.credential import SetupToken
 from thermoctl.db.models.zone import Zone
 from thermoctl.db.schema_state import SchemaMismatch, check_schema
+from thermoctl.domain import change_log
 from thermoctl.domain.administration import is_collision
 from thermoctl.domain.authz import Forbidden
 from thermoctl.domain.credentials.sessions import COOKIE_NAME
@@ -56,7 +57,6 @@ from thermoctl.domain.remote_control import (
     set_setpoint,
     set_temporary_setpoint,
 )
-from thermoctl.domain.schedule import cancel_override
 from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.zigbee_map import ZigbeeMapState, zigbee_map_state
 from thermoctl.domain.zone_settings import (
@@ -189,10 +189,10 @@ def _apply(session: Session, zone: Zone, command: Command) -> None:
     elif command.kind == "cancel_override":
         # No permission check to line up with here -- the same trust boundary as
         # every other command topic (docs/mqtt.md, "Den Broker absichern"). Silently
-        # a no-op if nothing is running: `cancel_override` already returns `None`
-        # in that case rather than raising, and a button press that finds nothing
+        # a no-op if nothing is running: `cancel_override` then changes and logs
+        # nothing rather than raising, and a button press that finds nothing
         # to cancel is not a rejected command.
-        cancel_override(session, zone)
+        change_log.cancel_override(session, change_log.Actor(None, None, "system"), zone)
     elif command.kind == "mode" and command.mode_id and command.temperature is not None:
         # Auch das Rad je Modus gehört zur Sperre: in Aus und Notbetrieb schreibt von außen
         # keine Temperatur (`adjustment_lock`).

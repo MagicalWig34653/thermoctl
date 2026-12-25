@@ -66,7 +66,7 @@ from thermoctl.db.models.measurement import DeviceHealth
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
-from thermoctl.domain import pi_intervention, pi_view
+from thermoctl.domain import change_log, pi_intervention, pi_view
 from thermoctl.domain.authz import (
     Forbidden,
     hidden_device_ids,
@@ -103,7 +103,6 @@ from thermoctl.domain.remote_control import RemoteControlError
 from thermoctl.domain.remote_control import boost as domain_boost
 from thermoctl.domain.schedule import (
     ScheduleError,
-    cancel_override,
     cancel_vacation,
     create_override,
     create_schedule_point,
@@ -895,7 +894,9 @@ def delete_override(
         require(principal, "override.cancel", zone_id)
     except Forbidden as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
-    cancel_override(session, zone_obj)
+    change_log.cancel_override(
+        session, change_log.Actor(principal.user_id, principal.token_id, "api"), zone_obj
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

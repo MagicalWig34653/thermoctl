@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-24. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Konten, Gerätezuordnung, Protokoll (Karte AC558432):** Sperren beendet Sitzungen und entfernt Passkeys und Token
+  dauerhaft; Sperren und Entsperren gehen nur innerhalb der eigenen Rechte. Geräte aus nicht sichtbaren Räumen gelten
+  beim Zuordnen als unbekannt; REST verlangt für geänderte Fühler `device.manage`. „Übersteuerung beenden“ steht auf
+  jedem Weg im Änderungsprotokoll. Der Rust-Port folgt beim Sperren und beim MQTT-Befehl.
 - **0 °C als Frostsollwert (Karte F4821F93):** wird überall mit Hinweis abgelehnt (`check_setpoint()` in
   `domain/modes.py`, Rust `crates/app/src/commands.rs`). Gespeicherte Nullen bleiben unverändert und stehen mit Hinweis
   auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`. Offen: Plus/Minus auf der Raumseite rechnet bei einer

@@ -2,6 +2,20 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-24 · Konto sperren, Gerätezuordnung, Ende einer Übersteuerung (Karte AC558432)
+
+- **Sperren beendet auch Sitzungen und entfernt Passkeys**, dauerhaft wie die Token (Eintrag vom 5.12.). Grund: Nach
+  dem Entsperren soll nur das Passwort gelten. Beim Entsperren wird beides noch einmal geräumt, weil vor dieser
+  Fassung gesperrte Konten es noch haben; Token rührt das Entsperren weiter nicht an.
+- **Sperren und Entsperren** gehen nur innerhalb der eigenen Rechte, wie Passwort und Gruppe.
+- **Ein nicht sichtbares Gerät gilt überall als unbekannt** (`hidden_device_ids` in `domain/authz.py`, eine Regel für
+  Oberfläche und REST). Geräte ohne Raum bleiben zuordenbar; `require_readable_device` wäre dafür zu streng.
+- **REST:** Fühler einer Zone zu ändern, auch beim Anlegen, verlangt zusätzlich `device.manage`. Dieselbe Liste
+  zurückzuschicken nicht, damit Name oder Reihenfolge mit `zone.manage` allein änderbar bleiben. Ein nicht sichtbarer
+  Fühler wird dort wie ein unbekannter mit 422 abgelehnt (nicht 404: das meldet hier die fehlende Zone).
+- **Übersteuerung beenden** geht auf jedem Weg über `change_log.cancel_override`. Am Wandtablett steht im Protokoll das
+  Token, keine Person; über MQTT nur die Quelle `system`.
+
 ## 2026-12-24 · Wasserzähler: Was beim Empfang über MQTT gilt (Karte A47DD70E)
 
 - **Zählerart und Einheit** kommen aus der Home-Assistant-Anmeldung des Boards (`…/total/config`). Grund: Die

@@ -104,7 +104,9 @@ Löschen mit `204`.
 reine Fühler mit Temperaturmessung, kein Thermostat). Fehlt das Feld oder ist es `null`,
 bleiben die Fühler unverändert; eine Liste ersetzt sie vollständig, `[]` löst alle. Ein
 unbekanntes, doppeltes oder ungeeignetes Gerät wird mit `422` abgelehnt, ohne dass etwas
-geschrieben wird.
+geschrieben wird; ein Gerät, das nur in Zonen ohne `device.read` für das Token hängt, gilt als unbekannt. Eine
+geänderte Liste verlangt zusätzlich `device.manage` (sonst `403`); die bisherige Liste
+unverändert mitzuschicken nicht.
 
 `fault_notifications_enabled` (Wahrheitswert) legt fest, ob die Ausfallbenachrichtigungen dieser
 Zone gelten (`true`) oder entfallen (`false`). Fehlt das Feld oder ist es `null`, bleibt der Schalter unverändert (beim Anlegen:
@@ -610,7 +612,7 @@ rückwirkend.
 
 Recht: `override.cancel`. Antwort `204`. Beendet die jüngste noch laufende Übersteuerung.
 Gab es keine, ist der Aufruf trotzdem erfolgreich — er stellt einen Zustand her, keine
-Aktion.
+Aktion. Ein tatsächliches Ende steht im Änderungsprotokoll.
 
 Übersteuerungen werden nie gelöscht, nur beendet: Sie sind die Historie, und ohne sie ist
 Wochen später nicht mehr zu klären, warum ein Raum in einer bestimmten Nacht warm war.
