@@ -192,7 +192,10 @@ async def consent_submit(
     if pending is None:
         return _error()
     if action == "deny":
-        deny(session, pending)
+        try:
+            deny(session, pending)
+        except OAuthError:
+            return _error()
         return _leave(_redirect(pending.redirect_uri, error="access_denied", state=pending.state))
     if action != "allow":
         return _page(

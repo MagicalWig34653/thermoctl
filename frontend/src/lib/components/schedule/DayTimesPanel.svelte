@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { Button } from '$lib/components/ui/button';
   import { dayName, dayTimesIntent, dayView } from '$lib/schedule/daytimes';
   import { clockValue } from '$lib/schedule/inspector';
@@ -31,6 +32,14 @@
       second = clockValue(view.fields[1].minute);
     }
   });
+
+  // B3: times that differ from the plan and are not saved yet.
+  $effect(() =>
+    (view.kind === 'empty' || view.kind === 'two') &&
+    (first !== clockValue(view.fields[0].minute) || second !== clockValue(view.fields[1].minute))
+      ? hold()
+      : undefined,
+  );
 
   function save() {
     const planned = dayTimesIntent(activeDay, first, second);

@@ -263,6 +263,8 @@ pub async fn set_active(signed_in: &mut SignedIn, user_id: i64, active: bool) ->
         if !active {
             not_self(principal, &user, "deaktivieren")?;
         }
+        let held = assigned_grants(tx, user.id).await?;
+        within_own_rights(tx, principal, &held).await?;
         admin::set_user_active(tx, &user, active, actor(principal))
             .await
             .map_err(as_refusal("last_administrator", None))?;
@@ -544,10 +546,9 @@ async fn token_selection(
         }
         let (code, zone_id) = match raw.split_once(':') {
             None => (raw.as_str(), None),
-            Some((code, zone)) => match strip(zone).parse::<i64>() {
-                Ok(zone) => (code, Some(zone)),
-                // Python's `int()` fails here, and the request with it.
-                Err(_) => return Err(Error::Internal("malformed permission")),
+            Some((code, zone)) => match zone.parse::<i64>() {
+                Ok(id) if zone.bytes().all(|b| b.is_ascii_digit()) => (code, Some(id)),
+                _ => return Ok(None),
             },
         };
         let allowed = known.get(code).is_some_and(|zone_scoped| {

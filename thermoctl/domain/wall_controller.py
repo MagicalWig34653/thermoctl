@@ -39,7 +39,7 @@ from thermoctl.db.models.zone import Zone
 from thermoctl.domain.measurement_clock import not_in_future
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.remote_control import RemoteControlError, boost, set_setpoint
-from thermoctl.domain.schedule import resolved_setpoint
+from thermoctl.domain.schedule import ScheduleError, resolved_setpoint
 from thermoctl.domain.zones import set_operating_mode
 
 log = logging.getLogger(__name__)
@@ -272,7 +272,7 @@ def execute_action(
                 extra={"geraet": device.display_name, "zone_id": zone.id, "grund": str(exc)},
             )
             continue
-        except DomainError as exc:
+        except (DomainError, ScheduleError) as exc:
             # A value the setpoint may not take. The message's readings must survive it too.
             log.info(
                 "Tastendruck mit unzulässigem Sollwert verworfen",

@@ -479,7 +479,7 @@ class Traffic:
             if rng.random() < 0.6:
                 body["action"] = rng.choice(["up", "down", "boost", "off", "auto", "hold", ""])
             if rng.random() < 0.4:
-                body["dial"] = rng.choice([19, 21.5, 22.25, 99, "20.5"])
+                body["dial"] = rng.choice([19, 21.5, 22.25, 99, "20.5", "warm"])
             if rng.random() < 0.2:
                 body["mode_wish"] = rng.choice(["auto", "off", "manual", "party"])
         return [f"{BASE}/{self.names[device_id]}", json.dumps(body)]

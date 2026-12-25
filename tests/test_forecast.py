@@ -126,7 +126,7 @@ async def test_the_urllib_transport_reaches_urlopen(
         captured["timeout"] = timeout
         return _FakeResponse()
 
-    monkeypatch.setattr(forecast_module.request, "urlopen", _fake_urlopen)
+    monkeypatch.setattr(forecast_module.http, "open_url", _fake_urlopen)
 
     result = await UrllibWeatherTransport().get("https://example.invalid/forecast")
 

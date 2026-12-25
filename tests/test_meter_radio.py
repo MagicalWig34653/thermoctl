@@ -346,7 +346,7 @@ async def test_the_client_hands_meter_messages_over_with_the_retain_flag(
     async def meter_handler(topic: str, payload: bytes, retained: bool) -> None:
         meters.append((topic, payload, retained))
 
-    async def handler(topic: str, payload: bytes) -> None:
+    async def handler(topic: str, payload: bytes, **_: object) -> None:
         others.append(topic)
         raise Schleifenende
 

@@ -5,6 +5,8 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Version 0.39.0 ist veröffentlicht (2026-12-25), Abbild für amd64 und arm64.** Keine Markierungsmigration, weil
   `b7e2c4a91f63` seit 0.38.1 dazugekommen ist. „Add-on mitziehen“ bleibt ohne das Secret `ADDON_TOKEN` rot; das
   Add-on wird von Hand nachgezogen.
+- **Pflege (Karte E94D908D):** in Python umgesetzt; die Rust-Crates `auth`, `control`, `devices` und `app` sind
+  nachgezogen, offen ist dort nur die Bestätigung der Schaltbefehle (QoS 1). CI: `cargo audit` und Lizenzliste.
 - **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
   Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
   Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.
@@ -1057,6 +1059,11 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   mobile Ansicht.
 - **Prüfstand:** keine Zahlen aus alten Läufen übernommen. Maßgeblich ist ein frischer Lauf (Ruff, mypy, Tests gegen
   SQLite und MariaDB, Alembic vorwärts/rückwärts, Docker-Bau); die Suite liest `THERMOCTL_TEST_DATABASE_URL`.
+
+## HIG-Behebung (Karte 404D31D2, 24.12.2026)
+
+200-%-Schrift, Rückfrage bei ungespeicherten Eingaben und deckende Dialoge sind behoben. Offen und erst nach
+Linos Ja: Systemnamen (B2), Gerätekarte am Handy (B4), Rohwerte als Eingabe (B5), doppelte Wege (B6).
 
 ## Offene Entscheidungen (Projektinhaber)
 

@@ -2,6 +2,23 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-25 · HIG-Nachbesserung: Rückfrage in allen Formularen, Browsertests zuerst (Karte 404D31D2)
+
+Entscheidung: (1) Auch Formulare ohne „Speichern“-Zeile (Bediengeräte, Modi, Urlaub, Abwesenheit, neue Zeit, zwei
+Zeiten, Passwort, Meross, Meldungs-Adresse, Übersicht anpassen) fragen beim Verlassen. (2) In der CI laufen die
+Browsertests vor der langen Suite und legen Bilder als Artefakt `hig-shots` ab. Grund: Abnahme f-df680c94, Befund 4
+und 5; ein roter Browsertest kommt so nach Minuten statt nach einer halben Stunde.
+
+## 2026-12-24 · HIG-Behebung: 200 % Schrift, ungespeicherte Eingaben, Dialoge deckend (Karte 404D31D2)
+
+Entscheidung: (1) Schriftgrößen in `rem`; bei 200 % Wurzelschrift darf nichts überlappen oder seitlich
+überstehen (`browser_tests/test_hig_high.py`, läuft in CI). (2) Formulare mit „Speichern“-Zeile, Gruppenrechte und
+Raum-Modi fragen beim Verlassen mit `window.confirm` (`lib/unsaved.ts`). (3) Dialoge sind deckend: Der alte
+Hintergrund verwies auf eine nicht definierte Variable und war dadurch durchsichtig; „Glow“ Stufe 6 lässt
+Dialoge jetzt ebenfalls deckend. Sichtbare Änderungen aus B2, B4, B5, B6 werden erst nach Linos Ja gebaut.
+Grund: HIG-Prüfung 17020DE0; bei normaler Schriftgröße sieht alles aus wie vorher (Ausnahme: Reiter unter
+„Personen & Rechte“ ragen nicht mehr aus der Leiste).
+
 ## 2026-12-25 · Freigabe 0.39.0 ohne Markierungsmigration
 
 0.39.0 kommt vom heutigen `main`, nachdem 0.38.1 zurückgeführt ist. Grund: Mit der Wasserzähler-Migration
@@ -21,6 +38,13 @@ Erklärt in [self-hosting.md](self-hosting.md) und in der Aufbau-Anleitung von t
 Befunde und Karten stehen in [pflege-2026-12-25.md](pflege-2026-12-25.md), nichts umgesetzt. Grund: Die Umsetzung folgt
 Karte für Karte. Ob eine gespeicherte 0 °C als Frostsollwert überall als „nicht gesetzt“ oder als 0 °C gilt (Karte A1),
 ist nicht entschieden, weil es das Heizverhalten ändert.
+
+## 2026-12-24 · Pflege: erst Python, dann Rust (Karte E94D908D)
+
+- **Reihenfolge (Lino):** Python ist im Betrieb und wird zuerst geändert, Rust zieht nach.
+- **Messwerte haben einen möglichen Bereich** (`plausible_number`), Temperatur −60 bis 125 °C. Grund: So weit reichen
+  übliche Fühler; alles andere zählt als „kein Wert“.
+- **Schaltbefehle über MQTT mit QoS 1 und 5 s Frist.** Grund: „gesendet“ soll „beim Broker angekommen“ heißen.
 
 ## 2026-12-24 · Wasserzähler: Was beim Empfang über MQTT gilt (Karte A47DD70E)
 

@@ -3,6 +3,7 @@
 // Pfadlogik steht in `paths.ts`, damit sie ohne Svelte testbar ist.
 
 import { appHref, internalTarget, relativePath, splitTarget } from './paths';
+import { hasUnsaved, mayLeave } from './unsaved';
 
 export { APP_SEGMENT, relativePath } from './paths';
 
@@ -11,18 +12,41 @@ export function createRouter(prefix: string) {
   let path = $state(splitTarget(current()).path);
   let search = $state(window.location.search);
 
+  // Position in the history, so a refused "back" can be undone (B3).
+  let position: number = window.history.state?.position ?? 0;
+  const ask = (question: string) => window.confirm(question);
+  let undoing = false;
+
   function sync(scroll = true) {
     path = splitTarget(current()).path;
     search = window.location.search;
     if (scroll) window.scrollTo(0, 0);
   }
-  window.addEventListener('popstate', () => sync());
+  window.addEventListener('popstate', () => {
+    const target: number = window.history.state?.position ?? 0;
+    if (undoing) {
+      undoing = false;
+      return;
+    }
+    if (splitTarget(current()).path !== path && target !== position && !mayLeave(ask)) {
+      undoing = true;
+      window.history.go(position - target);
+      return;
+    }
+    position = target;
+    sync();
+  });
+  // Reload, closing the tab and links that leave the app: the browser asks itself.
+  window.addEventListener('beforeunload', (event) => {
+    if (hasUnsaved()) event.preventDefault();
+  });
 
   /** `keepScroll`: nur die Auswahl in der Adresse ändern (z. B. Raumwahl), nicht nach oben springen. */
   function navigate(to: string, options: { replace?: boolean; keepScroll?: boolean } = {}) {
     const href = appHref(prefix, to);
-    if (options.replace) window.history.replaceState({}, '', href);
-    else window.history.pushState({}, '', href);
+    if (splitTarget(to).path !== path && !options.replace && !mayLeave(ask)) return;
+    if (options.replace) window.history.replaceState({ position }, '', href);
+    else window.history.pushState({ position: ++position }, '', href);
     sync(!options.keepScroll);
   }
 

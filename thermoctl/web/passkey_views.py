@@ -12,6 +12,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl.auth.csrf import CSRF_COOKIE_NAME, csrf_token
@@ -19,6 +20,7 @@ from thermoctl.auth.dependencies import csrf_protection, current_principal, get_
 from thermoctl.config import Settings, get_settings
 from thermoctl.db.base import utcnow
 from thermoctl.db.models.identity import User
+from thermoctl.domain.administration import is_collision
 from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session, session_lifetime_s
 from thermoctl.domain.passkey import (
     PasskeyError,
@@ -29,6 +31,7 @@ from thermoctl.domain.passkey import (
     verify_authentication,
 )
 from thermoctl.domain.principal import Principal
+from thermoctl.web.shared.login import TooManyAttempts, reset_failures, throttled_attempt
 from thermoctl.web.urls import cookie_path, prefixed, safe_return_to
 
 router = APIRouter(dependencies=[Depends(csrf_protection)], include_in_schema=False)
@@ -85,11 +88,24 @@ async def finish_authentication(
     requested = response.pop("return_to", None)
     return_to = safe_return_to(requested) if isinstance(requested, str) else None
 
+    # The same brake as for passwords. A passkey names no account beforehand, so the
+    # counter belongs to the address. No connection is held while waiting.
+    session.commit()
+    key = f"passkey:{request.client.host if request.client is not None else ''}"
     try:
-        user = verify_authentication(session, settings, response)
+        async with throttled_attempt(key):
+            user = verify_authentication(session, settings, response)
+            reset_failures(key)
+    except TooManyAttempts:
+        return _reject()
     except PasskeyError:
         # The reason is already in the log; it does not go out to the caller.
         session.commit()
+        return _reject()
+    except OperationalError as exc:
+        if not is_collision(exc):
+            raise
+        session.rollback()
         return _reject()
 
     user.last_login_at = utcnow()

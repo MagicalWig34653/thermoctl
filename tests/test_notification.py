@@ -172,7 +172,7 @@ def test_offener_webhook_redirect_wird_jetzt_abgelehnt() -> None:
         method="POST",
     )
 
-    with pytest.raises(HTTPError, match="Webhook-Weiterleitung abgelehnt"):
+    with pytest.raises(HTTPError, match="Weiterleitung abgelehnt"):
         notification._NoRedirectHandler().redirect_request(
             original, None, 302, "Found", {}, "http://127.0.0.1:8080/intern"
         )

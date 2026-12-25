@@ -25,6 +25,8 @@ from dataclasses import dataclass
 from typing import Protocol, cast
 from urllib import request
 
+from thermoctl.integrations import http
+
 # The manufacturer's app secret. Not a credential of this installation, and not
 # documented by the manufacturer either -- there is no official specification of this
 # protocol at all. It has been public for years regardless, recovered by reverse
@@ -247,7 +249,7 @@ class UrllibJsonTransport:
         call = request.Request(  # noqa: S310 -- address comes from the configuration
             url, data=json.dumps(body).encode(), headers=dict(headers), method="POST"
         )
-        with request.urlopen(call, timeout=20) as answer:  # noqa: S310
+        with http.open_url(call, timeout=20) as answer:
             parsed = json.loads(answer.read())
         if not isinstance(parsed, dict):
             raise MerossError("Meross-Antwort ist kein Objekt")

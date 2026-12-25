@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import * as Dialog from '$lib/components/ui/dialog';
@@ -65,6 +66,7 @@
   let confirmToken = $state(false);
   const configured = $derived(store.data?.notifications.webhook_configured ?? false);
   const canSave = $derived(url.trim() !== '' || (configured && token.trim() !== ''));
+  $effect(() => (url.trim() !== '' || token.trim() !== '' ? hold() : undefined));
   const fieldError = (name: string) =>
     recipientSaver.failure?.kind === 'validation' && recipientSaver.failure.field === name ? recipientSaver.failure.message : null;
 

@@ -840,7 +840,7 @@ async fn every_guard_answers_as_in_python() {
             (
                 "tenant",
                 Op::IssueToken("t", Some(vec!["zone.read:1@a"]), None, None),
-                "500",
+                "permission_not_held",
             ),
             (
                 "tenant",

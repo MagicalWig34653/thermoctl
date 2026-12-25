@@ -603,7 +603,7 @@
           {#each zones as z (z.id)}<option value={z.id}>{z.name}</option>{/each}
         </select>
       </label>
-      <div class="flex gap-1" role="group" aria-label="Zeitraum">
+      <div class="flex flex-wrap gap-1" role="group" aria-label="Zeitraum">
         {#each PERIODS as p (p.id)}
           <Button
             variant={period === p.id ? 'secondary' : 'outline'}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import type { Saver } from '$lib/operations/saver.svelte';
@@ -22,6 +23,7 @@
     onsave: () => void;
     onreset?: () => void;
   } = $props();
+  $effect(() => (dirty ? hold() : undefined));
 </script>
 
 <div class="pt-2">

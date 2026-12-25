@@ -12,6 +12,19 @@ pub const REMOTE_DISPLAY_SWITCH_ON: &str = "enable";
 /// Capabilities that move or regulate something.
 pub const MOVING_CAPABILITIES: [&str; 4] = ["switch", "thermostat", "setpoint", "valve_position"];
 
+/// The same by field name (also with an endpoint suffix such as `_l1`), for devices whose list
+/// names no known capability.
+const MOVING_FIELDS: [&str; 8] = [
+    "occupied_",
+    "unoccupied_",
+    "current_heating_setpoint",
+    "system_mode",
+    "operating_mode",
+    "preset",
+    "state",
+    "position",
+];
+
 /// The unit a source of this kind delivers, and what it is called; `None` for a fixed value.
 pub fn source_unit(kind: &str) -> Option<(&'static str, &'static str)> {
     match kind {
@@ -27,10 +40,22 @@ pub fn moves_something(device: &Device) -> bool {
     MOVING_CAPABILITIES.iter().any(|c| device.can(c))
 }
 
+fn is_moving_field(property_name: &str) -> bool {
+    MOVING_FIELDS.iter().any(|f| property_name.starts_with(f))
+}
+
+/// Whether a value in this field can move or regulate something, not just be shown. Such a
+/// value is sent like a command: never in the dry run.
+pub fn field_moves(device: &Device, property_name: &str) -> bool {
+    !REMOTE_DISPLAY_PROPERTIES.contains(&property_name)
+        && (is_moving_field(property_name) || moves_something(device))
+}
+
 /// A display value may go to a device that is an actuator nowhere and is a controller or
-/// moves nothing.
-pub fn may_be_written(device: &Device) -> bool {
-    device.actuator_zones.is_empty() && (device.is_controller || !moves_something(device))
+/// moves nothing (into this field, if named).
+pub fn may_be_written(device: &Device, property_name: Option<&str>) -> bool {
+    let moves = property_name.is_some_and(is_moving_field) || moves_something(device);
+    device.actuator_zones.is_empty() && (device.is_controller || !moves)
 }
 
 /// Why this field gets no value from a sensor or a room.
@@ -125,7 +150,7 @@ pub fn write_block(
     kind: &str,
     visible_zones: &[i64],
 ) -> Option<String> {
-    if !may_be_written(device) {
+    if !may_be_written(device, Some(property_name)) {
         if device.actuator_zones.is_empty() {
             return Some(NOT_SENT_NO_CONTROLLER.to_owned());
         }

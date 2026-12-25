@@ -1425,8 +1425,25 @@ def test_deactivating_a_stronger_account_does_not_unlock_its_password(client_als
     target = create_user(session, "stark-konto")
     session.add(UserAccessGroup(user_id=target.id, access_group_id=strong.id))
     session.flush()
-    assert _call(client, "PUT", f"/ui-api/access/users/{target.id}/active", {"active": False}).status_code == 200
+    target.is_active = False
+    session.flush()
     _err(_call(client, "PUT", f"/ui-api/access/users/{target.id}/password", {"password": LONG_PASSWORD}), 403, "beyond_own_rights")
+
+
+@pytest.mark.parametrize("active", [False, True])
+def test_switching_an_account_on_or_off_stays_within_the_own_rights(
+    client_als: Als, session: Session, active: bool
+) -> None:
+    client = client_als([("user.manage", None), ("zone.read", None)])
+    user_with_permissions(session, "zweiter-verwalter", [("user.manage", None)])
+    strong = _named_group(session, "stark", ["zone.read", "setting.manage"])
+    target = create_user(session, "stark-konto")
+    target.is_active = not active
+    session.add(UserAccessGroup(user_id=target.id, access_group_id=strong.id))
+    session.flush()
+    _err(_call(client, "PUT", f"/ui-api/access/users/{target.id}/active", {"active": active}), 403, "beyond_own_rights")
+    session.refresh(target)
+    assert target.is_active is not active
 
 
 def test_sole_holder_exception_cannot_be_created_by_deactivating_the_other(client_als: Als, session: Session) -> None:

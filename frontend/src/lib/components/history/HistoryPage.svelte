@@ -85,7 +85,7 @@
         </select>
       </label>
     {/if}
-    <div class="flex gap-1" role="group" aria-label="Zeitraum">
+    <div class="flex flex-wrap gap-1" role="group" aria-label="Zeitraum">
       {#each PERIODS as p (p.id)}
         <Button variant={period === p.id ? 'secondary' : 'outline'} size="sm" class="min-h-9" aria-pressed={period === p.id} onclick={() => (period = p.id)}>{p.label}</Button>
       {/each}

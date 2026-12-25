@@ -10,9 +10,10 @@
   const dot: Record<Tone, string> = { ok: 'bg-emerald-600', warn: 'bg-amber-500', neutral: 'bg-muted-foreground' };
 </script>
 
-<ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4" aria-label="Zustände der Anlage" data-testid="state-cards">
+<div class="@container">
+<ul class="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-3 p-0 @min-[24rem]:sm:grid-cols-2 @min-[48rem]:xl:grid-cols-4" aria-label="Zustände der Anlage" data-testid="state-cards">
   {#each cards as card (card.id)}
-    <li class="rounded-xl border bg-card p-4" data-testid={`state-${card.id}`}>
+    <li class="min-w-0 rounded-xl border bg-card p-4" data-testid={`state-${card.id}`}>
       <div class="flex items-center gap-1"><h3 class="m-0 text-sm text-muted-foreground">{card.title}</h3><OpsHelp term={card.help} /></div>
       <p class="mt-1 mb-2 flex items-center gap-2 text-xl font-semibold">
         <span class="size-2.5 shrink-0 rounded-full {dot[card.tone]}" aria-hidden="true"></span>
@@ -22,3 +23,4 @@
     </li>
   {/each}
 </ul>
+</div>
