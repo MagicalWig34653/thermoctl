@@ -7,7 +7,7 @@ import ssl
 import time
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, build_opener
+from urllib.request import Request
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -17,15 +17,9 @@ from thermoctl.db.base import utcnow
 from thermoctl.db.engine import session_scope
 from thermoctl.domain.fault_notice import NOTICE_KIND_TEST, FaultNotice, with_recipient
 from thermoctl.domain.setting_row import read_setting
-from thermoctl.integrations.http import NoRedirectHandler as _NoRedirectHandler
+from thermoctl.integrations import http
 
 log = logging.getLogger(__name__)
-
-
-# Built once: this opener, not `urlopen`'s default one, is what makes
-# `_send_webhook` refuse redirects. Tests replace this attribute to observe what
-# is sent without going over the network.
-_opener = build_opener(_NoRedirectHandler())
 
 
 def _send_webhook(settings: Settings, notice: FaultNotice) -> int:
@@ -51,7 +45,7 @@ def _send_webhook(settings: Settings, notice: FaultNotice) -> int:
     request = Request(  # noqa: S310 -- address is operator configuration
         settings.notify_webhook or "", data=data, headers=headers, method="POST"
     )
-    with _opener.open(request, timeout=10) as response:  # noqa: S310
+    with http.open_url(request, timeout=10) as response:
         return int(response.status)
 
 
