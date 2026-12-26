@@ -48,6 +48,7 @@ from thermoctl.domain.zones import (
     ZoneNameTaken,
     create_zone,
     delete_zone,
+    technical_name_for,
     update_zone,
     zone_dependencies,
 )
@@ -270,8 +271,12 @@ def room_form(
 def create_room(body: RoomCreateIn, principal: Prin, session: Sess) -> RoomFormOut:
     """Raum anlegen (`domain.zones.create_zone`)."""
     need(principal, "zone.manage")
-    name = _checked_name(body.name)
     display_name = _checked_display_name(body.display_name)
+    name = (
+        _checked_name(body.name)
+        if body.name.strip()
+        else technical_name_for(session, display_name, NAME_LIMIT)
+    )
     mode_id = _checked_operating_mode(session, body.operating_mode)
     sort_order = _checked_sort_order(body.sort_order)
     try:

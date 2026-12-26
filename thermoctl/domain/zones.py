@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import TypedDict
@@ -57,6 +59,21 @@ def _name_taken(session: Session, name: str, except_zone_id: int | None = None) 
     if except_zone_id is not None:
         query = query.where(Zone.id != except_zone_id)
     return session.scalar(query.limit(1)) is not None
+
+
+def technical_name_for(session: Session, display_name: str, limit: int) -> str:
+    """A free technical name derived from the display name ("Büro oben" -> "buero-oben")."""
+    text = display_name.strip().lower()
+    for letter, spelled in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        text = text.replace(letter, spelled)
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    base = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:limit].rstrip("-") or "raum"
+    candidate, number = base, 1
+    while _name_taken(session, candidate):
+        number += 1
+        suffix = f"-{number}"
+        candidate = base[: limit - len(suffix)].rstrip("-") + suffix
+    return candidate
 
 
 def create_zone(

@@ -32,7 +32,6 @@ def test_rooms_page_stays_reachable_from_the_menu_once_a_room_exists(
     admin_page.get_by_role("link", name="Räume", exact=True).click()
     expect(admin_page).to_have_url(re.compile(r"/app/uebersicht/raeume$"))
     admin_page.get_by_test_id("room-create").click()
-    admin_page.get_by_label("Technischer Name").fill("neuer-raum")
     admin_page.get_by_label("Anzeigename").fill("Neuer Raum")
     admin_page.get_by_role("dialog").get_by_role("button", name="Raum anlegen").click()
     expect(admin_page.get_by_text("Neuer Raum").first).to_be_visible()

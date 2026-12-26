@@ -59,7 +59,11 @@ FRONTEND_TESTS = (
     "test_assets", "test_spa_views", "test_static_delivery", "test_user_visible_effect_texts",
 )
 # Browser tests CI runs for a full run and for every small frontend change.
-BROWSER = ("browser_tests/test_week_plan_short_labels.py", "browser_tests/test_hig_high.py")
+BROWSER = (
+    "browser_tests/test_week_plan_short_labels.py",
+    "browser_tests/test_hig_high.py",
+    "browser_tests/test_hig_proposals.py",
+)
 BROWSER_TEST = re.compile(r"browser_tests/test_\w+\.py")
 
 

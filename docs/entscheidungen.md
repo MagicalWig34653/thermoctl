@@ -2,6 +2,16 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-26 · HIG-Vorschläge: Wörter, Einheiten, ein Weg (Karte 404D31D2)
+
+Entscheidung (Lino: „Alle vier wie vorgeschlagen bauen“): (1) „Verbindungen“ und „Verbund“ zeigen Alltagswörter; die
+Variablennamen fallen weg, Homebridge und die Instanzkennung sind eingeklappt. Beim Anlegen eines Raums leitet der
+Server den technischen Namen aus dem Anzeigenamen ab (`technical_name_for`); Bearbeiten und REST bleiben. (2) Dauern
+haben eine wählbare Einheit (gespeichert wird weiter in Sekunden), der 1/0-Wert ist ein Schalter, die Zeitzone eine
+Liste, der Standort lässt sich vom Gerät übernehmen. (3) „<Tag>: zwei Zeiten“ und die zweite Matter-Karte sind
+entfernt. Nicht gebaut: Vorschlag 2 (Gerätekarte am Handy) und die Zuordnungs-Wege aus Vorschlag 4; ihre Vorlagen
+lagen der Sitzung nicht vor, geraten wird nicht.
+
 ## 2026-12-26 · Drei Teststufen und Nachtlauf (Karte DCDF05FC)
 
 (1) `tools/test_level.py` wählt aus den geänderten Dateien `docs`, `small` oder `full`; der Job

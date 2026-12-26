@@ -33,15 +33,16 @@ export function valuesOf(room: RoomForm | null, defaultMode: string): RoomValues
     : { name: '', display_name: '', operating_mode: defaultMode, sort_order: '0' };
 }
 
-/** Das erste Problem der Eingabe oder `null`. Reihenfolge wie im Formular. */
-export function validateRoomValues(values: RoomValues, limits: FormLimits): FieldProblem | null {
+/** Das erste Problem der Eingabe oder `null`. Reihenfolge wie im Formular. Beim Anlegen gibt es
+ *  keinen technischen Namen; der Server leitet ihn aus dem Anzeigenamen ab. */
+export function validateRoomValues(values: RoomValues, limits: FormLimits, creating = false): FieldProblem | null {
   const display = values.display_name.trim();
   if (!display) return { field: 'display_name', message: 'Bitte einen Anzeigenamen eingeben.' };
   if (display.length > limits.display_name_limit) {
     return { field: 'display_name', message: `Der Anzeigename darf höchstens ${limits.display_name_limit} Zeichen haben.` };
   }
   const name = values.name.trim();
-  if (!name) return { field: 'name', message: 'Bitte einen technischen Namen eingeben.' };
+  if (!creating && !name) return { field: 'name', message: 'Bitte einen technischen Namen eingeben.' };
   if (name.length > limits.name_limit) {
     return { field: 'name', message: `Der technische Name darf höchstens ${limits.name_limit} Zeichen haben.` };
   }

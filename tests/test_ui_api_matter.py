@@ -58,14 +58,10 @@ def test_status_and_interfaces(
             assert result["fabrics"] == []
             assert result["window"] == {"open": True, "kind": "initial", "expires_at": None}
             assert result["mqtt_connected"] and not result["zones_outdated"]
+            assert result["enabled"] and result["state"] == "running" and result["port"] == 6655
+            # The list has no second Matter card, and it never carries the pairing secrets.
             response = client.get("/ui-api/interfaces")
-            entry = next(i for i in response.json()["interfaces"] if i["key"] == "matter")
-            assert entry["name"] == "Matter (Apple Home)" and entry["state"] == "running"
-            details = {detail["name"]: detail for detail in entry["details"]}
-            assert details["Port"]["value"] == "6655"
-            assert details["Eingeschaltet"]["variable"] == "THERMOCTL_MATTER_BRIDGE"
-            assert details["Port"]["variable"] == "MATTER_BRIDGE_MATTER_PORT"
-            assert details.keys() >= {"Zonen", "Gekoppelt"}
+            assert "matter" not in [item["key"] for item in response.json()["interfaces"]]
     assert all(value not in response.text + caplog.text for value in (QR, MANUAL, FORMATTED))
 
 
@@ -107,10 +103,8 @@ def test_off_reports_configured_port_and_rejects_mutations(
     monkeypatch.setenv("MATTER_BRIDGE_MATTER_PORT", "005541")
     monkeypatch.setattr(ui_api_operations, "get_settings", lambda: _env(matter_bridge="off"))
     client = client_als(ALLES)
-    response = client.get("/ui-api/interfaces")
-    matter = next(i for i in response.json()["interfaces"] if i["key"] == "matter")
-    port = next(detail for detail in matter["details"] if detail["name"] == "Port")
-    assert matter["state"] == "off" and port["value"] == "5541" and port["source"] == "Umgebung"
+    result = client.get(MATTER).json()
+    assert result["state"] == "off" and result["port"] == 5541
     _fehler(_call(client, "POST", RESET, {"confirm": True}), 409, "bridge_unreachable")
 
 

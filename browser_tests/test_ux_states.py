@@ -472,7 +472,6 @@ def _create_with_unreadable_answer(page: Page, name: str, via_button: bool = Fal
         page.goto("/app/uebersicht/raeume?neu=1")
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Anzeigename").fill(name)
-    dialog.get_by_label("Technischer Name").fill(name.lower())
     dialog.get_by_role("button", name="Raum anlegen").click()
 
 
@@ -480,7 +479,6 @@ def _create_with_unreadable_answer_here(page: Page, name: str) -> None:
     page.get_by_test_id("room-create").click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Anzeigename").fill(name)
-    dialog.get_by_label("Technischer Name").fill(name.lower())
     dialog.get_by_role("button", name="Raum anlegen").click()
 
 
