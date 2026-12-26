@@ -656,9 +656,10 @@
       "Thermostat (Ist, Soll, Aus/Heizen)"
     ],
     "thermoctl/domain/interfaces.py": [
-      "Die Matter-Bridge ist ausgeschaltet.",
       "Eingeschaltet",
-      "Eingeschaltet",
+      "Eingeschaltet, aber es gibt kein gültiges Token — damit kommt niemand hinein.",
+      "Eingeschaltet; mindestens ein Token ist ausgestellt.",
+      "eingeschaltet",
       "Eingeschaltet, aber ohne Broker-Adresse — so kommt keine Verbindung zustande.",
       "Empfängt Messwerte. Erst scharf und danach neu gestartet gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",
       "Geräteerkennung und Schaltweg sind gebaut und gegen ein echtes Konto geprüft: Anmeldung und Geräteliste über HTTP, das Schalten über MQTT. Der frühere HTTP-Pfad zum Schalten existiert nicht — die Wolke antwortet dort mit 404. Nachgemessen sind Anmeldung, Geräteliste und ein `SET Appliance.Control.ToggleX` gegen echte Geräte, bestätigt mit `SETACK` und einem hochgezählten `lmTime`. Meross-Steckdosen sind mit dem Regelkreis verdrahtet; Befehle gehen scharf und nach einem Neustart über diesen Schaltweg hinaus.",
