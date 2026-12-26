@@ -82,6 +82,10 @@ _PROBLEMS = """() => {
   for (const table of document.querySelectorAll('[data-testid=heating-table]'))
     if (table.parentElement.scrollWidth > table.parentElement.clientWidth)
       found.push('heating time cut off');
+  // A short room name must not be broken into pieces.
+  for (const cell of document.querySelectorAll('[data-testid=heating-table] tbody th[scope=row]'))
+    if (box(cell).width && box(cell).width < 2.5 * parseFloat(getComputedStyle(cell).fontSize))
+      found.push('squeezed ' + cell.textContent.trim());
   // Sticking out of the content column without a scrollbar, or cut off with an ellipsis.
   const main = q('main');
   const edge = box(main).right - parseFloat(getComputedStyle(main).paddingRight);

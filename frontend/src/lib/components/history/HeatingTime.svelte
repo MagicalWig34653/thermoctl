@@ -63,10 +63,11 @@
     {#if data.zones.length === 0}
       <p class="m-0 text-muted-foreground">Für dein Konto sind keine Räume sichtbar.</p>
     {:else}
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[min(18rem,100%)] border-collapse text-sm hyphens-auto [overflow-wrap:anywhere]" data-testid="heating-table">
+      <!-- Too narrow for three columns (large text): one value per line, labelled. -->
+      <div class="@container overflow-x-auto">
+        <table class="w-full border-collapse text-sm @max-[18rem]:block" data-testid="heating-table">
           <caption class="sr-only">Heizzeit je Raum, letzte {period} Tage, Tage in der Zeitzone {data.timezone}</caption>
-          <thead>
+          <thead class="@max-[18rem]:sr-only">
             <tr class="text-left text-muted-foreground">
               <th scope="col" class="py-2 pr-3 font-medium">Raum</th>
               <th scope="col" class="py-2 pr-3 font-medium">Gesamt</th>
@@ -74,14 +75,14 @@
             </tr>
           </thead>
           {#each data.zones as z (z.zone_id)}
-            <tbody class="border-t">
-              <tr>
-                <th scope="row" class="pt-2 pr-3 text-left font-medium">{z.zone_name}</th>
-                <td class="pt-2 pr-3 tabular-nums">{formatDuration(z.seconds_total)}</td>
-                <td class="pt-2 tabular-nums">{formatDuration(z.days.length ? z.seconds_total / z.days.length : 0)}</td>
+            <tbody class="border-t @max-[18rem]:block">
+              <tr class="@max-[18rem]:block">
+                <th scope="row" class="pt-2 pr-3 text-left font-medium @max-[18rem]:block">{z.zone_name}</th>
+                <td class="pt-2 pr-3 tabular-nums @max-[18rem]:block @max-[18rem]:before:content-['Gesamt:_']">{formatDuration(z.seconds_total)}</td>
+                <td class="pt-2 tabular-nums @max-[18rem]:block @max-[18rem]:before:content-['Ø_pro_Tag:_']">{formatDuration(z.days.length ? z.seconds_total / z.days.length : 0)}</td>
               </tr>
-              <tr>
-                <td colspan="3" class="pt-1 pb-2">
+              <tr class="@max-[18rem]:block">
+                <td colspan="3" class="pt-1 pb-2 @max-[18rem]:block">
                   <div class="flex h-8 items-end gap-px" aria-hidden="true">
                     {#each z.days as d (d.day)}
                       <span class="min-w-px flex-1 rounded-sm bg-[var(--h-heat)]" style="height:{Math.max(d.seconds > 0 ? 6 : 1, (d.seconds / peak) * 100)}%;opacity:{d.seconds > 0 ? 0.75 : 0.25}" title="{dayLabel(d.day)}: {formatDuration(d.seconds)}"></span>
