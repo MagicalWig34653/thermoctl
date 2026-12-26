@@ -62,7 +62,9 @@ def _isolate_worker() -> str:
 TEST_DATABASE_URL = _isolate_worker()
 
 # Test files that run real migrations. The MariaDB migration lock (GET_LOCK) is server-wide,
-# so under xdist they share one worker.
+# so under xdist they share one worker -- as does every file using the migrations database,
+# which keeps the order among them that they have in a serial run. These names cover the files
+# that migrate a database of their own.
 MIGRATION_LOCK_FILES = re.compile(
     r"test_(migration\w*|\w+_migration|schema_rollback|schema_state|datenpunkt|"
     r"docker_entrypoint)\.py"
@@ -561,7 +563,13 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """
     items.sort(key=lambda item: item.fspath.basename == "test_endpoint_coverage.py")
     # `--dist loadgroup`: a file stays on one worker, the migration files all on the same one.
+    migrating = {
+        item.path.name
+        for item in items
+        if "migrations_database_url" in getattr(item, "fixturenames", ())
+        or MIGRATION_LOCK_FILES.fullmatch(item.path.name)
+    }
     for item in items:
         name = item.path.name
-        group = "migration-lock" if MIGRATION_LOCK_FILES.fullmatch(name) else name
+        group = "migration-lock" if name in migrating else name
         item.add_marker(pytest.mark.xdist_group(group))

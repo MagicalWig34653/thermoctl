@@ -9,6 +9,8 @@ nur die Wartezeit, nicht die Rechenzeit. Jeder Prozess hat eine eigene Datenbank
 teilen sich einen Prozess, weil die MariaDB-Migrationssperre serverweit ist (`tests/conftest.py`).
 (2) Die Endpunktabdeckung braucht alle Aufrufe des Laufs: Die Prozesse schreiben sie nach
 `THERMOCTL_ENDPOINT_RECORD`, der Test läuft danach einmal. Kein Test entfällt.
+Im selben zweiten Schritt laufen die Gateway-Gesundheitstests (`tests/test_gateway_health.py`) einzeln, weil ihre
+Zeitfenster von wenigen Sekunden unter Parallel-Last kippen; die 100-%-Schwelle gilt für beide Schritte zusammen.
 (3) arm64 baut auf `ubuntu-24.04-arm` statt unter QEMU. Beim Push auf `main` und bei Tags entfällt `docker-build`:
 `docker.yml` baut, prüft und veröffentlicht je Architektur nach Digest und setzt die Tags erst, wenn beide grün sind.
 (4) MariaDB in `pruefen` liegt auf tmpfs; die Testdaten braucht nach dem Lauf niemand.

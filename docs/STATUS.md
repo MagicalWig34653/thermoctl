@@ -9,7 +9,7 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   MariaDB 29, pytest SQLite 18, arm64-Abbild unter QEMU 14, Rust 27.
 - **Voller Lauf beschleunigt, in GitHub noch nicht gemessen (DCDF05FC):** pytest läuft in der CI auf allen Kernen
   (`-n auto --dist loadgroup`, eine Datenbank je Prozess), die Endpunktabdeckung danach einmal über die Aufzeichnung
-  aller Prozesse; arm64 wird auf `ubuntu-24.04-arm` gebaut; beim Push baut und prüft nur noch `docker.yml` die
+  aller Prozesse (dabei auch die zeitkritischen Gateway-Gesundheitstests einzeln); arm64 wird auf `ubuntu-24.04-arm` gebaut; beim Push baut und prüft nur noch `docker.yml` die
   Abbilder; Rust und `cargo-audit` sind zwischengespeichert. `docker.yml` (Push je Architektur, Tags erst danach)
   läuft erst nach dem Merge auf `main` zum ersten Mal.
 - **Version 0.39.0 ist veröffentlicht (2026-12-25), Abbild für amd64 und arm64.** Keine Markierungsmigration, weil
