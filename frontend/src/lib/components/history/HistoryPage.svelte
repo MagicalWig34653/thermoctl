@@ -72,10 +72,10 @@
 {:else}
   <div class="mb-4 flex flex-wrap items-center gap-3">
     {#if zones.length > 1}
-      <label class="flex items-center gap-2 text-sm">
+      <label class="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm">
         <span class="text-muted-foreground">Raum</span>
         <select
-          class="h-9 max-w-[14rem] rounded-lg border bg-background px-2 text-sm"
+          class="h-9 min-w-0 max-w-[14rem] rounded-lg border bg-background px-2 text-sm"
           data-testid="history-room"
           value={zoneId ?? ALL_ZONES}
           onchange={(e) => chooseZone((e.currentTarget as HTMLSelectElement).value)}

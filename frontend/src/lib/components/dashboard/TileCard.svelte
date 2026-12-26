@@ -16,7 +16,7 @@
   <div class="flex items-start justify-between gap-3">
     <div class="min-w-0">
       <h3 id={`${uid}-t`} class="m-0 text-base leading-snug hyphens-auto [overflow-wrap:anywhere]" {title}>{title}</h3>
-      {#if subtitle}<p class="m-0 truncate text-xs text-muted-foreground">{subtitle}</p>{/if}
+      {#if subtitle}<p class="m-0 hyphens-auto [overflow-wrap:anywhere] text-xs text-muted-foreground">{subtitle}</p>{/if}
     </div>
     {#if Icon}<Icon size={18} aria-hidden="true" class="mt-0.5 shrink-0 text-muted-foreground" />{/if}
   </div>

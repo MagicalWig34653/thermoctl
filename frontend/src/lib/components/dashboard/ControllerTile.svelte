@@ -22,7 +22,7 @@
         <li>
           <a class="grid gap-1 rounded-lg px-2 py-1.5 hover:bg-muted" href={appHref(prefix, row.path)} data-testid={`controller-row-${row.id}`}>
             <span class="flex items-baseline justify-between gap-3 text-sm">
-              <strong class="min-w-0 truncate font-medium">{row.name}</strong>
+              <strong class="min-w-0 [overflow-wrap:anywhere] font-medium">{row.name}</strong>
               <span class="shrink-0 tabular-nums">{row.text}</span>
             </span>
             <PiBar percent={row.percent} />

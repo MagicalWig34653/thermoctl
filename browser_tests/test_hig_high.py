@@ -79,6 +79,25 @@ _PROBLEMS = """() => {
     if (e.textContent.trim().length > 3 && box(e).width > 0 && box(e).width < 2.5 * size)
       found.push('squeezed ' + e.textContent.trim().slice(0, 20));
   }
+  for (const table of document.querySelectorAll('[data-testid=heating-table]'))
+    if (table.parentElement.scrollWidth > table.parentElement.clientWidth)
+      found.push('heating time cut off');
+  // Sticking out of the content column without a scrollbar, or cut off with an ellipsis.
+  const main = q('main');
+  const edge = box(main).right - parseFloat(getComputedStyle(main).paddingRight);
+  const clipped = (e) => {
+    for (let p = e.parentElement; p && p !== main; p = p.parentElement)
+      if (getComputedStyle(p).overflowX !== 'visible') return true;
+    return false;
+  };
+  for (const e of main.querySelectorAll('*')) {
+    const style = getComputedStyle(e);
+    if (!box(e).width || style.position === 'absolute' || style.position === 'fixed') continue;
+    const label = e.tagName + ' ' + e.textContent.trim().slice(0, 30);
+    if (box(e).right > edge + 1 && !clipped(e)) found.push('sticks out of the column ' + label);
+    if (style.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth)
+      found.push('truncated ' + label);
+  }
   return found;
 }"""
 
@@ -261,6 +280,27 @@ def test_unsaved_controller_choice_asks_first(signed_in: Page) -> None:
     _settle(signed_in)
     _change_controller_use(signed_in)
     assert _leaving_asks(signed_in)
+
+
+def test_unsaved_key_assignment_asks_first(signed_in: Page) -> None:
+    signed_in.goto("/app/geraete/bediengeraete")
+    _settle(signed_in)
+    binding = signed_in.get_by_test_id("binding").first
+    step = binding.get_by_label("Schrittweite (K)")
+    command = binding.get_by_label("Aktion")
+    stored = command.input_value()
+    command.select_option("")
+    assert _leaving_asks(signed_in)
+    command.select_option(stored)
+    assert not _leaving_asks(signed_in)
+    # "Leaving" without a question really left, so open the page again.
+    signed_in.goto("/app/geraete/bediengeraete")
+    _settle(signed_in)
+    step.fill("1")
+    assert _leaving_asks(signed_in)
+    binding.get_by_role("button", name="Übernehmen").click()
+    expect(binding).to_contain_text("Tastenbelegung übernommen.")
+    assert not _leaving_asks(signed_in)
 
 
 @pytest.mark.skipif(not os.environ.get("HIG_SHOTS"), reason="set HIG_SHOTS to a directory")

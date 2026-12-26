@@ -1064,7 +1064,8 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 ## HIG-Behebung (Karte 404D31D2, 24.12.2026)
 
-200-%-Schrift, Rückfrage bei ungespeicherten Eingaben und deckende Dialoge sind behoben. Offen und erst nach
+200-%-Schrift (auch Übersichtskacheln und Raumfeld im Verlauf am Handy), Rückfrage bei ungespeicherten Eingaben
+(auch Tastenbelegung) und deckende Dialoge sind behoben. Offen und erst nach
 Linos Ja: Systemnamen (B2), Gerätekarte am Handy (B4), Rohwerte als Eingabe (B5), doppelte Wege (B6).
 
 ## Offene Entscheidungen (Projektinhaber)

@@ -29,7 +29,7 @@
   aria-label={`${heading ?? room.name}, Details öffnen`}
 >
   <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
-    <h3 class="max-w-full min-w-0 truncate text-base" title={heading ?? room.name}>{heading ?? room.name}</h3>
+    <h3 class="max-w-full min-w-0 hyphens-auto text-base [overflow-wrap:anywhere]" title={heading ?? room.name}>{heading ?? room.name}</h3>
     <Badge variant={status.attention ? 'destructive' : status.kind === 'heating' ? 'default' : 'secondary'} class="h-auto min-h-6 max-w-full shrink justify-start gap-1 text-left whitespace-normal">
       {#if status.kind === 'heating'}<Flame aria-hidden="true" />{:else if status.kind === 'window'}<Wind aria-hidden="true" />{:else if status.attention}<TriangleAlert aria-hidden="true" />{/if}
       {status.label}
