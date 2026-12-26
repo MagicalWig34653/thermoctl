@@ -75,20 +75,20 @@ jobs:
   # derselbe Bau nicht zweimal ausgeführt. Die Architekturen sind es nicht: Das Abbild
   # enthält die Node-Laufzeit und die Matter-Bridge (docker/Dockerfile), und die
   # kopierte node-Binärdatei muss auf jeder ausgelieferten Architektur laufen. Deshalb
-  # wird je Architektur gebaut (arm64 per QEMU, wie in docker.yml), nicht veröffentlicht,
+  # wird je Architektur auf einem Läufer dieser Architektur gebaut, nicht veröffentlicht,
   # und `docker/abbild-smoke.sh` ausgeführt: node, Abhängigkeiten der Bridge,
   # Konfigurationsfehler ohne Konfiguration, ganzer Container mit Bridge an.
+  # A push (main, tags) does the same build and smoke in `image` (docker.yml), not twice.
   docker-build:
     needs: level
-    if: needs.level.outputs.level != 'docs'
-    runs-on: ubuntu-latest
+    if: needs.level.outputs.level != 'docs' && github.event_name != 'push'
+    runs-on: ${{ matrix.plattform == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
         plattform: ${{ fromJSON(needs.level.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
@@ -148,6 +148,7 @@ jobs:
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=20
+          --tmpfs=/var/lib/mysql
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -205,10 +206,21 @@ jobs:
       # Testdatei daran. Der Wert liegt knapp unter dem erreichten Stand: hoch genug,
       # dass ungetesteter Code auffällt, niedrig genug, dass er nicht grundlos blockt.
       # Der eigene Matter-Job prüft die virtuelle Matter-Fabric einmal gegen SQLite.
+      # All cores, one database per worker (tests/conftest.py). Endpoint coverage needs the
+      # calls of the whole run: the workers record them and the test runs once afterwards.
       - if: needs.level.outputs.level == 'full'
         run: >-
-          pytest -v --ignore=tests/test_matter_bridge_integration.py
+          pytest -v -n auto --dist loadgroup --ignore=tests/test_matter_bridge_integration.py
           --ignore=tests/test_vorgaenger_abbild.py --cov-fail-under=100
+          --deselect tests/test_endpoint_coverage.py::test_every_endpoint_is_called_in_some_test
+        env:
+          THERMOCTL_ENDPOINT_RECORD: ${{ runner.temp }}/endpoints
+      - if: needs.level.outputs.level == 'full'
+        run: >-
+          pytest -v --no-cov
+          tests/test_endpoint_coverage.py::test_every_endpoint_is_called_in_some_test
+        env:
+          THERMOCTL_ENDPOINT_RECORD: ${{ runner.temp }}/endpoints
       # Small change: only the area's tests, without the coverage threshold of the whole suite.
       - if: needs.level.outputs.level == 'small'
         run: pytest -v --no-cov $TESTS

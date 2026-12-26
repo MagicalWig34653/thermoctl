@@ -119,7 +119,10 @@ def expected(level: str, event: str, ref: str) -> list[str]:
     """Jobs that have to succeed."""
     if level == "docs":
         return ["level", "docs"]
-    jobs = ["level", "docs", "frontend", "pruefen", "docker-build"]
+    jobs = ["level", "docs", "frontend", "pruefen"]
+    # On a push docker.yml (`image`) builds and smokes both architectures before publishing.
+    if event != "push":
+        jobs.append("docker-build")
     if level == "full":
         jobs += ["vorgaenger", "contracts", "matter-bridge", "rust"]
     if event == "push" and (ref == "refs/heads/main" or ref.startswith("refs/tags/v")):
