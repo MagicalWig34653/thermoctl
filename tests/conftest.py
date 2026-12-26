@@ -49,7 +49,8 @@ def _isolate_worker() -> str:
     os.environ["THERMOCTL_TEST_DATABASE_URL"] = url
     target = make_url(url)
     if target.get_backend_name() != "sqlite":
-        server = create_engine(target.set(database=None))
+        # `URL.set` ignores None, so the database is dropped from the tuple instead.
+        server = create_engine(target._replace(database=None))
         try:
             with server.begin() as connection:
                 connection.execute(text(f"CREATE DATABASE IF NOT EXISTS `{target.database}`"))

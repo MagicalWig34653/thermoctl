@@ -35,6 +35,11 @@ def empty_installation(engine: Engine, settings: Settings,
         assert http_session.scalar(select(User.id).limit(1)) is None, (
             "This test assumes an installation with no users."
         )
+        # An unused token another test committed before would suppress the first log line;
+        # which tests ran before depends on how the workers were fed.
+        for marker in http_session.scalars(select(SetupToken)):
+            http_session.delete(marker)
+        http_session.commit()
     yield engine
     with Session(engine) as http_session:
         for marker in http_session.scalars(select(SetupToken)):
