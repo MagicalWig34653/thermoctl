@@ -233,6 +233,7 @@ def test_a_collision_on_the_overviews_answers_409_and_creates_nothing(
     )
     assert ui.status_code == 409, ui.text
     assert "erneut versuchen" in ui.json()["detail"]
+    assert "--" not in ui.json()["detail"]  # shown to the user as it is
     rest = client.post(
         "/api/v1/zones",
         headers={"Authorization": f"Bearer {secret}"},

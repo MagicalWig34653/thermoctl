@@ -111,8 +111,8 @@ def create_zone(
             raise
         session.rollback()
         raise ConcurrentChange(
-            "Gleichzeitig wurde etwas geändert. Der Raum wurde nicht angelegt -- "
-            "bitte erneut versuchen."
+            "Gleichzeitig wurde etwas geändert. Der Raum wurde nicht angelegt. "
+            "Bitte erneut versuchen."
         ) from exc
     return zone
 
