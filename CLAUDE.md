@@ -163,7 +163,9 @@ und den Haken im Implementierungsplan. Keine Sammelcommits über mehrere Aufgabe
 
 **Die CI muss grün sein**, bevor etwas nach `main` geht: Ruff, Typprüfung, Tests gegen SQLite
 **und** MariaDB, Alembic vorwärts und rückwärts, Docker-Image-Build, Testabdeckung über der
-Mindestschwelle.
+Mindestschwelle. Seit 2026-12-26 läuft das in drei Stufen (`tools/test_level.py`, `docs/entscheidungen.md`):
+Doku nur kurzer Check, eine Änderung aus der dortigen Liste harmloser Bereiche nur deren Tests, alles andere
+voll (auch nachts und vor jeder Freigabe). Maßgeblich ist der Check `test-scope (docs|small|full)`.
 
 **Zu jeder Freigabe gehört das Add-on-Repository.** `thermoctl` wird an zwei Orten
 ausgeliefert: als eigener Container und als Home-Assistant-Add-on. Das Add-on liegt in
@@ -181,12 +183,12 @@ Ein Release ist deshalb erst abgeschlossen, wenn **beide** Repositories stehen:
    den Expand/Contract nicht deckt. `docker.yml` hält einen solchen Tag vor dem Bau an
    (`tools/freigabe_pruefung.py`). Dann `main` gemergt, `v*`-Tag gesetzt und gepusht,
    GitHub-Release erstellt, CI grün
-   (der Tag löst `docker.yml` aus, das das Abbild samt `latest` nach ghcr.io schiebt —
+   (der Tag löst in der CI den vollen Lauf und danach `docker.yml` aus, das das Abbild samt `latest` nach ghcr.io schiebt —
    das Add-on kann erst danach darauf zeigen); danach `ROLLBACK_BASE_REVISION` in
    `thermoctl/db/schema_state.py` auf den Alembic-Head des neuen Tags setzen, sonst wird
    der CI-Job `vorgaenger` beim nächsten Commit rot (`docs/STATUS.md`, Rückfall);
    Das Nachziehen im Add-on-Repository beginnt automatisch (`.github/workflows/addon.yml`,
-   Pull-Request nach erfolgreichem `Docker`-Lauf); der Mensch ersetzt darin „PRÜFEN“ und merged.
+   Pull-Request nach erfolgreichem `CI`-Lauf des Tags); der Mensch ersetzt darin „PRÜFEN“ und merged.
    Die Freigabe ist erst fertig, wenn das Add-on dieselbe Version hat; ohne `ADDON_TOKEN` ist der Lauf rot.
 2. dort: `version` in `thermoctl/config.yaml` auf dieselbe Nummer, ein Abschnitt im
    Add-on-`CHANGELOG.md` (was in der Anwendung neu ist, **und** was ein Betreiber beim
@@ -194,7 +196,7 @@ Ein Release ist deshalb erst abgeschlossen, wenn **beide** Repositories stehen:
    ist, und `python3 pruefe-konfiguration.py` ohne Beanstandung.
 
 Die Reihenfolge ist nicht beliebig: Die Versionsnummer im Add-on muss zu einem Abbild
-passen, das es wirklich schon gibt. Zeigt sie auf einen Tag, den `docker.yml` noch nicht
+passen, das es wirklich schon gibt. Zeigt sie auf einen Tag, den die CI noch nicht
 gebaut hat, scheitert die Installation beim Betreiber, nicht bei uns.
 
 **Zu jedem Endpunkt und jeder Funktion gehört ein Test.** Ein Test, der nur bestätigt, was

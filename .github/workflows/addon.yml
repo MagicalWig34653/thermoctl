@@ -5,7 +5,7 @@ name: Add-on mitziehen
 # neue Version zieht und einen CHANGELOG-Abschnitt anlegt. Er mergt nichts: Was ein Betreiber
 # beim Upgrade wissen muss, schreibt ein Mensch in den Pull-Request.
 #
-# Reihenfolge: Der Lauf startet erst, wenn „Docker“ für den Tag erfolgreich fertig ist (das
+# Reihenfolge: Der Lauf startet erst, wenn „CI“ (Tests und Abbild) für den Tag erfolgreich fertig ist (das
 # Abbild samt Tag liegt dann auf ghcr.io), und prüft das zusätzlich selbst, bevor er etwas
 # anfasst. Ein Add-on, das auf einen noch nicht gebauten Tag zeigt, scheitert beim Betreiber.
 #
@@ -16,8 +16,9 @@ name: Add-on mitziehen
 # wenn das Add-on dieselbe Version hat.
 on:
   workflow_run:
-    workflows: [Docker]
+    workflows: [CI]
     types: [completed]
+    branches: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -42,7 +43,7 @@ jobs:
   nachziehen:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Nur nach einem erfolgreichen Docker-Lauf eines Tags v*; Push auf main zählt nicht.
+    # Nur nach einem erfolgreichen CI-Lauf eines Tags v*; Push auf main zählt nicht.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&

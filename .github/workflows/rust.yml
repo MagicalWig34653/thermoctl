@@ -1,29 +1,8 @@
 name: Rust
+# Called by ci.yml for every full run (rust/**, contracts/** and the mirrored Python code are full).
 on:
-  push:
-    branches: [main]
-    # The thermoctl/ and tools/ paths: the Python code the Rust crates mirror.
-    paths:
-      - "rust/**"
-      - "contracts/**"
-      - "thermoctl/**"
-      - "migrations/**"
-      - "tools/contracts/**"
-      - ".github/workflows/rust.yml"
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - "rust/**"
-      - "contracts/**"
-      - "thermoctl/**"
-      - "migrations/**"
-      - "tools/contracts/**"
-      - ".github/workflows/rust.yml"
+  workflow_call:
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
