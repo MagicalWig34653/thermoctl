@@ -5,6 +5,7 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **CI in drei Stufen (Karte DCDF05FC):** `ci.yml` läuft je nach Änderung als `docs`, `small` oder `full`
   (`tools/test_level.py`); Ergebnis ist `test-scope (…)`, Label `full-tests` erzwingt voll. Abbild erst nach grünen
   Tests (`docker.yml` und `rust.yml` werden von `ci.yml` aufgerufen), Nachtlauf `nightly.yml`.
+  Erster voller Lauf (PR #189, Lauf 51924543326): rund 50 Minuten, der längste Teil ist `pruefen` gegen MariaDB.
 - **Version 0.39.0 ist veröffentlicht (2026-12-25), Abbild für amd64 und arm64.** Keine Markierungsmigration, weil
   `b7e2c4a91f63` seit 0.38.1 dazugekommen ist. „Add-on mitziehen“ bleibt ohne das Secret `ADDON_TOKEN` rot; das
   Add-on wird von Hand nachgezogen.
