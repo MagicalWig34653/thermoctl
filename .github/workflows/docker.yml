@@ -1,12 +1,17 @@
 name: Docker
+# Called by ci.yml after the tests of a push to main or a `v*` tag are green.
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
+  workflow_call:
+    inputs:
+      level:
+        description: "Test level of the run that calls (small or full)"
+        type: string
+        required: true
 
-# Ein neuerer Push auf main ersetzt den laufenden Bau; Tags sind eigene Refs.
+# Ein neuerer Push auf main ersetzt den laufenden Bau; Tags sind eigene Refs. A literal prefix:
+# `github.workflow` is the caller's name here and would collide with its group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: docker-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -57,7 +62,7 @@ jobs:
             # main. Wer das Image betreibt, zöge sonst mit jedem Zwischenstand einen
             # unfertigen Stand -- und bei einer selbst gehosteten Heizungssteuerung ist
             # das Image der Rückfallpunkt, wenn ein Update schiefgeht.
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && inputs.level == 'full' }}
           # Schaltet nur die automatische latest-Vergabe ab; die Zeile darüber setzt sie
           # gezielt.
           flavor: latest=false

@@ -1,5 +1,5 @@
-"""CI-Lärm (Karte 94D12E76): Jeder Workflow bricht überholte Läufe ab, Entwurfs-PRs
-bekommen keine volle CI, und es gibt keine Zeitpläne und keine macOS-Runner."""
+"""CI noise (card 94D12E76): every workflow cancels superseded runs, draft PRs get no CI, the only
+schedule is the nightly full run (three test levels, DCDF05FC) and there are no macOS runners."""
 
 import os
 import subprocess
@@ -10,10 +10,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
-PR_WORKFLOWS = ("ci.yml", "rust.yml")
+PR_WORKFLOWS = ("ci.yml",)
 # PR_WORKFLOWS: eine Gruppe je PR, außerhalb eines PR je Lauf (main-Commits behalten ihr Ergebnis).
 GRUPPE_PR = "${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}"
-# docker.yml läuft nur auf main und Tags: ein neuerer main-Bau ersetzt den älteren.
+# nightly.yml: one run at a time. docker.yml is called by ci.yml and needs its own prefix.
 GRUPPE_REF = "${{ github.workflow }}-${{ github.ref }}"
 
 
@@ -27,6 +27,10 @@ def _laden(pfad: Path) -> dict:
 @pytest.mark.parametrize("pfad", WORKFLOWS, ids=lambda p: p.name)
 def test_workflow_hat_concurrency(pfad: Path) -> None:
     daten = _laden(pfad)
+    if pfad.name == "rust.yml":
+        # Called by ci.yml, whose group covers it; its own group would equal the caller's.
+        assert "concurrency" not in daten and "pull_request" not in daten["on"]
+        return
     concurrency = daten.get("concurrency")
     assert isinstance(concurrency, dict), f"{pfad.name}: concurrency fehlt"
     if pfad.name == "pages.yml":
@@ -40,6 +44,10 @@ def test_workflow_hat_concurrency(pfad: Path) -> None:
         assert concurrency["cancel-in-progress"] is False
         assert "head_branch" in concurrency["group"] and "inputs.tag" in concurrency["group"]
         return
+    if pfad.name == "docker.yml":
+        assert concurrency["group"] == "docker-${{ github.ref }}"
+        assert concurrency["cancel-in-progress"] is True
+        return
     assert concurrency["group"] == (GRUPPE_PR if pfad.name in PR_WORKFLOWS else GRUPPE_REF)
     assert concurrency["cancel-in-progress"] is True
 
@@ -47,7 +55,7 @@ def test_workflow_hat_concurrency(pfad: Path) -> None:
 @pytest.mark.parametrize("pfad", WORKFLOWS, ids=lambda p: p.name)
 def test_kein_zeitplan_und_kein_macos(pfad: Path) -> None:
     daten = _laden(pfad)
-    assert "schedule" not in daten["on"]
+    assert ("schedule" in daten["on"]) == (pfad.name == "nightly.yml")
     for name, job in daten["jobs"].items():
         assert "macos" not in str(job.get("runs-on", "")), f"{pfad.name}:{name}"
 
@@ -62,8 +70,13 @@ def test_ci_laeuft_nicht_doppelt_und_nicht_fuer_entwuerfe(name: str) -> None:
     # Push nur auf main; Zweige laufen über ihren Pull Request, nicht zweimal.
     assert daten["on"]["push"]["branches"] == ["main"]
     assert "ready_for_review" in daten["on"]["pull_request"]["types"]
+    # Every job hangs on `level`, which drafts skip; the gate runs always() and excludes drafts.
+    draft = "github.event.pull_request.draft != true"
+    assert daten["jobs"]["level"]["if"] == draft
+    assert daten["jobs"]["gate"]["if"] == f"always() && {draft}"
     for job_name, job in daten["jobs"].items():
-        assert job.get("if") == "github.event.pull_request.draft != true", job_name
+        if job_name not in ("level", "gate"):
+            assert "level" in str(job["needs"]), job_name
 
 
 # A release whose build was stopped has a tag but no image; nobody can be running it.

@@ -1,7 +1,10 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **CI in drei Stufen (Karte DCDF05FC):** `ci.yml` läuft je nach Änderung als `docs`, `small` oder `full`
+  (`tools/test_level.py`); Ergebnis ist `test-scope (…)`, Label `full-tests` erzwingt voll. Abbild erst nach grünen
+  Tests (`docker.yml` und `rust.yml` werden von `ci.yml` aufgerufen), Nachtlauf `nightly.yml`.
 - **Version 0.39.0 ist veröffentlicht (2026-12-25), Abbild für amd64 und arm64.** Keine Markierungsmigration, weil
   `b7e2c4a91f63` seit 0.38.1 dazugekommen ist. „Add-on mitziehen“ bleibt ohne das Secret `ADDON_TOKEN` rot; das
   Add-on wird von Hand nachgezogen.
@@ -498,10 +501,10 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `window_open` und `emergency.stage_label` (nur ergänzt). Die Raumkarte der Hauptoberfläche
   sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte 7F06CDBB). Test: `tests/test_kiosk_api.py`,
   `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
-- **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main`, sonst über den Pull Request;
+- **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main` und Freigabe-Tags, sonst über den Pull Request;
   Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).
-  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), `docker.yml` einen
-  überholten main-Bau; `pages.yml` behält seine Warteschlange ohne Abbruch. Keine Zeitpläne, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
+  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), der Abbildbau (`docker.yml`) einen
+  überholten main-Bau; `pages.yml` behält seine Warteschlange ohne Abbruch. Einziger Zeitplan ist der Nachtlauf, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
 - **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
   antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
   Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.

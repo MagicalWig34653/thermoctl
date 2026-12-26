@@ -1,12 +1,16 @@
 name: CI
+# Three test levels (docs/entscheidungen.md): tools/test_level.py picks docs, small or
+# full from the changed files; the job `test-scope (<level>)` is the single verdict. Label `full-tests`
+# forces full; tags, manual and nightly runs are always full.
 on:
-  # Push nur auf main: Zweige laufen über ihren Pull Request statt doppelt (CI-Lärm,
+  # Push nur auf main und Freigabe-Tags: Zweige laufen über ihren Pull Request statt doppelt (CI-Lärm,
   # Karte 94D12E76). Entwurfs-PRs bekommen keine CI; „Ready for review“ stößt sie an.
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  # Ein Zweig ohne Pull Request lässt sich bei Bedarf von Hand prüfen.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  # Ein Zweig ohne Pull Request lässt sich bei Bedarf von Hand prüfen; so startet auch der Nachtlauf.
   workflow_dispatch:
 
 # Eine Gruppe je Pull Request: Ein neuer Commit bricht den überholten Lauf ab. Außerhalb
@@ -21,6 +25,52 @@ permissions:
   contents: read
 
 jobs:
+  level:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      level: ${{ steps.select.outputs.level }}
+      databases: ${{ steps.select.outputs.databases }}
+      platforms: ${{ steps.select.outputs.platforms }}
+      tests: ${{ steps.select.outputs.tests }}
+      browser: ${{ steps.select.outputs.browser }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Test the selection
+        run: |
+          pip install pytest pyyaml
+          python -m pytest -c /dev/null --rootdir=. --noconftest -q -p no:cacheprovider \
+            tests/test_test_level.py -k "not tracked_docs"
+      - name: Select the test level
+        id: select
+        run: python tools/test_level.py select
+
+  # Short check for every level: links, credentials and the tests that read the docs.
+  docs:
+    needs: level
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: python tools/test_level.py docs
+      # A small or full run reads the docs in `pruefen` anyway.
+      - if: needs.level.outputs.level == 'docs'
+        run: |
+          pip install -e ".[dev]"
+          pytest --no-cov tests/test_docs_current.py tests/test_keine_toten_pfade.py \
+            tests/test_konzept_esp32_bilder.py
+
   # Das Image ist für beide Datenbanken identisch; außerhalb der Matrix wird
   # derselbe Bau nicht zweimal ausgeführt. Die Architekturen sind es nicht: Das Abbild
   # enthält die Node-Laufzeit und die Matter-Bridge (docker/Dockerfile), und die
@@ -29,12 +79,13 @@ jobs:
   # und `docker/abbild-smoke.sh` ausgeführt: node, Abhängigkeiten der Bridge,
   # Konfigurationsfehler ohne Konfiguration, ganzer Container mit Bridge an.
   docker-build:
-    if: github.event.pull_request.draft != true
+    needs: level
+    if: needs.level.outputs.level != 'docs'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        plattform: [linux/amd64, linux/arm64]
+        plattform: ${{ fromJSON(needs.level.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
@@ -53,7 +104,8 @@ jobs:
   # Python-Job hängt davon ab. Das Docker-Image baut die Oberfläche selbst
   # (eigene Node-Stufe in docker/Dockerfile); docker.yml braucht daher nichts Zusätzliches.
   frontend:
-    if: github.event.pull_request.draft != true
+    needs: level
+    if: needs.level.outputs.level != 'docs'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -79,13 +131,13 @@ jobs:
           retention-days: 1
 
   pruefen:
-    if: github.event.pull_request.draft != true
-    needs: frontend
+    needs: [level, frontend]
+    if: needs.level.outputs.level != 'docs'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        datenbank: [sqlite, mariadb]
+        datenbank: ${{ fromJSON(needs.level.outputs.databases) }}
     services:
       mariadb:
         image: mariadb:11
@@ -130,12 +182,13 @@ jobs:
       # Browser tests for week-plan labels (U9) and the high HIG findings, SQLite only; the
       # other browser_tests still run locally. Runs before the long suite to fail fast.
       - name: Browsertests Beschriftung und HIG
-        if: matrix.datenbank == 'sqlite'
+        if: matrix.datenbank == 'sqlite' && needs.level.outputs.browser != ''
         run: |
           pip install -e ".[browser-tests]"
           playwright install --with-deps chromium
-          pytest -c browser_tests/pytest.ini browser_tests/test_week_plan_short_labels.py browser_tests/test_hig_high.py
+          pytest -c browser_tests/pytest.ini $BROWSER
         env:
+          BROWSER: ${{ needs.level.outputs.browser }}
           HIG_SHOTS: ${{ github.workspace }}/hig-shots
       - name: HIG-Bilder ablegen
         if: matrix.datenbank == 'sqlite' && !cancelled()
@@ -152,9 +205,15 @@ jobs:
       # Testdatei daran. Der Wert liegt knapp unter dem erreichten Stand: hoch genug,
       # dass ungetesteter Code auffällt, niedrig genug, dass er nicht grundlos blockt.
       # Der eigene Matter-Job prüft die virtuelle Matter-Fabric einmal gegen SQLite.
-      - run: >-
+      - if: needs.level.outputs.level == 'full'
+        run: >-
           pytest -v --ignore=tests/test_matter_bridge_integration.py
           --ignore=tests/test_vorgaenger_abbild.py --cov-fail-under=100
+      # Small change: only the area's tests, without the coverage threshold of the whole suite.
+      - if: needs.level.outputs.level == 'small'
+        run: pytest -v --no-cov $TESTS
+        env:
+          TESTS: ${{ needs.level.outputs.tests }}
 
   # N−1-Prüfung (docs/konzept-gateway-updates.md, R8): Das Abbild der letzten Freigabe
   # vor diesem Stand startet mit seinem echten Entrypoint auf einer Datenbank, die dieser
@@ -164,7 +223,8 @@ jobs:
   # ist eine Migration nicht rückfallfähig: in zwei Freigaben aufteilen (Expand/Contract)
   # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/vorgaenger_pruefung.py).
   vorgaenger:
-    if: github.event.pull_request.draft != true
+    needs: level
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -223,10 +283,11 @@ jobs:
           ! grep -E "[0-9]+ skipped" vorgaenger.log
 
   # Rust-Port Stufe 1 (docs/rust-stufe1.md): Go- und Fleet-Testdaten gegen den gepinnten
-  # thermoctl-fleet-Stand. Die Rust-Prüfungen laufen in rust.yml. Die Python-Testdaten prüft `pruefen`
+  # thermoctl-fleet-Stand. Die Rust-Prüfungen laufen im Job `rust` (rust.yml). Die Python-Testdaten prüft `pruefen`
   # (tests/test_contracts.py), die der Matter-Bridge `matter-bridge`.
   contracts:
-    if: github.event.pull_request.draft != true
+    needs: level
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -241,7 +302,8 @@ jobs:
   # Optionale Matter-Brücke (Node-Dienst, Teil des thermoctl-Abbilds). Hier laufen ihre
   # Tests; der Abbild-Bau samt Smoke je Architektur steht im Job docker-build.
   matter-bridge:
-    if: github.event.pull_request.draft != true
+    needs: level
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -266,3 +328,37 @@ jobs:
           set -o pipefail
           pytest tests/test_matter_bridge_integration.py --no-cov -rs | tee integration.log
           ! grep -E "[0-9]+ skipped" integration.log
+
+  rust:
+    needs: level
+    if: needs.level.outputs.level == 'full'
+    uses: ./.github/workflows/rust.yml
+
+  # Publishes only after the tests of the level are green: sha tags from main, version tags and
+  # `latest` (which servers update from) from a `v*` tag, which is always a full run.
+  image:
+    needs: [level, docs, frontend, pruefen, docker-build, vorgaenger, contracts, matter-bridge, rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && needs.level.result == 'success' && needs.level.outputs.level != 'docs' && github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker.yml
+    with:
+      level: ${{ needs.level.outputs.level }}
+
+  gate:
+    name: test-scope (${{ needs.level.outputs.level || 'unknown' }})
+    needs: [level, docs, frontend, pruefen, docker-build, vorgaenger, contracts, matter-bridge, rust, image]
+    if: always() && github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Every job needed for this level succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 tools/test_level.py gate

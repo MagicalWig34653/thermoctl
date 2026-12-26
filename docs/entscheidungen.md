@@ -2,6 +2,18 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-26 · Drei Teststufen und Nachtlauf (Karte DCDF05FC)
+
+(1) `tools/test_level.py` wählt aus den geänderten Dateien `docs`, `small` oder `full`; der Job
+`test-scope (<Stufe>)` ist das eine Ergebnis. Grund: Vorgabe Lino (25.12.), Vorlage db-manager PR #23.
+(2) `small` ist eine Positivliste: Aussehen, Hilfetexte, Verlaufsanzeige und Leerzustände der Oberfläche,
+Glossar, Verlaufsbericht, Anlagen- und Datenflussbild, Projektseite, einzelne Browsertests. Alles andere ist
+`full`, auch jede neue Datei. Grund: Heizungssteuerung ist immer voll; im Zweifel zu viel statt zu wenig prüfen.
+(3) `docker.yml` und `rust.yml` werden von `ci.yml` aufgerufen. Ein Abbild entsteht erst nach grünen Tests,
+`latest` nur aus einem `v*`-Tag und der ist immer `full`. „Add-on mitziehen“ hängt deshalb am Lauf `CI`.
+(4) `nightly.yml` ist der einzige Zeitplan (ersetzt „keine Zeitpläne“ aus Karte 94D12E76): 01:23 UTC, startet
+`full` nur, wenn der Stand von `main` noch keinen grünen vollen Lauf hat.
+
 ## 2026-12-25 · HIG-Bilder heißen `review-pictures-hig`; Pflege-Bericht nicht im Repo (f-103e3f54)
 
 (1) Das CI-Artefakt `hig-shots` heißt jetzt `review-pictures-hig`, bleibt 3 Tage und lässt den Lauf nicht rot werden,
