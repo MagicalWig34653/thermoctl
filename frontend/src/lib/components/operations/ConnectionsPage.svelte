@@ -138,7 +138,7 @@
       {#if data.homebridge_zones.length}
         <section class="max-w-[820px] rounded-xl border bg-card p-5" aria-labelledby="hb-title" data-testid="homebridge">
           <details>
-            <summary class="flex min-h-10 cursor-pointer items-center font-medium"><h2 id="hb-title" class="m-0 text-base">Für Homebridge (Fachleute)</h2></summary>
+            <summary class="cursor-pointer py-3 font-medium"><h2 id="hb-title" class="m-0 inline text-base">Für Homebridge (Fachleute)</h2></summary>
             <p class="mb-3 text-sm text-muted-foreground">
               Fertige Konfiguration je Raum für das Homebridge-Plugin
               <a class="underline" href="https://github.com/arachnetech/homebridge-mqttthing">mqtt-thing</a>, mit den echten Topics dieser Anlage.

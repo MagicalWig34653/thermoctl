@@ -64,9 +64,12 @@ def test_connection_states_show_word_and_colour(browser: Browser, tmp_path: Path
         for key, word, colour in (
             ("rest", "Läuft", "emerald"),
             ("mqtt", "Nicht bereit", "amber"),
-            ("matter", "Fehler", "destructive"),
         ):
             badge = page.get_by_test_id(f"interface-{key}").get_by_test_id("interface-state")
             expect(badge).to_have_text(word)
             expect(badge).to_have_class(re.compile(colour))
+        # Matter has its own section instead of a card in the list.
+        badge = page.get_by_test_id("matter-state")
+        expect(badge).to_have_text("Fehler")
+        expect(badge).to_have_class(re.compile("destructive"))
         context.close()

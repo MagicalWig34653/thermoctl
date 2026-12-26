@@ -63,6 +63,36 @@ def _stored(live_server: LiveServer, column: str) -> object:
         return session.scalar(select(getattr(Setting, column)))
 
 
+# The changed views for acceptance, before and after; the assertions live in the tests above.
+SHOTS = {
+    "connections": ("/app/system/verbindungen", None),
+    "cluster": ("/app/system/verbund", None),
+    "room-create": ("/app/uebersicht/raeume", "room-create"),
+    "defaults": ("/app/heizung/regelvorgaben", None),
+    "location": ("/app/heizung/sonne", None),
+    "week-plan": ("/app/zeit/wochenplaene?zone={zone_bad}", None),
+}
+
+
+@pytest.mark.skipif(not os.environ.get("HIG_SHOTS"), reason="set HIG_SHOTS to a directory")
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("size", list(SIZES))
+def test_capture_proposals(
+    browser: Browser, live_server: LiveServer, demo: dict, size: str, scheme: str
+) -> None:
+    out = Path(os.environ["HIG_SHOTS"])
+    out.mkdir(parents=True, exist_ok=True)
+    context, page = _open(browser, live_server, size, scheme)
+    for name, (path, button) in SHOTS.items():
+        _go(page, path.format_map(demo))
+        if button:
+            page.get_by_test_id(button).click()
+            expect(page.get_by_role("dialog").locator("form")).to_be_visible()
+        page.wait_for_timeout(600)
+        page.screenshot(path=out / f"{name}-{size}-{scheme}.png", full_page=not button)
+    context.close()
+
+
 def test_durations_switch_and_time_zone_are_saved(page: Page, live_server: LiveServer) -> None:
     _go(page, "/app/heizung/regelvorgaben")
     field = page.locator("#rv-default_min_on_seconds")
@@ -137,8 +167,10 @@ def test_new_room_needs_only_its_name(page: Page, live_server: LiveServer) -> No
 def test_system_names_are_gone_or_folded_away(page: Page) -> None:
     _go(page, "/app/system/verbindungen")
     main = page.locator("main")
-    expect(main.get_by_text("THERMOCTL_", exact=False).locator("visible=true")).to_have_count(0)
-    expect(main.get_by_test_id("interface-matter")).to_have_count(0)
+    # The Matter section below keeps its variable: it is the instruction for switching it on.
+    cards = main.get_by_test_id("interfaces")
+    expect(cards.get_by_text("THERMOCTL_", exact=False).locator("visible=true")).to_have_count(0)
+    expect(cards.get_by_test_id("interface-matter")).to_have_count(0)
     homebridge = main.get_by_test_id("homebridge")
     expect(homebridge.locator("pre").first).not_to_be_visible()
     homebridge.get_by_text("Für Homebridge (Fachleute)").click()
@@ -153,33 +185,3 @@ def test_week_plan_offers_one_way_to_add_a_time(page: Page, demo: dict) -> None:
     _go(page, f"/app/zeit/wochenplaene?zone={demo['zone_bad']}")
     expect(page.get_by_role("button", name="Neue Zeit anlegen")).to_be_visible()
     expect(page.get_by_role("heading", name="zwei Zeiten")).to_have_count(0)
-
-
-# The changed views for acceptance, before and after; the assertions live in the tests above.
-SHOTS = {
-    "connections": ("/app/system/verbindungen", None),
-    "cluster": ("/app/system/verbund", None),
-    "room-create": ("/app/uebersicht/raeume", "room-create"),
-    "defaults": ("/app/heizung/regelvorgaben", None),
-    "location": ("/app/heizung/sonne", None),
-    "week-plan": ("/app/zeit/wochenplaene?zone={zone_bad}", None),
-}
-
-
-@pytest.mark.skipif(not os.environ.get("HIG_SHOTS"), reason="set HIG_SHOTS to a directory")
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("size", list(SIZES))
-def test_capture_proposals(
-    browser: Browser, live_server: LiveServer, demo: dict, size: str, scheme: str
-) -> None:
-    out = Path(os.environ["HIG_SHOTS"])
-    out.mkdir(parents=True, exist_ok=True)
-    context, page = _open(browser, live_server, size, scheme)
-    for name, (path, button) in SHOTS.items():
-        _go(page, path.format_map(demo))
-        if button:
-            page.get_by_test_id(button).click()
-            expect(page.get_by_role("dialog").locator("form")).to_be_visible()
-        page.wait_for_timeout(600)
-        page.screenshot(path=out / f"{name}-{size}-{scheme}.png", full_page=not button)
-    context.close()

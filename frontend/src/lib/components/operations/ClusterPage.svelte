@@ -37,7 +37,7 @@
         <dt class="text-muted-foreground">Übernahme nach</dt><dd class="m-0">{cluster.takeover_timeout_seconds} Sekunden ohne Lebenszeichen der primären Instanz</dd>
       </dl>
       <details class="mt-3 text-sm">
-        <summary class="flex min-h-10 cursor-pointer items-center font-medium">Technische Angaben</summary>
+        <summary class="cursor-pointer py-3 font-medium">Technische Angaben</summary>
         <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4">
           <dt class="text-muted-foreground">Kennung</dt><dd class="m-0 break-all font-mono text-xs" data-testid="cluster-id">{cluster.instance_id}</dd>
         </dl>
