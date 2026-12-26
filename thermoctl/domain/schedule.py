@@ -14,7 +14,7 @@ from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.vacation import Vacation
 from thermoctl.db.models.zone import SetpointMode, Zone, ZoneSetpoint
-from thermoctl.domain.modes import check_temperature
+from thermoctl.domain.modes import FROST_FALLBACK_C, check_temperature
 from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.time import (
     local_day_start_utc,
@@ -1392,7 +1392,7 @@ def frost_protection_temperature(
     assert settings is not None, "setting-Zeile fehlt — Einrichtung unvollstaendig"
     return temperature_for_mode(
         session, zone, settings.frost_protection_mode_id, ctx
-    ) or Decimal("16.0")
+    ) or FROST_FALLBACK_C
 
 
 def _running_override(

@@ -21,6 +21,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 - Pflege an Kontenverwaltung, Geräteanbindung und Schnittstellen.
 
+### Behoben
+
+- **Plus/Minus bei gespeicherten 0 °C Frostschutz:** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5) statt
+  0,5 °C zu speichern.
+
 ---
 
 ## 0.39.0 — 2026-12-25
