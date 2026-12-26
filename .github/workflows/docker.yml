@@ -8,11 +8,8 @@ on:
         type: string
         required: true
 
-# Ein neuerer Push auf main ersetzt den laufenden Bau; Tags sind eigene Refs. A literal prefix:
-# `github.workflow` is the caller's name here and would collide with its group.
-concurrency:
-  group: docker-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group: cancelling an older main build would turn its run's verdict red. A main
+# build only publishes `sha-` tags, so finishing out of order does no harm.
 
 jobs:
   bauen:
