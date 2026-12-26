@@ -2,6 +2,9 @@
 
 Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Aufgeräumt (Karte 774DA837):** Die ungenutzten Bausteine `accordion`, `alert`, `card`, `separator`, `table` und
+  `textarea` unter `frontend/src/lib/components/ui/` und die `card`-Regeln in `glow.css` sind gelöscht; vorhanden sind
+  `badge`, `button`, `dialog`, `input`, `label`, `switch`, `tabs`.
 - **CI in drei Stufen (Karte DCDF05FC):** `ci.yml` läuft je nach Änderung als `docs`, `small` oder `full`
   (`tools/test_level.py`); Ergebnis ist `test-scope (…)`, Label `full-tests` erzwingt voll. Abbild erst nach grünen
   Tests (`docker.yml` und `rust.yml` werden von `ci.yml` aufgerufen), Nachtlauf `nightly.yml`.
