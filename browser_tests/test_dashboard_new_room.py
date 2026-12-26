@@ -45,7 +45,7 @@ def _shot(page: Page, name: str) -> None:
         page.evaluate(
             """() => document.querySelectorAll('body *').forEach((el) => {
                 const fixed = ['fixed', 'sticky'].includes(getComputedStyle(el).position);
-                if (fixed || el.textContent.trim() === 'Zum Inhalt') el.style.visibility = 'hidden';
+                if (fixed || el.textContent.trim() === 'Zum Inhalt') el.style.opacity = '0';
             })"""
         )
         section.screenshot(path=str(Path(directory) / f"{name}.png"))
