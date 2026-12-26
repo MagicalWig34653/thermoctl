@@ -1189,3 +1189,8 @@ im Konzept zuvor beschriebenen eigenen Funkempfang im Gateway. Lesart des Koordi
 [Konzept](konzept-wasserzaehler.md) gilt samt Empfehlungen, ohne weitere Konzeptrunde; die Vorschläge zu Ort, Rechten,
 Aufbewahrung und Zeitpunkt aus dem Eintrag vom 23.12. sind damit angenommen.
 Grund: Das Gateway soll ohne MQTT auskommen können, für jetzt reicht der vorhandene Weg.
+
+## 2026-12-26 · Ausgehende Aufrufe ohne Weiterleitung nur über `integrations.http.open_url` (Karte 0FDDBFA8)
+
+Entscheidung: Auch der Meldungsversand geht über `http.open_url`; kein Modul baut dafür einen eigenen Opener.
+Grund: Eine Stelle für die Regel „keine Weiterleitung, `Authorization` bleibt beim Ziel“.
