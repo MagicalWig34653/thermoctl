@@ -1,4 +1,4 @@
-/* Grundstile: Schrift, Fokus, Überschriften. Alles Übrige entsteht mit Tailwind-Klassen. */
+/* Base styles: font, focus, headings. Everything else comes from Tailwind classes. */
 @layer base {
   * {
     border-color: var(--border);
@@ -71,7 +71,7 @@
   p {
     margin: 0 0 12px;
   }
-  /* Betriebsseiten: Abschnittstitel, Erklärung und Inhalt mit gleichem, sichtbarem Abstand. */
+  /* Operations pages: section title, explanation and content with the same, visible spacing. */
   .ops-h2 {
     margin: 0 0 8px;
   }
