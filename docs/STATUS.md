@@ -504,8 +504,8 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
 - **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main` und Freigabe-Tags, sonst über den Pull Request;
   Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).
-  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), der Abbildbau (`docker.yml`) einen
-  überholten main-Bau; `pages.yml` behält seine Warteschlange ohne Abbruch. Einziger Zeitplan ist der Nachtlauf, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
+  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), auch der Abbildbau wird nicht
+  abgebrochen (sonst wird der Lauf davor rot); `pages.yml` behält seine Warteschlange ohne Abbruch. Einziger Zeitplan ist der Nachtlauf, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
 - **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
   antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
   Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
