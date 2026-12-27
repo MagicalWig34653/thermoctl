@@ -193,8 +193,8 @@ pub async fn create_user(tx: &mut Tx<'_>, new: NewUser<'_>, actor: Actor<'_>) ->
     Ok(user)
 }
 
-/// Deactivating also revokes the account's tokens and OAuth grants for good: reactivating does
-/// not bring them back. Accounts are never deleted.
+/// Deactivating also revokes the account's tokens and OAuth grants for good and ends its
+/// sessions: reactivating does not bring them back. Accounts are never deleted.
 pub async fn set_user_active(
     tx: &mut Tx<'_>,
     user: &User,
@@ -220,7 +220,8 @@ pub async fn set_user_active(
         ("user.activated", "aktiviert", None)
     } else {
         let revoked = revoke_account_access(tx, user.id).await?;
-        let detail = format!("Token widerrufen: {revoked}");
+        let ended = revoke_all_sessions(tx, user.id, None).await?;
+        let detail = format!("Token widerrufen: {revoked}, Sitzungen beendet: {ended}");
         ("user.deactivated", "deaktiviert", Some(detail))
     };
     let summary = format!("Benutzer '{}' {word}", user.username);

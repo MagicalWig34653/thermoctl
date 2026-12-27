@@ -18,7 +18,7 @@
   <div class="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2">
     <div class="min-w-0">
       <div class="flex items-center gap-1">
-        <label class="text-sm font-medium" for={id}>{label}</label>
+        <label class="min-w-0 text-sm font-medium [overflow-wrap:anywhere]" for={id}>{label}</label>
         {#if help}<OpsHelp term={help} />{/if}
       </div>
       {#if description}<p id={`${id}-desc`} class="mb-0 text-xs text-muted-foreground">{description}</p>{/if}

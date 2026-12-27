@@ -177,3 +177,9 @@ def test_without_a_temperature_capability_there_is_no_latest_reading(session) ->
     from thermoctl.services.ingest import _latest_temperature
 
     assert _latest_temperature(session, 1, None, datetime(2026, 8, 29, 12, 0)) is None
+
+
+@pytest.mark.parametrize("value", ["1e30", "-1e30", "NaN", "Infinity"])
+def test_a_stored_implausible_value_counts_as_no_source(value: str) -> None:
+    r = room_temperature([s(1, value, 1), s(2, "21.00", 1)], NOW, TIMEOUT)
+    assert (r.mean, r.status, r.usable_count) == (Decimal("21.00"), OK, 1)

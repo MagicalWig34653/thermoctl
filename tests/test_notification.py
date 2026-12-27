@@ -3,10 +3,11 @@ import contextlib
 import json
 import logging
 import ssl
+import threading
 from collections.abc import Iterator
 from email.message import Message
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
@@ -26,7 +27,7 @@ from thermoctl.db.base import Base
 from thermoctl.db.engine import session_factory
 from thermoctl.db.models.operations import AuditEvent, Setting
 from thermoctl.domain.fault_notice import NOTICE_KIND_SENSOR_FAULT, FaultNotice
-from thermoctl.integrations import notification
+from thermoctl.integrations import http, notification
 from thermoctl.services import fault_dispatch
 
 
@@ -39,17 +40,6 @@ class _Response:
 
     def __exit__(self, *args: object) -> None:
         return None
-
-
-class _Opener:
-    """Stands in for `notification._opener` — the object `_send_webhook` actually
-    calls `.open()` on since the redirect fix, not `urlopen` directly."""
-
-    def __init__(self, open_fn: Any) -> None:
-        self._open_fn = open_fn
-
-    def open(self, request: Request, timeout: int) -> _Response:
-        return self._open_fn(request, timeout)
 
 
 def _settings(**values: str) -> Settings:
@@ -74,11 +64,7 @@ def test_without_a_webhook_no_http_call_happens_at_all(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[Request] = []
-    monkeypatch.setattr(
-        notification,
-        "_opener",
-        _Opener(lambda request, timeout: calls.append(request)),
-    )
+    monkeypatch.setattr(http, "open_url", lambda request, timeout: calls.append(request))
 
     asyncio.run(notification.send(_settings(), NOTICE))
 
@@ -94,7 +80,7 @@ def test_webhook_sends_the_expected_payload_exactly_once(
         calls.append((request, timeout))
         return _Response()
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    monkeypatch.setattr(http, "open_url", _open)
     asyncio.run(
         notification.send(
             _settings(notify_webhook="https://example.invalid/meldung"), NOTICE
@@ -124,7 +110,7 @@ def test_an_error_does_not_stop_the_caller_and_the_token_stays_out_of_the_log(
         seen.append(request.get_header("Authorization"))
         raise OSError("Gegenstelle nicht erreichbar")
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_broken))
+    monkeypatch.setattr(http, "open_url", _broken)
     caplog.set_level(logging.WARNING)
 
     asyncio.run(
@@ -144,16 +130,43 @@ def test_an_error_does_not_stop_the_caller_and_the_token_stays_out_of_the_log(
     assert token not in caplog.text
 
 
-def test_the_opener_carries_the_no_redirect_handler() -> None:
-    """`_send_webhook` goes through `_opener`, not the stdlib's default one -- this
-    is what makes that matter: the default `HTTPRedirectHandler` follows a redirect
-    and keeps `Authorization` across hosts, ours refuses to build the follow-up
-    request at all. See `test_offener_webhook_redirect_wird_jetzt_abgelehnt` below
-    for the behaviour this wiring produces."""
-    assert any(
-        isinstance(handler, notification._NoRedirectHandler)
-        for handler in notification._opener.handlers
-    )
+def test_a_real_redirect_is_reported_and_the_target_is_never_called() -> None:
+    """Over a real socket, no stand-in: the webhook answers 302 and the address it
+    points at must never receive anything, `Authorization` included."""
+    paths: list[str] = []
+
+    class _Redirecting(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            self.do_GET()
+
+        def do_GET(self) -> None:
+            paths.append(self.path)
+            self.send_response(302)
+            self.send_header("Location", "/elsewhere")
+            self.end_headers()
+
+        def log_message(self, format: str, *args: object) -> None:
+            return None
+
+    server = HTTPServer(("127.0.0.1", 0), _Redirecting)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        result = asyncio.run(
+            notification.send_test(
+                _settings(
+                    notify_webhook=f"http://127.0.0.1:{server.server_port}/hook",
+                    notify_webhook_token="webhook-secret",
+                )
+            )
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert paths == ["/hook"]
+    assert result.ok is False
+    assert result.status_code == 302
+    assert "leitet weiter" in (result.error or "")
 
 
 def test_offener_webhook_redirect_wird_jetzt_abgelehnt() -> None:
@@ -161,7 +174,7 @@ def test_offener_webhook_redirect_wird_jetzt_abgelehnt() -> None:
 
     Der Standard-`HTTPRedirectHandler` hätte aus dieser Antwort eine neue Anfrage
     an `http://127.0.0.1:8080/intern` gebaut und dabei `Authorization` mitgenommen.
-    `notification._NoRedirectHandler` baut diese Anfrage gar nicht erst -- der
+    `http.NoRedirectHandler` baut diese Anfrage gar nicht erst -- der
     Header verlässt den ursprünglichen Ursprung damit nie, gleich wohin
     umgeleitet wird.
     """
@@ -172,8 +185,8 @@ def test_offener_webhook_redirect_wird_jetzt_abgelehnt() -> None:
         method="POST",
     )
 
-    with pytest.raises(HTTPError, match="Webhook-Weiterleitung abgelehnt"):
-        notification._NoRedirectHandler().redirect_request(
+    with pytest.raises(HTTPError, match="Weiterleitung abgelehnt"):
+        http.NoRedirectHandler().redirect_request(
             original, None, 302, "Found", {}, "http://127.0.0.1:8080/intern"
         )
 
@@ -195,7 +208,7 @@ def test_send_test_reports_the_status_code_of_a_successful_call(
         calls.append(request)
         return _Response(status=200)
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    monkeypatch.setattr(http, "open_url", _open)
 
     result = asyncio.run(
         notification.send_test(_settings(notify_webhook="https://example.invalid/meldung"))
@@ -215,7 +228,7 @@ def test_send_test_reports_the_status_code_of_a_failed_call(
     def _open(request: Request, timeout: int) -> _Response:
         raise HTTPError(request.full_url, 404, "Not Found", None, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    monkeypatch.setattr(http, "open_url", _open)
 
     result = asyncio.run(
         notification.send_test(_settings(notify_webhook="https://example.invalid/meldung"))
@@ -234,7 +247,7 @@ def test_send_test_reports_an_unreachable_host_without_a_status_code(
     def _open(request: Request, timeout: int) -> _Response:
         raise URLError("Name oder Dienst nicht bekannt")
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    monkeypatch.setattr(http, "open_url", _open)
 
     result = asyncio.run(
         notification.send_test(_settings(notify_webhook="https://example.invalid/meldung"))
@@ -253,7 +266,7 @@ def test_send_test_scrubs_the_token_and_shortens_an_unfamiliar_error(
     def _open(request: Request, timeout: int) -> _Response:
         raise OSError(f"Verbindung fehlgeschlagen, Token war {token}" + "x" * 400)
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    monkeypatch.setattr(http, "open_url", _open)
 
     result = asyncio.run(
         notification.send_test(
@@ -310,7 +323,7 @@ def test_deliver_records_a_successful_attempt(
     def _open(request: Request, timeout: int) -> _Response:
         return _Response()
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    monkeypatch.setattr(http, "open_url", _open)
 
     asyncio.run(
         notification.deliver(
@@ -337,7 +350,7 @@ def test_deliver_records_a_short_reason_on_failure(
     def _broken(request: Request, timeout: int) -> _Response:
         raise OSError("x" * 400)  # far longer than the stored column allows
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_broken))
+    monkeypatch.setattr(http, "open_url", _broken)
 
     asyncio.run(
         notification.deliver(
@@ -365,9 +378,7 @@ def test_deliver_writes_nothing_without_a_webhook_configured(
         http_session.commit()
 
     calls: list[Request] = []
-    monkeypatch.setattr(
-        notification, "_opener", _Opener(lambda request, timeout: calls.append(request))
-    )
+    monkeypatch.setattr(http, "open_url", lambda request, timeout: calls.append(request))
 
     asyncio.run(notification.deliver(fabrik, _settings(), NOTICE))
 
@@ -390,7 +401,7 @@ def test_deliver_tolerates_a_missing_setting_row(
     def _open(request: Request, timeout: int) -> _Response:
         return _Response()
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    monkeypatch.setattr(http, "open_url", _open)
 
     asyncio.run(
         notification.deliver(
@@ -439,7 +450,7 @@ def test_the_webhook_network_call_never_sees_an_open_write_transaction(
             violation_seen = True
         return _Response()
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    monkeypatch.setattr(http, "open_url", _open)
 
     asyncio.run(
         notification.deliver(
@@ -486,7 +497,7 @@ def test_failure_reasons_are_german_in_both_paths_and_the_technical_text_goes_to
     def _open(request: Request, timeout: int) -> _Response:
         raise raised
 
-    monkeypatch.setattr(notification, "_opener", _Opener(_open))
+    monkeypatch.setattr(http, "open_url", _open)
     settings = _settings(notify_webhook="https://example.invalid/meldung")
 
     result = asyncio.run(notification.send_test(settings))

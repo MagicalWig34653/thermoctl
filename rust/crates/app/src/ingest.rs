@@ -9,6 +9,7 @@ use jiff::Timestamp;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::value::RawValue;
+use thermoctl_control::reading::plausible_number;
 use thermoctl_control::sensor::FUTURE_TOLERANCE_SECONDS;
 use thermoctl_db::models::{
     ChannelKind, ControllerBinding, ControllerChannel, ControllerCommand, Device, DeviceCapability,
@@ -162,6 +163,17 @@ fn message(payload: &[u8], received_at: Timestamp) -> Option<Message> {
     let values: Vec<(String, Raw)> = fields
         .into_iter()
         .filter_map(|(name, raw)| Some((name, Raw::read(raw.get())?)))
+        .filter(|(name, raw)| {
+            let Raw::Number(number) = raw else {
+                return true;
+            };
+            let plausible = plausible_number(capability_of(name), *number);
+            if !plausible {
+                log!(Warning, READING_LOGGER, "Unplausibler Messwert verworfen",
+                    "feld" => name);
+            }
+            plausible
+        })
         .collect();
     let readings = values
         .iter()
@@ -606,13 +618,19 @@ async fn apply_read_channels(
             continue;
         };
         let written = match kind.code.as_str() {
-            "zone_setpoint" => {
-                let temperature: Decimal =
-                    value.python().trim().parse().map_err(|_| {
-                        AppError::data("a dial sent a setpoint that is not a number")
-                    })?;
-                commands::set_setpoint(tx, base_topic, &zone, temperature, now).await
-            }
+            "zone_setpoint" => match value.python().trim().parse::<Decimal>() {
+                Ok(temperature) => {
+                    commands::set_setpoint(tx, base_topic, &zone, temperature, now).await
+                }
+                // The message's readings must survive it, as with any refused value.
+                Err(_) => {
+                    log!(Warning, CHANNEL_LOGGER, "value from a controller channel rejected",
+                        "device" => device.display_name,
+                        "property" => channel.property_name,
+                        "error" => "not a number");
+                    continue;
+                }
+            },
             "operating_mode" => commands::set_operating_mode(tx, &zone, &value.python()).await,
             _ => Ok(()),
         };
@@ -656,6 +674,8 @@ pub struct Source<'a> {
     pub device_names: Option<&'a [String]>,
     /// `external_id` prefix of an external Zigbee2MQTT; empty for the local one.
     pub device_prefix: &'a str,
+    /// Stored by the broker, which sends it again on every connection.
+    pub retained: bool,
 }
 
 impl Ingest {
@@ -728,12 +748,12 @@ impl Ingest {
         name: &str,
         payload: &[u8],
         now: Timestamp,
-        prefix: &str,
+        source: &Source<'_>,
     ) -> Result<()> {
         let Some(message) = message(payload, now).filter(|m| !m.readings.is_empty()) else {
             return Ok(());
         };
-        let device = device(tx, name, now, prefix).await?;
+        let device = device(tx, name, now, source.device_prefix).await?;
         // Read before inserting: afterwards our own reading would be the newest one.
         let pressed = last_pressed(tx, device.id, now).await?;
         let changed = self.properties(tx, name, device.id, &message).await?;
@@ -784,6 +804,10 @@ impl Ingest {
         let mut seen = device.clone();
         seen.last_seen_at = Some(civil(now));
         tx.update(&device, &seen).await?;
+        if source.retained {
+            // The device's last known state, but nobody pressed or turned anything just now.
+            return Ok(());
+        }
 
         let press = message
             .readings
@@ -857,7 +881,7 @@ impl Ingest {
                 device_list(tx, payload, now, source.device_names, prefix).await
             }
             (MessageKind::DeviceState, Some(name)) => {
-                self.state(tx, base_topic, &name, payload, now, prefix)
+                self.state(tx, base_topic, &name, payload, now, source)
                     .await
             }
             (MessageKind::Availability, Some(name)) => {

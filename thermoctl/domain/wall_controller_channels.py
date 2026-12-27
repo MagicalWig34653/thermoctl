@@ -4,7 +4,7 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Literal
 
 from sqlalchemy import select
@@ -28,6 +28,7 @@ from thermoctl.domain.modes import DomainError
 from thermoctl.domain.number_text import humidity_text, temperature_text
 from thermoctl.domain.remote_control import set_setpoint
 from thermoctl.domain.schedule import resolved_setpoint
+from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.time import local_time
 from thermoctl.domain.zones import UnknownOperatingMode, set_operating_mode
 
@@ -69,6 +70,12 @@ REMOTE_DISPLAY_SWITCH_ON = "enable"
 # Anzeige. `setpoint`/`valve_position` decken Ventile ab, die `_is_thermostat` nicht erkennt
 # (etwa nur `current_heating_setpoint`).
 MOVING_CAPABILITIES = frozenset({"switch", "thermostat", "setpoint", "valve_position"})
+# The same by field name (also with an endpoint suffix such as `_l1`), for devices whose list
+# names no capability the service knows.
+_MOVING_FIELDS = (
+    "occupied_", "unoccupied_", "current_heating_setpoint", "system_mode", "operating_mode",
+    "preset", "state", "position",
+)
 # Einheit eines Anzeige-Eingangs je Wertart -- dieselbe, die ein Fühlerkanal dieser Wertart liefert.
 DISPLAY_UNIT = {SENSOR_KINDS[code]: unit for code, (unit, _) in SENSOR_UNITS.items()}
 
@@ -250,7 +257,7 @@ def write_block(
     eines Aktors beim Namen (ohne Angabe keine; der Versandweg protokolliert nur).
     """
     # `may_be_written` zuerst: Ein Aktor ist der Grund, der bleibt, was immer das Feld sei.
-    if not may_be_written(session, device):
+    if not may_be_written(session, device, property_name):
         zones = _actuator_zones(session, device)
         if not zones:
             return NOT_SENT_NO_CONTROLLER
@@ -287,8 +294,21 @@ def _capability_codes(session: Session, device: Device) -> list[str]:
     ))
 
 
-def may_be_written(session: Session, device: Device) -> bool:
-    """Whether a display value may be written to this device.
+def moves_something(session: Session, device: Device, property_name: str) -> bool:
+    """Whether a value in this field can move or regulate something, not just be shown.
+
+    Such a value is sent like a command (`switches=True`): never in the dry run. The fields
+    of a pure display (`REMOTE_DISPLAY_PROPERTIES`) move nothing on any device.
+    """
+    if property_name in REMOTE_DISPLAY_PROPERTIES:
+        return False
+    return property_name.startswith(_MOVING_FIELDS) or bool(
+        MOVING_CAPABILITIES & set(_capability_codes(session, device))
+    )
+
+
+def may_be_written(session: Session, device: Device, property_name: str = "") -> bool:
+    """Whether a display value may be written to this device (into this field, if named).
 
     Two conditions, not one. It is not enough that the device is a controller
     **somewhere**: a thermostat can be an actuator in one zone and hang as a
@@ -308,7 +328,8 @@ def may_be_written(session: Session, device: Device) -> bool:
     if _has_role(session, device, "actuator"):
         return False
     return _has_role(session, device, "controller") or not (
-        MOVING_CAPABILITIES & set(_capability_codes(session, device))
+        property_name.startswith(_MOVING_FIELDS)
+        or MOVING_CAPABILITIES & set(_capability_codes(session, device))
     )
 
 
@@ -384,7 +405,7 @@ def configure_channel(
         raise ControllerChannelError("Das Gerät bietet dieses Merkmal nicht an.")
     if direction not in {"read", "write"}:
         raise ControllerChannelError("Die Kanalrichtung ist ungültig.")
-    if direction == "write" and (not property_model.is_writable or not may_be_written(session, device)):
+    if direction == "write" and (not property_model.is_writable or not may_be_written(session, device, property_name)):
         raise ControllerChannelError(
             "Schreibkanäle sind nur auf Bediengeräten erlaubt, die nirgends Aktor sind."
         )
@@ -579,6 +600,10 @@ NOT_SENT_EXTERNAL = (
     "Nicht gesendet: ein externes Zigbee2MQTT nimmt von thermoctl nur Schaltbefehle an, "
     "keine Anzeigewerte."
 )
+NOT_SENT_DRY_RUN = (
+    "Nicht gesendet: Im Trockenlauf schickt thermoctl dem Gerät keinen Wert, der etwas "
+    "bewegen kann."
+)
 PENDING_NOTE = (
     "vom Gerät noch nicht bestätigt – ein Batteriegerät übernimmt den Wert, "
     "wenn es sich das nächste Mal meldet."
@@ -641,6 +666,11 @@ def display_state(
         return DisplayState("not_sent", blocked)
     if device.is_external_zigbee:
         return DisplayState("not_sent", NOT_SENT_EXTERNAL)
+    setting = read_setting(session)
+    if (setting is None or not setting.control_armed) and moves_something(
+        session, device, channel.property_name
+    ):
+        return DisplayState("not_sent", NOT_SENT_DRY_RUN)
     value = channel_value(session, channel, kind, now)
     if value is None:
         return DisplayState("no_value", NO_SOURCE_VALUE)
@@ -690,8 +720,9 @@ def apply_read_channels(session: Session, device: Device, values: dict[str, obje
                 set_setpoint(session, zone, Decimal(str(raw)), now, source="system")
             elif kind.code == "operating_mode":
                 set_operating_mode(session, zone, str(raw), actor_id=None, source="system")
-        except (ValueError, DomainError, UnknownOperatingMode) as exc:
-            # `DomainError` and `UnknownOperatingMode` derive from `Exception`, not from
+        except (ValueError, InvalidOperation, DomainError, UnknownOperatingMode) as exc:
+            # `DomainError` and `UnknownOperatingMode` derive from `Exception` and
+            # `InvalidOperation` (a text instead of a number) from `ArithmeticError`, not from
             # `ValueError` -- catching only the latter let a dial turned to 99 degrees
             # escape all the way out of the message handler. One rejected value would
             # then have aborted the whole payload, including the readings in it.

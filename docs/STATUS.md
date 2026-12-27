@@ -1,7 +1,18 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **CI in drei Stufen (Karte DCDF05FC):** `ci.yml` läuft je nach Änderung als `docs`, `small` oder `full`
+  (`tools/test_level.py`); Ergebnis ist `test-scope (…)`, Label `full-tests` erzwingt voll. Abbild erst nach grünen
+  Tests (`docker.yml` und `rust.yml` werden von `ci.yml` aufgerufen), Nachtlauf `nightly.yml`.
+  Erster voller Lauf (PR #189, Lauf 51924543326): rund 50 Minuten, der längste Teil ist `pruefen` gegen MariaDB.
+- **Version 0.39.0 ist veröffentlicht (2026-12-25), Abbild für amd64 und arm64.** Keine Markierungsmigration, weil
+  `b7e2c4a91f63` seit 0.38.1 dazugekommen ist. „Add-on mitziehen“ bleibt ohne das Secret `ADDON_TOKEN` rot; das
+  Add-on wird von Hand nachgezogen.
+- **CI (f-103e3f54):** Die Bilder der Browsertests liegen 3 Tage im Artefakt `review-pictures-hig` (vorher
+  `hig-shots`).
+- **Pflege (Karte E94D908D):** in Python umgesetzt; die Rust-Crates `auth`, `control`, `devices` und `app` sind
+  nachgezogen, offen ist dort nur die Bestätigung der Schaltbefehle (QoS 1). CI: `cargo audit` und Lizenzliste.
 - **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
   Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
   Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.
@@ -80,7 +91,7 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Formular und Kachel zeigen den letzten Anmelde- oder Geräteversuch des aktuellen Kontos seit
   Dienststart. Nach einer Ablehnung steht dort, wie man die Angaben korrigiert. Änderungen
   gelten ohne Neustart. Migration `d3a9f1c7b5e2` (in 0.38.0). Nur gegen eine Attrappe der Meross-Wolke geprüft, nicht am echten Konto.
-- **Rückfallbasis:** `ROLLBACK_BASE_REVISION` = `6a1e4c9d7b35` (Head von `v0.38.1`).
+- **Rückfallbasis:** `ROLLBACK_BASE_REVISION` = `b7e2c4a91f63` (Head von `v0.39.0`).
 - **Aufgeräumt (Karten 51DD9C34, 6E1CCA8A):** eine Löschschleife in der Aufbewahrung, die kopierten Helfer der
   Web-Adapter (Rechte-Absage, `audit.read`-Bereich, Dezimaltext) je einmal in `web/ui_api_rooms.py`. Verhalten
   unverändert.
@@ -495,10 +506,10 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `window_open` und `emergency.stage_label` (nur ergänzt). Die Raumkarte der Hauptoberfläche
   sagt noch „Aus“ / „Keine Entscheidung“ (Folgekarte 7F06CDBB). Test: `tests/test_kiosk_api.py`,
   `frontend/tests/kiosk-logic.test.ts`, Browser `browser_tests/test_kiosk.py`.
-- **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main`, sonst über den Pull Request;
+- **CI-Lärm (Karte 94D12E76):** `ci.yml` läuft bei Push nur auf `main` und Freigabe-Tags, sonst über den Pull Request;
   Entwurfs-PRs bekommen keine CI (alle Jobs `draft != true`, „Ready for review“ stößt sie an).
-  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), `docker.yml` einen
-  überholten main-Bau; `pages.yml` behält seine Warteschlange ohne Abbruch. Keine Zeitpläne, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
+  `ci.yml` bricht einen überholten Lauf desselben PR ab (main-Läufe nie), auch der Abbildbau wird nicht
+  abgebrochen (sonst wird der Lauf davor rot); `pages.yml` behält seine Warteschlange ohne Abbruch. Einziger Zeitplan ist der Nachtlauf, keine macOS-Runner; `tests/test_workflows.py` hält das fest.
 - **Datenpunkt bei stummer MariaDB (Karte FE3E8505):** Nimmt der Server die Verbindung an und
   antwortet nicht, enden `kopplung freigeben`, `erstellen` und `wiederherstellen` nach 10 s mit
   Code 1 (vorher hingen sie unbegrenzt). Verstummt er erst nach der Vorprüfung, greift das nicht.
@@ -674,7 +685,7 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   neuen Stands weiterhin dessen eigenen Head.
   **Grenze: Rückfall nur auf die direkt vorige Freigabe.** Vermerkt wird nur, wenn die vor dem
   Upgrade installierte Revision `ROLLBACK_BASE_REVISION` (`thermoctl/db/schema_state.py`, der
-  Alembic-Head der letzten Freigabe, derzeit `6a1e4c9d7b35` = v0.38.1) oder ein Nachfahre davon
+  Alembic-Head der letzten Freigabe, derzeit `b7e2c4a91f63` = v0.39.0) oder ein Nachfahre davon
   ist, also die letzte Freigabe oder ein Zwischenstand auf `main` danach. Springt ein Betreiber
   über eine Freigabe hinweg (etwa von 0.28.x direkt auf den neuen Stand), entsteht kein Vermerk:
   Expand/Contract erlaubt der übernächsten Freigabe, ungekennzeichnet zu verengen, das ältere
@@ -1058,6 +1069,12 @@ Letzte Aktualisierung: 2026-12-25. Diese Datei sagt, was **jetzt** gilt. Verlauf
   mobile Ansicht.
 - **Prüfstand:** keine Zahlen aus alten Läufen übernommen. Maßgeblich ist ein frischer Lauf (Ruff, mypy, Tests gegen
   SQLite und MariaDB, Alembic vorwärts/rückwärts, Docker-Bau); die Suite liest `THERMOCTL_TEST_DATABASE_URL`.
+
+## HIG-Behebung (Karte 404D31D2, 24.12.2026)
+
+200-%-Schrift (auch Übersichtskacheln und Raumfeld im Verlauf am Handy), Rückfrage bei ungespeicherten Eingaben
+(auch Tastenbelegung) und deckende Dialoge sind behoben. Offen und erst nach
+Linos Ja: Systemnamen (B2), Gerätekarte am Handy (B4), Rohwerte als Eingabe (B5), doppelte Wege (B6).
 
 ## Offene Entscheidungen (Projektinhaber)
 

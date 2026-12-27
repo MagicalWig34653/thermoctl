@@ -3,6 +3,8 @@
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 1rem;
+  /* Large text: eleven rem gaps alone would be wider than a phone. */
+  column-gap: min(1rem, 3%);
   container-type: inline-size;
   list-style: none;
   margin: 0;

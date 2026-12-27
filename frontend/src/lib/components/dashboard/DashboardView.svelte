@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount, tick } from 'svelte';
   import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Redo2, RotateCcw, Settings2, Trash2, Undo2 } from '@lucide/svelte';
   import { useApp } from '$lib/context';
@@ -315,18 +316,13 @@
     if (action === 'undo') dash.undo();
     else dash.redo();
   }
-  function onBeforeUnload(e: BeforeUnloadEvent) {
-    if (!dash.dirty) return;
-    e.preventDefault();
-    e.returnValue = '';
-  }
-
+  $effect(() => (dash.editing && dash.dirty ? hold() : undefined));
   const loadingAll = $derived((rooms.loading && !data) || (layout.loading && !layout.data));
   const failedAll = $derived(!data || !layout.data);
   const handleCls = 'dash-handle inline-grid size-9 shrink-0 place-items-center rounded-lg border bg-background text-muted-foreground hover:bg-muted hover:text-foreground';
 </script>
 
-<svelte:window onkeydown={onWindowKey} onbeforeunload={onBeforeUnload} />
+<svelte:window onkeydown={onWindowKey} />
 
 <header class="mb-6 flex flex-wrap items-start justify-between gap-3">
   <div class="min-w-0">

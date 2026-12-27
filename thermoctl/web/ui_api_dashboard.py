@@ -177,10 +177,10 @@ def _access(session: Session, principal: Principal) -> _Access:
 
 
 def _default_layout(access: _Access) -> list[SectionModel]:
+    """The layout without a stored customisation; rebuilt on every read from the rooms
+    visible right now. `domain.dashboard_rooms` adds new rooms to stored layouts when
+    they are created."""
     zone_ids = access.zone_order
-    """Das Layout ohne gespeicherte Anpassung; entsteht bei jedem Abruf aus den aktuell
-    sichtbaren Räumen. In gespeicherte Anordnungen trägt `domain.dashboard_rooms` neue Räume
-    beim Anlegen ein."""
     summary = [
         TileModel(kind="metric", metric=metric, width=3)
         for metric in ("rooms", "heating", "issues", "outdoor")

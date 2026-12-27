@@ -37,7 +37,7 @@
         {#each next as s (s.starts_at)}
           <li class="flex items-baseline justify-between gap-2 border-t pt-1">
             <span class="tabular-nums">ab {localClock(s.local_starts_at)} Uhr</span>
-            <span class="min-w-0 truncate text-muted-foreground">{s.mode_name ?? s.reason} · <span class="tabular-nums text-foreground">{formatCelsius(s.temperature_c)}</span></span>
+            <span class="min-w-0 [overflow-wrap:anywhere] hyphens-auto text-muted-foreground">{s.mode_name ?? s.reason} · <span class="tabular-nums text-foreground">{formatCelsius(s.temperature_c)}</span></span>
           </li>
         {/each}
       </ul>

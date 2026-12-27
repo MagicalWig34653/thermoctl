@@ -19,7 +19,11 @@ from tools.screenshot_seed import seed_demo
 
 pytestmark = pytest.mark.browser
 
-VIEWPORTS = {"desktop": {"width": 1280, "height": 900}, "phone": {"width": 390, "height": 844}}
+VIEWPORTS = {
+    "desktop": {"width": 1280, "height": 900},
+    "tablet": {"width": 820, "height": 1180},
+    "phone": {"width": 390, "height": 844},
+}
 NEW_ROOM = "Gästezimmer"
 
 
@@ -52,7 +56,7 @@ def _shot(page: Page, name: str) -> None:
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
-@pytest.mark.parametrize("device", ["desktop", "phone"])
+@pytest.mark.parametrize("device", ["desktop", "tablet", "phone"])
 def test_a_new_room_appears_on_a_saved_overview(
     browser: Browser, demo_server: LiveServer, device: str, theme: str
 ) -> None:

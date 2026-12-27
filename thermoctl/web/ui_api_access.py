@@ -573,6 +573,7 @@ def set_active(
     user = _user_or_404(session, user_id)
     if not body.active:
         _not_self(principal, user, "deaktivieren")
+    _within_own_rights(session, principal, _assigned_grants(session, user))
     try:
         with serialized_change(session):
             set_user_active(session, user, body.active, actor_id=principal.user_id)

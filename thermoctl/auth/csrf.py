@@ -20,4 +20,6 @@ def csrf_token(session_secret: str, secret_key: str) -> str:
 def check_csrf(submitted: str | None, session_secret: str, secret_key: str) -> bool:
     if not submitted:
         return False
-    return hmac.compare_digest(submitted, csrf_token(session_secret, secret_key))
+    # As bytes: `compare_digest` refuses text with other than ASCII characters.
+    expected = csrf_token(session_secret, secret_key).encode()
+    return hmac.compare_digest(submitted.encode("utf-8", "replace"), expected)

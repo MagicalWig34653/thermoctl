@@ -8,7 +8,7 @@ Fachentscheidungen (Projektinhaber):
 
 - Each sensor is judged on its own by `fault.sensor_state`; only sensors with status
   `ok` enter the mean. A sensor without a value counts as `keine_quelle`, like one
-  that never reported.
+  that never reported. So does a value no sensor can measure (`plausible_number`).
 - One usable sensor is enough. The zone status is `ok` if at least one sensor is `ok`,
   else `veraltet` if sensors exist that did report once, else `keine_quelle`. With
   exactly one sensor this is bit-for-bit what `sensor_state` says for it.
@@ -27,6 +27,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from thermoctl.domain.fault import NO_SOURCE, OK, VERALTET, sensor_state
 from thermoctl.domain.number_text import temperature_text
+from thermoctl.domain.reading import plausible_number
 
 MEAN_QUANTUM = Decimal("0.01")
 
@@ -56,7 +57,7 @@ class RoomTemperature:
 
 
 def _sensor_status(sensor: SensorInput, now: datetime, timeout_s: int) -> str:
-    if sensor.value is None:
+    if sensor.value is None or not plausible_number("temperature", sensor.value):
         return NO_SOURCE
     return sensor_state(sensor.measured_at, now, timeout_s)
 

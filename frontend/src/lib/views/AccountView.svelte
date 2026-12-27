@@ -40,13 +40,13 @@
     {:else if !account.data}
       <p class="m-0 text-muted-foreground" role="status" data-loading>Wird geladen …</p>
     {:else}
-      <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <div class="@container"><dl class="m-0 grid grid-cols-1 @min-[18rem]:grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt class="text-muted-foreground">Name</dt><dd class="m-0">{account.data.display_name || account.data.username}</dd>
         <dt class="text-muted-foreground">Benutzername</dt><dd class="m-0">{account.data.username}</dd>
         <dt class="text-muted-foreground">Oberfläche</dt><dd class="m-0">{profileLabel(account.data.ui_profile)}</dd>
         <dt class="text-muted-foreground">Konto seit</dt><dd class="m-0">{formatDateTime(account.data.created_at)}</dd>
         <dt class="text-muted-foreground">Letzte Anmeldung</dt><dd class="m-0">{formatDateTime(account.data.last_login_at, 'noch nie')}</dd>
-      </dl>
+      </dl></div>
     {/if}
     <div>
       <Button variant="outline" onclick={logout}><LogOut size={16} aria-hidden="true" />Abmelden</Button>

@@ -268,12 +268,11 @@ def notice(r):
     )
     sent = []
 
-    class Opener:
-        def open(self, request, timeout):
-            sent.append(request.data.decode())
-            raise TimeoutError
+    def open_url(request, timeout):
+        sent.append(request.data.decode())
+        raise TimeoutError
 
-    notification._opener = Opener()
+    notification.http.open_url = open_url
     try:
         notification._send_webhook(
             get_settings().model_copy(update={"notify_webhook": "http://hook.invalid"}), value

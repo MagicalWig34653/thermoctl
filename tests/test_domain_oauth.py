@@ -682,3 +682,57 @@ def test_purge_drops_expired_codes_and_dead_refresh_tokens(session: Session) -> 
     assert oauth.purge_expired(session) == 0
     with pytest.raises(oauth.OAuthError):
         oauth.refresh(session, client.client_id, pair.refresh_token, None, RESOURCE)
+
+
+def test_a_code_carries_only_the_rights_its_owner_still_has(session: Session) -> None:
+    from thermoctl.db.models.credential import ApiTokenPermission
+    from thermoctl.db.models.identity import GroupPermission
+    from thermoctl.db.models.lookup import Permission
+
+    grants = [("zone.read", None), ("device.read", None)]
+    user = user_with_permissions(session, "oauth-nutzer", grants)
+    client = _client(session)
+    code = _approved_code(session, client, user, grants)
+    lost = session.scalar(select(Permission.id).where(Permission.code == "device.read"))
+    for entry in session.scalars(
+        select(GroupPermission).where(GroupPermission.permission_id == lost)
+    ):
+        session.delete(entry)
+    session.flush()
+
+    oauth.exchange_code(session, client.client_id, code, VERIFIER, REDIRECT, RESOURCE, RESOURCE)
+
+    codes = session.scalars(
+        select(Permission.code).join(
+            ApiTokenPermission, ApiTokenPermission.permission_id == Permission.id
+        )
+    ).all()
+    assert codes == ["zone.read"]
+
+
+def test_a_code_without_any_remaining_right_is_refused(session: Session) -> None:
+    from thermoctl.db.models.identity import GroupPermission
+
+    user = user_with_permissions(session, "oauth-nutzer", [("zone.read", None)])
+    client = _client(session)
+    code = _approved_code(session, client, user)
+    for entry in session.scalars(select(GroupPermission)):
+        session.delete(entry)
+    session.flush()
+    with pytest.raises(oauth.OAuthError) as exc:
+        oauth.exchange_code(
+            session, client.client_id, code, VERIFIER, REDIRECT, RESOURCE, RESOURCE
+        )
+    assert exc.value.error == "invalid_grant"
+
+
+def test_an_answered_request_cannot_be_denied_again(session: Session) -> None:
+    user = user_with_permissions(session, "oauth-nutzer", [("zone.read", None)])
+    request_id = oauth.start_request(
+        session, _client(session), REDIRECT, _challenge(), RESOURCE, None, RESOURCE
+    )
+    request = oauth.load_request(session, request_id)
+    assert request is not None
+    oauth.approve(session, request, user, [("zone.read", None)])
+    with pytest.raises(oauth.OAuthError):
+        oauth.deny(session, request)

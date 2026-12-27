@@ -411,3 +411,19 @@ async fn a_shared_reading_only_valve_is_fed_again_once() {
         assert_eq!(sent, [1, 0, 0, 1, 0, 0], "{stage}");
     }
 }
+
+#[tokio::test]
+async fn no_display_value_goes_to_a_device_of_an_external_zigbee() {
+    let mut situation = all_conditions();
+    let mut panel = device(9, "zigbee2mqtt", "switch", &["position"]);
+    panel["is_external"] = json!(true);
+    panel["is_controller"] = json!(true);
+    situation.world["devices"]
+        .as_array_mut()
+        .unwrap()
+        .push(panel);
+    situation.world["write_channels"] = json!([{"id": 1, "device_id": 9,
+        "property_name": "position", "kind": "fixed", "value": {"number": "20", "text": null}}]);
+    let (mqtt, _, _) = run(situation).await;
+    assert_eq!(mqtt, topics(&[5, 6, 8, 1, 2, 3, 8]));
+}

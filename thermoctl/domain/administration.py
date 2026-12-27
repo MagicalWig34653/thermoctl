@@ -276,7 +276,8 @@ def set_user_active(
     """Deactivates or reactivates a user. Never deleted.
 
     Deactivating also revokes the account's API/MCP tokens and OAuth grants for good
-    (`oauth.revoke_account_access`): reactivating must not bring them back.
+    (`oauth.revoke_account_access`) and ends every session: reactivating must not bring
+    them back.
 
     A deleted user would tear their audit entries down with them, or leave them
     without a name. Deactivated, it stays traceable who did what and when.
@@ -293,12 +294,13 @@ def set_user_active(
     user.is_active = active
     session.flush()
     revoked = 0 if active else revoke_account_access(session, user.id)
+    ended = 0 if active else revoke_all_sessions(session, user.id)
     audit.record(
         session, source=source,
         action="user.activated" if active else "user.deactivated",
         object_type="user", object_id=str(user.id),
         summary=f"Benutzer '{user.username}' {'aktiviert' if active else 'deaktiviert'}",
-        detail=f"Token widerrufen: {revoked}" if not active else None,
+        detail=f"Token widerrufen: {revoked}, Sitzungen beendet: {ended}" if not active else None,
         user_id=actor_id,
     )
 
