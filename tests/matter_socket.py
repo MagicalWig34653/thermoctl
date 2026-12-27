@@ -29,7 +29,8 @@ def bridge_status(**changes: object) -> dict[str, object]:
 
 @contextmanager
 def socket_directory(tmp_path: Path) -> Iterator[Path]:
-    if len(os.fsencode(tmp_path / "control.sock")) <= 100:
+    # The bridge's storage may be a "matter-bridge" directory below the returned one.
+    if len(os.fsencode(tmp_path / "matter-bridge" / "control.sock")) <= 100:
         yield tmp_path
         return
     # Keep the socket in tmp_path even when pytest's directory exceeds sun_path.

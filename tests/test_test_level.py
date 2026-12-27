@@ -165,3 +165,42 @@ def test_docs_check_finds_broken_links_and_credentials(tmp_path: Path) -> None:
 
 def test_the_tracked_docs_pass_the_check() -> None:
     assert tl.main(["docs"]) == 0
+
+
+def test_a_push_smokes_the_images_once_in_the_publishing_job() -> None:
+    assert "docker-build" in tl.expected("full", "pull_request", "")
+    push = tl.expected("full", "push", "refs/heads/main")
+    assert "image" in push and "docker-build" not in push
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
+    assert "github.event_name != 'push'" in ci["docker-build"]["if"]
+    docker = yaml.safe_load((ROOT / ".github/workflows/docker.yml").read_text())["jobs"]
+    steps = [str(step.get("run", "")) for step in docker["bauen"]["steps"]]
+    assert any("abbild-smoke.sh" in run for run in steps)
+    assert {m["arch"] for m in docker["bauen"]["strategy"]["matrix"]["include"]} == {
+        "amd64", "arm64"}
+    # No tag before both architectures are built and smoked.
+    assert docker["publish"]["needs"] == "bauen"
+
+
+def test_parallel_full_run_still_checks_endpoint_coverage_over_all_workers() -> None:
+    steps = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["pruefen"]
+    full = [s for s in steps["steps"] if s.get("if") == "needs.level.outputs.level == 'full'"]
+    node = "tests/test_endpoint_coverage.py::test_every_endpoint_is_called_in_some_test"
+    assert f"--deselect {node}" in full[0]["run"] and "-n auto" in full[0]["run"]
+    assert node in full[1]["run"] and "-n " not in full[1]["run"]
+    # What the parallel step leaves out runs in the second one, and the threshold covers both.
+    for left_out in ("tests/test_gateway_health.py", "tests/test_login_pool.py"):
+        assert f"--ignore={left_out}" in full[0]["run"] and left_out in full[1]["run"]
+    assert "--cov-append --cov-fail-under=100" in full[1]["run"]
+    assert full[0]["env"] == full[1]["env"] and "THERMOCTL_ENDPOINT_RECORD" in full[0]["env"]
+
+
+def test_every_worker_gets_its_own_database() -> None:
+    # The level job installs pytest and pyyaml only; conftest needs the app. The full run has it.
+    pytest.importorskip("fastapi")
+    from tests.conftest import _database_for_worker
+
+    assert _database_for_worker("sqlite:///./test.db", "gw1") == "sqlite:///test-gw1.db"
+    assert _database_for_worker("sqlite:///:memory:", "gw1") == "sqlite:///:memory:"
+    got = _database_for_worker("mysql+pymysql://root:pruefen@127.0.0.1:3306/test", "gw2")
+    assert got == "mysql+pymysql://root:pruefen@127.0.0.1:3306/test_gw2"

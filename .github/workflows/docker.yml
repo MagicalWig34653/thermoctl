@@ -11,11 +11,22 @@ on:
 # No concurrency group: cancelling an older main build would turn its run's verdict red. A main
 # build only publishes `sha-` tags, so finishing out of order does no harm.
 
+# Each architecture is built, smoked and pushed by digest on a runner of its own architecture
+# (QEMU took 13 of 16 minutes); tags are set only once both are green.
 jobs:
   bauen:
-    runs-on: ubuntu-latest
-    # Ein Lauf braucht 7 bis 13 Minuten; ein hängender Bau soll rot werden, statt
-    # bis zur Obergrenze von GitHub (6 Stunden) zu stehen.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # amd64 and arm64, the target architectures the project owner chose for the
+          # Home Assistant add-on (Raspberry Pi 4/5 and x86_64 servers/NAS). Explicitly no armv7.
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # A hanging build should turn red instead of running up to GitHub's 6 hour limit.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -38,9 +49,62 @@ jobs:
         run: pip install -e .
       - if: startsWith(github.ref, 'refs/tags/v')
         run: python -m tools.freigabe_pruefung
-      # Für linux/arm64 auf dem amd64-Läufer: buildx allein baut nur für die
-      # Architektur des Läufers, QEMU emuliert die fremde Architektur beim Bauen.
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: marken
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+      # Smoke BEFORE publishing: the image holds the Node runtime and the Matter bridge, and
+      # the copied node binary must run on amd64 and arm64. Built and loaded only; the push
+      # below takes the layers from the cache of the same builder.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          push: false
+          tags: thermoctl-smoke:${{ matrix.arch }}
+          labels: ${{ steps.marken.outputs.labels }}
+      - run: sh docker/abbild-smoke.sh thermoctl-smoke:${{ matrix.arch }} linux/${{ matrix.arch }}
+      - id: name
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.marken.outputs.labels }}
+          outputs: type=image,name=${{ steps.name.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+      - run: mkdir digests && touch "digests/${DIGEST#sha256:}"
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -63,36 +127,15 @@ jobs:
           # Schaltet nur die automatische latest-Vergabe ab; die Zeile darüber setzt sie
           # gezielt.
           flavor: latest=false
-      # Smoke beider Architekturen VOR der Veröffentlichung: das Abbild enthält die
-      # Node-Laufzeit und die Matter-Bridge, und die kopierte node-Binärdatei muss auf
-      # amd64 und arm64 laufen. Nur gebaut und geladen, nicht veröffentlicht; der Bau
-      # unten übernimmt die Schichten aus dem Cache desselben Builders.
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: thermoctl-smoke:amd64
-      - run: sh docker/abbild-smoke.sh thermoctl-smoke:amd64 linux/amd64
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          platforms: linux/arm64
-          load: true
-          push: false
-          tags: thermoctl-smoke:arm64
-      - run: sh docker/abbild-smoke.sh thermoctl-smoke:arm64 linux/arm64
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          # aarch64 und amd64 -- die vom Projektinhaber entschiedenen Zielarchitekturen
-          # für das Home-Assistant-Add-on (Raspberry Pi 4/5 und x86_64-Server/-NAS).
-          # armv7 ausdrücklich nicht.
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.marken.outputs.tags }}
-          labels: ${{ steps.marken.outputs.labels }}
+      # One manifest for both architectures under every tag, from exactly the smoked builds.
+      - name: Publish tags
+        working-directory: digests
+        run: |
+          test "$(ls | wc -l)" -eq 2
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          args=()
+          while read -r tag; do args+=(-t "$tag"); done <<< "$TAGS"
+          for digest in *; do args+=("$image@sha256:$digest"); done
+          docker buildx imagetools create "${args[@]}"
+        env:
+          TAGS: ${{ steps.marken.outputs.tags }}

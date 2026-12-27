@@ -2,6 +2,20 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-26 · Voller Lauf: parallel statt aufgeteilt, keine Emulation, kein doppelter Abbildbau (Karte DCDF05FC)
+
+(1) pytest läuft in einem Job je Datenbank mit `-n auto`, nicht in mehreren Jobs. Grund: Aufteilen auf Jobs verkürzt
+nur die Wartezeit, nicht die Rechenzeit. Jeder Prozess hat eine eigene Datenbank; die Dateien mit echten Migrationen
+teilen sich einen Prozess, weil die MariaDB-Migrationssperre serverweit ist (`tests/conftest.py`).
+(2) Die Endpunktabdeckung braucht alle Aufrufe des Laufs: Die Prozesse schreiben sie nach
+`THERMOCTL_ENDPOINT_RECORD`, der Test läuft danach einmal. Kein Test entfällt.
+Im selben zweiten Schritt laufen die Gateway-Gesundheitstests (`tests/test_gateway_health.py`) und die
+Anmelde-Pool-Tests (`tests/test_login_pool.py`) einzeln, weil ihre Zeitmessungen unter Parallel-Last kippen; die 100-%-Schwelle gilt für beide Schritte zusammen.
+(3) arm64 baut auf `ubuntu-24.04-arm` statt unter QEMU. Beim Push auf `main` und bei Tags entfällt `docker-build`:
+`docker.yml` baut, prüft und veröffentlicht je Architektur nach Digest und setzt die Tags erst, wenn beide grün sind.
+(4) MariaDB in `pruefen` liegt auf tmpfs; die Testdaten braucht nach dem Lauf niemand.
+(5) Rust: `rust/target`, die Cargo-Registry und `cargo-audit` liegen im Actions-Cache.
+
 ## 2026-12-26 · Drei Teststufen und Nachtlauf (Karte DCDF05FC)
 
 (1) `tools/test_level.py` wählt aus den geänderten Dateien `docs`, `small` oder `full`; der Job
