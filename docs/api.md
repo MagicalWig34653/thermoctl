@@ -93,7 +93,9 @@ Recht: `zone.read`. `404`, wenn es sie nicht gibt oder das Token sie nicht sehen
 
 `POST /api/v1/zones`, `PUT /api/v1/zones/{zone_id}` und
 `DELETE /api/v1/zones/{zone_id}` benötigen `zone.manage`. Anlegen antwortet mit `201`,
-Löschen mit `204`.
+Löschen mit `204`. Ein neuer Raum wird in die gespeicherten Übersichten eingetragen; werden diese im
+selben Moment geändert, antwortet Anlegen mit `409`, nichts ist angelegt, und die Anfrage kann
+wiederholt werden.
 
 ```json
 {"name": "bad", "display_name": "Bad", "operating_mode_id": 1,

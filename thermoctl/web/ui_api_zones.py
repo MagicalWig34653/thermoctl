@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
 from thermoctl.db.models.lookup import OperatingMode
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.administration import ConcurrentChange
 from thermoctl.domain.authz import visible_zone, visible_zones
 from thermoctl.domain.glossary import AREAS, default_glossary
 from thermoctl.domain.modes import DomainError
@@ -285,6 +286,8 @@ def create_room(body: RoomCreateIn, principal: Prin, session: Sess) -> RoomFormO
         )
     except ZoneNameTaken as exc:
         raise _name_taken() from exc
+    except ConcurrentChange as exc:
+        raise RoomApiError(409, str(exc), "conflict") from exc
     return _room_form(zone)
 
 

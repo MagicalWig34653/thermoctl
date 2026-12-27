@@ -28,6 +28,24 @@ Glossar, Verlaufsbericht, Anlagen- und Datenflussbild, Projektseite, einzelne Br
 (4) `nightly.yml` ist der einzige Zeitplan (ersetzt „keine Zeitpläne“ aus Karte 94D12E76): 01:23 UTC, startet
 `full` nur, wenn der Stand von `main` noch keinen grünen vollen Lauf hat.
 
+## 2026-12-25 · Neuer Raum kommt auch auf gespeicherte Übersichten (Karte 28CE5F73)
+
+Entscheidung: `domain.zones.create_zone` trägt in jede gespeicherte Anordnung eine Raumkachel ein
+(`domain/dashboard_rooms.py`), also bei jedem Anlegeweg (Oberfläche, REST). Ohne Migration.
+
+- **Raum-Abschnitt** ist ein Abschnitt mit mindestens einer Kachel der Art „Raum“ oder ein leerer Abschnitt mit dem
+  Titel „Deine Räume“ (gespeichert, bevor es Räume gab). Gewählt wird der mit den meisten Raumkacheln, bei Gleichstand
+  der obere; volle Abschnitte werden übersprungen. Je Anordnung genau eine Kachel, am Ende des Abschnitts.
+- **Entfernte Räume bleiben weg,** weil nur der neue Raum dazukommt.
+- **Rechte:** Die Kachel wird für jedes Konto gespeichert und erst beim Lesen gefiltert. Grund: Rechte auf einen Raum
+  lassen sich erst nach dem Anlegen vergeben. Speichert ein Konto vorher selbst, fällt die unsichtbare Kachel weg.
+- **Version** zählt mit, damit ein offener Editor den neuen Raum nicht unbemerkt überschreibt (409 wie bisher).
+- **Gleichzeitiges Schreiben** (MariaDB): Anlegen bzw. Speichern antwortet mit 409 „bitte erneut versuchen“, nichts
+  wird halb angelegt. Kein automatischer zweiter Versuch, weil er die Transaktion des Aufrufers verwerfen würde.
+- **Vorlagen** bleiben unverändert: Sie sind vom Admin zusammengestellt, keine Übersicht eines Kontos.
+
+Ersetzt den „Offen“-Satz im Eintrag vom 18.12. (Karte BED736B4).
+
 ## 2026-12-25 · HIG-Bilder heißen `review-pictures-hig`; Pflege-Bericht nicht im Repo (f-103e3f54)
 
 (1) Das CI-Artefakt `hig-shots` heißt jetzt `review-pictures-hig`, bleibt 3 Tage und lässt den Lauf nicht rot werden,
@@ -220,7 +238,6 @@ Grund: Die alte Zahl stand groß da, als wäre sie aktuell.
 Entscheidung: Unter 768 px zeigt die Anpassen-Leiste die Abschnitte als Liste mit Auf/Ab; die Pfeile an den
 Überschriften entfallen dort (Ziehen am Griff bleibt). Darüber unverändert. Gleicher Entwurf, gleiches Speichern,
 kein neuer Endpunkt. Die Standard-Reihenfolge bleibt, wie sie ist: Lino hat „anpassbar“ gewählt, nicht „Räume zuerst“.
-Offen: Jede gespeicherte Anordnung nimmt neue Räume nicht mehr von selbst auf, auch eine nur umsortierte.
 Grund: Das Umsortieren gab es schon, „Deine Räume“ lag am Telefon aber rund 3 000 px tief und „Speichern“ oben.
 Nach der Abnahme: Die Anordnung gilt weiter je Benutzer, nicht je Gerät; die Liste sagt das. Rückfragen und
 Meldungen der Leiste stehen direkt unter den Knöpfen und werden ins Bild gescrollt.
