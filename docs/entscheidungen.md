@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-27 · Protokollwerte werden erst in der Oberfläche übersetzt (Karte AC558432)
+
+Entscheidung: Änderungsart, Quelle, Feldnamen, Zeitpunkte und das Dezimalkomma setzt die Ereignisseite
+(`lib/history/reports.ts`). Gespeicherte Texte, REST und MCP bleiben unverändert. Grund: So stimmen auch alte
+Einträge, ohne Migration, und der Rust-Port muss nicht mitziehen.
+
 ## 2026-12-27 · Ein Weg je Aufgabe: Gerätekarte nur zum Ansehen (Karte 404D31D2)
 
 Entscheidung (Lino: „Alle vier wie vorgeschlagen bauen“): Gerätekarte, ihre Liste und das Anlagenbild zeigen nur.

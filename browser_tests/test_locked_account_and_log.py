@@ -15,11 +15,10 @@ from sqlalchemy import select
 from browser_tests import seed
 from browser_tests.conftest import LiveServer, sign_in
 from tests.helpers import zone_mit_fuehler
-from thermoctl.db.models.device import Device
+from thermoctl.db.models.device import ZoneDevice
 from thermoctl.db.models.identity import User
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.kiosk import issue_kiosk_token
-from thermoctl.domain.mapping_map import zone_port_id
 from thermoctl.domain.schedule import create_override
 
 pytestmark = pytest.mark.browser
@@ -80,42 +79,36 @@ def test_a_browser_signed_in_before_the_lock_stays_signed_out_after_the_unlock(
     theirs.close()
 
 
-def test_a_device_that_moved_to_another_room_can_no_longer_be_added(
+def test_a_room_manager_cannot_bind_a_device_of_another_room(
     browser: Browser, live_server: LiveServer
 ) -> None:
-    """Der Raumverwalter hat die Seite noch offen, während der Fühler in einen Raum kommt, den
-    er nicht sieht: Seine Auswahl nennt ihn noch, der Server kennt ihn für ihn nicht mehr."""
+    """Sent from the manager's own signed-in browser to the running server. The assignment
+    page needs plant-wide `device.read`, which sees every device, so there is no screen for it."""
     with live_server.session() as session:
         mine, foreign = seed.create_bare_zone(session, "wohnung"), seed.create_bare_zone(
             session, "nachbar"
         )
         sensor = seed.create_temperature_device(session, "wanderfuehler")
+        zone_mit_fuehler(session, foreign, sensor)
         seed.create_login_user(
             session, "raumverwalter", PASSWORD,
             [(code, mine.id) for code in ("zone.read", "device.read", "device.manage")],
         )
         session.commit()
-        sensor_id, foreign_id, mine_id = sensor.id, foreign.id, mine.id
-    context = browser.new_context(base_url=live_server.base_url, color_scheme="light")
+        sensor_id, mine_id = sensor.id, mine.id
+    context = browser.new_context(base_url=live_server.base_url)
     page = context.new_page()
     sign_in(page, "/login", "raumverwalter", PASSWORD)
-    page.goto("/app/geraete/karte?tab=liste")
-    first, second = page.locator("main form select").nth(0), page.locator("main form select").nth(1)
-    first.select_option(f"dev-{sensor_id}-temperature")
-    second.select_option(zone_port_id(mine_id, "temperature_source"))
-    _shot(page, "3a-auswahl-vor-dem-verbinden", first)
-
+    token = next(c["value"] for c in context.cookies() if c["name"] == "thermoctl_csrf")
+    refused = page.request.post(
+        f"/ui-api/zones/{mine_id}/devices/assign",
+        data={"device_id": sensor_id, "role_code": "temperature_source"},
+        headers={"X-CSRF-Token": token},
+    )
+    assert refused.status == 404, refused.text()
+    assert "Gerät nicht gefunden" in refused.text()
     with live_server.session() as session:
-        zone, device = session.get(Zone, foreign_id), session.get(Device, sensor_id)
-        assert zone is not None and device is not None
-        zone_mit_fuehler(session, zone, device)
-        session.commit()
-
-    page.locator("main form button[type=submit]").click()
-    refused = page.get_by_text("Anschluss nicht gefunden.").first
-    expect(refused).to_be_visible()
-    expect(page.get_by_test_id("connection-row")).to_have_count(0)
-    _shot(page, "3b-fremdes-geraet-abgelehnt", refused)
+        assert not session.scalars(select(ZoneDevice).where(ZoneDevice.zone_id == mine_id)).all()
     context.close()
 
 
@@ -149,5 +142,11 @@ def test_ending_an_override_at_the_wall_tablet_is_in_the_change_log(
 
     admin_page.goto("/app/auswertung/ereignisse")
     entry = admin_page.get_by_test_id("changes-list").get_by_role("listitem").first
-    expect(entry).to_contain_text(f"Übersteuerung der Zone „{zone_name}“ (23.5 °C) beendet")
+    expect(entry).to_contain_text(f"Übersteuerung der Zone „{zone_name}“ (23,5 °C) beendet")
+    expect(entry).to_contain_text("Übersteuerung beendet")
+    expect(entry).to_contain_text("Kiosk-Dashboard")
+    entry.get_by_text("Felder (1)").click()
+    expect(entry).to_contain_text("Beendet am")
+    expect(entry).not_to_contain_text("override_cancel")
+    expect(entry).not_to_contain_text("cancelled_at")
     _shot(admin_page, "4-ende-im-protokoll", entry)
