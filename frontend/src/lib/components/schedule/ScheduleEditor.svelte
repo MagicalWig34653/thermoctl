@@ -12,6 +12,7 @@
   import { formatCelsius } from '$lib/rooms/decimal';
   import CopyPanel from './CopyPanel.svelte';
   import NewTimePanel from './NewTimePanel.svelte';
+  import { mayLeave } from '$lib/unsaved';
   import * as Dialog from '$lib/components/ui/dialog';
   import SetupDialog from './SetupDialog.svelte';
   import { planIsEmpty } from '$lib/schedule/daytimes';
@@ -232,7 +233,10 @@
   </div></div>
   {#if selected}<div class="h-[58vh] lg:hidden" aria-hidden="true"></div>{/if}
   {#if plan.can_edit}
-    <Dialog.Root bind:open={newTimeOpen}>
+    <!-- Closing discards the input, so it asks like leaving the page does (B3). -->
+    <Dialog.Root
+      bind:open={() => newTimeOpen, (open) => { if (open || mayLeave((question) => window.confirm(question))) newTimeOpen = open; }}
+    >
       <Dialog.Content class="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         <Dialog.Header>
           <Dialog.Title>Neue Zeit anlegen</Dialog.Title>
