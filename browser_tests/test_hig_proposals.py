@@ -55,7 +55,11 @@ def page(browser: Browser, live_server: LiveServer, demo: dict) -> Iterator[Page
 def _go(page: Page, path: str) -> None:
     page.goto(path)
     page.wait_for_load_state("networkidle")
+    # Parts below the fold (heating time) only load once they are scrolled to.
+    for part in page.locator("main [data-loading]:visible").all():
+        part.scroll_into_view_if_needed()
     expect(page.locator("main [data-loading]:visible")).to_have_count(0)
+    page.evaluate("window.scrollTo(0, 0)")
 
 
 def _stored(live_server: LiveServer, column: str) -> object:
@@ -71,6 +75,15 @@ SHOTS = {
     "defaults": ("/app/heizung/regelvorgaben", None),
     "location": ("/app/heizung/sonne", None),
     "week-plan": ("/app/zeit/wochenplaene?zone={zone_bad}", None),
+    "operations": ("/app/system/betrieb", None),
+    "device-map": ("/app/geraete/karte", None),
+    "plant": ("/app/geraete/anlagenbild", None),
+    "modes": ("/app/heizung/modi", None),
+    "emergency": ("/app/heizung/notbetrieb", None),
+    "account": ("/app/konto", None),
+    "room": ("/app/raeume/{zone_bad}", None),
+    "help": ("/app/hilfe", None),
+    "controllers": ("/app/geraete/bediengeraete", None),
 }
 
 
@@ -185,3 +198,55 @@ def test_week_plan_offers_one_way_to_add_a_time(page: Page, demo: dict) -> None:
     _go(page, f"/app/zeit/wochenplaene?zone={demo['zone_bad']}")
     expect(page.get_by_role("button", name="Neue Zeit anlegen")).to_be_visible()
     expect(page.get_by_role("heading", name="zwei Zeiten")).to_have_count(0)
+
+
+def test_operations_states_are_told_in_everyday_words(page: Page) -> None:
+    _go(page, "/app/system/betrieb")
+    main = page.locator("main")
+    for title in ("Regelung eingeschaltet", "Befehle an die Geräte", "Führende Anlage"):
+        expect(main.get_by_text(title).first).to_be_visible()
+    expect(main.get_by_text("Trockenlauf", exact=False)).to_have_count(0)
+
+
+def test_phone_opens_the_device_list_first_and_nothing_connects_there(page: Page) -> None:
+    _go(page, "/app/geraete/karte")
+    expect(page.get_by_role("button", name="Liste", exact=True)).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    expect(page.get_by_role("button", name="Trennen")).to_have_count(0)
+    expect(page.get_by_role("button", name="Prüfen und verbinden")).to_have_count(0)
+    page.get_by_role("button", name="Karte", exact=True).click()
+    expect(page.get_by_test_id("map-status")).to_contain_text("Nur zum Ansehen")
+    _go(page, "/app/geraete/anlagenbild")
+    expect(page.get_by_role("link", name="Zuordnung ändern")).to_have_count(0)
+
+
+def test_desktop_opens_the_map(browser: Browser, live_server: LiveServer, demo: dict) -> None:
+    context, page = _open(browser, live_server, "desk")
+    _go(page, "/app/geraete/karte")
+    expect(page.get_by_test_id("map-surface")).to_be_visible()
+    context.close()
+
+
+def test_account_and_room_keep_one_way_each(page: Page, demo: dict) -> None:
+    _go(page, "/app/konto")
+    main = page.locator("main")
+    expect(main.get_by_role("button", name="Abmelden")).to_have_count(0)
+    expect(main.get_by_role("button", name="Problem melden")).to_have_count(0)
+    _go(page, f"/app/raeume/{demo['zone_bad']}")
+    expect(main.get_by_role("link", name="Verlauf", exact=True)).to_have_count(0)
+
+
+def test_values_carry_units_and_modes_need_no_code(page: Page, live_server: LiveServer) -> None:
+    _go(page, "/app/heizung/notbetrieb")
+    expect(page.locator("main").get_by_text("(Sekunden)")).to_have_count(0)
+    expect(page.locator("main select:has(option[value=minutes])").first).to_be_visible()
+    _go(page, "/app/heizung/modi")
+    expect(page.get_by_text("Kürzel")).to_have_count(0)
+
+
+def test_help_and_controllers_name_places_not_files(page: Page) -> None:
+    _go(page, "/app/hilfe")
+    expect(page.locator("main").get_by_text("docs/", exact=False)).to_have_count(0)
+    _go(page, "/app/geraete/bediengeraete")
+    expect(page.locator("main")).to_contain_text("Geräte & Zuordnung")
