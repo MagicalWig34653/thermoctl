@@ -189,8 +189,8 @@ def test_parallel_full_run_still_checks_endpoint_coverage_over_all_workers() -> 
     assert f"--deselect {node}" in full[0]["run"] and "-n auto" in full[0]["run"]
     assert node in full[1]["run"] and "-n " not in full[1]["run"]
     # What the parallel step leaves out runs in the second one, and the threshold covers both.
-    left_out = "tests/test_gateway_health.py"
-    assert f"--ignore={left_out}" in full[0]["run"] and left_out in full[1]["run"]
+    for left_out in ("tests/test_gateway_health.py", "tests/test_login_pool.py"):
+        assert f"--ignore={left_out}" in full[0]["run"] and left_out in full[1]["run"]
     assert "--cov-append --cov-fail-under=100" in full[1]["run"]
     assert full[0]["env"] == full[1]["env"] and "THERMOCTL_ENDPOINT_RECORD" in full[0]["env"]
 
