@@ -1945,3 +1945,26 @@ def test_a_room_manager_gets_no_display_or_sensor_outside_their_rooms(
     assert sensor.id not in [s["id"] for s in listed["source_devices"]]  # type: ignore[attr-defined]
     assert _feed(client, eink, sensor).status_code == 404  # type: ignore[attr-defined]
     assert _channels(session, eink) == []
+
+
+def test_a_room_manager_cannot_overwrite_a_channel_they_could_not_remove(
+    angemeldeter_client: object, client_als: Als, world: World, session: Session
+) -> None:
+    """A display measuring room A that already shows room B stays as it is for a manager of A."""
+    eink = _snzb(session, "Sonoff Display")
+    zone_mit_fuehler(session, world.a, eink)
+    saved = _call(angemeldeter_client, "POST", "/ui-api/controllers/channel", {  # type: ignore[arg-type]
+        "device_id": eink.id, "property_name": "remote_temperature", "direction": "write",
+        "kind": "zone_temperature", "zone_id": world.b.id,
+    })
+    assert saved.status_code == 200, saved.text
+    before = _channels(session, eink)
+
+    response = _call(_manage(client_als, world.a), "POST", "/ui-api/controllers/channel", {
+        "device_id": eink.id, "property_name": "remote_temperature", "direction": "write",
+        "kind": "zone_temperature", "zone_id": world.a.id,
+    })
+
+    assert response.status_code == 403, response.text
+    session.expire_all()
+    assert _channels(session, eink) == before

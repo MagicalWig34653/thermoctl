@@ -87,4 +87,12 @@ def test_admin_docks_a_free_sensor_to_the_display_that_measures_the_room(
         assert [(c.property_name, c.source_device_id) for c in channels] == [
             ("remote_temperature", seeded.free_sensor_id)
         ]
+    # The map only shows, so a working feed is removed here too.
+    block.get_by_role("button", name="Kanal entfernen").click()
+    page.get_by_role("dialog").get_by_role("button", name="Kanal entfernen").click()
+    expect(block.get_by_role("button", name="Kanal entfernen")).to_have_count(0)
+    with server.session() as db:
+        assert db.scalars(
+            select(ControllerChannel).where(ControllerChannel.device_id == seeded.display_id)
+        ).all() == []
     _no_errors(page)

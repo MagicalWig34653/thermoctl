@@ -86,7 +86,8 @@ def free_mode_code(session: Session, name: str) -> str:
         text = text.replace(letter, spelled)
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
     base = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:32].rstrip("-") or "modus"
-    taken = set(session.scalars(select(SetpointMode.code)))
+    # MariaDB compares codes without regard to case.
+    taken = {code.lower() for code in session.scalars(select(SetpointMode.code))}
     candidate, number = base, 1
     while candidate in taken:
         number += 1
