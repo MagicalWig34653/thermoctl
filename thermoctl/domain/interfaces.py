@@ -344,7 +344,7 @@ def overview(
                 else "Eingeschaltet, aber es gibt kein gültiges Token — "
                 "damit kommt niemand hinein."
             ),
-            [Detail("Schnittstellenbeschreibung", "eingeschaltet", "Standard")],
+            [Detail("Beschreibung der Schnittstelle", "eingeschaltet", "Standard")],
             more=("Tokens verwalten", "/personen/tokens"),
         )
     )
