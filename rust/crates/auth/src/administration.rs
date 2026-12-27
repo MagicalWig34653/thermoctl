@@ -18,6 +18,7 @@ use crate::audit::{Entry, record};
 use crate::authz::{group_ids, permission_codes};
 use crate::error::{Error, Result};
 use crate::oauth::revoke_account_access;
+use crate::passkeys::remove_all_passkeys;
 use crate::passwords::hash_password;
 use crate::principal::{Grant, UiProfile};
 use crate::secret::Password;
@@ -193,8 +194,9 @@ pub async fn create_user(tx: &mut Tx<'_>, new: NewUser<'_>, actor: Actor<'_>) ->
     Ok(user)
 }
 
-/// Deactivating also revokes the account's tokens and OAuth grants for good and ends its
-/// sessions: reactivating does not bring them back. Accounts are never deleted.
+/// Deactivating also ends the account's access for good: tokens, OAuth grants, sessions and
+/// passkeys. Reactivating does not bring them back, and clears the sessions and passkeys an
+/// account locked by an older version still has. Accounts are never deleted.
 pub async fn set_user_active(
     tx: &mut Tx<'_>,
     user: &User,
@@ -216,14 +218,33 @@ pub async fn set_user_active(
     let mut changed = user.clone();
     changed.is_active = active;
     tx.update(user, &changed).await?;
-    let (action, word, detail) = if active {
-        ("user.activated", "aktiviert", None)
+    let mut ended = Vec::new();
+    if !active {
+        ended.push((
+            "Token widerrufen",
+            revoke_account_access(tx, user.id).await?,
+        ));
+    }
+    if !(active && user.is_active) {
+        ended.push((
+            "Sitzungen beendet",
+            revoke_all_sessions(tx, user.id, None).await?,
+        ));
+        ended.push(("Passkeys entfernt", remove_all_passkeys(tx, user.id).await?));
+    }
+    let (action, word) = if active {
+        ("user.activated", "aktiviert")
     } else {
-        let revoked = revoke_account_access(tx, user.id).await?;
-        let ended = revoke_all_sessions(tx, user.id, None).await?;
-        let detail = format!("Token widerrufen: {revoked}, Sitzungen beendet: {ended}");
-        ("user.deactivated", "deaktiviert", Some(detail))
+        ("user.deactivated", "deaktiviert")
     };
+    // Reactivating names it only if there was something left to end.
+    let detail = (!active || ended.iter().any(|(_, count)| *count > 0)).then(|| {
+        let parts: Vec<String> = ended
+            .iter()
+            .map(|(what, count)| format!("{what}: {count}"))
+            .collect();
+        parts.join(", ")
+    });
     let summary = format!("Benutzer '{}' {word}", user.username);
     let mut entry = actor_entry(
         actor.source,

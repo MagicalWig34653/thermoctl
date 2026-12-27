@@ -17,6 +17,14 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   Sonderzeichen von Hand umgeschrieben hat (`%40` statt `@`), trägt das echte Passwort ein.
 - Befehle über MQTT ohne retain-Flag senden ([docs/mqtt.md](docs/mqtt.md)).
 
+### Geändert
+
+- **Konto sperren** beendet jetzt auch alle Sitzungen und entfernt die Passkeys des Kontos dauerhaft. Nach dem
+  Entsperren meldet sich die Person mit dem Passwort an und richtet Passkeys neu ein. Sperren und Entsperren geht nur
+  bei Konten, die nicht mehr Rechte haben als man selbst.
+- **REST, Fühler einer Zone:** Wer `temperature_source_device_ids` ändert, braucht zusätzlich `device.manage`.
+  Bestehende Token ohne dieses Recht bekommen dafür `403`; alles andere an der Zone bleibt mit `zone.manage` änderbar.
+
 ### Verbessert
 
 - Die Oberfläche spricht Alltagssprache statt Systemnamen; Dauern haben eine wählbare Einheit.
@@ -34,6 +42,10 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **Neuer Raum auf gespeicherten Übersichten:** Wer die Übersicht gespeichert hatte, sah später angelegte Räume dort
   nicht. Jetzt kommt beim Anlegen eine Raumkachel in den Raum-Abschnitt. Früher angelegte Räume werden nicht
   nachgetragen.
+- **Geräte zuordnen:** Geräte aus Räumen, die man nicht sehen darf, lassen sich nicht mehr zuordnen.
+- **Übersteuerung beenden** steht jetzt auch vom Wandtablett, über REST und über MQTT im Änderungsprotokoll.
+- **Ereignisse:** Änderungsarten, Quelle, beendete Zeitpunkte und Temperaturen stehen in Alltagsschreibweise
+  statt als interne Kürzel.
 
 ---
 

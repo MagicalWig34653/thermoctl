@@ -330,6 +330,7 @@ def test_the_cancel_override_command_ends_a_running_boost(session) -> None:
     from tests.helpers import create_mode, create_settings, create_zone, source
     from thermoctl.app import _execute_command
     from thermoctl.config import Settings
+    from thermoctl.db.models.change_log import ChangeLog
     from thermoctl.db.models.override import ZoneOverride
     from thermoctl.db.models.schedule import SchedulePoint
     from thermoctl.db.models.zone import ZoneSetpoint
@@ -362,6 +363,10 @@ def test_the_cancel_override_command_ends_a_running_boost(session) -> None:
         session, f"thermoctl/zones/{zone.id}/command/cancel_override", b"PRESS", environment
     )
     assert entry.cancelled_at is not None
+    logged = session.scalars(select(ChangeLog)).one()
+    assert (logged.change_type, logged.zone_id) == ("override_cancel", zone.id)
+    assert logged.source_id == source(session, "system").id
+    assert logged.actor_user_id is None and logged.actor_token_id is None
 
 
 def test_cancelling_without_a_running_override_is_a_harmless_no_op(session) -> None:

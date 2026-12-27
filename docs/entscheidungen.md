@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-27 · Protokollwerte werden erst in der Oberfläche übersetzt (Karte AC558432)
+
+Entscheidung: Änderungsart, Quelle, Feldnamen, Zeitpunkte und das Dezimalkomma setzt die Ereignisseite
+(`lib/history/reports.ts`). Gespeicherte Texte, REST und MCP bleiben unverändert. Grund: So stimmen auch alte
+Einträge, ohne Migration, und der Rust-Port muss nicht mitziehen.
+
 ## 2026-12-27 · Ein Weg je Aufgabe: Gerätekarte nur zum Ansehen (Karte 404D31D2)
 
 Entscheidung (Lino: „Alle vier wie vorgeschlagen bauen“): Gerätekarte, ihre Liste und das Anlagenbild zeigen nur.
@@ -77,6 +83,22 @@ Entscheidung: (1) Auch Formulare ohne „Speichern“-Zeile (Bediengeräte, Modi
 Zeiten, Passwort, Meross, Meldungs-Adresse, Übersicht anpassen) fragen beim Verlassen. (2) In der CI laufen die
 Browsertests vor der langen Suite und legen Bilder als Artefakt `hig-shots` ab. Grund: Abnahme f-df680c94, Befund 4
 und 5; ein roter Browsertest kommt so nach Minuten statt nach einer halben Stunde.
+
+## 2026-12-24 · Konto sperren, Gerätezuordnung, Ende einer Übersteuerung (Karte AC558432)
+
+- **Sperren beendet auch Sitzungen und entfernt Passkeys**, dauerhaft wie die Token (Eintrag vom 5.12.). Grund: Nach
+  dem Entsperren soll nur das Passwort gelten. Beim Entsperren wird beides noch einmal geräumt, weil vor dieser
+  Fassung gesperrte Konten es noch haben; Token rührt das Entsperren weiter nicht an.
+- **Sperren und Entsperren** gehen nur innerhalb der eigenen Rechte, wie Passwort und Gruppe.
+- **Ein nicht sichtbares Gerät gilt überall als unbekannt** (`hidden_device_ids` in `domain/authz.py`, eine Regel für
+  Oberfläche und REST). Geräte ohne Raum bleiben zuordenbar; `require_readable_device` wäre dafür zu streng.
+- **REST:** Fühler einer Zone zu ändern, auch beim Anlegen, verlangt zusätzlich `device.manage`. Dieselbe Liste
+  zurückzuschicken nicht, damit Name oder Reihenfolge mit `zone.manage` allein änderbar bleiben. Ein nicht sichtbarer
+  Fühler wird dort wie ein unbekannter mit 422 abgelehnt (nicht 404: das meldet hier die fehlende Zone).
+- **Übersteuerung beenden** geht auf jedem Weg über `change_log.cancel_override`. Am Wandtablett steht im Protokoll das
+  Token, keine Person; über MQTT nur die Quelle `system`.
+- **Zusammengeführt mit der Pflege (Karte E94D908D):** Dort beendet das Sperren nur die Sitzungen; diese Fassung
+  umfasst das und gilt (Vorgabe der Karte AC558432).
 
 ## 2026-12-24 · HIG-Behebung: 200 % Schrift, ungespeicherte Eingaben, Dialoge deckend (Karte 404D31D2)
 
@@ -1167,14 +1189,12 @@ für die PI-Prüfung stehen je einmal in der Domäne (`WIRED_INTEGRATIONS`, `EME
 Grund: Die Kopien waren nur wegen der Importrichtung entstanden; ändert sich eine, entscheiden Oberfläche
 und Regelzyklus verschieden (neue Integration oder Notbetriebsstufe fehlt in der Stellprobe).
 
-
 ## 2026-12-11 · Kiosk: Offline-Streifen auch im Raumdialog (Karte 8FEF88D9)
 
 Entscheidung: Ein Snippet `offlineStrip` in `KioskApp.svelte` zeigt den Streifen in der Übersicht und im
 Raumdialog (nie beide zugleich); die Uhrzeit läuft über `formatInstant`, das den Tag nennt, wenn der Ausfall
 vor heute begann. Keine zweite Textquelle.
 Grund: Der Dialog deckt die Übersicht zu; ausgegraute Knöpfe ohne Begründung ließen Bediener raten.
-
 
 ## 2026-12-12 · Gerätekarte auf dem Handy: Spalten nicht umbrechen, Mindestmaßstab 45 % (Karte 174EAAEE)
 

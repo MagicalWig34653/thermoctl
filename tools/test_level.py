@@ -63,6 +63,7 @@ BROWSER = (
     "browser_tests/test_week_plan_short_labels.py",
     "browser_tests/test_hig_high.py",
     "browser_tests/test_hig_proposals.py",
+    "browser_tests/test_locked_account_and_log.py",
 )
 BROWSER_TEST = re.compile(r"browser_tests/test_\w+\.py")
 

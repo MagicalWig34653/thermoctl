@@ -38,7 +38,6 @@ from thermoctl.db.models.device import (
     DeviceCapabilityLink,
     DeviceProperty,
     ZoneDevice,
-    ZoneTemperatureSource,
 )
 from thermoctl.db.models.lookup import (
     ActorSource,
@@ -54,6 +53,7 @@ from thermoctl.domain import zigbee_map as zmap
 from thermoctl.domain.authz import (
     Forbidden,
     has_permission,
+    hidden_device_ids,
     visible_zone,
     visible_zones,
 )
@@ -183,9 +183,10 @@ def _manage_zone(session: Session, principal: Principal, zone_id: int) -> Zone:
     return zone
 
 
-def _device(session: Session, device_id: int) -> Device:
+def _device(session: Session, principal: Principal, device_id: int) -> Device:
+    """Unbekannt und nicht sichtbar (`hidden_device_ids`) sind ununterscheidbar."""
     device = session.get(Device, device_id)
-    if device is None:
+    if device is None or device_id in hidden_device_ids(session, principal):
         raise _not_found("Gerät")
     return device
 
@@ -194,25 +195,6 @@ def _fail(outcome: MapOutcome) -> RoomApiError:
     code = outcome.code or "connection_rejected"
     status = 409 if code in _CONFLICT_CODES else outcome.status
     return RoomApiError(status, outcome.reason or "", code)
-
-
-def _hidden_device_ids(session: Session, principal: Principal) -> set[int]:
-    """Geräte, die der Betrachter nicht sehen darf: solche, die nur in Zonen hängen, für die
-    er kein `device.read` hat. Mit anlagenweitem `device.read` ist nichts verborgen; ein Gerät
-    ohne jede Zone (noch nirgends zugeordnet) verrät nichts über einen fremden Raum und
-    bleibt sichtbar -- sonst ließe es sich in der Karte nie erstmals zuordnen."""
-    if has_permission(principal, "device.read"):
-        return set()
-    visible = {z.id for z in visible_zones(session, principal, "device.read")}
-    mine: set[int] = set()
-    elsewhere: set[int] = set()
-    for zone_id, device_id in session.execute(select(ZoneDevice.zone_id, ZoneDevice.device_id)):
-        (mine if zone_id in visible else elsewhere).add(device_id)
-    for zone_id, device_id in session.execute(
-        select(ZoneTemperatureSource.zone_id, ZoneTemperatureSource.device_id)
-    ):
-        (mine if zone_id in visible else elsewhere).add(device_id)
-    return elsewhere - mine
 
 
 def _actuator_conflict(
@@ -653,7 +635,7 @@ def show_map(
         free_editable=("device.manage", None) in principal.grants,
     )
     return _without_hidden(
-        _map_json(session, graph, zones, editable), _hidden_device_ids(session, principal)
+        _map_json(session, graph, zones, editable), hidden_device_ids(session, principal)
     )
 
 
@@ -667,7 +649,7 @@ def check_connection(
     """Ob zwei Anschlüsse zusammenpassen (`can_connect`), samt Begründung -- ohne zu speichern."""
     zones = _need_zones(session, principal, "device.read")
     graph = build_mapping_map(session, zones, set())
-    hidden = _hidden_device_ids(session, principal)
+    hidden = hidden_device_ids(session, principal)
     ports = {p.id: p for p in graph.ports() if p.device_id not in hidden}
     first, second = ports.get(from_id), ports.get(to_id)
     if first is None or second is None:
@@ -735,7 +717,7 @@ def _zone_devices(session: Session, principal: Principal, zone: Zone) -> Json:
     capabilities: dict[int, list[str]] = context["capabilities"]  # type: ignore[assignment]
     picture = cast("ZonePicture", context["picture"])
     sources = cast("list[Device]", context["temperature_sources"])
-    hidden = _hidden_device_ids(session, principal)
+    hidden = hidden_device_ids(session, principal)
     return {
         "zone": {"id": zone.id, "name": zone.display_name},
         "may_edit": has_permission(principal, "device.manage", zone.id),
@@ -887,7 +869,7 @@ def assign(
 ) -> Json:
     """Gerät zuordnen: mehrere Sensoren/Fensterkontakte, ein Aktor nur in einer Zone."""
     zone = _manage_zone(session, principal, zone_id)
-    device = _device(session, body.device_id)
+    device = _device(session, principal, body.device_id)
     role = session.scalar(select(DeviceRole).where(DeviceRole.code == body.role_code))
     if role is None:
         raise RoomApiError(422, "Bitte eine bekannte Rolle auswählen.", "unknown_role", "role_code")
@@ -950,7 +932,7 @@ def add_source(
 ) -> Json:
     """Einen Fühler zu den Messquellen der Zone hinzufügen (beliebig viele je Zone)."""
     zone = _manage_zone(session, principal, zone_id)
-    device = _device(session, body.device_id)
+    device = _device(session, principal, body.device_id)
     try:
         add_temperature_source(session, zone, device, actor_id=principal.user_id)
     except AssignmentAlreadyExists:
@@ -971,7 +953,7 @@ def remove_source(
 ) -> Json:
     """Einen Fühler aus den Messquellen der Zone lösen."""
     zone = _manage_zone(session, principal, zone_id)
-    device = _device(session, device_id)
+    device = _device(session, principal, device_id)
     try:
         remove_temperature_source(session, zone, device, actor_id=principal.user_id)
     except ValueError:
@@ -988,8 +970,8 @@ def swap(
 ) -> Json:
     """Gerät austauschen: übernimmt alle Rollen des alten Geräts in dieser Zone."""
     zone = _manage_zone(session, principal, zone_id)
-    old = _device(session, body.old_device_id)
-    new = _device(session, body.new_device_id)
+    old = _device(session, principal, body.old_device_id)
+    new = _device(session, principal, body.new_device_id)
     try:
         swap_device(session, zone, old, new, actor_id=principal.user_id)
     except CapabilityMissing as exc:
@@ -1032,7 +1014,7 @@ def zone_button(
     `device.manage` wird für jede Zone verlangt, in der es hängt (die Belegung gilt dort überall).
     """
     zone = _manage_zone(session, principal, zone_id)
-    device = _device(session, body.device_id)
+    device = _device(session, principal, body.device_id)
     if zone.id not in {z.id for z in controller_zones(session, device)}:
         raise _not_found("Bediengerät")
     _bind(session, principal, device, body)
@@ -1052,7 +1034,7 @@ def _controllers_json(session: Session, principal: Principal) -> Json:
     channels = context["channels"]
     kinds = context["kinds"]
     out: list[Json] = []
-    hidden = _hidden_device_ids(session, principal)
+    hidden = hidden_device_ids(session, principal)
     now = utcnow()
     timezone_name = _timezone(session)[0]
     for device in context["controllers"]:  # type: ignore[attr-defined]
