@@ -350,8 +350,8 @@ def test_where_nothing_may_be_written_no_source_is_offered(
     entry = _property_json(_page(_manage(client_als, world.a)), display, "display_value")
     assert entry["write_kinds"] == []
     # Stelle und Ausweg nennt der Grund selbst (Karte 4214B981, B4) -- ein Ausweg, nicht zwei.
-    assert f"„{world.a.display_name}: Heizbefehl → wandanzeige“ trennen" in entry["write_hint"]
-    assert "Geräte & Zuordnung" not in entry["write_hint"]
+    assert f"Rolle Aktor in Zone „{world.a.display_name}“ entfernen" in entry["write_hint"]
+    assert entry["write_hint"].count("Geräte & Zuordnung") == 1
 
 
 def test_a_blocked_channel_says_where_it_can_be_changed(
@@ -365,7 +365,7 @@ def test_a_blocked_channel_says_where_it_can_be_changed(
     (controller,) = [c for c in body["controllers"] if c["id"] == display.id]
     note = controller["channels"][0]["note"]
     assert f"in Zone „{world.a.display_name}“ als Aktor" in note and "Ausweg: Unter „Geräte & Zuordnung“" in note
-    assert "Geräte & Zuordnung" not in note
+    assert note.count("Geräte & Zuordnung") == 1
 
 
 @pytest.mark.parametrize(
