@@ -19,16 +19,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # aarch64 und amd64 -- die vom Projektinhaber entschiedenen Zielarchitekturen
-          # für das Home-Assistant-Add-on (Raspberry Pi 4/5 und x86_64-Server/-NAS).
-          # armv7 ausdrücklich nicht.
+          # amd64 and arm64, the target architectures the project owner chose for the
+          # Home Assistant add-on (Raspberry Pi 4/5 and x86_64 servers/NAS). Explicitly no armv7.
           - arch: amd64
             runner: ubuntu-latest
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    # Ein hängender Bau soll rot werden, statt bis zur Obergrenze von GitHub (6 Stunden)
-    # zu stehen.
+    # A hanging build should turn red instead of running up to GitHub's 6 hour limit.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -61,10 +59,9 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
-      # Smoke VOR der Veröffentlichung: das Abbild enthält die Node-Laufzeit und die
-      # Matter-Bridge, und die kopierte node-Binärdatei muss auf amd64 und arm64 laufen.
-      # Nur gebaut und geladen, nicht veröffentlicht; der Push unten übernimmt die Schichten
-      # aus dem Cache desselben Builders.
+      # Smoke BEFORE publishing: the image holds the Node runtime and the Matter bridge, and
+      # the copied node binary must run on amd64 and arm64. Built and loaded only; the push
+      # below takes the layers from the cache of the same builder.
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -95,7 +92,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  veroeffentlichen:
+  publish:
     needs: bauen
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -131,7 +128,7 @@ jobs:
           # gezielt.
           flavor: latest=false
       # One manifest for both architectures under every tag, from exactly the smoked builds.
-      - name: Tags veröffentlichen
+      - name: Publish tags
         working-directory: digests
         run: |
           test "$(ls | wc -l)" -eq 2

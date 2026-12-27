@@ -179,7 +179,7 @@ def test_a_push_smokes_the_images_once_in_the_publishing_job() -> None:
     assert {m["arch"] for m in docker["bauen"]["strategy"]["matrix"]["include"]} == {
         "amd64", "arm64"}
     # No tag before both architectures are built and smoked.
-    assert docker["veroeffentlichen"]["needs"] == "bauen"
+    assert docker["publish"]["needs"] == "bauen"
 
 
 def test_parallel_full_run_still_checks_endpoint_coverage_over_all_workers() -> None:
