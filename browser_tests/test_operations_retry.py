@@ -80,7 +80,7 @@ def test_retry_after_failed_load_shows_the_filled_form(
     )
     admin_page.goto(path)
     state = admin_page.get_by_test_id("error-state")
-    expect(state).to_contain_text("Auf dem Server ist etwas schiefgegangen")
+    expect(state).to_contain_text("Das hat nicht geklappt")
 
     admin_page.unroute("**/ui-api/settings")
     state.get_by_role("button", name="Erneut versuchen").click()
