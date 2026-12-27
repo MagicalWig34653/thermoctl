@@ -2,6 +2,13 @@
 
 Letzte Aktualisierung: 2026-12-27. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Konten, Gerätezuordnung, Protokoll (Karte AC558432):** Sperren beendet Sitzungen und entfernt Passkeys und Token
+  dauerhaft; Sperren und Entsperren gehen nur innerhalb der eigenen Rechte. Geräte aus nicht sichtbaren Räumen gelten
+  beim Zuordnen als unbekannt; REST verlangt für geänderte Fühler `device.manage`. „Übersteuerung beenden“ steht auf
+  jedem Weg im Änderungsprotokoll. Der Rust-Port folgt beim Sperren und beim MQTT-Befehl. Die Ereignisseite zeigt Änderungen in Klartext; offen:
+  Aktions- und Objektkürzel im Reiter „Audit-Protokoll“ und übrige Feldnamen unter „Felder“. Offen außerdem:
+  Wer `device.manage` nur für einzelne Räume hat, erreicht seit Karte 404D31D2 keine Seite zum Zuordnen mehr
+  („Geräte & Zuordnung“ verlangt anlagenweites `device.read`).
 - **HIG-Vorschläge (Karte 404D31D2), alle vier gebaut:** Alltagswörter statt Systemnamen, Zustandscodes und
   Dateipfade; Werte mit wählbarer Einheit und Schalter; die Gerätekarte ist nur zum Ansehen und zeigt am Handy
   zuerst die Liste; je Aufgabe ein Weg (zuordnen unter „Geräte & Zuordnung“, Anzeigen versorgen unter

@@ -40,13 +40,14 @@ from thermoctl.db.base import utcnow
 from thermoctl.db.models.lookup import SensorStatus
 from thermoctl.db.models.state import ZoneState
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain import change_log
 from thermoctl.domain.authz import has_permission, principal_for_token, visible_zone, visible_zones
 from thermoctl.domain.emergency_display import resident_stage_label
 from thermoctl.domain.modes import DomainError
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.remote_control import RemoteControlError, adjustment_lock, set_setpoint
 from thermoctl.domain.remote_control import boost as domain_boost
-from thermoctl.domain.schedule import cancel_override, resolved_setpoint, running_override
+from thermoctl.domain.schedule import resolved_setpoint, running_override
 from thermoctl.domain.setting_row import read_setting
 from thermoctl.domain.time import utc_iso
 from thermoctl.domain.zones import latest_decisions_by_zone
@@ -351,5 +352,5 @@ async def kiosk_boost(zone_id: int, session: Sess, principal: Prin) -> RoomOut:
 async def kiosk_cancel_override(zone_id: int, session: Sess, principal: Prin) -> RoomOut:
     zone = _zone(session, principal, zone_id)
     _need(principal, "override.cancel", zone)
-    cancel_override(session, zone)
+    change_log.cancel_override(session, change_log.Actor(None, principal.token_id, "kiosk"), zone)
     return _room(session, principal, zone, utcnow())
