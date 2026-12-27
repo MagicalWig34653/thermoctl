@@ -99,7 +99,7 @@ def test_origin_distinguishes_environment_from_default(session: Session) -> None
     mqtt = next(s for s in items if s.key == "mqtt")
     sources = {a.name: a.source for a in mqtt.details}
     assert sources["Sammelname der Meldungen"] == "Umgebung"
-    assert sources["TLS"] == "Standard"
+    assert sources["Verschlüsselt"] == "Standard"
 
 
 def test_home_assistant_depends_on_mqtt(session: Session) -> None:
@@ -115,7 +115,7 @@ def test_home_assistant_depends_on_mqtt(session: Session) -> None:
     with_mqtt = overview(session, _settings(mqtt_enabled=True, mqtt_host="b"), None)
     assert _state(with_mqtt, "homeassistant") == "running"
     home_assistant = next(s for s in with_mqtt if s.key == "homeassistant")
-    assert "gespeicherten ersten Riegel" in home_assistant.finding
+    assert "zeigt nur die gespeicherte Einstellung" in home_assistant.finding
     assert "Erst nach einem Neustart" in home_assistant.finding
     assert "Ein/Aus-Befehle an gewöhnliche Aktoren" in home_assistant.finding
 

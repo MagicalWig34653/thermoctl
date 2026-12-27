@@ -306,9 +306,8 @@ def overview(
             Interface(
                 "mqtt",
                 "Zigbee2MQTT",
-                "Empfängt Messwerte. Erst scharf und danach neu gestartet gehen Sollwerte "
-                "an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche "
-                "Aktoren.",
+                "Empfängt Messwerte. Befehle an Thermostatventile und Schalter gehen erst "
+                "hinaus, wenn die Regelung eingeschaltet und thermoctl danach neu gestartet ist.",
                 mqtt_state,
                 mqtt_finding,
                 [
@@ -319,7 +318,7 @@ def overview(
                            settings.sanitized_mqtt_connection() if settings.mqtt_host
                            else "noch nicht eingerichtet",
                            source("mqtt_host", settings.mqtt_host), "THERMOCTL_MQTT_HOST"),
-                    Detail("TLS", "ja" if settings.mqtt_tls else "nein",
+                    Detail("Verschlüsselt", "ja" if settings.mqtt_tls else "nein",
                            source("mqtt_tls", settings.mqtt_tls), "THERMOCTL_MQTT_TLS"),
                     Detail("Sammelname der Meldungen", settings.mqtt_base_topic,
                            source("mqtt_base_topic", settings.mqtt_base_topic),
@@ -345,7 +344,7 @@ def overview(
                 else "Eingeschaltet, aber es gibt kein gültiges Token — "
                 "damit kommt niemand hinein."
             ),
-            [Detail("Beschreibung", "eingeschaltet", "Standard")],
+            [Detail("Schnittstellenbeschreibung", "eingeschaltet", "Standard")],
             more=("Tokens verwalten", "/personen/tokens"),
         )
     )
@@ -369,7 +368,8 @@ def overview(
                        "Umgebung" if hat_mcp else "Standard", "THERMOCTL_MCP_TOKEN"),
             ],
             hint=(
-                "Scharf schalten kann der MCP-Server bewusst nicht — nur zurücknehmen."
+                "Die Regelung einschalten kann der MCP-Server bewusst nicht, "
+                "nur zur Probe zurückstellen."
                 if hat_mcp
                 else None
             ),
@@ -482,8 +482,8 @@ def overview(
                 "antwortet dort mit 404. Nachgemessen sind Anmeldung, Geräteliste und "
                 "ein `SET Appliance.Control.ToggleX` gegen echte Geräte, bestätigt mit "
                 "`SETACK` und einem hochgezählten `lmTime`. Meross-Steckdosen sind mit "
-                "dem Regelkreis verdrahtet; Befehle gehen scharf und nach einem "
-                "Neustart über diesen Schaltweg hinaus."
+                "dem Regelkreis verdrahtet; Befehle gehen bei eingeschalteter Regelung nach "
+                "einem Neustart über diesen Schaltweg hinaus."
             ),
         )
     )
@@ -497,24 +497,22 @@ def overview(
             "Boost, Solltemperatur je Modus und die Regelparameter.",
             "running" if settings.mqtt_enabled else "off",
             (
-                "Läuft und nimmt Befehle entgegen — auch im Trockenlauf. Eine "
-                "Zustandsmeldung bewegt nichts, und eine Anbindung, die man erst nach "
-                "dem Scharfschalten ausprobieren kann, ließe sich genau dann nicht mehr "
-                "gefahrlos prüfen, wenn ein Fehler noch folgenlos wäre. Die Entität "
-                "„Regelung scharf“ zeigt nur den gespeicherten ersten Riegel. Erst nach "
-                "einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile "
-                "und Ein/Aus-Befehle an gewöhnliche Aktoren."
+                "Läuft und nimmt Befehle entgegen, auch wenn die Regelung nur zur Probe läuft. "
+                "Eine Zustandsmeldung bewegt nichts. Die Anzeige „Regelung scharf“ in Home "
+                "Assistant zeigt nur die gespeicherte Einstellung. Erst nach einem Neustart gehen "
+                "Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche "
+                "Aktoren."
                 if settings.mqtt_enabled
                 else "Ohne MQTT gibt es keinen Weg zu Home Assistant."
             ),
             [
                 Detail(
-                    "Discovery-Präfix",
+                    "Name für die automatische Erkennung",
                     "homeassistant",
                     "Standard",
                 ),
                 Detail(
-                    "Eigenes Präfix",
+                    "Eigener Sammelname",
                     settings.mqtt_prefix,
                     source("mqtt_prefix", settings.mqtt_prefix),
                     "THERMOCTL_MQTT_PREFIX",
