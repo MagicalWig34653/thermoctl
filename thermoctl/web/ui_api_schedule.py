@@ -66,9 +66,9 @@ from thermoctl.domain.authz import has_permission, visible_zones
 from thermoctl.domain.modes import (
     DomainError,
     create_mode,
-    free_mode_code,
     delete_guard,
     delete_mode,
+    free_mode_code,
     update_mode,
 )
 from thermoctl.domain.principal import Principal
