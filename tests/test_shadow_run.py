@@ -1217,6 +1217,11 @@ async def test_the_shadow_loop_still_runs_cycle_when_the_meross_sign_in_hits_a_n
         "get_settings",
         lambda: Settings(meross_email="a@b.de", meross_password="geheim"),  # type: ignore[arg-type]
     )
+    # The detached reconciliation reads its own `get_settings`; without the same
+    # account there it can reset the cache this test inspects (timing dependent).
+    monkeypatch.setattr(
+        "thermoctl.services.meross_refresh.get_settings", loop_modul.get_settings
+    )
     cache = MerossSessionCache()
     fake_app = types.SimpleNamespace(
         state=types.SimpleNamespace(
