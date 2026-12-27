@@ -142,10 +142,6 @@ def _port_from_env() -> int | None:
     return None
 
 
-def port_source() -> str:
-    return "Umgebung" if _port_from_env() is not None else "Standard"
-
-
 def _remaining(deadline: float) -> float:
     remaining = deadline - monotonic()
     if remaining <= 0:  # pragma: no cover - scheduling delay between socket operations

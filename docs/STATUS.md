@@ -2,6 +2,10 @@
 
 Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **HIG-Vorschläge (Karte 404D31D2):** Alltagswörter auf „Verbindungen“, „Verbund“ und „Raum anlegen“, Dauern mit
+  Einheit, Schalter, Zeitzonenliste, Standort vom Gerät, keine zweite Matter-Karte und kein „zwei Zeiten“-Feld.
+  **Offen:** Gerätekarte am Handy und doppelte Zuordnungs-Wege (Vorlagen fehlten). Raumtechnik zeigt Dauern weiter in
+  Sekunden bzw. „s“. Browsertest `browser_tests/test_hig_proposals.py` (läuft in CI).
 - **CI in drei Stufen (Karte DCDF05FC):** `ci.yml` läuft je nach Änderung als `docs`, `small` oder `full`
   (`tools/test_level.py`); Ergebnis ist `test-scope (…)`, Label `full-tests` erzwingt voll. Abbild erst nach grünen
   Tests (`docker.yml` und `rust.yml` werden von `ci.yml` aufgerufen), Nachtlauf `nightly.yml`.
@@ -1079,8 +1083,9 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
 ## HIG-Behebung (Karte 404D31D2, 24.12.2026)
 
 200-%-Schrift (auch Übersichtskacheln und Raumfeld im Verlauf am Handy), Rückfrage bei ungespeicherten Eingaben
-(auch Tastenbelegung) und deckende Dialoge sind behoben. Offen und erst nach
-Linos Ja: Systemnamen (B2), Gerätekarte am Handy (B4), Rohwerte als Eingabe (B5), doppelte Wege (B6).
+(auch Tastenbelegung) und deckende Dialoge sind behoben. Von Lino freigegeben und gebaut: Systemnamen (B2), Rohwerte
+als Eingabe (B5), doppelte Wege auf Wochenplan und Verbindungen (B6). Offen: Gerätekarte am Handy (B4) und die
+Zuordnungs-Wege (B6).
 
 ## Offene Entscheidungen (Projektinhaber)
 

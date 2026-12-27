@@ -163,19 +163,12 @@ def test_u23_display_name_comes_first_and_technical_name_has_example(
             "u23",
             width,
             theme,
-            "Hier prüfen: Anzeigename zuerst, technischer Name mit Beispiel und Format.",
+            "Hier prüfen: beim Anlegen nur der Anzeigename, kein technischer Name.",
             full=False,
         )
-        expect(
-            dialog.get_by_label("Technischer Name")
-        ).to_be_visible()  # Felder erst nach dem Aufbau lesen
-        labels = dialog.locator("label").all_inner_texts()
-        assert labels.index("Anzeigename") < labels.index("Technischer Name"), labels
-        technical = dialog.get_by_label("Technischer Name")
-        # Das Beispiel steht im Hinweis, nicht als Platzhalter (sähe wie ein Wert aus).
-        expect(technical).not_to_have_attribute("placeholder", "wohnzimmer")
-        expect(dialog).to_contain_text("zum Beispiel „wohnzimmer“")
-        expect(dialog).to_contain_text("höchstens 64 Zeichen")
+        # Felder erst nach dem Aufbau lesen.
+        expect(dialog.get_by_label("Anzeigename")).to_be_visible()
+        expect(dialog.get_by_label("Technischer Name")).to_have_count(0)
     finally:
         page.context.close()
 

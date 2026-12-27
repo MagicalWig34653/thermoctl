@@ -19,6 +19,10 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Verbessert
 
+- Verständliche Wörter statt Systemnamen auf „Verbindungen“ und „Verbund“; neue Räume brauchen nur den Anzeigenamen.
+- Regelvorgaben: Dauern mit Einheit, ein Schalter statt 1/0, Zeitzone aus einer Liste. Sonnenabsenkung: Standort des
+  Geräts übernehmen.
+- Kein zweites Feld „zwei Zeiten“ im Wochenplan und keine zweite Matter-Karte.
 - Pflege an Kontenverwaltung, Geräteanbindung und Schnittstellen.
 
 ### Behoben

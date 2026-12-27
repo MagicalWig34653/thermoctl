@@ -13,7 +13,6 @@
   import CopyPanel from './CopyPanel.svelte';
   import NewTimePanel from './NewTimePanel.svelte';
   import { jumpToNewTimeForm } from '$lib/schedule/newtime';
-  import DayTimesPanel from './DayTimesPanel.svelte';
   import SetupDialog from './SetupDialog.svelte';
   import { planIsEmpty } from '$lib/schedule/daytimes';
   import Inspector from './Inspector.svelte';
@@ -245,7 +244,6 @@
         onsubmit={createTime}
         onreload={() => editor.reload()}
       />
-      <DayTimesPanel {plan} {activeDay} busy={editor.busy || editor.conflict} onintent={act} onmessage={say} />
     {/if}
     {#if plan.can_edit || plan.copy_targets.length}
       <CopyPanel {plan} {activeDay} busy={editor.busy || editor.conflict} onintent={act} />

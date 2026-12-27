@@ -285,7 +285,6 @@ def test_create_trims_and_accepts_numbers_as_text(client_als: Als, session: Sess
 @pytest.mark.parametrize(
     ("change", "field"),
     [
-        ({"name": "  "}, "name"),
         ({"name": "x" * 65}, "name"),
         ({"display_name": ""}, "display_name"),
         ({"display_name": "x" * 129}, "display_name"),
@@ -307,6 +306,47 @@ def test_create_reports_field_errors_and_writes_nothing(
     )
     assert _count(session, Zone) == 1
     assert _audit(session, "create") == []
+
+
+@pytest.mark.parametrize("sent", [{}, {"name": ""}, {"name": "  "}])
+def test_create_without_a_technical_name_derives_one(
+    client_als: Als, session: Session, sent: dict[str, str]
+) -> None:
+    _anlage(session)
+    body = {"display_name": " Büro (oben) ", "operating_mode": "auto", "sort_order": 0, **sent}
+    response = _call(client_als(MANAGE), "POST", "/ui-api/rooms", body)
+    assert response.status_code == 201, response.text
+    assert response.json()["name"] == "buero-oben"
+
+
+@pytest.mark.parametrize(
+    ("display_name", "expected"),
+    [
+        ("Bad", "bad-2"),  # "bad" exists already
+        ("Küche & Flur", "kueche-flur"),
+        ("Café Weiß", "cafe-weiss"),
+        ("🔥🔥", "raum"),
+        ("x" * 128, "x" * 64),
+    ],
+)
+def test_derived_technical_name(
+    client_als: Als, session: Session, display_name: str, expected: str
+) -> None:
+    _anlage(session)
+    body = {"display_name": display_name, "operating_mode": "auto", "sort_order": 0}
+    response = _call(client_als(MANAGE), "POST", "/ui-api/rooms", body)
+    assert response.status_code == 201, response.text
+    assert response.json()["name"] == expected
+
+
+def test_derived_technical_name_stays_free_and_within_the_limit(
+    client_als: Als, session: Session
+) -> None:
+    _anlage(session)
+    client = client_als(MANAGE)
+    body = {"display_name": "y" * 128, "operating_mode": "auto", "sort_order": 0}
+    names = [_call(client, "POST", "/ui-api/rooms", body).json()["name"] for _ in range(3)]
+    assert names == ["y" * 64, "y" * 62 + "-2", "y" * 62 + "-3"]
 
 
 def test_create_with_a_taken_name_is_a_409_and_writes_nothing(

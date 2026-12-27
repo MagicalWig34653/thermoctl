@@ -154,8 +154,7 @@ gilt bis zum nächsten Schaltpunkt. Darüber steht eine Vorschau der nächsten 2
   Schaltpunkt (Tag, Uhrzeit, Modus) oder einen Zeitraum innerhalb eines Tages an. Per
   Tastatur lassen sich Blöcke verschieben und kürzen; eine neue Zeit entsteht dort über
   dieses Formular.
-- **Inspektor** für Temperatur und genaue Zeiten, ein Feld „<Tag>: zwei Zeiten“ („Tag ab“
-  und „Nacht ab“) für einen einfachen Tag, und ein Bereich zum **Kopieren** eines ganzen
+- **Inspektor** für Temperatur und genaue Zeiten und ein Bereich zum **Kopieren** eines ganzen
   Plans auf einen anderen Raum.
 - **Vorschau** der nächsten 24 Stunden: was die Regelung tatsächlich vorsieht — Plan, Urlaub
   und Übersteuerungen in ihrer Rangfolge.

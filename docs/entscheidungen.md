@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-27 · HIG-Vorschläge: Wörter, Einheiten, ein Weg (Karte 404D31D2)
+
+Entscheidung (Lino: „Alle vier wie vorgeschlagen bauen“): (1) „Verbindungen“ und „Verbund“ zeigen Alltagswörter; die
+Variablennamen fallen weg, Homebridge und die Instanzkennung sind eingeklappt. Beim Anlegen eines Raums leitet der
+Server den technischen Namen aus dem Anzeigenamen ab (`technical_name_for`); Bearbeiten und REST bleiben. (2) Dauern
+haben eine wählbare Einheit (gespeichert wird weiter in Sekunden), der 1/0-Wert ist ein Schalter, die Zeitzone eine
+Liste, der Standort lässt sich vom Gerät übernehmen. (3) „<Tag>: zwei Zeiten“ und die zweite Matter-Karte sind
+entfernt.
+
 ## 2026-12-26 · Voller Lauf: parallel statt aufgeteilt, keine Emulation, kein doppelter Abbildbau (Karte DCDF05FC)
 
 (1) pytest läuft in einem Job je Datenbank mit `-n auto`, nicht in mehreren Jobs. Grund: Aufteilen auf Jobs verkürzt

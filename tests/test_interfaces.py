@@ -98,7 +98,7 @@ def test_origin_distinguishes_environment_from_default(session: Session) -> None
     items = overview(session, _settings(mqtt_base_topic="eigenes"), None)
     mqtt = next(s for s in items if s.key == "mqtt")
     sources = {a.name: a.source for a in mqtt.details}
-    assert sources["Basis-Topic"] == "Umgebung"
+    assert sources["Sammelname der Meldungen"] == "Umgebung"
     assert sources["TLS"] == "Standard"
 
 
@@ -247,3 +247,22 @@ def test_more_links_point_into_the_app_and_agree_with_the_legacy_redirects(
 def test_meross_findings_do_not_say_here() -> None:
     """The same text stands on the tile and in the form, so "hier" points nowhere on the tile."""
     assert not [text for _, text in interfaces._MEROSS_FINDINGS.values() if " hier" in text]
+
+
+def test_findings_and_details_use_everyday_words(session: Session) -> None:
+    """HIG B2: no paths, placeholders or protocol abbreviations on the connections page."""
+    items = overview(session, _settings(mqtt_enabled=True), None)
+    shown = " ".join(
+        [item.finding for item in items]
+        + [f"{detail.name} {detail.value}" for item in items for detail in item.details]
+    )
+    for jargon in ("/api/v1", "/docs", "RP-ID", "Basis-Topic", "<nicht konfiguriert>"):
+        assert jargon not in shown
+    assert "noch nicht eingerichtet" in shown
+    assert "Sammelname der Meldungen" in shown
+    assert "Adresse für Passkeys" in shown
+
+
+def test_matter_is_not_listed_a_second_time(session: Session) -> None:
+    """HIG B6: Matter has its own section on the page; no second card in the list."""
+    assert "matter" not in [item.key for item in overview(session, _settings(), None)]
