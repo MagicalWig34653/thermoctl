@@ -9,20 +9,29 @@ from sqlalchemy.orm import Session
 from thermoctl.db.models.device import (
     ControllerChannel,
     Device,
+    DeviceCapabilityLink,
     DeviceProperty,
     DevicePropertyValue,
     ZoneDevice,
     ZoneTemperatureSource,
 )
-from thermoctl.db.models.lookup import ChannelKind, ControllerCommand, DeviceRole
+from thermoctl.db.models.lookup import (
+    ChannelKind,
+    ControllerCommand,
+    DeviceCapability,
+    DeviceRole,
+)
 from thermoctl.db.models.zone import Zone
 from thermoctl.domain.authz import has_permission, require, visible_zones
 from thermoctl.domain.principal import Principal
 from thermoctl.domain.wall_controller import seen_actions
 from thermoctl.domain.wall_controller_channels import (
+    DISPLAY_KIND_BY_PROPERTY,
     NOT_SENT_EXTERNAL,
+    SENSOR_KINDS,
     allowed_write_kinds,
     config_field_hint,
+    display_inputs,
     may_be_written,
     offered_kinds,
     source_problem,
@@ -71,6 +80,61 @@ def devices_in_zones(session: Session, zone_ids: list[int]) -> list[Device]:
         Device.id.in_(device_ids)).order_by(Device.display_name).distinct()))
 
 
+def _free_sensors(session: Session) -> list[Device]:
+    """Temperature and humidity sensors that hang in no zone."""
+    assigned = select(ZoneDevice.device_id).union(select(ZoneTemperatureSource.device_id))
+    measuring = (
+        select(DeviceCapabilityLink.device_id)
+        .join(DeviceCapability, DeviceCapability.id == DeviceCapabilityLink.capability_id)
+        .where(DeviceCapability.code.in_(SENSOR_KINDS.values()))
+    )
+    return list(session.scalars(select(Device).where(
+        Device.id.in_(measuring), Device.id.not_in(assigned))))
+
+
+def _source_devices(session: Session, principal: Principal, zone_ids: list[int]) -> list[Device]:
+    """The source picker: zone devices, plus free sensors for plant-wide readers
+    (`require_readable_device` accepts them)."""
+    devices = devices_in_zones(session, zone_ids)
+    if has_permission(principal, "device.read"):
+        devices = sorted(devices + _free_sensors(session), key=lambda device: device.display_name)
+    return devices
+
+
+def display_devices(session: Session, principal: Principal, permission: str) -> list[Device]:
+    """Devices with a display input the principal holds `permission` on: in one of their zones,
+    without any zone only plant-wide. They need no controller role -- the device map only
+    shows, so this page is the one place to feed them."""
+    candidates = session.scalars(select(Device).where(Device.id.in_(
+        select(DeviceProperty.device_id).where(
+            DeviceProperty.is_writable.is_(True),
+            DeviceProperty.name.in_(DISPLAY_KIND_BY_PROPERTY),
+        ))).order_by(Device.display_name))
+    actuators = set(session.scalars(
+        select(ZoneDevice.device_id).join(DeviceRole).where(DeviceRole.code == "actuator")))
+    found = []
+    for device in candidates:
+        if device.id in actuators or not display_inputs(session, device):
+            continue
+        zone_ids = _device_zone_ids(session, device.id)
+        if (
+            any(has_permission(principal, permission, zone_id) for zone_id in zone_ids)
+            if zone_ids
+            else has_permission(principal, permission)
+        ):
+            found.append(device)
+    return found
+
+
+def _with_displays(
+    session: Session, principal: Principal, permission: str, zone_ids: list[int]
+) -> list[Device]:
+    devices = {device.id: device for device in controller_devices(session, zone_ids)}
+    for device in display_devices(session, principal, permission):
+        devices.setdefault(device.id, device)
+    return sorted(devices.values(), key=lambda device: device.display_name)
+
+
 def require_manageable_zone(session: Session, principal: Principal, zone_id: int) -> None:
     """The channel's target zone, checked against the principal -- not just the device.
 
@@ -108,7 +172,9 @@ def controllers_context(session: Session, principal: Principal, **extra: object)
     readable_zones = zones_with_permission(session, principal, "device.read")
     manageable_zones = zones_with_permission(session, principal, "device.manage")
     manageable_ids = {zone.id for zone in manageable_zones}
-    controllers = controller_devices(session, [zone.id for zone in readable_zones])
+    controllers = _with_displays(
+        session, principal, "device.read", [zone.id for zone in readable_zones]
+    )
     # `manageable_ids` above holds *zone* ids -- `device.manage` is a zone-scoped
     # permission, a controller device carries none of its own. The edit form in
     # `controllers.html` is about a specific *device*, so it needs the set of
@@ -118,7 +184,9 @@ def controllers_context(session: Session, principal: Principal, **extra: object)
     # decides to show -- this only controls visibility, it does not widen what a
     # POST accepts.
     manageable_device_ids = {
-        device.id for device in controller_devices(session, [zone.id for zone in manageable_zones])
+        device.id for device in _with_displays(
+            session, principal, "device.manage", [zone.id for zone in manageable_zones]
+        )
     }
     properties: dict[int, list[DeviceProperty]] = {}
     values: dict[int, list[str]] = {}
@@ -132,7 +200,7 @@ def controllers_context(session: Session, principal: Principal, **extra: object)
         "controllers": controllers, "properties": properties, "property_values": values,
         "channels": channels, "zones": readable_zones, "manageable_ids": manageable_ids,
         "manageable_device_ids": manageable_device_ids,
-        "devices": devices_in_zones(session, [zone.id for zone in readable_zones]),
+        "devices": _source_devices(session, principal, [zone.id for zone in readable_zones]),
         "kinds": {kind.id: kind for kind in session.scalars(select(ChannelKind))},
         "commands": session.scalars(select(ControllerCommand).order_by(ControllerCommand.id)).all(),
         "bindings": {device.id: seen_actions(session, device) for device in controllers},
@@ -144,6 +212,11 @@ def managed_device(session: Session, principal: Principal, device_id: int) -> De
     zones = zones_with_permission(session, principal, "device.manage")
     device = session.scalar(select(Device).join(ZoneDevice).join(DeviceRole).where(
         Device.id == device_id, ZoneDevice.zone_id.in_([z.id for z in zones]), DeviceRole.code == "controller"))
+    if device is None:
+        device = next(
+            (d for d in display_devices(session, principal, "device.manage") if d.id == device_id),
+            None,
+        )
     if device is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Bediengerät nicht gefunden")
     return device
@@ -302,6 +375,7 @@ def orphaned_channels(session: Session, principal: Principal) -> list[tuple[Cont
     """
     controller_ids = set(session.scalars(
         select(ZoneDevice.device_id).join(DeviceRole).where(DeviceRole.code == "controller")))
+    controller_ids |= {d.id for d in display_devices(session, principal, "device.read")}
     listed = {
         (prop.device_id, prop.name, direction)
         for prop in session.scalars(select(DeviceProperty).where(

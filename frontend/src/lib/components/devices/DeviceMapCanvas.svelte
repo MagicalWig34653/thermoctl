@@ -571,7 +571,7 @@
     </div>
     <div class="dm-hud">
       <div class="dm-hud-status" data-testid="map-status">
-        Nur zum Ansehen. Zuordnen unter <a class="underline underline-offset-2" href={appHref(prefix, '/geraete/liste')}>„Geräte & Zuordnung“</a>, Anzeigen unter <a class="underline underline-offset-2" href={appHref(prefix, '/geraete/bediengeraete')}>„Bediengeräte“</a>.
+        <p>Nur zum Ansehen. Zuordnen unter <a class="underline underline-offset-2" href={appHref(prefix, '/geraete/liste')}>„Geräte & Zuordnung“</a>.</p>
       </div>
     </div>
   </div>

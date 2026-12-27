@@ -43,8 +43,8 @@
 /* Handy: Die ganze Zeichenfläche liegt im ersten Bildschirm; `--dm-top` misst die Komponente. */
 @media (max-width: 639px) {
   .dm-surface {
-    /* 3.75rem: der Hinweis unter der Karte (3rem) samt Abständen. */
-    height: clamp(300px, calc(100dvh - var(--dm-top, 280px) - 3.75rem), 800px);
+    /* 4rem: der zweizeilige Hinweis unter der Karte samt Abständen. */
+    height: clamp(300px, calc(100dvh - var(--dm-top, 280px) - 4rem), 800px);
   }
   /* Below the map, not over its last rows. */
   .dm-frame .dm-hud {

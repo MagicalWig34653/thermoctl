@@ -1893,3 +1893,55 @@ def test_every_field_of_the_display_device_has_its_everyday_name(name: str, labe
     from thermoctl.web.shared.controllers import field_label
 
     assert field_label(name) == label
+
+
+# ---- Card 404D31D2: the map only shows, so "Bediengeräte" must reach every display -----------
+
+
+def _controllers(client: object) -> dict[str, object]:
+    response = _call(client, "GET", "/ui-api/controllers")  # type: ignore[arg-type]
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def _feed(client: object, display: Device, source: Device) -> object:
+    return _call(client, "POST", "/ui-api/controllers/channel", {  # type: ignore[arg-type]
+        "device_id": display.id, "property_name": "remote_temperature", "direction": "write",
+        "kind": "sensor_temperature", "source_device_id": source.id,
+    })
+
+
+@pytest.mark.parametrize("in_a_room", [False, True])
+def test_the_controllers_page_feeds_a_display_without_the_controller_role(
+    angemeldeter_client: object, world: World, session: Session, in_a_room: bool
+) -> None:
+    """A display in no room, or one that only measures its room, takes a free sensor."""
+    eink = _snzb(session, "Sonoff Display")
+    if in_a_room:
+        zone_mit_fuehler(session, world.b, eink)
+    sensor = _free_sensor(session)
+
+    listed = _controllers(angemeldeter_client)
+    assert eink.id in [c["id"] for c in listed["controllers"]]  # type: ignore[attr-defined]
+    assert sensor.id in [s["id"] for s in listed["source_devices"]]  # type: ignore[attr-defined]
+    response = _feed(angemeldeter_client, eink, sensor)
+
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [
+        ("remote_temperature", "write", "sensor_temperature", None, sensor.id)
+    ]
+    assert response.json()["orphaned"] == []  # type: ignore[attr-defined]
+
+
+def test_a_room_manager_gets_no_display_or_sensor_outside_their_rooms(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session, "Sonoff Display")
+    sensor = _free_sensor(session)
+    client = _manage(client_als, world.a)
+
+    listed = _controllers(client)
+    assert eink.id not in [c["id"] for c in listed["controllers"]]  # type: ignore[attr-defined]
+    assert sensor.id not in [s["id"] for s in listed["source_devices"]]  # type: ignore[attr-defined]
+    assert _feed(client, eink, sensor).status_code == 404  # type: ignore[attr-defined]
+    assert _channels(session, eink) == []
