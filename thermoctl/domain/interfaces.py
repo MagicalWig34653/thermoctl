@@ -26,7 +26,6 @@ from sqlalchemy.orm import Session
 from thermoctl.config import Settings, meross_credentials_configured
 from thermoctl.db.models.credential import ApiToken
 from thermoctl.db.models.zone import Zone
-from thermoctl.domain import matter_bridge
 from thermoctl.domain.fault_notice import with_recipient
 from thermoctl.domain.meross_account import MerossAttempt, with_account
 from thermoctl.domain.mqtt_topics import command_topics, states_topics
@@ -215,7 +214,7 @@ def _external_zigbee(
         [
             Detail("Verbindung", f"{scheme}://{host}:{settings.z2m_external_port}",
                    "Umgebung", "THERMOCTL_Z2M_EXTERNAL_HOST"),
-            Detail("Basis-Topic", settings.z2m_external_base_topic,
+            Detail("Sammelname der Meldungen", settings.z2m_external_base_topic,
                    "Umgebung", "THERMOCTL_Z2M_EXTERNAL_BASE_TOPIC"),
             Detail("Ausgewählte Geräte", str(len(settings.z2m_external_devices)),
                    "Umgebung", "THERMOCTL_Z2M_EXTERNAL_DEVICES"),
@@ -307,20 +306,21 @@ def overview(
             Interface(
                 "mqtt",
                 "Zigbee2MQTT",
-                "Empfängt Messwerte. Erst scharf und danach neu gestartet gehen Sollwerte "
-                "an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche "
-                "Aktoren.",
+                "Empfängt Messwerte. Befehle an Thermostatventile und Schalter gehen erst "
+                "hinaus, wenn die Regelung eingeschaltet und thermoctl danach neu gestartet ist.",
                 mqtt_state,
                 mqtt_finding,
                 [
                     Detail("Eingeschaltet", "ja" if settings.mqtt_enabled else "nein",
                            source("mqtt_enabled", settings.mqtt_enabled),
                            "THERMOCTL_MQTT_ENABLED"),
-                    Detail("Verbindung", settings.sanitized_mqtt_connection(),
+                    Detail("Verbindung",
+                           settings.sanitized_mqtt_connection() if settings.mqtt_host
+                           else "noch nicht eingerichtet",
                            source("mqtt_host", settings.mqtt_host), "THERMOCTL_MQTT_HOST"),
-                    Detail("TLS", "ja" if settings.mqtt_tls else "nein",
+                    Detail("Verschlüsselt", "ja" if settings.mqtt_tls else "nein",
                            source("mqtt_tls", settings.mqtt_tls), "THERMOCTL_MQTT_TLS"),
-                    Detail("Basis-Topic", settings.mqtt_base_topic,
+                    Detail("Sammelname der Meldungen", settings.mqtt_base_topic,
                            source("mqtt_base_topic", settings.mqtt_base_topic),
                            "THERMOCTL_MQTT_BASE_TOPIC"),
                     Detail("Passwort", _yes_no(settings.mqtt_password is not None),
@@ -339,12 +339,12 @@ def overview(
             "Für eigene Skripte und fremde Systeme. Immer da, aber ohne Token nutzlos.",
             "running" if active_tokens else "configured",
             (
-                "Erreichbar unter /api/v1; mindestens ein Token ist ausgestellt."
+                "Eingeschaltet; mindestens ein Token ist ausgestellt."
                 if active_tokens
-                else "Erreichbar unter /api/v1, aber es gibt kein gültiges Token — "
+                else "Eingeschaltet, aber es gibt kein gültiges Token — "
                 "damit kommt niemand hinein."
             ),
-            [Detail("Beschreibung", "/docs", "Standard")],
+            [Detail("Beschreibung der Schnittstelle", "eingeschaltet", "Standard")],
             more=("Tokens verwalten", "/personen/tokens"),
         )
     )
@@ -368,7 +368,8 @@ def overview(
                        "Umgebung" if hat_mcp else "Standard", "THERMOCTL_MCP_TOKEN"),
             ],
             hint=(
-                "Scharf schalten kann der MCP-Server bewusst nicht — nur zurücknehmen."
+                "Die Regelung einschalten kann der MCP-Server bewusst nicht, "
+                "nur zur Probe zurückstellen."
                 if hat_mcp
                 else None
             ),
@@ -386,11 +387,10 @@ def overview(
                 "Eingerichtet. Wer noch keinen hinterlegt hat, meldet sich weiter "
                 "mit Passwort an."
                 if settings.passkeys_available()
-                else "Ohne die Kennung der Gegenstelle (RP-ID) bietet die Anmeldung "
-                "keine Passkeys an."
+                else "Ohne die Adresse für Passkeys bietet die Anmeldung keine Passkeys an."
             ),
             [
-                Detail("RP-ID", settings.passkey_rp_id or "—",
+                Detail("Adresse für Passkeys", settings.passkey_rp_id or "—",
                        "Umgebung" if settings.passkey_rp_id else "Standard",
                        "THERMOCTL_PASSKEY_RP_ID"),
                 Detail("Erlaubter Ursprung", settings.passkey_allowed_origin() or "—",
@@ -482,8 +482,8 @@ def overview(
                 "antwortet dort mit 404. Nachgemessen sind Anmeldung, Geräteliste und "
                 "ein `SET Appliance.Control.ToggleX` gegen echte Geräte, bestätigt mit "
                 "`SETACK` und einem hochgezählten `lmTime`. Meross-Steckdosen sind mit "
-                "dem Regelkreis verdrahtet; Befehle gehen scharf und nach einem "
-                "Neustart über diesen Schaltweg hinaus."
+                "dem Regelkreis verdrahtet; Befehle gehen bei eingeschalteter Regelung nach "
+                "einem Neustart über diesen Schaltweg hinaus."
             ),
         )
     )
@@ -497,24 +497,22 @@ def overview(
             "Boost, Solltemperatur je Modus und die Regelparameter.",
             "running" if settings.mqtt_enabled else "off",
             (
-                "Läuft und nimmt Befehle entgegen — auch im Trockenlauf. Eine "
-                "Zustandsmeldung bewegt nichts, und eine Anbindung, die man erst nach "
-                "dem Scharfschalten ausprobieren kann, ließe sich genau dann nicht mehr "
-                "gefahrlos prüfen, wenn ein Fehler noch folgenlos wäre. Die Entität "
-                "„Regelung scharf“ zeigt nur den gespeicherten ersten Riegel. Erst nach "
-                "einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile "
-                "und Ein/Aus-Befehle an gewöhnliche Aktoren."
+                "Läuft und nimmt Befehle entgegen, auch wenn die Regelung nur zur Probe läuft. "
+                "Eine Zustandsmeldung bewegt nichts. Die Anzeige „Regelung scharf“ in Home "
+                "Assistant zeigt nur die gespeicherte Einstellung. Erst nach einem Neustart gehen "
+                "Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche "
+                "Aktoren."
                 if settings.mqtt_enabled
                 else "Ohne MQTT gibt es keinen Weg zu Home Assistant."
             ),
             [
                 Detail(
-                    "Discovery-Präfix",
+                    "Name für die automatische Erkennung",
                     "homeassistant",
                     "Standard",
                 ),
                 Detail(
-                    "Eigenes Präfix",
+                    "Eigener Sammelname",
                     settings.mqtt_prefix,
                     source("mqtt_prefix", settings.mqtt_prefix),
                     "THERMOCTL_MQTT_PREFIX",
@@ -524,35 +522,4 @@ def overview(
         )
     )
 
-    matter = matter_bridge.status(settings, session)
-    matter_findings = {
-        "off": "Die Matter-Bridge ist ausgeschaltet.",
-        "starting": "Die Matter-Bridge startet.",
-        "running": "Die Matter-Bridge läuft.",
-        "stopped": "Die Matter-Bridge antwortet nicht.",
-        "error": "Die Matter-Bridge konnte nicht starten.",
-    }
-    items.append(
-        Interface(
-            "matter",
-            "Matter (Apple Home)",
-            "Stellt Heizungsthermostate für Matter-Systeme bereit.",
-            matter.state,
-            matter.error or matter_findings[matter.state],
-            [
-                Detail("Eingeschaltet", "ja" if matter.enabled else "nein",
-                       source("matter_bridge", settings.matter_bridge), "THERMOCTL_MATTER_BRIDGE"),
-                Detail("Port", str(matter.port),
-                       "Bridge" if matter.window is not None else matter_bridge.port_source(),
-                       "MATTER_BRIDGE_MATTER_PORT"),
-                Detail("Zonen", str(len(matter.zones)) if matter.window is not None else "—",
-                       "Bridge"),
-                Detail("Gekoppelt", "—" if matter.commissioned is None else (
-                    "ja" if matter.commissioned else "nein"
-                ), "Bridge"),
-            ],
-            hint="Zonen geändert. Bitte Add-on oder Container neu starten."
-            if matter.zones_outdated else None,
-        )
-    )
     return items

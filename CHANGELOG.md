@@ -19,6 +19,14 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Verbessert
 
+- Die Oberfläche spricht Alltagssprache statt Systemnamen; Dauern haben eine wählbare Einheit.
+- Gerätekarte und Anlagenbild zeigen nur noch. Zugeordnet wird unter „Geräte & Zuordnung“, Displays bekommen
+  ihre Quelle unter „Bediengeräte“. Am Handy erscheint zuerst die Liste.
+
+- Verständliche Wörter statt Systemnamen auf „Verbindungen“ und „Verbund“; neue Räume brauchen nur den Anzeigenamen.
+- Regelvorgaben: Dauern mit Einheit, ein Schalter statt 1/0, Zeitzone aus einer Liste. Sonnenabsenkung: Standort des
+  Geräts übernehmen.
+- Kein zweites Feld „zwei Zeiten“ im Wochenplan und keine zweite Matter-Karte.
 - Pflege an Kontenverwaltung, Geräteanbindung und Schnittstellen.
 
 ### Behoben

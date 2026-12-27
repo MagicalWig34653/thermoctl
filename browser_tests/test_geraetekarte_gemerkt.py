@@ -87,7 +87,7 @@ def _at(page: Page, name: str) -> str:
 
 
 def _open_map(page: Page) -> Locator:
-    page.goto("/app/geraete/karte")
+    page.goto("/app/geraete/karte?tab=karte")
     surface = page.get_by_test_id("device-map")
     expect(page.locator(".dm-node").first).to_be_visible()
     page.wait_for_load_state("networkidle")

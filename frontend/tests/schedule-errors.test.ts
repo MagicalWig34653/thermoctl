@@ -37,6 +37,6 @@ test('403, 404, Netzwerk und Sitzung', () => {
 test('Alles andere bleibt eine allgemeine Meldung', () => {
   assert.equal(scheduleFailure(new Error('boom')).kind, 'other');
   const other = scheduleFailure(http(500, ''));
-  assert.equal(other.message, 'Fehler 500');
+  assert.equal(other.message, 'Das hat nicht geklappt. Bitte noch einmal versuchen.');
   assert.equal(scheduleFailure(http(409, 'Sonstiger Konflikt', 'something')).kind, 'other');
 });

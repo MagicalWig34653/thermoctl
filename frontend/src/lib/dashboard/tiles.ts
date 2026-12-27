@@ -38,7 +38,7 @@ export function metricValue(metric: Metric, data: Rooms): MetricValue {
       return {
         title,
         value: String(n),
-        note: live ? 'Räume fordern Wärme an' : 'Räume fordern Wärme an · Trockenlauf, nichts geschaltet',
+        note: live ? 'Räume fordern Wärme an' : 'Räume fordern Wärme an · nur zur Probe, nichts geschaltet',
         available: true,
       };
     }

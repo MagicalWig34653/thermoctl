@@ -121,13 +121,6 @@ export function qrModules(payload: string): { size: number; path: string } {
   return { size: qr.size, path };
 }
 
-/** Wie man die Bridge einschaltet -- abhängig davon, ob thermoctl als Add-on läuft. */
-export function enableInstructions(addon: boolean): string {
-  return addon
-    ? 'In Home Assistant unter Einstellungen → Add-ons → thermoctl → Konfiguration die Option matter_bridge einschalten, speichern und das Add-on neu starten.'
-    : 'Den Container mit der Umgebungsvariable THERMOCTL_MATTER_BRIDGE=on starten (Compose-Datei oder docker run -e) und neu starten. Dafür ist das Host-Netz nötig.';
-}
-
 // -- In Apple Home verfügbar --------------------------------------------------------------------
 
 /** Kurze Namen der Funktionscodes für die Geräteliste. */

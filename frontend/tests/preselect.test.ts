@@ -75,7 +75,6 @@ test('Sprunglinks nur zu sichtbaren Seiten, mit Raumvorwahl', () => {
       ['Zeitplan', '/zeit/wochenplaene?zone=7'],
       ['Geräte dieses Raums', '/geraete/liste?zone=7'],
       ['Datenfluss', '/geraete/karte?zone=7&tab=datenfluss'],
-      ['Verlauf', '/auswertung/verlauf?zone=7'],
     ],
   );
   const tenant = buildVisibleAreas([{ path: '/schedule', label: 'Zeitplan', section: 'tenant' }]);

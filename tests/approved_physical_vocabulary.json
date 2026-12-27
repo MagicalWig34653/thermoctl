@@ -602,7 +602,9 @@
       "als Aktor eingetragen –",
       "auf einen Aktor schreibt thermoctl keine Anzeigewerte.",
       "actuator",
-      "Das Gerät hat ein Ventil, einen Stellantrieb oder ein Relais – Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte, die nichts bewegen."
+      "Das Gerät hat ein Ventil, einen Stellantrieb oder ein Relais – Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte, die nichts bewegen.",
+      "ie Rolle Aktor in",
+      "“ die Rolle Aktor in"
     ],
     "thermoctl/domain/data_flow.py": [
       "Ein/Aus: keine Schaltfähigkeit (switch/thermostat) erfasst",
@@ -656,17 +658,18 @@
       "Thermostat (Ist, Soll, Aus/Heizen)"
     ],
     "thermoctl/domain/interfaces.py": [
-      "Die Matter-Bridge ist ausgeschaltet.",
       "Eingeschaltet",
-      "Eingeschaltet",
+      "Eingeschaltet, aber es gibt kein gültiges Token — damit kommt niemand hinein.",
+      "Eingeschaltet; mindestens ein Token ist ausgestellt.",
+      "eingeschaltet",
       "Eingeschaltet, aber ohne Broker-Adresse — so kommt keine Verbindung zustande.",
-      "Empfängt Messwerte. Erst scharf und danach neu gestartet gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",
-      "Geräteerkennung und Schaltweg sind gebaut und gegen ein echtes Konto geprüft: Anmeldung und Geräteliste über HTTP, das Schalten über MQTT. Der frühere HTTP-Pfad zum Schalten existiert nicht — die Wolke antwortet dort mit 404. Nachgemessen sind Anmeldung, Geräteliste und ein `SET Appliance.Control.ToggleX` gegen echte Geräte, bestätigt mit `SETACK` und einem hochgezählten `lmTime`. Meross-Steckdosen sind mit dem Regelkreis verdrahtet; Befehle gehen scharf und nach einem Neustart über diesen Schaltweg hinaus.",
       "Lesen und schalten",
-      "Läuft und nimmt Befehle entgegen — auch im Trockenlauf. Eine Zustandsmeldung bewegt nichts, und eine Anbindung, die man erst nach dem Scharfschalten ausprobieren kann, ließe sich genau dann nicht mehr gefahrlos prüfen, wenn ein Fehler noch folgenlos wäre. Die Entität „Regelung scharf“ zeigt nur den gespeicherten ersten Riegel. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren.",
       "Schaltsteckdosen als zweiter Aktortyp neben den Zigbee-Ventilen.",
-      "Scharf schalten kann der MCP-Server bewusst nicht — nur zurücknehmen.",
-      "Ausgeschaltet. Ohne sie kommen keine Messwerte an und die Anlage regelt nichts."
+      "Ausgeschaltet. Ohne sie kommen keine Messwerte an und die Anlage regelt nichts.",
+      "Die Regelung einschalten kann der MCP-Server bewusst nicht, nur zur Probe zurückstellen.",
+      "Empfängt Messwerte. Befehle an Thermostatventile und Schalter gehen erst hinaus, wenn die Regelung eingeschaltet und thermoctl danach neu gestartet ist.",
+      "Geräteerkennung und Schaltweg sind gebaut und gegen ein echtes Konto geprüft: Anmeldung und Geräteliste über HTTP, das Schalten über MQTT. Der frühere HTTP-Pfad zum Schalten existiert nicht — die Wolke antwortet dort mit 404. Nachgemessen sind Anmeldung, Geräteliste und ein `SET Appliance.Control.ToggleX` gegen echte Geräte, bestätigt mit `SETACK` und einem hochgezählten `lmTime`. Meross-Steckdosen sind mit dem Regelkreis verdrahtet; Befehle gehen bei eingeschalteter Regelung nach einem Neustart über diesen Schaltweg hinaus.",
+      "Läuft und nimmt Befehle entgegen, auch wenn die Regelung nur zur Probe läuft. Eine Zustandsmeldung bewegt nichts. Die Anzeige „Regelung scharf“ in Home Assistant zeigt nur die gespeicherte Einstellung. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren."
     ],
     "thermoctl/domain/mapping_map.py": [
       "' ist ein Thermostat -- dessen Raumtemperatur ist keine Messquelle (Echo-Rückkopplung: thermoctl schreibt sie ja selbst ans Ventil). Als Messquelle dient nur ein reiner Fühler.",
@@ -900,6 +903,7 @@
       "- Sonoff NSPanel EU: [Geizhals](https://geizhals.at/sonoff-nspanel-a2702970.html) (≈ 42–52 €), [billiger.de](https://www.billiger.de/pricelist/3996190132-sonoff-nspanel-smart-scene-wall-switch-schaltaktor-mit-display-und-touchpanel-wifi-wandschalter) (ab ≈ 44 €); Preise vom Suchergebnis, vor einer Beschaffung neu prüfen"
     ],
     "thermoctl/web/shared/controllers.py": [
+      "actuator",
       "actuator"
     ],
     "docs/konzept-heizanzeige-display.md": [

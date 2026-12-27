@@ -1245,6 +1245,13 @@ def set_channel(
         raise forbidden() from None
     except HTTPException:
         raise _not_found("Quellgerät") from None
+    # Saving replaces what is stored: only someone who may remove it may overwrite it.
+    stored = session.scalar(select(ControllerChannel).where(
+        ControllerChannel.device_id == device.id,
+        ControllerChannel.property_name == body.property_name,
+    ))
+    if stored is not None and not may_remove_channel(session, principal, stored):
+        raise forbidden()
     number = _decimal(body.fixed_number, "fixed_number")
     try:
         configure_channel(

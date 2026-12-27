@@ -61,10 +61,6 @@ test('U26 Temperaturmodi: Speichern und Löschen nennen den Modus', () => {
   assert.match(src, /aria-label=\{`Wirklich löschen: Modus \$\{mode\.name\}`\}/);
 });
 
-test('U26 Anlagenbild: „Zuordnung ändern“ nennt den Raum', () => {
-  assert.match(read('devices/PlantPage.svelte'), /aria-label=\{`Zuordnung ändern: \$\{z\.name\}`\}/);
-});
-
 // Abnahme-Befund 3: Die Überschrift im Umschlag trägt keinen eigenen Außenabstand (base.css gibt h1/h2
 // einen Abstand nach unten; im Flex-Umschlag würde er den Knopf nach unten schieben).
 test('U25: Überschrift neben dem Hilfe-Knopf hat m-0, der Abstand liegt am Umschlag', () => {
@@ -85,7 +81,7 @@ test('U26: Gruppen-Auswahl je Benutzer nennt die Person', () => {
 
 test('U26 Temperaturmodi: Felder und Eintrag nennen den Modus', () => {
   const src = read('schedule/ModesAdmin.svelte');
-  for (const f of ['Name', 'Kürzel', 'Reihenfolge']) {
+  for (const f of ['Name', 'Reihenfolge']) {
     assert.match(src, new RegExp('aria-label=\\{`' + f + ': Modus \\$\\{mode\\.name\\}`\\}'), f);
   }
   assert.match(src, /role="group" aria-label=\{`Modus \$\{mode\.name\}`\}/);

@@ -14,7 +14,6 @@ const JUMPS: readonly { areaId: string; pageId: string; label: string; query: st
   { areaId: 'zeit', pageId: 'wochenplaene', label: 'Zeitplan', query: '' },
   { areaId: 'geraete', pageId: 'liste', label: 'Geräte dieses Raums', query: '' },
   { areaId: 'geraete', pageId: 'karte', label: 'Datenfluss', query: '&tab=datenfluss' },
-  { areaId: 'auswertung', pageId: 'verlauf', label: 'Verlauf', query: '' },
 ];
 
 export function roomJumps(areas: readonly VisibleArea[], roomId: number): RoomJump[] {

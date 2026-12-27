@@ -11,7 +11,7 @@ import { OFFLINE_WRITE_MESSAGE } from '../src/lib/connection.ts';
 import { patchOf } from '../src/lib/zones/logic.ts';
 import { createKioskClient, KioskError } from '../src/lib/kiosk/client.ts';
 import { describeFailure } from '../src/lib/kiosk/logic.ts';
-import { noRoomsState, serverErrorText, clientErrorText, errorDetail, canOpenRoomList, LOADING_TEXT } from '../src/lib/states.ts';
+import { noRoomsState, SERVER_ERROR_TEXT, clientErrorText, errorDetail, canOpenRoomList, LOADING_TEXT } from '../src/lib/states.ts';
 
 const ROH = /Internal Server Error|Interner Fehler|Bad Gateway|Service Unavailable|HTTP 5/i;
 
@@ -24,24 +24,24 @@ function apiAnswering(status: number, body: string, statusText: string) {
 }
 
 test('U20: serverErrorText nennt, was passiert ist und was zu tun ist, ohne Rohtext', () => {
-  const text = serverErrorText(500);
+  const text = SERVER_ERROR_TEXT;
   assert.doesNotMatch(text, ROH);
   assert.match(text, /noch einmal/);
   assert.match(text, /Person, die die Anlage betreut/);
-  assert.match(text, /500/);
+  assert.doesNotMatch(text, /\d{3}/);
 });
 
 test('U20: eine rohe 5xx-Antwort ohne JSON zeigt den deutschen Text', async () => {
   for (const status of [500, 502, 503]) {
     const api = apiAnswering(status, 'Internal Server Error', 'Internal Server Error');
-    await assert.rejects(api.get('/x'), (e: Error) => e.message === serverErrorText(status));
+    await assert.rejects(api.get('/x'), (e: Error) => e.message === SERVER_ERROR_TEXT);
   }
 });
 
 test('U20: die Standardmeldungen im JSON werden ebenfalls ersetzt, eigene Meldungen bleiben', async () => {
   for (const detail of ['Internal Server Error', 'Interner Fehler', 'Bad Gateway']) {
     const api = apiAnswering(500, JSON.stringify({ detail }), 'x');
-    await assert.rejects(api.get('/x'), (e: Error) => e.message === serverErrorText(500));
+    await assert.rejects(api.get('/x'), (e: Error) => e.message === SERVER_ERROR_TEXT);
   }
   const own = apiAnswering(500, JSON.stringify({ detail: 'Die Datenbank ist gesperrt.' }), 'x');
   await assert.rejects(own.get('/x'), (e: Error) => e.message === 'Die Datenbank ist gesperrt.');
@@ -54,7 +54,7 @@ test('U20: der Kiosk-Client zeigt keine rohe Statuszeile', async () => {
     prefix: '',
     cookies: () => '',
   });
-  await assert.rejects(client.state(), (e: Error) => e.message === serverErrorText(500));
+  await assert.rejects(client.state(), (e: Error) => e.message === SERVER_ERROR_TEXT);
 });
 
 test('U14: leere Anlage nennt den nächsten Schritt je Ansicht', () => {

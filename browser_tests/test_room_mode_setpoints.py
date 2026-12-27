@@ -142,7 +142,7 @@ def test_partial_failure_names_saved_and_unsaved_modes(
 
     expect(card.get_by_text("Tag gespeichert, Nacht nicht.")).to_be_visible()
     expect(
-        card.get_by_text("Auf dem Server ist etwas schiefgegangen (Fehler 500).")
+        card.get_by_text("Das hat nicht geklappt", exact=False)
     ).to_be_visible()
     expect(admin_page.get_by_text("Internal Server Error")).to_have_count(0)
     expect(card.get_by_text("Temperatur gespeichert.")).to_have_count(0)

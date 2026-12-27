@@ -87,7 +87,6 @@ def test_a_new_room_appears_on_a_saved_overview(
     page.get_by_test_id("room-create").click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Anzeigename").fill(NEW_ROOM)
-    dialog.get_by_label("Technischer Name").fill("gaestezimmer")
     dialog.get_by_role("button", name="Raum anlegen").click()
     expect(dialog).to_have_count(0)
 

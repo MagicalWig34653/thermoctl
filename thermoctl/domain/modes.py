@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -75,6 +77,23 @@ def _check_mode_values(
     if existing_id is not None and existing_id != mode_id:
         raise DomainError("code", "Dieser technische Code ist bereits vergeben.")
     return code, name, sort_order
+
+
+def free_mode_code(session: Session, name: str) -> str:
+    """A free technical code derived from the mode name ("Früh & spät" -> "frueh-spaet")."""
+    text = name.strip().lower()
+    for letter, spelled in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        text = text.replace(letter, spelled)
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    base = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:32].rstrip("-") or "modus"
+    # MariaDB compares codes without regard to case.
+    taken = {code.lower() for code in session.scalars(select(SetpointMode.code))}
+    candidate, number = base, 1
+    while candidate in taken:
+        number += 1
+        suffix = f"-{number}"
+        candidate = base[: 32 - len(suffix)].rstrip("-") + suffix
+    return candidate
 
 
 def create_mode(

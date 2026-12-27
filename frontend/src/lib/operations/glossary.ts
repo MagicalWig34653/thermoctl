@@ -3,24 +3,24 @@ import type { Term } from '../rooms/glossary';
 
 export const OPS_TERMS: Record<string, Term> = {
   armed: {
-    title: 'Gespeicherte Freigabe',
-    text: 'Der in der Datenbank gespeicherte Schalter „Regelung freigegeben“. Er überdauert den Neustart, schaltet aber allein nichts: Dazu muss auch die Sendefreigabe (MQTT und Meross) stehen.',
+    title: 'Regelung eingeschaltet',
+    text: 'Der gespeicherte Schalter für die Regelung. Er überdauert den Neustart, schaltet aber allein nichts: Dazu müssen auch Befehle an die Geräte gesendet werden.',
   },
   sending: {
-    title: 'Sendefreigabe (MQTT und Meross)',
-    text: 'Ein Riegel, den der Prozess beim Start baut. Er gilt für alle Wege, auf denen Befehle hinausgehen: MQTT und Meross. Eine Freigabe im laufenden Betrieb öffnet ihn nicht; erst ein Neustart liest die gespeicherte Freigabe neu ein.',
+    title: 'Befehle an die Geräte',
+    text: 'Wird beim Start des Dienstes festgelegt und gilt für alle Wege, auf denen Befehle hinausgehen (MQTT und Meross). Wird die Regelung im laufenden Betrieb eingeschaltet, gehen Befehle erst nach einem Neustart hinaus.',
   },
   role: {
-    title: 'Primärrolle im Verbund',
-    text: 'Laufen mehrere Instanzen, ist genau eine primär. Die übrigen sind Standby und schalten nicht, auch wenn Freigabe und Sendefreigabe stehen. Direkt nach einem Start heißt es „wird ermittelt“: Die Instanz wartet, bis der Anspruch einer eventuell abgestürzten Vorgängerin abläuft. Währenddessen schaltet sie nichts.',
+    title: 'Führende Anlage',
+    text: 'Laufen mehrere Instanzen, führt genau eine. Die übrigen warten als Reserve und schalten nicht, auch wenn die Regelung eingeschaltet ist. Direkt nach einem Start heißt es „wird ermittelt“: Die Instanz wartet, bis der Anspruch einer eventuell abgestürzten Vorgängerin abläuft. Währenddessen schaltet sie nichts.',
   },
   dry_run: {
-    title: 'Trockenlauf',
+    title: 'Nur zur Probe',
     text: 'Die Regelung entscheidet und protokolliert, sendet aber nichts an die Aktoren. So lässt sich prüfen, was sie täte, bevor sie wirklich schaltet.',
   },
   arm_reason: {
     title: 'Begründung',
-    text: 'Beim Scharfschalten ist eine kurze Begründung Pflicht. Sie wird im Ereignisprotokoll festgehalten, damit später nachvollziehbar ist, worauf sich die Freigabe stützte.',
+    text: 'Beim Einschalten der Regelung ist eine kurze Begründung Pflicht. Sie wird im Ereignisprotokoll festgehalten, damit später nachvollziehbar ist, worauf sich die Entscheidung stützte.',
   },
   hysteresis: {
     title: 'Hysterese',
@@ -68,7 +68,7 @@ export const OPS_TERMS: Record<string, Term> = {
   },
   emergency_curve: {
     title: 'Außentemperaturkurve',
-    text: 'Im Notbetrieb ohne Raumfühler taktet der Ausgang. Mit Kurvenpunkten hängt der Takt von der Außentemperatur ab; ohne Punkte gilt der Festtakt.',
+    text: 'Im Notbetrieb ohne Raumfühler taktet der Ausgang. Mit Kurvenpunkten hängt der Takt von der Außentemperatur ab; ohne Punkte gilt der feste Rhythmus.',
   },
   recovery: {
     title: 'Rückkehrprüfung',
