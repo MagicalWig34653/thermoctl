@@ -364,7 +364,7 @@ def test_a_blocked_channel_says_where_it_can_be_changed(
     body = _page(_manage(client_als, world.a))
     (controller,) = [c for c in body["controllers"] if c["id"] == display.id]
     note = controller["channels"][0]["note"]
-    assert f"in Zone „{world.a.display_name}“ als Aktor" in note and "Ausweg: In der Gerätekarte" in note
+    assert f"in Zone „{world.a.display_name}“ als Aktor" in note and "Ausweg: Unter „Geräte & Zuordnung“" in note
     assert "Geräte & Zuordnung" not in note
 
 
@@ -381,7 +381,7 @@ def test_the_list_names_the_field_in_german(
     _stored(session, former, name, "sensor_temperature", world)
     (entry,) = _page(_manage(client_als, world.a))["orphaned"]
     assert entry["field_label"] == label
-    assert "Ausweg: In der Gerätekarte" in entry["note"]
+    assert "Ausweg: Unter „Geräte & Zuordnung“" in entry["note"]
 
 
 @pytest.mark.parametrize(

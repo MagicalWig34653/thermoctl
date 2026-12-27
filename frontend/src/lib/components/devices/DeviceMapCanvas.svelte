@@ -542,7 +542,7 @@
                       data-technical={port.technical}
                       role="img"
                       aria-label={`${port.direction === 'out' ? 'Ausgang' : 'Eingang'} ${port.label} von ${node.name}${port.technical ? ' (technisch)' : ''}`}
-                      title={port.blocked_reason ? `${port.tooltip} ${port.blocked_reason}`.trim() : port.tooltip}
+                      title={port.tooltip}
                     ><span class="dm-dot"></span></span>
                   </div>
                 {/each}

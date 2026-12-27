@@ -1355,12 +1355,12 @@ def test_the_controllers_page_refuses_humidity_on_a_temperature_field_with_the_r
 # Runde 3, B4: „Nicht gesendet“ nennt die Stelle und den Ausweg; eine Zone, die der Betrachter nicht
 # sehen darf, nicht beim Namen.
 NOT_SENT_ACTUATOR = ("Nicht gesendet: eink-bad ist in einer anderen Zone als Aktor eingetragen – auf einen Aktor "
-                     "schreibt thermoctl keine Anzeigewerte. Ausweg: Die Linie „Heizbefehl → eink-bad“ in der "
-                     "anderen Zone trennt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
+                     "schreibt thermoctl keine Anzeigewerte. Ausweg: Die Rolle Aktor in der "
+                     "anderen Zone entfernt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
                      "Melden des Geräts hinaus.")
 NOT_SENT_ACTUATOR_IN_BAD = ("Nicht gesendet: eink-bad ist in Zone „Bad“ als Aktor eingetragen – auf einen Aktor "
-                            "schreibt thermoctl keine Anzeigewerte. Ausweg: In der Gerätekarte die Linie "
-                            "„Bad: Heizbefehl → eink-bad“ trennen; danach geht der Wert beim nächsten Melden des "
+                            "schreibt thermoctl keine Anzeigewerte. Ausweg: Unter „Geräte & Zuordnung“ bei "
+                            "„eink-bad“ die Rolle Aktor in Zone „Bad“ entfernen; danach geht der Wert beim nächsten Melden des "
                             "Geräts hinaus.")
 NOT_SENT_NO_CONTROLLER = ("Nicht gesendet: Das Gerät ist kein Bediengerät mehr – thermoctl schreibt nur "
                           "Bediengeräten Anzeigewerte.")
@@ -1773,13 +1773,13 @@ def test_not_sent_names_several_zones_and_hidden_ones_without_their_name() -> No
 
     assert not_sent_actuator_text("E-Ink", ["Bad", "Keller"], 1) == (
         "Nicht gesendet: E-Ink ist in den Zonen „Bad“ und „Keller“ und in einer anderen Zone als Aktor "
-        "eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte. Ausweg: In der Gerätekarte die "
-        "Linien „Bad: Heizbefehl → E-Ink“ und „Keller: Heizbefehl → E-Ink“ trennen; die Linie „Heizbefehl → "
-        "E-Ink“ in der anderen Zone trennt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
+        "eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte. Ausweg: Unter „Geräte & Zuordnung“ "
+        "bei „E-Ink“ die Rolle Aktor in den Zonen „Bad“ und „Keller“ entfernen; die Rolle Aktor "
+        "in der anderen Zone entfernt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
         "Melden des Geräts hinaus."
     )
     assert "in anderen Zonen als Aktor" in not_sent_actuator_text("E-Ink", [], 2)
-    assert "in den anderen Zonen trennt" in not_sent_actuator_text("E-Ink", [], 2)
+    assert "in den anderen Zonen entfernt" in not_sent_actuator_text("E-Ink", [], 2)
 
 
 def test_range_text_reads_like_a_person_writes_it() -> None:
