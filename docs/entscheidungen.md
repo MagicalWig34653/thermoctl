@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-27 · Ein Weg je Aufgabe: Gerätekarte nur zum Ansehen (Karte 404D31D2)
+
+Entscheidung (Lino: „Alle vier wie vorgeschlagen bauen“): Gerätekarte, ihre Liste und das Anlagenbild zeigen nur.
+Zugeordnet wird unter „Geräte & Zuordnung“, die Quelle eines Displays unter „Bediengeräte“. Damit keine Funktion
+verloren geht, stehen dort auch Displays ohne Bediengeräte-Rolle und ohne Raum sowie freie Fühler als Quelle
+(Rechte wie bisher: ohne Raum nur anlagenweit). Ersetzt für die Oberfläche die „eine Linie ziehen“-Wege aus den
+Hotfixes 2 und 3; deren Regeln gelten unverändert. „Trockenlauf“ heißt in der Oberfläche „Nur zur Probe“, das
+Kürzel eines Modus vergibt der Server.
+
 ## 2026-12-27 · HIG-Vorschläge: Wörter, Einheiten, ein Weg (Karte 404D31D2)
 
 Entscheidung (Lino: „Alle vier wie vorgeschlagen bauen“): (1) „Verbindungen“ und „Verbund“ zeigen Alltagswörter; die

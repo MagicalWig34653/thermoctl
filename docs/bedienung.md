@@ -275,8 +275,10 @@ unter **Geräte** einen Hinweis mit dem nächsten Schritt; zusammengeführt wird
 
 Die **Gerätekarte** stellt Raumfühler links, Räume in der Mitte und Heizkreise rechts dar,
 verbunden durch Linien (Ausgang rechts, Eingang links, Farbe nach Art des Wertes). Es lässt
-sich zoomen, einpassen, automatisch anordnen, suchen und per **Liste** statt Karte ansehen;
-Verbindungen werden dort verbunden und getrennt. **Datenfluss** zeigt je Raum, welcher Wert
+sich zoomen, einpassen, automatisch anordnen, suchen und per **Liste** statt Karte ansehen.
+Karte und Liste sind **nur zum Ansehen**: Zugeordnet wird unter **Geräte & Zuordnung**, Anzeigen
+werden unter **Bediengeräte** mit ihrer Quelle versorgt. Am Handy erscheint zuerst die Liste, die
+Karte ist einen Tipp entfernt. **Datenfluss** zeigt je Raum, welcher Wert
 von welchem Gerät kommt und was `thermoctl` an welchen Aktor schreiben würde, je nach
 Betriebsart des Ventils: Schaltbefehle bei einem Schaltaktor, Sollwert und Istwert bei einem
 Ventil, das selbst regelt, nur die Raumtemperatur bei „Nur Raumtemperatur melden“.
@@ -285,17 +287,14 @@ entschieden, zeigt die Seite nicht. Das **Anlagenbild** gruppiert die Geräte je
 nennt Geräte ohne Raum. Auf schmalen Bildschirmen stehen Messen, Raum und Aktor
 untereinander.
 
-Am Handy vergrößert das Antippen eines Anschlusspunkts in der Übersicht zuerst die Karte; verbunden wird
-im vergrößerten Zustand. Die Karte reicht dort bis zum unteren Rand des ersten Bildschirms; Suche,
-Legende, Einklappen, Anordnung und „technische Werte“ stehen hinter „Mehr“. Nach „Einpassen“ oder „Verkleinern“ sind die Anschlusspunkte
-klein; ein Antippen vergrößert dann zuerst. Eine Linie tippt man an, um sie
-zu trennen (die Auswahl erscheint unter der Karte), Wischen verschiebt die Karte auch auf einer Linie. Wer
-lieber nicht in der Karte arbeitet, verbindet unter „Liste“.
+Am Handy reicht die Karte bis zum unteren Rand des ersten Bildschirms; Suche, Legende, Einklappen,
+Anordnung und „technische Werte“ stehen hinter „Mehr“, Wischen verschiebt die Karte.
 
 ![Gerätekarte mit Raumfühlern links, Räumen in der Mitte und Heizkreisen rechts, verbunden durch Linien](bilder/anlage-geraetekarte.png)
 
 **Bediengeräte** zeigt für Fernbedienungen und Taster, was ankommt und was hingeschickt
-wird, und die Tastenbelegung.
+wird, und die Tastenbelegung. Auch ein Display ohne diese Rolle oder ohne Raum steht dort, damit es
+einen Messwert bekommen kann (ein Display ohne Raum nur mit anlagenweitem Recht).
 
 Werte aus Fühlern und Räumen schickt thermoctl nur an Geräte ohne Ventil, Stellantrieb oder
 Relais und nur in ein Feld mit passender Einheit. Ein früher angelegter Kanal, der das nicht
