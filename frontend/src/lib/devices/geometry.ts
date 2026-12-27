@@ -18,19 +18,10 @@ export const MIN_ZOOM = 0.2;
 export const MAX_ZOOM = 2;
 /** Kleinster Maßstab der Startansicht; darunter ist man in der Übersicht. */
 export const MIN_READABLE_ZOOM = 0.45;
-/** Kleinste Trefferfläche eines Anschlusses auf dem Bildschirm (Karte 361BEAD1, WCAG 2.5.8). */
+/** Smallest hit area on screen (card 361BEAD1, WCAG 2.5.8). */
 export const PORT_MIN_PX = 24;
-/** Ab diesem Maßstab liegen die Zeilen `PORT_MIN_PX` auseinander. Darunter vergrößert ein
- *  Antippen erst, statt zu verbinden. */
-export const TAP_ZOOM = PORT_MIN_PX / ROW_H;
-/** Kantenlänge eines Anschlusses in Weltkoordinaten beim Maßstab `k`: auf dem Bildschirm
- *  mindestens `PORT_MIN_PX`, unter der Startansicht (0,45) nicht weiter wachsend. */
-export function portHitSize(k: number): number {
-  return Math.max(PORT_SIZE, PORT_MIN_PX / Math.max(k, MIN_READABLE_ZOOM));
-}
-
-/** Dasselbe für „Einklappen“, Griff und Linien: in jedem Maßstab `PORT_MIN_PX` auf dem Bildschirm.
- *  Anschlüsse wachsen nicht mit, denn unter `TAP_ZOOM` vergrößert ein Antippen erst. */
+/** „Einklappen“, Griff und Linien: in jedem Maßstab `PORT_MIN_PX` auf dem Bildschirm.
+ *  */
 export function chromeHitSize(k: number): number {
   return PORT_MIN_PX / k;
 }

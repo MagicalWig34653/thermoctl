@@ -1,21 +1,24 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { ChevronDown, ChevronRight, Maximize, Minus, Plus, RotateCcw, X } from '@lucide/svelte';
+  import { ChevronDown, ChevronRight, Maximize, Minus, Plus, RotateCcw } from '@lucide/svelte';
+  import { useApp } from '$lib/context';
+  import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
-  import type { MapActions } from '$lib/devices/map-actions.svelte';
   import {
-    HEAD_H, MAX_ZOOM, MIN_ZOOM, NODE_W, ROW_H, TAP_ZOOM, anchors, autoLayout, bounds, clampZoom, columnHeightFor, curvePath, fitView,
-    chromeHitSize, foldAll, MIN_READABLE_ZOOM, matchesSearch, nodeHeight, nodeRects, portHitSize, readableView, resolvePlacement, toWorld, visiblePorts, zoomAround,
+    HEAD_H, MAX_ZOOM, MIN_ZOOM, NODE_W, ROW_H, anchors, autoLayout, bounds, clampZoom, columnHeightFor, curvePath, fitView,
+    chromeHitSize, foldAll, MIN_READABLE_ZOOM, matchesSearch, nodeHeight, nodeRects, readableView, resolvePlacement, visiblePorts, zoomAround,
     type Placement, type Point, type View,
   } from '$lib/devices/geometry';
-  import { drawnLines, nodeDeviceId, portIndex, portLabel, rejectionReason, valvesOfDevice, zoneName } from '$lib/devices/map-logic';
+  import { drawnLines, nodeDeviceId, portIndex, portLabel, valvesOfDevice, zoneName } from '$lib/devices/map-logic';
   import type { DevicesClient } from '$lib/devices/client';
   import { LayoutSync, type SyncState } from '$lib/devices/layout';
   import { loadPrefs, savePrefs, type MapPrefs } from '$lib/devices/storage';
-  import type { DeviceMap, MapPort } from '$lib/devices/types';
+  import type { DeviceMap } from '$lib/devices/types';
 
-  let { map, actions, client }: { map: DeviceMap; actions: MapActions; client: DevicesClient } = $props();
+  // View only: assigning happens under "devices & assignment" and "controllers", never here.
+  let { map, client }: { map: DeviceMap; client: DevicesClient } = $props();
+  const { prefix } = useApp();
 
   // -- Darstellung (pro Browser) -----------------------------------------------------------
   let pos = $state<Placement>({});
@@ -59,7 +62,6 @@
   const anchorOf = $derived(anchors(shown, placement, collapsed, technical));
   const lines = $derived(drawnLines(map, new Set(Object.keys(anchorOf)), ports));
   const box = $derived(bounds(nodeRects(shown, placement, collapsed, technical)));
-  const editable = $derived(map.may_edit);
 
   function snapshot(): MapPrefs {
     return { pos, view: userView ? view : null, collapsed: collapsedIds, technical, dirty: unsent };
@@ -186,20 +188,11 @@
   type Mode =
     | { kind: 'pan'; id: number; sx: number; sy: number; start: View; tap?: () => void } // tap: nicht gewischt
     | { kind: 'pinch'; start: View; d0: number; c0: Point }
-    | { kind: 'node'; id: number; node: string; sx: number; sy: number; origin: Point; moved: boolean }
-    | { kind: 'wire'; id: number; from: string; sx: number; sy: number; moved: boolean };
+    | { kind: 'node'; id: number; node: string; sx: number; sy: number; origin: Point; moved: boolean };
   let mode: Mode | null = null;
   const touches = new Map<number, Point>();
   let panning = $state(false);
-  let cursor = $state<Point | null>(null); // Weltkoordinaten, für die Vorschaulinie
-  let picked = $state<string | null>(null); // gewählter erster Anschluss (Klick- und Tastaturweg)
-  let dragFrom = $state<string | null>(null); // Anschluss, von dem gerade gezogen wird
-  let hover = $state<string | null>(null);
   let selectedLine = $state<string | null>(null);
-  let confirmDisconnect = $state(false);
-
-  const origin = $derived(picked ?? dragFrom);
-  const originPort = $derived(origin ? (ports.get(origin) ?? null) : null);
 
   function local(e: PointerEvent): Point {
     const r = surface!.getBoundingClientRect();
@@ -208,7 +201,6 @@
 
   function select(id: string) {
     selectedLine = id;
-    confirmDisconnect = false;
   }
   // Die Karte füllt am Handy den Bildschirm, die Auswahl darunter wäre sonst unsichtbar.
   $effect(() => {
@@ -219,7 +211,6 @@
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const target = e.target as Element;
     const grip = target.closest<HTMLElement>('[data-grip]');
-    const port = target.closest<HTMLElement>('[data-port]');
     const wire = target.closest<SVGElement>('.dm-wire-hit');
     const interactive = target.closest('.dm-collapse, .dm-hud-notice') ?? (e.pointerType === 'mouse' ? wire : null);
     const p = local(e);
@@ -230,8 +221,6 @@
       if (touches.size === 2) {
         const [a, b] = [...touches.values()];
         mode = { kind: 'pinch', start: view, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, c0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
-        picked = null;
-        dragFrom = null;
         surface!.setPointerCapture(e.pointerId);
         return;
       }
@@ -245,24 +234,9 @@
       return;
     }
     // Verkleinert überdecken die Griffe am Touch fast die ganze Karte: Wischen verschiebt dann die Karte.
-    if (grip && !port && (e.pointerType === 'mouse' || view.k >= MIN_READABLE_ZOOM)) {
+    if (grip && (e.pointerType === 'mouse' || view.k >= MIN_READABLE_ZOOM)) {
       const id = grip.dataset.grip!;
       mode = { kind: 'node', id: e.pointerId, node: id, sx: p.x, sy: p.y, origin: placement[id], moved: false };
-      surface!.setPointerCapture(e.pointerId);
-      return;
-    }
-    if (port) {
-      const el = port as HTMLButtonElement;
-      if (el.disabled) return;
-      // Übersicht am Touch: Zeilen liegen enger als eine Fingerkuppe. Antippen vergrößert erst,
-      // Wischen verschiebt wie auf dem Hintergrund -- verbunden wird nur vergrößert.
-      if (e.pointerType !== 'mouse' && view.k < TAP_ZOOM) {
-        const to = port.dataset.port!;
-        mode = { kind: 'pan', id: e.pointerId, sx: p.x, sy: p.y, start: view, tap: () => zoomToPort(to) };
-        surface!.setPointerCapture(e.pointerId);
-        return;
-      }
-      mode = { kind: 'wire', id: e.pointerId, from: port.dataset.port!, sx: p.x, sy: p.y, moved: false };
       surface!.setPointerCapture(e.pointerId);
       return;
     }
@@ -274,7 +248,6 @@
 
   function onSurfaceMove(e: PointerEvent) {
     const p = local(e);
-    cursor = toWorld(view, p);
     if (e.pointerType === 'touch' && touches.has(e.pointerId)) touches.set(e.pointerId, p);
     if (!mode) return;
     if (mode.kind === 'pinch') {
@@ -303,20 +276,10 @@
       dragging = mode.node;
       userView = true;
       pos = { ...pos, [mode.node]: { x: mode.origin.x + dx / view.k, y: mode.origin.y + dy / view.k } };
-    } else if (mode.kind === 'wire') {
-      if (!mode.moved && Math.hypot(dx, dy) < 6) return;
-      if (!mode.moved) {
-        mode.moved = true;
-        picked = null;
-        dragFrom = mode.from;
-        actions.notice = null;
-      }
-      const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-port]');
-      hover = under?.dataset.port ?? null;
     }
   }
 
-  async function onSurfaceUp(e: PointerEvent) {
+  function onSurfaceUp(e: PointerEvent) {
     touches.delete(e.pointerId);
     const current = mode;
     if (!current) return;
@@ -335,20 +298,7 @@
       current.tap(); // nur ein Blick oder eine Auswahl, keine gespeicherte Anordnung
       return;
     }
-    if (current.kind === 'pan' || current.kind === 'node') {
-      persist();
-      return;
-    }
-    // Anschluss: gezogen oder angetippt.
-    const from = current.from;
-    dragFrom = null;
-    hover = null;
-    if (current.moved) {
-      const target = (document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-port]'))?.dataset.port;
-      if (target && target !== from) await attempt(from, target);
-      return;
-    }
-    activate(from);
+    persist();
   }
 
   function onCancel(e: PointerEvent) {
@@ -357,47 +307,13 @@
     mode = null;
     panning = false;
     dragging = null;
-    dragFrom = null;
-    hover = null;
-  }
-
-  /** Anschluss angetippt oder mit der Tastatur bestätigt: ersten wählen, zweiten verbinden. */
-  function activate(id: string) {
-    if (!editable) return;
-    actions.notice = null;
-    if (picked === null) {
-      picked = id;
-      return;
-    }
-    if (picked === id) {
-      picked = null;
-      return;
-    }
-    const first = picked;
-    void attempt(first, id);
-  }
-
-  async function attempt(a: string, b: string) {
-    picked = null;
-    await actions.connect(a, b);
-  }
-
-  function onPortKey(e: KeyboardEvent, id: string) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      activate(id);
-    }
   }
 
   function cancelAll() {
-    picked = null;
-    dragFrom = null;
     mode = null;
     panning = false;
     dragging = null;
     selectedLine = null;
-    confirmDisconnect = false;
-    hover = null;
   }
 
   function onWindowKey(e: KeyboardEvent) {
@@ -435,13 +351,6 @@
     view = zoomAround(view, { x: size.w / 2, y: size.h / 2 }, factor);
     persist();
   }
-  /** Vergrößert auf `TAP_ZOOM` und rückt den Anschluss in die Mitte der Karte. */
-  function zoomToPort(id: string) {
-    const at = anchorOf[id];
-    if (!at) return;
-    userView = true;
-    view = { k: TAP_ZOOM, x: size.w / 2 - at.x * TAP_ZOOM, y: size.h / 2 - at.y * TAP_ZOOM };
-  }
   function fitNow() {
     userView = false;
     fitAll = true;
@@ -464,34 +373,6 @@
   // -- Anzeige -----------------------------------------------------------------------------
   const KIND_CLASSES = new Set(['temperature', 'humidity', 'contact', 'presence', 'command']);
   const kindClass = (kind: string | null) => `dm-kind-${kind && KIND_CLASSES.has(kind) ? kind : 'unknown'}`;
-  const kindOf = (id: string) => ports.get(id)?.kind ?? null;
-
-  function portState(port: MapPort): 'active' | 'fit' | 'unfit' | 'idle' {
-    if (!originPort) return 'idle';
-    if (port.id === originPort.id) return 'active';
-    return rejectionReason(map, originPort, port) ? 'unfit' : 'fit';
-  }
-  function portTitle(port: MapPort): string {
-    if (originPort && port.id !== originPort.id) {
-      const reason = rejectionReason(map, originPort, port);
-      if (reason) return `Passt nicht: ${reason}`;
-    }
-    return port.blocked_reason ? `${port.tooltip} ${port.blocked_reason}`.trim() : port.tooltip;
-  }
-  const hoverReason = $derived.by(() => {
-    if (!originPort || !hover || hover === originPort.id) return null;
-    const target = ports.get(hover);
-    return target ? rejectionReason(map, originPort, target) : null;
-  });
-
-  const draftPath = $derived.by(() => {
-    if (!originPort || !cursor) return null;
-    const a = anchorOf[originPort.id];
-    if (!a) return null;
-    const hit = hover ? anchorOf[hover] : undefined;
-    const end = hit ?? cursor;
-    return originPort.direction === 'out' ? curvePath(a, end) : curvePath(end, a);
-  });
 
   const selected = $derived(map.connections.find((c) => c.id === selectedLine) ?? null);
   const kindLegend = $derived(Object.entries(map.kind_labels));
@@ -504,17 +385,6 @@
     })),
   );
 
-  async function removeSelected() {
-    if (!selected) return;
-    if (!confirmDisconnect) {
-      confirmDisconnect = true;
-      return;
-    }
-    const id = selected.id;
-    confirmDisconnect = false;
-    selectedLine = null;
-    await actions.disconnect(id);
-  }
 </script>
 
 <svelte:window onkeydown={onWindowKey} />
@@ -607,7 +477,7 @@
       onpointerup={onSurfaceUp}
       onpointercancel={onCancel}
     >
-      <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`} style:--dm-port-hit={`${portHitSize(view.k)}px`} style:--dm-chrome-hit={`${chromeHitSize(view.k)}px`}>
+      <div class="dm-world" data-ready={ready} data-testid="map-world" style:transform={`translate(${view.x}px, ${view.y}px) scale(${view.k})`} style:--dm-chrome-hit={`${chromeHitSize(view.k)}px`}>
         <svg class="dm-wires" aria-hidden="false" role="group" aria-label="Verbindungen">
           {#each lines as line (line.id)}
             {@const a = anchorOf[line.out]}
@@ -630,9 +500,6 @@
               </g>
             {/if}
           {/each}
-          {#if draftPath && originPort}
-            <g class={kindClass(originPort.kind)}><path class="dm-wire" data-draft="true" data-testid="draft-wire" d={draftPath} /></g>
-          {/if}
         </svg>
 
         {#each shown as node (node.id)}
@@ -665,27 +532,18 @@
               </div>
               {#if !shut}
                 {#each list as port, i (port.id)}
-                  {@const state = portState(port)}
                   <div class="dm-row" data-dir={port.direction} data-technical={port.technical} style:top={`${HEAD_H + i * ROW_H}px`}>
                     <span class="dm-label" title={port.tooltip || port.label}>{portLabel(port, technical)}</span>
-                    <button
-                      type="button"
+                    <span
                       class="dm-port {kindClass(port.kind)}"
                       data-port={port.id}
                       data-testid="port"
                       data-dir={port.direction}
                       data-technical={port.technical}
-                      data-state={state}
-                      disabled={!editable || port.technical}
-                      aria-label={`${port.direction === 'out' ? 'Ausgang' : 'Eingang'} ${port.label} von ${node.name}${port.technical ? ' (technisch)' : ''}${state === 'unfit' ? ' – passt nicht' : ''}`}
-                      aria-pressed={picked === port.id}
-                      title={portTitle(port)}
-                      onkeydown={(e) => onPortKey(e, port.id)}
-                      onpointerenter={() => (hover = port.id)}
-                      onpointerleave={() => (hover = null)}
-                      onfocus={() => (hover = port.id)}
-                      onblur={() => (hover = null)}
-                    ><span class="dm-dot"></span></button>
+                      role="img"
+                      aria-label={`${port.direction === 'out' ? 'Ausgang' : 'Eingang'} ${port.label} von ${node.name}${port.technical ? ' (technisch)' : ''}`}
+                      title={port.blocked_reason ? `${port.tooltip} ${port.blocked_reason}`.trim() : port.tooltip}
+                    ><span class="dm-dot"></span></span>
                   </div>
                 {/each}
               {/if}
@@ -712,22 +570,8 @@
       {/if}
     </div>
     <div class="dm-hud">
-      {#if actions.notice}
-        <div class="dm-hud-notice" data-testid="map-notice">
-          <div class="min-w-0 flex-1"><Notice tone={actions.notice.tone}>{actions.notice.text}</Notice></div>
-          <button type="button" class="dm-hud-close" aria-label="Meldung schließen" onclick={() => (actions.notice = null)}><X size={16} aria-hidden="true" /></button>
-        </div>
-      {/if}
-      <div class="dm-hud-status" role="status" aria-live="polite" data-testid="map-status">
-        {#if originPort}
-          <strong>{originPort.label}</strong> gewählt.
-          {#if hoverReason}<span class="text-destructive">Passt nicht: {hoverReason}</span>{:else}<span class="pointer-coarse:hidden">Zweiten Anschluss wählen oder ziehen. Esc bricht ab.</span><span class="hidden pointer-coarse:inline">Zweiten Punkt antippen; erneut antippen bricht ab.</span>{/if}
-        {:else if !editable}
-          Nur Ansicht: Für das Verbinden fehlt die Berechtigung.
-        {:else}
-          <span class="pointer-coarse:hidden">Zum Verbinden einen Anschluss ziehen oder nacheinander zwei Anschlüsse wählen.</span>
-          <span class="hidden pointer-coarse:inline">{view.k < TAP_ZOOM ? 'Punkt antippen: erst vergrößern, dann verbinden.' : 'Zum Verbinden nacheinander zwei Punkte antippen.'}</span>
-        {/if}
+      <div class="dm-hud-status" data-testid="map-status">
+        Nur zum Ansehen. Zuordnen unter <a class="underline underline-offset-2" href={appHref(prefix, '/geraete/liste')}>„Geräte & Zuordnung“</a>, Anzeigen unter <a class="underline underline-offset-2" href={appHref(prefix, '/geraete/bediengeraete')}>„Bediengeräte“</a>.
       </div>
     </div>
   </div>
@@ -739,14 +583,8 @@
         {#if selected.display_status}
           <p class="m-0 text-sm" data-testid="line-display-status" data-state={selected.display_status.state}>{selected.display_status.text}</p>
         {/if}
-        <p class="m-0 text-sm text-muted-foreground">
-          {selected.editable ? 'Beim Lösen kann sich die Betriebsart eines Ventils ändern; der Server meldet das Ergebnis.' : 'Diese Verbindung kannst du nicht ändern.'}
-        </p>
       </div>
       <div class="flex gap-2">
-        {#if selected.editable}
-          <Button variant="destructive" disabled={actions.busy} onclick={removeSelected}>{confirmDisconnect ? 'Wirklich trennen' : 'Trennen'}</Button>
-        {/if}
         <Button variant="ghost" onclick={cancelAll}>Schließen</Button>
       </div>
     </div>

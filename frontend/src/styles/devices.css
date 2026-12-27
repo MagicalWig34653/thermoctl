@@ -46,8 +46,7 @@
     /* 3.75rem: der Hinweis unter der Karte (3rem) samt Abständen. */
     height: clamp(300px, calc(100dvh - var(--dm-top, 280px) - 3.75rem), 800px);
   }
-  /* Der Hinweis steht unter der Karte, nicht über ihren letzten Zeilen. Feste Höhe: Beim Wechsel
-     des Texts darf sich nichts unter dem Finger bewegen. Meldungen schweben weiter darüber. */
+  /* Below the map, not over its last rows. */
   .dm-frame .dm-hud {
     position: static;
     margin-top: 4px;
@@ -58,14 +57,7 @@
     flex-wrap: wrap;
     align-content: center;
     column-gap: 0.25em;
-    height: 3rem;
-    overflow: hidden;
-  }
-  .dm-frame .dm-hud-notice {
-    position: absolute;
-    left: 8px;
-    right: 8px;
-    bottom: calc(3rem + 12px);
+    min-height: 3rem;
   }
 }
 .dm-surface[data-panning='true'] {
@@ -104,10 +96,6 @@
 }
 .dm-wire[data-selected='true'] {
   stroke-width: 4.5;
-}
-.dm-wire[data-draft='true'] {
-  stroke-dasharray: 6 5;
-  opacity: 0.85;
 }
 .dm-wire-hit {
   fill: none;
@@ -192,8 +180,7 @@
   border-radius: 0.6rem 0 0 0.6rem;
 }
 .dm-grip:focus-visible,
-.dm-collapse:focus-visible,
-.dm-port:focus-visible {
+.dm-collapse:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
@@ -262,20 +249,12 @@
   color: var(--muted-foreground);
   font-style: italic;
 }
-/* Größere Trefferfläche nur für den Finger: Dort vergrößert ein Antippen in der Übersicht erst.
-   Die Maus verbindet sofort, ihre Flächen dürfen die Nachbarzeile nicht überdecken. */
+/* Larger hit areas for fingers only. */
 @media (pointer: coarse) {
-  .dm-world {
-    --dm-port-size: var(--dm-port-hit);
-  }
   /* Linien, Griff und „Einklappen“ sind in jedem Maßstab auf dem Bildschirm mindestens 24 px groß.
      Griff und „Einklappen“ wachsen nach oben, nicht in die erste Anschlusszeile. */
   .dm-world .dm-wire-hit {
     stroke-width: var(--dm-chrome-hit);
-  }
-  /* Wo sich die Flächen verkleinert überdecken, gewinnt der Anschluss: Sein Antippen vergrößert nur. */
-  .dm-world .dm-port {
-    z-index: 1;
   }
   .dm-world .dm-grip,
   .dm-world .dm-collapse {
@@ -305,7 +284,6 @@
   background: transparent;
   display: grid;
   place-items: center;
-  cursor: crosshair;
   touch-action: none;
 }
 .dm-row[data-dir='in'] .dm-port {
@@ -313,9 +291,6 @@
 }
 .dm-row[data-dir='out'] .dm-port {
   right: calc(var(--dm-port-size) / -2);
-}
-.dm-port[disabled] {
-  cursor: not-allowed;
 }
 .dm-dot {
   box-sizing: border-box;
@@ -339,21 +314,6 @@
   box-shadow: 0 0 0 1.5px var(--muted-foreground);
   background: var(--muted);
 }
-.dm-port[data-state='active'] .dm-dot {
-  transform: scale(1.5);
-}
-.dm-port[data-state='fit'] .dm-dot {
-  transform: scale(1.35);
-  outline: 2px solid var(--foreground);
-  outline-offset: 1px;
-}
-.dm-port[data-state='unfit'] {
-  opacity: 0.3;
-}
-.dm-port[data-state='unfit'] .dm-dot {
-  transform: none;
-}
-
 .dm-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -411,38 +371,8 @@
   font-size: 0.8125rem;
   line-height: 1.35;
   cursor: default;
-}
-.dm-hud-notice {
   pointer-events: auto;
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  max-height: 11rem;
-  overflow: auto;
-  border-radius: 0.5rem;
-  background: var(--background);
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--foreground) 22%, transparent);
-  user-select: text;
-  -webkit-user-select: text;
-  cursor: default;
 }
-.dm-hud-close {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-}
-.dm-hud-close:hover { color: var(--foreground); }
-.dm-hud-close:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-
 /* Zigbee-Netzkarte (Karte 1E9E3185). Verbindungen sind zusätzlich zur Farbe nach Strichart und Dicke
    unterscheidbar (Farbenblindheit); die Farben hier erreichen auf hellem und dunklem Grund mindestens
    4,5:1 und gehören zu den Verbindungen, Rändern und der Warnmarke. */
