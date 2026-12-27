@@ -68,7 +68,7 @@ export const OPS_TERMS: Record<string, Term> = {
   },
   emergency_curve: {
     title: 'Außentemperaturkurve',
-    text: 'Im Notbetrieb ohne Raumfühler taktet der Ausgang. Mit Kurvenpunkten hängt der Takt von der Außentemperatur ab; ohne Punkte gilt der Festtakt.',
+    text: 'Im Notbetrieb ohne Raumfühler taktet der Ausgang. Mit Kurvenpunkten hängt der Takt von der Außentemperatur ab; ohne Punkte gilt der feste Rhythmus.',
   },
   recovery: {
     title: 'Rückkehrprüfung',

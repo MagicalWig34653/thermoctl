@@ -48,7 +48,7 @@ test('Netzwerk, Sitzung, Berechtigung und Sonstiges', () => {
   const forb = dashboardFailure(new ApiError('forbidden', 403, 'Dafür fehlt die Berechtigung.'));
   assert.deepEqual([forb.kind, forb.message], ['forbidden', 'Dafür fehlt die Berechtigung.']);
   assert.equal(dashboardFailure(http(500, 'Serverfehler')).kind, 'other');
-  assert.equal(dashboardFailure(http(500, '')).message, 'Fehler 500');
+  assert.equal(dashboardFailure(http(500, '')).message, 'Das hat nicht geklappt. Bitte noch einmal versuchen.');
   assert.equal(dashboardFailure(new Error('x')).kind, 'other');
 });
 

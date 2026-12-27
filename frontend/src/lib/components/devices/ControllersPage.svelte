@@ -2,6 +2,7 @@
   import { hold } from '$lib/unsaved';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
+  import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import ErrorState from '$lib/components/states/ErrorState.svelte';
@@ -31,7 +32,7 @@
   import ConfirmDialog from '$lib/components/access/ConfirmDialog.svelte';
   import { formatInstant } from '$lib/rooms/logic';
 
-  const { api } = useApp();
+  const { api, prefix } = useApp();
   const client = createDevicesClient(api);
 
   let data = $state<Controllers | null>(null);
@@ -179,6 +180,7 @@
 <header class="mb-6">
   <h1>Bediengeräte</h1>
   <p class="text-muted-foreground">Je Merkmal: was vom Gerät ankommt und was thermoctl dorthin sendet, dazu die Belegung der Tasten.</p>
+  <p class="text-muted-foreground">Soll ein Gerät etwas anzeigen, gib ihm unter <a class="underline" href={appHref(prefix, '/geraete/liste')}>Geräte & Zuordnung</a> die Rolle Bediengerät.</p>
 </header>
 
 {#snippet warning(d: Controller, prop: string, dir: 'read' | 'write')}

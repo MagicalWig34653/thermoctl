@@ -79,6 +79,8 @@ export interface GlossaryEntry {
   letter: string;
   synonyms: string[];
   see_also: string[];
+  /** File below docs/ with the longer guide, or empty. */
+  doc: string;
 }
 
 export interface Glossary {

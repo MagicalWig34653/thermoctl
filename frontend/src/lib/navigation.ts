@@ -174,7 +174,7 @@ export const AREAS: readonly NavArea[] = [
         label: 'Notbetrieb & Sensorfehler',
         paths: [],
         alsoWith: ['/settings'],
-        keywords: 'Sensorfehler Notsollwert Kurve Außentemperaturkurve Festtakt Rückkehr Rückkehrprüfung Profil Standardprofil',
+        keywords: 'Sensorfehler Notsollwert Kurve Außentemperaturkurve Fester Rhythmus Festtakt Rückkehr Rückkehrprüfung Profil Standardprofil',
       },
       {
         id: 'sonne',

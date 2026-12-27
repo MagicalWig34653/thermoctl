@@ -3,7 +3,7 @@
 
 import { OFFLINE_WRITE_MESSAGE } from '../connection';
 import { ApiError } from '../api';
-import { serverErrorText } from '../states';
+import { SERVER_ERROR_TEXT } from '../states';
 import { roleLabel } from '../cluster-role';
 import { statusOf, windowValue, type RoomStatus } from '../status-words';
 import { parseTemperatureInput, sameTemperature } from './decimal';
@@ -332,7 +332,7 @@ export function toFailure(error: unknown, mode: 'read' | 'write' = 'write'): Fai
     if (error.status === 404) return { ...base, kind: 'not_found' };
     if (error.status === 409) return { ...base, kind: 'conflict' };
     if (error.status === 422) return { ...base, kind: 'validation' };
-    return { ...base, kind: 'server', message: error.message || serverErrorText(error.status) };
+    return { ...base, kind: 'server', message: error.message || SERVER_ERROR_TEXT };
   }
   return { kind: 'server', message: 'Unerwarteter Fehler.', field: null, code: null };
 }

@@ -147,6 +147,7 @@ class GlossaryEntryOut(BaseModel):
     letter: str
     synonyms: list[str]
     see_also: list[str]
+    doc: str
 
 
 class GlossaryOut(BaseModel):
@@ -420,6 +421,7 @@ def glossary(_principal: Prin) -> GlossaryOut:
                 letter=entry.letter,
                 synonyms=list(entry.synonyms),
                 see_also=list(entry.see_also),
+                doc=entry.doc,
             )
             for entry in source.entries
         ],

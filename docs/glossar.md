@@ -6,7 +6,7 @@ Die Fachbegriffe der Oberfläche in einfachen Worten. Dieselben Erklärungen ste
 
 **Bereiche:** Regelung · Sensorik · Betrieb · Oberfläche — der Bereich steht unter jedem Begriff.
 
-[A](#a) · [B](#b) · [E](#e) · [F](#f) · [G](#g) · [H](#h) · [I](#i) · [K](#k) · [M](#m) · [N](#n) · [P](#p) · [R](#r) · [S](#s) · [T](#t) · [U](#u) · [V](#v) · [W](#w) · [Z](#z)
+[A](#a) · [B](#b) · [E](#e) · [F](#f) · [G](#g) · [H](#h) · [I](#i) · [K](#k) · [M](#m) · [N](#n) · [P](#p) · [R](#r) · [S](#s) · [U](#u) · [V](#v) · [W](#w) · [Z](#z)
 
 ## A
 
@@ -26,7 +26,9 @@ Siehe auch: [Urlaub](#urlaub), [Übersteuerung](#uebersteuerung), [Anlagensicht 
 
 *Betrieb* — Mehrere Instanzen teilen sich eine Datenbank; eine ist primär, die anderen stehen im Standby bereit.
 
-Fällt die primäre Instanz aus, kann eine Standby-Instanz übernehmen; die Zahl der abgewarteten Regelzyklen ist einstellbar (ab Werk 5). Was eine Instanz im Standby tut und was nicht, steht in docs/self-hosting.md im Abschnitt zum Aktiv-Bereitschafts-Verbund.
+Fällt die primäre Instanz aus, kann eine Standby-Instanz übernehmen; die Zahl der abgewarteten Regelzyklen ist einstellbar (ab Werk 5). Was eine Instanz im Standby tut und was nicht, steht in der Anleitung im Abschnitt zum Aktiv-Bereitschafts-Verbund.
+
+[Anleitung](self-hosting.md)
 
 Auch: Verbund, Standby, Bereitschaft, Primär, Primärrolle, Führend
 
@@ -41,7 +43,7 @@ Beispiele sind Schaltsteckdosen und Relais (Ein/Aus) sowie Thermostate mit Zielt
 
 Auch: Stellglied, Schalter
 
-Siehe auch: [Selbstregelndes Thermostatventil](#selbstregelndes-thermostatventil), [Trockenlauf](#trockenlauf), [Zone](#zone)
+Siehe auch: [Selbstregelndes Thermostatventil](#selbstregelndes-thermostatventil), [Nur zur Probe](#trockenlauf), [Zone](#zone)
 
 <a id="oberflaechen"></a>
 ### Anlagensicht und Wohnungssicht
@@ -59,7 +61,9 @@ Siehe auch: [Gruppen und Rechte](#gruppen-und-rechte), [Abwesenheit](#abwesenhei
 
 *Oberfläche* — Ein Zugangsschlüssel für Programme, die thermoctl über die Schnittstellen bedienen.
 
-Ein Token trägt eigene Rechte, höchstens die seines Besitzers (siehe docs/api.md). Der Klartext wird bei der Ausstellung angezeigt; gespeichert wird nur ein Hash. Wer ihn verliert, stellt ein neues Token aus.
+Ein Token trägt eigene Rechte, höchstens die seines Besitzers. Der Klartext wird bei der Ausstellung angezeigt; gespeichert wird nur ein Hash. Wer ihn verliert, stellt ein neues Token aus.
+
+[Anleitung](api.md)
 
 Auch: Token, Zugangstoken, REST-Token, MCP-Token
 
@@ -221,7 +225,9 @@ Siehe auch: [Sollwert](#sollwert), [Betriebsart](#betriebsart), [Sonnenabsenkung
 
 *Oberfläche* — Rechte hängen an Gruppen, nicht an Personen; die Gruppe legt auch das Oberflächen-Profil (nur die Startseite) fest.
 
-Das Oberflächen-Profil einer Gruppe (Anlage oder Wohnung) bestimmt nur die Startseite; die Rechte regeln, was jemand sieht und darf. Beides wird bei den Gruppen eingestellt. Zonenbezogene Rechte lassen sich auf einzelne Zonen beschränken. Wie sich die Rechte mehrerer Gruppen verhalten, steht in docs/bedienung.md.
+Das Oberflächen-Profil einer Gruppe (Anlage oder Wohnung) bestimmt nur die Startseite; die Rechte regeln, was jemand sieht und darf. Beides wird bei den Gruppen eingestellt. Zonenbezogene Rechte lassen sich auf einzelne Zonen beschränken. Wie sich die Rechte mehrerer Gruppen verhalten, steht in der Anleitung.
+
+[Anleitung](bedienung.md)
 
 Auch: Gruppe, Rechte, Berechtigung, Oberflächen-Profil
 
@@ -234,18 +240,22 @@ Siehe auch: [Anlagensicht und Wohnungssicht](#oberflaechen), [API-Token](#api-to
 
 *Betrieb* — Wie lange eine Zone an einem Tag eine Heizanforderung hatte.
 
-Die Zahl gibt Entscheidungen der Regelung wieder, keine gemessene Wirkung im Raum, und ist weder Energie- noch Kostenmesser. Hinweise zur Deutung stehen auf der Seite Heizstatistik und in docs/bedienung.md im Abschnitt Heizzeit.
+Die Zahl gibt Entscheidungen der Regelung wieder, keine gemessene Wirkung im Raum, und ist weder Energie- noch Kostenmesser. Hinweise zur Deutung stehen auf der Seite Heizstatistik und in der Anleitung im Abschnitt Heizzeit.
+
+[Anleitung](bedienung.md)
 
 Auch: Heizstatistik
 
-Siehe auch: [Regelentscheidung](#regelentscheidung), [Trockenlauf](#trockenlauf), [Relaisverschleiß](#relaisverschleiss)
+Siehe auch: [Regelentscheidung](#regelentscheidung), [Nur zur Probe](#trockenlauf), [Relaisverschleiß](#relaisverschleiss)
 
 <a id="home-assistant"></a>
 ### Home Assistant
 
 *Oberfläche* — Eine Smart-Home-Zentrale, die sich optional per MQTT mit thermoctl verbinden lässt.
 
-Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung scharf“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in docs/mqtt.md.
+Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung scharf“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in der Anleitung.
+
+[Anleitung](mqtt.md)
 
 Auch: HA, Home-Assistant-Add-on
 
@@ -256,7 +266,9 @@ Siehe auch: [MQTT und Broker](#mqtt-broker), [Homebridge](#homebridge), [Scharfs
 
 *Oberfläche* — Eine Brücke, die Zonen von thermoctl in Apple Home sichtbar macht.
 
-Die Oberfläche erzeugt je Zone eine fertige Konfiguration für das Homebridge-Plugin mit den echten Topics der Anlage. Benutzername und Passwort darin sind Platzhalter; Homebridge sollte einen eigenen Broker-Zugang mit möglichst engen Rechten bekommen und nicht den von thermoctl (siehe docs/homebridge.md).
+Die Oberfläche erzeugt je Zone eine fertige Konfiguration für das Homebridge-Plugin mit den echten Topics der Anlage. Benutzername und Passwort darin sind Platzhalter; Homebridge sollte einen eigenen Broker-Zugang mit möglichst engen Rechten bekommen und nicht den von thermoctl.
+
+[Anleitung](homebridge.md)
 
 Auch: Apple Home, HomeKit
 
@@ -317,7 +329,9 @@ Siehe auch: [Festhängender Messwert](#festhaengender-messwert), [Fenster-Alarm]
 
 *Sensorik* — Eine Herstellerreihe von WLAN-Steckdosen, die thermoctl über deren Cloud ansprechen kann.
 
-Meross-Steckdosen sind nicht über MQTT angebunden, sondern über die Cloud des Herstellers; dafür braucht thermoctl eine Anmeldung dort. Die Zugangsdaten werden in der Umgebung des Dienstes gesetzt, nicht in der Oberfläche; Einzelheiten stehen unter Schnittstellen und in docs/self-hosting.md.
+Meross-Steckdosen sind nicht über MQTT angebunden, sondern über die Cloud des Herstellers; dafür braucht thermoctl eine Anmeldung dort. Die Zugangsdaten werden in der Umgebung des Dienstes gesetzt, nicht in der Oberfläche; Einzelheiten stehen unter Schnittstellen und in der Anleitung.
+
+[Anleitung](self-hosting.md)
 
 Auch: Meross-Steckdose, Steckdose
 
@@ -380,6 +394,19 @@ Auch: Anlagenweiter Notsollwert, Eigener Notsollwert
 
 Siehe auch: [Notbetrieb](#notbetrieb), [Selbstregelndes Thermostatventil](#selbstregelndes-thermostatventil)
 
+<a id="trockenlauf"></a>
+### Nur zur Probe
+
+*Betrieb* — Die Regelung entscheidet und protokolliert; Befehle an Geräte sollen dabei nicht hinausgehen.
+
+Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor das Scharfschalten erfolgt. Was im Einzelnen gesendet wird, beschreibt die Anleitung; siehe auch Schattenbetrieb.
+
+[Anleitung](scharfschalten.md)
+
+Auch: Trockenlauf, unscharf, Trockenlauf-Modus, im Trockenlauf unterdrückt
+
+Siehe auch: [Scharfschalten](#scharfschalten), [Schattenbetrieb](#schattenbetrieb), [Schaltprotokoll](#schaltprotokoll)
+
 ## P
 
 <a id="passkey"></a>
@@ -415,7 +442,7 @@ Zu einer Entscheidung wird in der Regel eine Begründung genannt, zum Beispiel d
 
 Auch: Entscheidung, Begründung, Schattenentscheidung, Heizanforderung
 
-Siehe auch: [Regelzyklus](#regelzyklus), [Hysterese](#hysterese), [Trockenlauf](#trockenlauf), [Schattenbetrieb](#schattenbetrieb)
+Siehe auch: [Regelzyklus](#regelzyklus), [Hysterese](#hysterese), [Nur zur Probe](#trockenlauf), [Schattenbetrieb](#schattenbetrieb)
 
 <a id="regelzyklus"></a>
 ### Regelzyklus
@@ -444,7 +471,9 @@ Siehe auch: [PI-Regelung (Beta)](#pi-regelung), [Hysterese](#hysterese), [Mindes
 
 *Sensorik* — Die Probezeit, nach der eine Zone nach einem Ausfall wieder einer Quelle vertraut: dem Wandfühler oder der Ersatzquelle.
 
-Geprüft wird jeweils eine Quelle. Sie wird beim Beginn der Prüfung gewählt (der Wandfühler, wenn er dann wieder liefert, sonst die Ersatzquelle) und bleibt danach an diese Prüfung gebunden. Wie viele neue Messwerte nötig sind und wie lange die Quelle durchgehend brauchbar sein muss, ist im Notbetriebsprofil einstellbar (Regelvorgaben). Den Ablauf beschreibt docs/bedienung.md im Abschnitt Notbetrieb bei Sensorausfall.
+Geprüft wird jeweils eine Quelle. Sie wird beim Beginn der Prüfung gewählt (der Wandfühler, wenn er dann wieder liefert, sonst die Ersatzquelle) und bleibt danach an diese Prüfung gebunden. Wie viele neue Messwerte nötig sind und wie lange die Quelle durchgehend brauchbar sein muss, ist im Notbetriebsprofil einstellbar (Regelvorgaben). Den Ablauf beschreibt die Anleitung im Abschnitt Notbetrieb bei Sensorausfall.
+
+[Anleitung](bedienung.md)
 
 Auch: Rückkehr, Rückkehr: Mindestdauer stabil, Rückkehr: nötige Messungen
 
@@ -461,29 +490,33 @@ Ein Eintrag kann Zeitpunkt, Zone, Gerät, Befehl, Ergebnis und eine Begründung 
 
 Auch: Befehlsprotokoll, Befehle, Schaltbefehl
 
-Siehe auch: [Trockenlauf](#trockenlauf), [Notbetrieb](#notbetrieb), [Relaisverschleiß](#relaisverschleiss)
+Siehe auch: [Nur zur Probe](#trockenlauf), [Notbetrieb](#notbetrieb), [Relaisverschleiß](#relaisverschleiss)
 
 <a id="scharfschalten"></a>
 ### Scharfschalten
 
 *Betrieb* — Die Freigabe dafür, dass die Regelung Befehle an Geräte senden darf.
 
-Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Scharfschalten braucht es deshalb einen Neustart; bis dahin zeigt die Oberfläche „Scharf, Neustart fehlt“. Den Ablauf beschreibt docs/scharfschalten.md.
+Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Scharfschalten braucht es deshalb einen Neustart; bis dahin zeigt die Oberfläche „Scharf, Neustart fehlt“. Den Ablauf beschreibt die Anleitung.
+
+[Anleitung](scharfschalten.md)
 
 Auch: scharf, Scharfschaltung, Riegel, MQTT-Riegel, Freigabe, Neustart fehlt
 
-Siehe auch: [Trockenlauf](#trockenlauf), [Schattenbetrieb](#schattenbetrieb), [Aktor](#aktor)
+Siehe auch: [Nur zur Probe](#trockenlauf), [Schattenbetrieb](#schattenbetrieb), [Aktor](#aktor)
 
 <a id="schattenbetrieb"></a>
 ### Schattenbetrieb
 
 *Betrieb* — Die Anlaufphase, in der thermoctl mitentscheidet und protokolliert, damit sich seine Entscheidungen mit der bisherigen Steuerung vergleichen lassen.
 
-Technisch ist es derselbe Zustand wie der Trockenlauf. Die Aufbewahrungsfrist für Schattenentscheidungen ist einstellbar (ab Werk 365 Tage). Wie der Vergleich mit der bisherigen Steuerung abläuft, beschreibt docs/inbetriebnahme-schattenbetrieb.md.
+Technisch ist es derselbe Zustand wie „Nur zur Probe“. Die Aufbewahrungsfrist für Schattenentscheidungen ist einstellbar (ab Werk 365 Tage). Wie der Vergleich mit der bisherigen Steuerung abläuft, beschreibt die Anleitung.
+
+[Anleitung](inbetriebnahme-schattenbetrieb.md)
 
 Auch: Schattenprotokoll, Schattenentscheidungen, Schattenlauf
 
-Siehe auch: [Trockenlauf](#trockenlauf), [Scharfschalten](#scharfschalten), [Regelentscheidung](#regelentscheidung)
+Siehe auch: [Nur zur Probe](#trockenlauf), [Scharfschalten](#scharfschalten), [Regelentscheidung](#regelentscheidung)
 
 <a id="selbstregelndes-thermostatventil"></a>
 ### Selbstregelndes Thermostatventil
@@ -551,19 +584,6 @@ Auch: Sonnenprofil, Sonnenabsenkung, Obergrenze, Solarabsenkung, Sonnenvorhersag
 
 Siehe auch: [Frostschutz](#frostschutz), [Sollwert](#sollwert)
 
-## T
-
-<a id="trockenlauf"></a>
-### Trockenlauf
-
-*Betrieb* — Die Regelung entscheidet und protokolliert; Befehle an Geräte sollen dabei nicht hinausgehen.
-
-Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor das Scharfschalten erfolgt. Was im Einzelnen gesendet wird, beschreibt docs/scharfschalten.md; siehe auch Schattenbetrieb.
-
-Auch: unscharf, Trockenlauf-Modus, im Trockenlauf unterdrückt
-
-Siehe auch: [Scharfschalten](#scharfschalten), [Schattenbetrieb](#schattenbetrieb), [Schaltprotokoll](#schaltprotokoll)
-
 ## U
 
 <a id="uebersteuerung"></a>
@@ -599,7 +619,7 @@ Der Schutzlauf wird nach einem einstellbaren Abstand in Tagen und für eine eins
 
 Auch: Schutzlauf
 
-Siehe auch: [Mindestschaltdauer](#mindestschaltdauer), [Trockenlauf](#trockenlauf), [Aktor](#aktor)
+Siehe auch: [Mindestschaltdauer](#mindestschaltdauer), [Nur zur Probe](#trockenlauf), [Aktor](#aktor)
 
 ## W
 
@@ -608,7 +628,9 @@ Siehe auch: [Mindestschaltdauer](#mindestschaltdauer), [Trockenlauf](#trockenlau
 
 *Sensorik* — Eine Spanne in Kelvin am oberen Ende der Außenkennlinie, die häufiges Neuanlaufen im Notbetrieb vermeiden soll.
 
-Sie gehört zum Notbetriebsprofil (Regelvorgaben, ab Werk 1 K). Sie soll verhindern, dass ein Wert um den obersten Punkt der Kennlinie ständig zwischen Ein und Aus wechselt. Eine kurze Erklärung der Wirkung steht in docs/bedienung.md im Abschnitt Notbetrieb bei Sensorausfall.
+Sie gehört zum Notbetriebsprofil (Regelvorgaben, ab Werk 1 K). Sie soll verhindern, dass ein Wert um den obersten Punkt der Kennlinie ständig zwischen Ein und Aus wechselt. Eine kurze Erklärung der Wirkung steht in der Anleitung im Abschnitt Notbetrieb bei Sensorausfall.
+
+[Anleitung](bedienung.md)
 
 Auch: Wiederanlaufspanne (K)
 

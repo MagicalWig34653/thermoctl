@@ -19,7 +19,8 @@
     label: string;
     value?: string;
     minimum: string;
-    maximum: string;
+    /** Absent when the server names no upper limit. */
+    maximum?: string;
     help?: string;
     error?: string | null;
     disabled?: boolean;
@@ -37,7 +38,7 @@
     });
   });
 
-  const range = $derived(`${formatDuration(minimum)} bis ${formatDuration(maximum)}`);
+  const range = $derived(maximum === undefined ? `ab ${formatDuration(minimum)}` : `${formatDuration(minimum)} bis ${formatDuration(maximum)}`);
   // The server names the limits in seconds, which nobody sees here.
   const message = $derived(
     error && outOfRange(value, minimum, maximum) ? `Bitte einen Wert von ${range} angeben.` : error,

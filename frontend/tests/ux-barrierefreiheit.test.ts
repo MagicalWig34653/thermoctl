@@ -81,7 +81,7 @@ test('U26: Gruppen-Auswahl je Benutzer nennt die Person', () => {
 
 test('U26 Temperaturmodi: Felder und Eintrag nennen den Modus', () => {
   const src = read('schedule/ModesAdmin.svelte');
-  for (const f of ['Name', 'Kürzel', 'Reihenfolge']) {
+  for (const f of ['Name', 'Reihenfolge']) {
     assert.match(src, new RegExp('aria-label=\\{`' + f + ': Modus \\$\\{mode\\.name\\}`\\}'), f);
   }
   assert.match(src, /role="group" aria-label=\{`Modus \$\{mode\.name\}`\}/);

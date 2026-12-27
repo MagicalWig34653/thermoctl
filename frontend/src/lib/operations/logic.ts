@@ -742,7 +742,7 @@ export function wearRatioSentence(model: PiSwitchingModel): string {
 export interface ActuatorCycle {
   /** „Ein“ / „Aus“, `null` ohne laufenden Takt. */
   phase: string | null;
-  /** „Kennlinie“ (Takt aus der Außentemperatur) oder „Festtakt“, `null` ohne Quelle. */
+  /** „Kennlinie“ (cycle from the outdoor temperature) or „Fester Rhythmus“, `null` without a source. */
   source: string | null;
   /** Ende der Takt-Phase in der Anlagenzeit, `null` ohne Frist. */
   deadline: string | null;
@@ -750,11 +750,11 @@ export interface ActuatorCycle {
   cycle: string | null;
 }
 
-/** Wortlaut wie die Alt-Ansicht (`control.html`): Phase Ein/Aus, Takt aus Kennlinie oder Festtakt, Frist. */
+/** Wortlaut wie die Alt-Ansicht (`control.html`): Phase Ein/Aus, Takt aus Kennlinie oder festem Rhythmus, Frist. */
 export function actuatorCycle(a: EmergencyActuator, timezone: string): ActuatorCycle {
   return {
     phase: a.phase === null ? null : a.phase === 'ein' ? 'Ein' : 'Aus',
-    source: a.cycle_source === null ? null : a.cycle_source === 'kennlinie' ? 'Kennlinie' : 'Festtakt',
+    source: a.cycle_source === null ? null : a.cycle_source === 'kennlinie' ? 'Kennlinie' : 'Fester Rhythmus',
     deadline: a.phase_deadline_at === null ? null : formatInstant(a.phase_deadline_at, timezone),
     cycle: a.on_seconds !== null && a.off_seconds !== null ? `${a.on_seconds} s an / ${a.off_seconds} s aus` : null,
   };

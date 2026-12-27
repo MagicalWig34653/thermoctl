@@ -14,7 +14,8 @@
       "id": "aktiv-bereitschafts-verbund",
       "term": "Aktiv-Bereitschafts-Verbund",
       "short": "Mehrere Instanzen teilen sich eine Datenbank; eine ist primär, die anderen stehen im Standby bereit.",
-      "explanation": "Fällt die primäre Instanz aus, kann eine Standby-Instanz übernehmen; die Zahl der abgewarteten Regelzyklen ist einstellbar (ab Werk 5). Was eine Instanz im Standby tut und was nicht, steht in docs/self-hosting.md im Abschnitt zum Aktiv-Bereitschafts-Verbund.",
+      "explanation": "Fällt die primäre Instanz aus, kann eine Standby-Instanz übernehmen; die Zahl der abgewarteten Regelzyklen ist einstellbar (ab Werk 5). Was eine Instanz im Standby tut und was nicht, steht in der Anleitung im Abschnitt zum Aktiv-Bereitschafts-Verbund.",
+      "doc": "self-hosting.md",
       "synonyms": ["Verbund", "Standby", "Bereitschaft", "Primär", "Primärrolle", "Führend"],
       "area": "Betrieb",
       "see_also": ["regelzyklus", "scharfschalten"]
@@ -32,7 +33,8 @@
       "id": "api-token",
       "term": "API-Token",
       "short": "Ein Zugangsschlüssel für Programme, die thermoctl über die Schnittstellen bedienen.",
-      "explanation": "Ein Token trägt eigene Rechte, höchstens die seines Besitzers (siehe docs/api.md). Der Klartext wird bei der Ausstellung angezeigt; gespeichert wird nur ein Hash. Wer ihn verliert, stellt ein neues Token aus.",
+      "explanation": "Ein Token trägt eigene Rechte, höchstens die seines Besitzers. Der Klartext wird bei der Ausstellung angezeigt; gespeichert wird nur ein Hash. Wer ihn verliert, stellt ein neues Token aus.",
+      "doc": "api.md",
       "synonyms": ["Token", "Zugangstoken", "REST-Token", "MCP-Token"],
       "area": "Oberfläche",
       "see_also": ["kiosk", "gruppen-und-rechte"]
@@ -158,7 +160,8 @@
       "id": "gruppen-und-rechte",
       "term": "Gruppen und Rechte",
       "short": "Rechte hängen an Gruppen, nicht an Personen; die Gruppe legt auch das Oberflächen-Profil (nur die Startseite) fest.",
-      "explanation": "Das Oberflächen-Profil einer Gruppe (Anlage oder Wohnung) bestimmt nur die Startseite; die Rechte regeln, was jemand sieht und darf. Beides wird bei den Gruppen eingestellt. Zonenbezogene Rechte lassen sich auf einzelne Zonen beschränken. Wie sich die Rechte mehrerer Gruppen verhalten, steht in docs/bedienung.md.",
+      "explanation": "Das Oberflächen-Profil einer Gruppe (Anlage oder Wohnung) bestimmt nur die Startseite; die Rechte regeln, was jemand sieht und darf. Beides wird bei den Gruppen eingestellt. Zonenbezogene Rechte lassen sich auf einzelne Zonen beschränken. Wie sich die Rechte mehrerer Gruppen verhalten, steht in der Anleitung.",
+      "doc": "bedienung.md",
       "synonyms": ["Gruppe", "Rechte", "Berechtigung", "Oberflächen-Profil"],
       "area": "Oberfläche",
       "see_also": ["oberflaechen", "api-token"]
@@ -167,7 +170,8 @@
       "id": "heizzeit",
       "term": "Heizzeit",
       "short": "Wie lange eine Zone an einem Tag eine Heizanforderung hatte.",
-      "explanation": "Die Zahl gibt Entscheidungen der Regelung wieder, keine gemessene Wirkung im Raum, und ist weder Energie- noch Kostenmesser. Hinweise zur Deutung stehen auf der Seite Heizstatistik und in docs/bedienung.md im Abschnitt Heizzeit.",
+      "explanation": "Die Zahl gibt Entscheidungen der Regelung wieder, keine gemessene Wirkung im Raum, und ist weder Energie- noch Kostenmesser. Hinweise zur Deutung stehen auf der Seite Heizstatistik und in der Anleitung im Abschnitt Heizzeit.",
+      "doc": "bedienung.md",
       "synonyms": ["Heizstatistik"],
       "area": "Betrieb",
       "see_also": ["regelentscheidung", "trockenlauf", "relaisverschleiss"]
@@ -176,7 +180,8 @@
       "id": "home-assistant",
       "term": "Home Assistant",
       "short": "Eine Smart-Home-Zentrale, die sich optional per MQTT mit thermoctl verbinden lässt.",
-      "explanation": "Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung scharf“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in docs/mqtt.md.",
+      "explanation": "Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung scharf“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in der Anleitung.",
+      "doc": "mqtt.md",
       "synonyms": ["HA", "Home-Assistant-Add-on"],
       "area": "Oberfläche",
       "see_also": ["mqtt-broker", "homebridge", "scharfschalten"]
@@ -185,7 +190,8 @@
       "id": "homebridge",
       "term": "Homebridge",
       "short": "Eine Brücke, die Zonen von thermoctl in Apple Home sichtbar macht.",
-      "explanation": "Die Oberfläche erzeugt je Zone eine fertige Konfiguration für das Homebridge-Plugin mit den echten Topics der Anlage. Benutzername und Passwort darin sind Platzhalter; Homebridge sollte einen eigenen Broker-Zugang mit möglichst engen Rechten bekommen und nicht den von thermoctl (siehe docs/homebridge.md).",
+      "explanation": "Die Oberfläche erzeugt je Zone eine fertige Konfiguration für das Homebridge-Plugin mit den echten Topics der Anlage. Benutzername und Passwort darin sind Platzhalter; Homebridge sollte einen eigenen Broker-Zugang mit möglichst engen Rechten bekommen und nicht den von thermoctl.",
+      "doc": "homebridge.md",
       "synonyms": ["Apple Home", "HomeKit"],
       "area": "Oberfläche",
       "see_also": ["mqtt-broker", "home-assistant"]
@@ -221,7 +227,8 @@
       "id": "meross",
       "term": "Meross",
       "short": "Eine Herstellerreihe von WLAN-Steckdosen, die thermoctl über deren Cloud ansprechen kann.",
-      "explanation": "Meross-Steckdosen sind nicht über MQTT angebunden, sondern über die Cloud des Herstellers; dafür braucht thermoctl eine Anmeldung dort. Die Zugangsdaten werden in der Umgebung des Dienstes gesetzt, nicht in der Oberfläche; Einzelheiten stehen unter Schnittstellen und in docs/self-hosting.md.",
+      "explanation": "Meross-Steckdosen sind nicht über MQTT angebunden, sondern über die Cloud des Herstellers; dafür braucht thermoctl eine Anmeldung dort. Die Zugangsdaten werden in der Umgebung des Dienstes gesetzt, nicht in der Oberfläche; Einzelheiten stehen unter Schnittstellen und in der Anleitung.",
+      "doc": "self-hosting.md",
       "synonyms": ["Meross-Steckdose", "Steckdose"],
       "area": "Sensorik",
       "see_also": ["aktor", "zigbee2mqtt"]
@@ -343,7 +350,8 @@
       "id": "rueckkehrpruefung",
       "term": "Rückkehrprüfung",
       "short": "Die Probezeit, nach der eine Zone nach einem Ausfall wieder einer Quelle vertraut: dem Wandfühler oder der Ersatzquelle.",
-      "explanation": "Geprüft wird jeweils eine Quelle. Sie wird beim Beginn der Prüfung gewählt (der Wandfühler, wenn er dann wieder liefert, sonst die Ersatzquelle) und bleibt danach an diese Prüfung gebunden. Wie viele neue Messwerte nötig sind und wie lange die Quelle durchgehend brauchbar sein muss, ist im Notbetriebsprofil einstellbar (Regelvorgaben). Den Ablauf beschreibt docs/bedienung.md im Abschnitt Notbetrieb bei Sensorausfall.",
+      "explanation": "Geprüft wird jeweils eine Quelle. Sie wird beim Beginn der Prüfung gewählt (der Wandfühler, wenn er dann wieder liefert, sonst die Ersatzquelle) und bleibt danach an diese Prüfung gebunden. Wie viele neue Messwerte nötig sind und wie lange die Quelle durchgehend brauchbar sein muss, ist im Notbetriebsprofil einstellbar (Regelvorgaben). Den Ablauf beschreibt die Anleitung im Abschnitt Notbetrieb bei Sensorausfall.",
+      "doc": "bedienung.md",
       "synonyms": ["Rückkehr", "Rückkehr: Mindestdauer stabil", "Rückkehr: nötige Messungen"],
       "area": "Sensorik",
       "see_also": ["notbetrieb", "ersatzquelle", "messquelle"]
@@ -352,7 +360,8 @@
       "id": "scharfschalten",
       "term": "Scharfschalten",
       "short": "Die Freigabe dafür, dass die Regelung Befehle an Geräte senden darf.",
-      "explanation": "Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Scharfschalten braucht es deshalb einen Neustart; bis dahin zeigt die Oberfläche „Scharf, Neustart fehlt“. Den Ablauf beschreibt docs/scharfschalten.md.",
+      "explanation": "Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Scharfschalten braucht es deshalb einen Neustart; bis dahin zeigt die Oberfläche „Scharf, Neustart fehlt“. Den Ablauf beschreibt die Anleitung.",
+      "doc": "scharfschalten.md",
       "synonyms": ["scharf", "Scharfschaltung", "Riegel", "MQTT-Riegel", "Freigabe", "Neustart fehlt"],
       "area": "Betrieb",
       "see_also": ["trockenlauf", "schattenbetrieb", "aktor"]
@@ -361,7 +370,8 @@
       "id": "schattenbetrieb",
       "term": "Schattenbetrieb",
       "short": "Die Anlaufphase, in der thermoctl mitentscheidet und protokolliert, damit sich seine Entscheidungen mit der bisherigen Steuerung vergleichen lassen.",
-      "explanation": "Technisch ist es derselbe Zustand wie der Trockenlauf. Die Aufbewahrungsfrist für Schattenentscheidungen ist einstellbar (ab Werk 365 Tage). Wie der Vergleich mit der bisherigen Steuerung abläuft, beschreibt docs/inbetriebnahme-schattenbetrieb.md.",
+      "explanation": "Technisch ist es derselbe Zustand wie „Nur zur Probe“. Die Aufbewahrungsfrist für Schattenentscheidungen ist einstellbar (ab Werk 365 Tage). Wie der Vergleich mit der bisherigen Steuerung abläuft, beschreibt die Anleitung.",
+      "doc": "inbetriebnahme-schattenbetrieb.md",
       "synonyms": ["Schattenprotokoll", "Schattenentscheidungen", "Schattenlauf"],
       "area": "Betrieb",
       "see_also": ["trockenlauf", "scharfschalten", "regelentscheidung"]
@@ -431,10 +441,11 @@
     },
     {
       "id": "trockenlauf",
-      "term": "Trockenlauf",
+      "term": "Nur zur Probe",
       "short": "Die Regelung entscheidet und protokolliert; Befehle an Geräte sollen dabei nicht hinausgehen.",
-      "explanation": "Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor das Scharfschalten erfolgt. Was im Einzelnen gesendet wird, beschreibt docs/scharfschalten.md; siehe auch Schattenbetrieb.",
-      "synonyms": ["unscharf", "Trockenlauf-Modus", "im Trockenlauf unterdrückt"],
+      "explanation": "Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor das Scharfschalten erfolgt. Was im Einzelnen gesendet wird, beschreibt die Anleitung; siehe auch Schattenbetrieb.",
+      "doc": "scharfschalten.md",
+      "synonyms": ["Trockenlauf", "unscharf", "Trockenlauf-Modus", "im Trockenlauf unterdrückt"],
       "area": "Betrieb",
       "see_also": ["scharfschalten", "schattenbetrieb", "schaltprotokoll"]
     },
@@ -469,7 +480,8 @@
       "id": "wiederanlaufspanne",
       "term": "Wiederanlaufspanne",
       "short": "Eine Spanne in Kelvin am oberen Ende der Außenkennlinie, die häufiges Neuanlaufen im Notbetrieb vermeiden soll.",
-      "explanation": "Sie gehört zum Notbetriebsprofil (Regelvorgaben, ab Werk 1 K). Sie soll verhindern, dass ein Wert um den obersten Punkt der Kennlinie ständig zwischen Ein und Aus wechselt. Eine kurze Erklärung der Wirkung steht in docs/bedienung.md im Abschnitt Notbetrieb bei Sensorausfall.",
+      "explanation": "Sie gehört zum Notbetriebsprofil (Regelvorgaben, ab Werk 1 K). Sie soll verhindern, dass ein Wert um den obersten Punkt der Kennlinie ständig zwischen Ein und Aus wechselt. Eine kurze Erklärung der Wirkung steht in der Anleitung im Abschnitt Notbetrieb bei Sensorausfall.",
+      "doc": "bedienung.md",
       "synonyms": ["Wiederanlaufspanne (K)"],
       "area": "Sensorik",
       "see_also": ["aussenkennlinie", "notbetrieb", "hysterese"]

@@ -21,7 +21,7 @@ test('Aktor im Takt: Phase, Taktquelle, Frist in Anlagenzeit und Takt', () => {
 
 test('Aktor: Aus, Festtakt; ohne Takt bleibt alles leer', () => {
   const c = actuatorCycle({ ...base, phase: 'aus', cycle_source: 'festtakt', on_seconds: 60, off_seconds: null }, 'Europe/Berlin');
-  assert.deepEqual([c.phase, c.source, c.deadline, c.cycle], ['Aus', 'Festtakt', null, null]);
+  assert.deepEqual([c.phase, c.source, c.deadline, c.cycle], ['Aus', 'Fester Rhythmus', null, null]);
   assert.deepEqual(actuatorCycle(base, 'Europe/Berlin'), { phase: null, source: null, deadline: null, cycle: null });
 });
 

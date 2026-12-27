@@ -42,7 +42,7 @@ export function formatDuration(seconds: string): string {
 
 export const withoutSecondsSuffix = (label: string): string => label.replace(/\s*\(Sekunden\)$/, '');
 
-export function outOfRange(seconds: string, minimum: string, maximum: string): boolean {
+export function outOfRange(seconds: string, minimum: string, maximum?: string): boolean {
   const value = numberOf(seconds);
-  return value !== null && (value < Number(minimum) || value > Number(maximum));
+  return value !== null && (value < Number(minimum) || (maximum !== undefined && value > Number(maximum)));
 }

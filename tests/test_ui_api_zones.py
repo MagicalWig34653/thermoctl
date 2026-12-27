@@ -696,6 +696,7 @@ def test_glossary_is_the_domain_glossary_for_every_login(
             "letter": first.letter,
             "synonyms": list(first.synonyms),
             "see_also": list(first.see_also),
+            "doc": first.doc,
         }
         assert {e["area"] for e in body["entries"]} <= set(body["areas"])
 
