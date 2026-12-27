@@ -14,7 +14,7 @@
   <nav class="mb-4 flex flex-wrap gap-2" aria-label="Zu diesem Raum" data-testid="room-jumps">
     {#each jumps as jump (jump.to)}
       <a
-        class="inline-flex min-h-10 items-center rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"
+        class="inline-flex min-h-10 items-center rounded-lg border bg-card px-3 py-1 text-sm font-medium hover:bg-muted"
         href={appHref(prefix, jump.to)}>{jump.label}</a
       >
     {/each}

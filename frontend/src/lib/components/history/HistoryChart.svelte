@@ -603,7 +603,7 @@
           {#each zones as z (z.id)}<option value={z.id}>{z.name}</option>{/each}
         </select>
       </label>
-      <div class="flex gap-1" role="group" aria-label="Zeitraum">
+      <div class="flex flex-wrap gap-1" role="group" aria-label="Zeitraum">
         {#each PERIODS as p (p.id)}
           <Button
             variant={period === p.id ? 'secondary' : 'outline'}
@@ -667,7 +667,7 @@
         </div>
       </div>
       {#if reading}
-        <dl class="m-0 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <dl class="m-0 flex max-w-full min-w-0 flex-wrap gap-x-6 gap-y-1 text-sm hyphens-auto [overflow-wrap:anywhere] *:min-w-0">
           <div>
             <dt class="flex items-center gap-1 text-muted-foreground">{tenant ? w.names.effective : 'Wirksamer Sollwert'}<HelpTip term={tenant ? 'effective_tenant' : 'setpoint'} /></dt>
             <dd class="m-0 font-medium tabular-nums">{formatRange(reading.raw.effective_min_c, reading.raw.effective_max_c)}</dd>

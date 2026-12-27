@@ -11,10 +11,11 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
-### Neu
+**Beim Upgrade:**
 
-- **Wasserzähler, erster Baustein:** Speicherung und Berechnung von Tages- und Monatsverbräuchen (neue Tabellen per
-  Migration). Noch ohne Empfang und ohne Oberfläche.
+- Add-on mit MariaDB: Das Datenbank-Passwort in den Add-on-Optionen gilt genau so, wie es dort steht. Wer
+  Sonderzeichen von Hand umgeschrieben hat (`%40` statt `@`), trägt das echte Passwort ein.
+- Befehle über MQTT ohne retain-Flag senden ([docs/mqtt.md](docs/mqtt.md)).
 
 ### Geändert
 
@@ -24,13 +25,37 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - **REST, Fühler einer Zone:** Wer `temperature_source_device_ids` ändert, braucht zusätzlich `device.manage`.
   Bestehende Token ohne dieses Recht bekommen dafür `403`; alles andere an der Zone bleibt mit `zone.manage` änderbar.
 
+### Verbessert
+
+- Pflege an Kontenverwaltung, Geräteanbindung und Schnittstellen.
+
 ### Behoben
 
 - **Geräte zuordnen:** Geräte aus Räumen, die man nicht sehen darf, lassen sich nicht mehr zuordnen.
 - **Übersteuerung beenden** steht jetzt auch vom Wandtablett, über REST und über MQTT im Änderungsprotokoll.
+
+---
+
+## 0.39.0 — 2026-12-25
+
+**Beim Upgrade:** Die Migration `b7e2c4a91f63` legt beim Start fünf neue Tabellen für Wasserzähler an; bestehende
+Daten bleiben unverändert.
+
+### Neu
+
+- **Wasserzähler, erste Bausteine:** thermoctl empfängt Zählerstände über MQTT, speichert sie und berechnet Tages- und
+  Monatsverbräuche. Noch ohne Oberfläche, REST und MCP: Einen Zähler übernehmen kann man noch nicht.
+
+### Verbessert
+
+- **Gespeicherte 0 °C sichtbar:** Ein früher gespeicherter Frostschutz von 0 °C steht jetzt mit einem Hinweis auf der
+  Raumseite, in REST und MCP.
+
+### Behoben
+
 - **0 °C als Frostschutz:** Die Heizung behandelte 0 teils als „nicht eingestellt“ und hielt dann 16 °C. Der Wert wird
   jetzt mit einem Hinweis abgelehnt (Oberfläche, REST, Wandtablett, Home Assistant). Eine schon gespeicherte 0 bleibt
-  stehen und wird auf der Raumseite, über REST und MCP mit einem Hinweis angezeigt.
+  stehen.
 - **Notbetrieb, wenn auch der Ersatzfühler ausfällt:** Fiel der Ersatzfühler aus, während der wiedergekehrte Raumfühler
   noch geprüft wurde, blieb die Heizung bis zum Ende der Prüfung aus. Jetzt läuft sie in dieser Zeit in den festen
   Ein- und Aus-Zeiten des Notbetriebs (beginnend mit der Aus-Zeit), Thermostate bekommen den Notsollwert.
@@ -39,9 +64,18 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
   Danach und nach einem Notbetrieb bekommen Ventile, die nur die Raumtemperatur erhalten, sie einmal erneut.
 - **Tasten:** Führt ein Tastendruck auf einen unzulässigen Sollwert, gehen die Messwerte derselben Nachricht nicht mehr
   verloren.
+- **Rechte-Überschrift „Geräte“:** Zustimmungsseite und Rechteverwaltung zeigten „Geraete“.
+
+---
+
+## 0.38.1 — 2026-12-24
+
+**Beim Upgrade:** Keine Schemaänderung; die leere Migration `6a1e4c9d7b35` läuft beim Start von selbst.
+
+### Behoben
+
 - **Meross-Fehlermeldung nennt den Ort:** Bei einem Fehler sagt die Meross-Kachel, dass du die Kontoangaben im
   Abschnitt „Meross-Konto“ unter den Verbindungen änderst; vorher stand dort nur „hier“.
-- **Rechte-Überschrift „Geräte“:** Zustimmungsseite und Rechteverwaltung zeigten „Geraete“.
 
 ---
 

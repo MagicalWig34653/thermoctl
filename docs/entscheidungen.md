@@ -2,6 +2,32 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-26 · Drei Teststufen und Nachtlauf (Karte DCDF05FC)
+
+(1) `tools/test_level.py` wählt aus den geänderten Dateien `docs`, `small` oder `full`; der Job
+`test-scope (<Stufe>)` ist das eine Ergebnis. Grund: Vorgabe Lino (25.12.), Vorlage db-manager PR #23.
+(2) `small` ist eine Positivliste: Aussehen, Hilfetexte, Verlaufsanzeige und Leerzustände der Oberfläche,
+Glossar, Verlaufsbericht, Anlagen- und Datenflussbild, Projektseite, einzelne Browsertests. Alles andere ist
+`full`, auch jede neue Datei. Grund: Heizungssteuerung ist immer voll; im Zweifel zu viel statt zu wenig prüfen.
+(3) `docker.yml` und `rust.yml` werden von `ci.yml` aufgerufen. Ein Abbild entsteht erst nach grünen Tests,
+`latest` nur aus einem `v*`-Tag und der ist immer `full`. „Add-on mitziehen“ hängt deshalb am Lauf `CI`.
+(4) `nightly.yml` ist der einzige Zeitplan (ersetzt „keine Zeitpläne“ aus Karte 94D12E76): 01:23 UTC, startet
+`full` nur, wenn der Stand von `main` noch keinen grünen vollen Lauf hat.
+
+## 2026-12-25 · HIG-Bilder heißen `review-pictures-hig`; Pflege-Bericht nicht im Repo (f-103e3f54)
+
+(1) Das CI-Artefakt `hig-shots` heißt jetzt `review-pictures-hig`, bleibt 3 Tage und lässt den Lauf nicht rot werden,
+wenn das Hochladen scheitert. Grund: Actions-Speicher ist knapp (`regelwerk_pruefen.py --artefakte`); Abnahme-Bilder
+dürfen auch bei grünem Lauf entstehen. (2) Berichte der Pflege-Runden gehen an die Karte, nicht mehr nach `docs/`.
+Grund: Vorgabe Lino (20.12.).
+
+## 2026-12-25 · HIG-Nachbesserung: Rückfrage in allen Formularen, Browsertests zuerst (Karte 404D31D2)
+
+Entscheidung: (1) Auch Formulare ohne „Speichern“-Zeile (Bediengeräte, Modi, Urlaub, Abwesenheit, neue Zeit, zwei
+Zeiten, Passwort, Meross, Meldungs-Adresse, Übersicht anpassen) fragen beim Verlassen. (2) In der CI laufen die
+Browsertests vor der langen Suite und legen Bilder als Artefakt `hig-shots` ab. Grund: Abnahme f-df680c94, Befund 4
+und 5; ein roter Browsertest kommt so nach Minuten statt nach einer halben Stunde.
+
 ## 2026-12-24 · Konto sperren, Gerätezuordnung, Ende einer Übersteuerung (Karte AC558432)
 
 - **Sperren beendet auch Sitzungen und entfernt Passkeys**, dauerhaft wie die Token (Eintrag vom 5.12.). Grund: Nach
@@ -15,6 +41,45 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
   Fühler wird dort wie ein unbekannter mit 422 abgelehnt (nicht 404: das meldet hier die fehlende Zone).
 - **Übersteuerung beenden** geht auf jedem Weg über `change_log.cancel_override`. Am Wandtablett steht im Protokoll das
   Token, keine Person; über MQTT nur die Quelle `system`.
+- **Zusammengeführt mit der Pflege (Karte E94D908D):** Dort beendet das Sperren nur die Sitzungen; diese Fassung
+  umfasst das und gilt (Vorgabe der Karte AC558432).
+
+## 2026-12-24 · HIG-Behebung: 200 % Schrift, ungespeicherte Eingaben, Dialoge deckend (Karte 404D31D2)
+
+Entscheidung: (1) Schriftgrößen in `rem`; bei 200 % Wurzelschrift darf nichts überlappen oder seitlich
+überstehen (`browser_tests/test_hig_high.py`, läuft in CI). (2) Formulare mit „Speichern“-Zeile, Gruppenrechte und
+Raum-Modi fragen beim Verlassen mit `window.confirm` (`lib/unsaved.ts`). (3) Dialoge sind deckend: Der alte
+Hintergrund verwies auf eine nicht definierte Variable und war dadurch durchsichtig; „Glow“ Stufe 6 lässt
+Dialoge jetzt ebenfalls deckend. Sichtbare Änderungen aus B2, B4, B5, B6 werden erst nach Linos Ja gebaut.
+Grund: HIG-Prüfung 17020DE0; bei normaler Schriftgröße sieht alles aus wie vorher (Ausnahme: Reiter unter
+„Personen & Rechte“ ragen nicht mehr aus der Leiste).
+
+## 2026-12-25 · Freigabe 0.39.0 ohne Markierungsmigration
+
+0.39.0 kommt vom heutigen `main`, nachdem 0.38.1 zurückgeführt ist. Grund: Mit der Wasserzähler-Migration
+`b7e2c4a91f63` hat die Freigabe schon einen eigenen Alembic-head; eine leere Markierung wäre überflüssig. Die offenen
+PRs #179 und #180 sind nicht Teil der Freigabe.
+
+## 2026-12-25 · Gateway-Abbild: keine sicheren Cookies, weil thermoctl nur an Loopback hängt (Karte 2E6BF633)
+
+Im Gateway-Abbild (thermoctl-fleet, `image/common/agent-compose.yml`) veröffentlicht Docker den Port nur an
+`127.0.0.1`; der Zugang läuft durch einen SSH-Tunnel über USB-C. `THERMOCTL_SECURE_COOKIES` bleibt aus. Grund: Über
+`http://127.0.0.1` nimmt WebKit ein `Secure`-Cookie nicht an, TLS auf Loopback brächte keinen Schutzgewinn. Die
+Startwarnung bleibt unverändert, weil der Dienst die Freigabe nicht sehen kann und der Fleet-Agent ihren Wortlaut kennt.
+Erklärt in [self-hosting.md](self-hosting.md) und in der Aufbau-Anleitung von thermoctl-fleet.
+
+## 2026-12-25 · Pflege-Runde: Karten in der Doku, Verhalten bei gespeicherter 0 °C noch offen
+
+Befunde und Karten stehen in [pflege-2026-12-25.md](pflege-2026-12-25.md), nichts umgesetzt. Grund: Die Umsetzung folgt
+Karte für Karte. Ob eine gespeicherte 0 °C als Frostsollwert überall als „nicht gesetzt“ oder als 0 °C gilt (Karte A1),
+ist nicht entschieden, weil es das Heizverhalten ändert.
+
+## 2026-12-24 · Pflege: erst Python, dann Rust (Karte E94D908D)
+
+- **Reihenfolge (Lino):** Python ist im Betrieb und wird zuerst geändert, Rust zieht nach.
+- **Messwerte haben einen möglichen Bereich** (`plausible_number`), Temperatur −60 bis 125 °C. Grund: So weit reichen
+  übliche Fühler; alles andere zählt als „kein Wert“.
+- **Schaltbefehle über MQTT mit QoS 1 und 5 s Frist.** Grund: „gesendet“ soll „beim Broker angekommen“ heißen.
 
 ## 2026-12-24 · Wasserzähler: Was beim Empfang über MQTT gilt (Karte A47DD70E)
 
@@ -63,6 +128,14 @@ Thermostate zurückgestellt, und ein späterer Rückfall in derselben Episode ü
 
 Entscheidung: Führt ein Tastendruck auf einen unzulässigen Wert (0 °C beim Frostschutz, außerhalb −20 bis 35 °C), wird
 nur der Druck verworfen und protokolliert. Grund: Der Fehler riss bisher die Messwerte derselben Nachricht mit.
+
+## 2026-12-24 · Freigabe 0.38.1 vom Stand des ersten Tags nachgeholt (Karte 8E9EB365)
+
+Entscheidung: `v0.38.1` zeigt auf `release/0.38.1` (erster Tag `90365dfc` plus Version, leere Markierung
+`6a1e4c9d7b35` und die CI-Korrektur `f6d0a8ff`), nicht auf den heutigen `main`. Die Wasserzähler-Migration hängt auf
+`main` hinter der Markierung.
+Grund: Nachzuholen war das fehlende Abbild der angekündigten 0.38.1; die seither rund 100 Commits (neue Tabellen)
+gehören nicht in eine Patch-Freigabe. Die umgehängte Migration war in keiner Freigabe.
 
 ## 2026-12-24 · Wasserzähler: Rechenregeln, die das Konzept offen ließ (Karte F60B82DD)
 
@@ -1061,14 +1134,12 @@ für die PI-Prüfung stehen je einmal in der Domäne (`WIRED_INTEGRATIONS`, `EME
 Grund: Die Kopien waren nur wegen der Importrichtung entstanden; ändert sich eine, entscheiden Oberfläche
 und Regelzyklus verschieden (neue Integration oder Notbetriebsstufe fehlt in der Stellprobe).
 
-
 ## 2026-12-11 · Kiosk: Offline-Streifen auch im Raumdialog (Karte 8FEF88D9)
 
 Entscheidung: Ein Snippet `offlineStrip` in `KioskApp.svelte` zeigt den Streifen in der Übersicht und im
 Raumdialog (nie beide zugleich); die Uhrzeit läuft über `formatInstant`, das den Tag nennt, wenn der Ausfall
 vor heute begann. Keine zweite Textquelle.
 Grund: Der Dialog deckt die Übersicht zu; ausgegraute Knöpfe ohne Begründung ließen Bediener raten.
-
 
 ## 2026-12-12 · Gerätekarte auf dem Handy: Spalten nicht umbrechen, Mindestmaßstab 45 % (Karte 174EAAEE)
 
@@ -1132,3 +1203,8 @@ im Konzept zuvor beschriebenen eigenen Funkempfang im Gateway. Lesart des Koordi
 [Konzept](konzept-wasserzaehler.md) gilt samt Empfehlungen, ohne weitere Konzeptrunde; die Vorschläge zu Ort, Rechten,
 Aufbewahrung und Zeitpunkt aus dem Eintrag vom 23.12. sind damit angenommen.
 Grund: Das Gateway soll ohne MQTT auskommen können, für jetzt reicht der vorhandene Weg.
+
+## 2026-12-26 · Ausgehende Aufrufe ohne Weiterleitung nur über `integrations.http.open_url` (Karte 0FDDBFA8)
+
+Entscheidung: Auch der Meldungsversand geht über `http.open_url`; kein Modul baut dafür einen eigenen Opener.
+Grund: Eine Stelle für die Regel „keine Weiterleitung, `Authorization` bleibt beim Ziel“.

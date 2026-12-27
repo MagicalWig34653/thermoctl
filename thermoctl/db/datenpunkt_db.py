@@ -158,7 +158,11 @@ def _mariadb_config(url: URL) -> str:
         "user": url.username or "",
         "password": url.password or "",
     }
-    if set(url.query) - allowed.keys() or any(
+    # Implied: the client always checks certificate and name (`ssl-verify-server-cert`).
+    implied = {
+        key for key in ("ssl_verify_identity", "ssl_verify_cert") if url.query.get(key) == "true"
+    }
+    if set(url.query) - allowed.keys() - implied or any(
         not isinstance(value, str) for value in url.query.values()
     ):
         raise DatenpunktFehler("MariaDB-Verbindungsoptionen für den Datenpunkt nicht unterstützt.")

@@ -93,7 +93,7 @@
     <Button variant="outline" onclick={() => editor.reload()}>Erneut versuchen</Button>
   </div>
 {:else}
-  <div class="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+  <div class="@container min-w-0"><div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 @min-[42rem]:lg:grid-cols-[minmax(0,1fr)_23rem]">
     <section class="min-w-0 rounded-xl border bg-card p-4" aria-labelledby="plan-title" data-testid="plan-card">
       <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -229,7 +229,7 @@
         </div>
       {/if}
     </aside>
-  </div>
+  </div></div>
   {#if selected}<div class="h-[58vh] lg:hidden" aria-hidden="true"></div>{/if}
   <SetupDialog {plan} bind:open={setupOpen} busy={editor.busy || editor.conflict} onsetup={setup} onmessage={say} />
 

@@ -17,9 +17,10 @@ import logging
 from datetime import datetime
 from decimal import Decimal
 from typing import Protocol
-from urllib import parse, request
+from urllib import parse
 
 from thermoctl.domain.solar_setback import HourlyForecast
+from thermoctl.integrations import http
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ class UrllibWeatherTransport:
 
     @staticmethod
     def _get_synchron(url: str) -> object:
-        with request.urlopen(url, timeout=10) as response:  # noqa: S310 -- fixed, public API
+        with http.open_url(url, timeout=10) as response:
             return json.loads(response.read())
 
 

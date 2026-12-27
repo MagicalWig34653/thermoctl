@@ -1,7 +1,7 @@
 """Water meter tables (card F60B82DD). Additive only.
 
 Revision ID: b7e2c4a91f63
-Revises: d3a9f1c7b5e2
+Revises: 6a1e4c9d7b35
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b7e2c4a91f63"
-down_revision: str | Sequence[str] | None = "d3a9f1c7b5e2"
+down_revision: str | Sequence[str] | None = "6a1e4c9d7b35"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

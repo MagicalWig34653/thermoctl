@@ -1,6 +1,7 @@
 from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
 from sqlalchemy.orm import Session
 
 from thermoctl.auth.csrf import csrf_token
@@ -346,3 +347,28 @@ def test_plain_form_deny_with_field_token_and_without_token(client_als, session:
     assert response.status_code == 303
     query = parse_qs(urlsplit(response.headers["location"]).query)
     assert query["error"] == ["access_denied"]
+
+
+def test_deny_of_a_request_used_up_meanwhile_is_an_error_page(
+    client_als, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c = client_als([("token.self", None)])
+    request_id = _request(session)
+    from thermoctl.web import oauth_views
+
+    load = oauth_views.load_request
+
+    def used_up_meanwhile(*args: object) -> object:
+        pending = load(*args)
+        session.query(OAuthAuthorizationRequest).update({"consumed_at": utcnow()})
+        return pending
+
+    monkeypatch.setattr(oauth_views, "load_request", used_up_meanwhile)
+    response = c.post(
+        "/oauth/consent",
+        data={"request": request_id, "action": "deny"},
+        headers=_csrf(c),
+        follow_redirects=False,
+    )
+    assert response.status_code == 404
+    assert "location" not in response.headers

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onDestroy, onMount } from 'svelte';
   import { Plus, Trash2 } from '@lucide/svelte';
   import { useApp } from '$lib/context';
@@ -36,6 +37,7 @@
     }
   });
   const dirty = $derived(selected ? changeCount(selected.permissions, draft) : 0);
+  $effect(() => (dirty ? hold() : undefined));
 
   function replace(row: GroupRow, resetDraft = true) {
     if (!groups.data) return;

@@ -300,7 +300,7 @@ async def test_the_standard_library_transport_posts_json(
         captured["method"] = call.get_method()
         return _FakeResponse()
 
-    monkeypatch.setattr(meross_module.request, "urlopen", _fake_urlopen)
+    monkeypatch.setattr(meross_module.http, "open_url", _fake_urlopen)
 
     answer = await UrllibJsonTransport().post_json(
         "https://example.invalid/v1/Auth/signIn", {"a": 1}, {"Content-Type": "application/json"}
@@ -326,7 +326,7 @@ async def test_an_answer_that_is_not_an_object_is_an_error(
             return b"[1, 2]"
 
     monkeypatch.setattr(
-        meross_module.request, "urlopen", lambda call, timeout: _FakeResponse()
+        meross_module.http, "open_url", lambda call, timeout: _FakeResponse()
     )
 
     with pytest.raises(MerossError, match="kein Objekt"):

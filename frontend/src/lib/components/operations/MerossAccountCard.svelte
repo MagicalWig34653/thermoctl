@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount } from 'svelte';
   import { Button } from '$lib/components/ui/button';
   import * as Dialog from '$lib/components/ui/dialog';
@@ -45,6 +46,7 @@
 
   const stored = $derived(account !== null && (account.email !== null || account.password_configured));
   const canSave = $derived(email.trim() !== '' || password !== '' || apiBase.trim() !== '');
+  $effect(() => (canSave ? hold() : undefined));
   const fieldError = (name: string) =>
     saver.failure?.kind === 'validation' && saver.failure.field === name ? saver.failure.message : null;
 

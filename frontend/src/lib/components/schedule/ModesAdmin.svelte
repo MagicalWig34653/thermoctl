@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Button } from '$lib/components/ui/button';
@@ -50,6 +51,16 @@
       confirming = null;
     }
   }
+
+  // B3: edited or half-entered modes hold the page.
+  const dirty = $derived(
+    fresh.name !== '' || fresh.code !== '' ||
+      !!modes?.some((m) => {
+        const d = drafts[m.id];
+        return d !== undefined && (d.code !== m.code || d.name !== m.name || d.sort_order !== String(m.sort_order));
+      }),
+  );
+  $effect(() => (dirty ? hold() : undefined));
 
   const sortOf = (text: string) => (Number.isInteger(Number(text)) && text.trim() !== '' ? Number(text) : 0);
 </script>

@@ -546,10 +546,9 @@ async fn token_selection(
         }
         let (code, zone_id) = match raw.split_once(':') {
             None => (raw.as_str(), None),
-            Some((code, zone)) => match strip(zone).parse::<i64>() {
-                Ok(zone) => (code, Some(zone)),
-                // Python's `int()` fails here, and the request with it.
-                Err(_) => return Err(Error::Internal("malformed permission")),
+            Some((code, zone)) => match zone.parse::<i64>() {
+                Ok(id) if zone.bytes().all(|b| b.is_ascii_digit()) => (code, Some(id)),
+                _ => return Ok(None),
             },
         };
         let allowed = known.get(code).is_some_and(|zone_scoped| {

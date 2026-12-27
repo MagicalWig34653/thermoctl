@@ -6,7 +6,7 @@ use std::time::Duration;
 use thermoctl_devices::identity::{external_device_prefix, namespaced_device_id};
 use thermoctl_devices::mqtt::packet;
 use thermoctl_devices::mqtt::{
-    Backoff, ClientConfig, External, Message, MqttClient, PairingError, Timing, Tls, gate,
+    Backoff, ClientConfig, Event, External, Message, MqttClient, PairingError, Timing, Tls, gate,
     permit_join,
 };
 use thermoctl_devices::secret::Secret;
@@ -166,8 +166,8 @@ async fn subscribes_delivers_publishes_and_reconnects_without_a_backlog() {
     let broker = async {
         let mut peer = Peer::new(listener.accept().await.unwrap().0);
         let (connect, topics) = peer.handshake(6).await;
-        // Protocol 3.1.1, clean session with user and password, one minute keep alive.
-        assert_eq!(&connect[..10], b"\0\x04MQTT\x04\xc2\0\x3c");
+        // Protocol 3.1.1, clean session with user and password, 20 s keep alive.
+        assert_eq!(&connect[..10], b"\0\x04MQTT\x04\xc2\0\x14");
         assert_eq!(text(&connect[10..]).0, "thermoctl");
         assert_eq!(
             topics,
@@ -189,7 +189,11 @@ async fn subscribes_delivers_publishes_and_reconnects_without_a_backlog() {
             peer.publication().await,
             ("thermoctl/state".to_owned(), "seen".to_owned(), 0x31)
         );
-        assert_eq!(messages.recv().await.unwrap().payload, b"online");
+        let first = messages.recv().await.unwrap();
+        assert_eq!(
+            (first.payload.as_slice(), first.retain),
+            (&b"online"[..], true)
+        );
         assert_eq!(handle.generation(), 1);
 
         drop(peer);
@@ -709,4 +713,33 @@ async fn pairing_connects_under_an_id_of_its_own() {
         first.len() <= 23 && first.bytes().all(|b| b.is_ascii_alphanumeric()),
         "{first}"
     );
+}
+
+#[tokio::test]
+async fn a_refused_subscription_is_named() {
+    let (listener, port) = listen().await;
+    let client = MqttClient::new(config(port), timing());
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let log = events.clone();
+    let run = client.run(
+        async |_: Message| {},
+        move |event| log.lock().unwrap().push(event),
+    );
+    let broker = async {
+        let mut peer = Peer::new(listener.accept().await.unwrap().0);
+        peer.handshake(6).await;
+        peer.send(&[0x90, 3, 0, 1, 0]).await;
+        peer.send(&[0x90, 3, 0, 2, 0x80]).await;
+        until(|| events.lock().unwrap().len() > 1).await;
+        assert_eq!(
+            events.lock().unwrap()[1],
+            Event::Refused {
+                topic: "zigbee2mqtt/bridge/state".to_owned()
+            }
+        );
+    };
+    tokio::select! {
+        () = run => unreachable!(),
+        () = broker => {}
+    }
 }

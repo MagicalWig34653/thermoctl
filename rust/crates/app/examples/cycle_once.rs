@@ -33,6 +33,7 @@ async fn receive(
             base: "zigbee2mqtt",
             device_names: None,
             device_prefix: "",
+            retained: false,
         };
         ingest
             .process(&mut tx, "zigbee2mqtt", topic, payload, &source, now)

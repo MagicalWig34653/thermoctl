@@ -30,7 +30,7 @@ from thermoctl.db.models.device import (
 from thermoctl.db.models.lookup import ChannelKind
 from thermoctl.domain.credentials.sessions import COOKIE_NAME
 from thermoctl.domain.kiosk import issue_kiosk_token
-from thermoctl.integrations.notification import _NoRedirectHandler
+from thermoctl.integrations.http import NoRedirectHandler
 from thermoctl.mcp import server as mcp_server
 
 
@@ -84,8 +84,8 @@ def test_offen_webhook_redirect_nimmt_authorization_an_internes_ziel_mit() -> No
     zu belegen) behält bei einem 302 auch über einen Hostwechsel hinweg alle
     Header außer `Content-*` bei -- `Authorization` eingeschlossen. Genau deshalb
     benutzt `integrations/notification.py` ihn nicht mehr: `_send_webhook` geht
-    seit der Korrektur über einen eigenen Opener mit
-    `notification._NoRedirectHandler`, der eine solche Weiterleitung gar nicht erst
+    seit der Korrektur über `integrations.http.open_url` mit
+    `NoRedirectHandler`, der eine solche Weiterleitung gar nicht erst
     in eine neue Anfrage übersetzt, sondern ablehnt. Der zweite Teil dieses Tests
     beweist genau das.
     """
@@ -112,8 +112,8 @@ def test_offen_webhook_redirect_nimmt_authorization_an_internes_ziel_mit() -> No
 
     # Der von thermoctl tatsächlich benutzte Handler lehnt dieselbe Weiterleitung
     # ab, statt eine Anfrage zu bauen, die den Header mitnehmen könnte.
-    with pytest.raises(HTTPError, match="Webhook-Weiterleitung abgelehnt"):
-        _NoRedirectHandler().redirect_request(
+    with pytest.raises(HTTPError, match="Weiterleitung abgelehnt"):
+        NoRedirectHandler().redirect_request(
             original,
             None,
             302,

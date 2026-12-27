@@ -615,6 +615,11 @@ async fn an_expired_used_or_denied_request_is_gone() {
             json!({"request": id.expose(), "user_id": flow.user, "grants": []}),
         );
         assert_eq!(gone, Ok(Json::Null));
+        // Read before somebody else used it up: refusing it now is too late.
+        let again = oauth::run(&world.db, async |tx| oauth::deny(tx, &row).await).await;
+        assert!(again.is_ok(), "the first answer to this one");
+        let again = oauth::run(&world.db, async |tx| oauth::deny(tx, &row).await).await;
+        assert_eq!(refusal(again), used);
 
         // Approved once: a second approval of the same request, read before, fails.
         let id = flow.request(&world).await;
@@ -1002,6 +1007,35 @@ async fn a_refresh_is_refused_for_each_reason() {
             denied("Dem Nutzer ist keines der vergebenen Rechte geblieben")
         );
         assert!(!live(&world, &pair.access_token).await);
+        world.end().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_code_drops_what_the_owner_lost_before_it_was_exchanged() {
+    for world in worlds().await {
+        let flow = flow(&world).await;
+        let codes = [flow.code(&world).await, flow.code(&world).await];
+        for (code, lost) in codes.iter().zip(["setpoint.write", "zone.read"]) {
+            let permission = world.permission_id(lost).await;
+            for grant in world.all::<GroupPermission>().await {
+                if grant.permission_id == permission {
+                    let mut tx = world.tx().await;
+                    tx.delete(&grant).await.expect("delete");
+                    tx.commit().await.expect("commit");
+                }
+            }
+            let exchanged = flow.exchange(&world, code).await;
+            if lost == "setpoint.write" {
+                exchanged.expect("the right that is left");
+                assert_eq!(world.all::<ApiTokenPermission>().await.len(), 1);
+            } else {
+                assert_eq!(
+                    refusal(exchanged),
+                    denied("Dem Nutzer ist keines der vergebenen Rechte geblieben")
+                );
+            }
+        }
         world.end().await;
     }
 }

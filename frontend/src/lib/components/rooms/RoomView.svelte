@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount, tick } from 'svelte';
   import { ArrowLeft, Minus, Pencil, Plus, SkipForward, Trash2 } from '@lucide/svelte';
   import { useApp } from '$lib/context';
@@ -158,6 +159,7 @@
   // der Hinweis neben „Speichern“ und ob der Knopf frei ist.
   const openModes = $derived(room ? room.modes.filter((m) => modeDraftChanged(m.temperature_c, drafts[m.mode_id])).length : 0);
   const modesDirty = $derived(openModes > 0);
+  $effect(() => (modesDirty ? hold() : undefined));
   const modeSetpoint = (modeId: number, value: string | null) =>
     api.put<RoomDetail>(`${base}/modes/${modeId}/setpoint`, { temperature_c: value });
 
@@ -294,7 +296,7 @@
       <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {status.attention ? 'bg-destructive/10 text-destructive-ink' : 'bg-secondary'}">{status.label}</span>
     {/if}
     {#if ui.operatingMode.show}
-      <span class="ml-auto flex gap-2">
+      <span class="ml-auto flex flex-wrap gap-2">
         <Button variant="outline" onclick={() => { roomNotice = unconfirmed = null; editOpen = true; }} data-testid="room-edit"><Pencil aria-hidden="true" />Bearbeiten</Button>
         <Button variant="outline" onclick={() => { roomNotice = unconfirmed = null; deleteOpen = true; }} data-testid="room-delete"><Trash2 aria-hidden="true" />Löschen</Button>
       </span>
@@ -316,7 +318,7 @@
     <div class="mb-4"><Notice tone="warn">Aktualisieren fehlgeschlagen: {page.failure.message} Angezeigt ist der letzte bekannte Stand.</Notice></div>
   {/if}
 
-  <div class="mb-4 flex gap-1 rounded-lg bg-muted p-1 lg:hidden" role="tablist" aria-label="Raumansicht">
+  <div class="mb-4 flex flex-wrap gap-1 rounded-lg bg-muted p-1 lg:hidden" role="tablist" aria-label="Raumansicht">
     {#each [['control', 'Bedienung'], ['tech', 'Technik']] as [key, label] (key)}
       <button
         type="button"
@@ -324,21 +326,21 @@
         id={`tab-${key}`}
         aria-selected={view === key}
         aria-controls={`panel-${key}`}
-        class="min-h-10 flex-1 rounded-md px-3 text-sm font-medium {view === key ? 'bg-background shadow-sm' : 'text-muted-foreground'}"
+        class="min-h-10 flex-auto rounded-md px-3 text-sm font-medium {view === key ? 'bg-background shadow-sm' : 'text-muted-foreground'}"
         onclick={() => (view = key as 'control' | 'tech')}>{label}</button
       >
     {/each}
   </div>
 
-  <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+  <div class="@container"><div class="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @min-[40rem]:lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
     <!-- Bedienung -->
     <div id="panel-control" role="tabpanel" aria-labelledby="tab-control" class="space-y-5 {view === 'tech' ? 'hidden lg:block lg:space-y-5' : ''}">
       <section class={card} aria-labelledby="now-title">
         <h2 id="now-title" class="sr-only">Jetzt</h2>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-4">
           <div>
             <div class="text-xs text-muted-foreground">Ist</div>
-            <div class="text-5xl leading-none font-semibold tracking-tight tabular-nums" data-testid="ist" aria-label={`Ist ${formatCelsius(istOf(room))}`}>
+            <div class="text-[length:min(3rem,22vw)] leading-none font-semibold tracking-tight tabular-nums" data-testid="ist" aria-label={`Ist ${formatCelsius(istOf(room))}`}>
               {formatTemperature(istOf(room))}{#if hasTemperature(istOf(room))}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>{/if}
             </div>
             <div class="mt-1 text-xs {line?.problem ? 'text-destructive' : 'text-muted-foreground'}" data-testid="measurement-line">
@@ -347,7 +349,7 @@
           </div>
           <div>
             <div class="flex items-center gap-1 text-xs text-muted-foreground">Soll (wirksam)<HelpTip term="setpoint" /></div>
-            <div class="text-5xl leading-none font-semibold tracking-tight tabular-nums" data-testid="soll">
+            <div class="text-[length:min(3rem,22vw)] leading-none font-semibold tracking-tight tabular-nums" data-testid="soll">
               {formatTemperature(room.setpoint.temperature_c)}<span class="ml-1 text-xl font-normal text-muted-foreground">°C</span>
             </div>
             <div class="mt-1 text-xs text-muted-foreground">{room.setpoint.mode_name ?? room.setpoint.reason}</div>
@@ -365,7 +367,7 @@
       {#if ui.step.show}
         <section class={card} aria-labelledby="step-title">
           <div class="mb-3 flex items-center gap-1"><h2 id="step-title" class="m-0 text-base">Sollwert anpassen</h2><HelpTip term="step" /></div>
-          <div class="flex items-center justify-center gap-4">
+          <div class="flex flex-wrap items-center justify-center gap-4">
             <Button variant="outline" size="icon-lg" class="size-12" aria-label="Sollwert um ein halbes Grad senken" disabled={ui.step.disabled || busy !== null} onclick={() => step('down')}><Minus /></Button>
             <output class="min-w-24 text-center text-3xl font-semibold tabular-nums" aria-live="polite" data-testid="step-value">{formatTemperature(room.setpoint.temperature_c)}°</output>
             <Button variant="outline" size="icon-lg" class="size-12" aria-label="Sollwert um ein halbes Grad erhöhen" disabled={ui.step.disabled || busy !== null} onclick={() => step('up')}><Plus /></Button>
@@ -501,7 +503,7 @@
       <section aria-labelledby="room-history-title" data-testid="room-history">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 id="room-history-title" class="m-0 text-base">Verlauf</h2>
-          <div class="flex gap-1" role="group" aria-label="Zeitraum des Verlaufs">
+          <div class="flex flex-wrap gap-1" role="group" aria-label="Zeitraum des Verlaufs">
             {#each PERIODS as p (p.id)}
               <Button variant={historyPeriod === p.id ? 'secondary' : 'outline'} size="sm" class="min-h-9" aria-pressed={historyPeriod === p.id} onclick={() => (historyPeriod = p.id)}>{p.label}</Button>
             {/each}
@@ -516,7 +518,7 @@
     <!-- Technik -->
     <div id="panel-tech" role="tabpanel" aria-labelledby="tab-tech" class="space-y-3 {view === 'control' ? 'hidden lg:block lg:space-y-3' : ''}">
       <details class={card} open>
-        <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Sensor<HelpTip term="sensor" /></summary>
+        <summary class="flex cursor-pointer flex-wrap items-center gap-1 text-base font-semibold">Sensor<HelpTip term="sensor" /></summary>
         <dl class="mt-3 mb-0 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1 text-sm" data-testid="room-sensor">
           <dt class="text-muted-foreground">Status</dt><dd class="m-0" data-problem={sensorPanel(room).problem}>{tenantView && room.measurement_stale ? 'Möglicherweise nicht aktuell' : sensorPanel(room).status}</dd>
           <dt class="text-muted-foreground">Gemessen</dt><dd class="m-0">{formatInstant(room.measured_at, tz)} ({formatAge(room.measured_age_seconds)})</dd>
@@ -526,7 +528,7 @@
       </details>
 
       <details class={card} open>
-        <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Regelentscheidung<HelpTip term="decision" /></summary>
+        <summary class="flex cursor-pointer flex-wrap items-center gap-1 text-base font-semibold">Regelentscheidung<HelpTip term="decision" /></summary>
         {#if room.decision}
           {@const verdict = decisionPanel(room)}
           {#if verdict}
@@ -558,7 +560,7 @@
       {/if}
 
       <details class={card} open>
-        <summary class="flex cursor-pointer items-center gap-1 text-base font-semibold">Temperaturen je Modus<HelpTip term="mode_setpoints" /></summary>
+        <summary class="flex cursor-pointer flex-wrap items-center gap-1 text-base font-semibold">Temperaturen je Modus<HelpTip term="mode_setpoints" /></summary>
         <form class="mt-3" onsubmit={saveModes} novalidate>
           <ul class="m-0 list-none space-y-3 p-0">
             {#each room.modes as mode (mode.mode_id)}
@@ -618,7 +620,7 @@
         </details>
       {/if}
     </div>
-  </div>
+  </div></div>
 {/if}
 
 {#if room}
@@ -634,6 +636,10 @@
   <RoomDeleteDialog
     bind:open={deleteOpen}
     zoneId={room.id}
-    ondone={() => router.navigate('/uebersicht/raeume')}
+    ondone={async () => {
+      drafts = {};
+      await tick(); // let the unsaved-input hold go first
+      router.navigate('/uebersicht/raeume');
+    }}
   />
 {/if}

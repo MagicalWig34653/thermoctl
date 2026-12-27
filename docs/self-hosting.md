@@ -104,6 +104,16 @@ Mit nginx entsprechend `proxy_pass`, dazu `proxy_set_header X-Forwarded-Proto $s
 bewohnten Wohnung. Ein VPN ins Heimnetz ist der richtige Weg; ein öffentlicher Name mit
 Passwortanmeldung ist es nicht.
 
+### Warnung „THERMOCTL_SECURE_COOKIES ist aus“, obwohl der Port nur an `127.0.0.1` hängt
+
+Im Container lauscht thermoctl auf `0.0.0.0`. Dass Docker den Port nur an `127.0.0.1` des Rechners weitergibt, kann der
+Dienst nicht sehen; er warnt deshalb beim Start trotzdem. Wer die Oberfläche nur auf dem Rechner selbst oder durch
+einen SSH-Tunnel öffnet, lässt `THERMOCTL_SECURE_COOKIES` aus: Der Tunnel verschlüsselt den Weg, und mit der
+Einstellung nehmen WebKit-Browser (Safari) das Cookie über `http://` nicht an, die Anmeldung scheitert.
+
+So läuft auch das Gateway-Abbild von [thermoctl-fleet](https://github.com/MagicalWig34653/thermoctl-fleet): Port nur an
+`127.0.0.1`, Zugang über SSH am USB-C-Kabel, keine sicheren Cookies.
+
 ## 5. Sichern
 
 Es gibt genau zwei Dinge zu sichern:

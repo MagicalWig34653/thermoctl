@@ -1,5 +1,5 @@
 from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 
 MIN_PASSWORD_LENGTH = 12
 
@@ -22,5 +22,5 @@ def verify_password(plaintext: str, hash_value: str) -> bool:
     """Verifies a password. Returns False instead of raising — even for a broken hash."""
     try:
         return _hasher.verify(hash_value, plaintext)
-    except (VerifyMismatchError, InvalidHashError, ValueError):
+    except (VerificationError, InvalidHashError, ValueError):
         return False

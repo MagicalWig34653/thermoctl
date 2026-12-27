@@ -173,6 +173,10 @@ THERMOCTL_TEST_DATABASE_URL=mysql+pymysql://… .venv/bin/pytest    # gegen Mari
 
 Die Suite läuft gegen beide Datenbanken; die CI verlangt 100 % Abdeckung.
 
+Die CI wählt aus den geänderten Dateien eine von drei Stufen (`tools/test_level.py`): nur Doku, eine
+harmlose kleine Änderung (die Tests dieses Bereichs, SQLite, amd64) oder alles. Ergebnis ist der Check
+`test-scope (docs|small|full)`; das Label `full-tests` am Pull Request erzwingt alles.
+
 Beim ersten Start stehen die Datenbankmigrationen und anschließend der Dienststart an. Ist
 noch kein Benutzer vorhanden, erscheint das einmalig verwendbare Einrichtungs-Token im
 Container-Log. Damit wird die Einrichtung unter `/setup` abgeschlossen. Logs mit diesem

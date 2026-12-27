@@ -944,7 +944,7 @@ async def test_no_publishing_despite_a_heating_decision(
         mqtt_host="mqtt.example.invalid",
     )
 
-    async def leerer_handler(_topic: str, _payload: bytes) -> None:
+    async def leerer_handler(_topic: str, _payload: bytes, **_: object) -> None:
         return None
 
     client = MqttClient(settings, leerer_handler)
@@ -1870,14 +1870,13 @@ async def test_a_delivery_attempt_that_fails_over_the_network_is_still_audited_a
         notify_webhook="https://example.invalid/meldung",
     )
 
-    from thermoctl.integrations import notification as notification_modul
+    from thermoctl.integrations import http
 
-    class _BrokenOpener:
-        def open(self, request: object, timeout: int) -> object:
-            raise OSError("Gegenstelle nicht erreichbar")
+    def _unreachable(request: object, timeout: float) -> object:
+        raise OSError("Gegenstelle nicht erreichbar")
 
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(notification_modul, "_opener", _BrokenOpener())
+        mp.setattr(http, "open_url", _unreachable)
         # `_process_mqtt_message` awaits `deliver()` directly (unlike the shadow
         # loop's fire-and-forget dispatch) -- nothing further to wait for here.
         await app_modul._process_mqtt_message(
