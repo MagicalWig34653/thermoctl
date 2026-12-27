@@ -196,6 +196,8 @@ def test_parallel_full_run_still_checks_endpoint_coverage_over_all_workers() -> 
 
 
 def test_every_worker_gets_its_own_database() -> None:
+    # The level job installs pytest and pyyaml only; conftest needs the app. The full run has it.
+    pytest.importorskip("fastapi")
     from tests.conftest import _database_for_worker
 
     assert _database_for_worker("sqlite:///./test.db", "gw1") == "sqlite:///test-gw1.db"
