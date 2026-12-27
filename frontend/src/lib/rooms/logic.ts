@@ -186,21 +186,21 @@ export function actuationRows(actuation: Actuation): ActuationRow[] {
   return [
     {
       id: 'armed',
-      title: 'Gespeicherte Freigabe',
-      value: actuation.control_armed ? 'Scharf gestellt' : 'Nicht freigegeben (Trockenlauf)',
+      title: 'Regelung eingeschaltet',
+      value: actuation.control_armed ? 'Ja' : 'Nein, nur zur Probe',
       tone: actuation.control_armed ? 'ok' : 'neutral',
       help: 'control_armed',
     },
     {
       id: 'sending',
-      title: 'Sendefreigabe (MQTT und Meross)',
+      title: 'Befehle an die Geräte',
       value: actuation.sending_allowed ? 'Beim Start freigegeben' : 'Beim Start nicht freigegeben',
       tone: actuation.sending_allowed ? 'ok' : actuation.control_armed ? 'warn' : 'neutral',
       help: 'sending_allowed',
     },
     {
       id: 'role',
-      title: 'Primärrolle',
+      title: 'Führende Anlage',
       value: roleLabel(actuation).value,
       tone: roleLabel(actuation).tone,
       help: 'cluster_standby',
@@ -215,7 +215,7 @@ export function actuationHeadline(actuation: Actuation): { text: string; tone: '
     case 'armed_restart_missing':
       return { text: 'Freigabe gespeichert, aber der Neustart fehlt – es wird noch nichts geschaltet.', tone: 'warn' };
     default:
-      return { text: 'Trockenlauf – es wird nichts geschaltet.', tone: 'neutral' };
+      return { text: 'Nur zur Probe – es wird nichts geschaltet.', tone: 'neutral' };
   }
 }
 

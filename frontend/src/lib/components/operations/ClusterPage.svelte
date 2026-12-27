@@ -42,7 +42,7 @@
           <dt class="text-muted-foreground">Kennung</dt><dd class="m-0 break-all font-mono text-xs" data-testid="cluster-id">{cluster.instance_id}</dd>
         </dl>
       </details>
-      <p class="mt-4 mb-0 text-sm text-muted-foreground">Die Rolle ist unabhängig von der gespeicherten Freigabe und der MQTT-Sendefreigabe; beide stehen unter <a class="underline" href={appHref(prefix, '/system/betrieb')}>Betrieb & Freigaben</a>.</p>
+      <p class="mt-4 mb-0 text-sm text-muted-foreground">Die Rolle ist unabhängig davon, ob die Regelung eingeschaltet ist und Befehle gesendet werden; beides steht unter <a class="underline" href={appHref(prefix, '/system/betrieb')}>Betrieb & Freigaben</a>.</p>
     </section>
   {:else if resource.loading}
     <LoadingState />

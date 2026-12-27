@@ -14,7 +14,7 @@ import type {
 /** Der zweite Riegel ist ein Wert für den ganzen Prozess, nicht ein Teil des MQTT-Clients:
  *  Meross-Befehle gehen durch denselben beim Start eingefrorenen Wert (wie in der Alt-Oberfläche). */
 export const SENDING_PATHS = 'MQTT und Meross';
-export const SENDING_LATCH_NOTE = `Der zweite Riegel (Sendefreigabe) wird beim Start des Dienstes gebildet und gilt für alle Wege, auf denen Befehle hinausgehen (${SENDING_PATHS}).`;
+export const SENDING_LATCH_NOTE = `Ob Befehle an die Geräte gehen, wird beim Start des Dienstes festgelegt – für alle Wege, auf denen Befehle hinausgehen (${SENDING_PATHS}).`;
 
 // -- Zahlen als Text ---------------------------------------------------------------------------
 
@@ -491,46 +491,46 @@ export function stateCards(a: OperationActuation): StateCard[] {
   return [
     {
       id: 'armed',
-      title: 'Gespeicherte Freigabe',
-      value: a.armed ? 'Freigegeben' : 'Nicht freigegeben',
+      title: 'Regelung eingeschaltet',
+      value: a.armed ? 'Ja' : 'Nein',
       detail: a.armed
-        ? 'In der Datenbank steht die Freigabe. Das allein schaltet noch nichts.'
-        : 'Es gibt keine gespeicherte Freigabe.',
+        ? 'Die Regelung ist eingeschaltet. Das allein schaltet noch nichts.'
+        : 'Die Regelung wurde noch nicht eingeschaltet.',
       tone: a.armed ? 'ok' : 'neutral',
       help: 'armed',
     },
     {
       id: 'sending',
-      title: 'Sendefreigabe (MQTT und Meross)',
-      value: a.sending_allowed ? 'Offen' : 'Gesperrt',
+      title: 'Befehle an die Geräte',
+      value: a.sending_allowed ? 'Werden gesendet' : 'Werden nicht gesendet',
       detail: a.sending_allowed
-        ? 'Der Prozess durfte beim Start senden.'
+        ? 'Seit dem Start dürfen Befehle an die Geräte gesendet werden.'
         : a.restart_required
-          ? 'Beim Start war gesperrt. Der Riegel öffnet erst beim Neustart.'
-          : 'Beim Start gesperrt; der Prozess sendet nichts an Aktoren.',
+          ? 'Beim Start war die Regelung noch aus. Befehle gehen erst nach einem Neustart an die Geräte.'
+          : 'Seit dem Start wird nichts an die Geräte gesendet.',
       tone: a.sending_allowed ? 'ok' : a.restart_required ? 'warn' : 'neutral',
       help: 'sending',
     },
     {
       id: 'role',
-      title: 'Primärrolle im Verbund',
-      value: roleOf(a) === 'determining' ? roleLabel(a).value : a.cluster_standby ? 'Standby' : 'Primär',
+      title: 'Führende Anlage',
+      value: roleOf(a) === 'determining' ? roleLabel(a).value : a.cluster_standby ? 'Nein, in Bereitschaft' : 'Ja',
       detail:
         roleOf(a) === 'determining'
           ? 'Die Instanz ist gerade gestartet und wartet, bis der Anspruch einer eventuell abgestürzten Vorgängerin abläuft. Sie schaltet währenddessen nichts.'
           : a.cluster_standby
-            ? 'Diese Instanz wartet. Ein Standby schaltet nicht.'
-            : 'Diese Instanz ist primär und darf schalten, sofern Freigabe und Sendefreigabe stehen.',
+            ? 'Diese Instanz wartet als Reserve und schaltet nicht.'
+            : 'Diese Instanz führt und darf schalten, wenn die Regelung eingeschaltet ist und Befehle gesendet werden.',
       tone: roleLabel(a).tone,
       help: 'role',
     },
     {
       id: 'dry_run',
-      title: 'Trockenlauf',
+      title: 'Nur zur Probe',
       value: a.dry_run ? 'Ja' : 'Nein',
       detail: a.dry_run
         ? 'Entscheidungen werden protokolliert, an Aktoren geht nichts.'
-        : 'Freigabe und Sendefreigabe stehen: Entscheidungen werden ausgeführt.',
+        : 'Die Regelung schaltet die Geräte wirklich.',
       tone: a.dry_run ? 'neutral' : 'ok',
       help: 'dry_run',
     },
@@ -541,7 +541,7 @@ export function stateCards(a: OperationActuation): StateCard[] {
 export function operationHeadline(a: OperationActuation): { text: string; tone: Tone } {
   if (a.state === 'armed_restart_missing') {
     return {
-      text: 'Freigabe gespeichert, aber der Sende-Riegel (MQTT und Meross) öffnet erst beim Neustart. Bis dahin wird nichts geschaltet.',
+      text: 'Die Regelung ist eingeschaltet, Befehle gehen aber erst nach einem Neustart an die Geräte. Bis dahin wird nichts geschaltet.',
       tone: 'warn',
     };
   }
@@ -550,24 +550,24 @@ export function operationHeadline(a: OperationActuation): { text: string; tone: 
       ? {
           text:
             roleOf(a) === 'determining'
-              ? 'Freigabe und Sendefreigabe stehen, aber die Primärrolle wird noch ermittelt: Diese Instanz schaltet noch nichts.'
-              : 'Freigabe und Sendefreigabe stehen, aber diese Instanz ist Standby und schaltet nicht.',
+              ? 'Die Regelung ist eingeschaltet, aber es wird noch ermittelt, welche Anlage führt: Diese Instanz schaltet noch nichts.'
+              : 'Die Regelung ist eingeschaltet, aber diese Instanz wartet als Reserve und schaltet nicht.',
           tone: 'warn',
         }
-      : { text: 'Freigabe und Sendefreigabe stehen: Entscheidungen werden an Aktoren gesendet.', tone: 'ok' };
+      : { text: 'Die Regelung ist eingeschaltet: Entscheidungen gehen an die Geräte.', tone: 'ok' };
   }
-  return { text: 'Trockenlauf: Entscheidungen werden protokolliert, es wird nichts geschaltet.', tone: 'neutral' };
+  return { text: 'Nur zur Probe: Entscheidungen werden protokolliert, es wird nichts geschaltet.', tone: 'neutral' };
 }
 
 /** Wird eine Entscheidung gerade ausgeführt? Nur wenn der Server `live` meldet und diese
  *  Instanz primär ist. Bei ausstehendem Neustart oder Standby nie. */
 export function decisionEffect(a: OperationActuation): { executes: boolean; text: string } {
-  if (a.restart_required) return { executes: false, text: 'Wird nicht ausgeführt: Der Sende-Riegel (MQTT und Meross) öffnet erst beim Neustart.' };
-  if (a.dry_run) return { executes: false, text: 'Wird nicht ausgeführt: Trockenlauf.' };
+  if (a.restart_required) return { executes: false, text: 'Wird nicht ausgeführt: Befehle gehen erst nach einem Neustart an die Geräte.' };
+  if (a.dry_run) return { executes: false, text: 'Wird nicht ausgeführt: Nur zur Probe.' };
   if (a.cluster_standby) {
     return {
       executes: false,
-      text: roleOf(a) === 'determining' ? 'Wird nicht ausgeführt: Die Primärrolle wird noch ermittelt.' : 'Wird nicht ausgeführt: Diese Instanz ist Standby.',
+      text: roleOf(a) === 'determining' ? 'Wird nicht ausgeführt: Es wird noch ermittelt, welche Anlage führt.' : 'Wird nicht ausgeführt: Diese Instanz wartet als Reserve.',
     };
   }
   return { executes: true, text: 'Wird an die Aktoren gesendet.' };
@@ -629,17 +629,17 @@ export function armOutcome(requested: boolean, result: ArmedResult): ArmOutcome 
     if (a.restart_required) {
       return {
         tone: 'warn',
-        text: `${lead} Der Sende-Riegel (MQTT und Meross) öffnet aber erst beim Neustart – bis dahin wird nichts geschaltet.`,
+        text: `${lead} Befehle gehen aber erst nach einem Neustart an die Geräte – bis dahin wird nichts geschaltet.`,
       };
     }
     if (a.cluster_standby) {
       return {
         tone: 'info',
-        text: `${lead} ${roleOf(a) === 'determining' ? 'Die Primärrolle wird noch ermittelt, bis dahin schaltet diese Instanz nichts.' : 'Diese Instanz ist Standby und schaltet nicht.'}`,
+        text: `${lead} ${roleOf(a) === 'determining' ? 'Es wird noch ermittelt, welche Anlage führt, bis dahin schaltet diese Instanz nichts.' : 'Diese Instanz wartet als Reserve und schaltet nicht.'}`,
       };
     }
     return a.live
-      ? { tone: 'success', text: `${lead} Freigabe und Sendefreigabe stehen: Entscheidungen werden ausgeführt.` }
+      ? { tone: 'success', text: `${lead} Entscheidungen werden ausgeführt.` }
       : { tone: 'info', text: `${lead} Der Server meldet: ${operationHeadline(a).text}` };
   }
   if (a.armed) {
@@ -648,7 +648,7 @@ export function armOutcome(requested: boolean, result: ArmedResult): ArmOutcome 
   return {
     tone: 'success',
     text: result.changed
-      ? 'Freigabe zurückgenommen. Trockenlauf: Es wird nichts mehr geschaltet.'
+      ? 'Regelung ausgeschaltet. Nur noch zur Probe: Es wird nichts mehr geschaltet.'
       : 'Keine Änderung: Es war bereits keine Freigabe gespeichert.',
   };
 }

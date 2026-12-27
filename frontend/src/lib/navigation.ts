@@ -202,14 +202,14 @@ export const AREAS: readonly NavArea[] = [
         id: 'betrieb',
         label: 'Betrieb & Freigaben',
         paths: ['/control'],
-        keywords: 'Trockenlauf MQTT Riegel Neustart Freigabe Entscheidung Begründung Notbetrieb',
+        keywords: 'Probe Trockenlauf MQTT Riegel Neustart Freigabe Entscheidung Begründung Notbetrieb',
       },
       {
         id: 'verbund',
         label: 'Verbund',
         paths: [],
         alsoWith: ['/control'],
-        keywords: 'Primärrolle Primär Standby Führung Reserve Instanz Übernahme Aktiv Bereitschaft',
+        keywords: 'Führende Anlage Primärrolle Primär Standby Führung Reserve Instanz Übernahme Aktiv Bereitschaft',
       },
       {
         id: 'verbindungen',

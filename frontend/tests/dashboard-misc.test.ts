@@ -138,7 +138,7 @@ test('Kennzahlen kommen aus den Serverzuständen der Räume', () => {
   assert.equal(metricValue('heating', data).value, '1');
   assert.equal(metricValue('issues', data).value, '1');
   assert.match(metricValue('heating', data).note, /^Räume fordern Wärme an$/);
-  assert.match(metricValue('heating', rooms(data.rooms, 'dry_run')).note, /Trockenlauf/);
+  assert.match(metricValue('heating', rooms(data.rooms, 'dry_run')).note, /nur zur Probe/);
   assert.equal(metricValue('issues', rooms([room({ id: 1, name: 'A' })])).note, 'Keine Auffälligkeiten');
   assert.equal(metricValue('issues', rooms([room({ id: 1, name: 'A' })])).warn, false);
   assert.equal(metricValue('issues', data).warn, true);

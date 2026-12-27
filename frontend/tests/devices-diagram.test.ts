@@ -122,7 +122,7 @@ test('nur Bediengeräte mit gesehenen Tasten sind belegbar', () => {
 
 test('Datenfluss: Trockenlauf-Hinweis im Alt-Wortlaut, ohne Übergabe zu behaupten', async () => {
   const { FLOW_NOTE } = await import('../src/lib/devices/diagram.ts');
-  assert.match(FLOW_NOTE, /Im Trockenlauf wird nichts gesendet/);
+  assert.match(FLOW_NOTE, /Im Probebetrieb wird nichts gesendet/);
   assert.match(FLOW_NOTE, /Notbetrieb-Übergabe ist hier nicht dargestellt/);
   const { readFileSync } = await import('node:fs');
   const panel = readFileSync(new URL('../src/lib/components/devices/DataFlowPanel.svelte', import.meta.url), 'utf8');

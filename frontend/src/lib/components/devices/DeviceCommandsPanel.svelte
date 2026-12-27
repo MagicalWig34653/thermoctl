@@ -47,8 +47,8 @@
 </script>
 
 {#snippet explainer()}
-  Jeder Befehl, der wirklich an ein Gerät hinausging oder im Trockenlauf unterdrückt oder verworfen wurde, mit Zeitpunkt, Raum, Gerät, Nutzlast, Ergebnis und Begründung.
-  Im scharfen Betrieb nach einem Neustart gehen Sollwerte und Ein/Aus-Befehle an die zugeordneten Aktoren.
+  Jeder Befehl, der wirklich an ein Gerät hinausging oder im Probebetrieb unterdrückt oder verworfen wurde, mit Zeitpunkt, Raum, Gerät, Nutzlast, Ergebnis und Begründung.
+  Mit eingeschalteter Regelung nach einem Neustart gehen Sollwerte und Ein/Aus-Befehle an die zugeordneten Aktoren.
   Notbetriebsentscheidungen (z. B. „bewusst nicht gesendet“, Übergabe, Rückstellung) stehen zusätzlich hier, als <strong>Entscheidung</strong> gekennzeichnet, auch wenn ihnen kein eigener Sendeversuch folgte.
   Senkt die Sonnenabsenkung den Sollwert eines Raums ab, steht Beginn, Änderung des Betrags und Ende jeweils einmal hier, als <strong>Absenkung</strong> gekennzeichnet, mit dem Sollwert vor der Absenkung und dem wirksamen Sollwert, damit nachvollziehbar bleibt, warum die Regelung gegen einen niedrigeren Wert als den eigentlichen Sollwert gearbeitet hat.
 {/snippet}
@@ -100,7 +100,7 @@
               {#each card.rows as r (r.key)}
                 <dt class="text-muted-foreground">{r.label}</dt>
                 <dd class="m-0 wrap-anywhere {r.tone === 'fehler' ? 'text-destructive' : ''}" data-field={r.key}>
-                  {r.value}{#if r.key === 'ergebnis' && card.simulated} <span class="rounded-md bg-muted px-1.5 py-0.5 text-xs">Trockenlauf</span>{/if}
+                  {r.value}{#if r.key === 'ergebnis' && card.simulated} <span class="rounded-md bg-muted px-1.5 py-0.5 text-xs">Nur zur Probe</span>{/if}
                   {#if r.detail}<span class="block text-xs text-muted-foreground">{r.detail}</span>{/if}
                 </dd>
               {/each}
@@ -136,7 +136,7 @@
               <td class="px-3 py-2">{e.command ?? '—'}{#if e.payload}<span class="block text-xs text-muted-foreground">{e.payload}</span>{/if}</td>
               <td class="px-3 py-2">{e.source ? (data.source_labels[e.source] ?? e.source) : '—'}</td>
               <td class="px-3 py-2">
-                {e.outcome ? (data.outcome_labels[e.outcome] ?? e.outcome) : '—'}{#if e.simulated} <span class="rounded-md bg-muted px-1.5 py-0.5 text-xs">Trockenlauf</span>{/if}
+                {e.outcome ? (data.outcome_labels[e.outcome] ?? e.outcome) : '—'}{#if e.simulated} <span class="rounded-md bg-muted px-1.5 py-0.5 text-xs">Nur zur Probe</span>{/if}
                 {#if e.error}<span class="block text-xs text-destructive">{e.error}</span>{/if}
                 {#if e.reason}<span class="block text-xs text-muted-foreground">{e.reason}</span>{/if}
               </td>
