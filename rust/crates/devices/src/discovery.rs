@@ -459,7 +459,7 @@ pub fn armed(prefix: &str) -> Result<Message, TopicError> {
         "scharf",
         prefix,
         [
-            ("name", Json::text("Regelung scharf")),
+            ("name", Json::text("Regelung eingeschaltet")),
             ("state_topic", Json::text(topic)),
             ("payload_on", Json::text("true")),
             ("payload_off", Json::text("false")),

@@ -45,6 +45,7 @@ from thermoctl.domain.emergency_cycle import (
     PriorPhaseHint,
     advance,
 )
+from thermoctl.domain.number_text import duration_text
 
 T0 = datetime(2026, 1, 10, 12, 0, 0, tzinfo=UTC)
 
@@ -730,8 +731,8 @@ def test_curve_on_duration_of_one_second_is_still_raised_to_the_minimum() -> Non
 def test_entry_reason_text_fixed_cycle() -> None:
     out = advance(None, _cycle(T0, _fixed_profile(), _no_source()))
     assert out.decision.reason == (
-        "Notbetriebstakt startet: Aus-Phase für 1200 s, Taktquelle Festtakt, "
-        "keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus."
+        "Notbetriebstakt startet: Aus-Phase für 20 Minuten, Taktquelle fester Rhythmus, "
+        "keine Außentemperaturmessung. Takt: 10 Minuten Ein / 20 Minuten Aus."
     )
 
 
@@ -741,8 +742,9 @@ def test_disturbed_restart_reason_text() -> None:
     out = advance(first.state, _cycle(later, _fixed_profile(), _no_source()))
     assert out.decision.reason_code == REASON_DISTURBED
     assert out.decision.reason == (
-        "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1200 s, "
-        "Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus."
+        "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 20 Minuten, "
+        "Taktquelle fester Rhythmus, keine Außentemperaturmessung. "
+        "Takt: 10 Minuten Ein / 20 Minuten Aus."
     )
 
 
@@ -761,7 +763,8 @@ def test_already_on_entry_reason_states_remaining_minimum_on(elapsed: int, remai
     assert out.decision.heating_requested is True
     assert out.decision.reason == (
         "Notbetriebstakt übernimmt eine bereits laufende Ein-Phase: verbleibende "
-        f"Mindest-Ein-Dauer {remaining} s werden gehalten, danach Aus nach Takt (Festtakt)."
+        f"Mindest-Ein-Dauer {duration_text(remaining)} werden "
+        "gehalten, danach Aus nach Takt (fester Rhythmus)."
     )
 
 
@@ -784,8 +787,9 @@ def test_continue_reason_texts_for_off_and_on_phase_and_outdoor_judgement() -> N
     off = advance(None, _cycle(T0, _fixed_profile(), _no_source()))
     cont_off = advance(off.state, _cycle(T0 + timedelta(seconds=1), _fixed_profile(), _no_source()))
     assert cont_off.decision.reason == (
-        "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1200 s, Taktquelle Festtakt, "
-        "keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus."
+        "Notbetriebstakt läuft weiter, aktuelle Aus-Phase "
+        "für 20 Minuten, Taktquelle fester Rhythmus, "
+        "keine Außentemperaturmessung. Takt: 10 Minuten Ein / 20 Minuten Aus."
     )
     on = advance(
         None,
@@ -799,16 +803,18 @@ def test_continue_reason_texts_for_off_and_on_phase_and_outdoor_judgement() -> N
     unusable = OutdoorSample(Decimal("-5"), T0, usable=False)
     cont_on = advance(on.state, _cycle(T0 + timedelta(seconds=1), _fixed_profile(), unusable))
     assert cont_on.decision.reason == (
-        "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 600 s, Taktquelle Festtakt, "
-        "Außentemperatur -5,0 °C (unbrauchbar). Takt: 600 s Ein / 1200 s Aus."
+        "Notbetriebstakt läuft weiter, aktuelle Ein-Phase "
+        "für 10 Minuten, Taktquelle fester Rhythmus, "
+        "Außentemperatur -5,0 °C (unbrauchbar). Takt: 10 Minuten Ein / 20 Minuten Aus."
     )
     curve = advance(None, _cycle(T0, _curve_profile(), _usable("-5")))
     cont_curve = advance(
         curve.state, _cycle(T0 + timedelta(seconds=1), _curve_profile(), _usable("-5"))
     )
     assert cont_curve.decision.reason == (
-        "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 900 s, Taktquelle Außenkennlinie, "
-        "Außentemperatur -5,0 °C (brauchbar). Takt: 900 s Ein / 900 s Aus."
+        "Notbetriebstakt läuft weiter, aktuelle Aus-Phase "
+        "für 15 Minuten, Taktquelle Außenkennlinie, "
+        "Außentemperatur -5,0 °C (brauchbar). Takt: 15 Minuten Ein / 15 Minuten Aus."
     )
 
 
@@ -825,16 +831,16 @@ def test_transition_reason_texts_on_to_off_and_off_to_on() -> None:
     to_off = advance(on.state, _cycle(on.state.phase_deadline, _fixed_profile(), _no_source()))
     assert to_off.decision.reason_code == REASON_TRANSITION
     assert to_off.decision.reason == (
-        "Notbetriebstakt wechselt auf Aus-Phase für 1200 s, Taktquelle Festtakt, "
-        "keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus."
+        "Notbetriebstakt wechselt auf Aus-Phase für 20 Minuten, Taktquelle fester Rhythmus, "
+        "keine Außentemperaturmessung. Takt: 10 Minuten Ein / 20 Minuten Aus."
     )
     to_on = advance(
         to_off.state, _cycle(to_off.state.phase_deadline, _fixed_profile(), _no_source())
     )
     assert to_on.decision.heating_requested is True
     assert to_on.decision.reason == (
-        "Notbetriebstakt wechselt auf Ein-Phase für 600 s, Taktquelle Festtakt, "
-        "keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus."
+        "Notbetriebstakt wechselt auf Ein-Phase für 10 Minuten, Taktquelle fester Rhythmus, "
+        "keine Außentemperaturmessung. Takt: 10 Minuten Ein / 20 Minuten Aus."
     )
 
 
@@ -844,6 +850,6 @@ def test_warm_lock_reason_text() -> None:
     assert out.decision.reason_code == REASON_WARM_LOCK
     assert out.decision.heating_requested is False
     assert out.decision.reason == (
-        "Wiederanlaufsperre hält Aus-Phase für 1800 s, Taktquelle Außenkennlinie, "
-        "Außentemperatur 20,0 °C (brauchbar). Takt: 0 s Ein / 1800 s Aus."
+        "Wiederanlaufsperre hält Aus-Phase für 30 Minuten, Taktquelle Außenkennlinie, "
+        "Außentemperatur 20,0 °C (brauchbar). Takt: 0 Sekunden Ein / 30 Minuten Aus."
     )

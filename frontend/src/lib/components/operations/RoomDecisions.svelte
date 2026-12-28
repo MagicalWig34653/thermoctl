@@ -74,7 +74,7 @@
               {@const timeout = sensorTimeoutText(e.sensor_timeout_seconds)}
               {#if timeout}
                 <p class="mt-2 mb-0 text-sm" data-testid={`emergency-timeout-${room.id}`}>
-                  <span class="text-muted-foreground">Sensor-Timeout</span> {timeout}
+                  <span class="text-muted-foreground">Sensor gilt als ausgefallen nach</span> {timeout}
                 </p>
               {/if}
               {#if e.actuators.length}

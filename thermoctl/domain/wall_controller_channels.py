@@ -602,7 +602,7 @@ NOT_SENT_EXTERNAL = (
     "keine Anzeigewerte."
 )
 NOT_SENT_DRY_RUN = (
-    "Nicht gesendet: Im Trockenlauf schickt thermoctl dem Gerät keinen Wert, der etwas "
+    "Nicht gesendet: Nur zur Probe schickt thermoctl dem Gerät keinen Wert, der etwas "
     "bewegen kann."
 )
 PENDING_NOTE = (

@@ -2,6 +2,13 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-28 · Die neuen Wörter gelten auch nach außen (Karte 404D31D2, Abnahme)
+
+Entscheidung: „eingeschaltet“, „nur zur Probe“ und „fester Rhythmus“ ersetzen die alten Wörter auch in den Namen für
+Home Assistant und Apple Home, in MCP-Beschreibungen und in gespeicherten Bezeichnungen (Migration `a41d9c02e7b5`,
+nur Daten). Kennungen (`unique_id`, Topics, Rechtecodes) bleiben. Grund: Die Abnahme beanstandet zwei Namen für
+dasselbe; ein Rest in Home Assistant wäre genau das. Ein Home-Assistant-Nutzer sieht den neuen Anzeigenamen.
+
 ## 2026-12-27 · Protokollwerte werden erst in der Oberfläche übersetzt (Karte AC558432)
 
 Entscheidung: Änderungsart, Quelle, Feldnamen, Zeitpunkte und das Dezimalkomma setzt die Ereignisseite

@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-27. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-28. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Konten, Gerätezuordnung, Protokoll (Karte AC558432):** Sperren beendet Sitzungen und entfernt Passkeys und Token
   dauerhaft; Sperren und Entsperren gehen nur innerhalb der eigenen Rechte. Geräte aus nicht sichtbaren Räumen gelten
@@ -13,8 +13,10 @@ Letzte Aktualisierung: 2026-12-27. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Dateipfade; Werte mit wählbarer Einheit und Schalter; die Gerätekarte ist nur zum Ansehen und zeigt am Handy
   zuerst die Liste; je Aufgabe ein Weg (zuordnen unter „Geräte & Zuordnung“, Anzeigen versorgen unter
   „Bediengeräte“, neue Zeit als Dialog, „Problem melden“ auf der Raumseite, Abmelden im Menü). Die Endpunkte
-  `/ui-api/devices/map/check|connect|disconnect` haben keinen Aufrufer in der Oberfläche mehr. Offen: Raumtechnik
-  zeigt PI-Mindestzeiten in „s“; „Trockenlauf“ steht noch in einzelnen Serverdaten.
+  `/ui-api/devices/map/check|connect|disconnect` haben keinen Aufrufer in der Oberfläche mehr. Nach der Abnahme
+  heißt es auch in Servertexten, Home Assistant, Apple Home, Glossar und Rust-Port „eingeschaltet“, „nur zur Probe“
+  und „fester Rhythmus“; Dauern in Begründungen stehen mit Einheit. Offen: Raumtechnik zeigt PI-Mindestzeiten in
+  „s“; schon gespeicherte Begründungen und Protokolleinträge behalten den alten Wortlaut.
   Browsertest `browser_tests/test_hig_proposals.py` (läuft in CI).
 - **CI in drei Stufen (Karte DCDF05FC):** `ci.yml` läuft je nach Änderung als `docs`, `small` oder `full`
   (`tools/test_level.py`); Ergebnis ist `test-scope (…)`, Label `full-tests` erzwingt voll. Abbild erst nach grünen

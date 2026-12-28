@@ -63,7 +63,7 @@ CATALOGS: dict[str, Catalog] = {
             Function("sensor_fault", "Sensorstörung", "room", False),
             Function("window_alarm", "Fenster vergessen offen", "room", False),
             Function("outdoor_temperature", "Außentemperatur", "plant", True),
-            Function("armed", "Regelung unscharf (offen = Trockenlauf)", "plant", False),
+            Function("armed", "Regelung nur zur Probe (Kontakt offen)", "plant", False),
         ),
         fixed=(
             FixedFunction(

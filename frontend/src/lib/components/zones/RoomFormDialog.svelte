@@ -143,7 +143,7 @@
       <Dialog.Title>{creating ? 'Raum anlegen' : 'Raum bearbeiten'}</Dialog.Title>
       <Dialog.Description>
         {creating
-          ? 'Der Anzeigename erscheint in der Oberfläche.'
+          ? 'So heißt der Raum überall in der Oberfläche.'
           : 'Änderungen gelten sofort für den ganzen Raum.'}
       </Dialog.Description>
     </Dialog.Header>

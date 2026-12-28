@@ -19,6 +19,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Geändert
 
+- **Wörter:** „scharf“, „Trockenlauf“ und „Festtakt“ heißen überall „eingeschaltet“, „nur zur Probe“ und „fester
+  Rhythmus“. In Home Assistant heißt die Entität jetzt „Regelung eingeschaltet“ (die Kennung bleibt).
 - **Konto sperren** beendet jetzt auch alle Sitzungen und entfernt die Passkeys des Kontos dauerhaft. Nach dem
   Entsperren meldet sich die Person mit dem Passwort an und richtet Passkeys neu ein. Sperren und Entsperren geht nur
   bei Konten, die nicht mehr Rechte haben als man selbst.

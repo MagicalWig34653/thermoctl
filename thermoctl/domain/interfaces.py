@@ -498,7 +498,7 @@ def overview(
             "running" if settings.mqtt_enabled else "off",
             (
                 "Läuft und nimmt Befehle entgegen, auch wenn die Regelung nur zur Probe läuft. "
-                "Eine Zustandsmeldung bewegt nichts. Die Anzeige „Regelung scharf“ in Home "
+                "Eine Zustandsmeldung bewegt nichts. Die Anzeige „Regelung eingeschaltet“ in Home "
                 "Assistant zeigt nur die gespeicherte Einstellung. Erst nach einem Neustart gehen "
                 "Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche "
                 "Aktoren."

@@ -132,7 +132,7 @@ const ENTITY_LABELS: Record<string, string> = {
   sensor_fault: 'Sensorstörung',
   window_alarm: 'Fenster vergessen offen',
   outdoor_temperature: 'Außentemperatur',
-  armed: 'Regelung unscharf',
+  armed: 'Regelung nur zur Probe',
 };
 
 export interface MatterEntityGroup {

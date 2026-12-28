@@ -50,7 +50,7 @@ test('Fehlertexte nennen keine Rohmeldungen von Netz oder Server', () => {
   assert.equal(net.refresh, true, 'nach unklarem Ergebnis den Zustand lesen');
   const http = describeFailure(new KioskError('http', 500, 'Traceback ...'), 'step');
   assert.doesNotMatch(http.message, /Traceback/);
-  assert.match(http.message, /500/);
+  assert.doesNotMatch(http.message, /500/, "no raw status number (p1-b2-rest)");
   const other = describeFailure(new Error('boom'), 'step');
   assert.equal(other.invalid, false);
 });

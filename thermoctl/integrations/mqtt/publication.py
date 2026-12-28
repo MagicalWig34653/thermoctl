@@ -390,7 +390,7 @@ def armed_discovery(prefix: str = "thermoctl") -> DiscoveryMessage:
         "availability_topic": availability_topic(prefix),
         "payload_available": "online",
         "payload_not_available": "offline",
-        "name": "Regelung scharf",
+        "name": "Regelung eingeschaltet",
         "unique_id": object_id,
         "object_id": object_id,
         "state_topic": armed_topic(prefix),

@@ -101,7 +101,7 @@
               19,
               21
             ],
-            "nodeLabel": "Regelung unscharf",
+            "nodeLabel": "Regelung nur zur Probe",
             "productName": "Regelungsstatus",
             "reachable": false,
             "serialNumber": "822919708D63FF6B43760925E7022EB2",
@@ -321,7 +321,7 @@
               19,
               21
             ],
-            "nodeLabel": "Regelung unscharf",
+            "nodeLabel": "Regelung nur zur Probe",
             "productName": "Regelungsstatus",
             "reachable": true,
             "serialNumber": "822919708D63FF6B43760925E7022EB2",
@@ -1386,7 +1386,7 @@
               19,
               21
             ],
-            "nodeLabel": "Regelung unscharf",
+            "nodeLabel": "Regelung nur zur Probe",
             "productName": "Regelungsstatus",
             "reachable": false,
             "serialNumber": "822919708D63FF6B43760925E7022EB2",
@@ -1583,7 +1583,7 @@
               19,
               21
             ],
-            "nodeLabel": "Regelung unscharf",
+            "nodeLabel": "Regelung nur zur Probe",
             "productName": "Regelungsstatus",
             "reachable": false,
             "serialNumber": "822919708D63FF6B43760925E7022EB2",
@@ -1778,7 +1778,7 @@
               19,
               21
             ],
-            "nodeLabel": "Regelung unscharf",
+            "nodeLabel": "Regelung nur zur Probe",
             "productName": "Regelungsstatus",
             "reachable": false,
             "serialNumber": "822919708D63FF6B43760925E7022EB2",

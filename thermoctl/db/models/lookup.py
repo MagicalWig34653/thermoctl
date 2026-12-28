@@ -151,7 +151,7 @@ ACTOR_SOURCES = [
 ]
 COMMAND_OUTCOMES = [
     ("executed", "Ausgeführt"),
-    ("suppressed", "Unterdrückt (Trockenlauf)"),
+    ("suppressed", "Unterdrückt (nur zur Probe)"),
     ("failed", "Gescheitert"),
     # Notbetrieb (plan Auftrag 7b item 4): an assignment this version has no
     # confirmed device contract for (no writable operating_mode/Notsollwert
@@ -197,7 +197,7 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     # A dedicated permission instead of `setting.manage`: arming is the only setting
     # whose flip immediately moves a valve. Whoever is allowed to maintain time zone and
     # retention period should not incidentally be able to arm the heating with it.
-    ("control.arm", "Die Regelung scharf schalten", False),
+    ("control.arm", "Die Regelung einschalten", False),
     # Not `setting.manage`: a vacation acts as an override over every zone at once
     # (see `domain.schedule`), which is closer to `override.create` in kind than to a
     # global default -- but `override.create` is zone-scoped and a vacation is not,
@@ -224,7 +224,7 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     # eines Sprachmodells) soll die Regelung anhalten dürfen, ohne sie scharf schalten
     # zu können; `force_dry_run` im MCP-Server prüft deshalb dieses Recht und nicht
     # `control.arm`. Angehängt, nicht einsortiert (siehe oben).
-    ("control.disarm", "Die Regelung in den Trockenlauf zurücknehmen", False),
+    ("control.disarm", "Die Regelung wieder nur zur Probe laufen lassen", False),
     # Das einzige Recht, das der Fernüberwachungs-Agent braucht: `GET /api/v1/health`
     # liest Betriebszustand, nie Temperaturen, Sollwerte oder Zeitpläne.
     ("health.read", "Betriebszustand für die Fernüberwachung lesen", False),

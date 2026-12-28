@@ -3,6 +3,7 @@
 // Begründungen entscheidet der Server. Hier steht nur, wie Antworten angezeigt und wie
 // Eingaben zu einer Anfrage zusammengesetzt werden. Zahlen bleiben Zeichenketten.
 
+import { formatDuration } from './duration';
 import { compareDecimal } from '../rooms/decimal';
 import { roleLabel, roleOf } from '../cluster-role';
 import { formatInstant, toFailure, type Failure } from '../rooms/logic';
@@ -746,7 +747,7 @@ export interface ActuatorCycle {
   source: string | null;
   /** Ende der Takt-Phase in der Anlagenzeit, `null` ohne Frist. */
   deadline: string | null;
-  /** „120 s an / 480 s aus“, `null`, wenn der Takt nicht vollständig bekannt ist. */
+  /** „2 Minuten an / 8 Minuten aus“, `null`, wenn der Takt nicht vollständig bekannt ist. */
   cycle: string | null;
 }
 
@@ -756,11 +757,11 @@ export function actuatorCycle(a: EmergencyActuator, timezone: string): ActuatorC
     phase: a.phase === null ? null : a.phase === 'ein' ? 'Ein' : 'Aus',
     source: a.cycle_source === null ? null : a.cycle_source === 'kennlinie' ? 'Kennlinie' : 'Fester Rhythmus',
     deadline: a.phase_deadline_at === null ? null : formatInstant(a.phase_deadline_at, timezone),
-    cycle: a.on_seconds !== null && a.off_seconds !== null ? `${a.on_seconds} s an / ${a.off_seconds} s aus` : null,
+    cycle: a.on_seconds !== null && a.off_seconds !== null ? `${formatDuration(String(a.on_seconds))} an / ${formatDuration(String(a.off_seconds))} aus` : null,
   };
 }
 
-/** Sensor-Timeout eines Raums („90 s“); wie die Alt-Ansicht nur, wenn der Server einen Wert liefert (nicht 0). */
+/** Sensor-Timeout eines Raums („90 Sekunden“); wie die Alt-Ansicht nur, wenn der Server einen Wert liefert (nicht 0). */
 export function sensorTimeoutText(seconds: number | null): string | null {
-  return seconds ? `${seconds} s` : null;
+  return seconds ? formatDuration(String(seconds)) : null;
 }

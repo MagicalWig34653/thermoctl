@@ -99,13 +99,13 @@ placeholder="zum Beispiel „Hysterese“" aria-controls="glossar-liste">
 <p class="short">Mehrere Instanzen teilen sich eine Datenbank; eine ist primär, die anderen stehen im Standby bereit.</p>
 <p>Fällt die primäre Instanz aus, kann eine Standby-Instanz übernehmen; die Zahl der abgewarteten Regelzyklen ist einstellbar (ab Werk 5). Was eine Instanz im Standby tut und was nicht, steht in der Anleitung im Abschnitt zum Aktiv-Bereitschafts-Verbund.</p>
 <p class="small">Auch: Verbund, Standby, Bereitschaft, Primär, Primärrolle, Führend</p>
-<p class="small">Siehe auch: <a href="#regelzyklus">Regelzyklus</a>, <a href="#scharfschalten">Scharfschalten</a></p>
+<p class="small">Siehe auch: <a href="#regelzyklus">Regelzyklus</a>, <a href="#scharfschalten">Regelung einschalten</a></p>
 </article>
-<article class="entry" id="aktor" data-suche="aktor stellglied schalter ein gerät, das befehle der regelung entgegennimmt. beispiele sind schaltsteckdosen und relais (ein/aus) sowie thermostate mit zieltemperatur. zu welcher zone ein gerät gehört und ob es sich selbst regelt, wird bei den geräten der zone festgelegt. ob befehle tatsächlich gesendet werden, hängt vom trockenlauf und vom scharfschalten ab.">
+<article class="entry" id="aktor" data-suche="aktor stellglied schalter ein gerät, das befehle der regelung entgegennimmt. beispiele sind schaltsteckdosen und relais (ein/aus) sowie thermostate mit zieltemperatur. zu welcher zone ein gerät gehört und ob es sich selbst regelt, wird bei den geräten der zone festgelegt. ob befehle tatsächlich gesendet werden, hängt davon ab, ob die regelung eingeschaltet ist oder nur zur probe läuft.">
 <h3>Aktor <a class="perma" href="#aktor" aria-label="Link zum Begriff Aktor">#</a></h3>
 <p class="area">Betrieb</p>
 <p class="short">Ein Gerät, das Befehle der Regelung entgegennimmt.</p>
-<p>Beispiele sind Schaltsteckdosen und Relais (Ein/Aus) sowie Thermostate mit Zieltemperatur. Zu welcher Zone ein Gerät gehört und ob es sich selbst regelt, wird bei den Geräten der Zone festgelegt. Ob Befehle tatsächlich gesendet werden, hängt vom Trockenlauf und vom Scharfschalten ab.</p>
+<p>Beispiele sind Schaltsteckdosen und Relais (Ein/Aus) sowie Thermostate mit Zieltemperatur. Zu welcher Zone ein Gerät gehört und ob es sich selbst regelt, wird bei den Geräten der Zone festgelegt. Ob Befehle tatsächlich gesendet werden, hängt davon ab, ob die Regelung eingeschaltet ist oder nur zur Probe läuft.</p>
 <p class="small">Auch: Stellglied, Schalter</p>
 <p class="small">Siehe auch: <a href="#selbstregelndes-thermostatventil">Selbstregelndes Thermostatventil</a>, <a href="#trockenlauf">Nur zur Probe</a>, <a href="#zone">Zone</a></p>
 </article>
@@ -133,13 +133,13 @@ placeholder="zum Beispiel „Hysterese“" aria-controls="glossar-liste">
 <p class="small">Auch: Temperaturausgleich, Ausgleich, vorgeschlagener Ausgleichswert</p>
 <p class="small">Siehe auch: <a href="#ersatzquelle">Ersatzquelle</a>, <a href="#sensorkalibrierung">Sensorkalibrierung</a>, <a href="#echo-regel">Echo-Regel</a></p>
 </article>
-<article class="entry" id="aussenkennlinie" data-suche="aussenkennlinie kennlinie heizkurve im notbetrieb eine tabelle für den notbetrieb: zu jeder aussentemperatur eine ein- und eine aus-dauer. sie besteht aus zeilen mit aussentemperatur sowie sekunden ein und aus; zwischen den zeilen wird interpoliert. eine kennlinie braucht mindestens zwei zeilen; die wärmste zeile steht für „aus“ und hat 0 sekunden ein. eingestellt wird sie in den regelvorgaben unter notbetrieb bei sensorausfall. eine alternative ohne aussentemperatur ist der festtakt.">
+<article class="entry" id="aussenkennlinie" data-suche="aussenkennlinie kennlinie heizkurve im notbetrieb eine tabelle für den notbetrieb: zu jeder aussentemperatur eine ein- und eine aus-dauer. sie besteht aus zeilen mit aussentemperatur sowie einer ein- und einer aus-dauer; zwischen den zeilen wird interpoliert. eine kennlinie braucht mindestens zwei zeilen; die wärmste zeile steht für „aus“ und schaltet gar nicht ein. eingestellt wird sie in den regelvorgaben unter notbetrieb bei sensorausfall. eine alternative ohne aussentemperatur ist der feste rhythmus.">
 <h3>Außenkennlinie <a class="perma" href="#aussenkennlinie" aria-label="Link zum Begriff Außenkennlinie">#</a></h3>
 <p class="area">Sensorik</p>
 <p class="short">Eine Tabelle für den Notbetrieb: zu jeder Außentemperatur eine Ein- und eine Aus-Dauer.</p>
-<p>Sie besteht aus Zeilen mit Außentemperatur sowie Sekunden Ein und Aus; zwischen den Zeilen wird interpoliert. Eine Kennlinie braucht mindestens zwei Zeilen; die wärmste Zeile steht für „Aus“ und hat 0 Sekunden Ein. Eingestellt wird sie in den Regelvorgaben unter Notbetrieb bei Sensorausfall. Eine Alternative ohne Außentemperatur ist der Festtakt.</p>
+<p>Sie besteht aus Zeilen mit Außentemperatur sowie einer Ein- und einer Aus-Dauer; zwischen den Zeilen wird interpoliert. Eine Kennlinie braucht mindestens zwei Zeilen; die wärmste Zeile steht für „Aus“ und schaltet gar nicht ein. Eingestellt wird sie in den Regelvorgaben unter Notbetrieb bei Sensorausfall. Eine Alternative ohne Außentemperatur ist der feste Rhythmus.</p>
 <p class="small">Auch: Kennlinie, Heizkurve im Notbetrieb</p>
-<p class="small">Siehe auch: <a href="#notbetrieb">Notbetrieb</a>, <a href="#festtakt">Festtakt</a>, <a href="#aussentemperatur">Außentemperatur</a>, <a href="#wiederanlaufspanne">Wiederanlaufspanne</a></p>
+<p class="small">Siehe auch: <a href="#notbetrieb">Notbetrieb</a>, <a href="#festtakt">Fester Rhythmus</a>, <a href="#aussentemperatur">Außentemperatur</a>, <a href="#wiederanlaufspanne">Wiederanlaufspanne</a></p>
 </article>
 <article class="entry" id="aussentemperatur" data-suche="aussentemperatur aussenfühler aussenquelle aussenwert aussentemperaturquelle die temperatur draussen, aus einer anlagenweit gewählten quelle. es gibt ein „draussen“ für die ganze anlage, keinen wert je zone. die quelle wird in den regelvorgaben unter aussentemperatur aus den bekannten geräten gewählt. der wert wird unter anderem von der aussenkennlinie im notbetrieb und vom fenster-alarm genutzt.">
 <h3>Außentemperatur <a class="perma" href="#aussentemperatur" aria-label="Link zum Begriff Außentemperatur">#</a></h3>
@@ -214,6 +214,14 @@ placeholder="zum Beispiel „Hysterese“" aria-controls="glossar-liste">
 <p class="small">Auch: Fenster offen, Fenstersensor, Nachlauf nach Fensterschluss, Wiederanlauf nach Fenster</p>
 <p class="small">Siehe auch: <a href="#frostschutz">Frostschutz</a>, <a href="#fenster-alarm">Fenster-Alarm</a>, <a href="#fenster-erkennung-temperatursturz">Fenster-Erkennung aus Temperatursturz</a>, <a href="#aktor">Aktor</a></p>
 </article>
+<article class="entry" id="festtakt" data-suche="fester rhythmus fester takt taktzyklus ein fester zeittakt aus einer ein- und einer aus-dauer für den notbetrieb. der feste rhythmus gehört zum notbetriebsprofil: eine ein-dauer und eine aus-dauer, beide einstellbar (ab werk 10 minuten ein und 20 minuten aus). wann statt seiner die aussenkennlinie gilt und wie der notbetrieb abläuft, steht unter notbetrieb.">
+<h3>Fester Rhythmus <a class="perma" href="#festtakt" aria-label="Link zum Begriff Fester Rhythmus">#</a></h3>
+<p class="area">Sensorik</p>
+<p class="short">Ein fester Zeittakt aus einer Ein- und einer Aus-Dauer für den Notbetrieb.</p>
+<p>Der feste Rhythmus gehört zum Notbetriebsprofil: eine Ein-Dauer und eine Aus-Dauer, beide einstellbar (ab Werk 10 Minuten Ein und 20 Minuten Aus). Wann statt seiner die Außenkennlinie gilt und wie der Notbetrieb abläuft, steht unter Notbetrieb.</p>
+<p class="small">Auch: fester Takt, Taktzyklus</p>
+<p class="small">Siehe auch: <a href="#notbetrieb">Notbetrieb</a>, <a href="#aussenkennlinie">Außenkennlinie</a></p>
+</article>
 <article class="entry" id="festhaengender-messwert" data-suche="festhängender messwert festhängend messwert bewegt sich nicht mehr messwert unverändert ein sensor meldet zwar weiter, aber seit stunden denselben wert. als festhängend gilt ein messwert, wenn alle werte der letzten stunden (einstellbar, ab werk 12) nur minimal voneinander abweichen. das ist kein ausfall; es gibt einen hinweis und optional eine meldung. ein stabiler raum kann sich ebenfalls so verhalten.">
 <h3>Festhängender Messwert <a class="perma" href="#festhaengender-messwert" aria-label="Link zum Begriff Festhängender Messwert">#</a></h3>
 <p class="area">Sensorik</p>
@@ -221,14 +229,6 @@ placeholder="zum Beispiel „Hysterese“" aria-controls="glossar-liste">
 <p>Als festhängend gilt ein Messwert, wenn alle Werte der letzten Stunden (einstellbar, ab Werk 12) nur minimal voneinander abweichen. Das ist kein Ausfall; es gibt einen Hinweis und optional eine Meldung. Ein stabiler Raum kann sich ebenfalls so verhalten.</p>
 <p class="small">Auch: festhängend, Messwert bewegt sich nicht mehr, Messwert unverändert</p>
 <p class="small">Siehe auch: <a href="#sensor-timeout">Sensor-Timeout</a>, <a href="#meldungen">Meldungen</a></p>
-</article>
-<article class="entry" id="festtakt" data-suche="festtakt festtakt ein festtakt aus fester takt taktzyklus ein fester zeittakt aus einer ein- und einer aus-dauer für den notbetrieb. der festtakt gehört zum notbetriebsprofil: eine ein-dauer und eine aus-dauer, beide einstellbar (ab werk 10 minuten ein und 20 minuten aus). wann statt seiner die aussenkennlinie gilt und wie der notbetrieb abläuft, steht unter notbetrieb.">
-<h3>Festtakt <a class="perma" href="#festtakt" aria-label="Link zum Begriff Festtakt">#</a></h3>
-<p class="area">Sensorik</p>
-<p class="short">Ein fester Zeittakt aus einer Ein- und einer Aus-Dauer für den Notbetrieb.</p>
-<p>Der Festtakt gehört zum Notbetriebsprofil: eine Ein-Dauer und eine Aus-Dauer, beide einstellbar (ab Werk 10 Minuten Ein und 20 Minuten Aus). Wann statt seiner die Außenkennlinie gilt und wie der Notbetrieb abläuft, steht unter Notbetrieb.</p>
-<p class="small">Auch: Festtakt Ein, Festtakt Aus, fester Takt, Taktzyklus</p>
-<p class="small">Siehe auch: <a href="#notbetrieb">Notbetrieb</a>, <a href="#aussenkennlinie">Außenkennlinie</a></p>
 </article>
 <article class="entry" id="frostschutz" data-suche="frostschutz frostschutz-sollwert frostschutztemperatur frostschutzmodus die niedrigste temperatur, auf die ein raum nicht fallen soll; sie soll leitungen vor dem einfrieren schützen. frostschutz ist ein eigener sollwert-modus. er kommt unter anderem bei betriebsart „aus“ und bei fehlendem zeitplan zur anwendung; die oberfläche nennt zu jedem sollwert die begründung. die sonnenabsenkung soll ihn nicht unterschreiten.">
 <h3>Frostschutz <a class="perma" href="#frostschutz" aria-label="Link zum Begriff Frostschutz">#</a></h3>
@@ -260,13 +260,13 @@ placeholder="zum Beispiel „Hysterese“" aria-controls="glossar-liste">
 <p class="small">Auch: Heizstatistik</p>
 <p class="small">Siehe auch: <a href="#regelentscheidung">Regelentscheidung</a>, <a href="#trockenlauf">Nur zur Probe</a>, <a href="#relaisverschleiss">Relaisverschleiß</a></p>
 </article>
-<article class="entry" id="home-assistant" data-suche="home assistant ha home-assistant-add-on eine smart-home-zentrale, die sich optional per mqtt mit thermoctl verbinden lässt. die anbindung ist freiwillig. über mqtt meldet thermoctl seine zonen an und nimmt sollwerte und betriebsarten entgegen. die entität „regelung scharf“ zeigt die gespeicherte freigabe, nicht den zustand der befehlsausgabe; den zeigt die betriebsseite. einzelheiten stehen unter schnittstellen und in der anleitung.">
+<article class="entry" id="home-assistant" data-suche="home assistant ha home-assistant-add-on eine smart-home-zentrale, die sich optional per mqtt mit thermoctl verbinden lässt. die anbindung ist freiwillig. über mqtt meldet thermoctl seine zonen an und nimmt sollwerte und betriebsarten entgegen. die entität „regelung eingeschaltet“ zeigt die gespeicherte freigabe, nicht den zustand der befehlsausgabe; den zeigt die betriebsseite. einzelheiten stehen unter schnittstellen und in der anleitung.">
 <h3>Home Assistant <a class="perma" href="#home-assistant" aria-label="Link zum Begriff Home Assistant">#</a></h3>
 <p class="area">Oberfläche</p>
 <p class="short">Eine Smart-Home-Zentrale, die sich optional per MQTT mit thermoctl verbinden lässt.</p>
-<p>Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung scharf“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in der Anleitung.</p>
+<p>Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung eingeschaltet“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in der Anleitung.</p>
 <p class="small">Auch: HA, Home-Assistant-Add-on</p>
-<p class="small">Siehe auch: <a href="#mqtt-broker">MQTT und Broker</a>, <a href="#homebridge">Homebridge</a>, <a href="#scharfschalten">Scharfschalten</a></p>
+<p class="small">Siehe auch: <a href="#mqtt-broker">MQTT und Broker</a>, <a href="#homebridge">Homebridge</a>, <a href="#scharfschalten">Regelung einschalten</a></p>
 </article>
 <article class="entry" id="homebridge" data-suche="homebridge apple home homekit eine brücke, die zonen von thermoctl in apple home sichtbar macht. die oberfläche erzeugt je zone eine fertige konfiguration für das homebridge-plugin mit den echten topics der anlage. benutzername und passwort darin sind platzhalter; homebridge sollte einen eigenen broker-zugang mit möglichst engen rechten bekommen und nicht den von thermoctl.">
 <h3>Homebridge <a class="perma" href="#homebridge" aria-label="Link zum Begriff Homebridge">#</a></h3>
@@ -352,13 +352,13 @@ placeholder="zum Beispiel „Hysterese“" aria-controls="glossar-liste">
 </section>
 <section class="group" data-gruppe="N" aria-labelledby="buchstabe-n">
 <h2 id="buchstabe-n">N</h2>
-<article class="entry" id="notbetrieb" data-suche="notbetrieb notbetrieb bei sensorausfall sensorausfall notbetriebsprofil ersatzverhalten, wenn für eine zone keine brauchbare temperaturmessung mehr vorliegt. der ablauf kennt vier stufen: normal, ersatzquelle, notbetrieb und rückkehrprüfung; nicht jede zone durchläuft alle. im notbetrieb sollen geräte mit ein/aus-funktion nach einem zeittakt angesprochen werden (festtakt oder aussenkennlinie) und thermostate den notsollwert bekommen. was bei einem bestimmten gerät tatsächlich gesendet wird, hängt von gerät und einstellung ab und steht auf der betriebsseite im abschnitt notbetrieb und im schaltprotokoll. für neu angelegte zonen ist er ab werk aktiv und lässt sich je zone in den regelparametern abstellen. er ist eine notlösung, keine regelung.">
+<article class="entry" id="notbetrieb" data-suche="notbetrieb notbetrieb bei sensorausfall sensorausfall notbetriebsprofil ersatzverhalten, wenn für eine zone keine brauchbare temperaturmessung mehr vorliegt. der ablauf kennt vier stufen: normal, ersatzquelle, notbetrieb und rückkehrprüfung; nicht jede zone durchläuft alle. im notbetrieb sollen geräte mit ein/aus-funktion nach einem zeittakt angesprochen werden (fester rhythmus oder aussenkennlinie) und thermostate den notsollwert bekommen. was bei einem bestimmten gerät tatsächlich gesendet wird, hängt von gerät und einstellung ab und steht auf der betriebsseite im abschnitt notbetrieb und im schaltprotokoll. für neu angelegte zonen ist er ab werk aktiv und lässt sich je zone in den regelparametern abstellen. er ist eine notlösung, keine regelung.">
 <h3>Notbetrieb <a class="perma" href="#notbetrieb" aria-label="Link zum Begriff Notbetrieb">#</a></h3>
 <p class="area">Sensorik</p>
 <p class="short">Ersatzverhalten, wenn für eine Zone keine brauchbare Temperaturmessung mehr vorliegt.</p>
-<p>Der Ablauf kennt vier Stufen: Normal, Ersatzquelle, Notbetrieb und Rückkehrprüfung; nicht jede Zone durchläuft alle. Im Notbetrieb sollen Geräte mit Ein/Aus-Funktion nach einem Zeittakt angesprochen werden (Festtakt oder Außenkennlinie) und Thermostate den Notsollwert bekommen. Was bei einem bestimmten Gerät tatsächlich gesendet wird, hängt von Gerät und Einstellung ab und steht auf der Betriebsseite im Abschnitt Notbetrieb und im Schaltprotokoll. Für neu angelegte Zonen ist er ab Werk aktiv und lässt sich je Zone in den Regelparametern abstellen. Er ist eine Notlösung, keine Regelung.</p>
+<p>Der Ablauf kennt vier Stufen: Normal, Ersatzquelle, Notbetrieb und Rückkehrprüfung; nicht jede Zone durchläuft alle. Im Notbetrieb sollen Geräte mit Ein/Aus-Funktion nach einem Zeittakt angesprochen werden (fester Rhythmus oder Außenkennlinie) und Thermostate den Notsollwert bekommen. Was bei einem bestimmten Gerät tatsächlich gesendet wird, hängt von Gerät und Einstellung ab und steht auf der Betriebsseite im Abschnitt Notbetrieb und im Schaltprotokoll. Für neu angelegte Zonen ist er ab Werk aktiv und lässt sich je Zone in den Regelparametern abstellen. Er ist eine Notlösung, keine Regelung.</p>
 <p class="small">Auch: Notbetrieb bei Sensorausfall, Sensorausfall, Notbetriebsprofil</p>
-<p class="small">Siehe auch: <a href="#ersatzquelle">Ersatzquelle</a>, <a href="#festtakt">Festtakt</a>, <a href="#aussenkennlinie">Außenkennlinie</a>, <a href="#notsollwert">Notsollwert</a>, <a href="#rueckkehrpruefung">Rückkehrprüfung</a></p>
+<p class="small">Siehe auch: <a href="#ersatzquelle">Ersatzquelle</a>, <a href="#festtakt">Fester Rhythmus</a>, <a href="#aussenkennlinie">Außenkennlinie</a>, <a href="#notsollwert">Notsollwert</a>, <a href="#rueckkehrpruefung">Rückkehrprüfung</a></p>
 </article>
 <article class="entry" id="notsollwert" data-suche="notsollwert anlagenweiter notsollwert eigener notsollwert die zieltemperatur, die ein thermostat im notbetrieb bekommen soll. gilt anlagenweit (ab werk 20 °c) und lässt sich je zone überschreiben; ein leeres feld erbt den anlagenwert. der notsollwert betrifft thermostate, nicht geräte mit ein/aus-schalter wie fussbodenkreise. ob die übergabe an ein thermostat gelungen ist, zeigt die betriebsseite im abschnitt notbetrieb (spalten übergabe und rückstellung) und das schaltprotokoll.">
 <h3>Notsollwert <a class="perma" href="#notsollwert" aria-label="Link zum Begriff Notsollwert">#</a></h3>
@@ -368,13 +368,13 @@ placeholder="zum Beispiel „Hysterese“" aria-controls="glossar-liste">
 <p class="small">Auch: Anlagenweiter Notsollwert, Eigener Notsollwert</p>
 <p class="small">Siehe auch: <a href="#notbetrieb">Notbetrieb</a>, <a href="#selbstregelndes-thermostatventil">Selbstregelndes Thermostatventil</a></p>
 </article>
-<article class="entry" id="trockenlauf" data-suche="nur zur probe trockenlauf unscharf trockenlauf-modus im trockenlauf unterdrückt die regelung entscheidet und protokolliert; befehle an geräte sollen dabei nicht hinausgehen. das ist der zustand nach der einrichtung. entscheidungen und begründungen werden aufgezeichnet, damit man sie über mehrere tage beobachten kann, bevor das scharfschalten erfolgt. was im einzelnen gesendet wird, beschreibt die anleitung; siehe auch schattenbetrieb.">
+<article class="entry" id="trockenlauf" data-suche="nur zur probe probebetrieb die regelung entscheidet und protokolliert; befehle an geräte sollen dabei nicht hinausgehen. das ist der zustand nach der einrichtung. entscheidungen und begründungen werden aufgezeichnet, damit man sie über mehrere tage beobachten kann, bevor man die regelung einschaltet. was im einzelnen gesendet wird, beschreibt die anleitung; siehe auch schattenbetrieb.">
 <h3>Nur zur Probe <a class="perma" href="#trockenlauf" aria-label="Link zum Begriff Nur zur Probe">#</a></h3>
 <p class="area">Betrieb</p>
 <p class="short">Die Regelung entscheidet und protokolliert; Befehle an Geräte sollen dabei nicht hinausgehen.</p>
-<p>Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor das Scharfschalten erfolgt. Was im Einzelnen gesendet wird, beschreibt die Anleitung; siehe auch Schattenbetrieb.</p>
-<p class="small">Auch: Trockenlauf, unscharf, Trockenlauf-Modus, im Trockenlauf unterdrückt</p>
-<p class="small">Siehe auch: <a href="#scharfschalten">Scharfschalten</a>, <a href="#schattenbetrieb">Schattenbetrieb</a>, <a href="#schaltprotokoll">Schaltprotokoll</a></p>
+<p>Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor man die Regelung einschaltet. Was im Einzelnen gesendet wird, beschreibt die Anleitung; siehe auch Schattenbetrieb.</p>
+<p class="small">Auch: Probebetrieb</p>
+<p class="small">Siehe auch: <a href="#scharfschalten">Regelung einschalten</a>, <a href="#schattenbetrieb">Schattenbetrieb</a>, <a href="#schaltprotokoll">Schaltprotokoll</a></p>
 </article>
 </section>
 <section class="group" data-gruppe="P" aria-labelledby="buchstabe-p">
@@ -398,13 +398,21 @@ placeholder="zum Beispiel „Hysterese“" aria-controls="glossar-liste">
 </section>
 <section class="group" data-gruppe="R" aria-labelledby="buchstabe-r">
 <h2 id="buchstabe-r">R</h2>
-<article class="entry" id="regelentscheidung" data-suche="regelentscheidung entscheidung begründung schattenentscheidung heizanforderung das ergebnis eines regelzyklus für eine zone: heizanforderung oder nicht, mit begründung. zu einer entscheidung wird in der regel eine begründung genannt, zum beispiel die temperatur, ein offenes fenster oder die mindestdauer. sie steht auf der betriebsseite unter was die regelung gerade entscheidet. die oberfläche spricht von heizanforderung und, im trockenlauf, von schattenentscheidung.">
+<article class="entry" id="regelentscheidung" data-suche="regelentscheidung entscheidung begründung schattenentscheidung heizanforderung das ergebnis eines regelzyklus für eine zone: heizanforderung oder nicht, mit begründung. zu einer entscheidung wird in der regel eine begründung genannt, zum beispiel die temperatur, ein offenes fenster oder die mindestdauer. sie steht auf der betriebsseite unter was die regelung gerade entscheidet. die oberfläche spricht von heizanforderung und, solange die regelung nur zur probe läuft, von schattenentscheidung.">
 <h3>Regelentscheidung <a class="perma" href="#regelentscheidung" aria-label="Link zum Begriff Regelentscheidung">#</a></h3>
 <p class="area">Regelung</p>
 <p class="short">Das Ergebnis eines Regelzyklus für eine Zone: Heizanforderung oder nicht, mit Begründung.</p>
-<p>Zu einer Entscheidung wird in der Regel eine Begründung genannt, zum Beispiel die Temperatur, ein offenes Fenster oder die Mindestdauer. Sie steht auf der Betriebsseite unter Was die Regelung gerade entscheidet. Die Oberfläche spricht von Heizanforderung und, im Trockenlauf, von Schattenentscheidung.</p>
+<p>Zu einer Entscheidung wird in der Regel eine Begründung genannt, zum Beispiel die Temperatur, ein offenes Fenster oder die Mindestdauer. Sie steht auf der Betriebsseite unter Was die Regelung gerade entscheidet. Die Oberfläche spricht von Heizanforderung und, solange die Regelung nur zur Probe läuft, von Schattenentscheidung.</p>
 <p class="small">Auch: Entscheidung, Begründung, Schattenentscheidung, Heizanforderung</p>
 <p class="small">Siehe auch: <a href="#regelzyklus">Regelzyklus</a>, <a href="#hysterese">Hysterese</a>, <a href="#trockenlauf">Nur zur Probe</a>, <a href="#schattenbetrieb">Schattenbetrieb</a></p>
+</article>
+<article class="entry" id="scharfschalten" data-suche="regelung einschalten riegel mqtt-riegel freigabe neustart fehlt die freigabe dafür, dass die regelung befehle an geräte senden darf. dafür gibt es zwei riegel. der erste ist die gespeicherte freigabe auf der betriebsseite (mit begründung). der zweite wird beim start des dienstes aus dieser freigabe gebildet und gilt für alle wege, auf denen befehle hinausgehen können, mqtt ebenso wie meross. nach dem einschalten braucht es deshalb einen neustart; bis dahin meldet die oberfläche, dass der neustart fehlt. den ablauf beschreibt die anleitung.">
+<h3>Regelung einschalten <a class="perma" href="#scharfschalten" aria-label="Link zum Begriff Regelung einschalten">#</a></h3>
+<p class="area">Betrieb</p>
+<p class="short">Die Freigabe dafür, dass die Regelung Befehle an Geräte senden darf.</p>
+<p>Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Einschalten braucht es deshalb einen Neustart; bis dahin meldet die Oberfläche, dass der Neustart fehlt. Den Ablauf beschreibt die Anleitung.</p>
+<p class="small">Auch: Riegel, MQTT-Riegel, Freigabe, Neustart fehlt</p>
+<p class="small">Siehe auch: <a href="#trockenlauf">Nur zur Probe</a>, <a href="#schattenbetrieb">Schattenbetrieb</a>, <a href="#aktor">Aktor</a></p>
 </article>
 <article class="entry" id="regelzyklus" data-suche="regelzyklus regelzyklus (sekunden) zyklus regelintervall der takt, in dem die regelung für die zonen neu entscheidet. im regelzyklus wird für die zonen der sollwert ermittelt und über die heizanforderung entschieden. die dauer ist anlagenweit einstellbar, ab werk 60 sekunden. sie ist auch die zeiteinheit des aktiv-bereitschafts-verbunds.">
 <h3>Regelzyklus <a class="perma" href="#regelzyklus" aria-label="Link zum Begriff Regelzyklus">#</a></h3>
@@ -441,21 +449,13 @@ placeholder="zum Beispiel „Hysterese“" aria-controls="glossar-liste">
 <p class="small">Auch: Befehlsprotokoll, Befehle, Schaltbefehl</p>
 <p class="small">Siehe auch: <a href="#trockenlauf">Nur zur Probe</a>, <a href="#notbetrieb">Notbetrieb</a>, <a href="#relaisverschleiss">Relaisverschleiß</a></p>
 </article>
-<article class="entry" id="scharfschalten" data-suche="scharfschalten scharf scharfschaltung riegel mqtt-riegel freigabe neustart fehlt die freigabe dafür, dass die regelung befehle an geräte senden darf. dafür gibt es zwei riegel. der erste ist die gespeicherte freigabe auf der betriebsseite (mit begründung). der zweite wird beim start des dienstes aus dieser freigabe gebildet und gilt für alle wege, auf denen befehle hinausgehen können, mqtt ebenso wie meross. nach dem scharfschalten braucht es deshalb einen neustart; bis dahin zeigt die oberfläche „scharf, neustart fehlt“. den ablauf beschreibt die anleitung.">
-<h3>Scharfschalten <a class="perma" href="#scharfschalten" aria-label="Link zum Begriff Scharfschalten">#</a></h3>
-<p class="area">Betrieb</p>
-<p class="short">Die Freigabe dafür, dass die Regelung Befehle an Geräte senden darf.</p>
-<p>Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Scharfschalten braucht es deshalb einen Neustart; bis dahin zeigt die Oberfläche „Scharf, Neustart fehlt“. Den Ablauf beschreibt die Anleitung.</p>
-<p class="small">Auch: scharf, Scharfschaltung, Riegel, MQTT-Riegel, Freigabe, Neustart fehlt</p>
-<p class="small">Siehe auch: <a href="#trockenlauf">Nur zur Probe</a>, <a href="#schattenbetrieb">Schattenbetrieb</a>, <a href="#aktor">Aktor</a></p>
-</article>
 <article class="entry" id="schattenbetrieb" data-suche="schattenbetrieb schattenprotokoll schattenentscheidungen schattenlauf die anlaufphase, in der thermoctl mitentscheidet und protokolliert, damit sich seine entscheidungen mit der bisherigen steuerung vergleichen lassen. technisch ist es derselbe zustand wie „nur zur probe“. die aufbewahrungsfrist für schattenentscheidungen ist einstellbar (ab werk 365 tage). wie der vergleich mit der bisherigen steuerung abläuft, beschreibt die anleitung.">
 <h3>Schattenbetrieb <a class="perma" href="#schattenbetrieb" aria-label="Link zum Begriff Schattenbetrieb">#</a></h3>
 <p class="area">Betrieb</p>
 <p class="short">Die Anlaufphase, in der thermoctl mitentscheidet und protokolliert, damit sich seine Entscheidungen mit der bisherigen Steuerung vergleichen lassen.</p>
 <p>Technisch ist es derselbe Zustand wie „Nur zur Probe“. Die Aufbewahrungsfrist für Schattenentscheidungen ist einstellbar (ab Werk 365 Tage). Wie der Vergleich mit der bisherigen Steuerung abläuft, beschreibt die Anleitung.</p>
 <p class="small">Auch: Schattenprotokoll, Schattenentscheidungen, Schattenlauf</p>
-<p class="small">Siehe auch: <a href="#trockenlauf">Nur zur Probe</a>, <a href="#scharfschalten">Scharfschalten</a>, <a href="#regelentscheidung">Regelentscheidung</a></p>
+<p class="small">Siehe auch: <a href="#trockenlauf">Nur zur Probe</a>, <a href="#scharfschalten">Regelung einschalten</a>, <a href="#regelentscheidung">Regelentscheidung</a></p>
 </article>
 <article class="entry" id="selbstregelndes-thermostatventil" data-suche="selbstregelndes thermostatventil selbstregelnd thermostat ein thermostat, das mit einer vorgegebenen zieltemperatur selbst regelt. bei einem selbstregelnden thermostat gibt thermoctl im normalbetrieb eine zieltemperatur vor und, wenn das gerät es annimmt, die raumtemperatur; das gerät regelt dann selbst. ob ein gerät selbstregelnd ist, wird bei den geräten der zone festgelegt. ein nicht selbstregelndes gerät behandelt thermoctl dagegen wie einen schalter mit ein und aus. wie das gerät im notbetrieb behandelt wird, steht unter notbetrieb.">
 <h3>Selbstregelndes Thermostatventil <a class="perma" href="#selbstregelndes-thermostatventil" aria-label="Link zum Begriff Selbstregelndes Thermostatventil">#</a></h3>
