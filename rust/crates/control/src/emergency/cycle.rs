@@ -8,7 +8,7 @@ use thermoctl_types::{Decimal, Rounding, Timestamp};
 
 use crate::clock::{elapsed, seconds, shift};
 use crate::codes::codes;
-use crate::text::temperature;
+use crate::text::{duration, temperature};
 
 codes!(Phase {
     On = "ein",
@@ -174,7 +174,7 @@ fn resolve_pair(cycle: &CycleInput, was_warm_locked: bool) -> Pair {
 fn source_text(source: CycleSource) -> &'static str {
     match source {
         CycleSource::Curve => "Außenkennlinie",
-        CycleSource::Fixed => "Festtakt",
+        CycleSource::Fixed => "fester Rhythmus",
     }
 }
 
@@ -193,13 +193,14 @@ fn explain(state: &CycleState, outdoor: OutdoorSample, lead_in: &str) -> String 
         None => "keine Außentemperaturmessung".to_owned(),
     };
     let (on, off) = (state.on_seconds, state.off_seconds);
-    let (phase, duration) = match state.phase {
+    let (phase, length) = match state.phase {
         Phase::On => ("Ein", on),
         Phase::Off => ("Aus", off),
     };
+    let (length, on, off) = (duration(length), duration(on), duration(off));
     format!(
-        "{lead_in} {phase}-Phase für {duration} s, Taktquelle {source}, {outdoor}. \
-         Takt: {on} s Ein / {off} s Aus."
+        "{lead_in} {phase}-Phase für {length}, Taktquelle {source}, {outdoor}. \
+         Takt: {on} Ein / {off} Aus."
     )
 }
 
@@ -252,6 +253,7 @@ fn enter(cycle: &CycleInput, disturbed: bool) -> CycleOutput {
         let remaining = cycle.min_on_seconds.saturating_sub(elapsed_seconds).max(0);
         let source = source_text(pair.source);
         let started_at = shift(cycle.now, elapsed_seconds.saturating_neg());
+        let remaining = duration(remaining);
         return CycleOutput {
             state: begin(pair, Phase::On, started_at, cycle.min_on_seconds),
             decision: CycleDecision {
@@ -259,7 +261,7 @@ fn enter(cycle: &CycleInput, disturbed: bool) -> CycleOutput {
                 reason_code,
                 reason: format!(
                     "Notbetriebstakt übernimmt eine bereits laufende Ein-Phase: verbleibende \
-                     Mindest-Ein-Dauer {remaining} s werden gehalten, danach Aus nach Takt \
+                     Mindest-Ein-Dauer {remaining} werden gehalten, danach Aus nach Takt \
                      ({source})."
                 ),
             },

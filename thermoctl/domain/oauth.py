@@ -354,8 +354,8 @@ def approve(
 
 
 def deny(session: Session, request: OAuthAuthorizationRequest) -> None:
-    request.consumed_at = utcnow()
-    session.flush()
+    if not _claim(session, request, "consumed_at"):
+        raise OAuthError("invalid_request", "Die Anfrage ist abgelaufen oder schon verbraucht")
     _log("oauth.deny", "denied")
 
 
@@ -467,6 +467,13 @@ def exchange_code(
             .where(OAuthCodePermission.code_id == row.id)
         ).all()
     ]
+    # Rights can be withdrawn between consent and exchange, as between two refreshes.
+    principal = principal_for_user(session, user)
+    permissions = [(c, z) for c, z in permissions if has_permission(principal, c, z)]
+    if not permissions:
+        raise _fail(
+            event, "Dem Nutzer ist keines der vergebenen Rechte geblieben", client_id=client_id
+        )
     pair, _refresh = _issue_pair(session, client, user, permissions, _family(row.code_hash))
     _log(
         "oauth.token.code",

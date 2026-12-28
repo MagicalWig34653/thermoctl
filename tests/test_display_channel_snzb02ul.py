@@ -1355,12 +1355,12 @@ def test_the_controllers_page_refuses_humidity_on_a_temperature_field_with_the_r
 # Runde 3, B4: „Nicht gesendet“ nennt die Stelle und den Ausweg; eine Zone, die der Betrachter nicht
 # sehen darf, nicht beim Namen.
 NOT_SENT_ACTUATOR = ("Nicht gesendet: eink-bad ist in einer anderen Zone als Aktor eingetragen – auf einen Aktor "
-                     "schreibt thermoctl keine Anzeigewerte. Ausweg: Die Linie „Heizbefehl → eink-bad“ in der "
-                     "anderen Zone trennt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
+                     "schreibt thermoctl keine Anzeigewerte. Ausweg: Die Rolle Aktor in der "
+                     "anderen Zone entfernt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
                      "Melden des Geräts hinaus.")
 NOT_SENT_ACTUATOR_IN_BAD = ("Nicht gesendet: eink-bad ist in Zone „Bad“ als Aktor eingetragen – auf einen Aktor "
-                            "schreibt thermoctl keine Anzeigewerte. Ausweg: In der Gerätekarte die Linie "
-                            "„Bad: Heizbefehl → eink-bad“ trennen; danach geht der Wert beim nächsten Melden des "
+                            "schreibt thermoctl keine Anzeigewerte. Ausweg: Unter „Geräte & Zuordnung“ bei "
+                            "„eink-bad“ die Rolle Aktor in Zone „Bad“ entfernen; danach geht der Wert beim nächsten Melden des "
                             "Geräts hinaus.")
 NOT_SENT_NO_CONTROLLER = ("Nicht gesendet: Das Gerät ist kein Bediengerät mehr – thermoctl schreibt nur "
                           "Bediengeräten Anzeigewerte.")
@@ -1773,13 +1773,13 @@ def test_not_sent_names_several_zones_and_hidden_ones_without_their_name() -> No
 
     assert not_sent_actuator_text("E-Ink", ["Bad", "Keller"], 1) == (
         "Nicht gesendet: E-Ink ist in den Zonen „Bad“ und „Keller“ und in einer anderen Zone als Aktor "
-        "eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte. Ausweg: In der Gerätekarte die "
-        "Linien „Bad: Heizbefehl → E-Ink“ und „Keller: Heizbefehl → E-Ink“ trennen; die Linie „Heizbefehl → "
-        "E-Ink“ in der anderen Zone trennt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
+        "eingetragen – auf einen Aktor schreibt thermoctl keine Anzeigewerte. Ausweg: Unter „Geräte & Zuordnung“ "
+        "bei „E-Ink“ die Rolle Aktor in den Zonen „Bad“ und „Keller“ entfernen; die Rolle Aktor "
+        "in der anderen Zone entfernt, wer dort Geräte verwalten darf; danach geht der Wert beim nächsten "
         "Melden des Geräts hinaus."
     )
     assert "in anderen Zonen als Aktor" in not_sent_actuator_text("E-Ink", [], 2)
-    assert "in den anderen Zonen trennt" in not_sent_actuator_text("E-Ink", [], 2)
+    assert "in den anderen Zonen entfernt" in not_sent_actuator_text("E-Ink", [], 2)
 
 
 def test_range_text_reads_like_a_person_writes_it() -> None:
@@ -1893,3 +1893,78 @@ def test_every_field_of_the_display_device_has_its_everyday_name(name: str, labe
     from thermoctl.web.shared.controllers import field_label
 
     assert field_label(name) == label
+
+
+# ---- Card 404D31D2: the map only shows, so "Bediengeräte" must reach every display -----------
+
+
+def _controllers(client: object) -> dict[str, object]:
+    response = _call(client, "GET", "/ui-api/controllers")  # type: ignore[arg-type]
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def _feed(client: object, display: Device, source: Device) -> object:
+    return _call(client, "POST", "/ui-api/controllers/channel", {  # type: ignore[arg-type]
+        "device_id": display.id, "property_name": "remote_temperature", "direction": "write",
+        "kind": "sensor_temperature", "source_device_id": source.id,
+    })
+
+
+@pytest.mark.parametrize("in_a_room", [False, True])
+def test_the_controllers_page_feeds_a_display_without_the_controller_role(
+    angemeldeter_client: object, world: World, session: Session, in_a_room: bool
+) -> None:
+    """A display in no room, or one that only measures its room, takes a free sensor."""
+    eink = _snzb(session, "Sonoff Display")
+    if in_a_room:
+        zone_mit_fuehler(session, world.b, eink)
+    sensor = _free_sensor(session)
+
+    listed = _controllers(angemeldeter_client)
+    assert eink.id in [c["id"] for c in listed["controllers"]]  # type: ignore[attr-defined]
+    assert sensor.id in [s["id"] for s in listed["source_devices"]]  # type: ignore[attr-defined]
+    response = _feed(angemeldeter_client, eink, sensor)
+
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert _channels(session, eink) == [
+        ("remote_temperature", "write", "sensor_temperature", None, sensor.id)
+    ]
+    assert response.json()["orphaned"] == []  # type: ignore[attr-defined]
+
+
+def test_a_room_manager_gets_no_display_or_sensor_outside_their_rooms(
+    client_als: Als, world: World, session: Session
+) -> None:
+    eink = _snzb(session, "Sonoff Display")
+    sensor = _free_sensor(session)
+    client = _manage(client_als, world.a)
+
+    listed = _controllers(client)
+    assert eink.id not in [c["id"] for c in listed["controllers"]]  # type: ignore[attr-defined]
+    assert sensor.id not in [s["id"] for s in listed["source_devices"]]  # type: ignore[attr-defined]
+    assert _feed(client, eink, sensor).status_code == 404  # type: ignore[attr-defined]
+    assert _channels(session, eink) == []
+
+
+def test_a_room_manager_cannot_overwrite_a_channel_they_could_not_remove(
+    angemeldeter_client: object, client_als: Als, world: World, session: Session
+) -> None:
+    """A display measuring room A that already shows room B stays as it is for a manager of A."""
+    eink = _snzb(session, "Sonoff Display")
+    zone_mit_fuehler(session, world.a, eink)
+    saved = _call(angemeldeter_client, "POST", "/ui-api/controllers/channel", {  # type: ignore[arg-type]
+        "device_id": eink.id, "property_name": "remote_temperature", "direction": "write",
+        "kind": "zone_temperature", "zone_id": world.b.id,
+    })
+    assert saved.status_code == 200, saved.text
+    before = _channels(session, eink)
+
+    response = _call(_manage(client_als, world.a), "POST", "/ui-api/controllers/channel", {
+        "device_id": eink.id, "property_name": "remote_temperature", "direction": "write",
+        "kind": "zone_temperature", "zone_id": world.a.id,
+    })
+
+    assert response.status_code == 403, response.text
+    session.expire_all()
+    assert _channels(session, eink) == before

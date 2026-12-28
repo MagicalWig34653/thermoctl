@@ -131,7 +131,7 @@ def entered_notice_text(view: ZoneEmergencyView) -> str:
             off_m = round((actuator.off_seconds or 0) / 60)
             lines.append(
                 f"- {actuator.device_name}: taktet {on_m}/{off_m} min "
-                f"({'Kennlinie' if actuator.cycle_source == 'kennlinie' else 'Festtakt'})."
+                f"({'Kennlinie' if actuator.cycle_source == 'kennlinie' else 'fester Rhythmus'})."
             )
     if not view.actuators:
         lines.append("- noch kein Aktor zugeordnet.")

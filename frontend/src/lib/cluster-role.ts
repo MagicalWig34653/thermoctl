@@ -31,7 +31,7 @@ export function roleLabel(a: RoleInfo): { value: string; tone: 'ok' | 'warn' | '
   if (role === 'determining') {
     const until = untilText(a.determining_until);
     const value = until ? `Wird ermittelt (bis ca. ${until})` : 'Wird ermittelt';
-    return { value, tone: 'neutral', short: 'Primärrolle wird ermittelt' };
+    return { value, tone: 'neutral', short: 'Führende Anlage wird ermittelt' };
   }
   return { value: 'Standby – schaltet nicht', tone: 'warn', short: 'Standby' };
 }

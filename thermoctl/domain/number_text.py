@@ -47,3 +47,13 @@ def range_text(minimum: Decimal | None, maximum: Decimal | None, unit: str | Non
     if maximum is not None:
         return f"bis {plain_number_text(maximum)}{suffix}"
     return None
+
+
+def duration_text(seconds: int) -> str:
+    """A duration in the largest unit it divides into, as the settings show it."""
+    for factor, one, many in ((86400, "Tag", "Tage"), (3600, "Stunde", "Stunden"),
+                              (60, "Minute", "Minuten"), (1, "Sekunde", "Sekunden")):
+        if seconds and seconds % factor == 0:
+            count = seconds // factor
+            return f"{count} {one if count == 1 else many}"
+    return f"{seconds} Sekunden"

@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { hold } from '$lib/unsaved';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
+  import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import ErrorState from '$lib/components/states/ErrorState.svelte';
@@ -30,7 +32,7 @@
   import ConfirmDialog from '$lib/components/access/ConfirmDialog.svelte';
   import { formatInstant } from '$lib/rooms/logic';
 
-  const { api } = useApp();
+  const { api, prefix } = useApp();
   const client = createDevicesClient(api);
 
   let data = $state<Controllers | null>(null);
@@ -67,7 +69,10 @@
       generation += 1;
       const next = await action();
       // Ohne `await` dazwischen: Die Seite zeichnet nie ein Feld ohne Entwurf.
-      if (forget) delete drafts[forget];
+      if (forget) {
+        delete drafts[forget];
+        delete buttons[forget];
+      }
       seed(next);
       data = next;
       notice = { tone: 'success', text: ok, where };
@@ -108,6 +113,27 @@
   }
   const draftOf = (d: Controller, prop: string, dir: string): ChannelDraft => drafts[key(d, prop, dir)];
   const kindLabel = (code: string) => data?.kinds.find((k) => k.code === code)?.label ?? code;
+  // B3: a choice that differs from what is stored holds the page.
+  const channelsDirty = $derived(
+    !!data?.controllers.some((d) =>
+      d.manageable && d.properties.some((p) =>
+        (['read', 'write'] as const).some((dir) => {
+          const v = drafts[key(d, p.name, dir)];
+          return v !== undefined && draftChanged(v, channelOf(d, p.name, dir), dir);
+        }),
+      ),
+    ),
+  );
+  // B3: the same for a key assignment that is typed but not yet applied.
+  const buttonsDirty = $derived(
+    !!data?.controllers.some((d) =>
+      d.manageable && d.bindings.some((b) => {
+        const v = buttons[bkey(d, b.action)];
+        return v !== undefined && (v.command !== (b.command_code ?? '') || v.step !== (b.step_text ?? ''));
+      }),
+    ),
+  );
+  $effect(() => (channelsDirty || buttonsDirty ? hold() : undefined));
   const manageableZones = $derived(data?.zones.filter((z) => z.manageable) ?? []);
 
   function saveChannel(d: Controller, prop: string, dir: 'read' | 'write', fixed: FixedInput = 'both') {
@@ -124,7 +150,7 @@
   // Entfernen fragt nach wie die übrigen Löschaktionen der App.
   let removal = $state<{ where: string; id: number; title: string; text: string } | null>(null);
   let removalOpen = $state(false);
-  function askRemoval(where: string, id: number, device: string, kind: string, dir: string) {
+  function askRemoval(where: string, id: number, device: string, kind: string, dir: string, blocked = true) {
     removal = {
       where,
       id,
@@ -132,7 +158,7 @@
       text:
         dir === 'read'
           ? `thermoctl übernimmt „${kindLabel(kind)}“ dann nicht mehr von diesem Gerät, auch wenn es den Wert wieder meldet. Das lässt sich nicht rückgängig machen.`
-          : `Die gespeicherte Belegung „${kindLabel(kind)}“ wird gelöscht. Das lässt sich nicht rückgängig machen; eine gesperrte Belegung kannst du nicht neu anlegen.`,
+          : `Die gespeicherte Belegung „${kindLabel(kind)}“ wird gelöscht. Das lässt sich nicht rückgängig machen${blocked ? '; eine gesperrte Belegung kannst du nicht neu anlegen' : ''}.`,
     };
     removalOpen = true;
   }
@@ -145,7 +171,7 @@
   const buttonDraft = (d: Controller, action: string) => buttons[bkey(d, action)];
   function saveButton(d: Controller, action: string) {
     const v = buttonDraft(d, action);
-    return run(bkey(d, action), () => client.button({ device_id: d.id, action_code: action, command: v.command || null, step_k: v.step.trim() || null }), 'Tastenbelegung übernommen.');
+    return run(bkey(d, action), () => client.button({ device_id: d.id, action_code: action, command: v.command || null, step_k: v.step.trim() || null }), 'Tastenbelegung übernommen.', bkey(d, action));
   }
   const KELVIN = '1\u00a0K = 1\u00a0°C Unterschied';
   const input = 'h-11 min-w-0 rounded-lg border bg-background px-3';
@@ -154,17 +180,18 @@
 <header class="mb-6">
   <h1>Bediengeräte</h1>
   <p class="text-muted-foreground">Je Merkmal: was vom Gerät ankommt und was thermoctl dorthin sendet, dazu die Belegung der Tasten.</p>
+  <p class="text-muted-foreground">Soll ein Gerät etwas anzeigen, gib ihm unter <a class="underline" href={appHref(prefix, '/geraete/liste')}>Geräte & Zuordnung</a> die Rolle Bediengerät.</p>
 </header>
 
 {#snippet warning(d: Controller, prop: string, dir: 'read' | 'write')}
   {@const c = channelOf(d, prop, dir)}
-  {#if c?.note}
-    {@const rest = noteBeyondStatus(c)}
+  {#if c?.note || c?.removable}
+    {@const rest = c.note ? noteBeyondStatus(c) : null}
     <div class="grid justify-items-start gap-2" data-testid="channel-note">
       <!-- Den Grund nennt schon die Standzeile darüber: hier nur, was darüber hinausgeht. -->
       {#if rest}<Notice tone="warn">Gespeichert: {kindLabel(c.kind)}. {rest}</Notice>{/if}
       {#if c.removable}
-        <Button variant="outline" disabled={busy} onclick={() => askRemoval(key(d, prop, dir), c.id, d.name, c.kind, dir)}>Kanal entfernen</Button>
+        <Button variant="outline" disabled={busy} onclick={() => askRemoval(key(d, prop, dir), c.id, d.name, c.kind, dir, !!c.note)}>Kanal entfernen</Button>
       {/if}
     </div>
   {/if}

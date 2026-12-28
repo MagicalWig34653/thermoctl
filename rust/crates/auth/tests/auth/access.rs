@@ -714,6 +714,11 @@ async fn every_guard_answers_as_in_python() {
             ("admin", Op::SetActive(Named("new"), false), "200"),
             ("admin", Op::SetActive(Named("new"), true), "200"),
             (
+                "userman",
+                Op::SetActive(Named("admin"), false),
+                "beyond_own_rights",
+            ),
+            (
                 "groupman",
                 Op::CreateGroup(" ", None, "admin"),
                 "invalid_name",
@@ -840,7 +845,7 @@ async fn every_guard_answers_as_in_python() {
             (
                 "tenant",
                 Op::IssueToken("t", Some(vec!["zone.read:1@a"]), None, None),
-                "500",
+                "permission_not_held",
             ),
             (
                 "tenant",
@@ -956,6 +961,10 @@ async fn every_guard_answers_as_in_python() {
             // An inactive account still counts as a holder.
             ("admin", Op::SetGroup(Named("userman"), None), "200"),
             ("admin", Op::SetGroup(Named("deputy"), None), "sole_holder"),
+            // Sessions and passkeys end with the lock and stay ended after it. Last, because
+            // the steps above need the account.
+            ("admin", Op::SetActive(Named("tenant"), false), "200"),
+            ("admin", Op::SetActive(Named("tenant"), true), "200"),
         ];
         for (person, op, expected) in script {
             assert_eq!(

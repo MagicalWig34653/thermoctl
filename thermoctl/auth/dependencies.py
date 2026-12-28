@@ -18,6 +18,12 @@ from thermoctl.domain.principal import Principal
 _NICHT_ANGEMELDET = "Nicht angemeldet"
 
 
+CONCURRENT_CHANGE = (
+    "Gleichzeitig wurde etwas geändert. Es wurde nichts gespeichert -- "
+    "bitte neu laden und erneut versuchen."
+)
+
+
 class NotLoggedIn(HTTPException):
     """401 for a protected page without a valid session.
 
@@ -52,8 +58,7 @@ def get_session(request: Request) -> Iterator[Session]:
             if is_collision(exc):
                 raise HTTPException(
                     status.HTTP_409_CONFLICT,
-                    "Gleichzeitig wurde etwas geändert. Es wurde nichts gespeichert -- "
-                    "bitte neu laden und erneut versuchen.",
+                    CONCURRENT_CHANGE,
                 ) from exc
             raise
     except Exception:

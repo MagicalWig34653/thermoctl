@@ -362,6 +362,57 @@ def test_set_active_blocks_and_unblocks_and_logs(client_als: Als, session: Sessi
     assert _actions(session) == ["user.deactivated", "user.activated"]
 
 
+def test_unlocking_an_account_does_not_bring_back_its_sessions_and_passkeys(client_als: Als, session: Session) -> None:
+    client = client_als(ADMIN)
+    other = create_user(session, "anna")
+    _row, old_cookie = create_session(session, other, 3600)
+    create_passkey(session, other)
+    bystander = create_user(session, "berta")
+    _row, foreign_cookie = create_session(session, bystander, 3600)
+    create_passkey(session, bystander, "kennung-berta")
+    admin_cookie = client.cookies.get(COOKIE_NAME)
+    assert admin_cookie is not None
+    client.cookies.set(COOKIE_NAME, old_cookie)
+    assert client.get("/ui-api/bootstrap").status_code == 200
+    client.cookies.set(COOKIE_NAME, admin_cookie)
+
+    url = f"/ui-api/access/users/{other.id}/active"
+    assert _call(client, "PUT", url, {"active": False}).status_code == 200
+    assert _call(client, "PUT", url, {"active": True}).status_code == 200
+
+    client.cookies.set(COOKIE_NAME, old_cookie)
+    assert client.get("/ui-api/bootstrap").status_code == 401
+    # Nur dieses Konto: das andere behält Sitzung und Passkey.
+    client.cookies.set(COOKIE_NAME, foreign_cookie)
+    assert client.get("/ui-api/bootstrap").status_code == 200
+    assert session.scalars(select(UserPasskey.user_id)).all() == [bystander.id]
+    detail = session.scalar(select(AuditEvent.detail).where(AuditEvent.action == "user.deactivated"))
+    assert detail == "Token widerrufen: 0, Sitzungen beendet: 1, Passkeys entfernt: 1"
+
+
+def test_locking_and_unlocking_stay_within_the_own_rights(client_als: Als, session: Session) -> None:
+    """Wie Passwort und Gruppe: `user.manage` allein reicht nicht für ein stärkeres Konto."""
+    user_with_permissions(session, "zweite-verwaltung", ADMIN)  # niemand ist Alleinverwalter
+    stronger = user_with_permissions(session, "staerker", [("zone.read", None), ("token.manage", None)])
+    weaker = user_with_permissions(session, "schwaecher", [("zone.read", None)])
+    client = client_als([("user.manage", None), ("zone.read", None)])
+    url = f"/ui-api/access/users/{stronger.id}/active"
+
+    _err(_call(client, "PUT", url, {"active": False}), 403, "beyond_own_rights")
+    session.refresh(stronger)
+    assert stronger.is_active is True
+    stronger.is_active = False
+    session.commit()
+    _err(_call(client, "PUT", url, {"active": True}), 403, "beyond_own_rights")
+    session.refresh(stronger)
+    assert stronger.is_active is False
+    assert _actions(session) == []
+
+    allowed = f"/ui-api/access/users/{weaker.id}/active"
+    assert _call(client, "PUT", allowed, {"active": False}).status_code == 200
+    assert _call(client, "PUT", allowed, {"active": True}).status_code == 200
+
+
 def test_last_administrator_cannot_be_locked_out_by_any_path(client_als: Als, session: Session) -> None:
     client = client_als(ADMIN)
     me_id = _me(client)
@@ -1424,9 +1475,25 @@ def test_deactivating_a_stronger_account_does_not_unlock_its_password(client_als
     strong = _named_group(session, "stark", ["zone.read", "setting.manage"])
     target = create_user(session, "stark-konto")
     session.add(UserAccessGroup(user_id=target.id, access_group_id=strong.id))
+    target.is_active = False
     session.flush()
-    assert _call(client, "PUT", f"/ui-api/access/users/{target.id}/active", {"active": False}).status_code == 200
     _err(_call(client, "PUT", f"/ui-api/access/users/{target.id}/password", {"password": LONG_PASSWORD}), 403, "beyond_own_rights")
+
+
+@pytest.mark.parametrize("active", [False, True])
+def test_switching_an_account_on_or_off_stays_within_the_own_rights(
+    client_als: Als, session: Session, active: bool
+) -> None:
+    client = client_als([("user.manage", None), ("zone.read", None)])
+    user_with_permissions(session, "zweiter-verwalter", [("user.manage", None)])
+    strong = _named_group(session, "stark", ["zone.read", "setting.manage"])
+    target = create_user(session, "stark-konto")
+    target.is_active = not active
+    session.add(UserAccessGroup(user_id=target.id, access_group_id=strong.id))
+    session.flush()
+    _err(_call(client, "PUT", f"/ui-api/access/users/{target.id}/active", {"active": active}), 403, "beyond_own_rights")
+    session.refresh(target)
+    assert target.is_active is not active
 
 
 def test_sole_holder_exception_cannot_be_created_by_deactivating_the_other(client_als: Als, session: Session) -> None:

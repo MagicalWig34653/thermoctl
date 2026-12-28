@@ -2,6 +2,127 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-28 · Die neuen Wörter gelten auch nach außen (Karte 404D31D2, Abnahme)
+
+Entscheidung: „eingeschaltet“, „nur zur Probe“ und „fester Rhythmus“ ersetzen die alten Wörter auch in den Namen für
+Home Assistant und Apple Home, in MCP-Beschreibungen und in gespeicherten Bezeichnungen (Migration `a41d9c02e7b5`,
+nur Daten). Kennungen (`unique_id`, Topics, Rechtecodes) bleiben. Grund: Die Abnahme beanstandet zwei Namen für
+dasselbe; ein Rest in Home Assistant wäre genau das. Ein Home-Assistant-Nutzer sieht den neuen Anzeigenamen.
+
+## 2026-12-27 · Protokollwerte werden erst in der Oberfläche übersetzt (Karte AC558432)
+
+Entscheidung: Änderungsart, Quelle, Feldnamen, Zeitpunkte und das Dezimalkomma setzt die Ereignisseite
+(`lib/history/reports.ts`). Gespeicherte Texte, REST und MCP bleiben unverändert. Grund: So stimmen auch alte
+Einträge, ohne Migration, und der Rust-Port muss nicht mitziehen.
+
+## 2026-12-27 · Ein Weg je Aufgabe: Gerätekarte nur zum Ansehen (Karte 404D31D2)
+
+Entscheidung (Lino: „Alle vier wie vorgeschlagen bauen“): Gerätekarte, ihre Liste und das Anlagenbild zeigen nur.
+Zugeordnet wird unter „Geräte & Zuordnung“, die Quelle eines Displays unter „Bediengeräte“. Damit keine Funktion
+verloren geht, stehen dort auch Displays ohne Bediengeräte-Rolle und ohne Raum sowie freie Fühler als Quelle
+(Rechte wie bisher: ohne Raum nur anlagenweit). Ersetzt für die Oberfläche die „eine Linie ziehen“-Wege aus den
+Hotfixes 2 und 3; deren Regeln gelten unverändert. „Trockenlauf“ heißt in der Oberfläche „Nur zur Probe“, das
+Kürzel eines Modus vergibt der Server.
+
+## 2026-12-27 · HIG-Vorschläge: Wörter, Einheiten, ein Weg (Karte 404D31D2)
+
+Entscheidung (Lino: „Alle vier wie vorgeschlagen bauen“): (1) „Verbindungen“ und „Verbund“ zeigen Alltagswörter; die
+Variablennamen fallen weg, Homebridge und die Instanzkennung sind eingeklappt. Beim Anlegen eines Raums leitet der
+Server den technischen Namen aus dem Anzeigenamen ab (`technical_name_for`); Bearbeiten und REST bleiben. (2) Dauern
+haben eine wählbare Einheit (gespeichert wird weiter in Sekunden), der 1/0-Wert ist ein Schalter, die Zeitzone eine
+Liste, der Standort lässt sich vom Gerät übernehmen. (3) „<Tag>: zwei Zeiten“ und die zweite Matter-Karte sind
+entfernt.
+
+## 2026-12-26 · Voller Lauf: parallel statt aufgeteilt, keine Emulation, kein doppelter Abbildbau (Karte DCDF05FC)
+
+(1) pytest läuft in einem Job je Datenbank mit `-n auto`, nicht in mehreren Jobs. Grund: Aufteilen auf Jobs verkürzt
+nur die Wartezeit, nicht die Rechenzeit. Jeder Prozess hat eine eigene Datenbank; die Dateien mit echten Migrationen
+teilen sich einen Prozess, weil die MariaDB-Migrationssperre serverweit ist (`tests/conftest.py`).
+(2) Die Endpunktabdeckung braucht alle Aufrufe des Laufs: Die Prozesse schreiben sie nach
+`THERMOCTL_ENDPOINT_RECORD`, der Test läuft danach einmal. Kein Test entfällt.
+Im selben zweiten Schritt laufen die Gateway-Gesundheitstests (`tests/test_gateway_health.py`) und die
+Anmelde-Pool-Tests (`tests/test_login_pool.py`) einzeln, weil ihre Zeitmessungen unter Parallel-Last kippen; die 100-%-Schwelle gilt für beide Schritte zusammen.
+(3) arm64 baut auf `ubuntu-24.04-arm` statt unter QEMU. Beim Push auf `main` und bei Tags entfällt `docker-build`:
+`docker.yml` baut, prüft und veröffentlicht je Architektur nach Digest und setzt die Tags erst, wenn beide grün sind.
+(4) MariaDB in `pruefen` liegt auf tmpfs; die Testdaten braucht nach dem Lauf niemand.
+(5) Rust: `rust/target`, die Cargo-Registry und `cargo-audit` liegen im Actions-Cache.
+
+## 2026-12-26 · Drei Teststufen und Nachtlauf (Karte DCDF05FC)
+
+(1) `tools/test_level.py` wählt aus den geänderten Dateien `docs`, `small` oder `full`; der Job
+`test-scope (<Stufe>)` ist das eine Ergebnis. Grund: Vorgabe Lino (25.12.), Vorlage db-manager PR #23.
+(2) `small` ist eine Positivliste: Aussehen, Hilfetexte, Verlaufsanzeige und Leerzustände der Oberfläche,
+Glossar, Verlaufsbericht, Anlagen- und Datenflussbild, Projektseite, einzelne Browsertests. Alles andere ist
+`full`, auch jede neue Datei. Grund: Heizungssteuerung ist immer voll; im Zweifel zu viel statt zu wenig prüfen.
+(3) `docker.yml` und `rust.yml` werden von `ci.yml` aufgerufen. Ein Abbild entsteht erst nach grünen Tests,
+`latest` nur aus einem `v*`-Tag und der ist immer `full`. „Add-on mitziehen“ hängt deshalb am Lauf `CI`.
+(4) `nightly.yml` ist der einzige Zeitplan (ersetzt „keine Zeitpläne“ aus Karte 94D12E76): 01:23 UTC, startet
+`full` nur, wenn der Stand von `main` noch keinen grünen vollen Lauf hat.
+
+## 2026-12-25 · Neuer Raum kommt auch auf gespeicherte Übersichten (Karte 28CE5F73)
+
+Entscheidung: `domain.zones.create_zone` trägt in jede gespeicherte Anordnung eine Raumkachel ein
+(`domain/dashboard_rooms.py`), also bei jedem Anlegeweg (Oberfläche, REST). Ohne Migration.
+
+- **Raum-Abschnitt** ist ein Abschnitt mit mindestens einer Kachel der Art „Raum“ oder ein leerer Abschnitt mit dem
+  Titel „Deine Räume“ (gespeichert, bevor es Räume gab). Gewählt wird der mit den meisten Raumkacheln, bei Gleichstand
+  der obere; volle Abschnitte werden übersprungen. Je Anordnung genau eine Kachel, am Ende des Abschnitts.
+- **Entfernte Räume bleiben weg,** weil nur der neue Raum dazukommt.
+- **Rechte:** Die Kachel wird für jedes Konto gespeichert und erst beim Lesen gefiltert. Grund: Rechte auf einen Raum
+  lassen sich erst nach dem Anlegen vergeben. Speichert ein Konto vorher selbst, fällt die unsichtbare Kachel weg.
+- **Version** zählt mit, damit ein offener Editor den neuen Raum nicht unbemerkt überschreibt (409 wie bisher).
+- **Gleichzeitiges Schreiben** (MariaDB): Anlegen bzw. Speichern antwortet mit 409 „bitte erneut versuchen“, nichts
+  wird halb angelegt. Kein automatischer zweiter Versuch, weil er die Transaktion des Aufrufers verwerfen würde.
+- **Vorlagen** bleiben unverändert: Sie sind vom Admin zusammengestellt, keine Übersicht eines Kontos.
+
+Ersetzt den „Offen“-Satz im Eintrag vom 18.12. (Karte BED736B4).
+
+## 2026-12-25 · HIG-Bilder heißen `review-pictures-hig`; Pflege-Bericht nicht im Repo (f-103e3f54)
+
+(1) Das CI-Artefakt `hig-shots` heißt jetzt `review-pictures-hig`, bleibt 3 Tage und lässt den Lauf nicht rot werden,
+wenn das Hochladen scheitert. Grund: Actions-Speicher ist knapp (`regelwerk_pruefen.py --artefakte`); Abnahme-Bilder
+dürfen auch bei grünem Lauf entstehen. (2) Berichte der Pflege-Runden gehen an die Karte, nicht mehr nach `docs/`.
+Grund: Vorgabe Lino (20.12.).
+
+## 2026-12-25 · HIG-Nachbesserung: Rückfrage in allen Formularen, Browsertests zuerst (Karte 404D31D2)
+
+Entscheidung: (1) Auch Formulare ohne „Speichern“-Zeile (Bediengeräte, Modi, Urlaub, Abwesenheit, neue Zeit, zwei
+Zeiten, Passwort, Meross, Meldungs-Adresse, Übersicht anpassen) fragen beim Verlassen. (2) In der CI laufen die
+Browsertests vor der langen Suite und legen Bilder als Artefakt `hig-shots` ab. Grund: Abnahme f-df680c94, Befund 4
+und 5; ein roter Browsertest kommt so nach Minuten statt nach einer halben Stunde.
+
+## 2026-12-24 · Konto sperren, Gerätezuordnung, Ende einer Übersteuerung (Karte AC558432)
+
+- **Sperren beendet auch Sitzungen und entfernt Passkeys**, dauerhaft wie die Token (Eintrag vom 5.12.). Grund: Nach
+  dem Entsperren soll nur das Passwort gelten. Beim Entsperren wird beides noch einmal geräumt, weil vor dieser
+  Fassung gesperrte Konten es noch haben; Token rührt das Entsperren weiter nicht an.
+- **Sperren und Entsperren** gehen nur innerhalb der eigenen Rechte, wie Passwort und Gruppe.
+- **Ein nicht sichtbares Gerät gilt überall als unbekannt** (`hidden_device_ids` in `domain/authz.py`, eine Regel für
+  Oberfläche und REST). Geräte ohne Raum bleiben zuordenbar; `require_readable_device` wäre dafür zu streng.
+- **REST:** Fühler einer Zone zu ändern, auch beim Anlegen, verlangt zusätzlich `device.manage`. Dieselbe Liste
+  zurückzuschicken nicht, damit Name oder Reihenfolge mit `zone.manage` allein änderbar bleiben. Ein nicht sichtbarer
+  Fühler wird dort wie ein unbekannter mit 422 abgelehnt (nicht 404: das meldet hier die fehlende Zone).
+- **Übersteuerung beenden** geht auf jedem Weg über `change_log.cancel_override`. Am Wandtablett steht im Protokoll das
+  Token, keine Person; über MQTT nur die Quelle `system`.
+- **Zusammengeführt mit der Pflege (Karte E94D908D):** Dort beendet das Sperren nur die Sitzungen; diese Fassung
+  umfasst das und gilt (Vorgabe der Karte AC558432).
+
+## 2026-12-24 · HIG-Behebung: 200 % Schrift, ungespeicherte Eingaben, Dialoge deckend (Karte 404D31D2)
+
+Entscheidung: (1) Schriftgrößen in `rem`; bei 200 % Wurzelschrift darf nichts überlappen oder seitlich
+überstehen (`browser_tests/test_hig_high.py`, läuft in CI). (2) Formulare mit „Speichern“-Zeile, Gruppenrechte und
+Raum-Modi fragen beim Verlassen mit `window.confirm` (`lib/unsaved.ts`). (3) Dialoge sind deckend: Der alte
+Hintergrund verwies auf eine nicht definierte Variable und war dadurch durchsichtig; „Glow“ Stufe 6 lässt
+Dialoge jetzt ebenfalls deckend. Sichtbare Änderungen aus B2, B4, B5, B6 werden erst nach Linos Ja gebaut.
+Grund: HIG-Prüfung 17020DE0; bei normaler Schriftgröße sieht alles aus wie vorher (Ausnahme: Reiter unter
+„Personen & Rechte“ ragen nicht mehr aus der Leiste).
+
+## 2026-12-25 · Freigabe 0.39.0 ohne Markierungsmigration
+
+0.39.0 kommt vom heutigen `main`, nachdem 0.38.1 zurückgeführt ist. Grund: Mit der Wasserzähler-Migration
+`b7e2c4a91f63` hat die Freigabe schon einen eigenen Alembic-head; eine leere Markierung wäre überflüssig. Die offenen
+PRs #179 und #180 sind nicht Teil der Freigabe.
+
 ## 2026-12-25 · Gateway-Abbild: keine sicheren Cookies, weil thermoctl nur an Loopback hängt (Karte 2E6BF633)
 
 Im Gateway-Abbild (thermoctl-fleet, `image/common/agent-compose.yml`) veröffentlicht Docker den Port nur an
@@ -23,6 +144,13 @@ ist nicht entschieden, weil es das Heizverhalten ändert.
 - Unverändert bleiben die Ausgaben der Projektseite (`site/glossar.html`, `glossar.js`, `stil.css`), weil es
   veröffentlichte Adressen sind.
 - `tests/test_english_file_names.py` hält das fest (Wortliste; bei neuen deutschen Wörtern ergänzen).
+
+## 2026-12-24 · Pflege: erst Python, dann Rust (Karte E94D908D)
+
+- **Reihenfolge (Lino):** Python ist im Betrieb und wird zuerst geändert, Rust zieht nach.
+- **Messwerte haben einen möglichen Bereich** (`plausible_number`), Temperatur −60 bis 125 °C. Grund: So weit reichen
+  übliche Fühler; alles andere zählt als „kein Wert“.
+- **Schaltbefehle über MQTT mit QoS 1 und 5 s Frist.** Grund: „gesendet“ soll „beim Broker angekommen“ heißen.
 
 ## 2026-12-24 · Wasserzähler: Was beim Empfang über MQTT gilt (Karte A47DD70E)
 
@@ -165,7 +293,6 @@ Grund: Die alte Zahl stand groß da, als wäre sie aktuell.
 Entscheidung: Unter 768 px zeigt die Anpassen-Leiste die Abschnitte als Liste mit Auf/Ab; die Pfeile an den
 Überschriften entfallen dort (Ziehen am Griff bleibt). Darüber unverändert. Gleicher Entwurf, gleiches Speichern,
 kein neuer Endpunkt. Die Standard-Reihenfolge bleibt, wie sie ist: Lino hat „anpassbar“ gewählt, nicht „Räume zuerst“.
-Offen: Jede gespeicherte Anordnung nimmt neue Räume nicht mehr von selbst auf, auch eine nur umsortierte.
 Grund: Das Umsortieren gab es schon, „Deine Räume“ lag am Telefon aber rund 3 000 px tief und „Speichern“ oben.
 Nach der Abnahme: Die Anordnung gilt weiter je Benutzer, nicht je Gerät; die Liste sagt das. Rückfragen und
 Meldungen der Leiste stehen direkt unter den Knöpfen und werden ins Bild gescrollt.
@@ -1077,14 +1204,12 @@ für die PI-Prüfung stehen je einmal in der Domäne (`WIRED_INTEGRATIONS`, `EME
 Grund: Die Kopien waren nur wegen der Importrichtung entstanden; ändert sich eine, entscheiden Oberfläche
 und Regelzyklus verschieden (neue Integration oder Notbetriebsstufe fehlt in der Stellprobe).
 
-
 ## 2026-12-11 · Kiosk: Offline-Streifen auch im Raumdialog (Karte 8FEF88D9)
 
 Entscheidung: Ein Snippet `offlineStrip` in `KioskApp.svelte` zeigt den Streifen in der Übersicht und im
 Raumdialog (nie beide zugleich); die Uhrzeit läuft über `formatInstant`, das den Tag nennt, wenn der Ausfall
 vor heute begann. Keine zweite Textquelle.
 Grund: Der Dialog deckt die Übersicht zu; ausgegraute Knöpfe ohne Begründung ließen Bediener raten.
-
 
 ## 2026-12-12 · Gerätekarte auf dem Handy: Spalten nicht umbrechen, Mindestmaßstab 45 % (Karte 174EAAEE)
 
@@ -1148,3 +1273,8 @@ im Konzept zuvor beschriebenen eigenen Funkempfang im Gateway. Lesart des Koordi
 [Konzept](konzept-wasserzaehler.md) gilt samt Empfehlungen, ohne weitere Konzeptrunde; die Vorschläge zu Ort, Rechten,
 Aufbewahrung und Zeitpunkt aus dem Eintrag vom 23.12. sind damit angenommen.
 Grund: Das Gateway soll ohne MQTT auskommen können, für jetzt reicht der vorhandene Weg.
+
+## 2026-12-26 · Ausgehende Aufrufe ohne Weiterleitung nur über `integrations.http.open_url` (Karte 0FDDBFA8)
+
+Entscheidung: Auch der Meldungsversand geht über `http.open_url`; kein Modul baut dafür einen eigenen Opener.
+Grund: Eine Stelle für die Regel „keine Weiterleitung, `Authorization` bleibt beim Ziel“.

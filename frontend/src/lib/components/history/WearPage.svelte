@@ -74,11 +74,11 @@
   <p class="text-muted-foreground">Bestätigte Schaltwechsel je Gerät, hochgerechnet aufs Jahr.</p>
   <p class="max-w-3xl text-sm text-muted-foreground" data-testid="wear-definition">
     Ein Schaltspiel ist hier jeder erfolgreich befohlene Wechsel des Relais von Aus nach Ein oder von Ein nach Aus.
-    Wiederholungen desselben Zustands zählen nicht. Sollwerte an Thermostatventile, im Trockenlauf unterdrückte und gescheiterte Befehle zählen ebenfalls nicht.
+    Wiederholungen desselben Zustands zählen nicht. Sollwerte an Thermostatventile, im Probebetrieb unterdrückte und gescheiterte Befehle zählen ebenfalls nicht.
   </p>
 </header>
 
-<div class="mb-4 flex gap-1" role="group" aria-label="Zeitraum">
+<div class="mb-4 flex flex-wrap gap-1" role="group" aria-label="Zeitraum">
   {#each PERIODS as p (p.id)}
     <Button variant={period === p.id ? 'secondary' : 'outline'} size="sm" class="min-h-9" aria-pressed={period === p.id} onclick={() => (period = p.id)}>{p.label}</Button>
   {/each}

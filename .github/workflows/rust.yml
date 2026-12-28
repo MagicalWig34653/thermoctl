@@ -1,32 +1,15 @@
 name: Rust
+# Called by ci.yml for every full run (rust/**, contracts/** and the mirrored Python code are full).
 on:
-  push:
-    branches: [main]
-    # The thermoctl/ and tools/ paths: the Python code the Rust crates mirror.
-    paths:
-      - "rust/**"
-      - "contracts/**"
-      - "thermoctl/**"
-      - "migrations/**"
-      - "tools/contracts/**"
-      - ".github/workflows/rust.yml"
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - "rust/**"
-      - "contracts/**"
-      - "thermoctl/**"
-      - "migrations/**"
-      - "tools/contracts/**"
-      - ".github/workflows/rust.yml"
+  workflow_call:
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
+
+env:
+  # The cache holds the dependencies; incremental data would only bloat it.
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   # The gateway is arm64, so every change is built and tested there as well.
@@ -60,6 +43,14 @@ jobs:
           cache: pip
       - run: pip install -e ".[dev]"
         working-directory: .
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: cargo-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock', 'rust/rust-toolchain.toml') }}
+          restore-keys: cargo-test-${{ runner.os }}-${{ runner.arch }}-
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
@@ -68,6 +59,25 @@ jobs:
           # A test that would print SKIPPED fails instead.
           THERMOCTL_TEST_REQUIRE_DATABASES: "1"
           THERMOCTL_TEST_DATABASE_URL: mysql+pymysql://root:pruefen@127.0.0.1:3306/thermoctl_test
+
+  # Known advisories and the list of licences.
+  dependencies:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+        working-directory: rust
+      - run: python3 rust/licences.py --check
+      - id: audit
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-0.23.0-${{ runner.os }}-${{ runner.arch }}
+      - if: steps.audit.outputs.cache-hit != 'true'
+        run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --file rust/Cargo.lock
 
   # Amd64 only: the rules calculate the same on every machine.
   differential:
@@ -81,6 +91,14 @@ jobs:
           python-version: "3.14"
           cache: pip
       - run: pip install -e ".[dev]"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: cargo-differential-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock', 'rust/rust-toolchain.toml') }}
+          restore-keys: cargo-differential-${{ runner.os }}-${{ runner.arch }}-
       - name: Compare random situations with Python
         run: |
           for seed in 7 918273; do

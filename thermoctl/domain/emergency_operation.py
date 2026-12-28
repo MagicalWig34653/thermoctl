@@ -102,6 +102,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+from thermoctl.domain.number_text import duration_text
+
 STAGE_NORMAL = "normal"
 STAGE_ERSATZQUELLE = "ersatzquelle"
 STAGE_NOTBETRIEB = "notbetrieb"
@@ -227,7 +229,7 @@ def _name(reading: SourceReading, kind: str) -> str:
 def _progress_reason(count: int, samples: int, elapsed_s: int, seconds: int, name: str) -> str:
     return (
         f"Rückkehrprüfung gegen {name}: {count}/{samples} neue Messwerte, "
-        f"{elapsed_s}/{seconds} s durchgehend brauchbar."
+        f"{duration_text(elapsed_s)} von {duration_text(seconds)} durchgehend brauchbar."
     )
 
 
@@ -510,7 +512,7 @@ def _progress_or_finish(
             reason_code=REASON_RUECKKEHR_ABGESCHLOSSEN,
             reason=(
                 f"Rückkehrprüfung gegen {name} abgeschlossen ({count} Messwerte, "
-                f"{elapsed_s} s) — "
+                f"{duration_text(elapsed_s)}) — "
                 + (
                     "Normalbetrieb wieder aufgenommen."
                     if complete_stage == STAGE_NORMAL

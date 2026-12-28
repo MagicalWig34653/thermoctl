@@ -162,8 +162,8 @@ Mit einem auf seine Räume beschränkten Konto:
   `force_dry_run`, `set_sensor_failure_defaults`, `set_sensor_failure_policy`.
 
 **Mieterwechsel:** das alte Konto unter „Personen & Rechte“ **sperren**. Das widerruft
-dauerhaft alle API-/MCP-Token und OAuth-Zugänge des Kontos samt offener Codes; erneutes
-Aktivieren belebt sie nicht. Kiosk-Zugänge (Wandtablett) bleiben und werden eigens
+dauerhaft alle API-/MCP-Token und OAuth-Zugänge des Kontos samt offener Codes, beendet seine
+Sitzungen und entfernt seine Passkeys; erneutes Aktivieren belebt nichts davon. Kiosk-Zugänge (Wandtablett) bleiben und werden eigens
 widerrufen. Ein Konto weiterzugeben (nur neues Passwort) widerruft **nichts**: je Mieter ein
 eigenes Konto.
 

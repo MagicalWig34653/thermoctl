@@ -34,6 +34,28 @@ FIELD_TO_CAPABILITY: Final[dict[str, str]] = {
 }
 
 
+# What a sensor can really report, by capability. Anything outside is a transmission or
+# sensor fault, not a measurement: as "no value" the sensor simply ages out, while a stored
+# one would distort the mean of the room.
+_PLAUSIBLE_RANGE: Final[dict[str, tuple[Decimal, Decimal]]] = {
+    "temperature": (Decimal(-60), Decimal(125)),
+    "battery": (Decimal(0), Decimal(100)),
+    "link_quality": (Decimal(0), Decimal(10_000)),
+}
+# Every other number only has to fit the columns it is stored in.
+_LARGEST_NUMBER: Final = Decimal(10) ** 8
+
+
+def plausible_number(capability: str | None, number: Decimal) -> bool:
+    """Whether `number` can be a real value of this capability (`None`: any other field)."""
+    if not number.is_finite():
+        return False
+    if capability in _PLAUSIBLE_RANGE:
+        low, high = _PLAUSIBLE_RANGE[capability]
+        return low <= number <= high
+    return abs(number) < _LARGEST_NUMBER
+
+
 @dataclass(frozen=True)
 class Reading:
     capability: str
@@ -109,5 +131,8 @@ def readings_from_payload(
         if value is None:
             continue
         number, text = value
+        if number is not None and not plausible_number(capability, number):
+            log.warning("Unplausibler Messwert verworfen", extra={"feld": field})
+            continue
         readings.append(Reading(capability, number, text, measured_at))
     return readings

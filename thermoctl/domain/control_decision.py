@@ -437,8 +437,8 @@ def decide(situation: Situation) -> Decision:
                 "Ventilschutzlauf — die Regelung entscheidet unabhängig von der "
                 "Raumregelung für "
                 f"{situation.parameter.valve_protection_duration_minutes} Minuten auf "
-                "Heizen. Im Trockenlauf wird die Entscheidung nur protokolliert; im "
-                "scharfen Betrieb nach einem Neustart geht sie an den zugeordneten Aktor."
+                "Heizen. Läuft die Regelung nur zur Probe, wird die Entscheidung nur "
+                "protokolliert; eingeschaltet geht sie nach einem Neustart an den Aktor."
                 + on_off_zone_note + window_temp_note
             ),
         )

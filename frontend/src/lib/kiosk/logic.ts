@@ -85,7 +85,7 @@ export function describeFailure(error: unknown, action: KioskAction): FailureOut
         };
       }
       return {
-        message: `${what} ließ sich nicht ausführen (Serverfehler ${error.status}). Die Anzeige wird geprüft.`,
+        message: `${what} hat nicht geklappt. Die Anzeige wird geprüft.`,
         invalid: false,
         refresh: action !== 'load',
       };

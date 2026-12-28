@@ -6,13 +6,11 @@ import { EMPTY_ROOMS } from './rooms/logic';
 export const LOADING_TEXT = 'Wird geladen …';
 export const RETRY_LABEL = 'Erneut versuchen';
 
-/** Fehler des Servers (5xx) in Alltagssprache: was passiert ist und was man tun kann. */
-export function serverErrorText(status: number): string {
-  return (
-    `Auf dem Server ist etwas schiefgegangen (Fehler ${status}). Versuche es gleich noch einmal. ` +
-    'Klappt es weiterhin nicht, sag der Person, die die Anlage betreut, Bescheid.'
-  );
-}
+/** The approved sentence for a failed request: what happened and what to do, without a number. */
+export const FAILED_TEXT = 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
+
+/** Server errors (5xx) in everyday words. */
+export const SERVER_ERROR_TEXT = `${FAILED_TEXT} Klappt es weiterhin nicht, sag der Person, die die Anlage betreut, Bescheid.`;
 
 /** Antwort, die keine Daten enthält (etwa die HTML-Seite eines vorgeschalteten Proxys). */
 export const UNREADABLE_ANSWER_TEXT =
@@ -34,13 +32,13 @@ export function clientErrorText(status: number): string {
   if (status === 401) return 'Die Sitzung ist abgelaufen. Bitte erneut anmelden.';
   if (status === 403) return 'Dafür fehlt die Berechtigung. Bitte die Person fragen, die die Anlage verwaltet.';
   if (status === 404) {
-    return 'Diese Seite oder diesen Eintrag gibt es auf dem Server nicht (Fehler 404). Bleibt es so, sag der Person, die die Anlage betreut, Bescheid.';
+    return 'Diese Seite oder diesen Eintrag gibt es auf dem Server nicht. Bleibt es so, sag der Person, die die Anlage betreut, Bescheid.';
   }
-  if (status === 413) return `Die Eingabe ist zu groß für den Server (Fehler 413). Kürze sie und versuche es noch einmal.`;
+  if (status === 413) return 'Die Eingabe ist zu groß für den Server. Kürze sie und versuche es noch einmal.';
   if (status === 408 || status === 429) {
-    return `Der Server ist gerade überlastet oder antwortet zu langsam (Fehler ${status}). Warte einen Moment und versuche es noch einmal.`;
+    return `Der Server ist gerade überlastet oder antwortet zu langsam. Warte einen Moment und versuche es noch einmal.`;
   }
-  return `Der Server hat die Anfrage nicht angenommen (Fehler ${status}). ${rest}`;
+  return `${FAILED_TEXT} ${rest}`;
 }
 
 // Englische Standard-Statuszeilen (Reason Phrases), die Webserver und Proxys ohne eigene Meldung senden.
@@ -51,9 +49,9 @@ const GENERIC_STATUS_LINE =
  *  deutsche Alltagssprache ersetzt; eine eigene Meldung des Servers bleibt stehen. */
 export function errorDetail(status: number, detail: string | null | undefined): string {
   const text = (detail ?? '').trim();
-  if (status >= 500 && (text === '' || GENERIC_SERVER_DETAIL.test(text))) return serverErrorText(status);
+  if (status >= 500 && (text === '' || GENERIC_SERVER_DETAIL.test(text))) return SERVER_ERROR_TEXT;
   if (status >= 400 && status < 500 && (text === '' || GENERIC_STATUS_LINE.test(text))) return clientErrorText(status);
-  return text || `HTTP ${status}`;
+  return text || FAILED_TEXT;
 }
 
 /** Führt die Navigation dieses Kontos zur Raumliste (dort wird ein Raum angelegt)? */

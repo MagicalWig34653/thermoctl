@@ -143,7 +143,7 @@
             Angelegt {formatDateTime(user.created_at)} · Letzte Anmeldung {formatDateTime(user.last_login_at, 'noch nie')}
           </p>
           <div class="flex flex-wrap items-end gap-3">
-            <label class="grid min-w-48 flex-1 gap-1 text-sm font-medium sm:max-w-xs">
+            <label class="grid min-w-[min(12rem,100%)] flex-1 gap-1 text-sm font-medium sm:max-w-xs">
               Gruppe
               <select
                 class={field}
@@ -256,7 +256,7 @@
   title={`${lockTarget?.username ?? ''} sperren?`}
   description={lockTarget?.is_self
     ? 'Du sperrst dein eigenes Konto; deine API-Tokens und KI-Zugänge werden dauerhaft widerrufen. Du kannst dich danach nicht mehr anmelden, bis jemand es wieder aktiviert.'
-    : 'Die Person kann sich nicht mehr anmelden; laufende Sitzungen enden. Ihre API-Tokens und KI-Zugänge werden dauerhaft widerrufen (Wandtabletts bleiben). Das Konto bleibt erhalten und lässt sich wieder aktivieren.'}
+    : 'Die Person kann sich nicht mehr anmelden; laufende Sitzungen enden. Ihre Passkeys, API-Tokens und KI-Zugänge werden dauerhaft entfernt (Wandtabletts bleiben). Das Konto bleibt erhalten und lässt sich wieder aktivieren.'}
   confirmLabel="Sperren"
   confirmAriaLabel={`Sperren: ${lockTarget?.username ?? ''}`}
   busy={actions.busy}

@@ -118,19 +118,6 @@ export interface DeviceMap {
   valve_assignments: ValveAssignment[];
 }
 
-export interface CheckVerdict {
-  ok: boolean;
-  reason: string | null;
-  out_port: string | null;
-  in_port: string | null;
-}
-
-export interface ConnectResult {
-  ok: boolean;
-  mode: string | null;
-  message?: string | null;
-}
-
 // -- Zuordnung je Raum --------------------------------------------------------------------
 
 export interface Named {

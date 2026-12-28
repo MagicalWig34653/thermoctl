@@ -28,7 +28,7 @@
 {#if !zones.length}
   <NoRooms where="wochenplaene" />
 {:else}
-  <ul class="m-0 mb-6 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-4" aria-label="Raum wählen">
+  <ul class="m-0 mb-6 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,max(8rem,calc(50%-0.25rem))),1fr))] gap-2 p-0 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,max(8rem,calc(33.333%-0.375rem))),1fr))] lg:grid-cols-[repeat(auto-fill,minmax(min(100%,max(8rem,calc(25%-0.375rem))),1fr))]" aria-label="Raum wählen">
     {#each zones as zone (zone.id)}
       <li>
         <button
@@ -38,7 +38,7 @@
           onclick={() => (chosen = zone.id)}
         >
           <CalendarClock size={16} class="shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span class="truncate">{zone.name}</span>
+          <span class="min-w-0 break-words">{zone.name}</span>
         </button>
       </li>
     {/each}

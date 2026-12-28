@@ -349,6 +349,9 @@ aber keinen Last Will ein und veröffentlicht diesen Wert daher nicht. Das ist e
 offene Abweichung zwischen beabsichtigter Verfügbarkeitsanzeige und Implementierung,
 nicht etwas, das eine Broker-Rechteregel ergänzen könnte.
 
+**Befehle an thermoctl ohne retain-Flag senden.** Einen vom Broker gespeicherten Befehl führt
+thermoctl nicht aus und nennt ihn im Protokoll.
+
 **Alles Bleibende geht mit dem retain-Flag hinaus** — Anmeldungen wie Zustände. Ohne das
 steht in Home Assistant nach jedem Neustart eine leere Karte, bis dieser Dienst das nächste
 Mal sendet. `retain` gehört dabei an das Senden und **nicht** in die Discovery-Nutzlast:
@@ -559,7 +562,7 @@ Audit-Protokoll, und jeder Dienststart sendet deren Abmeldung einmal erneut.
 
 Drei Grenzen:
 
-- Gesendet wird mit QoS 0. Geht die Verbindung unbemerkt beim Senden verloren, holt erst
+- Abmeldungen gehen mit QoS 0 hinaus. Geht die Verbindung unbemerkt beim Senden verloren, holt erst
   der nächste Dienststart die Abmeldung nach.
 - War der Dienst seit dem Löschen eines **Modus** neu gestartet, ist dessen Zahleneingabe
   einer gelöschten Zone nicht mehr ableitbar und bleibt am Broker liegen.

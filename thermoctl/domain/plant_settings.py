@@ -501,7 +501,7 @@ def arm(
     """
     if armed and not reason.strip():
         raise ControlError(
-            "reason", "Bitte kurz festhalten, worauf sich das Scharfschalten stützt."
+            "reason", "Bitte kurz festhalten, worauf sich das Einschalten stützt."
         )
 
     row = settings(session)
@@ -515,9 +515,9 @@ def arm(
         object_type="setting",
         object_id="1",
         summary=(
-            "Regelung scharf geschaltet — Sollwertausgabe erst nach Neustart freigegeben"
+            "Regelung eingeschaltet — Sollwertausgabe erst nach Neustart freigegeben"
             if armed
-            else "Regelung in den Trockenlauf zurückgenommen"
+            else "Regelung wieder auf „nur zur Probe“ gestellt"
         ),
         detail=reason.strip() or None,
         user_id=user_id,

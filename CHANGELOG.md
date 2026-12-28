@@ -11,16 +11,66 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ## Unveröffentlicht
 
+**Beim Upgrade:**
+
+- Add-on mit MariaDB: Das Datenbank-Passwort in den Add-on-Optionen gilt genau so, wie es dort steht. Wer
+  Sonderzeichen von Hand umgeschrieben hat (`%40` statt `@`), trägt das echte Passwort ein.
+- Befehle über MQTT ohne retain-Flag senden ([docs/mqtt.md](docs/mqtt.md)).
+
+### Geändert
+
+- **Wörter:** „scharf“, „Trockenlauf“ und „Festtakt“ heißen überall „eingeschaltet“, „nur zur Probe“ und „fester
+  Rhythmus“. In Home Assistant heißt die Entität jetzt „Regelung eingeschaltet“ (die Kennung bleibt).
+- **Konto sperren** beendet jetzt auch alle Sitzungen und entfernt die Passkeys des Kontos dauerhaft. Nach dem
+  Entsperren meldet sich die Person mit dem Passwort an und richtet Passkeys neu ein. Sperren und Entsperren geht nur
+  bei Konten, die nicht mehr Rechte haben als man selbst.
+- **REST, Fühler einer Zone:** Wer `temperature_source_device_ids` ändert, braucht zusätzlich `device.manage`.
+  Bestehende Token ohne dieses Recht bekommen dafür `403`; alles andere an der Zone bleibt mit `zone.manage` änderbar.
+
+### Verbessert
+
+- Die Oberfläche spricht Alltagssprache statt Systemnamen; Dauern haben eine wählbare Einheit.
+- Gerätekarte und Anlagenbild zeigen nur noch. Zugeordnet wird unter „Geräte & Zuordnung“, Displays bekommen
+  ihre Quelle unter „Bediengeräte“. Am Handy erscheint zuerst die Liste.
+
+- Verständliche Wörter statt Systemnamen auf „Verbindungen“ und „Verbund“; neue Räume brauchen nur den Anzeigenamen.
+- Regelvorgaben: Dauern mit Einheit, ein Schalter statt 1/0, Zeitzone aus einer Liste. Sonnenabsenkung: Standort des
+  Geräts übernehmen.
+- Kein zweites Feld „zwei Zeiten“ im Wochenplan und keine zweite Matter-Karte.
+- Pflege an Kontenverwaltung, Geräteanbindung und Schnittstellen.
+
+### Behoben
+
+- **Neuer Raum auf gespeicherten Übersichten:** Wer die Übersicht gespeichert hatte, sah später angelegte Räume dort
+  nicht. Jetzt kommt beim Anlegen eine Raumkachel in den Raum-Abschnitt. Früher angelegte Räume werden nicht
+  nachgetragen.
+- **Geräte zuordnen:** Geräte aus Räumen, die man nicht sehen darf, lassen sich nicht mehr zuordnen.
+- **Übersteuerung beenden** steht jetzt auch vom Wandtablett, über REST und über MQTT im Änderungsprotokoll.
+- **Ereignisse:** Änderungsarten, Quelle, beendete Zeitpunkte und Temperaturen stehen in Alltagsschreibweise
+  statt als interne Kürzel.
+
+---
+
+## 0.39.0 — 2026-12-25
+
+**Beim Upgrade:** Die Migration `b7e2c4a91f63` legt beim Start fünf neue Tabellen für Wasserzähler an; bestehende
+Daten bleiben unverändert.
+
 ### Neu
 
-- **Wasserzähler, erster Baustein:** Speicherung und Berechnung von Tages- und Monatsverbräuchen (neue Tabellen per
-  Migration). Noch ohne Empfang und ohne Oberfläche.
+- **Wasserzähler, erste Bausteine:** thermoctl empfängt Zählerstände über MQTT, speichert sie und berechnet Tages- und
+  Monatsverbräuche. Noch ohne Oberfläche, REST und MCP: Einen Zähler übernehmen kann man noch nicht.
+
+### Verbessert
+
+- **Gespeicherte 0 °C sichtbar:** Ein früher gespeicherter Frostschutz von 0 °C steht jetzt mit einem Hinweis auf der
+  Raumseite, in REST und MCP.
 
 ### Behoben
 
 - **0 °C als Frostschutz:** Die Heizung behandelte 0 teils als „nicht eingestellt“ und hielt dann 16 °C. Der Wert wird
   jetzt mit einem Hinweis abgelehnt (Oberfläche, REST, Wandtablett, Home Assistant). Eine schon gespeicherte 0 bleibt
-  stehen und wird auf der Raumseite, über REST und MCP mit einem Hinweis angezeigt.
+  stehen.
 - **Notbetrieb, wenn auch der Ersatzfühler ausfällt:** Fiel der Ersatzfühler aus, während der wiedergekehrte Raumfühler
   noch geprüft wurde, blieb die Heizung bis zum Ende der Prüfung aus. Jetzt läuft sie in dieser Zeit in den festen
   Ein- und Aus-Zeiten des Notbetriebs (beginnend mit der Aus-Zeit), Thermostate bekommen den Notsollwert.

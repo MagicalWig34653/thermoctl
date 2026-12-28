@@ -8,7 +8,7 @@
 > je Zone, Fensterkontakte als Geräterolle, die Betriebsart Automatik/Manuell/Aus sowie
 > Sensor-Timeout und Temperatur-Offset.
 
-Dieses Dokument ersetzt die vorherige, stark implementierungslastige Fassung des technischen Konzepts. Es legt bewusst **keine** Programmiersprache, Frameworks, Datenbank oder Programmierschnittstellen fest – das bleibt der Umsetzung überlassen. Stattdessen beschreibt es, wie der Nutzer das System einrichtet und bedient, welche Gerätetypen unterstützt werden und wie diese den Raumobjekten aus dem [Konzept](Konzept) zugeordnet werden. Es ist die fachliche/funktionale Ergänzung zum bestehenden Konzept-Dokument.
+Dieses Dokument ersetzt die vorherige, stark implementierungslastige Fassung des technischen Konzepts. Es legt bewusst **keine** Programmiersprache, Frameworks, Datenbank oder Programmierschnittstellen fest – das bleibt der Umsetzung überlassen. Stattdessen beschreibt es, wie der Nutzer das System einrichtet und bedient, welche Gerätetypen unterstützt werden und wie diese den Raumobjekten aus dem Konzept zugeordnet werden. Es ist die fachliche/funktionale Ergänzung zum bestehenden Konzept-Dokument.
 
 ---
 

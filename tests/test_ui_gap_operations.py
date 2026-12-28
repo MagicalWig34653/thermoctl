@@ -163,7 +163,7 @@ def test_the_operation_page_walks_real_emergency_rows_without_an_outdoor_source(
     (comparison,) = emergency["comparisons"]
     assert comparison["device_name"] == "wandfuehler" and comparison["sample_count"] == 2
     assert Decimal(comparison["mean_deviation_k"]) == Decimal("1")
-    assert comparison["suggested_offset_text"] == "vorgeschlagener Ausgleichswert ≈ +1.00 K"
+    assert comparison["suggested_offset_text"] == "vorgeschlagener Ausgleichswert ≈ +1,00 K"
 
 
 def test_the_operation_page_names_an_outdoor_source_by_state_and_value(

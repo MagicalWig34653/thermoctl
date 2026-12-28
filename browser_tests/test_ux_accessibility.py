@@ -182,7 +182,7 @@ def test_u26_people_actions_name_their_target(
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("width,height", SIZES)
-def test_u26_mode_actions_and_plant_link_name_their_target(
+def test_u26_mode_actions_name_their_target(
     browser: Browser, live_server: LiveServer, seeded: None, width: int, height: int, theme: str
 ) -> None:
     page = _login(browser, live_server, width, height, theme)
@@ -192,14 +192,14 @@ def test_u26_mode_actions_and_plant_link_name_their_target(
         if not VORHER:
             expect(page.get_by_role("button", name="Speichern: Modus Tag")).to_have_text("Speichern")
             expect(page.get_by_role("group", name="Modus Tag")).to_be_visible()
-            for feld in ("Name", "Kürzel", "Reihenfolge"):
+            for feld in ("Name", "Reihenfolge"):
                 expect(page.get_by_role("textbox", name=f"{feld}: Modus Gäste")).to_be_visible()
             expect(page.get_by_role("button", name="Löschen: Modus Gäste")).to_have_text("Löschen")
         _shot(page, "u26-modi", width, theme, "Hier prüfen: Speichern/Löschen je Modus nennen den Modus im Namen.")
         page.goto("/app/geraete/anlagenbild")
         page.get_by_text("Wird geladen").first.wait_for(state="detached")
         if not VORHER:
-            expect(page.get_by_role("link", name="Zuordnung ändern: Anlagen-Bad")).to_have_text("Zuordnung ändern")
-        _shot(page, "u26-anlagenbild", width, theme, "Hier prüfen: „Zuordnung ändern“ nennt den Raum im Namen.")
+            # The plant picture only shows; assigning happens under „Geräte & Zuordnung“.
+            expect(page.get_by_role("link", name="Zuordnung ändern: Anlagen-Bad")).to_have_count(0)
     finally:
         page.context.close()

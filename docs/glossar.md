@@ -6,7 +6,7 @@ Die Fachbegriffe der Oberfläche in einfachen Worten. Dieselben Erklärungen ste
 
 **Bereiche:** Regelung · Sensorik · Betrieb · Oberfläche — der Bereich steht unter jedem Begriff.
 
-[A](#a) · [B](#b) · [E](#e) · [F](#f) · [G](#g) · [H](#h) · [I](#i) · [K](#k) · [M](#m) · [N](#n) · [P](#p) · [R](#r) · [S](#s) · [T](#t) · [U](#u) · [V](#v) · [W](#w) · [Z](#z)
+[A](#a) · [B](#b) · [E](#e) · [F](#f) · [G](#g) · [H](#h) · [I](#i) · [K](#k) · [M](#m) · [N](#n) · [P](#p) · [R](#r) · [S](#s) · [U](#u) · [V](#v) · [W](#w) · [Z](#z)
 
 ## A
 
@@ -26,22 +26,24 @@ Siehe auch: [Urlaub](#urlaub), [Übersteuerung](#uebersteuerung), [Anlagensicht 
 
 *Betrieb* — Mehrere Instanzen teilen sich eine Datenbank; eine ist primär, die anderen stehen im Standby bereit.
 
-Fällt die primäre Instanz aus, kann eine Standby-Instanz übernehmen; die Zahl der abgewarteten Regelzyklen ist einstellbar (ab Werk 5). Was eine Instanz im Standby tut und was nicht, steht in docs/self-hosting.md im Abschnitt zum Aktiv-Bereitschafts-Verbund.
+Fällt die primäre Instanz aus, kann eine Standby-Instanz übernehmen; die Zahl der abgewarteten Regelzyklen ist einstellbar (ab Werk 5). Was eine Instanz im Standby tut und was nicht, steht in der Anleitung im Abschnitt zum Aktiv-Bereitschafts-Verbund.
+
+[Anleitung](self-hosting.md)
 
 Auch: Verbund, Standby, Bereitschaft, Primär, Primärrolle, Führend
 
-Siehe auch: [Regelzyklus](#regelzyklus), [Scharfschalten](#scharfschalten)
+Siehe auch: [Regelzyklus](#regelzyklus), [Regelung einschalten](#scharfschalten)
 
 <a id="aktor"></a>
 ### Aktor
 
 *Betrieb* — Ein Gerät, das Befehle der Regelung entgegennimmt.
 
-Beispiele sind Schaltsteckdosen und Relais (Ein/Aus) sowie Thermostate mit Zieltemperatur. Zu welcher Zone ein Gerät gehört und ob es sich selbst regelt, wird bei den Geräten der Zone festgelegt. Ob Befehle tatsächlich gesendet werden, hängt vom Trockenlauf und vom Scharfschalten ab.
+Beispiele sind Schaltsteckdosen und Relais (Ein/Aus) sowie Thermostate mit Zieltemperatur. Zu welcher Zone ein Gerät gehört und ob es sich selbst regelt, wird bei den Geräten der Zone festgelegt. Ob Befehle tatsächlich gesendet werden, hängt davon ab, ob die Regelung eingeschaltet ist oder nur zur Probe läuft.
 
 Auch: Stellglied, Schalter
 
-Siehe auch: [Selbstregelndes Thermostatventil](#selbstregelndes-thermostatventil), [Trockenlauf](#trockenlauf), [Zone](#zone)
+Siehe auch: [Selbstregelndes Thermostatventil](#selbstregelndes-thermostatventil), [Nur zur Probe](#trockenlauf), [Zone](#zone)
 
 <a id="oberflaechen"></a>
 ### Anlagensicht und Wohnungssicht
@@ -59,7 +61,9 @@ Siehe auch: [Gruppen und Rechte](#gruppen-und-rechte), [Abwesenheit](#abwesenhei
 
 *Oberfläche* — Ein Zugangsschlüssel für Programme, die thermoctl über die Schnittstellen bedienen.
 
-Ein Token trägt eigene Rechte, höchstens die seines Besitzers (siehe docs/api.md). Der Klartext wird bei der Ausstellung angezeigt; gespeichert wird nur ein Hash. Wer ihn verliert, stellt ein neues Token aus.
+Ein Token trägt eigene Rechte, höchstens die seines Besitzers. Der Klartext wird bei der Ausstellung angezeigt; gespeichert wird nur ein Hash. Wer ihn verliert, stellt ein neues Token aus.
+
+[Anleitung](api.md)
 
 Auch: Token, Zugangstoken, REST-Token, MCP-Token
 
@@ -81,11 +85,11 @@ Siehe auch: [Ersatzquelle](#ersatzquelle), [Sensorkalibrierung](#sensorkalibrier
 
 *Sensorik* — Eine Tabelle für den Notbetrieb: zu jeder Außentemperatur eine Ein- und eine Aus-Dauer.
 
-Sie besteht aus Zeilen mit Außentemperatur sowie Sekunden Ein und Aus; zwischen den Zeilen wird interpoliert. Eine Kennlinie braucht mindestens zwei Zeilen; die wärmste Zeile steht für „Aus“ und hat 0 Sekunden Ein. Eingestellt wird sie in den Regelvorgaben unter Notbetrieb bei Sensorausfall. Eine Alternative ohne Außentemperatur ist der Festtakt.
+Sie besteht aus Zeilen mit Außentemperatur sowie einer Ein- und einer Aus-Dauer; zwischen den Zeilen wird interpoliert. Eine Kennlinie braucht mindestens zwei Zeilen; die wärmste Zeile steht für „Aus“ und schaltet gar nicht ein. Eingestellt wird sie in den Regelvorgaben unter Notbetrieb bei Sensorausfall. Eine Alternative ohne Außentemperatur ist der feste Rhythmus.
 
 Auch: Kennlinie, Heizkurve im Notbetrieb
 
-Siehe auch: [Notbetrieb](#notbetrieb), [Festtakt](#festtakt), [Außentemperatur](#aussentemperatur), [Wiederanlaufspanne](#wiederanlaufspanne)
+Siehe auch: [Notbetrieb](#notbetrieb), [Fester Rhythmus](#festtakt), [Außentemperatur](#aussentemperatur), [Wiederanlaufspanne](#wiederanlaufspanne)
 
 <a id="aussentemperatur"></a>
 ### Außentemperatur
@@ -181,6 +185,17 @@ Auch: Fenster offen, Fenstersensor, Nachlauf nach Fensterschluss, Wiederanlauf n
 
 Siehe auch: [Frostschutz](#frostschutz), [Fenster-Alarm](#fenster-alarm), [Fenster-Erkennung aus Temperatursturz](#fenster-erkennung-temperatursturz), [Aktor](#aktor)
 
+<a id="festtakt"></a>
+### Fester Rhythmus
+
+*Sensorik* — Ein fester Zeittakt aus einer Ein- und einer Aus-Dauer für den Notbetrieb.
+
+Der feste Rhythmus gehört zum Notbetriebsprofil: eine Ein-Dauer und eine Aus-Dauer, beide einstellbar (ab Werk 10 Minuten Ein und 20 Minuten Aus). Wann statt seiner die Außenkennlinie gilt und wie der Notbetrieb abläuft, steht unter Notbetrieb.
+
+Auch: fester Takt, Taktzyklus
+
+Siehe auch: [Notbetrieb](#notbetrieb), [Außenkennlinie](#aussenkennlinie)
+
 <a id="festhaengender-messwert"></a>
 ### Festhängender Messwert
 
@@ -191,17 +206,6 @@ Als festhängend gilt ein Messwert, wenn alle Werte der letzten Stunden (einstel
 Auch: festhängend, Messwert bewegt sich nicht mehr, Messwert unverändert
 
 Siehe auch: [Sensor-Timeout](#sensor-timeout), [Meldungen](#meldungen)
-
-<a id="festtakt"></a>
-### Festtakt
-
-*Sensorik* — Ein fester Zeittakt aus einer Ein- und einer Aus-Dauer für den Notbetrieb.
-
-Der Festtakt gehört zum Notbetriebsprofil: eine Ein-Dauer und eine Aus-Dauer, beide einstellbar (ab Werk 10 Minuten Ein und 20 Minuten Aus). Wann statt seiner die Außenkennlinie gilt und wie der Notbetrieb abläuft, steht unter Notbetrieb.
-
-Auch: Festtakt Ein, Festtakt Aus, fester Takt, Taktzyklus
-
-Siehe auch: [Notbetrieb](#notbetrieb), [Außenkennlinie](#aussenkennlinie)
 
 <a id="frostschutz"></a>
 ### Frostschutz
@@ -221,7 +225,9 @@ Siehe auch: [Sollwert](#sollwert), [Betriebsart](#betriebsart), [Sonnenabsenkung
 
 *Oberfläche* — Rechte hängen an Gruppen, nicht an Personen; die Gruppe legt auch das Oberflächen-Profil (nur die Startseite) fest.
 
-Das Oberflächen-Profil einer Gruppe (Anlage oder Wohnung) bestimmt nur die Startseite; die Rechte regeln, was jemand sieht und darf. Beides wird bei den Gruppen eingestellt. Zonenbezogene Rechte lassen sich auf einzelne Zonen beschränken. Wie sich die Rechte mehrerer Gruppen verhalten, steht in docs/bedienung.md.
+Das Oberflächen-Profil einer Gruppe (Anlage oder Wohnung) bestimmt nur die Startseite; die Rechte regeln, was jemand sieht und darf. Beides wird bei den Gruppen eingestellt. Zonenbezogene Rechte lassen sich auf einzelne Zonen beschränken. Wie sich die Rechte mehrerer Gruppen verhalten, steht in der Anleitung.
+
+[Anleitung](bedienung.md)
 
 Auch: Gruppe, Rechte, Berechtigung, Oberflächen-Profil
 
@@ -234,29 +240,35 @@ Siehe auch: [Anlagensicht und Wohnungssicht](#oberflaechen), [API-Token](#api-to
 
 *Betrieb* — Wie lange eine Zone an einem Tag eine Heizanforderung hatte.
 
-Die Zahl gibt Entscheidungen der Regelung wieder, keine gemessene Wirkung im Raum, und ist weder Energie- noch Kostenmesser. Hinweise zur Deutung stehen auf der Seite Heizstatistik und in docs/bedienung.md im Abschnitt Heizzeit.
+Die Zahl gibt Entscheidungen der Regelung wieder, keine gemessene Wirkung im Raum, und ist weder Energie- noch Kostenmesser. Hinweise zur Deutung stehen auf der Seite Heizstatistik und in der Anleitung im Abschnitt Heizzeit.
+
+[Anleitung](bedienung.md)
 
 Auch: Heizstatistik
 
-Siehe auch: [Regelentscheidung](#regelentscheidung), [Trockenlauf](#trockenlauf), [Relaisverschleiß](#relaisverschleiss)
+Siehe auch: [Regelentscheidung](#regelentscheidung), [Nur zur Probe](#trockenlauf), [Relaisverschleiß](#relaisverschleiss)
 
 <a id="home-assistant"></a>
 ### Home Assistant
 
 *Oberfläche* — Eine Smart-Home-Zentrale, die sich optional per MQTT mit thermoctl verbinden lässt.
 
-Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung scharf“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in docs/mqtt.md.
+Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung eingeschaltet“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in der Anleitung.
+
+[Anleitung](mqtt.md)
 
 Auch: HA, Home-Assistant-Add-on
 
-Siehe auch: [MQTT und Broker](#mqtt-broker), [Homebridge](#homebridge), [Scharfschalten](#scharfschalten)
+Siehe auch: [MQTT und Broker](#mqtt-broker), [Homebridge](#homebridge), [Regelung einschalten](#scharfschalten)
 
 <a id="homebridge"></a>
 ### Homebridge
 
 *Oberfläche* — Eine Brücke, die Zonen von thermoctl in Apple Home sichtbar macht.
 
-Die Oberfläche erzeugt je Zone eine fertige Konfiguration für das Homebridge-Plugin mit den echten Topics der Anlage. Benutzername und Passwort darin sind Platzhalter; Homebridge sollte einen eigenen Broker-Zugang mit möglichst engen Rechten bekommen und nicht den von thermoctl (siehe docs/homebridge.md).
+Die Oberfläche erzeugt je Zone eine fertige Konfiguration für das Homebridge-Plugin mit den echten Topics der Anlage. Benutzername und Passwort darin sind Platzhalter; Homebridge sollte einen eigenen Broker-Zugang mit möglichst engen Rechten bekommen und nicht den von thermoctl.
+
+[Anleitung](homebridge.md)
 
 Auch: Apple Home, HomeKit
 
@@ -317,7 +329,9 @@ Siehe auch: [Festhängender Messwert](#festhaengender-messwert), [Fenster-Alarm]
 
 *Sensorik* — Eine Herstellerreihe von WLAN-Steckdosen, die thermoctl über deren Cloud ansprechen kann.
 
-Meross-Steckdosen sind nicht über MQTT angebunden, sondern über die Cloud des Herstellers; dafür braucht thermoctl eine Anmeldung dort. Die Zugangsdaten werden in der Umgebung des Dienstes gesetzt, nicht in der Oberfläche; Einzelheiten stehen unter Schnittstellen und in docs/self-hosting.md.
+Meross-Steckdosen sind nicht über MQTT angebunden, sondern über die Cloud des Herstellers; dafür braucht thermoctl eine Anmeldung dort. Die Zugangsdaten werden in der Umgebung des Dienstes gesetzt, nicht in der Oberfläche; Einzelheiten stehen unter Schnittstellen und in der Anleitung.
+
+[Anleitung](self-hosting.md)
 
 Auch: Meross-Steckdose, Steckdose
 
@@ -363,11 +377,11 @@ Siehe auch: [Zigbee2MQTT und Brücke](#zigbee2mqtt), [Home Assistant](#home-assi
 
 *Sensorik* — Ersatzverhalten, wenn für eine Zone keine brauchbare Temperaturmessung mehr vorliegt.
 
-Der Ablauf kennt vier Stufen: Normal, Ersatzquelle, Notbetrieb und Rückkehrprüfung; nicht jede Zone durchläuft alle. Im Notbetrieb sollen Geräte mit Ein/Aus-Funktion nach einem Zeittakt angesprochen werden (Festtakt oder Außenkennlinie) und Thermostate den Notsollwert bekommen. Was bei einem bestimmten Gerät tatsächlich gesendet wird, hängt von Gerät und Einstellung ab und steht auf der Betriebsseite im Abschnitt Notbetrieb und im Schaltprotokoll. Für neu angelegte Zonen ist er ab Werk aktiv und lässt sich je Zone in den Regelparametern abstellen. Er ist eine Notlösung, keine Regelung.
+Der Ablauf kennt vier Stufen: Normal, Ersatzquelle, Notbetrieb und Rückkehrprüfung; nicht jede Zone durchläuft alle. Im Notbetrieb sollen Geräte mit Ein/Aus-Funktion nach einem Zeittakt angesprochen werden (fester Rhythmus oder Außenkennlinie) und Thermostate den Notsollwert bekommen. Was bei einem bestimmten Gerät tatsächlich gesendet wird, hängt von Gerät und Einstellung ab und steht auf der Betriebsseite im Abschnitt Notbetrieb und im Schaltprotokoll. Für neu angelegte Zonen ist er ab Werk aktiv und lässt sich je Zone in den Regelparametern abstellen. Er ist eine Notlösung, keine Regelung.
 
 Auch: Notbetrieb bei Sensorausfall, Sensorausfall, Notbetriebsprofil
 
-Siehe auch: [Ersatzquelle](#ersatzquelle), [Festtakt](#festtakt), [Außenkennlinie](#aussenkennlinie), [Notsollwert](#notsollwert), [Rückkehrprüfung](#rueckkehrpruefung)
+Siehe auch: [Ersatzquelle](#ersatzquelle), [Fester Rhythmus](#festtakt), [Außenkennlinie](#aussenkennlinie), [Notsollwert](#notsollwert), [Rückkehrprüfung](#rueckkehrpruefung)
 
 <a id="notsollwert"></a>
 ### Notsollwert
@@ -379,6 +393,19 @@ Gilt anlagenweit (ab Werk 20 °C) und lässt sich je Zone überschreiben; ein le
 Auch: Anlagenweiter Notsollwert, Eigener Notsollwert
 
 Siehe auch: [Notbetrieb](#notbetrieb), [Selbstregelndes Thermostatventil](#selbstregelndes-thermostatventil)
+
+<a id="trockenlauf"></a>
+### Nur zur Probe
+
+*Betrieb* — Die Regelung entscheidet und protokolliert; Befehle an Geräte sollen dabei nicht hinausgehen.
+
+Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor man die Regelung einschaltet. Was im Einzelnen gesendet wird, beschreibt die Anleitung; siehe auch Schattenbetrieb.
+
+[Anleitung](scharfschalten.md)
+
+Auch: Probebetrieb
+
+Siehe auch: [Regelung einschalten](#scharfschalten), [Schattenbetrieb](#schattenbetrieb), [Schaltprotokoll](#schaltprotokoll)
 
 ## P
 
@@ -411,11 +438,24 @@ Siehe auch: [Hysterese](#hysterese), [Relaisverschleiß](#relaisverschleiss), [M
 
 *Regelung* — Das Ergebnis eines Regelzyklus für eine Zone: Heizanforderung oder nicht, mit Begründung.
 
-Zu einer Entscheidung wird in der Regel eine Begründung genannt, zum Beispiel die Temperatur, ein offenes Fenster oder die Mindestdauer. Sie steht auf der Betriebsseite unter Was die Regelung gerade entscheidet. Die Oberfläche spricht von Heizanforderung und, im Trockenlauf, von Schattenentscheidung.
+Zu einer Entscheidung wird in der Regel eine Begründung genannt, zum Beispiel die Temperatur, ein offenes Fenster oder die Mindestdauer. Sie steht auf der Betriebsseite unter Was die Regelung gerade entscheidet. Die Oberfläche spricht von Heizanforderung und, solange die Regelung nur zur Probe läuft, von Schattenentscheidung.
 
 Auch: Entscheidung, Begründung, Schattenentscheidung, Heizanforderung
 
-Siehe auch: [Regelzyklus](#regelzyklus), [Hysterese](#hysterese), [Trockenlauf](#trockenlauf), [Schattenbetrieb](#schattenbetrieb)
+Siehe auch: [Regelzyklus](#regelzyklus), [Hysterese](#hysterese), [Nur zur Probe](#trockenlauf), [Schattenbetrieb](#schattenbetrieb)
+
+<a id="scharfschalten"></a>
+### Regelung einschalten
+
+*Betrieb* — Die Freigabe dafür, dass die Regelung Befehle an Geräte senden darf.
+
+Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Einschalten braucht es deshalb einen Neustart; bis dahin meldet die Oberfläche, dass der Neustart fehlt. Den Ablauf beschreibt die Anleitung.
+
+[Anleitung](scharfschalten.md)
+
+Auch: Riegel, MQTT-Riegel, Freigabe, Neustart fehlt
+
+Siehe auch: [Nur zur Probe](#trockenlauf), [Schattenbetrieb](#schattenbetrieb), [Aktor](#aktor)
 
 <a id="regelzyklus"></a>
 ### Regelzyklus
@@ -444,7 +484,9 @@ Siehe auch: [PI-Regelung (Beta)](#pi-regelung), [Hysterese](#hysterese), [Mindes
 
 *Sensorik* — Die Probezeit, nach der eine Zone nach einem Ausfall wieder einer Quelle vertraut: dem Wandfühler oder der Ersatzquelle.
 
-Geprüft wird jeweils eine Quelle. Sie wird beim Beginn der Prüfung gewählt (der Wandfühler, wenn er dann wieder liefert, sonst die Ersatzquelle) und bleibt danach an diese Prüfung gebunden. Wie viele neue Messwerte nötig sind und wie lange die Quelle durchgehend brauchbar sein muss, ist im Notbetriebsprofil einstellbar (Regelvorgaben). Den Ablauf beschreibt docs/bedienung.md im Abschnitt Notbetrieb bei Sensorausfall.
+Geprüft wird jeweils eine Quelle. Sie wird beim Beginn der Prüfung gewählt (der Wandfühler, wenn er dann wieder liefert, sonst die Ersatzquelle) und bleibt danach an diese Prüfung gebunden. Wie viele neue Messwerte nötig sind und wie lange die Quelle durchgehend brauchbar sein muss, ist im Notbetriebsprofil einstellbar (Regelvorgaben). Den Ablauf beschreibt die Anleitung im Abschnitt Notbetrieb bei Sensorausfall.
+
+[Anleitung](bedienung.md)
 
 Auch: Rückkehr, Rückkehr: Mindestdauer stabil, Rückkehr: nötige Messungen
 
@@ -461,29 +503,20 @@ Ein Eintrag kann Zeitpunkt, Zone, Gerät, Befehl, Ergebnis und eine Begründung 
 
 Auch: Befehlsprotokoll, Befehle, Schaltbefehl
 
-Siehe auch: [Trockenlauf](#trockenlauf), [Notbetrieb](#notbetrieb), [Relaisverschleiß](#relaisverschleiss)
-
-<a id="scharfschalten"></a>
-### Scharfschalten
-
-*Betrieb* — Die Freigabe dafür, dass die Regelung Befehle an Geräte senden darf.
-
-Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Scharfschalten braucht es deshalb einen Neustart; bis dahin zeigt die Oberfläche „Scharf, Neustart fehlt“. Den Ablauf beschreibt docs/scharfschalten.md.
-
-Auch: scharf, Scharfschaltung, Riegel, MQTT-Riegel, Freigabe, Neustart fehlt
-
-Siehe auch: [Trockenlauf](#trockenlauf), [Schattenbetrieb](#schattenbetrieb), [Aktor](#aktor)
+Siehe auch: [Nur zur Probe](#trockenlauf), [Notbetrieb](#notbetrieb), [Relaisverschleiß](#relaisverschleiss)
 
 <a id="schattenbetrieb"></a>
 ### Schattenbetrieb
 
 *Betrieb* — Die Anlaufphase, in der thermoctl mitentscheidet und protokolliert, damit sich seine Entscheidungen mit der bisherigen Steuerung vergleichen lassen.
 
-Technisch ist es derselbe Zustand wie der Trockenlauf. Die Aufbewahrungsfrist für Schattenentscheidungen ist einstellbar (ab Werk 365 Tage). Wie der Vergleich mit der bisherigen Steuerung abläuft, beschreibt docs/inbetriebnahme-schattenbetrieb.md.
+Technisch ist es derselbe Zustand wie „Nur zur Probe“. Die Aufbewahrungsfrist für Schattenentscheidungen ist einstellbar (ab Werk 365 Tage). Wie der Vergleich mit der bisherigen Steuerung abläuft, beschreibt die Anleitung.
+
+[Anleitung](inbetriebnahme-schattenbetrieb.md)
 
 Auch: Schattenprotokoll, Schattenentscheidungen, Schattenlauf
 
-Siehe auch: [Trockenlauf](#trockenlauf), [Scharfschalten](#scharfschalten), [Regelentscheidung](#regelentscheidung)
+Siehe auch: [Nur zur Probe](#trockenlauf), [Regelung einschalten](#scharfschalten), [Regelentscheidung](#regelentscheidung)
 
 <a id="selbstregelndes-thermostatventil"></a>
 ### Selbstregelndes Thermostatventil
@@ -551,19 +584,6 @@ Auch: Sonnenprofil, Sonnenabsenkung, Obergrenze, Solarabsenkung, Sonnenvorhersag
 
 Siehe auch: [Frostschutz](#frostschutz), [Sollwert](#sollwert)
 
-## T
-
-<a id="trockenlauf"></a>
-### Trockenlauf
-
-*Betrieb* — Die Regelung entscheidet und protokolliert; Befehle an Geräte sollen dabei nicht hinausgehen.
-
-Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor das Scharfschalten erfolgt. Was im Einzelnen gesendet wird, beschreibt docs/scharfschalten.md; siehe auch Schattenbetrieb.
-
-Auch: unscharf, Trockenlauf-Modus, im Trockenlauf unterdrückt
-
-Siehe auch: [Scharfschalten](#scharfschalten), [Schattenbetrieb](#schattenbetrieb), [Schaltprotokoll](#schaltprotokoll)
-
 ## U
 
 <a id="uebersteuerung"></a>
@@ -599,7 +619,7 @@ Der Schutzlauf wird nach einem einstellbaren Abstand in Tagen und für eine eins
 
 Auch: Schutzlauf
 
-Siehe auch: [Mindestschaltdauer](#mindestschaltdauer), [Trockenlauf](#trockenlauf), [Aktor](#aktor)
+Siehe auch: [Mindestschaltdauer](#mindestschaltdauer), [Nur zur Probe](#trockenlauf), [Aktor](#aktor)
 
 ## W
 
@@ -608,7 +628,9 @@ Siehe auch: [Mindestschaltdauer](#mindestschaltdauer), [Trockenlauf](#trockenlau
 
 *Sensorik* — Eine Spanne in Kelvin am oberen Ende der Außenkennlinie, die häufiges Neuanlaufen im Notbetrieb vermeiden soll.
 
-Sie gehört zum Notbetriebsprofil (Regelvorgaben, ab Werk 1 K). Sie soll verhindern, dass ein Wert um den obersten Punkt der Kennlinie ständig zwischen Ein und Aus wechselt. Eine kurze Erklärung der Wirkung steht in docs/bedienung.md im Abschnitt Notbetrieb bei Sensorausfall.
+Sie gehört zum Notbetriebsprofil (Regelvorgaben, ab Werk 1 K). Sie soll verhindern, dass ein Wert um den obersten Punkt der Kennlinie ständig zwischen Ein und Aus wechselt. Eine kurze Erklärung der Wirkung steht in der Anleitung im Abschnitt Notbetrieb bei Sensorausfall.
+
+[Anleitung](bedienung.md)
 
 Auch: Wiederanlaufspanne (K)
 

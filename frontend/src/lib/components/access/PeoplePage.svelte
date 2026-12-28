@@ -21,7 +21,7 @@
 
 {#if hasUsers && hasGroups}
   <Tabs.Root value={current} onValueChange={(v) => (tab = v)}>
-    <Tabs.List class="mb-5 h-11 max-w-lg">
+    <Tabs.List class="mb-5 h-auto! min-h-11 max-w-lg flex-wrap">
       <Tabs.Trigger value="users">Benutzer</Tabs.Trigger>
       <Tabs.Trigger value="groups">Gruppen und Rechte</Tabs.Trigger>
       <Tabs.Trigger value="overviews">Übersichten</Tabs.Trigger>

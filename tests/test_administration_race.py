@@ -16,23 +16,29 @@ from collections.abc import Callable
 
 import pytest
 from sqlalchemy import Engine, delete, func, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from tests.helpers import source, user_with_permissions
+from thermoctl.db.models.credential import Session_
 from thermoctl.db.models.identity import AccessGroup, GroupPermission, User, UserAccessGroup
 from thermoctl.db.models.lookup import Permission
 from thermoctl.db.models.operations import AuditEvent
+from thermoctl.db.models.passkey import UserPasskey
 from thermoctl.domain.administration import (
     ADMIN_PERMISSION,
     AdministrationError,
     ConcurrentChange,
     delete_group,
+    is_collision,
     revoke_permission,
     serialized_change,
     set_group_permissions,
     set_user_active,
     set_user_group,
 )
+from thermoctl.domain.credentials.sessions import create_session
 
 
 @pytest.fixture(params=["on", "off"], ids=["snapshot-on", "snapshot-off"])
@@ -478,6 +484,104 @@ def test_two_regroupings_of_the_same_person_leave_exactly_one_group(
         two.close()
         with Session(engine) as cleanup:
             for model in (AuditEvent, UserAccessGroup, GroupPermission, AccessGroup, User):
+                cleanup.execute(delete(model))
+            cleanup.execute(delete(Permission).where(Permission.code.not_in(known_permissions)))
+            cleanup.commit()
+
+
+@pytest.mark.parametrize("lock_commits_first", [True, False], ids=["lock-first", "login-first"])
+def test_a_sign_in_during_the_lock_leaves_no_access_behind(
+    engine: Engine, isolation: str, lock_commits_first: bool
+) -> None:
+    """Somebody signs in with a passkey while the account is being locked. Whoever wins: neither
+    side hangs, a collision is reported as one, and after the unlock no session and no passkey
+    from before is left."""
+    if engine.dialect.name not in ("mysql", "mariadb"):
+        pytest.skip(
+            "braucht MariaDB (THERMOCTL_TEST_DATABASE_URL): SQLite hat keine Zeilensperren "
+            "und kein REPEATABLE READ, das Rennen ist dort nicht herstellbar"
+        )
+    with Session(engine) as setup:
+        known_permissions = set(setup.scalars(select(Permission.code)))
+        source(setup, "web")
+        user_with_permissions(setup, "verwalter", [(ADMIN_PERMISSION, None)])
+        tenant = user_with_permissions(setup, "mieter", [("zone.read", None)])
+        setup.add(
+            UserPasskey(user_id=tenant.id, credential_id="c", public_key="p", label="Handy")
+        )
+        setup.commit()
+        tenant_id = tenant.id
+
+    def set_active(session: Session, active: bool) -> None:
+        with serialized_change(session):
+            user = session.get(User, tenant_id)
+            assert user is not None
+            set_user_active(session, user, active, actor_id=None)
+
+    signing_in = _session(engine, isolation)
+    locking = _session(engine, isolation)
+    errors: list[BaseException] = []
+    refused: list[ConcurrentChange] = []
+
+    def lock() -> None:
+        try:
+            set_active(locking, False)
+        except ConcurrentChange as exc:
+            refused.append(exc)
+        except BaseException as exc:  # noqa: BLE001 - reported to the main thread
+            errors.append(exc)
+
+    worker = threading.Thread(target=lock)
+    try:
+        # What `verify_authentication` has read once the signature is checked.
+        user = signing_in.get(User, tenant_id)
+        passkey = signing_in.scalar(select(UserPasskey).where(UserPasskey.user_id == tenant_id))
+        assert user is not None and user.is_active and passkey is not None
+        signed_in = True
+        try:
+            if lock_commits_first:
+                worker.start()
+                worker.join(timeout=40)
+            passkey.sign_count = 1
+            signing_in.flush()
+            if not lock_commits_first:
+                worker.start()
+                time.sleep(1.5)
+            create_session(signing_in, user, 3600)
+            signing_in.commit()
+        except (OperationalError, StaleDataError) as exc:
+            assert isinstance(exc, StaleDataError) or is_collision(exc), exc
+            signing_in.rollback()
+            signed_in = False
+        worker.join(timeout=40)
+        assert not worker.is_alive(), "das Sperren hängt (Verklemmung?)"
+        assert not errors, errors
+        assert signed_in or not refused, "beide Seiten wurden abgewiesen"
+
+        if refused:
+            # The administrator is told to try again.
+            set_active(locking, False)
+        with Session(engine) as check:
+            locked = check.get(User, tenant_id)
+            assert locked is not None and not locked.is_active
+        with _session(engine, isolation) as unlocking:
+            set_active(unlocking, True)
+        with Session(engine) as check:
+            open_sessions = select(Session_.id).where(
+                Session_.user_id == tenant_id, Session_.revoked_at.is_(None)
+            )
+            assert check.scalars(open_sessions).all() == []
+            assert check.scalars(select(UserPasskey.id)).all() == []
+    finally:
+        signing_in.rollback()
+        locking.rollback()
+        signing_in.close()
+        locking.close()
+        with Session(engine) as cleanup:
+            for model in (
+                AuditEvent, Session_, UserPasskey, UserAccessGroup, GroupPermission,
+                AccessGroup, User,
+            ):
                 cleanup.execute(delete(model))
             cleanup.execute(delete(Permission).where(Permission.code.not_in(known_permissions)))
             cleanup.commit()

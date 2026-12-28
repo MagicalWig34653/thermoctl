@@ -12,8 +12,8 @@
   import { formatCelsius } from '$lib/rooms/decimal';
   import CopyPanel from './CopyPanel.svelte';
   import NewTimePanel from './NewTimePanel.svelte';
-  import { jumpToNewTimeForm } from '$lib/schedule/newtime';
-  import DayTimesPanel from './DayTimesPanel.svelte';
+  import { mayLeave } from '$lib/unsaved';
+  import * as Dialog from '$lib/components/ui/dialog';
   import SetupDialog from './SetupDialog.svelte';
   import { planIsEmpty } from '$lib/schedule/daytimes';
   import Inspector from './Inspector.svelte';
@@ -40,6 +40,7 @@
   );
   const selected = $derived(editor.selectedBlock);
   let setupOpen = $state(false);
+  let newTimeOpen = $state(false);
   // Einrichten: erst die zwei Zeiten des Montags, auf Wunsch danach auf alle Tage übertragen.
   async function setup(first: number, second: number, allDays: boolean) {
     const ok = await editor.submit({ type: 'dayTimes', weekday: 1, first, second });
@@ -93,7 +94,7 @@
     <Button variant="outline" onclick={() => editor.reload()}>Erneut versuchen</Button>
   </div>
 {:else}
-  <div class="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+  <div class="@container min-w-0"><div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 @min-[42rem]:lg:grid-cols-[minmax(0,1fr)_23rem]">
     <section class="min-w-0 rounded-xl border bg-card p-4" aria-labelledby="plan-title" data-testid="plan-card">
       <div class="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -172,8 +173,8 @@
         <Button
           variant="outline"
           class="mt-3 min-h-11"
-          data-testid="new-time-jump"
-          onclick={() => jumpToNewTimeForm((id) => document.getElementById(id))}
+          data-testid="new-time-open"
+          onclick={() => (newTimeOpen = true)}
         >
           <Plus size={16} aria-hidden="true" />Neue Zeit anlegen
         </Button>
@@ -229,24 +230,37 @@
         </div>
       {/if}
     </aside>
-  </div>
+  </div></div>
   {#if selected}<div class="h-[58vh] lg:hidden" aria-hidden="true"></div>{/if}
+  {#if plan.can_edit}
+    <!-- Closing discards the input, so it asks like leaving the page does (B3). -->
+    <Dialog.Root
+      bind:open={() => newTimeOpen, (open) => { if (open || mayLeave((question) => window.confirm(question))) newTimeOpen = open; }}
+    >
+      <Dialog.Content class="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+        <Dialog.Header>
+          <Dialog.Title>Neue Zeit anlegen</Dialog.Title>
+          <Dialog.Description>
+            Ein einzelner Schaltpunkt oder ein ganzer Zeitraum innerhalb eines Tages. Der Modus gilt ab dem Beginn bis
+            zum nächsten Schaltpunkt.
+          </Dialog.Description>
+        </Dialog.Header>
+        <NewTimePanel
+          {plan}
+          {activeDay}
+          busy={editor.busy}
+          locked={editor.conflict}
+          brushModeId={brushMode?.id ?? null}
+          onsubmit={createTime}
+          onreload={() => editor.reload()}
+        />
+      </Dialog.Content>
+    </Dialog.Root>
+  {/if}
   <SetupDialog {plan} bind:open={setupOpen} busy={editor.busy || editor.conflict} onsetup={setup} onmessage={say} />
 
   <div class="mt-6 grid gap-6">
     <PreviewStrip preview={editor.preview} error={editor.previewError} />
-    {#if plan.can_edit}
-      <NewTimePanel
-        {plan}
-        {activeDay}
-        busy={editor.busy}
-        locked={editor.conflict}
-        brushModeId={brushMode?.id ?? null}
-        onsubmit={createTime}
-        onreload={() => editor.reload()}
-      />
-      <DayTimesPanel {plan} {activeDay} busy={editor.busy || editor.conflict} onintent={act} onmessage={say} />
-    {/if}
     {#if plan.can_edit || plan.copy_targets.length}
       <CopyPanel {plan} {activeDay} busy={editor.busy || editor.conflict} onintent={act} />
     {/if}

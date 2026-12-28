@@ -561,3 +561,18 @@ def test_the_tool_reports_a_broken_glossary_without_writing(
     assert tool.main([]) == 2
     assert "kaputt" in capsys.readouterr().err
     assert not target.exists()
+
+
+@pytest.mark.parametrize("name", ["docs/api.md", "https://example.org/api.md", "API.md", 7])
+def test_a_guide_link_is_a_plain_file_name_below_docs(name: object) -> None:
+    entry = {
+        "id": "a",
+        "term": "A",
+        "short": "s",
+        "explanation": "e",
+        "area": next(iter(AREAS)),
+        "doc": name,
+    }
+
+    with pytest.raises(GlossaryError, match="Dateiname"):
+        parse_glossary({"version": 1, "entries": [entry]})

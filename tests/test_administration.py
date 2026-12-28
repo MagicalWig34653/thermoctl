@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tests.helpers import (
+    create_passkey,
     create_user,
     create_zone,
     ensure_permission,
@@ -20,6 +21,7 @@ from tests.helpers import (
 from thermoctl.db.models.identity import AccessGroup, GroupPermission, User, UserAccessGroup
 from thermoctl.db.models.lookup import Permission
 from thermoctl.db.models.operations import AuditEvent
+from thermoctl.db.models.passkey import UserPasskey
 from thermoctl.domain.administration import (
     AdministrationError,
     ConcurrentChange,
@@ -35,6 +37,7 @@ from thermoctl.domain.administration import (
 from thermoctl.domain.administration import (
     create_user as domain_create_user,
 )
+from thermoctl.domain.credentials.sessions import create_session
 
 
 @pytest.fixture(autouse=True)
@@ -875,7 +878,9 @@ def test_deactivating_revokes_tokens_and_reactivating_does_not(session: Session)
     ereignis = session.scalar(
         select(AuditEvent).where(AuditEvent.action == "user.deactivated")
     )
-    assert ereignis is not None and ereignis.detail == "Token widerrufen: 1"
+    assert ereignis is not None and ereignis.detail == (
+        "Token widerrufen: 1, Sitzungen beendet: 0, Passkeys entfernt: 0"
+    )
 
     frisch = token_with_permissions(session, create_user(session, "frisch"), [("zone.read", None)])
     jemand = frisch.user_id
@@ -889,6 +894,33 @@ def test_deactivating_revokes_tokens_and_reactivating_does_not(session: Session)
         select(AuditEvent).where(AuditEvent.action == "user.activated")
     )
     assert aktiviert is not None and aktiviert.detail is None
+
+
+def test_unlocking_ends_what_an_earlier_lock_left_behind(session: Session) -> None:
+    """Accounts locked by an older version still have live sessions and passkeys."""
+    account = create_user(session, "altbestand")
+    http_session, _secret = create_session(session, account, 3600)
+    create_passkey(session, account)
+    account.is_active = False
+    session.flush()
+
+    set_user_active(session, account, True, actor_id=None)
+
+    assert http_session.revoked_at is not None
+    assert session.scalars(select(UserPasskey)).all() == []
+    event = session.scalar(select(AuditEvent).where(AuditEvent.action == "user.activated"))
+    assert event is not None and event.detail == "Sitzungen beendet: 1, Passkeys entfernt: 1"
+
+
+def test_activating_an_active_account_ends_nothing(session: Session) -> None:
+    account = create_user(session, "laeuft")
+    http_session, _secret = create_session(session, account, 3600)
+    create_passkey(session, account)
+
+    set_user_active(session, account, True, actor_id=None)
+
+    assert http_session.revoked_at is None
+    assert len(session.scalars(select(UserPasskey)).all()) == 1
 
 
 def test_setting_the_same_ui_profile_again_writes_nothing(session: Session) -> None:
@@ -976,3 +1008,17 @@ def test_a_two_argument_sqlite_error_is_read_by_its_first_argument() -> None:
     assert not administration.is_collision(
         OperationalError("S", {}, Exception("anderes", "database is locked"))
     )
+
+
+def test_deactivating_an_account_ends_its_sessions_for_good(session: Session) -> None:
+    from thermoctl.domain.credentials.sessions import create_session, resolve_session
+
+    user = create_user(session, "ausgezogen")
+    _entry, cookie = create_session(session, user, 3600)
+    assert resolve_session(session, cookie) is not None
+
+    set_user_active(session, user, False, actor_id=None)
+    assert resolve_session(session, cookie) is None
+    set_user_active(session, user, True, actor_id=None)
+
+    assert resolve_session(session, cookie) is None

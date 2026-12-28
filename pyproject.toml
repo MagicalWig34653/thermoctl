@@ -1,6 +1,6 @@
 [project]
 name = "thermoctl"
-version = "0.38.1"
+version = "0.39.0"
 requires-python = ">=3.14"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
@@ -32,6 +32,8 @@ dependencies = [
 dev = [
     "pytest>=9.1",
     "pytest-cov>=6.0",
+    # CI runs the suite on all cores: `pytest -n auto --dist loadgroup` (tests/conftest.py).
+    "pytest-xdist>=3.8",
     "httpx2>=2.12",
     # Die HTTP-Tests des MCP-Servers (tests/test_mcp_http_app.py) laufen über das echte SDK.
     "mcp>=1.2",
@@ -142,5 +144,6 @@ addopts = "-q --cov=thermoctl --cov-report=term-missing --ignore-glob='* [0-9].p
 markers = [
     "migration: läuft Alembic als Unterprozess",
     "packaging: baut ein Wheel und sieht hinein",
+    "xdist_group: tests that share a pytest-xdist worker (set in tests/conftest.py)",
     "needs_frontend: braucht die gebaute Oberfläche; Mutationskonfigurationen schließen diese Tests aus",
 ]

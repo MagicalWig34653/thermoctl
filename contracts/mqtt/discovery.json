@@ -142,7 +142,7 @@
     },
     {
       "expected": {
-        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl\"],\"manufacturer\":\"thermoctl\",\"name\":\"thermoctl\"},\"device_class\":\"running\",\"name\":\"Regelung scharf\",\"object_id\":\"thermoctl_scharf\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"thermoctl/state/armed\",\"unique_id\":\"thermoctl_scharf\"}",
+        "payload": "{\"availability_topic\":\"thermoctl/availability\",\"device\":{\"identifiers\":[\"thermoctl:thermoctl\"],\"manufacturer\":\"thermoctl\",\"name\":\"thermoctl\"},\"device_class\":\"running\",\"name\":\"Regelung eingeschaltet\",\"object_id\":\"thermoctl_scharf\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"thermoctl/state/armed\",\"unique_id\":\"thermoctl_scharf\"}",
         "topic": "homeassistant/binary_sensor/thermoctl_scharf/config"
       },
       "input": {
@@ -304,7 +304,7 @@
     },
     {
       "expected": {
-        "payload": "{\"availability_topic\":\"home/second/availability\",\"device\":{\"identifiers\":[\"thermoctl:home/second\"],\"manufacturer\":\"thermoctl\",\"name\":\"thermoctl\"},\"device_class\":\"running\",\"name\":\"Regelung scharf\",\"object_id\":\"home_second_scharf\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"home/second/state/armed\",\"unique_id\":\"home_second_scharf\"}",
+        "payload": "{\"availability_topic\":\"home/second/availability\",\"device\":{\"identifiers\":[\"thermoctl:home/second\"],\"manufacturer\":\"thermoctl\",\"name\":\"thermoctl\"},\"device_class\":\"running\",\"name\":\"Regelung eingeschaltet\",\"object_id\":\"home_second_scharf\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\",\"payload_off\":\"false\",\"payload_on\":\"true\",\"state_topic\":\"home/second/state/armed\",\"unique_id\":\"home_second_scharf\"}",
         "topic": "homeassistant/binary_sensor/home_second_scharf/config"
       },
       "input": {

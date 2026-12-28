@@ -88,7 +88,7 @@
     event.preventDefault();
     if (busy || !options) return;
     failure = null;
-    problem = validateRoomValues(values, options);
+    problem = validateRoomValues(values, options, creating);
     if (problem) return;
     let patch = null;
     if (!creating && options.room) {
@@ -134,7 +134,7 @@
     return () => clearTimeout(timer);
   }
   // Fehler ohne Feld (Berechtigung, Sitzung, Netzwerk) stehen über den Tasten.
-  const generalFailure = $derived(failure && !['name', 'display_name', 'operating_mode', 'sort_order'].includes(failure.field ?? '') ? failure : null);
+  const generalFailure = $derived(failure && !(creating ? ['display_name', 'operating_mode', 'sort_order'] : ['name', 'display_name', 'operating_mode', 'sort_order']).includes(failure.field ?? '') ? failure : null);
 </script>
 
 <Dialog.Root bind:open>
@@ -143,7 +143,7 @@
       <Dialog.Title>{creating ? 'Raum anlegen' : 'Raum bearbeiten'}</Dialog.Title>
       <Dialog.Description>
         {creating
-          ? 'Der Anzeigename erscheint in der Oberfläche; der technische Name ist die feste Kennung des Raums.'
+          ? 'So heißt der Raum überall in der Oberfläche.'
           : 'Änderungen gelten sofort für den ganzen Raum.'}
       </Dialog.Description>
     </Dialog.Header>
@@ -165,12 +165,14 @@
           <input id="rf-display" {@attach focusOnOpen} class={inputClass} bind:value={values.display_name} autocomplete="off" aria-invalid={invalid('display_name')} aria-describedby={invalid('display_name') ? 'rf-display-msg' : undefined} />
           {#if invalid('display_name')}<p id="rf-display-msg" class="mt-1 mb-0 text-sm text-destructive">{message('display_name')}</p>{/if}
         </div>
-        <div>
-          <label class="mb-1 block text-sm font-medium" for="rf-name">Technischer Name</label>
-          <input id="rf-name" class={inputClass} bind:value={values.name} autocomplete="off" maxlength={options.name_limit + 20} aria-invalid={invalid('name')} aria-describedby="rf-name-hint{invalid('name') ? ' rf-name-msg' : ''}" />
-          <p id="rf-name-hint" class="mt-1 mb-0 text-xs text-muted-foreground">{roomNameHint(options.name_limit)}</p>
-          {#if invalid('name')}<p id="rf-name-msg" class="mt-1 mb-0 text-sm text-destructive">{message('name')}</p>{/if}
-        </div>
+        {#if !creating}
+          <div>
+            <label class="mb-1 block text-sm font-medium" for="rf-name">Technischer Name</label>
+            <input id="rf-name" class={inputClass} bind:value={values.name} autocomplete="off" maxlength={options.name_limit + 20} aria-invalid={invalid('name')} aria-describedby="rf-name-hint{invalid('name') ? ' rf-name-msg' : ''}" />
+            <p id="rf-name-hint" class="mt-1 mb-0 text-xs text-muted-foreground">{roomNameHint(options.name_limit)}</p>
+            {#if invalid('name')}<p id="rf-name-msg" class="mt-1 mb-0 text-sm text-destructive">{message('name')}</p>{/if}
+          </div>
+        {/if}
         <div>
           <label class="mb-1 block text-sm font-medium" for="rf-mode">Betriebsart</label>
           <select id="rf-mode" class={inputClass} bind:value={values.operating_mode} aria-invalid={invalid('operating_mode')} aria-describedby={invalid('operating_mode') ? 'rf-mode-msg' : undefined}>

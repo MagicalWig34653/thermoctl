@@ -255,9 +255,9 @@ pub fn decide(situation: &Situation) -> Decision {
             reason_code: ReasonCode::ValveProtection,
             reason: format!(
                 "Ventilschutzlauf — die Regelung entscheidet unabhängig von der Raumregelung für \
-                 {minutes} Minuten auf Heizen. Im Trockenlauf wird die Entscheidung nur \
-                 protokolliert; im scharfen Betrieb nach einem Neustart geht sie an den \
-                 zugeordneten Aktor.{notes}"
+                 {minutes} Minuten auf Heizen. Läuft die Regelung nur zur Probe, wird die \
+                 Entscheidung nur protokolliert; eingeschaltet geht sie nach einem Neustart an \
+                 den Aktor.{notes}"
             ),
         };
     }

@@ -40,7 +40,7 @@ MAX_EXPLANATION_LENGTH = 800
 
 _ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _REQUIRED_FIELDS = ("id", "term", "short", "explanation", "area")
-_OPTIONAL_FIELDS = ("synonyms", "see_also")
+_OPTIONAL_FIELDS = ("synonyms", "see_also", "doc")
 
 
 class GlossaryError(ValueError):
@@ -58,6 +58,8 @@ class GlossaryEntry:
     area: str
     synonyms: tuple[str, ...] = ()
     see_also: tuple[str, ...] = ()
+    #: File name below docs/ with the longer guide; shown as a link, never as a path.
+    doc: str = ""
 
     @property
     def sort_key(self) -> str:
@@ -177,7 +179,15 @@ def _parse_entry(raw: object, position: int) -> GlossaryEntry:
         area=area,
         synonyms=_text_list(raw, "synonyms", label),
         see_also=_text_list(raw, "see_also", label),
+        doc=_doc_name(raw, label),
     )
+
+
+def _doc_name(raw: dict[str, object], label: str) -> str:
+    name = raw.get("doc", "")
+    if not isinstance(name, str) or (name and not re.fullmatch(r"[a-z0-9-]+\.md", name)):
+        raise GlossaryError(f"{label}: „doc“ muss ein Dateiname wie „api.md“ sein.")
+    return name
 
 
 def parse_glossary(data: object) -> Glossary:
@@ -296,6 +306,8 @@ def render_markdown(glossary: Glossary) -> str:
                     "",
                 ]
             )
+            if entry.doc:
+                lines.extend([f"[Anleitung]({entry.doc})", ""])
             if entry.synonyms:
                 lines.extend([f"Auch: {', '.join(entry.synonyms)}", ""])
             if entry.see_also:

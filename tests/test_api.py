@@ -361,6 +361,8 @@ def test_cancelling_an_override_without_the_permission_is_refused(client, token_
 
 
 def test_cancelling_an_override_ends_the_active_one(client, token_fuer, session) -> None:
+    from thermoctl.db.models.change_log import ChangeLog
+    from thermoctl.db.models.lookup import ActorSource
     from thermoctl.db.models.override import ZoneOverride
 
     head = token_fuer([("zone.read", "bad"), ("override.create", "bad"),
@@ -371,6 +373,13 @@ def test_cancelling_an_override_ends_the_active_one(client, token_fuer, session)
     assert response.status_code == 204
     entry = session.query(ZoneOverride).one()
     assert entry.cancelled_at is not None
+    logged = session.query(ChangeLog).one()
+    assert (logged.change_type, logged.zone_id) == ("override_cancel", 1)
+    assert logged.source_id == session.query(ActorSource.id).filter_by(code="api").scalar()
+    assert logged.actor_token_id is not None and logged.actor_user_id is not None
+    # Nothing is running any more: still 204, and nothing to log.
+    assert client.delete("/api/v1/zones/1/override", headers=head).status_code == 204
+    assert session.query(ChangeLog).count() == 1
 
 
 def _zone_with_plan(session: Session) -> None:

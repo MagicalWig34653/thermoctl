@@ -28,7 +28,7 @@ export function restartRequired(a: Actuation): boolean {
  *  benannt (Standby, Neustart fehlt, Trockenlauf); die Einzelriegel zeigt die Kachel `system`. */
 export function notSwitchingLine(a: Actuation): { reason: 'standby' | 'determining' | 'restart' | 'dry_run'; text: string } | null {
   if (isSwitching(a)) return null;
-  if (effectiveState(a) === 'dry_run') return { reason: 'dry_run', text: 'Trockenlauf: Entscheidungen werden nur protokolliert, es wird nichts geschaltet.' };
+  if (effectiveState(a) === 'dry_run') return { reason: 'dry_run', text: 'Nur zur Probe: Entscheidungen werden nur protokolliert, es wird nichts geschaltet.' };
   if (restartRequired(a)) return { reason: 'restart', text: 'Freigabe gespeichert, Neustart fehlt: Es wird nichts geschaltet.' };
   // Übrig bleibt nur: freigegeben und gesendet, aber ohne Primärrolle. Direkt nach einem Start heißt das
   // „wird ermittelt“, nicht Standby: ein Anspruch der Vorgängerin muss erst ablaufen.
@@ -36,7 +36,7 @@ export function notSwitchingLine(a: Actuation): { reason: 'standby' | 'determini
     const until = untilText(a.determining_until);
     return {
       reason: 'determining',
-      text: `Primärrolle wird ermittelt${until ? ` (bis ca. ${until})` : ''}: Diese Instanz schaltet noch nichts.`,
+      text: `Führende Anlage wird ermittelt${until ? ` (bis ca. ${until})` : ''}: Diese Instanz schaltet noch nichts.`,
     };
   }
   return { reason: 'standby', text: 'Standby: Diese Instanz regelt nicht und schaltet nichts.' };

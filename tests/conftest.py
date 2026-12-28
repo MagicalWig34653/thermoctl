@@ -1,4 +1,6 @@
+import json
 import os
+import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -19,7 +21,58 @@ from thermoctl.domain.credentials.passwords import hash_password
 from thermoctl.domain.credentials.sessions import COOKIE_NAME, create_session
 from thermoctl.domain.ui_profile import WebUiProfile
 
-TEST_DATABASE_URL = os.environ.get("THERMOCTL_TEST_DATABASE_URL", "sqlite:///./test.db")
+
+def _database_for_worker(basis_url: str, worker: str) -> str:
+    """One database per pytest-xdist worker: ``test.db`` -> ``test-gw0.db``, ``x`` -> ``x_gw0``.
+
+    Every worker drops and creates the whole schema, so two of them must never share one.
+    """
+    url = make_url(basis_url)
+    if url.get_backend_name() == "sqlite":
+        if not url.database or url.database == ":memory:":
+            return basis_url
+        path = Path(url.database)
+        name = str(path.with_name(f"{path.stem}-{worker}{path.suffix}"))
+    else:
+        name = f"{url.database}_{worker}"
+    return url.set(database=name).render_as_string(hide_password=False)
+
+
+def _isolate_worker() -> str:
+    """The database URL of this process, created on the MariaDB server if it is a worker's own."""
+    url = os.environ.get("THERMOCTL_TEST_DATABASE_URL", "sqlite:///./test.db")
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if not worker:
+        return url
+    url = _database_for_worker(url, worker)
+    # Tests and tools read the variable themselves and derive further databases from it.
+    os.environ["THERMOCTL_TEST_DATABASE_URL"] = url
+    target = make_url(url)
+    if target.get_backend_name() != "sqlite":
+        # `URL.set` ignores None, so the database is dropped from the tuple instead.
+        server = create_engine(target._replace(database=None))
+        try:
+            with server.begin() as connection:
+                connection.execute(text(f"CREATE DATABASE IF NOT EXISTS `{target.database}`"))
+        finally:
+            server.dispose()
+    return url
+
+
+TEST_DATABASE_URL = _isolate_worker()
+
+# Test files that run real migrations. The MariaDB migration lock (GET_LOCK) is server-wide,
+# so under xdist they share one worker -- as does every file using the migrations database,
+# which keeps the order among them that they have in a serial run. These names cover the files
+# that migrate a database of their own.
+MIGRATION_LOCK_FILES = re.compile(
+    r"test_(migration\w*|\w+_migration|schema_rollback|schema_state|data_point|"
+    r"docker_entrypoint)\.py"
+)
+
+# Set by CI when the suite runs on several workers: each one leaves the endpoints it called
+# there, and tests/test_endpoint_coverage.py then runs once over all of them.
+ENDPOINT_RECORD = os.environ.get("THERMOCTL_ENDPOINT_RECORD", "")
 
 
 def _migrationsdatenbank_url(basis_url: str) -> str:
@@ -466,6 +519,16 @@ def pytest_configure(config: pytest.Config) -> None:
     config._called_endpoints = set()  # type: ignore[attr-defined]
 
 
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    called = session.config._called_endpoints  # type: ignore[attr-defined]
+    if not ENDPOINT_RECORD or not called:
+        return
+    directory = Path(ENDPOINT_RECORD)
+    directory.mkdir(parents=True, exist_ok=True)
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
+    (directory / f"{worker}-{os.getpid()}.json").write_text(json.dumps(sorted(called)))
+
+
 @pytest.fixture(autouse=True)
 def _record_endpoints(request: pytest.FixtureRequest) -> Iterator[None]:
     """Records every HTTP call a test makes through the TestClient."""
@@ -499,3 +562,14 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     FastAPI's nested routers, this went unnoticed.
     """
     items.sort(key=lambda item: item.fspath.basename == "test_endpoint_coverage.py")
+    # `--dist loadgroup`: a file stays on one worker, the migration files all on the same one.
+    migrating = {
+        item.path.name
+        for item in items
+        if "migrations_database_url" in getattr(item, "fixturenames", ())
+        or MIGRATION_LOCK_FILES.fullmatch(item.path.name)
+    }
+    for item in items:
+        name = item.path.name
+        group = "migration-lock" if name in migrating else name
+        item.add_marker(pytest.mark.xdist_group(group))

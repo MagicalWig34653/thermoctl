@@ -3,6 +3,7 @@
 // Versionskonflikt -- dort entscheidet die Person per „Neu laden“, weil sie sonst
 // ihren Bearbeitungsstand unbemerkt verliert.
 
+import { FAILED_TEXT } from '../states';
 import { ApiError } from '../api';
 
 export type FailureKind =
@@ -53,5 +54,5 @@ export function scheduleFailure(error: unknown): ScheduleFailure {
   if (status === 422) return { kind: 'validation', message: error.message, field, reload: true };
   if (status === 403) return { kind: 'forbidden', message: error.message, field, reload: true };
   if (status === 404) return { kind: 'missing', message: error.message, field, reload: true };
-  return { kind: 'other', message: error.message || `Fehler ${status}`, field, reload: true };
+  return { kind: 'other', message: error.message || FAILED_TEXT, field, reload: true };
 }
