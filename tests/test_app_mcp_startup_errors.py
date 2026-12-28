@@ -22,7 +22,7 @@ def test_other_runtime_errors_while_building_mcp_stop_the_start(monkeypatch) -> 
     )
     monkeypatch.setattr(web_app, "get_settings", lambda: settings)
 
-    def broken(_settings, _factory):
+    def broken(*_args):
         raise RuntimeError("etwas ganz anderes")
 
     monkeypatch.setattr(http_app, "create_mcp_asgi_app", broken)

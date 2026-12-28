@@ -16,6 +16,13 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - Add-on mit MariaDB: Das Datenbank-Passwort in den Add-on-Optionen gilt genau so, wie es dort steht. Wer
   Sonderzeichen von Hand umgeschrieben hat (`%40` statt `@`), trägt das echte Passwort ein.
 - Befehle über MQTT ohne retain-Flag senden ([docs/mqtt.md](docs/mqtt.md)).
+- Wasserzähler: Den Verbrauch sieht nach dem Upgrade niemand, bis jemand unter „Personen & Rechte“ das Recht
+  `meter.read` vergibt. `meter.manage` bekommen die Gruppen, die Geräte anlagenweit verwalten.
+
+### Neu
+
+- Wasserzähler über REST und MCP: übernehmen, tauschen, entfernen, Verbrauch lesen, Dauerlauf bestätigen
+  ([docs/api.md](docs/api.md#wasserzähler)). Eine Seite in der Oberfläche gibt es noch nicht.
 
 ### Geändert
 

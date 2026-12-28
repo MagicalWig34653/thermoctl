@@ -63,6 +63,12 @@ table! {
         notify_last_attempt_at: Option<DateTime> => Sql::DateTime, = None;
         notify_last_ok: Option<bool> => Sql::Boolean, = None;
         notify_last_error: Option<String> => Sql::Varchar(255), = None;
+        meter_flow_alert_enabled: bool => Sql::Boolean, = true;
+        meter_flow_alert_hours: i64 => Sql::Integer, = 6;
+        meter_cutoff_month: i64 => Sql::Integer, = 12;
+        meter_cutoff_day: i64 => Sql::Integer, = 31;
+        meter_reading_retention_days: i64 => Sql::Integer, = 30;
+        meter_day_retention_days: i64 => Sql::Integer, = 1095;
         updated_at: DateTime => Sql::DateTime, = utcnow();
     }
 }

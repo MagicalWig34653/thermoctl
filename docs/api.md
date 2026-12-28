@@ -360,6 +360,47 @@ erneut versuchen). Dieselben Werkzeuge gibt es über MCP
 (`read_pi_state`, `reset_pi_integral`, `set_pi_integral`). Die CSV-Auswertung der
 Weboberfläche (`/ui-api/history.csv`) trägt in der Anlagensicht die Spalte `pi_integral`.
 
+### Wasserzähler
+
+Zwei Rechte: `meter.read` zeigt den Verbrauch und gilt je Raum (eine Messstelle ohne Raum braucht es anlagenweit);
+`meter.manage` verwaltet die Zähler und zeigt **keinen Verbrauch**. `meter.read` bekommt niemand von selbst: keine
+Beispielgruppe, keine Token-Vorauswahl. Vergeben wird es unter „Personen & Rechte“.
+
+| Aufruf | Recht |
+| --- | --- |
+| `GET /api/v1/meter-points` | `meter.read` oder `meter.manage` |
+| `GET /api/v1/meter-points/{point_id}` | `meter.read` oder `meter.manage` |
+| `GET /api/v1/meter-points/{point_id}/consumption` (`?period=day\|month\|year&date=JJJJ-MM-TT`) | `meter.read` |
+| `POST /api/v1/meter-points/{point_id}/acknowledge-flow` `{"answer": "all_ok"}` | `meter.read` |
+| `GET /api/v1/meters/discovered` | `meter.manage` |
+| `POST /api/v1/meters/discovered/{discovered_id}/dismiss` | `meter.manage` |
+| `POST /api/v1/meter-points` `{"discovered_id", "name", "zone_id", "start_value"}` | `meter.manage` |
+| `PUT /api/v1/meter-points/{point_id}` `{"name", "zone_id"}` | `meter.manage` |
+| `POST /api/v1/meter-points/{point_id}/replace` `{"discovered_id", "end_value", "start_value", "at"}` | `meter.manage` |
+| `DELETE /api/v1/meter-points/{point_id}` (`?keep_values=true\|false`) | `meter.manage` |
+| `GET /api/v1/meter-settings` | `meter.manage` |
+| `PUT /api/v1/meter-settings` | `meter.manage` |
+
+- Ohne `meter.read` sind `reading`, `continuous_flow` und `flow_alert` `null` und `consumption_visible` ist `false`.
+  Eine Messstelle, die man weder sehen noch verwalten darf, antwortet `404`.
+- Stände und Verbrauch sind m³ als Zeichenkette. `total: null` heißt: keine Werte angekommen, nicht null Verbrauch.
+  `day` liefert Stunden (UTC; ohne Vorwert bleibt eine Stunde leer), `month` Tage, `year` Monate.
+- `id` eines Fundes ist eine zufällige Kennung, nicht die Zählernummer, und gilt bis zum Neustart. Ohne
+  `start_value` zählt der Verbrauch ab dem gemeldeten Stand.
+- Ein Fund zeigt Nummer, Art und Empfang, keinen Stand. Empfang ist `good`, `weak` (unter −90 dBm) oder `none`
+  (24 Stunden kein Wert oder Empfänger seit einer Stunde offline).
+- `all_ok` gilt, bis eine Stunde ohne Verbrauch war, `remind_tomorrow` 24 Stunden.
+- Der Stichtag in den Vorgaben wird auf alle Messstellen geschrieben. Bereiche: Dauerlauf 1 bis 48 Stunden,
+  Stundenwerte 3 bis 365 Tage, Tageswerte 31 bis 3650 Tage; Monate bleiben.
+- Verschieben in einen Raum, dessen Verbrauch man sieht, verlangt `meter.read` auch für den bisherigen Raum.
+- `409`: Zähler schon zugeordnet, Messstelle schon entfernt oder Datenbank gerade belegt (nichts geändert).
+- Tausch: Mit `meter.read` wird ein Endstand unter dem letzten Stand abgelehnt. Ohne `meter.read` wird er auf den
+  letzten Stand angehoben (nichts wird nachgebucht), damit die Antwort den Stand nicht verrät.
+- Bekannte Grenze: Wer `meter.manage` und `meter.read` für einen Raum hat, kann einen Zähler aus einem anderen Raum
+  entfernen und in seinen übernehmen; er sieht dann dessen Stand und neuen Verbrauch, nicht den Verlauf.
+- Dauerlauf: „Alles in Ordnung“ braucht die Stundenwerte seit der Antwort; läuft es länger als deren
+  Aufbewahrung, wird erneut gewarnt.
+
 ### Regelparameter
 
 `GET /api/v1/zones/{zone_id}/parameters` benötigt `zone.read`,

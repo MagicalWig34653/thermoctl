@@ -29,7 +29,10 @@ const BUILTIN_MODES: [(&str, &str, i64); 3] = [
     ("frostschutz", "Frostschutz", 2),
 ];
 
-/// Examples, freely changeable afterwards. `None`: every permission.
+/// Rights no example group gets, not even the administrators (`setup.py::NEVER_PRESET`).
+const NEVER_PRESET: [&str; 1] = ["meter.read"];
+
+/// Examples, freely changeable afterwards. `None`: every permission but `NEVER_PRESET`.
 const EXAMPLE_GROUPS: [(&str, Option<&[&str]>, UiProfile); 5] = [
     ("Verwaltung", None, UiProfile::Admin),
     (
@@ -222,7 +225,11 @@ async fn create_plant(
             administrators = group_id;
         }
         for permission in &permissions {
-            if codes.is_none_or(|codes| codes.contains(&permission.code.as_str())) {
+            let code = permission.code.as_str();
+            if codes.map_or_else(
+                || !NEVER_PRESET.contains(&code),
+                |codes| codes.contains(&code),
+            ) {
                 tx.insert(&GroupPermission::new(group_id, permission.id))
                     .await?;
             }

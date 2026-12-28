@@ -7,6 +7,9 @@ memory.
 """
 
 import logging
+import secrets
+import threading
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -25,29 +28,91 @@ log = logging.getLogger(__name__)
 MAX_DISCOVERED = 128
 
 
+@dataclass(frozen=True)
+class Discovered:
+    """A meter nobody has adopted. `id` is random: the meter number must not end up in
+    addresses and logs, and an id from before a restart must not name another meter."""
+
+    id: str
+    reading: MeterReading
+
+
 class MeterInbox:
-    """What the sources report that is not stored: meters nobody has adopted and whether a
-    receiver is there. Empty again after a restart."""
+    """What the sources report that is not stored: meters nobody has adopted, whether a
+    receiver is there and how well each meter is received. Empty again after a restart."""
 
     def __init__(self) -> None:
-        self._discovered: dict[tuple[str, str], MeterReading] = {}
+        # The receiver writes from a worker thread while requests read.
+        self._lock = threading.Lock()
+        self._discovered: dict[tuple[str, str], Discovered] = {}
+        self._dismissed: set[tuple[str, str]] = set()
         self._receivers: dict[str, tuple[bool, datetime]] = {}
+        self._signals: dict[tuple[str, str], int] = {}
+        self._seen: dict[tuple[str, str], datetime] = {}
 
     def note(self, reading: MeterReading) -> None:
         key = (reading.source, reading.external_id)
-        known = self._discovered.get(key)
-        if known is None and len(self._discovered) >= MAX_DISCOVERED:
-            return
-        # A redelivered value says less than one that was received live.
-        if known is not None and reading.received_at is None and known.received_at is not None:
-            return
-        self._discovered[key] = reading
+        with self._lock:
+            known = self._discovered.get(key)
+            if key in self._dismissed or (
+                known is None and len(self._discovered) >= MAX_DISCOVERED
+            ):
+                return
+            # A redelivered value says less than one that was received live.
+            if (
+                known is not None
+                and reading.received_at is None
+                and known.reading.received_at is not None
+            ):
+                return
+            identifier = known.id if known is not None else secrets.token_hex(8)
+            self._discovered[key] = Discovered(identifier, reading)
+
+    def note_signal(self, reading: MeterReading) -> None:
+        """When and how well an adopted meter was received."""
+        key = (reading.source, reading.external_id)
+        with self._lock:
+            if reading.signal is not None:
+                self._signals[key] = reading.signal
+            if reading.received_at is not None:
+                self._seen[key] = reading.received_at
+
+    def seen(self, source: str, external_id: str) -> datetime | None:
+        return self._seen.get((source, external_id))
+
+    def clear(self) -> None:
+        """A (re)start of the service: everything here is forgotten."""
+        with self._lock:
+            self._discovered.clear()
+            self._dismissed.clear()
+            self._receivers.clear()
+            self._signals.clear()
+            self._seen.clear()
+
+    def signal(self, source: str, external_id: str) -> int | None:
+        return self._signals.get((source, external_id))
 
     def forget(self, source: str, external_id: str) -> None:
-        self._discovered.pop((source, external_id), None)
+        with self._lock:
+            self._discovered.pop((source, external_id), None)
+
+    def dismiss(self, identifier: str) -> bool:
+        """"Not this one": hidden until restart. False if there is no such meter."""
+        with self._lock:
+            for key, entry in self._discovered.items():
+                if entry.id == identifier:
+                    if len(self._dismissed) < MAX_DISCOVERED:
+                        self._dismissed.add(key)
+                    del self._discovered[key]
+                    return True
+        return False
+
+    def entries(self) -> tuple[Discovered, ...]:
+        with self._lock:
+            return tuple(self._discovered.values())
 
     def discovered(self) -> tuple[MeterReading, ...]:
-        return tuple(self._discovered.values())
+        return tuple(entry.reading for entry in self.entries())
 
     def set_receiver(self, source: str, online: bool, at: datetime) -> None:
         known = self._receivers.get(source)
@@ -261,4 +326,5 @@ def take_in(session: Session, inbox: MeterInbox, reading: MeterReading) -> str:
         inbox.note(reading)
         return "unknown"
     inbox.forget(reading.source, reading.external_id)
+    inbox.note_signal(reading)
     return record_reading(session, reading)

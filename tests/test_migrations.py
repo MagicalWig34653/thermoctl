@@ -1295,11 +1295,11 @@ def test_sensor_failure_upgrade_preserves_installation(
     # der Freigabe 0.36.0), dann `8d5ea2859b7d` (leere Markierung der Freigabe
     # 0.37.0), dann `d3a9f1c7b5e2` (Meross-Konto in der Oberfläche), then
     # `6a1e4c9d7b35` (empty marker of release 0.38.1), then
-    # `b7e2c4a91f63` (water meter tables). Every time the
+    # `b7e2c4a91f63` (water meter tables), then `c5a8e2f7d914` (meter rights). Every time the
     # downgrade target stayed the absolute pre-sensor-failure revision below
     # (never "-1"), so the check keeps its original meaning regardless of
     # how many migrations now sit on top of it.
-    assert scripts.get_heads() == ["b7e2c4a91f63"]
+    assert scripts.get_heads() == ["c5a8e2f7d914"]
     for args in (("downgrade", "base"), ("upgrade", "d31f6a04c7e9")):
         result = _alembic(migrations_database_url, *args)
         assert result.returncode == 0, result.stderr

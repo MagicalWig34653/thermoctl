@@ -274,19 +274,18 @@ def delete_old_changes(
     )
 
 
-# Water meters: hourly values and days expire, months are kept for good.
-METER_READING_RETENTION_DAYS = 30
-METER_DAY_RETENTION_DAYS = 1095
+# Water meters: hourly values and days expire (`setting.meter_*_retention_days`), months
+# are kept for good.
 
 
 def delete_old_meter_readings(session: Session, now: datetime, *, batch_size: int = 5000) -> int:
-    """Deletes hourly meter values older than 30 days."""
-    _require_batch_size(batch_size)
+    """Deletes hourly meter values older than the configured days."""
+    settings = _retention_settings(session, batch_size)
     return _delete_in_blocks(
         session,
         MeterReadingRow,
         MeterReadingRow.id,
-        MeterReadingRow.hour < now - timedelta(days=METER_READING_RETENTION_DAYS),
+        MeterReadingRow.hour < now - timedelta(days=settings.meter_reading_retention_days),
         MeterReadingRow.hour,
         MeterReadingRow.id,
         batch_size=batch_size,
@@ -295,14 +294,14 @@ def delete_old_meter_readings(session: Session, now: datetime, *, batch_size: in
 
 
 def delete_old_meter_days(session: Session, now: datetime, *, batch_size: int = 5000) -> int:
-    """Deletes daily consumption older than 1095 local days."""
+    """Deletes daily consumption older than the configured number of local days."""
     settings = _retention_settings(session, batch_size)
     today = as_utc(now).astimezone(ZoneInfo(settings.timezone)).date()
     return _delete_in_blocks(
         session,
         MeterDay,
         MeterDay.id,
-        MeterDay.day < today - timedelta(days=METER_DAY_RETENTION_DAYS),
+        MeterDay.day < today - timedelta(days=settings.meter_day_retention_days),
         MeterDay.day,
         MeterDay.id,
         batch_size=batch_size,

@@ -203,6 +203,7 @@ pub const PERMISSION_AREAS: [PermissionArea; 5] = [
             "override.create",
             "override.cancel",
             "report.create",
+            "meter.read",
         ],
     },
     PermissionArea {
@@ -212,8 +213,8 @@ pub const PERMISSION_AREAS: [PermissionArea; 5] = [
     },
     PermissionArea {
         title: "Geräte",
-        detail: "Sensoren, Ventile und ihre Zuordnung zu Zonen.",
-        codes: &["device.read", "device.manage"],
+        detail: "Sensoren, Ventile und ihre Zuordnung zu Zonen, dazu die Wasserzähler.",
+        codes: &["device.read", "device.manage", "meter.manage"],
     },
     PermissionArea {
         title: "Betrieb der Anlage",

@@ -977,5 +977,343 @@
       "additionalProperties": true,
       "type": "object"
     }
+  },
+  {
+    "description": "Water meter points with reading and continuous flow (needs `meter.read`;\n`meter.manage` alone shows number, room and reception only).",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_meter_points",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Water consumption of the day, month or year around `date` (YYYY-MM-DD,\ndefault today); `period` is day, month or year. A total of null means no values.",
+    "inputSchema": {
+      "properties": {
+        "date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "period": {
+          "default": "day",
+          "type": "string"
+        },
+        "point_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "point_id"
+      ],
+      "type": "object"
+    },
+    "name": "read_consumption",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Answers a continuous flow: all_ok (until an hour without consumption) or\nremind_tomorrow. Only say all_ok if the resident said so.",
+    "inputSchema": {
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "point_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "point_id",
+        "answer"
+      ],
+      "type": "object"
+    },
+    "name": "acknowledge_flow",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Meters the receiver reports that nobody has adopted (no values).",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_discovered_meters",
+    "outputSchema": {
+      "properties": {
+        "result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Hides a discovered meter until the next restart.",
+    "inputSchema": {
+      "properties": {
+        "discovered_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "discovered_id"
+      ],
+      "type": "object"
+    },
+    "name": "dismiss_discovered_meter",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Creates a meter point for a discovered meter. Without `start_value` it counts\nfrom the value the receiver reported.",
+    "inputSchema": {
+      "properties": {
+        "discovered_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "start_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "zone_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "discovered_id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "adopt_meter",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Renames a meter point and sets its room; `zone_id` null removes the room.",
+    "inputSchema": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "point_id": {
+          "type": "integer"
+        },
+        "zone_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "point_id",
+        "name",
+        "zone_id"
+      ],
+      "type": "object"
+    },
+    "name": "update_meter_point",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Replaces the meter of a point by a discovered one; `end_value` is the last\ncounter value of the old meter.",
+    "inputSchema": {
+      "properties": {
+        "at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "discovered_id": {
+          "type": "string"
+        },
+        "end_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "point_id": {
+          "type": "integer"
+        },
+        "start_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "point_id",
+        "discovered_id",
+        "end_value"
+      ],
+      "type": "object"
+    },
+    "name": "replace_meter",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Removes a meter. keep_values=false deletes its history for good.",
+    "inputSchema": {
+      "properties": {
+        "keep_values": {
+          "type": "boolean"
+        },
+        "point_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "point_id",
+        "keep_values"
+      ],
+      "type": "object"
+    },
+    "name": "remove_meter_point",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Settings of the water meters (continuous flow, cutoff date, retention).",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "read_meter_settings",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
+  },
+  {
+    "description": "Writes all settings of the water meters.",
+    "inputSchema": {
+      "properties": {
+        "cutoff_day": {
+          "type": "integer"
+        },
+        "cutoff_month": {
+          "type": "integer"
+        },
+        "day_retention_days": {
+          "type": "integer"
+        },
+        "flow_alert_enabled": {
+          "type": "boolean"
+        },
+        "flow_alert_hours": {
+          "type": "integer"
+        },
+        "reading_retention_days": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "flow_alert_enabled",
+        "flow_alert_hours",
+        "cutoff_month",
+        "cutoff_day",
+        "reading_retention_days",
+        "day_retention_days"
+      ],
+      "type": "object"
+    },
+    "name": "set_meter_settings",
+    "outputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    }
   }
 ]

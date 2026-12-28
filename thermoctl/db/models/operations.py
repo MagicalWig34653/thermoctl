@@ -56,6 +56,26 @@ class Setting(Base):
         Numeric(5, 2), default=Decimal("20"), server_default=text("20"), nullable=False
     )
 
+    # Water meters; ranges are checked in `services/meter_management.py`.
+    meter_flow_alert_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
+    meter_flow_alert_hours: Mapped[int] = mapped_column(
+        Integer, default=6, server_default=text("6"), nullable=False
+    )
+    meter_cutoff_month: Mapped[int] = mapped_column(
+        Integer, default=12, server_default=text("12"), nullable=False
+    )
+    meter_cutoff_day: Mapped[int] = mapped_column(
+        Integer, default=31, server_default=text("31"), nullable=False
+    )
+    meter_reading_retention_days: Mapped[int] = mapped_column(
+        Integer, default=30, server_default=text("30"), nullable=False
+    )
+    meter_day_retention_days: Mapped[int] = mapped_column(
+        Integer, default=1095, server_default=text("1095"), nullable=False
+    )
+
     timezone: Mapped[str] = mapped_column(String(64), default="Europe/Berlin", nullable=False)
     polling_interval_seconds: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
     default_hysteresis_k: Mapped[Decimal] = mapped_column(

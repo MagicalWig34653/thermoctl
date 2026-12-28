@@ -613,3 +613,99 @@ class PiStateResponse(BaseModel):
     integral: Decimal | None
     pending: PiPendingResponse | None
     last_reset: PiLastResetResponse | None
+
+
+class MeterPointResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    kind: str
+    unit: str
+    zone_id: int | None
+    zone_name: str | None
+    removed: bool
+    meter_number: str | None
+    installed_at: datetime | None
+    reception: str = Field(description="good, weak or none")
+    last_received_at: datetime | None
+    counter_went_down: bool
+    # Empty without `meter.read` for this point.
+    consumption_visible: bool
+    reading: Decimal | None
+    continuous_flow: bool | None
+    flow_alert: bool | None
+
+
+class MeterBucketResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    start: str
+    consumption: Decimal | None
+    estimated: bool
+
+
+class MeterConsumptionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    point_id: int
+    period: str
+    start: date
+    end: date
+    unit: str
+    total: Decimal | None = Field(description="null: no values, which is not zero")
+    estimated: bool
+    buckets: list[MeterBucketResponse]
+    last_received_at: datetime | None
+
+
+class AcknowledgeFlow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str = Field(description="all_ok or remind_tomorrow")
+
+
+class DiscoveredMeterResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    meter_number: str
+    kind: str
+    received_at: datetime | None
+    reception: str
+
+
+class AdoptMeter(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    discovered_id: str
+    name: str
+    zone_id: int | None = None
+    start_value: Decimal | None = None
+
+
+class UpdateMeterPoint(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    zone_id: int | None
+
+
+class ReplaceMeter(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    discovered_id: str
+    end_value: Decimal
+    start_value: Decimal | None = None
+    at: datetime | None = None
+
+
+class MeterSettingsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    flow_alert_enabled: bool
+    flow_alert_hours: int
+    cutoff_month: int
+    cutoff_day: int
+    reading_retention_days: int
+    day_retention_days: int

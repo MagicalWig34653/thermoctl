@@ -1,5 +1,5 @@
 {
-  "alembic_head": "b7e2c4a91f63",
+  "alembic_head": "c5a8e2f7d914",
   "tables": {
     "absence": {
       "checks": [
@@ -4252,6 +4252,20 @@
           "nullable": false,
           "primary_key": 0,
           "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "flow_confirmed_at",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
+        },
+        {
+          "default": null,
+          "name": "flow_snoozed_until",
+          "nullable": true,
+          "primary_key": 0,
+          "type": "DATETIME"
         }
       ],
       "foreign_keys": [
@@ -6384,6 +6398,48 @@
           "nullable": true,
           "primary_key": 0,
           "type": "VARCHAR(512)"
+        },
+        {
+          "default": "1",
+          "name": "meter_flow_alert_enabled",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "BOOLEAN"
+        },
+        {
+          "default": "6",
+          "name": "meter_flow_alert_hours",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "12",
+          "name": "meter_cutoff_month",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "31",
+          "name": "meter_cutoff_day",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "30",
+          "name": "meter_reading_retention_days",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
+        },
+        {
+          "default": "1095",
+          "name": "meter_day_retention_days",
+          "nullable": false,
+          "primary_key": 0,
+          "type": "INTEGER"
         }
       ],
       "foreign_keys": [

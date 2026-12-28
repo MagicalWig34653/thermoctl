@@ -1,4 +1,4 @@
-"""thermoctl-mcp für Mieter (Konzept „Zwei MCP-Server“): Vorauswahl, alle 31 Werkzeuge mit
+"""thermoctl-mcp für Mieter (Konzept „Zwei MCP-Server“): Vorauswahl, alle 42 Werkzeuge mit
 einem Mieterkonto, Widerruf beim Sperren des Kontos, Hinweis bei der Zustimmung."""
 
 import base64
@@ -58,7 +58,7 @@ def test_tenant_preset_is_exactly_the_agreed_selection() -> None:
     assert PRESETS["tenant"] == TENANT
 
 
-# -- alle 31 Werkzeuge mit Mieterkonto ---------------------------------------------------
+# -- alle 42 Werkzeuge mit Mieterkonto ---------------------------------------------------
 
 
 def _tools(session: Session, monkeypatch: pytest.MonkeyPatch, plaintext: str) -> dict:
@@ -161,6 +161,18 @@ def _calls(zone_id: int, point_id: int, change_id: int) -> dict[str, tuple]:
         "read_sensor_failure_policy": (zone_id,),
         "set_sensor_failure_policy": (zone_id, False),
         "move_schedule_point": (zone_id, point_id, 4, 480),
+        # Water meters: a tenant preset carries neither right. The ids match no room.
+        "list_meter_points": (),
+        "read_consumption": (999999,),
+        "acknowledge_flow": (999999, "all_ok"),
+        "list_discovered_meters": (),
+        "dismiss_discovered_meter": ("none",),
+        "adopt_meter": ("none", "New"),
+        "update_meter_point": (999999, "New", None),
+        "replace_meter": (999999, "none", Decimal("1")),
+        "remove_meter_point": (999999, True),
+        "read_meter_settings": (),
+        "set_meter_settings": (True, 6, 12, 31, 30, 1095),
     }
 
 
@@ -186,6 +198,17 @@ NEVER = {
     "force_dry_run",
     "set_sensor_failure_defaults",
     "set_sensor_failure_policy",
+    "list_meter_points",
+    "read_consumption",
+    "acknowledge_flow",
+    "list_discovered_meters",
+    "dismiss_discovered_meter",
+    "adopt_meter",
+    "update_meter_point",
+    "replace_meter",
+    "remove_meter_point",
+    "read_meter_settings",
+    "set_meter_settings",
 }
 # Anlagenweite Angaben: ein auf Räume beschränktes Konto bekommt sie nicht.
 PLANT_WIDE = {"list_devices", "read_vacation", "read_control", "read_sensor_failure_defaults"}
@@ -198,7 +221,7 @@ def _own_point(session: Session, zone: Zone) -> int:
 
 
 @pytest.mark.parametrize("room_bound", [True, False], ids=["raumbezogen", "anlagenweit"])
-def test_all_31_tools_with_a_tenant_account(
+def test_all_42_tools_with_a_tenant_account(
     session: Session, monkeypatch: pytest.MonkeyPatch, room_bound: bool
 ) -> None:
     own, _foreign, ids = _plant(session)
@@ -206,7 +229,7 @@ def test_all_31_tools_with_a_tenant_account(
     own_change = tools["override"](own.id, Decimal("21.0"))["change_id"]
     calls = _calls(own.id, _own_point(session, own), own_change)
     assert calls.keys() == tools.keys()
-    assert len(calls) == 31
+    assert len(calls) == 42
 
     results = _run(tools, calls)
 

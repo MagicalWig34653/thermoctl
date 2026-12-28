@@ -39,6 +39,10 @@ EXAMPLE_GROUPS: dict[str, list[str]] = {
     "Wohnung": [],
 }
 
+# Rights no example group gets, not even "Verwaltung": consumption says who is at home.
+# Whoever manages groups assigns it under "Personen & Rechte".
+NEVER_PRESET: frozenset[str] = frozenset({"meter.read"})
+
 # Welche Oberfläche die Beispielgruppen bekommen. Alles, was nicht hier steht, ist
 # `admin` -- derselbe Vorgabewert wie in der Migration für bestehende Installationen.
 EXAMPLE_GROUP_PROFILES: dict[str, WebUiProfile] = {
@@ -136,7 +140,9 @@ def run_setup(
         # `codes or alle` hieße für die leere Liste "alle Rechte". Für "Verwaltung"
         # ist das gemeint, für "Wohnung" ausdrücklich nicht -- eine Mietervorlage mit
         # allen Rechten wäre das Gegenteil dessen, wozu sie da ist.
-        for code in codes or (() if name in EXAMPLE_GROUP_PROFILES else alle):
+        # A list, not a set difference: the rows are written in catalogue order.
+        every = [code for code in alle if code not in NEVER_PRESET]
+        for code in codes or (() if name in EXAMPLE_GROUP_PROFILES else every):
             session.add(
                 GroupPermission(access_group_id=group.id, permission_id=alle[code].id,
                                 zone_id=None)
