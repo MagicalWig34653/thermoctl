@@ -444,7 +444,11 @@ async fn entered_text(tx: &mut Tx<'_>, zone: &Zone) -> Result<String> {
                 device.display_name,
                 minutes(row.as_ref().and_then(|r| r.on_seconds)),
                 minutes(row.as_ref().and_then(|r| r.off_seconds)),
-                if curve { "Kennlinie" } else { "fester Rhythmus" }
+                if curve {
+                    "Kennlinie"
+                } else {
+                    "fester Rhythmus"
+                }
             ));
         } else {
             let setpoint = episode
