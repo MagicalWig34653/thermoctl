@@ -566,7 +566,7 @@ function ownLinesThroughLabels(nodes: ZigbeeNode[], links: ZigbeeLink[], measure
 /** Breiter messend als die Schätzung, wie der Browser per Canvas. */
 const wider: Z.Measure = (t, size, bold) => Z.estimateTextWidth(t, size, bold) * 1.15;
 
-/** Das Netz aus dem Abnahmebild „lange Namen“: z2m-Nachbau (schwach_und_verwaist) samt zweitem Router. */
+/** Das Netz aus dem Abnahmebild „lange Namen“: z2m-Nachbau (weak_and_orphaned) samt zweitem Router. */
 function acceptanceLongNames(): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
   const mk = (id: string, name: string, kind: ZigbeeNode['kind'], depth: number | null, best: number | null, rooms: string[] = []): ZigbeeNode => {
     const weak = kind !== 'coordinator' && (best === null || best < 60);
@@ -644,7 +644,7 @@ test('Beschriftungsseite: keine eigene Linie durch die eigene Beschriftung (übr
   }
 });
 
-/** Das Netz aus dem Abnahmebild „viele Knoten“: z2m-Nachbau (schwach_und_verwaist) und 25
+/** Das Netz aus dem Abnahmebild „viele Knoten“: z2m-Nachbau (weak_and_orphaned) und 25
  *  Endgeräte „Temperaturfühler im Nebengebäude, Gerät N“ am Flur Router (Fixture „many“). */
 function acceptanceMany(): { nodes: ZigbeeNode[]; links: ZigbeeLink[] } {
   const base = acceptanceLongNames();

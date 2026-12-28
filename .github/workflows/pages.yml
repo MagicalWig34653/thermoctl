@@ -1,6 +1,6 @@
 name: Seite
 
-# Veröffentlicht `site/` (erzeugt von `tools/landingpage_erzeugen.py`) über GitHub Pages.
+# Veröffentlicht `site/` (erzeugt von `tools/generate_landingpage.py`) über GitHub Pages.
 #
 # Einmalig in den Repository-Einstellungen: Settings -> Pages -> "Build and deployment"
 # -> Source: "GitHub Actions". Ohne diese Einstellung scheitert der Schritt
@@ -12,7 +12,7 @@ on:
     paths:
       - "site/**"
       - "thermoctl/data/glossar.json"
-      - "tools/landingpage_erzeugen.py"
+      - "tools/generate_landingpage.py"
       - "tools/landingpage/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -41,7 +41,7 @@ jobs:
       - run: pip install -e ".[dev]"
       # Schlägt fehl, wenn site/ nicht zum Generator und zu glossar.json passt.
       - name: site/ ist aktuell
-        run: python -m tools.landingpage_erzeugen --pruefen
+        run: python -m tools.generate_landingpage --pruefen
       # Anker, Verweise nach außen, Lizenzangabe, keine Dritt-Ressourcen.
       - name: Invarianten der Seite
         run: pytest tests/test_landingpage.py -v

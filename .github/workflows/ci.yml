@@ -68,8 +68,8 @@ jobs:
       - if: needs.level.outputs.level == 'docs'
         run: |
           pip install -e ".[dev]"
-          pytest --no-cov tests/test_docs_current.py tests/test_keine_toten_pfade.py \
-            tests/test_konzept_esp32_bilder.py
+          pytest --no-cov tests/test_docs_current.py tests/test_no_dead_paths.py \
+            tests/test_esp32_concept_images.py
 
   # The image is the same for both databases, so it is built once, outside the matrix. The
   # architectures differ: the image holds the Node runtime and the Matter bridge
@@ -212,7 +212,7 @@ jobs:
       - if: needs.level.outputs.level == 'full'
         run: >-
           pytest -v -n auto --dist loadgroup --ignore=tests/test_matter_bridge_integration.py
-          --ignore=tests/test_vorgaenger_abbild.py --ignore=tests/test_gateway_health.py
+          --ignore=tests/test_predecessor_image.py --ignore=tests/test_gateway_health.py
           --ignore=tests/test_login_pool.py
           --deselect tests/test_endpoint_coverage.py::test_every_endpoint_is_called_in_some_test
         env:
@@ -236,7 +236,7 @@ jobs:
   # startet zusätzlich auf einer künstlich erweiterten DB mit unbekannter Revision.
   # Eine Migration, die eine Spalte umbenennt, muss die Prüfung rot machen. Scheitert der Job,
   # ist eine Migration nicht rückfallfähig: in zwei Freigaben aufteilen (Expand/Contract)
-  # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/vorgaenger_pruefung.py).
+  # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/predecessor_check.py).
   vorgaenger:
     needs: level
     if: needs.level.outputs.level == 'full'
@@ -294,7 +294,7 @@ jobs:
           THERMOCTL_N1_TESTABBILD: thermoctl-n1:ci
         run: |
           set -o pipefail
-          pytest tests/test_vorgaenger_abbild.py --no-cov -v -rsP | tee vorgaenger.log
+          pytest tests/test_predecessor_image.py --no-cov -v -rsP | tee vorgaenger.log
           ! grep -E "[0-9]+ skipped" vorgaenger.log
 
   # Rust-Port Stufe 1 (docs/rust-stufe1.md): Go- und Fleet-Testdaten gegen den gepinnten

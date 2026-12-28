@@ -38,7 +38,7 @@ from thermoctl.services.retention import (
 from thermoctl.services.shadow_run import cycle
 
 NOW = datetime(2026, 8, 29, 12, 0)
-DATA_PATH = Path(__file__).parent / "daten" / "anlage-beispiele.json"
+DATA_PATH = Path(__file__).parent / "sample_data" / "installation-examples.json"
 
 
 def _inventory(session: Session, age_days: list[int]) -> None:

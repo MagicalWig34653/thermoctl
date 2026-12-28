@@ -1,6 +1,6 @@
 /* thermoctl -- Stil der öffentlichen Seite (site/).
  *
- * Quelle: tools/landingpage/stil.css. Nicht in site/ ändern: `tools/landingpage_erzeugen.py`
+ * Quelle: tools/landingpage/style.css. Nicht in site/ ändern: `tools/generate_landingpage.py`
  * kopiert die Datei dorthin, und ein Test schlägt bei Abweichung fehl.
  *
  * Haltung wie in der Anwendung (thermoctl/web/static/thermoctl.css): Schiefer und Papier,

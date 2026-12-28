@@ -1,6 +1,6 @@
 # Glossar
 
-<!-- Diese Datei wird erzeugt. Nicht von Hand ändern: Quelle ist thermoctl/data/glossar.json, Erzeugung mit `python -m tools.glossar_erzeugen`. -->
+<!-- Diese Datei wird erzeugt. Nicht von Hand ändern: Quelle ist thermoctl/data/glossar.json, Erzeugung mit `python -m tools.generate_glossary`. -->
 
 Die Fachbegriffe der Oberfläche in einfachen Worten. Dieselben Erklärungen stehen in der Weboberfläche unter `/glossar`, und die kleinen Fragezeichen neben Einstellungen führen direkt hierher.
 

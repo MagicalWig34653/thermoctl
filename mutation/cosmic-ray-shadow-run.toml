@@ -16,7 +16,7 @@ excluded-modules = []
 # tests/test_shadow_run{,_solar,_pi}.py blieben 304 von 699 Mutanten übrig (2026-12-12).
 # Nicht tests/test_gateway_health.py: dessen db_hang-Fall wird unter Last rot und zählte so
 # überlebende Mutanten als getötet.
-test-command = ".venv/bin/python -m pytest --no-cov -x -q -p no:cacheprovider -m 'not needs_frontend' tests/test_shadow_run_mutation_gaps.py tests/test_shadow_run.py tests/test_shadow_run_pi.py tests/test_shadow_run_solar.py tests/test_shadow_run_sensor_failure.py tests/test_shadow_run_pi_feedforward.py tests/test_shadow_run_previous_state.py tests/test_shadow_run_pi_pulse_guard.py tests/test_multi_sensor_regelpfad.py tests/test_publishing_notbetrieb_versand.py tests/test_pi_manual_intervention.py tests/test_emergency_state.py tests/test_api.py"
+test-command = ".venv/bin/python -m pytest --no-cov -x -q -p no:cacheprovider -m 'not needs_frontend' tests/test_shadow_run_mutation_gaps.py tests/test_shadow_run.py tests/test_shadow_run_pi.py tests/test_shadow_run_solar.py tests/test_shadow_run_sensor_failure.py tests/test_shadow_run_pi_feedforward.py tests/test_shadow_run_previous_state.py tests/test_shadow_run_pi_pulse_guard.py tests/test_multi_sensor_control_path.py tests/test_publishing_emergency_dispatch.py tests/test_pi_manual_intervention.py tests/test_emergency_state.py tests/test_api.py"
 
 [cosmic-ray.distributor]
 name = "local"

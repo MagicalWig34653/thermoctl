@@ -4,7 +4,7 @@ Die Seite ist öffentlich, und niemand liest sie beim Zusammenführen Zeile für
 Deshalb prüfen diese Tests, was bei einer öffentlichen Seite schiefgehen kann, ohne
 dass es auffällt:
 
-* **Synchron** -- `site/` ist exakt das, was `tools/landingpage_erzeugen.py` aus
+* **Synchron** -- `site/` ist exakt das, was `tools/generate_landingpage.py` aus
   `thermoctl/data/glossar.json` und `docs/bilder/` erzeugt. Von Hand geänderte
   Seiten oder ein vergessenes Neuerzeugen schlagen fehl (wie bei `docs/glossar.md`).
 * **Vollständig** -- jede Glossar-Kennung ist ein Anker, jeder Verweis führt irgendwohin,
@@ -22,7 +22,7 @@ import pytest
 import yaml
 
 from thermoctl.domain.glossary import Glossary, GlossaryError, default_glossary, parse_glossary
-from tools import landingpage_erzeugen as lp
+from tools import generate_landingpage as lp
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
@@ -83,7 +83,7 @@ def test_site_directory_matches_what_the_generator_produces() -> None:
     probleme = lp.abweichungen(lp.erzeuge())
     assert not probleme, (
         "site/ ist nicht aktuell (" + "; ".join(probleme) + "). "
-        "Neu erzeugen: .venv/bin/python -m tools.landingpage_erzeugen"
+        "Neu erzeugen: .venv/bin/python -m tools.generate_landingpage"
     )
 
 
@@ -519,8 +519,8 @@ def test_the_stylesheet_follows_the_device_setting_and_reduced_motion() -> None:
 
 def test_the_stylesheet_and_script_are_unchanged_copies_of_their_sources() -> None:
     quelle = ROOT / "tools" / "landingpage"
-    assert (SITE / "stil.css").read_bytes() == (quelle / "stil.css").read_bytes()
-    assert (SITE / "glossar.js").read_bytes() == (quelle / "glossar.js").read_bytes()
+    assert (SITE / "stil.css").read_bytes() == (quelle / "style.css").read_bytes()
+    assert (SITE / "glossar.js").read_bytes() == (quelle / "glossary.js").read_bytes()
     assert (SITE / "favicon.svg").read_bytes() == (
         ROOT / "thermoctl" / "web" / "static" / "favicon.svg"
     ).read_bytes()
@@ -546,7 +546,7 @@ def test_the_pages_workflow_runs_only_for_main_and_by_hand_never_for_pull_reques
     assert {
         "site/**",
         "thermoctl/data/glossar.json",
-        "tools/landingpage_erzeugen.py",
+        "tools/generate_landingpage.py",
     } <= set(ausloeser["push"]["paths"])
     jobs = wf["jobs"]
     assert isinstance(jobs, dict)
@@ -575,6 +575,6 @@ def test_the_pages_workflow_pins_every_action_to_a_commit_and_checks_before_depl
     assert len(verwendet) >= 5
     for eintrag in verwendet:
         assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", eintrag), eintrag
-    assert "python -m tools.landingpage_erzeugen --pruefen" in text
+    assert "python -m tools.generate_landingpage --pruefen" in text
     assert "tests/test_landingpage.py" in text
     assert "path: site" in text

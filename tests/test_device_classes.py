@@ -12,7 +12,7 @@ from thermoctl.domain.device_classes import (
 
 
 def _installation_name(part: str) -> str:
-    path = Path(__file__).parent / "daten" / "anlage-beispiele.json"
+    path = Path(__file__).parent / "sample_data" / "installation-examples.json"
     names = json.loads(path.read_text(encoding="utf-8"))["geraete"]
     return next(name for name in names if part in name)
 
