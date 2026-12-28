@@ -22083,7 +22083,7 @@
     {
       "expected": {
         "heating": true,
-        "reason": "Ventilschutzlauf — die Regelung entscheidet unabhängig von der Raumregelung für 10 Minuten auf Heizen. Im Trockenlauf wird die Entscheidung nur protokolliert; im scharfen Betrieb nach einem Neustart geht sie an den zugeordneten Aktor.",
+        "reason": "Ventilschutzlauf — die Regelung entscheidet unabhängig von der Raumregelung für 10 Minuten auf Heizen. Läuft die Regelung nur zur Probe, wird die Entscheidung nur protokolliert; eingeschaltet geht sie nach einem Neustart an den Aktor.",
         "reason_code": "ventilschutz"
       },
       "input": {

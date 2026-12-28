@@ -32,14 +32,14 @@ Fällt die primäre Instanz aus, kann eine Standby-Instanz übernehmen; die Zahl
 
 Auch: Verbund, Standby, Bereitschaft, Primär, Primärrolle, Führend
 
-Siehe auch: [Regelzyklus](#regelzyklus), [Scharfschalten](#scharfschalten)
+Siehe auch: [Regelzyklus](#regelzyklus), [Regelung einschalten](#scharfschalten)
 
 <a id="aktor"></a>
 ### Aktor
 
 *Betrieb* — Ein Gerät, das Befehle der Regelung entgegennimmt.
 
-Beispiele sind Schaltsteckdosen und Relais (Ein/Aus) sowie Thermostate mit Zieltemperatur. Zu welcher Zone ein Gerät gehört und ob es sich selbst regelt, wird bei den Geräten der Zone festgelegt. Ob Befehle tatsächlich gesendet werden, hängt vom Trockenlauf und vom Scharfschalten ab.
+Beispiele sind Schaltsteckdosen und Relais (Ein/Aus) sowie Thermostate mit Zieltemperatur. Zu welcher Zone ein Gerät gehört und ob es sich selbst regelt, wird bei den Geräten der Zone festgelegt. Ob Befehle tatsächlich gesendet werden, hängt davon ab, ob die Regelung eingeschaltet ist oder nur zur Probe läuft.
 
 Auch: Stellglied, Schalter
 
@@ -85,11 +85,11 @@ Siehe auch: [Ersatzquelle](#ersatzquelle), [Sensorkalibrierung](#sensorkalibrier
 
 *Sensorik* — Eine Tabelle für den Notbetrieb: zu jeder Außentemperatur eine Ein- und eine Aus-Dauer.
 
-Sie besteht aus Zeilen mit Außentemperatur sowie Sekunden Ein und Aus; zwischen den Zeilen wird interpoliert. Eine Kennlinie braucht mindestens zwei Zeilen; die wärmste Zeile steht für „Aus“ und hat 0 Sekunden Ein. Eingestellt wird sie in den Regelvorgaben unter Notbetrieb bei Sensorausfall. Eine Alternative ohne Außentemperatur ist der Festtakt.
+Sie besteht aus Zeilen mit Außentemperatur sowie einer Ein- und einer Aus-Dauer; zwischen den Zeilen wird interpoliert. Eine Kennlinie braucht mindestens zwei Zeilen; die wärmste Zeile steht für „Aus“ und schaltet gar nicht ein. Eingestellt wird sie in den Regelvorgaben unter Notbetrieb bei Sensorausfall. Eine Alternative ohne Außentemperatur ist der feste Rhythmus.
 
 Auch: Kennlinie, Heizkurve im Notbetrieb
 
-Siehe auch: [Notbetrieb](#notbetrieb), [Festtakt](#festtakt), [Außentemperatur](#aussentemperatur), [Wiederanlaufspanne](#wiederanlaufspanne)
+Siehe auch: [Notbetrieb](#notbetrieb), [Fester Rhythmus](#festtakt), [Außentemperatur](#aussentemperatur), [Wiederanlaufspanne](#wiederanlaufspanne)
 
 <a id="aussentemperatur"></a>
 ### Außentemperatur
@@ -185,6 +185,17 @@ Auch: Fenster offen, Fenstersensor, Nachlauf nach Fensterschluss, Wiederanlauf n
 
 Siehe auch: [Frostschutz](#frostschutz), [Fenster-Alarm](#fenster-alarm), [Fenster-Erkennung aus Temperatursturz](#fenster-erkennung-temperatursturz), [Aktor](#aktor)
 
+<a id="festtakt"></a>
+### Fester Rhythmus
+
+*Sensorik* — Ein fester Zeittakt aus einer Ein- und einer Aus-Dauer für den Notbetrieb.
+
+Der feste Rhythmus gehört zum Notbetriebsprofil: eine Ein-Dauer und eine Aus-Dauer, beide einstellbar (ab Werk 10 Minuten Ein und 20 Minuten Aus). Wann statt seiner die Außenkennlinie gilt und wie der Notbetrieb abläuft, steht unter Notbetrieb.
+
+Auch: fester Takt, Taktzyklus
+
+Siehe auch: [Notbetrieb](#notbetrieb), [Außenkennlinie](#aussenkennlinie)
+
 <a id="festhaengender-messwert"></a>
 ### Festhängender Messwert
 
@@ -195,17 +206,6 @@ Als festhängend gilt ein Messwert, wenn alle Werte der letzten Stunden (einstel
 Auch: festhängend, Messwert bewegt sich nicht mehr, Messwert unverändert
 
 Siehe auch: [Sensor-Timeout](#sensor-timeout), [Meldungen](#meldungen)
-
-<a id="festtakt"></a>
-### Festtakt
-
-*Sensorik* — Ein fester Zeittakt aus einer Ein- und einer Aus-Dauer für den Notbetrieb.
-
-Der Festtakt gehört zum Notbetriebsprofil: eine Ein-Dauer und eine Aus-Dauer, beide einstellbar (ab Werk 10 Minuten Ein und 20 Minuten Aus). Wann statt seiner die Außenkennlinie gilt und wie der Notbetrieb abläuft, steht unter Notbetrieb.
-
-Auch: Festtakt Ein, Festtakt Aus, fester Takt, Taktzyklus
-
-Siehe auch: [Notbetrieb](#notbetrieb), [Außenkennlinie](#aussenkennlinie)
 
 <a id="frostschutz"></a>
 ### Frostschutz
@@ -253,13 +253,13 @@ Siehe auch: [Regelentscheidung](#regelentscheidung), [Nur zur Probe](#trockenlau
 
 *Oberfläche* — Eine Smart-Home-Zentrale, die sich optional per MQTT mit thermoctl verbinden lässt.
 
-Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung scharf“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in der Anleitung.
+Die Anbindung ist freiwillig. Über MQTT meldet thermoctl seine Zonen an und nimmt Sollwerte und Betriebsarten entgegen. Die Entität „Regelung eingeschaltet“ zeigt die gespeicherte Freigabe, nicht den Zustand der Befehlsausgabe; den zeigt die Betriebsseite. Einzelheiten stehen unter Schnittstellen und in der Anleitung.
 
 [Anleitung](mqtt.md)
 
 Auch: HA, Home-Assistant-Add-on
 
-Siehe auch: [MQTT und Broker](#mqtt-broker), [Homebridge](#homebridge), [Scharfschalten](#scharfschalten)
+Siehe auch: [MQTT und Broker](#mqtt-broker), [Homebridge](#homebridge), [Regelung einschalten](#scharfschalten)
 
 <a id="homebridge"></a>
 ### Homebridge
@@ -377,11 +377,11 @@ Siehe auch: [Zigbee2MQTT und Brücke](#zigbee2mqtt), [Home Assistant](#home-assi
 
 *Sensorik* — Ersatzverhalten, wenn für eine Zone keine brauchbare Temperaturmessung mehr vorliegt.
 
-Der Ablauf kennt vier Stufen: Normal, Ersatzquelle, Notbetrieb und Rückkehrprüfung; nicht jede Zone durchläuft alle. Im Notbetrieb sollen Geräte mit Ein/Aus-Funktion nach einem Zeittakt angesprochen werden (Festtakt oder Außenkennlinie) und Thermostate den Notsollwert bekommen. Was bei einem bestimmten Gerät tatsächlich gesendet wird, hängt von Gerät und Einstellung ab und steht auf der Betriebsseite im Abschnitt Notbetrieb und im Schaltprotokoll. Für neu angelegte Zonen ist er ab Werk aktiv und lässt sich je Zone in den Regelparametern abstellen. Er ist eine Notlösung, keine Regelung.
+Der Ablauf kennt vier Stufen: Normal, Ersatzquelle, Notbetrieb und Rückkehrprüfung; nicht jede Zone durchläuft alle. Im Notbetrieb sollen Geräte mit Ein/Aus-Funktion nach einem Zeittakt angesprochen werden (fester Rhythmus oder Außenkennlinie) und Thermostate den Notsollwert bekommen. Was bei einem bestimmten Gerät tatsächlich gesendet wird, hängt von Gerät und Einstellung ab und steht auf der Betriebsseite im Abschnitt Notbetrieb und im Schaltprotokoll. Für neu angelegte Zonen ist er ab Werk aktiv und lässt sich je Zone in den Regelparametern abstellen. Er ist eine Notlösung, keine Regelung.
 
 Auch: Notbetrieb bei Sensorausfall, Sensorausfall, Notbetriebsprofil
 
-Siehe auch: [Ersatzquelle](#ersatzquelle), [Festtakt](#festtakt), [Außenkennlinie](#aussenkennlinie), [Notsollwert](#notsollwert), [Rückkehrprüfung](#rueckkehrpruefung)
+Siehe auch: [Ersatzquelle](#ersatzquelle), [Fester Rhythmus](#festtakt), [Außenkennlinie](#aussenkennlinie), [Notsollwert](#notsollwert), [Rückkehrprüfung](#rueckkehrpruefung)
 
 <a id="notsollwert"></a>
 ### Notsollwert
@@ -399,13 +399,13 @@ Siehe auch: [Notbetrieb](#notbetrieb), [Selbstregelndes Thermostatventil](#selbs
 
 *Betrieb* — Die Regelung entscheidet und protokolliert; Befehle an Geräte sollen dabei nicht hinausgehen.
 
-Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor das Scharfschalten erfolgt. Was im Einzelnen gesendet wird, beschreibt die Anleitung; siehe auch Schattenbetrieb.
+Das ist der Zustand nach der Einrichtung. Entscheidungen und Begründungen werden aufgezeichnet, damit man sie über mehrere Tage beobachten kann, bevor man die Regelung einschaltet. Was im Einzelnen gesendet wird, beschreibt die Anleitung; siehe auch Schattenbetrieb.
 
 [Anleitung](scharfschalten.md)
 
-Auch: Trockenlauf, unscharf, Trockenlauf-Modus, im Trockenlauf unterdrückt
+Auch: Probebetrieb
 
-Siehe auch: [Scharfschalten](#scharfschalten), [Schattenbetrieb](#schattenbetrieb), [Schaltprotokoll](#schaltprotokoll)
+Siehe auch: [Regelung einschalten](#scharfschalten), [Schattenbetrieb](#schattenbetrieb), [Schaltprotokoll](#schaltprotokoll)
 
 ## P
 
@@ -438,11 +438,24 @@ Siehe auch: [Hysterese](#hysterese), [Relaisverschleiß](#relaisverschleiss), [M
 
 *Regelung* — Das Ergebnis eines Regelzyklus für eine Zone: Heizanforderung oder nicht, mit Begründung.
 
-Zu einer Entscheidung wird in der Regel eine Begründung genannt, zum Beispiel die Temperatur, ein offenes Fenster oder die Mindestdauer. Sie steht auf der Betriebsseite unter Was die Regelung gerade entscheidet. Die Oberfläche spricht von Heizanforderung und, im Trockenlauf, von Schattenentscheidung.
+Zu einer Entscheidung wird in der Regel eine Begründung genannt, zum Beispiel die Temperatur, ein offenes Fenster oder die Mindestdauer. Sie steht auf der Betriebsseite unter Was die Regelung gerade entscheidet. Die Oberfläche spricht von Heizanforderung und, solange die Regelung nur zur Probe läuft, von Schattenentscheidung.
 
 Auch: Entscheidung, Begründung, Schattenentscheidung, Heizanforderung
 
 Siehe auch: [Regelzyklus](#regelzyklus), [Hysterese](#hysterese), [Nur zur Probe](#trockenlauf), [Schattenbetrieb](#schattenbetrieb)
+
+<a id="scharfschalten"></a>
+### Regelung einschalten
+
+*Betrieb* — Die Freigabe dafür, dass die Regelung Befehle an Geräte senden darf.
+
+Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Einschalten braucht es deshalb einen Neustart; bis dahin meldet die Oberfläche, dass der Neustart fehlt. Den Ablauf beschreibt die Anleitung.
+
+[Anleitung](scharfschalten.md)
+
+Auch: Riegel, MQTT-Riegel, Freigabe, Neustart fehlt
+
+Siehe auch: [Nur zur Probe](#trockenlauf), [Schattenbetrieb](#schattenbetrieb), [Aktor](#aktor)
 
 <a id="regelzyklus"></a>
 ### Regelzyklus
@@ -492,19 +505,6 @@ Auch: Befehlsprotokoll, Befehle, Schaltbefehl
 
 Siehe auch: [Nur zur Probe](#trockenlauf), [Notbetrieb](#notbetrieb), [Relaisverschleiß](#relaisverschleiss)
 
-<a id="scharfschalten"></a>
-### Scharfschalten
-
-*Betrieb* — Die Freigabe dafür, dass die Regelung Befehle an Geräte senden darf.
-
-Dafür gibt es zwei Riegel. Der erste ist die gespeicherte Freigabe auf der Betriebsseite (mit Begründung). Der zweite wird beim Start des Dienstes aus dieser Freigabe gebildet und gilt für alle Wege, auf denen Befehle hinausgehen können, MQTT ebenso wie Meross. Nach dem Scharfschalten braucht es deshalb einen Neustart; bis dahin zeigt die Oberfläche „Scharf, Neustart fehlt“. Den Ablauf beschreibt die Anleitung.
-
-[Anleitung](scharfschalten.md)
-
-Auch: scharf, Scharfschaltung, Riegel, MQTT-Riegel, Freigabe, Neustart fehlt
-
-Siehe auch: [Nur zur Probe](#trockenlauf), [Schattenbetrieb](#schattenbetrieb), [Aktor](#aktor)
-
 <a id="schattenbetrieb"></a>
 ### Schattenbetrieb
 
@@ -516,7 +516,7 @@ Technisch ist es derselbe Zustand wie „Nur zur Probe“. Die Aufbewahrungsfris
 
 Auch: Schattenprotokoll, Schattenentscheidungen, Schattenlauf
 
-Siehe auch: [Nur zur Probe](#trockenlauf), [Scharfschalten](#scharfschalten), [Regelentscheidung](#regelentscheidung)
+Siehe auch: [Nur zur Probe](#trockenlauf), [Regelung einschalten](#scharfschalten), [Regelentscheidung](#regelentscheidung)
 
 <a id="selbstregelndes-thermostatventil"></a>
 ### Selbstregelndes Thermostatventil

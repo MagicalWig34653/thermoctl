@@ -232,4 +232,4 @@ def suggested_offset_text(mean_deviation_k: Decimal | None) -> str | None:
     if mean_deviation_k is None:
         return None
     sign = "+" if mean_deviation_k >= 0 else ""
-    return f"vorgeschlagener Ausgleichswert ≈ {sign}{mean_deviation_k} K"
+    return f"vorgeschlagener Ausgleichswert ≈ {sign}{str(mean_deviation_k).replace('.', ',')} K"

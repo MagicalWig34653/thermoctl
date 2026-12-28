@@ -28,7 +28,7 @@ PI_FALLBACK_LABELS: dict[str, str] = {
     RESET_REASON_VALVE_PROTECTION: "Ein Ventilschutzlauf ist aktiv.",
     RESET_REASON_CONTEXT_CHANGE: "Der Sollwertkontext hat gerade gewechselt.",
     RESET_REASON_TIME_GAP: "Eine Zeitlücke seit der letzten Auswertung.",
-    RESET_REASON_ARMING: "Die Anlage wurde gerade scharf geschaltet.",
+    RESET_REASON_ARMING: "Die Regelung wurde gerade eingeschaltet.",
     RESET_REASON_INVALID_STATE: "Der PI-Zustand war ungültig oder fehlte.",
     RESET_REASON_NO_HEATING: "Seit mehr als 24 Stunden gab es keine Wärmeanforderung.",
     RESET_REASON_MANUAL_RESET: "Ein Verwalter hat den I-Anteil zurückgesetzt.",

@@ -53,7 +53,7 @@ const specifications = {
     sensor_fault: { suffix: ' Störung', topic: 'sensor_fault', open: 'ON', closed: 'OFF', transition: true },
     window_alarm: { suffix: ' Fensteralarm', topic: 'window_alarm', open: 'ON', closed: 'OFF', transition: true },
     outdoor_temperature: { name: 'Außentemperatur', topic: 'outdoor_temperature', device: temperature },
-    armed: { name: 'Regelung unscharf', topic: 'armed', open: 'false', closed: 'true' },
+    armed: { name: 'Regelung nur zur Probe', topic: 'armed', open: 'false', closed: 'true' },
 };
 
 function label(name, suffix) {

@@ -1303,7 +1303,7 @@ async def test_matter_sensoren_zeigen_die_echten_thermoctl_publikationen(anlage:
         "Wohnzimmer Temperatur", "temperatureMeasurement", "measuredValue", 2113
     )
     await anlage.entitaet_zeigt("Außentemperatur", "temperatureMeasurement", "measuredValue", -322)
-    await anlage.entitaet_zeigt("Regelung unscharf", "booleanState", "stateValue", False)
+    await anlage.entitaet_zeigt("Regelung nur zur Probe", "booleanState", "stateValue", False)
 
     with session_scope(anlage.factory) as session:
         state = session.get(ZoneState, zone)
@@ -1322,7 +1322,7 @@ async def test_matter_sensoren_zeigen_die_echten_thermoctl_publikationen(anlage:
     await anlage.entitaet_zeigt("Wohnzimmer Fenster", "booleanState", "stateValue", True)
     await anlage.entitaet_zeigt("Wohnzimmer Störung", "booleanState", "stateValue", True)
     await anlage.entitaet_zeigt("Wohnzimmer Fensteralarm", "booleanState", "stateValue", True)
-    await anlage.entitaet_zeigt("Regelung unscharf", "booleanState", "stateValue", True)
+    await anlage.entitaet_zeigt("Regelung nur zur Probe", "booleanState", "stateValue", True)
     assert await anlage.bruecken_befehle() == []
 
 
