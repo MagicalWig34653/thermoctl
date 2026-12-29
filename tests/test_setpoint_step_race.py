@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from tests.helpers import create_settings, create_zone, source, user_with_permissions
 from thermoctl.db.base import Base
+from thermoctl.db.models.lookup import ActorSource
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import ZoneSetpoint
 from thermoctl.domain.principal import Principal
@@ -83,8 +84,10 @@ def test_two_overlapping_steps_from_a_stored_zero_both_count(
             )
         assert stored == Decimal(expected)
     finally:
-        # Committed for real; on SQLite the fixture's drop_all leaves these rows behind.
+        # Committed for real; remove it again. The audit sources stay: the session-wide
+        # `engine` fixture seeds them once and later tests rely on them.
         with Session(engine) as cleanup:
             for table in reversed(Base.metadata.sorted_tables):
-                cleanup.execute(delete(table))
+                if table is not ActorSource.__table__:
+                    cleanup.execute(delete(table))
             cleanup.commit()

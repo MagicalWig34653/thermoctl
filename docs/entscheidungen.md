@@ -71,7 +71,7 @@ Modus inzwischen gewechselt hat.
 Dazu: `POST /ui-api/rooms/{id}/setpoint-step` wiederholt bei zwei sich überlappenden Klicks einmal, wie das Speichern.
 Vorher bekam der zweite unter SQLite „database is locked“ und sein Schritt fehlte (auch ohne gespeicherte 0).
 Nachtrag 2026-12-29: `browser_tests/test_room_mode_setpoints.py` läuft in der CI bei jedem vollen Lauf und bei
-kleinen Oberflächenänderungen (`BROWSER` in `tools/test_level.py`). Grund: Plus/Minus verstellt die Heizung.
+kleinen Oberflächenänderungen (`BROWSER` in `tools/test_level.py`). Grund: Der Ablauf ändert den gespeicherten Frostsollwert.
 
 ## 2026-12-25 · Neuer Raum kommt auch auf gespeicherte Übersichten (Karte 28CE5F73)
 
