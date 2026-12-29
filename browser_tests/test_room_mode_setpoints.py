@@ -232,18 +232,23 @@ def test_zero_as_frost_setpoint_is_refused_and_a_stored_one_is_shown(
 @pytest.mark.parametrize(
     ("scheme", "width", "height"), [("light", 1280, 900), ("dark", 390, 844)]
 )
-@pytest.mark.parametrize(("button", "shown"), [("erhöhen", "16,5"), ("senken", "15,5")])
+@pytest.mark.parametrize(
+    ("direction", "button", "shown"),
+    [("raise", "erhöhen", "16,5"), ("lower", "senken", "15,5")],
+    ids=["raise", "lower"],
+)
 def test_a_step_from_a_stored_frost_zero_starts_at_the_shown_16(
     admin_page: Page,
     live_server: LiveServer,
     room_id: int,
+    direction: str,
     button: str,
     shown: str,
     scheme: str,
     width: int,
     height: int,
 ) -> None:
-    """Karte D97A8012: Die Seite zeigt 16,0°, gespeichert ist 0; Plus/Minus rechnet von 16."""
+    """Card D97A8012: the page shows 16.0°, 0 is stored; Plus/Minus steps from 16."""
     with live_server.session() as session:
         frost_id = session.scalars(
             select(SetpointMode.id).where(SetpointMode.code == "frostschutz")
@@ -261,13 +266,13 @@ def test_a_step_from_a_stored_frost_zero_starts_at_the_shown_16(
     step = admin_page.get_by_role("button", name=f"Sollwert um ein halbes Grad {button}")
     expect(admin_page.get_by_text("16,0").first).to_be_visible()
     step.scroll_into_view_if_needed()
-    _picture(admin_page, f"{button}-{scheme}-{width}-before")
+    _picture(admin_page, f"{direction}-{scheme}-{width}-before")
 
     step.click()
 
     expect(admin_page.get_by_text("Sollwert geändert.").first).to_be_visible()
     expect(admin_page.get_by_text(shown).first).to_be_visible()
-    _picture(admin_page, f"{button}-{scheme}-{width}-after")
+    _picture(admin_page, f"{direction}-{scheme}-{width}-after")
     with live_server.session() as session:
         row = session.get(ZoneSetpoint, (room_id, frost_id))
         assert row is not None
