@@ -7,16 +7,18 @@ unaufdringlicher Link-Knopf. Geprüft im echten Browser mit echtem Server: zwei 
 
 from __future__ import annotations
 
+import os
 import uuid
 from decimal import Decimal
 
 import pytest
 from playwright.sync_api import Locator, Page, Route, expect
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from browser_tests.conftest import LiveServer
 from browser_tests.contrast import TEXT_CONTRAST
 from browser_tests.seed import create_schedule_zone
+from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.zone import SetpointMode, ZoneSetpoint
 
 pytestmark = pytest.mark.browser
@@ -225,3 +227,54 @@ def test_zero_as_frost_setpoint_is_refused_and_a_stored_one_is_shown(
     expect(card.get_by_text("Temperatur gespeichert.")).to_be_visible()
     expect(stored).to_have_count(0)
     assert store(None) == Decimal("5")
+
+
+@pytest.mark.parametrize(
+    ("scheme", "width", "height"), [("light", 1280, 900), ("dark", 390, 844)]
+)
+@pytest.mark.parametrize(("button", "shown"), [("erhöhen", "16,5"), ("senken", "15,5")])
+def test_a_step_from_a_stored_frost_zero_starts_at_the_shown_16(
+    admin_page: Page,
+    live_server: LiveServer,
+    room_id: int,
+    button: str,
+    shown: str,
+    scheme: str,
+    width: int,
+    height: int,
+) -> None:
+    """Karte D97A8012: Die Seite zeigt 16,0°, gespeichert ist 0; Plus/Minus rechnet von 16."""
+    with live_server.session() as session:
+        frost_id = session.scalars(
+            select(SetpointMode.id).where(SetpointMode.code == "frostschutz")
+        ).one()
+        session.add(
+            ZoneSetpoint(zone_id=room_id, setpoint_mode_id=frost_id, temperature_c=Decimal("0"))
+        )
+        # Without a schedule the frost protection applies, and Plus/Minus stay usable.
+        session.execute(delete(SchedulePoint).where(SchedulePoint.zone_id == room_id))
+        session.commit()
+
+    admin_page.emulate_media(color_scheme=scheme)  # type: ignore[arg-type]
+    admin_page.set_viewport_size({"width": width, "height": height})
+    admin_page.goto(f"/app/raeume/{room_id}")
+    step = admin_page.get_by_role("button", name=f"Sollwert um ein halbes Grad {button}")
+    expect(admin_page.get_by_text("16,0").first).to_be_visible()
+    step.scroll_into_view_if_needed()
+    _picture(admin_page, f"{button}-{scheme}-{width}-before")
+
+    step.click()
+
+    expect(admin_page.get_by_text("Sollwert geändert.").first).to_be_visible()
+    expect(admin_page.get_by_text(shown).first).to_be_visible()
+    _picture(admin_page, f"{button}-{scheme}-{width}-after")
+    with live_server.session() as session:
+        row = session.get(ZoneSetpoint, (room_id, frost_id))
+        assert row is not None
+        assert row.temperature_c == Decimal(shown.replace(",", "."))
+
+
+def _picture(page: Page, name: str) -> None:
+    folder = os.environ.get("THERMOCTL_SCREENSHOT_DIR")
+    if folder:
+        page.screenshot(path=f"{folder}/frost-step-{name}.png")

@@ -41,6 +41,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Behoben
 
+- **Plus/Minus bei gespeicherten 0 °C Frostschutz:** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5) statt
+  0,5 °C zu speichern.
 - **Neuer Raum auf gespeicherten Übersichten:** Wer die Übersicht gespeichert hatte, sah später angelegte Räume dort
   nicht. Jetzt kommt beim Anlegen eine Raumkachel in den Raum-Abschnitt. Früher angelegte Räume werden nicht
   nachgetragen.

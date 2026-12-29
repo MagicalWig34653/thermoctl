@@ -1003,23 +1003,42 @@ def step_room_setpoint(
     need(principal, "setpoint.write", zone)
     now = utcnow()
     require_setting(session)
-    shown = resolved_setpoint(session, zone, now)
-    fallback = shown.temperature_c if shown.mode_id == body.mode_id else None
-    try:
-        step_setpoint(
-            session,
-            zone,
-            body.mode_id,
-            1 if body.direction == "up" else -1,
-            fallback=fallback,
-            user_id=principal.user_id,
-        )
-    except DomainError as exc:
-        if exc.field == "mode_id":
-            raise RoomApiError(
-                404, "Für diesen Modus gibt es keinen Sollwert.", "mode_not_found"
-            ) from exc
-        raise RoomApiError(409, exc.notice, "limit_reached", exc.field) from exc
+    for attempt in range(_WRITE_ATTEMPTS):
+        try:
+            if attempt:
+                # As in `set_room_setpoint`: two clicks overlap, SQLite refuses the stale
+                # one (MariaDB: 1020). The next attempt reads what the other one wrote.
+                restart_for_writing(session)
+                zone = visible_zone_or_404(session, principal, zone_id)
+                need(principal, "setpoint.write", zone)
+            shown = resolved_setpoint(session, zone, now)
+            step_setpoint(
+                session,
+                zone,
+                body.mode_id,
+                1 if body.direction == "up" else -1,
+                fallback=shown.temperature_c if shown.mode_id == body.mode_id else None,
+                user_id=principal.user_id,
+            )
+            session.flush()
+            break
+        except DomainError as exc:
+            if exc.field == "mode_id":
+                raise RoomApiError(
+                    404, "Für diesen Modus gibt es keinen Sollwert.", "mode_not_found"
+                ) from exc
+            raise RoomApiError(409, exc.notice, "limit_reached", exc.field) from exc
+        except (OperationalError, IntegrityError) as exc:
+            if not is_collision(exc):
+                raise
+            session.rollback()
+            if attempt == _WRITE_ATTEMPTS - 1:
+                raise RoomApiError(
+                    409,
+                    "Die Temperatur wurde nicht geändert: Die Datenbank war gerade belegt. "
+                    "Bitte in einem Moment noch einmal drücken.",
+                    "database_busy",
+                ) from exc
     return _detail(session, principal, zone, now)
 
 

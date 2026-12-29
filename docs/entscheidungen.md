@@ -59,6 +59,20 @@ Glossar, Verlaufsbericht, Anlagen- und Datenflussbild, Projektseite, einzelne Br
 (4) `nightly.yml` ist der einzige Zeitplan (ersetzt „keine Zeitpläne“ aus Karte 94D12E76): 01:23 UTC, startet
 `full` nur, wenn der Stand von `main` noch keinen grünen vollen Lauf hat.
 
+## 2026-12-25 · Plus/Minus bei gespeicherter 0 °C geht vom angezeigten Wert aus (Karte D97A8012)
+
+Entscheidung: Ist beim Frostschutz 0 gespeichert, rechnet `step_setpoint` vom angezeigten Wert, den der Aufrufer
+mitgibt, ohne Angabe von 16 °C. Ersetzt wird die 0 nur, solange sie noch dasteht (eine Anweisung mit Bedingung), damit
+von zwei gleichzeitigen Schritten keiner verloren geht. Zeigt die Oberfläche selbst 0,0 (Zeitplanpunkt oder
+Übersteuerung auf Frostschutz), ist das der angezeigte Wert, der Schritt ergibt ±0,5 °C.
+Grund: Ein Druck auf Plus bei angezeigten 16,0° speicherte 0,5 °C. Was eine gespeicherte 0 allgemein bedeutet, bleibt
+offen (Karte A1); Anzeige und Regelung sind unverändert. Die 16 ohne Angabe deckt eine veraltete Seite ab, deren
+Modus inzwischen gewechselt hat.
+Dazu: `POST /ui-api/rooms/{id}/setpoint-step` wiederholt bei zwei sich überlappenden Klicks einmal, wie das Speichern.
+Vorher bekam der zweite unter SQLite „database is locked“ und sein Schritt fehlte (auch ohne gespeicherte 0).
+Nachtrag 2026-12-29: `browser_tests/test_room_mode_setpoints.py` läuft in der CI bei jedem vollen Lauf und bei
+kleinen Oberflächenänderungen (`BROWSER` in `tools/test_level.py`). Grund: Der Ablauf ändert den gespeicherten Frostsollwert.
+
 ## 2026-12-25 · Neuer Raum kommt auch auf gespeicherte Übersichten (Karte 28CE5F73)
 
 Entscheidung: `domain.zones.create_zone` trägt in jede gespeicherte Anordnung eine Raumkachel ein

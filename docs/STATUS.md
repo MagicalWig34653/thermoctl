@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-28. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-29. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Konten, Gerätezuordnung, Protokoll (Karte AC558432):** Sperren beendet Sitzungen und entfernt Passkeys und Token
   dauerhaft; Sperren und Entsperren gehen nur innerhalb der eigenen Rechte. Geräte aus nicht sichtbaren Räumen gelten
@@ -42,16 +42,18 @@ Letzte Aktualisierung: 2026-12-28. Diese Datei sagt, was **jetzt** gilt. Verlauf
   bekommt jede gespeicherte Anordnung mit Raum-Abschnitt eine Kachel; entfernte Räume bleiben weg
   ([Entscheidung](entscheidungen.md)). Keine Migration. Vorlagen bleiben unverändert. Schon vorher angelegte Räume
   werden nicht nachgetragen. Die Rust-Anwendung legt keine Räume an; bekommt sie diesen Weg, gehört das dazu.
-- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), F3 umgesetzt, die übrigen noch nicht.
-  Am dringendsten: Plus/Minus speichert bei gespeicherter 0 °C einen Frostschutz von 0,5 °C (F1), und der
-  Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
+- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), F3 und F1 (Plus/Minus) umgesetzt, die übrigen noch nicht.
+  Am dringendsten offen: Der Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
 - **Dateinamen in Migrationen, Werkzeugen und Tests sind Englisch (Karte 03185885):** nur umbenannt, Alembic-Kennungen
   unverändert; `tests/test_english_file_names.py` hält es fest. Offen: deutsche Bezeichner im Code und deutsche
   Dateinamen außerhalb dieser Ordner (u. a. `docker/`, `thermoctl/data/glossar.json`, `datenpunkt*.py`).
 - **0 °C als Frostsollwert (Karte F4821F93):** wird überall mit Hinweis abgelehnt (`check_setpoint()` in
   `domain/modes.py`, Rust `crates/app/src/commands.rs`). Gespeicherte Nullen bleiben unverändert und stehen mit Hinweis
-  auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`. Offen: Plus/Minus auf der Raumseite rechnet bei einer
-  gespeicherten 0 von 0 aus, obwohl 16 °C angezeigt werden.
+  auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`.
+- **Plus/Minus bei gespeicherter 0 °C (Karte D97A8012):** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5 oder
+  15,5), auch bei zwei gleichzeitigen Schritten; Python (`step_setpoint`) und `rust/crates/db` gleich. Zeigt die Seite
+  selbst 0,0 (Zeitplanpunkt oder Übersteuerung auf Frostschutz), geht der Schritt von 0 aus (offen, Karte A1).
+  Browsertest `browser_tests/test_room_mode_setpoints.py` (läuft in CI).
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
 - **Wasserzähler (Karten F60B82DD, A47DD70E): Speicherung, Rechenkern und Empfang über MQTT stehen, noch ohne

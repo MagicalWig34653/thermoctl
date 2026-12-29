@@ -179,8 +179,8 @@ jobs:
           fi
       - run: ruff check .
       - run: mypy thermoctl
-      # Browser tests for week-plan labels (U9) and the high HIG findings, SQLite only; the
-      # other browser_tests still run locally. Runs before the long suite to fail fast.
+      # Browser tests for week-plan labels (U9), the high HIG findings and Plus/Minus on the
+      # room page, SQLite only; the other browser_tests still run locally. Runs before the long suite to fail fast.
       - name: Browsertests Beschriftung und HIG
         if: matrix.datenbank == 'sqlite' && needs.level.outputs.browser != ''
         run: |
@@ -190,6 +190,7 @@ jobs:
         env:
           BROWSER: ${{ needs.level.outputs.browser }}
           HIG_SHOTS: ${{ github.workspace }}/hig-shots
+          THERMOCTL_SCREENSHOT_DIR: ${{ github.workspace }}/hig-shots
       - name: HIG-Bilder ablegen
         if: matrix.datenbank == 'sqlite' && !cancelled()
         uses: actions/upload-artifact@v4

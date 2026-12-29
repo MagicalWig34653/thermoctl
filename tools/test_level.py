@@ -64,6 +64,8 @@ BROWSER = (
     "browser_tests/test_hig_high.py",
     "browser_tests/test_hig_proposals.py",
     "browser_tests/test_locked_account_and_log.py",
+    # Plus/Minus on the room page changes heating (D97A8012).
+    "browser_tests/test_room_mode_setpoints.py",
 )
 BROWSER_TEST = re.compile(r"browser_tests/test_\w+\.py")
 

@@ -34,6 +34,10 @@ from thermoctl.domain.setting_row import read_setting
 MINIMUM_TEMPERATURE_C = Decimal("-20.0")
 MAXIMUM_TEMPERATURE_C = Decimal("35.0")
 
+# What applies, and is shown, for a frost mode without a setpoint -- and for a stored 0 °C
+# wherever `schedule.frost_protection_temperature` resolves it.
+FROST_FALLBACK_C = Decimal("16.0")
+
 
 # 0 °C is no usable frost setpoint: resolving the setpoint reads it as "not set" and takes the
 # fallback of 16 °C, the decision itself (window open, sensor stale) takes it as 0 °C. It is
@@ -385,8 +389,32 @@ def step_setpoint(
     nichts gespeichert ist (etwa der Frostschutz-Rückfall). Ist er gesetzt und fehlt
     die Zeile, wird sie mit `fallback ± Schritt` angelegt -- sonst könnte man einen
     Sollwert, den man sieht, nicht verstellen.
+
+
+    A stored frost setpoint of 0 °C is shown as something else (card D97A8012): the step
+    starts at `fallback`, or at `FROST_FALLBACK_C` when the caller names no shown value.
     """
     schritt = SETPOINT_STEP if direction > 0 else -SETPOINT_STEP
+    frost = is_frost_mode(session, mode_id)
+    if frost:
+        base = FROST_FALLBACK_C if fallback is None else fallback
+        target = base + schritt
+        if target != 0 and MINIMUM_TEMPERATURE_C <= target <= MAXIMUM_TEMPERATURE_C:
+            # Conditional on the 0 still being there: of two steps that both saw 16 °C,
+            # the second finds 16.5 and adds to it below.
+            replaced = session.execute(
+                update(ZoneSetpoint)
+                .where(
+                    ZoneSetpoint.zone_id == zone.id,
+                    ZoneSetpoint.setpoint_mode_id == mode_id,
+                    ZoneSetpoint.temperature_c == 0,
+                )
+                .values(temperature_c=target)
+            )
+            if int(replaced.rowcount):  # type: ignore[attr-defined]
+                session.flush()
+                _record_step(session, zone, user_id, source)
+                return target
     ergebnis = session.execute(
         update(ZoneSetpoint)
         .where(
@@ -395,9 +423,7 @@ def step_setpoint(
             ZoneSetpoint.temperature_c + schritt >= MINIMUM_TEMPERATURE_C,
             ZoneSetpoint.temperature_c + schritt <= MAXIMUM_TEMPERATURE_C,
             # No 0 °C for the frost mode (`check_setpoint`).
-            ZoneSetpoint.temperature_c + schritt != 0
-            if is_frost_mode(session, mode_id)
-            else true(),
+            ZoneSetpoint.temperature_c + schritt != 0 if frost else true(),
         )
         .values(temperature_c=ZoneSetpoint.temperature_c + schritt)
     )
