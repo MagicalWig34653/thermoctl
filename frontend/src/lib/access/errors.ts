@@ -2,7 +2,7 @@
 // nur in verständliche Sätze übersetzt und festgelegt, ob danach neu gelesen wird.
 // Schreibende Aufrufe werden nie wiederholt.
 import { ApiError } from '../api';
-import { serverErrorText } from '../states';
+import { SERVER_ERROR_TEXT } from '../states';
 
 export type AccessFailureKind =
   | 'session' | 'network' | 'forbidden' | 'conflict' | 'not_found' | 'validation' | 'server';
@@ -61,5 +61,5 @@ export function accessFailure(error: unknown): AccessFailure {
   if (error.status === 404) return { ...base, kind: 'not_found', message: text || 'Nicht gefunden.', reload: true };
   if (error.status === 409) return { ...base, kind: 'conflict', message: text, reload: !FINAL_CONFLICTS.has(error.code ?? '') };
   if (error.status === 422) return { ...base, kind: 'validation', message: text, reload: false };
-  return { ...base, kind: 'server', message: text || serverErrorText(error.status), reload: error.status < 300 };
+  return { ...base, kind: 'server', message: text || SERVER_ERROR_TEXT, reload: error.status < 300 };
 }

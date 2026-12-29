@@ -512,8 +512,9 @@ def test_unanswered_request_is_not_shown_as_current(
 # Satz; dann, was zu prüfen ist und wo; zuletzt, welche Karte zu sehen ist. Keine Ursache wird
 # behauptet. Vorher waren es 509 bis 592 Zeichen, die Handlung am Ende.
 TIMEOUT_DO = (
-    "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und "
-    "dasselbe Basis-Topic nutzt wie thermoctl (System & Betrieb › Verbindungen, Abschnitt "
+    "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und Broker und "
+    "Sammelname der Meldungen wie thermoctl nutzt (System & Betrieb › Verbindungen, "
+    "Abschnitt "
     "„Zigbee2MQTT“), dann erneut abrufen. Kommt die Karte später, erscheint sie hier von selbst."
 )
 # Wie bei „Fehler“ ohne Stand: den nennt die Zeile „Stand: …“ über dem Hinweis.
@@ -540,7 +541,7 @@ def _assert_timeout_link_leads_to_broker_and_topic(page: Page, base_topic: str) 
     section = page.get_by_test_id("interface-mqtt")
     expect(section.get_by_role("heading", name="Zigbee2MQTT", exact=True)).to_be_visible()
     expect(section).to_contain_text("Verbindung")
-    expect(section).to_contain_text("Basis-Topic")
+    expect(section).to_contain_text("Sammelname der Meldungen")
     expect(section).to_contain_text(base_topic)
 
 
@@ -668,7 +669,7 @@ LONG_NAMES = [
 def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, FakeBroker]]:
     """Frischer Server samt Broker je Test: Die Drosselung (300 s) lebt im Serverprozess."""
     load = lambda name: json.loads((NETWORKMAP / name).read_text("utf-8"))  # noqa: E731
-    payload = load("schwach_und_verwaist.json")
+    payload = load("weak_and_orphaned.json")
     if getattr(request, "param", None) == "many":
         graph = payload["data"]["value"]
         router = graph["nodes"][1]["ieeeAddr"]
@@ -717,7 +718,7 @@ def zigbee_e2e(request: pytest.FixtureRequest) -> Iterator[tuple[LiveServer, Fak
             )
     if getattr(request, "param", None) == "empty":
         payload["data"]["value"] = {"nodes": [], "links": []}
-    broker = FakeBroker(BASE_TOPIC, payload, load("fehler.json"))
+    broker = FakeBroker(BASE_TOPIC, payload, load("error.json"))
     generator = _live_server(
         "",
         extra_env={
@@ -1187,8 +1188,9 @@ def test_server_without_mqtt_tells_a_reader_who_sets_it_up(
 
 
 TIMEOUT_DO_WITHOUT_RIGHTS = (
-    "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und denselben Broker und "
-    "dasselbe Basis-Topic nutzt wie thermoctl (System & Betrieb › Verbindungen, Abschnitt "
+    "Kein Ergebnis nach drei Minuten. Prüfen, ob Zigbee2MQTT läuft und Broker und "
+    "Sammelname der Meldungen wie thermoctl nutzt (System & Betrieb › Verbindungen, "
+    "Abschnitt "
     "„Zigbee2MQTT“; öffnet nur, wer die Anlage verwaltet), dann erneut abrufen. Kommt die Karte "
     "später, erscheint sie hier von selbst."
 )
@@ -2309,7 +2311,7 @@ EXTERNAL_BASE = "z2m-extern-e2e"
 def zigbee_e2e_external() -> Iterator[tuple[LiveServer, FakeBroker]]:
     """Zigbee2MQTT liegt auf einem eigenen Broker; der primäre MQTT-Zugang ist aus."""
     load = lambda name: json.loads((NETWORKMAP / name).read_text("utf-8"))  # noqa: E731
-    broker = FakeBroker(EXTERNAL_BASE, load("schwach_und_verwaist.json"), load("fehler.json"))
+    broker = FakeBroker(EXTERNAL_BASE, load("weak_and_orphaned.json"), load("error.json"))
     generator = _live_server(
         "",
         extra_env={
@@ -2392,8 +2394,8 @@ def test_e2e_external_gateway_writes_anonymous_snapshot(tmp_path: Path) -> None:
     assert not snapshot.exists(), "Das E2E-Ziel muss eine neue Datei sein."
     broker = FakeBroker(
         EXTERNAL_BASE,
-        json.loads((NETWORKMAP / "schwach_und_verwaist.json").read_text()),
-        json.loads((NETWORKMAP / "fehler.json").read_text()),
+        json.loads((NETWORKMAP / "weak_and_orphaned.json").read_text()),
+        json.loads((NETWORKMAP / "error.json").read_text()),
     )
     generator = _live_server(
         "",

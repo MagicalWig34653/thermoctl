@@ -56,7 +56,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from thermoctl.domain.number_text import temperature_text
+from thermoctl.domain.number_text import duration_text, temperature_text
 
 PHASE_ON = "ein"
 PHASE_OFF = "aus"
@@ -275,7 +275,7 @@ def _explain(
     outdoor: OutdoorSample,
     lead_in: str,
 ) -> str:
-    source_text = "Außenkennlinie" if source == SOURCE_CURVE else "Festtakt"
+    source_text = "Außenkennlinie" if source == SOURCE_CURVE else "fester Rhythmus"
     if outdoor.value_c is not None:
         brauchbarkeit = "brauchbar" if outdoor.usable else "unbrauchbar"
         outdoor_text = f"Außentemperatur {temperature_text(outdoor.value_c)} ({brauchbarkeit})"
@@ -284,8 +284,9 @@ def _explain(
     duration = on_seconds if phase == PHASE_ON else off_seconds
     phase_text = "Ein" if phase == PHASE_ON else "Aus"
     return (
-        f"{lead_in} {phase_text}-Phase für {duration} s, Taktquelle {source_text}, "
-        f"{outdoor_text}. Takt: {on_seconds} s Ein / {off_seconds} s Aus."
+        f"{lead_in} {phase_text}-Phase für {duration_text(duration)}, Taktquelle {source_text}, "
+        f"{outdoor_text}. Takt: {duration_text(on_seconds)} Ein / "
+        f"{duration_text(off_seconds)} Aus."
     )
 
 
@@ -326,8 +327,8 @@ def _enter(cycle: CycleInput, *, disturbed: bool) -> CycleOutput:
         )
         reason = (
             f"Notbetriebstakt übernimmt eine bereits laufende Ein-Phase: verbleibende "
-            f"Mindest-Ein-Dauer {remaining} s werden gehalten, danach Aus nach Takt "
-            f"({'Außenkennlinie' if source == SOURCE_CURVE else 'Festtakt'})."
+            f"Mindest-Ein-Dauer {duration_text(remaining)} werden gehalten, danach Aus nach Takt "
+            f"({'Außenkennlinie' if source == SOURCE_CURVE else 'fester Rhythmus'})."
         )
         return CycleOutput(state, CycleDecision(True, reason_code, reason))
 

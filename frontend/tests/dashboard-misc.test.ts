@@ -48,7 +48,7 @@ test('Netzwerk, Sitzung, Berechtigung und Sonstiges', () => {
   const forb = dashboardFailure(new ApiError('forbidden', 403, 'Dafür fehlt die Berechtigung.'));
   assert.deepEqual([forb.kind, forb.message], ['forbidden', 'Dafür fehlt die Berechtigung.']);
   assert.equal(dashboardFailure(http(500, 'Serverfehler')).kind, 'other');
-  assert.equal(dashboardFailure(http(500, '')).message, 'Fehler 500');
+  assert.equal(dashboardFailure(http(500, '')).message, 'Das hat nicht geklappt. Bitte noch einmal versuchen.');
   assert.equal(dashboardFailure(new Error('x')).kind, 'other');
 });
 
@@ -138,7 +138,7 @@ test('Kennzahlen kommen aus den Serverzuständen der Räume', () => {
   assert.equal(metricValue('heating', data).value, '1');
   assert.equal(metricValue('issues', data).value, '1');
   assert.match(metricValue('heating', data).note, /^Räume fordern Wärme an$/);
-  assert.match(metricValue('heating', rooms(data.rooms, 'dry_run')).note, /Trockenlauf/);
+  assert.match(metricValue('heating', rooms(data.rooms, 'dry_run')).note, /nur zur Probe/);
   assert.equal(metricValue('issues', rooms([room({ id: 1, name: 'A' })])).note, 'Keine Auffälligkeiten');
   assert.equal(metricValue('issues', rooms([room({ id: 1, name: 'A' })])).warn, false);
   assert.equal(metricValue('issues', data).warn, true);

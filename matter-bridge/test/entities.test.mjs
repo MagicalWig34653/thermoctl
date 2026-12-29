@@ -216,7 +216,7 @@ test('Matter-Controller liest Kontakte und Temperaturen mit korrekter Polarität
         ['Störung', 'sensor_fault', 'ON', 'OFF', 'booleanState', 'stateValue', false, true],
         ['Fensteralarm', 'window_alarm', 'ON', 'OFF', 'booleanState', 'stateValue', false, true],
         ['Außentemperatur', 'outdoor_temperature', '-5.23', '8.40', 'temperatureMeasurement', 'measuredValue', -523, 840, true],
-        ['Regelung unscharf', 'armed', 'false', 'true', 'booleanState', 'stateValue', false, true, true],
+        ['Regelung nur zur Probe', 'armed', 'false', 'true', 'booleanState', 'stateValue', false, true, true],
     ];
     const reachable = ep => ep.getStateOf(basic).then(state => state.reachable);
     await broker.simulator.refresh();

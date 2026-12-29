@@ -3,6 +3,7 @@
   import { ArrowRight, Sun } from '@lucide/svelte';
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
+  import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { formatTemperature } from '$lib/rooms/decimal';
   import { createSettingsStore } from '$lib/operations/settings.svelte';
@@ -73,6 +74,34 @@
       reset();
     } else if (locationSaver.failure?.field) document.getElementById(`solar-${locationSaver.failure.field}`)?.focus();
   }
+  // The button only fills the two fields; saving stays a separate, visible step.
+  let locating = $state(false);
+  let locationNote = $state<{ tone: 'info' | 'warn'; text: string } | null>(null);
+  function useDeviceLocation() {
+    const byHand = 'Bitte Breiten- und Längengrad eintragen.';
+    if (!window.isSecureContext || !navigator.geolocation) {
+      locationNote = { tone: 'warn', text: `Den Standort gibt der Browser nur über eine gesicherte Verbindung (https) frei. ${byHand}` };
+      return;
+    }
+    locating = true;
+    locationNote = null;
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        locating = false;
+        latitude = toInput(coords.latitude.toFixed(2));
+        longitude = toInput(coords.longitude.toFixed(2));
+        locationNote = { tone: 'info', text: 'Standort übernommen. Er gilt erst nach „Aktivierung speichern“.' };
+      },
+      (error) => {
+        locating = false;
+        locationNote = {
+          tone: 'warn',
+          text: `${error.code === error.PERMISSION_DENIED ? 'Der Browser hat den Standort nicht freigegeben.' : 'Der Standort ließ sich nicht bestimmen.'} ${byHand}`,
+        };
+      },
+      { timeout: 10_000 },
+    );
+  }
   async function saveEffect() {
     if (!store.data) return;
     const result = await effectSaver.run(
@@ -101,6 +130,12 @@
         <ToggleRow id="solar-enabled" label="Sonnenabsenkung nutzen" description={enabled ? 'Eingeschaltet' : 'Ausgeschaltet'} bind:checked={enabled} disabled={!store.data.may_edit} error={errorAt(locationSaver.failure, 'enabled')} />
         {#if enabled && latitude.trim() === '' && longitude.trim() === ''}
           <Notice tone="warn">Die Sonnenabsenkung ist eingeschaltet, aber es ist kein Standort eingetragen.</Notice>
+        {/if}
+        {#if store.data.may_edit}
+          <Button variant="outline" class="min-h-11 w-full" disabled={locating} onclick={useDeviceLocation}>
+            {locating ? 'Standort wird bestimmt …' : 'Standort dieses Geräts übernehmen'}
+          </Button>
+          {#if locationNote}<div role="status"><Notice tone={locationNote.tone}>{locationNote.text}</Notice></div>{/if}
         {/if}
         <NumField id="solar-latitude" label="Breitengrad" unit="°" bind:value={latitude} disabled={!store.data.may_edit} hint="Von −90 (Süd) bis 90 (Nord), zum Beispiel 52,52." error={errorAt(locationSaver.failure, 'latitude')} />
         <NumField id="solar-longitude" label="Längengrad" unit="°" bind:value={longitude} disabled={!store.data.may_edit} hint="Von −180 (West) bis 180 (Ost), zum Beispiel 13,40." error={errorAt(locationSaver.failure, 'longitude')} />

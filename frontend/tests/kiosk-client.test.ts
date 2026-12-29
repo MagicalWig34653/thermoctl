@@ -1,4 +1,4 @@
-import { serverErrorText } from '../src/lib/states.ts';
+import { SERVER_ERROR_TEXT } from '../src/lib/states.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { KIOSK_CSRF_COOKIE, KioskError, createKioskClient, kioskErrorKind } from '../src/lib/kiosk/client.ts';
@@ -107,7 +107,7 @@ test('Netzfehler und ungültiges JSON', async () => {
   const noJson = harness([new Response('boom', { status: 502, statusText: 'Bad Gateway' })]);
   await assert.rejects(
     noJson.client.state(),
-    (e: unknown) => e instanceof KioskError && e.kind === 'http' && e.message === serverErrorText(502),
+    (e: unknown) => e instanceof KioskError && e.kind === 'http' && e.message === SERVER_ERROR_TEXT,
   );
 });
 

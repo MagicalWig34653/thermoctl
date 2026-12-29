@@ -197,7 +197,6 @@ def test_dialog_background_is_opaque(signed_in: Page) -> None:
 # B3: forms without the shared save row. (page, field selector, value)
 UNSAVED_FORMS = [
     ("/app/heizung/modi", "[data-testid=modes] form input[required]", "Lesen"),
-    ("/app/zeit/wochenplaene?zone={zone_bad}", "#newtime-point-time", "07:45"),
     ("/app/konto", "input[autocomplete=current-password]", "not-saved"),
     ("/app/system/verbindungen", "#meross-email-input", "someone@example.org"),
     ("/app/system/meldungen", "#recipient-url", "https://example.org/hook"),
@@ -232,6 +231,25 @@ def test_unsaved_form_asks_first(
     field.fill(value)
     assert _leaving_asks(signed_in)
     expect(field).to_have_value(value)
+
+
+def test_closing_the_new_time_dialog_asks_first(signed_in: Page, demo: dict) -> None:
+    signed_in.goto("/app/zeit/wochenplaene?zone={zone_bad}".format_map(demo))
+    _settle(signed_in)
+    signed_in.get_by_test_id("new-time-open").click()
+    field = signed_in.locator("#newtime-point-time")
+    field.fill("07:45")
+    questions: list[str] = []
+
+    def dismiss(dialog) -> None:
+        questions.append(dialog.message)
+        dialog.dismiss()
+
+    signed_in.on("dialog", dismiss)
+    signed_in.keyboard.press("Escape")
+    signed_in.wait_for_timeout(300)
+    assert len(questions) == 1
+    expect(field).to_have_value("07:45")
 
 
 def test_unsaved_vacation_asks_first(

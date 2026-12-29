@@ -18,13 +18,13 @@
   let message = $state<{ tone: 'error' | 'success'; text: string } | null>(null);
   let busy = $state(false);
   let confirming = $state<number | null>(null);
-  let drafts = $state<Record<number, { code: string; name: string; sort_order: string }>>({});
-  let fresh = $state({ code: '', name: '', sort_order: '0' });
+  let drafts = $state<Record<number, { name: string; sort_order: string }>>({});
+  let fresh = $state({ name: '', sort_order: '0' });
 
   function take(next: { modes: ModeAdmin[] }) {
     modes = next.modes;
     drafts = Object.fromEntries(
-      next.modes.map((m) => [m.id, { code: m.code, name: m.name, sort_order: String(m.sort_order) }]),
+      next.modes.map((m) => [m.id, { name: m.name, sort_order: String(m.sort_order) }]),
     );
   }
   async function load() {
@@ -54,10 +54,10 @@
 
   // B3: edited or half-entered modes hold the page.
   const dirty = $derived(
-    fresh.name !== '' || fresh.code !== '' ||
+    fresh.name !== '' ||
       !!modes?.some((m) => {
         const d = drafts[m.id];
-        return d !== undefined && (d.code !== m.code || d.name !== m.name || d.sort_order !== String(m.sort_order));
+        return d !== undefined && (d.name !== m.name || d.sort_order !== String(m.sort_order));
       }),
   );
   $effect(() => (dirty ? hold() : undefined));
@@ -78,13 +78,12 @@
       {#each modes as mode (mode.id)}
         {@const d = drafts[mode.id]}
         <li class="grid gap-2 rounded-lg border p-3">
-          <div class="grid gap-2 sm:grid-cols-[1fr_1fr_6rem]" role="group" aria-label={`Modus ${mode.name}`}>
+          <div class="grid gap-2 sm:grid-cols-[1fr_6rem]" role="group" aria-label={`Modus ${mode.name}`}>
             <label class="grid min-w-0 gap-1 text-sm"><span>Name</span><input class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" aria-label={`Name: Modus ${mode.name}`} bind:value={d.name} /></label>
-            <label class="grid min-w-0 gap-1 text-sm"><span>Kürzel</span><input class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" aria-label={`Kürzel: Modus ${mode.name}`} bind:value={d.code} /></label>
             <label class="grid min-w-0 gap-1 text-sm"><span>Reihenfolge</span><input inputmode="numeric" class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" aria-label={`Reihenfolge: Modus ${mode.name}`} bind:value={d.sort_order} /></label>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <Button variant="outline" aria-label={`Speichern: Modus ${mode.name}`} disabled={busy} onclick={() => run(() => client.renameMode(mode.id, { code: d.code, name: d.name, sort_order: sortOf(d.sort_order) }), `„${d.name}“ gespeichert.`)}>Speichern</Button>
+            <Button variant="outline" aria-label={`Speichern: Modus ${mode.name}`} disabled={busy} onclick={() => run(() => client.renameMode(mode.id, { name: d.name, sort_order: sortOf(d.sort_order) }), `„${d.name}“ gespeichert.`)}>Speichern</Button>
             {#if mode.delete_lock}
               <span class="text-sm text-muted-foreground">Nicht löschbar: {mode.delete_lock}</span>
             {:else if confirming === mode.id}
@@ -102,15 +101,14 @@
       class="mt-4 grid gap-2 rounded-lg border p-3"
       onsubmit={(e) => {
         e.preventDefault();
-        void run(() => client.addMode({ code: fresh.code, name: fresh.name, sort_order: sortOf(fresh.sort_order) }), `„${fresh.name}“ angelegt.`).then(() => {
-          if (message?.tone === 'success') fresh = { code: '', name: '', sort_order: '0' };
+        void run(() => client.addMode({ name: fresh.name, sort_order: sortOf(fresh.sort_order) }), `„${fresh.name}“ angelegt.`).then(() => {
+          if (message?.tone === 'success') fresh = { name: '', sort_order: '0' };
         });
       }}
     >
       <h3 class="m-0 text-base">Neuer Modus</h3>
-      <div class="grid gap-2 sm:grid-cols-[1fr_1fr_6rem]">
+      <div class="grid gap-2 sm:grid-cols-[1fr_6rem]">
         <label class="grid min-w-0 gap-1 text-sm"><span>Name</span><input required class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" bind:value={fresh.name} /></label>
-        <label class="grid min-w-0 gap-1 text-sm"><span>Kürzel</span><input required class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" bind:value={fresh.code} /></label>
         <label class="grid min-w-0 gap-1 text-sm"><span>Reihenfolge</span><input inputmode="numeric" class="h-11 w-full min-w-0 rounded-lg border bg-background px-3" bind:value={fresh.sort_order} /></label>
       </div>
       <div><Button type="submit" disabled={busy}>Modus anlegen</Button></div>

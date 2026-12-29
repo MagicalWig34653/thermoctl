@@ -15,6 +15,7 @@ from tests.helpers import (
     operating_mode,
     source,
     user_with_permissions,
+    zone_mit_fuehler,
 )
 from thermoctl.auth.csrf import CSRF_HEADER, csrf_token
 from thermoctl.config import get_settings
@@ -729,7 +730,9 @@ def test_the_input_sensors_of_a_zone_are_replaced_by_a_list_and_none_leaves_them
     client: TestClient, session: Session, api_token
 ) -> None:
     kind = operating_mode(session)
-    head = api_token([("zone.manage", None), ("zone.read", None), ("device.read", None)])
+    head = api_token([
+        ("zone.manage", None), ("zone.read", None), ("device.read", None), ("device.manage", None),
+    ])
     first, second, third = (_sensor(session, f"rest-fuehler-{n}") for n in range(3))
     data: dict[str, object] = {
         "name": "rest-fuehler",
@@ -766,11 +769,80 @@ def test_the_input_sensors_of_a_zone_are_replaced_by_a_list_and_none_leaves_them
     assert listed[first.id] == ["rest-fuehler"] and listed[second.id] == []
 
 
+def _sensor_zone(session: Session, name: str, *sensors: Device) -> Zone:
+    zone = create_zone(session, name)
+    for sensor in sensors:
+        zone_mit_fuehler(session, zone, sensor)
+    return zone
+
+
+def _sensor_body(zone: Zone, sensors: list[int] | None) -> dict[str, object]:
+    return {
+        "name": zone.name, "display_name": zone.display_name,
+        "operating_mode_id": zone.operating_mode_id, "temperature_source_device_ids": sensors,
+    }
+
+
+def test_changing_the_sensors_of_a_zone_needs_device_manage(
+    client: TestClient, session: Session, api_token
+) -> None:
+    mine, other = _sensor(session, "eigener"), _sensor(session, "anderer")
+    zone = _sensor_zone(session, "eigen", mine)
+    head = api_token([("zone.manage", None), ("zone.read", None), ("device.read", None)])
+    session.commit()  # a refused request rolls back; the set-up stays
+    url = f"/api/v1/zones/{zone.id}"
+
+    # Unknown devices get the same answer: the permission comes first.
+    for sensors in ([other.id], [mine.id, other.id], [], [999999]):
+        refused = client.put(url, headers=head, json=_sensor_body(zone, sensors))
+        assert refused.status_code == 403, (sensors, refused.text)
+    fresh = {**_sensor_body(zone, [other.id]), "name": "neu"}
+    assert client.post("/api/v1/zones", headers=head, json=fresh).status_code == 403
+    session.expire_all()
+    assert source_device_ids(session, zone) == [mine.id]
+    assert session.scalars(select(Zone).where(Zone.name == "neu")).all() == []
+
+    # Without a change the zone can still be saved, and created without sensors.
+    assert client.put(url, headers=head, json=_sensor_body(zone, [mine.id])).status_code == 200
+    assert client.put(url, headers=head, json=_sensor_body(zone, None)).status_code == 200
+    fresh["temperature_source_device_ids"] = []
+    assert client.post("/api/v1/zones", headers=head, json=fresh).status_code == 201
+
+
+def test_a_sensor_of_an_unreadable_room_is_unknown_to_the_api(
+    client: TestClient, session: Session, api_token
+) -> None:
+    mine, foreign = _sensor(session, "mein-fuehler"), _sensor(session, "fremder-fuehler")
+    free = _sensor(session, "freier-fuehler")
+    zone, other = _sensor_zone(session, "meine", mine), _sensor_zone(session, "fremde", foreign)
+    head = api_token([
+        (code, zone.id) for code in ("zone.read", "zone.manage", "device.read", "device.manage")
+    ])
+    session.commit()
+    url = f"/api/v1/zones/{zone.id}"
+
+    refused = client.put(url, headers=head, json=_sensor_body(zone, [mine.id, foreign.id]))
+    ghost = client.put(url, headers=head, json=_sensor_body(zone, [mine.id, 999999]))
+    assert refused.status_code == ghost.status_code == 422
+    assert refused.json()["detail"].replace(str(foreign.id), "999999") == ghost.json()["detail"]
+    session.expire_all()
+    assert source_device_ids(session, zone) == [mine.id]
+    assert source_device_ids(session, other) == [foreign.id]
+
+    accepted = client.put(url, headers=head, json=_sensor_body(zone, [mine.id, free.id]))
+    assert accepted.status_code == 200
+    # A sensor the zone already has stays allowed, also where the token may not read devices.
+    writer = api_token([(code, zone.id) for code in ("zone.read", "zone.manage", "device.manage")])
+    assert client.put(url, headers=writer, json=_sensor_body(zone, [mine.id])).status_code == 200
+    session.expire_all()
+    assert source_device_ids(session, zone) == [mine.id]
+
+
 def test_a_bad_sensor_list_is_rejected_and_writes_nothing(
     client: TestClient, session: Session, api_token
 ) -> None:
     kind = operating_mode(session)
-    head = api_token([("zone.manage", None), ("zone.read", None)])
+    head = api_token([("zone.manage", None), ("zone.read", None), ("device.manage", None)])
     good = _sensor(session, "rest-gut")
     plug = _sensor(session, "rest-steckdose", "switch")
     valve = _sensor(session, "rest-ventil")

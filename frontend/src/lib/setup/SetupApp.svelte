@@ -4,6 +4,7 @@
     import { createApi, runtimePrefix } from '$lib/api';
   import { createAppearance } from '$lib/appearance.svelte';
   import { appHref } from '$lib/paths';
+  import { timeZoneOptions } from '$lib/operations/timezones';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
   import { Label } from '$lib/components/ui/label';
@@ -78,6 +79,8 @@
     }
   }
 
+  const zones = timeZoneOptions(suggestedTimezone());
+
   const FIELD_LABELS: { id: SetupField; label: string; type?: string; autocomplete?: string; max?: number; hint?: string }[] = [
     { id: 'setup_token', label: 'Einrichtungs-Token', autocomplete: 'off', hint: 'Steht einmalig im Protokoll des Dienstes und ist nur einmal verwendbar.' },
     { id: 'username', label: 'Benutzername', autocomplete: 'username', max: LIMITS.username },
@@ -129,6 +132,23 @@
         {#each FIELD_LABELS as f (f.id)}
           <div class="mt-4 flex flex-col gap-2">
             <Label for={`setup-${f.id}`}>{f.label}</Label>
+            {#if f.id === 'timezone'}
+              <select
+                id="setup-timezone"
+                name="timezone"
+                class="h-11 w-full rounded-lg border bg-background px-3 text-base md:text-sm"
+                bind:value={form.timezone}
+                aria-invalid={errors.timezone ? 'true' : undefined}
+                aria-describedby={errors.timezone ? 'setup-timezone-error' : undefined}
+              >
+                <optgroup label="Häufig gewählt">
+                  {#each zones.common as zone (zone.value)}<option value={zone.value}>{zone.label}</option>{/each}
+                </optgroup>
+                <optgroup label="Weitere Zeitzonen">
+                  {#each zones.other as zone (zone.value)}<option value={zone.value}>{zone.label}</option>{/each}
+                </optgroup>
+              </select>
+            {:else}
             <Input
               id={`setup-${f.id}`}
               name={f.id}
@@ -142,6 +162,7 @@
               aria-invalid={errors[f.id] ? 'true' : undefined}
               aria-describedby={errors[f.id] ? `setup-${f.id}-error` : f.hint ? `setup-${f.id}-hint` : undefined}
             />
+            {/if}
             {#if errors[f.id]}
               <p id={`setup-${f.id}-error`} class="text-sm text-destructive" role="alert">{errors[f.id]}</p>
             {:else if f.hint}

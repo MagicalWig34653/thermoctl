@@ -580,11 +580,12 @@ def not_sent_actuator_text(device_name: str, visible_zones: list[str], hidden_zo
         places.append("in einer anderen Zone" if hidden_zones == 1 else "in anderen Zonen")
     ways: list[str] = []
     if visible_zones:
-        lines = _and([f"„{zone}: Heizbefehl → {device_name}“" for zone in visible_zones])
-        ways.append(f"In der Gerätekarte die Linie{'n' if len(visible_zones) > 1 else ''} {lines} trennen")
+        names = _and([f"„{name}“" for name in visible_zones])
+        zones = f"Zone {names}" if len(visible_zones) == 1 else f"den Zonen {names}"
+        ways.append(f"Unter „Geräte & Zuordnung“ bei „{device_name}“ die Rolle Aktor in {zones} entfernen")
     if hidden_zones:
         other = "der anderen Zone" if hidden_zones == 1 else "den anderen Zonen"
-        ways.append(f"{'d' if visible_zones else 'D'}ie Linie „Heizbefehl → {device_name}“ in {other} trennt, "
+        ways.append(f"{'d' if visible_zones else 'D'}ie Rolle Aktor in {other} entfernt, "
                     "wer dort Geräte verwalten darf")
     return (
         f"Nicht gesendet: {device_name} ist {' und '.join(places)} als Aktor eingetragen – "
@@ -601,7 +602,7 @@ NOT_SENT_EXTERNAL = (
     "keine Anzeigewerte."
 )
 NOT_SENT_DRY_RUN = (
-    "Nicht gesendet: Im Trockenlauf schickt thermoctl dem Gerät keinen Wert, der etwas "
+    "Nicht gesendet: Nur zur Probe schickt thermoctl dem Gerät keinen Wert, der etwas "
     "bewegen kann."
 )
 PENDING_NOTE = (

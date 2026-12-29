@@ -68,27 +68,26 @@ jobs:
       - if: needs.level.outputs.level == 'docs'
         run: |
           pip install -e ".[dev]"
-          pytest --no-cov tests/test_docs_current.py tests/test_keine_toten_pfade.py \
-            tests/test_konzept_esp32_bilder.py
+          pytest --no-cov tests/test_docs_current.py tests/test_no_dead_paths.py \
+            tests/test_esp32_concept_images.py
 
-  # Das Image ist für beide Datenbanken identisch; außerhalb der Matrix wird
-  # derselbe Bau nicht zweimal ausgeführt. Die Architekturen sind es nicht: Das Abbild
-  # enthält die Node-Laufzeit und die Matter-Bridge (docker/Dockerfile), und die
-  # kopierte node-Binärdatei muss auf jeder ausgelieferten Architektur laufen. Deshalb
-  # wird je Architektur gebaut (arm64 per QEMU, wie in docker.yml), nicht veröffentlicht,
-  # und `docker/abbild-smoke.sh` ausgeführt: node, Abhängigkeiten der Bridge,
-  # Konfigurationsfehler ohne Konfiguration, ganzer Container mit Bridge an.
+  # The image is the same for both databases, so it is built once, outside the matrix. The
+  # architectures differ: the image holds the Node runtime and the Matter bridge
+  # (docker/Dockerfile), and the copied node binary must run on every shipped architecture.
+  # So each architecture is built on a runner of its own, not published, and checked with
+  # `docker/abbild-smoke.sh`: node, bridge dependencies, configuration error without a
+  # configuration, whole container with the bridge on.
+  # A push (main, tags) does the same build and smoke in `image` (docker.yml), not twice.
   docker-build:
     needs: level
-    if: needs.level.outputs.level != 'docs'
-    runs-on: ubuntu-latest
+    if: needs.level.outputs.level != 'docs' && github.event_name != 'push'
+    runs-on: ${{ matrix.plattform == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
         plattform: ${{ fromJSON(needs.level.outputs.platforms) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
@@ -148,6 +147,7 @@ jobs:
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=20
+          --tmpfs=/var/lib/mysql
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -205,10 +205,25 @@ jobs:
       # Testdatei daran. Der Wert liegt knapp unter dem erreichten Stand: hoch genug,
       # dass ungetesteter Code auffällt, niedrig genug, dass er nicht grundlos blockt.
       # Der eigene Matter-Job prüft die virtuelle Matter-Fabric einmal gegen SQLite.
+      # All cores, one database per worker (tests/conftest.py). Two things run afterwards in one
+      # process: the gateway health and login pool tests, which measure wall-clock time and do not
+      # survive a loaded machine, and endpoint coverage, which needs the calls of the whole run (the
+      # workers record them). The coverage threshold applies to both steps together.
       - if: needs.level.outputs.level == 'full'
         run: >-
-          pytest -v --ignore=tests/test_matter_bridge_integration.py
-          --ignore=tests/test_vorgaenger_abbild.py --cov-fail-under=100
+          pytest -v -n auto --dist loadgroup --ignore=tests/test_matter_bridge_integration.py
+          --ignore=tests/test_predecessor_image.py --ignore=tests/test_gateway_health.py
+          --ignore=tests/test_login_pool.py
+          --deselect tests/test_endpoint_coverage.py::test_every_endpoint_is_called_in_some_test
+        env:
+          THERMOCTL_ENDPOINT_RECORD: ${{ runner.temp }}/endpoints
+      - if: needs.level.outputs.level == 'full'
+        run: >-
+          pytest -v --cov-append --cov-fail-under=100 tests/test_gateway_health.py
+          tests/test_login_pool.py
+          tests/test_endpoint_coverage.py::test_every_endpoint_is_called_in_some_test
+        env:
+          THERMOCTL_ENDPOINT_RECORD: ${{ runner.temp }}/endpoints
       # Small change: only the area's tests, without the coverage threshold of the whole suite.
       - if: needs.level.outputs.level == 'small'
         run: pytest -v --no-cov $TESTS
@@ -221,7 +236,7 @@ jobs:
   # startet zusätzlich auf einer künstlich erweiterten DB mit unbekannter Revision.
   # Eine Migration, die eine Spalte umbenennt, muss die Prüfung rot machen. Scheitert der Job,
   # ist eine Migration nicht rückfallfähig: in zwei Freigaben aufteilen (Expand/Contract)
-  # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/vorgaenger_pruefung.py).
+  # oder mit `n_minus_1_ausnahme = "Begründung"` kennzeichnen (tools/predecessor_check.py).
   vorgaenger:
     needs: level
     if: needs.level.outputs.level == 'full'
@@ -279,7 +294,7 @@ jobs:
           THERMOCTL_N1_TESTABBILD: thermoctl-n1:ci
         run: |
           set -o pipefail
-          pytest tests/test_vorgaenger_abbild.py --no-cov -v -rsP | tee vorgaenger.log
+          pytest tests/test_predecessor_image.py --no-cov -v -rsP | tee vorgaenger.log
           ! grep -E "[0-9]+ skipped" vorgaenger.log
 
   # Rust-Port Stufe 1 (docs/rust-stufe1.md): Go- und Fleet-Testdaten gegen den gepinnten

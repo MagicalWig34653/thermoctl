@@ -13,7 +13,7 @@ WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
 PR_WORKFLOWS = ("ci.yml",)
 # PR_WORKFLOWS: eine Gruppe je PR, außerhalb eines PR je Lauf (main-Commits behalten ihr Ergebnis).
 GRUPPE_PR = "${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}"
-# nightly.yml: one run at a time. docker.yml is called by ci.yml and needs its own prefix.
+# nightly.yml: one run at a time.
 GRUPPE_REF = "${{ github.workflow }}-${{ github.ref }}"
 
 
@@ -27,9 +27,11 @@ def _laden(pfad: Path) -> dict:
 @pytest.mark.parametrize("pfad", WORKFLOWS, ids=lambda p: p.name)
 def test_workflow_hat_concurrency(pfad: Path) -> None:
     daten = _laden(pfad)
-    if pfad.name == "rust.yml":
-        # Called by ci.yml, whose group covers it; its own group would equal the caller's.
+    if pfad.name in ("rust.yml", "docker.yml"):
+        # Called by ci.yml, whose group covers them. An own group for the image build let a newer
+        # push to main cancel the build of an older run, which turned that run's verdict red.
         assert "concurrency" not in daten and "pull_request" not in daten["on"]
+        assert all("concurrency" not in job for job in daten["jobs"].values())
         return
     concurrency = daten.get("concurrency")
     assert isinstance(concurrency, dict), f"{pfad.name}: concurrency fehlt"
@@ -43,10 +45,6 @@ def test_workflow_hat_concurrency(pfad: Path) -> None:
         # gepushten Zweig zurück; je Freigabe-Tag eine eigene Gruppe, Warteschlange.
         assert concurrency["cancel-in-progress"] is False
         assert "head_branch" in concurrency["group"] and "inputs.tag" in concurrency["group"]
-        return
-    if pfad.name == "docker.yml":
-        assert concurrency["group"] == "docker-${{ github.ref }}"
-        assert concurrency["cancel-in-progress"] is True
         return
     assert concurrency["group"] == (GRUPPE_PR if pfad.name in PR_WORKFLOWS else GRUPPE_REF)
     assert concurrency["cancel-in-progress"] is True

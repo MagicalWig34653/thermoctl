@@ -33,7 +33,7 @@ from typing import Annotated, Any, cast
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import CursorResult, delete, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
@@ -53,7 +53,9 @@ from thermoctl.db.models.dashboard import (
     Width,
 )
 from thermoctl.domain import pi_view
+from thermoctl.domain.administration import is_collision
 from thermoctl.domain.authz import has_permission, visible_zones
+from thermoctl.domain.dashboard_rooms import ROOM_SECTION_TITLE
 from thermoctl.domain.principal import Principal
 from thermoctl.web.ui_api_rooms import RoomApiError, _RoomsRoute
 
@@ -175,9 +177,10 @@ def _access(session: Session, principal: Principal) -> _Access:
 
 
 def _default_layout(access: _Access) -> list[SectionModel]:
+    """The layout without a stored customisation; rebuilt on every read from the rooms
+    visible right now. `domain.dashboard_rooms` adds new rooms to stored layouts when
+    they are created."""
     zone_ids = access.zone_order
-    """Das Layout ohne gespeicherte Anpassung; entsteht bei jedem Abruf aus den aktuell
-    sichtbaren Räumen (neue Räume erscheinen von selbst, bis jemand speichert)."""
     summary = [
         TileModel(kind="metric", metric=metric, width=3)
         for metric in ("rooms", "heating", "issues", "outdoor")
@@ -198,7 +201,7 @@ def _default_layout(access: _Access) -> list[SectionModel]:
     return [
         SectionModel(title="Auf einen Blick", tiles=summary),
         SectionModel(title="Dein Tag", tiles=today),
-        SectionModel(title="Deine Räume", tiles=rooms),
+        SectionModel(title=ROOM_SECTION_TITLE, tiles=rooms),
     ]
 
 
@@ -336,12 +339,18 @@ def _claim_version(session: Session, user_id: int, version: int) -> None:
         except IntegrityError as exc:
             raise conflict from exc
         return
-    result = session.execute(
-        update(DashboardLayout)
-        .where(DashboardLayout.user_id == user_id, DashboardLayout.version == version)
-        .values(version=version + 1, customized=True, updated_at=now)
-        .execution_options(synchronize_session=False)
-    )
+    try:
+        result = session.execute(
+            update(DashboardLayout)
+            .where(DashboardLayout.user_id == user_id, DashboardLayout.version == version)
+            .values(version=version + 1, customized=True, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+    except OperationalError as exc:
+        # A new room wrote this layout at the same moment (MariaDB snapshot isolation).
+        if is_collision(exc):
+            raise conflict from exc
+        raise
     if cast("CursorResult[Any]", result).rowcount != 1:
         raise conflict
     session.expire(row)

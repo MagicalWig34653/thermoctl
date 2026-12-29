@@ -310,11 +310,11 @@ const CONNECTIONS_LABEL = (() => {
 // Abruf ohne Ergebnis (`request_timed_out`). Sicher ist nur: thermoctl hat die Anfrage über MQTT
 // abgeschickt, und nach `REQUEST_WINDOW_S` (180 s, Server) kam weder Karte noch erkannter Fehler
 // (eine unbrauchbare Antwort verwirft der Server und endet genauso). Eine Ursache behauptet der
-// Hinweis deshalb nicht, er sagt, was zu prüfen ist: Broker und Basis-Topic, die thermoctl benutzt,
+// Hinweis deshalb nicht, er sagt, was zu prüfen ist: Broker und Sammelname der Meldungen, die thermoctl benutzt,
 // zeigt „Verbindungen“ im Abschnitt „Zigbee2MQTT“ (bzw. „Zigbee2MQTT (extern)“). Abnahme Runde 8:
 // kurz und die Handlung zuerst, welche Karte zu sehen ist, steht zuletzt.
 const TIMEOUT_HEAD = 'Kein Ergebnis nach drei Minuten.';
-const TIMEOUT_CHECK = 'Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt wie thermoctl (';
+const TIMEOUT_CHECK = 'Prüfen, ob Zigbee2MQTT läuft und Broker und Sammelname der Meldungen wie thermoctl nutzt (';
 // Eine späte Karte nimmt der Server weiter an, und die Seite lädt nach Ablauf weiter nach (`pollIntervalMs`).
 const TIMEOUT_AGAIN = 'dann erneut abrufen. Kommt die Karte später, erscheint sie hier von selbst.';
 
@@ -324,7 +324,7 @@ const TOO_LARGE = 'response_too_large';
 
 // Nur eindeutige Formen gelten als Ursache, sonst allgemein (keine Vermutung). Die Beispiele im
 // Repository sind nachgebildet, nicht aufgezeichnet (tests/fixtures/zigbee_networkmap/README.md):
-// „Coordinator busy“ wie in `fehler.json`. Zeitüberschreitung, sonst nichts:
+// „Coordinator busy“ wie in `error.json`. Zeitüberschreitung, sonst nichts:
 // - „timed out“ oder „did not respond“;
 // - die Wartezeit von zigbee-herdsman (z-stack, `znp.ts`): „SRSP - ZDO - mgmtLqiReq after 6000ms“,
 //   also Antworttyp SRSP oder AREQ und dahinter „after <Zahl>ms“; eine Zeitangabe ohne diese

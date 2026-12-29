@@ -62,16 +62,16 @@ export const TERMS: Record<string, Term> = {
     text: 'Die Phasen des Wochenplans für heute. Wärmere Phasen sind oranger, kältere bläulicher. Die Linie zeigt die aktuelle Uhrzeit in der Zeitzone der Anlage.',
   },
   control_armed: {
-    title: 'Gespeicherte Freigabe',
-    text: 'Ob die Anlage scharf gestellt ist. Ohne Freigabe läuft die Regelung im Trockenlauf: Sie entscheidet und protokolliert, schaltet aber nichts.',
+    title: 'Regelung eingeschaltet',
+    text: 'Ob die Regelung eingeschaltet ist. Sonst läuft sie nur zur Probe: Sie entscheidet und protokolliert, schaltet aber nichts.',
   },
   sending_allowed: {
-    title: 'Sendefreigabe (MQTT und Meross)',
-    text: 'Ob dieser Dienst beim Start Schaltbefehle senden darf – über MQTT und über Meross, denn der Riegel gilt für alle Wege, auf denen Befehle hinausgehen. Sie wird nur beim Start gesetzt – eine gespeicherte Freigabe wirkt deshalb erst nach einem Neustart.',
+    title: 'Befehle an die Geräte',
+    text: 'Ob seit dem Start Befehle an die Geräte gesendet werden – über MQTT und über Meross. Das wird nur beim Start festgelegt: Wird die Regelung später eingeschaltet, wirkt das erst nach einem Neustart.',
   },
   cluster_standby: {
-    title: 'Primärrolle',
-    text: 'Bei mehreren Instanzen schaltet nur die primäre. Ein Standby entscheidet nicht und sendet nichts. Direkt nach einem Start steht dort „Primärrolle wird ermittelt“: Die Instanz wartet, bis der Anspruch einer eventuell abgestürzten Vorgängerin abläuft; erst danach gilt sie als Standby. Währenddessen schaltet sie nichts.',
+    title: 'Führende Anlage',
+    text: 'Bei mehreren Instanzen schaltet nur die führende. Eine wartende Reserve entscheidet nicht und sendet nichts. Direkt nach einem Start steht dort „Wird ermittelt“: Die Instanz wartet, bis der Anspruch einer eventuell abgestürzten Vorgängerin abläuft; erst danach wartet sie als Reserve. Währenddessen schaltet sie nichts.',
   },
   history_band: {
     title: 'Min./Max.',
@@ -87,7 +87,7 @@ export const TERMS: Record<string, Term> = {
   },
   heating_time: {
     title: 'Heizzeit',
-    text: 'Die Zeit, in der die Regelung eine Heizanforderung hatte, je lokalem Tag. Sie zählt Entscheidungen, nicht geschaltete Geräte – im Trockenlauf wurde nichts geschaltet. Tage ohne Messung zählen als 0 und sind davon nicht zu unterscheiden.',
+    text: 'Die Zeit, in der die Regelung eine Heizanforderung hatte, je lokalem Tag. Sie zählt Entscheidungen, nicht geschaltete Geräte – im Probebetrieb wurde nichts geschaltet. Tage ohne Messung zählen als 0 und sind davon nicht zu unterscheiden.',
   },
   relay_wear: {
     title: 'Relaisverschleiß',

@@ -485,11 +485,11 @@ def test_every_markdown_link_resolves_to_an_anchor_in_the_same_file() -> None:
 
 def test_docs_glossar_md_matches_the_source() -> None:
     """Schlägt fehl, wenn glossar.json geändert wurde und docs/glossar.md nicht (oder
-    umgekehrt). Abhilfe: `python -m tools.glossar_erzeugen`."""
+    umgekehrt). Abhilfe: `python -m tools.generate_glossary`."""
     on_disk = (ROOT / "docs" / "glossar.md").read_text(encoding="utf-8")
     assert on_disk == render_markdown(default_glossary()), (
         "docs/glossar.md passt nicht zu thermoctl/data/glossar.json. "
-        "Neu erzeugen: python -m tools.glossar_erzeugen"
+        "Neu erzeugen: python -m tools.generate_glossary"
     )
 
 
@@ -508,7 +508,7 @@ def _tool() -> Any:
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "glossar_erzeugen", ROOT / "tools" / "glossar_erzeugen.py"
+        "generate_glossary", ROOT / "tools" / "generate_glossary.py"
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -561,3 +561,18 @@ def test_the_tool_reports_a_broken_glossary_without_writing(
     assert tool.main([]) == 2
     assert "kaputt" in capsys.readouterr().err
     assert not target.exists()
+
+
+@pytest.mark.parametrize("name", ["docs/api.md", "https://example.org/api.md", "API.md", 7])
+def test_a_guide_link_is_a_plain_file_name_below_docs(name: object) -> None:
+    entry = {
+        "id": "a",
+        "term": "A",
+        "short": "s",
+        "explanation": "e",
+        "area": next(iter(AREAS)),
+        "doc": name,
+    }
+
+    with pytest.raises(GlossaryError, match="Dateiname"):
+        parse_glossary({"version": 1, "entries": [entry]})

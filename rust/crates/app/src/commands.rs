@@ -11,11 +11,11 @@ use thermoctl_control::schedule::{
     current_point, resolved_setpoint, running_override, running_vacation, schedule_clock,
 };
 use thermoctl_db::models::{
-    ActorSource, DeviceCapability, DeviceCapabilityLink, DeviceRole, OperatingMode,
-    SensorFailureProfile, SetpointMode, Setting, Zone, ZoneDevice, ZoneOverride,
+    ActorSource, ChangeLog, ChangeLogField, DeviceCapability, DeviceCapabilityLink, DeviceRole,
+    OperatingMode, SensorFailureProfile, SetpointMode, Setting, Zone, ZoneDevice, ZoneOverride,
     ZoneSensorFailureState, ZoneSetpoint,
 };
-use thermoctl_db::{Query, Tx, rules};
+use thermoctl_db::{Query, Tx, rules, utcnow};
 use thermoctl_devices::commands::{self, Command, Kind};
 use thermoctl_devices::parameters::{self, Group};
 use thermoctl_devices::remote;
@@ -30,6 +30,9 @@ use crate::next_switch::next_switch;
 
 const APP_LOGGER: &str = "thermoctl.app";
 const REMOTE_LOGGER: &str = "thermoctl.domain.remote_control";
+/// `change_log.REASON_OVERRIDE_CANCEL`
+const NOT_RESTORED: &str = "Eine beendete Übersteuerung wird nicht wiederhergestellt; legen Sie sie \
+     bei Bedarf neu an.";
 const DEFAULT_PROFILE_NAME: &str = "Notbetrieb Vorgabe";
 
 /// Why nothing was written.
@@ -180,6 +183,12 @@ async fn refuse_if_locked(tx: &mut Tx<'_>, zone: &Zone) -> Result {
     }
 }
 
+async fn system_source(tx: &mut Tx<'_>) -> Result<ActorSource> {
+    tx.first(Query::<ActorSource>::new().eq("code", "system"))
+        .await?
+        .ok_or_else(|| Rejected::Failed(AppError::data("unknown source system")))
+}
+
 async fn create_override(
     tx: &mut Tx<'_>,
     zone_id: i64,
@@ -188,10 +197,7 @@ async fn create_override(
     now: Timestamp,
 ) -> Result {
     let temperature = check_temperature(temperature)?;
-    let source = tx
-        .first(Query::<ActorSource>::new().eq("code", "system"))
-        .await?
-        .ok_or_else(|| Rejected::Failed(AppError::data("unknown source system")))?;
+    let source = system_source(tx).await?;
     let mut row = ZoneOverride::new(zone_id, civil(now), source.id);
     row.temperature_c = Some(temperature);
     row.ends_at = ends_at.map(civil);
@@ -404,7 +410,42 @@ async fn cancel_override(tx: &mut Tx<'_>, zone: &Zone, now: Timestamp) -> Result
         let mut after = row.clone();
         after.cancelled_at = Some(civil(now));
         tx.update(&row, &after).await?;
+        record_cancelled(tx, zone, &row, now).await?;
     }
+    Ok(())
+}
+
+/// The entry of `change_log.cancel_override`: who ended it must be traceable.
+async fn record_cancelled(
+    tx: &mut Tx<'_>,
+    zone: &Zone,
+    ended: &ZoneOverride,
+    now: Timestamp,
+) -> Result {
+    let source = system_source(tx).await?;
+    // Python's `canonical`: no trailing zeros, no fraction of a second.
+    let temperature = ended
+        .temperature_c
+        .map_or_else(|| "None".to_owned(), |value| value.normalize().to_string());
+    let mut entry = ChangeLog::new(
+        source.id,
+        "override_cancel".to_owned(),
+        format!(
+            "Übersteuerung der Zone „{}“ ({temperature} °C) beendet",
+            zone.display_name
+        ),
+        false,
+    );
+    entry.occurred_at = utcnow();
+    entry.zone_id = Some(zone.id);
+    entry.zone_name = Some(zone.display_name.clone());
+    entry.object_ref = Some(ended.id.to_string());
+    entry.not_revertible_reason = Some(NOT_RESTORED.to_owned());
+    let change_id = tx.insert(&entry).await?;
+    let mut field = ChangeLogField::new(change_id, "cancelled_at".to_owned());
+    let at = now.to_zoned(TimeZone::UTC).datetime();
+    field.after_value = Some(at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string());
+    tx.insert(&field).await?;
     Ok(())
 }
 
@@ -515,7 +556,7 @@ async fn check_zone_timing(tx: &mut Tx<'_>, setting: &Setting, zone: &Zone) -> R
         }
         if fixed < required {
             return Err(invalid(format!(
-                "Zone '{}': Festtakt ({phase}) muss mindestens {required} Sekunden gemäß \
+                "Zone '{}': fester Rhythmus ({phase}) muss mindestens {required} Sekunden gemäß \
                  Mindestzeiten/Regelintervall dauern.",
                 zone.display_name
             )));

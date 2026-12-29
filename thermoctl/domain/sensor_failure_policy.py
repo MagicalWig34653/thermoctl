@@ -443,7 +443,7 @@ def validate_zone_timing(
         if getattr(profile, f"fixed_{phase}_seconds") < required:
             raise PolicyError(
                 f"fixed_{phase}_seconds",
-                f"Zone '{zone.display_name}': Festtakt ({phase}) muss mindestens "
+                f"Zone '{zone.display_name}': fester Rhythmus ({phase}) muss mindestens "
                 f"{required} Sekunden gemäß Mindestzeiten/Regelintervall dauern.",
             )
 

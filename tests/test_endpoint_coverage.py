@@ -8,10 +8,13 @@ The reason this exists: the home page was missing entirely, even though login,
 logout, and navigation all pointed to it. No test had ever called it.
 """
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 
+from tests.conftest import ENDPOINT_RECORD
 from tests.helpers import alle_api_routen
 from thermoctl.app import create_app
 
@@ -38,7 +41,11 @@ def _as_pattern(path: str) -> re.Pattern[str]:
 
 @pytest.fixture(scope="session")
 def called_endpoints(request: pytest.FixtureRequest) -> set[tuple[str, str]]:
-    return getattr(request.config, "_called_endpoints", set())
+    called = set(getattr(request.config, "_called_endpoints", set()))
+    if ENDPOINT_RECORD:
+        for record in Path(ENDPOINT_RECORD).glob("*.json"):
+            called.update((method, path) for method, path in json.loads(record.read_text()))
+    return called
 
 
 def test_every_endpoint_is_called_in_some_test(
@@ -48,7 +55,9 @@ def test_every_endpoint_is_called_in_some_test(
     # The record is built up over the course of the run. Running only this file
     # sees an almost empty record and would otherwise raise a false alarm about
     # every endpoint in the project.
-    if len(request.session.items) < 50:
+    # With a record from the workers of an earlier run there is nothing to skip: an empty or
+    # missing record fails below instead of passing unnoticed.
+    if not ENDPOINT_RECORD and len(request.session.items) < 50:
         pytest.skip("only meaningful in a full test run")
 
     unchecked = []

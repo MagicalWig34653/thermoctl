@@ -8,7 +8,7 @@ import pytest
 
 from thermoctl.domain.reading import Reading, readings_from_payload
 
-DATA_PATH = Path(__file__).parent / "daten" / "anlage-beispiele.json"
+DATA_PATH = Path(__file__).parent / "sample_data" / "installation-examples.json"
 RECEIVED_AT = datetime(2035, 1, 2, 3, 4, 5)
 
 

@@ -2,6 +2,7 @@
 // Schreibende Aufrufe werden nie wiederholt (api.ts). Nach einem Fehler bleibt der Entwurf
 // stehen; nur der Versionskonflikt bietet ausdrücklich ein Neuladen an, ohne ihn zu verwerfen.
 
+import { FAILED_TEXT } from '../states';
 import { ApiError } from '../api';
 
 export type DashboardFailureKind =
@@ -52,5 +53,5 @@ export function dashboardFailure(error: unknown): DashboardFailure {
   if (error.kind === 'forbidden') {
     return { kind: 'forbidden', message: error.message || 'Dafür fehlt die Berechtigung.', field };
   }
-  return { kind: 'other', message: error.message || `Fehler ${status}`, field };
+  return { kind: 'other', message: error.message || FAILED_TEXT, field };
 }

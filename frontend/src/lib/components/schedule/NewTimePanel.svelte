@@ -5,7 +5,7 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { DAY_NAMES, WEEKDAYS } from '$lib/schedule/geometry';
   import type { Intent } from '$lib/schedule/intents';
-  import { NEW_TIME_TARGET_ID, pointIntentOf, rangeIntentOf, type NewTimeField } from '$lib/schedule/newtime';
+  import { pointIntentOf, rangeIntentOf, type NewTimeField } from '$lib/schedule/newtime';
   import type { Plan } from '$lib/schedule/types';
 
   // Neue Zeit ohne Zeiger anlegen: Schaltpunkt (Tag, Uhrzeit, Modus) oder Zeitraum (Tag, Von, Bis, Modus).
@@ -86,12 +86,7 @@
   const input = 'h-11 rounded-lg border bg-background px-3 aria-invalid:border-destructive';
 </script>
 
-<section aria-labelledby="newtime-title" class="rounded-xl border bg-card p-4" data-testid="new-time">
-  <h2 id={NEW_TIME_TARGET_ID} tabindex="-1" class="mb-1 scroll-mt-20 text-lg outline-none">Neue Zeit anlegen</h2>
-  <p class="m-0 mb-3 text-sm text-muted-foreground">
-    Ohne Zeiger: einen einzelnen Schaltpunkt oder einen ganzen Zeitraum innerhalb eines Tages eintragen. Der Modus gilt
-    ab dem Beginn bis zum nächsten Schaltpunkt.
-  </p>
+<div data-testid="new-time">
   {#if locked}
     <div class="mb-3 flex flex-wrap items-center gap-3" data-testid="new-time-locked">
       <Notice tone="warn">Der Plan wurde in einer anderen Sitzung geändert. Anlegen ist gesperrt, bis du neu lädst.</Notice>
@@ -233,4 +228,4 @@
       </form>
     </div>
   {/if}
-</section>
+</div>

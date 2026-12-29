@@ -44,7 +44,7 @@ test('determining schaltet nie und die Meldung nennt den Grund', () => {
   assert.equal(isSwitching(a), false);
   const line = notSwitchingLine(a);
   assert.equal(line?.reason, 'determining');
-  assert.match(line?.text ?? '', /Primärrolle wird ermittelt/);
+  assert.match(line?.text ?? '', /Führende Anlage wird ermittelt/);
   assert.match(line?.text ?? '', /schaltet noch nichts/);
 });
 

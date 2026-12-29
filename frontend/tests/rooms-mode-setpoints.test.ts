@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { serverErrorText } from '../src/lib/states.ts';
+import { SERVER_ERROR_TEXT } from '../src/lib/states.ts';
 import { test } from 'node:test';
 import { createApi } from '../src/lib/api.ts';
 import { modeDraftChanged, modeSetpointChanges, partialSaveMessage } from '../src/lib/rooms/logic.ts';
@@ -84,7 +84,7 @@ test('ein Serverfehler ohne Meldung zeigt nie die rohe Statuszeile', async () =>
     prefix: '',
     cookies: () => '',
   });
-  await assert.rejects(api.put('/x', {}), { message: serverErrorText(500) });
+  await assert.rejects(api.put('/x', {}), { message: SERVER_ERROR_TEXT });
 });
 
 // 0 °C beim Frostschutz (Karte F4821F93): der Hinweis kommt vom Server, das Formular hält den

@@ -4,7 +4,7 @@ import { ApiError } from '../src/lib/api.ts';
 import { createApi } from '../src/lib/api.ts';
 import { createOperationsClient } from '../src/lib/operations/client.ts';
 import {
-  countdownText, enableInstructions, fabricLabel, fabricTitle, formatPairingCode, matterActionError,
+  countdownText, fabricLabel, fabricTitle, formatPairingCode, matterActionError,
   canOpenAnotherWindow, createResponseOrder, expiryReloadDue, functionSummary, matterEntityGroups, matterStateLabel, switchedOn,
   qrModules, remainingSeconds, windowView,
 } from '../src/lib/operations/matter.ts';
@@ -229,17 +229,6 @@ test('QR: quadratisch mit Ruhezone von vier Modulen, Pfad nur aus dunklen Module
 
 test('QR: anderer Inhalt ergibt ein anderes Bild', () => {
   assert.notEqual(qrModules('MT:AAAA').path, qrModules('MT:BBBB').path);
-});
-
-// -- Einschalten ----------------------------------------------------------------------------
-
-test('Einschalten: Add-on über die Option matter_bridge, Container über die Umgebung', () => {
-  const addon = enableInstructions(true);
-  assert.match(addon, /matter_bridge/);
-  assert.match(addon, /neu starten/i);
-  assert.doesNotMatch(addon, /THERMOCTL_MATTER_BRIDGE/);
-  const container = enableInstructions(false);
-  assert.match(container, /THERMOCTL_MATTER_BRIDGE=on/);
 });
 
 // -- Fehler der Aktionen --------------------------------------------------------------------

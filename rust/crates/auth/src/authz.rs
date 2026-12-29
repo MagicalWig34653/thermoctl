@@ -221,7 +221,7 @@ pub const PERMISSION_AREAS: [PermissionArea; 5] = [
                  Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an \
                  gewöhnliche Aktoren. Das Recht für die Fernüberwachung liest nur den \
                  Betriebszustand und ändert nichts. Die Stellprobe schaltet einen Ausgang \
-                 höchstens 5 Minuten ein, nur im scharfen Betrieb.",
+                 höchstens 5 Minuten ein, nur bei eingeschalteter Regelung.",
         codes: &[
             "setting.manage",
             "control.arm",

@@ -151,7 +151,7 @@ test('Anlagenstatus: drei getrennte Zustände', () => {
   assert.deepEqual(rows.map((r) => [r.id, r.tone]), [['armed', 'ok'], ['sending', 'warn'], ['role', 'ok']]);
   assert.match(actuationHeadline(armedNotSending).text, /Neustart fehlt/);
   const dry = { control_armed: false, sending_allowed: false, cluster_standby: true, state: 'dry_run' as const };
-  assert.match(actuationHeadline(dry).text, /Trockenlauf/);
+  assert.match(actuationHeadline(dry).text, /Nur zur Probe/);
   assert.equal(actuationRows(dry)[2].tone, 'warn');
   assert.equal(actuationHeadline({ control_armed: true, sending_allowed: true, cluster_standby: false, state: 'live' }).tone, 'ok');
 });

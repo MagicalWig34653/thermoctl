@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SOURCE_URL } from '$lib/source';
   import LoadingState from '$lib/components/states/LoadingState.svelte';
   import ErrorState from '$lib/components/states/ErrorState.svelte';
   import { CONNECTION_BADGE_CLASS } from '$lib/status-words';
@@ -12,7 +13,7 @@
   import type { OperationsClient } from '$lib/operations/client';
   import { opsFailure } from '$lib/operations/logic';
   import {
-    canOpenAnotherWindow, countdownText, createResponseOrder, enableInstructions, expiryReloadDue, fabricLabel,
+    canOpenAnotherWindow, countdownText, createResponseOrder, expiryReloadDue, fabricLabel,
     fabricTitle, formatPairingCode, matterActionError, matterEntityGroups, matterStateLabel, qrModules,
     windowView, type WindowView,
   } from '$lib/operations/matter';
@@ -167,10 +168,11 @@
 
       {#if status.state === 'off'}
         <div data-testid="matter-enable">
-          <Notice tone="info">
-            <strong>Die Matter-Bridge ist ausgeschaltet.</strong>
-            {enableInstructions(status.addon)}
-          </Notice>
+          <p class="mb-2 font-semibold">Apple Home ist ausgeschaltet.</p>
+          <p class="mb-2 text-sm">Es wird bei der Installation eingeschaltet.</p>
+          <p class="m-0 text-sm">
+            <a class="underline" href={`${SOURCE_URL}/blob/main/matter-bridge/README.md`} target="_blank" rel="noopener noreferrer">Zur Anleitung</a>
+          </p>
         </div>
       {:else if status.state === 'error'}
         <Notice tone="error">
@@ -184,11 +186,11 @@
         </Notice>
       {/if}
 
+      {#if status.state !== 'off'}
       <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-testid="matter-facts">
         <dt class="text-muted-foreground">Eingeschaltet</dt>
         <dd class="m-0 min-w-0 break-words">
           {status.enabled ? 'Ja' : 'Nein'}
-          <span class="block text-xs text-muted-foreground">{status.addon ? 'Add-on-Option matter_bridge' : 'THERMOCTL_MATTER_BRIDGE'}</span>
         </dd>
         <dt class="text-muted-foreground">Port</dt>
         <dd class="m-0">{status.port ?? '—'}{status.port ? ' (UDP und TCP)' : ''}</dd>
@@ -201,6 +203,7 @@
           </dd>
         {/if}
       </dl>
+      {/if}
 
       {#if status.zones_outdated}
         <Notice tone="warn">
@@ -324,6 +327,7 @@
       {/if}
       {#if actionError}<Notice tone="error">{actionError}</Notice>{/if}
 
+      {#if status.state !== 'off'}
       <div class="flex flex-wrap gap-2">
         <Button variant="outline" class="min-h-10" disabled={loading} onclick={load}>Status neu laden</Button>
         {#if answering && fabrics.length}
@@ -373,6 +377,7 @@
           </div>
         </div>
       </details>
+      {/if}
     </div>
   {/if}
 

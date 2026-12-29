@@ -41,7 +41,7 @@ test('Betriebsseite: die Zustandskarten bieten Hilfe, darunter der Trockenlauf',
   assert.deepEqual(cards.map((c) => c.help), ['armed', 'sending', 'role', 'dry_run']);
   for (const card of cards) assert.ok(card.help in OPS_TERMS, card.help);
   const dryRun = OPS_TERMS[cards.find((c) => c.id === 'dry_run')!.help];
-  assert.equal(dryRun.title, 'Trockenlauf');
+  assert.equal(dryRun.title, 'Nur zur Probe');
   assert.match(dryRun.text, /sendet aber nichts an die Aktoren/);
   // Die Karten und die Betriebsseite hängen den Popover wirklich an.
   assert.match(source('StateCards.svelte'), /<OpsHelp term=\{card\.help\}/);

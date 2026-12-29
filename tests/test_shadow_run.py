@@ -54,7 +54,7 @@ from thermoctl.services import shadow_loop as loop_modul
 from thermoctl.services.ingest import advance_zone_state
 
 NOW = datetime(2026, 8, 29, 8, 0)
-DATENPFAD = Path(__file__).parent / "daten" / "anlage-beispiele.json"
+DATENPFAD = Path(__file__).parent / "sample_data" / "installation-examples.json"
 
 
 def _own_database(tmp_path: Path, name: str) -> tuple[Engine, sessionmaker[Session]]:
@@ -1217,6 +1217,11 @@ async def test_the_shadow_loop_still_runs_cycle_when_the_meross_sign_in_hits_a_n
         "get_settings",
         lambda: Settings(meross_email="a@b.de", meross_password="geheim"),  # type: ignore[arg-type]
     )
+    # The detached reconciliation reads its own `get_settings`; without the same
+    # account there it can reset the cache this test inspects (timing dependent).
+    monkeypatch.setattr(
+        "thermoctl.services.meross_refresh.get_settings", loop_modul.get_settings
+    )
     cache = MerossSessionCache()
     fake_app = types.SimpleNamespace(
         state=types.SimpleNamespace(
@@ -1870,14 +1875,13 @@ async def test_a_delivery_attempt_that_fails_over_the_network_is_still_audited_a
         notify_webhook="https://example.invalid/meldung",
     )
 
-    from thermoctl.integrations import notification as notification_modul
+    from thermoctl.integrations import http
 
-    class _BrokenOpener:
-        def open(self, request: object, timeout: int) -> object:
-            raise OSError("Gegenstelle nicht erreichbar")
+    def _unreachable(request: object, timeout: float) -> object:
+        raise OSError("Gegenstelle nicht erreichbar")
 
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(notification_modul, "_opener", _BrokenOpener())
+        mp.setattr(http, "open_url", _unreachable)
         # `_process_mqtt_message` awaits `deliver()` directly (unlike the shadow
         # loop's fire-and-forget dispatch) -- nothing further to wait for here.
         await app_modul._process_mqtt_message(

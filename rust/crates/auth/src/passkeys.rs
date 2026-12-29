@@ -560,6 +560,18 @@ async fn redeem(
     Ok(challenge.map_err(|_| "Unbekannte oder bereits verbrauchte Challenge.".to_owned()))
 }
 
+/// Removes every passkey of an account and tells how many; the caller writes the log.
+pub async fn remove_all_passkeys(tx: &mut Tx<'_>, user_id: i64) -> Result<usize> {
+    let query = Query::<UserPasskey>::new()
+        .eq("user_id", user_id)
+        .for_update();
+    let passkeys = tx.select(query).await?;
+    for passkey in &passkeys {
+        tx.delete(passkey).await?;
+    }
+    Ok(passkeys.len())
+}
+
 /// Removes expired challenges and tells how many.
 pub async fn remove_old_challenges(tx: &mut Tx<'_>) -> Result<u64> {
     let limit = utcnow()

@@ -63,6 +63,7 @@ from thermoctl.services.ingest import advance_zone_state
 
 Als = Callable[[list[tuple[str, int | None]]], TestClient]
 ACTUAL = "remote_temperature"
+GHOST = 99999
 ALLES: list[tuple[str, int | None]] = [
     (code, None)
     for code in ("device.read", "device.manage", "zone.read", "zone.manage", "audit.read")
@@ -653,12 +654,42 @@ def test_assign_several_sensors_and_windows_but_one_actuator_zone(client_als: Al
 
 def test_actuator_conflict_hides_the_name_of_an_invisible_zone(client_als: Als, world: World, session: Session) -> None:
     _assign(session, world.a, world.plug, "actuator")
+    _assign(session, world.b, world.plug, "window_contact")  # sichtbar nur, weil auch in B
     client = _manage(client_als, world.b)
     body = _fehler(
         _call(client, "POST", f"/ui-api/zones/{world.b.id}/devices/assign", {"device_id": world.plug.id, "role_code": "actuator"}),
         409, "actuator_in_other_zone",
     )
     assert "Wohnen" not in body["detail"] and "einer anderen Zone" in body["detail"]
+
+
+def test_devices_of_another_room_are_unknown_to_every_assigning_route(client_als: Als, world: World, session: Session) -> None:
+    ctrl_b = _only_in_b(session, world)
+    client = _manage(client_als, world.a)
+    base = f"/ui-api/zones/{world.a.id}/devices"
+    session.commit()  # was abgelehnt wird, rollt zurück; der Aufbau bleibt
+    before = session.query(ZoneDevice).count(), source_device_ids(session, world.a)
+
+    def attempts(device_id: int, port: str) -> list[tuple[str, str, dict[str, Any] | None]]:
+        return [
+            ("POST", f"{base}/assign", {"device_id": device_id, "role_code": "controller"}),
+            ("POST", f"{base}/sources", {"device_id": device_id}),
+            ("DELETE", f"{base}/sources/{device_id}", None),
+            ("POST", f"{base}/swap", {"old_device_id": world.sensor.id, "new_device_id": device_id}),
+            ("POST", f"{base}/swap", {"old_device_id": device_id, "new_device_id": world.sensor.id}),
+            ("POST", f"{base}/button", {"device_id": device_id, "action_code": "x"}),
+            ("POST", "/ui-api/devices/map/connect", {"from_id": port, "to_id": zone_port_id(world.a.id, "temperature_source")}),
+        ]
+
+    for device in (ctrl_b, world.sensor2, world.plug):
+        foreign = attempts(device.id, f"dev-{device.id}-temperature")
+        unknown = attempts(GHOST, f"dev-{GHOST}-temperature")
+        for (method, url, body), (_m, ghost_url, ghost_body) in zip(foreign, unknown, strict=True):
+            refused = _fehler(_call(client, method, url, body), 404, "not_found")
+            # Dieselbe Antwort wie bei einem Gerät, das es nicht gibt.
+            assert refused == _call(client, method, ghost_url, ghost_body).json(), (url, body)
+    session.expire_all()
+    assert (session.query(ZoneDevice).count(), source_device_ids(session, world.a)) == before
 
 
 def test_assign_rejects_unknown_role_device_and_missing_capability(client_als: Als, world: World) -> None:
@@ -773,6 +804,7 @@ def test_swap_moves_all_roles_and_resets_the_valve_mode(client_als: Als, world: 
 def test_swap_errors(client_als: Als, world: World, session: Session) -> None:
     other_valve = _valve(session, "woanders")
     _assign(session, world.b, other_valve, "actuator")
+    _assign(session, world.a, other_valve, "window_contact")  # sichtbar nur, weil auch in A
     mine = _valve(session, "meins")
     _assign(session, world.a, mine, "actuator")
     client = _manage(client_als, world.a)

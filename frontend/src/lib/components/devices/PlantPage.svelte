@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import { Check } from '@lucide/svelte';
   import { useApp } from '$lib/context';
-  import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import ErrorState from '$lib/components/states/ErrorState.svelte';
   import LoadingState from '$lib/components/states/LoadingState.svelte';
@@ -14,7 +13,7 @@
 
   // Anlagenbild: welches Gerät in welchem Raum was tut (`/ui-api/plant`). Ob die Person die
   // Seite sehen darf, entscheidet der Server; ein Verbot wird als Hinweis angezeigt.
-  const { api, prefix } = useApp();
+  const { api } = useApp();
   const client = createDevicesClient(api);
   const query = createQuery(() => client.plant());
   let mode = $state<'diagramm' | 'liste'>('diagramm');
@@ -66,10 +65,7 @@
     {#each query.data.zones as z (z.zone_id)}
       {@const diagram = plantDiagram(z)}
       <article class="min-w-0 rounded-xl border bg-card p-4" aria-labelledby={`plant-${z.zone_id}`} data-testid="plant-zone">
-        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id={`plant-${z.zone_id}`} class="m-0 text-lg">{z.name}</h2>
-          <a class="inline-flex min-h-10 items-center text-sm underline underline-offset-2" aria-label={`Zuordnung ändern: ${z.name}`} href={appHref(prefix, '/geraete/liste')}>Zuordnung ändern</a>
-        </div>
+        <h2 id={`plant-${z.zone_id}`} class="m-0 mb-3 text-lg">{z.name}</h2>
         {#if mode === 'diagramm'}
           <FlowDiagram {diagram} title={z.name} fit />
         {:else}

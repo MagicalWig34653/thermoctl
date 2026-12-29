@@ -8,14 +8,14 @@ kann.
 ## Was geprüft wurde
 
 - Der Arbeitsbaum: Quelltext, Tests, Dokumentation, Migrationen, Konfigurationsbeispiele,
-  `.github/workflows`, `docker/`, `tests/daten/`.
+  `.github/workflows`, `docker/`, `tests/sample_data/`.
 - Die vollständige Git-Historie (`git log -p --all`) auf Zugangsdaten, private Schlüssel,
   reale IP-/MAC-Adressen, E-Mail-Adressen und jemals eingecheckte `.env`-Dateien — auch
   gelöschte Stände, da diese in der Historie weiterhin vorhanden wären.
 - `docs/bestandsaufnahme-altsystem.md` auf Angaben zum realen Altsystem, die nicht
   öffentlich werden sollten.
 - `docs/offene-entscheidungen.md`, insbesondere den Eintrag zur Anonymisierung von
-  `tests/daten/anlage-beispiele.json`, gegen die tatsächliche Datei geprüft.
+  `tests/sample_data/installation-examples.json`, gegen die tatsächliche Datei geprüft.
 - Lizenzlage: `pyproject.toml`, Repository-Wurzel, `static/vendor`-Herkunftsnachweis.
 - Zumutbarkeit für einen fremden Betreiber: `README.md`, `docs/self-hosting.md`,
   `docker/compose.beispiel.yml`, `.env.example`.
@@ -222,7 +222,7 @@ gewollt ist — sonst durch einen Platzhalter ersetzen.
 - **IP-Adressen in Historie und Arbeitsbaum**: bis auf den oben genannten Befund
   ausschließlich `127.0.0.1`, `0.0.0.0` und die dokumentationskonformen TEST-NET-Adressen
   `198.51.100.42` / `192.0.2.x`.
-- **`tests/daten/anlage-beispiele.json`**: enthält generische Raumbezeichnungen
+- **`tests/sample_data/installation-examples.json`**: enthält generische Raumbezeichnungen
   („Bad", „Küche", „Zimmer 1/2/3", „Balkon") ohne Vornamen oder unterscheidbare
   Personenbezüge — der Eintrag in `docs/offene-entscheidungen.md` zur Anonymisierung
   stimmt weiterhin. Die Originaldatei liegt nachweislich außerhalb des Repositories

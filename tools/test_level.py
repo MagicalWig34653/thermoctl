@@ -28,12 +28,12 @@ JOBS = (
     "matter-bridge", "rust", "image",
 )
 # Always part of a small run: every old path ends in the SPA, no dead paths, layering.
-BASE = ("tests/test_architecture.py", "tests/test_keine_toten_pfade.py", "tests/test_smoke_test.py")
+BASE = ("tests/test_architecture.py", "tests/test_no_dead_paths.py", "tests/test_smoke_test.py")
 # Tests that read the documentation; they run for a docs change too.
 DOC_TESTS = (
     "tests/test_docs_current.py",
-    "tests/test_keine_toten_pfade.py",
-    "tests/test_konzept_esp32_bilder.py",
+    "tests/test_no_dead_paths.py",
+    "tests/test_esp32_concept_images.py",
 )
 
 # (changed file, tests to run). Allowlist: what is not listed here is full.
@@ -45,7 +45,7 @@ PYTHON_AREAS = (
      ("test_ui_api_reports", "test_zone_history_series")),
     (r"thermoctl/domain/(plant_diagram|data_flow|data_flow_mermaid)\.py",
      ("test_data_flow", "test_mapping_map_valve", "test_plant_diagram", "test_ui_api_devices")),
-    (r"site/(?!.*package(-lock)?\.json).*|tools/landingpage/.*|tools/landingpage_erzeugen\.py",
+    (r"site/(?!.*package(-lock)?\.json).*|tools/landingpage/.*|tools/generate_landingpage\.py",
      ("test_landingpage",)),
 )
 # Appearance, help texts, read-only history and empty states. Every other screen can change
@@ -59,7 +59,12 @@ FRONTEND_TESTS = (
     "test_assets", "test_spa_views", "test_static_delivery", "test_user_visible_effect_texts",
 )
 # Browser tests CI runs for a full run and for every small frontend change.
-BROWSER = ("browser_tests/test_week_plan_short_labels.py", "browser_tests/test_hig_high.py")
+BROWSER = (
+    "browser_tests/test_week_plan_short_labels.py",
+    "browser_tests/test_hig_high.py",
+    "browser_tests/test_hig_proposals.py",
+    "browser_tests/test_locked_account_and_log.py",
+)
 BROWSER_TEST = re.compile(r"browser_tests/test_\w+\.py")
 
 
@@ -119,7 +124,10 @@ def expected(level: str, event: str, ref: str) -> list[str]:
     """Jobs that have to succeed."""
     if level == "docs":
         return ["level", "docs"]
-    jobs = ["level", "docs", "frontend", "pruefen", "docker-build"]
+    jobs = ["level", "docs", "frontend", "pruefen"]
+    # On a push docker.yml (`image`) builds and smokes both architectures before publishing.
+    if event != "push":
+        jobs.append("docker-build")
     if level == "full":
         jobs += ["vorgaenger", "contracts", "matter-bridge", "rust"]
     if event == "push" and (ref == "refs/heads/main" or ref.startswith("refs/tags/v")):

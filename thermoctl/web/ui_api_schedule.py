@@ -68,6 +68,7 @@ from thermoctl.domain.modes import (
     create_mode,
     delete_guard,
     delete_mode,
+    free_mode_code,
     update_mode,
 )
 from thermoctl.domain.principal import Principal
@@ -362,7 +363,8 @@ class AbsenceIn(BaseModel):
 
 
 class ModeIn(BaseModel):
-    code: str
+    #: Omitted by the web UI: derived from the name on create, kept on rename.
+    code: str | None = None
     name: str
     sort_order: int = 0
 
@@ -1265,7 +1267,7 @@ def add_mode(body: ModeIn, principal: Who, session: Sess) -> ModesOut:
     try:
         create_mode(
             session,
-            code=body.code,
+            code=free_mode_code(session, body.name) if body.code is None else body.code,
             name=body.name,
             sort_order=body.sort_order,
             user_id=principal.user_id,
@@ -1283,7 +1285,7 @@ def rename_mode(mode_id: int, body: ModeIn, principal: Who, session: Sess) -> Mo
         update_mode(
             session,
             mode,
-            code=body.code,
+            code=mode.code if body.code is None else body.code,
             name=body.name,
             sort_order=body.sort_order,
             user_id=principal.user_id,

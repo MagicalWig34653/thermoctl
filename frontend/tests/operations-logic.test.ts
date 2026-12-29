@@ -311,11 +311,15 @@ test('Die Zustände sind vier getrennte Karten, keine folgt aus einer anderen', 
   const cards = stateCards(ARMED_NO_RESTART);
   assert.deepEqual(cards.map((c) => c.id), ['armed', 'sending', 'role', 'dry_run']);
   const byId = Object.fromEntries(cards.map((c) => [c.id, c]));
-  assert.equal(byId.armed.value, 'Freigegeben');
-  assert.equal(byId.sending.value, 'Gesperrt');
+  assert.equal(byId.armed.title, 'Regelung eingeschaltet');
+  assert.equal(byId.armed.value, 'Ja');
+  assert.equal(byId.sending.title, 'Befehle an die Geräte');
+  assert.equal(byId.sending.value, 'Werden nicht gesendet');
   assert.equal(byId.sending.tone, 'warn');
   assert.match(byId.sending.detail, /Neustart/);
-  assert.equal(byId.role.value, 'Primär');
+  assert.equal(byId.role.title, 'Führende Anlage');
+  assert.equal(byId.role.value, 'Ja');
+  assert.equal(byId.dry_run.title, 'Nur zur Probe');
   assert.equal(byId.dry_run.value, 'Ja');
 });
 
@@ -323,9 +327,9 @@ test('Alle acht Kombinationen: jede Karte zeigt nur ihre eigene Tatsache', () =>
   for (const armed of [false, true]) for (const sending of [false, true]) for (const standby of [false, true]) {
     const a = actuation({ armed, sending_allowed: sending, cluster_standby: standby, live: armed && sending, dry_run: !(armed && sending), restart_required: armed && !sending, state: armed && sending ? 'live' : armed ? 'armed_restart_missing' : 'dry_run' });
     const c = Object.fromEntries(stateCards(a).map((x) => [x.id, x.value]));
-    assert.equal(c.armed, armed ? 'Freigegeben' : 'Nicht freigegeben');
-    assert.equal(c.sending, sending ? 'Offen' : 'Gesperrt');
-    assert.equal(c.role, standby ? 'Standby' : 'Primär');
+    assert.equal(c.armed, armed ? 'Ja' : 'Nein');
+    assert.equal(c.sending, sending ? 'Werden gesendet' : 'Werden nicht gesendet');
+    assert.equal(c.role, standby ? 'Nein, in Bereitschaft' : 'Ja');
     assert.equal(c.dry_run, a.dry_run ? 'Ja' : 'Nein');
   }
 });
@@ -333,7 +337,7 @@ test('Alle acht Kombinationen: jede Karte zeigt nur ihre eigene Tatsache', () =>
 test('Ausstehender Neustart wird nie als schaltend dargestellt', () => {
   const headline = operationHeadline(ARMED_NO_RESTART);
   assert.equal(headline.tone, 'warn');
-  assert.match(headline.text, /erst beim Neustart/);
+  assert.match(headline.text, /erst nach einem Neustart/);
   assert.match(headline.text, /nichts geschaltet/);
   const effect = decisionEffect(ARMED_NO_RESTART);
   assert.equal(effect.executes, false);
@@ -344,7 +348,7 @@ test('Entscheidungen werden nur ausgeführt, wenn live und führend', () => {
   assert.equal(decisionEffect(LIVE).executes, true);
   assert.equal(decisionEffect(actuation()).executes, false);
   assert.equal(decisionEffect({ ...LIVE, cluster_standby: true }).executes, false);
-  assert.match(operationHeadline({ ...LIVE, cluster_standby: true }).text, /Standby/);
+  assert.match(operationHeadline({ ...LIVE, cluster_standby: true }).text, /Reserve/);
   assert.equal(operationHeadline(actuation()).tone, 'neutral');
 });
 
@@ -352,14 +356,14 @@ test('Freigabe-Ergebnis kommt aus der Serverantwort: restart_required', () => {
   const o = armOutcome(true, { changed: true, actuation: ARMED_NO_RESTART });
   assert.equal(o.tone, 'warn');
   assert.match(o.text, /gespeichert/);
-  assert.match(o.text, /erst beim Neustart/);
+  assert.match(o.text, /erst nach einem Neustart/);
   assert.match(o.text, /nichts geschaltet/);
   assert.doesNotMatch(o.text, /schaltet jetzt|werden ausgeführt/);
 });
 
 test('Freigabe-Ergebnis: live, Standby, keine Änderung, Widerspruch zur Anfrage', () => {
   assert.equal(armOutcome(true, { changed: true, actuation: LIVE }).tone, 'success');
-  assert.match(armOutcome(true, { changed: true, actuation: { ...LIVE, cluster_standby: true } }).text, /Standby/);
+  assert.match(armOutcome(true, { changed: true, actuation: { ...LIVE, cluster_standby: true } }).text, /Reserve/);
   assert.match(armOutcome(true, { changed: false, actuation: LIVE }).text, /Keine Änderung/);
   // Server meldet trotz Anfrage „nicht freigegeben“: nie als Erfolg zeigen.
   assert.equal(armOutcome(true, { changed: false, actuation: actuation() }).tone, 'warn');
@@ -368,7 +372,7 @@ test('Freigabe-Ergebnis: live, Standby, keine Änderung, Widerspruch zur Anfrage
 test('Zurücknehmen: Erfolg nur, wenn der Server „nicht freigegeben“ meldet', () => {
   const ok = armOutcome(false, { changed: true, actuation: actuation() });
   assert.equal(ok.tone, 'success');
-  assert.match(ok.text, /Trockenlauf/);
+  assert.match(ok.text, /Nur noch zur Probe/);
   assert.match(armOutcome(false, { changed: false, actuation: actuation() }).text, /Keine Änderung/);
   assert.equal(armOutcome(false, { changed: true, actuation: LIVE }).tone, 'warn');
 });
@@ -439,10 +443,6 @@ test('Bereichswarnung: exakt über die Ziffern, leer und ungültig warnen nicht'
 test('Sende-Riegel: benennt beide Wege (MQTT und Meross), nicht nur MQTT', () => {
   assert.match(SENDING_LATCH_NOTE, /alle Wege, auf denen Befehle hinausgehen \(MQTT und Meross\)/);
   assert.doesNotMatch(SENDING_LATCH_NOTE, /sitzt im MQTT-Client/);
-  const card = stateCards(ARMED_NO_RESTART).find((c) => c.id === 'sending');
-  assert.match(card?.title ?? '', /MQTT und Meross/);
-  assert.match(decisionEffect(ARMED_NO_RESTART).text, /MQTT und Meross/);
-  assert.match(armOutcome(true, { changed: true, actuation: ARMED_NO_RESTART }).text, /MQTT und Meross/);
 });
 
 test('Sende-Riegel: Glossar und ArmPanel tragen den Meross-Weg', async () => {
@@ -487,9 +487,9 @@ test('Gesamtzeile folgt aus decisionEffect: schaltet nur, wenn es ausgeführt wi
   for (const a of [actuation(), ARMED_NO_RESTART, LIVE, { ...LIVE, cluster_standby: true }]) {
     assert.equal(switchingSummary(a).switching, decisionEffect(a).executes);
   }
-  assert.equal(switchingSummary(actuation()).text, 'Es wird NICHT geschaltet: Trockenlauf.');
+  assert.equal(switchingSummary(actuation()).text, 'Es wird NICHT geschaltet: Nur zur Probe.');
   assert.match(switchingSummary(ARMED_NO_RESTART).text, /^Es wird NICHT geschaltet: .*Neustart/);
-  assert.match(switchingSummary({ ...LIVE, cluster_standby: true }).text, /Standby/);
+  assert.match(switchingSummary({ ...LIVE, cluster_standby: true }).text, /Reserve/);
   assert.match(switchingSummary(LIVE).text, /^Es wird geschaltet/);
 });
 
