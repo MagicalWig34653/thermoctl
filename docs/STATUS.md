@@ -53,6 +53,7 @@ Letzte Aktualisierung: 2026-12-29. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Plus/Minus bei gespeicherter 0 °C (Karte D97A8012):** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5 oder
   15,5), auch bei zwei gleichzeitigen Schritten; Python (`step_setpoint`) und `rust/crates/db` gleich. Zeigt die Seite
   selbst 0,0 (Zeitplanpunkt oder Übersteuerung auf Frostschutz), geht der Schritt von 0 aus (offen, Karte A1).
+  Browsertest `browser_tests/test_room_mode_setpoints.py` (läuft in CI).
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
 - **Wasserzähler (Karten F60B82DD, A47DD70E): Speicherung, Rechenkern und Empfang über MQTT stehen, noch ohne
