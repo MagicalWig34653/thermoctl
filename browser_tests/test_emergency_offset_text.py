@@ -16,7 +16,7 @@ from browser_tests.conftest import sign_in
 from browser_tests.live_server import LiveServer
 from browser_tests.seed import create_notbetrieb_zone
 from tests.helpers import create_device
-from thermoctl.db.models import SensorFailureSourceComparison
+from thermoctl.db.models.sensor_failure import SensorFailureSourceComparison
 
 pytestmark = pytest.mark.browser
 
