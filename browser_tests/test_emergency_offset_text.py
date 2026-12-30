@@ -54,12 +54,14 @@ def test_suggested_offset_uses_a_decimal_comma(
 ) -> None:
     context = browser.new_context(
         base_url=live_server.base_url,
-        viewport={"width": width, "height": 900},
+        viewport={"width": 1280, "height": 900},
         color_scheme="dark" if scheme == "dark" else "light",
     )
     try:
         page = context.new_page()
         sign_in(page, "/login", live_server.admin_username, live_server.admin_password)
+        # Sign in wide: on a phone width the shared helper cannot see "Abmelden".
+        page.set_viewport_size({"width": width, "height": 900})
         page.goto("/app/system/betrieb")
         card = page.get_by_test_id(f"emergency-{room_id}")
         lines = card.get_by_role("listitem").filter(has_text="Vergleichswerte")
