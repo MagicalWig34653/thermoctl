@@ -1,6 +1,6 @@
 """Betrieb & Freigaben: the suggested offset reads with a German comma and keeps its sign.
 
-Screenshots with `THERMOCTL_SHOTS_DIR`: the room card at desktop and 390 px, light and dark.
+Screenshots with `THERMOCTL_SCREENSHOT_DIR`: the room card at desktop and 390 px, light and dark.
 """
 
 from __future__ import annotations
@@ -64,12 +64,11 @@ def test_suggested_offset_uses_a_decimal_comma(
         card = page.get_by_test_id(f"emergency-{room_id}")
         lines = card.get_by_role("listitem").filter(has_text="Vergleichswerte")
         expect(lines).to_have_count(2)
-        shots = os.environ.get("THERMOCTL_SHOTS_DIR")
+        shots = os.environ.get("THERMOCTL_SCREENSHOT_DIR")
         if shots:
             os.makedirs(shots, exist_ok=True)
-            phase = os.environ.get("THERMOCTL_SHOTS_PHASE", "nachher")
             page.get_by_test_id(f"decision-{room_id}").screenshot(
-                path=f"{shots}/{phase}-{width}-{scheme}.png"
+                path=f"{shots}/offset-{width}-{scheme}.png"
             )
         expect(lines.nth(0)).to_contain_text("vorgeschlagener Ausgleichswert ≈ +0,75 K")
         expect(lines.nth(1)).to_contain_text("vorgeschlagener Ausgleichswert ≈ -0,75 K")
