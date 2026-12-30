@@ -1,7 +1,7 @@
 <script lang="ts">
   import { appHref } from '$lib/paths';
   import { useApp } from '$lib/context';
-  import { formatCelsius } from '$lib/rooms/decimal';
+  import { decimalComma, formatCelsius } from '$lib/rooms/decimal';
   import { formatInstant } from '$lib/rooms/logic';
   import { actuatorCycle, controllerLabel, decisionEffect, outcomeLabel, sensorTimeoutText, shareAsPercent } from '$lib/operations/logic';
   import type { Operation } from '$lib/operations/types';
@@ -39,7 +39,7 @@
               <dt class="text-muted-foreground">Entschieden</dt><dd class="m-0">{formatInstant(d.decided_at, timezone)}</dd>
               <dt class="text-muted-foreground">Sollwert aus</dt><dd class="m-0">{d.setpoint_reason}</dd>
               {#if d.planned_setpoint_c !== null}<dt class="text-muted-foreground">Plan</dt><dd class="m-0 tabular-nums">{formatCelsius(d.planned_setpoint_c)}</dd>{/if}
-              {#if d.solar_setback_k !== null}<dt class="text-muted-foreground">Sonnenabsenkung</dt><dd class="m-0 tabular-nums">{d.solar_setback_k.replace('.', ',')} K</dd>{/if}
+              {#if d.solar_setback_k !== null}<dt class="text-muted-foreground">Sonnenabsenkung</dt><dd class="m-0 tabular-nums">{decimalComma(d.solar_setback_k)} K</dd>{/if}
               <dt class="text-muted-foreground">Regler</dt>
               <dd class="m-0">{controllerLabel(d.effective_controller)}{d.requested_controller !== d.effective_controller ? ` (gewünscht: ${controllerLabel(d.requested_controller)})` : ''}</dd>
               {#if d.pi_raw_duty !== null}
@@ -103,7 +103,7 @@
               {#if e.comparisons.length}
                 <ul class="mt-3 mb-0 list-none space-y-1 p-0 text-sm text-muted-foreground">
                   {#each e.comparisons as c (c.device_id)}
-                    <li>{c.device_name}: {c.sample_count} Vergleichswerte{c.mean_deviation_k !== null ? `, mittlere Abweichung ${c.mean_deviation_k.replace('.', ',')} K` : ''}{c.suggested_offset_text ? `. ${c.suggested_offset_text}` : ''}</li>
+                    <li>{c.device_name}: {c.sample_count} Vergleichswerte{c.mean_deviation_k !== null ? `, mittlere Abweichung ${decimalComma(c.mean_deviation_k)} K` : ''}{c.suggested_offset_text ? `. ${c.suggested_offset_text}` : ''}</li>
                   {/each}
                 </ul>
               {/if}

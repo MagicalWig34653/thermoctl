@@ -5,14 +5,15 @@ import {
   armOutcome, buildParametersPatch, buildSensorFailureBody, decisionEffect, defaultsPayload, displayDetailValue,
   draftFromParameters, errorAt, fromInput, generalError, inheritanceNote, localParameterErrors, opsFailure,
   operationHeadline, outsideLimit, patchedFields, piGainWarning, shareAsPercent, sameNumber, sensorFailureDirty, sensorFailureDraft, solarExample, stateCards,
-  SENDING_LATCH_NOTE, controllerLabel, outcomeLabel, switchingSummary, subtractDecimal, switchingTable, wearRatioSentence, formatCount, testOutcomeFromFailure, testOutcomeFromResult, thresholdsPayload, toInput, windowHeatingDelayWarning,
+  SENDING_LATCH_NOTE, controllerLabel, outcomeLabel, switchingSummary, subtractDecimal, switchingTable, wearRatioSentence, formatCount, testOutcomeFromFailure, testOutcomeFromResult, thresholdsPayload, windowHeatingDelayWarning,
 } from '../src/lib/operations/logic.ts';
+import { decimalComma } from '../src/lib/rooms/decimal.ts';
 import { actuation, ARMED_NO_RESTART, LIVE, parameters, settings } from './operations-fixture.ts';
 
 // -- Zahlen ---------------------------------------------------------------------------------
 
 test('Komma und Punkt: Anzeige mit Komma, Versand mit Punkt, nie gerundet', () => {
-  assert.equal(toInput('0.50'), '0,50');
+  assert.equal(decimalComma('0.50'), '0,50');
   assert.equal(fromInput(' 0,125 '), '0.125');
   assert.equal(fromInput('21.123456789012345678'), '21.123456789012345678');
 });

@@ -41,6 +41,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Behoben
 
+- „Betrieb & Freigaben“ zeigt den vorgeschlagenen Ausgleichswert mit deutschem Komma und zwei Nachkommastellen; REST und
+  MCP liefern denselben Text (`suggested_offset_text`). Die Zahlenfelder daneben bleiben unverändert.
 - **Plus/Minus bei gespeicherten 0 °C Frostschutz:** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5) statt
   0,5 °C zu speichern.
 - **Neuer Raum auf gespeicherten Übersichten:** Wer die Übersicht gespeichert hatte, sah später angelegte Räume dort

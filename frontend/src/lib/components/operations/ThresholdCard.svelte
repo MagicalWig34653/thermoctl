@@ -3,6 +3,7 @@
   import Notice from '$lib/components/rooms/Notice.svelte';
   import NumField from './NumField.svelte';
   import SaveRow from './SaveRow.svelte';
+  import { decimalComma } from '$lib/rooms/decimal';
   import { createSaver } from '$lib/operations/saver.svelte';
   import {
     dirtyFields, draftFromFields, errorAt, generalError, thresholdsPayload,
@@ -67,7 +68,7 @@
       bind:value={draft[field.name]}
       inputmode={field.integer ? 'numeric' : 'decimal'}
       disabled={!canEdit}
-      hint={`Erlaubt: ${field.minimum.replace('.', ',')} bis ${field.maximum.replace('.', ',')}`}
+      hint={`Erlaubt: ${decimalComma(field.minimum)} bis ${decimalComma(field.maximum)}`}
       error={errorAt(saver.failure, field.name)}
     />
   {/each}

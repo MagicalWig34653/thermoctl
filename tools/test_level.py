@@ -66,6 +66,8 @@ BROWSER = (
     "browser_tests/test_locked_account_and_log.py",
     # Plus/Minus on the room page changes heating (D97A8012).
     "browser_tests/test_room_mode_setpoints.py",
+    # The suggested sensor offset on the operations page (30AFA9B2).
+    "browser_tests/test_emergency_offset_text.py",
 )
 BROWSER_TEST = re.compile(r"browser_tests/test_\w+\.py")
 

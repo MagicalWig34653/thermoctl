@@ -2,8 +2,9 @@
   import { Badge } from '$lib/components/ui/badge';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
-  import { inheritanceNote, outsideLimit, toInput } from '$lib/operations/logic';
+  import { inheritanceNote, outsideLimit } from '$lib/operations/logic';
   import type { Parameter } from '$lib/operations/types';
+  import { decimalComma } from '$lib/rooms/decimal';
   import OpsHelp from './OpsHelp.svelte';
 
   // Vererbbarer Raumwert: Eigenwert und wirksamer Wert getrennt sichtbar. Leer = erbt.
@@ -37,7 +38,7 @@
       class="h-10 w-full {unit ? 'pr-14' : ''}"
       bind:value
       {disabled}
-      placeholder={toInput(param.effective)}
+      placeholder={decimalComma(param.effective)}
       aria-invalid={error ? 'true' : undefined}
       aria-describedby={describedBy}
     />
@@ -46,9 +47,9 @@
     <Button type="button" variant="ghost" size="sm" class="min-h-10" disabled={disabled || !isOwn} onclick={() => (value = '')} aria-label={`${param.limit.label}: Eigenwert entfernen, Wert erben`} title="Eigenwert entfernen: Der Raum übernimmt wieder den Wert der Anlage.">Erben</Button>
   </div>
   <p id={`${id}-note`} class="mt-1 mb-0 text-xs text-muted-foreground">
-    Wirksam: <strong class="text-foreground">{toInput(param.effective)}{unit ? ` ${unit}` : ''}</strong> · {inheritanceNote(param.source, param.inherited)}
-    · Erlaubt: {toInput(param.limit.minimum)} bis {toInput(param.limit.maximum)}
+    Wirksam: <strong class="text-foreground">{decimalComma(param.effective)}{unit ? ` ${unit}` : ''}</strong> · {inheritanceNote(param.source, param.inherited)}
+    · Erlaubt: {decimalComma(param.limit.minimum)} bis {decimalComma(param.limit.maximum)}
   </p>
-  {#if outside && !error}<p id={`${id}-warn`} class="mt-1 mb-0 text-sm text-amber-700 dark:text-amber-400" data-testid={`${id}-outside`}>Außerhalb des genannten Bereichs ({toInput(param.limit.minimum)} bis {toInput(param.limit.maximum)}). Bitte prüfen, bevor du speicherst.</p>{/if}
+  {#if outside && !error}<p id={`${id}-warn`} class="mt-1 mb-0 text-sm text-amber-700 dark:text-amber-400" data-testid={`${id}-outside`}>Außerhalb des genannten Bereichs ({decimalComma(param.limit.minimum)} bis {decimalComma(param.limit.maximum)}). Bitte prüfen, bevor du speicherst.</p>{/if}
   {#if error}<p id={`${id}-error`} class="mt-1 mb-0 text-sm text-destructive">{error}</p>{/if}
 </div>

@@ -6,7 +6,7 @@
   import { formatInstant } from '$lib/rooms/logic';
   import DeviceCommandsPanel from '$lib/components/devices/DeviceCommandsPanel.svelte';
   import { createQuery } from '$lib/history/query.svelte';
-  import { AUDIT_TEXT_MAX, auditQuery, buildQuery, changeTypeLabel, decimalComma, fieldLabel, fieldValue, emptyListText, classifyRevertError, type RevertOutcome } from '$lib/history/reports';
+  import { AUDIT_TEXT_MAX, auditQuery, buildQuery, changeTypeLabel, temperatureCommas, fieldLabel, fieldValue, emptyListText, classifyRevertError, type RevertOutcome } from '$lib/history/reports';
   import type { Audit, Change, Changes, RevertResult } from '$lib/history/types';
 
   const { api, prefix } = useApp();
@@ -199,7 +199,7 @@
                 <td class="px-3 py-2">{e.actor ?? '—'}</td>
                 <td class="px-3 py-2">{e.action}</td>
                 <td class="px-3 py-2">{e.object_type}{e.object_id ? ` ${e.object_id}` : ''}</td>
-                <td class="px-3 py-2">{decimalComma(e.summary)}</td>
+                <td class="px-3 py-2">{temperatureCommas(e.summary)}</td>
                 <td class="px-3 py-2 text-right">
                   <Button variant="ghost" size="sm" aria-expanded={openId === e.id} aria-controls={`audit-detail-${e.id}`} onclick={() => (openId = openId === e.id ? null : e.id)}>{openId === e.id ? 'Zuklappen' : 'Details'}</Button>
                 </td>
@@ -214,7 +214,7 @@
                       <dt class="text-muted-foreground">Benutzer</dt><dd class="m-0">{e.actor ?? '—'}</dd>
                       <dt class="text-muted-foreground">Aktion</dt><dd class="m-0">{e.action}</dd>
                       <dt class="text-muted-foreground">Objekt</dt><dd class="m-0">{e.object_type}{e.object_id ? ` ${e.object_id}` : ''}</dd>
-                      <dt class="text-muted-foreground">Beschreibung</dt><dd class="m-0">{decimalComma(e.summary)}</dd>
+                      <dt class="text-muted-foreground">Beschreibung</dt><dd class="m-0">{temperatureCommas(e.summary)}</dd>
                       <dt class="text-muted-foreground">Einzelheiten</dt>
                       <dd class="m-0">{#if e.detail}<pre class="m-0 whitespace-pre-wrap break-words font-mono text-xs">{e.detail}</pre>{:else}—{/if}</dd>
                     </dl>
@@ -261,7 +261,7 @@
                 <div class="text-sm text-muted-foreground">
                   {when(c.occurred_at, data.timezone)} · {who(c)} · {sourceLabel(c.source)}{c.zone_name ? ` · ${c.zone_name}` : ''}
                 </div>
-                <h2 class="m-0 text-base">{decimalComma(c.summary)}</h2>
+                <h2 class="m-0 text-base">{temperatureCommas(c.summary)}</h2>
                 <div class="mt-1 flex flex-wrap gap-2 text-xs text-foreground">
                   <span class="rounded-md bg-muted px-1.5 py-0.5">{changeTypeLabel(c.change_type)}</span>
                   {#if c.reverted_at}<span class="rounded-md bg-muted px-1.5 py-0.5">Zurückgenommen {when(c.reverted_at, data.timezone)}</span>{/if}

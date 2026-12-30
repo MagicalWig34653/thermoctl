@@ -1292,3 +1292,12 @@ Grund: Das Gateway soll ohne MQTT auskommen können, für jetzt reicht der vorha
 
 Entscheidung: Auch der Meldungsversand geht über `http.open_url`; kein Modul baut dafür einen eigenen Opener.
 Grund: Eine Stelle für die Regel „keine Weiterleitung, `Authorization` bleibt beim Ziel“.
+
+## 2026-12-25 · Dezimalkomma an einer Stelle, Ausgleichswert gerundet (Karte 30AFA9B2)
+
+Entscheidung: Die Oberfläche schreibt das Dezimalkomma nur über `decimalComma` (`frontend/src/lib/rooms/decimal.ts`);
+`toInput` entfällt (`frontend/tests/decimal-comma-one-copy.test.ts`). Der vorgeschlagene Ausgleichswert läuft über
+`number_text.difference_text` und hat damit immer zwei Nachkommastellen.
+Grund: Eine Fassung statt elf Aufrufe; der Mittelwert ist eine Division und stand sonst mit beliebig vielen Stellen da.
+Nachtrag 2026-12-30: `temperatureCommas` (`history/reports.ts`, früher dort `decimalComma`) schreibt nur Temperaturen
+in gespeicherten Sätzen um und heißt anders, damit es `decimalComma` nur einmal gibt.
